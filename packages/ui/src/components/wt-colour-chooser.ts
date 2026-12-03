@@ -254,7 +254,7 @@ export class WtColourChooser extends LitElement {
     // A popover removed from the page closes without a toggle event.
     this.expanded = false;
     this.releasePopupRoom();
-    window.removeEventListener("resize", this.onWindowResize);
+    window.removeEventListener("resize", this.onPopupBoundsChange);
     super.disconnectedCallback();
   }
 
@@ -275,49 +275,81 @@ export class WtColourChooser extends LitElement {
     return this.popup!.querySelector<HTMLButtonElement>('[role="radio"][tabindex="0"]');
   }
 
-  private positionPopup(): void {
+  private positionPopup(keepRoom = false): void {
     const popup = this.popup!;
     const scrollTop = popup.scrollTop;
-    const phone = matchMedia("(max-width: 48rem)").matches;
-    const changedColumns = popup.hasAttribute("data-phone") !== phone;
-    popup.toggleAttribute("data-phone", phone);
+    const singleColumn =
+      getComputedStyle(this).getPropertyValue("--wt-colour-chooser-single-column").trim() === "1";
+    const changedColumns = popup.hasAttribute("data-phone") !== singleColumn;
+    popup.toggleAttribute("data-phone", singleColumn);
     const nearestBox = scrollingBox(this);
     const dialogBody = nearestBox?.closest("dialog") ? nearestBox : null;
     if (this.popupBox !== dialogBody) {
       this.releasePopupRoom();
       this.popupBox = dialogBody;
-      this.popupBox?.addEventListener("scroll", this.onWindowResize);
+      this.popupBox?.addEventListener("scroll", this.onPopupBoundsChange);
     }
 
-    let anchor = this.trigger.getBoundingClientRect();
-    popup.style.width = dialogBody ? `${anchor.width}px` : "max-content";
-    popup.style.minWidth = `${anchor.width}px`;
+    const width = this.trigger.getBoundingClientRect().width;
+    popup.style.width = dialogBody ? `${width}px` : "max-content";
+    popup.style.minWidth = `${width}px`;
     popup.style.maxWidth = `${innerWidth - 16}px`;
     popup.style.maxHeight = `${innerHeight - 16}px`;
     const naturalHeight = popup.scrollHeight + 2 * popup.clientTop;
-    // Compact dialogs grow with their content. Reserve room in the body for the top-layer panel.
-    if (dialogBody) {
-      this.popupRoom.style.blockSize = `${Math.min(naturalHeight + 8, innerHeight)}px`;
-      anchor = this.trigger.getBoundingClientRect();
+    const gap = dialogBody ? 4 : 0;
+    let placement = this.placementIn(dialogBody, naturalHeight, gap);
+    if (!keepRoom) {
+      if (dialogBody && singleColumn) {
+        // A compact dialog can grow below its field. Leave only the space the list can use.
+        this.popupRoom.style.blockSize = `${naturalHeight + gap}px`;
+        placement = this.placementIn(dialogBody, naturalHeight, gap);
+        this.popupRoom.style.blockSize = placement.above
+          ? ""
+          : `${Math.min(naturalHeight, placement.maxHeight) + gap}px`;
+        placement = this.placementIn(
+          dialogBody,
+          naturalHeight,
+          gap,
+          placement.above ? "above" : "below",
+        );
+      } else if (this.popupRoom.style.blockSize) {
+        this.popupRoom.style.removeProperty("block-size");
+        placement = this.placementIn(dialogBody, naturalHeight, gap);
+      }
+    } else if (this.popupRoom.style.blockSize) {
+      placement = this.placementIn(dialogBody, naturalHeight, gap, "below");
     }
-    const box = dialogBody?.getBoundingClientRect();
-    const top = Math.max(0, box?.top ?? 0);
-    const bottom = Math.min(innerHeight, box?.bottom ?? innerHeight);
-    const local = { top: anchor.top - top, bottom: anchor.bottom - top };
-    const placement = popupPlacement(local, naturalHeight, bottom - top, "above", {
-      gap: dialogBody ? 4 : 0,
-    });
     popup.style.maxHeight = `${placement.maxHeight}px`;
+    const { left } = this.trigger.getBoundingClientRect();
     const maxLeft = Math.max(0, innerWidth - popup.getBoundingClientRect().width - 8);
-    popup.style.left = `${Math.max(0, Math.min(anchor.left, maxLeft))}px`;
-    popup.style.top = `${top + placement.top}px`;
+    popup.style.left = `${Math.max(0, Math.min(left, maxLeft))}px`;
+    popup.style.top = `${placement.top}px`;
     popup.scrollTop = scrollTop;
     if (changedColumns) this.tabStop()?.scrollIntoView({ block: "nearest" });
     this.markRemainingRows();
   }
 
+  private placementIn(
+    body: HTMLElement | null,
+    height: number,
+    gap: number,
+    mode: "above" | "below" = "above",
+  ) {
+    const anchor = this.trigger.getBoundingClientRect();
+    const box = body?.getBoundingClientRect();
+    const top = Math.max(0, box?.top ?? 0);
+    const bottom = Math.min(innerHeight, box?.bottom ?? innerHeight);
+    const local = { top: anchor.top - top, bottom: anchor.bottom - top };
+    const placement = popupPlacement(local, height, bottom - top, mode, { gap });
+    return {
+      top: top + placement.top,
+      maxHeight: placement.maxHeight,
+      above: placement.top < local.top,
+    };
+  }
+
   private releasePopupRoom(): void {
-    this.popupBox?.removeEventListener("scroll", this.onWindowResize);
+    this.popupBox?.removeEventListener("scroll", this.onPopupBoundsChange);
     this.popupBox = null;
     this.popupRoom?.style.removeProperty("block-size");
   }
@@ -330,8 +362,8 @@ export class WtColourChooser extends LitElement {
     );
   }
 
-  private readonly onWindowResize = (): void => {
-    if (this.popup?.matches(":popover-open")) this.positionPopup();
+  private readonly onPopupBoundsChange = (event: Event): void => {
+    if (this.popup?.matches(":popover-open")) this.positionPopup(event.type === "scroll");
   };
 
   private closeAndReturnFocus(): void {
@@ -384,9 +416,9 @@ export class WtColourChooser extends LitElement {
   private onToggle(): void {
     // Not the event's newState: an open event queued before a removal arrives after it.
     this.expanded = this.popup!.matches(":popover-open");
-    if (this.expanded) window.addEventListener("resize", this.onWindowResize);
+    if (this.expanded) window.addEventListener("resize", this.onPopupBoundsChange);
     else {
-      window.removeEventListener("resize", this.onWindowResize);
+      window.removeEventListener("resize", this.onPopupBoundsChange);
       this.releasePopupRoom();
     }
   }

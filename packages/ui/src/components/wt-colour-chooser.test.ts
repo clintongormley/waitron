@@ -107,6 +107,11 @@ async function mountChooser(attributes = 'name="colour" label="Colour" value="bl
   const el = (await mount(
     `<wt-colour-chooser ${attributes}></wt-colour-chooser>`,
   )) as WtColourChooser;
+  host.classList.add("colour-chooser-fixture");
+  host.insertAdjacentHTML(
+    "beforeend",
+    "<style>@media (max-width: 48rem) { .colour-chooser-fixture { --wt-colour-chooser-single-column: 1; } }</style>",
+  );
   el.choices = CHOICES;
   await el.updateComplete;
   return { el, ...parts(el) };
@@ -946,6 +951,15 @@ describe("position", () => {
 });
 
 describe("columns", () => {
+  test("the host can ask for one column at any window width", async () => {
+    await atViewport(1280, 800, async () => {
+      const { el } = await mountSixteen();
+      el.style.setProperty("--wt-colour-chooser-single-column", "1");
+      await openByClick(el);
+      expect(columns(el)).toBe(1);
+    });
+  });
+
   for (const language of ["en", "es"] as const) {
     test(`at 1280px, the sixteen in ${language} read down each of two columns`, async () => {
       await atViewport(1280, 800, async () => {
@@ -1004,7 +1018,8 @@ describe("columns", () => {
       const closedHeight = dialog.getBoundingClientRect().height;
       hostSetsValue(el);
       await openByClick(el);
-      expect(dialog.getBoundingClientRect().height).toBeGreaterThan(closedHeight);
+      if (count === 1) expect(dialog.getBoundingClientRect().height).toBeGreaterThan(closedHeight);
+      else expect(dialog.getBoundingClientRect().height).toBeCloseTo(closedHeight, 0);
       expect(columns(el)).toBe(count);
       expectNamesOnOneLine(tiles());
       expect(parts(el).trigger.getBoundingClientRect().width).toBeCloseTo(
@@ -1016,16 +1031,44 @@ describe("columns", () => {
       expect(bounds.top).toBeGreaterThanOrEqual(body.top - 0.5);
       expect(bounds.bottom).toBeLessThanOrEqual(body.bottom + 0.5);
       expect(bounds.bottom).toBeLessThan(save.getBoundingClientRect().top);
-      if (count === 1) expect(panel.scrollHeight).toBeGreaterThan(panel.clientHeight);
+      const fade = () => getComputedStyle(panel, "::after").backgroundImage;
+      if (count === 1) {
+        expect(panel.scrollHeight).toBeGreaterThan(panel.clientHeight);
+        expect(tile("lime").getBoundingClientRect().bottom).toBeLessThan(bounds.bottom);
+        expect(fade()).toContain("linear-gradient");
+      }
       await userEvent.keyboard("{End}");
       await vi.waitFor(() => expect(root.activeElement).toBe(tile("grey")));
       expect(tile("grey").getBoundingClientRect().bottom).toBeLessThanOrEqual(bounds.bottom);
+      if (count === 1) await vi.waitFor(() => expect(fade()).toBe("none"));
       await userEvent.keyboard("{Enter}");
       expect(el.value).toBe("grey");
       expect(modal.open).toBe(true);
       await vi.waitFor(() =>
         expect(dialog.getBoundingClientRect().height).toBeCloseTo(closedHeight, 0),
       );
+    });
+  });
+
+  test("a phone list above its field adds no empty space to the dialog", async () => {
+    await atViewport(390, 700, async () => {
+      const { el, trigger, panel } = await mountSixteen(sixteen("en"), "red");
+      const modal = document.createElement("wt-modal");
+      modal.size = "compact";
+      modal.heading = "Edit staff role";
+      const otherFields = document.createElement("div");
+      otherFields.style.height = "300px";
+      el.replaceWith(modal);
+      modal.append(otherFields, el);
+      modal.open = true;
+      await modal.updateComplete;
+      const body = modal.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+      const closedScrollHeight = body.scrollHeight;
+      await openByClick(el);
+      expect(panel.getBoundingClientRect().bottom).toBeLessThan(
+        trigger.getBoundingClientRect().top,
+      );
+      expect(body.scrollHeight).toBe(closedScrollHeight);
     });
   });
 

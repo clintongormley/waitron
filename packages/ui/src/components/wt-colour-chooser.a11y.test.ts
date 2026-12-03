@@ -127,6 +127,7 @@ describe.each(["light", "dark"] as const)("wt-colour-chooser a11y (%s theme)", (
         expect(window.innerWidth).toBe(width);
         const el = await mountChooser('value="blue"', theme);
         el.style.cssText = "width: 398px; max-width: 100%";
+        if (count === 1) el.style.setProperty("--wt-colour-chooser-single-column", "1");
         el.choices = SIXTEEN;
         await el.updateComplete;
         const panel = el.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
