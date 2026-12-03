@@ -2,7 +2,12 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { formatMoney } from "@waitron/shared";
-import { rowActivate, rowActivateStyles, type ReorderController } from "@waitron/ui";
+import {
+  clickRowFromCell,
+  rowActivate,
+  rowActivateStyles,
+  type ReorderController,
+} from "@waitron/ui";
 import type { AdjustmentReason, ReasonKind } from "./client.js";
 import { perLocale } from "./per-locale.js";
 import { t, tf } from "./strings.js";
@@ -161,7 +166,7 @@ export function reasonTable({
         }
       </td>
       ${discount ? html`<td class="approval-column">${limits.map((limit) => html`<div>${limit}</div>`)}</td>` : nothing}
-      <td class="actions-cell">${menu(reason)}</td>
+      <td class="actions-cell" @click=${clickRowFromCell}>${menu(reason)}</td>
     </tr>`;
   };
   return html`<section class="reason-list" data-kind=${kind}>

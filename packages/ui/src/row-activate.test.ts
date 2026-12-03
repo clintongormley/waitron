@@ -2,7 +2,7 @@ import { css, html, render } from "lit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanup, host, mount } from "./test-helpers.js";
-import { rowActivate, rowActivateStyles } from "./row-activate.js";
+import { clickRowFromCell, rowActivate, rowActivateStyles } from "./row-activate.js";
 import "./components/wt-button.js";
 
 afterEach(cleanup);
@@ -153,5 +153,70 @@ describe("rowActivate", () => {
     expect(root.activeElement).toBe(button(root));
     expect(ring.outlineStyle).not.toBe("none");
     expect(ring.outlineWidth).not.toBe("0px");
+  });
+
+  describe("a cell layered above the button", () => {
+    async function mountSticky(onClick: (opener: HTMLButtonElement) => void, disabled = false) {
+      const el = await mount("<div></div>");
+      const root = el.attachShadow({ mode: "open" });
+      root.adoptedStyleSheets = [
+        rowActivateStyles,
+        tableStyles,
+        css`
+          td.pinned {
+            position: sticky;
+            inset-inline-end: 0;
+            background: var(--wt-color-surface);
+            padding-block: var(--wt-space-5);
+          }
+        `,
+      ].map((sheet) => sheet.styleSheet!);
+      const menu = vi.fn();
+      render(
+        html`<table>
+          <tbody>
+            <tr>
+              <td>${rowActivate({ label: "Edit: Starters", onClick, disabled })}Starters</td>
+              <td class="pinned" @click=${clickRowFromCell}>
+                <wt-button data-test="menu" @click=${menu}>Menu</wt-button>
+              </td>
+            </tr>
+          </tbody>
+        </table>`,
+        root,
+      );
+      await root.querySelector("wt-button")!.updateComplete;
+      return { root, menu, cell: root.querySelector<HTMLElement>(".pinned")! };
+    }
+
+    async function clickBlank(root: ShadowRoot, cell: HTMLElement): Promise<void> {
+      const rect = cell.getBoundingClientRect();
+      const position = { x: rect.width / 2, y: 3 };
+      expect(root.elementFromPoint(rect.left + position.x, rect.top + position.y)).toBe(cell);
+      await userEvent.click(cell, { position });
+    }
+
+    it("opens the row once from the cell's blank space, with the row's button as the opener", async () => {
+      const onClick = vi.fn();
+      const { root, cell } = await mountSticky(onClick);
+      await clickBlank(root, cell);
+      expect(onClick).toHaveBeenCalledTimes(1);
+      expect(onClick).toHaveBeenCalledWith(button(root));
+    });
+
+    it("leaves the cell's own control to its own action", async () => {
+      const onClick = vi.fn();
+      const { root, menu } = await mountSticky(onClick);
+      await userEvent.click(root.querySelector<HTMLElement>('[data-test="menu"]')!);
+      expect(menu).toHaveBeenCalledTimes(1);
+      expect(onClick).not.toHaveBeenCalled();
+    });
+
+    it("opens nothing from the cell while the button is disabled", async () => {
+      const onClick = vi.fn();
+      const { root, cell } = await mountSticky(onClick, true);
+      await clickBlank(root, cell);
+      expect(onClick).not.toHaveBeenCalled();
+    });
   });
 });

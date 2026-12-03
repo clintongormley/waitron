@@ -92,3 +92,16 @@ export function rowActivate({
     }}
   ></button>`;
 }
+
+/**
+ * A cell layered above the row's button, such as a sticky one with its own background, catches a
+ * click on its blank space; give it `@click=${clickRowFromCell}` so that space opens the row too.
+ * A click inside the cell's content is left to that content.
+ */
+export function clickRowFromCell(event: Event): void {
+  if (event.target !== event.currentTarget) return;
+  (event.currentTarget as HTMLElement)
+    .closest("tr")
+    ?.querySelector<HTMLButtonElement>(":scope > td > .row-activate")
+    ?.click();
+}

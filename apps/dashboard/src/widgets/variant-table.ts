@@ -1,5 +1,7 @@
 import {
   rowActionTail,
+  rowActivate,
+  rowActivateStyles,
   ReorderController,
   reorder,
   visuallyHiddenStyles,
@@ -35,8 +37,11 @@ interface VariantRow {
 export class VariantTable extends LitElement {
   static override styles = [
     ReorderController.styles,
+    rowActivateStyles,
     css`
       :host {
+        /* Not the raised surface: that is the dialog panel's own colour, so the tint would not show. */
+        --wt-row-activate-surface: var(--wt-color-bg);
         display: block;
         container-type: inline-size;
       }
@@ -138,38 +143,6 @@ export class VariantTable extends LitElement {
         th:nth-child(4) {
           max-width: calc(var(--wt-tap-min) + var(--wt-space-6));
         }
-      }
-      tr {
-        position: relative;
-      }
-      /* Not the raised surface: that is the dialog panel's own colour, so the tint would not show. */
-      tr:not([data-dragging]):hover td,
-      tr:not([data-dragging]):focus-within td {
-        background: var(--wt-color-bg);
-      }
-      .row-activate {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        margin: 0;
-        padding: 0;
-        border: 0;
-        background: transparent;
-        cursor: pointer;
-        z-index: 0;
-      }
-      .row-activate:disabled {
-        cursor: default;
-      }
-      .row-activate:focus-visible {
-        outline: var(--wt-focus-ring);
-        outline-offset: var(--wt-focus-offset);
-      }
-      /* Keep the controls clickable above the button that spans the row. */
-      td :is(.handle, wt-switch, wt-row-actions) {
-        position: relative;
-        z-index: 1;
       }
       /* A rejected row is marked in the row itself: a message above Save alone does not say
          WHICH variant is wrong, and these rows have no field of their own to attach it to. */
@@ -360,17 +333,12 @@ export class VariantTable extends LitElement {
     return html`<tr class=${error ? "invalid" : ""} data-test=${`row-${index}`}>
       <td>${this.#reorder.handle(row.key)}</td>
       <td>
-        <button
-          type="button"
-          class="row-activate"
-          data-test=${`edit-row-${index}`}
-          aria-label=${`${t("action.edit")}: ${label}`}
-          .disabled=${this.busy}
-          @click=${(event: Event) => {
-            event.stopPropagation();
-            this.#emit("wt-edit", { index, via: "row" });
-          }}
-        ></button>
+        ${rowActivate({
+          label: `${t("action.edit")}: ${label}`,
+          onClick: () => this.#emit("wt-edit", { index, via: "row" }),
+          disabled: this.busy,
+          test: `edit-row-${index}`,
+        })}
         ${label}
         ${
           variant.active

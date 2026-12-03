@@ -435,6 +435,22 @@ describe("the reasons list", () => {
     expect(field(el, "name").value).toBe("Complaint");
   });
 
+  it("opens Edit once from a click on the row menu cell's blank space", async () => {
+    const el = await mount(fakeApi());
+    const row = el.shadowRoot!.querySelector<HTMLElement>('tr[data-reason="c"]')!;
+    const cell = row.querySelector<HTMLElement>("td.actions-cell")!;
+    const rect = cell.getBoundingClientRect();
+    const position = { x: rect.width / 2, y: rect.height - 2 };
+    expect(el.shadowRoot!.elementFromPoint(rect.left + position.x, rect.top + position.y)).toBe(
+      cell,
+    );
+    await userEvent.click(cell, { position });
+    await settle(el);
+    expect(el.shadowRoot!.querySelectorAll("wt-modal")).toHaveLength(1);
+    expect(modal(el)!.getAttribute("heading")).toBe("Edit discount reason");
+    expect(field(el, "name").value).toBe("Complaint");
+  });
+
   it("does only the row menu's own action from the menu", async () => {
     const el = await mount(fakeApi());
     const menu = el.shadowRoot!.querySelector('tr[data-reason="c"] wt-row-actions')!;

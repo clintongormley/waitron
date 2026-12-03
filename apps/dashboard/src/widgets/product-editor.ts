@@ -17,7 +17,14 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, submitOnEnter, type ComboboxOption, type SummaryField } from "@waitron/ui";
+import {
+  baseStyles,
+  rowActivate,
+  rowActivateStyles,
+  submitOnEnter,
+  type ComboboxOption,
+  type SummaryField,
+} from "@waitron/ui";
 import { isProductPrice } from "@waitron/menu/src/modifier-limits.js";
 import { PRODUCT_ORDERINGS, categoryColor } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-modal.js";
@@ -231,6 +238,7 @@ export class ProductEditor extends LitElement {
     baseStyles,
     ReorderController.styles,
     ReorderController.tableStyles,
+    rowActivateStyles,
     colorFieldStyles,
     takeawayVatScheduleStyles,
     classificationFieldStyles,
@@ -361,36 +369,9 @@ export class ProductEditor extends LitElement {
         max-width: var(--wt-cell-name-max-width);
         overflow-wrap: anywhere;
       }
-      /* Keep the controls clickable above the button that spans the row. */
-      tbody tr {
-        position: relative;
-      }
-      tbody tr:not([data-dragging]):hover td,
-      tbody tr:not([data-dragging]):focus-within td {
-        background: var(--wt-color-bg);
-      }
-      .row-activate {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        margin: 0;
-        padding: 0;
-        border: 0;
-        background: transparent;
-        cursor: pointer;
-        z-index: 0;
-      }
-      .row-activate:disabled {
-        cursor: default;
-      }
-      .row-activate:focus-visible {
-        outline: var(--wt-focus-ring);
-        outline-offset: var(--wt-focus-offset);
-      }
-      td :is(.handle, wt-row-actions) {
-        position: relative;
-        z-index: 1;
+      /* Not the raised surface: that is the dialog panel's own colour, so the tint would not show. */
+      :host {
+        --wt-row-activate-surface: var(--wt-color-bg);
       }
     `,
   ];
@@ -1716,18 +1697,12 @@ export class ProductEditor extends LitElement {
     return html`<tr data-test="attached-modifier" data-modifier=${key}>
       <td>${this.#reorder.handle(key, name)}</td>
       <td data-test="modifier-name">
-        <button
-          type="button"
-          class="row-activate"
-          data-test=${`open-modifier-${key}`}
-          aria-label=${`${t("action.edit")}: ${name}${SUMMARY_SEPARATOR}${kind}`}
-          .disabled=${this.suspended}
-          @click=${(event: Event) => {
-            event.stopPropagation();
-            this.editRelated(ref, "row");
-          }}
-        ></button
-        >${name}
+        ${rowActivate({
+          label: `${t("action.edit")}: ${name}${SUMMARY_SEPARATOR}${kind}`,
+          onClick: () => this.editRelated(ref, "row"),
+          disabled: this.suspended,
+          test: `open-modifier-${key}`,
+        })}${name}
       </td>
       <td data-test="modifier-kind">${kind}</td>
       <td>

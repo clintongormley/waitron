@@ -2173,23 +2173,29 @@ column that allows row activation, and pass it to `rowClick` as its second argum
 a click on it reaches that control and not the row: the Menus list's name button opens its menu once,
 by its own click (the "opens its menu once" cases in `apps/dashboard/src/screens/menus-screen.test.ts`).
 
-The product editor's **Extras and options** table is a plain table, not a `wt-data-table`, and its rows open
-too: a transparent `.row-activate` button lies over each attached list's row, so a click on the
-name or on blank space, or Enter or Space on that button, sends the same `wt-edit-related` as the
-row menu's Edit. The drag handle and the row menu are lifted above it and keep their own actions,
-and a hovered row, or one holding focus, paints `--wt-color-bg`. Guard: the "attached row" cases in
-`apps/dashboard/src/widgets/product-editor.test.ts`.
+The product editor's **Extras and options** table and its variant table are plain tables, not
+`wt-data-table`s, and their rows open too, through the shared row button below: a click on an
+attached list's name or blank space, or Enter or Space on its button, sends the same
+`wt-edit-related` as the row menu's Edit, and a variant row's sends the same `wt-edit` as its
+menu's Edit. Both sit in the editor's dialog, whose panel is the raised surface, so both set
+`--wt-row-activate-surface` to `--wt-color-bg`. Guards: the "attached row" cases in
+`apps/dashboard/src/widgets/product-editor.test.ts` and the row cases in
+`apps/dashboard/src/widgets/variant-table.test.ts`.
 
-Any other plain table whose rows open something uses `rowActivate` and `rowActivateStyles`
+Every plain table whose rows open something uses `rowActivate` and `rowActivateStyles`
 (`packages/ui/src/row-activate.ts`), the shared form of that button. Put `rowActivate({ label,
 onClick })` in any cell of the row: it draws a transparent button over the whole row, named by
 `label`, and `onClick` receives that button as the opener to give focus back to. A button, link,
 field, `label`, `wt-button`, `wt-row-actions`, `wt-switch`, `wt-combobox`, `wt-input` or drag
-handle in the row sits above it and keeps its own action. The focus ring is drawn on the button,
+handle in the row sits above it and keeps its own action. A cell layered above the button, such
+as a sticky actions cell with its own background, takes `@click=${clickRowFromCell}`, so a click
+on its blank space clicks the row's button while a click on its content does only that content's
+action. The focus ring is drawn on the button,
 and a hovered row, or one holding focus, paints `--wt-row-activate-surface`, which is
 `--wt-color-surface-lifted` unless the screen sets it on its table, or on `:host` in a style after
 `rowActivateStyles`. The Courses list opens a course's rename from its row, and the Cancel and
-Discount reasons lists open a reason's editor. Guards: `packages/ui/src/row-activate.test.ts` and
+Discount reasons lists open a reason's editor, also from their sticky menu cell's blank space.
+Guards: `packages/ui/src/row-activate.test.ts` and
 the row cases in `apps/dashboard/src/widgets/course-list.test.ts` and
 `packages/adjustments/src/dashboard/reasons-screen.test.ts`.
 
