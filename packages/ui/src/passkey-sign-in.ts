@@ -1,0 +1,31 @@
+import {
+  browserSupportsWebAuthnAutofill,
+  startAuthentication,
+  WebAuthnAbortService,
+  type AuthenticationResponseJSON,
+  type PublicKeyCredentialRequestOptionsJSON,
+} from "@simplewebauthn/browser";
+
+export function requestPasskeyAssertion(
+  options: unknown,
+  mode: "prompt" | "autofill" = "prompt",
+): Promise<AuthenticationResponseJSON> {
+  return startAuthentication({
+    optionsJSON: options as PublicKeyCredentialRequestOptionsJSON,
+    useBrowserAutofill: mode === "autofill",
+    // The calling form renders its eligible input in a shadow root.
+    verifyBrowserAutofillInput: false,
+  });
+}
+
+export async function supportsPasskeyAutofill(): Promise<boolean> {
+  try {
+    return await browserSupportsWebAuthnAutofill();
+  } catch {
+    return false;
+  }
+}
+
+export function cancelPasskeyAuthentication(): void {
+  WebAuthnAbortService.cancelCeremony();
+}

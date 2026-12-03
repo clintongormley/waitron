@@ -239,7 +239,7 @@ delete it. The list is for pieces already present when the check landed.
 
 `scripts/shared-ui-users.test.ts` reads literal registrations under the two shared UI packages'
 `src/` directories. For elements it counts literal opening tags and `document.createElement`
-calls outside the defining package. It checks that the four named helpers still export their
+calls outside the defining package. It checks that the listed helpers still export their
 class or function from the recorded source file. It counts value references to their named
 imports from `@waitron/ui` or their source paths. `popupPlacement` uses its source path. It skips tests, test
 support and the workbench, and checks the named internal users of `wt-unsaved-changes` and
