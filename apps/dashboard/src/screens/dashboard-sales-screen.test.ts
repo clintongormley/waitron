@@ -163,8 +163,8 @@ describe("dashboard-sales-screen", () => {
           getDailyClose: vi.fn().mockResolvedValue({
             ...close,
             outsidePayments: [
+              { ...payment, id: "p2", amount: "10002.34", orderNumber: 78, refunded: "0.00" },
               payment,
-              { ...payment, id: "p2", amount: "2.34", orderNumber: 78, refunded: "0.00" },
             ],
           }),
         }),
@@ -193,9 +193,9 @@ describe("dashboard-sales-screen", () => {
         [...details!.querySelectorAll("[data-row-key]")].map((row) =>
           row.getAttribute("data-row-key"),
         );
-      expect(paymentKeys()).toEqual(["p1", "p2"]);
-      await userEvent.click(page.elementLocator(details!.querySelector('[data-sort="amount"]')!));
       expect(paymentKeys()).toEqual(["p2", "p1"]);
+      await userEvent.click(page.elementLocator(details!.querySelector('[data-sort="amount"]')!));
+      expect(paymentKeys()).toEqual(["p1", "p2"]);
       await userEvent.click(page.elementLocator(details!.querySelector(".columns-trigger")!));
       expect(
         details!.querySelector(
