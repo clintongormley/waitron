@@ -2101,9 +2101,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       });
       await pickFirst(el);
       await expect.poll(() => vi.mocked(api.getFindBill).mock.calls.length).toBe(1);
-      emit(dialog(el)!, "bill-pay-close");
-      await flush(el);
-      expect(dialog(el)).toBeNull();
+      await closeBillPay(el);
 
       answer({
         ...heldWo1,
