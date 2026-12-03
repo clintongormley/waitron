@@ -294,6 +294,9 @@ A1642 PR 1a2 makes the database and core refuse any corrective of a corrective o
 replacement. A1642 PR 1b lets core's `recordCorrection` store such a restatement and hand it to the fiscal
 backend when its caller asks for one; no route asks yet. A1642 PR 1c lets the Veri\*Factu backend file
 it as a substitution naming the latest version._
+_2026-12-03: A1642 PR 2c makes Fiscal filing's list of documents and its export show a restatement as
+filed (its corrected total and VAT split, naming the version it replaces) and name the latest version on a
+correction by differences; the accountant sheet keeps the change and labels it a corrective by substitution._
 
 <a id="a231-full-invoices-at-the-till--gated-implementation-landed-2026-10-06"></a>
 
