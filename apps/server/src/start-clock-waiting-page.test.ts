@@ -93,7 +93,13 @@ async function open(
     }),
   );
   await page.clock.install({ time: NOON_MS });
-  if (options.paused) await page.clock.pauseAt(NOON_MS);
+  if (options.paused) {
+    const installedTime = await page.evaluate(() => Date.now());
+    // Hold the reading before pausing so the clock cannot advance past it between calls.
+    await page.clock.setFixedTime(installedTime);
+    await page.clock.pauseAt(installedTime);
+    await page.clock.setSystemTime(NOON_MS);
+  }
   // Counts the page's looks, set and started, so a test moves the clock only between looks.
   await page.addInitScript(() => {
     const looks = { armed: 0, ran: 0 };
