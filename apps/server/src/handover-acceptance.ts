@@ -12,7 +12,11 @@ import {
 } from "@waitron/handover";
 import { canonicalize, type CanonicalValue } from "@waitron/membership";
 import { appendHandoverEventTx, type HandoverOperation } from "@waitron/node-db";
-import { keepCloudHandoverKeys, type CloudHandoverKeys } from "./cloud-handover-keys.js";
+import {
+  keepCloudHandoverKeys,
+  type CloudHandoverKeys,
+  type CloudHandoverTarget,
+} from "./cloud-handover-keys.js";
 import { peerKeyOf, signAsThisBox } from "./handover-signing.js";
 import { advanceHandoverTx, HANDOVER_EVENT, readHandoverEnvelope } from "./handover-store.js";
 import { reachDisk } from "./sync-path.js";
@@ -54,16 +58,17 @@ export async function acceptFinalCopy(
   operation: HandoverOperation,
   indicator: unknown,
   copyPath: string,
+  cloudTarget?: CloudHandoverTarget,
 ): Promise<void> {
   const { operationId } = operation;
   const accepted = acceptedCopyPath(deps.stateDir, operationId);
   const envelope = indicator as SignedHandoverEnvelope<unknown>;
-  const cloudKeys = await keepCloudHandoverKeys(dirname(accepted));
+  const cloudKeys = cloudTarget && (await keepCloudHandoverKeys(dirname(accepted), cloudTarget));
   const acceptance = await signAsThisBox(deps, "acceptance", {
     binding: operation.binding as CanonicalValue,
     indicatorDigest: envelopeDigest(envelope),
     acceptedAtMs: Date.now(),
-    cloudKeys: { ...cloudKeys },
+    ...(cloudKeys && { cloudKeys: { ...cloudKeys } }),
   } satisfies AcceptanceBody);
   await rename(copyPath, accepted);
   await reachDisk(dirname(accepted));

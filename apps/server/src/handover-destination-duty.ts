@@ -22,8 +22,9 @@ import {
   readOpenHandoverOperation,
   type HandoverOperation,
 } from "@waitron/node-db";
-import { isAppError, type ErrorCode } from "@waitron/shared";
+import { isAppError, isUuid, type ErrorCode } from "@waitron/shared";
 import { askPeerStatus, boxRefusal, isOperationStatus } from "./boot-peer-check.js";
+import type { CloudConnection } from "./cloud-client.js";
 import {
   acceptedCopyPath,
   acceptFinalCopy,
@@ -121,6 +122,7 @@ export interface DestinationDutyDeps {
   compareRetryMs?: number;
   /** Told of a file a compare passed. `acceptFinalCopy` unless named. */
   accept?: typeof acceptFinalCopy;
+  prepareHandoverTunnel?: CloudConnection["prepareHandoverTunnel"];
   acceptanceLimitMs?: number;
   /** A clock that only runs forward, for the limit on comparing again. */
   monotonicNow?: () => number;
@@ -397,7 +399,12 @@ function runDuty(deps: DestinationDutyDeps): HandoverDestinationDuty {
     return JSON.stringify(await signAsThisBox(deps, "query", body));
   }
 
-  async function fetchCopy(operation: HandoverOperation, base: string, ca: string): Promise<void> {
+  async function fetchCopy(
+    operation: HandoverOperation,
+    base: string,
+    ca: string,
+    sourceInstallationId: string | undefined,
+  ): Promise<void> {
     const { operationId } = operation;
     const path = receivedCopyPath(deps.stateDir, operationId);
     const trust = { ca, rejectUnauthorized: true };
@@ -465,10 +472,14 @@ function runDuty(deps: DestinationDutyDeps): HandoverDestinationDuty {
       await discard();
       return;
     }
-    await compareHeld(held, cleared);
+    await compareHeld(held, cleared, sourceInstallationId);
   }
 
-  async function compareHeld(copy: HeldCopy, operation: HandoverOperation): Promise<void> {
+  async function compareHeld(
+    copy: HeldCopy,
+    operation: HandoverOperation,
+    sourceInstallationId: string | undefined,
+  ): Promise<void> {
     if (monotonicNow() < copy.compareDueAt || copyCheckRunning(copy.path)) return;
     copy.compareDueAt = monotonicNow() + compareRetryMs;
     await recordWait(operation, null);
@@ -494,9 +505,20 @@ function runDuty(deps: DestinationDutyDeps): HandoverDestinationDuty {
       }
       return waitOn(operation, outcome.reason, { detail: outcome.detail });
     }
-    const current = await stillWorkingOn(operation);
-    if (current === null) return;
-    await accept(deps, current, copy.indicator, copy.path);
+    let current = await stillWorkingOn(operation);
+    if (current?.state !== "prepared") return;
+    const successorTunnelPublicKey = sourceInstallationId
+      ? await deps.prepareHandoverTunnel?.(signal)
+      : undefined;
+    if (sourceInstallationId && deps.prepareHandoverTunnel) {
+      current = await stillWorkingOn(operation);
+      if (current?.state !== "prepared") return;
+    }
+    const cloudTarget =
+      sourceInstallationId && successorTunnelPublicKey
+        ? { sourceInstallationId, successorTunnelPublicKey }
+        : undefined;
+    await accept(deps, current, copy.indicator, copy.path, cloudTarget);
     held = undefined;
   }
 
@@ -605,8 +627,13 @@ function runDuty(deps: DestinationDutyDeps): HandoverDestinationDuty {
       await close(operation);
       return false;
     }
+    const sourceInstallationId = status?.sourceCloudInstallationId;
+    const eligibleInstallation =
+      described && typeof sourceInstallationId === "string" && isUuid(sourceInstallationId)
+        ? sourceInstallationId
+        : undefined;
     if (held?.operationId === operation.operationId) {
-      await compareHeld(held, current);
+      await compareHeld(held, current, eligibleInstallation);
       return true;
     }
     // A refused read goes on to the copy route, whose refusal names its reason, and which opens
@@ -630,7 +657,7 @@ function runDuty(deps: DestinationDutyDeps): HandoverDestinationDuty {
         return true;
       }
     }
-    if (monotonicNow() >= fetchDueAt) await fetchCopy(operation, base, ca);
+    if (monotonicNow() >= fetchDueAt) await fetchCopy(operation, base, ca, eligibleInstallation);
     return true;
   }
 

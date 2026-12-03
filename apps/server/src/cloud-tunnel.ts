@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { lstat, open, readdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { AppError } from "@waitron/shared";
 import type { SavedCloudState } from "./cloud-client-types.js";
 import { writeFileDurable } from "./fs-atomic.js";
@@ -57,6 +58,26 @@ export async function requestTunnelKeyRotation(directory: string | undefined): P
     await writeFileDurable(join(directory, ROTATE_KEY), "", 0o644);
   } catch (error) {
     if (!missing(error)) throw error;
+  }
+}
+
+export async function freshHandoverTunnelKey(
+  directory: string,
+  stopping: AbortSignal,
+): Promise<string | undefined> {
+  const signal = AbortSignal.any([stopping, AbortSignal.timeout(8_000)]);
+  try {
+    if (!(await lstat(directory)).isDirectory()) return;
+    const previous = await readTunnelPublicKey(directory);
+    signal.throwIfAborted();
+    await requestTunnelKeyRotation(directory);
+    while (!signal.aborted) {
+      const current = await readTunnelPublicKey(directory);
+      if (current !== undefined && current !== previous && !signal.aborted) return current;
+      await sleep(100, undefined, { signal });
+    }
+  } catch {
+    // A companion that cannot publish a usable key must not keep the local handover waiting.
   }
 }
 

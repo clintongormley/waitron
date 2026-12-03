@@ -77,6 +77,7 @@ export interface PeerStatusBody {
   openOperation: PeerOperationStatus | null;
   /** The operation the query names, open or closed. */
   requestedOperation: PeerOperationStatus | null;
+  sourceCloudInstallationId?: string;
   nonce: string;
   /** A spare still in its latch start: it cannot sell or file, so a start check sets it aside. */
   joining?: true;
@@ -198,6 +199,17 @@ export function mountPeerStatusApi(
         query.operationId === undefined
           ? null
           : await readHandoverOperation(deps.node, deps.nodeId, query.operationId);
+      const sourceCloudInstallationId =
+        requested?.role === "source" &&
+        requested.scenario === "controlled" &&
+        requested.state === "source_stepped_down" &&
+        requested.sourceNodeId === deps.nodeId &&
+        requested.destinationNodeId === signerNodeId &&
+        restriction?.kind === "handed-over" &&
+        restriction.operationId === requested.operationId &&
+        restriction.successorNodeId === signerNodeId
+          ? (await readCloudSource?.().catch(() => undefined))?.sourceInstallationId
+          : undefined;
       const follow = deps.readFollow?.();
       const body: PeerStatusBody = {
         heldMembership: held,
@@ -211,6 +223,7 @@ export function mountPeerStatusApi(
               },
         openOperation: operationStatus(open),
         requestedOperation: operationStatus(requested),
+        ...(sourceCloudInstallationId === undefined ? {} : { sourceCloudInstallationId }),
         nonce: query.nonce,
         ...(follow == null
           ? {}

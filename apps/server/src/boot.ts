@@ -2900,6 +2900,7 @@ async function bootServer(
   );
   const handoverDestinationDuty = await startHandoverDestinationDuty({
     ...peerDeps,
+    prepareHandoverTunnel: cloudConnection?.prepareHandoverTunnel,
     stateDir: config.stateDir,
     venueDir: config.venueDir,
     log,

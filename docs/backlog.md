@@ -1401,7 +1401,8 @@ The membership, promotion and rejoin arc remains in the tree. What remains, larg
 
 - **Loose ends left by the Cloud connection integration.** Customer remote setup UI and production
   deployment remain open. Continuous complete-server recovery, planned final-write handover and
-  production recovery remain open.
+  production recovery remain open. A1818 still needs the box’s Cloud request and the Test Cloud
+  rehearsal to keep the guest menu and staff web addresses after a planned local handover.
   [Detail](backlog/replication-cloud.md#loose-ends-left-by-the-cloud-connection-integration)
 
 

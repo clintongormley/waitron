@@ -972,6 +972,9 @@ with `ignoreHTTPSErrors: false`; it did not install an authority in the operatin
 - After a Cloud replacement (#638), installing the new tunnel and TLS certificate remains an
   operator step. Continuous complete-server recovery, planned final-write handover and production
   recovery remain open. Cloud owns route placement and fencing in its backlog.
+- A1818 still needs the box’s Cloud request after a planned local handover and the Test Cloud
+  rehearsal before automatic address moves can be enabled.
+  [Plan](../superpowers/plans/2026-12-02-a1818-planned-cloud-handover.md#pr-3b--waitron-sender)
 - A stop made while `cloud/replacement.json` is unreadable is not recorded in it.
   [Decision](../backlog/replication-cloud.md#a-stop-made-while-cloudreplacementjson-is-unreadable-is-not-recorded-in-it)
 - The Litestream stream's sealed-state restore and activation still need integration with Cloud
