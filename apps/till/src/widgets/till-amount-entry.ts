@@ -23,6 +23,18 @@ interface AmountEntryOptions {
   escape?: () => void;
 }
 
+const focusClickedKey = {
+  capture: true,
+  handleEvent(event: MouseEvent) {
+    if (!event.isTrusted) return;
+    // Some browsers leave a clicked button unfocused. Give the pressed key focus for the edit.
+    event
+      .composedPath()
+      .find((node) => node instanceof HTMLButtonElement)
+      ?.focus({ preventScroll: true });
+  },
+};
+
 /** Keep the field and the keypad paired when quick amounts or other controls sit between them. */
 export function amountEntry(options: AmountEntryOptions) {
   const field = createRef<WtPriceInput>();
@@ -51,6 +63,7 @@ export function amountEntry(options: AmountEntryOptions) {
       ?inert=${options.disabled}
       .disabled=${options.disabled ?? false}
       .value=${formatDecimalInput(options.padValue ?? options.value, "en")}
+      @click=${focusClickedKey}
       @focusin=${() => {
         if (field.value) field.value.keepEditing = true;
       }}

@@ -54,4 +54,9 @@ it("pairs the keypad with its own editable amount field", async () => {
   await userEvent.click(key);
   expect([first, second]).toEqual(["10", "3.5"]);
   expect(input.value).toBe("3,5");
+
+  const other = el.querySelector("wt-price-input")!.shadowRoot!.querySelector("input")!;
+  other.focus();
+  await field.updateComplete;
+  expect(input.value).toBe("3,50");
 });
