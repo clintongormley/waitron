@@ -134,6 +134,7 @@ export class ContentTranslationsDialog extends LitElement {
   @property({ type: Boolean }) allNames = false;
   @property({ type: Boolean }) languageView = false;
   @property({ type: Boolean }) reviewFixesOnOpen = false;
+  @property({ attribute: false }) opener: HTMLElement | null = null;
   @state() private showEveryLanguage = false;
   @property({ type: Boolean }) open = false;
   @state() private reader?: TranslationPages;
@@ -848,6 +849,7 @@ export class ContentTranslationsDialog extends LitElement {
       size=${closeOnly ? "compact" : "wide"}
       .height=${!closeOnly && this.languageView && this.width === "desktop" ? "medium" : undefined}
       .open=${this.open}
+      .opener=${this.opener}
       .beforeClose=${this.#beforeClose}
       heading=${this.languageView ? fill("translations.language_title", { language }) : t("content_languages.edit_translations")}
       @wt-close=${this.#closed}

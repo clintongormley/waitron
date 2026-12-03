@@ -1,6 +1,6 @@
 import { LiveData } from "@waitron/dashboard-kit";
 import { capitaliseFirst, type ContentLanguages } from "@waitron/shared";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type {
   TranslationCell,
@@ -911,4 +911,83 @@ it("opens All names for the exact regional version from its Edit all action", as
     }),
   );
   expect(translations(el).language).toBe("en-GB");
+});
+
+describe.each([1280, 390])("a language row at %i px", (width) => {
+  async function mountAt() {
+    await page.viewport(width, 900);
+    const client = api({
+      getContentTranslationGaps: vi.fn().mockResolvedValue([
+        { language: "en", count: 0 },
+        { language: "de", count: 3 },
+      ]),
+    });
+    const el = await mount(client);
+    const table = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
+      "wt-data-table[data-test=languages]",
+    )!;
+    await vi.waitFor(() => expect(table.columns).toHaveLength(width === 390 ? 2 : 3));
+    await table.updateComplete;
+    return { client, el, table };
+  }
+
+  it("opens All names once from a later cell's blank space, and hands focus back to that row's button on close", async () => {
+    const { client, el, table } = await mountAt();
+    // Stands in for a browser that does not focus a clicked button: the dialog then has nothing of its own to return to.
+    table.shadowRoot!.addEventListener("mousedown", (event) => event.preventDefault(), {
+      capture: true,
+    });
+    const row = rowOf(el, "en");
+    const cell = row.querySelector<HTMLElement>("td:nth-child(2)")!;
+    const opener = row.querySelector<HTMLElement>(".row-activate");
+    await vi.waitFor(() => {
+      const box = cell.getBoundingClientRect();
+      expect(opener).not.toBeNull();
+      expect(table.shadowRoot!.elementFromPoint(box.x + 2, box.y + 2)).toBe(opener);
+    });
+    expect(opener!.getAttribute("aria-label")).toBe(
+      q(el, "[data-test=edit-translations-en]")!.getAttribute("aria-label"),
+    );
+    const target = table as unknown as { rowClick: (...args: unknown[]) => void };
+    const opens = vi.fn(target.rowClick);
+    target.rowClick = opens;
+    // Forced, because the row's button over the point takes the click.
+    await userEvent.click(cell, { position: { x: 2, y: 2 }, force: true });
+    expect(opens).toHaveBeenCalledOnce();
+    await vi.waitFor(() =>
+      expect(client.getContentTranslationTargets).toHaveBeenCalledExactlyOnceWith({
+        languages: ["ca", "en"],
+        missing: { mode: "all" },
+      }),
+    );
+    expect(translations(el).open).toBe(true);
+    expect(translations(el).language).toBe("en");
+    expect(table.shadowRoot!.activeElement).not.toBe(opener);
+
+    const modal = translationModal(el);
+    const closed = new Promise((resolve) =>
+      modal.addEventListener("wt-close", resolve, { once: true }),
+    );
+    await (modal as unknown as { requestClose(reason: string): Promise<boolean> }).requestClose(
+      "cancel",
+    );
+    await closed;
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await flush(el);
+    expect(translations(el).open).toBe(false);
+    expect(table.shadowRoot!.activeElement).toBe(opener);
+  });
+
+  it("Missing translations opens only that language's missing names, not the row", async () => {
+    const { client, el } = await mountAt();
+    const missing = q(el, "[data-test=missing-translations-de]")!;
+    await userEvent.click(missing);
+    await vi.waitFor(() =>
+      expect(client.getContentTranslationTargets).toHaveBeenCalledExactlyOnceWith({
+        languages: ["ca", "de"],
+        missing: { mode: "language", language: "de" },
+      }),
+    );
+    expect(translations(el).allNames).toBe(false);
+  });
 });

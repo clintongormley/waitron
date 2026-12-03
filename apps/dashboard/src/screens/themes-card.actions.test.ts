@@ -251,6 +251,49 @@ describe("dashboard-themes-card actions", () => {
     expect(getVenueTheme).not.toHaveBeenCalled();
   });
 
+  it("a venue theme's row opens the editor once from a later cell's blank space", async () => {
+    const { el, edits } = await mount(four);
+    const found = table(el);
+    const row = found.shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="t-xmas"]')!;
+    const cell = row.querySelector<HTMLElement>("td:nth-child(2)")!;
+    const opener = row.querySelector<HTMLElement>(".row-activate");
+    await vi.waitFor(() => {
+      const box = cell.getBoundingClientRect();
+      expect(opener).not.toBeNull();
+      expect(found.shadowRoot!.elementFromPoint(box.right - 2, box.y + 2)).toBe(opener);
+    });
+    expect(opener!.getAttribute("aria-label")).toBe("Edit: Christmas");
+    const box = cell.getBoundingClientRect();
+    // Forced, because the row's button over the point takes the click.
+    await userEvent.click(cell, { position: { x: box.width - 2, y: 2 }, force: true });
+    expect(edits).toEqual([{ id: "t-xmas" }]);
+  });
+
+  it("Waitron's built-in row draws no row button", async () => {
+    const { el } = await mount(four);
+    await vi.waitFor(() =>
+      expect(
+        table(el).shadowRoot!.querySelector('tr[data-row-key="t-xmas"] .row-activate'),
+      ).not.toBeNull(),
+    );
+    expect(
+      table(el).shadowRoot!.querySelector('tr[data-row-key="waitron"] .row-activate'),
+    ).toBeNull();
+  });
+
+  it("without the right to edit, no row draws a row button", async () => {
+    const { el } = await mount(four, { canEdit: false });
+    expect(table(el).shadowRoot!.querySelectorAll("tbody tr")).toHaveLength(4);
+    expect(table(el).shadowRoot!.querySelector(".row-activate")).toBeNull();
+  });
+
+  it("a row menu item does only its own action, without opening the editor", async () => {
+    const { el, edits } = await mount(four);
+    await choose(el, "t-xmas", "rename");
+    await nameDialog(el);
+    expect(edits).toEqual([]);
+  });
+
   it("Make a copy names Christmas and stores a copy not in use", async () => {
     const { el, changes, createTheme, getVenueTheme } = await mount(four);
     await choose(el, "t-lucia", "copy");

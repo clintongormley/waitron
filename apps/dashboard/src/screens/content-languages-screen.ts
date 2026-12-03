@@ -165,6 +165,7 @@ export class ContentLanguagesScreen extends LitElement {
   @state() private loadFailed = false;
   @state() private translating = false;
   @state() private translationLanguage = "";
+  @state() private opener: HTMLElement | null = null;
   @state() private gaps: LanguageTranslationGapCount[] | null = null;
   @state() private gapsFailed = false;
   readonly #queries = new DashboardQueries(
@@ -281,8 +282,14 @@ export class ContentLanguagesScreen extends LitElement {
     }
   }
 
-  #open(language: string, allNames: boolean, review: typeof this.review = null): void {
+  #open(
+    language: string,
+    allNames: boolean,
+    review: typeof this.review = null,
+    opener: HTMLElement | null = null,
+  ): void {
     if (!this.config || !this.rules) return;
+    this.opener = opener;
     this.review = review;
     this.translationLanguage = language;
     this.allNames = allNames;
@@ -339,6 +346,8 @@ export class ContentLanguagesScreen extends LitElement {
         .rows=${[config.defaultLanguage, ...others.map(({ code }) => code)]}
         .columns=${this.#languageColumns(config, rules)}
         .rowKey=${(code: string) => code}
+        .rowClick=${(code: string, opener: HTMLElement) => this.#open(code, true, null, opener)}
+        .rowClickLabel=${(code: string) => `${t("content_languages.edit_all")}: ${contentName(code)}`}
         .rowCellParts=${() => "language-cell"}
       ></wt-data-table>
       ${
@@ -527,6 +536,7 @@ export class ContentLanguagesScreen extends LitElement {
                 .open=${this.translating}
                 .language=${this.translationLanguage}
                 .allNames=${this.allNames}
+                .opener=${this.opener}
                 .languageView=${this.review === null}
                 .reviewFixesOnOpen=${this.review === "fixes"}
                 @translations-closed=${(event: Event) => {
