@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { startVenueTheme, VENUE_THEME_STORAGE_KEY } from "@waitron/ui";
+import { FIXTURE_ANSWER } from "@waitron/ui/test/venue-theme-fixture.js";
+import { nextLogoLoad } from "@waitron/ui/test/venue-logo-fixture.js";
 import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
 import type { FormFactor } from "../layout.js";
 import { WorkingOrderStore } from "../state/working-order.js";
@@ -10,9 +13,11 @@ import "../widgets/notice-strip.js";
 import type { TillNoticeStrip } from "../widgets/notice-strip.js";
 import {
   cleanupWidgets,
+  COUNTER_LOGO,
   mountWidget,
   resetPage,
   servedMenus,
+  showShellDrill,
   staffNoticeIn,
 } from "../widgets/test-helpers.js";
 import "./till-counter-screen.js";
@@ -23,10 +28,20 @@ const PAGE_PADDING = 24;
 /** Stops the keyboard a case started with `keyboardShows`. */
 let stopKeyboard: (() => void) | undefined;
 
+/** Whether a case stored the venue's logo with `inCounterShellWithLogo`. */
+let logoStored = false;
+
 afterEach(async () => {
   stopKeyboard?.();
   stopKeyboard = undefined;
   cleanupWidgets();
+  if (logoStored) {
+    localStorage.removeItem(VENUE_THEME_STORAGE_KEY);
+    startVenueTheme(document.documentElement, {
+      fetchImpl: () => Promise.reject(new TypeError("Failed to fetch")),
+    });
+    logoStored = false;
+  }
   await resetPage();
 });
 
@@ -57,8 +72,8 @@ const frames = async () => {
     await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
 };
 
-/** The Counter as the app draws it: a plain child of the real `till-shell`, in a window of
- * `width` × `height` with the page's padding. */
+/** The Counter as the app draws it: a plain child of the real `till-shell`, which shows the
+ * Counter only with a counter zone, in a window of `width` × `height` with the page's padding. */
 async function inCounterShell(
   width: number,
   height: number,
@@ -70,9 +85,10 @@ async function inCounterShell(
     formFactor,
     activeScreen: "counter",
     operatorName: "Ana",
-    // A handheld draws its bottom bar on the Counter only with a counter zone to show in it.
-    counterZones: formFactor === "till" ? [] : [{ id: "bar", name: "Bar" }],
+    counterZones: [{ id: "bar", name: "Bar" }],
     selectedCounterZoneId: "bar",
+    showCounter: true,
+    showFloor: true,
   });
   Object.assign(host.style, {
     position: "fixed",
@@ -96,6 +112,31 @@ async function inCounterShell(
   await shell.updateComplete;
   await settled(el);
   return { el, shell, host };
+}
+
+/** {@link inCounterShell} for a venue with a logo, which a till draws in a header over the Counter,
+ * once the logo has loaded. */
+async function inCounterShellWithLogo(
+  width: number,
+  height: number,
+  screen: Partial<TillCounterScreen> = {},
+): Promise<{ el: TillCounterScreen; shell: TillShell; host: HTMLElement }> {
+  const loaded = nextLogoLoad();
+  localStorage.setItem(
+    VENUE_THEME_STORAGE_KEY,
+    JSON.stringify({
+      ...FIXTURE_ANSWER,
+      hash: "logo-hash",
+      logo: { light: COUNTER_LOGO, dark: null },
+    }),
+  );
+  logoStored = true;
+  startVenueTheme(document.documentElement, { fetchImpl: () => new Promise<Response>(() => {}) });
+  const mounted = await inCounterShell(width, height, "till", screen);
+  await loaded;
+  await mounted.shell.updateComplete;
+  await settled(mounted.el);
+  return mounted;
 }
 
 async function settled(el: TillCounterScreen): Promise<void> {
@@ -133,8 +174,14 @@ function oneAtATime(el: TillCounterScreen): boolean {
 }
 
 describe("Counter switches at the table's 768 px window", () => {
-  it.each([700, 767])("at a %i px window shows Menu and its sheet", async (width) => {
-    const { el } = await inCounterShell(width, 900);
+  // Both ways up: upright, the bar under the Counter has already taken the shell's body to the
+  // window's sides.
+  it.each([
+    [700, 900],
+    [767, 900],
+    [767, 600],
+  ])("at a %i × %i window shows Menu and its sheet", async (width, height) => {
+    const { el } = await inCounterShell(width, height);
     expect(el.wide).toBe(false);
     expect(oneAtATime(el)).toBe(true);
     await userEvent.click(menuButton(el)!);
@@ -143,8 +190,11 @@ describe("Counter switches at the table's 768 px window", () => {
     expect(basketCell(el).inert).toBe(true);
   });
 
-  it("at a 768 px window shows the menu and the order side by side", async () => {
-    const { el } = await inCounterShell(768, 900);
+  it.each([
+    [768, 900],
+    [768, 600],
+  ])("at a %i × %i window shows the menu and the order side by side", async (width, height) => {
+    const { el } = await inCounterShell(width, height);
     expect(el.wide).toBe(true);
     expect(sideBySide(el)).toBe(true);
   });
@@ -216,46 +266,30 @@ const header = (shell: TillShell) => shell.shadowRoot!.querySelector<HTMLElement
 const sending = { orderFlow: "ticket_then_pay" } as const;
 
 describe("Counter's order column", () => {
+  // Upright, the bar under the sale already takes the shell's region to the window's sides
+  // (floor-bar.ts), so the edge mark must not take the body past them again.
   it.each([
     [1280, 800, 420],
     [844, 390, 420],
     [800, 1280, 400],
   ])(
-    "is %i × %i's order column, %i wide, meeting a till's right and bottom",
+    "is %i × %i's order column, %i wide, meeting the window's right and stopping at the bar, with Pay above it taking taps",
     async (width, height, column) => {
-      const { el } = await inCounterShell(width, height, "till", sending);
+      const { el, shell } = await inCounterShell(width, height, "till", sending);
+      const bar = shell.shadowRoot!.querySelector(".floor-controls")!;
+      expect(bar).toBeVisible();
       expect(rect(basketCell(el)).width).toBe(column);
       expect(rect(basketCell(el)).right).toBe(width);
-      expect(rect(inShadow(el, ".payment-cell")!).bottom).toBe(height);
+      expect(rect(inShadow(el, ".payment-cell")!).bottom).toBe(rect(bar).top);
+      const body = shell.shadowRoot!.querySelector(".body")!;
+      expect([rect(body).left, rect(body).right], "the shell's body").toEqual([0, width]);
+      const pay = rect(footButton(el, "pay"));
+      const hit = el
+        .shadowRoot!.querySelector("till-tender-pay")!
+        .shadowRoot!.elementFromPoint(pay.left + pay.width / 2, pay.top + pay.height / 2);
+      expect(hit?.closest('[data-foot="pay"]')).toBe(footButton(el, "pay"));
     },
   );
-
-  it("stops at a handheld's bottom bar, with Pay above it and taking taps", async () => {
-    const { el, shell } = await inCounterShell(1280, 800, "tablet-landscape", sending);
-    const bar = shell.shadowRoot!.querySelector(".floor-controls")!;
-    expect(bar).toBeVisible();
-    expect(rect(basketCell(el)).width).toBe(420);
-    expect(rect(basketCell(el)).right).toBe(1280);
-    expect(rect(inShadow(el, ".payment-cell")!).bottom).toBe(rect(bar).top);
-    const pay = rect(footButton(el, "pay"));
-    const hit = el
-      .shadowRoot!.querySelector("till-tender-pay")!
-      .shadowRoot!.elementFromPoint(pay.left + pay.width / 2, pay.top + pay.height / 2);
-    expect(hit?.closest('[data-foot="pay"]')).toBe(footButton(el, "pay"));
-  });
-
-  // Upright, the handheld's bar under the sale already takes the shell's region to the window's
-  // sides (floor-bar.ts), so the edge mark must not take the body past them again.
-  it("meets an upright handheld's right at 800 × 1280 and stops at its bar, inside the window", async () => {
-    const { el, shell } = await inCounterShell(800, 1280, "tablet-landscape", sending);
-    const bar = shell.shadowRoot!.querySelector(".floor-controls")!;
-    expect(bar).toBeVisible();
-    expect(rect(basketCell(el)).width).toBe(400);
-    expect(rect(basketCell(el)).right).toBe(800);
-    expect(rect(inShadow(el, ".payment-cell")!).bottom).toBe(rect(bar).top);
-    const body = shell.shadowRoot!.querySelector(".body")!;
-    expect([rect(body).left, rect(body).right], "the shell's body").toEqual([0, 800]);
-  });
 
   it("keeps an upright phone's narrow sale where it was, inside the window", async () => {
     const { el, shell } = await inCounterShell(390, 844, "phone-portrait", sending);
@@ -372,22 +406,39 @@ describe("Counter under the till's header", () => {
   it.each([
     ["the queue", { counterFloor: true, store: new WorkingOrderStore() }],
     ["a sale", {}],
-  ])("keeps the header with its Floor tab where it was over %s", async (_, screen) => {
-    const { shell } = await inCounterShell(1280, 800, "till", screen);
+  ])("keeps the venue's logo at the page's padding over %s", async (_, screen) => {
+    const { shell } = await inCounterShellWithLogo(1280, 800, screen);
     expect(shell.getAttribute("data-order-edge")).toBe("counter");
+    expect(header(shell)!.hasAttribute("data-logo-header"), "the logo's header").toBe(true);
     expect(rect(header(shell)!).top).toBe(PAGE_PADDING);
-    const floorTab = [...header(shell)!.querySelectorAll(".tab")].find(
-      (tab) => tab.textContent?.trim() === "Floor",
-    );
-    expect(floorTab).toBeVisible();
+    expect(header(shell)!.querySelector("wt-venue-logo")).toBeVisible();
   });
 
-  // Measured on the Counter before its edge mark: centred in the page's padding, at most 700 wide.
+  // A screen opened over the Counter takes the bar away, and the shell draws its header with tabs.
+  it.each([
+    ["the queue", { counterFloor: true, store: new WorkingOrderStore() }],
+    ["a sale", {}],
+  ])(
+    "keeps the header with its Floor tab where it was under a screen opened over %s",
+    async (_, screen) => {
+      const { shell } = await inCounterShell(1280, 800, "till", screen);
+      await showShellDrill(shell);
+      expect(shell.getAttribute("data-order-edge")).toBe("counter");
+      expect(rect(header(shell)!).top).toBe(PAGE_PADDING);
+      const floorTab = [...header(shell)!.querySelectorAll(".tab")].find(
+        (tab) => tab.textContent?.trim() === "Floor",
+      );
+      expect(floorTab).toBeVisible();
+    },
+  );
+
+  // Measured on the Counter with its edge mark taken out: centred in the shell's body, at most 700
+  // wide; upright, the bar has already taken the body to the window's sides.
   it.each([
     [1280, 290, 990],
-    [740, 24, 716],
+    [740, 20, 720],
   ])("leaves the queue where it was at a %i px window", async (width, left, right) => {
-    const { el, shell } = await inCounterShell(width, 800, "till", {
+    const { el, shell } = await inCounterShellWithLogo(width, 800, {
       counterFloor: true,
       store: new WorkingOrderStore(),
     });
@@ -468,12 +519,12 @@ async function scrollStill(box: Element): Promise<void> {
   }
 }
 
-describe("Counter on a till with the keyboard up", () => {
+describe("Counter under the venue's logo with the keyboard up", () => {
   // Full invoice takes a row above Pay and Send, as on a till that issues them.
   it("at 1280 × 640 with 256 px showing covers the header, shows the dish just added whole above the foot, and gives the header back when the keyboard goes", async () => {
     const store = new WorkingOrderStore();
     for (const dish of dishes) store.addMerging(dish, "1");
-    const { el, shell, host } = await inCounterShell(1280, 640, "till", {
+    const { el, shell, host } = await inCounterShellWithLogo(1280, 640, {
       ...sending,
       products: dishes,
       menus: dishMenus,
@@ -518,7 +569,7 @@ describe("Counter on a till with the keyboard up", () => {
     [480, "under the header"],
   ])("at 1280 × 640 with %i px showing holds the sale %s", async (shows, where) => {
     const covers = where.startsWith("over");
-    const { el, shell, host } = await inCounterShell(1280, 640, "till", sending);
+    const { el, shell, host } = await inCounterShellWithLogo(1280, 640, sending);
     const resting = rect(saleGrid(el)).top;
     expect(resting, "the sale's top with no keyboard").toBe(rect(header(shell)!).bottom);
     searchField(el).focus();
@@ -530,7 +581,7 @@ describe("Counter on a till with the keyboard up", () => {
   });
 
   it("at 800 × 1280 with 950 px showing leaves the header showing", async () => {
-    const { el, shell, host } = await inCounterShell(800, 1280, "till", sending);
+    const { el, shell, host } = await inCounterShellWithLogo(800, 1280, sending);
     searchField(el).focus();
     await keyboardShows(host, 950);
     await settled(el);
@@ -549,12 +600,15 @@ async function staffNoticeAbove(el: TillCounterScreen, shell: Element): Promise<
 
 const saleGrid = (el: TillCounterScreen) => inShadow(el, ".sale-grid")!;
 
-describe.each<[string, "till" | "tablet-landscape"]>([
-  ["a till", "till"],
-  ["a handheld tablet", "tablet-landscape"],
-])("Counter side by side with the keyboard up on %s", (_, formFactor) => {
+describe.each([
+  ["with no venue logo, so with no header", false],
+  ["under the venue's logo", true],
+])("Counter side by side with the keyboard up %s", (_, logo) => {
+  const mount = (screen: Partial<TillCounterScreen>) =>
+    logo ? inCounterShellWithLogo(1280, 640, screen) : inCounterShell(1280, 640, "till", screen);
+
   it("at 1280 × 640 with 256 px showing keeps a staff notice above the sale in view and tappable, and Send above the keyboard", async () => {
-    const { el, shell, host } = await inCounterShell(1280, 640, formFactor, {
+    const { el, shell, host } = await mount({
       ...sending,
       products: dishes,
       menus: dishMenus,
@@ -575,7 +629,7 @@ describe.each<[string, "till" | "tablet-landscape"]>([
 
   // As the app draws it: a line in the page's column above the shell, which takes the rest.
   it("at 1280 × 640 with 256 px showing keeps the mode line the app draws above the shell in view", async () => {
-    const { el, shell, host } = await inCounterShell(1280, 640, formFactor, sending);
+    const { el, shell, host } = await mount(sending);
     Object.assign(host.style, { display: "flex", flexDirection: "column" });
     Object.assign(shell.style, { height: "auto", flex: "1", minHeight: "0" });
     const mode = Object.assign(document.createElement("p"), { textContent: "Demo" });
@@ -591,12 +645,12 @@ describe.each<[string, "till" | "tablet-landscape"]>([
     );
     expect(hitsCentre(mode), "the mode line's centre").toBe(true);
     expect(rect(saleGrid(el)).bottom, "the sale's bottom").toBeLessThanOrEqual(256.5);
-    if (formFactor === "till")
-      expect(hitsCentre(header(shell)!), "a tap on the header's centre").toBe(false);
+    if (logo) expect(hitsCentre(header(shell)!), "a tap on the header's centre").toBe(false);
+    else expect(header(shell), "no header").toBeNull();
   });
 
   it("at 1280 × 640 with 256 px showing moves the sale below a staff notice that comes while the keyboard is up, and back to the shell's top when it goes", async () => {
-    const { el, shell, host } = await inCounterShell(1280, 640, formFactor, sending);
+    const { el, shell, host } = await mount(sending);
     searchField(el).focus();
     await keyboardShows(host, 256);
     await settled(el);
@@ -611,12 +665,12 @@ describe.each<[string, "till" | "tablet-landscape"]>([
     expect(rect(saleGrid(el)).bottom, "the sale's bottom").toBeLessThanOrEqual(256.5);
     notice.remove();
     await expect.poll(() => rect(saleGrid(el)).top).toBe(top);
-    if (formFactor === "till")
-      expect(hitsCentre(header(shell)!), "a tap on the header's centre").toBe(false);
+    if (logo) expect(hitsCentre(header(shell)!), "a tap on the header's centre").toBe(false);
+    else expect(header(shell), "no header").toBeNull();
   });
 
   it("at 1280 × 640 with 256 px showing keeps Send above the keyboard", async () => {
-    const { el, host } = await inCounterShell(1280, 640, formFactor, {
+    const { el, host } = await mount({
       ...sending,
       products: dishes,
       menus: dishMenus,
@@ -640,7 +694,7 @@ describe.each<[string, "till" | "tablet-landscape"]>([
     async (shown, overpaidBalance) => {
       const store = new WorkingOrderStore();
       for (const dish of dishes) store.addMerging(dish, "1");
-      const { el, host } = await inCounterShell(1280, 640, formFactor, {
+      const { el, host } = await mount({
         ...sending,
         products: dishes,
         menus: dishMenus,
@@ -699,7 +753,7 @@ describe.each<[string, "till" | "tablet-landscape"]>([
     for (const dish of dishes) store.addMerging(dish, "1");
     // Dish 2 grows its row, high up the ticket: not the last row.
     store.addMerging(dishes[1]!, "1");
-    const { el, host } = await inCounterShell(1280, 640, formFactor, {
+    const { el, host } = await mount({
       ...sending,
       products: dishes,
       menus: dishMenus,
