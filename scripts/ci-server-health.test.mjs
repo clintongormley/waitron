@@ -123,7 +123,10 @@ describe("server health recovery", () => {
       const check = health.healthCommand("check", f.options, {
         report: (line) => reports.push(line),
       });
-      await expect(check).rejects.toThrow(/SERVER STUCK.*12/);
+      if (state === "full") {
+        await check;
+        expect(reports.join("\n")).toContain("No stalled");
+      } else await expect(check).rejects.toThrow(/SERVER STUCK.*12/);
       expect(f.calls.every(([, options]) => !options.method)).toBe(true);
     },
   );
@@ -154,7 +157,7 @@ describe("server health recovery", () => {
               ],
             }
           : request(path, options);
-    f.options.capacity = undefined;
+    f.options.capacity = { observedAt: now, slots: 6, serverRunning: 5, serverWaiting: 1 };
     const check = () =>
       health.healthCommand("check", f.options, { report: (line) => reports.push(line) });
     await expect(check()).rejects.toThrow(/SERVER STUCK.*12/);

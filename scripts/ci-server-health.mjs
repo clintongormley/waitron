@@ -766,7 +766,7 @@ export async function healthCommand(command, options, { report, output }) {
         },
       );
       assert.ok(
-        !state.waitingRuns.length,
+        !state.waitingRuns.length || serverFull(options),
         `SERVER STUCK: runs ${state.waitingRuns.map((run) => run.id).join(", ")} have jobs waiting at least five minutes for a server runner.`,
       );
       report(
