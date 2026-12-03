@@ -125,17 +125,17 @@ describe("server health recovery", () => {
       });
       if (state === "full") {
         await check;
-        expect(reports.join("\n")).toContain("No stalled");
+        expect(reports.join("\n")).toMatch(/Server runner pool is full.*12/);
       } else await expect(check).rejects.toThrow(/SERVER STUCK.*12/);
       expect(f.calls.every(([, options]) => !options.method)).toBe(true);
     },
   );
 
-  it("keeps a recent completed server job from raising the stalled alarm", async () => {
+  it("keeps reporting the same unassigned job through other server progress", async () => {
     const f = fixture(),
-      request = f.request,
       reports = [];
-    f.options.request = async (path, options) =>
+    const request = f.request;
+    f.options.request = (path, options) =>
       path.includes("status=completed")
         ? {
             total_count: 1,
@@ -157,8 +157,17 @@ describe("server health recovery", () => {
               ],
             }
           : request(path, options);
-    f.options.capacity = undefined;
-    await health.healthCommand("check", f.options, { report: (line) => reports.push(line) });
+    const check = () =>
+      health.healthCommand("check", f.options, { report: (line) => reports.push(line) });
+    await check();
+    f.options.capacity = { observedAt: now, slots: 6, serverRunning: 5, serverWaiting: 1 };
+    await expect(check()).rejects.toThrow(/SERVER STUCK.*12/);
+    f.options.request = request;
+    sibling(f, { status: "in_progress", runner_id: 8, started_at: date(1) });
+    await expect(check()).rejects.toThrow(/SERVER STUCK.*12/);
+    f.job.runner_id = 7;
+    sibling(f, { status: "in_progress", runner_id: 8, started_at: date(1) });
+    await check();
     expect(reports.join("\n")).toContain("No stalled");
     expect(f.calls.every(([, options]) => !options.method)).toBe(true);
   });

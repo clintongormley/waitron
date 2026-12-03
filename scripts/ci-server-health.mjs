@@ -208,7 +208,7 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
       if (owned(run, repositoryId)) runs.set(run.id, run);
     }
   }
-  const stuck = [],
+  const waitingRuns = [],
     deferredPlanners = [];
   let running = 0,
     queued = 0,
@@ -299,10 +299,12 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
               `${options.prefix || "dt"}-${repositoryId}-${run.id}-${run.run_attempt}-changes-1`,
             ))),
     );
-    if (waiting.length) stuck.push(options.plannersOnly ? { ...run, plannerJobs: waiting } : run);
+    if (waiting.length)
+      waitingRuns.push(options.plannersOnly ? { ...run, plannerJobs: waiting } : run);
   }
   return {
-    stuck: !options.plannersOnly && (running || progressing) ? [] : stuck,
+    stuck: !options.plannersOnly && (running || progressing) ? [] : waitingRuns,
+    waitingRuns,
     running,
     queued,
     hosted,
@@ -763,15 +765,16 @@ export async function healthCommand(command, options, { report, output }) {
           report(`Queued workflow ${message}`);
         },
       );
+      const waitingRunIds = state.waitingRuns.map((run) => run.id).join(", ");
+      const full = !!waitingRunIds && serverFull(options);
       assert.ok(
-        !state.stuck.length || serverFull(options) || (await completedServerTraffic(options)),
-        `SERVER STUCK: runs ${state.stuck.map((run) => run.id).join(", ")} have waited five minutes without server progress.`,
+        !waitingRunIds || full,
+        `SERVER STUCK: runs ${waitingRunIds} have jobs waiting at least five minutes for a server runner.`,
       );
-      report(
-        short
-          ? "Queued workflow inventory was short; unread runs may contain waiting work."
-          : "No stalled server queue needs attention.",
-      );
+      if (full) report(`Server runner pool is full. Runs ${waitingRunIds} are still waiting.`);
+      if (short)
+        report("Queued workflow inventory was short; unread runs may contain waiting work.");
+      else if (!full) report("No stalled server queue needs attention.");
     } else if (command === "recover" || command === "recover-planners") {
       const { retried, preserved = [] } = await recoverServer({
         ...options,
