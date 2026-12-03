@@ -3675,7 +3675,7 @@ switch, which wait in `<state>/pair-copy/` across the restart that places them (
 it is a symbolic link. Both sweeps run before this process starts its backup supervisor.
 The staged-recovery
 folder is where the setup wizard's recovery step (`stage` in `createSetupRecoveryPreparation`,
-`apps/server/src/recovery-preparation.ts`) keeps the uploaded backup it is checking as a decrypted
+`apps/server/src/recovery-preparation.ts`) keeps the backup it is checking as a decrypted
 venue database, with a working copy of it, one backup at a time: staging another deletes the one it
 replaces once nothing reads it. The others are a restore's or a backup check's own, removed when it
 ends. Every process that makes one holds the venue folder from before it makes it until it is done
@@ -5811,28 +5811,23 @@ measure integrity checks or cryptographic throughput over a valid SQLite databas
 Box-side Cloud capture, the verifier's wire parser and approved Cloud recovery accept ciphertext
 up to 2 GiB. Capture and verification allow up to 4 GiB before compression. The buffer-only upload
 helper retains its 512 MiB limit. Recovery checks the start reserve before downloading ciphertext to
-a private file under `scratch/restore`. The browser's preview, recovery stage and
-restore routes stream ciphertext into a private 0700 folder and 0600 file under `scratch/restore`, with a
-4 GiB input ceiling, a counted multipart overhead budget and the start's free-space reserve.
-A JSON body naming a file on a USB drive is read where it lies by preview and stage, and copied by
-restore into its own `drive-<uuid>` folder under `scratch/restore` after a free-space check of the
-file plus the start's reserve, with no size ceiling.
+a private file under `scratch/restore`. The browser's preview, recovery stage and restore routes
+take only a JSON body naming a file on a USB drive, and refuse any other body without reading it. Preview and stage read the file where it lies; restore copies it into its own
+`drive-<uuid>` folder under `scratch/restore` after a free-space check of the file plus the start's
+reserve, with no size ceiling.
 They share the provisioning latch through receipt and validation; a restore keeps it until restart.
 The file validator authenticates ciphertext before decoding it. Publication moves and flushes the
-archive before writing the durable restore marker; input cleanup removes the upload folder.
-The setup HTTPS listener gives these three POST uploads a 12-hour native receiving ceiling and
-requires at least 64 KiB of received progress per two-minute window. Completed smaller bodies are
-accepted. Headers stay bounded at 60 seconds; ordinary setup requests have a 300-second budget
-from the secure connection or the last response finish already observed. The other listeners keep
-Node's original receiving limits. Progress is read from socket byte counts without consuming the
-body; backpressure that stops transport reads counts as no progress. A completed body stops the
-receive check; an early response with an incomplete body does not. Client upload failures explain
-retrying over a cable or the venue network. The unused archive-preparation and emergency handover paths retain their
-256 MiB buffered reader for uploads; the emergency switch reads a drive file in place. `setup-archive-upload.test.ts` exercises a real Node receiving timeout;
+archive before writing the durable restore marker; input cleanup removes the `drive-<uuid>` folder.
+On the setup HTTPS listener headers stay bounded at 60 seconds, and every request must be fully
+received within 300 seconds of the secure connection or the last response finish already observed.
+The other listeners keep Node's original receiving limits. A completed body stops the receive
+check; an early response with an incomplete body does not. The emergency switch's backup route
+also takes only a JSON body naming a drive file, and reads the file where it lies.
+`setup-archive-upload.test.ts` exercises a real Node receiving timeout on configuration import's
+receiver;
 `restore-full-disk.e2e.test.ts` exercises refusal and cleanup on its small filesystem.
 Capture reservations still use uncompressed estimates; a nearly full box may refuse a backup
-or prune older ones even when its compressed copy would fit. Raw uploads inherit the file
-metadata limits and briefly hold encrypted, plaintext and extracted copies on disk.
+or prune older ones even when its compressed copy would fit.
 The raw Cloud-writer control in `restore-artifact-file.test.ts` exercises upload acceptance.
 `restore-full-disk.e2e.test.ts` fills its own small filesystem to check staging capacity
 refusal, scratch cleanup and the unchanged destination.
@@ -6915,9 +6910,7 @@ to cross the size boundary quickly; it does not measure photo preparation throug
 Run `pnpm --filter @waitron/provisioning exec vitest run
 src/first-setup-resolution-inspection.test.ts` for damaged/missing/symlink refusal checks, inspection
 fingerprints and snapshot limits. A large valid database is classified from its SQLite rows even
-when its repair snapshot is over the limit. The
-[setup backlog](../backlog/setup.md#stream-the-remaining-recovery-archive-uploads)
-tracks the remaining transfer buffers.
+when its repair snapshot is over the limit.
 
 ## An open FileHandle ends the process when it is collected
 
@@ -7304,12 +7297,11 @@ gate, and `boot.start-clock-gate.test.ts` sends one correction-record request th
 
 When you add a box-to-box or handover request route, set a finite incoming byte budget before its
 handler parses the body. Use `peerBodyLimit` in `apps/server/src/peer-route-limits.ts` for new
-routes. Backup settings retain their existing `bodyLimit` and `spare.settings_invalid` response;
-emergency backup uploads retain `readUpload`'s larger budget.
+routes. Backup settings retain their existing `bodyLimit` and `spare.settings_invalid` response.
 
 Add the route to `apps/server/test/peer-route-inventory.ts`, and add a new mount function to
 `mounted()` in `apps/server/src/peer-route-limits.test.ts`. Use a `null` budget only for a route
-that reads no body, is local-only, or uses the existing upload reader. Run
+that reads no body or is local-only. Run
 `pnpm --filter @waitron/server exec vitest run src/peer-route-limits.test.ts` for the mounted
 limits and `pnpm exec vitest run scripts/peer-route-inventory.test.ts` for registration coverage.
 The source guard is weaker than its name: it sees literal `app.get` and `app.post` registrations

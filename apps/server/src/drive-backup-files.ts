@@ -213,12 +213,8 @@ export async function resolveDriveFile(
 
 /** Runs `work`, which reads the drive file at `path` where it lies, and answers a read that a
  * pulled stick broke as `restore.drive_file_unreadable`, including an error that names no path.
- * An error naming another path keeps its own answer. With `path` unset (an upload) it only runs. */
-export async function readingDriveFile<T>(
-  path: string | undefined,
-  work: () => Promise<T>,
-): Promise<T> {
-  if (path === undefined) return work();
+ * An error naming another path keeps its own answer. */
+export async function readingDriveFile<T>(path: string, work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
@@ -314,8 +310,8 @@ export interface DriveArchiveDeps {
   freeBytes?: (dir: string) => Promise<number | null>;
 }
 
-/** A setup route's JSON body, answered as an upload would be: `file` becomes `artifactPath` and
- * each other named key a field, an object as its JSON text. No byte limit applies to the file. */
+/** A setup route's JSON body naming a drive file: `file` becomes `artifactPath` and each other
+ * named key a field, an object as its JSON text. No byte limit applies to the file. */
 export async function receiveDriveArchive(
   request: Request,
   options: ArchiveUploadOptions,
@@ -352,16 +348,15 @@ export async function receiveDriveArchive(
     artifactPath: resolved.path,
     byteLength: resolved.size,
     fields,
-    drivePath: resolved.path,
     dispose: async () => {},
   };
 }
 
-/** Setup's receiver: for a route that takes a drive file, a JSON body names one; anything else
- * is an upload. */
+/** Setup's receiver: a route that takes a drive file reads its body as JSON naming one, so the
+ * route's own content-type check is the only one; configuration import takes the file itself. */
 export function receiveRestoreArchive(stagingDir: string, root?: string): ReceiveArchive {
   return (request, options = {}) =>
-    options.drive && isJsonRequest(request)
+    options.drive
       ? receiveDriveArchive(request, options, {
           stagingDir,
           limitBytes: SETUP_DRIVE_BODY_MAX,

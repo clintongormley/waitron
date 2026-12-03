@@ -406,7 +406,6 @@ import { mountMembershipRemovalApi } from "./membership-removal-api.js";
 import { mountOldBoxDataDownloadApi } from "./old-box-data-download-api.js";
 import { assertBuiltApp, mountBuiltApps } from "./spa-api.js";
 import { mountSetup } from "./setup-api.js";
-import { MAX_RESTORE_UPLOAD_BYTES } from "./setup-request-fields.js";
 import { createBoxJoinAttempt } from "./box-join-attempt.js";
 import { createSetupClockSet, raiseSetupClockSteps } from "./setup-clock-set.js";
 import { provisionVenue, recoverProvisionedVenue, venueModuleConfig } from "./provision.js";
@@ -4432,7 +4431,6 @@ async function bootServer(
         readBackupKey: async () => loadUsableBackupKey(await loadBoxEnv(base, config.stateDir)),
         environment: config.environment,
         migrationsRoot: config.migrationsRoot,
-        uploadLimit: MAX_RESTORE_UPLOAD_BYTES,
         restart,
       },
       drives,

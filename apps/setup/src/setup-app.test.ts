@@ -5050,7 +5050,6 @@ describe("restoring a backup file whose old server may still be running", () => 
       "environment",
       "The backup comes from the other environment. Choose the environment it came from.",
     ],
-    ["setup.request_invalid", { field: "artifact" }, "file", "Check the backup file."],
     ["setup.request_invalid", { field: "file" }, "file", "Check the backup file."],
     ["setup.request_invalid", { field: "masterKey" }, "masterKey", "Check the master key."],
     [

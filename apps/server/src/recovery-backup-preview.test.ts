@@ -47,6 +47,7 @@ import { validateArtifact } from "./restore.js";
 import type { StartedServer } from "./boot.js";
 import { awaitListening, copyMigrationsRoot, httpsVia } from "./testing/boot-harness.js";
 import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
+import { placeOnDrive } from "./testing/drive-file.js";
 
 vi.mock("@hono/node-server", async () => {
   const { ephemeralHttpMock } = await import("./testing/ephemeral-listener.js");
@@ -229,6 +230,7 @@ it("the real setup listener previews the selected copy without restarting or pub
       WAITRON_HTTP_PORT: String(configuredPort),
       WAITRON_HTTP_LANDING_PORT: "0",
       WAITRON_ENV: "dev",
+      WAITRON_DEV_DRIVES_DIR: join(scratch, "drives"),
     });
     const port = httpPort();
     expect(port).not.toBe(configuredPort);
@@ -243,12 +245,12 @@ it("the real setup listener previews the selected copy without restarting or pub
     const response = await fetch(`https://127.0.0.1:${port}/setup-api/restore/preview`, {
       ...client.via,
       method: "POST",
-      headers: {
-        "content-type": "application/octet-stream",
-        "x-waitron-master-key": oldMasterKey,
-        "x-waitron-restore-environment": "preproduction",
-      },
-      body: new Uint8Array(file),
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        file: await placeOnDrive(join(scratch, "drives"), file),
+        masterKey: oldMasterKey,
+        environment: "preproduction",
+      }),
     });
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({

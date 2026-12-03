@@ -22,25 +22,16 @@ export interface RecoveryPreparationRequest {
   readonly proposal: unknown;
 }
 export type RecoveryPreparationSource =
-  | {
-      kind: "archive";
-      artifact: Uint8Array;
-      recoveryKey: string;
-      masterKey?: string;
-      environment: "production" | "preproduction";
-    }
   | ({ kind: "bucket" } & BucketRestoreSource)
   | { kind: "cloud"; pointId: string; masterKey: string }
   | { kind: "staged"; stagedId: string };
-export type ArchivePreparationSource =
-  | Extract<RecoveryPreparationSource, { kind: "archive" }>
-  | {
-      kind: "archive-file";
-      artifactPath: string;
-      recoveryKey: string;
-      masterKey?: string;
-      environment: "production" | "preproduction";
-    };
+export type ArchivePreparationSource = {
+  kind: "archive-file";
+  artifactPath: string;
+  recoveryKey: string;
+  masterKey?: string;
+  environment: "production" | "preproduction";
+};
 export type StageRecovery = (
   eventId: string,
   source: ArchivePreparationSource,
@@ -88,67 +79,8 @@ function preparation(value: unknown): RecoveryPreparationRequest {
     proposal: input.proposal,
   };
 }
-async function readMultipart(c: Context, limit: number): Promise<FormData> {
-  const reader = c.req.raw.body?.getReader();
-  if (reader === undefined) invalid("body");
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  try {
-    for (;;) {
-      const next = await reader.read();
-      if (next.done) break;
-      length += next.value.byteLength;
-      if (length > limit) {
-        await reader.cancel();
-        invalid("artifact");
-      }
-      chunks.push(next.value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  const bytes = new Uint8Array(length);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.length;
-  }
-  try {
-    return await new Response(bytes, {
-      headers: { "content-type": c.req.header("Content-Type")! },
-    }).formData();
-  } catch {
-    return invalid("body");
-  }
-}
-
 export function assertOwnerTransport(c: Context): void {
   if (!isSecure(c) || !sentFromThisOrigin(c)) throw new AppError("setup.owner_required", {});
-}
-export async function readUpload(
-  c: Context,
-  uploadLimit: number,
-): Promise<{ payload: unknown; artifact: Uint8Array | undefined }> {
-  const declared = Number(c.req.header("Content-Length"));
-  if (Number.isFinite(declared) && declared > uploadLimit + 262144) invalid("artifact");
-  const form = await readMultipart(c, uploadLimit + 262144);
-  if (
-    [...form.keys()].some((key) => !["request", "artifact"].includes(key)) ||
-    form.getAll("request").length !== 1 ||
-    form.getAll("artifact").length > 1
-  )
-    invalid("body");
-  const raw = text(form.get("request"), "body", 131072);
-  let payload: unknown;
-  try {
-    payload = JSON.parse(raw) as unknown;
-  } catch {
-    invalid("body");
-  }
-  const file = form.get("artifact");
-  if (file === null) return { payload, artifact: undefined };
-  if (!(file instanceof Blob) || file.size === 0 || file.size > uploadLimit) invalid("artifact");
-  return { payload, artifact: new Uint8Array(await file.arrayBuffer()) };
 }
 function stagedId(value: unknown): string {
   if (typeof value !== "string" || !isUuid(value)) invalid("stagedId");
@@ -163,7 +95,6 @@ export function mountRecoveryPreparationApi(
   deps: SetupDeps,
   log: Logger,
   options: {
-    uploadLimit: number;
     hold(request: Request): FirstSetupHold | undefined;
     busy(): boolean;
     setBusy(value: boolean): void;
@@ -181,8 +112,7 @@ export function mountRecoveryPreparationApi(
       )
         throw new AppError("setup.not_ready", {});
       if (options.busy()) throw new AppError("setup.already_provisioning", {});
-      if (!["multipart/form-data", "application/json"].includes(contentType(c) ?? ""))
-        invalid("body");
+      if (contentType(c) !== "application/json") invalid("body");
       options.setBusy(true);
       let upload;
       try {
@@ -206,7 +136,7 @@ export function mountRecoveryPreparationApi(
         const checkedEnvironment = environment(raw.environment);
         const stageRecovery = deps.stageRecovery;
         const received = upload;
-        const staged = await readingDriveFile(received.drivePath, async () =>
+        const staged = await readingDriveFile(received.artifactPath, async () =>
           stageRecovery(eventId, {
             kind: "archive-file",
             artifactPath: received.artifactPath,
@@ -243,38 +173,16 @@ export function mountRecoveryPreparationApi(
       if (deps.prepareRecovery === undefined || deps.firstSetup === undefined)
         throw new AppError("setup.not_ready", {});
       if (options.busy()) throw new AppError("setup.already_provisioning", {});
-      const type = contentType(c);
-      let payload: unknown;
-      let artifact: Uint8Array | undefined;
-      if (type === "multipart/form-data") {
-        ({ payload, artifact } = await readUpload(c, options.uploadLimit));
-        if (artifact === undefined) invalid("body");
-      } else if (type === "application/json") {
-        payload = await readFirstFiscalBody(c);
-      } else invalid("body");
-      const body = exact(payload, ["source", "preparation"]);
+      if (contentType(c) !== "application/json") invalid("body");
+      const body = exact(await readFirstFiscalBody(c), ["source", "preparation"]);
       const input = preparation(body.preparation);
       const rawSource = body.source as Record<string, unknown> | undefined;
       let source: RecoveryPreparationSource;
-      if (rawSource?.kind === "archive") {
-        const raw = exact(rawSource, ["kind", "masterKey", "environment"]);
-        if (artifact === undefined) invalid("artifact");
-        const masterKey = asMasterKey(raw.masterKey, "masterKey");
-        const checkedEnvironment = environment(raw.environment);
-        source = {
-          kind: "archive",
-          artifact,
-          recoveryKey: await openingKeyFor({ artifact }, masterKey),
-          masterKey,
-          environment: checkedEnvironment,
-        };
-      } else if (rawSource?.kind === "staged") {
+      if (rawSource?.kind === "staged") {
         const raw = exact(rawSource, ["kind", "stagedId"]);
-        if (artifact !== undefined) invalid("artifact");
         source = { kind: "staged", stagedId: stagedId(raw.stagedId) };
       } else if (rawSource?.kind === "bucket") {
         const raw = exact(rawSource, ["kind", "bucket", "masterKey", "environment"]);
-        if (artifact !== undefined) invalid("artifact");
         source = {
           kind: "bucket",
           ...bucketRestoreSource(raw),
@@ -284,7 +192,6 @@ export function mountRecoveryPreparationApi(
         const raw = exact(rawSource, ["kind", "pointId", "masterKey"]);
         if (raw.kind !== "cloud" || typeof raw.pointId !== "string" || !isUuid(raw.pointId))
           invalid("pointId");
-        if (artifact !== undefined) invalid("artifact");
         source = {
           kind: "cloud",
           pointId: raw.pointId,

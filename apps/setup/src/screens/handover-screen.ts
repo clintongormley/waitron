@@ -1042,7 +1042,7 @@ export class SetupHandoverScreen extends LitElement {
     if (code === "handover.controlled_unresolved") return "handover.emergency.controlled";
     if (code === "handover.copy_predates_destination") return "handover.emergency.backup_too_old";
     if (code === "restore.archive_resource_limit") return "shell.restore.archive_resource_limit";
-    if (code === "restore.upload_interrupted") return "shell.restore.upload_interrupted";
+    if (code === "restore.connection_interrupted") return "shell.restore.connection_interrupted";
     if (code === "restore.manifest_invalid")
       return error?.params?.reason === "unsupported"
         ? "shell.restore.manifest_unsupported"

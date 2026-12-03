@@ -1,7 +1,7 @@
 import { setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
@@ -12,7 +12,6 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { makeMasterKey } from "@waitron/credentials";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { SCRATCH_DIR } from "@waitron/store";
 import { createPasswordThrottle } from "./password-throttle.js";
 import { mountHandoverEmergencyApi } from "./handover-emergency-api.js";
 import { backupArchiveKey } from "./backup-keys.js";
@@ -146,7 +145,6 @@ function service(options: {
         environment: "preproduction",
         migrationsRoot: null,
         restart: options.restart ?? vi.fn(),
-        uploadLimit: 1,
       },
       drives: {
         requests: host,
@@ -278,23 +276,30 @@ it.each([
   expect(resolveDriveFile).not.toHaveBeenCalled();
 });
 
-it.each(["application/json-seq", "application/jsonl"])(
-  "the backup route takes a %s body as an upload, never as a drive request",
-  async (type) => {
-    const { drivesRoot, name } = await backupOnDrive();
-    const s = service({ drivesRoot });
-    const answer = await s.post(
-      "backup",
-      { signIn: SIGN_IN, file: { drive: "sda1", path: `backups/${name}` } },
-      true,
-      type,
-    );
-    expect(answer.status).toBe(400);
-    expect(answer.body).toMatchObject({ error: { code: "setup.request_invalid" } });
-    expect(resolveDriveFile).not.toHaveBeenCalled();
-    expect(stageBackupAsCopy).not.toHaveBeenCalled();
-  },
-);
+it.each([
+  "multipart/form-data; boundary=form",
+  "application/octet-stream",
+  "application/json-seq",
+  "application/jsonl",
+])("the backup route refuses a %s body as body, before the sign-in", async (type) => {
+  const { drivesRoot, name } = await backupOnDrive();
+  const s = service({ drivesRoot });
+  const answer = await s.post(
+    "backup",
+    {
+      signIn: { ...SIGN_IN, password: "wrong-password" },
+      file: { drive: "sda1", path: `backups/${name}` },
+    },
+    true,
+    type,
+  );
+  expect([answer.status, answer.body]).toEqual([
+    400,
+    { error: { code: "handover.request_invalid", params: { field: "body" } } },
+  ]);
+  expect(resolveDriveFile).not.toHaveBeenCalled();
+  expect(stageBackupAsCopy).not.toHaveBeenCalled();
+});
 
 it("a drive path outside the drive is refused after the sign-in", async () => {
   const { drivesRoot } = await backupOnDrive();
@@ -337,7 +342,7 @@ it("a stick pulled after the file is checked answers restore.drive_file_unreadab
 it("the emergency switch reads the file in place and releases the drive after staging, before the restart", async () => {
   const { drivesRoot, path, name } = await backupOnDrive();
   const restart = vi.fn();
-  const seen: { staged: boolean; restarted: boolean; scratch: string[] }[] = [];
+  const seen: { staged: boolean; restarted: boolean }[] = [];
   const s = service({
     drivesRoot,
     restart,
@@ -345,7 +350,6 @@ it("the emergency switch reads the file in place and releases the drive after st
       seen.push({
         staged: (await readStagedCopy(dirs().spareState)) !== null,
         restarted: restart.mock.calls.length > 0,
-        scratch: await readdir(join(dirs().spareState, SCRATCH_DIR)).catch(() => []),
       });
       return { available: true, released: 1 };
     },
@@ -362,7 +366,6 @@ it("the emergency switch reads the file in place and releases the drive after st
   expect(seen).toHaveLength(1);
   expect(seen[0]!.staged).toBe(true);
   expect(seen[0]!.restarted).toBe(false);
-  expect(seen[0]!.scratch.filter((entry) => entry.startsWith("handover-upload-"))).toEqual([]);
   expect(s.host.storageRelease).toHaveBeenCalledExactlyOnceWith({ source: "server" });
   await vi.waitFor(() => expect(restart).toHaveBeenCalledOnce());
   expect(await readFile(path)).toEqual(before);

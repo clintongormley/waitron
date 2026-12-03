@@ -64,7 +64,6 @@ import { parseProvisionPayload } from "./setup-provision-input.js";
 import { mountRecoveryPreparationApi } from "./setup-recovery-preparation-api.js";
 import {
   invalidRequest,
-  MAX_RESTORE_UPLOAD_BYTES,
   asObject,
   asMasterKey,
   bucketRestoreSource,
@@ -105,31 +104,22 @@ function recoveryCredentials(
     ...(selected === undefined ? {} : { recoveryContext: selected }),
   };
 }
-/** A restore's small fields, from its form, or from its headers when it is a bare upload. */
+/** A restore's small fields, from its JSON body. */
 function restoreFields(
-  form: ReadonlyMap<string, string> | undefined,
-  headers: {
-    masterKey: string | undefined;
-    environment: string | undefined;
-    oldBoxGone: string | undefined;
-    recoveryOperationPath: string | undefined;
-  },
+  form: ReadonlyMap<string, string>,
+  recoveryOperationPath: string | undefined,
 ) {
-  if (form) {
-    const answer = form.get("oldBoxGone");
-    if (answer != null && answer !== "0" && answer !== "1") invalidRequest("oldBoxGone");
-  }
-  const masterKey =
-    form === undefined ? headers.masterKey! : asMasterKey(form.get("masterKey"), "masterKey");
-  const rawEnvironment = form === undefined ? headers.environment : form.get("environment");
+  const answer = form.get("oldBoxGone");
+  if (answer != null && answer !== "0" && answer !== "1") invalidRequest("oldBoxGone");
+  const masterKey = asMasterKey(form.get("masterKey"), "masterKey");
+  const rawEnvironment = form.get("environment");
   if (rawEnvironment !== "production" && rawEnvironment !== "preproduction")
     invalidRequest("environment");
-  const oldBoxGone = (form === undefined ? headers.oldBoxGone : form.get("oldBoxGone")) === "1";
+  const oldBoxGone = answer === "1";
   let suppliedOperation: unknown;
-  const rawOperation = form?.get("recoveryOperation");
-  if (rawOperation !== undefined && rawOperation !== null) {
-    if (typeof rawOperation !== "string" || Buffer.byteLength(rawOperation) > 131072)
-      invalidRequest("recoveryOperation");
+  const rawOperation = form.get("recoveryOperation");
+  if (rawOperation !== undefined) {
+    if (Buffer.byteLength(rawOperation) > 131072) invalidRequest("recoveryOperation");
     try {
       suppliedOperation = JSON.parse(rawOperation);
     } catch {
@@ -137,14 +127,13 @@ function restoreFields(
     }
   }
   const credentials = recoveryCredentials(
-    headers.recoveryOperationPath,
+    recoveryOperationPath,
     suppliedOperation,
-    form?.get("nodeRecoverySecret") ?? (rawOperation == null ? undefined : masterKey),
+    form.get("nodeRecoverySecret") ?? (rawOperation === undefined ? undefined : masterKey),
     (() => {
-      const raw = form?.get("recoveryContext");
-      if (raw === undefined || raw === null) return undefined;
-      if (typeof raw !== "string" || Buffer.byteLength(raw) > 2048)
-        invalidRequest("recoveryContext");
+      const raw = form.get("recoveryContext");
+      if (raw === undefined) return undefined;
+      if (Buffer.byteLength(raw) > 2048) invalidRequest("recoveryContext");
       try {
         return JSON.parse(raw) as unknown;
       } catch {
@@ -195,7 +184,6 @@ export function mountSetupOperationRoutes(
   const setupBusy = () => provisioning || fiscalTesting || configurationStaging || emailTesting();
 
   mountRecoveryPreparationApi(app, deps, log, {
-    uploadLimit: MAX_RESTORE_UPLOAD_BYTES,
     hold: (request) => holds.get(request),
     busy: setupBusy,
     setBusy: (value) => {
@@ -779,30 +767,9 @@ export function mountSetupOperationRoutes(
       restartAfterReply(c, requestRestart, async (mustRestart) => {
         let upload: ArchiveUpload | undefined;
         try {
-          const type = c.req.header("content-type")?.toLowerCase() ?? "";
-          const drive = isJsonRequest(c.req.raw);
-          const fieldsInBody = drive || type.startsWith("multipart/form-data");
-          if (!fieldsInBody && !type.startsWith("application/octet-stream"))
-            invalidRequest("artifact");
-          const headerKey = fieldsInBody
-            ? undefined
-            : asMasterKey(c.req.header("x-waitron-master-key"), "masterKey");
-          const headerEnvironment = c.req.header("x-waitron-restore-environment");
-          if (
-            !fieldsInBody &&
-            headerEnvironment !== "production" &&
-            headerEnvironment !== "preproduction"
-          )
-            invalidRequest("environment");
-          if (!fieldsInBody && isUnset(deps.recoveryOperationPath))
-            invalidRequest("recoveryOperation");
-          const readFields = (form: ReadonlyMap<string, string> | undefined) =>
-            restoreFields(form, {
-              masterKey: headerKey,
-              environment: headerEnvironment,
-              oldBoxGone: c.req.header("x-waitron-old-box-gone"),
-              recoveryOperationPath: deps.recoveryOperationPath,
-            });
+          if (!isJsonRequest(c.req.raw)) invalidRequest("body");
+          const readFields = (form: ReadonlyMap<string, string>) =>
+            restoreFields(form, deps.recoveryOperationPath);
           let checked: ReturnType<typeof restoreFields> | undefined;
           upload = await deps.receiveArchive!(c.req.raw, {
             fields: [
@@ -813,7 +780,7 @@ export function mountSetupOperationRoutes(
               "nodeRecoverySecret",
               "recoveryContext",
             ],
-            exactFields: drive,
+            exactFields: true,
             drive: true,
             moves: true,
             check: (fields) => {
@@ -821,7 +788,7 @@ export function mountSetupOperationRoutes(
             },
           });
           const { masterKey, rawEnvironment, oldBoxGone, credentials } =
-            checked ?? readFields(fieldsInBody ? upload.fields : undefined);
+            checked ?? readFields(upload.fields);
           c.header("Cache-Control", "no-store");
           const hash = createHash("sha256")
             .update(rawEnvironment)
@@ -844,7 +811,7 @@ export function mountSetupOperationRoutes(
               },
               { oldBoxGone, ...(deps.writeDiskMasterKey === undefined ? {} : { masterKey }) },
             );
-            if (drive && deps.drives !== undefined)
+            if (deps.drives !== undefined)
               await releaseDrives({ host: deps.drives.requests, places: deps.drives.places, log });
             mustRestart();
             // The restore is already recorded, so it must still answer and restart; the next start

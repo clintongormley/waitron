@@ -40,6 +40,7 @@ import { encryptArtifact } from "./artifact-cipher.js";
 import { packArchive } from "./backup-archive.js";
 import { buildManifest } from "./backup-manifest.js";
 import { nodeDumpEntry } from "./testing/node-copy.js";
+import { placeOnDrive } from "./testing/drive-file.js";
 import { heldBackupKey, heldBackupKeyName } from "./testing/backup-key.js";
 import { masterKeyArchiveBytes, packSealedArchive } from "./testing/master-key-archive.js";
 import { placeFirstCopy } from "./spare-copy-placement.js";
@@ -161,6 +162,7 @@ function service(
       drives: {
         requests: { storageList: vi.fn(), storageRelease: vi.fn() },
         places: createHostPlaces(),
+        root: join(root, "drives"),
       },
       ...backupDeps(),
       ...overrides,
@@ -179,11 +181,8 @@ function service(
       `${origin}/api/node/handover/emergency/${step}`,
       {
         method: "POST",
-        headers:
-          body instanceof FormData
-            ? { origin, ...headers }
-            : { "content-type": "application/json", origin, ...headers },
-        body: body instanceof FormData ? body : JSON.stringify(body),
+        headers: { "content-type": "application/json", origin, ...headers },
+        body: JSON.stringify(body),
       },
       https ? { incoming: { socket } } : {},
     );
@@ -225,14 +224,13 @@ const backupDeps = (restart = vi.fn()) => ({
     restart,
   },
 });
-const upload = (payload: unknown, artifact: Uint8Array = new Uint8Array([1])) => {
-  const body = new FormData();
-  body.append("request", JSON.stringify(payload));
-  body.append("artifact", new Blob([new Uint8Array(artifact)]), "venue.enc");
-  return body;
-};
+/** The switch's backup step naming `artifact` as a file on a USB drive the service reads. */
+const backupFile = async (payload: object, artifact: Uint8Array = new Uint8Array([1])) => ({
+  ...payload,
+  file: await placeOnDrive(join(root, "drives"), artifact),
+});
 
-it("uploads a checked archive, waits for restart, then signs its provenance and refuses a changed source id", async () => {
+it("takes a checked backup file from a drive, waits for restart, then signs its provenance and refuses a changed source id", async () => {
   await seedWorkingOrder(mainBox.db, { openedAt: "2026-10-16T10:30:00Z" });
   const path = join(root, "archive.db");
   await mainBox.db.archiveTo(path);
@@ -257,7 +255,7 @@ it("uploads a checked archive, waits for restart, then signs its provenance and 
   const restart = vi.fn();
   const s = service("https://spare.example", backupDeps(restart));
   expect(
-    (await s.post(upload({ signIn: request.signIn }, artifact), true, "backup")).body,
+    (await s.post(await backupFile({ signIn: request.signIn }, artifact), true, "backup")).body,
   ).toMatchObject({ restarting: true });
   await vi.waitFor(() => expect(restart).toHaveBeenCalledOnce());
   expect((await s.post({ signIn: request.signIn }, true, "preview")).body.error?.code).toBe(
@@ -305,7 +303,7 @@ it.each(["invalid", "unsupported"])("answers an %s backup manifest with 422", as
     ]),
     masterKey,
   );
-  const answer = await s.post(upload({ signIn: request.signIn }, bytes), true, "backup");
+  const answer = await s.post(await backupFile({ signIn: request.signIn }, bytes), true, "backup");
   expect(answer.status).toBe(422);
   expect(answer.body.error).toEqual({ code: "restore.manifest_invalid", params: { reason } });
 });
@@ -335,7 +333,7 @@ it("a file under an older key asks for the master key and names it, then opens w
   const restart = vi.fn();
   const s = service("https://spare.example", backupDeps(restart));
   const older = masterKeyArchiveBytes(await selectableBackup(), masterKey, 2);
-  const asked = await s.post(upload({ signIn: request.signIn }, older), true, "backup");
+  const asked = await s.post(await backupFile({ signIn: request.signIn }, older), true, "backup");
   expect(asked.status).toBe(409);
   expect(asked.body.error as Refusal).toEqual({
     code: "handover.backup_needs_master_key",
@@ -346,7 +344,7 @@ it("a file under an older key asks for the master key and names it, then opens w
   });
   expect(restart).not.toHaveBeenCalled();
   const opened = await s.post(
-    upload({ signIn: request.signIn, masterKey: encodeMasterKeyCode(masterKey) }, older),
+    await backupFile({ signIn: request.signIn, masterKey: encodeMasterKeyCode(masterKey) }, older),
     true,
     "backup",
   );
@@ -362,7 +360,7 @@ it.each([
   const s = service("https://spare.example", backupDeps(restart));
   const current = masterKeyArchiveBytes(await selectableBackup(), masterKey);
   const answer = await s.post(
-    upload({ signIn: request.signIn, masterKey: typed }, current),
+    await backupFile({ signIn: request.signIn, masterKey: typed }, current),
     true,
     "backup",
   );
@@ -375,7 +373,10 @@ it("a wrong master key is refused with 422 naming the backup's key", async () =>
   const s = service("https://spare.example", backupDeps(restart));
   const older = masterKeyArchiveBytes(await selectableBackup(), masterKey, 2);
   const answer = await s.post(
-    upload({ signIn: request.signIn, masterKey: encodeMasterKeyCode(makeMasterKey()) }, older),
+    await backupFile(
+      { signIn: request.signIn, masterKey: encodeMasterKeyCode(makeMasterKey()) },
+      older,
+    ),
     true,
     "backup",
   );
@@ -390,13 +391,17 @@ it("a wrong master key is refused with 422 naming the backup's key", async () =>
 it("refuses a version 1 file as an invalid backup, and a master key that is not text", async () => {
   const s = service("https://spare.example", backupDeps());
   const v1 = encryptArtifact(await selectableBackup(), held.key);
-  const answer = await s.post(upload({ signIn: request.signIn }, v1), true, "backup");
+  const answer = await s.post(await backupFile({ signIn: request.signIn }, v1), true, "backup");
   expect(answer.status).toBe(422);
   expect(answer.body.error).toEqual({
     code: "backup.artifact_invalid",
     params: { reason: "bad_version" },
   });
-  const typed = await s.post(upload({ signIn: request.signIn, masterKey: 7 }, v1), true, "backup");
+  const typed = await s.post(
+    await backupFile({ signIn: request.signIn, masterKey: 7 }, v1),
+    true,
+    "backup",
+  );
   expect(typed.status).toBe(400);
   expect(typed.body.error?.code).toBe("handover.request_invalid");
 });
@@ -406,8 +411,12 @@ it("never sends or logs the held backup key or a typed master key", async () => 
   const older = masterKeyArchiveBytes(await selectableBackup(), masterKey, 2);
   const typed = encodeMasterKeyCode(makeMasterKey());
   const answers = [
-    await s.post(upload({ signIn: request.signIn }, older), true, "backup"),
-    await s.post(upload({ signIn: request.signIn, masterKey: typed }, older), true, "backup"),
+    await s.post(await backupFile({ signIn: request.signIn }, older), true, "backup"),
+    await s.post(
+      await backupFile({ signIn: request.signIn, masterKey: typed }, older),
+      true,
+      "backup",
+    ),
   ];
   expect(answers.map((answer) => answer.status)).toEqual([409, 422]);
   const seen = JSON.stringify([answers, s.log.mock.calls]);
@@ -422,7 +431,11 @@ it("answers a compressed-backup capacity refusal with 507", async () => {
   try {
     const s = service("https://spare.example", backupDeps());
     const bytes = masterKeyArchiveBytes(gzipSync(packArchive([])), masterKey);
-    const answer = await s.post(upload({ signIn: request.signIn }, bytes), true, "backup");
+    const answer = await s.post(
+      await backupFile({ signIn: request.signIn }, bytes),
+      true,
+      "backup",
+    );
     expect(answer.status).toBe(507);
     expect(answer.body.error?.code).toBe("restore.archive_resource_limit");
   } finally {
@@ -448,7 +461,7 @@ it.each(["https", "password", "operation", "source"])(
       );
     if (boundary === "source") external.fault = "CERT_HAS_EXPIRED";
     const answer = await s.post(
-      upload({
+      await backupFile({
         signIn: boundary === "password" ? { ...request.signIn, password: "wrong" } : request.signIn,
       }),
       boundary !== "https",
@@ -937,7 +950,7 @@ describe("the switch's passkey and proof", () => {
   const bodies = {
     preview: () => ({}),
     declare: () => ({ ...request, signIn: undefined }),
-    backup: () => upload({}),
+    backup: () => backupFile({}),
   };
   async function enrolledPasskey() {
     const passkey = signingPasskey("spare.example");
@@ -956,13 +969,18 @@ describe("the switch's passkey and proof", () => {
     "%s accepts this box's proof in place of a password, and refuses one that fails its check",
     async (step) => {
       const s = service();
-      const accepted = await s.post(bodies[step](), true, step, await proofCookie());
+      const accepted = await s.post(await bodies[step](), true, step, await proofCookie());
       // A backup step's one-byte file gets past the sign-in to the file's own refusal.
       expect(accepted.body.error?.code ?? accepted.status).toBe(
         step === "backup" ? "backup.artifact_invalid" : 200,
       );
       expect(accepted.setCookie?.startsWith(`${SWITCH_PROOF_COOKIE}=`)).toBe(true);
-      const refused = await s.post(bodies[step](), true, step, await proofCookie("not-a-proof"));
+      const refused = await s.post(
+        await bodies[step](),
+        true,
+        step,
+        await proofCookie("not-a-proof"),
+      );
       expect(refused.body.error?.code).toBe("password.invalid");
     },
   );

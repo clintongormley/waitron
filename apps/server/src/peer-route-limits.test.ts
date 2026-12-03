@@ -1,5 +1,3 @@
-import { Socket } from "node:net";
-import { TLSSocket } from "node:tls";
 import { signEnvelope } from "@waitron/handover";
 import { generateNodeKeyPair } from "@waitron/membership";
 import { Hono } from "hono";
@@ -119,40 +117,6 @@ describe("peer route request limits", () => {
     ]);
     expect(response.status).not.toBe(413);
     expect(reads()).toBeGreaterThan(0);
-  });
-
-  it("keeps the emergency upload's own budget instead of a control-message cap", async () => {
-    const app = new Hono();
-    mountHandoverEmergencyApi(app, { backup: { uploadLimit: 2 * 1024 * 1024 } } as Parameters<
-      typeof mountHandoverEmergencyApi
-    >[1]);
-    const socket = new TLSSocket(new Socket());
-    try {
-      for (const [bytes, field] of [
-        [1048577, "body"],
-        [3 * 1024 * 1024, "artifact"],
-      ] as const) {
-        const response = await app.request(
-          "https://box.test/api/node/handover/emergency/backup",
-          {
-            method: "POST",
-            headers: {
-              origin: "https://box.test",
-              "content-type": "multipart/form-data; boundary=missing",
-              "content-length": String(bytes),
-            },
-            body: bytes === 1048577 ? "x".repeat(bytes) : "",
-          },
-          { incoming: { socket } },
-        );
-        expect(response.status).toBe(400);
-        expect(await response.json()).toEqual({
-          error: { code: "setup.request_invalid", params: { field } },
-        });
-      }
-    } finally {
-      socket.destroy();
-    }
   });
 
   it("classifies every route the actual mounts register", () => {

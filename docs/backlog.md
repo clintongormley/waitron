@@ -367,11 +367,6 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 ### The setup wizard, onboarding and the demo venue
 
 - **Staff-owned Android phones.** The owner still has to decide whether staff may use their own Android phones. The Pixel Tablet trust check passed. iOS remains untested. [Phone checks](backlog/setup.md#androidios-on-device-install-and-trust-rows)
-- **Stream the remaining recovery archive uploads.**
-  The unused archive-preparation route and the emergency handover's upload, which no page sends
-  since PR 4e-1, buffer uploads within 256 MiB; PR 4e-2 deletes both.
-  [Detail](backlog/setup.md#stream-the-remaining-recovery-archive-uploads).
-
 - **Qualify year-sized Cloud backups and revisit incremental copies with venue measurements.**
   Pair the box and Cloud release candidates on a year-sized backup and near-cap publication.
   In the paired rehearsal, verify a fresh signed upload after the storage primary stops.

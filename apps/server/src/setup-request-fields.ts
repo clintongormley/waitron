@@ -2,7 +2,6 @@ import { AppError } from "@waitron/shared";
 import { readBucketConfig } from "@waitron/stream";
 import "./errors.js";
 
-export const MAX_RESTORE_UPLOAD_BYTES = 256 * 1024 * 1024;
 /** Throw the request-shape refusal for `field`, naming it but NEVER echoing its value (a PIN,
  * password or certificate secret is exactly the value a caller can mis-send). */
 export function invalidRequest(field: string): never {

@@ -18,7 +18,7 @@ import {
   bucketCommand,
   agreeInternet,
   restoreApp,
-  archiveForm,
+  archiveRequest,
   recordedRecoveryRows,
   recoveryInvoices,
   managedHttp,
@@ -707,10 +707,10 @@ describe("selected-hour admission before archive placement", () => {
       oldBoxGone: true,
       soleRecovery: true,
     };
-    const response = await app.request("https://box.test/setup-api/restore", {
-      method: "POST",
-      body: archiveForm(f, context),
-    });
+    const response = await app.request(
+      "https://box.test/setup-api/restore",
+      await archiveRequest(f, context),
+    );
     expect(response.status).toBe(202);
     const marker = JSON.parse(
       await readFile(join(f.roots.stateDir, "flows/restore/record.json"), "utf8"),
@@ -749,10 +749,10 @@ describe("selected-hour admission before archive placement", () => {
     const app = restoreApp({
       stageRestore: (request) => stageHourFixture(f.roots.stateDir, request),
     });
-    const response = await app.request("https://box.test/setup-api/restore", {
-      method: "POST",
-      body: archiveForm(f, context),
-    });
+    const response = await app.request(
+      "https://box.test/setup-api/restore",
+      await archiveRequest(f, context),
+    );
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({
       error: { code: "setup.request_invalid", params: { field: "recoveryContext" } },

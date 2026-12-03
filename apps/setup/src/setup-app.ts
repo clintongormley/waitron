@@ -528,7 +528,6 @@ const RESTORE_FIELD_CODES: Record<string, RestoreField> = {
 const RESTORE_FIELD_PATHS: Record<string, RestoreField> = {
   recoveryOperation: "recoveryOperation",
   nodeRecoverySecret: "nodeRecoverySecret",
-  artifact: "file",
   file: "file",
   masterKey: "masterKey",
   environment: "environment",
@@ -2478,8 +2477,8 @@ export class SetupApp extends LitElement {
             ? say(finishKey)
             : code === "restore.administrator_password_missing"
               ? say("shell.restore.administrator_password_missing")
-              : code === "restore.upload_interrupted"
-                ? say("shell.restore.upload_interrupted")
+              : code === "restore.connection_interrupted"
+                ? say("shell.restore.connection_interrupted")
                 : fileRefusal(error) === "unreadable"
                   ? say("shell.restore.drive_file_unreadable")
                   : code === "restore.archive_resource_limit"

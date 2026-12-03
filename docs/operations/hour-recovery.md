@@ -70,7 +70,7 @@ The box checks the backup once, when the page names the chosen file, and keeps t
 for the clock steps that follow. If a newer restore page names the file again and it passes its
 check, that copy replaces the first, and the older page stops working until the box restarts
 (after a restart, each open page names its file again once and the later one holds the copy): open restores in one page only
-(`apps/server/src/hour-recovery-staged.test.ts`, "lets the newest restore event's checked upload
+(`apps/server/src/hour-recovery-staged.test.ts`, "lets the newest restore event's checked file
 replace the copy"). If the box restarts while the page is open, or the copy goes unused for an
 hour, the page's next clock step has the box read the file from the USB drive again by itself,
 under the same restore

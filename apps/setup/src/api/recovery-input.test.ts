@@ -119,7 +119,7 @@ it.each(["timeout", "disconnect"])(
       () => api.stageRecovery(file, "key", "preproduction", "event"),
       () => api.restore(file, "key", "preproduction", false, credentials),
     ]) {
-      await expect(run()).rejects.toMatchObject({ code: "restore.upload_interrupted" });
+      await expect(run()).rejects.toMatchObject({ code: "restore.connection_interrupted" });
     }
   },
 );

@@ -15,11 +15,8 @@ import { retainHttpListener } from "./testing/retained-http-listener.js";
 const material = mintMtlsMaterial();
 const SHORT = {
   ordinaryMs: 120,
-  uploadMs: 700,
   headersMs: 500,
-  idleMs: 180,
   checkMs: 5,
-  minProgressBytes: 1024,
 };
 const closes: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
@@ -117,27 +114,14 @@ async function paced(
   return { ...(await answer), sent: Buffer.concat(chunks) };
 }
 
-it.each([
-  ["/setup-api/restore/preview", "POST", 200],
-  ["/setup-api/recovery/stage", "POST", 200],
-  ["/setup-api/restore", "POST", 200],
-  ["/setup-api/restore?selected=1", "POST", 200],
-  ["/setup-api/restore", "PUT", 408],
-  ["/setup-api/restore/other", "POST", 408],
-  ["//setup-api/restore", "POST", 408],
-  ["/setup-api/%72estore", "POST", 408],
-  ["/api/handover/restore", "POST", 408],
-  ["/setup-api/configuration", "POST", 408],
-] as const)(
-  "only archive POST paths receive the longer allowance: %s %s",
-  async (path, method, status) => {
+it.each(["/setup-api/restore/preview", "/setup-api/recovery/stage", "/setup-api/restore"])(
+  "a POST to %s gets the ordinary receive limit",
+  async (path) => {
     const f = await fixture(async (request) => {
       await delay(50);
       return new Response(await request.arrayBuffer());
     });
-    const result = await paced(f, path, method);
-    expect(result.status).toBe(status);
-    if (status === 200) expect(result.bytes).toEqual(result.sent);
+    expect((await paced(f, path)).status).toBe(408);
   },
 );
 
@@ -155,7 +139,7 @@ it("stalled uploads abort the receiver and remove partial staging", async () => 
       finished();
     }
   });
-  const { client, answer } = f.start("/setup-api/restore");
+  const { client, answer } = f.start("/setup-api/configuration");
   client.write(Buffer.alloc(64));
   const interrupted = await Promise.race([
     answer,
@@ -168,29 +152,18 @@ it("stalled uploads abort the receiver and remove partial staging", async () => 
   expect(await readdir(f.dir)).toEqual([]);
 });
 
-it("a trickle below the progress floor still times out", async () => {
-  const result = await paced(await fixture(), "/setup-api/restore", "POST", 1, 40);
-  expect(result.status).toBe(408);
-});
-
-it("continued progress cannot evade the native upload ceiling", async () => {
-  const f = await fixture(undefined, { uploadMs: 100, headersMs: 50 });
-  const outcome = await paced(f, "/setup-api/restore").then(
-    ({ status }) => status,
-    (error: unknown) => {
-      if (error instanceof Error && "code" in error && error.code === "ECONNRESET")
-        return "ECONNRESET";
-      throw error;
-    },
-  );
-  expect([408, "ECONNRESET"]).toContain(outcome);
+it("requestTimeout is the ordinary limit", async () => {
+  const f = await fixture(undefined, { ordinaryMs: 100 });
+  expect(f.server.requestTimeout).toBe(100);
 });
 
 it("an early response does not remove protection from its incomplete body", async () => {
-  const f = await fixture(undefined, { uploadMs: 60_000 }, (_request, response) => {
+  const f = await fixture(undefined, {}, (_request, response) => {
     response.writeHead(409);
     response.end();
   });
+  // Node's own limit is pushed out of reach, so only the receive check can close the socket.
+  f.server.requestTimeout = 60_000;
   const { client, answer } = f.start("/ordinary");
   client.write("partial");
   expect((await answer).status).toBe(409);
@@ -239,7 +212,7 @@ it("incomplete headers retain their native deadline", async () => {
 
 it("completed bodies permit delayed responses and keepalive gets fresh ordinary limits", async () => {
   const f = await fixture(async (request) => {
-    await delay(350);
+    await delay(SHORT.ordinaryMs * 3);
     return new Response(await request.arrayBuffer());
   });
   const first = f.start("/setup-api/restore", "POST", 1);

@@ -120,7 +120,7 @@ export const shellEn = {
   "shell.reset.unavailable":
     "There is no half-finished join to reset on this box. Reload to start setup again.",
 
-  "shell.restore.upload_interrupted":
+  "shell.restore.connection_interrupted":
     "The connection to the box dropped before it finished. Keep this page open, then try again.",
   "shell.restore.archive_resource_limit":
     "The box cannot copy or open this backup within its size and free-space limits, or could not measure its free space. Free disk space on this box or choose a smaller backup, then try again.",
@@ -345,7 +345,7 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.reset.unavailable":
     "No hay ninguna unión a medias que restablecer en este servidor. Recarga para volver a empezar la configuración.",
 
-  "shell.restore.upload_interrupted":
+  "shell.restore.connection_interrupted":
     "Se ha perdido la conexión con el servidor antes de terminar. Mantén esta página abierta y vuelve a intentarlo.",
   "shell.restore.archive_resource_limit":
     "El servidor no puede copiar o abrir este archivo de copia dentro de sus límites de tamaño y espacio libre, o no ha podido medir el espacio libre. Libera espacio en el disco de este servidor o elige una copia más pequeña y vuelve a intentarlo.",
@@ -573,7 +573,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.reset.unavailable":
     "No hi ha cap unió a mig fer per restablir en el servidor. Torna a carregar la pàgina per començar la configuració.",
 
-  "shell.restore.upload_interrupted":
+  "shell.restore.connection_interrupted":
     "S’ha perdut la connexió amb el servidor abans d’acabar. Deixa la pàgina oberta i torna-ho a provar.",
   "shell.restore.archive_resource_limit":
     "El servidor no pot copiar o obrir la còpia dins els límits de mida i espai lliure, o no ha pogut mesurar l’espai lliure. Allibera espai al disc o tria una còpia més petita i torna-ho a provar.",

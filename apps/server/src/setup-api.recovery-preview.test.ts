@@ -13,6 +13,7 @@ import { mountSetup } from "./setup-api.js";
 import type { RecoveryBackupPreview } from "./recovery-backup-preview.js";
 import { heldBackupKey, heldBackupKeyName } from "./testing/backup-key.js";
 import { masterKeyArchiveBytes } from "./testing/master-key-archive.js";
+import { placeOnDrive } from "./testing/drive-file.js";
 
 const receiveArchive = useSetupArchiveUpload();
 const preview: RecoveryBackupPreview = {
@@ -30,16 +31,16 @@ const PLAINTEXT = Uint8Array.from([1, 2]);
 // Backup key 2, so a route that took backup key 1 would not open it.
 const ARCHIVE = masterKeyArchiveBytes(PLAINTEXT, MASTER_KEY, 2);
 const OPENING_KEY = heldBackupKey(MASTER_KEY, 2).key;
-function request(headers: Record<string, string> = {}, body: Uint8Array = ARCHIVE) {
+async function request(fields: Record<string, unknown> = {}) {
   return {
     method: "POST",
-    headers: {
-      "content-type": "application/octet-stream",
-      "x-waitron-master-key": MASTER_KEY_TEXT,
-      "x-waitron-restore-environment": "preproduction",
-      ...headers,
-    },
-    body: new Uint8Array(body),
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      file: await receiveArchive.onDrive(ARCHIVE),
+      masterKey: MASTER_KEY_TEXT,
+      environment: "preproduction",
+      ...fields,
+    }),
   };
 }
 it("returns selected-copy metadata without staging or restarting and keeps it out of caches", async () => {
@@ -59,13 +60,13 @@ it("returns selected-copy metadata without staging or restarting and keeps it ou
     },
     log,
   );
-  const response = await app.request("/setup-api/restore/preview", request());
+  const response = await app.request("/setup-api/restore/preview", await request());
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual(preview);
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(read).toHaveBeenCalledWith({
     kind: "archive-file",
-    artifactPath: expect.stringContaining("upload-"),
+    artifactPath: expect.stringMatching(/\/drives\/sda1\/backups\/waitron-[^/]+\.backup\.enc$/),
     recoveryKey: OPENING_KEY,
     masterKey: MASTER_KEY_TEXT,
     environment: "preproduction",
@@ -80,10 +81,8 @@ it("preview takes a drive file where it lies", async () => {
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const root = join(dir, "drives");
   const staging = join(dir, "scratch");
-  const name = backupArchiveKey(new Date("2026-06-01T10:00:00Z"), { nodeId: preview.nodeId });
-  await mkdir(join(root, "sda1", "backups"), { recursive: true });
+  const file = await placeOnDrive(root, ARCHIVE);
   await mkdir(staging);
-  await writeFile(join(root, "sda1", "backups", name), ARCHIVE);
   const app = new Hono();
   const read = vi.fn(async () => preview);
   mountSetup(
@@ -98,17 +97,13 @@ it("preview takes a drive file where it lies", async () => {
   const response = await app.request("/setup-api/restore/preview", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      file: { drive: "sda1", path: `backups/${name}` },
-      masterKey: MASTER_KEY_TEXT,
-      environment: "preproduction",
-    }),
+    body: JSON.stringify({ file, masterKey: MASTER_KEY_TEXT, environment: "preproduction" }),
   });
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual(preview);
   expect(read).toHaveBeenCalledWith({
     kind: "archive-file",
-    artifactPath: join(root, "sda1", "backups", name),
+    artifactPath: join(root, file.drive, file.path),
     recoveryKey: OPENING_KEY,
     masterKey: MASTER_KEY_TEXT,
     environment: "preproduction",
@@ -120,12 +115,10 @@ it("preview answers restore.drive_file_unreadable for a stick pulled during its 
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const root = join(dir, "drives");
   const staging = join(dir, "scratch");
-  const name = backupArchiveKey(new Date("2026-06-01T10:00:00Z"), { nodeId: preview.nodeId });
-  await mkdir(join(root, "sda1", "backups"), { recursive: true });
   await mkdir(staging);
   const answers = [];
   for (const pulled of [true, false]) {
-    await writeFile(join(root, "sda1", "backups", name), ARCHIVE);
+    const file = await placeOnDrive(root, ARCHIVE);
     const app = new Hono();
     mountSetup(
       app,
@@ -145,11 +138,7 @@ it("preview answers restore.drive_file_unreadable for a stick pulled during its 
     const response = await app.request("/setup-api/restore/preview", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        file: { drive: "sda1", path: `backups/${name}` },
-        masterKey: MASTER_KEY_TEXT,
-        environment: "preproduction",
-      }),
+      body: JSON.stringify({ file, masterKey: MASTER_KEY_TEXT, environment: "preproduction" }),
     });
     answers.push([response.status, await response.json()]);
   }
@@ -168,7 +157,7 @@ it("Review backup opens a backup file with the master key", async () => {
     return preview;
   });
   mountSetup(app, { environment: "preproduction", receiveArchive, previewRestore: read }, () => {});
-  const response = await app.request("/setup-api/restore/preview", request());
+  const response = await app.request("/setup-api/restore/preview", await request());
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual(preview);
   expect(opened).toEqual([Buffer.from(PLAINTEXT)]);
@@ -179,7 +168,7 @@ it("a wrong master key at Review is refused naming the backup's key", async () =
   mountSetup(app, { environment: "preproduction", receiveArchive, previewRestore: read }, () => {});
   const response = await app.request(
     "/setup-api/restore/preview",
-    request({ "x-waitron-master-key": encodeMasterKeyCode(makeMasterKey()) }),
+    await request({ masterKey: encodeMasterKeyCode(makeMasterKey()) }),
   );
   expect(response.status).toBe(400);
   expect(await response.json()).toEqual({
@@ -193,28 +182,7 @@ it("a wrong master key at Review is refused naming the backup's key", async () =
     },
   });
   expect(read).not.toHaveBeenCalled();
-  expect((await app.request("/setup-api/restore/preview", request())).status).toBe(200);
-});
-it("a missing master key marks the field masterKey, and a backup key alone is not one", async () => {
-  const app = new Hono();
-  const read = vi.fn(async () => preview);
-  mountSetup(app, { environment: "preproduction", receiveArchive, previewRestore: read }, () => {});
-  const withoutMasterKey: Record<string, string> = { ...request().headers };
-  delete withoutMasterKey["x-waitron-master-key"];
-  for (const headers of [
-    withoutMasterKey,
-    { ...withoutMasterKey, "x-waitron-recovery-key": OPENING_KEY },
-  ]) {
-    const response = await app.request("/setup-api/restore/preview", {
-      ...request(),
-      headers,
-    });
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({
-      error: { code: "setup.request_invalid", params: { field: "masterKey" } },
-    });
-  }
-  expect(read).not.toHaveBeenCalled();
+  expect((await app.request("/setup-api/restore/preview", await request())).status).toBe(200);
 });
 it("refuses a master key over 4,096 bytes as masterKey before opening any copy", async () => {
   const app = new Hono();
@@ -222,7 +190,7 @@ it("refuses a master key over 4,096 bytes as masterKey before opening any copy",
   mountSetup(app, { environment: "preproduction", receiveArchive, previewRestore: read }, () => {});
   const response = await app.request(
     "/setup-api/restore/preview",
-    request({ "x-waitron-master-key": "A".repeat(4097) }),
+    await request({ masterKey: "A".repeat(4097) }),
   );
   expect(response.status).toBe(400);
   expect(await response.json()).toEqual({
@@ -230,29 +198,6 @@ it("refuses a master key over 4,096 bytes as masterKey before opening any copy",
   });
   expect(read).not.toHaveBeenCalled();
 });
-it.each([
-  [{ "content-type": "text/plain" }, new Uint8Array([1]), "artifact"],
-  [{}, new Uint8Array(), "artifact"],
-  [{ "x-waitron-master-key": "" }, new Uint8Array([1]), "masterKey"],
-  [{ "x-waitron-restore-environment": "dev" }, new Uint8Array([1]), "environment"],
-] as const)(
-  "refuses invalid preview input before opening any copy (%j)",
-  async (headers, body, field) => {
-    const app = new Hono();
-    const read = vi.fn(async () => preview);
-    mountSetup(
-      app,
-      { environment: "preproduction", receiveArchive, previewRestore: read },
-      () => {},
-    );
-    const response = await app.request("/setup-api/restore/preview", request(headers, body));
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({
-      error: { code: "setup.request_invalid", params: { field } },
-    });
-    expect(read).not.toHaveBeenCalled();
-  },
-);
 it.each<[string, (file: object) => Record<string, unknown>, string]>([
   ["no file", () => ({ masterKey: MASTER_KEY_TEXT, environment: "preproduction" }), "file"],
   [
@@ -265,6 +210,11 @@ it.each<[string, (file: object) => Record<string, unknown>, string]>([
     "file",
   ],
   ["no master key", (file) => ({ file, environment: "preproduction" }), "masterKey"],
+  [
+    "a backup key in place of the master key",
+    (file) => ({ file, recoveryKey: OPENING_KEY, environment: "preproduction" }),
+    "body",
+  ],
   [
     "an unknown environment",
     (file) => ({ file, masterKey: MASTER_KEY_TEXT, environment: "dev" }),
@@ -280,10 +230,8 @@ it.each<[string, (file: object) => Record<string, unknown>, string]>([
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const root = join(dir, "drives");
   const staging = join(dir, "scratch");
-  const name = backupArchiveKey(new Date("2026-06-01T10:00:00Z"), { nodeId: preview.nodeId });
-  await mkdir(join(root, "sda1"), { recursive: true });
+  const file = await placeOnDrive(root, ARCHIVE);
   await mkdir(staging);
-  await writeFile(join(root, "sda1", name), ARCHIVE);
   const app = new Hono();
   const read = vi.fn(async () => preview);
   mountSetup(
@@ -298,7 +246,7 @@ it.each<[string, (file: object) => Record<string, unknown>, string]>([
   const response = await app.request("/setup-api/restore/preview", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(body({ drive: "sda1", path: name })),
+    body: JSON.stringify(body(file)),
   });
   expect(response.status).toBe(400);
   expect(await response.json()).toEqual({
@@ -354,15 +302,15 @@ it.each([
   const app = new Hono();
   const read = vi.fn().mockRejectedValueOnce(new AppError(code, {})).mockResolvedValue(preview);
   mountSetup(app, { environment: "preproduction", receiveArchive, previewRestore: read }, () => {});
-  const response = await app.request("/setup-api/restore/preview", request());
+  const response = await app.request("/setup-api/restore/preview", await request());
   expect(response.status).toBe(status);
   expect(await response.json()).toEqual({ error: { code, params: {} } });
-  expect((await app.request("/setup-api/restore/preview", request())).status).toBe(200);
+  expect((await app.request("/setup-api/restore/preview", await request())).status).toBe(200);
 });
 it("reports unavailable preview without opening a backup", async () => {
   const app = new Hono();
   mountSetup(app, { environment: "preproduction" }, () => {});
-  const response = await app.request("/setup-api/restore/preview", request());
+  const response = await app.request("/setup-api/restore/preview", await request());
   expect(response.status).toBe(503);
   expect(await response.json()).toEqual({ error: { code: "setup.not_ready", params: {} } });
 });
@@ -375,7 +323,10 @@ it("previews the received file and disposes it after validation", async () => {
   const received = {
     artifactPath: join(dir, "artifact"),
     byteLength: 2,
-    fields: new Map(),
+    fields: new Map([
+      ["masterKey", MASTER_KEY_TEXT],
+      ["environment", "preproduction"],
+    ]),
     dispose,
   };
   const read = vi.fn(async () => preview);
@@ -388,7 +339,7 @@ it("previews the received file and disposes it after validation", async () => {
     },
     () => {},
   );
-  const response = await app.request("/setup-api/restore/preview", request());
+  const response = await app.request("/setup-api/restore/preview", await request());
   expect(response.status).toBe(200);
   expect(read).toHaveBeenCalledWith({
     kind: "archive-file",
@@ -399,25 +350,11 @@ it("previews the received file and disposes it after validation", async () => {
   });
   expect(dispose).toHaveBeenCalledOnce();
 });
-it("refuses an upload declared above 4 GiB as capacity before validation", async () => {
-  const app = new Hono();
-  const read = vi.fn(async () => preview);
-  mountSetup(app, { environment: "preproduction", receiveArchive, previewRestore: read }, () => {});
-  const response = await app.request(
-    "/setup-api/restore/preview",
-    request({ "content-length": String(4 * 1024 ** 3 + 1) }),
-  );
-  expect(response.status).toBe(507);
-  expect(await response.json()).toEqual({
-    error: { code: "restore.archive_resource_limit", params: {} },
-  });
-  expect(read).not.toHaveBeenCalled();
-});
 it("reports a missing archive receiver as unavailable", async () => {
   const app = new Hono();
   const read = vi.fn(async () => preview);
   mountSetup(app, { environment: "preproduction", previewRestore: read }, () => {});
-  const response = await app.request("/setup-api/restore/preview", request());
+  const response = await app.request("/setup-api/restore/preview", await request());
   expect(response.status).toBe(503);
   expect(await response.json()).toEqual({ error: { code: "setup.not_ready", params: {} } });
   expect(read).not.toHaveBeenCalled();

@@ -56,29 +56,24 @@ export function mountSetupDriveRoutes(
     options.setBusy(true);
     return runRestore(c, log, async () => {
       try {
-        const type = c.req.header("content-type")?.toLowerCase() ?? "";
-        const json = isJsonRequest(c.req.raw);
-        if (!json && !type.startsWith("application/octet-stream")) invalidRequest("artifact");
-        const read = (fields?: ReadonlyMap<string, string>) => {
-          const get = (name: string, header: string) =>
-            fields ? fields.get(name) : c.req.header(header);
-          const masterKey = asMasterKey(get("masterKey", "x-waitron-master-key"), "masterKey");
-          const environment = get("environment", "x-waitron-restore-environment");
+        if (!isJsonRequest(c.req.raw)) invalidRequest("body");
+        const read = (fields: ReadonlyMap<string, string>) => {
+          const masterKey = asMasterKey(fields.get("masterKey"), "masterKey");
+          const environment = fields.get("environment");
           if (environment !== "production" && environment !== "preproduction")
             invalidRequest("environment");
           return { masterKey, environment } as const;
         };
-        const headers = json ? undefined : read();
         const upload = await deps.receiveArchive!(c.req.raw, {
           fields: ["masterKey", "environment"],
-          exactFields: json,
+          exactFields: true,
           drive: true,
-          check: json ? (fields) => void read(fields) : undefined,
+          check: (fields) => void read(fields),
         });
         try {
-          const { masterKey, environment } = headers ?? read(upload.fields);
+          const { masterKey, environment } = read(upload.fields);
           c.header("Cache-Control", "no-store");
-          const answer = await readingDriveFile(upload.drivePath, async () =>
+          const answer = await readingDriveFile(upload.artifactPath, async () =>
             preview({
               kind: "archive-file",
               artifactPath: upload.artifactPath,

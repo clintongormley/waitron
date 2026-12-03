@@ -19,6 +19,7 @@ import type { StartedServer } from "./boot.js";
 import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
 import { awaitListening, copyMigrationsRoot, httpsVia } from "./testing/boot-harness.js";
 import { freePorts } from "./testing/free-ports.js";
+import { placeOnDrive } from "./testing/drive-file.js";
 
 const PAPER_KEY = encodeMasterKeyCode(makeMasterKey());
 /** The master key that sealed the file; `PAPER_KEY` is sent separately as the authorisation. */
@@ -136,26 +137,27 @@ it.each(["archive", "bucket"])(
         WAITRON_HTTP_PORT: String(port),
         WAITRON_HTTP_LANDING_PORT: "0",
         WAITRON_ENV: "dev",
+        WAITRON_DEV_DRIVES_DIR: join(scratch, "drives"),
       });
       await awaitListening(httpPort());
       const client = httpsVia(await readFile(join(stateDir, "tls/ca.crt")));
       closeClient = client.close;
-      const form = new FormData();
-      form.set("artifact", new Blob([new Uint8Array(artifact)]), "copy.waitron");
-      form.set("masterKey", ARCHIVE_KEY_TEXT);
-      form.set("environment", "preproduction");
-      form.set("oldBoxGone", "1");
-      form.set("recoveryOperation", JSON.stringify(operation));
-      form.set("nodeRecoverySecret", PAPER_KEY);
       const response = await fetch(
         `https://127.0.0.1:${httpPort()}/setup-api/${kind === "archive" ? "restore" : "restore-bucket"}`,
         {
           ...client.via,
           method: "POST",
-          ...(kind === "bucket" ? { headers: { "content-type": "application/json" } } : {}),
+          headers: { "content-type": "application/json" },
           body:
             kind === "archive"
-              ? form
+              ? JSON.stringify({
+                  file: await placeOnDrive(join(scratch, "drives"), artifact),
+                  masterKey: ARCHIVE_KEY_TEXT,
+                  environment: "preproduction",
+                  oldBoxGone: "1",
+                  recoveryOperation: operation,
+                  nodeRecoverySecret: PAPER_KEY,
+                })
               : JSON.stringify({
                   bucket: TEST_BUCKET,
                   masterKey: TEST_MASTER_KEY,
@@ -268,21 +270,23 @@ async function restoreFile(current: Uint8Array, fields: Record<string, string>) 
       WAITRON_HTTP_PORT: String(port),
       WAITRON_HTTP_LANDING_PORT: "0",
       WAITRON_ENV: "dev",
+      WAITRON_DEV_DRIVES_DIR: join(scratch, "drives"),
     });
     await awaitListening(httpPort());
     const client = httpsVia(await readFile(join(stateDir, "tls/ca.crt")));
     closeClient = client.close;
     const before = await filesIn(stateDir);
-    const form = new FormData();
-    form.set("artifact", new Blob([new Uint8Array(artifact)]), "copy.waitron");
-    form.set("environment", "preproduction");
-    form.set("oldBoxGone", "1");
-    form.set("recoveryOperation", JSON.stringify(operation));
-    for (const [name, value] of Object.entries(fields)) form.set(name, value);
     const response = await fetch(`https://127.0.0.1:${httpPort()}/setup-api/restore`, {
       ...client.via,
       method: "POST",
-      body: form,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        file: await placeOnDrive(join(scratch, "drives"), artifact),
+        environment: "preproduction",
+        oldBoxGone: "1",
+        recoveryOperation: operation,
+        ...fields,
+      }),
     });
     const answer = {
       status: response.status,
