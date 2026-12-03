@@ -3244,6 +3244,7 @@ it.each([
       nodes.map((row) => (row.memberId === "m-fav" ? { ...row, children: [] } : row)),
     );
     const el = await mountLunch(client);
+    await rowAction(el, "m-burger", "remove");
     await rowAction(el, "m-fav", "delete");
 
     expect(topLevelKeys(el)).toContain("m-fav");
@@ -3254,7 +3255,8 @@ it.each([
     );
     expect(text(question.querySelector("[data-irreversible]"))).toBe(onSave);
     inModal(el, "delete-section", '[data-test="delete-confirm"]').click();
-    await vi.waitFor(() => expect(topLevelKeys(el)).toEqual(["m-burger", "m-drinks"]));
+    await vi.waitFor(() => expect(topLevelKeys(el)).toEqual(["m-drinks"]));
+    expect(el.shadowRoot!.querySelector("wt-toast")?.open).toBe(false);
     expect(writeCalls(client)).toEqual([]);
   },
 );
@@ -3267,6 +3269,7 @@ it("keeps Undo in reach in a long menu until the next draft edit or Save", async
   const client = api({}, [...lunchNodes(), ...sections]);
   const el = await mountLunch(client);
   const undo = () => el.shadowRoot!.querySelector("wt-toast");
+  const statusBeforeRemoval = undo()?.shadowRoot?.querySelector('[role="status"]');
   const addSection = async (name: string) => {
     await rowAction(el, "", "new-section");
     type(inModal(el, "new-section", 'wt-input[name="internalName"]'), name);
@@ -3277,17 +3280,30 @@ it("keeps Undo in reach in a long menu until the next draft edit or Save", async
   };
   await rowAction(el, "m-burger", "remove");
   expect(undo()?.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+  const grip = inStructure<HTMLButtonElement>(el, '[data-test="drag-m-own-12"]')!;
+  const swatch = inStructure<HTMLButtonElement>(el, '[data-test="color-m-own-12"]')!;
+  window.scrollBy(0, swatch.getBoundingClientRect().bottom - innerHeight + 4);
+  expect(swatch.getBoundingClientRect().top).toBeGreaterThan(undo()!.getBoundingClientRect().top);
+  grip.focus({ preventScroll: true });
+  await userEvent.tab();
+  expect(swatch.matches(":focus")).toBe(true);
+  await vi.waitFor(() =>
+    expect(swatch.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      undo()!.getBoundingClientRect().top,
+    ),
+  );
+  expect(undo()?.shadowRoot?.querySelector('[role="status"]')).toBe(statusBeforeRemoval);
   const fresh = await addSection("Ciders");
   await rowAction(el, fresh, "delete");
   expect(topLevelKeys(el)).not.toContain(fresh);
   expect(undo()?.open).toBe(true);
 
   const next = await addSection("Spirits");
-  expect(undo()).toBeNull();
+  expect(undo()?.open).toBe(false);
   await rowAction(el, next, "delete");
   expect(undo()?.open).toBe(true);
   await saveStructure(el);
-  expect(undo()).toBeNull();
+  expect(undo()?.open).toBe(false);
   expect(structureWrite(client).rootMembers.map(({ id }) => id)).not.toContain("m-burger");
 });
 
@@ -4254,6 +4270,7 @@ describe("the Structure tree", () => {
       await saveStructure(el);
       try {
         expect(client.saveMenuStructure).toHaveBeenCalledOnce();
+        expect(el.shadowRoot!.querySelector("wt-toast")?.open).toBe(false);
         expect(move.disabled).toBe(true);
         expect(removeButton(el).disabled).toBe(true);
         expect(removeButton(el).variant).toBe("secondary");
@@ -4487,7 +4504,7 @@ describe("the Structure tree", () => {
         "m-beer",
         "m-lemonade",
       ]);
-      expect(el.shadowRoot!.querySelector("wt-toast")).toBeNull();
+      expect(el.shadowRoot!.querySelector("wt-toast")?.open).toBe(false);
       expect(writeCalls(client)).toEqual([]);
     });
 
@@ -5833,6 +5850,12 @@ describe("the Structure tree", () => {
     expect(writeCalls(client)).toEqual([]);
     await settleStructure(el);
     await vi.waitFor(() => expect(focusedRowMenu(el)).toBe("m-drinks"));
+    const undo = el
+      .shadowRoot!.querySelector("wt-toast")!
+      .querySelector<HTMLButtonElement>("button")!;
+    undo.focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(focusedRowMenu(el)).toBe("m-drinks/m-lemonade"));
   });
 
   it("hands focus to the nearest row still drawn when a window closes because its list left", async () => {

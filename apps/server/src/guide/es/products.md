@@ -394,9 +394,9 @@ En **Estructura**, abre las acciones de un producto y elige **Editar producto**.
 
 En **Estructura**, abre las acciones de la carta o de una sección para añadir platos o secciones.
 Arrastra una fila por su control para moverla. Para mover o quitar varias filas a la vez, elige
-**Seleccionar** y márcalas. Confirma la eliminación de una sección guardada, aunque esté vacía.
-La sección se elimina al pulsar **Guardar**. Si quitas platos, referencias a otras cartas o
-secciones nuevas del borrador, pulsa **Deshacer** antes de hacer otro cambio o guardar.
+**Seleccionar** y márcalas. Si la confirmación muestra varias filas, revisa la lista antes de
+pulsar **Eliminar**. Cuando aparezca la barra de deshacer, pulsa **Deshacer** antes de hacer otro
+cambio o guardar.
 
 Selecciona una sección y copia la dirección para volver a abrirla.
 Al nombrar una carta o sección, deja vacío el nombre para el cliente si quieres usar el que

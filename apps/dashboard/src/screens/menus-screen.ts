@@ -3273,14 +3273,27 @@ export class MenusScreen extends LitElement {
     ></wt-delete-dialog>`;
   }
 
+  #keepTabStopAboveUndo(event: KeyboardEvent): void {
+    if (event.key !== "Tab" || !this.#structureSave.draft.canUndoRemoval) return;
+    // Native Tab moves focus after keydown, possibly below the sticky bar.
+    requestAnimationFrame(() => {
+      const bar =
+        this.renderRoot.querySelector<HTMLElementTagNameMap["wt-toast"]>(".structure-undo");
+      const focus = this.#focusedElement();
+      if (!bar?.open || !(focus instanceof HTMLElement) || bar.contains(focus)) return;
+      const bounds = bar.getBoundingClientRect();
+      if (bounds.height && focus.getBoundingClientRect().bottom > bounds.top)
+        focus.scrollIntoView({ block: "center", inline: "nearest" });
+    });
+  }
+
   #renderStructureUndo() {
     const draft = this.#structureSave.draft;
-    if (!draft.canUndoRemoval) return nothing;
     const { key, name, count } = this.#removalNotice;
     return html`<wt-toast
       class="structure-undo"
       variant="bar"
-      open
+      .open=${draft.canUndoRemoval}
       .duration=${0}
       .message=${
         count === 1
@@ -3413,7 +3426,9 @@ export class MenusScreen extends LitElement {
           void this.#url.write({ view: event.detail.value, section: null, "price-filter": null });
         }}
       >
-        <div slot="structure">${this.#renderStructure()}</div>
+        <div slot="structure" @keydown=${this.#keepTabStopAboveUndo}>
+          ${this.#renderStructure()}
+        </div>
         <div slot="home" class="home">${this.#renderHome()}</div>
         <div slot="preview">${this.#renderPreview()}</div>
         <div slot="customer-menu" class="online-editor">

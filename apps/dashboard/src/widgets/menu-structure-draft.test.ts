@@ -235,9 +235,39 @@ it("undoes only the last removal, restoring its price and position", () => {
   draft.remove([{ listId: "root", memberId: "include" }]);
   expect(draft.input().prices).toEqual([]);
 
+  draft.include("drinks", tree(), []);
   draft.undoRemoval();
 
   expect(draft.input().rootMembers.map(({ id }) => id)).toEqual(["include", "water-row"]);
-  draft.include("drinks", tree(), []);
+  expect(draft.structure?.nodes[0]?.children).toEqual([]);
   expect(draft.input().prices).toEqual([{ productId: "coffee", price: "4.00" }]);
+});
+
+const subsequentEdits: Array<[string, (draft: MenuStructureDraft) => void]> = [
+  ["price", (draft) => draft.setPrice("coffee", undefined, "3.50")],
+  ["move", (draft) => draft.move([{ listId: "root", memberId: "keep" }], "specials")],
+  [
+    "section",
+    (draft) =>
+      draft.editSection("specials", {
+        internalName: "Seasonal",
+        names: {},
+        color: null,
+        image: null,
+      }),
+  ],
+  ["include", (draft) => draft.editFolder("root", "include", { showAsFolder: false })],
+];
+
+it.each(subsequentEdits)("ends the removal offer after a %s edit", (_, edit) => {
+  const draft = new MenuStructureDraft();
+  const tea = { memberId: "tea", ref: { kind: "product", productId: "tea" } } as const;
+  const specials = {
+    memberId: "specials",
+    ref: { kind: "section", sectionId: "specials" },
+  } as const;
+  draft.accept(tree(tea, product("keep"), specials, included), []);
+  draft.remove([{ listId: "root", memberId: "tea" }]);
+  edit(draft);
+  expect(draft.canUndoRemoval).toBe(false);
 });
