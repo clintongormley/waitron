@@ -231,7 +231,7 @@ import {
   wholeTabErrorOf,
 } from "./state/sale-refusals.js";
 import { TillApi, isNetworkFailure, type SessionPerson } from "./api/client.js";
-import type { ChangedDishFields, KitchenNoteSnapshot } from "./api/order-types.js";
+import type { ChangedDishFields } from "./api/order-types.js";
 import { MAIN_SILENT_MS, NO_BOX_ANSWERING, type ServerRouter } from "./api/server-router.js";
 import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
 import type { SaveKitchenNoteDetail, TillOrderKitchenNote } from "./widgets/order-kitchen-note.js";
@@ -263,6 +263,7 @@ import {
 import { fromDraftLine, rebuildReturned } from "./state/draft-lines.js";
 import "./screens/till-lock-screen.js";
 import { renderClockInScreen } from "./screens/till-clock-in-screen.js";
+import { WaitingKitchenNote } from "./screens/waiting-kitchen-note.js";
 import { tillAppStyles } from "./till-app-styles.js";
 import {
   CopiedBillQuestion,
@@ -7042,139 +7043,19 @@ export class TillApp extends LitElement {
     );
   }
 
-  #waitingNoteRead = 0;
-  @state() private waitingNote: {
-    id: string;
-    snapshot: KitchenNoteSnapshot;
-    session: number;
-    visit: number;
-    pending: boolean;
-    returnFocus?: HTMLElement;
-    attempt?: { note: string | null; submissionId: string };
-  } | null = null;
-
-  async #openWaitingKitchenNote(event: CustomEvent<{ id: string }>): Promise<void> {
-    event.stopPropagation();
-    const { id } = event.detail;
-    if (
-      !this.#inShell() ||
-      !this.counterWaiting.some((row) => row.id === id && row.collectedAt === null)
-    )
-      return;
-    const session = this.#operatorSession;
-    const visit = ++this.#waitingNoteRead;
-    const view = {
-      orderVisit: this.#orderVisit,
-      generation: this.#store.loadGeneration,
-      tab: this.activeTabKey,
-      drill: this.drill,
-      sends: this.#counterSends,
-    };
-    const current = () =>
-      this.isConnected &&
-      session === this.#operatorSession &&
-      visit === this.#waitingNoteRead &&
-      view.orderVisit === this.#orderVisit &&
-      view.generation === this.#store.loadGeneration &&
-      view.tab === this.activeTabKey &&
-      view.drill === this.drill &&
-      view.sends === this.#counterSends;
-    const waiting = event
-      .composedPath()
-      .find(
-        (node): node is HTMLElement =>
-          node instanceof HTMLElement && node.localName === "till-counter-waiting",
-      );
-    const returnFocus =
-      waiting?.shadowRoot?.querySelector<HTMLElement>(
-        `[data-waiting-order="${CSS.escape(id)}"] [data-waiting-kitchen-note]`,
-      ) ?? undefined;
-    try {
-      const snapshot = await this.api.getKitchenNote({ workingOrderId: id });
-      if (!current()) return;
-      this.waitingNote = { id, snapshot, session, visit, pending: false, returnFocus };
-      await this.updateComplete;
-      if (!current()) {
-        if (this.waitingNote?.visit === visit) this.waitingNote = null;
-        return;
-      }
-      this.shadowRoot!.querySelector<TillOrderKitchenNote>("[data-waiting-note]")?.openEditor();
-    } catch (error) {
-      if (current()) this.errorKey = counterError(error, "table.error");
-    }
-  }
-
-  async #saveWaitingKitchenNote(event: CustomEvent<SaveKitchenNoteDetail>): Promise<void> {
-    event.stopPropagation();
-    const open = this.waitingNote;
-    if (
-      !open ||
-      open.pending ||
-      open.session !== this.#operatorSession ||
-      event.detail.visit !== open.visit
-    )
-      return;
-    const editor = event.currentTarget as TillOrderKitchenNote;
-    const { note } = event.detail;
-    const attempt =
-      open.attempt?.note === note ? open.attempt : { note, submissionId: crypto.randomUUID() };
-    open.attempt = attempt;
-    open.pending = true;
-    const current = () =>
-      this.isConnected && this.waitingNote === open && open.session === this.#operatorSession;
-    const snapshot = open.snapshot;
-    try {
-      await this.api.setKitchenNote(snapshot.scope, {
-        note,
-        submissionId: attempt.submissionId,
-        expectedNoteRevision: snapshot.revision,
-        ...("partyId" in snapshot.scope
-          ? { expectedPartyRevision: snapshot.ownerRevision }
-          : { expectedOrderRevision: snapshot.ownerRevision, partyId: null }),
-      });
-      if (!current()) return;
-      editor.closeEditor();
-      this.waitingNote = null;
-      void this.#refreshWaiting();
-    } catch (error) {
-      if (!current()) return;
-      const code = (error as { code?: string }).code;
-      if (
-        ["kitchen_note.out_of_date", "working_order.out_of_date", "party.out_of_date"].includes(
-          code ?? "",
-        )
-      ) {
-        editor.closeEditor();
-        this.waitingNote = null;
-        this.errorKey = "held.changed_elsewhere";
-      } else editor.refusal = codeMessage(code ?? "server.internal");
-    } finally {
-      open.pending = false;
-    }
-  }
-
-  #renderWaitingKitchenNote() {
-    const open = this.waitingNote;
-    if (!open || open.session !== this.#operatorSession) return nothing;
-    const scope = open.snapshot.scope;
-    return html`<till-order-kitchen-note
-      data-waiting-note
-      .hideHeading=${true}
-      .scopeKey=${"partyId" in scope ? `party:${scope.partyId}` : `order:${scope.workingOrderId}`}
-      .note=${open.snapshot.note}
-      .revision=${open.snapshot.revision}
-      .visit=${open.visit}
-      @save-kitchen-note=${(event: CustomEvent<SaveKitchenNoteDetail>) => void this.#saveWaitingKitchenNote(event)}
-      @close-kitchen-note=${() => {
-        if (this.waitingNote !== open) return;
-        this.waitingNote = null;
-        void this.updateComplete.then(() => {
-          if (open.session === this.#operatorSession && open.returnFocus?.isConnected)
-            open.returnFocus.focus();
-        });
-      }}
-    ></till-order-kitchen-note>`;
-  }
+  readonly #waitingKitchenNote = new WaitingKitchenNote(this, {
+    api: () => this.api,
+    operatorSession: () => this.#operatorSession,
+    orderVisit: () => this.#orderVisit,
+    store: () => this.#store,
+    activeTabKey: () => this.activeTabKey,
+    drill: () => this.drill,
+    counterSends: () => this.#counterSends,
+    counterWaiting: () => this.counterWaiting,
+    errorKey: (error) => (this.errorKey = error),
+    inShell: () => this.#inShell(),
+    refreshWaiting: () => this.#refreshWaiting(),
+  });
 
   #counterKitchenNoteAttempt?: {
     generation: number;
@@ -24215,7 +24096,7 @@ export class TillApp extends LitElement {
             })
           : nothing
       }
-      ${this.#renderWaitingKitchenNote()} ${this.#renderAttendanceEditors()}
+      ${this.#waitingKitchenNote.renderWaitingKitchenNote()} ${this.#renderAttendanceEditors()}
       ${renderClockOutSheet(
         this.api,
         this.clockOutOpen && this.#clocking ? this.clockSnapshot.state : null,
@@ -24298,7 +24179,7 @@ export class TillApp extends LitElement {
         @place-order=${() => void this.#onPlaceOrder()}
         @collect-order=${(event: Event) => void this.#onCollectOrder(event)}
         @hand-over-order=${(event: Event) => void this.#onHandOverOrder(event)}
-        @edit-waiting-kitchen-note=${(event: CustomEvent<{ id: string }>) => void this.#openWaitingKitchenNote(event)}
+        @edit-waiting-kitchen-note=${(event: CustomEvent<{ id: string }>) => void this.#waitingKitchenNote.openWaitingKitchenNote(event)}
         @pay-waiting-order=${(event: CustomEvent<PayWaitingOrderDetail>) => {
           if (!this.#paymentSent(event.detail.id) && this.#paymentsPaused()) return;
           this.#replaceBasket(() => this.#onPayWaitingOrder(event));
