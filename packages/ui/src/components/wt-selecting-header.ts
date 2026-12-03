@@ -130,7 +130,7 @@ export class WtSelectingHeader extends LitElement {
 
       .actions > wt-button:not([variant="danger"]),
       wt-row-actions::part(trigger) {
-        --wt-action-border-color: color-mix(in srgb, currentColor 65%, transparent);
+        --wt-action-border-color: var(--wt-color-border);
         --wt-action-border: var(--wt-field-line-width) solid var(--wt-action-border-color);
       }
 
