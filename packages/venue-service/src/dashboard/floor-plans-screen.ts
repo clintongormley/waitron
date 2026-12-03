@@ -316,7 +316,6 @@ export class FloorPlansScreen extends LitElement {
         margin-block-end: var(--wt-space-4);
       }
       .read-notice {
-        display: block;
         margin-block-end: var(--wt-space-4);
       }
       ${swatchColours}

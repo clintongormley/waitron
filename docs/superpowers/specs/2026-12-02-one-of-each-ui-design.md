@@ -281,12 +281,10 @@ owner, the approved one first (A) in every picture. The HTML is in `html/`.
 ### How it looks
 
 **Loading** (`option-L.png`, A): the page heading, description and controls that need no data stay
-in place. Where the content will be, `wt-placeholder` shapes with `--wt-radius-md` corners, no animation and hidden from
-screen readers. The shared list uses `--wt-color-surface-sunken` in the light theme and
-`--wt-color-border` in the dark theme. A list or table gets row-shaped
-bars inside its own frame, one row's height each, a few of them, of varying width; a card of fields
-gets field-shaped bars (builder's call on the shared shape sets, kept to these two plus the till's
-own Floor and order shapes). Nothing shows for the first 0.3s. After 5s the "Still waiting for the
+in place. Where the content will be, use `wt-placeholder` shapes with `--wt-radius-md` corners.
+They use the default border colour, stay still and stay out of screen reader announcements.
+A list or table gets a few row-shaped bars of varying width inside its own frame. A card of fields
+gets field-shaped bars, and the till can keep its own Floor and order shapes. Nothing shows for the first 0.3s. After 5s the "Still waiting for the
 box…" notice appears over the shapes as the till draws it today: light blue
 (`--wt-color-surface-lifted`) ground, grey text, the spinner at its start, `role="status"`.
 

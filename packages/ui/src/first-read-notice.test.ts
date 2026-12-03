@@ -60,9 +60,9 @@ it.each(["light", "dark"] as const)(
     style.textContent = firstReadNoticeStyles.cssText;
     host.append(style);
     const shape = view.querySelector("wt-placeholder")!;
+    host.style.setProperty("--wt-color-surface-sunken", "var(--wt-color-bg)");
     const reference = host.appendChild(document.createElement("div"));
-    reference.style.backgroundColor =
-      theme === "dark" ? "var(--wt-color-border)" : "var(--wt-color-surface-sunken)";
+    reference.style.backgroundColor = "var(--wt-color-border)";
     expect(getComputedStyle(shape).backgroundColor).toBe(
       getComputedStyle(reference).backgroundColor,
     );

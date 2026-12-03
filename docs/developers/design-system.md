@@ -955,8 +955,7 @@ this floor — removing the `min-width` regresses that guard.
 
 Use `wt-placeholder` for shapes that stand in for content on a first read. Set the shape's
 size and position where you place it. The element uses the border colour for its rounded shape and
-stays out of the tab order and screen reader announcements. The shared list shapes use the sunken
-colour in the light theme and the border colour in the dark theme so they stand out from the frame.
+stays out of the tab order and screen reader announcements.
 
 Use `watchFirstRead` from `@waitron/ui/src/first-read.js` for a first read that already owns its
 request. Keep headings and available controls in place, wait 300 ms to draw the shapes, then

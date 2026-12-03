@@ -117,7 +117,7 @@ see [Primitives](design-system.md#primitives).
   and stops when it disconnects. Use `{ startOnConnect: false }` with `start()` and `stop()` when
   a connected view controls when it needs ticks. [Source](../../packages/ui/src/ticking-clock.ts)
 - `subscribeLocalDay` updates relative date labels at local midnight and catches up when a tab becomes visible. [Source](../../packages/shared/src/date-time.ts)
-- `watchFirstRead` stages loading feedback and `firstReadNotice` displays it. The till and the dashboard's hours day supply the wording. [Timer](../../packages/ui/src/first-read.ts), [notice](../../packages/ui/src/first-read-notice.ts)
+- `watchFirstRead` stages loading feedback and `firstReadNotice` displays it. `readStateCopy` supplies the waiting and retry wording. Each screen supplies its failure message. [Timer](../../packages/ui/src/first-read.ts), [notice](../../packages/ui/src/first-read-notice.ts), [wording](../../packages/ui/src/i18n/read-state-strings.ts)
 
 The till and dashboard use `workforce-hours-view` for My hours. It renders the period selector,
 worked and rota totals, day rows and payroll note from the hours snapshot. Each app supplies

@@ -13,10 +13,6 @@ export const firstReadNoticeStyles = css`
     align-content: start;
   }
 
-  .read-list-shapes wt-placeholder {
-    --wt-placeholder-fill: light-dark(var(--wt-color-surface-sunken), var(--wt-color-border));
-  }
-
   .first-content-read wt-placeholder {
     min-block-size: var(--wt-tap-min);
   }
