@@ -368,6 +368,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       }}
     >
       <till-paid-screen
+        ?data-items-paid=${itemView !== undefined}
         .heading=${heading}
         .subtitle=${itemView?.subtitle ?? bill}
         .backLabel=${table || t("action.back")}

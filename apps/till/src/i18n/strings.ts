@@ -5654,7 +5654,7 @@ export const es: Record<StringKey, string> = {
   "paid.items_left": "{bill} · quedan {amount}",
   "paid.items_paid_bill": "{bill} · pagada",
   "paid.items_still_on": "Queda en {bill} · {amount}",
-  "paid.items_tip": "propina {amount}",
+  "paid.items_tip": "propina\u00a0{amount}",
   "paid.items_next_guest": "Siguiente comensal: elegir platos",
   "paid.by_card": "{amount} con tarjeta",
   "paid.in_cash": "{amount} en efectivo",

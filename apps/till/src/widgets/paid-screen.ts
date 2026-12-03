@@ -9,7 +9,7 @@ import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { t } from "../i18n/t.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
-import { LANDSCAPE_PHONE } from "./chooser-styles.js";
+import { LANDSCAPE_PHONE, PHONE_WIDTH } from "./chooser-styles.js";
 import type { PaymentSlipAction } from "./pay-equipment.js";
 
 /** Print payment slip as the foot's link: once queued it is plain text, so it cannot print twice. */
@@ -62,6 +62,16 @@ export class TillPaidScreen extends LitElement {
         inline-size: var(--wt-space-6);
         block-size: var(--wt-space-6);
         color: inherit;
+      }
+
+      @media ${unsafeCSS(PHONE_WIDTH)} {
+        :host([data-items-paid]) .tick {
+          margin-block-start: var(--wt-space-3);
+        }
+
+        :host([data-items-paid]) slot:not(.given) + wt-amount-block {
+          padding-block-start: var(--wt-space-2);
+        }
       }
 
       slot[name="result"]::slotted(*) {

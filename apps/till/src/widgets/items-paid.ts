@@ -21,6 +21,7 @@ export const itemsPaidStyles = css`
     display: flex;
     justify-content: space-between;
     gap: var(--wt-space-2);
+    margin-block-end: var(--wt-space-1);
     font-size: calc(var(--wt-font-size-md) + var(--wt-field-line-width));
     font-weight: var(--wt-font-weight-bold);
   }
