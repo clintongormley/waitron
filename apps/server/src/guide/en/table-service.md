@@ -215,7 +215,7 @@ bill, then **Make it a full invoice**. The bill is then paid as usual.
 Saved a full invoice by mistake? Open **Full invoice** again and choose **Receipt
 instead**, or choose **Receipt instead** under the customer's name on **Pay**. Once the bill is printed, it stays a full invoice
 unless it is reopened with **Reopen bill**; a bill holding a payment stays one too, though a part
-payment that got its own receipt does not count.
+payment that got its own receipt or invoice does not count.
 
 Enter the customer's NIF, NIE or CIF in the first field and keep **Spanish tax ID**. For a passport
 or another accepted document, choose its **Identifier type** and **Issuing country**. Enter its number
@@ -904,8 +904,8 @@ everyone has finished.
 
 A bill still open when the business day ends gets its receipt then, without printing. Take its
 payment with **Pay**, or record an unpaid departure. A bill with dishes held or not yet sent stays
-open. A bill with a refund under way on a payment that has its own ticket stays open until that
-refund is finished or cancelled. A bill this box found open after an emergency switch or a restore
+open. A bill with a refund under way on a payment that has its own receipt or invoice stays
+open until that refund is finished or cancelled. A bill this box found open after an emergency switch or a restore
 stays open until you [answer **Has this table paid?**](table-service.md#copied-bill) for it.
 
 To find a bill issued when the business day ended, choose the day it opened in **Sales & takings**.
@@ -1381,7 +1381,8 @@ answer before choosing **Charge** or **Cash**. If the question appears on the co
 answer before taking payment. **Yes** prints a separate receipt for that payment. On a bill set
 for a full invoice, **Yes** gives them a full invoice for that amount to the bill's customer, sent
 the way the bill's invoice is set to go. **No** lists it on the bill's final receipt or invoice.
-To see what took a part payment off, open the part payment's receipt in **Find a bill**.
+To see what took a part payment off, open the part payment's receipt or invoice in **Find a
+bill**.
 
 **Cash and change.** Choose **Cash**, then tap what the guest handed over, **Exact** or a round
 amount, or type it on the keypad. Check **Change to give**, then press the button that says what

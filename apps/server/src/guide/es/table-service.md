@@ -231,7 +231,7 @@ después como siempre.
 ¿Has guardado una factura completa por error? Vuelve a abrir **Factura completa** y elige
 **Ticket en su lugar**, o elige **Ticket en su lugar** debajo del nombre del cliente en **Cobrar**. Cuando la cuenta ya está impresa, sigue siendo
 factura completa salvo que se reabra con **Reabrir cuenta**; una cuenta con un pago también sigue
-siéndolo, aunque un pago parcial con su propio ticket no cuenta.
+siéndolo, aunque un pago parcial con su propio ticket o factura no cuenta.
 
 En el mostrador, elige **Factura completa** desde **⋮** en el pedido o **Factura completa en su
 lugar** en **Cobrar**. Si el pedido supera el límite de factura simplificada, **Cobrar**, **Enviar**
@@ -967,7 +967,7 @@ queda y elige **Cerrar mesa** cuando todos hayan terminado.
 Una cuenta que sigue abierta al terminar el día de trabajo recibe entonces su ticket, sin
 imprimirlo. Cóbrala con **Cobrar** o registra una salida sin pagar. Una cuenta con platos en espera
 o sin enviar sigue abierta. Una cuenta con una devolución en curso de un pago que tiene su propio
-ticket sigue abierta hasta que esa devolución se termine o se anule. Una cuenta que este servidor
+ticket o factura sigue abierta hasta que esa devolución se termine o se anule. Una cuenta que este servidor
 encontró abierta tras un traspaso de emergencia o una restauración sigue abierta hasta que
 [respondas **¿Ha pagado esta mesa?**](table-service.md#copied-bill) para ella.
 
@@ -1478,7 +1478,8 @@ confirmación, responde antes de cobrar. **Sí** imprime un ticket separado para
 cuenta con factura completa, **Sí** le da una factura completa por ese importe a nombre del cliente
 de la cuenta, enviada como la factura de la cuenta. Con **No**, el pago va en el ticket o la
 factura final de la cuenta.
-Para ver dónde se descontó un pago parcial, abre el ticket de ese pago en **Buscar cuenta**.
+Para ver dónde se descontó un pago parcial, abre el ticket o la factura de ese pago en
+**Buscar cuenta**.
 
 **Efectivo y cambio.** Elige **Efectivo** y toca lo que te ha entregado el cliente, **Exacto** o un
 importe redondo, o escríbelo en el teclado. Revisa **Cambio a devolver** y pulsa el botón que dice
