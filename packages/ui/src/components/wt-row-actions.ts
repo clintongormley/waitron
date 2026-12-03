@@ -328,10 +328,12 @@ export class WtRowActions extends LitElement {
    * before the first render or while the host is off the page, where a popover cannot open. */
   show(): void {
     const popup = this.popup as HTMLElement | null;
+    const sheet = this.stepSheet;
     if (
       this.directDelete ||
       this.disabled ||
       popup === null ||
+      sheet?.hasUpdated === false ||
       !this.isConnected ||
       popup.matches(":popover-open")
     )
@@ -343,7 +345,7 @@ export class WtRowActions extends LitElement {
     if (!popup.matches(":popover-open")) return;
     // A closed popup keeps where it was scrolled to.
     if (this.startsAtTop) popup.scrollTop = 0;
-    if (!this.stepSheet) this.positionPopup();
+    if (!sheet) this.positionPopup();
     this.#resize.observe(popup);
     this.#stopTracking();
     window.addEventListener("resize", this.onWindowResize);
@@ -356,7 +358,7 @@ export class WtRowActions extends LitElement {
     const options = this.menuRows();
     const selection =
       options.find((row) => row.getAttribute("aria-checked") === "true") ?? options[0];
-    if (this.stepSheet) this.#showSheet(this.stepSheet, selection ? "menu" : undefined);
+    if (sheet) this.#showSheet(sheet, selection ? "menu" : undefined);
     if (selection) {
       selection.focus({ preventScroll: this.startsAtTop });
       if (this.startsAtTop && this.#fromKeys) selection.scrollIntoView({ block: "nearest" });

@@ -312,6 +312,25 @@ test("swiping down from a phone sheet heading closes it and returns focus to its
   }
 });
 
+test("show leaves the menu closed before its sheet has drawn", async () => {
+  const place = await mount("<div></div>");
+  const menu = document.createElement("wt-row-actions");
+  menu.bottomSheet = true;
+  menu.sheetVariant = "menu";
+  place.append(menu);
+  menu["performUpdate"]();
+  const popup = menu.shadowRoot!.querySelector("[popover]")!;
+  const sheet = menu.shadowRoot!.querySelector("wt-step-sheet")!;
+  expect(sheet.hasUpdated).toBe(false);
+
+  menu.show();
+  expect(popup.matches(":popover-open")).toBe(false);
+
+  await sheet.updateComplete;
+  menu.show();
+  expect(popup.matches(":popover-open")).toBe(true);
+});
+
 test("the menu sheet and its scrim stop above the bottom bar and read their paint from tokens", async () => {
   await page.viewport(390, 844);
   try {

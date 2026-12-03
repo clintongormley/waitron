@@ -469,6 +469,11 @@ export class WtStepSheet extends LitElement {
     this.#dismiss("backdrop");
   }
 
+  // Give touch hit testing a target at the handle so a tap cannot select a nearby row.
+  private onHandleClick(event: MouseEvent): void {
+    event.stopPropagation();
+  }
+
   private onKeydown(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.isComposing) return;
     if (event.key === "Tab") {
@@ -529,7 +534,12 @@ export class WtStepSheet extends LitElement {
           this.plain
             ? nothing
             : html`<div class="grip">
-                <div class="handle" part="handle" aria-hidden="true"></div>
+                <div
+                  class="handle"
+                  part="handle"
+                  aria-hidden="true"
+                  @click=${this.onHandleClick}
+                ></div>
                 ${
                   this.backLabel
                     ? html`<button type="button" class="back" part="back" @click=${this.onBack}>

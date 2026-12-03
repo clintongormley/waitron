@@ -1218,9 +1218,9 @@ choice with a `--wt-color-border` line. Action menus use dividers between groups
 
 #### Menu sheets
 
-`wt-row-actions` draws its bottom sheets through `wt-step-sheet`. Swipe down from the handle or
-heading to close a phone sheet, tap the dimmed area, or press Escape. The wide panel keeps its
-anchor and has no grab handle.
+`wt-row-actions` draws its bottom sheets through `wt-step-sheet`. To close a phone sheet, swipe down
+from the handle or the `sheet-heading` heading, tap the dimmed area, or press Escape. The wide panel
+keeps its anchor and has no grab handle.
 
 Use `bottom-sheet sheet-variant="menu"` on `wt-row-actions` for the till's menu sheet.
 At up to 480 px it rises from the bottom. Above that width it draws a rounded 420 px panel and

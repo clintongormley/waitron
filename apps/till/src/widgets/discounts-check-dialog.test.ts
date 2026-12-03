@@ -84,6 +84,26 @@ describe("till-discounts-check-dialog", () => {
     expect(removed).toHaveBeenCalledOnce();
   });
 
+  it("returns focus to Pay when Escape closes the question", async () => {
+    const opener = document.createElement("button");
+    opener.textContent = "Pay";
+    document.body.append(opener);
+    try {
+      opener.focus();
+      const { el } = await mountWidget<TillDiscountsCheckDialog>("till-discounts-check-dialog", {
+        view: viewOf(),
+      });
+      el.addEventListener("discount-check-close", () => el.remove(), { once: true });
+      await expect.element(page.getByRole("dialog", { name: "Check the discount" })).toBeVisible();
+
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(() => el.isConnected).toBe(false);
+      expect(document.activeElement).toBe(opener);
+    } finally {
+      opener.remove();
+    }
+  });
+
   it("a refused Remove says why beside its own discount only, as an alert", async () => {
     const { el } = await mountWidget<TillDiscountsCheckDialog>("till-discounts-check-dialog", {
       view: viewOf({

@@ -150,7 +150,12 @@ export abstract class DiscountSheet extends LitElement {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
-  private closeSheet(): void {
+  private async closeSheet(): Promise<void> {
+    const sheet = this.renderRoot.querySelector("wt-step-sheet");
+    if (!sheet?.open) return;
+    // Close the dialog before its owner removes it so the browser can restore focus.
+    sheet.open = false;
+    await sheet.updateComplete;
     this.emit(this.closeEvent);
   }
 
@@ -163,7 +168,7 @@ export abstract class DiscountSheet extends LitElement {
       aria-label=${heading}
       @wt-step-sheet-dismiss=${(event: Event) => {
         event.stopPropagation();
-        this.closeSheet();
+        void this.closeSheet();
       }}
     >
       <h2 slot="heading" data-check-heading>${heading}</h2>

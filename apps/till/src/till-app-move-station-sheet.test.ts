@@ -112,6 +112,20 @@ const box = (sheet: Element) => {
 };
 
 describe("a table's sent dish moves station in a step sheet", () => {
+  it("closes the dish's action sheet on a downward touch drag from its handle", async () => {
+    await page.viewport(390, 844);
+    const { el } = await tableWithSentWine({}, 390);
+    await openSentDetails(panelOf(el), "line-1");
+    await flush(el);
+    expect(dishSheetOpen(el)).toBe(true);
+
+    await commands.touchGesture({
+      at: "[data-sent-more] wt-step-sheet [part=handle]",
+      moveBy: { x: 0, y: 80 },
+    });
+    await expect.poll(() => dishSheetOpen(el)).toBe(false);
+  });
+
   it.each([390, 1280])("opens where the dish's ⋮ sheet was at %i wide", async (width) => {
     await page.viewport(width, 800);
     const { el } = await tableWithSentWine({}, width);

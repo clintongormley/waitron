@@ -28,8 +28,7 @@ class TrackDialog extends AsyncDirective {
   }
 }
 
-/** Goes on every `wt-dialog`, `wt-modal` or `dialog` the till draws, so {@link dialogOpenUnder} can
- * find it without searching the page. */
+/** Marks the element that owns a till dialog's open state so {@link dialogOpenUnder} can find it. */
 export const trackDialog = directive(TrackDialog);
 
 function within(node: Node, root: Node): boolean {
