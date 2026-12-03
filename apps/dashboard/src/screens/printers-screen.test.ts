@@ -26,6 +26,7 @@ import {
   chooseOptions,
   expectRowMenusOnScreen,
   formMessageOf,
+  rowBlankSpot,
   tableSearchInput,
 } from "@waitron/ui/src/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -16010,17 +16011,11 @@ describe("the printers and print agents tables' row click", () => {
     const table = q(el, `[data-test=${tab}-table]`)!;
     return { el, table, api };
   }
-  async function rowParts(table: HTMLElement, key: string) {
-    const row = table.shadowRoot!.querySelector<HTMLElement>(`tbody tr[data-row-key="${key}"]`)!;
-    const button = row.querySelector<HTMLElement>(".row-activate")!;
-    const cell = row.querySelector<HTMLElement>("td:nth-child(2)")!;
-    expect(button).not.toBeNull();
-    await vi.waitFor(() => {
-      const box = cell.getBoundingClientRect();
-      expect(table.shadowRoot!.elementFromPoint(box.right - 6, box.y + 2)).toBe(button);
-    });
-    const position = { x: cell.getBoundingClientRect().width - 6, y: 2 };
-    return { row, button, cell, position };
+  function rowParts(table: HTMLElement, key: string) {
+    const cell = table.shadowRoot!.querySelector<HTMLElement>(
+      `tbody tr[data-row-key="${key}"] td:nth-child(2)`,
+    )!;
+    return rowBlankSpot(cell, (box) => ({ x: box.width - 6, y: 2 }));
   }
   function keepFocusOnClick(table: HTMLElement) {
     // Stands in for a browser that does not focus a clicked button: the dialog then has nothing of its own to return to.
@@ -16038,11 +16033,11 @@ describe("the printers and print agents tables' row click", () => {
 
   it("opens a printer's details from a later cell's blank space", async () => {
     const { el, table } = await mountOn("printers");
-    const { button, cell, position } = await rowParts(table, "receipt:p1");
+    const { button, click } = await rowParts(table, "receipt:p1");
     expect(button.getAttribute("aria-label")).toBe(`${t("printers.open")}: Kitchen`);
     const write = vi.spyOn(history, "pushState");
     onTestFinished(() => write.mockRestore());
-    await userEvent.click(cell, { position, force: true });
+    await click();
     await flush(el);
     expect(detailsOpen(el)).toBe(true);
     expect(location.pathname).toBe("/printers/view/printers/printer/p1");
@@ -16063,9 +16058,9 @@ describe("the printers and print agents tables' row click", () => {
 
   it("hands focus back to the clicked printer row's button when the details close, in a browser that does not focus a clicked button", async () => {
     const { el, table } = await mountOn("printers");
-    const { button, cell, position } = await rowParts(table, "receipt:p1");
+    const { button, click } = await rowParts(table, "receipt:p1");
     keepFocusOnClick(table);
-    await userEvent.click(cell, { position, force: true });
+    await click();
     await flush(el);
     expect(detailsOpen(el)).toBe(true);
     expect(table.shadowRoot!.activeElement).not.toBe(button);
@@ -16075,9 +16070,9 @@ describe("the printers and print agents tables' row click", () => {
 
   it("opens a print agent's Edit dialog from a later cell's blank space", async () => {
     const { el, table } = await mountOn("agents");
-    const { button, cell, position } = await rowParts(table, "a1");
+    const { button, click } = await rowParts(table, "a1");
     expect(button.getAttribute("aria-label")).toBe(`${t("action.edit")}: Kitchen agent`);
-    await userEvent.click(cell, { position, force: true });
+    await click();
     await flush(el);
     expect(el.shadowRoot!.querySelectorAll("[data-test=edit-agent-modal]")).toHaveLength(1);
     expect(q(el, "[data-test=delete-agent-modal]")).toBeNull();
@@ -16093,9 +16088,9 @@ describe("the printers and print agents tables' row click", () => {
 
   it("hands focus back to the clicked agent row's button when Edit closes, in a browser that does not focus a clicked button", async () => {
     const { el, table } = await mountOn("agents");
-    const { button, cell, position } = await rowParts(table, "a1");
+    const { button, click } = await rowParts(table, "a1");
     keepFocusOnClick(table);
-    await userEvent.click(cell, { position, force: true });
+    await click();
     await flush(el);
     expect(q(el, "[data-test=edit-agent-modal]")).not.toBeNull();
     expect(table.shadowRoot!.activeElement).not.toBe(button);

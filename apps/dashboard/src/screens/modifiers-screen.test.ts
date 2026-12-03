@@ -10,6 +10,7 @@ import {
 } from "../widgets/test-helpers.js";
 import {
   chooseOption,
+  clickRowBlank,
   expectFiltersFirst,
   expectRowMenusOnScreen,
   formMessageOf,
@@ -243,21 +244,6 @@ function countRowOpens(found: Table) {
   const opens = vi.fn(target.rowClick);
   target.rowClick = opens;
   return opens;
-}
-
-/**
- * Clicks the cell's top-left padding corner, once the row's open button is what is there: a closing
- * editor covers the table until it has gone.
- */
-async function clickCellCorner(found: Table, cell: HTMLElement): Promise<void> {
-  await vi.waitFor(() => {
-    const box = cell.getBoundingClientRect();
-    expect(found.shadowRoot.elementFromPoint(box.x + 2, box.y + 2)).toBe(
-      cell.closest("tr")!.querySelector(".row-activate"),
-    );
-  });
-  // Forced, because the row's button over the point takes the click.
-  await userEvent.click(cell, { position: { x: 2, y: 2 }, force: true });
 }
 
 function detailModal(el: ModifiersScreen) {
@@ -859,7 +845,7 @@ it("opens an options editor from its row and Used by's blank space, while its co
 
   const usedBy = row.querySelector<HTMLElement>("td:nth-child(3)")!;
   const opens = countRowOpens(options);
-  await clickCellCorner(options, usedBy);
+  await clickRowBlank(usedBy);
   expect(opens).toHaveBeenCalledOnce();
   await el.updateComplete;
   expect(optionForm(el).open).toBe(true);
@@ -890,7 +876,7 @@ it("opens an unused options list's editor once from a click on its Used by cell"
   )!;
   expect(usedBy.textContent?.trim()).toBe(t("modifiers.not_used"));
   const opens = countRowOpens(options);
-  await clickCellCorner(options, usedBy);
+  await clickRowBlank(usedBy);
   expect(opens).toHaveBeenCalledOnce();
   await el.updateComplete;
   expect(optionForm(el).open).toBe(true);
@@ -922,7 +908,7 @@ it("opens an extras editor from its row and Used by's blank space, while its cou
 
   const usedBy = row.querySelector<HTMLElement>("td:nth-child(3)")!;
   const opens = countRowOpens(extras);
-  await clickCellCorner(extras, usedBy);
+  await clickRowBlank(usedBy);
   expect(opens).toHaveBeenCalledOnce();
   await el.updateComplete;
   expect(extraForm(el).open).toBe(true);
@@ -952,7 +938,7 @@ it("opens an unused extras list's editor once from a click on its Used by cell",
   )!;
   expect(usedBy.textContent?.trim()).toBe(t("modifiers.not_used"));
   const opens = countRowOpens(extras);
-  await clickCellCorner(extras, usedBy);
+  await clickRowBlank(usedBy);
   expect(opens).toHaveBeenCalledOnce();
   await el.updateComplete;
   expect(extraForm(el).open).toBe(true);

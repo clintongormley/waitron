@@ -1,5 +1,15 @@
-import { afterEach, expect, test } from "vitest";
-import { chooseOption, chooseOptions, cleanup, mountInShadowRoot } from "./test-helpers.js";
+import { css, html, render } from "lit";
+import { afterEach, expect, test, vi } from "vitest";
+import {
+  chooseOption,
+  chooseOptions,
+  cleanup,
+  clickRowBlank,
+  mount,
+  mountInShadowRoot,
+  rowBlankSpot,
+} from "./test-helpers.js";
+import { rowActivate, rowActivateStyles } from "./row-activate.js";
 import "./components/wt-combobox.js";
 import type { WtCombobox } from "./components/wt-combobox.js";
 
@@ -81,4 +91,74 @@ test("chooseOptions resolves only once the element's update has completed", asyn
   finish();
   await picking;
   expect(done).toBe(true);
+});
+
+async function mountRow(onClick: (opener: HTMLButtonElement) => void): Promise<ShadowRoot> {
+  const root = (await mount("<div></div>")).attachShadow({ mode: "open" });
+  root.adoptedStyleSheets = [
+    rowActivateStyles,
+    css`
+      table {
+        width: 320px;
+      }
+      td {
+        padding: 12px;
+      }
+    `,
+  ].map((sheet) => sheet.styleSheet!);
+  render(
+    html`<table>
+      <tbody>
+        <tr>
+          <td>${rowActivate({ label: "Edit: Starters", onClick })}Starters</td>
+          <td class="later"><a href="#nowhere">Link</a></td>
+        </tr>
+      </tbody>
+    </table>`,
+    root,
+  );
+  return root;
+}
+
+test("rowBlankSpot works out the spot from the cell's box, and its click goes through the row's button once", async () => {
+  const opens: HTMLButtonElement[] = [];
+  const root = await mountRow((opener) => opens.push(opener));
+  const cell = root.querySelector<HTMLElement>(".later")!;
+  const spot = await rowBlankSpot(cell, (box) => ({ x: box.width - 6, y: 2 }));
+  expect(spot.button).toBe(root.querySelector(".row-activate"));
+  expect(spot.position).toEqual({ x: cell.getBoundingClientRect().width - 6, y: 2 });
+  expect(opens).toEqual([]);
+  await spot.click();
+  expect(opens).toEqual([spot.button]);
+});
+
+test("clickRowBlank clicks the cell's top-left padding corner once, through the row's button", async () => {
+  const opens: HTMLButtonElement[] = [];
+  const root = await mountRow((opener) => opens.push(opener));
+  const spot = await clickRowBlank(root.querySelector(".later")!);
+  expect(spot.position).toEqual({ x: 2, y: 2 });
+  expect(opens).toEqual([root.querySelector(".row-activate")]);
+});
+
+test("rowBlankSpot refuses a spot where something other than the row's button lies", async () => {
+  const opens = vi.fn();
+  const root = await mountRow(opens);
+  const link = root.querySelector<HTMLElement>(".later a")!;
+  await expect(rowBlankSpot(link, { x: 2, y: 2 })).rejects.toThrow();
+  expect(opens).not.toHaveBeenCalled();
+});
+
+test("rowBlankSpot refuses a cell in a row with no row button", async () => {
+  const root = (await mount("<div></div>")).attachShadow({ mode: "open" });
+  render(
+    html`<table>
+      <tbody>
+        <tr>
+          <td class="plain">Plain</td>
+        </tr>
+      </tbody>
+    </table>`,
+    root,
+  );
+  await expect(rowBlankSpot(root.querySelector(".plain")!)).rejects.toThrow("the row's button");
 });

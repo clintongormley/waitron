@@ -21,6 +21,7 @@ import {
   dialogMessageOf,
   mountWidget,
 } from "../widgets/test-helpers.js";
+import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import type { ThemeSwitchDialog } from "../widgets/theme-switch-dialog.js";
 import type { ThemesChanged } from "./themes-card.js";
 import "./themes-card.js";
@@ -254,18 +255,12 @@ describe("dashboard-themes-card actions", () => {
   it("a venue theme's row opens the editor once from a later cell's blank space", async () => {
     const { el, edits } = await mount(four);
     const found = table(el);
-    const row = found.shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="t-xmas"]')!;
-    const cell = row.querySelector<HTMLElement>("td:nth-child(2)")!;
-    const opener = row.querySelector<HTMLElement>(".row-activate");
-    await vi.waitFor(() => {
-      const box = cell.getBoundingClientRect();
-      expect(opener).not.toBeNull();
-      expect(found.shadowRoot!.elementFromPoint(box.right - 2, box.y + 2)).toBe(opener);
-    });
-    expect(opener!.getAttribute("aria-label")).toBe("Edit: Christmas");
-    const box = cell.getBoundingClientRect();
-    // Forced, because the row's button over the point takes the click.
-    await userEvent.click(cell, { position: { x: box.width - 2, y: 2 }, force: true });
+    const { button: opener, click } = await rowBlankSpot(
+      found.shadowRoot!.querySelector('tr[data-row-key="t-xmas"] td:nth-child(2)')!,
+      (box) => ({ x: box.width - 2, y: 2 }),
+    );
+    expect(opener.getAttribute("aria-label")).toBe("Edit: Christmas");
+    await click();
     expect(edits).toEqual([{ id: "t-xmas" }]);
   });
 

@@ -1,7 +1,11 @@
 import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { registerIcons } from "@waitron/ui";
-import { chooseOption, expectRowMenusOnScreen } from "@waitron/ui/src/test-helpers.js";
+import {
+  chooseOption,
+  clickRowBlank,
+  expectRowMenusOnScreen,
+} from "@waitron/ui/src/test-helpers.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import { cleanupWidgets, combinedFixture, mountWidget } from "./test-helpers.js";
 import { MenuStructureTable } from "./menu-structure-table.js";
@@ -786,12 +790,7 @@ it("opens a set menu once from a click on its Price cell's blank space", async (
   const price = all(el, 'tr[data-row-key="m-daily"] td').find((cell) =>
     cell.textContent!.includes("14.00"),
   )!;
-  const box = price.getBoundingClientRect();
-  expect(table(el).shadowRoot!.elementFromPoint(box.x + 2, box.y + 2)).toBe(
-    row(el, "m-daily")!.querySelector(".row-activate"),
-  );
-  // Forced, because the row's button over the point takes the click.
-  await userEvent.click(price, { position: { x: 2, y: 2 }, force: true });
+  await clickRowBlank(price);
   expect(opens).toEqual([{ menuId: "daily" }]);
 });
 

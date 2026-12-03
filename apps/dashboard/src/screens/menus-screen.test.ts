@@ -22,6 +22,7 @@ import {
 } from "../widgets/test-helpers.js";
 import {
   chooseOption,
+  clickRowBlank,
   expectRowMenusOnScreen,
   formMessageOf,
   tableSearchInput,
@@ -1293,12 +1294,7 @@ describe("a menus list row", () => {
       const el = await mount();
       const live = await liveRow(el);
       expect(live.querySelectorAll("td")).toHaveLength(3);
-      const state = live.querySelector<HTMLElement>('[data-test="status-menu-dinner"]')!;
-      const box = state.getBoundingClientRect();
-      expect(table(el).shadowRoot.elementFromPoint(box.x + 2, box.y + 2)).toBe(
-        live.querySelector(".row-activate"),
-      );
-      await userEvent.click(state, { position: { x: 2, y: 2 }, force: true });
+      await clickRowBlank(live.querySelector('[data-test="status-menu-dinner"]')!);
       await vi.waitFor(() =>
         expect(location.pathname).toBe("/menus/menu/menu-dinner/view/structure"),
       );
@@ -2301,10 +2297,7 @@ describe("the menus list's Status column and its changes link", () => {
             point === "corner"
               ? { x: 2, y: 2 }
               : { x: (at.right + box.right) / 2 - box.x, y: at.top + at.height / 2 - box.y };
-          const hit = table(el).shadowRoot.elementFromPoint(box.x + position.x, box.y + position.y);
-          expect(hit, point).toBe(row(el, "menu-lunch").querySelector(".row-activate"));
-          // Forced, because the row's button over the point takes the click.
-          await userEvent.click(cell, { position, force: true });
+          await clickRowBlank(cell, position);
           await vi.waitFor(() => expect(location.pathname, point).toBe(structure));
         }
         expect(opens()).toEqual([structure, structure]);

@@ -11,6 +11,7 @@ import type { DashboardApi } from "../api/client.js";
 import type { TranslationLanguageRules } from "../api/translations-api.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import "./content-languages-screen.js";
 import type { ContentLanguagesScreen } from "./content-languages-screen.js";
 
@@ -937,22 +938,16 @@ describe.each([1280, 390])("a language row at %i px", (width) => {
     table.shadowRoot!.addEventListener("mousedown", (event) => event.preventDefault(), {
       capture: true,
     });
-    const row = rowOf(el, "en");
-    const cell = row.querySelector<HTMLElement>("td:nth-child(2)")!;
-    const opener = row.querySelector<HTMLElement>(".row-activate");
-    await vi.waitFor(() => {
-      const box = cell.getBoundingClientRect();
-      expect(opener).not.toBeNull();
-      expect(table.shadowRoot!.elementFromPoint(box.x + 2, box.y + 2)).toBe(opener);
-    });
-    expect(opener!.getAttribute("aria-label")).toBe(
+    const { button: opener, click } = await rowBlankSpot(
+      rowOf(el, "en").querySelector("td:nth-child(2)")!,
+    );
+    expect(opener.getAttribute("aria-label")).toBe(
       q(el, "[data-test=edit-translations-en]")!.getAttribute("aria-label"),
     );
     const target = table as unknown as { rowClick: (...args: unknown[]) => void };
     const opens = vi.fn(target.rowClick);
     target.rowClick = opens;
-    // Forced, because the row's button over the point takes the click.
-    await userEvent.click(cell, { position: { x: 2, y: 2 }, force: true });
+    await click();
     expect(opens).toHaveBeenCalledOnce();
     await vi.waitFor(() =>
       expect(client.getContentTranslationTargets).toHaveBeenCalledExactlyOnceWith({

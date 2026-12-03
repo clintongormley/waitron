@@ -9,7 +9,12 @@ import {
 } from "@waitron/dashboard-kit";
 import type { DeleteImpact, DeleteImpactRefusal } from "@waitron/shared";
 import { applyTokens, setContentLanguages } from "@waitron/ui";
-import { chooseOption, formMessageOf, typedTextBox } from "@waitron/ui/src/test-helpers.js";
+import {
+  chooseOption,
+  formMessageOf,
+  rowBlankSpot,
+  typedTextBox,
+} from "@waitron/ui/src/test-helpers.js";
 import type { AdjustmentReason, AdjustmentsApi } from "./client.js";
 import type { AdjustmentReasonsScreen } from "./reasons-screen.js";
 import "./reasons-screen.js";
@@ -415,13 +420,12 @@ describe("the reasons list", () => {
     const row = el.shadowRoot!.querySelector<HTMLElement>(`tr[data-reason="${id}"]`)!;
     const opener = row.querySelector<HTMLElement>(`[data-test="open-${id}"]`);
     expect(opener, "the row's button").not.toBeNull();
-    const cell = row.querySelector<HTMLElement>("td.name-cell")!;
-    const rect = cell.getBoundingClientRect();
-    const position = { x: rect.width - 6, y: rect.height / 2 };
-    expect(el.shadowRoot!.elementFromPoint(rect.left + position.x, rect.top + position.y)).toBe(
-      opener,
-    );
-    await userEvent.click(cell, { position, force: true });
+    const { button, click } = await rowBlankSpot(row.querySelector("td.name-cell")!, (box) => ({
+      x: box.width - 6,
+      y: box.height / 2,
+    }));
+    expect(button).toBe(opener);
+    await click();
     await settle(el);
     return opener!;
   }

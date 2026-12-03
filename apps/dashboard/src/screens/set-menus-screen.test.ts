@@ -4,6 +4,7 @@ import { page } from "vitest/browser";
 import type { DashboardApi, DashboardMenuSummary } from "../api/client.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import { SetMenusScreen } from "./set-menus-screen.js";
 
 useLocale("en-GB");
@@ -194,12 +195,10 @@ it.each([
       x: (link.right + box.right) / 2 - box.x,
       y: link.top + link.height / 2 - box.y,
     };
-    expect(root.elementFromPoint(box.x + position.x, box.y + position.y)).toBe(
-      row.querySelector(".row-activate"),
-    );
+    const { click } = await rowBlankSpot(cell, position);
     const route = vi.spyOn(history, "pushState");
     onTestFinished(() => route.mockRestore());
-    await page.elementLocator(cell).click({ position, force: true });
+    await click();
     await expect.element(page.getByRole("heading", { level: 1, name: "Daily menu" })).toBeVisible();
     expect(route).toHaveBeenCalledOnce();
   },

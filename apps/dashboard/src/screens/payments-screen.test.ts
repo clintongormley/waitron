@@ -1,4 +1,4 @@
-import { page, userEvent } from "vitest/browser";
+import { page } from "vitest/browser";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { html } from "lit";
 import type { CardProviderPanel } from "@waitron/dashboard-kit";
@@ -8,6 +8,7 @@ import { codeMessage } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PaymentProviderRow, ReaderRow, ReaderStatusView } from "../api/payments-api.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import {
   chooseOptions,
   expectRowMenusOnScreen,
@@ -2299,22 +2300,18 @@ describe("the readers table's row click", () => {
   async function rowParts(el: PaymentsScreen) {
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
-    const row = table.shadowRoot!.querySelector<HTMLElement>('tbody tr[data-row-key="r-1"]')!;
-    const button = row.querySelector<HTMLElement>(".row-activate")!;
-    const cell = row.querySelector<HTMLElement>("td:nth-child(2)")!;
-    await vi.waitFor(() => {
-      const box = cell.getBoundingClientRect();
-      expect(table.shadowRoot!.elementFromPoint(box.right - 6, box.y + 2)).toBe(button);
-    });
-    const position = { x: cell.getBoundingClientRect().width - 6, y: 2 };
-    return { table, button, cell, position };
+    const cell = table.shadowRoot!.querySelector<HTMLElement>(
+      'tbody tr[data-row-key="r-1"] td:nth-child(2)',
+    )!;
+    const spot = await rowBlankSpot(cell, (box) => ({ x: box.width - 6, y: 2 }));
+    return { table, ...spot };
   }
 
   it("opens the reader's Edit dialog from a click on a later cell's blank space", async () => {
     const { el } = await mount();
-    const { button, cell, position } = await rowParts(el);
+    const { button, click } = await rowParts(el);
     expect(button.getAttribute("aria-label")).toBe(`${t("action.edit")}: Front counter`);
-    await userEvent.click(cell, { position, force: true });
+    await click();
     await flush(el);
     const dialogs = el.shadowRoot!.querySelectorAll("[data-test=reader-editor]");
     expect(dialogs).toHaveLength(1);
@@ -2347,9 +2344,9 @@ describe("the readers table's row click", () => {
     await vi.waitFor(() => expect(q(el, "[data-test=reader-editor]")).toBeNull());
     await vi.waitFor(() => expect(listReaders).toHaveBeenCalledTimes(2));
     expect(qCell(el, "[data-test=edit-r-1]")!.hasAttribute("disabled")).toBe(true);
-    const { cell, position } = await rowParts(el);
+    const { click } = await rowParts(el);
 
-    await userEvent.click(cell, { position, force: true });
+    await click();
     await flush(el);
 
     expect(q(el, "[data-test=reader-editor]")).toBeNull();
@@ -2359,12 +2356,12 @@ describe("the readers table's row click", () => {
 
   it("hands focus back to the clicked row's button when the dialog closes, in a browser that does not focus a clicked button", async () => {
     const { el } = await mount();
-    const { table, button, cell, position } = await rowParts(el);
+    const { table, button, click } = await rowParts(el);
     // Stands in for a browser that does not focus a clicked button: the dialog then has nothing of its own to return to.
     table.shadowRoot!.addEventListener("mousedown", (event) => event.preventDefault(), {
       capture: true,
     });
-    await userEvent.click(cell, { position, force: true });
+    await click();
     await flush(el);
     expect(q(el, "[data-test=reader-editor]")).not.toBeNull();
     expect(table.shadowRoot!.activeElement).not.toBe(button);

@@ -5,7 +5,12 @@ import { LiveData, tableNoMatches } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget as mountBaseWidget } from "../widgets/test-helpers.js";
-import { chooseOption, chooseOptions, formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import {
+  chooseOption,
+  chooseOptions,
+  clickRowBlank,
+  formMessageOf,
+} from "@waitron/ui/src/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { roleName, rolesByName, statusName } from "../i18n/domain.js";
@@ -944,14 +949,9 @@ describe("staff-screen — row edit", () => {
     table.shadowRoot!.addEventListener("mousedown", (event) => event.preventDefault(), {
       capture: true,
     });
-    const row = table.shadowRoot!.querySelector<HTMLElement>('tbody tr[data-row-key="p2"]')!;
-    const button = row.querySelector<HTMLElement>(".row-activate")!;
-    const cell = row.querySelector<HTMLElement>("td:nth-child(2)")!;
-    await vi.waitFor(() => {
-      const box = cell.getBoundingClientRect();
-      expect(table.shadowRoot!.elementFromPoint(box.x + 2, box.y + 2)).toBe(button);
-    });
-    await userEvent.click(cell, { position: { x: 2, y: 2 }, force: true });
+    const { button } = await clickRowBlank(
+      table.shadowRoot!.querySelector('tbody tr[data-row-key="p2"] td:nth-child(2)')!,
+    );
     await el.updateComplete;
     expect(editForm(el).open).toBe(true);
     expect(editForm(el).person).toEqual(people[1]);

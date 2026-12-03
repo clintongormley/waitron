@@ -1,4 +1,4 @@
-import { tableSearchInput } from "@waitron/ui/src/test-helpers.js";
+import { rowBlankSpot, tableSearchInput } from "@waitron/ui/src/test-helpers.js";
 import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
 import { page, userEvent } from "vitest/browser";
 import { html } from "lit";
@@ -533,25 +533,18 @@ describe("a provider row's row click", () => {
   function rowOf(table: HTMLElement, key: string) {
     return table.shadowRoot!.querySelector<HTMLElement>(`tbody tr[data-row-key="${key}"]`)!;
   }
-  async function rowParts(table: HTMLElement) {
-    const row = rowOf(table, "card-provider:sumup");
-    const button = row.querySelector<HTMLElement>(".row-activate")!;
-    const cell = row.querySelector<HTMLElement>("td:nth-child(2)")!;
-    await vi.waitFor(() => {
-      const box = cell.getBoundingClientRect();
-      expect(table.shadowRoot!.elementFromPoint(box.right - 6, box.y + 2)).toBe(button);
-    });
-    const position = { x: cell.getBoundingClientRect().width - 6, y: 2 };
-    return { button, cell, position };
+  function laterCellSpot(table: HTMLElement) {
+    const cell = rowOf(table, "card-provider:sumup").querySelector<HTMLElement>("td:nth-child(2)")!;
+    return rowBlankSpot(cell, (box) => ({ x: box.width - 6, y: 2 }));
   }
 
   it("opens Configure from a later cell's blank space", async () => {
     const { el, table } = await mountWithPanel();
-    const { button, cell, position } = await rowParts(table);
+    const { button, click } = await laterCellSpot(table);
     expect(button.getAttribute("aria-label")).toBe(
       `${text("modules.configure")}: ${text("modules.providers")}`,
     );
-    await userEvent.click(cell, { position, force: true });
+    await click();
     await el.updateComplete;
     expect(el.shadowRoot!.querySelectorAll("wt-dialog")).toHaveLength(1);
     expect(el.shadowRoot!.querySelector("wt-dialog [data-test=fake-connect]")).not.toBeNull();
@@ -566,7 +559,7 @@ describe("a provider row's row click", () => {
 
   it("leaves Disconnect to do only its own action", async () => {
     const { el, table } = await mountWithPanel();
-    await rowParts(table);
+    await laterCellSpot(table);
     const actions = rowOf(table, "card-provider:sumup").querySelector("wt-row-actions")!;
     actions.shadowRoot!.querySelector<HTMLButtonElement>("button")!.click();
     await el.updateComplete;
@@ -581,12 +574,12 @@ describe("a provider row's row click", () => {
 
   it("hands focus back to the clicked row's button when Configure closes, in a browser that does not focus a clicked button", async () => {
     const { el, table } = await mountWithPanel();
-    const { button, cell, position } = await rowParts(table);
+    const { button, click } = await laterCellSpot(table);
     // Stands in for a browser that does not focus a clicked button: the dialog then has nothing of its own to return to.
     table.shadowRoot!.addEventListener("mousedown", (event) => event.preventDefault(), {
       capture: true,
     });
-    await userEvent.click(cell, { position, force: true });
+    await click();
     await el.updateComplete;
     expect(table.shadowRoot!.activeElement).not.toBe(button);
     await el.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.requestClose("cancel");

@@ -13,6 +13,7 @@ import { en, es } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale } from "../i18n/t.js";
 import { clockTime } from "../tax-office-download.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import type { TaxOfficeScreen } from "./tax-office-screen.js";
 import "./tax-office-screen.js";
 
@@ -412,21 +413,14 @@ it("opens the invoice once from a click on a later cell's blank space, and once 
   await table(el).updateComplete;
   const found = table(el);
   const row = found.shadowRoot!.querySelector<HTMLElement>('tbody tr[data-row-key="sale-2"]')!;
-  const cell = row.querySelector<HTMLElement>("td:nth-child(3)")!;
-  const opener = row.querySelector<HTMLElement>(".row-activate");
-  await vi.waitFor(() => {
-    const box = cell.getBoundingClientRect();
-    expect(opener).not.toBeNull();
-    expect(found.shadowRoot!.elementFromPoint(box.x + 2, box.y + 2)).toBe(opener);
-  });
-  expect(opener!.getAttribute("aria-label")).toBe(
+  const { button: opener, click } = await rowBlankSpot(row.querySelector("td:nth-child(3)")!);
+  expect(opener.getAttribute("aria-label")).toBe(
     en["tax_office.open_label"].replace("{number}", "B/7"),
   );
   const target = found as unknown as { rowClick: (...args: unknown[]) => void };
   const opens = vi.fn(target.rowClick);
   target.rowClick = opens;
-  // Forced, because the row's button over the point takes the click.
-  await userEvent.click(cell, { position: { x: 2, y: 2 }, force: true });
+  await click();
   await vi.waitFor(() => expect(open).toHaveBeenCalledOnce());
   expect(opens).toHaveBeenCalledOnce();
   expect(downloadTaxOfficeInvoicePdf).toHaveBeenCalledExactlyOnceWith("sale-2");

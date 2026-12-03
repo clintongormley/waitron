@@ -9,7 +9,12 @@ import {
   dialogClosed,
   mountWidget,
 } from "./test-helpers.js";
-import { formMessageOf, middleWithin, textLines } from "@waitron/ui/src/test-helpers.js";
+import {
+  formMessageOf,
+  middleWithin,
+  rowBlankSpot,
+  textLines,
+} from "@waitron/ui/src/test-helpers.js";
 // Value import (not `import type`): pulls the module in for its `@customElement` side effect, so
 // `mountWidget` can create `dashboard-option-list-form`.
 import { OptionListForm } from "./option-list-form.js";
@@ -772,19 +777,17 @@ function rowButton(el: OptionListForm, index: number): HTMLButtonElement {
   return el.shadowRoot!.querySelector<HTMLButtonElement>(`[data-test="open-label-${index}"]`)!;
 }
 
-/** Clicks `target` at `position` as a pointer does, after checking the row's button is what lies
- * there. */
+/** Clicks `target` at `position` as a pointer does, after checking option `index`'s row button is
+ * what lies there. */
 async function clickOverRowButton(
   el: OptionListForm,
   index: number,
   target: Element,
   position: { x: number; y: number },
 ): Promise<void> {
-  const box = target.getBoundingClientRect();
-  expect(el.shadowRoot!.elementFromPoint(box.left + position.x, box.top + position.y)).toBe(
-    rowButton(el, index),
-  );
-  await userEvent.click(target, { position, force: true });
+  const { button, click } = await rowBlankSpot(target, position);
+  expect(button).toBe(rowButton(el, index));
+  await click();
 }
 
 it("opens the option editor on an option when its name is clicked", async () => {

@@ -2,6 +2,7 @@ import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "lit";
 import { applyTokens } from "@waitron/ui";
+import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import { userEvent } from "vitest/browser";
 import {
   codeMessage,
@@ -663,20 +664,14 @@ describe("vf-fiscal-filing-screen", () => {
     table.shadowRoot!.addEventListener("mousedown", (event) => event.preventDefault(), {
       capture: true,
     });
-    const row = table.shadowRoot!.querySelector<HTMLElement>('tbody tr[data-row-key="rec-1"]')!;
-    const cell = row.querySelector<HTMLElement>("td:nth-child(3)")!;
-    const opener = row.querySelector<HTMLElement>(".row-activate");
-    await vi.waitFor(() => {
-      const box = cell.getBoundingClientRect();
-      expect(opener).not.toBeNull();
-      expect(table.shadowRoot!.elementFromPoint(box.x + 2, box.y + 2)).toBe(opener);
-    });
-    expect(opener!.getAttribute("aria-label")).toBe(`${t("fiscal_filing.view")}: T1/41`);
+    const { button: opener, click } = await rowBlankSpot(
+      table.shadowRoot!.querySelector('tbody tr[data-row-key="rec-1"] td:nth-child(3)')!,
+    );
+    expect(opener.getAttribute("aria-label")).toBe(`${t("fiscal_filing.view")}: T1/41`);
     const target = table as unknown as { rowClick: (...args: unknown[]) => void };
     const opens = vi.fn(target.rowClick);
     target.rowClick = opens;
-    // Forced, because the row's button over the point takes the click.
-    await userEvent.click(cell, { position: { x: 2, y: 2 }, force: true });
+    await click();
     expect(opens).toHaveBeenCalledOnce();
     const details = screen.shadowRoot!.querySelector("wt-modal[data-test=case-details]")!;
     await vi.waitFor(() => expect(details).toHaveProperty("open", true));

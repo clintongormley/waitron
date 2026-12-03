@@ -7,6 +7,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { WtCombobox } from "@waitron/ui";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import {
   chooseOption,
   chooseOptions,
@@ -840,23 +841,21 @@ describe("units-screen", () => {
     const table = dialog.querySelector("wt-data-table")!;
     await table.updateComplete;
     const row = table.shadowRoot!.querySelector<HTMLElement>(`tbody tr[data-row-key="${key}"]`)!;
-    const button = row.querySelector<HTMLElement>(".row-activate")!;
     const cells = row.querySelectorAll<HTMLElement>("td");
-    const cell = cells[cells.length - 2]!;
-    await vi.waitFor(() => {
-      const box = cell.getBoundingClientRect();
-      expect(table.shadowRoot!.elementFromPoint(box.right - 6, box.y + 2)).toBe(button);
-    });
-    return { row, button, cell, position: { x: cell.getBoundingClientRect().width - 6, y: 2 } };
+    const spot = await rowBlankSpot(cells[cells.length - 2]!, (box) => ({
+      x: box.width - 6,
+      y: 2,
+    }));
+    return { row, ...spot };
   }
 
   it("opens a product's editor from a click on the blank space of its Status cell", async () => {
     const el = await mount(inUseApi());
     const dialog = await openInUseModal(el);
     const edits = recordEdits(el);
-    const { button, cell, position } = await inUseRow(dialog, "p2");
+    const { button, click } = await inUseRow(dialog, "p2");
     expect(button.getAttribute("aria-label")).toBe(`${t("action.edit")}: Tea`);
-    await userEvent.click(cell, { position, force: true });
+    await click();
     expect(edits.map((event) => event.detail)).toEqual([{ productId: "p2", unitId: "u1" }]);
   });
 
@@ -865,8 +864,8 @@ describe("units-screen", () => {
     const dialog = await openInUseModal(el);
     await enableProductSelection(el, dialog);
     const edits = recordEdits(el);
-    const { cell, position } = await inUseRow(dialog, "p1");
-    await userEvent.click(cell, { position, force: true });
+    const { click } = await inUseRow(dialog, "p1");
+    await click();
     expect(edits.map((event) => event.detail)).toEqual([{ productId: "p1", unitId: "u1" }]);
   });
 

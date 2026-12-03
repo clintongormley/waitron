@@ -1,9 +1,9 @@
 import { accessRoleChoices } from "../testing/access-role-fixture.js";
 import { useLocale } from "../testing/locale-setup.js";
-import { page, userEvent } from "vitest/browser";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { expectRowMenusOnScreen } from "@waitron/ui/src/test-helpers.js";
+import { expectRowMenusOnScreen, rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import { roleName, statusName } from "../i18n/domain.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { PersonSummary } from "../api/staff-api.js";
@@ -184,17 +184,11 @@ describe("staff-list", () => {
     await table.updateComplete;
     const seen: { personId: string; opener?: HTMLElement }[] = [];
     el.addEventListener("edit-person", (e) => seen.push((e as CustomEvent).detail));
-    const row = table.shadowRoot!.querySelector<HTMLElement>('tbody tr[data-row-key="p2"]')!;
-    const cell = row.querySelector<HTMLElement>("td:nth-child(2)")!;
-    const button = row.querySelector(".row-activate");
-    await vi.waitFor(() => {
-      const box = cell.getBoundingClientRect();
-      expect(button).not.toBeNull();
-      expect(table.shadowRoot!.elementFromPoint(box.x + 2, box.y + 2)).toBe(button);
-    });
-    expect(button!.getAttribute("aria-label")).toBe(`${t("action.edit")}: Bea`);
-    // Forced, because the row's button over the point takes the click.
-    await userEvent.click(cell, { position: { x: 2, y: 2 }, force: true });
+    const { button, click } = await rowBlankSpot(
+      table.shadowRoot!.querySelector('tbody tr[data-row-key="p2"] td:nth-child(2)')!,
+    );
+    expect(button.getAttribute("aria-label")).toBe(`${t("action.edit")}: Bea`);
+    await click();
     expect(seen).toEqual([{ personId: "p2", opener: button }]);
 
     seen.length = 0;

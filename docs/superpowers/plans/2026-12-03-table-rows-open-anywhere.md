@@ -60,7 +60,9 @@ point in the blank space of a cell that is NOT the first one; assert that
 `table.shadowRoot.elementFromPoint(x, y)` at that point is the row's `.row-activate` button; then
 `userEvent.click(cell, { position, force: true })` (a plain click times out, because the row
 button intercepts it — measured by the plan review). Assert the same outcome the row's Edit/Open
-item gives (the same dialog, address or event), exactly once.
+item gives (the same dialog, address or event), exactly once. (Later on 2026-12-03 these steps
+moved into `rowBlankSpot` and `clickRowBlank` in `packages/ui/src/test-helpers.ts`, which every
+row-click case now calls.)
 
 **A control case:** one control inside the row (its link, button or menu) still does only its own
 action, and the row did not open as well.

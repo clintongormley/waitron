@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, vi } from "vitest";
-import { commands, page } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import { applyTokens } from "./tokens/index.js";
 import type { WtDialog } from "./components/wt-dialog.js";
 import type { WtFormActions } from "./components/wt-form-actions.js";
@@ -120,6 +120,53 @@ export async function expectFiltersFirst(
   } finally {
     await page.viewport(width, height);
   }
+}
+
+export interface RowBlankSpot {
+  /** The row's own `.row-activate` button, which lies over the spot. */
+  button: HTMLButtonElement;
+  /** The spot, from `target`'s top-left corner. */
+  position: { x: number; y: number };
+  /** Clicks `target` at the spot as a pointer does. */
+  click(): Promise<void>;
+}
+
+/**
+ * Waits until what lies at a spot inside `target`, an element in a table row, is that row's own
+ * `.row-activate` button, hit-testing in `target`'s own tree. `at` is the spot from `target`'s
+ * top-left corner, or works it out from `target`'s box; it defaults to the top-left padding corner.
+ */
+export async function rowBlankSpot(
+  target: Element,
+  at: { x: number; y: number } | ((box: DOMRect) => { x: number; y: number }) = { x: 2, y: 2 },
+): Promise<RowBlankSpot> {
+  const root = target.getRootNode() as Document | ShadowRoot;
+  const { button, position } = await vi.waitFor(() => {
+    const button = target.closest("tr")?.querySelector<HTMLButtonElement>(".row-activate") ?? null;
+    expect(button, "the row's button").not.toBeNull();
+    const box = target.getBoundingClientRect();
+    const position = typeof at === "function" ? at(box) : at;
+    expect(root.elementFromPoint(box.x + position.x, box.y + position.y)).toBe(button);
+    return { button: button!, position };
+  });
+  return {
+    button,
+    position,
+    // Forced, because the row's button over the spot takes the click: unforced, Playwright waits
+    // for the button to stop intercepting it until the click times out. A copy, because the click
+    // scales the position it is given in place.
+    click: () => userEvent.click(target, { position: { ...position }, force: true }),
+  };
+}
+
+/** `rowBlankSpot`, then its click. */
+export async function clickRowBlank(
+  target: Element,
+  at?: Parameters<typeof rowBlankSpot>[1],
+): Promise<RowBlankSpot> {
+  const spot = await rowBlankSpot(target, at);
+  await spot.click();
+  return spot;
 }
 
 /**

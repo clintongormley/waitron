@@ -17,6 +17,7 @@ import {
   menuDocument,
   mountWidget,
 } from "../widgets/test-helpers.js";
+import { clickRowBlank } from "@waitron/ui/src/test-helpers.js";
 import { MenusScreen } from "./menus-screen.js";
 import "./set-menus-screen.js";
 
@@ -140,8 +141,7 @@ it("shows only set menus, their prices and their offering menus on the new list"
   await expect.element(holder).toHaveAttribute("href", "/menus/menu/lunch/view/structure");
   await expect.element(page.getByText("Not on any menu")).toBeVisible();
   expect(page.getByRole("button", { name: /Filters/ }).elements()).toHaveLength(0);
-  const cell = holder.element().closest("td")!;
-  await userEvent.click(cell, { position: { x: cell.offsetWidth - 4, y: 4 }, force: true });
+  await clickRowBlank(holder.element().closest("td")!, (box) => ({ x: box.width - 4, y: 4 }));
   expect(location.pathname).toBe("/set-menus/menu/daily");
 
   cleanupWidgets();

@@ -1,7 +1,7 @@
 import { LiveData } from "@waitron/dashboard-kit";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { middleWithin, textLines } from "@waitron/ui/src/test-helpers.js";
+import { middleWithin, rowBlankSpot, textLines } from "@waitron/ui/src/test-helpers.js";
 import type { WtInput } from "@waitron/ui";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -356,13 +356,12 @@ describe("renaming", () => {
     el.showCourseSettings = true;
     await settle(el);
     const row = q(el, 'tr[data-course="c2"]')!;
-    const cell = row.querySelector<HTMLElement>('[data-test="course-product-count"]')!;
-    const rect = cell.getBoundingClientRect();
-    const position = { x: rect.width - 6, y: rect.height / 2 };
-    expect(el.shadowRoot!.elementFromPoint(rect.left + position.x, rect.top + position.y)).toBe(
-      rowButton(el, "c2"),
+    const { button, click } = await rowBlankSpot(
+      row.querySelector('[data-test="course-product-count"]')!,
+      (box) => ({ x: box.width - 6, y: box.height / 2 }),
     );
-    await userEvent.click(cell, { position, force: true });
+    expect(button).toBe(rowButton(el, "c2"));
+    await click();
     await el.updateComplete;
     await field(el)!.updateComplete;
     expect(field(el)!.closest("tr")).toBe(row);
