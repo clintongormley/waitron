@@ -6,6 +6,7 @@ import {
   expectNoA11yViolations,
   mountWidget,
   resetPage,
+  segmentedButton,
 } from "../widgets/test-helpers.js";
 import "./till-station-screen.js";
 import type { TillStationScreen } from "./till-station-screen.js";
@@ -678,7 +679,7 @@ describe.each(["light", "dark"] as const)("operator station-today a11y (%s)", (t
       theme,
     );
     await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>('[data-station="st-2"]')!.click();
+    segmentedButton(el.shadowRoot!, ".picker", "st-2")!.click();
     await flush(el);
     const control = el.shadowRoot!.querySelector("till-station-today")!;
     await control.updateComplete;
@@ -699,7 +700,7 @@ describe.each(["light", "dark"] as const)("operator station-today a11y (%s)", (t
       theme,
     );
     await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>('[data-station="st-2"]')!.click();
+    segmentedButton(el.shadowRoot!, ".picker", "st-2")!.click();
     await flush(el);
     const control = el.shadowRoot!.querySelector("till-station-today")!;
     await control.updateComplete;
@@ -738,7 +739,7 @@ describe.each(["light", "dark"] as const)("operator station-today a11y (%s)", (t
       theme,
     );
     await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>('[data-station="st-2"]')!.click();
+    segmentedButton(el.shadowRoot!, ".picker", "st-2")!.click();
     await flush(el);
     const control = el.shadowRoot!.querySelector("till-station-today")!;
     await control.updateComplete;

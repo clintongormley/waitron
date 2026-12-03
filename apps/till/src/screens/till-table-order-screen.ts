@@ -256,7 +256,6 @@ import type { ConfirmPaymentDetail, RetainedTender } from "../widgets/tender-pay
 import { heldGroupIds } from "../state/held-groups.js";
 import type { DraftGroup } from "../state/draft-groups.js";
 import { memoNewOrderByProduct, newOrderItems } from "../state/new-order-count.js";
-import { segmentedOptionStyles } from "../widgets/segmented-control-styles.js";
 import {
   draftCourseHeading,
   draftCourseHeadingStyles,
@@ -1203,7 +1202,6 @@ export class TillTableOrderScreen extends LitElement {
         scroll-margin-block-end: calc(var(--order-dock-size, 0px) + var(--wt-space-1));
       }
     `,
-    segmentedOptionStyles,
     orderColumnStyles,
     draftSelectingStyles,
   ];

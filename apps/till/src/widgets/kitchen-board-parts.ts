@@ -340,7 +340,7 @@ export function overviewList(rows: readonly OverviewRow[]): TemplateResult {
 
 /** The count's words while late: "1, 1 late" in one hidden span, as the drawn count is hidden
  * then; a hidden span after the drawn count puts a space before its comma in Chromium's name. */
-export function lateWords(count: number, late: number): TemplateResult | typeof nothing {
+function lateWords(count: number, late: number): TemplateResult | typeof nothing {
   if (late === 0) return nothing;
   return html`<span class="visually-hidden"
     >${count}, ${t("station.late").replace("{n}", String(late))}</span

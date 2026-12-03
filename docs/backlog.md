@@ -1550,7 +1550,7 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   colours, so the menu stores names. Brand and page colours take one square-plus-code field. Lane
   item; [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-9--colour-pickers-a1809).
 - **A1811. One of each, round 10: tabs, switches and top bars** (owner, 2026-12-02). Move the
-  remaining station, kitchen, Calendar, language and theme switches to the joined bar, and the
+  remaining Calendar, language and theme switches to the joined bar, and the
   Calendar's paint and zone rows to choice tiles. Use wrapping pills for allergens, diets and the
   till's diet filter. Give Select days and Help the same selected colours. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-10--tabs-switches-and-top-bars-a1811).

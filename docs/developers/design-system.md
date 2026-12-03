@@ -1092,7 +1092,11 @@ A different choice emits `wt-change` with
 `{ value }`. The chosen button also exposes `part="selected"` for styling. Tab reaches the selected choice, arrow keys move and select, and Home/End select
 the first/last choice. Enter and Space activate without reaching an enclosing form's save handler.
 Set `reselect` to send `wt-change` when a click, Enter or Space activates the current choice.
-Moving focus with the arrow keys or Home/End emits only when the choice changes.
+Set `manual-activation` when opening a choice takes a read or changes the address. The arrows
+and Home/End move focus. A click, Enter or Space commits the choice. Use `focusedOption` and
+`focusOption(value)` to return focus to a choice after replacing its layout. Kitchen columns
+use `accessibleLabel` to read out their counts and late status, and style the `attention` part
+on a choice whose column has a late card.
 A choice too wide for its share of the row wraps between words, never inside one, while the
 choices' longest words fit side by side. When they do not, the choices shrink to the control's
 space and break inside words; each stays at least the tap target wide, so only choices too many for

@@ -1,7 +1,6 @@
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { queuedLiveRefresh } from "../state/live-gate.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
-import { segmentedOptionStyles } from "../widgets/segmented-control-styles.js";
 import { kitchenScreenLayout } from "./kitchen-screen-layout.js";
 import { helpBadge, kitchenHelpStyles } from "../widgets/help-badge.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -100,7 +99,6 @@ export interface HoldReloadDetail {
 export class TillStationScreen extends LitElement {
   static override styles = [
     baseStyles,
-    segmentedOptionStyles,
     unavailableStyles,
     kitchenScreenLayout,
     kitchenHelpStyles,
@@ -127,11 +125,8 @@ export class TillStationScreen extends LitElement {
         gap: var(--wt-space-2);
       }
 
-      /* The station picker — a tab per station (mirrors the floor screen's zone tabs). */
       .picker {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
+        max-width: none;
       }
 
       .stale {
@@ -1127,9 +1122,23 @@ export class TillStationScreen extends LitElement {
   #body(): TemplateResult {
     const active = this.#activeStation;
     return html`
-      <nav class="picker" aria-label=${t("station.pick")}>
-        ${this.stations.map((station) => this.#pick(station))}
-      </nav>
+      <wt-segmented-control
+        class="picker"
+        name="station"
+        hide-label
+        manual-activation
+        reselect
+        .label=${t("station.pick")}
+        .value=${this.activeStationId ?? ""}
+        .options=${this.stations.map((station) => ({
+          value: station.id,
+          label: station.open
+            ? station.name
+            : t("station_today.picker_closed").replace("{station}", () => station.name),
+        }))}
+        @wt-change=${(event: CustomEvent<{ value: string }>) =>
+          void this.#selectStation(event.detail.value)}
+      ></wt-segmented-control>
       ${this.#queue(
         false,
         {
@@ -1201,23 +1210,6 @@ export class TillStationScreen extends LitElement {
         ${station === undefined ? line : `${station}: ${line}`}
       </p>`;
     });
-  }
-
-  #pick(station: Station): TemplateResult {
-    const active = station.id === this.activeStationId;
-    return html`<button
-      type="button"
-      class=${active ? "option pick active" : "option pick"}
-      data-station=${station.id}
-      aria-pressed=${active ? "true" : "false"}
-      @click=${() => void this.#selectStation(station.id)}
-    >
-      ${
-        station.open
-          ? station.name
-          : t("station_today.picker_closed").replace("{station}", () => station.name)
-      }
-    </button>`;
   }
 }
 

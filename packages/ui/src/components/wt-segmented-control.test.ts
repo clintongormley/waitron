@@ -193,6 +193,22 @@ test.each([
   expect(buttons(el).filter((button) => button.tabIndex === 0)).toHaveLength(1);
 });
 
+test("manual activation moves focus before committing one native button action", async () => {
+  const el = await setup();
+  el.setAttribute("manual-activation", "");
+  await el.updateComplete;
+  const changes = vi.fn();
+  el.addEventListener("wt-change", changes);
+  el.focus();
+  await userEvent.keyboard("{ArrowRight}");
+  expect(el.shadowRoot!.activeElement).toBe(buttons(el)[1]);
+  expect(el.value).toBe("public");
+  expect(changes).not.toHaveBeenCalled();
+  await userEvent.keyboard("{Enter}");
+  expect(el.value).toBe("staff_only");
+  expect(changes).toHaveBeenCalledTimes(1);
+});
+
 test("disabled choices cannot change by click or keyboard", async () => {
   const el = await setup();
   el.disabled = true;

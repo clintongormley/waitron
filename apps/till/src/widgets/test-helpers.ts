@@ -274,6 +274,21 @@ export function textRects(node: Node): DOMRect[] {
 
 /** The native text fields under `root` and inside every open shadow root below it, so a field drawn
  * by a primitive such as `wt-input` counts. */
+export function segmentedButtons(root: ParentNode, selector: string): HTMLButtonElement[] {
+  return [
+    ...(root.querySelector(selector)?.shadowRoot?.querySelectorAll<HTMLButtonElement>("button") ??
+      []),
+  ];
+}
+
+export function segmentedButton(
+  root: ParentNode,
+  selector: string,
+  value: string,
+): HTMLButtonElement | null {
+  return segmentedButtons(root, selector).find((button) => button.value === value) ?? null;
+}
+
 export function textFieldsIn(root: ParentNode): Element[] {
   const found = [...root.querySelectorAll("input, textarea, select, [contenteditable]")];
   for (const each of root.querySelectorAll("*"))

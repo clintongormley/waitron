@@ -7,7 +7,14 @@ import type { KitchenNotice, StationQueueGroup } from "../api/client.js";
 import { kitchenStamps } from "../../test/kitchen-stamps.js";
 import { helpBadgeLabel, helpEn, helpEs, helpText, type HelpKey } from "../i18n/help-strings.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget, pageAt, resetPage, textRects } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  pageAt,
+  resetPage,
+  textRects,
+  segmentedButton,
+} from "./test-helpers.js";
 import "./station-queue.js";
 import type { TillStationQueue } from "./station-queue.js";
 
@@ -148,9 +155,7 @@ async function helpOn(el: TillStationQueue): Promise<void> {
 /** At 390 the board draws tabs; Overview is first and holds no cards. */
 async function phoneWaiting(el: TillStationQueue): Promise<void> {
   await vi.waitFor(() => expect(shadow(el).querySelector("[data-column-tabs]")).not.toBeNull());
-  await userEvent.click(
-    shadow(el).querySelector<HTMLButtonElement>('[data-column-tab="waiting"]')!,
-  );
+  await userEvent.click(segmentedButton(shadow(el), "[data-column-tabs]", "waiting")!);
   await settle(el);
 }
 

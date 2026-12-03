@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
+import { repeat } from "lit/directives/repeat.js";
 import { baseStyles, disabledStyles } from "../base-styles.js";
 import { delegatesFocusShadowRootOptions, uniqueId } from "../interactive.js";
 import "./wt-icon.js";
@@ -8,6 +9,8 @@ export interface SegmentedOption {
   value: string;
   label: string;
   inherited?: true;
+  accessibleLabel?: string;
+  attention?: boolean;
 }
 
 @customElement("wt-segmented-control")
@@ -149,6 +152,7 @@ export class WtSegmentedControl extends LitElement {
   @property({ type: Boolean, attribute: "hide-label" }) hideLabel = false;
   @property() value = "";
   @property({ type: Boolean }) reselect = false;
+  @property({ type: Boolean, attribute: "manual-activation" }) manualActivation = false;
   @property({ type: Boolean, attribute: "equal-width", reflect: true }) equalWidth = false;
   @property({ attribute: false }) options: readonly SegmentedOption[] = [];
   @property({ attribute: false }) inheritedValue?: string;
@@ -214,6 +218,17 @@ export class WtSegmentedControl extends LitElement {
     this.shadowRoot?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus(options);
   }
 
+  get focusedOption(): string | undefined {
+    const focused = this.shadowRoot?.activeElement;
+    return focused instanceof HTMLButtonElement ? focused.value : undefined;
+  }
+
+  focusOption(value: string): void {
+    this.shadowRoot
+      ?.querySelector<HTMLButtonElement>(`button[value="${CSS.escape(value)}"]`)
+      ?.focus();
+  }
+
   private choose(value: string, reselect = false): void {
     if (this.disabled || (!reselect && value === this.value)) return;
     this.value = value;
@@ -254,8 +269,9 @@ export class WtSegmentedControl extends LitElement {
     }
     event.preventDefault();
     event.stopPropagation();
-    this.choose(this.options[next]!.value);
-    this.shadowRoot!.querySelectorAll<HTMLButtonElement>("button")[next]!.focus();
+    const value = this.options[next]!.value;
+    if (!this.manualActivation) this.choose(value);
+    this.focusOption(value);
   }
 
   override render() {
@@ -280,12 +296,16 @@ export class WtSegmentedControl extends LitElement {
         aria-describedby=${describedBy || nothing}
         aria-invalid=${this.error ? "true" : nothing}
       >
-        ${this.options.map(
+        ${repeat(
+          this.options,
+          (option) => option.value,
           (option, index) =>
             html`<button
-              part=${index === selected ? "button selected" : "button"}
+              part="button${index === selected ? " selected" : ""}${option.attention ? " attention" : ""}"
               type="button"
               role="radio"
+              value=${option.value}
+              aria-label=${option.accessibleLabel ?? nothing}
               aria-checked=${option.value === this.value}
               ?data-followed=${option === followed}
               aria-invalid=${this.error && index === tabbable ? "true" : nothing}

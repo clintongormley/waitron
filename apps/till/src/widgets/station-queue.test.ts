@@ -12,6 +12,8 @@ import {
   rgbContrast,
   textRects,
   tokenColour,
+  segmentedButton,
+  segmentedButtons,
 } from "./test-helpers.js";
 import { allergenLabel, allergenName } from "../i18n/allergen-names.js";
 import { helpBadgeLabel, helpEn, helpEs, helpText } from "../i18n/help-strings.js";
@@ -394,7 +396,7 @@ describe("till-station-queue", () => {
             groups: [{ ...moved(formerNumbers), label: "Table 91" }],
             stationId: "st-1",
           });
-          el.shadowRoot!.querySelector<HTMLButtonElement>('[data-column-tab="waiting"]')!.click();
+          segmentedButton(el.shadowRoot!, "[data-column-tabs]", "waiting")!.click();
           await el.updateComplete;
           const name = el.shadowRoot!.querySelector<HTMLElement>('[data-item="ti-1"] .line-name')!;
           expect(flat(name)).toBe("2× Paella");
@@ -3853,7 +3855,7 @@ describe("till-station-queue: a card's layout", () => {
           stationId: "st-1",
           now: AGE_NOW,
         });
-        el.shadowRoot!.querySelector<HTMLButtonElement>('[data-column-tab="waiting"]')!.click();
+        segmentedButton(el.shadowRoot!, "[data-column-tabs]", "waiting")!.click();
         await el.updateComplete;
         const card = cardOf(el, 9);
         const head = card.querySelector<HTMLElement>(".ticket-head")!;
@@ -3900,11 +3902,11 @@ describe("till-station-queue: a card's layout", () => {
         now: AGE_NOW,
       });
       // At 390 px the board draws tabs, so each card is checked under its own tab.
-      el.shadowRoot!.querySelector<HTMLButtonElement>('[data-column-tab="waiting"]')?.click();
+      segmentedButton(el.shadowRoot!, "[data-column-tabs]", "waiting")?.click();
       await el.updateComplete;
       expect(el.shadowRoot!.querySelector('[data-move-station="waiting"]')).not.toBeNull();
       const spans = async (order: number, item: string, tab: ColumnKey) => {
-        el.shadowRoot!.querySelector<HTMLButtonElement>(`[data-column-tab="${tab}"]`)?.click();
+        segmentedButton(el.shadowRoot!, "[data-column-tabs]", tab)?.click();
         await el.updateComplete;
         const card = cardOf(el, order);
         const row = card.querySelector<HTMLElement>(`[data-item="${item}"]`)!;
@@ -4437,11 +4439,9 @@ describe("the board's narrow tabs", () => {
       columns,
     });
   const shadow = (el: TillStationQueue) => el.shadowRoot!;
-  const tabs = (el: TillStationQueue) => [
-    ...shadow(el).querySelectorAll<HTMLButtonElement>("[data-column-tab]"),
-  ];
+  const tabs = (el: TillStationQueue) => segmentedButtons(shadow(el), "[data-column-tabs]");
   const tab = (el: TillStationQueue, key: string) =>
-    shadow(el).querySelector<HTMLButtonElement>(`[data-column-tab="${key}"]`)!;
+    segmentedButton(shadow(el), "[data-column-tabs]", key)!;
   const panels = (el: TillStationQueue) => [
     ...shadow(el).querySelectorAll<HTMLElement>("[data-tab-panel]"),
   ];
@@ -4449,21 +4449,25 @@ describe("the board's narrow tabs", () => {
   it("the board's narrow tabs: at 390 px the board draws a tab per shown column, in order, the first chosen", async () => {
     await pageAt(390, 844);
     const { el } = await mountBoard();
-    expect(tabs(el).map((button) => button.dataset.columnTab)).toEqual([
+    expect(tabs(el).map((button) => button.value)).toEqual([
       "overview",
       "waiting",
       "preparing",
       "ready",
     ]);
-    expect(tabs(el).map((button) => button.getAttribute("aria-pressed"))).toEqual([
+    expect(tabs(el).map((button) => button.getAttribute("aria-checked"))).toEqual([
       "true",
       "false",
       "false",
       "false",
     ]);
-    const row = shadow(el).querySelector<HTMLElement>("[data-column-tabs]")!;
-    expect(row.getAttribute("role")).toBe("group");
+    const row = tabs(el)[0]!.parentElement!;
+    expect(row.getAttribute("role")).toBe("radiogroup");
     expect(row.getAttribute("aria-label")).toBe(t("station.columns"));
+    const boxes = tabs(el).map((button) => button.getBoundingClientRect());
+    expect(new Set(boxes.map((box) => box.top)).size).toBe(1);
+    expect(boxes.at(-1)!.right).toBeLessThanOrEqual(390);
+    expect(boxes.every((box) => box.width >= 44 && box.height >= 44)).toBe(true);
     expect(panels(el).map((panel) => panel.dataset.tabPanel)).toEqual(["overview"]);
     expect(panels(el)[0]!.querySelectorAll("[data-overview-row]")).toHaveLength(3);
     expect(shadow(el).querySelector(".kanban")).toBeNull();
@@ -4472,9 +4476,7 @@ describe("the board's narrow tabs", () => {
   it("the board's narrow tabs: a tab is named by its column and count", async () => {
     await pageAt(390, 844);
     const { el } = await mountBoard();
-    await expect
-      .element(page.getByRole("button", { name: "Waiting 2", exact: true }))
-      .toBeInTheDocument();
+    await expect.element(page.elementLocator(tab(el, "waiting"))).toHaveAccessibleName("Waiting 2");
     expect(tab(el, "waiting").textContent!.replace(/\s+/g, " ").trim()).toBe(
       `${t("station.state.queued")} · 2`,
     );
@@ -4485,8 +4487,8 @@ describe("the board's narrow tabs", () => {
     const { el } = await mountBoard();
     tab(el, "preparing").click();
     await el.updateComplete;
-    expect(tab(el, "preparing").getAttribute("aria-pressed")).toBe("true");
-    expect(tab(el, "overview").getAttribute("aria-pressed")).toBe("false");
+    expect(tab(el, "preparing").getAttribute("aria-checked")).toBe("true");
+    expect(tab(el, "overview").getAttribute("aria-checked")).toBe("false");
     expect(panels(el)).toHaveLength(1);
     const panel = panels(el)[0]!;
     expect(panel.dataset.column).toBe("preparing");
@@ -4546,8 +4548,8 @@ describe("the board's narrow tabs", () => {
     el.columns = layout([]);
     await el.updateComplete;
     expect(shadow(el).querySelector(".kanban")).toBeNull();
-    expect(tab(el, "preparing").getAttribute("aria-pressed")).toBe("true");
-    expect(tab(el, "overview").getAttribute("aria-pressed")).toBe("false");
+    expect(tab(el, "preparing").getAttribute("aria-checked")).toBe("true");
+    expect(tab(el, "overview").getAttribute("aria-checked")).toBe("false");
     expect(panels(el)[0]!.dataset.column).toBe("preparing");
   });
 
@@ -4569,7 +4571,7 @@ describe("the board's narrow tabs", () => {
       el.columns = layout([]);
       await el.updateComplete;
       expect(shadow(el).querySelector(".kanban")).toBeNull();
-      expect(shadow(el).activeElement).toBe(tab(el, "preparing"));
+      await vi.waitFor(() => expect(tab(el, "preparing").matches(":focus")).toBe(true));
     },
   );
 
@@ -4585,7 +4587,7 @@ describe("the board's narrow tabs", () => {
     shadow(el).querySelector<HTMLButtonElement>('[data-column-toggle="preparing"]')!.click();
     el.columns = layout([]);
     await el.updateComplete;
-    expect(tab(el, "preparing").getAttribute("aria-pressed")).toBe("true");
+    expect(tab(el, "preparing").getAttribute("aria-checked")).toBe("true");
     expect(shadow(el).activeElement).toBe(columnsButton);
   });
 
@@ -4598,8 +4600,8 @@ describe("the board's narrow tabs", () => {
 
   const chosen = (el: TillStationQueue) =>
     tabs(el)
-      .filter((button) => button.getAttribute("aria-pressed") === "true")
-      .map((button) => button.dataset.columnTab);
+      .filter((button) => button.getAttribute("aria-checked") === "true")
+      .map((button) => button.value);
   const choose = async (el: TillStationQueue, key: string) => {
     tab(el, key).click();
     await el.updateComplete;
@@ -4636,15 +4638,11 @@ describe("the board's narrow tabs", () => {
   it("the board's narrow tabs: a hidden column has no tab, and a chosen column that is hidden gives way to the first", async () => {
     await pageAt(390, 844);
     const { el } = await mountBoard(hiding(["waiting"]));
-    expect(tabs(el).map((button) => button.dataset.columnTab)).toEqual([
-      "overview",
-      "preparing",
-      "ready",
-    ]);
+    expect(tabs(el).map((button) => button.value)).toEqual(["overview", "preparing", "ready"]);
     await choose(el, "ready");
     el.columns = hiding(["waiting", "ready"]);
     await el.updateComplete;
-    expect(tabs(el).map((button) => button.dataset.columnTab)).toEqual(["overview", "preparing"]);
+    expect(tabs(el).map((button) => button.value)).toEqual(["overview", "preparing"]);
     expect(chosen(el)).toEqual(["overview"]);
     expect(panels(el).map((panel) => panel.dataset.tabPanel)).toEqual(["overview"]);
   });
@@ -4670,7 +4668,7 @@ describe("the board's narrow tabs", () => {
     expect(chosen(el)).toEqual(["overview"]);
     el.columns = hiding(["overview"]);
     await el.updateComplete;
-    expect(tabs(el)[0]!.dataset.columnTab).toBe("waiting");
+    expect(tabs(el)[0]!.value).toBe("waiting");
     expect(chosen(el)).toEqual(["waiting"]);
     expect(panels(el)[0]!.dataset.column).toBe("queued");
   });
@@ -4688,7 +4686,7 @@ describe("the board's narrow tabs", () => {
     const { el } = await mountBoard(layout(["ready"]));
     const asked: unknown[] = [];
     el.addEventListener("toggle-column", (event) => asked.push((event as CustomEvent).detail));
-    expect(tabs(el).map((button) => button.dataset.columnTab)).toContain("ready");
+    expect(tabs(el).map((button) => button.value)).toContain("ready");
     await choose(el, "ready");
     expect(chosen(el)).toEqual(["ready"]);
     expect(
@@ -4941,13 +4939,17 @@ describe("the late bar", () => {
     });
   const shadow = (el: TillStationQueue) => el.shadowRoot!;
   const tab = (el: TillStationQueue, key: string) =>
-    shadow(el).querySelector<HTMLButtonElement>(`[data-column-tab="${key}"]`)!;
+    segmentedButton(shadow(el), "[data-column-tabs]", key)!;
   const strip = (el: TillStationQueue, key: string) =>
     shadow(el).querySelector<HTMLButtonElement>(`[data-column-toggle="${key}"]`)!;
-  const marked = (el: TillStationQueue) =>
-    [...shadow(el).querySelectorAll<HTMLElement>("[data-late]")].map(
-      (node) => node.dataset.columnTab ?? node.dataset.columnToggle,
-    );
+  const marked = (el: TillStationQueue) => [
+    ...segmentedButtons(shadow(el), "[data-column-tabs]")
+      .filter((button) => button.part.contains("attention"))
+      .map((button) => button.value),
+    ...[...shadow(el).querySelectorAll<HTMLElement>("[data-late]")].map(
+      (node) => node.dataset.columnToggle,
+    ),
+  ];
   /** The danger token resolved to the `rgb()` form a computed `box-shadow` carries. */
   const danger = (el: TillStationQueue) => {
     const probe = document.createElement("span");
@@ -4965,10 +4967,10 @@ describe("the late bar", () => {
     expect(shadow(el).querySelector("[data-column-tabs]")).not.toBeNull();
     expect(marked(el)).toEqual(["preparing"]);
     await expect
-      .element(page.getByRole("button", { name: "Preparing 1, 1 late", exact: true }))
+      .element(page.getByRole("radio", { name: "Preparing 1, 1 late", exact: true }))
       .toBeInTheDocument();
     await expect
-      .element(page.getByRole("button", { name: "Waiting 1", exact: true }))
+      .element(page.getByRole("radio", { name: "Waiting 1", exact: true }))
       .toBeInTheDocument();
     const shadowValue = getComputedStyle(tab(el, "preparing")).boxShadow;
     expect(shadowValue).toContain(danger(el));
@@ -4981,8 +4983,8 @@ describe("the late bar", () => {
     const { el } = await mountBoard();
     tab(el, "preparing").click();
     await el.updateComplete;
-    expect(tab(el, "preparing").getAttribute("aria-pressed")).toBe("true");
-    expect(tab(el, "preparing").hasAttribute("data-late")).toBe(true);
+    expect(tab(el, "preparing").getAttribute("aria-checked")).toBe("true");
+    expect(tab(el, "preparing").part.contains("attention")).toBe(true);
     expect(getComputedStyle(tab(el, "preparing")).boxShadow).toContain(danger(el));
   });
 
@@ -5029,7 +5031,7 @@ describe("the late bar", () => {
     async (reducedMotion) => {
       await pageAt(390, 844);
       const narrow = await mountBoard(layout(), lateBoard(), reducedMotion);
-      expect(tab(narrow.el, "preparing").hasAttribute("data-late")).toBe(true);
+      expect(tab(narrow.el, "preparing").part.contains("attention")).toBe(true);
       expect(tab(narrow.el, "preparing").getAnimations()).toEqual([]);
       cleanupWidgets();
       await pageAt(1280, 800);
@@ -5049,9 +5051,9 @@ describe("the late bar", () => {
       const late = t("station.late").replace("{n}", "1");
       expect(state).not.toBe("Preparing");
       expect(late).not.toBe("1 late");
-      expect(tab(el, "preparing").hasAttribute("data-late")).toBe(true);
+      expect(tab(el, "preparing").part.contains("attention")).toBe(true);
       await expect
-        .element(page.getByRole("button", { name: `${state} 1, ${late}`, exact: true }))
+        .element(page.getByRole("radio", { name: `${state} 1, ${late}`, exact: true }))
         .toBeInTheDocument();
     } finally {
       setLocale(before);
@@ -5227,11 +5229,9 @@ describe("A773 held column", () => {
       (section) => section.dataset.column,
     );
   const tabKeys = (el: TillStationQueue) =>
-    [...shadow(el).querySelectorAll<HTMLElement>("[data-column-tab]")].map(
-      (button) => button.dataset.columnTab,
-    );
+    segmentedButtons(shadow(el), "[data-column-tabs]").map((button) => button.value);
   const tab = (el: TillStationQueue, key: string) =>
-    shadow(el).querySelector<HTMLButtonElement>(`[data-column-tab="${key}"]`);
+    segmentedButton(shadow(el), "[data-column-tabs]", key);
   const flat = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
 
   it("by default draws held cards in Waiting after the timed ones, dashed and untimed, with no Held or separate Waiting column", async () => {
@@ -5592,7 +5592,7 @@ describe("A773 held column", () => {
     el.columns = ALL_SIX();
     await el.updateComplete;
     expect(tabbed(el)).toBe(true);
-    expect(shadow(el).activeElement).toBe(tab(el, "waiting"));
+    await vi.waitFor(() => expect(tab(el, "waiting")!.matches(":focus")).toBe(true));
 
     el.columns = DEFAULT();
     await el.updateComplete;
@@ -5619,7 +5619,7 @@ describe("A773 held column", () => {
       APART,
     );
     expect(tab(el, "held")).not.toBeNull();
-    expect(tab(el, "held")!.hasAttribute("data-late")).toBe(false);
+    expect(tab(el, "held")!.part.contains("attention")).toBe(false);
   });
 
   // Owner question 6 (a): each column draws what its name says, whatever else is shown.
