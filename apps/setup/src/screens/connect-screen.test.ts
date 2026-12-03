@@ -452,11 +452,8 @@ describe("setup-connect-screen: the main box's join limits", () => {
       expect(await bottomOf(el)).toBe(es["connect.refusal.join_full_listed"].replace("{max}", "4")),
     );
     await press(el, "join");
-    const recent = es["connect.refusal.join_full_recent"]
-      .replace("{max}", "7")
-      .replace("{minutes}", "20")
-      .replace("{retryAt}", "21 nov 2026 10:15")
-      .replace("hasta las", "hasta el");
+    const recent =
+      "El servidor principal ha recibido 7 solicitudes para unirse en los últimos 20 minutos, contando las terminadas con No o Empezar de nuevo, que su página Servidores ya no muestra. Espera hasta el 21 nov 2026 10:15 y vuelve a elegir Unirse. Descartar una solicitud en su página Servidores libera un sitio antes.";
     await vi.waitFor(async () => expect(await bottomOf(el)).toBe(recent));
   });
 });
@@ -966,6 +963,7 @@ describe("setup-connect-screen: the words of every refusal of Join", () => {
       JOIN_ONLY,
     ],
   ])("%o", async (refusal, words, drawn) => {
+    vi.setSystemTime(new Date(PRIMARY_AT));
     const api = stubApi();
     api.startJoin.mockRejectedValue(refusal);
     const { el } = await mount(api);

@@ -1,5 +1,5 @@
 import { render } from "lit";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { setLocale } from "../i18n/t.js";
 import { oldBoxProblem, oldBoxQuestion } from "./old-box-question.js";
 
@@ -28,6 +28,7 @@ const text = (node: Element): string => node.textContent!.replace(/\s+/g, " ").t
 afterEach(() => {
   for (const host of hosts.splice(0)) host.remove();
   setLocale("en-GB");
+  vi.useRealTimers();
 });
 
 it("asks about the old server in English by default", () => {
@@ -58,6 +59,7 @@ it("asks about the old server in Spanish", () => {
 
 it("writes the time the old server wrote in the wizard's language", () => {
   const iso = new Date(2026, 8, 29, 10, 15).toISOString();
+  vi.setSystemTime(new Date(iso));
   setLocale("es-ES");
   const host = mount({ liveSince: iso, liveUnknown: false });
   expect(text(host.querySelector("time")!)).toBe("29 sept 2026 10:15");

@@ -4222,7 +4222,6 @@ it.each(["en-GB", "es-ES"])(
   async (locale) => {
     setLocale(locale);
     const changed = 1791000000000;
-    vi.setSystemTime(new Date("2026-11-18T12:00:00Z"));
     const { el } = await mount({ followedChangeAtMs: changed });
     await authenticate(el);
     const copy = q(el, "[data-test=emergency-copy]").textContent!;

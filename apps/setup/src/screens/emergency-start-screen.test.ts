@@ -251,7 +251,8 @@ it("retries a failed initial read and loads only the emergency entry", async () 
 });
 
 it("shows the source contact and reason after retrying an unavailable status read", async () => {
-  const contact = "2026-11-17T22:00:00.000Z";
+  const contact = new Date(2026, 10, 17, 22).toISOString();
+  vi.setSystemTime(new Date(contact));
   const status = vi
     .fn()
     .mockReturnValueOnce(Response.json({ error: { code: "cloud.unavailable" } }, { status: 503 }))
@@ -262,7 +263,7 @@ it("shows the source contact and reason after retrying an unavailable status rea
   await vi.waitFor(() => {
     const time = el.shadowRoot!.querySelector("[data-source-contact]");
     expect(time?.getAttribute("datetime")).toBe(contact);
-    expect(time?.textContent?.trim()).toBeTruthy();
+    expect(time?.textContent?.trim()).toBe("17 Nov 2026 22:00");
     expect(el.shadowRoot!.textContent).toContain(
       "Cloud reported recent contact with the old box. Reload this page to check again.",
     );

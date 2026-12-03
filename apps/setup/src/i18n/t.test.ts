@@ -26,6 +26,7 @@ it("uses the Valencian setup wording, then Catalan, then English for each key", 
 afterEach(() => {
   // The locale is module-level, so a setLocale in one test would leak into the next.
   setLocale("en-GB");
+  vi.useRealTimers();
 });
 
 it("uses the active locale when none is passed, and setLocale switches it", () => {
@@ -78,12 +79,7 @@ it.each([
   ["es-ES", "Hoy 13:09"],
 ])("shows a recent Setup timestamp in %s", (locale, label) => {
   setLocale(locale);
-  vi.useFakeTimers({ toFake: ["Date"] });
-  try {
-    vi.setSystemTime(new Date(2026, 11, 2, 20));
-    expect(localTime(new Date(2026, 11, 2, 13, 9).toISOString())).toBe(label);
-    expect(localTime("invalid")).toBeNull();
-  } finally {
-    vi.useRealTimers();
-  }
+  vi.setSystemTime(new Date(2026, 11, 2, 20));
+  expect(localTime(new Date(2026, 11, 2, 13, 9).toISOString())).toBe(label);
+  expect(localTime("invalid")).toBeNull();
 });
