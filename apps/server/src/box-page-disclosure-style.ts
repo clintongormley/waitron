@@ -13,7 +13,9 @@ details > summary {
   align-items: center;
   justify-content: space-between;
   gap: var(--wt-space-3, 12px);
+  box-sizing: border-box;
   min-block-size: var(--wt-tap-min, 44px);
+  padding-block: var(--wt-space-2, 8px);
   padding-inline: var(--wt-space-4, 16px);
   border-radius: var(--wt-radius-md, 8px);
   cursor: pointer;

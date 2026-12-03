@@ -118,6 +118,21 @@ it.each(["trust", "recovery"])(
       await check(recovery);
       const focusRing = await heading.evaluate((summary) => getComputedStyle(summary).outlineStyle);
       expect(focusRing).toBe("solid");
+
+      if (!recovery) await heading.press("Enter");
+      const wrapped = page.getByText(DEVICE_HELP.android.summary, { exact: true });
+      const spacing = await wrapped.evaluate((summary) => {
+        const range = document.createRange();
+        range.selectNodeContents(summary);
+        const row = summary.getBoundingClientRect();
+        const text = range.getBoundingClientRect();
+        return {
+          lines: range.getClientRects().length,
+          gap: Math.min(text.top - row.top, row.bottom - text.bottom),
+        };
+      });
+      expect(spacing.lines).toBeGreaterThan(1);
+      expect(spacing.gap).toBeGreaterThanOrEqual(8);
     });
   },
 );
