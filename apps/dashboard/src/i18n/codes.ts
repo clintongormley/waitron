@@ -3,14 +3,16 @@ import {
   codeOf,
   registerCodeMessages,
 } from "@waitron/dashboard-kit";
-import { formatBytes } from "@waitron/shared";
+import { formatBytes, type RegionalStaffText } from "@waitron/shared";
 import { formatRecentMinute } from "../date-utils.js";
 import { t, currentLocale, pickLocale } from "./t.js";
 import { en, es } from "./strings.js";
 import { vatRateText } from "./domain.js";
 
 // Add new codes with BOTH columns.
-export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>> = {
+export const CODE_MESSAGES: Readonly<
+  Record<string, { en: string; es: string } & RegionalStaffText>
+> = {
   "customer_menu.address_invalid": {
     en: "Use 1 to 63 lowercase letters, digits or hyphens. Start and end with a letter or digit.",
     es: "Usa de 1 a 63 letras minúsculas, dígitos o guiones. Empieza y termina con una letra o un dígito.",
@@ -90,6 +92,8 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
   "management_session.proof_required": {
     en: "Confirm it is you to continue. The action has not been carried out.",
     es: "Confirma que eres tú para continuar. La acción no se ha realizado.",
+    "ca-ES": "Confirma la teva identitat per continuar. L’acció no s’ha dut a terme.",
+    "ca-ES-valencia": "Confirma la teua identitat per a continuar. L’acció no s’ha dut a terme.",
   },
   "node.spare": {
     en: "This box is the spare. Open the main box's address for restaurant screens and data.",
@@ -98,6 +102,8 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
   "connection.cancelled": {
     en: "The request was stopped. Its result is unavailable.",
     es: "Se ha parado la solicitud. Su resultado no está disponible.",
+    "ca-ES": "S’ha aturat la sol·licitud. El resultat no està disponible.",
+    "ca-ES-valencia": "S’ha parat la sol·licitud. El resultat no està disponible.",
   },
   "fiscal.fingerprint_mismatch": {
     en: "Fingerprint check failed; ask a manager.",
@@ -265,10 +271,14 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
   "connection.failed": {
     en: "This browser could not connect to Waitron. Check your connection and try again.",
     es: "Este navegador no pudo conectar con Waitron. Comprueba tu conexión e inténtalo de nuevo.",
+    "ca-ES":
+      "El navegador no s’ha pogut connectar a Waitron. Comprova la connexió i torna-ho a provar.",
   },
   "connection.timed_out": {
     en: "Waitron is taking too long to answer. Try again in a moment.",
     es: "Waitron está tardando demasiado en responder. Inténtalo de nuevo en un momento.",
+    "ca-ES": "Waitron triga massa a respondre. Torna-ho a provar d’aquí a un moment.",
+    "ca-ES-valencia": "Waitron tarda massa a respondre. Torna-ho a provar d’ací a un moment.",
   },
   "category.not_found": {
     en: "This category no longer exists. Refresh the list.",
@@ -522,10 +532,12 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
   "management_session.required": {
     en: "Please log in to continue",
     es: "Inicia sesión para continuar",
+    "ca-ES": "Inicia la sessió per continuar",
   },
   "management_session.expired": {
     en: "Your session has expired — please log in again",
     es: "Tu sesión ha caducado. Vuelve a iniciar sesión",
+    "ca-ES": "La sessió ha caducat. Torna a iniciar-la.",
   },
   "node.reset": {
     en: "This box was reset.",
@@ -534,14 +546,19 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
   "password.invalid": {
     en: "Incorrect password, try again",
     es: "Contraseña incorrecta, inténtalo de nuevo",
+    "ca-ES": "La contrasenya no és correcta. Torna-ho a provar.",
   },
   "password.throttled": {
     en: "Too many incorrect attempts. Wait a moment before trying again.",
     es: "Demasiados intentos incorrectos. Espera un momento antes de volver a intentarlo.",
+    "ca-ES": "Hi ha hagut massa intents incorrectes. Espera un moment abans de tornar-ho a provar.",
   },
   "password.reset_complete": {
     en: "Your password has been changed. Log in with it to continue.",
     es: "Tu contraseña se ha cambiado. Inicia sesión con ella para continuar.",
+    "ca-ES": "S’ha canviat la contrasenya. Inicia la sessió amb la nova contrasenya per continuar.",
+    "ca-ES-valencia":
+      "S’ha canviat la contrasenya. Inicia la sessió amb la nova contrasenya per a continuar.",
   },
   "profile.invalid": {
     en: "Check your profile details and try again.",
@@ -550,46 +567,70 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
   "totp.invalid": {
     en: "Incorrect code, try again",
     es: "Código incorrecto, inténtalo de nuevo",
+    "ca-ES": "El codi no és correcte. Torna-ho a provar.",
   },
   "totp.required": {
     en: "Enter your authenticator or recovery code",
     es: "Introduce el código del autenticador o un código de recuperación",
+    "ca-ES": "Introdueix el codi de l’autenticador o un codi de recuperació",
+    "ca-ES-valencia": "Introduïx el codi de l’autenticador o un codi de recuperació",
   },
   "passkey.not_registered": {
     en: "This passkey is no longer registered with Waitron",
     es: "Esta passkey ya no está registrada en Waitron",
+    "ca-ES": "Aquesta clau d’accés ja no està registrada a Waitron",
+    "ca-ES-valencia": "Esta clau d’accés ja no està registrada en Waitron",
   },
   "passkey.verification_failed": {
     en: "Could not verify the passkey. Try again.",
     es: "No se pudo verificar la passkey. Vuelve a intentarlo.",
+    "ca-ES": "No s’ha pogut verificar la clau d’accés. Torna-ho a provar.",
   },
   "passkey.wrong_address": {
     en: "Passkeys cannot be used at this address. Open the box at {address} to use one.",
     es: "Las passkeys no se pueden usar en esta dirección. Abre el servidor en {address} para usarlas.",
+    "ca-ES":
+      "Les claus d’accés no es poden fer servir en aquesta adreça. Obre el servidor a {address} per fer-ne servir una.",
+    "ca-ES-valencia":
+      "Les claus d’accés no es poden usar en esta adreça. Obri el servidor en {address} per a usar-ne una.",
   },
   "passkey.challenge_expired": {
     en: "The passkey request expired, try again",
     es: "La solicitud de passkey ha caducado, inténtalo de nuevo",
+    "ca-ES": "La sol·licitud de clau d’accés ha caducat. Torna-ho a provar.",
   },
   "passkey.registered": {
     en: "Passkey added",
     es: "Passkey añadida",
+    "ca-ES": "S’ha afegit la clau d’accés",
   },
   "passkey.already_registered": {
     en: "This device already holds a passkey for your account. Remove it first, or add a passkey from a different device or password manager.",
     es: "Este dispositivo ya tiene una passkey para tu cuenta. Elimínala primero o añade una passkey desde otro dispositivo o gestor de contraseñas.",
+    "ca-ES":
+      "Aquest dispositiu ja té una clau d’accés per al teu compte. Elimina-la abans o afegeix-ne una des d’un altre dispositiu o gestor de contrasenyes.",
+    "ca-ES-valencia":
+      "Este dispositiu ja té una clau d’accés per al teu compte. Elimina-la abans o afig-ne una des d’un altre dispositiu o gestor de contrasenyes.",
   },
   "google.invalid": {
     en: "Google could not complete the login. Try again or use another login method.",
     es: "Google no pudo completar el inicio de sesión. Inténtalo de nuevo o usa otro método.",
+    "ca-ES":
+      "Google no ha pogut completar l’inici de sessió. Torna-ho a provar o inicia la sessió d’una altra manera.",
   },
   "google.already_linked": {
     en: "That Google account is already linked to another user.",
     es: "Esa cuenta de Google ya está vinculada a otro usuario.",
+    "ca-ES": "Aquest compte de Google ja està vinculat a un altre usuari.",
+    "ca-ES-valencia": "Este compte de Google ja està vinculat a un altre usuari.",
   },
   "google.second_factor_required": {
     en: "This account also requires an authenticator code. Log in with your password instead.",
     es: "Esta cuenta también requiere un código de autenticación. Inicia sesión con tu contraseña.",
+    "ca-ES":
+      "Aquest compte també necessita un codi de l’autenticador. Inicia la sessió amb la contrasenya.",
+    "ca-ES-valencia":
+      "Este compte també necessita un codi de l’autenticador. Inicia la sessió amb la contrasenya.",
   },
   "person.self_deactivation": {
     en: "You cannot disable the account you are signed in with. To disable it, sign out, then sign in with another account that can manage it.",
@@ -598,6 +639,10 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
   "person.suspended": {
     en: "The account you were signed in with is disabled. Log in with another account. An account that can manage it can enable it again under Users and send it a new invitation.",
     es: "La cuenta con la que habías iniciado sesión está deshabilitada. Inicia sesión con otra cuenta. Una cuenta con permiso para gestionarla puede volver a habilitarla en Usuarios y enviarle una nueva invitación.",
+    "ca-ES":
+      "El compte amb què havies iniciat la sessió està desactivat. Inicia la sessió amb un altre compte. Des d’Usuaris, un compte amb permís per gestionar-lo el pot reactivar i enviar-li una invitació nova.",
+    "ca-ES-valencia":
+      "El compte amb què havies iniciat la sessió està desactivat. Inicia la sessió amb un altre compte. Des d’Usuaris, un compte amb permís per a gestionar-lo el pot reactivar i enviar-li una invitació nova.",
   },
   "person.not_found": {
     en: "That person could not be found",
@@ -654,6 +699,8 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
   "authorization.not_permitted": {
     en: "You don't have permission to do that",
     es: "No tienes permiso para hacer eso",
+    "ca-ES": "No tens permís per fer-ho",
+    "ca-ES-valencia": "No tens permís per a fer-ho",
   },
   "authorization.inspection_only": {
     en: "This sign-in can only see Invoices for the tax office.",
@@ -662,6 +709,7 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
   "pin.too_short": {
     en: "The PIN is too short",
     es: "El PIN es demasiado corto",
+    "ca-ES": "El PIN és massa curt",
   },
   "pin.invalid": {
     en: "Incorrect PIN, try again",
@@ -674,6 +722,7 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
   "person.email_invalid": {
     en: "That email address isn't valid",
     es: "Esa dirección de correo no es válida",
+    "ca-ES": "L’adreça electrònica no és vàlida",
   },
   "person.email_taken": {
     en: "That email is already in use",
@@ -738,18 +787,23 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
   "password.too_short": {
     en: "The password is too short",
     es: "La contraseña es demasiado corta",
+    "ca-ES": "La contrasenya és massa curta",
   },
   "locale.unsupported": {
     en: "That language isn't available. Choose another.",
     es: "Ese idioma no está disponible. Elige otro.",
+    "ca-ES": "Aquest idioma no està disponible. Tria’n un altre.",
+    "ca-ES-valencia": "Este idioma no està disponible. Tria’n un altre.",
   },
   "account_action.invalid": {
     en: "This link is invalid or has expired. Request a new one.",
     es: "Este enlace no es válido o ha caducado. Solicita uno nuevo.",
+    "ca-ES": "L’enllaç no és vàlid o ha caducat. Demana’n un de nou.",
   },
   "account_action.rate_limited": {
     en: "Too many attempts. Wait a minute and try again.",
     es: "Demasiados intentos. Espera un minuto e inténtalo de nuevo.",
+    "ca-ES": "Hi ha hagut massa intents. Espera un minut i torna-ho a provar.",
   },
   "email.test_host_not_found": {
     en: "No mail server has this name. Check the spelling.",
@@ -2105,6 +2159,7 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
   "server.internal": {
     en: "Something went wrong, try again",
     es: "Algo salió mal, inténtalo de nuevo",
+    "ca-ES": "Hi ha hagut un problema. Torna-ho a provar.",
   },
 };
 

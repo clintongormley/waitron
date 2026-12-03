@@ -1,4 +1,9 @@
 import { expect, it } from "vitest";
+import { en as dashboardEnglish } from "../apps/dashboard/src/i18n/strings.js";
+import {
+  catalanSignInAndShell,
+  valencianSignInAndShell,
+} from "../apps/dashboard/src/i18n/strings/sign-in-shell.js";
 import {
   catalogues as setupCatalogues,
   en as setupEnglish,
@@ -107,7 +112,52 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     english: orderCounts(tillEnglish),
     base: orderCounts(tillSpanish),
   },
+  {
+    name: "Catalan and Valencian dashboard sign-in and navigation",
+    english: dashboardSignInAndShell(dashboardEnglish),
+    base: catalanSignInAndShell,
+    overrides: valencianSignInAndShell,
+  },
 ];
+
+function dashboardSignInAndShell(strings: Strings): Strings {
+  const sections =
+    /^(account|login|nav|about|theme|unsaved|update|demo_bar|mode|permission_sign_in)\./;
+  const sharedKeys = new Set([
+    "action.account_settings",
+    "action.account_settings_dialog",
+    "action.back",
+    "action.cancel",
+    "action.change",
+    "action.close",
+    "action.continue",
+    "action.edit",
+    "action.login",
+    "action.logout",
+    "action.set_password",
+    "alerts.bell",
+    "alerts.bell_count",
+    "alerts.toast_many",
+    "demo_printer.title",
+    "form.email_required",
+    "form.factor_required",
+    "form.fix_fields",
+    "form.password_required",
+    "form.pin_required",
+    "help.account.settings",
+    "help.badge_label",
+    "help.guide_link",
+    "help.label",
+    "hours.mine",
+    "profile.language",
+    "profile.title",
+    "staff.add_passkey",
+    "staff.sign_in_as_admin",
+  ]);
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) => sections.test(key) || sharedKeys.has(key)),
+  );
+}
 
 function clockText(words: Readonly<Record<string, string | ((value: string) => string)>>): Strings {
   return Object.fromEntries(
