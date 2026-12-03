@@ -666,8 +666,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [Waiting list extraction plan](superpowers/plans/2026-12-03-f-split-till-waiting-note.md),
   [station choices extraction plan](superpowers/plans/2026-12-03-f-split-till-station-choices.md),
   [table allergy extraction plan](superpowers/plans/2026-12-03-f-split-till-table-allergy.md),
-  [held-order move extraction plan](superpowers/plans/2026-12-03-f-split-till-held-order-move.md) and
-  [staff-time extraction plan](superpowers/plans/2026-12-03-f-split-till-own-time.md).
+  [held-order move extraction plan](superpowers/plans/2026-12-03-f-split-till-held-order-move.md),
+  [staff-time extraction plan](superpowers/plans/2026-12-03-f-split-till-own-time.md) and
+  [document delivery extraction plan](superpowers/plans/2026-12-03-f-split-till-document-delivery.md).
 
 - **Check the till above a tablet's own keyboard again (left open by A1563, typing on the till
   with a keyboard, #3986).** On 21 November the owner's Oppo phone passed, and so did the Pixel
