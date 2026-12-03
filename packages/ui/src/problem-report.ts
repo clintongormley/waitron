@@ -90,6 +90,7 @@ export class ProblemReportController implements ReactiveController {
       },
     });
     this.draft.scope.commit("");
+    this.host.requestUpdate();
   }
 
   close(): void {
@@ -99,6 +100,7 @@ export class ProblemReportController implements ReactiveController {
     this.description = "";
     this.downloadError = "";
     this.opener = null;
+    this.host.requestUpdate();
   }
 
   hostDisconnected(): void {

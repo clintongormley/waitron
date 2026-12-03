@@ -161,7 +161,8 @@ for (const file of ["apps", "packages"].flatMap((dir) => sourceFilesIn(join(ROOT
         if (
           !ts.isImportDeclaration(statement) ||
           !ts.isStringLiteral(statement.moduleSpecifier) ||
-          statement.moduleSpecifier.text !== "@waitron/diagnostics"
+          (statement.moduleSpecifier.text !== "@waitron/diagnostics" &&
+            !statement.moduleSpecifier.text.startsWith("@waitron/diagnostics/"))
         )
           continue;
         const bindings = statement.importClause?.namedBindings;

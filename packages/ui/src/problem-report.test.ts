@@ -4,20 +4,27 @@ import { userEvent } from "vitest/browser";
 import { createDiagnosticsLog } from "@waitron/diagnostics";
 import { LeaveController } from "./leave-controller.js";
 import type { WtButton } from "./components/wt-button.js";
-import type { WtReportDialog } from "./components/wt-report-dialog.js";
+import type { ReportDialogCloud, WtReportDialog } from "./components/wt-report-dialog.js";
 import { chooseTheme } from "./theme-choice.js";
 import { cleanup, mount } from "./test-helpers.js";
-import { ProblemReportController } from "./problem-report.js";
+import {
+  ProblemReportController,
+  reportAvailable,
+  staffProblemReportCopy,
+} from "./problem-report.js";
 
 const diag = createDiagnosticsLog();
 const description = "The bill is hard to read.";
-const downloadFailed = "Could not create the download. Try again.";
+const copy = staffProblemReportCopy((key) => key);
 
 class ReportHost extends LitElement {
+  build = "v1.3.0";
+  locale = "en-GB";
+  cloud?: ReportDialogCloud;
   readonly report = new ProblemReportController(this, () => ({
     app: "dashboard",
-    build: "v1.4.0",
-    locale: "en-GB",
+    build: this.build,
+    locale: this.locale,
     trail: diag.snapshot(),
   }));
 
@@ -27,18 +34,7 @@ class ReportHost extends LitElement {
       >
         Report a problem
       </button>
-      ${this.report.renderDialog({
-        heading: "Report a problem",
-        scope: "Save this browser's activity.",
-        warning: "Do not include personal information.",
-        description: "What happened?",
-        preview: "Report preview",
-        invalid: "Check your description.",
-        validationError: "Check the description.",
-        downloadFailed,
-        cancel: "Cancel",
-        download: "Download report",
-      })} `;
+      ${this.report.renderDialog(copy, this.cloud)}`;
   }
 }
 customElements.define("test-problem-report", ReportHost);
@@ -73,10 +69,11 @@ async function open(report: ReportHost) {
   return { dialog: dialog!, trigger };
 }
 
-async function fixture() {
+async function fixture(beforeOpen?: (report: ReportHost) => void) {
   const app = (await mount("<report-leave-test-app></report-leave-test-app>")) as ReportLeaveApp;
   const report = app.shadowRoot!.querySelector<ReportHost>("test-problem-report")!;
   await report.updateComplete;
+  beforeOpen?.(report);
   return { app, report, ...(await open(report)) };
 }
 
@@ -122,14 +119,18 @@ function underlyingDraft(app: ReportLeaveApp) {
 }
 
 it("freezes the opening activity and facts while description edits update the preview", async () => {
-  diag.record("info", "api", {
-    phase: "end",
-    method: "GET",
-    path: "/management-api/session/me",
-    status: 200,
+  const { dialog } = await fixture((report) => {
+    report.build = "v1.4.0";
+    report.locale = "es-ES";
+    diag.record("info", "api", {
+      phase: "end",
+      method: "GET",
+      path: "/management-api/session/me",
+      status: 200,
+    });
   });
-  const { dialog } = await fixture();
   const opened = data(preview(dialog));
+  expect(opened.client).toMatchObject({ build: "v1.4.0", locale: "es" });
   expect(opened.trail).toContainEqual(
     expect.objectContaining({ fields: expect.objectContaining({ method: "GET" }) }),
   );
@@ -162,16 +163,8 @@ it("downloads exactly the visible file, releases its URL and makes no network or
   const { app, report, dialog } = await fixture();
   const underlying = underlyingDraft(app);
   await describeProblem(dialog, description);
-  const visible = preview(dialog),
-    urls: string[] = [],
-    blobs: Blob[] = [];
-  const realURL = URL.createObjectURL.bind(URL);
-  vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
-    blobs.push(blob as Blob);
-    const url = realURL(blob);
-    urls.push(url);
-    return url;
-  });
+  const visible = preview(dialog);
+  const create = vi.spyOn(URL, "createObjectURL");
   const revoke = vi.spyOn(URL, "revokeObjectURL");
   const files: string[] = [];
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
@@ -184,12 +177,12 @@ it("downloads exactly the visible file, releases its URL and makes no network or
   });
   vi.stubGlobal("fetch", fetch);
   const storage = vi.spyOn(Storage.prototype, "setItem");
-  const button = download(dialog);
-  await userEvent.click(button);
-  expect(await blobs[0]!.text()).toBe(visible);
+  await userEvent.click(download(dialog));
+  const url = create.mock.results[0]!.value as string;
+  expect(await (create.mock.calls[0]![0] as Blob).text()).toBe(visible);
   expect(files).toEqual([`problem-report-${data(visible).id}.md`]);
-  expect(revoke).toHaveBeenCalledWith(urls[0]);
-  expect(document.querySelector(`a[href="${urls[0]}"]`)).toBeNull();
+  expect(revoke).toHaveBeenCalledWith(url);
+  expect(document.querySelector(`a[href="${url}"]`)).toBeNull();
   expect(fetch).not.toHaveBeenCalled();
   expect(storage).not.toHaveBeenCalled();
   await expect.poll(() => dialog.open).toBe(false);
@@ -217,7 +210,7 @@ it("retains the editable description after a failed download and retries without
   await dialog.updateComplete;
   expect(dialog.open).toBe(true);
   expect(dialog.description).toBe("The bill is hard to read.");
-  expect(dialog.downloadError).toBe(downloadFailed);
+  expect(dialog.downloadError).toBe("problem_report.download_failed");
   expect(button.disabled).toBe(false);
   expect(preview(dialog)).toBe(visible);
   await describeProblem(dialog, "The screen was slow.");
@@ -336,4 +329,43 @@ it("disconnect releases the report draft and reconnect opens a fresh report", as
   const reopened = await open(report);
   expect(reopened.dialog.description).toBe("");
   expect(data(preview(reopened.dialog)).id).not.toBe(oldId);
+});
+
+it("lets staff reports open from a secure loopback page", () => {
+  vi.stubGlobal("isSecureContext", true);
+  expect(reportAvailable()).toBe(true);
+  vi.stubGlobal("isSecureContext", false);
+  expect(reportAvailable()).toBe(false);
+});
+
+it("marks only the description sent to Cloud as saved while the report stays editable", async () => {
+  type Receipt = { delivery: "queued"; description: "queued" };
+  let finish!: (receipt: Receipt) => void;
+  const result = new Promise<Receipt>((resolve) => {
+    finish = resolve;
+  });
+  const send = vi.fn<ReportDialogCloud["sendProblemReport"]>().mockReturnValue(result);
+  const { app, dialog } = await fixture((report) => {
+    report.cloud = {
+      async previewProblemReport() {
+        return { available: true, id: "preview", attachment: "{}" };
+      },
+      sendProblemReport: send,
+    };
+  });
+  const draft = app.leave.coordinator;
+  await describeProblem(dialog, description);
+  const sendButton = () => dialog.shadowRoot!.querySelector("wt-button[data-send]");
+  await expect.poll(sendButton).not.toBeNull();
+  expect(sendButton()?.textContent?.trim()).toBe("problem_report.send");
+  await userEvent.click(sendButton()!);
+  expect(send).toHaveBeenCalledWith("preview", expect.any(AbortSignal), description);
+  await describeProblem(dialog, "The bill and the receipt are hard to read.");
+  finish({ delivery: "queued", description: "queued" });
+  await expect
+    .poll(() => dialog.shadowRoot!.querySelector('[role="status"]')?.textContent)
+    .toContain("problem_report.description_queued");
+  expect(draft.isDirty()).toBe(true);
+  await describeProblem(dialog, description);
+  expect(draft.isDirty()).toBe(false);
 });
