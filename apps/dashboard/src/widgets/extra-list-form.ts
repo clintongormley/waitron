@@ -911,7 +911,6 @@ export class ExtraListForm extends LitElement {
           hide-label
           fixed-unit
           unit=${this.#unitLabel(item.productId)}
-          format-money
           align-amount-end
           locale=${currentLocale()}
           .inherited=${inheritedValue(this.#inheritedPrice(item), true)}

@@ -89,6 +89,7 @@ export function refundDetails(
       <wt-price-input
         name="amount"
         fixed-unit
+        align-amount-end
         hide-label
         variant="outlined"
         .locale=${currentLocale()}

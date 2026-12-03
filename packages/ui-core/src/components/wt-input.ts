@@ -382,7 +382,7 @@ export class WtInput extends LitElement {
         name=${this.name || nothing}
         .value=${locale ? live(this.formatInputValue(this.value)) : this.value}
         type=${locale || revealed ? "text" : this.type}
-        inputmode=${locale ? "decimal" : this.inputMode || nothing}
+        inputmode=${this.inputMode || (locale ? "decimal" : nothing)}
         autocomplete=${decoration?.autocomplete ?? (this.autocomplete || DEFAULT_AUTOCOMPLETE[this.type] || nothing)}
         autocapitalize=${this.autocapitalize || (search ? "none" : nothing)}
         autocorrect=${search || !this.autocorrect ? "off" : nothing}

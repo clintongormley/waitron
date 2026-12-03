@@ -18,6 +18,11 @@ const action = (dialog: HTMLElement, name: string) =>
     `[data-cash-action=${name}]`,
   )!;
 
+const amountField = (dialog: HTMLElement) =>
+  dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+    'wt-price-input[name="amount"]',
+  )!;
+
 function input(dialog: HTMLElement, name: string) {
   return dialog.shadowRoot!.querySelector(`[name=${name}]`)!.shadowRoot!.querySelector("input")!;
 }
@@ -110,6 +115,10 @@ it.each([
       .shadowRoot!.querySelector("till-numeric-pad")!
       .shadowRoot!.querySelector("[data-key]");
     expect(firstPadKey?.textContent?.trim()).toBe("1");
+    const field = amountField(dialog).getBoundingClientRect();
+    const pad = dialog.shadowRoot!.querySelector("till-numeric-pad")!.getBoundingClientRect();
+    expect(pad.top - field.bottom).toBeGreaterThanOrEqual(0);
+    expect(pad.top - field.bottom).toBeLessThan(16);
     await enterAmount(dialog, "12.50");
     await userEvent.fill(input(dialog, "reason"), "Paid supplier");
     const reasonLabel = input(dialog, "reason").getRootNode() as ShadowRoot;
@@ -219,16 +228,32 @@ const logout = (el: HTMLElement) =>
     (button) => button.textContent?.trim() === en["action.logout"],
   ) as HTMLElement | undefined;
 
+it("holds drawer Save while an edited cash amount is invalid", async () => {
+  const saveDrawerEntry = vi.fn<TillApi["saveDrawerEntry"]>().mockResolvedValue({
+    id: "entry",
+    printerId: "bar",
+  });
+  const el = await mountFilled(saveDrawerEntry);
+  const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+    'wt-price-input[name="amount"]',
+  );
+  expect(field).not.toBeNull();
+  const native = field!.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(native, "12.501");
+  expect(field!.error).toBe(en["drawer_entry.amount_error"]);
+  expect(action(el, "save").disabled).toBe(true);
+  await userEvent.fill(native, "12.50");
+  expect(action(el, "save").disabled).toBe(false);
+});
+
 it("shows the server's amount refusal under the amount, not as a request failure", async () => {
   const saveDrawerEntry = vi
     .fn<TillApi["saveDrawerEntry"]>()
     .mockRejectedValue({ code: "drawer.entry_invalid_field", field: "amount" });
   const el = await mountFilled(saveDrawerEntry);
   await userEvent.click(action(el, "save"));
-  await expect
-    .poll(() => el.shadowRoot!.querySelector("#amount-error")?.textContent)
-    .toBe(en["drawer_entry.amount_error"]);
-  expect(el.shadowRoot!.querySelector(".amount")?.getAttribute("aria-invalid")).toBe("true");
+  await expect.poll(() => amountField(el).error).toBe(en["drawer_entry.amount_error"]);
+  expect(input(el, "amount").getAttribute("aria-invalid")).toBe("true");
   expect(
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=reason]")!.error,
   ).toBe("");
@@ -244,7 +269,7 @@ it("shows the server's reason refusal on the reason field", async () => {
   const reason =
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=reason]")!;
   await expect.poll(() => reason.error).toBe(en["drawer_entry.reason_error"]);
-  expect(el.shadowRoot!.querySelector("#amount-error")).toBeNull();
+  expect(amountField(el).error).toBe("");
 });
 
 it.each([
@@ -264,11 +289,7 @@ it.each([
     const reason =
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=reason]")!;
     await expect
-      .poll(() =>
-        field === "amount"
-          ? el.shadowRoot!.querySelector("#amount-error")?.textContent
-          : reason.error,
-      )
+      .poll(() => (field === "amount" ? amountField(el).error : reason.error))
       .toBe(en[message]);
     expect(feedback(el)).not.toContain(en["drawer_entry.failed"]);
   },

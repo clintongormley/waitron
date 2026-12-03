@@ -86,6 +86,7 @@ describe("till-custom-item-dialog fields", () => {
     expect(nameField(el).required).toBe(true);
     expect(priceField(el).label).toBe(t("custom_item.price"));
     expect(priceField(el).required).toBe(true);
+    expect(priceField(el).shadowRoot!.querySelector("input")!.inputMode).toBe("none");
     expect(el.shadowRoot!.querySelector("till-numeric-pad")).not.toBeNull();
     const padGroup = el.shadowRoot!.querySelector(".pad-wrap")!;
     expect(padGroup.getAttribute("role")).toBe("group");

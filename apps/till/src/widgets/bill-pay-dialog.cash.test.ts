@@ -20,6 +20,19 @@ const text = (node: Element | null | undefined) =>
 const root = (el: TillBillPayDialog) => el.shadowRoot!;
 const find = <T extends Element = HTMLElement>(el: TillBillPayDialog, selector: string) =>
   root(el).querySelector<T>(selector);
+const cashField = (el: TillBillPayDialog) =>
+  root(el).querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+    'wt-price-input[name="tendered"]',
+  )!;
+function expectCashError(el: TillBillPayDialog) {
+  const field = cashField(el);
+  const input = field.shadowRoot!.querySelector("input")!;
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+  const descriptions = (input.getAttribute("aria-describedby") ?? "").split(/\s+/);
+  expect(
+    descriptions.map((id) => field.shadowRoot!.getElementById(id)?.textContent?.trim()),
+  ).toContain(t("bill_pay.tendered_short"));
+}
 const foot = (el: TillBillPayDialog) =>
   find<HTMLElement & { disabled: boolean }>(el, "[data-pay-continue]")!;
 const tile = (el: TillBillPayDialog, label: string) =>
@@ -136,7 +149,7 @@ it("opens Cash from Pay at the bill's amount, with nothing chosen", async () => 
     ),
   ).toEqual([t("bill_pay.cash_exact"), "€85", "€90", "€100"]);
   expect(chosen(el)).toEqual([]);
-  expect(find(el, "[data-cash-typed]")).toBeNull();
+  expect(cashField(el).value).toBe("");
   expect(giveBack(el)).toBe(`${t("bill_pay.change")} –`);
   expect(foot(el).disabled).toBe(true);
   expect(text(foot(el))).toBe(t("bill_pay.take"));
@@ -187,7 +200,7 @@ it("types an amount in place of the chosen one and reads it once", async () => {
   const before = seen.length;
 
   await pressKeys(el, ["1", "0", "0"]);
-  expect(text(find(el, "[data-cash-typed]"))).toBe("100");
+  expect(cashField(el).value).toBe("100");
   expect(tile(el, "€90")!.selected).toBe(false);
   await expect.poll(() => seen.length).toBe(before + 1);
   await new Promise((resolve) => setTimeout(resolve, 300));
@@ -196,7 +209,7 @@ it("types an amount in place of the chosen one and reads it once", async () => {
 
   tile(el, "€85")!.click();
   await el.updateComplete;
-  expect(find(el, "[data-cash-typed]")).toBeNull();
+  expect(cashField(el).value).toBe("");
 });
 
 it("says the cash is short beside it once, asks above the foot to correct it, and keeps the foot disabled", async () => {
@@ -210,7 +223,7 @@ it("says the cash is short beside it once, asks above the foot to correct it, an
     refusal: { code: "management.request_invalid", field: "tendered" },
   });
 
-  expect(text(find(el, "[data-cash-error]"))).toBe(t("bill_pay.tendered_short"));
+  expect(cashField(el).error).toBe(t("bill_pay.tendered_short"));
   expect(find<HTMLElement & { error: string }>(el, "[data-cash-pay] wt-form-actions")!.error).toBe(
     t("form.fix_fields"),
   );
@@ -281,7 +294,7 @@ it("keeps the change whole above the foot on a phone on its side", async () => {
   await pressKeys(el, ["1", "0", "0"]);
   await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "100" });
   await answer(el, seen.at(-1)!, { preview: cashFigure("80.52", "19.48") });
-  expect(find(el, "[data-cash-typed]")).not.toBeNull();
+  expect(cashField(el).value).not.toBe("");
   expect(giveBack(el)).toBe(`${t("bill_pay.change")} ${money("19.48")}`);
   expect(changeAboveFoot()).toBe(true);
 });
@@ -301,7 +314,7 @@ it("keeps the change whole above the foot on a phone on its side while it says t
   el.refusal = { code: "bill.allocation_changed" };
   await el.updateComplete;
 
-  expect(find(el, "[data-cash-typed]")).not.toBeNull();
+  expect(cashField(el).value).not.toBe("");
   expect(
     find<HTMLElement & { error: string }>(el, "[data-cash-pay] wt-form-actions")!.error,
   ).not.toBe("");
@@ -323,7 +336,7 @@ it("shows the new amount to pay when the bill grew under the chosen cash", async
   });
 
   expect(text(find(el, "[data-quiet-pay-amount]"))).toBe(money("95.00"));
-  expect(text(find(el, "[data-cash-error]"))).toBe(t("bill_pay.tendered_short"));
+  expect(cashField(el).error).toBe(t("bill_pay.tendered_short"));
   expect(foot(el).disabled).toBe(true);
 });
 
@@ -392,13 +405,23 @@ it("goes back to Pay with the way to pay kept", async () => {
   expect(find<HTMLElement & { value: string }>(el, 'wt-input[name="amount"]')!.value).toBe("40");
 });
 
-it("types from a till's keyboard into the amount", async () => {
+it("types Spanish cash from a till's keyboard without marking an unfinished decimal wrong", async () => {
+  setLocale("es-ES");
   const el = await mount();
   const seen = reads(el);
   await openCash(el, seen);
-  await userEvent.keyboard("12{Backspace}3.5");
+  await userEvent.keyboard("12{Backspace}3");
+  const field = cashField(el);
+  const input = field.shadowRoot!.querySelector("input")!;
+  input.focus();
+  input.setSelectionRange(2, 2);
+  await userEvent.keyboard(",");
   await el.updateComplete;
-  expect(text(find(el, "[data-cash-typed]"))).toBe("13.5");
+  expect(input.value).toBe("13,");
+  expect(field.error).toBe("");
+  expect(foot(el).disabled).toBe(true);
+  await userEvent.keyboard("5");
+  expect(input.value).toBe("13,5");
   await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "13.5" });
 });
 
@@ -425,12 +448,12 @@ it("shows the cash chosen as typed once no tile offers it, and a key then starts
   expect(text(find(el, "[data-quiet-pay-amount]"))).toBe(money("75.00"));
   expect(tile(el, t("bill_pay.cash_exact"))!.selected).toBe(false);
   expect(chosen(el)).toEqual([]);
-  expect(text(find(el, "[data-cash-typed]"))).toBe("80.52");
+  expect(cashField(el).value).toBe("80.52");
   expect(giveBack(el)).toBe(`${t("bill_pay.change")} ${money("5.52")}`);
   expect(foot(el).disabled).toBe(false);
 
   await pressKeys(el, ["9"]);
-  expect(text(find(el, "[data-cash-typed]"))).toBe("9");
+  expect(cashField(el).value).toBe("9");
   await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "9" });
 });
 
@@ -466,7 +489,7 @@ it("opens Cash with nothing chosen after cash was chosen for another way to pay"
 
   expect(seen.slice(before)).toEqual([]);
   expect(chosen(el)).toEqual([]);
-  expect(find(el, "[data-cash-typed]")).toBeNull();
+  expect(cashField(el).value).toBe("");
   expect(giveBack(el)).toBe(`${t("bill_pay.change")} –`);
   expect(foot(el).disabled).toBe(true);
 });
@@ -522,12 +545,7 @@ it("ties what it says about the cash to the amount typed, or to the tiles", asyn
     refusal: { code: "management.request_invalid", field: "tendered" } as const,
   };
   await answer(el, seen.at(-1)!, short);
-  const typed = find(el, "[data-cash-typed]")!;
-  expect(find(el, "[data-cash-error]")!.id).toBe("cash-error");
-  expect([typed.getAttribute("aria-invalid"), typed.getAttribute("aria-describedby")]).toEqual([
-    "true",
-    "cash-error",
-  ]);
+  expectCashError(el);
   expect(find(el, ".cash-tiles")!.hasAttribute("aria-invalid")).toBe(false);
 
   // The press's own check finds a tile short when the bill grew after the screen read it; the tile
@@ -546,25 +564,22 @@ it("ties what it says about the cash to the amount typed, or to the tiles", asyn
   expect(seen.at(-1)!.asked.pay).toEqual({ method: "cash", tendered: "85.00" });
   const tiles = find(el, ".cash-tiles")!;
   expect(chosen(el)).toEqual(["€85"]);
-  expect(find(el, "[data-cash-typed]")).toBeNull();
+  expect(cashField(el).value).toBe("");
   expect([tiles.getAttribute("aria-invalid"), tiles.getAttribute("aria-describedby")]).toEqual([
     "true",
     "cash-error",
   ]);
 
   await answer(el, seen.at(-1)!, { cash: cardFigure("90.00"), refusal: short.refusal });
-  const moved = find(el, "[data-cash-typed]")!;
-  expect([moved.getAttribute("aria-invalid"), moved.getAttribute("aria-describedby")]).toEqual([
-    "true",
-    "cash-error",
-  ]);
+  expectCashError(el);
   expect(find(el, ".cash-tiles")!.hasAttribute("aria-invalid")).toBe(false);
   expect(find(el, ".cash-tiles")!.hasAttribute("aria-describedby")).toBe(false);
 
   tile(el, t("bill_pay.cash_exact"))!.click();
   await el.updateComplete;
   expect(chosen(el)).toEqual([t("bill_pay.cash_exact")]);
-  expect(find(el, "[data-cash-error]")).toBeNull();
+  expect(cashField(el).error).toBe("");
+  expect(find(el, "#cash-error")).toBeNull();
   expect(find(el, ".cash-tiles")!.hasAttribute("aria-invalid")).toBe(false);
 });
 
@@ -620,7 +635,7 @@ async function cashColumn(el: TillBillPayDialog) {
   return {
     tiles: edges(tiles),
     change: edges([box(find(el, "[data-cash-change]")!)]),
-    typed: edges([box(find(el, "[data-cash-typed]")!)]),
+    typed: edges([box(cashField(el))]),
     keys: edges(keys),
     keyWidth: keys[0]!.width,
   };

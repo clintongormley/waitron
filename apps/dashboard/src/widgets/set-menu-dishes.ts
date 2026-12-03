@@ -290,7 +290,6 @@ export class SetMenuDishes extends LitElement {
       data-item=${id}
       hide-label
       fixed-unit
-      format-money
       align-amount-end
       locale=${currentLocale()}
       label=${fill("menus.set_menu_surcharge_for", { name: dish.name })}

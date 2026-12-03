@@ -11,7 +11,6 @@ import {
   submitOnEnter,
   type WtDialog,
 } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-amount-block.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -22,7 +21,7 @@ import "@waitron/ui/src/components/wt-top-bar.js";
 import type { TillApi } from "../api/client.js";
 import type { DrawerEntryRequest } from "../api/drawer-api.js";
 import { currentLocale, t } from "../i18n/t.js";
-import "../widgets/numeric-pad.js";
+import { amountEntry } from "../widgets/till-amount-entry.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 
 type Direction = DrawerEntryRequest["kind"] | "";
@@ -75,21 +74,9 @@ export class TillDrawerCash extends LitElement {
         translate: 0 -50%;
       }
 
-      wt-amount-block {
-        padding-block-start: var(--wt-space-1);
-        font-weight: var(--wt-font-weight-normal);
-      }
-
-      wt-amount-block::part(amount) {
-        font-size: calc(2 * var(--wt-font-size-xl));
-        font-weight: bolder;
-      }
-
-      .amount-error {
-        color: var(--wt-color-danger);
-      }
-
-      till-numeric-pad {
+      .amount-entry {
+        display: grid;
+        gap: var(--wt-space-2);
         margin-block-start: auto;
       }
 
@@ -139,7 +126,6 @@ export class TillDrawerCash extends LitElement {
 
   #change(field: Field | "kind", value: string): void {
     if (this.busy) return;
-    if (field === "amount" && !/^\d{0,12}(?:\.\d{0,2})?$/.test(value)) return;
     this.draft = { ...this.draft, [field]: value };
     this.#leave?.scope.changed();
     this.#feedback.dismiss(field);
@@ -147,7 +133,15 @@ export class TillDrawerCash extends LitElement {
 
   #fieldChanged(field: Field, event: Change): void {
     event.stopPropagation();
-    this.#change(field, event.detail.value);
+    const { value } = event.detail;
+    if (
+      field === "amount" &&
+      (event.currentTarget as HTMLElement).localName === "till-numeric-pad" &&
+      value.length >= this.draft.amount.length &&
+      !/^\d{0,12}(?:\.\d{0,2})?$/.test(value)
+    )
+      return;
+    this.#change(field, value);
   }
 
   #showRefusal(error: unknown): void {
@@ -175,8 +169,14 @@ export class TillDrawerCash extends LitElement {
   }
 
   #checks() {
-    const entered = this.draft.amount.replace(/\.$/, "");
-    const amount = /[1-9]/.test(entered) ? entered : null;
+    const entered = this.draft.amount
+      .trim()
+      .replace(/^(\d+)[.,]$/, "$1")
+      .replace(",", ".");
+    const amount =
+      /^\d{1,12}(?:\.\d{1,2})?$/.test(entered) && /[1-9]/.test(entered)
+        ? entered.replace(/^0+(?=\d)/, "")
+        : null;
     const reason = this.draft.reason.trim();
     const errors = {
       amount: amount === null ? t("drawer_entry.amount_error") : "",
@@ -226,12 +226,10 @@ export class TillDrawerCash extends LitElement {
         "proceeded");
 
   override render() {
-    const checks = this.#checks().errors;
+    const { amount, errors: checks } = this.#checks();
     const errors = { ...this.#feedback.remaining(this.refusals) };
-    if (this.#feedback.attempted) {
-      errors.amount ||= checks.amount;
-      errors.reason ||= checks.reason;
-    }
+    if (this.#feedback.attempted || this.draft.amount !== "") errors.amount ||= checks.amount;
+    if (this.#feedback.attempted) errors.reason ||= checks.reason;
     const fields = new Set<Field>();
     if (errors.amount) fields.add("amount");
     if (errors.reason) fields.add("reason");
@@ -239,15 +237,31 @@ export class TillDrawerCash extends LitElement {
     const available =
       !unchanged &&
       !!this.draft.kind &&
-      (!this.#feedback.attempted || (!checks.amount && !checks.reason));
-    const locale = currentLocale();
-    const amount = formatMoney(this.draft.amount || "0", locale);
-    const action = !this.draft.kind
-      ? t("drawer_entry.save")
-      : t(
-          this.draft.kind === "cash_in" ? "drawer_entry.add_amount" : "drawer_entry.take_amount",
-        ).replace("{amount}", () => amount);
+      !checks.amount &&
+      (!this.#feedback.attempted || !checks.reason);
+    const formattedAmount = formatMoney(amount ?? "0", currentLocale());
+    const action =
+      !this.draft.kind || amount === null
+        ? t("drawer_entry.save")
+        : t(
+            this.draft.kind === "cash_in" ? "drawer_entry.add_amount" : "drawer_entry.take_amount",
+          ).replace("{amount}", () => formattedAmount);
     const title = t("drawer_entry.title");
+    const entry = amountEntry({
+      name: "amount",
+      label: t("drawer_entry.amount"),
+      value: this.draft.amount,
+      required: true,
+      error: errors.amount,
+      compact: true,
+      disabled: this.busy,
+      change: (event) => this.#fieldChanged("amount", event),
+      keydown: (event) =>
+        submitOnEnter(event, this.renderRoot.querySelector('[data-cash-action="save"]')),
+      enter: () => {
+        if (available) void this.#save();
+      },
+    });
     return html`
       <wt-dialog
         ${trackDialog()}
@@ -293,20 +307,6 @@ export class TillDrawerCash extends LitElement {
               ></wt-choice-tile>
             </div>
             ${this.opensDrawer ? nothing : html`<p>${t("drawer_close.use_key")}</p>`}
-            <div
-              class="amount"
-              role="group"
-              aria-labelledby="amount-label"
-              aria-invalid=${errors.amount ? "true" : nothing}
-              aria-describedby=${errors.amount ? "amount-error" : nothing}
-              tabindex="-1"
-            >
-              <wt-amount-block>
-                <span id="amount-label" slot="label">${t("drawer_entry.amount")}</span>
-                ${amount}
-                ${errors.amount ? html`<span id="amount-error" class="amount-error" slot="breakdown">${errors.amount}</span>` : nothing}
-              </wt-amount-block>
-            </div>
             <wt-input
               name="reason"
               required
@@ -318,16 +318,7 @@ export class TillDrawerCash extends LitElement {
               @keydown=${(event: KeyboardEvent) =>
                 submitOnEnter(event, this.renderRoot.querySelector('[data-cash-action="save"]'))}
             ></wt-input>
-            <till-numeric-pad
-              ascending
-              compact
-              .disabled=${this.busy}
-              .value=${this.draft.amount}
-              @wt-change=${(event: Change) => this.#fieldChanged("amount", event)}
-              @pad-enter=${() => {
-                if (available) void this.#save();
-              }}
-            ></till-numeric-pad>
+            <div class="amount-entry">${entry.field} ${entry.pad}</div>
           </form>
           <div slot="footer">
             <div data-cash-feedback>

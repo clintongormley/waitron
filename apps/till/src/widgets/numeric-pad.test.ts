@@ -121,13 +121,13 @@ describe("till-numeric-pad", () => {
 
   it("draws the compact look: 46 px keys 6 px apart, 8 px corners, a line border, 18 px regular", async () => {
     const { el } = await mountWidget<TillNumericPad>("till-numeric-pad", { compact: true });
-    const seven = keyButton(el, "7").getBoundingClientRect();
-    const eight = keyButton(el, "8").getBoundingClientRect();
+    const one = keyButton(el, "1").getBoundingClientRect();
+    const two = keyButton(el, "2").getBoundingClientRect();
     const four = keyButton(el, "4").getBoundingClientRect();
-    expect(seven.height).toBeCloseTo(46, 1);
-    expect(four.top - seven.bottom).toBeCloseTo(6, 1);
-    expect(eight.left - seven.right).toBeCloseTo(6, 1);
-    const style = getComputedStyle(keyButton(el, "7"));
+    expect(one.height).toBeCloseTo(46, 1);
+    expect(four.top - one.bottom).toBeCloseTo(6, 1);
+    expect(two.left - one.right).toBeCloseTo(6, 1);
+    const style = getComputedStyle(keyButton(el, "1"));
     expect([
       style.fontSize,
       style.fontWeight,
@@ -135,7 +135,7 @@ describe("till-numeric-pad", () => {
       style.borderTopWidth,
       style.borderTopStyle,
     ]).toEqual(["18px", "400", "8px", "1px", "solid"]);
-    expect(keyOrder(el).slice(0, 3)).toEqual(["7", "8", "9"]);
+    expect(keyOrder(el).slice(0, 3)).toEqual(["1", "2", "3"]);
   });
 
   // Frame ah 3's keypad: three 118 px keys 6 px apart, 366 px across.
@@ -173,7 +173,7 @@ describe("till-numeric-pad", () => {
     const height = keyButton(el, "7").getBoundingClientRect().height;
     expect(height).toBeGreaterThanOrEqual(62);
     expect(height).toBeLessThanOrEqual(88);
-    const style = getComputedStyle(keyButton(el, "7"));
+    const style = getComputedStyle(keyButton(el, "1"));
     expect([style.fontSize, style.fontWeight]).toEqual(["22px", "600"]);
   });
 
@@ -232,22 +232,9 @@ describe("till-numeric-pad", () => {
     ]);
   });
 
-  it("renders keys in calculator order (7-8-9 on top) in decimal mode", async () => {
+  it("renders 1 2 3 across the top row in decimal mode", async () => {
     const { el } = await mountWidget<TillNumericPad>("till-numeric-pad", { value: "" });
-    expect(keyOrder(el)).toEqual([
-      "7",
-      "8",
-      "9",
-      "4",
-      "5",
-      "6",
-      "1",
-      "2",
-      "3",
-      ".",
-      "0",
-      "backspace",
-    ]);
+    expect(keyOrder(el)).toEqual([..."123456789", ".", "0", "backspace"]);
   });
 
   it("renders a key for every digit, the decimal point and backspace", async () => {

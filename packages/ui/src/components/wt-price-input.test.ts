@@ -85,7 +85,7 @@ test.each([
   "shows two money decimals in %s after leaving the field without changing the draft",
   async (locale, typed, shown) => {
     const { el, input } = await mountPrice(
-      `<wt-price-input locale="${locale}" fixed-unit format-money value="2"></wt-price-input>`,
+      `<wt-price-input locale="${locale}" fixed-unit value="2"></wt-price-input>`,
     );
     expect(input.value).toBe(locale === "es-ES" ? "2,00" : "2.00");
     const values: string[] = [];
@@ -113,9 +113,29 @@ test.each([
   },
 );
 
+test("keeps the typed amount while a keypad button takes focus", async () => {
+  const { el, input } = await mountPrice(
+    '<wt-price-input locale="en-GB" fixed-unit value="3"></wt-price-input>',
+  );
+  const key = document.createElement("button");
+  const outside = document.createElement("button");
+  host.append(key, outside);
+  key.addEventListener("focus", () => el.setAttribute("keep-editing", ""));
+  key.addEventListener("blur", () => el.removeAttribute("keep-editing"));
+  input.focus();
+  key.focus();
+  el.value = "3.5";
+  await el.updateComplete;
+  expect(input.value).toBe("3.5");
+  outside.focus();
+  await el.updateComplete;
+  expect(input.value).toBe("3.50");
+  expect(el.value).toBe("3.5");
+});
+
 test("formats an inherited price without turning it into an override or hiding invalid precision", async () => {
   const { el, input } = await mountPrice(
-    '<wt-price-input locale="es-ES" fixed-unit format-money></wt-price-input>',
+    '<wt-price-input locale="es-ES" fixed-unit></wt-price-input>',
   );
   el.inherited = { value: "3.5" };
   await el.updateComplete;
@@ -140,7 +160,7 @@ test.each(["", 'unit="each"'])(
   "keeps the currency next to an end-aligned English amount %s",
   async (unit) => {
     const { el, input, currency } = await mountPrice(
-      `<wt-price-input locale="en-GB" fixed-unit format-money align-amount-end value="12.50" ${unit} style="width: 350px"></wt-price-input>`,
+      `<wt-price-input locale="en-GB" fixed-unit align-amount-end value="12.50" ${unit} style="width: 350px"></wt-price-input>`,
     );
     const amount = typedTextBox(input, input.value);
     const sign = currency!.getBoundingClientRect();
@@ -156,7 +176,7 @@ test.each(["", 'unit="each"'])(
 
 test("starts a Spanish amount alongside its currency in a form", async () => {
   const { input, currency } = await mountPrice(
-    '<wt-price-input label="Price" locale="es-ES" fixed-unit format-money value="12.50" style="width: 350px"></wt-price-input>',
+    '<wt-price-input label="Price" locale="es-ES" fixed-unit value="12.50" style="width: 350px"></wt-price-input>',
   );
   const amount = typedTextBox(input, input.value);
   expect(amount.left - input.getBoundingClientRect().left).toBeLessThan(24);
@@ -589,12 +609,7 @@ test.each(["en-GB", "es-ES"])(
     for (const focused of [false, true]) {
       if (focused) el.focus();
       await settled();
-      const sign = currency!.getBoundingClientRect();
-      const content = contentBox(input);
-      expect(sign.width).toBeGreaterThan(0);
-      expect(sign.right <= content.left || sign.left >= content.right, `focused: ${focused}`).toBe(
-        true,
-      );
+      expect(signClearsAmount(currency!, input), `focused: ${focused}`).toBe(true);
     }
   },
 );
@@ -757,11 +772,28 @@ test.each([
   },
 );
 
-function expectSignClearOfText(currency: HTMLElement, input: HTMLInputElement) {
+function signClearsAmount(currency: HTMLElement, input: HTMLInputElement): boolean {
   const sign = currency.getBoundingClientRect();
   const content = contentBox(input);
-  expect(sign.width).toBeGreaterThan(0);
-  expect(sign.right <= content.left || sign.left >= content.right).toBe(true);
+  if (sign.width === 0) return false;
+  if (!currency.closest(".currency-position")) {
+    return sign.right <= content.left || sign.left >= content.right;
+  }
+  const styles = getComputedStyle(input);
+  if (currency.closest(".after")) {
+    return (
+      parseFloat(styles.paddingInlineEnd) >= sign.width &&
+      sign.left >= Math.min(typedTextBox(input).right, content.right)
+    );
+  }
+  return (
+    parseFloat(styles.paddingInlineStart) >= sign.width &&
+    sign.right <= Math.max(typedTextBox(input).left, content.left)
+  );
+}
+
+function expectSignClearOfText(currency: HTMLElement, input: HTMLInputElement) {
+  expect(signClearsAmount(currency, input)).toBe(true);
 }
 
 test("a field hidden when it renders measures its sign once it is shown", async () => {
@@ -1429,9 +1461,7 @@ test.each(["en-GB", "es-ES"])(
     const delivered = new Promise<boolean>((resolve) => {
       const observer = new ResizeObserver(([entry]) => {
         if (!entry!.contentRect.width) return;
-        const sign = currency.getBoundingClientRect();
-        const content = contentBox(input);
-        resolve(sign.right <= content.left || sign.left >= content.right);
+        resolve(signClearsAmount(currency, input));
       });
       observer.observe(currency);
       onTestFinished(() => observer.disconnect());
@@ -1496,9 +1526,7 @@ test.each(["en-GB", "es-ES"])(
     const delivered = new Promise<boolean>((resolve) => {
       const observer = new ResizeObserver(([entry]) => {
         if (entry!.contentRect.width <= originalWidth) return;
-        const sign = currency!.getBoundingClientRect();
-        const content = contentBox(input);
-        resolve(sign.right <= content.left || sign.left >= content.right);
+        resolve(signClearsAmount(currency!, input));
       });
       observer.observe(currency!);
       onTestFinished(() => observer.disconnect());
@@ -1643,13 +1671,14 @@ test("the amount has room for its text at double browser text size", async () =>
 });
 
 test.each([
-  ["en-GB", "12.50", false],
-  ["es-ES", "12,50", true],
+  ["en-GB", "12.50", false, false],
+  ["es-ES", "12,50", true, false],
+  ["es-ES", "12,50", true, true],
 ] as const)(
-  "puts the arrow before the inherited %s amount and its currency",
-  async (locale, shown, fixed) => {
+  "puts the arrow before the inherited %s amount (%s, fixed unit: %s, aligned at end: %s)",
+  async (locale, shown, fixed, alignAmountEnd) => {
     const { el, input, currency } = await mountPrice(
-      `<wt-price-input label="Price" placeholder="Example" unit="kg" locale="${locale}" ${fixed ? "fixed-unit" : ""}></wt-price-input>`,
+      `<wt-price-input label="Price" placeholder="Example" unit="kg" locale="${locale}" ${fixed ? "fixed-unit" : ""} ${alignAmountEnd ? "align-amount-end" : ""}></wt-price-input>`,
     );
     el.inherited = { value: "12.50", suffix: "inherited" };
     await el.updateComplete;
@@ -1661,7 +1690,7 @@ test.each([
     expect(arrow?.checkVisibility()).toBe(true);
     const cue = arrow!.getBoundingClientRect();
     const widthCopy = root.querySelector(".inherit-width");
-    if (fixed) expect(getComputedStyle(widthCopy!).visibility).toBe("hidden");
+    if (alignAmountEnd) expect(getComputedStyle(widthCopy!).visibility).toBe("hidden");
     else expect(widthCopy).toBeNull();
     const amount = typedTextBox(input, shown);
     const sign = currency!.getBoundingClientRect();

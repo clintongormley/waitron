@@ -676,7 +676,6 @@ export class TaxOfficeScreen extends LitElement {
       unit=${key === "rate" ? "%" : ""}
       locale=${key === "amount" ? currentLocale() : ""}
       decimal-locale=${currentLocale()}
-      ?format-money=${key === "amount"}
       .error=${invalid ? t(FIELD_OF[key]!.message) : refused}
       .value=${value}
       @focusout=${() => this.#feedback.leaveNumber(key)}

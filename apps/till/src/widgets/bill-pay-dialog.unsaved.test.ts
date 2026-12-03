@@ -175,7 +175,10 @@ it("Escape from cash confirmation asks only for the staged tip and retains payme
   form.asked = null;
   form.preview = null;
   await form.updateComplete;
-  expect(form.shadowRoot!.querySelector("[data-cash-typed]")?.textContent?.trim()).toBe("20");
+  expect(form.shadowRoot!.querySelector('wt-price-input[name="tendered"]')).toHaveProperty(
+    "value",
+    "20",
+  );
   expect(unload()).toBe(true);
   expect(app.confirms).toBe(0);
 });

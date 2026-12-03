@@ -432,7 +432,7 @@ describe("till-app: paying a table from a handheld", () => {
 
     await expect.poll(() => inDialog(el, "[data-cash-pay]")).not.toBeNull();
     expect(location.pathname).toBe(cashPath);
-    expect(inDialog(el, "[data-cash-typed]")?.textContent?.trim()).toBe("50");
+    expect(inDialog(el, 'wt-price-input[name="tendered"]')).toHaveProperty("value", "50");
     history.back();
     await expect.poll(() => question().open).toBe(true);
     question().shadowRoot!.querySelector<HTMLElement>('[data-choice="discard"]')!.click();

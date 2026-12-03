@@ -1294,10 +1294,10 @@ describe("till-table-order-screen: the weighing keypad's focus rings in the shee
         ...browser(el).shadowRoot!.querySelectorAll<HTMLElement>("wt-button.tile"),
       ].map((tile) => tile.getBoundingClientRect());
       expect(
-        Math.abs(key("7").left - Math.min(...tiles.map((tile) => tile.left))),
+        Math.abs(key("1").left - Math.min(...tiles.map((tile) => tile.left))),
       ).toBeLessThanOrEqual(1);
       expect(
-        Math.abs(key("9").right - Math.max(...tiles.map((tile) => tile.right))),
+        Math.abs(key("3").right - Math.max(...tiles.map((tile) => tile.right))),
       ).toBeLessThanOrEqual(1);
 
       amount.focus();
@@ -1314,7 +1314,7 @@ describe("till-table-order-screen: the weighing keypad's focus rings in the shee
         keys.push(ringCut(keypad));
       }
       expect(keys.map((key) => key.name)).toEqual([
-        ..."789456123",
+        ..."123456789",
         ".Decimal point",
         "0",
         "Backspace",

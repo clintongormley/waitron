@@ -1542,7 +1542,6 @@ export class ProductEditor extends LitElement {
         unit=${unitLabel ? fill("editor.per_unit", { unit: unitLabel }) : t("editor.unit_each")}
         ?fixed-unit=${parent !== null}
         unit-haspopup="dialog"
-        format-money
         locale=${currentLocale()}
         .inherited=${inheritedValue(parent?.unitPrice ?? "")}
         ?required=${parent === null}

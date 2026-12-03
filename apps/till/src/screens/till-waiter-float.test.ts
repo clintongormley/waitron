@@ -50,10 +50,12 @@ it("opens a withdrawal from More and replaces the suggested amount when staff ty
 
   const panel = el.shadowRoot!.querySelector<TillWaiterFloat>("till-waiter-float")!;
   await panel.updateComplete;
-  const amount = panel.shadowRoot!.querySelector("wt-amount-block")!;
-  expect(amount.textContent).toContain("€100.00");
+  const amount = panel.shadowRoot!.querySelector('wt-price-input[name="amount"]')!;
+  expect(amount.shadowRoot!.querySelector("input")!.placeholder).toBe("100.00");
   const quick = panel.shadowRoot!.querySelector("wt-choice-tile")!;
-  expect(amount.getBoundingClientRect().bottom).toBeLessThan(quick.getBoundingClientRect().top);
+  expect(quick.getBoundingClientRect().bottom).toBeLessThan(amount.getBoundingClientRect().top);
+  const pad = panel.shadowRoot!.querySelector("till-numeric-pad")!;
+  expect(pad.getBoundingClientRect().top - amount.getBoundingClientRect().bottom).toBeLessThan(16);
   const tile = quick.shadowRoot!.querySelector("button")!;
   const drawer = panel.shadowRoot!.querySelector("wt-card")!;
   expect(drawer.getBoundingClientRect().height).toBe(48);
@@ -424,19 +426,33 @@ it.each([
   await expect.element(page.getByText(note)).toBeVisible();
 });
 
+it("replaces a quick withdrawal amount on the first physical key in the field", async () => {
+  setLocale("es-ES");
+  const api = floatApi();
+  const { el } = await mountFloat(api, "withdraw");
+  const field = el.shadowRoot!.querySelector("wt-price-input")!;
+  const input = field.shadowRoot!.querySelector("input")!;
+  await userEvent.click(input);
+  await userEvent.keyboard("1,5{Enter}");
+  expect(api.withdrawWaiterFloat).toHaveBeenCalledWith(expect.objectContaining({ amount: "1.50" }));
+});
+
 it("keeps a typed amount to cents and shows nothing to take once it is cleared", async () => {
   setLocale("en-GB");
   const api = floatApi();
   const { el } = await mountFloat(api, "withdraw", "float");
   expect(el.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe("Add to float");
-  const amount = () => el.shadowRoot!.querySelector("wt-amount-block")!.textContent;
+  const amount = () =>
+    el
+      .shadowRoot!.querySelector('wt-price-input[name="amount"]')!
+      .shadowRoot!.querySelector("input")!.value;
   await userEvent.keyboard("5.123");
-  await vi.waitFor(() => expect(amount()).toContain("€5.12"));
+  await vi.waitFor(() => expect(amount()).toBe("5.12"));
   await expect.element(page.getByRole("button", { name: /^Take €5\.12/ })).toBeEnabled();
   expect(el.shadowRoot!.querySelector("till-numeric-pad")!.value).toBe("5.12");
   await userEvent.keyboard("{Backspace}{Backspace}{Backspace}{Backspace}");
   await expect.element(page.getByRole("button", { name: /^Take €0\.00/ })).toBeDisabled();
-  expect(amount()).toContain("€0.00");
+  expect(amount()).toBe("");
   await userEvent.keyboard("{Enter}");
   await el.updateComplete;
   expect(api.withdrawWaiterFloat).not.toHaveBeenCalled();

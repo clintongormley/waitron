@@ -129,7 +129,6 @@ export function priceField(
     name=${key}
     label=${label}
     fixed-unit
-    format-money
     locale=${currentLocale()}
     placeholder=${context.fallbackAsInherited ? "" : placeholder}
     .inherited=${context.fallbackAsInherited ? inheritedValue(placeholder) : undefined}

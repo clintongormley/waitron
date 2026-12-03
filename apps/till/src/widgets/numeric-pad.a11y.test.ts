@@ -23,7 +23,7 @@ describe.each(["light", "dark"] as const)("till-numeric-pad a11y (%s theme)", (t
   it("has no violations in the compact look", async () => {
     const { host } = await mountWidget<TillNumericPad>(
       "till-numeric-pad",
-      { value: "0.3", compact: true, ascending: true },
+      { value: "0.3", compact: true },
       theme,
     );
     await expectNoA11yViolations(host);

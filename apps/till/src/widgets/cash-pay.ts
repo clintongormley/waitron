@@ -6,7 +6,7 @@ import {
   formatWholeEuros,
   type Decimal,
 } from "@waitron/shared";
-import { formatDecimalInput, type LeaveCoordinator } from "@waitron/ui";
+import { formatDecimalInput, submitOnEnter, type LeaveCoordinator } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-amount-block.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -20,7 +20,7 @@ import type { StringKey } from "../i18n/strings.js";
 import { moneyPlus, typedAmount, type PayMethod } from "../state/bill-payment.js";
 import { cashTyped, roundCashAmounts } from "../state/cash-amounts.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
-import "./numeric-pad.js";
+import { amountEntry } from "./till-amount-entry.js";
 
 export function cashDraft(
   leave: LeaveCoordinator | undefined,
@@ -151,17 +151,8 @@ export const cashPayStyles = css`
     flex-direction: column;
   }
 
-  .cash-typed {
-    display: block;
-    margin: calc(var(--wt-space-2) - var(--wt-space-1) / 2) var(--wt-space-3);
-    padding: var(--wt-space-2);
-    border: var(--wt-field-line-width-active) solid var(--wt-color-primary);
-    border-radius: calc(var(--wt-radius-md) + var(--wt-space-1) / 2);
-    background: var(--wt-color-surface);
-    text-align: center;
-    font-size: calc(var(--wt-font-size-payment-amount) - var(--wt-space-1) / 2);
-    font-weight: var(--wt-font-weight-bold);
-    font-variant-numeric: tabular-nums;
+  .cash-entry wt-price-input {
+    margin-inline: var(--wt-space-3);
   }
 
   .cash-tiles {
@@ -270,15 +261,6 @@ export const cashPayStyles = css`
       padding-block: 0;
     }
 
-    .cash-typed {
-      box-sizing: border-box;
-      block-size: var(--wt-tap-min);
-      margin-block: var(--wt-space-1);
-      padding-block: 0;
-      font-size: var(--wt-font-size-xl);
-      line-height: calc(var(--wt-tap-min) - 2 * var(--wt-field-line-width-active));
-    }
-
     /* Nothing fills the breakdown here; as a flex item its gap would push the amount off centre. */
     .cash-pay-figures wt-amount-block::part(breakdown) {
       display: none;
@@ -330,10 +312,34 @@ export function cashPay(screen: CashScreen): TemplateResult {
   const tiled = !screen.typed && tiles.some(({ amount }) => amount === screen.tendered);
   // Cash no tile offers any longer, after the amount to pay moved, shows where typed cash does.
   const typed = screen.tendered !== "" && !tiled;
-  const invalid = screen.error !== "";
-  const error = invalid
-    ? html`<p class="cash-error" id="cash-error" data-cash-error>${screen.error}</p>`
-    : nothing;
+  const invalidEntry = screen.typed && !cashTyped(formatDecimalInput(screen.tendered, "en"));
+  const error = screen.error || (invalidEntry ? t("bill_pay.tendered_invalid") : "");
+  const hasTileError = error !== "" && !typed;
+  const entry = amountEntry({
+    name: "tendered",
+    label: t("bill_pay.tendered"),
+    value: typed ? screen.tendered : "",
+    padValue: screen.typed ? screen.tendered : "",
+    error: typed ? error : "",
+    compact: true,
+    disabled: screen.busy,
+    change: (event) => {
+      event.stopPropagation();
+      const { value } = event.detail;
+      if (
+        (event.currentTarget as HTMLElement).localName === "wt-price-input" ||
+        value.length < screen.tendered.length ||
+        cashTyped(value)
+      )
+        screen.type(value);
+    },
+    keydown: (event) => {
+      const field = event.currentTarget as HTMLElement;
+      const root = field.getRootNode() as ShadowRoot;
+      submitOnEnter(event, root.querySelector("[data-pay-continue]"));
+    },
+    enter: screen.proceed,
+  });
   return html`<wt-full-screen-panel data-cash-pay .bodyLabel=${title}>
     <wt-top-bar
       slot="header"
@@ -349,24 +355,12 @@ export function cashPay(screen: CashScreen): TemplateResult {
           <span slot="label">${t("bill_pay.quiet_amount")}</span>
           <span data-quiet-pay-amount>${screen.due === null ? "" : money(screen.due)}</span>
         </wt-amount-block>
-        ${
-          typed
-            ? html`<output
-                  class="cash-typed"
-                  data-cash-typed
-                  aria-label=${t("bill_pay.tendered")}
-                  aria-invalid=${invalid ? "true" : nothing}
-                  aria-describedby=${invalid ? "cash-error" : nothing}
-                  >${formatDecimalInput(screen.tendered, currentLocale())}</output
-                >${error}`
-            : nothing
-        }
         <div
           class="cash-tiles"
           role="group"
           aria-label=${t("bill_pay.tendered")}
-          aria-invalid=${invalid && !typed ? "true" : nothing}
-          aria-describedby=${invalid && !typed ? "cash-error" : nothing}
+          aria-invalid=${hasTileError ? "true" : nothing}
+          aria-describedby=${hasTileError ? "cash-error" : nothing}
         >
           ${tiles.map(
             ({ amount, label }) =>
@@ -380,7 +374,7 @@ export function cashPay(screen: CashScreen): TemplateResult {
               ></wt-choice-tile>`,
           )}
         </div>
-        ${typed ? nothing : error}
+        ${hasTileError ? html`<p class="cash-error" id="cash-error">${error}</p>` : nothing}
         <div class="cash-change" data-cash-change>
           <span>${t("bill_pay.change")}</span>
           ${
@@ -391,20 +385,12 @@ export function cashPay(screen: CashScreen): TemplateResult {
         </div>
         <div class="cash-notices">${screen.notices}</div>
       </div>
-      <till-numeric-pad
-        ascending
-        compact
-        .value=${screen.typed ? screen.tendered : ""}
-        .disabled=${screen.busy}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          event.stopPropagation();
-          if (cashTyped(event.detail.value)) screen.type(event.detail.value);
-        }}
-        @pad-enter=${screen.proceed}
-      ></till-numeric-pad>
+      <div class="cash-entry">${entry.field} ${entry.pad}</div>
     </div>
     <div class="cash-pay-footer" slot="footer">
-      <wt-form-actions .error=${screen.bottom}>${screen.recovery}</wt-form-actions>
+      <wt-form-actions .error=${screen.bottom || (invalidEntry ? t("form.fix_fields") : "")}
+        >${screen.recovery}</wt-form-actions
+      >
       <wt-foot-button-bar>
         <wt-button
           data-pay-continue
