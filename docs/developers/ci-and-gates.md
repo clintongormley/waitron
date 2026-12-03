@@ -254,7 +254,9 @@ When configured, routing, planner recovery and the stalled-queue check read
 Only the bounded variable read uses this credential. Queue and health inventories use the workflow token. A missing or empty secret, a failed read or an invalid
 capacity value retains the workflow snapshot. The console and summary distinguish `fresh`,
 `snapshot (no read token)` and `snapshot (fresh read failed)`. Fresh describes the variable read.
-The observation it returns has its own age.
+The observation it returns has its own age. When the Server health check sees old waiting jobs,
+it logs the source, occupied and usable slot counts, and observation age. An unreadable count
+or timestamp is logged as unavailable.
 Create the repository-only token with Variables read access and renew it every 90 days;
 trusted same-repository workflow code can access this credential.
 If the source says `snapshot (fresh read failed)`, inspect the job log and stored capacity value;
@@ -265,8 +267,11 @@ renew an expired token.
 | [Variable API](https://docs.github.com/en/rest/actions/variables#get-a-repository-variable) | “Variables” repository permissions (read) | Grant the capacity credential this read permission. |
 
 The controller publishes `DISPOSABLE_TESTS_CAPACITY`: observed time, usable server slots,
-occupied slots and waiting jobs, plus hosted counts. Preparation and manual work occupy slots;
-quarantined slots and retained runners are excluded, and admitted jobs are counted once.
+occupied slots and waiting jobs, plus hosted counts. Preparation and manual work occupy capacity.
+A controller with the [A1831 publisher change](../superpowers/plans/2026-12-03-a1831-server-health-full-pool.md)
+counts each promised or admitted job once. If a promise clears before the worker takes the slot,
+the next reading can show that slot as free. Earlier controllers count the job from the time its
+worker records the admission. Quarantined slots and retained runners are excluded.
 A failed free-slot health check publishes zero slots; a full pool uses its recorded capacity.
 
 After licence and sign-off pass, the first attempt fills free server slots, then places enough of

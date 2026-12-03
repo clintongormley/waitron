@@ -474,27 +474,22 @@ export async function serverRoute(options) {
   };
 }
 
-function serverFull(options) {
+function serverFull(options, checkingQueue = false) {
   let capacity;
   try {
     capacity = typeof options.capacity === "function" ? options.capacity() : options.capacity;
   } catch {
-    return false;
+    capacity = undefined;
   }
-  const age = (options.now ?? Date.now()) - capacity?.observedAt;
-  if (options.plannersOnly && validCapacity(capacity))
+  const { slots, serverRunning, observedAt } = capacity ?? {};
+  const age = (options.now ?? Date.now()) - observedAt;
+  const readable = [slots, serverRunning, observedAt].every(Number.isSafeInteger);
+  if (readable && (checkingQueue || validCapacity(capacity)))
     options.report?.(
-      `Planner rescue capacity: ${capacity.serverRunning}/${capacity.slots} server slots occupied; observation age ${age} ms.`,
+      `${checkingQueue ? "Queue check" : "Planner rescue"} capacity: ${serverRunning}/${slots} server slots occupied; observation age ${age} ms.`,
     );
-  return (
-    Number.isSafeInteger(capacity?.slots) &&
-    capacity.slots > 0 &&
-    Number.isSafeInteger(capacity.serverRunning) &&
-    capacity.serverRunning >= capacity.slots &&
-    Number.isSafeInteger(capacity.observedAt) &&
-    age >= 0 &&
-    age < 300_000
-  );
+  else if (checkingQueue) options.report?.("Queue check capacity unavailable.");
+  return readable && slots > 0 && serverRunning >= slots && age >= 0 && age < 300_000;
 }
 
 export async function recoverServer(options) {
@@ -766,12 +761,9 @@ export async function healthCommand(command, options, { report, output, refreshC
         },
       );
       const waitingRunIds = state.waitingRuns.map((run) => run.id).join(", ");
-      const full =
-        !!waitingRunIds &&
-        serverFull({
-          ...options,
-          capacity: refreshCapacity ? await refreshCapacity() : options.capacity,
-        });
+      const capacity =
+        waitingRunIds && refreshCapacity ? await refreshCapacity() : options.capacity;
+      const full = !!waitingRunIds && serverFull({ ...options, capacity, report }, true);
       assert.ok(
         !waitingRunIds || full,
         `SERVER STUCK: runs ${waitingRunIds} have jobs waiting at least five minutes for a server runner.`,
