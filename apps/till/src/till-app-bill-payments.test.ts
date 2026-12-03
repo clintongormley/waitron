@@ -5940,13 +5940,17 @@ describe("till-app: a partly paid order at the counter", () => {
       return el;
     }
 
-    it("is saved before the dialog opens", async () => {
+    it("is saved and refreshes the Counter balance before the dialog opens", async () => {
       const updateWorkingOrder = vi.fn().mockResolvedValue({ revision: 4 });
       const el = await edited({ updateWorkingOrder });
+      const counterReads = () =>
+        vi.mocked(api.getBillBalance).mock.calls.filter(([, options]) => options?.signal);
+      expect(counterReads()).toHaveLength(1);
 
       payRest(el)!.click();
       await flush(el);
 
+      expect(counterReads()).toHaveLength(2);
       expect(updateWorkingOrder).toHaveBeenCalledWith(
         "wo-1",
         expect.objectContaining({ revision: 3 }),

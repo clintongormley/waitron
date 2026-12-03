@@ -4,7 +4,7 @@ import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-sync.js";
 
 /** A held-list refresh can reflect new payments, so each row gets its own balance read. */
 export class CounterBillBalanceRead {
-  #row: HeldOrderSummary | undefined;
+  #request: { row: HeldOrderSummary } | undefined;
   #balance: BillBalance | null | undefined = null;
 
   constructor(
@@ -15,17 +15,18 @@ export class CounterBillBalanceRead {
   /** Null with no retrieved order or after a failure, undefined while waiting for the read. */
   balanceFor(row: HeldOrderSummary | undefined): BillBalance | null | undefined {
     if (row === undefined) {
-      this.#row = undefined;
+      this.#request = undefined;
       return null;
     }
-    if (row !== this.#row) {
-      this.#row = row;
+    if (row !== this.#request?.row) {
+      const request = { row };
+      this.#request = request;
       this.#balance = undefined;
       const limit = limited(TABLE_REQUEST_LIMIT_MS);
       this.read(row.id, limit.signal)
         .then(
-          (balance) => this.#answer(row, balance.workingOrderId === row.id ? balance : null),
-          () => this.#answer(row, null),
+          (balance) => this.#answer(request, balance.workingOrderId === row.id ? balance : null),
+          () => this.#answer(request, null),
         )
         .finally(limit.done);
     }
@@ -33,13 +34,17 @@ export class CounterBillBalanceRead {
   }
 
   retry(): void {
-    if (this.#row === undefined || this.#balance !== null) return;
-    this.#row = undefined;
+    if (this.#balance === null) this.refresh();
+  }
+
+  refresh(): void {
+    if (this.#request === undefined) return;
+    this.#request = undefined;
     this.answered();
   }
 
-  #answer(row: HeldOrderSummary, balance: BillBalance | null): void {
-    if (row !== this.#row) return;
+  #answer(request: { row: HeldOrderSummary }, balance: BillBalance | null): void {
+    if (request !== this.#request) return;
     this.#balance = balance;
     this.answered();
   }

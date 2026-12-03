@@ -645,6 +645,7 @@ export class TillCounterScreen extends LitElement {
     const totals = billOrderTotals({
       balance: balance ?? null,
       totalLabel: showsEditedTotal ? t("bill_pay.saved_total") : undefined,
+      settlementHeld: this.store.dirty,
       tipsEnabled: this.keepsTips,
       busy: this.overpaidBusy,
       onGiveBack: (excess) => this.#emit("counter-give-back", { excess }),

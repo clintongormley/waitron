@@ -5122,6 +5122,7 @@ export class TillApp extends LitElement {
       this.#changedDish.done();
       if (movedOn()) return false;
       this.#store.markSaved(saved.revision);
+      this.#counterBillBalance.refresh();
       this.#commitBasket(payload);
       if (saved.invoice !== undefined) {
         this.result = saved.invoice;

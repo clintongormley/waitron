@@ -19,6 +19,7 @@ export function beingPaidNotice(balance: BillBalance | null): TemplateResult | t
 interface BillOrderTotals {
   balance: BillBalance | null;
   totalLabel?: string;
+  settlementHeld?: boolean;
   tipsEnabled: boolean;
   busy: boolean;
   onGiveBack: (excess: string) => void;
@@ -51,7 +52,9 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
     ${
       excess === null
         ? nothing
-        : html`<p>${t("table.overpaid_counts")}</p>
+        : html`<p>
+              ${t(notice.settlementHeld ? "bill_pay.park_before_settlement" : "table.overpaid_counts")}
+            </p>
             ${overpaidActions(notice, excess, balance.total)}`
     }
   </div>`;
@@ -73,7 +76,7 @@ function overpaidActions(notice: BillOrderTotals, excess: string, total: string)
       variant="secondary"
       size="md"
       data-give-back
-      ?disabled=${notice.busy}
+      ?disabled=${notice.busy || notice.settlementHeld === true}
       @click=${() => notice.onGiveBack(excess)}
       >${fill(t("table.give_back"), { amount })}</wt-button
     >
@@ -83,7 +86,7 @@ function overpaidActions(notice: BillOrderTotals, excess: string, total: string)
             variant="secondary"
             size="md"
             data-keep-as-tip
-            ?disabled=${notice.busy}
+            ?disabled=${notice.busy || notice.settlementHeld === true}
             @click=${() => notice.onKeepAsTip(excess)}
             >${fill(t("table.keep_as_tip"), { amount })}</wt-button
           >`

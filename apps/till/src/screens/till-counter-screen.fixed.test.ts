@@ -129,18 +129,26 @@ it("keeps Pay available while a partly paid order's balance loads", async () => 
   expect(el.shadowRoot!.querySelector("[data-counter-bill-payments]")).toBeNull();
 });
 
-it("shows the current basket total when a dish is added to an overpaid Counter bill", async () => {
+it("holds Counter settlement through an unsaved edit and its next balance read", async () => {
+  const store = new WorkingOrderStore();
+  store.addProduct(dish, "1");
+  store.markPersisted();
   const { el } = await mount({
-    payRest: "-5.00",
+    store,
+    payRest: "-10.80",
     overpaidBalance: balanceOf({
       total: "7.80",
-      received: "12.80",
-      outstanding: "-5.00",
-      overpaid: "5.00",
+      received: "18.60",
+      outstanding: "-10.80",
+      overpaid: "10.80",
     }),
+    keepsTips: true,
   });
-  el.store.markPersisted();
+  const visible = page.elementLocator(el);
+  const refund = visible.getByRole("button", { name: /Devolver/ });
+  const tip = visible.getByRole("button", { name: /propina/ });
   expect(el.shadowRoot!.querySelector("till-total")).toBeNull();
+  await expect.element(refund).toBeEnabled();
 
   el.store.addProduct(dish, "1");
   await el.updateComplete;
@@ -149,6 +157,23 @@ it("shows the current basket total when a dish is added to an overpaid Counter b
   await total!.updateComplete;
   expect(total!.shadowRoot!.textContent).toContain("15,60");
   expect(el.shadowRoot!.querySelector("[data-bill-totals] dt")!.textContent).toBe("Total guardado");
+  await expect.element(refund).toBeDisabled();
+  await expect.element(tip).toBeDisabled();
+  await expect.element(visible.getByText(/Aparca el pedido primero/)).toBeVisible();
+
+  el.store.markPersisted();
+  el.overpaidBalance = undefined;
+  await el.updateComplete;
+  await expect.element(refund).not.toBeInTheDocument();
+
+  el.overpaidBalance = balanceOf({
+    total: "15.60",
+    received: "18.60",
+    outstanding: "-3.00",
+    overpaid: "3.00",
+  });
+  await expect.element(visible.getByRole("button", { name: /Devolver 3,00/ })).toBeEnabled();
+  await expect.element(tip).toBeEnabled();
 });
 
 it("offers Retry and keeps Pay hidden when a known overpaid order's balance fails to load", async () => {

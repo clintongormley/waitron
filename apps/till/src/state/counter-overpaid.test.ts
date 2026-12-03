@@ -86,23 +86,31 @@ describe("CounterBillBalanceRead", () => {
     expect(counter.balanceFor(listed)).toBeNull();
   });
 
-  it("drops an answer for a row the basket has moved past", async () => {
-    let release!: (value: BillBalance) => void;
-    const read = vi
-      .fn<(billId: string) => Promise<BillBalance>>()
-      .mockReturnValueOnce(new Promise((resolve) => (release = resolve)))
-      .mockResolvedValue(balance("2.00", "wo-2"));
-    const answered = vi.fn();
-    const counter = new CounterBillBalanceRead(read, answered);
+  it.each(["another bill", "a save of the same bill"])(
+    "drops the old answer after %s",
+    async (reason) => {
+      const listed = row("-5.00");
+      const later = reason === "another bill" ? row("-2.00", "wo-2") : listed;
+      let release!: (value: BillBalance) => void;
+      const read = vi
+        .fn<(billId: string) => Promise<BillBalance>>()
+        .mockReturnValueOnce(new Promise((resolve) => (release = resolve)))
+        .mockResolvedValue(balance("2.00", later.id));
+      const answered = vi.fn();
+      const counter = new CounterBillBalanceRead(read, answered);
 
-    counter.balanceFor(row("-5.00"));
-    const later = row("-2.00", "wo-2");
-    counter.balanceFor(later);
-    await vi.waitFor(() => expect(answered).toHaveBeenCalledOnce());
-    release(balance("5.00"));
-    await Promise.resolve();
+      counter.balanceFor(listed);
+      if (later === listed) {
+        counter.refresh();
+        answered.mockClear();
+      }
+      expect(counter.balanceFor(later)).toBeUndefined();
+      await vi.waitFor(() => expect(answered).toHaveBeenCalledOnce());
+      release(balance("5.00"));
+      await Promise.resolve();
 
-    expect(answered).toHaveBeenCalledOnce();
-    expect(counter.balanceFor(later)).toEqual(balance("2.00", "wo-2"));
-  });
+      expect(answered).toHaveBeenCalledOnce();
+      expect(counter.balanceFor(later)).toEqual(balance("2.00", later.id));
+    },
+  );
 });

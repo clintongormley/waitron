@@ -48,7 +48,7 @@ you can enter an amount, split equally or choose items. Check **To pay** and ans
 questions. Choose **Charge** to start the connected reader or **Cash** to enter what the guest
 handed over. On a saved order, check **Paid** and **Still to pay** below the order before taking
 the next payment. If you see **Overpaid**, choose **Refund** to return the extra or **Keep as tip**
-when offered.
+when offered. If you have changed the order, choose **Park** and reopen the saved order first.
 
 To finish a €0.00 Counter set menu, choose **Pay**, then **Confirm payment**.
 
