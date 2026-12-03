@@ -4911,14 +4911,14 @@ export class TillTableOrderScreen extends LitElement {
     return shown === undefined || shown.status === "open" || shown.status === "placed";
   }
 
-  openPay(): void {
+  openPay(way: "items" | "whole" = "whole"): void {
     const shown = this.#shownBill;
     if (this.busy || !this.#payOffered() || !this.#paysOnSheet(shown) || this.#payQuietTap("sheet"))
       return;
     // The presented sheet takes the whole amount only; a printed bill also takes part payments.
     if (shown?.status === "placed" && shown.invoiceNumber === undefined)
       this.#dispatch("pay-presented", { workingOrderId: shown.workingOrderId });
-    else this.#payPart("whole");
+    else this.#payPart(way);
   }
 
   /** The balance read, when it is the bill on screen's. */

@@ -29,6 +29,7 @@ import type { BillComposition, Sent } from "./bill-windows.js";
 import type { CounterError } from "./counter-error.js";
 import type { PaidPayment } from "./paid-payment.js";
 import type { DraftSync } from "./draft-sync.js";
+import type { paidDishes } from "./items-paid.js";
 import type { PayingOrder } from "./table-pay-quote.js";
 import type { AllergyPatch, PartyAllergyRead } from "@waitron/module";
 import type { Dining } from "@waitron/shared";
@@ -42,11 +43,14 @@ export type SettlementDocument = {
   slipPaymentId?: string;
   /** Set when the document is a bill of items paid from a table bill: the bill shown at close. */
   returnTo?: string;
+  items?: { amount: string; dishes: ReturnType<typeof paidDishes> };
   /** Set when the document is not the basket's order, so closing it leaves the basket. */
   keepsBasket?: true;
 };
 
-export type PaidTicketContext = Pick<SettlementDocument, "slipPaymentId" | "returnTo"> & {
+export type SettlementNext = string | { way: "items" | "whole" } | null;
+
+export type PaidTicketContext = Pick<SettlementDocument, "slipPaymentId" | "returnTo" | "items"> & {
   paidOn?: string;
   reader?: string;
 };

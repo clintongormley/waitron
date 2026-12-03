@@ -4,9 +4,10 @@ import type { TillSaleResult } from "../api/payments-api.js";
 import type { ReadBills } from "../till-app-helpers.js";
 import { billLabel, shownBills, stillToPay } from "./bill-state.js";
 import type { CounterError } from "./counter-error.js";
+import type { readItemsSource } from "./items-paid.js";
 import { nextPaidBill, owesPayment, paidPayment } from "./paid-payment.js";
 import { billAfterDocument } from "./reopened-bill.js";
-import type { SettlementDocument } from "./till-app-types.js";
+import type { SettlementDocument, SettlementNext } from "./till-app-types.js";
 
 export function settlementForTicket(
   surface: SettlementDocument["surface"],
@@ -29,9 +30,11 @@ interface SettlementActions {
   visit(): number;
   bills(): PartyBill[];
   tableTitle(): string;
+  followItemsSource(): boolean;
   readNumber(): number;
   invalidateAmountRead(): void;
   readBills(follow?: boolean, passive?: boolean, retain?: boolean): Promise<ReadBills>;
+  readItemsSource(bill: string): ReturnType<typeof readItemsSource>;
   readLines(): Promise<boolean>;
   readBalance(): Promise<boolean>;
   rereadAmounts(bill: string, visit: number, withLines?: boolean): Promise<void>;
@@ -55,10 +58,17 @@ export interface PaidTable {
   next?: PartyBill;
   checking: boolean;
   retry?: () => void;
+  items?: NonNullable<SettlementDocument["items"]> & {
+    source?: PartyBill;
+    remaining?: NonNullable<Awaited<ReturnType<typeof readItemsSource>>>;
+  };
 }
 
 export function settlementFlow(host: LitElement, actions: SettlementActions) {
   let billsStatus: BillsStatus = "loading";
+  let itemsRead:
+    | { document: SettlementDocument; remaining: Awaited<ReturnType<typeof readItemsSource>> }
+    | undefined;
 
   function setBillsStatus(status: BillsStatus): void {
     if (billsStatus === status) return;
@@ -70,8 +80,18 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
     actions.invalidateAmountRead();
     setBillsStatus("loading");
     const document = actions.shown();
-    const { read, bills, setAside } = await actions.readBills(true, true);
+    const visit = actions.visit();
+    const source = document?.items === undefined ? undefined : document.returnTo;
+    itemsRead = undefined;
+    const [{ read, bills, setAside }, remaining] = await Promise.all([
+      actions.readBills(source === undefined || actions.followItemsSource(), true),
+      source === undefined ? undefined : actions.readItemsSource(source),
+    ]);
     if (document !== actions.shown()) return;
+    if (source !== undefined && document !== null && visit === actions.visit()) {
+      itemsRead = { document, remaining: remaining ?? null };
+      host.requestUpdate();
+    }
     if (setAside && billsStatus === "loading") setBillsStatus("failed");
     if (
       bills !== null &&
@@ -108,7 +128,7 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
     if (moved) actions.showCredited(next);
   }
 
-  async function payNext(next: string): Promise<void> {
+  async function payNext(next: string, way?: "items" | "whole"): Promise<void> {
     const visit = actions.visit();
     const current = () => visit === actions.visit();
     const { bills, read } = await actions.readBills(false, false, true);
@@ -128,7 +148,7 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
     await host.updateComplete;
     const order = host.renderRoot.querySelector("till-table-order-screen");
     await order?.updateComplete;
-    if (current() && actions.billId() === next && order?.orderId === next) order.openPay();
+    if (current() && actions.billId() === next && order?.orderId === next) order.openPay(way);
   }
 
   return {
@@ -142,15 +162,30 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
       const bills = table ? actions.bills() : [];
       const id = actions.ticketId();
       const paid = bills.find((bill) => bill.workingOrderId === id);
+      const items = document?.items;
+      const remaining = itemsRead?.document === document ? itemsRead?.remaining : undefined;
       return {
         table: table ? actions.tableTitle() : "",
         bill: paid === undefined ? "" : billLabel(paid),
         next: table && billsStatus === "ready" ? nextPaidBill(bills, id) : undefined,
-        checking: table && billsStatus === "loading",
-        retry: table && billsStatus === "failed" ? () => void readBills() : undefined,
+        checking:
+          table && (billsStatus === "loading" || (items !== undefined && remaining === undefined)),
+        retry:
+          table && (billsStatus === "failed" || remaining === null)
+            ? () => void readBills()
+            : undefined,
+        ...(items === undefined
+          ? {}
+          : {
+              items: {
+                ...items,
+                source: bills.find((bill) => bill.workingOrderId === document?.returnTo),
+                remaining: remaining ?? undefined,
+              },
+            }),
       };
     },
-    close(next: string | null): void {
+    close(next: SettlementNext): void {
       const document = actions.shown();
       if (document === null) return;
       const close = () => {
@@ -162,7 +197,10 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
           if (next === null && !document.keepsBasket) actions.newSale();
         }
         actions.clearTicket();
-        if (next !== null) void payNext(next);
+        const bill =
+          typeof next === "string" ? next : next === null ? undefined : document.returnTo;
+        if (bill !== undefined)
+          void payNext(bill, typeof next === "object" ? next?.way : undefined);
       };
       if (document.surface === "table" || document.keepsBasket) close();
       else actions.replaceBasket(close);

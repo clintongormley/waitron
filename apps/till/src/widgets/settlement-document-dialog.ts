@@ -11,17 +11,20 @@ import { paymentSlipButton, type PaymentSlipAction } from "./pay-equipment.js";
 import { billLabel, stillOwed } from "../state/bill-state.js";
 import type { PaidPayment } from "../state/paid-payment.js";
 import type { PaidTable } from "../state/paid-settlement.js";
+import type { SettlementNext } from "../state/till-app-types.js";
+import { itemsPaid, itemsPaidStyles } from "./items-paid.js";
 import { trackDialog } from "./track-dialog.js";
 import "./paid-screen.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 
-export type SettlementDocumentClose = string | { done: true } | null;
+export type SettlementDocumentClose = SettlementNext | { done: true };
 
 @customElement("till-settlement-document-dialog")
 export class TillSettlementDocumentDialog extends TillTicketView {
   static override styles = [
     ...TillTicketView.styles,
+    itemsPaidStyles,
     css`
       .paid-facts {
         margin: var(--wt-space-3) var(--wt-space-5);
@@ -332,7 +335,9 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     const money = (amount: string) => formatMoney(amount, currentLocale());
     const heading = t("paid.title");
     if (this.paidDelivery) return this.#deliveryScreen(heading);
-    const { table = "", bill = "", next, checking, retry } = this.paidTable ?? {};
+    const { table = "", bill = "", next, checking, retry, items } = this.paidTable ?? {};
+    const itemView = items === undefined ? undefined : itemsPaid(items, bill, payment);
+    const continuingItems = itemView?.rest != null;
     const billsUnconfirmed = checking || retry !== undefined;
     const back =
       table !== ""
@@ -352,46 +357,52 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     >
       <till-paid-screen
         .heading=${heading}
-        .subtitle=${bill}
+        .subtitle=${itemView?.subtitle ?? bill}
         .backLabel=${table || t("action.back")}
         .sentence=${fill(t(payment.method === "cash" ? "paid.in_cash" : "paid.by_card"), { amount: money(payment.amount) })}
-        .next=${billsUnconfirmed ? null : next === undefined ? back : fill(t("paid.pay_bill"), { bill: billLabel(next) })}
-        .backToTable=${billsUnconfirmed || next !== undefined ? back : null}
+        .extraLine=${itemView !== undefined && payment.change !== null && payment.change !== "0.00" ? fill(t("paid.change"), { amount: money(payment.change) }) : null}
+        .next=${billsUnconfirmed ? null : itemView !== undefined ? (continuingItems ? t("paid.items_next_guest") : back) : next === undefined ? back : fill(t("paid.pay_bill"), { bill: billLabel(next) })}
+        .payRest=${billsUnconfirmed ? null : (itemView?.rest ?? null)}
+        .backToTable=${billsUnconfirmed || (itemView === undefined ? next !== undefined : continuingItems) ? back : null}
         .slip=${this.paymentSlip ?? null}
-        @paid-next=${() => this.#close(next?.workingOrderId)}
+        @paid-next=${() => this.#close(itemView === undefined ? next?.workingOrderId : continuingItems ? { way: "items" } : null)}
+        @paid-rest=${() => this.#close({ way: "whole" })}
         @paid-back=${() => this.#close()}
       >
         ${this.#paidReceipt()}
-        <dl class="paid-facts">
-          <div>
-            <dt>${t("bill_pay.method")}</dt>
-            <dd>${payment.reader === undefined ? paidBy : `${paidBy} · ${payment.reader}`}</dd>
-          </div>
-          ${
-            payment.tip === "0.00"
-              ? nothing
-              : html`<div>
-                  <dt>${t("bill_pay.tip")}</dt>
-                  <dd>${money(payment.tip)}</dd>
-                </div>`
-          }
-          ${
-            payment.change === null || payment.change === "0.00"
-              ? nothing
-              : html`<div data-settlement-change>
-                  <dt>${t("label.change")}</dt>
-                  <dd>${money(payment.change)}</dd>
-                </div>`
-          }
-          ${
-            next === undefined
-              ? nothing
-              : html`<div>
-                  <dt>${fill(t("paid.owed_on_table"), { table })}</dt>
-                  <dd>${billLabel(next)} ${money(stillOwed(next))}</dd>
-                </div>`
-          }
-        </dl>
+        ${
+          itemView?.content ??
+          html`<dl class="paid-facts">
+            <div>
+              <dt>${t("bill_pay.method")}</dt>
+              <dd>${payment.reader === undefined ? paidBy : `${paidBy} · ${payment.reader}`}</dd>
+            </div>
+            ${
+              payment.tip === "0.00"
+                ? nothing
+                : html`<div>
+                    <dt>${t("bill_pay.tip")}</dt>
+                    <dd>${money(payment.tip)}</dd>
+                  </div>`
+            }
+            ${
+              payment.change === null || payment.change === "0.00"
+                ? nothing
+                : html`<div data-settlement-change>
+                    <dt>${t("label.change")}</dt>
+                    <dd>${money(payment.change)}</dd>
+                  </div>`
+            }
+            ${
+              next === undefined
+                ? nothing
+                : html`<div>
+                    <dt>${fill(t("paid.owed_on_table"), { table })}</dt>
+                    <dd>${billLabel(next)} ${money(stillOwed(next))}</dd>
+                  </div>`
+            }
+          </dl>`
+        }
         ${
           checking
             ? html`<div slot="message" class="bill-check">
@@ -403,7 +414,9 @@ export class TillSettlementDocumentDialog extends TillTicketView {
                   <p role="alert">
                     ${fill(t("paid.bills_read_failed"), { table: table.replace(/ (?=\S+$)/, "\u00a0") })}
                   </p>
-                  <wt-button variant="secondary" @click=${retry}>${t("bill_pay.retry")}</wt-button>
+                  <wt-button data-items-paid-retry variant="secondary" @click=${retry}
+                    >${t("bill_pay.retry")}</wt-button
+                  >
                 </div>`
         }
       </till-paid-screen>

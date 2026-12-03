@@ -284,6 +284,7 @@ import "./screens/till-ticket-view.js";
 import type { SettlementDocumentClose } from "./widgets/settlement-document-dialog.js";
 import "./widgets/settlement-document-dialog.js";
 import { paidPayment } from "./state/paid-payment.js";
+import { paidDishes, paymentTaken, readItemsSource } from "./state/items-paid.js";
 import { settlementFlow, settlementForTicket } from "./state/paid-settlement.js";
 import "./screens/till-refund-acknowledgment.js";
 import "./screens/till-schedule-screen.js";
@@ -2729,10 +2730,12 @@ export class TillApp extends LitElement {
     visit: () => this.#orderVisit,
     bills: () => this.partyBills,
     tableTitle: () => this.#activeTableTitle(),
+    followItemsSource: () => this.handheldMode && this.result?.invoiceType !== "F1",
     readNumber: () => this.#partyBillsRead,
     invalidateAmountRead: () => this.#amountsReread++,
     readBills: (follow, passive, retain) =>
       this.#loadPartyBills(undefined, follow, passive, false, retain),
+    readItemsSource: (bill) => readItemsSource(this.api, bill),
     readLines: () => this.#loadTabLines(),
     readBalance: () => this.#loadBillBalance(),
     rereadAmounts: (bill, visit, withLines) =>
@@ -20664,44 +20667,24 @@ export class TillApp extends LitElement {
       return;
     }
     this.shadowRoot!.querySelector<TillBillPayDialog>("till-bill-pay-dialog")?.paymentAccepted();
-    const slipPaymentId = readerMakesSlip ? undefined : result.payment.id;
-    const slipBillId = result.paidOn === undefined ? {} : { slipBillId: result.paidOn };
+    const taken = paymentTaken(result.payment, result.paidOn, readerName, readerMakesSlip);
     if (result.invoice !== undefined) this.captureWarning = result.balance.captureWarning ?? null;
     // At the Counter the new bill's receipt window would start a new sale and drop the order.
     if (result.invoice !== undefined && (own !== undefined || open.surface === "table")) {
       await this.#showPaidTicket(open, result.invoice, result.payment, {
-        slipPaymentId,
+        slipPaymentId: taken.slipPaymentId,
         paidOn: result.paidOn,
         returnTo: result.sourceBalance?.workingOrderId,
         reader: readerName,
+        items:
+          result.paidOn !== undefined && result.payment.state === "received"
+            ? { amount: result.payment.applied, dishes: paidDishes(open.asked, open.lines) }
+            : undefined,
       });
       return;
     }
     if (result.invoice !== undefined && result.paidOn !== undefined)
       void this.#printOwedReceipt(result.paidOn);
-    const paymentId = result.payment.id;
-    const taken: PayTaken =
-      result.payment.state === "pending"
-        ? {
-            change: null,
-            paymentId,
-            pending: result.payment.applied,
-            slipPaymentId,
-            reader: readerName,
-            ...slipBillId,
-          }
-        : {
-            change: result.payment.change,
-            paymentId,
-            slipPaymentId,
-            ...slipBillId,
-            ...(readerName === undefined || result.payment.entry !== "reader"
-              ? {}
-              : {
-                  reader: readerName,
-                  charged: moneyPlus(result.payment.applied, result.payment.tip),
-                }),
-          };
     this.billPaying = {
       ...withoutItemsInvoice(now),
       ...shown,
@@ -20767,7 +20750,7 @@ export class TillApp extends LitElement {
     open: BillPaying,
     invoice: TillSaleResult,
     payment: BillPaymentView,
-    { slipPaymentId, paidOn, returnTo = open.billId, reader }: PaidTicketContext,
+    { slipPaymentId, paidOn, returnTo = open.billId, reader, items }: PaidTicketContext,
   ): Promise<void> {
     this.#closeBillPaying();
     this.#releaseFoundCounterBill(open);
@@ -20775,9 +20758,9 @@ export class TillApp extends LitElement {
     this.#showTicket(paidOn ?? open.billId, open.printed !== true, {
       surface: open.surface,
       cashChange: payment.change,
-      paid: paidOn === undefined ? paidPayment(payment, reader) : undefined,
+      paid: paidOn === undefined || items !== undefined ? paidPayment(payment, reader) : undefined,
       slipPaymentId,
-      ...(paidOn === undefined ? {} : { returnTo }),
+      ...(paidOn === undefined ? {} : { returnTo, items }),
     });
     if (open.surface === "counter")
       await this.#refreshAfterWrite("held", "refresh.held_after_sale");
@@ -22834,7 +22817,7 @@ export class TillApp extends LitElement {
                 @equipment-change=${this.#onInvoiceEquipmentChange}
                 @invoice-printer-retry=${this.#onInvoicePrinterRetry}
                 @settlement-close=${({ detail }: CustomEvent<SettlementDocumentClose>) =>
-                  typeof detail === "string"
+                  typeof detail === "string" || (detail != null && "way" in detail)
                     ? this.#navigation.closePayReceipt(detail)
                     : this.#navigation.closePayReceipt(null, detail?.done)}
               ></till-settlement-document-dialog>`

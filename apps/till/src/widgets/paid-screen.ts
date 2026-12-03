@@ -156,6 +156,7 @@ export class TillPaidScreen extends LitElement {
   @property() receiptLine = "";
   @property({ attribute: false }) extraLine: string | null = null;
   @property({ attribute: false }) next: string | null = null;
+  @property({ attribute: false }) payRest: string | null = null;
   /** Null where the next step already leaves for the table. */
   @property({ attribute: false }) backToTable: string | null = null;
   @property({ attribute: false }) slip: PaymentSlipAction | null = null;
@@ -171,7 +172,7 @@ export class TillPaidScreen extends LitElement {
     back?.focus();
   }
 
-  #send(name: "paid-next" | "paid-back"): void {
+  #send(name: "paid-next" | "paid-rest" | "paid-back"): void {
     this.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true }));
   }
 
@@ -229,6 +230,17 @@ export class TillPaidScreen extends LitElement {
                 @click=${() => this.#send("paid-next")}
                 >${this.next}</wt-button
               >`
+        }
+        ${
+          this.payRest === null
+            ? nothing
+            : html`<wt-button
+                variant="secondary"
+                data-pay-rest
+                @click=${() => this.#send("paid-rest")}
+              >
+                ${this.payRest}
+              </wt-button>`
         }
         ${
           this.backToTable === null
