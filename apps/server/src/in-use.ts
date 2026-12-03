@@ -27,17 +27,3 @@ export async function idsInUse(
   }
   return used;
 }
-
-/** Each row with whether any of `references` names it. */
-export async function withInUse<T extends { id: string }>(
-  tx: Transaction,
-  references: readonly Reference[],
-  rows: readonly T[],
-): Promise<(T & { inUse: boolean })[]> {
-  const used = await idsInUse(
-    tx,
-    references,
-    rows.map((row) => row.id),
-  );
-  return rows.map((row) => ({ ...row, inUse: used.has(row.id) }));
-}

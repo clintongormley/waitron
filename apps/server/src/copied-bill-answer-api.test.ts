@@ -165,6 +165,16 @@ describe("POST /api/working-orders/:id/copied-bill-answer", () => {
     });
   });
 
+  it("answers a bill id that is not an id 404 working_order.not_found before reading its empty body", async () => {
+    const answered = await post("not-an-id", {});
+
+    expect(answered.status).toBe(404);
+    expect(answered.json).toEqual({
+      code: "working_order.not_found",
+      params: { workingOrderId: "not-an-id" },
+    });
+  });
+
   describe("refuses a malformed body with the field named, writing nothing", () => {
     const cases: [string, (base: Record<string, unknown>) => unknown, string][] = [
       ["not an object", () => [], "body"],

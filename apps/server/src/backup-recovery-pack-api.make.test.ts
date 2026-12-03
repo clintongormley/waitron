@@ -304,6 +304,7 @@ describe("the make route's refusals", () => {
     ["a master key that is not text", { locale: "en", masterKey: 42 }],
     ["a master key and a new one", { locale: "en", masterKey: "ABCD", newMasterKey: true }],
     ["neither a master key nor a new one", { locale: "en" }],
+    ["null rather than an object", null],
   ])("refuses %s as the request's shape", async (_name, body) => {
     const response = await fixture().make(true, {}, body);
     expect(response.status).toBe(400);

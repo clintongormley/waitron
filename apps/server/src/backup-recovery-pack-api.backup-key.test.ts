@@ -945,6 +945,20 @@ describe("a new master key takes over only once its pack's arrival is confirmed"
     expect(await snapshot(stateDir, f)).toEqual(before);
   });
 
+  it("refuses a confirm whose body is not an object, changing nothing", async () => {
+    const stateDir = await stateFolder(3);
+    const f = fixture(stateDir);
+    const made = await f.make(true);
+    await made.arrayBuffer();
+    const before = await snapshot(stateDir, f);
+    const response = await f.received(1, {}, null);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: { code: "recovery.pack_invalid", params: { reason: "shape" } },
+    });
+    expect(await snapshot(stateDir, f)).toEqual(before);
+  });
+
   it("refuses a repeated confirm from another person, or for a pack that did not show the current key", async () => {
     const stateDir = await stateFolder(3);
     let at = Date.parse(MADE_AT);

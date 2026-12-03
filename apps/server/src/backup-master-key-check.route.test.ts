@@ -290,3 +290,52 @@ it("requires HTTPS, same origin and permission before touching archive scratch",
   }
   await expect(scratch()).rejects.toMatchObject({ code: "ENOENT" });
 });
+
+it.each([
+  ["a field beside the master key", { masterKey: "x", more: 1 }],
+  ["a master key that is not text", { masterKey: 42 }],
+])("refuses %s as the check's shape before touching archive scratch", async (_name, body) => {
+  await archive();
+  const response = await fixture().post(check, body);
+  expect(response.status).toBe(400);
+  expect(await errorOf(response)).toEqual({
+    code: "recovery.pack_invalid",
+    params: { reason: "shape" },
+  });
+  await expect(scratch()).rejects.toMatchObject({ code: "ENOENT" });
+});
+
+it("refuses text that is not a master key as a wrong key before touching archive scratch", async () => {
+  await archive();
+  const response = await fixture().post(check, { masterKey: "not a master key" });
+  expect(response.status).toBe(403);
+  expect(await errorOf(response)).toMatchObject({ code: "promotion.break_glass_invalid" });
+  await expect(scratch()).rejects.toMatchObject({ code: "ENOENT" });
+  expect((await activities()).some(({ kind }) => kind === "backup.master_key_checked")).toBe(false);
+});
+
+it("refuses a second check while one is still reading the archive", async () => {
+  await archive();
+  let release!: () => void;
+  const reading = new Promise<void>((resolve) => (release = resolve));
+  let started!: () => void;
+  const begun = new Promise<void>((resolve) => (started = resolve));
+  const getFile = LocalFsBackend.prototype.getFile;
+  vi.spyOn(LocalFsBackend.prototype, "getFile").mockImplementationOnce(async function (
+    this: LocalFsBackend,
+    ...args: Parameters<LocalFsBackend["getFile"]>
+  ) {
+    started();
+    await reading;
+    return getFile.apply(this, args);
+  });
+  const f = fixture();
+  const first = f.post(check, { masterKey: current.secret });
+  await begun;
+
+  const second = await f.post(check, { masterKey: current.secret });
+  release();
+
+  expect(await errorOf(second)).toMatchObject({ code: "recovery.rate_limited" });
+  expect((await first).status).toBe(200);
+});

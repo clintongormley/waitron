@@ -1610,6 +1610,21 @@ describe("draft placement input", () => {
     },
   );
 
+  it.each([
+    ["without a new-group slot", { slot: 0 }],
+    ["beside an after-group id", { slot: 1, afterGroupId: randomUUID() }],
+  ])("refuses a before-group id %s", async (_name, place) => {
+    const v = await setupVenue();
+    const { partyId } = await seated(v);
+    await refusedWritingNothing(
+      () =>
+        save(v, partyId, ALEX, null, 0, [
+          { ...item(v, "beer"), ...place, beforeGroupId: randomUUID() },
+        ]),
+      { code: "management.request_invalid", params: { field: "lines.0.beforeGroupId" } },
+    );
+  });
+
   it.each(["join", "after"] as const)("accepts a held group's UUID for %s", async (kind) => {
     const v = await setupVenue();
     const { partyId } = await seated(v);
