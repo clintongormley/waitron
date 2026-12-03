@@ -4,12 +4,12 @@ import { LitElement, html, nothing } from "lit";
 import { LeaveController } from "@waitron/ui";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
-import "./invoice-email-dialog.js";
-import type {
-  InvoiceEmailRefusal,
-  InvoiceEmailSendDetail,
-  TillInvoiceEmailDialog,
+import {
+  renderInvoiceEmailDialog,
+  type InvoiceEmailRefusal,
+  type InvoiceEmailSendDetail,
 } from "./invoice-email-dialog.js";
+import type { WtInvoiceEmailDialog } from "@waitron/ui/src/components/wt-invoice-email-dialog.js";
 
 class InvoiceEmailLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
@@ -18,17 +18,15 @@ class InvoiceEmailLeaveApp extends LitElement {
   busy = false;
   closes = 0;
   sent: InvoiceEmailSendDetail[] = [];
+  constructor() {
+    super();
+    this.addEventListener("invoice-email-cancel", () => this.closes++);
+    this.addEventListener("invoice-email-send", (event) =>
+      this.sent.push((event as CustomEvent<InvoiceEmailSendDetail>).detail),
+    );
+  }
   override render() {
-    return html`${
-      this.open
-        ? html`<till-invoice-email-dialog
-            .refusal=${this.refusal}
-            .busy=${this.busy}
-            @invoice-email-cancel=${() => this.closes++}
-            @invoice-email-send=${(event: CustomEvent<InvoiceEmailSendDetail>) => this.sent.push(event.detail)}
-          ></till-invoice-email-dialog>`
-        : nothing
-    }${this.leave.render({ heading: t("unsaved.heading"), message: t("unsaved.message"), keepLabel: t("unsaved.keep"), discardLabel: t("unsaved.discard") })}`;
+    return html`${this.open ? renderInvoiceEmailDialog(this, false, this.busy, this.refusal) : nothing}${this.leave.render({ heading: t("unsaved.heading"), message: t("unsaved.message"), keepLabel: t("unsaved.keep"), discardLabel: t("unsaved.discard") })}`;
   }
 }
 customElements.define("invoice-email-leave-test-app", InvoiceEmailLeaveApp);
@@ -37,12 +35,12 @@ afterEach(cleanupWidgets);
 
 async function mount() {
   const { el: app } = await mountWidget<InvoiceEmailLeaveApp>("invoice-email-leave-test-app", {});
-  const form = app.shadowRoot!.querySelector("till-invoice-email-dialog")!;
+  const form = app.shadowRoot!.querySelector("wt-invoice-email-dialog")!;
   await form.updateComplete;
   await form.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
   return { app, form };
 }
-async function fill(form: TillInvoiceEmailDialog, value: string) {
+async function fill(form: WtInvoiceEmailDialog, value: string) {
   const field = form.shadowRoot!.querySelector("wt-input")!;
   await field.updateComplete;
   const input = field.shadowRoot!.querySelector<HTMLInputElement>("input")!;
@@ -50,10 +48,10 @@ async function fill(form: TillInvoiceEmailDialog, value: string) {
   await form.updateComplete;
   return input;
 }
-function cancel(form: TillInvoiceEmailDialog) {
+function cancel(form: WtInvoiceEmailDialog) {
   form.shadowRoot!.querySelector<HTMLElement>("[data-email-cancel]")!.click();
 }
-function send(form: TillInvoiceEmailDialog) {
+function send(form: WtInvoiceEmailDialog) {
   form.shadowRoot!.querySelector<HTMLElement>("[data-email-send]")!.click();
 }
 async function question(app: InvoiceEmailLeaveApp) {

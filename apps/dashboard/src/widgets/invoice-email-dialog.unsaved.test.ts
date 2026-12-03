@@ -32,7 +32,9 @@ async function fixture() {
   const host = app.shadowRoot!.querySelector("dashboard-invoice-email-dialog")!;
   host.show("bill-1");
   await host.updateComplete;
-  const dialog = host.shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
+  const form = host.shadowRoot!.querySelector("wt-invoice-email-dialog")!;
+  await form.updateComplete;
+  const dialog = form.shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
   await expect.poll(() => dialog.open).toBe(true);
   const input = dialog.querySelector<WtInput>("wt-input[name=email]")!;
   await input.updateComplete;
@@ -102,7 +104,7 @@ it("a sent address closes without asking and leaves nothing unsaved", async () =
   await typeAddress(input);
   await expect.poll(() => app.leave.coordinator.isDirty()).toBe(true);
   const closed = dialogClosed(dialog);
-  dialog.querySelector<HTMLElement>("wt-button[data-test=send-email]")!.click();
+  dialog.querySelector<HTMLElement>("wt-button[data-email-send]")!.click();
   await closed;
   expect(requestOrderEmailDelivery).toHaveBeenCalledTimes(1);
   expect(dialog.open).toBe(false);

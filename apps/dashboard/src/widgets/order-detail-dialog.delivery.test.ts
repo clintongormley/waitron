@@ -877,7 +877,9 @@ describe("sending the invoice by email", () => {
   const emailDialog = (el: OrderDetailDialog) =>
     el.shadowRoot!.querySelector("dashboard-invoice-email-dialog")!;
   const emailDialogBox = (el: OrderDetailDialog) =>
-    emailDialog(el).shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
+    emailDialog(el)
+      .shadowRoot!.querySelector("wt-invoice-email-dialog")!
+      .shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
 
   it("offers Send by email beside the other actions", async () => {
     setLocale("en-GB");
@@ -946,7 +948,7 @@ describe("sending the invoice by email", () => {
       find(el, "email-invoice")!.click();
       await vi.waitFor(() => expect(emailDialogBox(el).open).toBe(true));
       const closed = dialogClosed(emailDialogBox(el));
-      emailDialogBox(el).querySelector<HTMLElement>("[data-test=cancel-email]")!.click();
+      emailDialogBox(el).querySelector<HTMLElement>("[data-email-cancel]")!.click();
       await closed;
       expect(emailDialogBox(el).open).toBe(false);
       expect(el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>("wt-dialog")!.open).toBe(
@@ -975,7 +977,7 @@ describe("sending the invoice by email", () => {
         }),
       );
     await emailDialog(el).updateComplete;
-    emailDialogBox(el).querySelector<HTMLElement>("[data-test=send-email]")!.click();
+    emailDialogBox(el).querySelector<HTMLElement>("[data-email-send]")!.click();
     await vi.waitFor(() => expect(emailDialogBox(el).open).toBe(false));
     expect(api.requestOrderEmailDelivery).toHaveBeenCalledWith(
       "bill-1",

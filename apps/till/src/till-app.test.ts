@@ -6425,8 +6425,11 @@ describe("till-app", () => {
     describe("email (A231q C3b)", () => {
       const emailOffer = { email: { designation: "original" as const } };
       const form = (el: TillApp) =>
-        ticket(el)!.shadowRoot!.querySelector("till-invoice-email-dialog");
+        ticket(el)!.shadowRoot!.querySelector("wt-invoice-email-dialog");
       const emailing = attempt({ id: "d5", medium: "email", status: "queued" });
+      const addressError = (el: TillApp) => form(el)!.shadowRoot!.querySelector("wt-input")!.error;
+      const message = (el: TillApp) =>
+        form(el)!.shadowRoot!.querySelector("wt-form-actions")!.error;
 
       it("opens the address form, sends the address under a new request key, closes the form and reads both statuses again", async () => {
         const getReceiptPrintStatus = vi.fn().mockResolvedValue({ status: "not_queued" });
@@ -6507,17 +6510,16 @@ describe("till-app", () => {
           await flush(el);
         };
         await send();
-        expect(form(el)!.refusal).toEqual({
-          code: "management.request_invalid",
-          field: "recipient",
-        });
+        expect(addressError(el)).toBe(t("invoice.email_invalid"));
+        expect(message(el)).toBe(t("form.fix_fields"));
         expect(form(el)!.busy).toBe(false);
         expect(part(el, "delivery-refused")).toBeNull();
         expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
         await send();
-        expect(form(el)!.refusal).toEqual({ code: "invoice_delivery.email_unavailable" });
+        expect(addressError(el)).toBe("");
+        expect(message(el)).toBe(codeMessage("invoice_delivery.email_unavailable"));
         await send();
-        expect(form(el)!.refusal).toEqual({});
+        expect(message(el)).toBe(t("invoice.delivery_error"));
         await send();
         expect(form(el)).toBeNull();
         expect(part(el, "delivery-refused")).toBeNull();
@@ -6543,11 +6545,12 @@ describe("till-app", () => {
         await flush(el);
         emit(form(el)!, "invoice-email-send", { recipient: "ana@example.com" });
         await flush(el);
-        expect(form(el)!.refusal).toEqual({ code: "invoice_delivery.email_unavailable" });
+        expect(addressError(el)).toBe("");
+        expect(message(el)).toBe(codeMessage("invoice_delivery.email_unavailable"));
         emit(form(el)!, "invoice-email-send", { recipient: "ana@example.com" });
         await flush(el);
         expect(form(el)!.busy).toBe(true);
-        expect(form(el)!.refusal).toBeUndefined();
+        expect(message(el)).toBe("");
         release();
         await flush(el);
         expect(form(el)).toBeNull();
@@ -6578,7 +6581,7 @@ describe("till-app", () => {
         expect(form(el)!.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
         reject({ code: "invoice_delivery.active" });
         await flush(el);
-        expect(form(el)!.refusal).toEqual({ code: "invoice_delivery.active" });
+        expect(message(el)).toBe(codeMessage("invoice_delivery.active"));
         expect(part(el, "delivery-refused")).toBeNull();
       });
 

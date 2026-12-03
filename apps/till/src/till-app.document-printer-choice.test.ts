@@ -587,8 +587,7 @@ const failedEmail = {
 };
 const correctiveOrderless = (overrides: Record<string, unknown> = {}) =>
   orderless({ getTransactionReceipt: vi.fn().mockResolvedValue(r1), ...overrides });
-const emailForm = (el: TillApp) =>
-  ticket(el).shadowRoot!.querySelector("till-invoice-email-dialog");
+const emailForm = (el: TillApp) => ticket(el).shadowRoot!.querySelector("wt-invoice-email-dialog");
 
 it("an orderless R1 from Find a bill reads both of its transaction statuses and shows its delivery block", async () => {
   const { el, api } = await correctiveOrderless();

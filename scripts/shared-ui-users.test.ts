@@ -208,3 +208,13 @@ test("shared UI pieces used through another piece still have that user", () => {
   );
   expect(stale).toEqual([]);
 });
+
+test("invoice email adapters use the shared window and field", () => {
+  for (const app of ["dashboard", "till"]) {
+    const file = `apps/${app}/src/widgets/invoice-email-dialog.ts`;
+    const tags = uses.get(file);
+    expect(tags, file).toContain("wt-invoice-email-dialog");
+    for (const inline of ["wt-dialog", "wt-input", "wt-form-actions"])
+      expect(tags, file).not.toContain(inline);
+  }
+});

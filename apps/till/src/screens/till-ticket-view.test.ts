@@ -1550,8 +1550,7 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
   describe("email (A231q C3b)", () => {
     const emailOffer = { designation: "original" as const };
     const label = (el: TillTicketView, name: string) => button(el, name)?.textContent?.trim();
-    const dialog = (el: TillTicketView) =>
-      el.shadowRoot!.querySelector("till-invoice-email-dialog");
+    const dialog = (el: TillTicketView) => el.shadowRoot!.querySelector("wt-invoice-email-dialog");
 
     it("offers Send by email when the status offers email, and asks the app to open the form", async () => {
       const { el } = await mountF1({ deliveries: statusOf(null, { email: emailOffer }) });
@@ -2156,7 +2155,7 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
       expect(dialog(el)).toBeNull();
       el.emailOpen = true;
       await el.updateComplete;
-      expect(dialog(el)!.copy).toBe(false);
+      expect(dialog(el)!.labels.heading).toBe(uiText("invoice.email_send"));
       expect(dialog(el)!.closest("[role=status]")).toBeNull();
       el.deliveries = statusOf(attempt({ status: "sent" }), {
         email: { designation: "duplicate" },
@@ -2164,9 +2163,9 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
       el.deliveryBusy = true;
       el.emailRefusal = { code: "invoice_delivery.active" };
       await el.updateComplete;
-      expect(dialog(el)!.copy).toBe(true);
+      expect(dialog(el)!.labels.heading).toBe(uiText("invoice.email_copy"));
       expect(dialog(el)!.busy).toBe(true);
-      expect(dialog(el)!.refusal).toEqual({ code: "invoice_delivery.active" });
+      expect(dialog(el)!.refusal?.message).toBe(codeMessage("invoice_delivery.active"));
       el.emailOpen = false;
       await el.updateComplete;
       expect(dialog(el)).toBeNull();
