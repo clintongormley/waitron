@@ -172,7 +172,9 @@ not exist — every markdown link, and backticked paths under
 check a root-level filename such as `eslint.config.js`, a bare directory, or a path whose extension
 is not on its list (`apps/print-agent/src/rfcomm-send.py` and `deploy/apparmor/waitron-print-agent`
 go unchecked), nor the `#anchor` part of a link: the guard is narrower
-than "every pointer", which is exactly the hedge the rule above asks for.
+than "every pointer", which is exactly the hedge the rule above asks for. Its `.claude/rules/`
+checks count untracked files as matches for a glob, treat a package as covered when a glob matches
+its `src/index.ts`, and never check that a rule's own files are covered.
 
 ### Always-loaded instruction cost
 

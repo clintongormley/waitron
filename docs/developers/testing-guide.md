@@ -112,7 +112,7 @@ was changed for these synthetic probes.
 
 This file holds the evidence behind waitron's testing rules — the mechanism, the measurement, and
 the incident that paid for each one. The one-line rules themselves live in the repository root
-`CLAUDE.md`, section 4 ("Testing"), which points here. A few receipts that other sections of
+`CLAUDE.md` or its `.claude/rules/` files, which point here. A few receipts that other sections of
 `CLAUDE.md` point at, beside the stream tests, are here too. Read this before writing or debugging
 a test, especially one that touches a venue database or runs in browser mode.
 
@@ -285,7 +285,7 @@ rejected. Suites sharing a database clean up in a `finally`, order-independent.
 
 ## The retired helper's name stays retired, and a guard enforces that.
 
-The rule is in `CLAUDE.md` §4 and the guard is `scripts/venue-db-helper.test.ts`: no `.ts` file
+The rule is in `.claude/rules/testing.md` and the guard is `scripts/venue-db-helper.test.ts`: no `.ts` file
 under `packages/` or `apps/` may NAME `usePgliteDb` — not call it, name it. Nothing defines that
 function any more, so all the guard holds today is that a reintroduced helper of that name, or a
 comment pointing a reader at one, is reported rather than quietly accumulating. It says so in its

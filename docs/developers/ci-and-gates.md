@@ -88,7 +88,7 @@ the measurement is retained in [CI decisions](../backlog/ci.md#decisions-and-del
 
 This file holds the evidence behind Waitron's test gates: the mechanisms, the measurements, the
 exact commands, and the incident that paid for each rule. The one-line versions of these rules
-live in the repo root `CLAUDE.md`, section 2 ("The gate"), which points here. Read this file
+live in the repo root `CLAUDE.md` or its `.claude/rules/` files, which point here. Read this file
 before touching CI, the pre-push hook, or the test gates, or when you need to check a claim
 against its receipt.
 
@@ -2363,7 +2363,7 @@ Keep the job log before re-running.
 ### CI does not run every check on every push
 
 The `changes` job skips the expensive `code`-gated jobs when every changed path is inert —
-documentation, or root config no `code`-gated job reads (`.codex/`, `.vscode/`, `.impeccable/`,
+documentation, or root config no `code`-gated job reads (`.claude/rules/`, `.codex/`, `.vscode/`, `.impeccable/`,
 the root `.gitignore`, the root `.editorconfig`) — or is the repository's own machinery (`scope=root`:
 `scripts/`, `.husky/`, `.github/`), and on a pull request narrows the shards and mutation jobs to
 the changed packages themselves. A root file a member depends on is the exception — a

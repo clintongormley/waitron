@@ -39,6 +39,13 @@ describe("isInertPath", () => {
     },
   );
 
+  it.each([".claude/rules/data.md", ".claude/rules/ui.md"])(
+    "treats the area rule file %s as inert, like the root CLAUDE.md",
+    (path) => {
+      expect(isInertPath(path)).toBe(true);
+    },
+  );
+
   it.each([
     ".codex/config.toml",
     ".vscode/settings.json",

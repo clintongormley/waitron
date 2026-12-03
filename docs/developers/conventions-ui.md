@@ -2,8 +2,8 @@
 
 This file holds the evidence behind the UI-facing conventions in the repo root `CLAUDE.md` section
 3 — forms, the dashboard shell and its sessions, hardware and printing, and the unauthenticated
-recovery page: the regressions, measurements and pointers that paid for each rule. `CLAUDE.md` keeps
-the one-line version of each rule and points here for the rest.
+recovery page: the regressions, measurements and pointers that paid for each rule. `CLAUDE.md` or its
+`.claude/rules/` files keep the one-line version of each rule and point here for the rest.
 
 ## Refusals name a self-service next step
 
