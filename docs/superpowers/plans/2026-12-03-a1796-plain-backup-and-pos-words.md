@@ -49,7 +49,8 @@ page: "Point of Sale" / "Punto de venta" / "Punt de venda", with each language's
 | archive bucket / a folder or bucket (guide) | off-box storage / a folder or off-box storage | almacenamiento fuera del servidor / una carpeta o almacenamiento fuera del servidor | — | — |
 | Bucket name (the field: `stream.form.bucket`, `restore_bucket.field.bucket`) | **unchanged** | Nombre del bucket (unchanged) | Nom del contenidor (unchanged) | — |
 | Enter the bucket's name (`stream.form.bucket_required`); "Enter the bucket name, …" (`backup.destination.bucket_help`); "Check the bucket name and folder" (`shell.bucket.pointer_missing`) | **unchanged** ("bucket name" tells them which field; `stream.form.bucket_required` becomes "Enter the bucket name.") | unchanged ("nombre del bucket") | unchanged | — |
-| Bucket (row showing the provider's bucket name: `backup_evidence.bucket`, pack's `bucketRow`); `backup_evidence.part.bucket(s)` | Bucket name / bucket name(s) | Nombre del bucket / el nombre del bucket, los nombres de los buckets | — | — |
+| Bucket (row showing the provider's bucket name: `backup_evidence.bucket`); `backup_evidence.part.bucket(s)` | Bucket name / bucket name(s) | Nombre del bucket / el nombre del bucket, los nombres de los buckets | — | — |
+| Bucket (the recovery pack's row, which shows the storage address and the bucket together: `bucketRow`) | Backup location | Ubicación de la copia de seguridad | — | — |
 | Waitron Till (page title `apps/till/index.html`, manifest `name`) | Waitron Point of Sale (manifest `short_name` "Waitron" stays) | — (one name) | — | — |
 | Till notices (guide title, `till-notices-guide.ts`) | Point of Sale notices | Avisos del Punto de venta (was "Avisos de la caja") | — | — |
 | Reload to open the till (`shell.reload_open_till`) | Reload to open Point of Sale | Recargar para abrir Punto de venta | Recarrega per obrir Punt de venda | Recarrega per a obrir Punt de venda |
@@ -102,7 +103,7 @@ list: "bucket" (EN, ES) or "contenidor" (CA, VA) may appear only as part of "buc
 del bucket" / "nom del contenidor", any case. That allows exactly the keys the table marks
 unchanged or "Bucket name" (`stream.form.bucket`, `stream.form.bucket_required`,
 `backup.destination.bucket_help`, `backup_evidence.bucket`, `backup_evidence.part.bucket(s)`,
-`restore_bucket.field.bucket`, `shell.bucket.pointer_missing`, the pack's `bucketRow`), and a new
+`restore_bucket.field.bucket`, `shell.bucket.pointer_missing`), and a new
 string naming the field passes without editing the guard. Weaker than its name in the same ways those
 guards already are (it reads the tables they read, not rendered screens). Proved by putting one
 "bucket" back and watching it fail; no permanent self-mutation test. A CLAUDE.md line is not added:

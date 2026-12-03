@@ -97,7 +97,7 @@ export const PART_WORDS: Record<PackLocale, PartWords> = {
       intro:
         "The box sends a continuous copy of the venue to your backup location. A new box rebuilt from that copy asks for this restore code.",
       codeLabel: "Restore code for the continuous copy",
-      bucketRow: "Bucket name",
+      bucketRow: "Backup location",
       steps: [
         "1. Install Waitron on the new box and open its setup page.",
         "2. Choose Restore from my backup location.",
@@ -127,7 +127,7 @@ export const PART_WORDS: Record<PackLocale, PartWords> = {
       intro:
         "El servidor envía una copia continua del local a tu ubicación de la copia de seguridad. Un servidor nuevo reconstruido desde esa copia pide este código de restauración.",
       codeLabel: "Código de restauración de la copia continua",
-      bucketRow: "Nombre del bucket",
+      bucketRow: "Ubicación de la copia de seguridad",
       steps: [
         "1. Instala Waitron en el servidor nuevo y abre su página de instalación.",
         "2. Elige Restaurar desde mi ubicación de la copia de seguridad.",
