@@ -810,6 +810,7 @@ export class MenuCustomerStyleDialog extends LitElement {
         refusal: () => this.#formRefusal(),
       }}
       .actionError=${target && this.refusal && !blocked ? this.#formRefusal() : ""}
+      .confirmDisabled=${blocked}
       .submitting=${this.busy}
       @wt-close=${() => this.#reset(this.choice)}
       @wt-delete-confirm=${() => void this.#manage()}

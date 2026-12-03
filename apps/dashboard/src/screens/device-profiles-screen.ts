@@ -2193,6 +2193,7 @@ export class DeviceProfilesScreen extends LitElement {
         refusal: ({ code }: { code: string }) => codeMessage(code),
       }}
       .submitting=${this.deleting}
+      .confirmDisabled=${blocked}
       .actionError=${target && this.deleteError && !blocked ? codeMessage(this.deleteError) : ""}
       @wt-close=${() => (this.deleteTarget = null)}
       @wt-delete-confirm=${() => void this.#confirmDelete()}

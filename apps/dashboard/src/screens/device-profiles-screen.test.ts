@@ -652,6 +652,10 @@ describe("device-profiles-screen list mode", () => {
     const reason = confirmation.shadowRoot!.querySelector('[data-group="refusals"] li');
     expect(reason?.textContent ?? "").toBe(blocked ? codeMessage(code) : "");
     expect(deleteConfirm(el).disabled).toBe(blocked);
+    if (blocked)
+      await expect
+        .poll(() => confirmation.shadowRoot!.activeElement?.getAttribute("data-test"))
+        .toBe("delete-cancel");
     expect(confirmation.shadowRoot!.querySelector("[data-irreversible]") === null).toBe(blocked);
     expect(inScreenOrRow(el, "[role=alert]")).toBeNull();
     expect(api.listDeviceProfiles).toHaveBeenCalledOnce();

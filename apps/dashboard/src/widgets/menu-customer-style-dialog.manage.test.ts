@@ -252,6 +252,9 @@ it.each([
     await expect.element(deleteDialog()).toBeVisible();
     if (blocked) {
       await expect.element(button("Delete")).toBeDisabled();
+      await expect
+        .poll(() => deleteQuestion(el).shadowRoot!.activeElement?.getAttribute("data-test"))
+        .toBe("delete-cancel");
       expect.soft(deleteQuestion(el).shadowRoot!.querySelector("[data-irreversible]")).toBeNull();
       expect.soft(await messageOf(el)).toBe("");
       const reason = deleteQuestion(el).shadowRoot!.querySelector('[data-group="refusals"] li')!;
