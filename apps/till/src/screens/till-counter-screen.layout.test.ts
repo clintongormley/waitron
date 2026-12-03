@@ -134,6 +134,8 @@ async function inTillShell(screen: TillCounterScreen): Promise<void> {
     formFactor: "till",
     activeScreen: "counter",
     operatorName: "Alex",
+    counterZones: [{ id: "bar", name: screen.zoneName ?? "Bar" }],
+    selectedCounterZoneId: "bar",
   });
   host.style.height = "100%";
   shell.style.height = "100%";
