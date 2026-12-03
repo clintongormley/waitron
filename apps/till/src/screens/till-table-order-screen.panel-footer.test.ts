@@ -232,8 +232,8 @@ describe("the bill actions below Sent and New order", () => {
     await resized(el);
     expect(q(el, "[data-bill-actions]")).not.toBeNull();
     expect(q(el, "till-tender-pay")).toBeNull();
-    expect(q(el, "[data-bill-payments]")!.checkVisibility()).toBe(true);
-    expect(q(el, "[data-bill-payments] .amount")!.textContent).toContain("€8.00");
+    expect(q(el, "[data-bill-totals]")!.checkVisibility()).toBe(true);
+    expect(q(el, "[data-bill-totals] [data-last] dd")!.textContent).toBe("€8.00");
     expect(q(el, "[data-bill-received]")!.textContent).toContain("€2.00");
     const payments = capture(el, "bill-pay");
     const invoices = capture(el, "choose-bill-invoice");
@@ -510,12 +510,12 @@ describe("A803 pay scope", () => {
     const tender = el.shadowRoot!.querySelector<TillTenderPay>("till-tender-pay");
     await tender?.updateComplete;
     const nodes = el.shadowRoot!.querySelectorAll<HTMLElement>(
-      "[data-party-outstanding-row], [data-bill-payments] > .amount, [data-bill-actions] till-tender-pay, [data-bill-actions] wt-button, [data-order-foot-bar] [data-pay-sheet]",
+      "[data-party-outstanding-row], [data-bill-payments] > .amount, [data-bill-totals] [data-last], [data-bill-actions] till-tender-pay, [data-bill-actions] wt-button, [data-order-foot-bar] [data-pay-sheet]",
     );
     return [...nodes].flatMap((node) => {
       if (node.matches("[data-order-foot-bar] *")) return ["foot pay"];
       if (node.matches("[data-party-outstanding-row]")) return ["table still to pay"];
-      if (node.matches(".amount")) return ["bill still to pay"];
+      if (node.matches(".amount, [data-last]")) return ["bill still to pay"];
       if (node.localName === "till-tender-pay")
         return [...node.shadowRoot!.querySelectorAll<HTMLElement>("wt-button")].map(
           (button) =>

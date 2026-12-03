@@ -218,8 +218,8 @@ describe("till-table-order-screen: Pay on a handheld (A796 default 2)", () => {
       fullInvoices: true,
     });
 
-    expect(text(el.shadowRoot!.querySelector("[data-bill-payments] .amount"))).toContain(
-      money("39.00"),
+    expect(text(el.shadowRoot!.querySelector("[data-bill-totals] [data-last]"))).toBe(
+      `Still to pay ${money("39.00")}`,
     );
     expect(el.shadowRoot!.querySelector("[data-bill-received]")).not.toBeNull();
     expect(
@@ -387,6 +387,20 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
       money("39.00"),
     ]);
     expect(el.shadowRoot!.querySelector("[data-pay-sheet]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-bill-payments] > .amount")).toBeNull();
+    expect(
+      el.shadowRoot!.querySelector("[data-bill-received]")?.closest("[data-bill-totals]"),
+    ).not.toBeNull();
+  });
+
+  it("offers Retry when an overpaid bill's balance is unavailable", async () => {
+    const el = await mountScreen({ bills: [overpaidBill] });
+    const retry = capture(el, "bill-balance-retry");
+
+    expect(el.shadowRoot!.querySelector("[data-pay-sheet], [data-pay-rest]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("till-tender-pay")).toBeNull();
+    await press(el, "[data-bill-balance-retry]");
+    expect(retry).toHaveLength(1);
   });
 
   it("shows a reserved card payment separately before offering an overpayment to settle", async () => {

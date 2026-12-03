@@ -5,7 +5,7 @@ import type { BillDiscountsView } from "../widgets/bill-discount-row.js";
 import type { MenuState } from "../api/client.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import type { BillBalance } from "../api/payments-api.js";
-import { overpaidNotice } from "./bill-money-notice.js";
+import { billOrderTotals, retryBillBalance } from "./bill-money-notice.js";
 import { amountToPay, overpaidOf } from "../state/bill-state.js";
 import { savedOrderTotal } from "../state/bill-total.js";
 import { LitElement, type TemplateResult, type PropertyValues, html, nothing } from "lit";
@@ -201,10 +201,8 @@ export class TillCounterScreen extends LitElement {
   @property({ type: Boolean }) payHeld = false;
   /** Outstanding amount offered through the bill-payment flow. */
   @property() payRest: string | null = null;
-  /** The order's bill balance while it may be paid over its total: undefined until it is read,
-   * with Pay held back meanwhile. */
-  @property({ attribute: false }) overpaidBalance:
-    Pick<BillBalance, "overpaid" | "total"> | null | undefined = null;
+  /** The retrieved order's bill balance, undefined while reading it. */
+  @property({ attribute: false }) overpaidBalance: BillBalance | null | undefined = null;
   @property({ type: Boolean }) overpaidBusy = false;
   /** Keep as tip needs `payment.take` and tips on. */
   @property({ type: Boolean }) keepsTips = false;
@@ -632,8 +630,19 @@ export class TillCounterScreen extends LitElement {
     const notCheapest =
       this.setMenuBill === undefined ? undefined : notCheapestText(this.setMenuBill);
     const balance = this.overpaidBalance;
-    const overpaid = balance != null && overpaidOf(balance) !== null ? balance : null;
-    const payOffered = overpaid === null && balance !== undefined;
+    const heldOverpaid =
+      this.payRest !== null && compareDecimal(decimal(this.payRest), decimal("0")) < 0;
+    const payOffered =
+      balance == null
+        ? !heldOverpaid && (balance === null || this.payRest !== null)
+        : overpaidOf(balance) === null;
+    const totals = billOrderTotals({
+      balance: balance ?? null,
+      tipsEnabled: this.keepsTips,
+      busy: this.overpaidBusy,
+      onGiveBack: (excess) => this.#emit("counter-give-back", { excess }),
+      onKeepAsTip: (overpaid) => this.#emit("counter-keep-as-tip", { overpaid }),
+    });
     const paymentWindow = this.stage === "order" || this.paymentWindow;
     const paymentTotal = total ?? this.store.total;
     const offerInvoice =
@@ -666,7 +675,8 @@ export class TillCounterScreen extends LitElement {
             currentLocale(),
           )
         : null;
-    const showTotal = this.store.lineCount !== 0 && !(payOffered && hasPayWindow);
+    const showTotal =
+      totals === nothing && this.store.lineCount !== 0 && !(payOffered && hasPayWindow);
     const menusOn = this.#menusOn();
     const lastOrdersEnded = this.service?.open === true && !menusOn;
     const headScrolls = this.wide && this.#band.headScrolls;
@@ -760,6 +770,12 @@ export class TillCounterScreen extends LitElement {
                 })}`,
             )}
           </till-basket>
+          ${totals}
+          ${
+            heldOverpaid && balance === null
+              ? retryBillBalance(() => this.#emit("counter-balance-retry", {}))
+              : nothing
+          }
           ${headScrolls ? totalCell : nothing}
         </div>
         ${headScrolls ? nothing : totalCell}
@@ -775,17 +791,9 @@ export class TillCounterScreen extends LitElement {
                 </p>`
           }
           ${
-            overpaid !== null
-              ? overpaidNotice({
-                  balance: overpaid,
-                  tipsEnabled: this.keepsTips,
-                  busy: this.overpaidBusy,
-                  onGiveBack: (excess) => this.#emit("counter-give-back", { excess }),
-                  onKeepAsTip: (overpaid) => this.#emit("counter-keep-as-tip", { overpaid }),
-                })
-              : this.payRest === null || balance === undefined
-                ? nothing
-                : this.#takeRest(this.payRest)
+            this.payRest !== null && !heldOverpaid && totals === nothing
+              ? this.#takeRest(this.payRest)
+              : nothing
           }<till-tender-pay
             .payOffered=${payOffered}
             .filters=${this.selectedFilters}

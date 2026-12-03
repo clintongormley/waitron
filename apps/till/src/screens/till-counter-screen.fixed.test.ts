@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { formatMoney } from "@waitron/shared";
 import { page, userEvent } from "vitest/browser";
 import { currentLocale, setLocale } from "../i18n/t.js";
+import { balanceOf } from "../../test/bill-pay-app.js";
 import type { CounterWaitingOrder } from "../api/orders-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { WorkingOrderStore } from "../state/working-order.js";
@@ -111,23 +112,43 @@ it("shows the remaining amount and blocks Pay while its request is busy", async 
   expect(button!.shadowRoot!.querySelector<HTMLButtonElement>("button")!.disabled).toBe(true);
 });
 
-it.each([
-  ["its bill balance could not be read", null],
-  ["its bill balance says it is not", { total: "90.00", overpaid: "0.00" }],
-] as const)(
-  "an order the held list says is overpaid offers Pay and nothing negative to pay when %s",
-  async (_case, overpaidBalance) => {
-    const { el } = await mount({ payRest: "-5.00", overpaidBalance });
-    const tender = el.shadowRoot!.querySelector("till-tender-pay")!;
-    await tender.updateComplete;
+it("keeps Pay available while a partly paid order's balance loads", async () => {
+  const { el } = await mount({ payRest: "2.80", overpaidBalance: undefined });
+  const tender = el.shadowRoot!.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
 
-    expect(el.shadowRoot!.querySelector("[data-overpaid]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-counter-bill-payments]")!.textContent!.trim()).toBe(
-      `${formatMoney("0.00", currentLocale())} por pagar`,
-    );
-    expect(tender.shadowRoot!.querySelector("[data-counter-pay]")).not.toBeNull();
-  },
-);
+  expect(tender.shadowRoot!.querySelector("[data-counter-pay]")).not.toBeNull();
+
+  el.overpaidBalance = balanceOf({ total: "7.80", received: "5.00", outstanding: "2.80" });
+  await el.updateComplete;
+  const totals = el.shadowRoot!.querySelector("[data-bill-totals]");
+  expect([...totals!.querySelectorAll("dd")].map((amount) => amount.textContent)).toEqual(
+    ["7.80", "5.00", "2.80"].map((amount) => formatMoney(amount, currentLocale())),
+  );
+  expect(tender.shadowRoot!.querySelector("[data-counter-pay]")).not.toBeNull();
+});
+
+it("offers Retry and keeps Pay hidden when a known overpaid order's balance fails to load", async () => {
+  const { el } = await mount({ payRest: "-5.00", overpaidBalance: null });
+  const tender = el.shadowRoot!.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
+
+  expect(tender.shadowRoot!.querySelector("[data-counter-pay]")).toBeNull();
+  const retry = el.shadowRoot!.querySelector<HTMLElement>("[data-bill-balance-retry]");
+  expect(retry?.textContent?.trim()).toBe("Reintentar");
+});
+
+it("offers Pay when the current balance supersedes a held list that said the order was overpaid", async () => {
+  const { el } = await mount({
+    payRest: "-5.00",
+    overpaidBalance: balanceOf({ total: "90.00", received: "90.00", outstanding: "0.00" }),
+  });
+  const tender = el.shadowRoot!.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
+
+  expect(el.shadowRoot!.querySelector("[data-overpaid]")).toBeNull();
+  expect(tender.shadowRoot!.querySelector("[data-counter-pay]")).not.toBeNull();
+});
 
 it("opens one Counter Pay window and keeps Park beside it", async () => {
   const { el } = await mount();

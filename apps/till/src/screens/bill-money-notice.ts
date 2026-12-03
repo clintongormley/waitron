@@ -15,30 +15,15 @@ export function beingPaidNotice(balance: BillBalance | null): TemplateResult | t
   </p>`;
 }
 
-export interface OverpaidNotice {
-  balance: Pick<BillBalance, "overpaid" | "total"> | null;
+interface BillOrderTotals {
+  balance: BillBalance | null;
   tipsEnabled: boolean;
-  /** A Keep as tip is unanswered: both choices wait for it. */
   busy: boolean;
   onGiveBack: (excess: string) => void;
   onKeepAsTip: (excess: string) => void;
 }
 
-/** What the bill was paid over its total, with Give back and, while the venue takes tips, Keep as
- * tip. A bill that comes to nothing has no sale to tip on, so it is only given back. */
-export function overpaidNotice(notice: OverpaidNotice): TemplateResult | typeof nothing {
-  const excess = overpaidOf(notice.balance);
-  if (excess === null) return nothing;
-  const amount = formatMoney(decimal(excess), currentLocale());
-  return html`<div class="bill-money-notice" role="status" data-overpaid>
-    <p>${fill(t("table.overpaid"), { amount })}</p>
-    ${overpaidActions(notice, excess)}
-  </div>`;
-}
-
-export function billOrderTotals(
-  notice: Omit<OverpaidNotice, "balance"> & { balance: BillBalance | null },
-): TemplateResult | typeof nothing {
+export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeof nothing {
   const { balance } = notice;
   if (balance === null) return nothing;
   const pending = !isZeroDecimal(decimal(balance.reserved));
@@ -48,14 +33,16 @@ export function billOrderTotals(
   const owes = compareDecimal(decimal(balance.outstanding), decimal("0")) > 0;
   return html`<div class="bill-order-totals" ?data-overpaid=${excess !== null}>
     <dl data-bill-totals>
-      ${totalRow(t("bill_pay.total"), balance.total)}
-      ${paid ? totalRow(t("paid.title"), balance.received) : nothing}
-      ${pending ? totalRow(t("bill_pay.reserved"), balance.reserved) : nothing}
+      <div>${billTotalPair(t("bill_pay.total"), balance.total)}</div>
+      ${paid ? html`<div data-bill-received>${billTotalPair(t("paid.title"), balance.received)}</div>` : nothing}
+      ${pending ? html`<div>${billTotalPair(t("bill_pay.reserved"), balance.reserved)}</div>` : nothing}
       ${
         excess !== null
-          ? totalRow(t("bill_pay.overpaid"), excess, true)
+          ? html`<div data-last>${billTotalPair(t("bill_pay.overpaid"), excess)}</div>`
           : owes
-            ? totalRow(t("bill_pay.outstanding"), balance.outstanding, true)
+            ? html`<div data-last>
+                ${billTotalPair(t("bill_pay.outstanding"), balance.outstanding)}
+              </div>`
             : nothing
       }
     </dl>
@@ -63,38 +50,41 @@ export function billOrderTotals(
       excess === null
         ? nothing
         : html`<p>${t("table.overpaid_counts")}</p>
-            ${overpaidActions(notice, excess, "md")}`
+            ${overpaidActions(notice, excess, balance.total)}`
     }
   </div>`;
 }
 
-function totalRow(label: string, value: string, last = false): TemplateResult {
-  return html`<div ?data-last=${last}>
-    <dt>${label}</dt>
-    <dd>${formatMoney(decimal(value), currentLocale())}</dd>
+export function billTotalPair(label: string, value: string): TemplateResult {
+  return html`<dt>${label}</dt>
+    <dd>${formatMoney(decimal(value), currentLocale())}</dd>`;
+}
+
+export function retryBillBalance(retry: () => void): TemplateResult {
+  return html`<div class="bill-order-totals">
+    <p role="status">${t("bill_pay.balance_unavailable")}</p>
+    <wt-button variant="secondary" data-bill-balance-retry @click=${retry}
+      >${t("bill_pay.retry")}</wt-button
+    >
   </div>`;
 }
 
-function overpaidActions(
-  notice: OverpaidNotice,
-  excess: string,
-  size: "sm" | "md" = "sm",
-): TemplateResult {
+function overpaidActions(notice: BillOrderTotals, excess: string, total: string): TemplateResult {
   const amount = formatMoney(decimal(excess), currentLocale());
   return html`<div class="bill-money-actions">
     <wt-button
       variant="secondary"
-      size=${size}
+      size="md"
       data-give-back
       ?disabled=${notice.busy}
       @click=${() => notice.onGiveBack(excess)}
       >${fill(t("table.give_back"), { amount })}</wt-button
     >
     ${
-      notice.tipsEnabled && !isZeroDecimal(decimal(notice.balance!.total))
+      notice.tipsEnabled && !isZeroDecimal(decimal(total))
         ? html`<wt-button
             variant="secondary"
-            size=${size}
+            size="md"
             data-keep-as-tip
             ?disabled=${notice.busy}
             @click=${() => notice.onKeepAsTip(excess)}

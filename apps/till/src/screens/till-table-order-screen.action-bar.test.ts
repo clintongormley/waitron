@@ -463,7 +463,7 @@ describe("till-table-order-screen: the order foot over a long bill", () => {
     expect(Math.abs(dock.bottom - area.bottom)).toBeLessThanOrEqual(1);
     expect(dock.top).toBeLessThanOrEqual(box.top);
     expect(foot.querySelector("[data-pay-sheet]")).not.toBeNull();
-    for (const before of ["[data-bill-payments] > .amount", "[data-bill-received]"]) {
+    for (const before of ["[data-bill-totals] [data-last]", "[data-bill-received]"]) {
       const part = root.querySelector(before)!;
       expect(part, before).not.toBeNull();
       expect(foot.contains(part), before).toBe(false);

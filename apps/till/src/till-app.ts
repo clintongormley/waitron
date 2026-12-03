@@ -428,7 +428,7 @@ import {
   type RefundAsk,
   type RefundSubmission,
 } from "./state/bill-payment.js";
-import { CounterOverpaidRead } from "./state/counter-overpaid.js";
+import { CounterBillBalanceRead } from "./state/counter-overpaid.js";
 import {
   billPaymentsBannerOutstanding,
   counterItemsEditFor,
@@ -4681,7 +4681,7 @@ export class TillApp extends LitElement {
       await this.#collectCard(event, true, lateSend, closedZoneId);
   }
 
-  readonly #counterOverpaid = new CounterOverpaidRead(
+  readonly #counterBillBalance = new CounterBillBalanceRead(
     (billId, signal) => this.api.getBillBalance(billId, { signal }),
     () => this.requestUpdate(),
   );
@@ -18508,7 +18508,7 @@ export class TillApp extends LitElement {
         .sendingTender=${this.sendingTender}
         .payHeld=${this.basketHeld}
         .payRest=${this.#basketPaidInPart()?.outstanding ?? null}
-        .overpaidBalance=${this.#counterOverpaid.balanceFor(this.#basketPaidInPart())}
+        .overpaidBalance=${this.#counterBillBalance.balanceFor(this.#basketPaidInPart())}
         .overpaidBusy=${this.overpaidBusy}
         .keepsTips=${this.tipsEnabled && this.permissions.includes("payment.take")}
         .cardProvider=${this.#cardReader()}
@@ -19422,12 +19422,14 @@ export class TillApp extends LitElement {
         @pay-tab=${(event: Event) => void this.#onPayTab(event)}
         @pay-presented=${(event: Event) => this.#onPayPresented(event)}
         @bill-pay=${(event: Event) => void this.#onBillPay(event)}
+        @bill-balance-retry=${() => void this.#loadBillBalance()}
         @choose-bill-invoice=${(event: Event) => this.#onChooseBillInvoice(event)}
         @refund-excess=${(event: Event) => void this.#onRefundExcess(event)}
         @keep-as-tip=${(event: CustomEvent<{ overpaid: string }>) =>
           void this.#onKeepAsTip(event.detail.overpaid)}
         @dining-change=${(event: CustomEvent<{ dining: Dining }>) => void this.#onDiningChange(event)}
         @counter-bill-pay=${(event: Event) => void this.#onCounterBillPay(event)}
+        @counter-balance-retry=${() => this.#counterBillBalance.retry()}
         @counter-give-back=${(event: CustomEvent<{ excess: string }>) =>
           void this.#openRefund(
             event.detail.excess,

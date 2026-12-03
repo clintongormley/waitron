@@ -1,3 +1,4 @@
+import { billTotalPair } from "../screens/bill-money-notice.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { calendarDateFormatter, compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, fill, t, vatSplitText } from "../i18n/t.js";
@@ -66,35 +67,27 @@ export function payCaptureWarning(
 
 export function billPayBalance(balance: BillBalance | null): TemplateResult {
   if (balance === null) return html`<p class="muted" data-pay-balance>${t("bill_pay.reading")}</p>`;
-  const amount = (value: string) => html`<dd>${money(value)}</dd>`;
   const over = overpaidOf(balance);
   return html`<dl class="balance" data-pay-balance aria-label=${t("bill_pay.balance")}>
     <div data-pay-total>
-      <dt>${t("bill_pay.total")}</dt>
-      ${amount(balance.total)}
+      ${billTotalPair(t("bill_pay.total"), balance.total)}
     </div>
     <div data-pay-received>
-      <dt>${t("bill_pay.received")}</dt>
-      ${amount(balance.received)}
+      ${billTotalPair(t("bill_pay.received"), balance.received)}
     </div>
     ${
       reservedOf(balance) === null
         ? nothing
         : html`<div data-pay-reserved>
-            <dt>${t("bill_pay.reserved")}</dt>
-            ${amount(balance.reserved)}
+            ${billTotalPair(t("bill_pay.reserved"), balance.reserved)}
           </div>`
     }
     ${
       over === null
         ? html`<div data-pay-outstanding>
-            <dt>${t("bill_pay.outstanding")}</dt>
-            ${amount(balance.outstanding)}
+            ${billTotalPair(t("bill_pay.outstanding"), balance.outstanding)}
           </div>`
-        : html`<div data-pay-overpaid>
-            <dt>${t("bill_pay.overpaid")}</dt>
-            ${amount(over)}
-          </div>`
+        : html`<div data-pay-overpaid>${billTotalPair(t("bill_pay.overpaid"), over)}</div>`
     }
   </dl>`;
 }
