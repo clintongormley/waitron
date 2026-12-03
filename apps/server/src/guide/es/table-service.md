@@ -301,6 +301,9 @@ las devoluciones. Encima de las ventas, una franja cuenta las cuentas de cliente
 pagar y los pedidos de mostrador aún sin terminar: tócala y elige uno para abrirlo. Las devoluciones
 aún sin terminar están en una franja propia encima de ella: tócala y elige una para continuar.
 
+En un dispositivo de mano, toca un acceso directo junto a **Más** para abrir esa mesa. Usa
+la flecha de retroceso en el pedido de la mesa para volver a **Buscar cuenta**.
+
 ## Elegir un documento y una impresora {#invoice-printer}
 
 Abre una venta en **Buscar cuenta** para revisar su ticket con el formato de papel de 80 mm.

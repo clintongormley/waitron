@@ -579,7 +579,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   balance. **Pay the rest** opens **Whole bill** for that bill. Paid after choosing dishes, and a
   dedicated **Another amount** action, are still open.
   Find a bill and the other signed-in Till drill screens use the same two-layer **More** as
-  Floor and Counter.
+  Floor and Counter. On a handheld, the table shortcuts sit beside More in Find a bill.
   The Floor zone chooser opens selected Counter zones on tills and handhelds, and opens the
   device's kitchen boards. Counter shows the zone’s ready, sent and parked orders beside
   **New order**. On a till that starts on the Floor, **New sale** on Paid returns to that Counter's

@@ -7312,7 +7312,8 @@ read before offering Counter.
 
 Find a bill, receipts, My hours, Hours to approve, My schedule and the signed-in kitchen drill
 screens use the same two-layer **More** in their bottom bar. Their page-level Back buttons stay
-with their headings. The screen behind a drill is inert.
+with their headings. The screen behind a drill is inert. On handhelds, Find a bill shows
+the operator’s table shortcuts beside More. Back from a table opened there returns to Find a bill.
 
 **Kitchen screens** in the chooser lists the available Pass, Pass display or prep stations when
 the device and profile permit them. When there is work, a green pill shows how many dishes the pass

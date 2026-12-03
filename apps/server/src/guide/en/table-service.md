@@ -281,6 +281,9 @@ person's sales or one kind, such as refunds. Above the sales, a strip counts the
 without paying and the counter orders not yet finished: tap it and choose one to open it. Refunds not
 yet finished sit in a strip of their own above it: tap it and choose one to carry on.
 
+On a handheld, tap a table shortcut beside **More** to open that table. Use the back arrow on the
+table order to return to **Find a bill**.
+
 ## Choose a document and printer {#invoice-printer}
 
 Open a sale in **Find a bill** to check its receipt in the 80 mm paper layout. The receipt uses
