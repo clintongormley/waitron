@@ -15,6 +15,7 @@ import {
   startCounterBasket,
 } from "./widgets/test-helpers.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
+import { deferred } from "../test/clock-app.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
 import {
@@ -830,6 +831,36 @@ describe("a person without the permission, through a supervisor's PIN", () => {
       heading: t("override.title"),
       prompt: t("custom_item.approval_prompt"),
     });
+  });
+
+  it("dismisses Custom item approval when the Counter switches to collection", async () => {
+    const { el, counter } = await pinApp();
+    expect(await askPin(el, counter())).not.toBeNull();
+
+    counter().stage = "collect";
+    await flush(el);
+    counter().stage = "order";
+    await flush(el);
+
+    expect(approval(counter())).toBeNull();
+    expect(windowOf(counter())).toBeNull();
+  });
+
+  it("does not open Custom item when a cancelled PIN check later accepts", async () => {
+    const check = deferred<void>();
+    const approveCustomItem = vi.fn().mockReturnValue(check.promise);
+    const { el, counter } = await pinApp({ api: { approveCustomItem } });
+    const dialog = (await askPin(el, counter()))!;
+    await enterPin(el, dialog);
+    expect(approveCustomItem).toHaveBeenCalledOnce();
+
+    emit(dialog, "override-cancel");
+    await flush(el);
+    expect(approval(counter())).toBeNull();
+    check.resolve();
+    await flush(el);
+
+    expect(windowOf(counter())).toBeNull();
   });
 
   it("a right PIN opens the window, and Park sends the approval with the new line", async () => {

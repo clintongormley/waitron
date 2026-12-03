@@ -1335,6 +1335,20 @@ describe("A773 pass screen", () => {
       expect(dialog.shadowRoot!.querySelector("[data-column-down]")).not.toBeNull();
     });
 
+    it("returns focus to Columns when staff close the window with Done", async () => {
+      const el = await mount({ deviceMode: true, initialBoard: deviceBoard() });
+      const opener = boardOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-columns-open]")!;
+      await userEvent.click(opener);
+      await flush(el);
+      const dialog = columnsWindow(el)!;
+      await dialog.updateComplete;
+
+      await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-columns-done]")!);
+
+      await vi.waitFor(() => expect(columnsWindow(el)).toBeNull());
+      expect(opener.getRootNode()).toHaveProperty("activeElement", opener);
+    });
+
     const stored = (screen: string) => {
       const raw = localStorage.getItem(columnsKey(screen));
       return raw === null ? null : JSON.parse(raw);

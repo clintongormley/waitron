@@ -1673,6 +1673,37 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     }
   });
 
+  it("closes Columns when a refresh finds that the last station is unavailable", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      const { el, api } = await mountDevice({
+        stations: [available("st-1", "Cocina", kitchenQueue)],
+      });
+      await openColumns(el);
+      expect(columnsWindow(el)).not.toBeNull();
+      vi.mocked(api.getDeviceStationScreen).mockResolvedValue({
+        stations: [gone("st-1", "Cocina")],
+      });
+
+      await vi.advanceTimersByTimeAsync(15_000);
+      await flush(el);
+
+      expect(el.shadowRoot!.querySelector("[data-choose-again]")).not.toBeNull();
+      expect(columnsWindow(el)).toBeNull();
+      expect(queueWidget(el)).toBeNull();
+
+      vi.mocked(api.getDeviceStationScreen).mockResolvedValue({
+        stations: [available("st-1", "Cocina", kitchenQueue)],
+      });
+      await vi.advanceTimersByTimeAsync(15_000);
+      await flush(el);
+      expect(queueWidget(el)?.stationId).toBe("st-1");
+      expect(columnsWindow(el)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("with no station left available, shows only the lines", async () => {
     const { el } = await mountDevice({
       stations: [gone("st-deli", "Deli"), gone("st-bar", "Barra")],
@@ -5165,6 +5196,22 @@ describe("till-station-screen moves a dish to another station (A439)", () => {
     await flush(el);
     expect(queueWidget(el)!.canMove).toBe(true);
     expect(moveButton(el)).not.toBeNull();
+  });
+
+  it("does not read the bill when Move destinations arrive after staff leave Station", async () => {
+    let answer!: (choices: Station[]) => void;
+    const lookup = new Promise<Station[]>((resolve) => (answer = resolve));
+    const { el, api } = await mountMove({ deviceMode: false });
+    const listStations = vi.mocked(api.listStations);
+    listStations.mockClear().mockReturnValueOnce(lookup);
+    moveButton(el)!.click();
+    await vi.waitFor(() => expect(listStations).toHaveBeenCalledOnce());
+    el.remove();
+    answer(stations);
+    await flush(el);
+
+    expect(api.getFindBill).not.toHaveBeenCalled();
+    expect(dialog(el)).toBeUndefined();
   });
 
   it("Move opens the station dialog naming the dish, with its station marked as now", async () => {
