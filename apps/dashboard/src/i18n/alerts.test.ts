@@ -537,8 +537,8 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
     [
       "backup.stream_refused",
       "pointer_changed",
-      "“Change bucket” in Backups only if",
-      "«Cambiar de bucket» en Copias de seguridad solo si",
+      "“Change backup location” in Backups only if",
+      "«Cambiar la ubicación de la copia de seguridad» en Copias de seguridad solo si",
     ],
     [
       "backup.stream_refused",
@@ -576,7 +576,7 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
     ],
     [
       "es",
-      "Los cambios nuevos no llegan al bucket. Las ventas continúan.",
+      "Los cambios nuevos no llegan a la ubicación de la copia de seguridad. Las ventas continúan.",
       "Si vuelve a detenerse, abre Diagnóstico.",
     ],
   ])(
@@ -619,18 +619,18 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
     expect(alertMessage("backup.stream_refused", params, "es")).toContain(es);
   });
 
-  it("keeps the bucket wording when the copy goes to a bucket", () => {
+  it("keeps the backup location wording when the copy goes to a bucket", () => {
     expect(alertMessage("backup.stream_behind", { minutes: 20 }, "en")).toBe(
-      "The bucket copy is 20 minutes behind: your most recent sales are not in it yet. Sales continue. Check the box's internet connection, and the bucket on the Backups page.",
+      "The continuous copy is 20 minutes behind: your most recent sales are not in it yet. Sales continue. Check the box's internet connection, and your backup location on the Backups page.",
     );
-    for (const code of [
-      "backup.stream_paused",
-      "backup.stream_bucket_unusable",
-      "backup.disabled",
-    ]) {
+    for (const [code, wording] of [
+      ["backup.stream_paused", /your backup location/],
+      ["backup.stream_bucket_unusable", /your backup location/],
+      ["backup.disabled", /the continuous copy/],
+    ] as const) {
       expect(alertMessage(code, {}, "en")).toBe(ALERT_MESSAGES[code]!.en);
       expect(alertMessage(code, {}, "es")).toBe(ALERT_MESSAGES[code]!.es);
-      expect(ALERT_MESSAGES[code]!.en).toMatch(/bucket/);
+      expect(ALERT_MESSAGES[code]!.en).toMatch(wording);
     }
   });
 });
@@ -695,9 +695,9 @@ describe("a backup that stopped before reaching any destination", () => {
 
 describe("a box that could not update the locked copy of its own keys and settings", () => {
   const LEAD_EN =
-    "The box could not update the locked copy of its own keys and settings that it keeps with your data. A box rebuilt from your bucket might come back with out-of-date keys and settings, or without them if none were ever saved.";
+    "The box could not update the locked copy of its own keys and settings that it keeps with your data. A box rebuilt from your backup location might come back with out-of-date keys and settings, or without them if none were ever saved.";
   const LEAD_ES =
-    "El servidor no ha podido actualizar la copia cifrada de sus propias claves y ajustes que guarda junto con tus datos. Un servidor reconstruido desde tu bucket podría volver con claves y ajustes desactualizados, o sin ellos si nunca se llegaron a guardar.";
+    "El servidor no ha podido actualizar la copia cifrada de sus propias claves y ajustes que guarda junto con tus datos. Un servidor reconstruido desde tu ubicación de la copia de seguridad podría volver con claves y ajustes desactualizados, o sin ellos si nunca se llegaron a guardar.";
   const say = (errorCode: string, lang: "en" | "es") =>
     alertMessage("backup.sealed_state_failed", { errorCode }, lang);
 
@@ -1145,8 +1145,8 @@ describe("refusals that name a way out the product already has", () => {
       expect(refusal).not.toMatch(hiddenActions);
       expect(refusal).toContain(
         lang === "en"
-          ? "“Change bucket” in Backups only if"
-          : "«Cambiar de bucket» en Copias de seguridad solo si",
+          ? "“Change backup location” in Backups only if"
+          : "«Cambiar la ubicación de la copia de seguridad» en Copias de seguridad solo si",
       );
       for (const text of [alertMessage("backup.stream_refused", {}, lang), refusal]) {
         expect(text.endsWith(switchOff)).toBe(true);
@@ -1168,7 +1168,7 @@ describe("refusals that name a way out the product already has", () => {
           : "Cada arranque lo vuelve a intentar, así que abre Estado del servidor y pulsa Reiniciar el servidor.",
       );
       expect(text).toContain(
-        lang === "en" ? "and a bucket copy is set up" : "y hay una copia en el bucket configurada",
+        lang === "en" ? "and a continuous copy is set up" : "y hay una copia continua configurada",
       );
       expect(text).toContain(t("nav.backup", locale));
       expect(text).not.toMatch(elsewhere);

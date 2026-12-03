@@ -713,7 +713,7 @@ const REFUSALS: [route: "check" | "approve", error: object, words: string][] = [
   [
     "check",
     { code: "mirror.bucket_stream_active" },
-    "Continuous copy to your bucket is on. Turn it off under Backups to add a spare; your bucket then stops receiving the venue's changes.",
+    "Continuous copy to your backup location is on. Turn it off under Backups to add a spare; your backup location then stops receiving the venue's changes.",
   ],
   [
     "check",

@@ -157,8 +157,8 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "backup.disabled": {
-    en: "No copy of your data is being kept: there are no scheduled backups, and the bucket copy is off or not up to date. Set one up on the Backups page.",
-    es: "No se está guardando ninguna copia de tus datos: no hay copias de seguridad programadas, y la copia en el bucket está desactivada o no está al día. Configura una en la página de Copias.",
+    en: "No copy of your data is being kept: there are no scheduled backups, and the continuous copy is off or not up to date. Set one up on the Backups page.",
+    es: "No se está guardando ninguna copia de tus datos: no hay copias de seguridad programadas, y la copia continua está desactivada o no está al día. Configura una en la página de Copias.",
     variants: {
       toSpare: {
         mode: "replace",
@@ -172,8 +172,8 @@ export const ALERT_MESSAGES: Readonly<
     es: "Las copias programadas están desactivadas porque no se han podido usar sus ajustes guardados. Abre Copias de seguridad para leer el error; su botón Lo que ha registrado el servidor muestra lo que encontró el servidor y qué hace cada opción. Elige allí los ajustes de nuevo. Activar las copias sustituye los ajustes guardados; sal sin aplicarlos para conservarlos. Las ventas continúan.",
   },
   "backup.stream_behind": {
-    en: "The bucket copy is {minutes} minutes behind: your most recent sales are not in it yet. Sales continue. Check the box's internet connection, and the bucket on the Backups page.",
-    es: "La copia en el bucket lleva {minutes} minutos de retraso: tus ventas más recientes aún no están en ella. Las ventas continúan. Revisa la conexión a internet del servidor y el bucket en la página de Copias.",
+    en: "The continuous copy is {minutes} minutes behind: your most recent sales are not in it yet. Sales continue. Check the box's internet connection, and your backup location on the Backups page.",
+    es: "La copia continua lleva {minutes} minutos de retraso: tus ventas más recientes aún no están en ella. Las ventas continúan. Revisa la conexión a internet del servidor y la ubicación de la copia de seguridad en la página de Copias.",
     variants: {
       toSpare: {
         mode: "replace",
@@ -183,8 +183,8 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "backup.stream_retention_blocked": {
-    en: "The backup bucket is not being tidied: its marker could not be found, so old copies are being kept. Waitron tries again daily while the copy is running normally. After service, open Box status and press Restart the box to request a fresh marker.",
-    es: "No se está limpiando el bucket de copias: no se ha encontrado su marcador, así que se conservan las copias antiguas. Waitron lo intenta de nuevo cada día mientras la copia funciona con normalidad. Tras el servicio, abre Estado del servidor y pulsa Reiniciar el servidor para pedir un marcador nuevo.",
+    en: "Your backup location is not being tidied: its marker could not be found, so old copies are being kept. Waitron tries again daily while the copy is running normally. After service, open Box status and press Restart the box to request a fresh marker.",
+    es: "No se está limpiando la ubicación de la copia de seguridad: no se ha encontrado su marcador, así que se conservan las copias antiguas. Waitron lo intenta de nuevo cada día mientras la copia funciona con normalidad. Tras el servicio, abre Estado del servidor y pulsa Reiniciar el servidor para pedir un marcador nuevo.",
     variants: {
       toSpare: {
         mode: "replace",
@@ -194,8 +194,8 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "backup.stream_paused": {
-    en: "The bucket copy is paused: the bucket could not be reached for so long that the box stopped copying to protect its disk. Sales continue. Check the box's internet connection, and the bucket on the Backups page.",
-    es: "La copia en el bucket está en pausa: no se ha podido contactar con el bucket durante tanto tiempo que el servidor ha dejado de copiar para proteger su disco. Las ventas continúan. Revisa la conexión a internet del servidor y el bucket en la página de Copias.",
+    en: "The continuous copy is paused: your backup location could not be reached for so long that the box stopped copying to protect its disk. Sales continue. Check the box's internet connection, and your backup location on the Backups page.",
+    es: "La copia continua está en pausa: no se ha podido contactar con la ubicación de la copia de seguridad durante tanto tiempo que el servidor ha dejado de copiar para proteger su disco. Las ventas continúan. Revisa la conexión a internet del servidor y la ubicación de la copia de seguridad en la página de Copias.",
     variants: {
       toSpare: {
         mode: "replace",
@@ -205,8 +205,8 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "backup.stream_refused": {
-    en: "The bucket copy was refused. {reason:bucket_copy_refusal} If another box replaced this one, switch this box off.",
-    es: "Se ha rechazado la copia en el bucket. {reason:bucket_copy_refusal} Si otro servidor sustituyó a este, apaga este servidor.",
+    en: "The continuous copy was refused. {reason:bucket_copy_refusal} If another box replaced this one, switch this box off.",
+    es: "Se ha rechazado la copia continua. {reason:bucket_copy_refusal} Si otro servidor sustituyó a este, apaga este servidor.",
     variants: {
       toSpare: {
         mode: "replace",
@@ -227,8 +227,8 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "backup.stream_bucket_unusable": {
-    en: "Your bucket is refusing this box: its access key may no longer work, or the bucket may no longer support the check Waitron uses to stop two boxes overwriting each other's copy. Check the bucket settings on the Backups page.",
-    es: "Tu bucket está rechazando este servidor: puede que su clave de acceso ya no funcione, o que el bucket ya no admita la comprobación que usa Waitron para evitar que dos servidores sobrescriban la copia del otro. Revisa los ajustes del bucket en la página de Copias.",
+    en: "Your backup location is refusing this box: its access key may no longer work, or it may no longer support the check Waitron uses to stop two boxes overwriting each other's copy. Check your backup location's settings on the Backups page.",
+    es: "Tu ubicación de la copia de seguridad está rechazando este servidor: puede que su clave de acceso ya no funcione, o que ya no admita la comprobación que usa Waitron para evitar que dos servidores sobrescriban la copia del otro. Revisa los ajustes de la ubicación de la copia de seguridad en la página de Copias.",
     variants: {
       toSpare: {
         mode: "replace",
@@ -238,13 +238,13 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "backup.stream_stopped": {
-    en: "The bucket copy is stopped. New changes are not reaching it. Sales continue. {reason:bucket_copy_stop}",
-    es: "La copia en el bucket está detenida. Los cambios nuevos no llegan al bucket. Las ventas continúan. {reason:bucket_copy_stop}",
+    en: "The continuous copy is stopped. New changes are not reaching it. Sales continue. {reason:bucket_copy_stop}",
+    es: "La copia continua está detenida. Los cambios nuevos no llegan a la ubicación de la copia de seguridad. Las ventas continúan. {reason:bucket_copy_stop}",
     variants: {
       numberedKeyRequired: {
         mode: "replace",
-        en: "The bucket copy needs a new backup key. In Backups, open the Recovery pack card and choose “Change the backup key”. If the card offers only “Make a new master key”, choose that instead.",
-        es: "La copia en el bucket necesita una nueva clave de las copias. En Copias de seguridad, abre la tarjeta del paquete de recuperación y elige «Cambiar la clave de las copias». Si la tarjeta solo ofrece «Crear una clave maestra nueva», elige esa opción.",
+        en: "The continuous copy needs a new backup key. In Backups, open the Recovery pack card and choose “Change the backup key”. If the card offers only “Make a new master key”, choose that instead.",
+        es: "La copia continua necesita una nueva clave de las copias. En Copias de seguridad, abre la tarjeta del paquete de recuperación y elige «Cambiar la clave de las copias». Si la tarjeta solo ofrece «Crear una clave maestra nueva», elige esa opción.",
       },
       toSpare: {
         mode: "replace",
@@ -254,8 +254,8 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "backup.sealed_state_failed": {
-    en: "The box could not update the locked copy of its own keys and settings that it keeps with your data. A box rebuilt from your bucket might come back with out-of-date keys and settings, or without them if none were ever saved. {errorCode:sealed_state}",
-    es: "El servidor no ha podido actualizar la copia cifrada de sus propias claves y ajustes que guarda junto con tus datos. Un servidor reconstruido desde tu bucket podría volver con claves y ajustes desactualizados, o sin ellos si nunca se llegaron a guardar. {errorCode:sealed_state}",
+    en: "The box could not update the locked copy of its own keys and settings that it keeps with your data. A box rebuilt from your backup location might come back with out-of-date keys and settings, or without them if none were ever saved. {errorCode:sealed_state}",
+    es: "El servidor no ha podido actualizar la copia cifrada de sus propias claves y ajustes que guarda junto con tus datos. Un servidor reconstruido desde tu ubicación de la copia de seguridad podría volver con claves y ajustes desactualizados, o sin ellos si nunca se llegaron a guardar. {errorCode:sealed_state}",
   },
   "storage.space_low": {
     en: "The box has {freeBytes:bytes} of disk space left. Everything still works, but if it fills up nothing can be saved. See what is using it on the Box status page.",
@@ -270,8 +270,8 @@ export const ALERT_MESSAGES: Readonly<
     es: "Faltaba una protección de registros al arrancar y se ha restablecido.",
   },
   "restore.first_start_failed": {
-    en: "This box could not finish setting itself up after the restore. Sales continue, but it will not copy to a storage bucket until it does. Each start tries again, so open Box status and press Restart the box. If this message stays and a bucket copy is set up, check the box's internet connection and the bucket on the Backups page, because that start reads the bucket, then press Restart the box again.",
-    es: "Este servidor no ha podido terminar de configurarse después de la restauración. Las ventas continúan, pero no copiará a ningún bucket de almacenamiento hasta que lo consiga. Cada arranque lo vuelve a intentar, así que abre Estado del servidor y pulsa Reiniciar el servidor. Si el mensaje sigue y hay una copia en el bucket configurada, revisa la conexión a internet del servidor y el bucket en la página de Copias de seguridad, porque ese arranque lee el bucket, y después vuelve a pulsar Reiniciar el servidor.",
+    en: "This box could not finish setting itself up after the restore. Sales continue, but it will not copy to your backup location until it does. Each start tries again, so open Box status and press Restart the box. If this message stays and a continuous copy is set up, check the box's internet connection and your backup location on the Backups page, because that start reads it, then press Restart the box again.",
+    es: "Este servidor no ha podido terminar de configurarse después de la restauración. Las ventas continúan, pero no copiará a la ubicación de la copia de seguridad hasta que lo consiga. Cada arranque lo vuelve a intentar, así que abre Estado del servidor y pulsa Reiniciar el servidor. Si el mensaje sigue y hay una copia continua configurada, revisa la conexión a internet del servidor y la ubicación de la copia de seguridad en la página de Copias de seguridad, porque ese arranque la lee, y después vuelve a pulsar Reiniciar el servidor.",
   },
   "chain.verification_failed": {
     en: "When an invoice record was written, Waitron's check of the previous invoice record found a problem. The new record was still written, and sales and sending to the tax agency (AEAT) carry on. Keep the box running and note when this appeared.",
@@ -703,12 +703,12 @@ export const ALERT_WORDS: Readonly<
   bucket_copy_refusal: {
     words: {
       pointer_changed: {
-        en: "Another box may be writing this venue's copy to the same bucket. Use “Change bucket” in Backups only if you know this box is serving the venue.",
-        es: "Puede que otro servidor esté guardando la copia de este local en el mismo bucket. Usa «Cambiar de bucket» en Copias de seguridad solo si sabes que este servidor atiende al local.",
+        en: "Another box may be writing this venue's copy to the same backup location. Use “Change backup location” in Backups only if you know this box is serving the venue.",
+        es: "Puede que otro servidor esté guardando la copia de este local en la misma ubicación de la copia de seguridad. Usa «Cambiar la ubicación de la copia de seguridad» en Copias de seguridad solo si sabes que este servidor atiende al local.",
       },
       pointer_newer_term: {
-        en: `${COPY_NEWER_CLAIM.en} Choose a new folder under “Change bucket” only if you know this box is serving the venue.`,
-        es: `${COPY_NEWER_CLAIM.es} Elige una carpeta nueva en «Cambiar de bucket» solo si sabes que este servidor atiende al local.`,
+        en: `${COPY_NEWER_CLAIM.en} Choose a new folder under “Change backup location” only if you know this box is serving the venue.`,
+        es: `${COPY_NEWER_CLAIM.es} Elige una carpeta nueva en «Cambiar la ubicación de la copia de seguridad» solo si sabes que este servidor atiende al local.`,
       },
     },
     otherwise: { en: "Open Diagnostics to see why.", es: "Abre Diagnóstico para ver el motivo." },
@@ -726,13 +726,13 @@ export const ALERT_WORDS: Readonly<
   bucket_copy_settings: {
     words: {
       folder_in_use: {
-        en: "This bucket folder holds a copy Waitron cannot use. Choose an unused folder under “Change bucket”.",
-        es: "Esta carpeta del bucket contiene una copia que Waitron no puede usar. Elige una carpeta sin usar en «Cambiar de bucket».",
+        en: "This folder in your backup location holds a copy Waitron cannot use. Choose an unused folder under “Change backup location”.",
+        es: "Esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar. Elige una carpeta sin usar en «Cambiar la ubicación de la copia de seguridad».",
       },
     },
     otherwise: {
-      en: "The bucket copy has not started because its settings could not be used safely. In Backups, Change bucket lets you edit them. Test checks the bucket without saving settings; Save and turn on applies them; Cancel keeps the saved settings. This form cannot diagnose faults in the box's own configuration.",
-      es: "La copia en el bucket no se ha iniciado porque no se han podido usar sus ajustes de forma segura. En Copias de seguridad, Cambiar de bucket permite editarlos. Probar comprueba el bucket sin guardar ajustes; Guardar y activar los aplica; Cancelar conserva los ajustes guardados. Este formulario no puede diagnosticar fallos de configuración del propio servidor.",
+      en: "The continuous copy has not started because its settings could not be used safely. In Backups, Change backup location lets you edit them. Test checks your backup location without saving settings; Save and turn on applies them; Cancel keeps the saved settings. This form cannot diagnose faults in the box's own configuration.",
+      es: "La copia continua no se ha iniciado porque no se han podido usar sus ajustes de forma segura. En Copias de seguridad, Cambiar la ubicación de la copia de seguridad permite editarlos. Probar comprueba la ubicación de la copia de seguridad sin guardar ajustes; Guardar y activar los aplica; Cancelar conserva los ajustes guardados. Este formulario no puede diagnosticar fallos de configuración del propio servidor.",
     },
   },
   bucket_copy_stop: {
@@ -852,7 +852,7 @@ export const ALERT_WORDS: Readonly<
         en: "updating the spare box's disk recovery key",
         es: "la actualización de la clave de recuperación del disco del servidor de reserva",
       },
-      stream: { en: "the bucket copy", es: "la copia en el bucket" },
+      stream: { en: "the continuous copy", es: "la copia continua" },
       "cloud.connection": {
         en: "the connection to Waitron Cloud",
         es: "la conexión con Waitron Cloud",

@@ -102,3 +102,16 @@ it("still sees the machine named beside an allowed phrase", () => {
   expect(namesTheBoxEquipo("nav.group.team", "Equipo")).toBe(false);
   expect(namesTheBoxEquipo("nav.group.team", "Equipo de este equipo")).toBe(true);
 });
+
+// "Bucket" is the storage provider's word: a sentence says "backup location" or "storage", and
+// "bucket" stays only in the field's own name and in placeholders (owner, 2026-12-02, A1796).
+const BUCKET_NAME = [/\{[^}]*\}/g, /\bbucket names?\b/gi, /\bnombres? del? (?:los )?buckets?\b/gi];
+
+it("says bucket only when naming the bucket name field", () => {
+  const offending = [...texts("en"), ...texts("es")]
+    .filter(([, text]) =>
+      /bucket/i.test(BUCKET_NAME.reduce((rest, p) => rest.replace(p, ""), text)),
+    )
+    .map(([key, text]) => `${key}: ${text}`);
+  expect(offending).toEqual([]);
+});

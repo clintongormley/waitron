@@ -152,8 +152,10 @@ it.each([
 );
 
 it("words the Demo venue's bucket-copy line in English and Spanish", () => {
-  expect(en["stream.demo"]).toBe("A Demo venue does not offer a copy to your bucket.");
-  expect(es["stream.demo"]).toBe("Un local en Demostración no ofrece copia en tu bucket.");
+  expect(en["stream.demo"]).toBe("A Demo venue does not offer a copy to your backup location.");
+  expect(es["stream.demo"]).toBe(
+    "Un local en Demostración no ofrece copia en tu ubicación de la copia de seguridad.",
+  );
 });
 
 const ENABLED: BackupStatusView = {

@@ -134,11 +134,11 @@ describe("stream-settings-panel: the bucket form", () => {
   it.each([
     [
       "en-GB",
-      "The saved bucket settings are incomplete. Change bucket to enter them again, or turn off the copy.",
+      "The saved backup location settings are incomplete. Change backup location to enter them again, or turn off the copy.",
     ],
     [
       "es-ES",
-      "Los ajustes guardados del bucket están incompletos. Cambia de bucket para introducirlos de nuevo o desactiva la copia.",
+      "Los ajustes guardados de la ubicación de la copia de seguridad están incompletos. Usa Cambiar la ubicación de la copia de seguridad para introducirlos de nuevo o desactiva la copia.",
     ],
   ] as const)("explains incomplete settings and offers repair in %s", async (locale, message) => {
     const before = currentLocale();
@@ -438,11 +438,11 @@ describe("stream-settings-panel: the bucket form", () => {
   it.each([
     [
       "en-GB",
-      "This venue has a spare box, listed on the Servers page, that receives the venue's copy or is about to, and a venue copies its data to one place at a time. Nothing was saved. To save the bucket here, choose Remove from venue on its row on the Servers page, then save again.",
+      "This venue has a spare box, listed on the Servers page, that receives the venue's copy or is about to, and a venue copies its data to one place at a time. Nothing was saved. To save your backup location here, choose Remove from venue on its row on the Servers page, then save again.",
     ],
     [
       "es-ES",
-      "Este local tiene un servidor de reserva, en la lista de Servidores, que recibe la copia del local o la recibirá pronto, y un local copia sus datos en un solo sitio a la vez. No se ha guardado nada. Para guardar aquí el bucket, elige Retirar del local en su fila de Servidores y vuelve a guardar.",
+      "Este local tiene un servidor de reserva, en la lista de Servidores, que recibe la copia del local o la recibirá pronto, y un local copia sus datos en un solo sitio a la vez. No se ha guardado nada. Para guardar aquí la ubicación de la copia de seguridad, elige Retirar del local en su fila de Servidores y vuelve a guardar.",
     ],
   ] as const)(
     "explains in %s a Save refused because the venue copies to its standby, and leaves Save working",
@@ -695,7 +695,7 @@ describe("stream-settings-panel: once set up", () => {
   });
 
   it.each([
-    ["pointer_changed", "“Change bucket” in Backups only if"],
+    ["pointer_changed", "“Change backup location” in Backups only if"],
     ["pointer_newer_term", "Restarting this box will not resume it"],
   ])("gives the matching guidance after %s", async (reason, hint) => {
     const { el } = await mount(stubApi({}, withStatus({ ...STREAMING, state: "refused", reason })));
@@ -706,11 +706,11 @@ describe("stream-settings-panel: once set up", () => {
   it.each([
     [
       "en-GB",
-      "This bucket folder holds a copy Waitron cannot use. Choose an unused folder under “Change bucket”.",
+      "This folder in your backup location holds a copy Waitron cannot use. Choose an unused folder under “Change backup location”.",
     ],
     [
       "es-ES",
-      "Esta carpeta del bucket contiene una copia que Waitron no puede usar. Elige una carpeta sin usar en «Cambiar de bucket».",
+      "Esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar. Elige una carpeta sin usar en «Cambiar la ubicación de la copia de seguridad».",
     ],
   ])("explains an occupied bucket folder in %s", async (locale, message) => {
     const previous = currentLocale();
@@ -738,7 +738,7 @@ describe("stream-settings-panel: once set up", () => {
       const { el } = await mount(stubApi({}, withStatus(status)));
       expect(text(el, "[data-test=stream-state]")).toBe(
         "reason" in status
-          ? "The bucket copy is stopped. New changes are not reaching it. Sales continue. The box has no record linking it to this venue. Open Diagnostics."
+          ? "The continuous copy is stopped. New changes are not reaching it. Sales continue. The box has no record linking it to this venue. Open Diagnostics."
           : t("stream.state.not_running"),
       );
       expect(q(el, "[data-test=stream-lag]")).toBeNull();
@@ -1133,12 +1133,12 @@ describe("stream-settings-panel: Start the copy again", () => {
   it.each([
     [
       "en-GB",
-      "The bucket copy is stopped. New changes are not reaching it. Sales continue. The box could not find or create the copy marker. Try “Start the copy again”. If it stops again, open Diagnostics.",
+      "The continuous copy is stopped. New changes are not reaching it. Sales continue. The box could not find or create the copy marker. Try “Start the copy again”. If it stops again, open Diagnostics.",
       "Start the copy again",
     ],
     [
       "es-ES",
-      "La copia en el bucket está detenida. Los cambios nuevos no llegan al bucket. Las ventas continúan. El servidor no ha podido encontrar ni crear el marcador de la copia. Prueba «Volver a iniciar la copia». Si vuelve a detenerse, abre Diagnóstico.",
+      "La copia continua está detenida. Los cambios nuevos no llegan a la ubicación de la copia de seguridad. Las ventas continúan. El servidor no ha podido encontrar ni crear el marcador de la copia. Prueba «Volver a iniciar la copia». Si vuelve a detenerse, abre Diagnóstico.",
       "Volver a iniciar la copia",
     ],
   ])("explains the missing pointer and offers recovery in %s", async (locale, message, label) => {
@@ -1304,7 +1304,9 @@ describe("stream-settings-panel: Start the copy again", () => {
     await press(el, "restart");
     expect(text(el, "[data-test=refusal]")).toBe(codeMessage("backup.stream_held_by_another_box"));
     expect(text(el, "[data-test=refusal]")).toContain("Another box may be writing");
-    expect(text(el, "[data-test=refusal]")).toContain("“Change bucket” in Backups only if");
+    expect(text(el, "[data-test=refusal]")).toContain(
+      "“Change backup location” in Backups only if",
+    );
     expect(text(el, "[data-test=refusal]")).toContain("you know this box is serving the venue");
     expect(codeMessage("backup.stream_held_by_another_box")).not.toMatch(/support/i);
     expect(codeMessage("backup.stream_held_by_another_box")).toMatch(

@@ -2773,10 +2773,10 @@ export const en = {
   "backup_evidence.part.enabled": "on or off setting",
   "backup_evidence.part.destinations": "list of destinations",
   "backup_evidence.part.destination": "destination",
-  "backup_evidence.part.bucket": "bucket",
+  "backup_evidence.part.bucket": "bucket name",
   "backup_evidence.part.duplicate_id": "destinations (two have the same identifier)",
   "backup_evidence.part.duplicate_dir": "folders (two are the same folder)",
-  "backup_evidence.part.buckets": "buckets",
+  "backup_evidence.part.buckets": "bucket names",
   "backup_evidence.part.retention": "retention",
   "backup_evidence.part.destinationTimeoutMs": "time limit for a destination",
   "backup_evidence.part.schedule": "schedule",
@@ -2790,7 +2790,8 @@ export const en = {
   "backup_evidence.written": "Last written: {time}, locked with key number {n}.",
   "backup_evidence.box_keys": "This box holds key number {m}.",
   "backup_evidence.box_keys_two": "This box holds key numbers {m} and {p}.",
-  "backup_evidence.cannot_tell": "Waitron cannot tell which folder or bucket these settings named.",
+  "backup_evidence.cannot_tell":
+    "Waitron cannot tell which folder or storage these settings named.",
   "backup_evidence.folder": "Folder",
   "backup_evidence.look.folder": "It exists and is a folder.",
   "backup_evidence.look.missing": "It does not exist.",
@@ -2798,7 +2799,7 @@ export const en = {
   "backup_evidence.look.unknown": "It could not be checked.",
   "backup_evidence.address": "Address",
   "backup_evidence.region": "Region",
-  "backup_evidence.bucket": "Bucket",
+  "backup_evidence.bucket": "Bucket name",
   "backup_evidence.access_key_id": "Access key ID",
   "backup_evidence.archive_folder": "Archive folder",
   "backup_evidence.key_heading": "Backup encryption key",
@@ -2836,19 +2837,19 @@ export const en = {
   "backup.destination.folder_help":
     "Enter a full path. Copies saved on this box’s disk are lost if that disk fails.",
   "backup.destination.bucket_help":
-    "Keep a copy off the box. Enter the bucket name, region, access key ID and secret access key from your S3 provider. Add an endpoint or a folder inside the bucket if needed.",
+    "Keep a copy off the box. Enter the bucket name, region, access key ID and secret access key from your S3 provider. Add an endpoint or a folder inside the storage if needed.",
   "backup.destination.cloud_help": "Uses this box’s Waitron Cloud connection.",
-  "backup.destination.bucket": "Bucket",
-  "backup.destination.bucket_none": "No bucket",
+  "backup.destination.bucket": "Off-box storage",
+  "backup.destination.bucket_none": "None",
   "backup.destination.nothing_chosen": "Choose a backup destination.",
   "backup.destination.choice_local": "A folder on this box",
   "backup.destination.remove_cloud": "Remove Waitron Cloud",
   "backup.destination.choice_cloud": "Waitron Cloud",
-  "backup.destination.choice_custom": "An S3-compatible bucket",
+  "backup.destination.choice_custom": "S3-compatible storage",
   "backup.destination.prefix_hint": "After a restore, choose a new folder to keep old backups.",
   "backup.destination.secret_keep": "Leave empty to keep the saved secret.",
   "backup.destination.secret_needed":
-    "The bucket or access key changed, so enter the secret access key.",
+    "The storage or access key changed, so enter the secret access key.",
   "backup.destination.secret_characters":
     "Use only unaccented letters, digits, spaces and basic keyboard symbols, with no space at the start or end. A single quote (') cannot be used.",
   "backup.destination.stream_location": "Backups will be stored in",
@@ -2861,9 +2862,9 @@ export const en = {
     "This folder is not a full path. Enter the full path, starting with /.",
   "backup.destination.folder_refused":
     "The box cannot use this folder. Remove any tab, line break or other control character.",
-  "backup.archive_test.timed_out": "The bucket took too long to answer.",
+  "backup.archive_test.timed_out": "The storage took too long to answer.",
   "backup.archive_test.read_mismatch": "The test file read back was not the one written.",
-  "backup.archive_test.not_listed": "The test file was written but the bucket did not list it.",
+  "backup.archive_test.not_listed": "The test file was written but the storage did not list it.",
   "backup.schedule.title": "When to back up",
   "backup.schedule.days": "Days",
   "backup.schedule.days_daily": "Every day",
@@ -2894,33 +2895,33 @@ export const en = {
   "backup.weekday.fri": "Fri",
   "backup.weekday.sat": "Sat",
   "backup.weekday.sun": "Sun",
-  "stream.title": "Continuous copy to your bucket",
+  "stream.title": "Continuous copy to your backup location",
   "stream.explanation":
-    "The box sends every change to an S3-compatible storage bucket you own, within seconds. If the box is lost, a new one can be rebuilt from the bucket with the recovery pack.",
-  "stream.not_primary": "Only the main box sends the copy to the bucket.",
-  "stream.demo": "A Demo venue does not offer a copy to your bucket.",
+    "The box sends every change to your backup location, S3-compatible storage you own, within seconds. If the box is lost, a new one can be rebuilt from it with the recovery pack.",
+  "stream.not_primary": "Only the main box sends the copy to your backup location.",
+  "stream.demo": "A Demo venue does not offer a copy to your backup location.",
   "stream.settings_incomplete":
-    "The saved bucket settings are incomplete. Change bucket to enter them again, or turn off the copy.",
-  "stream.status.state": "Bucket copy",
+    "The saved backup location settings are incomplete. Change backup location to enter them again, or turn off the copy.",
+  "stream.status.state": "Continuous copy",
   "stream.state.opening": "Starting",
   "stream.state.streaming": "On",
-  "stream.state.paused": "Paused — the bucket cannot be reached",
+  "stream.state.paused": "Paused — your backup location cannot be reached",
   "stream.state.not_running": "Not running",
-  "stream.status.lag": "Changes not yet in the bucket",
+  "stream.status.lag": "Changes not yet in your backup location",
   "stream.status.lag_none": "None",
   "stream.status.lag_under_minute": "Under a minute waiting",
   "stream.status.lag_minutes": "{minutes} min waiting",
   "stream.status.last": "Last confirmed copy",
   "stream.status.never": "None yet",
-  "stream.status.bucket_check": "Bucket check",
+  "stream.status.bucket_check": "Backup location check",
   "stream.form.endpoint": "Endpoint (leave blank for Amazon S3)",
   "stream.form.region": "Region",
   "stream.form.bucket": "Bucket name",
-  "stream.form.prefix": "Folder inside the bucket (optional)",
+  "stream.form.prefix": "Folder (optional)",
   "stream.form.access_key_id": "Access key ID",
   "stream.form.secret_access_key": "Secret access key",
-  "stream.form.region_required": "Enter the bucket's region.",
-  "stream.form.bucket_required": "Enter the bucket's name.",
+  "stream.form.region_required": "Enter the region.",
+  "stream.form.bucket_required": "Enter the bucket name.",
   "stream.form.access_key_id_required": "Enter the access key ID.",
   "stream.form.secret_access_key_required": "Enter the secret access key.",
   "stream.form.show_secret": "Show the secret access key",
@@ -2930,10 +2931,10 @@ export const en = {
   "stream.form.test": "Test",
   "stream.form.save": "Save and turn on",
   "stream.form.encryption_setting":
-    "Save can allow customer-supplied encryption keys in your bucket’s settings. That change remains if a later check fails.",
+    "Save can allow customer-supplied encryption keys in your backup location’s settings. That change remains if a later check fails.",
   "stream.form.cancel": "Cancel",
   "stream.form.test_passed":
-    "The bucket passed the access and safe-write checks. Save also checks encryption support.",
+    "Your backup location passed the access and safe-write checks. Save also checks encryption support.",
   "stream.field.bucket_characters": "Use only lowercase letters, digits, dots and hyphens.",
   "stream.field.prefix_folders":
     'Two slashes in a row, or a folder named "." or "..", cannot be used.',
@@ -2941,28 +2942,30 @@ export const en = {
     "Use only unaccented letters, digits, spaces and basic keyboard symbols. A single quote (') cannot be used.",
   "stream.field.check": "Check this value.",
   "stream.error.recovery_key_too_short":
-    "The backup key this box holds is too short, so the bucket copy cannot use it. Use “Change the backup key” on the Recovery pack card above: the new key replaces the short one. If the card offers only “Make a new master key”, use that instead.",
-  "stream.change": "Change bucket",
+    "The backup key this box holds is too short, so the continuous copy cannot use it. Use “Change the backup key” on the Recovery pack card above: the new key replaces the short one. If the card offers only “Make a new master key”, use that instead.",
+  "stream.change": "Change backup location",
   "stream.turn_off": "Turn off",
   "stream.restart": "Start the copy again",
   "stream.turn_off_confirm": "Turn off this copy?",
   "stream.probe.encryption_unavailable":
-    "The bucket refused the encryption check. Allow customer-supplied encryption keys in its settings, or use a bucket login allowed to change that setting. Then save again.",
+    "Your backup location refused the encryption check. Allow customer-supplied encryption keys in its settings, or use an access key allowed to change that setting. Then save again.",
   "stream.probe.encryption_ignored":
     "This provider lets a file be read without its encryption key. Choose a provider that supports customer-supplied encryption keys, then save again.",
-  "stream.probe.access_denied": "The bucket refused this access key.",
+  "stream.probe.access_denied": "Your backup location refused this access key.",
   "stream.probe.conditional_write_unsupported":
     "This storage does not support the safe-write check Waitron needs.",
-  "stream.probe.write_failed": "A test file could not be written to the bucket.",
-  "stream.probe.read_mismatch": "The test file read back from the bucket was not the one written.",
+  "stream.probe.write_failed": "A test file could not be written to your backup location.",
+  "stream.probe.read_mismatch":
+    "The test file read back from your backup location was not the one written.",
   "stream.probe.list_failed":
-    "The bucket's contents could not be listed; the key needs permission to list.",
+    "Your backup location's contents could not be listed; the key needs permission to list.",
   "stream.probe.create_only_ignored":
-    "The bucket replaced a file it should have refused to replace, so it cannot guard against two boxes writing at once.",
-  "stream.probe.fresh_version_refused": "The bucket refused a safe write it should have accepted.",
+    "Your backup location replaced a file it should have refused to replace, so it cannot guard against two boxes writing at once.",
+  "stream.probe.fresh_version_refused":
+    "Your backup location refused a safe write it should have accepted.",
   "stream.probe.if_match_ignored":
-    "The bucket accepted a write over a changed file, so it cannot guard against two boxes writing at once.",
-  "stream.probe.delete_failed": "The test file could not be deleted from the bucket.",
+    "Your backup location accepted a write over a changed file, so it cannot guard against two boxes writing at once.",
+  "stream.probe.delete_failed": "The test file could not be deleted from your backup location.",
   "stream.probe.batch_delete_refused":
     "The test file could not be deleted the way the daily clean-up deletes old backup files: several in one request. Check that the key may delete files, or choose another provider.",
   "person.new": "Add user",
@@ -4992,7 +4995,7 @@ export const en = {
     "Updated {time} · amber: needs attention, everything still works · red: something can't be saved or paid",
   "box_status.part.sales": "Sales",
   "box_status.part.tax": "Tax agency",
-  "box_status.part.bucket": "Bucket copy",
+  "box_status.part.bucket": "Continuous copy",
   "box_status.part.spare": "Spare box",
   "box_status.spare.rebuilding": "Rebuilding the copy",
   "box_status.spare.unknown": "Freshness unknown",
@@ -5160,9 +5163,9 @@ export const en = {
   "box_status.shutdown.checking_pair":
     "Waiting for work to finish, then checking the final backup and the copy on the spare box. Leave both boxes on.",
   "box_status.shutdown.bucket_check":
-    "Waitron checks that your bucket has the final update before telling you to switch off.",
+    "Waitron checks that your backup location has the final update before telling you to switch off.",
   "box_status.shutdown.checking_bucket":
-    "Checking the bucket copy after the final backup. Leave the box on.",
+    "Checking the continuous copy after the final backup. Leave the box on.",
   "box_status.shutdown.retry_check": "Retry check",
   "box_status.shutdown.download_what":
     "Waitron pauses work and checks a final backup on this box for you to download.",
@@ -8073,10 +8076,10 @@ export const es: Record<StringKey, string> = {
   "backup_evidence.part.enabled": "el ajuste de activación",
   "backup_evidence.part.destinations": "la lista de destinos",
   "backup_evidence.part.destination": "un destino",
-  "backup_evidence.part.bucket": "el bucket",
+  "backup_evidence.part.bucket": "el nombre del bucket",
   "backup_evidence.part.duplicate_id": "los destinos (dos tienen el mismo identificador)",
   "backup_evidence.part.duplicate_dir": "las carpetas (dos son la misma carpeta)",
-  "backup_evidence.part.buckets": "los buckets",
+  "backup_evidence.part.buckets": "los nombres de los buckets",
   "backup_evidence.part.retention": "la conservación",
   "backup_evidence.part.destinationTimeoutMs": "el tiempo límite por destino",
   "backup_evidence.part.schedule": "la programación",
@@ -8091,7 +8094,7 @@ export const es: Record<StringKey, string> = {
   "backup_evidence.box_keys": "Este servidor tiene la clave número {m}.",
   "backup_evidence.box_keys_two": "Este servidor tiene las claves número {m} y {p}.",
   "backup_evidence.cannot_tell":
-    "Waitron no puede saber qué carpeta o bucket indicaban estos ajustes.",
+    "Waitron no puede saber qué carpeta o almacenamiento indicaban estos ajustes.",
   "backup_evidence.folder": "Carpeta",
   "backup_evidence.look.folder": "Existe y es una carpeta.",
   "backup_evidence.look.missing": "No existe.",
@@ -8099,7 +8102,7 @@ export const es: Record<StringKey, string> = {
   "backup_evidence.look.unknown": "No se pudo comprobar.",
   "backup_evidence.address": "Dirección",
   "backup_evidence.region": "Región",
-  "backup_evidence.bucket": "Bucket",
+  "backup_evidence.bucket": "Nombre del bucket",
   "backup_evidence.access_key_id": "ID de la clave de acceso",
   "backup_evidence.archive_folder": "Carpeta de las copias",
   "backup_evidence.key_heading": "Clave de cifrado de copias",
@@ -8139,20 +8142,20 @@ export const es: Record<StringKey, string> = {
   "backup.destination.folder_help":
     "Escribe una ruta completa. Si falla el disco del servidor, perderás las copias guardadas en ese disco.",
   "backup.destination.bucket_help":
-    "Guarda una copia fuera del servidor. Introduce el nombre del bucket, la región, el ID de la clave de acceso y la clave de acceso secreta de tu proveedor S3. Si hace falta, añade un endpoint o una carpeta dentro del bucket.",
+    "Guarda una copia fuera del servidor. Introduce el nombre del bucket, la región, el ID de la clave de acceso y la clave de acceso secreta de tu proveedor S3. Si hace falta, añade un endpoint o una carpeta dentro del almacenamiento.",
   "backup.destination.cloud_help": "Usa la conexión de este servidor con Waitron Cloud.",
-  "backup.destination.bucket": "Bucket",
-  "backup.destination.bucket_none": "Sin bucket",
+  "backup.destination.bucket": "Almacenamiento fuera del servidor",
+  "backup.destination.bucket_none": "Ninguno",
   "backup.destination.nothing_chosen": "Elige un destino para las copias.",
   "backup.destination.choice_local": "Una carpeta de este servidor",
   "backup.destination.remove_cloud": "Quitar Waitron Cloud",
   "backup.destination.choice_cloud": "Waitron Cloud",
-  "backup.destination.choice_custom": "Un bucket compatible con S3",
+  "backup.destination.choice_custom": "Almacenamiento compatible con S3",
   "backup.destination.prefix_hint":
     "Tras restaurar, elige otra carpeta para conservar las copias anteriores.",
   "backup.destination.secret_keep": "Déjala vacía para conservar la clave guardada.",
   "backup.destination.secret_needed":
-    "El bucket o la clave de acceso han cambiado: escribe la clave de acceso secreta.",
+    "El almacenamiento o la clave de acceso han cambiado: escribe la clave de acceso secreta.",
   "backup.destination.secret_characters":
     "Usa solo letras sin tilde, cifras, espacios y símbolos básicos del teclado, sin espacios al principio ni al final. No se puede usar la comilla simple (').",
   "backup.destination.stream_location": "Las copias se guardarán en",
@@ -8165,10 +8168,10 @@ export const es: Record<StringKey, string> = {
     "Esta carpeta no es una ruta completa. Escribe la ruta completa, empezando por /.",
   "backup.destination.folder_refused":
     "El servidor no puede usar esta carpeta. Quita cualquier tabulador, salto de línea u otro carácter de control.",
-  "backup.archive_test.timed_out": "El bucket ha tardado demasiado en responder.",
+  "backup.archive_test.timed_out": "El almacenamiento ha tardado demasiado en responder.",
   "backup.archive_test.read_mismatch": "El archivo de prueba leído no era el que se escribió.",
   "backup.archive_test.not_listed":
-    "El archivo de prueba se escribió, pero el bucket no lo ha listado.",
+    "El archivo de prueba se escribió, pero el almacenamiento no lo ha listado.",
   "backup.schedule.title": "Cuándo hacer copias",
   "backup.schedule.days": "Días",
   "backup.schedule.days_daily": "Todos los días",
@@ -8199,32 +8202,34 @@ export const es: Record<StringKey, string> = {
   "backup.weekday.fri": "Vie",
   "backup.weekday.sat": "Sáb",
   "backup.weekday.sun": "Dom",
-  "stream.title": "Copia continua en tu bucket",
+  "stream.title": "Copia continua en tu ubicación de la copia de seguridad",
   "stream.explanation":
-    "El servidor envía cada cambio a un bucket de almacenamiento compatible con S3 que es tuyo, en segundos. Si el servidor se pierde, se puede reconstruir otro desde el bucket con el paquete de recuperación.",
-  "stream.not_primary": "Solo el servidor principal envía la copia al bucket.",
-  "stream.demo": "Un local en Demostración no ofrece copia en tu bucket.",
+    "El servidor envía cada cambio a tu ubicación de la copia de seguridad, un almacenamiento compatible con S3 que es tuyo, en segundos. Si el servidor se pierde, se puede reconstruir otro desde ella con el paquete de recuperación.",
+  "stream.not_primary":
+    "Solo el servidor principal envía la copia a tu ubicación de la copia de seguridad.",
+  "stream.demo":
+    "Un local en Demostración no ofrece copia en tu ubicación de la copia de seguridad.",
   "stream.settings_incomplete":
-    "Los ajustes guardados del bucket están incompletos. Cambia de bucket para introducirlos de nuevo o desactiva la copia.",
-  "stream.status.state": "Copia en el bucket",
+    "Los ajustes guardados de la ubicación de la copia de seguridad están incompletos. Usa Cambiar la ubicación de la copia de seguridad para introducirlos de nuevo o desactiva la copia.",
+  "stream.status.state": "Copia continua",
   "stream.state.opening": "Iniciando",
   "stream.state.streaming": "Activada",
-  "stream.state.paused": "En pausa: no se puede acceder al bucket",
+  "stream.state.paused": "En pausa: no se puede acceder a la ubicación de la copia de seguridad",
   "stream.state.not_running": "No está en marcha",
-  "stream.status.lag": "Cambios que aún no están en el bucket",
+  "stream.status.lag": "Cambios que aún no están en la ubicación de la copia de seguridad",
   "stream.status.lag_none": "Ninguno",
   "stream.status.lag_under_minute": "Menos de un minuto de espera",
   "stream.status.lag_minutes": "{minutes} min de espera",
   "stream.status.last": "Última copia confirmada",
   "stream.status.never": "Ninguna todavía",
-  "stream.status.bucket_check": "Comprobación del bucket",
+  "stream.status.bucket_check": "Comprobación de la ubicación de la copia de seguridad",
   "stream.form.endpoint": "Endpoint (déjalo vacío para Amazon S3)",
   "stream.form.region": "Región",
   "stream.form.bucket": "Nombre del bucket",
-  "stream.form.prefix": "Carpeta dentro del bucket (opcional)",
+  "stream.form.prefix": "Carpeta (opcional)",
   "stream.form.access_key_id": "ID de la clave de acceso",
   "stream.form.secret_access_key": "Clave de acceso secreta",
-  "stream.form.region_required": "Escribe la región del bucket.",
+  "stream.form.region_required": "Escribe la región.",
   "stream.form.bucket_required": "Escribe el nombre del bucket.",
   "stream.form.access_key_id_required": "Escribe el ID de la clave de acceso.",
   "stream.form.secret_access_key_required": "Escribe la clave de acceso secreta.",
@@ -8235,10 +8240,10 @@ export const es: Record<StringKey, string> = {
   "stream.form.test": "Probar",
   "stream.form.save": "Guardar y activar",
   "stream.form.encryption_setting":
-    "Guardar puede permitir claves de cifrado proporcionadas por el cliente en los ajustes del bucket. Ese cambio se mantiene si una comprobación posterior falla.",
+    "Guardar puede permitir claves de cifrado proporcionadas por el cliente en los ajustes de la ubicación de la copia de seguridad. Ese cambio se mantiene si una comprobación posterior falla.",
   "stream.form.cancel": "Cancelar",
   "stream.form.test_passed":
-    "El bucket ha superado las comprobaciones de acceso y escritura segura. Al guardar también se comprueba el cifrado.",
+    "La ubicación de la copia de seguridad ha superado las comprobaciones de acceso y escritura segura. Al guardar también se comprueba el cifrado.",
   "stream.field.bucket_characters": "Usa solo minúsculas, cifras, puntos y guiones.",
   "stream.field.prefix_folders":
     'No se pueden usar dos barras seguidas ni una carpeta llamada "." o "..".',
@@ -8246,28 +8251,33 @@ export const es: Record<StringKey, string> = {
     "Usa solo letras sin tilde, cifras, espacios y símbolos básicos del teclado. No se puede usar la comilla simple (').",
   "stream.field.check": "Revisa este valor.",
   "stream.error.recovery_key_too_short":
-    "La clave de las copias de este servidor es demasiado corta, así que la copia en el bucket no puede usarla. Usa «Cambiar la clave de las copias» en la tarjeta Paquete de recuperación, más arriba: la clave nueva sustituye a la corta. Si la tarjeta solo ofrece «Crear una clave maestra nueva», usa esa opción.",
-  "stream.change": "Cambiar de bucket",
+    "La clave de las copias de este servidor es demasiado corta, así que la copia continua no puede usarla. Usa «Cambiar la clave de las copias» en la tarjeta Paquete de recuperación, más arriba: la clave nueva sustituye a la corta. Si la tarjeta solo ofrece «Crear una clave maestra nueva», usa esa opción.",
+  "stream.change": "Cambiar la ubicación de la copia de seguridad",
   "stream.turn_off": "Desactivar",
   "stream.restart": "Volver a iniciar la copia",
   "stream.turn_off_confirm": "¿Desactivar esta copia?",
   "stream.probe.encryption_unavailable":
-    "El bucket ha rechazado la comprobación de cifrado. Permite claves de cifrado proporcionadas por el cliente en sus ajustes o usa un acceso al bucket con permiso para cambiar ese ajuste. Después, vuelve a guardar.",
+    "La ubicación de la copia de seguridad ha rechazado la comprobación de cifrado. Permite claves de cifrado proporcionadas por el cliente en sus ajustes o usa una clave de acceso con permiso para cambiar ese ajuste. Después, vuelve a guardar.",
   "stream.probe.encryption_ignored":
     "Este proveedor permite leer un archivo sin su clave de cifrado. Elige un proveedor que admita claves de cifrado proporcionadas por el cliente y vuelve a guardar.",
-  "stream.probe.access_denied": "El bucket ha rechazado esta clave de acceso.",
+  "stream.probe.access_denied":
+    "La ubicación de la copia de seguridad ha rechazado esta clave de acceso.",
   "stream.probe.conditional_write_unsupported":
     "Este almacenamiento no admite la comprobación de escritura segura que Waitron necesita.",
-  "stream.probe.write_failed": "No se ha podido escribir un archivo de prueba en el bucket.",
-  "stream.probe.read_mismatch": "El archivo de prueba leído del bucket no es el que se escribió.",
+  "stream.probe.write_failed":
+    "No se ha podido escribir un archivo de prueba en la ubicación de la copia de seguridad.",
+  "stream.probe.read_mismatch":
+    "El archivo de prueba leído de la ubicación de la copia de seguridad no es el que se escribió.",
   "stream.probe.list_failed":
-    "No se ha podido listar el contenido del bucket; la clave necesita permiso para listar.",
+    "No se ha podido listar el contenido de la ubicación de la copia de seguridad; la clave necesita permiso para listar.",
   "stream.probe.create_only_ignored":
-    "El bucket sustituyó un archivo que debía negarse a sustituir, así que no puede impedir que dos servidores escriban a la vez.",
-  "stream.probe.fresh_version_refused": "El bucket rechazó una escritura segura que debía aceptar.",
+    "La ubicación de la copia de seguridad sustituyó un archivo que debía negarse a sustituir, así que no puede impedir que dos servidores escriban a la vez.",
+  "stream.probe.fresh_version_refused":
+    "La ubicación de la copia de seguridad rechazó una escritura segura que debía aceptar.",
   "stream.probe.if_match_ignored":
-    "El bucket aceptó escribir sobre un archivo que había cambiado, así que no puede impedir que dos servidores escriban a la vez.",
-  "stream.probe.delete_failed": "No se ha podido borrar el archivo de prueba del bucket.",
+    "La ubicación de la copia de seguridad aceptó escribir sobre un archivo que había cambiado, así que no puede impedir que dos servidores escriban a la vez.",
+  "stream.probe.delete_failed":
+    "No se ha podido borrar el archivo de prueba de la ubicación de la copia de seguridad.",
   "stream.probe.batch_delete_refused":
     "No se ha podido borrar el archivo de prueba de la misma forma que la limpieza diaria borra las copias antiguas: varios archivos en una sola petición. Comprueba que la clave pueda borrar archivos o elige otro proveedor.",
   "person.new": "Añadir usuario",
@@ -10328,7 +10338,7 @@ export const es: Record<StringKey, string> = {
     "Actualizado {time} · ámbar: necesita atención, todo sigue funcionando · rojo: algo no se puede guardar o cobrar",
   "box_status.part.sales": "Ventas",
   "box_status.part.tax": "Hacienda",
-  "box_status.part.bucket": "Copia en el bucket",
+  "box_status.part.bucket": "Copia continua",
   "box_status.part.spare": "Servidor de reserva",
   "box_status.spare.rebuilding": "Reconstruyendo la copia",
   "box_status.spare.unknown": "Actualización desconocida",
@@ -10502,9 +10512,9 @@ export const es: Record<StringKey, string> = {
   "box_status.shutdown.checking_pair":
     "Waitron espera a que termine el trabajo y comprueba la copia final y la del servidor de reserva. Deja ambos servidores encendidos.",
   "box_status.shutdown.bucket_check":
-    "Waitron comprueba que el bucket ha recibido la última actualización antes de indicarte que apagues el servidor.",
+    "Waitron comprueba que la ubicación de la copia de seguridad ha recibido la última actualización antes de indicarte que apagues el servidor.",
   "box_status.shutdown.checking_bucket":
-    "Waitron comprueba la copia del bucket después de comprobar la copia final. Deja el servidor encendido.",
+    "Waitron comprueba la copia continua después de comprobar la copia final. Deja el servidor encendido.",
   "box_status.shutdown.retry_check": "Volver a comprobar",
   "box_status.shutdown.download_what":
     "Waitron pausa el trabajo y comprueba en este servidor una última copia de seguridad que podrás descargar.",
