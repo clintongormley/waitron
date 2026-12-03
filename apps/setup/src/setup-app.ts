@@ -522,7 +522,6 @@ const RESTORE_FIELD_CODES: Record<string, RestoreField> = {
   "promotion.break_glass_invalid": "nodeRecoverySecret",
   "recovery.passphrase_invalid": "file",
   "restore.drive_file_unreadable": "file",
-  "restore.environment_mismatch": "environment",
 };
 
 const RESTORE_FIELD_PATHS: Record<string, RestoreField> = {
@@ -530,7 +529,6 @@ const RESTORE_FIELD_PATHS: Record<string, RestoreField> = {
   nodeRecoverySecret: "nodeRecoverySecret",
   file: "file",
   masterKey: "masterKey",
-  environment: "environment",
 };
 
 /** A master key that does not open the file is refused naming the file's key number. One that
@@ -580,7 +578,6 @@ const RESTORE_FIELD_CHECKS: Record<RestoreField, StringKey> = {
   nodeRecoverySecret: "restore.allocation_key_missing",
   file: "restore.check.backup_file",
   masterKey: "restore.check.master_key",
-  environment: "restore.check.environment",
 };
 
 const BUCKET_FIELD_CHECKS: Record<BucketField, StringKey> = {
@@ -2433,7 +2430,6 @@ export class SetupApp extends LitElement {
       await this.api.restore(
         request.file,
         request.masterKey,
-        request.environment,
         request.oldBoxGone,
         recoveryCredentials(request),
       );

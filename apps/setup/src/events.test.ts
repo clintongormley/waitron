@@ -81,7 +81,6 @@ test("dispatchRestoreRequested fires a composed, bubbling restore-requested wrap
   const request = {
     file: { drive: "sdb1", path: "venue.waitron-backup" },
     masterKey: "recovery key",
-    environment: "production" as const,
     oldBoxGone: true,
     ...REVIEWED_CREDENTIALS,
   };

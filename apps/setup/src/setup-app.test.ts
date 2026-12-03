@@ -152,7 +152,6 @@ function restoreRequest(
   request: {
     file: DriveFileChoice;
     masterKey: string;
-    environment: "production" | "preproduction";
     oldBoxGone?: boolean;
   },
 ): void {
@@ -1141,14 +1140,12 @@ describe("setup-app", () => {
     const request = {
       file: driveChoice(DRIVE_BACKUP),
       masterKey: "recovery-key",
-      environment: "production" as const,
     };
     restoreRequest(el, request);
     await flush(el);
     expect(restore).toHaveBeenCalledWith(
       request.file,
       request.masterKey,
-      request.environment,
       false,
       REVIEWED_CREDENTIALS,
     );
@@ -1161,7 +1158,6 @@ describe("setup-app", () => {
     restoreRequest(el, {
       file: driveChoice(DRIVE_BACKUP),
       masterKey: "recovery-key",
-      environment: "production",
     });
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-restore]")).not.toBeNull();
@@ -2902,7 +2898,6 @@ describe("resetting a join that stopped partway", () => {
         restoreRequest(el, {
           file: driveChoice(DRIVE_BACKUP),
           masterKey: "k",
-          environment: "production",
         }),
     ],
     ["the bucket", (el: SetupApp) => bucketRequest(el)],
@@ -3697,7 +3692,6 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     restoreRequest(el, {
       file: driveChoice(DRIVE_BACKUP),
       masterKey: "recovery-key",
-      environment: "production",
     });
     await flush(el);
     expect(await bottomOf(await screenHost(el, "restore"))).toBe(
@@ -3809,7 +3803,6 @@ describe("restore, configuration and fiscal-test outcomes", () => {
       restoreRequest(el, {
         file: driveChoice(DRIVE_BACKUP),
         masterKey: "recovery key",
-        environment: "production",
       });
       await flush(el);
       await pressedAway(
@@ -4990,7 +4983,6 @@ describe("restoring a backup file whose old server may still be running", () => 
   const backup = {
     file: driveChoice(DRIVE_BACKUP),
     masterKey: "k",
-    environment: "production" as const,
   };
 
   it.each([
@@ -5025,13 +5017,7 @@ describe("restoring a backup file whose old server may still be running", () => 
       restoreRequest(el, { ...backup, oldBoxGone: true });
       await flush(el);
       await flush(el);
-      expect(restore).toHaveBeenLastCalledWith(
-        backup.file,
-        "k",
-        "production",
-        true,
-        REVIEWED_CREDENTIALS,
-      );
+      expect(restore).toHaveBeenLastCalledWith(backup.file, "k", true, REVIEWED_CREDENTIALS);
       expect(el.shadowRoot!.querySelector("[data-test=screen-done]")).not.toBeNull();
     },
   );
@@ -5044,12 +5030,6 @@ describe("restoring a backup file whose old server may still be running", () => 
       "file",
       "The backup file could not be read. Check that the USB stick or drive is still plugged into this box, then press Look again.",
     ],
-    [
-      "restore.environment_mismatch",
-      { backup: "preproduction", target: "production" },
-      "environment",
-      "The backup comes from the other environment. Choose the environment it came from.",
-    ],
     ["setup.request_invalid", { field: "file" }, "file", "Check the backup file."],
     ["setup.request_invalid", { field: "masterKey" }, "masterKey", "Check the master key."],
     [
@@ -5057,12 +5037,6 @@ describe("restoring a backup file whose old server may still be running", () => 
       { masterKeyId: "13b5f8e1798205df", keyNumber: 2, keyName: "2026-11-02 · QZJV" },
       "masterKey",
       "Wrong master key. Use the one dated 2026-11-02 · QZJV.",
-    ],
-    [
-      "setup.request_invalid",
-      { field: "environment" },
-      "environment",
-      "Check the backup environment.",
     ],
   ])(
     "returns the archive refusal %s %o under the %s field, leaving Restore working",
@@ -5147,7 +5121,7 @@ describe("restoring a backup file whose old server may still be running", () => 
     await reviewBackup(first);
     first.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
     await vi.waitFor(() => expect(restore).toHaveBeenCalledTimes(1));
-    expect(restore.mock.calls[0]![4]).toEqual({
+    expect(restore.mock.calls[0]![3]).toEqual({
       ...REVIEWED_CREDENTIALS,
       nodeRecoverySecret: fileKey,
     });
@@ -5179,7 +5153,7 @@ describe("restoring a backup file whose old server may still be running", () => 
     await second.updateComplete;
     second.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
     await vi.waitFor(() => expect(restore).toHaveBeenCalledTimes(2));
-    const [, masterKey, , , credentials] = restore.mock.calls[1]!;
+    const [, masterKey, , credentials] = restore.mock.calls[1]!;
     expect(masterKey).toBe(fileKey);
     expect(credentials).toEqual(REVIEWED_CREDENTIALS);
     expect(credentials.nodeRecoverySecret).not.toBe(masterKey);
@@ -6077,7 +6051,6 @@ describe("an answer that arrives after the element is detached", () => {
   const backup = {
     file: driveChoice(DRIVE_BACKUP),
     masterKey: "recovery-key",
-    environment: "production" as const,
   };
   const configFile = new File(["encrypted"], "prepared.waitron-config");
   const preview = {
@@ -6623,7 +6596,6 @@ describe("first setup owner refusals", () => {
             restoreRequest(el, {
               file: driveChoice(DRIVE_BACKUP),
               masterKey: "k",
-              environment: "production",
             }),
         ],
         [
@@ -7226,7 +7198,7 @@ describe("a recovery request refused because another setup holds the server", ()
     );
     await pressRestore(host);
     await vi.waitFor(() => expect(restore).toHaveBeenCalledTimes(1));
-    const [, masterKey, , , credentials] = restore.mock.calls[0]!;
+    const [, masterKey, , credentials] = restore.mock.calls[0]!;
     expect(masterKey).toBe(PAGE_KEY);
     expect(credentials.nodeRecoverySecret).toBe(MASTER_KEY);
     for (const [, request] of prepareRecovery.mock.calls.slice(1))
@@ -7347,7 +7319,6 @@ describe("a finish refused while a clock step's note is unsaved", () => {
       restoreRequest(el, {
         file: driveChoice(DRIVE_BACKUP),
         masterKey: "recovery-key",
-        environment: "production",
       });
       await flush(el);
       expect(await bottomOf(await screenHost(el, "restore"))).toBe(sentence);

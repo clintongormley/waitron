@@ -55,7 +55,6 @@ export function dispatchResetRequested(el: EventTarget): void {
 export interface RestoreRequestDetail extends RecoveryRestoreCredentials {
   file: DriveFileChoice;
   masterKey: string;
-  environment: "production" | "preproduction";
   /** The owner answered the old-server question (#646). */
   oldBoxGone: boolean;
 }

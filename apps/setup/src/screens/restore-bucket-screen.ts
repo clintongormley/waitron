@@ -332,7 +332,6 @@ export class SetupRestoreBucketScreen extends LitElement {
     )?.readCredentials({
       bucket: this.bucket,
       masterKey: this.masterKey,
-      environment: this.environment,
       oldBoxGone: this.#askingOldBox && this.oldBoxGone,
     });
     if (!credentials || this.preview === undefined) return;
@@ -558,7 +557,6 @@ export class SetupRestoreBucketScreen extends LitElement {
         .boxAddress=${this.boxAddress}
         .bucket=${this.bucket}
         .masterKey=${this.masterKey}
-        .environment=${this.environment}
         .oldBoxGone=${this.oldBoxGone}
         .reviewDisabled=${Boolean(this.folders?.length)}
         @preview-refusal=${(event: CustomEvent<{ cause?: ApiError; field?: string }>) => {

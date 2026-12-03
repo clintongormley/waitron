@@ -18,7 +18,6 @@ it.each([
     kind: "bucket" as const,
     bucket: REVIEWED_BUCKET.bucket,
     masterKey: REVIEWED_BUCKET.masterKey,
-    environment: "production" as const,
   },
   {
     kind: "cloud" as const,

@@ -83,7 +83,6 @@ export class SetupRecoveryCopy extends LitElement {
   })
   file?: DriveFileChoice;
   @property({ attribute: false }) masterKey = "";
-  @property() environment: "production" | "preproduction" = "production";
   @property({ attribute: false }) bucket?: RecoveryBucket;
   @property({ attribute: false }) cloudPointId?: string;
   @property({ attribute: false }) selectionId?: string;
@@ -157,12 +156,7 @@ export class SetupRecoveryCopy extends LitElement {
     if (this.bucket !== undefined || this.cloudPointId !== undefined) {
       const source =
         this.bucket !== undefined
-          ? {
-              kind: "bucket" as const,
-              bucket: this.bucket,
-              masterKey: this.masterKey,
-              environment: this.environment,
-            }
+          ? { kind: "bucket" as const, bucket: this.bucket, masterKey: this.masterKey }
           : { kind: "cloud" as const, pointId: this.cloudPointId!, masterKey: this.masterKey };
       const result = await this.api.prepareRecovery(source, request);
       if (!current()) throw new Error("Selected recovery copy changed");
@@ -197,7 +191,7 @@ export class SetupRecoveryCopy extends LitElement {
         eventId,
         api: this.api,
         id: this.api
-          .stageRecovery(this.file!, this.masterKey, this.environment, eventId)
+          .stageRecovery(this.file!, this.masterKey, eventId)
           .then(({ stagedId }) => stagedId),
       };
       staged.id.catch(() => {
@@ -226,16 +220,7 @@ export class SetupRecoveryCopy extends LitElement {
   override willUpdate(changed: PropertyValues<this>): void {
     if (
       (
-        [
-          "api",
-          "file",
-          "masterKey",
-          "environment",
-          "bucket",
-          "cloudPointId",
-          "selectionId",
-          "oldBoxGone",
-        ] as const
+        ["api", "file", "masterKey", "bucket", "cloudPointId", "selectionId", "oldBoxGone"] as const
       ).some((key) => changed.has(key))
     )
       this.#invalidate();
@@ -333,7 +318,6 @@ export class SetupRecoveryCopy extends LitElement {
     const oldBoxGone = this.oldBoxGone;
     const api = this.api;
     const masterKey = this.masterKey;
-    const environment = this.environment;
     const attempt = ++this.#attempt;
     const current = () =>
       this.isConnected &&
@@ -344,8 +328,7 @@ export class SetupRecoveryCopy extends LitElement {
       this.selectionId === selectionId &&
       this.oldBoxGone === oldBoxGone &&
       sameDriveFile(this.file, file) &&
-      this.masterKey === masterKey &&
-      this.environment === environment;
+      this.masterKey === masterKey;
     this.busy = true;
     this.error = undefined;
     this.preview = undefined;
@@ -355,10 +338,10 @@ export class SetupRecoveryCopy extends LitElement {
     try {
       const preview =
         bucket !== undefined
-          ? await api.previewBucketRestore({ bucket, masterKey, environment }, oldBoxGone)
+          ? await api.previewBucketRestore({ bucket, masterKey }, oldBoxGone)
           : cloudPointId !== undefined
             ? await api.previewCloudRestore(cloudPointId, masterKey)
-            : await api.previewRestore(file!, masterKey, environment);
+            : await api.previewRestore(file!, masterKey);
       if (current() && preview.fiscalSelection !== undefined && !preview.nodeRecoveryKeyName) {
         this.error = "noMasterKey";
         this.#notifyRefusal();
@@ -413,13 +396,7 @@ export class SetupRecoveryCopy extends LitElement {
     selection: Partial<
       Pick<
         SetupRecoveryCopy,
-        | "file"
-        | "masterKey"
-        | "environment"
-        | "bucket"
-        | "cloudPointId"
-        | "selectionId"
-        | "oldBoxGone"
+        "file" | "masterKey" | "bucket" | "cloudPointId" | "selectionId" | "oldBoxGone"
       >
     > = {},
   ): RecoveryRestoreCredentials | null {
@@ -447,7 +424,7 @@ export class SetupRecoveryCopy extends LitElement {
       manifest: "shell.restore.manifest_invalid",
       unsupported: "shell.restore.manifest_unsupported",
       key: "restore.check.master_key",
-      environment: "restore.preview_environment_error",
+      environment: "shell.cloud.environment_mismatch",
       file: "restore.preview_file_error",
       failed: "restore.preview_failed",
       noMasterKey: "restore.preview_no_master_key",
@@ -475,6 +452,14 @@ export class SetupRecoveryCopy extends LitElement {
                 <dd>${preview.venueName}</dd>
                 <dt>${t("restore.preview_date")}</dt>
                 <dd><time datetime=${preview.createdAt}>${preview.createdAt}</time></dd>
+                <dt>${t("restore.preview_environment")}</dt>
+                <dd>
+                  ${t(
+                    preview.environment === "production"
+                      ? "restore.environment_live"
+                      : "restore.environment_preproduction",
+                  )}
+                </dd>
                 <dt>${t("restore.preview_node")}</dt>
                 <dd>${shortNodeId(preview.nodeId)}</dd>
                 ${

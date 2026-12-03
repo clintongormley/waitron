@@ -84,12 +84,11 @@ async function mounted(kind: "archive" | "bucket" | "cloud") {
   const file = driveChoice(DRIVE_BACKUP);
   const source =
     kind === "archive"
-      ? { file, masterKey: MASTER_KEY, environment: "production" as const }
+      ? { file, masterKey: MASTER_KEY }
       : kind === "bucket"
         ? {
             bucket: REVIEWED_BUCKET.bucket,
             masterKey: MASTER_KEY,
-            environment: "production" as const,
             oldBoxGone: true,
           }
         : {
@@ -177,12 +176,7 @@ it.each(["archive", "bucket", "cloud"] as const)(
         kind === "archive"
           ? { kind: "staged", stagedId: "5c1d6c43-4f61-4c4a-9e0b-0a8f2f8d9a11" }
           : kind === "bucket"
-            ? {
-                kind,
-                bucket: REVIEWED_BUCKET.bucket,
-                masterKey: MASTER_KEY,
-                environment: "production",
-              }
+            ? { kind, bucket: REVIEWED_BUCKET.bucket, masterKey: MASTER_KEY }
             : { kind, pointId: "selected-cloud-point", masterKey: MASTER_KEY },
       );
       expect(request.file).toBeUndefined();
@@ -191,7 +185,7 @@ it.each(["archive", "bucket", "cloud"] as const)(
     if (kind === "archive") {
       expect(stages[0]!.request).toEqual({
         eventId: credentials.recoveryOperation.binding.eventId,
-        source: { kind, masterKey: MASTER_KEY, environment: "production" },
+        source: { kind, masterKey: MASTER_KEY },
       });
       expect(stages[0]!.file).toEqual(file);
     }

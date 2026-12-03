@@ -25,6 +25,7 @@ export const restoreEn = {
   "restore.preview_business": "Business",
   "restore.preview_venue": "Venue",
   "restore.preview_date": "Backup date",
+  "restore.preview_environment": "Environment",
   "restore.preview_node_key": "Master key",
   "restore.preview_node": "Node",
   "restore.preview_no_master_key":
@@ -233,6 +234,7 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.preview_business": "Negocio",
   "restore.preview_venue": "Local",
   "restore.preview_date": "Fecha de la copia",
+  "restore.preview_environment": "Entorno",
   "restore.preview_node_key": "Clave maestra",
   "restore.preview_node": "Nodo",
   "restore.preview_no_master_key":
@@ -451,6 +453,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.preview_business": "Empresa",
   "restore.preview_venue": "Local",
   "restore.preview_date": "Data de la còpia",
+  "restore.preview_environment": "Entorn",
   "restore.preview_node_key": "Clau mestra",
   "restore.preview_node": "Servidor",
   "restore.preview_no_master_key":

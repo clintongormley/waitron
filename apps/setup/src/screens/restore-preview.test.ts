@@ -145,7 +145,7 @@ it.each(["en-GB", "es-ES"] as const)(
     expect(allocation.preview.nodeId).toBe(savedNode);
   },
 );
-it.each(["file", "key", "environment"])(
+it.each(["file", "key"])(
   "drops the old copy's preview when its %s changes during the read",
   async (changed) => {
     let resolve!: (response: Response) => void;
@@ -157,19 +157,13 @@ it.each(["file", "key", "environment"])(
     await fill(el);
     review(el);
     await vi.waitFor(() => expect(transport).toHaveBeenCalledTimes(1));
-    if (changed === "environment") {
-      el.shadowRoot!.querySelector("[data-test=environment]")!.dispatchEvent(
-        new CustomEvent("wt-change", { detail: { value: "preproduction" } }),
-      );
-      await el.updateComplete;
-    } else
-      await fill(
-        el,
-        changed === "key"
-          ? el.shadowRoot!.querySelector<SetupDriveBackups>("[data-test=file]")!.file!
-          : driveChoice(OLDER_DRIVE_BACKUP),
-        changed === "key" ? "different-key" : "archive-secret",
-      );
+    await fill(
+      el,
+      changed === "key"
+        ? el.shadowRoot!.querySelector<SetupDriveBackups>("[data-test=file]")!.file!
+        : driveChoice(OLDER_DRIVE_BACKUP),
+      changed === "key" ? "different-key" : "archive-secret",
+    );
     await child(el)!.updateComplete;
     const response = new Response(JSON.stringify(saved));
     const read = vi.spyOn(response, "json");
