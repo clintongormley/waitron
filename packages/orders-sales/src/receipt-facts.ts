@@ -145,8 +145,7 @@ export interface WithVatFigures {
 export type FigureSection =
   | { kind: "filed"; rows: FiledFigureRow[] }
   | { kind: "withVat"; group: WithVatFigures }
-  /** Whole-bill adjustments and a restatement's reductions on a receipt with no filed table;
-   *  amounts negative but for a reduction's rounding cent. */
+  /** Whole-bill adjustments and a restatement's reductions on a receipt with no filed table. */
   | { kind: "takenOff"; rows: { item: string; amount: Decimal; rateLetter?: string }[] };
 
 export interface ReceiptFigures {
@@ -529,11 +528,14 @@ export function receiptFigures({
           item: adjustmentLabel(adjustment, locale, label),
           amount: negateDecimal(decimal(adjustment.amount)),
         })),
-        ...reductions.map((reduction) => ({
-          item: label.reduction,
-          amount: negateDecimal(decimal(reduction.gross)),
-          rateLetter: rateLetter(reduction.rate) ?? "",
-        })),
+        // A rate's base can move by a rounding cent while what it charged does not.
+        ...reductions
+          .filter((reduction) => !isZeroDecimal(decimal(reduction.gross)))
+          .map((reduction) => ({
+            item: label.reduction,
+            amount: negateDecimal(decimal(reduction.gross)),
+            rateLetter: rateLetter(reduction.rate) ?? "",
+          })),
       ],
     });
   }
@@ -543,23 +545,15 @@ export function receiptFigures({
   return {
     simplified,
     sections,
-    // A rate a correction in full no longer charges anything at prints no line of zeros.
-    vat: result.vatBreakdown
-      .filter(
-        (v) =>
-          result.corrects?.inFull !== true ||
-          !isZeroDecimal(decimal(v.base)) ||
-          !isZeroDecimal(decimal(v.tax)),
-      )
-      .map((v) => {
-        const letter = rateLetter(v.rate);
-        return {
-          rate: decimal(v.rate),
-          base: decimal(v.base),
-          tax: decimal(v.tax),
-          ...(letter === undefined ? {} : { letter }),
-        };
-      }),
+    vat: result.vatBreakdown.map((v) => {
+      const letter = rateLetter(v.rate);
+      return {
+        rate: decimal(v.rate),
+        base: decimal(v.base),
+        tax: decimal(v.tax),
+        ...(letter === undefined ? {} : { letter }),
+      };
+    }),
     total: decimal(result.total),
   };
 }

@@ -1850,10 +1850,8 @@ describe("the corrective invoice (R5)", () => {
     ...CORRECTIVE,
     corrects: { ...CORRECTIVE.corrects!, inFull: true, rectificationAmount: "-3.00" },
     total: "5.00",
-    vatBreakdown: [
-      { rate: "10.00", base: "4.55", tax: "0.45" },
-      { rate: "21.00", base: "0.00", tax: "0.00" },
-    ],
+    // As stored: a rate left at zero is not kept (core's `restate`).
+    vatBreakdown: [{ rate: "10.00", base: "4.55", tax: "0.45" }],
     lines: [
       {
         descriptions: { "es-ES": "Croquetas de jamón", "en-GB": "Ham croquettes" },
@@ -1879,7 +1877,7 @@ describe("the corrective invoice (R5)", () => {
     ["58mm", "en-GB"],
     ["80mm", "en-GB"],
   ] as const)(
-    "prints a restatement as replacing the version in full, with its change, its lines, a reduction above the total and no 0,00 VAT line, on %s in %s",
+    "prints a restatement as replacing the version in full, with its change, its lines, a reduction above the total and no 0,00, on %s in %s",
     (paperWidth, locale) => {
       const label = receiptLabelsFor(locale);
       const date = paperWidth === "58mm" ? receiptDateTimeNumeric : receiptDateTime;
@@ -1895,16 +1893,16 @@ describe("the corrective invoice (R5)", () => {
       ].join(" ");
       expect(lines.slice(at).join(" ").startsWith(`${heading} ---`), lines.join("\n")).toBe(true);
       const [croquetas, cana] = RESTATEMENT.lines.map((line) => line.descriptions[locale]!);
-      expect(lines).toContain(`1 ${croquetas} ${formatAmount("6.00", locale)} A`);
-      expect(lines).toContain(`1 ${cana} ${formatAmount("2.00", locale)} B`);
+      expect(lines).toContain(`1 ${croquetas} ${formatAmount("6.00", locale)}`);
+      expect(lines).toContain(`1 ${cana} ${formatAmount("2.00", locale)}`);
       const comp = adjustmentLabel({ kind: "comp" }, locale, label);
-      expect(lines).toContain(`${comp} -${formatAmount("2.00", locale)} B`);
-      const reduction = lines.indexOf(`${label.reduction} -${formatAmount("1.00", locale)} A`);
+      expect(lines).toContain(`${comp} -${formatAmount("2.00", locale)}`);
+      const reduction = lines.indexOf(`${label.reduction} -${formatAmount("1.00", locale)}`);
       const total = lines.indexOf(`${label.total} ${formatMoney("5.00", locale)}`);
       expect(reduction, lines.join("\n")).toBeGreaterThan(-1);
       expect(total).toBeGreaterThan(reduction);
       expect(lines).toContain(
-        `A 10% ${formatAmount("4.55", locale)} ${formatAmount("0.45", locale)} ${formatAmount("5.00", locale)}`,
+        `10% ${formatAmount("4.55", locale)} ${formatAmount("0.45", locale)} ${formatAmount("5.00", locale)}`,
       );
       expect(lines.join("\n")).not.toContain(formatAmount("0.00", locale));
     },
@@ -1915,16 +1913,61 @@ describe("the corrective invoice (R5)", () => {
       {
         ...RESTATEMENT,
         total: "6.01",
-        vatBreakdown: [
-          { rate: "10.00", base: "5.46", tax: "0.55" },
-          { rate: "21.00", base: "0.00", tax: "0.00" },
-        ],
+        vatBreakdown: [{ rate: "10.00", base: "5.46", tax: "0.55" }],
         reductions: [{ rate: "10.00", gross: "-0.01", base: "-0.01", tax: "0.00" }],
       },
       "80mm",
       "en-GB",
     );
-    expect(lines).toContain(`${receiptLabelsFor("en-GB").reduction} 0.01 A`);
+    expect(lines).toContain(`${receiptLabelsFor("en-GB").reduction} 0.01`);
+  });
+
+  it("prints no reduction on a receipt for one that moved a base but not what was charged", () => {
+    const label = receiptLabelsFor("en-GB");
+    const lines = printed(
+      {
+        ...RESTATEMENT,
+        total: "6.00",
+        vatBreakdown: [{ rate: "10.00", base: "5.44", tax: "0.56" }],
+        reductions: [{ rate: "10.00", gross: "0.00", base: "0.01", tax: "-0.01" }],
+      },
+      "80mm",
+      "en-GB",
+    );
+    expect(
+      lines.filter((line) => line.startsWith(label.reduction)),
+      lines.join("\n"),
+    ).toEqual([]);
+    expect(lines.join("\n")).not.toContain("-0.00");
+  });
+
+  it("prints a reduction before a payment on account taken off, both above the total", () => {
+    const label = receiptLabelsFor("en-GB");
+    const lines = printed(
+      {
+        ...RESTATEMENT,
+        total: "3.00",
+        vatBreakdown: [{ rate: "10.00", base: "2.73", tax: "0.27" }],
+        lines: [
+          ...RESTATEMENT.lines,
+          {
+            descriptions: { "en-GB": "Payment on account" },
+            quantity: "1",
+            vatRate: "10.00",
+            gross: "-2.00",
+            advance: { invoiceNumber: "A/12", issuedOn: "2026-11-09" },
+          },
+        ],
+      },
+      "80mm",
+      "en-GB",
+    );
+    const reduction = lines.indexOf(`${label.reduction} -${formatAmount("1.00", "en-GB")}`);
+    const advance = lines.findIndex((line) => line.includes("A/12"));
+    const total = lines.indexOf(`${label.total} ${formatMoney("3.00", "en-GB")}`);
+    expect(reduction, lines.join("\n")).toBeGreaterThan(-1);
+    expect(advance).toBeGreaterThan(reduction);
+    expect(total).toBeGreaterThan(advance);
   });
 
   // FF/1 restated: 1.10 of goodwill at 10%, its 8.00 base and 0.80 VAT less 1.00 and 0.10.

@@ -108,7 +108,6 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
     elements.push({ kind: "align", alignment });
   };
   const lettered = (letter: string): string => (letter === "" ? "" : ` ${letter}`);
-  // Only a restatement's reduction of a rounding cent adds, and it prints without a minus.
   const off = (amount: Decimal, format: (value: string) => string): string =>
     compareDecimal(amount, ZERO) > 0 ? format(amount) : `-${format(negateDecimal(amount))}`;
   const takenOff = (item: string, amount: Decimal, indent: number, letter = ""): void => {
