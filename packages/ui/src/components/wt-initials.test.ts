@@ -34,7 +34,7 @@ test("takes the first two initials when a name has three words separated by whit
 });
 
 test.each([
-  ["E\u0301lodie (Mira)", "ÉM"],
+  ["E\u0301lodie (Mira)", "\u00c9M"],
   ["Q\u0301uinn Lane", "Q\u0301\u200cL"],
 ])("keeps the letters and their marks for %s", async (name, expected) => {
   const el = await mount(`<wt-initials name="${name}"></wt-initials>`);
