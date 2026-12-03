@@ -103,13 +103,6 @@ export class WtNumberStepper extends LitElement {
         text-align: end;
       }
 
-      @supports (field-sizing: content) {
-        .number-with-unit .field-control {
-          field-sizing: content;
-          inline-size: auto;
-        }
-      }
-
       .unit {
         color: var(--wt-color-text-muted);
         white-space: nowrap;

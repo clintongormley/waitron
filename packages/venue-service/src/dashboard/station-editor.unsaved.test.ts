@@ -366,3 +366,28 @@ it("A1510: a changed when-closed choice asks before closing, and choosing back t
   expect(unload()).toBe(false);
   expect(await modal(el).requestClose("escape")).toBe(true);
 });
+
+it("clears the visited timing error when the coordinator discards the station draft", async () => {
+  const el = await mount();
+  const field =
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>(
+      "[name=warmAfterMinutes]",
+    )!;
+  await setTiming(el, "warmAfterMinutes", "2.5");
+  field.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+  await el.updateComplete;
+  expect(field.error).not.toBe("");
+
+  const decision = app.leave.coordinator.request({
+    scopes: "all",
+    reason: "navigation",
+    proceed: () => undefined,
+  });
+  await choose("discard");
+  await decision;
+  await el.updateComplete;
+  expect(field.value).toBe("3");
+
+  await setTiming(el, "warmAfterMinutes", "2.5");
+  expect(field.error).toBe("");
+});

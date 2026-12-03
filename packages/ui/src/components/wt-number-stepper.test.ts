@@ -867,3 +867,15 @@ test("shows the duration unit beside the value and includes it in the input desc
   expect(unit.textContent?.trim()).toBe("min");
   expect(unit.getBoundingClientRect().right).toBeLessThanOrEqual(plus.getBoundingClientRect().left);
 });
+
+test("keeps the duration step buttons in place when the number gains a digit", async () => {
+  const el = (await mount(
+    '<wt-number-stepper unit="min" value="9"></wt-number-stepper>',
+  )) as HTMLElementTagNameMap["wt-number-stepper"];
+  const { input, plus } = parts(el);
+  const position = plus.getBoundingClientRect().left;
+  plus.click();
+  await el.updateComplete;
+  expect(input.value).toBe("10");
+  expect(plus.getBoundingClientRect().left).toBe(position);
+});

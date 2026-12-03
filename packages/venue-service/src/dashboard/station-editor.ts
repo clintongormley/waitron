@@ -393,6 +393,7 @@ export class StationEditor extends LitElement {
         equal,
         restore: (value) => {
           this.draft = copy(value);
+          this.feedback.reset();
         },
       });
       this.scope = scope;
