@@ -193,9 +193,9 @@ were drawn from is in `html/`.
 **A pop-up** (dashboard at every width; till above 480px where it is not a sheet): a
 `--wt-color-surface` panel with `--wt-radius-md` corners on all four sides, a 1px solid
 `--wt-color-border` line, `--wt-shadow-2`, no scrim behind it. It sits beside what opened it, the
-gap one token, flipping to the side with room. Rows in a menu are as `wt-row-actions` draws them
-today: icon at the start, then the word; a dangerous choice (Delete) in `--wt-color-danger` text and
-icon; a 1px `--wt-color-border` line between rows.
+gap one token, flipping to the side with room. As in `wt-row-actions`, a menu row shows the icon
+before the label. Dangerous choices such as Delete use `--wt-color-danger` for text and icons. A
+1px `--wt-color-border` line appears between choices and between groups in action menus.
 
 **A sheet** (till, up to 480px; picture `option-sheet-B.png`):
 

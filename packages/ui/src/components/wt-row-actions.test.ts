@@ -7,7 +7,15 @@ import "./wt-button.js";
 import "./wt-menu-row.js";
 import "./wt-toast.js";
 import { WtDataTable } from "./wt-data-table.js";
-import { cleanup, expectShownOnlyAt, frames, host, mount, recordFrames } from "../test-helpers.js";
+import {
+  cleanup,
+  expectShownOnlyAt,
+  frames,
+  host,
+  mount,
+  mountInShadowRoot,
+  recordFrames,
+} from "../test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "../a11y-helpers.js";
 import { setHelpMode } from "../help-mode.js";
 import { actionChoiceStyles, rowActionTail, WtRowActions } from "./wt-row-actions.js";
@@ -34,6 +42,129 @@ registerIcons({
 });
 
 afterEach(cleanup);
+
+async function afterInitialPlacement() {
+  // The initial size notice places the menu on the next frame and can itself change its size.
+  for (let frame = 0; frame < 4; frame++) {
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  }
+}
+
+it("keeps an anchored menu next to a trigger scrolling inside an enclosing shadow root", async () => {
+  const scroller = await mountInShadowRoot(`
+    <div style="height: 350px; overflow: auto">
+      <div style="height: 900px; padding-top: 180px">
+        <wt-row-actions label="Menu"><button>Edit</button></wt-row-actions>
+      </div>
+    </div>`);
+  const menu = scroller.querySelector<WtRowActions>("wt-row-actions")!;
+  await menu.updateComplete;
+  const trigger = menu.shadowRoot!.querySelector("button")!;
+  const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  menu.show();
+  await afterInitialPlacement();
+  const before = popup.getBoundingClientRect().top;
+  const triggerBefore = trigger.getBoundingClientRect().top;
+  scroller.scrollTop = 90;
+  expect(trigger.getBoundingClientRect().top).toBeCloseTo(triggerBefore - 90, 0);
+  await expect.poll(() => popup.getBoundingClientRect().top).toBeCloseTo(before - 90, 0);
+});
+
+it("follows a trigger slotted into a scrolling pop-up", async () => {
+  const container = await mount(`
+    <div>
+      <style>wt-row-actions[data-parent]::part(popup) { max-height: 160px !important; }</style>
+      <wt-row-actions data-parent label="Account" opens-below>
+        <div style="height: 60px"></div>
+        <wt-row-actions label="Language" data-keep-open>
+          <button>English</button><button>Spanish</button>
+        </wt-row-actions>
+        <div style="height: 180px"></div>
+      </wt-row-actions>
+    </div>`);
+  const [parent, child] = container.querySelectorAll<WtRowActions>("wt-row-actions");
+  await parent!.updateComplete;
+  await child!.updateComplete;
+  parent!.show();
+  child!.show();
+  const parentPopup = parent!.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  const childPopup = child!.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  const trigger = child!.shadowRoot!.querySelector("button")!;
+  await afterInitialPlacement();
+  const bottom = trigger.getBoundingClientRect().bottom;
+  parentPopup.scrollTop = 32;
+  expect(trigger.getBoundingClientRect().bottom).toBeCloseTo(bottom - 32, 0);
+  await expect.poll(() => childPopup.getBoundingClientRect().top).toBeCloseTo(bottom - 28, 0);
+
+  parentPopup.scrollTop = 122;
+  const clipped = trigger.getBoundingClientRect();
+  expect(clipped.bottom).toBeGreaterThan(0);
+  expect(clipped.bottom).toBeLessThan(parentPopup.getBoundingClientRect().top);
+  await expect.poll(() => childPopup.matches(":popover-open")).toBe(false);
+  expect(parentPopup.matches(":popover-open")).toBe(true);
+  expect(parentPopup.scrollTop).toBe(122);
+});
+
+it("keeps focus on a slotted opener when Escape closes its menu", async () => {
+  const menu = (await mount(`<wt-row-actions align="end">
+    <wt-button slot="opener" variant="secondary">Language</wt-button>
+    <div role="menu">
+      <button role="menuitemradio" aria-checked="true">English</button>
+      <button role="menuitemradio" aria-checked="false">Spanish</button>
+    </div>
+  </wt-row-actions>`)) as WtRowActions;
+  const opener = menu.querySelector<WtButton>("wt-button")!;
+  await opener.updateComplete;
+  await userEvent.click(opener.shadowRoot!.querySelector("button")!);
+  const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  expect(popup.matches(":popover-open")).toBe(true);
+  expect(document.activeElement).toBe(menu.querySelector('[aria-checked="true"]'));
+  await userEvent.keyboard("{Escape}");
+  expect(popup.matches(":popover-open")).toBe(false);
+  expect(document.activeElement).toBe(opener);
+});
+
+it("keeps a growing pop-up above its trigger before the size observer places it again", async () => {
+  const menu = (await mount(`<wt-row-actions label="Menu" style="position:fixed;bottom:8px">
+    <button>Edit</button>
+  </wt-row-actions>`)) as WtRowActions;
+  const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  const trigger = menu.shadowRoot!.querySelector("button")!;
+  menu.show();
+  const edge = trigger.getBoundingClientRect().top - 4;
+  expect(popup.getBoundingClientRect().bottom).toBeCloseTo(edge, 0);
+  menu.insertAdjacentHTML("beforeend", "<button>Delete</button>".repeat(5));
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  expect(popup.getBoundingClientRect().bottom).toBeCloseTo(edge, 0);
+});
+
+it("closes a menu when a scroll takes its trigger off screen", async () => {
+  const scroller = await mount(`<div style="height:350px;overflow:auto">
+    <div style="height:900px;padding-top:180px">
+      <wt-row-actions label="Menu"><button>Edit</button></wt-row-actions>
+    </div>
+  </div>`);
+  const menu = scroller.querySelector<WtRowActions>("wt-row-actions")!;
+  await menu.updateComplete;
+  const trigger = menu.shadowRoot!.querySelector("button")!;
+  const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  menu.show();
+  expect(popup.matches(":popover-open")).toBe(true);
+  scroller.scrollTop = 320;
+  expect(trigger.getBoundingClientRect().bottom).toBeLessThan(0);
+  await expect.poll(() => popup.matches(":popover-open")).toBe(false);
+  expect(scroller.scrollTop).toBe(320);
+});
+
+it("leaves a 4px gap under an anchored menu trigger", async () => {
+  const menu = (await mount(
+    '<wt-row-actions label="Menu"><button>Edit</button></wt-row-actions>',
+  )) as WtRowActions;
+  menu.show();
+  const trigger = menu.shadowRoot!.querySelector("button")!.getBoundingClientRect();
+  const popup = menu.shadowRoot!.querySelector("[popover]")!.getBoundingClientRect();
+  expect(popup.top - trigger.bottom).toBeCloseTo(4, 1);
+});
 
 test.each([
   { ordinary: true, tail: false, order: ["Edit"] },
@@ -612,7 +743,7 @@ test("an anchored menu clips through the middle of an opt-in action row", async 
     await userEvent.click(trigger);
     const second = el.querySelectorAll("wt-menu-row")[2]!.getBoundingClientRect();
     expect(popup.getBoundingClientRect().top).toBeCloseTo(
-      trigger.getBoundingClientRect().bottom,
+      trigger.getBoundingClientRect().bottom + 4,
       0,
     );
     expect(popup.getBoundingClientRect().bottom).toBeCloseTo(second.top + second.height / 2 + 1, 0);
@@ -789,13 +920,13 @@ describe("row actions", () => {
 
   it("aligns the popup's left edge under the trigger before the first painted frame", async () => {
     const { bounds, anchor } = await openInTable(undefined);
-    expect(bounds.top).toBeCloseTo(anchor.bottom, 0);
+    expect(bounds.top).toBeCloseTo(anchor.bottom + 4, 0);
     expect(bounds.left).toBeCloseTo(anchor.left, 0);
   });
 
   it("aligns the popup's right edge under the trigger when align is end (e.g. the account menu)", async () => {
     const { bounds, anchor } = await openInTable("end");
-    expect(bounds.top).toBeCloseTo(anchor.bottom, 0);
+    expect(bounds.top).toBeCloseTo(anchor.bottom + 4, 0);
     expect(bounds.right).toBeCloseTo(anchor.right, 0);
   });
 
@@ -1055,7 +1186,7 @@ test("show() opens the popup under its trigger and hide() closes it", async () =
   // Only a popup measured while open has a width to subtract from the trigger's right edge.
   const anchor = el.shadowRoot!.querySelector("button")!.getBoundingClientRect();
   const bounds = popup.getBoundingClientRect();
-  expect(bounds.top).toBeCloseTo(anchor.bottom, 0);
+  expect(bounds.top).toBeCloseTo(anchor.bottom + 4, 0);
   expect(bounds.right).toBeCloseTo(anchor.right, 0);
   el.hide();
   expect(popup.matches(":popover-open")).toBe(false);
@@ -1065,11 +1196,14 @@ test("reposition() places an open popup under its moved trigger, and leaves a cl
   const { el, trigger, popup } = await mountActions();
   el.show();
   const openedTop = popup.getBoundingClientRect().top;
-  expect(openedTop).toBeCloseTo(trigger.getBoundingClientRect().bottom, 0);
+  expect(openedTop).toBeCloseTo(trigger.getBoundingClientRect().bottom + 4, 0);
   el.style.marginBlockStart = "40px";
   el.reposition();
   expect(popup.getBoundingClientRect().top).toBeCloseTo(openedTop + 40, 0);
-  expect(popup.getBoundingClientRect().top).toBeCloseTo(trigger.getBoundingClientRect().bottom, 0);
+  expect(popup.getBoundingClientRect().top).toBeCloseTo(
+    trigger.getBoundingClientRect().bottom + 4,
+    0,
+  );
   el.hide();
   const closedTop = popup.style.top;
   el.style.marginBlockStart = "80px";
@@ -1178,7 +1312,7 @@ test("a menu at the bottom of the screen opens its popup directly above its trig
     "inset-inline-start": "40%",
     "inset-block-end": "0",
   });
-  expect(edge.popup.bottom).toBeCloseTo(edge.trigger.top, 0);
+  expect(edge.popup.bottom).toBeCloseTo(edge.trigger.top - 4, 0);
   expect(edge.popup.top).toBeGreaterThanOrEqual(8 - 0.5);
 });
 
@@ -1277,7 +1411,7 @@ describe("opens-below", () => {
       await vi.waitFor(() => {
         expect(popup.getBoundingClientRect().left).toBeGreaterThan(0);
         expect(popup.getBoundingClientRect().top).toBeCloseTo(
-          trigger.getBoundingClientRect().bottom,
+          trigger.getBoundingClientRect().bottom + 4,
           0,
         );
       });
@@ -1339,7 +1473,7 @@ describe("opens-below", () => {
 
       const box = popup.getBoundingClientRect();
       const anchor = trigger.getBoundingClientRect();
-      expect(box.top).toBeCloseTo(anchor.bottom, 0);
+      expect(box.top).toBeCloseTo(anchor.bottom + 4, 0);
       // Rounded down to cut through an action's middle: less than one action's pitch above the edge.
       const pitch =
         actions[1]!.getBoundingClientRect().top - actions[0]!.getBoundingClientRect().top;
@@ -1383,7 +1517,8 @@ describe("opens-below", () => {
           const inset = el.bottomSheet ? 0 : 8;
           expect(box.right).toBeLessThanOrEqual(innerWidth - inset + 0.5);
           expect(box.bottom).toBeLessThanOrEqual(innerHeight - inset + 0.5);
-          if (el.opensBelow) expect(box.top).toBeCloseTo(trigger.getBoundingClientRect().bottom, 0);
+          if (el.opensBelow)
+            expect(box.top).toBeCloseTo(trigger.getBoundingClientRect().bottom + 4, 0);
           const rows = el.bottomSheet ? popup.querySelector('[part="rows"]')! : popup;
           expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(
             rows.getBoundingClientRect().bottom + 0.5,
@@ -1406,12 +1541,12 @@ describe("opens-below", () => {
     try {
       const { el, trigger, popup } = await longMenu(15);
       const style = document.createElement("style");
-      style.textContent = `wt-row-actions::part(popup) { max-height: calc(100vh - ${trigger.getBoundingClientRect().bottom + 8}px); overflow-y: auto; }`;
+      style.textContent = `wt-row-actions::part(popup) { max-height: calc(100vh - ${trigger.getBoundingClientRect().bottom + 12}px); overflow-y: auto; }`;
       host.append(style);
       el.show();
       expect(popup.scrollHeight).toBeGreaterThan(popup.clientHeight);
       expect(popup.getBoundingClientRect().top).toBeCloseTo(
-        trigger.getBoundingClientRect().bottom,
+        trigger.getBoundingClientRect().bottom + 4,
         0,
       );
       expect(popup.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight - 8);
@@ -1468,9 +1603,9 @@ describe("opens-below", () => {
       const box = popup.getBoundingClientRect();
       const anchor = trigger.getBoundingClientRect();
       // Taller than either side's room, it takes the roomier side, above, capped to it.
-      expect(box.bottom).toBeCloseTo(anchor.top, 0);
+      expect(box.bottom).toBeCloseTo(anchor.top - 4, 0);
       expect(box.top).toBeCloseTo(8, 0);
-      expect(popup.style.maxHeight).toBe(`${anchor.top - 8}px`);
+      expect(popup.style.maxHeight).toBe(`${anchor.top - 12}px`);
       expect(popup.scrollHeight).toBeGreaterThan(popup.clientHeight);
       el.hide();
 
@@ -1479,7 +1614,7 @@ describe("opens-below", () => {
       await el.updateComplete;
       el.show();
       expect(popup.getBoundingClientRect().top).toBeCloseTo(
-        trigger.getBoundingClientRect().bottom,
+        trigger.getBoundingClientRect().bottom + 4,
         0,
       );
       expect(popup.scrollHeight).toBeGreaterThan(popup.clientHeight);
@@ -1498,7 +1633,7 @@ describe("opens-below", () => {
     el.show();
     const box = popup.getBoundingClientRect();
     expect(box.height).toBeCloseTo(natural, 0);
-    expect(box.top).toBeCloseTo(trigger.getBoundingClientRect().bottom, 0);
+    expect(box.top).toBeCloseTo(trigger.getBoundingClientRect().bottom + 4, 0);
   });
 
   it("a list whose last action already ends inside the room is not cut short", async () => {
@@ -1513,11 +1648,11 @@ describe("opens-below", () => {
       const natural = popup.getBoundingClientRect().height;
       el.hide();
       const height = trigger.getBoundingClientRect().height;
-      el.style.setProperty("inset-block-start", `${innerHeight - 8 - natural + 1 - height}px`);
+      el.style.setProperty("inset-block-start", `${innerHeight - 12 - natural + 1 - height}px`);
       el.show();
 
       expect(popup.getBoundingClientRect().top).toBeCloseTo(
-        trigger.getBoundingClientRect().bottom,
+        trigger.getBoundingClientRect().bottom + 4,
         0,
       );
       const cut = cutOf(popup);
@@ -1539,7 +1674,7 @@ describe("opens-below", () => {
       el.show();
       const box = popup.getBoundingClientRect();
       expect(box.top).toBeCloseTo(8, 0);
-      expect(box.bottom).toBeCloseTo(trigger.getBoundingClientRect().top, 0);
+      expect(box.bottom).toBeCloseTo(trigger.getBoundingClientRect().top - 4, 0);
       expect(popup.scrollHeight).toBeGreaterThan(popup.clientHeight);
       await userEvent.click(actions.at(-1)!);
       expect(picked).toEqual(["Action 15"]);
@@ -1567,7 +1702,7 @@ describe("opens-below", () => {
       const trigger = el.shadowRoot!.querySelector("button")!;
       const popup = el.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
       const box = popup.getBoundingClientRect();
-      expect(box.top).toBeCloseTo(trigger.getBoundingClientRect().bottom, 0);
+      expect(box.top).toBeCloseTo(trigger.getBoundingClientRect().bottom + 4, 0);
       expect(box.bottom).toBeCloseTo(innerHeight - 8, 0);
       expect(popup.scrollHeight).toBeGreaterThan(popup.clientHeight);
     } finally {
@@ -1661,18 +1796,18 @@ describe("opens-below", () => {
         await el.updateComplete;
         const need = await roomForOneAndAHalf(el, popup);
         const height = trigger.getBoundingClientRect().height;
-        el.style.setProperty("inset-block-start", `${innerHeight - 8 - need - spare - height}px`);
+        el.style.setProperty("inset-block-start", `${innerHeight - 12 - need - spare - height}px`);
         el.show();
 
         const box = popup.getBoundingClientRect();
         const anchor = trigger.getBoundingClientRect();
         if (opensUnder) {
-          expect(box.top).toBeCloseTo(anchor.bottom, 0);
+          expect(box.top).toBeCloseTo(anchor.bottom + 4, 0);
           expect(popup.scrollHeight).toBeGreaterThan(popup.clientHeight);
         } else {
-          expect(box.bottom).toBeCloseTo(anchor.top, 0);
+          expect(box.bottom).toBeCloseTo(anchor.top - 4, 0);
           expect(box.top).toBeCloseTo(8, 0);
-          expect(popup.style.maxHeight).toBe(`${anchor.top - 8}px`);
+          expect(popup.style.maxHeight).toBe(`${anchor.top - 12}px`);
         }
       } finally {
         await page.viewport(1280, 900);
@@ -1688,7 +1823,7 @@ describe("opens-below", () => {
       await el.updateComplete;
       const need = await roomForOneAndAHalf(el, popup);
       const height = trigger.getBoundingClientRect().height;
-      el.style.setProperty("inset-block-start", `${innerHeight - 8 - need + 2 - height}px`);
+      el.style.setProperty("inset-block-start", `${innerHeight - 12 - need + 2 - height}px`);
       const hidden = Array.from({ length: 3 }, () => {
         const action = document.createElement("wt-button");
         action.hidden = true;
@@ -1698,8 +1833,8 @@ describe("opens-below", () => {
       el.show();
 
       const anchor = trigger.getBoundingClientRect();
-      expect(popup.getBoundingClientRect().bottom).toBeCloseTo(anchor.top, 0);
-      expect(popup.style.maxHeight).toBe(`${anchor.top - 8}px`);
+      expect(popup.getBoundingClientRect().bottom).toBeCloseTo(anchor.top - 4, 0);
+      expect(popup.style.maxHeight).toBe(`${anchor.top - 12}px`);
     } finally {
       await page.viewport(1280, 900);
     }
@@ -1714,7 +1849,7 @@ describe("opens-below", () => {
       el.style.setProperty("inset-block-start", "350px");
       el.show();
       const box = popup.getBoundingClientRect();
-      expect(box.bottom).toBeCloseTo(trigger.getBoundingClientRect().top, 0);
+      expect(box.bottom).toBeCloseTo(trigger.getBoundingClientRect().top - 4, 0);
       expect(box.top).toBeGreaterThanOrEqual(8 - 0.5);
       expect(popup.scrollHeight).toBeLessThanOrEqual(popup.clientHeight);
     } finally {
@@ -1736,7 +1871,7 @@ describe("opens-below", () => {
       await el.updateComplete;
       el.show();
       // Too tall for either side, it still caps to the whole room under the trigger, not the cut.
-      const room = `${innerHeight - 8 - trigger.getBoundingClientRect().bottom}px`;
+      const room = `${innerHeight - 12 - trigger.getBoundingClientRect().bottom}px`;
       expect(popup.style.maxHeight).toBe(room);
       expect(room).not.toBe(cut);
     } finally {
@@ -1745,7 +1880,7 @@ describe("opens-below", () => {
   });
 });
 
-describe("fit-trigger and --wt-row-actions-offset", () => {
+describe("fit-trigger and the anchor gap", () => {
   async function sizedTrigger(width: number, action: string, attributes = "fit-trigger") {
     const el = (await mount(`<wt-row-actions label="Menu" ${attributes}>
         <span slot="trigger" style="display: inline-block; width: ${width}px">Bar menu</span>
@@ -1816,11 +1951,11 @@ describe("fit-trigger and --wt-row-actions-offset", () => {
   });
 
   it.each([false, true])(
-    "an offset of 8 puts the top 8 under the trigger's bottom (opens-below=%s)",
+    "the gap reads --wt-space-1 under the trigger (opens-below=%s)",
     async (opensBelow) => {
       const { el, trigger, popup } = await sizedTrigger(200, "Bar", "");
       el.opensBelow = opensBelow;
-      el.style.setProperty("--wt-row-actions-offset", "var(--wt-space-2)");
+      el.style.setProperty("--wt-space-1", "8px");
       await el.updateComplete;
       el.show();
       expect(popup.getBoundingClientRect().top).toBeCloseTo(
@@ -1830,13 +1965,13 @@ describe("fit-trigger and --wt-row-actions-offset", () => {
     },
   );
 
-  it("an offset of 8 puts a popup that opens above 8 over the trigger's top", async () => {
+  it("the gap reads --wt-space-1 above the trigger", async () => {
     await page.viewport(600, 400);
     try {
       const { el, trigger, popup } = await sizedTrigger(200, "Bar", "");
       el.style.setProperty("position", "fixed");
       el.style.setProperty("inset-block-end", "8px");
-      el.style.setProperty("--wt-row-actions-offset", "8px");
+      el.style.setProperty("--wt-space-1", "8px");
       el.show();
       expect(popup.getBoundingClientRect().bottom).toBeCloseTo(
         trigger.getBoundingClientRect().top - 8,
@@ -1847,7 +1982,7 @@ describe("fit-trigger and --wt-row-actions-offset", () => {
     }
   });
 
-  it("a list that fits exactly without the offset scrolls with it", async () => {
+  it("reserves the gap even if the list would fit without it", async () => {
     await page.viewport(600, 400);
     try {
       const el = (await mount(`<wt-row-actions label="Menu" opens-below>
@@ -1861,11 +1996,11 @@ describe("fit-trigger and --wt-row-actions-offset", () => {
       const natural = popup.getBoundingClientRect().height;
       el.hide();
       const height = trigger.getBoundingClientRect().height;
-      el.style.setProperty("inset-block-start", `${innerHeight - 8 - natural - height}px`);
+      el.style.setProperty("inset-block-start", `${innerHeight - 12 - natural - height}px`);
       el.show();
       expect(popup.scrollHeight).toBeLessThanOrEqual(popup.clientHeight);
       el.hide();
-      el.style.setProperty("--wt-row-actions-offset", "8px");
+      el.style.setProperty("inset-block-start", `${innerHeight - 8 - natural - height}px`);
       el.show();
       expect(popup.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight - 8 + 0.5);
       expect(popup.scrollHeight).toBeGreaterThan(popup.clientHeight);
@@ -1955,7 +2090,7 @@ describe("starts-at-top and stays-below", () => {
         const box = trigger.getBoundingClientRect();
         const seen = popup.getBoundingClientRect();
         if (staysBelow) {
-          expect(seen.top).toBeCloseTo(box.bottom, 0);
+          expect(seen.top).toBeCloseTo(box.bottom + 4, 0);
           expect(seen.bottom).toBeLessThanOrEqual(innerHeight - 8 + 0.5);
         } else expect(seen.bottom).toBeLessThanOrEqual(box.top + 0.5);
       } finally {
@@ -2566,6 +2701,8 @@ describe("role-menu navigation", () => {
     await userEvent.keyboard("{Home}");
     expect(document.activeElement).toBe(first);
     await userEvent.keyboard("{End}");
+    expect(document.activeElement).toBe(last);
+    await userEvent.keyboard("a");
     expect(document.activeElement).toBe(last);
   });
 

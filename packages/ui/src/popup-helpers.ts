@@ -15,17 +15,43 @@ export function popupIndex(key: string, current: number, count: number): number 
   }
 }
 
+const VIEWPORT_MARGIN = 8;
+
+interface PopupPlacementOptions {
+  gap?: number;
+  inline?: {
+    anchor: { left: number; right: number };
+    width: number;
+    viewportWidth: number;
+    alignRight: boolean;
+  };
+}
+
 export function popupPlacement(
   anchor: { top: number; bottom: number },
   height: number,
   viewportHeight: number,
   mode: "below" | "above",
-): { top: number; maxHeight: number } {
-  const below = Math.max(0, viewportHeight - anchor.bottom - 8);
-  const above = Math.max(0, anchor.top - 8);
-  if (mode === "above" && height > below && above > below)
-    return { top: Math.max(8, anchor.top - height), maxHeight: above };
-  return { top: anchor.bottom, maxHeight: below };
+  { gap = 0, inline }: PopupPlacementOptions = {},
+): { top: number; maxHeight: number; left?: number; bottom?: number } {
+  const viewportBottom = viewportHeight - VIEWPORT_MARGIN;
+  const belowTop = Math.max(VIEWPORT_MARGIN, Math.min(viewportBottom, anchor.bottom + gap));
+  const aboveBottom = Math.max(VIEWPORT_MARGIN, Math.min(viewportBottom, anchor.top - gap));
+  const below = Math.max(0, viewportBottom - belowTop);
+  const above = aboveBottom - VIEWPORT_MARGIN;
+  const opensAbove = mode === "above" && height > below && above > below;
+  const placement = opensAbove
+    ? { top: Math.max(VIEWPORT_MARGIN, aboveBottom - height), maxHeight: above }
+    : { top: belowTop, maxHeight: below };
+  if (!inline) return placement;
+  const wanted = inline.alignRight ? inline.anchor.right - inline.width : inline.anchor.left;
+  const left = Math.max(
+    VIEWPORT_MARGIN,
+    Math.min(wanted, inline.viewportWidth - inline.width - VIEWPORT_MARGIN),
+  );
+  return opensAbove
+    ? { ...placement, left, bottom: viewportHeight - aboveBottom }
+    : { ...placement, left };
 }
 
 const ROWS = ".group-heading, [role=option]";

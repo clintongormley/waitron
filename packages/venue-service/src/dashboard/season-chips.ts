@@ -50,7 +50,6 @@ export class SeasonChips extends LitElement {
         padding: 0;
       }
       wt-row-actions {
-        --wt-row-actions-offset: var(--wt-space-2);
         --wt-row-menu-min-width: calc(6 * var(--wt-tap-min));
         min-inline-size: 0;
       }
@@ -97,6 +96,9 @@ export class SeasonChips extends LitElement {
       .chip[aria-current="true"] {
         outline: var(--wt-field-line-width-active) solid var(--season-tint-line);
         outline-offset: var(--wt-field-line-width-active);
+      }
+      .chip:has(wt-row-actions[data-open]) {
+        outline-offset: calc(-1 * var(--wt-focus-offset));
       }
       .add {
         min-inline-size: var(--wt-tap-min);

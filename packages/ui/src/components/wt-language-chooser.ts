@@ -1,9 +1,9 @@
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { customElement, property, query, state } from "lit/decorators.js";
 import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
 import { stagedLocaleLabels } from "../i18n/language-chooser.js";
-import { MenuPopover, menuPopoverStyles } from "../menu-popover.js";
+import { actionChoiceCheck, actionChoiceStyles, type WtRowActions } from "./wt-row-actions.js";
 import "./wt-button.js";
 import "./wt-icon.js";
 
@@ -32,22 +32,17 @@ export interface WtLocaleOption {
 export class WtLanguageChooser extends LitElement {
   static override styles = [
     baseStyles,
-    menuPopoverStyles,
+    actionChoiceStyles,
     css`
       :host {
         display: inline-block;
-      }
-
-      .chooser {
-        display: flex;
       }
 
       .code {
         display: none;
       }
 
-      .menu {
-        overflow-y: auto;
+      wt-row-actions::part(popup) {
         overscroll-behavior: contain;
       }
 
@@ -166,6 +161,7 @@ export class WtLanguageChooser extends LitElement {
   @state() private open = false;
 
   @state() private locales?: WtLocaleOption[];
+  @query("wt-row-actions") private actions!: WtRowActions;
 
   #loading?: Promise<void>;
 
@@ -176,12 +172,6 @@ export class WtLanguageChooser extends LitElement {
    * Escape, stops the menu opening (and taking focus) when the load arrives.
    */
   #openWhenLoaded = false;
-
-  readonly #menuPopover = new MenuPopover(this, {
-    trigger: () => this.#trigger(),
-    close: () => this.#close(),
-    belowOnly: () => this.belowOnly,
-  });
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -213,12 +203,16 @@ export class WtLanguageChooser extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.#close();
+    this.#cancelOpening();
+    this.open = false;
   }
 
-  #toggle(): void {
+  #toggle(event: Event): void {
+    event.preventDefault();
     if (this.open || this.#openWhenLoaded) {
-      this.#close();
+      this.#cancelOpening();
+      this.open = false;
+      this.actions.hide();
       return;
     }
     if (this.locales !== undefined) {
@@ -226,13 +220,14 @@ export class WtLanguageChooser extends LitElement {
       return;
     }
     this.#openWhenLoaded = true;
-    this.#menuPopover.listen();
+    document.addEventListener("pointerdown", this.#onOutsideWhileLoading, true);
+    document.addEventListener("focusin", this.#onOutsideWhileLoading);
     if (this.#loading !== undefined) return;
     this.#loading = this.#load().then(() => {
       this.#loading = undefined;
       if (!this.#openWhenLoaded) return;
-      if (this.locales === undefined) this.#close();
-      else this.#show();
+      this.#cancelOpening();
+      if (this.locales !== undefined) this.#show();
     });
   }
 
@@ -245,7 +240,6 @@ export class WtLanguageChooser extends LitElement {
   }
 
   #show(): void {
-    this.#openWhenLoaded = false;
     if (this.belowOnly) {
       const trigger = this.#trigger();
       const { bottom, height } = trigger.getBoundingClientRect();
@@ -254,14 +248,25 @@ export class WtLanguageChooser extends LitElement {
         trigger.scrollIntoView({ behavior: "instant", block: "start", inline: "nearest" });
     }
     this.open = true;
-    this.#menuPopover.listen();
-    void this.updateComplete.then(() => this.#menuPopover.focusChecked());
+    void this.updateComplete.then(() => {
+      if (this.open) this.actions.show();
+    });
   }
 
-  #close(): void {
-    this.open = false;
+  #cancelOpening(): void {
+    if (!this.#openWhenLoaded) return;
     this.#openWhenLoaded = false;
-    this.#menuPopover.unlisten();
+    document.removeEventListener("pointerdown", this.#onOutsideWhileLoading, true);
+    document.removeEventListener("focusin", this.#onOutsideWhileLoading);
+  }
+
+  readonly #onOutsideWhileLoading = (event: Event): void => {
+    if (!event.composedPath().includes(this)) this.#cancelOpening();
+  };
+
+  #onToggle(event: CustomEvent<{ open: boolean }>): void {
+    event.stopPropagation();
+    this.open = event.detail.open;
   }
 
   #trigger(): HTMLElement {
@@ -269,14 +274,16 @@ export class WtLanguageChooser extends LitElement {
   }
 
   #onKeydown(event: KeyboardEvent): void {
-    if (!this.open && !this.#openWhenLoaded) return;
-    this.#menuPopover.keydown(event);
+    if (event.key !== "Escape" || event.defaultPrevented || !this.#openWhenLoaded) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.#cancelOpening();
   }
 
   #pick(event: Event, code: string): void {
     event.stopPropagation();
-    this.#close();
-    this.#trigger().focus();
+    this.open = false;
+    this.actions.hide({ restoreFocus: true });
     this.#choose(code);
   }
 
@@ -321,13 +328,19 @@ export class WtLanguageChooser extends LitElement {
     // The full name sits inside the code part as visually hidden text, so it is read only while the
     // code is drawn and the drawn code stays in the name (WCAG 2.5.3).
     return html`
-      <div class="chooser" @keydown=${(event: KeyboardEvent) => this.#onKeydown(event)}>
+      <wt-row-actions
+        align="end"
+        ?stays-below=${this.belowOnly}
+        @wt-row-actions-toggle=${this.#onToggle}
+      >
         <wt-button
+          slot="opener"
           variant="secondary"
           data-test="lang-trigger"
           aria-haspopup="menu"
           aria-expanded=${this.open}
-          @click=${() => this.#toggle()}
+          @click=${this.#toggle}
+          @keydown=${this.#onKeydown}
         >
           <span class="name" part="name">${label}</span>
           <span class="code" part="code"
@@ -338,25 +351,25 @@ export class WtLanguageChooser extends LitElement {
         </wt-button>
         ${
           this.open && this.locales
-            ? html`<div class="menu" role="menu" popover="manual">
+            ? html`<div role="menu" data-menu-options>
                 ${this.locales.map(
                   (l) => html`
                     <button
                       type="button"
-                      class="option"
+                      data-row-choice
                       role="menuitemradio"
                       aria-checked=${l.code === this.active}
                       data-test=${`lang-${l.code}`}
                       @click=${(event: Event) => this.#pick(event, l.code)}
                     >
-                      ${l.label}
+                      ${actionChoiceCheck()}${l.label}
                     </button>
                   `,
                 )}
               </div>`
             : nothing
         }
-      </div>
+      </wt-row-actions>
     `;
   }
 }

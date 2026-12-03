@@ -4,6 +4,7 @@ import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import {
+  actionChoiceCheck,
   actionChoiceStyles,
   type WtRowActions,
 } from "@waitron/ui/src/components/wt-row-actions.js";
@@ -61,7 +62,6 @@ export class TillMenuSwitcher extends LitElement {
       .menu-box {
         display: block;
         --dropdown-box-padding-end: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
-        --wt-row-actions-offset: var(--wt-space-2);
       }
       .menu-box[data-open]::part(trigger) {
         border-color: var(--wt-color-primary);
@@ -127,9 +127,6 @@ export class TillMenuSwitcher extends LitElement {
         border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
         border-radius: 0;
       }
-      [role="menu"] [data-row-check] {
-        color: var(--wt-color-primary);
-      }
       [data-menu-row-name] {
         display: block;
         font-size: calc(var(--wt-font-size-lg) - var(--wt-field-line-width));
@@ -184,7 +181,7 @@ export class TillMenuSwitcher extends LitElement {
   #raiseForRoom(): void {
     const box = this.renderRoot.querySelector<WtRowActions>("wt-row-actions")!;
     if (box.roomShortfall(2) <= 0) return;
-    const gap = parseFloat(getComputedStyle(box).getPropertyValue("--wt-row-actions-offset")) || 0;
+    const gap = parseFloat(getComputedStyle(box).getPropertyValue("--wt-space-1")) || 0;
     const { top } = box.getBoundingClientRect();
     const scroller = scrollAncestors(this).find(
       (node): node is HTMLElement =>
@@ -281,12 +278,7 @@ export class TillMenuSwitcher extends LitElement {
                       aria-checked=${menu.id === this.selectedId ? "true" : "false"}
                       @click=${() => this.#pick(menu.id)}
                     >
-                      <wt-icon
-                        data-row-check
-                        name="choice-check"
-                        size="lg"
-                        aria-hidden="true"
-                      ></wt-icon>
+                      ${actionChoiceCheck()}
                       <span>
                         <span data-menu-row-name>${menu.name}</span>
                         ${

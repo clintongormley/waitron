@@ -2,7 +2,7 @@ import { LitElement, css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { trackDialog } from "./track-dialog.js";
 import { baseStyles } from "@waitron/ui";
-import { menuOptionStyles } from "@waitron/ui/src/menu-popover.js";
+import { menuOptionStyles } from "@waitron/ui/src/menu-option-styles.js";
 import { t } from "../i18n/t.js";
 
 /** Deliberately its OWN shape, not imported from `../api/client.js`, so this widget has no

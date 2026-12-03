@@ -422,7 +422,9 @@ export class TillShell extends LitElement {
          it must never be taller than the room the menu places the popup in. A handheld's More opens
          under ☰ and scrolls rather than moving up over the bar. */
       .head wt-row-actions[data-test="more-menu"]:not([data-till-menu])::part(popup) {
-        max-height: calc(100dvh - var(--more-top, var(--wt-space-2)) - var(--wt-space-2));
+        max-height: calc(
+          100dvh - var(--more-top, var(--wt-space-2)) - var(--wt-space-1) - var(--wt-space-2)
+        );
       }
 
       /* A ::part() takes no attribute selector after it, so the mark sits on the host. An overlay

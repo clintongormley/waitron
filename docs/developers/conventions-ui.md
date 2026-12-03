@@ -249,6 +249,16 @@ check sees source references even when a screen never renders them. It checks fi
 repository, so consumers of the published package live outside its reach. Review checks that
 the catalogue describes each piece and points to an example or its source.
 
+## Anchored pop-up placement
+
+Use `wt-row-actions` for an anchored menu. When a different control needs an anchored pop-up,
+use `popupPlacement` for its coordinates. `scripts/anchored-popup-placement.test.ts` pins the
+remaining named `placePopover` imports and direct `top`, `left`, `insetBlockStart` and
+`insetInlineStart` assignments to the inline styles of `popup`, `popover`, `menu` or `panel`.
+It scans TypeScript product files mentioning a popover and the remaining sidebar placement.
+It misses other receiver names, computed and indirect writes, and coordinates set through
+`setProperty`, CSS or markup. Remove an entry as its surface moves to the shared placement.
+
 ## The user guides
 
 The user guides are Markdown files in `apps/server/src/guide/<language>/<page>.md`, English in

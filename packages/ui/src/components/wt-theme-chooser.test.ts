@@ -20,6 +20,10 @@ const triggerOf = (el: WtThemeChooser) =>
 const innerTriggerOf = (el: WtThemeChooser) => triggerOf(el).shadowRoot!.querySelector("button")!;
 const triggerIconOf = (el: WtThemeChooser) => triggerOf(el).querySelector("wt-icon")!;
 const menuOf = (el: WtThemeChooser) => el.shadowRoot!.querySelector<HTMLElement>('[role="menu"]');
+const popupOf = (el: WtThemeChooser) =>
+  el
+    .shadowRoot!.querySelector("wt-row-actions")!
+    .shadowRoot!.querySelector<HTMLElement>("[popover]")!;
 const optionOf = (el: WtThemeChooser, choice: ThemeChoice) =>
   el.shadowRoot!.querySelector<HTMLElement>(`[data-test="theme-${choice}"]`);
 const optionsOf = (el: WtThemeChooser) => [
@@ -126,10 +130,15 @@ describe("wt-theme-chooser", () => {
     expect(options).toHaveLength(3);
     expect(options.map((o) => o.textContent!.trim())).toEqual(["Light", "Dark", "Follow device"]);
     expect(options.map((o) => o.getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
-    expect(options.map((o) => o.querySelector("wt-icon")!.getAttribute("name"))).toEqual([
-      "theme-light",
-      "theme-dark",
-      "theme-device",
+    expect(
+      options.map((o) => o.querySelector('wt-icon[name^="theme-"]')!.getAttribute("name")),
+    ).toEqual(["theme-light", "theme-dark", "theme-device"]);
+    const checks = options.map((o) => o.querySelector('wt-icon[name="choice-check"]'));
+    expect(checks.every((check) => check !== null)).toBe(true);
+    expect(checks.map((check) => getComputedStyle(check!).visibility)).toEqual([
+      "hidden",
+      "visible",
+      "hidden",
     ]);
   });
 
@@ -273,7 +282,7 @@ describe("wt-theme-chooser", () => {
 
     const space = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-1"));
     const trigger = triggerOf(el).getBoundingClientRect();
-    const menu = menuOf(el)!.getBoundingClientRect();
+    const menu = popupOf(el).getBoundingClientRect();
     expect(Math.abs(menu.top - (trigger.bottom + space))).toBeLessThanOrEqual(1);
     expect(Math.abs(menu.right - trigger.right)).toBeLessThanOrEqual(1);
     expect(menu.left).toBeGreaterThanOrEqual(0);
@@ -281,16 +290,21 @@ describe("wt-theme-chooser", () => {
     expect(menu.bottom).toBeLessThanOrEqual(window.innerHeight);
   });
 
-  it("paints its menu from the surface, text and border tokens", async () => {
+  it("paints its menu and chosen tick from the theme tokens", async () => {
     const el = await mountChooser({ active: "dark" });
     host.style.setProperty("--wt-color-surface", "rgb(1, 2, 3)");
     host.style.setProperty("--wt-color-text", "rgb(4, 5, 6)");
     host.style.setProperty("--wt-color-border", "rgb(7, 8, 9)");
+    host.style.setProperty("--wt-color-primary", "rgb(10, 11, 12)");
     await open(el);
-    const menu = getComputedStyle(menuOf(el)!);
+    const menu = getComputedStyle(popupOf(el));
     expect(menu.backgroundColor).toBe("rgb(1, 2, 3)");
     expect(getComputedStyle(optionOf(el, "light")!).color).toBe("rgb(4, 5, 6)");
     expect(menu.borderTopColor).toBe("rgb(7, 8, 9)");
+    expect(getComputedStyle(optionOf(el, "dark")!).borderTopColor).toBe("rgb(7, 8, 9)");
+    expect(getComputedStyle(optionOf(el, "dark")!).borderTopWidth).toBe("1px");
+    const tick = optionOf(el, "dark")!.querySelector('wt-icon[name="choice-check"]')!;
+    expect(getComputedStyle(tick).color).toBe("rgb(10, 11, 12)");
   });
 
   it("lays each option's icon beside its label", async () => {
@@ -298,7 +312,7 @@ describe("wt-theme-chooser", () => {
     await open(el);
     const option = optionOf(el, "light")!;
     expect(getComputedStyle(option).display).toBe("flex");
-    const icon = option.querySelector("wt-icon")!.getBoundingClientRect();
+    const icon = option.querySelector('wt-icon[name="theme-light"]')!.getBoundingClientRect();
     const range = document.createRange();
     const label = [...option.childNodes].find(
       (node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() === "Light",

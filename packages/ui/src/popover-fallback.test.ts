@@ -77,19 +77,18 @@ for (const width of [390, 1280]) {
       await next.updateComplete;
       await (el as WtCombobox).updateComplete;
       const trigger = el.shadowRoot!.querySelector<HTMLElement>(selector)!;
-      expect(el.shadowRoot!.querySelector("[popover]")?.matches(":popover-open") ?? false).toBe(
-        false,
-      );
-      const closed = el.shadowRoot!.querySelector<HTMLElement>("[popover]");
+      const popupOf = () =>
+        (
+          el.shadowRoot!.querySelector("wt-row-actions")?.shadowRoot ?? el.shadowRoot!
+        ).querySelector<HTMLElement>("[popover]");
+      expect(popupOf()?.matches(":popover-open") ?? false).toBe(false);
+      const closed = popupOf();
       if (closed) expect(getComputedStyle(closed).display).toBe("none");
       await userEvent.click(trigger);
-      await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[popover]")).not.toBeNull());
-      const popup = el.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
-      await vi.waitFor(() => visible(popup));
+      await vi.waitFor(() => visible(popupOf()!));
+      const popup = popupOf()!;
       if (name === "combobox")
         await userEvent.click(popup.querySelector<HTMLInputElement>(".search")!);
-      if (name === "language" || name === "theme")
-        expect(getComputedStyle(popup).display).toBe("flex");
       expect(popup.getBoundingClientRect().top).toBeGreaterThanOrEqual(
         trigger.getBoundingClientRect().bottom,
       );
@@ -98,20 +97,14 @@ for (const width of [390, 1280]) {
         expect(popup.isConnected && popup.matches(":popover-open")).toBe(false),
       );
       await userEvent.click(trigger);
-      await vi.waitFor(() => visible(el.shadowRoot!.querySelector<HTMLElement>("[popover]")!));
+      await vi.waitFor(() => visible(popupOf()!));
       const outside = document.createElement("button");
       outside.textContent = "Outside";
       outside.style.cssText = "position:fixed;bottom:8px;left:8px";
       host.append(outside);
       await userEvent.click(outside);
-      await vi.waitFor(() =>
-        expect(el.shadowRoot!.querySelector("[popover]")?.matches(":popover-open") ?? false).toBe(
-          false,
-        ),
-      );
-      expect(el.shadowRoot!.querySelector("[popover]")?.getBoundingClientRect().height ?? 0).toBe(
-        0,
-      );
+      await vi.waitFor(() => expect(popupOf()?.matches(":popover-open") ?? false).toBe(false));
+      expect(popupOf()?.getBoundingClientRect().height ?? 0).toBe(0);
     },
   );
 }
@@ -367,3 +360,16 @@ test.each([false, true])(
     expect(menu.hasAttribute("data-fallback-popover-open")).toBe(false);
   },
 );
+
+test("measures the menu width against the window inside a transformed panel", async () => {
+  await page.viewport(390, 844);
+  const panel = await mount(`<div style="width:120px;transform:translateX(0)">
+    <wt-row-actions label="Options"><button>Print the current order</button></wt-row-actions>
+  </div>`);
+  const menu = panel.querySelector("wt-row-actions")!;
+  await menu.updateComplete;
+  menu.show();
+  const popup = menu.shadowRoot!.querySelector("[popover]")!;
+  visible(popup as HTMLElement);
+  expect(popup.getBoundingClientRect().width).toBeGreaterThan(120);
+});

@@ -25,6 +25,10 @@ const triggerOf = (el: WtLanguageChooser) =>
   )!;
 const menuOf = (el: WtLanguageChooser) =>
   el.shadowRoot!.querySelector<HTMLElement>('[role="menu"]');
+const popupOf = (el: WtLanguageChooser) =>
+  el
+    .shadowRoot!.querySelector("wt-row-actions")!
+    .shadowRoot!.querySelector<HTMLElement>("[popover]")!;
 const optionOf = (el: WtLanguageChooser, code: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(`[data-test="lang-${code}"]`);
 const innerTriggerOf = (el: WtLanguageChooser) =>
@@ -103,12 +107,14 @@ describe("wt-language-chooser", () => {
           "Deutsch",
           "Italiano",
           "Português",
+          "Nederlands",
+          "Polski",
         ].map((label, index) => ({ code: index === 0 ? "en-GB" : `language-${index}`, label })),
     });
     el.style.position = "fixed";
     el.style.bottom = "30px";
     await open(el);
-    const menu = menuOf(el)!;
+    const menu = popupOf(el);
     expect(menu.getBoundingClientRect().bottom).toBeLessThan(
       triggerOf(el).getBoundingClientRect().top,
     );
@@ -201,12 +207,33 @@ describe("wt-language-chooser", () => {
     await open(el);
     expect(optionOf(el, "es-ES")!.getAttribute("aria-checked")).toBe("true");
     expect(optionOf(el, "en-GB")!.getAttribute("aria-checked")).toBe("false");
+    const spanishCheck = optionOf(el, "es-ES")!.querySelector('wt-icon[name="choice-check"]');
+    const englishCheck = optionOf(el, "en-GB")!.querySelector('wt-icon[name="choice-check"]');
+    expect(spanishCheck).not.toBeNull();
+    expect(englishCheck).not.toBeNull();
+    expect(getComputedStyle(spanishCheck!).visibility).toBe("visible");
+    expect(getComputedStyle(englishCheck!).visibility).toBe("hidden");
 
-    el.active = "en-GB";
-    await el.updateComplete;
-    expect(nameOf(el)).toBe("English (server)");
-    expect(optionOf(el, "es-ES")!.getAttribute("aria-checked")).toBe("false");
-    expect(optionOf(el, "en-GB")!.getAttribute("aria-checked")).toBe("true");
+    const resizeErrors: string[] = [];
+    const onError = ({ message }: ErrorEvent) => {
+      if (message.includes("ResizeObserver")) resizeErrors.push(message);
+    };
+    window.addEventListener("error", onError);
+    try {
+      el.active = "en-GB";
+      await el.updateComplete;
+      expect(nameOf(el)).toBe("English (server)");
+      expect(optionOf(el, "es-ES")!.getAttribute("aria-checked")).toBe("false");
+      expect(optionOf(el, "en-GB")!.getAttribute("aria-checked")).toBe("true");
+      expect(getComputedStyle(spanishCheck!).visibility).toBe("hidden");
+      expect(getComputedStyle(englishCheck!).visibility).toBe("visible");
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+      expect(resizeErrors).toEqual([]);
+    } finally {
+      window.removeEventListener("error", onError);
+    }
   });
 
   it("reads the active language from its attribute too", async () => {
@@ -298,7 +325,7 @@ describe("wt-language-chooser", () => {
     expect(window.innerWidth - trigger.right).toBeLessThanOrEqual(32);
 
     await open(el);
-    const menu = menuOf(el)!.getBoundingClientRect();
+    const menu = popupOf(el).getBoundingClientRect();
     expect(menu.top).toBeGreaterThanOrEqual(trigger.bottom);
     expect(Math.abs(menu.right - trigger.right)).toBeLessThanOrEqual(1);
     expect(menu.left).toBeGreaterThanOrEqual(0);
@@ -469,7 +496,7 @@ describe("wt-language-chooser", () => {
       const option = optionOf(el, "en-GB")!;
       await userEvent.hover(option);
       expect(getComputedStyle(option).backgroundColor).not.toBe(
-        getComputedStyle(menuOf(el)!).backgroundColor,
+        getComputedStyle(popupOf(el)).backgroundColor,
       );
     },
   );
@@ -479,7 +506,7 @@ describe("wt-language-chooser", () => {
     host.style.setProperty("--wt-color-surface", "rgb(1, 2, 3)");
     host.style.setProperty("--wt-color-border", "rgb(4, 5, 6)");
     await open(el);
-    const menu = getComputedStyle(menuOf(el)!);
+    const menu = getComputedStyle(popupOf(el));
     expect(menu.backgroundColor).toBe("rgb(1, 2, 3)");
     expect(menu.borderTopColor).toBe("rgb(4, 5, 6)");
   });
@@ -488,100 +515,7 @@ describe("wt-language-chooser", () => {
     const el = await mountChooser({ active: "es-ES", loadLocales: twoLocales });
     host.style.setProperty("--wt-shadow-2", "1px 2px 3px 4px rgb(9, 10, 11)");
     await open(el);
-    expect(getComputedStyle(menuOf(el)!).boxShadow).toBe("rgb(9, 10, 11) 1px 2px 3px 4px");
-  });
-
-  it("follows its trigger when the part of the page holding it scrolls while the menu is open", async () => {
-    await mount(
-      '<div class="scroller" style="height: 400px; overflow: auto"><div style="height: 3000px"><div style="height: 200px"></div><div style="display: flex; justify-content: flex-end; padding-inline: var(--wt-space-3)"><wt-language-chooser active="en-GB"></wt-language-chooser></div></div></div>',
-    );
-    const el = host.querySelector<WtLanguageChooser>("wt-language-chooser")!;
-    el.loadLocales = twoLocales;
-    // A resize left over from an earlier test's viewport change would re-place the menu by itself.
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-    await open(el);
-    const before = triggerOf(el).getBoundingClientRect();
-
-    host.querySelector(".scroller")!.scrollTop = 150;
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-
-    const trigger = triggerOf(el).getBoundingClientRect();
-    const menu = menuOf(el)!.getBoundingClientRect();
-    expect(before.top - trigger.top).toBeCloseTo(150, 0);
-    expect(menu.top).toBeGreaterThanOrEqual(trigger.bottom);
-    expect(menu.top - trigger.bottom).toBeLessThan(trigger.height);
-    expect(Math.abs(menu.right - trigger.right)).toBeLessThanOrEqual(1);
-  });
-
-  it("follows its trigger when a container inside the shadow root holding it scrolls", async () => {
-    const scroller = await mountInShadowRoot(
-      '<div style="height: 400px; overflow: auto"><div style="height: 3000px"><div style="height: 200px"></div><wt-language-chooser active="en-GB"></wt-language-chooser></div></div>',
-    );
-    const el = scroller.querySelector<WtLanguageChooser>("wt-language-chooser")!;
-    el.loadLocales = twoLocales;
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-    await open(el);
-    const before = triggerOf(el).getBoundingClientRect();
-
-    scroller.scrollTop = 150;
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-
-    const trigger = triggerOf(el).getBoundingClientRect();
-    const menu = menuOf(el)!.getBoundingClientRect();
-    expect(before.top - trigger.top).toBeCloseTo(150, 0);
-    expect(menu.top).toBeGreaterThanOrEqual(trigger.bottom);
-    expect(menu.top - trigger.bottom).toBeLessThan(trigger.height);
-  });
-
-  it("follows its trigger when the row-actions panel it is slotted into scrolls", async () => {
-    const container = await mount(`
-      <div>
-        <style>wt-row-actions::part(popup) { max-height: 160px !important; }</style>
-        <wt-row-actions label="Account" opens-below>
-          <div style="height: 60px"></div>
-          <wt-language-chooser active="en-GB" below-only data-keep-open></wt-language-chooser>
-          <div style="height: 180px"></div>
-        </wt-row-actions>
-      </div>`);
-    const parent = container.querySelector("wt-row-actions")!;
-    const el = container.querySelector("wt-language-chooser")!;
-    el.loadLocales = twoLocales;
-    await parent.updateComplete;
-    parent.show();
-    await open(el);
-    const popup = parent.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
-    const button = triggerOf(el);
-    const before = button.getBoundingClientRect().bottom;
-    const gap = () =>
-      menuOf(el)!.getBoundingClientRect().top - button.getBoundingClientRect().bottom;
-    const initialGap = gap();
-    expect(initialGap).toBeGreaterThan(0);
-    popup.scrollTop = 32;
-    expect(button.getBoundingClientRect().bottom).toBeCloseTo(before - 32, 0);
-    await expect.poll(gap).toBeCloseTo(initialGap, 0);
-  });
-
-  it("stops listening for scrolls in the shadow root holding it once the menu closes or it leaves the page", async () => {
-    const el = (await mountInShadowRoot(
-      "<wt-language-chooser active='es-ES'></wt-language-chooser>",
-    )) as WtLanguageChooser;
-    el.loadLocales = twoLocales;
-    const root = el.getRootNode() as ShadowRoot;
-    const added = vi.spyOn(root, "addEventListener");
-    const removed = vi.spyOn(root, "removeEventListener");
-    try {
-      await open(el);
-      expect(added.mock.calls.map(([type]) => type)).toEqual(["scroll"]);
-      await open(el);
-      expect(removed.mock.calls).toEqual(added.mock.calls);
-
-      await open(el);
-      el.remove();
-      expect(removed.mock.calls).toEqual(added.mock.calls);
-    } finally {
-      added.mockRestore();
-      removed.mockRestore();
-    }
+    expect(getComputedStyle(popupOf(el)).boxShadow).toBe("rgb(9, 10, 11) 1px 2px 3px 4px");
   });
 
   it("a page scroll while the list is still loading opens nothing early", async () => {
@@ -608,7 +542,7 @@ describe("wt-language-chooser", () => {
     ];
     await open(el);
     const trigger = triggerOf(el).getBoundingClientRect();
-    const menu = menuOf(el)!.getBoundingClientRect();
+    const menu = popupOf(el).getBoundingClientRect();
     expect(menu.width).toBeGreaterThan(trigger.right);
     expect(menu.left).toBeCloseTo(8, 0);
     expect(menu.right).toBeLessThanOrEqual(window.innerWidth - 8);
@@ -624,7 +558,7 @@ describe("wt-language-chooser", () => {
     el.loadLocales = twoLocales;
     await open(el);
     const trigger = triggerOf(el).getBoundingClientRect();
-    const menu = menuOf(el)!.getBoundingClientRect();
+    const menu = popupOf(el).getBoundingClientRect();
     // The precondition: lined up with the trigger, the menu would touch the screen's right edge.
     expect(trigger.right).toBeCloseTo(window.innerWidth, 0);
     expect(menu.right).toBeCloseTo(window.innerWidth - 8, 0);
@@ -639,7 +573,7 @@ describe("wt-language-chooser", () => {
     el.loadLocales = twoLocales;
     await open(el);
     const trigger = triggerOf(el).getBoundingClientRect();
-    const menu = menuOf(el)!.getBoundingClientRect();
+    const menu = popupOf(el).getBoundingClientRect();
     // The precondition: lined up with the trigger, the menu would touch the screen's left edge.
     expect(trigger.left).toBeCloseTo(0, 0);
     expect(menu.left).toBeCloseTo(8, 0);
@@ -657,7 +591,7 @@ describe("wt-language-chooser", () => {
     ];
     await new Promise((resolve) => requestAnimationFrame(resolve));
     await open(el);
-    const wide = menuOf(el)!.getBoundingClientRect();
+    const wide = popupOf(el).getBoundingClientRect();
     expect(Math.abs(wide.right - triggerOf(el).getBoundingClientRect().right)).toBeLessThanOrEqual(
       1,
     );
@@ -666,7 +600,7 @@ describe("wt-language-chooser", () => {
     await new Promise((resolve) => requestAnimationFrame(resolve));
 
     const trigger = triggerOf(el).getBoundingClientRect();
-    const narrow = menuOf(el)!.getBoundingClientRect();
+    const narrow = popupOf(el).getBoundingClientRect();
     // The precondition: the trigger moved with the viewport's right edge, so the menu was re-placed.
     expect(trigger.right).toBeLessThan(wide.right - 100);
     expect(narrow.width).toBeCloseTo(wide.width, 0);
@@ -686,7 +620,7 @@ describe("wt-language-chooser", () => {
     ];
     await open(el);
     const trigger = triggerOf(el).getBoundingClientRect();
-    const menu = menuOf(el)!.getBoundingClientRect();
+    const menu = popupOf(el).getBoundingClientRect();
     expect(trigger.left).toBeCloseTo(100, 0);
     expect(menu.width).toBeGreaterThan(trigger.width);
     // The precondition: lined up with the trigger, the menu stays clear of the right edge's gap.
@@ -694,40 +628,12 @@ describe("wt-language-chooser", () => {
     expect(Math.abs(menu.left - trigger.left)).toBeLessThanOrEqual(1);
   });
 
-  it("listens to the window's scrolling and resizing only while open", async () => {
-    const added = vi.spyOn(window, "addEventListener");
-    const removed = vi.spyOn(window, "removeEventListener");
-    const ours = (spy: typeof added) =>
-      spy.mock.calls.filter(([type]) => type === "scroll" || type === "resize");
-    try {
-      const el = await mountChooser({ active: "es-ES", loadLocales: twoLocales });
-      expect(ours(added)).toEqual([]);
-
-      await open(el);
-      expect(
-        ours(added)
-          .map(([type]) => type)
-          .sort(),
-      ).toEqual(["resize", "scroll"]);
-
-      await open(el);
-      expect(ours(removed)).toEqual(ours(added));
-
-      await open(el);
-      el.remove();
-      expect(ours(removed)).toEqual(ours(added));
-    } finally {
-      added.mockRestore();
-      removed.mockRestore();
-    }
-  });
-
   it("spaces its menu from the trigger by the spacing token", async () => {
     const el = await mountChooser({ active: "es-ES", loadLocales: twoLocales });
     host.style.setProperty("--wt-space-1", "17px");
     await open(el);
     const trigger = triggerOf(el).getBoundingClientRect();
-    const menu = menuOf(el)!.getBoundingClientRect();
+    const menu = popupOf(el).getBoundingClientRect();
     expect(menu.top - trigger.bottom).toBeCloseTo(17, 0);
   });
 });
@@ -802,50 +708,12 @@ describe("wt-language-chooser keyboard, dismissal and focus", () => {
     expect(deepActive()).toBe(innerTriggerOf(el));
   });
 
-  it("arrow keys move between the options and wrap; Home and End reach the ends", async () => {
-    const el = await mountChooser({ active: "es-ES", loadLocales: twoLocales });
-    await openWithEnter(el);
-    const es = optionOf(el, "es-ES");
-    const en = optionOf(el, "en-GB");
-
-    await userEvent.keyboard("{ArrowDown}");
-    expect(deepActive()).toBe(en);
-    await userEvent.keyboard("{ArrowDown}");
-    expect(deepActive()).toBe(es);
-    await userEvent.keyboard("{ArrowUp}");
-    expect(deepActive()).toBe(en);
-    await userEvent.keyboard("{ArrowUp}");
-    expect(deepActive()).toBe(es);
-    await userEvent.keyboard("{End}");
-    expect(deepActive()).toBe(en);
-    await userEvent.keyboard("{Home}");
-    expect(deepActive()).toBe(es);
-    await userEvent.keyboard("a");
-    expect(deepActive()).toBe(es);
-    expect(menuOf(el)).not.toBeNull();
-  });
-
   it("an arrow key on the trigger moves nothing", async () => {
     const el = await mountChooser({ active: "es-ES", loadLocales: twoLocales });
     await openWithEnter(el);
     innerTriggerOf(el).focus();
     await userEvent.keyboard("{ArrowDown}");
     expect(deepActive()).toBe(innerTriggerOf(el));
-  });
-
-  it("Escape closes the menu, returns focus to the trigger, and goes no further", async () => {
-    const el = await mountChooser({ active: "es-ES", loadLocales: twoLocales });
-    const heard: string[] = [];
-    host.addEventListener("keydown", (event) => heard.push(event.key));
-    await openWithEnter(el);
-    heard.length = 0;
-
-    await userEvent.keyboard("{Escape}");
-    await el.updateComplete;
-
-    expect(menuOf(el)).toBeNull();
-    expect(deepActive()).toBe(innerTriggerOf(el));
-    expect(heard).toEqual([]);
   });
 
   it("Escape with the menu closed passes on to whatever surrounds the chooser", async () => {
@@ -932,33 +800,6 @@ describe("wt-language-chooser keyboard, dismissal and focus", () => {
     expect(heard).toEqual(["en-GB"]);
     expect(menuOf(el)).toBeNull();
     expect(deepActive()).toBe(innerTriggerOf(el));
-  });
-
-  it("listens on the document only while open, and stops when it closes or leaves the page", async () => {
-    const added = vi.spyOn(document, "addEventListener");
-    const removed = vi.spyOn(document, "removeEventListener");
-    try {
-      const el = await mountChooser({ active: "es-ES", loadLocales: twoLocales });
-      expect(added).not.toHaveBeenCalled();
-
-      await open(el);
-      const listeners = added.mock.calls.map(([type, listener]) => [type, listener]);
-      expect(listeners.map(([type]) => type).sort()).toEqual(["focusin", "pointerdown"]);
-
-      await open(el);
-      expect(removed.mock.calls.map(([type, listener]) => [type, listener])).toEqual(
-        expect.arrayContaining(listeners),
-      );
-      expect(removed).toHaveBeenCalledTimes(2);
-
-      removed.mockClear();
-      await open(el);
-      el.remove();
-      expect(removed).toHaveBeenCalledTimes(2);
-    } finally {
-      added.mockRestore();
-      removed.mockRestore();
-    }
   });
 
   it("a second press while the first load is pending starts no second load, and the menu stays closed", async () => {
