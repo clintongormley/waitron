@@ -4148,6 +4148,21 @@ describe("the board's columns", () => {
     );
   });
 
+  it("gives the two Waiting columns distinct headings when both are shown side by side", async () => {
+    const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
+      groups,
+      stationId: "st-1",
+      columns: { order: ["waiting", "waitingOnly"], hidden: [], collapsed: [] },
+    });
+
+    await expect
+      .element(page.elementLocator(toggle(el, "waiting")))
+      .toHaveAccessibleName("Waiting + Held 1");
+    await expect
+      .element(page.elementLocator(toggle(el, "waitingOnly")))
+      .toHaveAccessibleName("Waiting 1");
+  });
+
   it("a collapsed column keeps its heading and count and draws no cards", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups,

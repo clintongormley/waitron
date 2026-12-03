@@ -623,6 +623,12 @@ export class TillStationQueue extends LitElement {
     );
   }
 
+  #columnTitle(key: ColumnKey, shown: readonly ColumnKey[]): string {
+    const drawn = DRAWN[key];
+    if (drawn === undefined) return t("station.overview");
+    return key === "waiting" && shown.includes("waitingOnly") ? drawn.name() : drawn.title();
+  }
+
   /** One column at a time, under a tab per shown column; a collapsed column opens in its tab. */
   #tabs(cards: readonly KitchenCard[]): TemplateResult {
     const shown = this.#shown();
@@ -632,11 +638,9 @@ export class TillStationQueue extends LitElement {
     const inColumn = (drawn: DrawnColumn) => cards.filter(drawn.holds);
     const now = this.#clockNow();
     const chosenDrawn = DRAWN[chosen];
-    const showWaitingOnly = shown.includes("waitingOnly");
     const options = shown.map((key) => {
       const drawn = DRAWN[key];
-      const distinctWaiting = key === "waiting" && showWaitingOnly;
-      const title = (distinctWaiting ? drawn?.name() : drawn?.title()) ?? t("station.overview");
+      const title = this.#columnTitle(key, shown);
       const columnCards = drawn === undefined ? [] : inColumn(drawn);
       const count = drawn === undefined ? rowsToMake(rows) : columnCards.length;
       const late = lateCards(columnCards, now);
@@ -685,7 +689,7 @@ export class TillStationQueue extends LitElement {
             class="column column-overview ${collapsed ? "collapsed" : ""}"
             data-column="overview"
           >
-            ${columnHeading(key, t("station.overview"), rowsToMake(rows), collapsed, () =>
+            ${columnHeading(key, this.#columnTitle(key, shown), rowsToMake(rows), collapsed, () =>
               this.#toggleColumn(key),
             )}
             ${collapsed ? nothing : overviewList(rows)}
@@ -699,7 +703,7 @@ export class TillStationQueue extends LitElement {
         >
           ${columnHeading(
             key,
-            drawn.title(),
+            this.#columnTitle(key, shown),
             inColumn.length,
             collapsed,
             () => this.#toggleColumn(key),

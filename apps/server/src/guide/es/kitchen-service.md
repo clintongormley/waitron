@@ -262,10 +262,11 @@ columnas). Toca **Columnas** para ordenar las columnas. Lista **Resumen**, **Esp
 espera**, **Esperando**, **En espera**, **Preparando** y **Listo**: las flechas suben o bajan una
 columna en la lista, que es el orden en que la pantalla las muestra, y **Mostrar** la muestra o la
 oculta. Al principio la pantalla muestra Resumen, Esperando + En espera (con la cabecera
-**Esperando** en la pantalla), Preparando y Listo. Una pantalla lo bastante ancha puede mostrar
-**Esperando** y **En espera** como dos columnas: activa las dos y desactiva **Esperando + En
-espera**. Mientras la pantalla tenga alguna tarjeta, una columna activada se muestra aunque esté
-vacía. Dos columnas activadas que contienen las mismas tarjetas las muestran las dos: con
+**Esperando** en la pantalla), Preparando y Listo. Si también muestras la columna **Esperando**
+por separado, busca **Esperando + En espera** en la columna combinada. Una pantalla lo bastante
+ancha puede mostrar **Esperando** y **En espera** como dos columnas: activa las dos y desactiva
+**Esperando + En espera**. Mientras la pantalla tenga alguna tarjeta, una columna activada se
+muestra aunque esté vacía. Dos columnas activadas que contienen las mismas tarjetas las muestran las dos: con
 **Esperando + En espera** y **En espera** activadas, una tarjeta en espera aparece en ambas. Cada
 cambio se ve al momento; **Hecho** cierra la ventana. Este dispositivo guarda el orden, las columnas
 que se muestran y las plegadas, para cada tablero, incluso después de reiniciarse la pantalla. Las
