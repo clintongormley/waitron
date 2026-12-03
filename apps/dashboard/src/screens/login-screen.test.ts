@@ -7,6 +7,7 @@ import { WebAuthnAbortService } from "@simplewebauthn/browser";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { passkeyRefusalExpectedText } from "../i18n/passkey-refusal-expected-words.js";
+import { catalanSignInAndShell, valencianSignInAndShell } from "../i18n/strings/sign-in-shell.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { DashboardApi } from "../api/client.js";
 import { NavigationGuard } from "@waitron/ui";
@@ -84,6 +85,22 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
     ...overrides,
   } as unknown as DashboardApi;
 }
+
+it.each([
+  { locale: "ca-ES", words: catalanSignInAndShell },
+  { locale: "ca-ES-valencia", words: valencianSignInAndShell },
+])("shows the sign-in form in $locale", async ({ locale, words }) => {
+  setLocale(locale);
+  const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
+  expect(el.shadowRoot!.querySelector("h1")?.textContent?.trim()).toBe(words["login.heading"]);
+  expect(
+    el.shadowRoot!.querySelector("[data-test=remember-email]")?.closest("label")?.textContent,
+  ).toContain(words["login.remember_email"]);
+  await continueWithEmail(el);
+  expect(el.shadowRoot!.querySelector("h1")?.textContent?.trim()).toBe(
+    catalanSignInAndShell["login.password_heading"],
+  );
+});
 
 async function flush(el: LoginScreen): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));

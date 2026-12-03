@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { DashboardApi } from "./api/client.js";
 import { DashboardApp } from "./dashboard-app.js";
 import { es } from "./i18n/strings.js";
+import { catalanSignInAndShell } from "./i18n/strings/sign-in-shell.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import { stubShellApi } from "./testing/venue-logo-fixture.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
@@ -50,6 +51,23 @@ it.each([
     await vi.waitFor(() => expect(document.title).toBe(overview));
   },
 );
+
+it.each(["ca-ES", "ca-ES-valencia"])("renders the staged navigation in %s", async (locale) => {
+  setLocale("en-GB");
+  const el = await mount(stubShellApi(true, "en-GB"), "/diagnostics");
+  await vi.waitFor(() => expect(document.title).toBe("Diagnostics · Waitron"));
+
+  setLocale(locale);
+  const overview = el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]");
+  await vi.waitFor(() => {
+    expect(document.title).toBe(`${catalanSignInAndShell["nav.diagnostics"]} · Waitron`);
+    expect(overview?.textContent?.trim()).toBe(catalanSignInAndShell["nav.overview"]);
+  });
+  overview!.click();
+  await vi.waitFor(() =>
+    expect(document.title).toBe(`${catalanSignInAndShell["nav.overview"]} · Waitron`),
+  );
+});
 
 it("the browser tab's title changes language with the dashboard", async () => {
   setLocale("en-GB");

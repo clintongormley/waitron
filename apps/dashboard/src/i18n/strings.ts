@@ -1,3 +1,4 @@
+import { regionalDashboardCatalogues } from "./strings/sign-in-shell.js";
 import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
 import { NO_ACCESS_ROLE_NAMES } from "@waitron/shared";
 export const en = {
@@ -10555,4 +10556,5 @@ export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
   "en-GB": en,
   es,
   "es-ES": es,
+  ...regionalDashboardCatalogues,
 };

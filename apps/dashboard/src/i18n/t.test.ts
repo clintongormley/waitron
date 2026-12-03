@@ -22,6 +22,27 @@ it("falls back to the English base for an unknown locale", () => {
   expect(t("action.save", "fr")).toBe("Save");
 });
 
+it("keeps the recommended address in a Valencian passkey refusal", () => {
+  expect(codeMessage("passkey.wrong_address", "ca-ES-valencia", { address: "box.example" })).toBe(
+    "Les claus d’accés no es poden usar en esta adreça. Obri el servidor en box.example per a usar-ne una.",
+  );
+});
+
+it("uses the Valencian wording when sign-in is required", () => {
+  expect(codeMessage("management_session.required", "ca-ES-valencia")).toBe(
+    "Inicia la sessió per a continuar",
+  );
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "names the invoice and menu actions in the %s notices",
+  (locale) => {
+    expect(t("tax_office.notice_failed", locale)).toContain(t("tax_office.download_month", locale));
+    expect(t("menus.schedule_not_saved", locale)).toContain(t("menus.tab_preview", locale));
+    expect(t("menus.schedule_not_saved", locale)).toContain(t("menu_publications.heading", locale));
+  },
+);
+
 it("defaults to the module locale when none is passed", () => {
   expect(t("action.save")).toBe("Guardar");
   setLocale("en");
