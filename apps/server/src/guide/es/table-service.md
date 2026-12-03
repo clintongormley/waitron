@@ -690,8 +690,10 @@ Toca la fila para cambiar la cantidad o abrir **Opciones** o **Nota**. Toca **×
 pedido. Para dar notas distintas a dos porciones, toca la flecha junto a la fila y abre cada
 porción por separado. Elige **Cobrar**
 cuando el cliente vaya a pagar, o **Enviar** para empezar a preparar el pedido si el mostrador
-lo permite. Abre el pedido enviado desde **En espera** cuando el cliente venga a pagar. En una
-pantalla estrecha, **Carta** abre los platos y **Pedido** vuelve a la cuenta.
+lo permite. Abre el pedido enviado desde **En espera** cuando el cliente venga a pagar. Usa el botón
+Atrás del navegador para cerrar la ventana de **Cobrar** y volver al pedido. Pulsa Atrás de nuevo
+para dejarlo en **En espera**. En una pantalla estrecha, **Carta** abre los platos y **Pedido**
+vuelve a la cuenta.
 
 ## Volver a tus mesas con platos sin enviar {#unsent-tables}
 

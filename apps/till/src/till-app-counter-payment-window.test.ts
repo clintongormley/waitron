@@ -472,12 +472,15 @@ it("a Counter order just sent offers Items, and paying them keeps the Counter on
   emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
   await flush(el);
   const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+  const counterPath = location.pathname;
   counter.store.addProduct(product, "1");
   await flush(el);
   emit(counter, "place-order");
   await flush(el, 6);
   expect(api.placeOrder).toHaveBeenCalledWith(id, null);
   expect(counter.stage).toBe("collect");
+  const collectPath = `${counterPath}/collect/${id}`;
+  expect(location.pathname).toBe(collectPath);
   const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
   await tender.updateComplete;
   tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
@@ -506,6 +509,14 @@ it("a Counter order just sent offers Items, and paying them keeps the Counter on
   expect(counter.store.id).toBe(id);
   expect(dialog(el)!.balance).toEqual(left());
   expect(dialog(el)!.lines.map((row) => row.lineId)).toEqual(["dish-2"]);
+  expect(location.pathname).toBe(`${collectPath}/payment/pay`);
+
+  const go = vi.spyOn(history, "go");
+  onTestFinished(() => go.mockRestore());
+  await press(el, "[data-pay-close]");
+  await expect.poll(() => dialog(el)).toBeNull();
+  expect(go).toHaveBeenCalledExactlyOnceWith(-1);
+  expect(location.pathname).toBe(collectPath);
 });
 
 it("an unsent Counter order offers Items in its Pay window, with no reason", async () => {
@@ -1132,6 +1143,55 @@ async function sentWaitingOrder(
   return { el, api };
 }
 
+it("goes Back from Counter Pay to collect, then to the waiting order list", async () => {
+  const { innerWidth, innerHeight } = window;
+  onTestFinished(() => page.viewport(innerWidth, innerHeight));
+  await page.viewport(390, 844);
+  const push = vi.spyOn(history, "pushState");
+  onTestFinished(() => push.mockRestore());
+  const { el, api } = await sentWaitingOrder(() => "no");
+  const counter = () => el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+  const collectPath = location.pathname.replace(/\/payment\/pay$/, "");
+  expect(collectPath).toMatch(/\/collect\/placed-order$/);
+  expect(location.pathname).toBe(`${collectPath}/payment/pay`);
+  expect(push.mock.calls.map(([, , url]) => new URL(String(url), location.href).pathname)).toEqual(
+    expect.arrayContaining([collectPath, `${collectPath}/payment/pay`]),
+  );
+  const counterPath = collectPath.replace(/\/collect\/placed-order$/, "");
+  push.mockClear();
+
+  history.back();
+  await expect.poll(() => dialog(el)).toBeNull();
+  expect(location.pathname).toBe(collectPath);
+  expect(counter().stage).toBe("collect");
+  expect(counter().store.id).toBe("placed-order");
+  expect(push).not.toHaveBeenCalled();
+  emit(shell(el), "find-bill");
+  const find = () => el.shadowRoot!.querySelector("till-find-bill-screen");
+  await expect.poll(find).not.toBeNull();
+  history.back();
+  await expect.poll(find).toBeNull();
+  expect(location.pathname).toBe(collectPath);
+  expect(counter().stage).toBe("collect");
+  push.mockClear();
+
+  history.back();
+  await expect.poll(() => counter()?.stage).toBe("order");
+  expect(location.pathname).toBe(counterPath);
+  expect(counter().store.lineCount).toBe(0);
+  expect(counter().counterWaiting.map(({ id }) => id)).toContain("placed-order");
+  expect(push).not.toHaveBeenCalled();
+  expect(api.retrievePlacedOrder).toHaveBeenCalledTimes(1);
+  expect(api.takeBillPayment).not.toHaveBeenCalled();
+
+  const replace = vi.spyOn(history, "replaceState");
+  onTestFinished(() => replace.mockRestore());
+  history.forward();
+  await expect.poll(() => replace.mock.calls.length).toBeGreaterThan(0);
+  expect(location.pathname).toBe(counterPath);
+  expect(counter().stage).toBe("order");
+});
+
 it("shows the full Counter zone name on the shared Back button at phone width", async () => {
   const { innerWidth, innerHeight } = window;
   onTestFinished(() => page.viewport(innerWidth, innerHeight));
@@ -1326,9 +1386,13 @@ it("paying Items on a sent Counter order lists Waiting again, with what is left 
   ]);
 });
 
-it.each(["waiting", "new"] as const)(
-  "returns to the selected Counter after paying from %s",
-  async (entry) => {
+it.each([
+  ["waiting", "New sale"],
+  ["new", "New sale"],
+  ["waiting", "browser Back"],
+] as const)(
+  "returns to the selected Counter after paying from %s and choosing %s",
+  async (entry, leave) => {
     const zones = deviceZonesFixture(["terrace", "bar-de-abajo"], ["z1"], null);
     zones.zones[1]!.name = "Downstairs bar";
     let settled = false;
@@ -1359,6 +1423,8 @@ it.each(["waiting", "new"] as const)(
       entry,
     );
     if (entry === "waiting") expect(waitingShown(el)).toEqual([[7, "placed", "35.00"]]);
+    const payPath = location.pathname;
+    expect(payPath).toMatch(/\/payment\/pay$/);
     await enterCash(el, "50");
     await press(el, "[data-pay-continue]");
     await press(el, "[data-pay-confirm]");
@@ -1372,8 +1438,12 @@ it.each(["waiting", "new"] as const)(
         ?.shadowRoot?.querySelector("till-paid-screen")
         ?.shadowRoot?.querySelector<HTMLElement>("[data-pay-next]");
     await expect.poll(() => text(newSale())).toBe(t("action.new_sale"));
-    await userEvent.click(newSale()!);
+    expect(location.pathname).toBe(payPath.replace(/\/pay$/, "/receipt"));
+    if (leave === "browser Back") history.back();
+    else await userEvent.click(newSale()!);
     await expect.poll(documents).toBeNull();
+    expect(dialog(el)).toBeNull();
+    expect(location.pathname).toBe("/pos/tabs/counter/zone/bar-de-abajo");
 
     const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen");
     expect(counter?.zoneName).toBe("Downstairs bar");

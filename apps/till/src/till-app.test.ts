@@ -13839,12 +13839,15 @@ describe("till-app", () => {
         getTill: vi.fn().mockResolvedValue({ ...till, orderFlow: "ticket_then_pay" }),
       });
       const c = await toCounter(el);
+      const counterPath = location.pathname;
       c.store.addProduct(coffee, "2");
       await el.updateComplete;
       const id = c.store.id;
       emit(c, "place-order");
       await flush(el);
       expect(tenderPay(el).stage).toBe("collect");
+      const push = vi.spyOn(history, "pushState");
+      onTestFinished(() => push.mockRestore());
 
       emit(counter(el)!, "collect-order", { method: "cash", amount: "5" });
       await flush(el);
@@ -13861,6 +13864,11 @@ describe("till-app", () => {
       // The ticket renders the SERVER collect result (its `lines` are the filed placed composition),
       // not the local basket — a local edit between place and collect can't diverge the printed list.
       expect(view.result).toBe(saleResult);
+      expect(push).not.toHaveBeenCalled();
+      history.back();
+      await expect.poll(() => ticket(el)).toBeNull();
+      expect(location.pathname).toBe(counterPath);
+      expect(currentApi.collectOrder).toHaveBeenCalledOnce();
     });
 
     it("ignores invoice reads and releases their busy gate after closing and reopening recovery", async () => {
@@ -26709,6 +26717,25 @@ describe("A737 Find a bill page", () => {
     );
     return { el, counter, view: pageOf(el)! };
   }
+  it("Back closes Find a bill’s collection window and keeps the search and basket", async () => {
+    const { el, counter, view } = await open({
+      getFindBill: vi.fn().mockResolvedValue(billRow({ collectionStatus: "waiting_for_payment" })),
+    });
+    const findPath = location.pathname;
+    counter.store.addProduct(coffee, "2");
+    emit(view, "find-bill-open", { row: billRow() });
+    const collector = () => el.shadowRoot!.querySelector("till-find-bill-dialog");
+    await expect.poll(collector).not.toBeNull();
+    expect(location.pathname).toBe(`${findPath}/payment/pay`);
+
+    history.back();
+    await expect.poll(collector).toBeNull();
+    expect(location.pathname).toBe(findPath);
+    expect(pageOf(el)).toBe(view);
+    expect(counter.store.lines[0]!.quantity).toBe("2");
+    expect(currentApi.pay).not.toHaveBeenCalled();
+  });
+
   it("Find gate ignores a second selection while the first fresh read is pending", async () => {
     let finish!: (row: ReturnType<typeof billRow>) => void;
     const getFindBill = vi.fn(
@@ -27710,6 +27737,7 @@ describe("A737 Find a bill page", () => {
     expect(retrievePlacedOrder.mock.calls[0]![0]).toBe("bill-placed");
     expect(pageOf(el)).toBeNull();
     expect(tenderPay(el).stage).toBe("collect");
+    expect(location.pathname).toBe("/pos/tabs/counter/zone/zone-counter/collect/bill-placed");
     expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
     expect(currentApi.collectOrder).not.toHaveBeenCalled();
   });
