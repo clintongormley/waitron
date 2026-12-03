@@ -3,6 +3,7 @@ import { AppError } from "@waitron/shared";
 
 type SaleDocument =
   | "enqueueSaleReceipt"
+  | "enqueueAdvanceReceipt"
   | "enqueueCorrectiveReceipt"
   | "sendFiledCorrective"
   | "readSentCorrective"

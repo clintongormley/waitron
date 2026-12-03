@@ -40,6 +40,7 @@ import { pinnedAt, type IssueAdvances } from "./issue-moment.js";
 import { saleReceiptFacts } from "./receipt-guests.js";
 import { enqueueOriginalReceipt, type PrinterLookup } from "./receipt-print.js";
 import { readReceiptOrder } from "./receipt-order.js";
+import { optionalDocument } from "./optional-document.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { reserveStagedInvoiceDelivery } from "./invoice-choice-delivery.js";
@@ -213,11 +214,13 @@ export async function issueAdvance(
       });
   }
   if ((await reserveStagedInvoiceDelivery(tx, saleId)) === true) return { saleId };
-  // Built as Find a bill's copy is, so a duplicate prints what the original printed.
-  const ticket = await readTransactionReceipt(deps.backend, tx, cfg, saleId);
-  await enqueueOriginalReceipt(tx, cfg, ticket, saleId, {
-    printers: await saleReceiptLookup(tx, cfg, saleId, printers),
-    personId: payment.requestedBy,
+  await optionalDocument(tx, "enqueueAdvanceReceipt", saleId, async () => {
+    // Built as Find a bill's copy is, so a duplicate prints what the original printed.
+    const ticket = await readTransactionReceipt(deps.backend, tx, cfg, saleId);
+    await enqueueOriginalReceipt(tx, cfg, ticket, saleId, {
+      printers: await saleReceiptLookup(tx, cfg, saleId, printers),
+      personId: payment.requestedBy,
+    });
   });
   return { saleId };
 }

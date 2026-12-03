@@ -157,6 +157,33 @@ function chosenReceiptPrinter(): Promise<string> {
   });
 }
 
+/** Runs `fn` while the database refuses every receipt delivery, as a receipt that cannot be sent. */
+async function refusingReceiptDeliveries<T>(fn: () => Promise<T>): Promise<T> {
+  venue().db.run(
+    sql.raw(
+      `create trigger refuse_receipt_delivery before insert on invoice_deliveries ` +
+        `when new.medium = 'receipt' begin select raise(abort, 'refused for the test'); end`,
+    ),
+  );
+  try {
+    return await fn();
+  } finally {
+    venue().db.run(sql`drop trigger refuse_receipt_delivery`);
+  }
+}
+
+/** Prints what is owed once the advance's original is overdue, and says which sales it queued. */
+async function printOwedAfter(saleId: string): Promise<string[]> {
+  const [{ issuedAt }] = (await inTx(venue(), (tx) =>
+    tx.select({ issuedAt: sales.issuedAt }).from(sales).where(eq(sales.id, saleId)),
+  )) as [{ issuedAt: string }];
+  const owed = await printOwedTickets(
+    { db: venue().db, backend: venue().backend, cfg: venue().cfg, log: () => {} },
+    new Date(Date.parse(issuedAt) + 11 * 60_000),
+  );
+  return owed.queued;
+}
+
 describe("an own-receipt payment on a bill set for a full invoice", () => {
   it("is issued as a full invoice to the bill's customer in the full series, at the dine-in rate", async () => {
     const billId = await fullInvoiceBill("Tasting menu");
@@ -287,6 +314,63 @@ describe("an own-receipt payment on a bill set for a full invoice", () => {
       owedSales(tx, venue().cfg.nodeId, new Date(), advanceId),
     );
     expect(owed.map((row) => row.delivery)).toEqual([staged]);
+  });
+
+  it("by reader card, whose advance's receipt cannot be sent, still completes and files the advance, its original owed", async () => {
+    const chosenId = await chosenReceiptPrinter();
+    const billId = await fullInvoiceBill("Tasting menu");
+    await stage(billId, { medium: "receipt", printerId: chosenId, deviceId: venue().deviceId });
+    venue().card.crashNextCollect("captured");
+    const card = await send(
+      venue().app,
+      venue().cookie,
+      "POST",
+      `/api/working-orders/${billId}/payments`,
+      {
+        submissionId: randomUUID(),
+        kind: "contribution",
+        amount: "30.00",
+        method: "card",
+        entry: "reader",
+        applied: "30.00",
+        tip: "0.00",
+        ownReceipt: true,
+      },
+    );
+    expect(card.status).toBe(500);
+
+    const pass = await refusingReceiptDeliveries(() =>
+      settlePendingBillPayments({
+        admission: testTradingAdmission(),
+        db: venue().db,
+        backend: venue().backend,
+        clock: venue().clock,
+        cfg: venue().cfg,
+      }),
+    );
+
+    expect(pass).toMatchObject({ received: 1, pending: 0, errors: [] });
+    const advanceId = await advanceOf(billId);
+    expect(await filedKind(advanceId)).toBe("F1");
+    expect(await jobsOf(advanceId)).toEqual([]);
+    expect(await deliveriesOf(advanceId)).toEqual([]);
+    expect(await printOwedAfter(advanceId)).toContain(advanceId);
+    expect(await jobsOf(advanceId)).toEqual([{ printerId: chosenId, kind: "document" }]);
+  });
+
+  it("in cash, whose advance's receipt cannot be sent, still takes the money and files the advance, its original owed", async () => {
+    const chosenId = await chosenReceiptPrinter();
+    const billId = await fullInvoiceBill("Tasting menu");
+    await stage(billId, { medium: "receipt", printerId: chosenId, deviceId: venue().deviceId });
+
+    const paid = await refusingReceiptDeliveries(() => cash(billId, "30.00", { ownReceipt: true }));
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const advanceId = await advanceOf(billId);
+    expect(await filedKind(advanceId)).toBe("F1");
+    expect(await jobsOf(advanceId)).toEqual([]);
+    expect(await printOwedAfter(advanceId)).toContain(advanceId);
+    expect(await jobsOf(advanceId)).toEqual([{ printerId: chosenId, kind: "document" }]);
   });
 
   it("staged for a chosen receipt printer, prints the advance there", async () => {
