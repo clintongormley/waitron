@@ -1,3 +1,4 @@
+import { formatCalendarDay } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
@@ -48,13 +49,7 @@ function screenLocale(): string {
 
 /** A venue-local `YYYY-MM-DD` in the screen language ("8 Oct 2026"). */
 function localDateWords(value: string): string {
-  const [year, month, day] = value.split("-").map(Number) as [number, number, number];
-  return new Intl.DateTimeFormat(screenLocale(), {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(year, month - 1, day)));
+  return formatCalendarDay(value, screenLocale());
 }
 
 /** A venue-local time in the screen language ("8 Oct 2026, 08:00"), its offset added only when the

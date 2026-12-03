@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { formatMoney } from "@waitron/shared";
 import type { WtButton, WtDataTable, WtFormActions, WtInput } from "@waitron/ui";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
@@ -255,17 +255,20 @@ describe.each([
   });
 
   it("counts and lists three invoices in the answer's order and offers their data", async () => {
+    vi.setSystemTime(new Date("2026-10-02T12:00:00Z"));
+    onTestFinished(() => vi.useRealTimers());
     const { el } = await mount(async () => THREE);
     await type(el, "12345678Z");
     await press(el);
     await expect
       .poll(() => el.shadowRoot!.querySelector("[data-test=count]")?.textContent?.trim())
       .toBe(words["invoice_customer.count"].replace("{count}", "3"));
-    const day = new Intl.DateTimeFormat(currentLocale(), { dateStyle: "medium" });
+    const days =
+      locale === "en-GB" ? ["30 Sept", "2 Mar", "19 May"] : ["30 sept", "2 mar", "19 may"];
     expect(await rows(el)).toEqual(
-      THREE.invoices.map((row) => [
+      THREE.invoices.map((row, index) => [
         row.invoice,
-        day.format(new Date(row.issuedAt)),
+        days[index],
         row.name,
         formatMoney(row.total, currentLocale()),
       ]),

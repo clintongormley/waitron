@@ -9,7 +9,7 @@ import { dashboardQuery } from "../api/live-queries.js";
 import { QueryController, hasCodeMessage } from "@waitron/dashboard-kit";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { isPlainWebAddress } from "@waitron/shared";
+import { formatRecentMinute, isPlainWebAddress } from "@waitron/shared";
 import {
   baseStyles,
   bottomMessage,
@@ -1148,7 +1148,7 @@ export class BackupScreen extends LitElement {
                         s.activeRun.kind === "manual"
                           ? "backup.status.manual_running"
                           : "backup.status.scheduled_running",
-                        { time: new Date(s.activeRun.startedAt).toLocaleString(currentLocale()) },
+                        { time: formatRecentMinute(s.activeRun.startedAt, currentLocale()) },
                       )}</span
                     >`
                   : s.runStoppedCode
@@ -1212,7 +1212,7 @@ export class BackupScreen extends LitElement {
             ? html`<div>
                 <dt>${t("backup.status.rotated")}</dt>
                 <dd data-test="key-rotated">
-                  ${new Date(s.keyRotatedAt).toLocaleString(currentLocale())}
+                  ${formatRecentMinute(s.keyRotatedAt, currentLocale())}
                 </dd>
               </div>`
             : nothing
@@ -1281,7 +1281,7 @@ export class BackupScreen extends LitElement {
 
   #renderFreshness(r: BackupDestinationStatus | undefined): TemplateResult {
     if (r === undefined || r.lastBackupAt === null) return html`${t("backup.status.never")}`;
-    const when = new Date(r.lastBackupAt).toLocaleString(currentLocale());
+    const when = formatRecentMinute(r.lastBackupAt, currentLocale());
     if (r.uploadErrorCode) return html`${when}`;
     return r.stale
       ? html`${when} — <span class="stale">${t("backup.status.stale")}</span>`

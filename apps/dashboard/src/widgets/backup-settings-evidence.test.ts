@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { WtButton, WtDialog } from "@waitron/ui";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
@@ -16,7 +16,9 @@ import type { BackupSettingsEvidenceDialog } from "./backup-settings-evidence.js
 const modules = import.meta.glob<typeof import("./backup-settings-evidence.js")>(
   "./backup-settings-evidence.ts",
 );
+beforeEach(() => vi.setSystemTime(new Date("2026-11-03T12:00:00Z")));
 afterEach(() => {
+  vi.useRealTimers();
   cleanupWidgets();
   vi.restoreAllMocks();
   setLocale("en-GB");
@@ -181,7 +183,7 @@ it("says a failure happened again after a rewrite when two failures' records dif
   const [newest, middle, oldest] = qa(el, "[data-test=failure]");
   expect(text(newest!.querySelector<HTMLElement>("[data-test=failure-again]"))).toBe(
     words(en, "backup_evidence.again_rewritten", {
-      time: new Date("2026-10-29T09:30:00.000Z").toLocaleString("en-GB"),
+      time: "29 Oct 09:30",
     }),
   );
   expect(middle!.querySelector("[data-test=failure-again]")).toBeNull();
@@ -215,7 +217,7 @@ it.each([
     expect(now.firstElementChild?.getAttribute("data-test")).toBe("record-changed");
     expect(text(now.children[1] as HTMLElement)).toBe(
       words(menu, writtenKey, {
-        time: new Date(writtenAt).toLocaleString(locale),
+        time: locale === "en-GB" ? "29 Oct 09:00" : "29 oct 09:00",
         n: "2",
       }),
     );

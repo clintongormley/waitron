@@ -5,7 +5,7 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-data-table.js";
-import { decimal, formatMoney } from "@waitron/shared";
+import { decimal, formatMoney, formatClockTime, formatRecentMinute } from "@waitron/shared";
 import type { DashboardApi } from "../api/client.js";
 import type { BackupAuditView } from "../api/backup-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
@@ -79,16 +79,12 @@ export class BackupAudit extends LitElement {
   #paired(audit: BackupAuditView) {
     const paired = audit.pairedAudit;
     const locale = currentLocale();
-    const time = new Intl.DateTimeFormat(locale, {
-      timeZone: audit.timeZone,
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+
     const columns: DataTableColumn<PairedRow>[] = [
       {
         key: "time",
         label: t("payments.paired.time"),
-        cell: (row) => time.format(new Date(row.settledAt)),
+        cell: (row) => formatClockTime(row.settledAt, audit.timeZone),
       },
       {
         key: "bill",
@@ -172,7 +168,7 @@ export class BackupAudit extends LitElement {
     const charge = (row: { amount: string; settledAt: string; references: string[] }) =>
       html` <p>
           ${formatMoney(decimal(row.amount), currentLocale())} ·
-          ${new Date(row.settledAt).toLocaleString(currentLocale(), { timeZone: audit!.timeZone })}
+          ${formatRecentMinute(row.settledAt, currentLocale(), { timeZone: audit!.timeZone })}
         </p>
         ${row.references.length ? html`<p>${row.references.join(", ")}</p>` : nothing}`;
     const details = (row: BackupAuditView["backupMatches"][number]) =>
@@ -212,7 +208,7 @@ export class BackupAudit extends LitElement {
                   ? html`
                       <h3>${t("payments.refunds.title")}</h3>
                       ${refunds.complete ? nothing : html`<p role="status">${t("payments.refunds.incomplete")}</p>`}
-                      ${refunds.checkedAt.map((at) => html`<p>${t("payments.refunds.checked")}: ${new Date(at).toLocaleString(currentLocale(), { timeZone: audit.timeZone })}</p>`)}
+                      ${refunds.checkedAt.map((at) => html`<p>${t("payments.refunds.checked")}: ${formatRecentMinute(at, currentLocale(), { timeZone: audit.timeZone })}</p>`)}
                       ${(["matches", "agreements", "exceptions", "outside"] as const).map(
                         (group) => html`
                           <h4>${t(`payments.refunds.${group}`)}</h4>
@@ -222,7 +218,7 @@ export class BackupAudit extends LitElement {
                                 html`<li>
                                   <p>${t(`payments.refunds.${row.reason}`)}</p>
                                   ${row.providerAt === null && row.localAt === null ? html`<p>${t("payments.refunds.unknown_date")}</p>` : nothing}
-                                  ${row.charge ? html`<p>${t("payments.refunds.charge")} · ${formatMoney(decimal(row.charge.amount), currentLocale())} · ${new Date(row.charge.settledAt).toLocaleString(currentLocale(), { timeZone: audit.timeZone })}</p>` : nothing}
+                                  ${row.charge ? html`<p>${t("payments.refunds.charge")} · ${formatMoney(decimal(row.charge.amount), currentLocale())} · ${formatRecentMinute(row.charge.settledAt, currentLocale(), { timeZone: audit.timeZone })}</p>` : nothing}
                                   <p>
                                     ${[row.processorRef, row.providerRefundRef, row.paymentRef, row.workingOrderId, row.externalMachine, row.externalRef].filter(Boolean).join(" · ")}
                                   </p>
@@ -235,7 +231,7 @@ export class BackupAudit extends LitElement {
                                       : html`<p>
                                           ${t(`payments.refunds.${side}`)}:
                                           ${formatMoney(decimal(amount), currentLocale())}
-                                          ${at ? new Date(at).toLocaleString(currentLocale(), { timeZone: audit.timeZone }) : nothing}
+                                          ${at ? formatRecentMinute(at, currentLocale(), { timeZone: audit.timeZone }) : nothing}
                                         </p>`;
                                   })}
                                 </li>`,

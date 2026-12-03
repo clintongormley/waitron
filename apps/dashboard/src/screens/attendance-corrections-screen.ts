@@ -1,11 +1,7 @@
+import { formatRecentMinute } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import {
-  QueryController,
-  dateTimeFormat,
-  type DashboardRequest,
-  type LiveData,
-} from "@waitron/dashboard-kit";
+import { QueryController, type DashboardRequest, type LiveData } from "@waitron/dashboard-kit";
 import type {
   AttendanceExportOptions,
   AttendanceChange,
@@ -419,12 +415,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     const instant = close.closedAt ?? close.scheduledCloseAt;
     if (instant === null && close.holidayCoverageComplete && !close.canEdit) return nothing;
     const at =
-      instant &&
-      dateTimeFormat(currentLocale(), {
-        dateStyle: "medium",
-        timeStyle: "short",
-        timeZone: close.timeZone,
-      }).format(new Date(instant));
+      instant && formatRecentMinute(instant, currentLocale(), { timeZone: close.timeZone });
     const grace = this.closeGraceDraft ?? String(close.graceDays);
     const error = validCloseGrace(grace) ? "" : t("hours.close_grace_invalid");
     const action = saveActionState(this.#closeGraceScope);

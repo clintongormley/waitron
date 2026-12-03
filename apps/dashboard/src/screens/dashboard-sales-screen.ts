@@ -9,7 +9,7 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, pageTitleStyles } from "@waitron/ui";
-import { formatMoney } from "@waitron/shared";
+import { formatMoney, formatRecentMinute } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -807,7 +807,7 @@ export class SalesScreen extends LitElement {
                     #${payment.orderNumber}<br />${payment.invoiceNumber ?? ""}
                   </th>
                   <td>
-                    ${new Intl.DateTimeFormat(currentLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: close.timeZone }).format(new Date(payment.settledAt))}
+                    ${formatRecentMinute(payment.settledAt, currentLocale(), { timeZone: close.timeZone })}
                   </td>
                   <td>
                     ${payment.externalProvider === null ? "—" : t(`sales.outside_${payment.externalProvider}`)}

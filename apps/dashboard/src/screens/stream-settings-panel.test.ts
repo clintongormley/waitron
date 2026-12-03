@@ -1,6 +1,6 @@
 import { LiveData } from "@waitron/dashboard-kit";
 import { page } from "vitest/browser";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { alertMessage } from "../i18n/alerts.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -652,26 +652,21 @@ describe("stream-settings-panel: once set up", () => {
     expect(field(el, "bucket-region").value).toBe("eu-west-1");
   });
 
-  it("shows how current the copy is when it is on", async () => {
+  it.each([
+    ["en-GB", "Today 10:16"],
+    ["es-ES", "Hoy 10:16"],
+  ])("shows how current the copy is in %s", async (locale, label) => {
+    const previous = currentLocale();
+    vi.setSystemTime(new Date("2026-09-23T12:00:00Z"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+      setLocale(previous);
+    });
+    setLocale(locale);
     const { el } = await mount(stubApi({}, ON));
     expect(text(el, "[data-test=stream-state]")).toBe(t("stream.state.streaming"));
     expect(text(el, "[data-test=stream-lag]")).toBe(t("stream.status.lag_none"));
-    expect(text(el, "[data-test=stream-last]")).toBe(
-      new Date(STREAMING.lastConfirmedUploadAt).toLocaleString(currentLocale()),
-    );
-  });
-
-  it("writes the last confirmed copy in the dashboard's language, not the browser's", async () => {
-    const at = STREAMING.lastConfirmedUploadAt;
-    expect(new Date(at).toLocaleString()).not.toBe(new Date(at).toLocaleString("es-ES"));
-    const before = currentLocale();
-    setLocale("es-ES");
-    try {
-      const { el } = await mount(stubApi({}, ON));
-      expect(text(el, "[data-test=stream-last]")).toBe(new Date(at).toLocaleString("es-ES"));
-    } finally {
-      setLocale(before);
-    }
+    expect(text(el, "[data-test=stream-last]")).toBe(label);
   });
 
   it.each([

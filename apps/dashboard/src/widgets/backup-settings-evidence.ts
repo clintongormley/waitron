@@ -1,3 +1,4 @@
+import { formatRecentMinute } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, type WtDialog } from "@waitron/ui";
@@ -52,7 +53,7 @@ const NAMED_CAUSES = new Set([
   ...SHOWS_WRITTEN_TIME,
 ]);
 
-const when = (iso: string) => new Date(iso).toLocaleString(currentLocale());
+const when = (iso: string) => formatRecentMinute(iso, currentLocale());
 
 function cause(
   code: string,

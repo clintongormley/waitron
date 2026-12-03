@@ -33,8 +33,8 @@ and the page says why under **Disk space**.
 ## Read the box’s log {#diagnostics}
 
 Open **System → Diagnostics**. The list starts with warnings and errors and shows times in the
-venue’s time zone. Search by event, detail or request ID. You can leave out accents or enter part
-of a request ID. To reproduce a problem, choose **Turn on detailed logging**. Right after
+venue’s time zone. Use the date in front of the time to spot entries from earlier days. Search by
+event, detail or request ID. You can leave out accents or enter part of a request ID. To reproduce a problem, choose **Turn on detailed logging**. Right after
 reproducing the problem, choose **All levels (last 5 minutes)**.
 
 As an administrator, read staff descriptions under **Problem descriptions awaiting review**.

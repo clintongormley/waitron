@@ -7,7 +7,7 @@ import {
   RECIPIENT_IDENTIFIER_POLICY,
   type RecipientIdentifierType,
 } from "@waitron/country-packs";
-import { formatMoney } from "@waitron/shared";
+import { formatMoney, formatRecentDate } from "@waitron/shared";
 import {
   baseStyles,
   bottomMessage,
@@ -306,13 +306,12 @@ export class InvoiceCustomerDialog extends LitElement {
   }
 
   #columns(): DataTableColumn<FoundInvoice>[] {
-    const day = new Intl.DateTimeFormat(currentLocale(), { dateStyle: "medium" });
     return [
       { key: "invoice", label: t("invoice_customer.col.invoice"), cell: (row) => row.invoice },
       {
         key: "issued",
         label: t("invoice_customer.col.issued"),
-        cell: (row) => day.format(new Date(row.issuedAt)),
+        cell: (row) => formatRecentDate(row.issuedAt, currentLocale()),
       },
       { key: "name", label: t("invoice_customer.col.name"), cell: (row) => row.name },
       {

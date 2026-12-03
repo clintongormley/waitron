@@ -68,6 +68,24 @@ describe("diagnostics-screen", () => {
     expect(el.shadowRoot!.querySelectorAll("h1").length).toBe(1);
   });
 
+  it.each([
+    ["en-GB", "Yesterday 19:00:01"],
+    ["es-ES", "Ayer 19:00:01"],
+  ])("names yesterday's log date and keeps seconds in %s", async (locale, label) => {
+    setLocale(locale);
+    // It is already 1 September in Tokyo and still August in the test browser.
+    vi.setSystemTime(new Date("2026-08-31T16:00:00Z"));
+    try {
+      const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+        api: stubApi(),
+      });
+      await flush(el);
+      expect(q(el, "li.lvl-error time")?.textContent).toBe(label);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("requests all levels and searches visible details and request IDs", async () => {
     const response = { timeZone: "Asia/Tokyo", oldestScannedAt: SEED[0]!.at };
     const api = stubApi({

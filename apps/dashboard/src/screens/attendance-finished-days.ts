@@ -1,7 +1,7 @@
+import { formatCalendarDay } from "@waitron/shared";
 import { css, html, nothing } from "lit";
 import type { AttendanceLookups, FinishedAttendanceDay } from "@waitron/dashboard-modules";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { dateTimeFormat } from "@waitron/dashboard-kit";
 import { wallClock } from "../date-utils.js";
 
 export const attendanceFinishedDaysStyles = css`
@@ -44,10 +44,7 @@ export function renderAttendanceFinishedDays(
   const canApprove = (day: FinishedAttendanceDay) =>
     viewer.canSelfApprove || day.personId !== viewer.personId;
   const eligible = days.filter(canApprove);
-  const labelDate = (date: string) =>
-    dateTimeFormat(currentLocale(), { dateStyle: "medium", timeZone: "UTC" }).format(
-      new Date(`${date}T00:00:00Z`),
-    );
+  const labelDate = (date: string) => formatCalendarDay(date, currentLocale());
   return html`<section data-finished-days aria-labelledby="finished-heading">
     <header class="finished-heading">
       <h2 id="finished-heading">${t("attendance.finished_days")} · ${days.length}</h2>

@@ -1,6 +1,11 @@
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { foldForSearch } from "@waitron/shared";
+import {
+  foldForSearch,
+  formatClockTime,
+  formatLogTimestamp,
+  formatRecentMinute,
+} from "@waitron/shared";
 import { baseStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -210,7 +215,7 @@ export class DiagnosticsScreen extends LitElement {
         ({ reportId, description, time }) => html`
           <div data-problem-description>
             <time datetime=${new Date(time).toISOString()}
-              >${new Date(time).toLocaleString(currentLocale())}</time
+              >${formatRecentMinute(time, currentLocale())}</time
             >
             <pre class="description">${description}</pre>
             <div class="controls">
@@ -276,29 +281,11 @@ export class DiagnosticsScreen extends LitElement {
     if (this.errorKey === null || this.#readErrorShown) this.#showError(codeOf(error), true);
   }
 
-  #timeFormatter(seconds = false): Intl.DateTimeFormat {
-    return new Intl.DateTimeFormat(currentLocale(), {
-      timeZone: this.recent?.timeZone ?? "UTC",
-      hourCycle: "h23",
-      hour: "2-digit",
-      minute: "2-digit",
-      ...(seconds ? { second: "2-digit" } : {}),
-    });
-  }
-
   #renderLog(): TemplateResult {
-    const time = this.#timeFormatter(true);
-    const date = new Intl.DateTimeFormat(currentLocale(), {
-      timeZone: this.recent?.timeZone ?? "UTC",
-      dateStyle: "short",
-    });
-    const today = date.format(new Date());
-    const formatAt = (at: string) => {
-      const timestamp = new Date(at);
-      const day = date.format(timestamp);
-      const clock = time.format(timestamp);
-      return day === today ? clock : `${day} ${clock}`;
-    };
+    const now = new Date();
+    const timeZone = this.recent?.timeZone ?? "UTC";
+    const locale = currentLocale();
+    const formatAt = (at: string) => formatLogTimestamp(at, locale, { now, timeZone });
     const query = foldForSearch(this.search.trim());
     const rows =
       this.recent?.lines.flatMap(({ at, level, event, requestId, ...fields }) => {
@@ -348,7 +335,7 @@ export class DiagnosticsScreen extends LitElement {
         this.verbosity.revertsAt
           ? html` ·
               <span data-test="verbosity-window"
-                >${fill("diagnostics.verbosity.window", { time: this.#timeFormatter().format(new Date(this.verbosity.revertsAt)) })}</span
+                >${fill("diagnostics.verbosity.window", { time: formatClockTime(this.verbosity.revertsAt, this.recent?.timeZone ?? "UTC") })}</span
               >`
           : nothing
       }

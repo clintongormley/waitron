@@ -13,7 +13,12 @@ import {
 } from "@waitron/ui";
 import { sameValue } from "../widgets/product-editor-model.js";
 import { isValidVenueTelephone } from "@waitron/country-packs";
-import { deriveDisplayName, isValidEmail } from "@waitron/shared";
+import {
+  deriveDisplayName,
+  isValidEmail,
+  formatRecentDate,
+  formatRecentMinute,
+} from "@waitron/shared";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -75,11 +80,6 @@ const emptyFields = (): Record<Field, string> => ({
   totp: "",
   setupCode: "",
 });
-
-const DAY = { year: "numeric", month: "numeric", day: "numeric" } as const;
-const DAY_AND_TIME = { ...DAY, hour: "2-digit", minute: "2-digit" } as const;
-const inLocale = (iso: string, form: Intl.DateTimeFormatOptions): string =>
-  new Date(iso).toLocaleString(currentLocale(), form);
 
 @customElement("dashboard-profile-screen")
 export class ProfileScreen extends LitElement {
@@ -973,13 +973,15 @@ export class ProfileScreen extends LitElement {
           ${p.passkeys.map((key, index) => {
             const name =
               key.provider ?? t("profile.passkey_number").replace("{number}", String(index + 1));
-            const created = fill("profile.passkey_added", { date: inLocale(key.createdAt, DAY) });
+            const created = fill("profile.passkey_added", {
+              date: formatRecentDate(key.createdAt, currentLocale()),
+            });
             const lastUsed =
               key.lastUsedAt === null
                 ? t("profile.passkey_never_used")
                 : t("profile.passkey_last_used").replace(
                     "{time}",
-                    inLocale(key.lastUsedAt, DAY_AND_TIME),
+                    formatRecentMinute(key.lastUsedAt, currentLocale()),
                   );
             return html`<div class="action-row passkey-item">
               <div class="text">

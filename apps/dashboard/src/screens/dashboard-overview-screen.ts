@@ -7,7 +7,7 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, pageTitleStyles } from "@waitron/ui";
-import { formatMoney } from "@waitron/shared";
+import { formatMoney, formatRecentDate } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-card.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
@@ -210,7 +210,9 @@ export class OverviewScreen extends LitElement {
     const { takings, closureSummary, counts, openTables } = overview;
     const money = (value: string) => formatMoney(value, currentLocale());
     return html`
-      <p class="business-day" data-test="business-day">${overview.businessDay}</p>
+      <p class="business-day" data-test="business-day">
+        ${formatRecentDate(overview.businessDay, currentLocale())}
+      </p>
       <div class="cards">
         <wt-card data-test="takings">
           <h2 slot="header">${t("overview.takings_title")}</h2>

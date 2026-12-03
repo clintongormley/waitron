@@ -6,7 +6,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import { QueryController } from "@waitron/dashboard-kit";
-import { centsToDecimal, formatMoney } from "@waitron/shared";
+import { centsToDecimal, formatMoney, formatRecentMinute } from "@waitron/shared";
 import type { DashboardApi } from "../api/client.js";
 import type {
   CloudOwnerRecoveryRequest,
@@ -215,9 +215,7 @@ export class CloudServicesScreen extends LitElement {
       <dd>${r.venueId}</dd>
       <dt>${t("cloud.recovery_expires")}</dt>
       <dd>
-        <time datetime=${r.expiresAt}
-          >${new Date(r.expiresAt).toLocaleString(currentLocale())}</time
-        >
+        <time datetime=${r.expiresAt}>${formatRecentMinute(r.expiresAt, currentLocale())}</time>
       </dd>
     </dl>`;
   }
@@ -606,7 +604,7 @@ export class CloudServicesScreen extends LitElement {
           ? html`<p class="muted">
               ${t("cloud.emergency_checked")}:
               <time datetime=${answer!.asOf}
-                >${new Date(answer!.asOf).toLocaleString(currentLocale())}</time
+                >${formatRecentMinute(answer!.asOf, currentLocale())}</time
               >
             </p>`
           : nothing
@@ -702,7 +700,7 @@ export class CloudServicesScreen extends LitElement {
   ) {
     const date = (value: string | null | undefined) =>
       value
-        ? html`<time datetime=${value}>${new Date(value).toLocaleString(currentLocale())}</time>`
+        ? html`<time datetime=${value}>${formatRecentMinute(value, currentLocale())}</time>`
         : t("cloud.never_contacted");
     const names = {
       remote_access: "cloud.remote",
@@ -975,7 +973,7 @@ export class CloudServicesScreen extends LitElement {
                             s.state === "awaiting_cloud"
                               ? html`<p>${t("cloud.code")}</p>
                                   <p class="code">${s.code}</p>
-                                  ${s.expiresAt ? html`<p>${t("cloud.expires")}: <time datetime=${s.expiresAt}>${new Date(s.expiresAt).toLocaleString(currentLocale())}</time></p>` : nothing}
+                                  ${s.expiresAt ? html`<p>${t("cloud.expires")}: <time datetime=${s.expiresAt}>${formatRecentMinute(s.expiresAt, currentLocale())}</time></p>` : nothing}
                                   ${s.openCloudUrl ? html`<a href=${s.openCloudUrl} target="_blank" rel="noopener noreferrer">${t("cloud.open")}</a>` : nothing}`
                               : html`<p>${t("cloud.confirm_help")}</p>
                                   <dl>

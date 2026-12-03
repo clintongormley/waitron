@@ -373,29 +373,10 @@ describe("your profile", () => {
       el.shadowRoot!.querySelector("[data-test=remove-passkey]")!.getAttribute("aria-label"),
     ).toBe(t("profile.remove_passkey_name").split("{name}").join("Laptop $&"));
   });
-  it("writes a passkey's date in the dashboard's language, not the browser's", async () => {
-    const createdAt = "2026-09-29T12:00:00Z";
-    expect(new Date(createdAt).toLocaleDateString()).not.toBe(
-      new Date(createdAt).toLocaleDateString("es-ES"),
-    );
-    const before = currentLocale();
-    setLocale("es-ES");
-    try {
-      const profile = await apiStub().getProfile();
-      const { el } = await mount({
-        getProfile: vi.fn().mockResolvedValue({
-          ...profile,
-          passkeys: [{ ...profile.passkeys[0], createdAt }],
-        }),
-      });
-      expect(el.shadowRoot!.querySelector(".passkey-text")!.textContent).toContain(
-        new Date(createdAt).toLocaleDateString("es-ES"),
-      );
-    } finally {
-      setLocale(before);
-    }
-  });
   describe("each passkey's provider and last use", () => {
+    beforeEach(() => vi.setSystemTime(new Date("2026-10-01T12:00:00Z")));
+    afterEach(() => vi.useRealTimers());
+
     const used = {
       id: "used",
       createdAt: "2026-09-09T12:00:00Z",
@@ -417,8 +398,8 @@ describe("your profile", () => {
     }
 
     it.each([
-      ["en-GB", "Last used 28/09/2026, 08:30"],
-      ["es-ES", "Último uso: 28/9/2026, 08:30"],
+      ["en-GB", "Last used 28 Sept 08:30"],
+      ["es-ES", "Último uso: 28 sept 08:30"],
     ])("says when a passkey last signed in, or that it never has (%s)", async (locale, text) => {
       const before = currentLocale();
       setLocale(locale);
@@ -433,8 +414,8 @@ describe("your profile", () => {
     });
 
     it.each([
-      ["en-GB", "Last used 30/09/2026, 09:05", "Last used 30/09/2026, 17:40"],
-      ["es-ES", "Último uso: 30/9/2026, 09:05", "Último uso: 30/9/2026, 17:40"],
+      ["en-GB", "Last used Yesterday 09:05", "Last used Yesterday 17:40"],
+      ["es-ES", "Último uso: Ayer 09:05", "Último uso: Ayer 17:40"],
     ])(
       "tells apart two passkeys from one password manager used on the same day (%s)",
       async (locale, morning, evening) => {
@@ -462,8 +443,8 @@ describe("your profile", () => {
     );
 
     it.each([
-      ["en-GB", "Last used 30/09/2026, 17:40"],
-      ["es-ES", "Último uso: 30/9/2026, 17:40"],
+      ["en-GB", "Last used Yesterday 17:40"],
+      ["es-ES", "Último uso: Ayer 17:40"],
     ])("keeps the last-use phrase on one line at phone width (%s)", async (locale, phrase) => {
       const before = currentLocale();
       setLocale(locale);
@@ -1962,9 +1943,10 @@ describe("A403 passkey controls", () => {
   });
 
   it.each([
-    ["en-GB", "Added 09/09/2026"],
-    ["es-ES", "Añadida el 9/9/2026"],
+    ["en-GB", "Added Today"],
+    ["es-ES", "Añadida el Hoy"],
   ])("labels the added date in %s", async (locale, expected) => {
+    vi.setSystemTime(new Date("2026-09-09T12:00:00Z"));
     const before = currentLocale();
     setLocale(locale);
     try {
@@ -1972,6 +1954,7 @@ describe("A403 passkey controls", () => {
       expect(el.shadowRoot!.querySelector(".passkey-item")!.textContent).toContain(expected);
     } finally {
       setLocale(before);
+      vi.useRealTimers();
     }
   });
 });

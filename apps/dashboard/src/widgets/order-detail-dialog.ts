@@ -5,6 +5,7 @@ import {
   decimal,
   expandDietaryDeclarations,
   formatMoney,
+  formatRecentMinute,
   multiplyDecimal,
   toScale,
   type DietaryLabel,
@@ -35,10 +36,7 @@ import type { StringKey } from "../i18n/strings.js";
 import { quantity } from "../quantity.js";
 
 const money = (value: string) => formatMoney(value, currentLocale());
-const date = (value: string) =>
-  new Intl.DateTimeFormat(currentLocale(), { dateStyle: "medium", timeStyle: "short" }).format(
-    new Date(value),
-  );
+const date = (value: string) => formatRecentMinute(value, currentLocale());
 const differsFromListPrice = (line: OrderDetailDto["lines"][number]) =>
   line.listUnitPrice !== null &&
   compareDecimal(

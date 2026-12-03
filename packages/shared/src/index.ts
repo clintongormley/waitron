@@ -80,7 +80,10 @@ export { formatDuration } from "./duration-format.js";
 export {
   formatBusinessDate,
   formatCalendarDay,
+  formatClockTime,
   formatDayAndMonth,
+  formatLogTimestamp,
+  formatRecentDate,
   formatRecentMinute,
 } from "./date-time.js";
 export {

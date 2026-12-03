@@ -73,6 +73,25 @@ afterEach(() => {
 });
 
 describe("dashboard-overview-screen", () => {
+  it.each([
+    ["en-GB", "Today"],
+    ["es-ES", "Hoy"],
+  ])("names today's business day without a clock in %s", async (locale, label) => {
+    setLocale(locale);
+    vi.setSystemTime(new Date("2026-08-29T12:00:00Z"));
+    try {
+      const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", {
+        api: stubApi(),
+      });
+      await flush(el);
+      expect(el.shadowRoot!.querySelector('[data-test="business-day"]')?.textContent?.trim()).toBe(
+        label,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each(["en-GB", "es-ES"] as const)(
     "shows department cash, card, deferred and closed bills in %s",
     async (locale) => {

@@ -2,7 +2,10 @@ import { expect, it } from "vitest";
 import {
   formatBusinessDate,
   formatCalendarDay,
+  formatClockTime,
   formatDayAndMonth,
+  formatLogTimestamp,
+  formatRecentDate,
   formatRecentMinute,
 } from "./index.js";
 
@@ -62,4 +65,22 @@ it("keeps weekday, date and date-with-year wording in English and Spanish", () =
 
 it("refuses a timestamp passed to a date-only display", () => {
   expect(() => formatCalendarDay("2026-10-20T10:00", "en-GB")).toThrow(RangeError);
+});
+
+it("uses the display zone for instants while keeping the day of a calendar date", () => {
+  const options = { now: new Date("2026-01-02T05:10:00Z"), timeZone: "America/New_York" };
+  expect(formatRecentDate("2026-01-02", "en-GB", options)).toBe("Today");
+  expect(formatRecentDate("2026-01-02T04:30:00Z", "es-ES", options)).toBe("Ayer");
+  expect(formatRecentDate("2025-11-03", "en-GB", options)).toBe("3 Nov 2025");
+});
+
+it("uses the 24-hour clock in the requested zone and in the local zone", () => {
+  expect(formatClockTime("2026-12-01T22:09:00Z", "Europe/Madrid")).toBe("23:09");
+  expect(formatClockTime(new Date(2026, 11, 1, 23, 9))).toBe("23:09");
+});
+
+it("keeps seconds in the log and shows a day only across the display zone's midnight", () => {
+  const options = { now: new Date("2026-11-06T15:15:00Z"), timeZone: "Asia/Tokyo" };
+  expect(formatLogTimestamp("2026-11-06T15:09:04Z", "en-GB", options)).toBe("00:09:04");
+  expect(formatLogTimestamp("2026-11-06T14:59:18Z", "en-GB", options)).toBe("Yesterday 23:59:18");
 });

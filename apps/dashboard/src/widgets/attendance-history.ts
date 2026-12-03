@@ -1,7 +1,7 @@
+import { formatRecentMinute } from "@waitron/shared";
 import { html, nothing } from "lit";
 import type { AttendanceInbox, CorrectionItem } from "@waitron/dashboard-modules";
 import { currentLocale, t } from "../i18n/t.js";
-import { dateTimeFormat } from "@waitron/dashboard-kit";
 import { hoursTime } from "../hours-format.js";
 import type { StringKey } from "../i18n/strings.js";
 
@@ -61,9 +61,7 @@ export function managerAttendanceHistory(
     ? hoursTime(entry.eventAt, entry.offsetMinutes, timeZone, undefined, periodStart)
     : storedAttendanceTime(entry.eventAt, entry.offsetMinutes);
   const recordedAt = timeZone
-    ? dateTimeFormat(currentLocale(), { dateStyle: "medium", timeStyle: "short", timeZone }).format(
-        new Date(entry.recordedAt),
-      )
+    ? formatRecentMinute(entry.recordedAt, currentLocale(), { timeZone })
     : entry.recordedAt;
   return html`<li>
     <span data-entry-kind

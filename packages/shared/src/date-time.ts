@@ -36,26 +36,59 @@ function calendarMinute(at: Date, timeZone: string | undefined): { day: string; 
   return { day: `${year!.padStart(4, "0")}-${month}-${day}`, time: `${hour}:${minute}` };
 }
 
-export function formatRecentMinute(
-  instant: string | number | Date,
-  locale: string,
-  { now = new Date(), timeZone }: { now?: Date; timeZone?: string } = {},
-): string {
-  const date = calendarMinute(new Date(instant), timeZone);
-  const today = calendarMinute(now, timeZone);
+type DateDisplay = { now?: Date; timeZone?: string };
+
+function recentDay(day: string, today: string, locale: string): string {
   // Compare calendar days on a UTC timeline so an intervening clock change cannot skew the count.
-  const daysAgo = (Date.parse(today.day) - Date.parse(date.day)) / msPerDay;
+  const daysAgo = (Date.parse(today) - Date.parse(day)) / msPerDay;
   if (daysAgo === 0 || daysAgo === 1) {
     const word = new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-daysAgo, "day");
-    return `${word.charAt(0).toLocaleUpperCase(locale)}${word.slice(1)} ${date.time}`;
+    return `${word.charAt(0).toLocaleUpperCase(locale)}${word.slice(1)}`;
   }
-  const day = dateFormat(locale, {
+  return dateFormat(locale, {
     timeZone: "UTC",
     day: "numeric",
     month: "short",
-    year: date.day.slice(0, 4) === today.day.slice(0, 4) ? undefined : "numeric",
-  }).format(calendarDay(date.day));
-  return `${day} ${date.time}`;
+    year: day.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
+  }).format(calendarDay(day));
+}
+
+export function formatRecentMinute(
+  instant: string | number | Date,
+  locale: string,
+  { now = new Date(), timeZone }: DateDisplay = {},
+): string {
+  const { day, time } = calendarMinute(new Date(instant), timeZone);
+  return `${recentDay(day, calendarMinute(now, timeZone).day, locale)} ${time}`;
+}
+
+export function formatRecentDate(
+  value: string | number | Date,
+  locale: string,
+  { now = new Date(), timeZone }: DateDisplay = {},
+): string {
+  // A calendar date already names the day. Only an instant needs to be projected into the zone.
+  const day =
+    typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+      ? value
+      : calendarMinute(new Date(value), timeZone).day;
+  return recentDay(day, calendarMinute(now, timeZone).day, locale);
+}
+
+export function formatClockTime(instant: string | number | Date, timeZone?: string): string {
+  return calendarMinute(new Date(instant), timeZone).time;
+}
+
+export function formatLogTimestamp(
+  instant: string,
+  locale: string,
+  { now = new Date(), timeZone }: DateDisplay = {},
+): string {
+  const at = new Date(instant);
+  const { day, time } = calendarMinute(at, timeZone);
+  const today = calendarMinute(now, timeZone).day;
+  const clock = `${time}:${String(at.getSeconds()).padStart(2, "0")}`;
+  return day === today ? clock : `${recentDay(day, today, locale)} ${clock}`;
 }
 
 function calendarDay(day: string): Date {

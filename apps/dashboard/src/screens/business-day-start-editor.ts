@@ -4,10 +4,10 @@ import {
   businessDayBoundaryAt,
   businessDayBounds,
   cutoverForBusinessDay,
+  formatClockTime,
   splitBusinessDayChanges,
 } from "@waitron/shared";
 import {
-  dateTimeFormat,
   formatBusinessDate,
   formatChangeoverMoment,
   formatDayAndMonth,
@@ -385,12 +385,7 @@ export class BusinessDayStartEditor extends LitElement {
     return codeMessage(code);
   }
   #clockTime(at: string): string {
-    return dateTimeFormat("en-GB", {
-      timeZone: this.model.clock.timeZone,
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    }).format(new Date(at));
+    return formatClockTime(at, this.model.clock.timeZone);
   }
   #previewLines(preview: BusinessDayStartPreview) {
     const [before, after] = t("business_day.takes_effect").split("{when}");
