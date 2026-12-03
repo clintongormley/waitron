@@ -82,7 +82,10 @@ export function findBillRow(
   options: { timeZone: string; disabled: boolean; open: () => void },
 ) {
   const where = place(row);
-  const icon = wayIcon(row);
+  const iconName = wayIcon(row);
+  const icon = iconName
+    ? html`<wt-icon name=${iconName} size="lg" aria-hidden="true"></wt-icon>`
+    : nothing;
   const amount = formatMoney(row.amount, currentLocale()).replace("-", "\u2212");
   return html`<button
     type="button"
@@ -99,12 +102,14 @@ export function findBillRow(
     ${
       row.type === "sale"
         ? nothing
-        : html`<wt-lozenge data-tag tone=${row.type === "refund" ? "danger" : "neutral"}
-            >${label(row.type)}</wt-lozenge
+        : html`<span class="kind"
+            >${icon}<wt-lozenge data-tag tone=${row.type === "refund" ? "danger" : "neutral"}
+              >${label(row.type)}</wt-lozenge
+            ></span
           >`
     }
     <span class="way" data-way>
-      ${icon ? html`<wt-icon name=${icon} size="lg" aria-hidden="true"></wt-icon>` : nothing}
+      ${row.type === "sale" ? icon : nothing}
       <span class="detail">${detail(row, where)}</span>
     </span>
     <span class="number" data-number>${receiptNumber(row.invoiceNumber)}</span>
@@ -165,10 +170,14 @@ export const findBillRowStyles = css`
     background: var(--wt-color-surface-lifted);
     color: var(--wt-color-text);
   }
-  /* Its own line across the number's column too: a phone's middle column is narrower than the longest kinds. */
-  .sale > wt-lozenge {
+  /* The kind takes its own line across the number's column too: a phone's middle column is narrower than the longest kinds. */
+  .kind {
     grid-column: 2 / -1;
-    justify-self: start;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--wt-space-1);
+    min-inline-size: 0;
   }
   .way {
     grid-column: 2;
@@ -180,6 +189,7 @@ export const findBillRowStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
+  .kind wt-icon,
   .way wt-icon {
     flex: none;
   }

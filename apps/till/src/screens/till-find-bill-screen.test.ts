@@ -819,7 +819,7 @@ it.each([
         const parts = [
           sale.querySelector<HTMLElement>("[data-place]")!,
           sale.querySelector<HTMLElement>("[data-amount]")!,
-          sale.querySelector<HTMLElement>("[data-way] wt-icon"),
+          sale.querySelector<HTMLElement>("wt-icon"),
           sale.querySelector<HTMLElement>("[data-tag]"),
           detail,
         ].filter((part) => part !== null);
@@ -916,7 +916,7 @@ it("keeps a refund row's identity, sign and the sale's number, under a Refund la
   const { el } = await mount(answering([refund]));
   await ready(el);
   const drawn = row(el, "refund:refund-1");
-  expect(drawn.querySelector("[data-way] wt-icon")!.getAttribute("name")).toBe("undo");
+  expect(drawn.querySelector(".kind wt-icon")!.getAttribute("name")).toBe("undo");
   expect(words(drawn.querySelector("[data-tag]"))).toBe("Refund");
   const tag = drawn.querySelector<HTMLElement & { tone?: string }>("[data-tag]")!;
   expect([tag.localName, tag.tone]).toEqual(["wt-lozenge", "danger"]);
@@ -1058,6 +1058,41 @@ it.each(["en-GB", "es-ES"] as const)(
     }
   },
 );
+it("at 320 px, sets a refund's arrow just before its Refund badge, with the way paid on the next line", async () => {
+  const face = await loadPhoneFont();
+  try {
+    await pageAt(320, 844);
+    const { el, host } = await mount(
+      answering([
+        transactionRow({
+          transactionId: "refund:refund-1",
+          refundId: "refund-1",
+          type: "refund",
+          amount: "-2.90",
+          methods: [{ method: "cash", last4: null }],
+          staff: { id: "staff-1", name: "Administrator" },
+        }),
+      ]),
+    );
+    host.style.setProperty("--wt-font-family", PHONE_FONT);
+    await ready(el);
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    const sale = row(el, "refund:refund-1");
+    const arrow = sale.querySelector('wt-icon[name="undo"]')!.getBoundingClientRect();
+    const badge = sale.querySelector("[data-tag]")!.getBoundingClientRect();
+    const detail = sale.querySelector("[data-way] .detail")!;
+    const shared = Math.min(arrow.bottom, badge.bottom) - Math.max(arrow.top, badge.top);
+    expect(shared, `arrow ${box(arrow)}, badge ${box(badge)}`).toBeGreaterThan(0);
+    expect(arrow.right, `arrow ${box(arrow)}, badge ${box(badge)}`).toBeLessThanOrEqual(badge.left);
+    expect(words(detail)).toBe("Cash · Administrator");
+    expect(detail.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      Math.max(arrow.bottom, badge.bottom),
+    );
+  } finally {
+    document.fonts.delete(face);
+    await resetPage();
+  }
+});
 it("shows the customer, not Unpaid, on a full invoice's replacement, which takes no payment", async () => {
   const { el } = await mount(
     answering([
@@ -1150,9 +1185,7 @@ it.each(["en-GB", "es-ES"] as const)(
     await el.updateComplete;
     const detail = (id: string) => words(row(el, id).querySelector("[data-way] .detail"));
     expect(detail("credit")).toBe("Alex");
-    expect(row(el, "invoice").querySelector("[data-way] wt-icon")!.getAttribute("name")).toBe(
-      "card",
-    );
+    expect(row(el, "invoice").querySelector(".kind wt-icon")!.getAttribute("name")).toBe("card");
     expect(detail("invoice")).toBe("Acme SL");
     expect(detail("unpaid")).toBe(`${t("find_page.unpaid", language)} · Alex`);
   },
