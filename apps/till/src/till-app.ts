@@ -2617,6 +2617,7 @@ export class TillApp extends LitElement {
   #adjustments = 0;
   /** The payments of the bill on screen, while its party's bills say it holds any. */
   @state() private billBalance: BillBalance | null = null;
+  @state() private failedBillBalanceFor: string | null = null;
   @state() private overpaidBusy = false;
   #billBalanceRead = 0;
   @state() private billPaying: BillPaying | null = null;
@@ -10384,6 +10385,7 @@ export class TillApp extends LitElement {
   async #loadBillBalance(known?: BillBalance): Promise<boolean> {
     const read = ++this.#billBalanceRead;
     const billId = this.activeTabId;
+    this.failedBillBalanceFor = null;
     const bill = this.partyBills.find((row) => row.workingOrderId === billId);
     const paying = this.billPaying;
     const open = paying?.surface === "table" && paying.billId === billId;
@@ -10404,7 +10406,10 @@ export class TillApp extends LitElement {
         return true;
       }
     } catch {
-      if (read === this.#billBalanceRead && !open) this.billBalance = null;
+      if (read === this.#billBalanceRead && !open) {
+        this.billBalance = null;
+        this.failedBillBalanceFor = billId;
+      }
     }
     return false;
   }
@@ -18674,6 +18679,7 @@ export class TillApp extends LitElement {
       .receiptLanguages=${this.receiptLanguages}
       .fullInvoices=${this.fullInvoices}
       .billBalance=${this.billBalance}
+      .billBalanceFailed=${this.failedBillBalanceFor === this.activeTabId}
       .tipsEnabled=${this.tipsEnabled}
       .overpaidBusy=${this.overpaidBusy}
       .paymentConfirmation=${this.activeTabId === undefined ? undefined : this.#unansweredWholePayments.get(this.activeTabId)}
@@ -18899,6 +18905,7 @@ export class TillApp extends LitElement {
           .diningStart=${this.#tableDining}
           .fullInvoices=${this.fullInvoices}
           .billBalance=${this.billBalance}
+          .billBalanceFailed=${this.failedBillBalanceFor === this.activeTabId}
           .tipsEnabled=${this.tipsEnabled}
           .overpaidBusy=${this.overpaidBusy}
           .paymentConfirmation=${this.activeTabId === undefined ? undefined : this.#unansweredWholePayments.get(this.activeTabId)}

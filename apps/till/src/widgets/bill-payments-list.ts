@@ -1,4 +1,3 @@
-import { billTotalPair } from "../screens/bill-money-notice.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { calendarDateFormatter, compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, fill, t, vatSplitText } from "../i18n/t.js";
@@ -9,6 +8,7 @@ import { overpaidOf, reservedOf } from "../state/bill-state.js";
 import { uncertainPayment } from "./payment-taken.js";
 import type { PayRefusal } from "./pay-refusal.js";
 import { outsideCardSummary } from "./outside-card.js";
+import { billTotalPair } from "./bill-total-pair.js";
 
 export interface PaymentsListHost {
   readonly balance: BillBalance | null;

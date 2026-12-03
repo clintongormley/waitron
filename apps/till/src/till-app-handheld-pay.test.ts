@@ -1254,7 +1254,10 @@ describe("till-app: paying a table from a handheld", () => {
     );
     const order = await openPhoneTable(el);
 
-    expect(inOrder(order, "[data-bill-payments] .amount")).not.toBeNull();
+    expect(inOrder(order, "[data-bill-totals] [data-last] dt")?.textContent).toBe(
+      t("bill_pay.outstanding"),
+    );
+    expect(inOrder(order, "[data-bill-totals] [data-last] dd")?.textContent).toBe(money("70.00"));
     expect(inOrder(order, "[data-table-menu] [data-choose-bill-invoice]")).not.toBeNull();
     expect(order.shadowRoot!.querySelectorAll("[data-pay-sheet]")).toHaveLength(1);
     expect(inOrder(order, "[data-pay-rest]")).toBeNull();

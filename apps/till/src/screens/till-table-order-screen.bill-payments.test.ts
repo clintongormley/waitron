@@ -387,14 +387,21 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
       money("39.00"),
     ]);
     expect(el.shadowRoot!.querySelector("[data-pay-sheet]")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-bill-payments] > .amount")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-bill-payments]")).toBeNull();
     expect(
       el.shadowRoot!.querySelector("[data-bill-received]")?.closest("[data-bill-totals]"),
     ).not.toBeNull();
   });
 
-  it("offers Retry when an overpaid bill's balance is unavailable", async () => {
-    const el = await mountScreen({ bills: [overpaidBill] });
+  it("shows one amount still to pay on a device that cannot take payment", async () => {
+    const el = await mountScreen({ bills: [partlyPaid], billBalance: balance(), canSettle: false });
+
+    expect(totalsOf(el)).toContain(money("39.00"));
+    expect(el.shadowRoot!.querySelector("[data-order-amount], [data-pay-sheet]")).toBeNull();
+  });
+
+  it("offers Retry when an overpaid bill's balance read has failed", async () => {
+    const el = await mountScreen({ bills: [overpaidBill], billBalanceFailed: true });
     const retry = capture(el, "bill-balance-retry");
 
     expect(el.shadowRoot!.querySelector("[data-pay-sheet], [data-pay-rest]")).toBeNull();

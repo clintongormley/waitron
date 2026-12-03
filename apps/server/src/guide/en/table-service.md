@@ -869,8 +869,8 @@ amount instead of **Pay**. When more than one of the table's bills owes money, *
 this table** above the foot shows what the whole table owes, dishes not yet sent on any of its
 bills included. Open **Pay** to choose a receipt language or a full invoice. To enter invoice
 details before paying, choose **Full invoice** from the bill's **⋮**. On a bill that has taken a
-payment, check **Paid** and **Still to pay** below the order. If you see **Overpaid**, use the
-amount shown to decide whether to refund it or keep it as a tip. The foot has no **Park**: a table's bill already waits at its table. On a
+payment, check **Paid** and **Still to pay** below the order. If you see **Overpaid**, choose
+**Refund** to return the extra or **Keep as tip** when offered. The foot has no **Park**: a table's bill already waits at its table. On a
 handheld, when a bill is paid with a simplified invoice and others are not, **Back to the table**
 opens the first unpaid bill.
 

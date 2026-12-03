@@ -828,6 +828,7 @@ export class TillTableOrderScreen extends LitElement {
   @property({ type: Boolean }) fullInvoices = false;
   /** The payments of the bill on screen, when it holds any; a balance of another bill is ignored. */
   @property({ attribute: false }) billBalance: BillBalance | null = null;
+  @property({ type: Boolean }) billBalanceFailed = false;
   @property({ type: Boolean }) tipsEnabled = false;
   /** A Keep as tip of the bill on screen is unanswered. */
   @property({ type: Boolean }) overpaidBusy = false;
@@ -2546,7 +2547,7 @@ export class TillTableOrderScreen extends LitElement {
     return html`${this.#finishRefusal()} ${this.#mealEndOutcome()}
       ${beingPaidNotice(this.#balanceShown())}
       ${this.#showingSetMenuBill ? nothing : discountFoot(this.#discounts())}
-      ${this.#billAmount(draft)} ${this.#stillToPay(draft)} ${totals}
+      ${this.#billAmount(draft, totals !== nothing)} ${this.#stillToPay(draft)} ${totals}
       <div data-bill-actions>
         ${this.#payOffered() && !this.#selecting.active ? this.#paySection(docked, totals !== nothing) : nothing}
       </div>`;
@@ -2699,9 +2700,19 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   /** A device that cannot take payment shows, without Pay, the amount Pay would show. */
-  #billAmount(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
+  #billAmount(
+    draft: WorkingOrderStore | null,
+    totalsShown: boolean,
+  ): TemplateResult | typeof nothing {
     if (this.canSettle || !this.#chargeable() || this.#overpaidHere() !== null) return nothing;
     const pay = this.#payAmount(draft);
+    if (
+      totalsShown &&
+      pay !== null &&
+      compareDecimal(decimal(pay), decimal("0")) > 0 &&
+      pay === this.#balanceShown()?.outstanding
+    )
+      return nothing;
     return html`<div class="total-row" data-order-summary>
       <span class="label">${t("bill_pay.quiet_amount")}</span>
       <span class="amount" data-order-amount>${pay === null ? nothing : this.#money(pay)}</span>
@@ -4262,8 +4273,11 @@ export class TillTableOrderScreen extends LitElement {
 
   #billTotals(): TemplateResult | typeof nothing {
     const balance = this.#balanceShown();
-    if (balance === null && this.#overpaidHere() !== null)
-      return retryBillBalance(() => this.#dispatch("bill-balance-retry", {}));
+    if (balance === null && this.#overpaidHere() !== null) {
+      return this.billBalanceFailed
+        ? retryBillBalance(() => this.#dispatch("bill-balance-retry", {}))
+        : html`<div class="bill-order-totals"><p>${t("bill_pay.reading")}</p></div>`;
+    }
     return billOrderTotals({
       balance,
       // The server's keep-as-tip route needs `payment.take` (bill-payments-api.ts).

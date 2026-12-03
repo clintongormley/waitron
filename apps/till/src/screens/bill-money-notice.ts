@@ -5,6 +5,7 @@ import type { PartyBill } from "../api/floor-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { billNumberLabel, overpaidOf } from "../state/bill-state.js";
+import { billTotalPair } from "../widgets/bill-total-pair.js";
 
 /** "Being paid on Bill 3" while the bill's chosen items wait for their card on a bill of their own. */
 export function beingPaidNotice(balance: BillBalance | null): TemplateResult | typeof nothing {
@@ -17,6 +18,7 @@ export function beingPaidNotice(balance: BillBalance | null): TemplateResult | t
 
 interface BillOrderTotals {
   balance: BillBalance | null;
+  totalLabel?: string;
   tipsEnabled: boolean;
   busy: boolean;
   onGiveBack: (excess: string) => void;
@@ -33,7 +35,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
   const owes = compareDecimal(decimal(balance.outstanding), decimal("0")) > 0;
   return html`<div class="bill-order-totals" ?data-overpaid=${excess !== null}>
     <dl data-bill-totals>
-      <div>${billTotalPair(t("bill_pay.total"), balance.total)}</div>
+      <div>${billTotalPair(notice.totalLabel ?? t("bill_pay.total"), balance.total)}</div>
       ${paid ? html`<div data-bill-received>${billTotalPair(t("paid.title"), balance.received)}</div>` : nothing}
       ${pending ? html`<div>${billTotalPair(t("bill_pay.reserved"), balance.reserved)}</div>` : nothing}
       ${
@@ -53,11 +55,6 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
             ${overpaidActions(notice, excess, balance.total)}`
     }
   </div>`;
-}
-
-export function billTotalPair(label: string, value: string): TemplateResult {
-  return html`<dt>${label}</dt>
-    <dd>${formatMoney(decimal(value), currentLocale())}</dd>`;
 }
 
 export function retryBillBalance(retry: () => void): TemplateResult {

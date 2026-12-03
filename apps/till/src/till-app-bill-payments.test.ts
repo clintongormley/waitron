@@ -3898,8 +3898,8 @@ describe("till-app: a balance read that shows the held payment (A796 default 7)"
     expect(dialog(el)!.taken).toEqual({ change: "10.00", paymentId: "pay-1" });
     await closeBillPay(el);
 
-    expect(text(tableOrder(el).shadowRoot!.querySelector("[data-bill-payments] .amount"))).toBe(
-      t("table.bill_to_pay").replace("{amount}", money("80.00")),
+    expect(text(tableOrder(el).shadowRoot!.querySelector("[data-bill-totals] [data-last]"))).toBe(
+      `${t("bill_pay.outstanding")} ${money("80.00")}`,
     );
   });
 
@@ -5909,13 +5909,14 @@ describe("till-app: a partly paid order at the counter", () => {
       getTabLines: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
     });
 
+    expect(api.getBillBalance).toHaveBeenCalledOnce();
     payRest(el)!.click();
     payRest(el)!.click();
     await flush(el);
 
     expect(el.shadowRoot!.querySelectorAll("till-bill-pay-dialog")).toHaveLength(1);
     expect(dialog(el)!.lines).toEqual([]);
-    expect(api.getBillBalance).toHaveBeenCalledTimes(1);
+    expect(api.getBillBalance).toHaveBeenCalledTimes(2);
   });
 
   describe("an edit made to the order in the basket", () => {
@@ -6391,8 +6392,8 @@ describe("till-app: the owner's split after a contribution", () => {
       return screen;
     })();
     expect(back.orderId).toBe("wo-4");
-    expect(text(back.shadowRoot!.querySelector("[data-bill-payments] .amount"))).toBe(
-      t("table.bill_to_pay").replace("{amount}", money("40.00")),
+    expect(text(back.shadowRoot!.querySelector("[data-bill-totals] [data-last]"))).toBe(
+      `${t("bill_pay.outstanding")} ${money("40.00")}`,
     );
     await openDialog(el, "rest");
     expect(shownBalance(el)).toEqual(balanceShows("90.00", "50.00", "40.00"));
@@ -7997,6 +7998,37 @@ describe("till-app: a bill payment on the card reader", () => {
       await takenAsANewPayment(el, takeBillPayment);
     });
   });
+});
+
+it("shows Retry for an overpaid table bill only after the balance read fails", async () => {
+  const pending = deferred<BillBalance>();
+  const balance = balanceOf({ received: "125.00", outstanding: "-5.00", overpaid: "5.00" });
+  const getBillBalance = vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValue(balance);
+  const { el } = await mountApp({
+    getPartyBills: vi
+      .fn()
+      .mockResolvedValue([billOf({ hasPayments: true, outstanding: "-5.00", overpaid: "5.00" })]),
+    getBillBalance,
+  });
+  const order = await openTable(el, ["payment.take"]);
+  const root = order.shadowRoot!;
+  const retry = () => root.querySelector<HTMLElement>("[data-bill-balance-retry]");
+  const pay = () => root.querySelector("[data-pay-sheet], [data-pay-rest], till-tender-pay");
+
+  expect(getBillBalance).toHaveBeenCalledWith("wo-4");
+  expect(retry()).toBeNull();
+  expect(pay()).toBeNull();
+  expect(root.textContent).toContain(t("bill_pay.reading"));
+
+  pending.reject(new Error("balance read failed"));
+  await flush(el);
+  expect(retry()).not.toBeNull();
+  expect(pay()).toBeNull();
+  retry()!.click();
+  await flush(el);
+  expect(getBillBalance).toHaveBeenCalledTimes(2);
+  expect(retry()).toBeNull();
+  expect(root.querySelector("[data-give-back]")).not.toBeNull();
 });
 
 describe("till-app: giving back a bill payment", () => {

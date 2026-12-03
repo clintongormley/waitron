@@ -126,6 +126,29 @@ it("keeps Pay available while a partly paid order's balance loads", async () => 
     ["7.80", "5.00", "2.80"].map((amount) => formatMoney(amount, currentLocale())),
   );
   expect(tender.shadowRoot!.querySelector("[data-counter-pay]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-counter-bill-payments]")).toBeNull();
+});
+
+it("shows the current basket total when a dish is added to an overpaid Counter bill", async () => {
+  const { el } = await mount({
+    payRest: "-5.00",
+    overpaidBalance: balanceOf({
+      total: "7.80",
+      received: "12.80",
+      outstanding: "-5.00",
+      overpaid: "5.00",
+    }),
+  });
+  el.store.markPersisted();
+  expect(el.shadowRoot!.querySelector("till-total")).toBeNull();
+
+  el.store.addProduct(dish, "1");
+  await el.updateComplete;
+  const total = el.shadowRoot!.querySelector("till-total");
+  expect(total).not.toBeNull();
+  await total!.updateComplete;
+  expect(total!.shadowRoot!.textContent).toContain("15,60");
+  expect(el.shadowRoot!.querySelector("[data-bill-totals] dt")!.textContent).toBe("Total guardado");
 });
 
 it("offers Retry and keeps Pay hidden when a known overpaid order's balance fails to load", async () => {
