@@ -2468,7 +2468,7 @@ export class TillBillPayDialog extends LitElement {
     return cashTipChoice({
       mode: this.tipMode,
       disabled: this.busy || this.confirmationLocked,
-      sideways: this.#landscape.matches,
+      sideways: cash === undefined && this.#landscape.matches,
       pick: (mode) => {
         if (!this.isConnected || !this.#active || this.busy) return;
         this.#pickTip(mode, asked, cash);

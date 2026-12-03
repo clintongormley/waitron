@@ -220,8 +220,8 @@ export function cashTipChoice({
 }: {
   mode: TipMode;
   disabled: boolean;
-  /** On a phone on its side the choices keep their own widths, leaving the amount's field room
-   * beside them; elsewhere they are equal thirds. */
+  /** The Cash screen on a phone on its side, where the amount's field sits beside the choices:
+   * they keep their own widths to leave it room. Otherwise they are equal thirds. */
   sideways: boolean;
   pick: (mode: TipMode) => void;
   amountField: () => TemplateResult;

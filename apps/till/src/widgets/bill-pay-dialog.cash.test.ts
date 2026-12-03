@@ -1209,6 +1209,26 @@ it("scrolls nothing for a tip error on an upright phone", async () => {
   expect(scrollTops(root(el))).toEqual(before);
 });
 
+it("keeps the tip choices in equal thirds on a phone on its side in the window opened after the Cash screen's read failed", async () => {
+  await page.viewport(844, 390);
+  onTestFinished(() => page.viewport(414, 896));
+  const el = await mount();
+  const seen = reads(el);
+  const checks = previews(el);
+  await openCash(el, seen);
+  tile(el, "€100")!.click();
+  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "100.00" });
+  await answer(el, seen.at(-1)!, { refusal: { code: "server.internal" } });
+  foot(el).click();
+  await el.updateComplete;
+  el.asked = checks[0]!;
+  el.preview = cashFigure("80.52", "19.48");
+  await el.updateComplete;
+  expect(find(el, "[data-pay-confirm]")).not.toBeNull();
+
+  expect(find(el, "[data-leave-tip]")!.hasAttribute("equal-width")).toBe(true);
+});
+
 it("scrolls nothing for a tip error in the window opened after the Cash screen's read failed", async () => {
   await page.viewport(390, 500);
   onTestFinished(() => page.viewport(414, 896));
