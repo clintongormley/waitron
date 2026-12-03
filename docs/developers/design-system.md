@@ -2650,7 +2650,10 @@ menus show their own price as text. Pictures stay visible at phone width.
 Search matches staff names, including variants, in a flat view with paths. Filters cover availability,
 price, main category, extras and options, and variants. Owned members have drag handles. Select keeps the drag
 handle and checkbox together on desktop and replaces the handle with the checkbox on a phone. Move,
-Remove and Done sit together. Removing a section with contents asks before staging the removal.
+Remove and Done sit together. Removing a saved section, including an empty one or one selected
+with other rows, asks through `wt-delete-dialog` and takes effect on **Save**. Other draft
+removals show a `wt-toast` Undo bar above the Save controls. Undo restores those rows in place.
+You can undo the last removal until you edit the draft again or save it.
 
 Structure’s fixed Save and Cancel bar covers arrangement, section and folder details and this menu’s
 prices. Cancel and leaving a dirty tab ask before discarding. Review and publish offers Save and
