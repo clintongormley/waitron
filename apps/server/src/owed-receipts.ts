@@ -239,16 +239,6 @@ function hasOriginalJob(q: Transaction, saleId: SQLiteColumn): SQL {
   );
 }
 
-/** Whether the sale is an advance's own ticket, which has no working order of its own. */
-function isAdvance(q: Transaction, saleId: SQLiteColumn): SQL {
-  return exists(
-    q
-      .select({ one: sql`1` })
-      .from(billAdvances)
-      .where(eq(billAdvances.advanceSaleId, saleId)),
-  );
-}
-
 /**
  * This installation's sales made by a device, issued in the last day, that still owe their receipt
  * and have no original job: a bill's invoice, or an advance's own ticket. `workingOrderId` is null
@@ -274,7 +264,7 @@ export function owedSales(q: Transaction, nodeId: string, now: Date, saleId?: st
           gte(sales.issuedAt, new Date(now.getTime() - OWED_FOR_MS).toISOString()),
           saleId === undefined ? undefined : eq(sales.id, saleId),
           eq(sales.source, "device"),
-          or(isNotNull(sales.workingOrderId), isAdvance(q, sales.id)),
+          or(isNotNull(sales.workingOrderId), isNotNull(billAdvances.advanceSaleId)),
           thisInstallation(nodeId),
           not(hasOriginalJob(q, sales.id)),
           stillOwed(q, sales.id),

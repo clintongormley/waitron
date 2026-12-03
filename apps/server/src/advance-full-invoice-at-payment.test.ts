@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import {
@@ -15,7 +15,9 @@ import {
 } from "@waitron/db";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { formatInvoiceNumber } from "@waitron/core";
 import {
+  filedInvoiceOf,
   filedInvoicesOf,
   filedKindsBySale,
 } from "@waitron/fiscal-verifactu/test/invoice-records.js";
@@ -23,7 +25,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createPrinter } from "@waitron/printing";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { readDeviceProfileId } from "./document-printer-offers.js";
-import { owedSales } from "./owed-receipts.js";
+import { owedSales, printOwedTickets } from "./owed-receipts.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import {
@@ -115,8 +117,44 @@ function deliveriesOf(saleId: string) {
   );
 }
 
+function filedCustomers(saleId: string) {
+  const [row] = venue().db.all<{ customers: string }>(
+    sql`select destinatarios as customers from verifactu_records where sale_id = ${saleId}`,
+  );
+  return (JSON.parse(row!.customers) as { IDDestinatario: unknown[] }).IDDestinatario;
+}
+
 async function filedKind(saleId: string) {
   return (await filedKindsBySale(venue().db, [saleId])).get(saleId);
+}
+
+/** A receipt printer listed as an invoice printer on the till device's profile. */
+function chosenReceiptPrinter(): Promise<string> {
+  return inTx(venue(), async (tx) => {
+    const chosen = await createPrinter(tx, {
+      name: "Bar",
+      transport: "cloud_poll",
+      pollId: `poll-${randomUUID()}`,
+    });
+    const profileId = (await readDeviceProfileId(tx, venue().deviceId))!;
+    const [profile] = await tx
+      .select({ capabilities: deviceProfiles.capabilities })
+      .from(deviceProfiles)
+      .where(eq(deviceProfiles.id, profileId));
+    // A receipt printer is offered as an invoice printer only to a device that may print receipts.
+    await tx
+      .update(deviceProfiles)
+      .set({
+        capabilities: [...new Set([...(profile!.capabilities as string[]), "print-receipt"])],
+      })
+      .where(eq(deviceProfiles.id, profileId));
+    await listInvoicePrinter(tx, {
+      profileId,
+      printerId: chosen.id,
+      isDefault: false,
+    });
+    return chosen.id;
+  });
 }
 
 describe("an own-receipt payment on a bill set for a full invoice", () => {
@@ -136,6 +174,22 @@ describe("an own-receipt payment on a bill set for a full invoice", () => {
     });
     expect(await filedKind(advanceId)).toBe("F1");
     expect(recordBreakdown(advanceId)).toEqual([["10.00", "27.27", "2.73"]]);
+    const [series] = await inTx(venue(), (tx) =>
+      tx
+        .select({ code: invoiceSeries.code, number: sales.invoiceNumber })
+        .from(sales)
+        .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+        .where(eq(sales.id, advanceId)),
+    );
+    expect(filedInvoiceOf(venue().db, advanceId).number).toBe(
+      formatInvoiceNumber(series!.code, series!.number),
+    );
+    expect(filedCustomers(advanceId)).toEqual([
+      { NombreRazon: "Harbour Foods", NIF: CUSTOMER_TAX_ID },
+    ]);
+    expect(filedInvoicesOf(venue().db, advanceId, new Date())).toMatchObject([
+      { kind: "F1", errors: [] },
+    ]);
   });
 
   it("staged for email, queues the advance's email original and no receipt", async () => {
@@ -236,29 +290,7 @@ describe("an own-receipt payment on a bill set for a full invoice", () => {
   });
 
   it("staged for a chosen receipt printer, prints the advance there", async () => {
-    const chosenId = await inTx(venue(), async (tx) => {
-      const chosen = await createPrinter(tx, {
-        name: "Bar",
-        transport: "cloud_poll",
-        pollId: `poll-${randomUUID()}`,
-      });
-      const profileId = (await readDeviceProfileId(tx, venue().deviceId))!;
-      const [profile] = await tx
-        .select({ capabilities: deviceProfiles.capabilities })
-        .from(deviceProfiles)
-        .where(eq(deviceProfiles.id, profileId));
-      // A receipt printer is offered as an invoice printer only to a device that may print receipts.
-      await tx
-        .update(deviceProfiles)
-        .set({ capabilities: [...(profile!.capabilities as string[]), "print-receipt"] })
-        .where(eq(deviceProfiles.id, profileId));
-      await listInvoicePrinter(tx, {
-        profileId,
-        printerId: chosen.id,
-        isDefault: false,
-      });
-      return chosen.id;
-    });
+    const chosenId = await chosenReceiptPrinter();
     const billId = await fullInvoiceBill("Tasting menu");
     await stage(billId, { medium: "receipt", printerId: chosenId, deviceId: venue().deviceId });
 
@@ -266,6 +298,29 @@ describe("an own-receipt payment on a bill set for a full invoice", () => {
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
     const advanceId = await advanceOf(billId);
+    expect(await jobsOf(advanceId)).toEqual([{ printerId: chosenId, kind: "document" }]);
+  });
+
+  it("staged for a chosen receipt printer, prints an owed original of the advance there", async () => {
+    const chosenId = await chosenReceiptPrinter();
+    const billId = await fullInvoiceBill("Tasting menu");
+    await stage(billId, { medium: "receipt", printerId: chosenId, deviceId: venue().deviceId });
+    expect((await cash(billId, "30.00", { ownReceipt: true })).status).toBe(200);
+    const advanceId = await advanceOf(billId);
+    await inTx(venue(), async (tx) => {
+      await tx.delete(invoiceDeliveries).where(eq(invoiceDeliveries.saleId, advanceId));
+      await tx.delete(printJobs).where(eq(printJobs.saleId, advanceId));
+    });
+    const [{ issuedAt }] = (await inTx(venue(), (tx) =>
+      tx.select({ issuedAt: sales.issuedAt }).from(sales).where(eq(sales.id, advanceId)),
+    )) as [{ issuedAt: string }];
+
+    const owed = await printOwedTickets(
+      { db: venue().db, backend: venue().backend, cfg: venue().cfg, log: () => {} },
+      new Date(Date.parse(issuedAt) + 11 * 60_000),
+    );
+
+    expect(owed.queued).toContain(advanceId);
     expect(await jobsOf(advanceId)).toEqual([{ printerId: chosenId, kind: "document" }]);
   });
 
