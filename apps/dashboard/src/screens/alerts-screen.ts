@@ -42,14 +42,14 @@ export class AlertsScreen extends LitElement {
         display: block;
         container-type: inline-size;
         --alerts-side-columns-width: calc(
-          4 * var(--wt-tap-min) + 3 * var(--wt-space-6) + var(--wt-space-2)
+          4 * var(--wt-tap-min) + 3 * var(--wt-space-6) + var(--wt-space-4)
         );
       }
       .title {
         margin: 0 0 var(--wt-space-4);
         color: var(--wt-color-text);
       }
-      /* Leave room for the area label beside the pinned actions. */
+      /* Leave room for the area and date beside the pinned actions. */
       wt-data-table::part(alert-message) {
         display: block;
         max-width: min(60ch, calc(100cqi - var(--alerts-side-columns-width)));
@@ -65,7 +65,8 @@ export class AlertsScreen extends LitElement {
       }
       wt-data-table::part(alert-since) {
         display: block;
-        max-inline-size: max(10ch, calc(100cqi - 60ch - var(--alerts-side-columns-width)));
+        max-inline-size: max(5ch, calc(100cqi - 60ch - var(--alerts-side-columns-width)));
+        overflow-wrap: anywhere;
       }
     `,
   ];
