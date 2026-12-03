@@ -21,7 +21,8 @@ with the amendments below. The separate Back-wait test fix landed first in #5063
    take or reopening on an unanswered send adds no confirmation step. In `widgets/bill-pay-dialog.ts`
    gate the new steps on existing `payHistory` and `panelInset === 0` for Counter, using the inset
    `till-app.ts` already supplies from `#payOrderPanePlacement`. Docked Cash keeps its existing step.
-   Keep `till-app.ts` below its 24,143-line cap by putting the traversal in `till-navigation.ts`.
+   Keep `till-app.ts` within its cap in `scripts/product-file-size-limits.json` by putting traversal
+   in `till-navigation.ts`.
 2. Save the prior method and snapshot on entering Other card machine. Use the prior method and
    pre-entry values in the outer `#draft()` while the child is open, as Cash does for tender. Use
    the existing normalized comparison for edits on the child. Clean Back, Discard and automatic
