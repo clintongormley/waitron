@@ -2144,11 +2144,20 @@ it("keeps the backup comparison mounted through collapse and starts fresh on reo
   });
   const button = page.getByRole("button", { name: t("payments.backup.title"), exact: true });
   const audit = () => el.shadowRoot!.querySelector("dashboard-backup-audit");
+  const disclosure = el.shadowRoot!.querySelector("wt-disclosure")!;
+  const body = disclosure.shadowRoot!.getElementById(
+    disclosure.shadowRoot!.querySelector("button")!.getAttribute("aria-controls")!,
+  )!;
+  const starts = vi.fn();
+  body.addEventListener("transitionrun", (event) => {
+    if (event.target === body && event.propertyName === "height") starts();
+  });
   expect(audit()).toBeNull();
   await button.click();
   await expect.poll(audit).toBeTruthy();
   const first = audit();
-  await el.shadowRoot!.querySelector("wt-disclosure")?.whenSettled();
+  await expect.poll(() => starts.mock.calls.length).toBeGreaterThan(0);
+  await disclosure.whenSettled();
 
   (await button.element()).dispatchEvent(
     new MouseEvent("click", { bubbles: true, composed: true }),

@@ -290,8 +290,12 @@ export class WtDisclosure extends LitElement {
     this.contentObserver?.disconnect();
     this.contentObserver = undefined;
     const height = this.openingFromHidden ? 0 : body.getBoundingClientRect().height;
-    let targetHeight = this.open ? body.scrollHeight : 0;
-    if (this.hasError || this.motionQuery?.matches || height === targetHeight) {
+    const target = this.open ? body.scrollHeight : 0;
+    if (
+      this.hasError ||
+      this.motionQuery?.matches ||
+      (!this.openingFromHidden && height === target)
+    ) {
       this.finishAnimation(body);
       return;
     }
@@ -301,11 +305,15 @@ export class WtDisclosure extends LitElement {
     this.animationFrame = requestAnimationFrame(() => {
       this.animationFrame = 0;
       if (generation !== this.animationGeneration) return;
+      // The toggle's listener can mount the body before this frame.
+      let targetHeight = this.open ? body.scrollHeight : 0;
       body.style.height = `${targetHeight}px`;
       // A body that stopped being drawn starts no transition, so no event would ever settle it.
-      if (!this.heightTransitionRunning(body)) this.finishAnimation(body);
-    });
-    if (this.open) {
+      if (!this.heightTransitionRunning(body)) {
+        this.finishAnimation(body);
+        return;
+      }
+      if (!this.open) return;
       this.contentObserver = new ResizeObserver(() => {
         if (generation !== this.animationGeneration || !body.classList.contains("animating"))
           return;
@@ -317,7 +325,7 @@ export class WtDisclosure extends LitElement {
       // The body has a fixed animation height; its assigned content reports nested growth.
       for (const content of body.querySelector("slot")!.assignedElements())
         this.contentObserver.observe(content);
-    }
+    });
   }
 
   private onBodyTransitionEnd(event: TransitionEvent): void {

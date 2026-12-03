@@ -1138,10 +1138,7 @@ export class ProfileScreen extends LitElement {
                 src=${this.totpQr}
                 alt=${t("profile.authenticator_qr_alt")}
               />
-              <wt-disclosure
-                data-test="authenticator-key-fallback"
-                heading=${t("profile.authenticator_cannot_scan")}
-              >
+              <wt-disclosure heading=${t("profile.authenticator_cannot_scan")}>
                 <p>${t("profile.authenticator_secret")}: <code>${this.totpSetup.secret}</code></p>
               </wt-disclosure>
               ${this.#input("setupCode", "profile.totp", "text", "one-time-code")}

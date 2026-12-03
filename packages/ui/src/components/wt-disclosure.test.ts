@@ -94,7 +94,7 @@ test("a heading supplied by the screen names the disclosure button", async () =>
     .toHaveAccessibleName("Two lunches");
 });
 
-test("in a menu the heading keeps it open and a section action closes it", async () => {
+test("in a menu the heading keeps it open and focused, and a section action closes it", async () => {
   const menu = await mount(`
     <wt-row-actions label="Options">
       <wt-disclosure heading="Testing">
@@ -110,9 +110,24 @@ test("in a menu the heading keeps it open and a section action closes it", async
   await userEvent.click(heading);
   expect(disclosure.open).toBe(true);
   expect(popup.matches(":popover-open")).toBe(true);
+  expect(disclosure.shadowRoot!.activeElement).toBe(heading);
   await disclosure.whenSettled();
   await userEvent.click(disclosure.querySelector("button")!);
   expect(popup.matches(":popover-open")).toBe(false);
+});
+
+test("the header tints under the pointer and with keyboard focus", async () => {
+  const el = await mount('<wt-disclosure heading="Kitchen"><p>body</p></wt-disclosure>');
+  const header = el.shadowRoot!.querySelector("button")!;
+  host.style.setProperty("--wt-color-field-fill", "rgb(13, 14, 15)");
+  await commands.parkPointer();
+  expect(getComputedStyle(header).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  await userEvent.hover(header);
+  expect(getComputedStyle(header).backgroundColor).toBe("rgb(13, 14, 15)");
+  await commands.parkPointer();
+  await userEvent.tab();
+  expect(header.matches(":focus-visible")).toBe(true);
+  expect(getComputedStyle(header).backgroundColor).toBe("rgb(13, 14, 15)");
 });
 
 test("a summary the page slots in is drawn small and muted like the component's own", async () => {
@@ -308,14 +323,17 @@ test("an empty body opened before content arrives grows with its content", async
   );
   const disclosure = el as import("./wt-disclosure.js").WtDisclosure;
   const body = el.shadowRoot!.querySelector<HTMLElement>(".body")!;
+  const transitions: string[] = [];
+  body.addEventListener("transitionrun", (event) => transitions.push(event.propertyName));
   el.shadowRoot!.querySelector<HTMLElement>("button.header")!.click();
-  await disclosure.updateComplete;
+  await disclosure.whenSettled();
   expect(body.classList.contains("animating")).toBe(false);
   await new Promise<void>((resolve) => {
     requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
   });
   (el.querySelector(".late") as HTMLElement).style.height = "150px";
   expect(body.getBoundingClientRect().height).toBe(150);
+  expect(transitions).toEqual([]);
 });
 
 test("a same-frame close and reopen leaves the body free to grow", async () => {
