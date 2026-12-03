@@ -282,7 +282,9 @@ it.each(["current", "changed"] as const)(
   "approves only displayed eligible days when the list is %s",
   async (state) => {
     vi.setSystemTime(new Date("2026-10-16T01:30:00Z"));
-    onTestFinished(() => vi.useRealTimers());
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const own = { personId: "manager", date: "2026-10-15", digest: "B".repeat(64) };
     const other = { personId: "worker", date: "2026-10-16", digest: "C".repeat(64) };
     const times = [

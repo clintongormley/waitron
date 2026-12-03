@@ -1045,7 +1045,9 @@ describe("dashboard Orders", () => {
 
   it("keeps a paid bill's earlier departure visible", async () => {
     vi.setSystemTime(new Date("2026-09-30T20:00:00Z"));
-    onTestFinished(() => vi.useRealTimers());
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const paid = { ...ROW, status: "paid" as const, stillOwed: null };
     const api = stubApi({ listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows: [paid] }) });
     const { el } = await loaded(api);

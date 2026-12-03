@@ -79,7 +79,9 @@ describe("dashboard-overview-screen", () => {
   ])("names the venue's current business day after midnight in %s", async (locale, label) => {
     setLocale(locale);
     vi.setSystemTime(new Date("2026-08-30T01:30:00Z"));
-    onTestFinished(() => vi.useRealTimers());
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", {
       api: stubApi(),
     });

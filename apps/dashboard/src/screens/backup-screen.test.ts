@@ -534,7 +534,9 @@ describe("backup-screen", () => {
 
   it("starts one manual backup and follows live status to the destination result", async () => {
     vi.setSystemTime(new Date("2026-11-20T20:01:00Z"));
-    onTestFinished(() => vi.useRealTimers());
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const request = deferred<void>();
     const runBackupNow = vi.fn(() => request.promise);
     const api = stubApi({ runBackupNow }, ENABLED);
@@ -1717,7 +1719,9 @@ describe("backup-screen dates", () => {
   ])("shows backup and key dates in %s", async (locale, rotated, last) => {
     setLocale(locale);
     vi.setSystemTime(new Date("2026-09-10T12:00:00Z"));
-    onTestFinished(() => vi.useRealTimers());
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
       api: stubApi({}, { ...ENABLED, keyRotatedAt: "2026-08-05T09:00:00Z" }),
     });

@@ -73,7 +73,9 @@ it("keeps pending outside the selected week and preserves480 until the server pu
 });
 it("separates open break, worker acknowledgement, frozen month and later impact", async () => {
   vi.setSystemTime(new Date("2026-02-02T12:00:00Z"));
-  onTestFinished(() => vi.useRealTimers());
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const view = hoursView();
   view.openShifts = [
     {

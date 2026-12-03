@@ -256,7 +256,9 @@ describe.each([
 
   it("counts and lists three invoices in the answer's order and offers their data", async () => {
     vi.setSystemTime(new Date("2026-10-02T12:00:00Z"));
-    onTestFinished(() => vi.useRealTimers());
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const { el } = await mount(async () => THREE);
     await type(el, "12345678Z");
     await press(el);
