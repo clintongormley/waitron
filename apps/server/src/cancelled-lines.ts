@@ -238,7 +238,20 @@ export async function correctionTargetLines(
   saleId: SaleId,
   includeOptionSnapshots = false,
 ) {
-  const target = await correctionTargetFor(tx, saleId);
+  return linesAtCorrectionTarget(
+    tx,
+    saleId,
+    await correctionTargetFor(tx, saleId),
+    includeOptionSnapshots,
+  );
+}
+
+async function linesAtCorrectionTarget(
+  tx: Transaction,
+  saleId: string,
+  target: string,
+  includeOptionSnapshots = false,
+) {
   const lines = await filedLines(tx, target, includeOptionSnapshots);
   if (target === saleId) return { lines, toLine: (id: string) => id };
   const byNumber = new Map(lines.map((line) => [line.lineNo, line.id]));
@@ -246,6 +259,36 @@ export async function correctionTargetLines(
     (await filedLines(tx, saleId)).map((line) => [line.id, byNumber.get(line.lineNo)]),
   );
   return { lines, toLine: (id: string) => own.get(id) };
+}
+
+/** The original filed rows whose cancellation a corrective's money paid. */
+export async function linesRefundedForCancels(
+  tx: Transaction,
+  correctionId: string,
+  originalSaleId: string,
+  correctedSaleId: string,
+): Promise<Set<string>> {
+  const links = await tx
+    .selectDistinct({ lineId: adjustments.lineId, orderId: adjustments.workingOrderId })
+    .from(invoiceCorrectionRefunds)
+    .innerJoin(
+      adjustmentRefunds,
+      eq(adjustmentRefunds.refundId, invoiceCorrectionRefunds.tenderRefundId),
+    )
+    .innerJoin(adjustments, eq(adjustments.id, adjustmentRefunds.adjustmentId))
+    .where(eq(invoiceCorrectionRefunds.invoiceCorrectionId, correctionId));
+  const first = links[0];
+  if (first === undefined) return new Set();
+  const filing = await readBillFiling(tx, first.orderId, originalSaleId);
+  const pairs = pairFiling(filing);
+  const { toLine } = await linesAtCorrectionTarget(tx, originalSaleId, correctedSaleId);
+  return new Set(
+    links.flatMap(({ lineId }) =>
+      lineId === null
+        ? []
+        : (filedFamilyOf(filing, pairs, lineId) ?? []).flatMap(({ rowId }) => toLine(rowId) ?? []),
+    ),
+  );
 }
 
 /** A link to write: what of the refund `refundId` pays the cancel `adjustmentId`, in cents. */

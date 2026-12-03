@@ -525,10 +525,14 @@ las zonas, aunque hayas usado una caja en otro mostrador.
 
 En un ticket anterior, elige **Devolución**. **¿Qué se devuelve?** ofrece tres opciones.
 
-- **Platos**. Marca cada plato que quieras devolver en **¿Qué platos?**. Cuando veas **−** y **+**,
-  úsalos para elegir cuántas porciones devolver. **A devolver** se rellena
-  con el valor de lo que has marcado. Puedes reducirlo. Si quieres devolver más de lo que valen
-  esos platos, elige **Un importe**. Al volver a abrir la devolución, comprueba qué porciones quedan.
+- **Platos**. Marca un plato servido para aplicarle un descuento. Si aparecen **−** y **+**,
+  úsalos para elegir en cuántas porciones se basa el descuento. **A devolver** se rellena con su
+  valor y puedes reducirlo. Al volver a abrir la devolución, los platos con saldo muestran la
+  cantidad facturada y lo que ya se ha descontado. Para un plato sin servir, usa **Cancelar** en
+  el pedido si está disponible.
+  Si un plato tiene porciones canceladas y servidas, devuelve primero las canceladas. Vuelve a abrir la
+  devolución para descontar las servidas. Elige **Un importe** para devolver más de lo que valen
+  los platos que has marcado.
 - **Un importe**. Escribe en **A devolver** el importe que elijas, hasta el saldo que aparece.
 - **La propina**. Devuelve una parte o todo lo que el cliente pagó de más sobre la cuenta.
 

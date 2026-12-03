@@ -18,6 +18,7 @@ import { SQL_VARIABLE_LIMIT } from "@waitron/store";
 import { applyAdjustment } from "./adjustments-apply.js";
 import { readBillEditState } from "./bill-editing.js";
 import { markGivenBackInPart } from "./corrective-lines-in-part.js";
+import { receiptFigures } from "./receipt-facts.js";
 import { readReceiptEmailDocument } from "./invoice-document.js";
 import { splitAfterPrint } from "./split-after-print.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
@@ -186,7 +187,7 @@ async function markedOf(rows: Parameters<typeof markGivenBackInPart>[2]) {
   const lines = await inTx(venue, (tx) =>
     markGivenBackInPart(
       tx,
-      { correctsSaleId: "corrected", replacesOriginal: false },
+      { id: "corrective", correctsSaleId: "corrected", replacesOriginal: false },
       rows,
       rows.map((): { quantity: string; givenBackInPart?: true } => ({ quantity: "-1" })),
     ),
@@ -219,6 +220,40 @@ async function printedRow(correctiveId: string): Promise<{ receipt: Printed; ema
 
 const onBoth = (printed: Printed) => ({ receipt: printed, emailed: printed });
 
+it.each(["12.00", "36.00"])(
+  "reprints a receipt discount of %s without a negative quantity",
+  async (amount) => {
+    const { saleId, rows } = await paidBill(
+      [{ menuItemId: venue.item("Burger"), quantity: "3" }],
+      "36.00",
+    );
+    const id = await giveBack(saleId, amount, [rows[0]!.id]);
+    const receipt = await inTx(venue, (tx) =>
+      readTransactionReceipt(venue.backend, tx, venue.cfg, id),
+    );
+    const document = await inTx(venue, (tx) =>
+      readReceiptEmailDocument(venue.backend, tx, venue.cfg, id),
+    );
+    const printed = (locale: string, result = document.result) =>
+      receiptFigures({
+        ...document,
+        result,
+        invoiceLocale: locale,
+        namesLocale: "en",
+      }).sections.flatMap((section) =>
+        section.kind === "withVat"
+          ? [[section.group.quantity, section.group.item, section.group.amount]]
+          : [],
+      );
+    expect(printed("en-GB", receipt)).toEqual([
+      ["", `Discount · ${rows[0]!.descriptions["es-ES"]}`, `-${amount}`],
+    ]);
+    expect(printed("es-ES")).toEqual([
+      ["", `Descuento · ${rows[0]!.descriptions["es-ES"]}`, `-${amount}`],
+    ]);
+  },
+);
+
 describe("whole dishes given back from a full invoice's row of three burgers at 12.00", () => {
   const threeBurgers = async () => {
     const filed = await paidFullInvoice(
@@ -229,28 +264,28 @@ describe("whole dishes given back from a full invoice's row of three burgers at 
     return filed;
   };
 
-  it("as one burger's money prints -1 at the burger's price", async () => {
+  it("discounts the cost of one burger at the burger's price", async () => {
     const { saleId, rows } = await threeBurgers();
     const correctiveId = await giveBack(saleId, "12.00", [rows[0]!.id]);
-    expect(await inPart(correctiveId)).toEqual(both([]));
+    expect(await inPart(correctiveId)).toEqual(both(["Burger"]));
     expect(await printedRow(correctiveId)).toEqual(
-      onBoth({ quantity: "-1", unitPrice: "10.91", inPart: false }),
+      onBoth({ quantity: "-3", unitPrice: "10.91", inPart: true }),
     );
   });
 
-  it("as two burgers' money prints -2 at the burger's price", async () => {
+  it("discounts the cost of two burgers at the burger's price", async () => {
     const { saleId, rows } = await threeBurgers();
     const correctiveId = await giveBack(saleId, "24.00", [rows[0]!.id]);
     expect(await printedRow(correctiveId)).toEqual(
-      onBoth({ quantity: "-2", unitPrice: "10.91", inPart: false }),
+      onBoth({ quantity: "-3", unitPrice: "10.91", inPart: true }),
     );
   });
 
-  it("as all three burgers' money prints -3, the whole row", async () => {
+  it("discounts the full row at the burger's price", async () => {
     const { saleId, rows } = await threeBurgers();
     const correctiveId = await giveBack(saleId, "36.00", [rows[0]!.id]);
     expect(await printedRow(correctiveId)).toEqual(
-      onBoth({ quantity: "-3", unitPrice: "10.91", inPart: false }),
+      onBoth({ quantity: "-3", unitPrice: "10.91", inPart: true }),
     );
   });
 
@@ -380,7 +415,7 @@ describe("dishes given back from a row of several whose money moved, in other wa
     expect(await inPart(correctiveId)).toEqual(both(["Lemonade"]));
   });
 
-  it("as one burger's money after a 10% bill discount prints -1 at the discounted price", async () => {
+  it("uses the discounted price on one burger's share after 10% off the bill", async () => {
     const bill = await seatWithNoAllergies(venue, await venue.table(crypto.randomUUID()));
     await inTx(venue, (tx) =>
       addTabRound(tx, venue.cfg, bill.tabId, [{ menuItemId: venue.item("Burger"), quantity: "3" }]),
@@ -391,11 +426,11 @@ describe("dishes given back from a row of several whose money moved, in other wa
     const { saleId, rows } = await filedOf(bill.tabId);
     expect(rows[0]).toMatchObject({ quantity: 3000, lineGross: 3240, unitPrice: 982 });
     const correctiveId = await giveBack(saleId, "10.80", [rows[0]!.id]);
-    const line = { quantity: "-1", unitPrice: "9.82", amount: "-9.82", inPart: false };
+    const line = { quantity: "-3", unitPrice: "9.82", amount: "-9.82", inPart: true };
     expect(await printedFigures(correctiveId)).toEqual({ receipt: [line], emailed: [line] });
   });
 
-  it("as dishes of three at 12.05 sharing a free 0.03 item prints -k at the unrounded price", async () => {
+  it("keeps the filed shares of three dishes at 12.05 sharing a free 0.03 item", async () => {
     const threeChops = async () => {
       const bill = await seatWithNoAllergies(venue, await venue.table(crypto.randomUUID()));
       await inTx(venue, (tx) =>
@@ -434,25 +469,25 @@ describe("dishes given back from a row of several whose money moved, in other wa
       inPart: false,
     });
     const oneBack = await giveBack(one.saleId, "12.04", [one.chops.id]);
-    const minusOne = { quantity: "-1", unitPrice: "10.95", amount: "-10.95", inPart: false };
+    const minusOne = { quantity: "-3", unitPrice: "10.95", amount: "-10.95", inPart: true };
     expect(await printedFigures(oneBack)).toEqual({ receipt: [minusOne], emailed: [minusOne] });
     const two = await threeChops();
     const twoBack = await giveBack(two.saleId, "24.08", [two.chops.id]);
     // One cent from 2 × 10.95, as the original row prints 3 × 10.95 as 32.84.
-    const minusTwo = { quantity: "-2", unitPrice: "10.95", amount: "-21.89", inPart: false };
+    const minusTwo = { quantity: "-3", unitPrice: "10.95", amount: "-21.89", inPart: true };
     expect(await printedFigures(twoBack)).toEqual({ receipt: [minusTwo], emailed: [minusTwo] });
   });
 });
 
 describe("a dish on its own row given back whole", () => {
-  it("prints -1 at its price", async () => {
+  it("discounts the price of a single dish", async () => {
     const { saleId, rows } = await paidFullInvoice(
       [{ menuItemId: venue.item("Burger"), quantity: "1" }],
       "12.00",
     );
     const correctiveId = await giveBack(saleId, "12.00", [rows[0]!.id]);
     expect(await printedRow(correctiveId)).toEqual(
-      onBoth({ quantity: "-1", unitPrice: "10.91", inPart: false }),
+      onBoth({ quantity: "-1", unitPrice: "10.91", inPart: true }),
     );
   });
 });
@@ -466,15 +501,15 @@ describe("a corrective row given back", () => {
     expect(await inPart(await giveBack(saleId, "6.82", [rows[0]!.id]))).toEqual(both(["Paella"]));
   });
 
-  it("as one burger's money of a row of three is whole", async () => {
+  it("as one burger's share of a row of three is a discount", async () => {
     const { saleId, rows } = await paidBill(
       [{ menuItemId: venue.item("Burger"), quantity: "3" }],
       "36.00",
     );
     expect(rows[0]).toMatchObject({ quantity: 3000, lineGross: 3600 });
     const correctiveId = await giveBack(saleId, "12.00", [rows[0]!.id]);
-    expect(await inPart(correctiveId)).toEqual(both([]));
-    expect(await printedRow(correctiveId)).toEqual(onBoth({ quantity: "-1", inPart: false }));
+    expect(await inPart(correctiveId)).toEqual(both(["Burger"]));
+    expect(await printedRow(correctiveId)).toEqual(onBoth({ quantity: "-3", inPart: true }));
   });
 
   it("as two halves of one paella is in part, each time", async () => {
@@ -488,13 +523,13 @@ describe("a corrective row given back", () => {
     expect(await inPart(second)).toEqual(both(["Paella"]));
   });
 
-  it("as the whole of 350 g at 5.20/kg is whole", async () => {
+  it("as the whole of 350 g at 5.20/kg is a discount", async () => {
     const { saleId, rows } = await paidBill(
       [{ menuItemId: cheeseItem, quantity: "0.350" }],
       "1.82",
     );
     expect(rows[0]).toMatchObject({ quantity: 350, lineGross: 182 });
-    expect(await inPart(await giveBack(saleId, "1.82", [rows[0]!.id]))).toEqual(both([]));
+    expect(await inPart(await giveBack(saleId, "1.82", [rows[0]!.id]))).toEqual(both(["Cheese"]));
   });
 
   it("as one kilo's money of 2 kg at 5.20/kg is in part", async () => {
@@ -503,9 +538,7 @@ describe("a corrective row given back", () => {
     expect(await inPart(await giveBack(saleId, "5.20", [rows[0]!.id]))).toEqual(both(["Cheese"]));
   });
 
-  // The lemonade's filed gross, 1.92, is all its set menu's part; giving back all of it negates
-  // the stored gross, so the row is whole though its sold amount, gross less part, is 0.00.
-  it("as the whole filed gross of a divided set menu's lemonade is whole", async () => {
+  it("discounts the filed gross of a divided set menu's lemonade", async () => {
     const bill = await lunchBill(spec, lunch);
     await cashContribution(venue, bill.tabId, "14.00");
     const { saleId, rows } = await filedOf(bill.tabId);
@@ -517,7 +550,7 @@ describe("a corrective row given back", () => {
       .from(saleLines)
       .where(eq(saleLines.saleId, correctiveId));
     expect(row).toEqual({ lineGross: -192, correctsLineId: lemonade.id });
-    expect(await inPart(correctiveId)).toEqual(both([]));
+    expect(await inPart(correctiveId)).toEqual(both(["Lemonade"]));
   });
 
   it("as 10.00 of a 37.00 full invoice is in part, on every line", async () => {

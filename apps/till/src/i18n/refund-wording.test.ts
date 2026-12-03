@@ -183,6 +183,8 @@ describe("Devolución names the receipt's action in Spanish", () => {
     ["give_back.under_way", "Devolución en curso"],
     ["find_page.corrections", "Devoluciones en curso"],
     ["find_page.refund", "Devolución"],
+    ["bill_pay.refunded", "Devuelto: {amount}"],
+    ["bill_pay.given_back", "Devuelto: {amount}"],
     ["cancel_item.refund_at_till", "Devuélvelo en una caja: elige Devolución en el ticket."],
     [
       "cancel_item.free_served",

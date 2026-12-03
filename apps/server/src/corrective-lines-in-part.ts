@@ -1,7 +1,8 @@
-import { inArray, sql } from "drizzle-orm";
-import { saleLines, type Transaction } from "@waitron/db";
+import { eq, inArray, sql } from "drizzle-orm";
+import { invoiceCorrections, saleLines, type Transaction } from "@waitron/db";
 import { baseFromGross } from "@waitron/menu";
 import { basisPointsToDecimal, centsToDecimal, decimalToCents } from "@waitron/shared";
+import { linesRefundedForCancels } from "./cancelled-lines.js";
 
 type CorrectiveRow = Pick<typeof saleLines.$inferSelect, "id" | "lineGross" | "correctsLineId">;
 
@@ -62,24 +63,51 @@ async function partRows(
 
 /**
  * `lines`, one per entry of `dishes` in order and then the advances, with each line whose row gives
- * back other than the whole of the line it corrects marked `givenBackInPart`, unless it gives back
+ * back as a named Give back discount or gives back other than the whole of the line it corrects
+ * marked `givenBackInPart`, unless it gives back
  * k whole dishes of its row (`wholeDishesOf`): then it shows quantity -k. A row naming no line, as
  * a replacement's do, or with no stored gross, is whole. An ordinary sale and a replacement answer
  * `lines` unread.
  */
 export async function markGivenBackInPart<
-  Line extends { quantity: string; givenBackInPart?: true },
+  Line extends { quantity: string; givenBackInPart?: true; givenBackAsDiscount?: true },
 >(
   tx: Transaction,
-  sale: { correctsSaleId: string | null; replacesOriginal: boolean },
+  sale: { id: string; correctsSaleId: string | null; replacesOriginal: boolean },
   dishes: readonly CorrectiveRow[],
   lines: readonly Line[],
 ): Promise<Line[]> {
   if (sale.correctsSaleId === null || sale.replacesOriginal) return [...lines];
-  const parts = await partRows(tx, dishes);
+  const [correction] = await tx
+    .select({
+      id: invoiceCorrections.id,
+      original: invoiceCorrections.originalSaleId,
+      lineIds: invoiceCorrections.lineIds,
+    })
+    .from(invoiceCorrections)
+    .where(eq(invoiceCorrections.correctiveSaleId, sale.id));
+  const discounts = new Set(correction?.lineIds ?? []);
+  if (correction !== undefined && discounts.size > 0) {
+    const cancelled = await linesRefundedForCancels(
+      tx,
+      correction.id,
+      correction.original,
+      sale.correctsSaleId,
+    );
+    for (const id of cancelled) discounts.delete(id);
+  }
+  const isDiscount = (row: CorrectiveRow) =>
+    row.correctsLineId !== null && discounts.has(row.correctsLineId);
+  const parts = await partRows(
+    tx,
+    dishes.filter((row) => !isDiscount(row)),
+  );
   return lines.map((line, i) => {
-    if (dishes[i] === undefined || !parts.has(dishes[i].id)) return line;
-    const count = parts.get(dishes[i].id);
+    const dish = dishes[i];
+    if (dish === undefined) return line;
+    if (isDiscount(dish)) return { ...line, givenBackInPart: true, givenBackAsDiscount: true };
+    if (!parts.has(dish.id)) return line;
+    const count = parts.get(dish.id);
     return count == null ? { ...line, givenBackInPart: true } : { ...line, quantity: `-${count}` };
   });
 }

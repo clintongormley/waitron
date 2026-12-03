@@ -61,14 +61,36 @@ export function startOf(line: GiveBackLine, count?: number): string {
   return compareDecimal(decimal(parts), decimal(line.left)) < 0 ? parts : line.left;
 }
 
+export function refundsCancellationFirst(
+  lines: readonly GiveBackLine[],
+  lineIds: readonly string[],
+) {
+  return lines.some((line) => {
+    const { cancelled } = line;
+    return (
+      lineIds.includes(line.id) &&
+      cancelled !== null &&
+      positive(cancelled.owed) &&
+      compareDecimal(decimal(cancelled.quantity), decimal(line.quantity)) < 0 &&
+      compareDecimal(decimal(cancelled.owed), decimal(line.left)) < 0
+    );
+  });
+}
+
 export function pickedTotal(
   lines: readonly GiveBackLine[],
   draft: Pick<Draft, "lineIds" | "portionCounts">,
 ): string {
+  const selected = lines.filter((line) => draft.lineIds.includes(line.id));
+  const cancelFirst = refundsCancellationFirst(selected, draft.lineIds);
   return sumDecimals(
-    lines
-      .filter((line) => draft.lineIds.includes(line.id))
-      .map((line) => decimal(startOf(line, draft.portionCounts[line.id]))),
+    selected.map((line) =>
+      decimal(
+        cancelFirst
+          ? (line.cancelled?.owed ?? "0.00")
+          : startOf(line, draft.portionCounts[line.id]),
+      ),
+    ),
   );
 }
 
@@ -98,10 +120,13 @@ export function refundLimit(
     return { amount, forDishes: false };
   }
   const left = sumDecimals(view.ways.map((way) => decimal(way.moneyLeft)));
-  if (purpose === "dishes" && Object.keys(draft.portionCounts).length > 0) {
-    const picked = pickedTotal(view.lines, draft);
-    if (compareDecimal(decimal(picked), decimal(left)) < 0)
-      return { amount: picked, forDishes: true };
+  if (purpose === "dishes") {
+    const cancelFirst = refundsCancellationFirst(view.lines, draft.lineIds);
+    if (cancelFirst || Object.keys(draft.portionCounts).length > 0) {
+      const picked = pickedTotal(view.lines, draft);
+      if (compareDecimal(decimal(picked), decimal(left)) < 0)
+        return { amount: picked, forDishes: !cancelFirst };
+    }
   }
   return { amount: left, forDishes: false };
 }
@@ -147,7 +172,9 @@ export function refundRequest(
   extra: string,
   fill: GiveBackFill | null,
   filledLines: readonly string[],
+  lines: readonly GiveBackLine[],
 ): GiveBackRequest {
+  const portionCounts = refundsCancellationFirst(lines, draft.lineIds) ? {} : draft.portionCounts;
   const fromCancel =
     purpose === "dishes" &&
     fill !== null &&
@@ -160,9 +187,7 @@ export function refundRequest(
   return {
     purpose,
     ...(purpose === "dishes" ? { lineIds: [...draft.lineIds] } : {}),
-    ...(Object.keys(draft.portionCounts).length === 0
-      ? {}
-      : { portionCounts: { ...draft.portionCounts } }),
+    ...(Object.keys(portionCounts).length === 0 ? {} : { portionCounts: { ...portionCounts } }),
     amount: typedMoney(draft.amount)!,
     extra,
     way: draft.way,

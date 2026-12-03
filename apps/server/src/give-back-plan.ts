@@ -153,7 +153,13 @@ export function parseGiveBackRequest(body: Record<string, unknown>): GiveBackReq
   if (purpose === "dishes" ? body.lineIds === undefined : body.lineIds !== undefined)
     throw invalid("lineIds");
   const lineIds = body.lineIds === undefined ? undefined : idsOf(body.lineIds, "lineIds");
-  if (body.allocation !== undefined && body.portionCounts === undefined)
+  const allocation =
+    body.allocation === undefined ? undefined : parseDishAllocation(body.allocation, "allocation");
+  if (
+    allocation !== undefined &&
+    body.portionCounts === undefined &&
+    Object.values(allocation).some(({ count }) => count > 0)
+  )
     throw invalid("allocation");
   return {
     purpose,
@@ -165,9 +171,7 @@ export function parseGiveBackRequest(body: Record<string, unknown>): GiveBackReq
     ...(body.portionCounts === undefined
       ? {}
       : { portionCounts: countsOf(body.portionCounts, lineIds ?? []) }),
-    ...(body.allocation === undefined
-      ? {}
-      : { allocation: parseDishAllocation(body.allocation, "allocation") }),
+    ...(allocation === undefined ? {} : { allocation }),
     ...(body.fromCancel === undefined ? {} : { fromCancel: idsOf(body.fromCancel, "fromCancel") }),
     ...(body.correctiveDelivery === undefined
       ? {}
@@ -314,15 +318,23 @@ export async function planWithRights(
   // back plainly.
   const owedHere = (line: GiveBackLine) => (facts.fullInvoice ? 0 : owedOf(line));
 
+  const owing = ticked.filter((line) => owedOf(line) > 0);
+  const cancellationOnly = owing.some(
+    (line) =>
+      line.cancelled !== null &&
+      compareDecimal(decimal(line.cancelled.quantity), decimal(line.quantity)) < 0 &&
+      owedOf(line) < cents(line.left),
+  );
+  if (cancellationOnly) {
+    if (request.portionCounts !== undefined) throw invalid("portionCounts");
+    if (amount > owing.reduce((total, line) => total + owedOf(line), 0)) throw invalid("amount");
+  }
+
   let owed = 0;
   let cancellationIds: string[] | undefined;
   if (request.purpose === "dishes") {
     owed = ticked.reduce((total, line) => total + owedHere(line), 0);
-    const ids = new Set(
-      ticked
-        .filter((line) => owedOf(line) > 0)
-        .flatMap((line) => facts.cancelIds.get(line.id) ?? []),
-    );
+    const ids = new Set(owing.flatMap((line) => facts.cancelIds.get(line.id) ?? []));
     if (ids.size > 0) cancellationIds = [...ids];
   } else if (request.purpose === "goodwill" && !facts.fullInvoice) {
     const owedIds = await cancelsStillOwedBy(tx, saleId);
@@ -378,20 +390,33 @@ export async function planWithRights(
     } else {
       const usable = view.ways.filter((row) => row.reason === null);
       if (rest > sumCents(usable.map((row) => row.moneyLeft)) - refund) throw invalid("amount");
-      const named = ticked.filter((line) => cents(line.left) - owedHere(line) > 0);
+      const named = cancellationOnly
+        ? owing
+        : ticked.filter((line) => cents(line.left) - owedHere(line) > 0);
       const linesHold =
         named.reduce((total, line) => total + cents(line.left) - owedHere(line), 0) >= rest;
       const allocation =
-        picked === undefined
-          ? undefined
-          : allocatePicked(
-              picked.map((row) => ({
-                ...row,
-                gross: centsToDecimal(Math.max(0, row.value - owedHere(row.line))),
+        cancellationOnly && facts.fullInvoice && owing.length > 1
+          ? allocatePicked(
+              owing.map((line) => ({
+                line,
+                count: 0,
+                gross: centsToDecimal(owedOf(line)),
+                menu: facts.lineValues.get(line.id)!.menu,
               })),
               rest,
               facts,
-            );
+            )
+          : picked === undefined
+            ? undefined
+            : allocatePicked(
+                picked.map((row) => ({
+                  ...row,
+                  gross: centsToDecimal(Math.max(0, row.value - owedHere(row.line))),
+                })),
+                rest,
+                facts,
+              );
       correction = {
         kind: "correction",
         amount: centsToDecimal(rest),

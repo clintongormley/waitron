@@ -2,7 +2,10 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createAdjustmentReason, listAdjustmentReasons } from "@waitron/adjustments";
-import { billAdvances, invoiceCorrections, taxpayer } from "@waitron/db";
+import { recordReplacement } from "@waitron/core";
+import { billAdvances, invoiceCorrections, readLiveSeriesIdTx, taxpayer } from "@waitron/db";
+import { loginWithPin } from "@waitron/identity";
+import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { correctiveRecordsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import {
@@ -13,6 +16,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { refundsWithoutCorrectiveQuery } from "./accountant-export.js";
 import type { GiveBackPlan, GiveBackRequest } from "./give-back-plan.js";
 import type { GiveBackView } from "./give-back-read.js";
+import { receiptFigures } from "./receipt-facts.js";
 import { readReceiptEmailDocument } from "./invoice-document.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
@@ -20,7 +24,6 @@ import { ask, r1, type Part } from "./testing/full-invoice-give-back.js";
 import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { takeOver } from "./testing/taken-over.js";
-import type { TillSaleLine } from "./till-sale.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 
 let venue: BillVenue;
@@ -748,7 +751,7 @@ describe("steaks given back from a full invoice's row of three", () => {
     return { billId, saleId, steak: lines[0]! };
   };
 
-  it("keeps two steaks on the next Refund after under-refunding one", async () => {
+  it("keeps three billed steaks on the next Refund after discounting one", async () => {
     const { saleId, steak } = await threeSteaks();
     const request = ask("dishes", "20.00", {
       lineIds: [steak.id],
@@ -759,9 +762,10 @@ describe("steaks given back from a full invoice's row of three", () => {
     const read = await send(venue.app, adminCookie, "GET", `/api/transactions/${saleId}/give-back`);
     expect((read.json as unknown as GiveBackView).lines).toEqual([
       expect.objectContaining({
-        quantity: "2.000",
+        quantity: "3.000",
         left: "55.00",
-        portionAmounts: ["25.00", "25.00"],
+        credited: "20.00",
+        portionAmounts: ["25.00", "25.00", "25.00"],
       }),
     ]);
   });
@@ -769,28 +773,33 @@ describe("steaks given back from a full invoice's row of three", () => {
   /** The corrective's one line as the reprinted receipt and the emailed document carry it. */
   const printedCorrective = async (saleId: string) => {
     const [corrective] = venue.db.all<{ id: string }>(
-      sql`select id from sales where corrects_sale_id = ${saleId}`,
+      sql`select id from sales where corrects_sale_id = ${saleId} and not replaces_original`,
     );
-    const shown = (lines: readonly TillSaleLine[]) =>
-      lines.map((line) => ({
-        quantity: line.quantity,
-        unitPrice: line.net?.unitPrice,
-        inPart: line.givenBackInPart === true,
-      }));
     const receipt = await inTx(venue, (tx) =>
       readTransactionReceipt(venue.backend, tx, venue.cfg, corrective!.id),
     );
     const emailed = await inTx(venue, (tx) =>
       readReceiptEmailDocument(venue.backend, tx, venue.cfg, corrective!.id),
     );
-    return { receipt: shown(receipt.lines), emailed: shown(emailed.result.lines) };
+    const shown = (result: typeof emailed.result) =>
+      receiptFigures({ ...emailed, result }).sections.flatMap((section) =>
+        section.kind === "filed"
+          ? section.rows.map(({ units, unitPrice, kind, chargedWithVat }) => ({
+              units,
+              unitPrice,
+              kind,
+              chargedWithVat,
+            }))
+          : [],
+      );
+    return { receipt: shown(receipt), emailed: shown(emailed.result) };
   };
-  const printedAs = (quantity: string) => {
-    const line = { quantity, unitPrice: "22.73", inPart: false };
+  const printedAs = (units: string) => {
+    const line = { units, unitPrice: "22.73", kind: "line", chargedWithVat: "-25.00" };
     return { receipt: [line], emailed: [line] };
   };
 
-  it("prints the steak cancelled with Refund ticked and given back as -1 at 22.73", async () => {
+  it("reprints a cancelled steak as -1 at 22.73 even after replacing the original", async () => {
     const { billId, saleId, steak } = await threeSteaks();
     const cancelId = await cancelSteak(billId);
     const body = await giveBody(
@@ -801,26 +810,55 @@ describe("steaks given back from a full invoice's row of three", () => {
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(correctivesOf(saleId)).toEqual([r1(-2500)]);
     expect(await printedCorrective(saleId)).toEqual(printedAs("-1"));
+    await inTx(venue, async (tx) => {
+      await refusedByAeat(tx, saleId);
+      const session = await loginWithPin(tx, {
+        deviceId: venue.deviceId,
+        personId: venue.adminId,
+        pin: "1234",
+      });
+      await recordReplacement(tx, venue.backend, {
+        origin: venue.cfg.origin,
+        operationDescription: "Restaurant",
+        nodeId: venue.cfg.nodeId,
+        seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "full_corrective")),
+        correctsSaleId: brandSaleId(saleId),
+        authz: { sessionId: session.id },
+        clock: venue.clock,
+      });
+    });
+    expect(await printedCorrective(saleId)).toEqual(printedAs("-1"));
   });
 
-  it("prints one steak's money given back by Dishes as -1 at 22.73", async () => {
+  it("shows one steak's share as a discount on the full invoice", async () => {
     const { saleId, steak } = await threeSteaks();
     const answer = await give(
       saleId,
       await giveBody(saleId, ask("dishes", "25.00", { lineIds: [steak.id] })),
     );
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(await printedCorrective(saleId)).toEqual(printedAs("-1"));
+    expect(correctivesOf(saleId)).toEqual([r1(-2500)]);
+    const line = { units: "", unitPrice: undefined, kind: "discount", chargedWithVat: "-25.00" };
+    expect(await printedCorrective(saleId)).toEqual({ receipt: [line], emailed: [line] });
   });
 
-  it("prints two steaks' money given back by Dishes as -2 at 22.73", async () => {
-    const { saleId, steak } = await threeSteaks();
-    const answer = await give(
+  it("gives the cancelled steak back before discounting the remaining steaks", async () => {
+    const { billId, saleId, steak } = await threeSteaks();
+    const cancelId = await cancelSteak(billId);
+    const picks = { lineIds: [steak.id] };
+    const preview = await routePreview(saleId, ask("dishes", "75.00", picks));
+    expect(preview.json).toMatchObject({
+      code: "management.request_invalid",
+      params: { field: "amount" },
+    });
+    const cancel = await giveBody(
       saleId,
-      await giveBody(saleId, ask("dishes", "50.00", { lineIds: [steak.id] })),
+      ask("dishes", "25.00", { ...picks, fromCancel: [cancelId] }),
     );
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(correctivesOf(saleId)).toEqual([r1(-5000)]);
-    expect(await printedCorrective(saleId)).toEqual(printedAs("-2"));
+    expect((await give(saleId, cancel)).status).toBe(200);
+    expect(await printedCorrective(saleId)).toEqual(printedAs("-1"));
+    const discount = await giveBody(saleId, ask("dishes", "50.00", picks));
+    expect((await give(saleId, discount)).status).toBe(200);
+    expect(correctivesOf(saleId)).toEqual(expect.arrayContaining([r1(-2500), r1(-5000)]));
   });
 });

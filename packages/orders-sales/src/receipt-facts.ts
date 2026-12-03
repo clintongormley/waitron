@@ -281,8 +281,10 @@ export function receiptFigures({
   };
   // The advance is named as read from it, never from the words stored on the line.
   const itemName = (line: TillSaleLine): string => {
-    if (line.advance === undefined)
-      return resolveSnapshotText(line.descriptions, namesLocale, namesLocale);
+    if (line.advance === undefined) {
+      const name = resolveSnapshotText(line.descriptions, namesLocale, namesLocale);
+      return line.givenBackAsDiscount ? `${label.discount}${CONTACT_SEPARATOR}${name}` : name;
+    }
     const { invoiceNumber, issuedOn } = line.advance;
     return label.advanceTakenOff
       .replace("{paymentOnAccount}", () => label.paymentOnAccount)
@@ -328,7 +330,7 @@ export function receiptFigures({
   ): FiledFigureRow => {
     const { line, figures } = figuredLine;
     const heading: FiledFigureRow = {
-      kind: line.advance === undefined ? kind : "advance",
+      kind: line.givenBackAsDiscount ? "discount" : line.advance === undefined ? kind : "advance",
       units: line.givenBackInPart ? "" : quantityText(line, namesLocale, locale),
       item: itemName(line),
       indent,
@@ -421,7 +423,7 @@ export function receiptFigures({
       }
     }
     for (const option of options) {
-      const item = resolveSnapshotText(option.descriptions, namesLocale, namesLocale);
+      const item = itemName(option);
       let quantity: string;
       let combinedCount: string | undefined;
       if (option.givenBackInPart) {
