@@ -4281,15 +4281,25 @@ describe("till-app: a bill that already holds money", () => {
     expect(ticket.result.invoiceNumber).toBe("F-0007");
   });
 
-  it.each(["still owing", "already paid", "read failed", "loading", "presented"] as const)(
+  const nextBillStates = [
+    "still owing",
+    "already paid",
+    "read failed",
+    "loading",
+    "presented",
+    "unreadable after Next",
+    "missing its balance after Next",
+  ] as const;
+  it.each(nextBillStates)(
     "shows the last payment on Paid when the next bill is %s",
     async (state) => {
       const next = billOf({
         workingOrderId: "wo-9",
         billNumber: 2,
         billName: "Ana",
-        total: "21.90",
+        total: state === "missing its balance after Next" ? "31.90" : "21.90",
         outstanding: "21.90",
+        hasPayments: state === "missing its balance after Next",
         status: state === "presented" ? "placed" : "open",
       });
       const takeBillPayment = vi
@@ -4309,6 +4319,7 @@ describe("till-app: a bill that already holds money", () => {
         if (state === "loading" && takeBillPayment.mock.calls.length > 0) await billsReady;
         if (state === "read failed" && takeBillPayment.mock.calls.length > 0 && !afterPaid)
           throw new Error("offline");
+        if (state === "unreadable after Next" && afterPaid) throw new Error("offline");
         return [
           takeBillPayment.mock.calls.length === 0
             ? partly
@@ -4318,11 +4329,13 @@ describe("till-app: a bill that already holds money", () => {
       });
       const { el } = await mountApp({
         getPartyBills,
-        getBillBalance: vi.fn(async (id: string) =>
-          id === "wo-9"
+        getBillBalance: vi.fn(async (id: string) => {
+          if (state === "missing its balance after Next" && id === "wo-9")
+            throw new Error("offline");
+          return id === "wo-9"
             ? balanceOf({ workingOrderId: id, total: "21.90", outstanding: "21.90" })
-            : heldMoney,
-        ),
+            : heldMoney;
+        }),
         previewBillPayment: vi.fn(async (id: string) =>
           id === "wo-9" ? cash("21.90", "0.00") : cash("70.00", "10.00"),
         ),
@@ -4376,6 +4389,13 @@ describe("till-app: a bill that already holds money", () => {
         expect(tableOrder(el).orderId).toBe("wo-4");
         expect(dialog(el)).toBeNull();
         expect(text(el.shadowRoot!.querySelector('p.error[role="alert"]'))).toBe("");
+      } else if (state === "unreadable after Next" || state === "missing its balance after Next") {
+        expect(text(el.shadowRoot!.querySelector('p.error[role="alert"]'))).toBe(
+          t("table.reread_failed"),
+        );
+        expect(tableOrder(el).orderId).toBe(state === "unreadable after Next" ? "wo-4" : "wo-9");
+        expect(dialog(el)).toBeNull();
+        expect(el.shadowRoot!.querySelector("till-presented-pay-dialog")).toBeNull();
       } else if (state === "presented") {
         expect(tableOrder(el).orderId).toBe("wo-9");
         expect(el.shadowRoot!.querySelector("till-presented-pay-dialog")?.amount).toBe("21.90");

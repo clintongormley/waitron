@@ -1332,6 +1332,55 @@ it("a visit ended while its pages are read again ignores their late answers, and
     expect(shown(el).map((b) => b.dataset.transaction)).toEqual(["sale-1", "sale-2", "sale-3"]),
   );
 });
+it.each([
+  { failedPage: 0, retained: [] },
+  { failedPage: 1, retained: ["sale-1", "sale-2"] },
+])(
+  "after a return fails at page $failedPage, keeps the earlier rows and retries that page",
+  async ({ failedPage, retained }) => {
+    let failRead = false;
+    const { el, fetcher } = await mount(
+      findBillApi(async (url) => {
+        if (url.pathname.endsWith("options")) return json(billOptions);
+        if (url.pathname === "/api/bills") return json(listPage([]));
+        const page = Number(url.searchParams.get("page"));
+        if (failRead && page === failedPage) throw new TypeError("Failed to fetch");
+        return json(pagedAnswer(page));
+      }),
+    );
+    const saleIds = () => shown(el).map((button) => button.dataset.transaction);
+    await ready(el);
+    await showMore(el, 3);
+
+    el.active = false;
+    await el.updateComplete;
+    failRead = true;
+    el.active = true;
+    await el.updateComplete;
+
+    const retry = await vi.waitFor(() => {
+      const button = el.shadowRoot!.querySelector<HTMLElement>("[data-list-retry]");
+      expect(button).not.toBeNull();
+      return button!;
+    });
+    expect(saleIds()).toEqual(retained);
+
+    failRead = false;
+    const before = requests(fetcher).length;
+    await userEvent.click(retry);
+    await vi.waitFor(() =>
+      expect(saleIds()).toEqual(
+        failedPage === 0 ? ["sale-1", "sale-2"] : ["sale-1", "sale-2", "sale-3"],
+      ),
+    );
+    expect(
+      requests(fetcher)
+        .slice(before)
+        .map((url) => url.searchParams.get("page")),
+    ).toEqual([String(failedPage)]);
+    expect(el.shadowRoot!.querySelector("[data-list-error]")).toBeNull();
+  },
+);
 const fiftyOne = Array.from({ length: 51 }, (_, index) => pagedSale(index + 1));
 /** Fifty-one sales over two pages; `page1` answers the second page, when given. */
 const fiftyOneSource = (page1?: () => Promise<Response>) =>

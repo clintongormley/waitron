@@ -1,12 +1,13 @@
 import { INVOICE_SCREEN } from "../../test/invoice-screen.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { TillSettlementDocumentDialog } from "./settlement-document-dialog.js";
 import { invoiceOf } from "../../test/bill-pay-app.js";
 import "./settlement-document-dialog.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
-import type { OriginalReceiptPrint } from "../api/invoice-delivery-api.js";
+import type { InvoiceDeliveryAttempt, OriginalReceiptPrint } from "../api/invoice-delivery-api.js";
 import type { RoleEquipment } from "../api/device-session-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
@@ -993,5 +994,94 @@ describe("the choice a sale's document window starts on", () => {
     expect(pressed(el, "receipt")).toBe("true");
     expect(el.shadowRoot!.querySelector("[data-test=print-invoice]")).toBeNull();
     expect(asked).toEqual(["invoice", "receipt"]);
+  });
+});
+
+describe("delivery after payment", () => {
+  const original: InvoiceDeliveryAttempt = {
+    id: "original-a4",
+    medium: "a4",
+    designation: "original",
+    status: "queued",
+    failureCode: null,
+    requestedAt: "2026-11-11T12:00:00.000Z",
+    at: null,
+    personId: "p1",
+    printerHold: null,
+    printerName: "Office",
+    lateSuccess: false,
+  };
+
+  async function mountPaid(
+    current: InvoiceDeliveryAttempt,
+    history: InvoiceDeliveryAttempt[] = [],
+  ) {
+    const { el } = await mountWidget<TillSettlementDocumentDialog>(
+      "till-settlement-document-dialog",
+      {
+        result: { ...invoiceOf("30.00"), invoiceType: "F1" },
+        paid: { amount: "30.00", method: "cash", change: null, tip: "0.00" },
+        canPrintReceipt: true,
+        deliveries: {
+          current,
+          history,
+          originalCompleted: history.some((attempt) => attempt.status === "sent"),
+          originalPrinterId: "office",
+          actions: { retryOriginal: null, print: null, receiptInstead: null, email: null },
+        },
+      },
+    );
+    return el;
+  }
+
+  it("keeps the original's waiting status quiet and offers delivery when the printer needs paper", async () => {
+    const el = await mountPaid(original);
+    const receipt = () => el.shadowRoot!.querySelector('[slot="receipt"]')!;
+    expect(receipt().querySelector('[role="status"]')?.textContent).toBe(
+      "Waiting for the office printer.",
+    );
+    expect(receipt().querySelector("[data-paid-delivery]")).toBeNull();
+
+    el.deliveries = { ...el.deliveries!, current: { ...original, printerHold: "paper_out" } };
+    await el.updateComplete;
+
+    await expect
+      .element(page.getByRole("button", { name: /Office is out of paper/ }), { timeout: 2000 })
+      .toBeVisible();
+  });
+
+  it("still says the original was printed when a newer copy fails", async () => {
+    const printed = { ...original, status: "sent" as const, at: "2026-11-11T12:00:01.000Z" };
+    const copy = {
+      ...original,
+      id: "copy-a4",
+      designation: "duplicate",
+      status: "failed",
+      requestedAt: "2026-11-11T12:05:00.000Z",
+    } as const;
+    const el = await mountPaid(copy, [copy, printed]);
+
+    const receipt = el.shadowRoot!.querySelector('[slot="receipt"]')!;
+    expect(receipt.querySelector('[role="status"]')?.textContent).toBe("Printed on A4.");
+    expect(receipt.querySelector("[data-paid-delivery]")).toBeNull();
+  });
+
+  it("opens delivery for a failed original and returns to Paid from the delivery top bar", async () => {
+    const el = await mountPaid({ ...original, status: "failed" });
+    const close = vi.fn();
+    el.addEventListener("settlement-close", close);
+    const failed = page.getByRole("button", { name: "Not delivered. — Open delivery options" });
+    expect(
+      el.shadowRoot!.querySelector('[slot="receipt"]')?.hasAttribute("data-delivery-failed"),
+    ).toBe(true);
+
+    await failed.click({ timeout: 2000 });
+    await expect
+      .element(page.getByRole("dialog", { name: "Full invoice" }), { timeout: 2000 })
+      .toBeVisible();
+    await page.getByRole("button", { name: "Paid", exact: true }).click({ timeout: 2000 });
+
+    await expect.element(failed, { timeout: 2000 }).toBeVisible();
+    expect(close).not.toHaveBeenCalled();
   });
 });
