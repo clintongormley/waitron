@@ -1379,10 +1379,14 @@ queda. Elige **Dividir a partes iguales** para cobrar una parte igual, **Artícu
 concretos o **Una cantidad** para aportar un importe. Para una parte igual en una mesa, indica el
 número de comensales con − y + y pulsa **Empezar** para la parte del siguiente comensal. Su
 pantalla de Cobrar lista a todos los comensales y muestra quién ha pagado. Para cobrar de otra forma o
-devolver un pago, vuelve a **Dividir a partes iguales** y después a **Cobrar**. En Mostrador, indica cuántas personas quedan
-por pagar, incluida esta. Para artículos, pulsa cada plato que quieras cobrar. Si un plato tiene varias raciones, empieza con una.
-Usa + o − debajo del plato para cambiar la cantidad. En la pantalla de Cobrar, pulsa **Artículos** otra vez para ver
-todas las opciones de cobro. Si eliges todos los platos, se cobra toda la cuenta. Si la tarjeta se
+devolver un pago, vuelve a **Dividir a partes iguales** y después a **Cobrar**. En Mostrador,
+indica cuántas personas quedan por pagar, incluida esta.
+
+En **Artículos**, pulsa una fila para elegir todas sus raciones. Usa **−** y **+** debajo para
+cambiar la cantidad. Un plato vendido al peso se cobra entero. Pulsa **Pagar …** cuando muestre
+el importe y comprueba los platos antes de cobrar. Vuelve a **Artículos** para cambiar la
+selección o a **Cobrar** para ver todas las opciones. Si eliges todos los platos, se cobra toda
+la cuenta. Si la tarjeta se
 rechaza o pulsas **Cancelar cobro**, comprueba si los platos están en esta cuenta antes de volver a
 cobrar. Si están en otra cuenta, cóbrala desde el selector de cuentas de la mesa. Mientras su
 tarjeta sigue en curso, la caja que la cobró muestra **Se está cobrando en la**

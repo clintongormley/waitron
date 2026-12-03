@@ -2518,9 +2518,14 @@ export const en = {
   "bill_pay.way_whole_hint": "Pay what’s left",
   "bill_pay.way_share_hint": "between guests",
   "bill_pay.way_items_hint": "choose dishes",
-  "bill_pay.show_all_ways": "Show all payment choices",
   "bill_pay.way_contribution_hint": "type it",
   "bill_pay.items": "Items to pay for",
+  "bill_pay.items_question": "Tap the dishes this guest is paying for.",
+  "bill_pay.items_select": "Choose dishes",
+  "bill_pay.items_one": "Pay for 1 dish",
+  "bill_pay.items_many": "Pay for {count} dishes",
+  "bill_pay.items_review": "Paying for",
+  "bill_pay.items_breakdown": "Dishes {amount} + tip {tip}",
   "bill_pay.items_none": "Nothing to choose on this bill.",
   "bill_pay.items_barred_moved_to_table":
     "A Counter order sent to the kitchen and then moved to a table is paid with An amount, Split equally or Whole bill.",
@@ -2531,7 +2536,7 @@ export const en = {
   "bill_pay.items_barred_found":
     "From Find a bill, a printed table bill is paid with An amount, Split equally or Whole bill.",
   "bill_pay.items_required": "Choose at least one item",
-  "bill_pay.paying_portions": "Paying",
+  "bill_pay.paying_portions": "Paying for",
   "bill_pay.amount": "Amount",
   "bill_pay.amount_invalid": "Enter an amount above zero, such as 20 or 20.50",
   "bill_pay.people": "People still to pay",
@@ -2668,7 +2673,8 @@ export const en = {
   "bill_pay.items_own_bill_printed": "This cancels the existing receipt and reopens the bill.",
   "bill_pay.items_own_bill_printed_full":
     "This cancels the invoice to {customer} with a corrective invoice and reopens the bill.",
-  "bill_pay.items_own_receipt": "These items get a receipt of their own.",
+  "bill_pay.items_own_receipt": "These dishes move to a bill of their own with its own receipt.",
+  "bill_pay.items_rest_stays": "The rest stays on {bill}.",
   "bill_pay.items_invoice_save": "Use for this payment",
   "bill_pay.items_recipient_invalid":
     "Check the customer's details for this full invoice: press Change to correct them, then try again.",
@@ -5588,9 +5594,14 @@ export const es: Record<StringKey, string> = {
   "bill_pay.way_whole_hint": "Cobra lo que queda",
   "bill_pay.way_share_hint": "entre comensales",
   "bill_pay.way_items_hint": "elige los platos",
-  "bill_pay.show_all_ways": "Ver todas las opciones de cobro",
   "bill_pay.way_contribution_hint": "escríbelo",
   "bill_pay.items": "Artículos que se pagan",
+  "bill_pay.items_question": "Toca los platos que paga este comensal.",
+  "bill_pay.items_select": "Elige los platos",
+  "bill_pay.items_one": "Pagar 1 plato",
+  "bill_pay.items_many": "Pagar {count} platos",
+  "bill_pay.items_review": "Platos que paga",
+  "bill_pay.items_breakdown": "Platos {amount} + propina {tip}",
   "bill_pay.items_none": "No hay nada que elegir en esta cuenta.",
   "bill_pay.items_barred_moved_to_table":
     "Un pedido de mostrador enviado a cocina y pasado después a una mesa se paga con Una cantidad, Dividir a partes iguales o Toda la cuenta.",
@@ -5601,7 +5612,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.items_barred_found":
     "Desde Buscar cuenta, una cuenta de mesa impresa se paga con Una cantidad, Dividir a partes iguales o Toda la cuenta.",
   "bill_pay.items_required": "Elige al menos un artículo",
-  "bill_pay.paying_portions": "A pagar",
+  "bill_pay.paying_portions": "Paga",
   "bill_pay.amount": "Importe",
   "bill_pay.amount_invalid": "Introduce un importe mayor que cero, como 20 o 20,50",
   "bill_pay.people": "Personas que faltan por pagar",
@@ -5740,7 +5751,8 @@ export const es: Record<StringKey, string> = {
   "bill_pay.items_own_bill_printed": "Esto anula el ticket y reabre la cuenta.",
   "bill_pay.items_own_bill_printed_full":
     "Esto anula la factura a {customer} con una factura rectificativa y reabre la cuenta.",
-  "bill_pay.items_own_receipt": "Estos artículos llevan un ticket propio.",
+  "bill_pay.items_own_receipt": "Estos platos pasan a una cuenta aparte, con su propio ticket.",
+  "bill_pay.items_rest_stays": "El resto se queda en {bill}.",
   "bill_pay.items_invoice_save": "Usar en este cobro",
   "bill_pay.items_recipient_invalid":
     "Revisa los datos del cliente para esta factura completa: pulsa Cambiar para corregirlos e inténtalo de nuevo.",

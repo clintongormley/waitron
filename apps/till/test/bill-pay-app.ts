@@ -479,6 +479,7 @@ export async function showBillFooter(order: TillTableOrderScreen): Promise<void>
 /** Chooses cash on Pay's Cash screen with its keypad, and waits for the box's read of it unless
  * `answered` is false. */
 export async function typeCash(el: TillApp, value: string, answered = true): Promise<void> {
+  await reviewItems(el);
   if (inDialog(el, "[data-cash-pay]") === null) await press(el, "[data-quiet-pay-cash]");
   const numericPad = inDialog(el, "till-numeric-pad") as unknown as HTMLElement & { value: string };
   const pad = numericPad.shadowRoot!;
@@ -644,6 +645,7 @@ export async function choosePayWay(
 }
 
 export async function choosePayMethod(el: TillApp, method: "card" | "cash" | "manual") {
+  await reviewItems(el);
   const radio = inDialog(el, `input[name="method"][value="${method}"]`);
   if (radio !== null) radio.click();
   else {
@@ -674,6 +676,7 @@ export async function readyBillCharge(el: TillApp): Promise<HTMLElementTagNameMa
 }
 
 export async function takeBillPaymentFromDialog(el: TillApp): Promise<void> {
+  await reviewItems(el);
   if (
     inDialog(el, "[data-pay-continue]") === null &&
     inDialog(el, "[data-quiet-pay-card]") !== null
@@ -694,12 +697,25 @@ export async function takeBillPaymentFromDialog(el: TillApp): Promise<void> {
  * question No, the answer that changes nothing else the payment sends; the question's own cases
  * answer it themselves. */
 export async function press(el: TillApp, selector: string): Promise<void> {
+  if (/^\[data-(?:pay-continue|quiet-pay-(?:card|cash|manual))\]$/.test(selector))
+    await reviewItems(el);
   if (selector === "[data-pay-confirm]") await answerOwnReceipt(el, "no", { ifUnanswered: true });
   const requested = inDialog(el, selector);
   const control =
     requested ??
     (selector === "[data-pay-continue]" ? inDialog(el, "[data-quiet-pay-card]") : null);
   control!.click();
+  await flush(el);
+}
+
+export async function reviewItems(el: TillApp): Promise<void> {
+  const next =
+    dialog(el)?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      "[data-items-continue]",
+    );
+  if (next == null) return;
+  await expect.poll(() => next.disabled).toBe(false);
+  next.click();
   await flush(el);
 }
 

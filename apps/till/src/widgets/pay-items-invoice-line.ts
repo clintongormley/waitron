@@ -1,5 +1,5 @@
-import { html } from "lit";
-import { t } from "../i18n/t.js";
+import { html, nothing, type TemplateResult } from "lit";
+import { fill, t } from "../i18n/t.js";
 import type { PayItemsInvoice } from "../state/pay-for-items.js";
 import { renderPayInvoiceLine, type PayInvoice } from "./pay-invoice-line.js";
 
@@ -9,6 +9,7 @@ export interface PayInvoiceChoiceView {
   invoice: PayInvoice | null;
   receiptLanguage: string | null;
   itemsInvoice: PayItemsInvoice | null;
+  billName: string;
 }
 
 /** Pay's invoice choice. Pay for items puts the items on a bill of their own, printed in this bill's
@@ -19,6 +20,7 @@ export interface PayInvoiceChoiceView {
 export function renderPayInvoiceChoice(
   items: boolean,
   view: PayInvoiceChoiceView,
+  warning: TemplateResult | typeof nothing,
   raise: (name: "pay-items-choose-invoice" | "pay-items-receipt-instead") => void,
 ) {
   const { busy, receiptLanguage } = view;
@@ -30,16 +32,22 @@ export function renderPayInvoiceChoice(
       event.stopPropagation();
       raise(name);
     };
-    return html`<div
-      data-pay-items-invoice
-      @pay-choose-invoice=${redirect("pay-items-choose-invoice")}
-      @pay-receipt-instead=${redirect("pay-items-receipt-instead")}
-    >
-      ${renderPayInvoiceLine(true, busy, own.line, receiptLanguage)}
-    </div>`;
+    return html`${warning}
+      <div
+        data-pay-items-invoice
+        @pay-choose-invoice=${redirect("pay-items-choose-invoice")}
+        @pay-receipt-instead=${redirect("pay-items-receipt-instead")}
+      >
+        ${renderPayInvoiceLine(true, busy, own.line, receiptLanguage)}
+      </div>`;
   }
   const language = renderPayInvoiceLine(false, busy, null, receiptLanguage);
-  if (!view.invoiceChoiceOffered) return language;
-  return html`<p data-pay-items-receipt>${t("bill_pay.items_own_receipt")}</p>
-    ${language}`;
+  const notice =
+    warning !== nothing
+      ? warning
+      : html`<p data-pay-items-receipt>
+          ${t("bill_pay.items_own_receipt")}
+          ${view.billName ? fill(t("bill_pay.items_rest_stays"), { bill: view.billName }) : nothing}
+        </p>`;
+  return html`${notice} ${language}`;
 }

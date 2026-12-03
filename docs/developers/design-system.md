@@ -1255,6 +1255,7 @@ to show. The name and optional `description` use that space. Use the `details` s
 under the name. Set `checked` for a whole-row pick or `indeterminate` for a partial pick.
 Set `disabled` when the dish cannot be picked
 and `display-only` when it needs no checkbox. The row covers the checkbox's tap area.
+Pay's read-only list uses the `row` and `mark` parts to start each row with its quantity.
 Listen for `wt-change` carrying `{ checked: boolean }`. For a part of one row, supply
 `portion-label`, `portion-amount` and a stepper in the `stepper` slot. The `portion-amount` part
 lets the parent mute the amount while it is being checked.
@@ -8086,13 +8087,13 @@ action while sending. The server queues one original for the payment. Use Print 
 
 Table bills open a full-screen Pay panel from the foot. To pay leads with the amount, with the bill
 and tip shown separately. Whole bill starts selected. Split equally, Items and An amount are
-stacked choices with a hint each and a help-mode badge linked to the payment guide. Choosing
-Items leaves just its selected row above the dishes. Press that row again to return to the four
-choices with Whole bill selected. Tap a dish to pick one portion. Its `wt-dish-pick-row` shows the
-picked portion amount alongside a `wt-stepper` when there is more than one portion to choose from.
-With no dishes picked, To pay shows a muted zero. While the box prices a change to the pick, To pay
-keeps the previous amount muted. The portion amount is muted, and Charge, Cash and Enter tip wait
-for the new price. The tip control keeps its space before the first price. Charge is a
+stacked choices with a hint each and a help-mode badge linked to the payment guide. Items opens
+its own panel. Its top bar goes back to Pay and names the bill with its outstanding amount. Tap a
+dish row to pick all its portions. Its `wt-dish-pick-row` shows the selected portion amount beside a
+`wt-stepper` when more than one portion can be picked. While the box prices a new selection, the
+disabled footer action keeps the previous price and the portion amount is muted. The checked
+price enables **Pay for …**. It opens a review with display-only dish rows, its own Back to Items,
+and one receipt notice when applicable. Charge is a
 large, filled action for a reader. Card takes its place, with the same icon, when a separate
 machine is the device’s only card option. Otherwise Other card machine is a text action when
 offered. Cash is large and is filled when it is the only permitted tender. On a phone held sideways,
@@ -8101,16 +8102,15 @@ stacked choices. Each choice's name keeps to one line, and its hint wraps first,
 the name. Below the stacked choices, Pay offers
 Full invoice instead, or shows the saved full invoice's line (`till-pay-invoice-line`), with the
 receipt language under the link, or as the saved invoice box's last line, when more than one is
-offered. Items shows
-"These items get a receipt of their own", with the receipt language under it, in its place until every item is picked, which pays the
-whole bill and shows the bill's line as Whole bill does. Where the box marks the bill
-`itemsStartAsFullInvoice`, Items shows the full invoice's line instead, with Change and Receipt
-instead; Receipt instead is always offered there, because only the preview knows the items' total.
-The line's events are `pay-items-choose-invoice` and `pay-items-receipt-instead`. Change opens the
-full invoice screen with its save reading "Use for this payment", and the choice is held on the Pay
-window for one attempt, never saved to the bill: a payment taken, a card answer that charged
-nothing, or Pay moving to another bill drops it; a payment the till must send again unchanged keeps
-it. The bill's
+offered. The Items review says the chosen dishes move to a bill with its own receipt, or warns
+that an existing receipt or full invoice will be cancelled. Choosing every item reviews the whole
+bill with its usual invoice choice. Where the box marks the bill `itemsStartAsFullInvoice`, the
+Items review shows the full invoice's line with Change and Receipt instead. Receipt instead is
+always offered there, because only the preview knows the items' total. The line's events are
+`pay-items-choose-invoice` and `pay-items-receipt-instead`. Change opens the full invoice screen with
+its save reading "Use for this payment", and the choice is held on the Pay window for one attempt,
+never saved to the bill: a payment taken, a card answer that charged nothing, or Pay moving to
+another bill drops it; a payment the till must send again unchanged keeps it. The bill's
 Full invoice button and its ⋮ menu still open the same screen. Back uses the payment draft's leave check.
 
 On a table, Split equally opens its own full-screen panel (`till-split-equally`): a top bar whose

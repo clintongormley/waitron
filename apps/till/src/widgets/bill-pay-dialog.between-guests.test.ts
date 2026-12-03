@@ -116,7 +116,7 @@ async function pay(
   applied: string,
   balance: Partial<BillBalance>,
   taken: TillBillPayDialog["taken"],
-  answer?: string,
+  beforeCharge?: string,
 ): Promise<WtTopBar | null> {
   await expect.poll(() => quotes.length).toBeGreaterThan(0);
   el.checkedQuote = {
@@ -127,7 +127,10 @@ async function pay(
     revisions: {},
   };
   await settle(el);
-  if (answer !== undefined) root(el).querySelector<HTMLElement>(answer)!.click();
+  if (beforeCharge !== undefined) {
+    root(el).querySelector<HTMLElement>(beforeCharge)!.click();
+    await settle(el);
+  }
   const confirms = capture(el, "bill-pay-confirm");
   root(el).querySelector<HTMLElement>("[data-quiet-pay-card]")!.click();
   await settle(el);
@@ -683,6 +686,14 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
           total: "20.00",
           unitTotal: null,
         },
+        {
+          lineNo: 2,
+          lineId: "line-2",
+          name: "Sea bass",
+          quantity: "1",
+          total: "53.30",
+          unitTotal: null,
+        },
       ];
       const { el, quotes } = await started(phone, { ...over, lines });
       await choose(el, way);
@@ -710,6 +721,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
           ],
         },
         { change: null, paymentId: "p1" },
+        way === "items" ? "[data-items-continue]" : undefined,
       );
 
       expect(paid(el)).toBeNull();

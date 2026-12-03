@@ -52,6 +52,41 @@ async function mount(over: Partial<TillBillPayDialog>) {
 const choice = (el: TillBillPayDialog) =>
   el.shadowRoot!.querySelector<TillPayInvoiceLine>("till-pay-invoice-line[data-pay-invoice]");
 
+const twoDishes = [1, 2].map((lineNo) => ({
+  lineNo,
+  lineId: `line-${lineNo}`,
+  name: `Dish ${lineNo}`,
+  quantity: "1",
+  total: "60.00",
+  unitTotal: null,
+}));
+
+async function review(el: TillBillPayDialog, ...lineNos: number[]): Promise<TablePayQuoteRequest> {
+  const reads: TablePayQuoteRequest[] = [];
+  el.addEventListener("bill-pay-quote", (event) => {
+    reads.push((event as CustomEvent<TablePayQuoteRequest>).detail);
+  });
+  el.quoteContext = "items";
+  for (const lineNo of lineNos) {
+    payDishCheckbox(el, lineNo).click();
+    await el.updateComplete;
+  }
+  await expect.poll(() => reads.length).toBeGreaterThan(0);
+  const request = reads.at(-1)!;
+  const amount = request.asked.choice.kind === "whole" ? "120.00" : "60.00";
+  el.checkedQuote = {
+    request,
+    preview: { kind: "allocated", applied: amount, charged: amount, tip: "0.00", change: null },
+    cash: null,
+    refusal: null,
+    revisions: {},
+  };
+  await el.updateComplete;
+  await userEvent.click(el.shadowRoot!.querySelector("[data-items-continue]")!);
+  await el.updateComplete;
+  return request;
+}
+
 describe.each(surfaces)("Pay's invoice choice %s", (_, surface) => {
   it("draws Full invoice instead under the ways to pay with no full invoice set", async () => {
     const el = await mount({ ...surface, invoiceChoiceOffered: true });
@@ -91,10 +126,18 @@ describe.each(surfaces)("Pay's invoice choice %s", (_, surface) => {
       invoiceChoiceOffered: true,
       invoice: office,
       way: "items",
+      lines: twoDishes,
+      billName: "Bill 1",
     });
+    await review(el, 1);
     expect(choice(el)).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-pay-items-receipt]")?.textContent?.trim()).toBe(
-      "These items get a receipt of their own.",
+    expect(
+      el
+        .shadowRoot!.querySelector("[data-pay-items-receipt]")
+        ?.textContent?.replace(/\s+/g, " ")
+        .trim(),
+    ).toBe(
+      "These dishes move to a bill of their own with its own receipt. The rest stays on Bill 1.",
     );
   });
 
@@ -105,18 +148,18 @@ describe.each(surfaces)("Pay's invoice choice %s", (_, surface) => {
         invoiceChoiceOffered,
         receiptLanguage: "ca",
         way: "items",
+        lines: twoDishes,
       });
+      await review(el, 1);
       const line = choice(el)!;
       await line.updateComplete;
       const language = line.shadowRoot!.querySelector<HTMLElement>("[data-pay-receipt-language]")!;
       expect(language.innerText.replace(/\s+/g, " ").trim()).toBe("Receipt in Catalan · Change");
       expect(line.shadowRoot!.querySelector("[data-full-invoice-instead]")).toBeNull();
       const ownReceipt = el.shadowRoot!.querySelector("[data-pay-items-receipt]");
-      if (invoiceChoiceOffered)
-        expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-          ownReceipt!.getBoundingClientRect().bottom,
-        );
-      else expect(ownReceipt).toBeNull();
+      expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        ownReceipt!.getBoundingClientRect().bottom,
+      );
       const asked = vi.fn();
       el.addEventListener("pay-choose-receipt-language", asked);
       await userEvent.click(language.querySelector<HTMLElement>("[data-change-receipt-language]")!);
@@ -126,32 +169,15 @@ describe.each(surfaces)("Pay's invoice choice %s", (_, surface) => {
   });
 
   it("draws the bill's own invoice line once the items picked are the whole bill", async () => {
-    const dish = (lineNo: number) => ({
-      lineNo,
-      lineId: `line-${lineNo}`,
-      name: `Dish ${lineNo}`,
-      quantity: "1",
-      total: "60.00",
-      unitTotal: null,
-    });
     const el = await mount({
       ...surface,
       invoiceChoiceOffered: true,
       invoice: office,
       way: "items",
-      lines: [dish(1), dish(2)],
+      lines: twoDishes,
     });
-    const pickLine = async (lineNo: number) => {
-      payDishCheckbox(el, lineNo).click();
-      await el.updateComplete;
-    };
-    const ownReceipt = () => el.shadowRoot!.querySelector("[data-pay-items-receipt]");
-    expect(ownReceipt()).not.toBeNull();
-    await pickLine(1);
-    expect(ownReceipt()).not.toBeNull();
-    expect(choice(el)).toBeNull();
-    await pickLine(2);
-    expect(ownReceipt()).toBeNull();
+    await review(el, 1, 2);
+    expect(el.shadowRoot!.querySelector("[data-pay-items-receipt]")).toBeNull();
     expect(choice(el)!.invoice).toEqual(office);
   });
 
@@ -229,33 +255,20 @@ describe("Pay for items on a printed full invoice", () => {
     unitTotal: null,
   });
 
-  /** Mounted with the first of two dishes picked; `quotes` gathers the quotes the window asks for,
-   * which carry what its payment would ask. */
-  async function mountItems(over: Partial<TillBillPayDialog>) {
+  async function mountItems(over: Partial<TillBillPayDialog>, ...lineNos: number[]) {
     const el = await mount({
       tableName: "Table 4",
       way: "items",
       lines: [dish(1), dish(2)],
       receiptLanguage: "ca",
-      quoteContext: "table bill",
       ...over,
     });
-    const quotes: TablePayQuoteRequest[] = [];
-    el.addEventListener("bill-pay-quote", (event) =>
-      quotes.push((event as CustomEvent<TablePayQuoteRequest>).detail),
-    );
-    payDishCheckbox(el, 1).click();
-    await el.updateComplete;
-    return { el, quotes };
-  }
-
-  async function asked(quotes: TablePayQuoteRequest[]) {
-    await expect.poll(() => quotes.length).toBeGreaterThan(0);
-    return quotes.at(-1)!.asked;
+    const { asked } = await review(el, ...lineNos);
+    return { el, asked };
   }
 
   it("shows Full invoice · the customer with Change and Receipt instead in place of the own-receipt line", async () => {
-    const { el, quotes } = await mountItems({ itemsInvoice: { line: office } });
+    const { el, asked } = await mountItems({ itemsInvoice: { line: office } }, 1);
     expect(el.shadowRoot!.querySelector("[data-pay-items-receipt]")).toBeNull();
     const line = choice(el)!;
     await line.updateComplete;
@@ -280,16 +293,17 @@ describe("Pay for items on a printed full invoice", () => {
     expect(changed).toHaveBeenCalledOnce();
     expect(receipt).toHaveBeenCalledOnce();
     expect(billChoice).not.toHaveBeenCalled();
-    expect((await asked(quotes)).choice).toEqual({
+    expect(asked.choice).toEqual({
       kind: "items",
       picks: [{ lineNo: 1, lineId: "line-1" }],
     });
   });
 
   it("after Receipt instead offers Full invoice instead, and the payment asks for a receipt", async () => {
-    const { el, quotes } = await mountItems({
-      itemsInvoice: { line: null, invoice: { invoiceType: "F2" } },
-    });
+    const { el, asked } = await mountItems(
+      { itemsInvoice: { line: null, invoice: { invoiceType: "F2" } } },
+      1,
+    );
     const line = choice(el)!;
     await line.updateComplete;
     expect(line.invoice).toBeNull();
@@ -299,7 +313,7 @@ describe("Pay for items on a printed full invoice", () => {
       line.shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-instead]")!,
     );
     expect(changed).toHaveBeenCalledOnce();
-    expect((await asked(quotes)).choice).toEqual({
+    expect(asked.choice).toEqual({
       kind: "items",
       picks: [{ lineNo: 1, lineId: "line-1" }],
       invoice: { invoiceType: "F2" },
@@ -307,20 +321,21 @@ describe("Pay for items on a printed full invoice", () => {
   });
 
   it("draws the bill's own choice once every item is picked, and the payment carries none", async () => {
-    const { el, quotes } = await mountItems({
-      itemsInvoice: { line: null, invoice: { invoiceType: "F2" } },
-      invoiceChoiceOffered: false,
-    });
-    quotes.length = 0;
-    payDishCheckbox(el, 2).click();
-    await el.updateComplete;
+    const { el, asked } = await mountItems(
+      {
+        itemsInvoice: { line: null, invoice: { invoiceType: "F2" } },
+        invoiceChoiceOffered: false,
+      },
+      1,
+      2,
+    );
     expect(choice(el)!.invoice).toBeNull();
     expect(choice(el)!.invoiceOffered).toBe(false);
-    expect((await asked(quotes)).choice).toEqual({ kind: "whole" });
+    expect(asked.choice).toEqual({ kind: "whole" });
   });
 
   it("keeps today's own-receipt line on any other bill", async () => {
-    const { el } = await mountItems({ invoiceChoiceOffered: true, invoice: office });
+    const { el } = await mountItems({ invoiceChoiceOffered: true, invoice: office }, 1);
     expect(el.shadowRoot!.querySelector("[data-pay-items-receipt]")).not.toBeNull();
     expect(choice(el)!.invoice).toBeNull();
   });

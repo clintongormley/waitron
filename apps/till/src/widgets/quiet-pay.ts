@@ -36,6 +36,10 @@ export const quietPayStyles = css`
     padding: var(--wt-space-3);
   }
 
+  wt-amount-block[hidden] {
+    display: none;
+  }
+
   .quiet-pay-controls > [data-pay-way] + :is([data-pay-lines], wt-input[name="amount"]) {
     margin-block-start: calc(var(--wt-space-4) + var(--wt-space-1));
   }
@@ -73,7 +77,7 @@ export const quietPayStyles = css`
   }
 
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {
-    .quiet-pay-content {
+    .quiet-pay-content:has(> wt-amount-block:not([hidden])) {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       align-items: start;
@@ -177,13 +181,13 @@ export const quietPayStyles = css`
 export function quietPay(panel: {
   title: string;
   subtitle: string;
-  equipment: TemplateResult;
+  equipment?: TemplateResult;
   back: string;
   wrapBack: boolean;
   close: () => void;
-  amount: string;
-  amountMuted: boolean;
-  breakdown?: TemplateResult;
+  amount?: string;
+  amountMuted?: boolean;
+  breakdown?: TemplateResult | typeof nothing;
   shares?: TemplateResult;
   body: TemplateResult;
   actions: TemplateResult;
@@ -197,10 +201,10 @@ export function quietPay(panel: {
       ?data-wrap-back=${panel.wrapBack}
       @wt-back=${panel.close}
     >
-      ${panel.equipment}
+      ${panel.equipment ?? nothing}
     </wt-top-bar>
     <div class="quiet-pay-content">
-      <wt-amount-block>
+      <wt-amount-block ?hidden=${panel.amount === undefined}>
         <span slot="label">${t("bill_pay.quiet_amount")}</span>
         <span data-quiet-pay-amount ?data-muted=${panel.amountMuted}>${panel.amount}</span>
         ${panel.breakdown ?? nothing}
@@ -283,7 +287,6 @@ export function quietWays(
   wholeAmount: string | undefined,
   choose: (way: PayChoice["kind"]) => void,
 ): TemplateResult {
-  const itemsOnly = selected === "items" && itemsBarred === null;
   return html`<fieldset
     class="choice"
     data-pay-way
@@ -295,22 +298,15 @@ export function quietWays(
     </legend>
     <div class="quiet-pay-ways">
       ${payWays.map(({ way, label }) => {
-        if (itemsOnly && way !== "items") return nothing;
         const disabled = busy || (way === "items" && itemsBarred !== null);
         return html`<wt-choice-tile
           data-quiet-pay-way=${way}
           check-position="start"
           .label=${t(label)}
-          .hint=${
-            itemsOnly
-              ? t("bill_pay.show_all_ways")
-              : way === "whole" && wholeAmount !== undefined
-                ? wholeAmount
-                : t(`${label}_hint`)
-          }
+          .hint=${way === "whole" && wholeAmount !== undefined ? wholeAmount : t(`${label}_hint`)}
           .selected=${selected === way}
           .disabled=${disabled}
-          @click=${disabled ? nothing : () => choose(itemsOnly ? "whole" : way)}
+          @click=${disabled ? nothing : () => choose(way)}
         ></wt-choice-tile>`;
       })}
     </div>
@@ -325,23 +321,26 @@ export function quietTipBreakdown({
   busy,
   expanded,
   edit,
+  remove = false,
 }: {
   amount: string;
-  wording?: "bill_pay.quiet_breakdown" | "bill_pay.quiet_breakdown_share";
+  wording?:
+    "bill_pay.quiet_breakdown" | "bill_pay.quiet_breakdown_share" | "bill_pay.items_breakdown";
   tip?: string;
   busy: boolean;
   expanded: boolean;
   edit: () => void;
+  remove?: boolean;
 }): TemplateResult {
   return html`<div slot="breakdown" data-quiet-pay-breakdown>
     ${tip === undefined ? nothing : html`<span>${fill(t(wording), { amount, tip })}</span>`}
     <wt-button
       variant="ghost"
       data-quiet-pay-tip
-      .ariaExpanded=${String(expanded)}
+      .ariaExpanded=${remove ? null : String(expanded)}
       .disabled=${busy}
       @click=${edit}
-      >${t(tip === undefined ? "bill_pay.quiet_tip" : "bill_pay.quiet_edit_tip")}</wt-button
+      >${t(remove ? "bill_pay.remove_tip" : tip === undefined ? "bill_pay.quiet_tip" : "bill_pay.quiet_edit_tip")}</wt-button
     >
   </div>`;
 }

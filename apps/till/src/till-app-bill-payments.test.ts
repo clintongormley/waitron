@@ -65,6 +65,7 @@ import {
   readyBillCharge,
   answerOwnReceipt,
   resetBillPayDrafts,
+  reviewItems,
   deviceSheet,
   equipmentItem,
   equipmentWith,
@@ -2768,7 +2769,8 @@ describe("till-app: a bill payment's refusals and retries", () => {
     await takeCash(el, { tendered: "50" });
 
     expect(inDialog(el, "wt-form-actions")!.error).toBe(codeMessage("bill.received_exceeds_total"));
-    expect(paymentStart(el)!.disabled).toBe(true);
+    expect(paymentStart(el)).toBeNull();
+    expect(inDialog(el, "[data-items-continue]")?.disabled).toBe(true);
     expect(shownBalance(el)).toEqual(balanceShows("80.00", "0.00", "80.00"));
     expect(dialog(el)!.shadowRoot!.querySelector('[data-pay-line="1"]')).toBeNull();
   });
@@ -4071,13 +4073,15 @@ describe("till-app: the bill's balance is read once for each answer", () => {
     const { el } = await mountApp({
       getPartyBills: vi.fn().mockResolvedValue([partly]),
       getBillBalance: vi.fn().mockResolvedValue(heldMoney),
-      previewBillPayment: vi
-        .fn()
-        .mockRejectedValue({ code: "management.request_invalid", field: "lines" }),
+      previewItemPayment: vi.fn(async (_id, ask) => {
+        if (ask.method === "cash") throw { code: "management.request_invalid", field: "lines" };
+        return { total: "40.00", applied: "40.00", tip: "0.00", change: null };
+      }),
     });
     await openTable(el);
     await openDialog(el, "items");
     await pressPayDish(el, 1);
+    await reviewItems(el);
     const once = (before: ReturnType<typeof readCounts>) => ({
       balance: before.balance + 1,
       bills: before.bills + 1,
