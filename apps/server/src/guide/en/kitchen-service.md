@@ -181,9 +181,9 @@ The display offers **Log in** when its profile admits staff.
 ## Work the station screen {#kitchen-screen}
 
 On **Floor** or **Counter**, tap the zone name at the bottom. Under **Kitchen screens**, choose your
-station. Its name appears at the top. Tap another station above the board to switch. With a
-keyboard, use the arrows to find the station and press Enter or Space to open it. Use the back
-button to return to the same zone.
+station. Its name appears at the top. Tap another station above the board to switch, or use the
+back button to return to the same zone. Swipe the row of stations or columns sideways to reach
+more choices when they don't all fit.
 
 When a station has dishes waiting or being prepared, the chooser shows how many are **cooking**.
 

@@ -1095,10 +1095,9 @@ Enter and Space activate without reaching an enclosing form's save handler.
 Set `reselect` to send `wt-change` when a click, Enter or Space activates the current choice.
 Set `manual-activation` when opening a choice takes a read or changes the address. The arrows
 and Home/End move focus. A click, Enter or Space commits the choice. Use `focusedOption` and
-`focusOption(value)` to return focus to a choice after replacing its layout. Kitchen columns
-use `accessibleLabel` to read out their counts and late status, and style the `attention` part
-on a choice whose column has a late card. Set `scroll-overflow` on the kitchen station picker and
-column bar so a crowded row scrolls sideways and keeps words whole.
+`focusOption(value)` to return focus to a choice after replacing its layout. Use `accessibleLabel`
+when a choice needs a spoken label with more detail, and `attention` to expose a part for a visual
+cue. Set `scroll-overflow` to let a crowded row scroll sideways and keep words whole.
 A choice too wide for its share of the row wraps between words, never inside one, while the
 choices' longest words fit side by side. When they do not, the choices shrink to the control's
 space and break inside words; each stays at least the tap target wide, so only choices too many for

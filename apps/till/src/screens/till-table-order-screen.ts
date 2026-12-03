@@ -1054,10 +1054,22 @@ export class TillTableOrderScreen extends LitElement {
         align-items: center;
         width: 100%;
         min-height: var(--wt-tap-min);
+        padding: var(--wt-space-2) var(--wt-space-4);
+        border: var(--wt-field-line-width) solid var(--wt-color-border);
+        border-radius: var(--wt-radius-md);
+        background: transparent;
+        color: var(--wt-color-text);
+        font: inherit;
+        font-weight: var(--wt-font-weight-bold);
+        cursor: pointer;
         text-align: start;
         overflow-wrap: anywhere;
         -webkit-user-select: none;
         user-select: none;
+      }
+
+      .draft-family-header:hover {
+        background: var(--wt-color-surface-raised);
       }
 
       .draft-bar {
