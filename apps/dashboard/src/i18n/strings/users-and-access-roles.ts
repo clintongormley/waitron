@@ -147,9 +147,9 @@ export const catalanUsersAndAccessRoles = {
   "staff.invitation_captured":
     "La invitació està de camí a la safata del servidor. Obre Safata d’entrada per llegir-la.",
   "staff.invitation_unconfigured":
-    "No s’ha enviat cap invitació perquè el correu no està configurat. Obre la configuració del correu i envia una invitació nova.",
+    "No s’ha enviat cap invitació perquè el correu no està configurat. Obre Correu electrònic, configura els enviaments i envia una invitació nova.",
   "staff.invitation_reset_throttled":
-    "S’ha restablert l’accés. Les invitacions ja rebudes han deixat de funcionar. Si no n’arriba cap de nova, comprova la configuració del correu i torna a enviar-la al cap d’un minut.",
+    "S’ha restablert l’accés. Les invitacions ja rebudes han deixat de funcionar. Si no n’arriba cap de nova, comprova la configuració a Correu electrònic i torna a enviar-la al cap d’un minut.",
   "staff.invitation_throttled":
     "No s’ha canviat res ni s’ha enviat una invitació nova. Espera un minut i torna-ho a provar.",
   "staff.data_copy_busy": "S’està preparant una còpia de les dades de {name}…",
@@ -277,7 +277,9 @@ export const valencianUsersAndAccessRoles = {
   "staff.invitation_captured":
     "La invitació està de camí a la safata del servidor. Obri Safata d’entrada per a llegir-la.",
   "staff.invitation_unconfigured":
-    "No s’ha enviat cap invitació perquè el correu no està configurat. Obri la configuració del correu i envia una invitació nova.",
+    "No s’ha enviat cap invitació perquè el correu no està configurat. Obri Correu electrònic, configura els enviaments i envia una invitació nova.",
+  "staff.invitation_reset_throttled":
+    "S’ha restablit l’accés. Les invitacions ja rebudes han deixat de funcionar. Si no n’arriba cap de nova, comprova la configuració en Correu electrònic i torna a enviar-la al cap d’un minut.",
   "staff.data_copy_not_permitted":
     "Només un administrador pot descarregar les dades d’una altra persona i este compte ja no ho permet. Inicia la sessió com a administrador per a descarregar les dades de {name}. Primer es tancarà esta sessió.",
   "staff.data_copy_not_found":
