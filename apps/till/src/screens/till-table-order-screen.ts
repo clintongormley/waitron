@@ -2544,13 +2544,15 @@ export class TillTableOrderScreen extends LitElement {
   #orderSummary(draft: WorkingOrderStore | null): TemplateResult {
     const docked = draft !== null || this.#footPays();
     const totals = this.#billTotals();
+    const actions =
+      this.#payOffered() && !this.#selecting.active
+        ? this.#paySection(docked, totals !== nothing)
+        : nothing;
     return html`${this.#finishRefusal()} ${this.#mealEndOutcome()}
       ${beingPaidNotice(this.#balanceShown())}
       ${this.#showingSetMenuBill ? nothing : discountFoot(this.#discounts())}
       ${this.#billAmount(draft, totals !== nothing)} ${this.#stillToPay(draft)} ${totals}
-      <div data-bill-actions>
-        ${this.#payOffered() && !this.#selecting.active ? this.#paySection(docked, totals !== nothing) : nothing}
-      </div>`;
+      <div data-bill-actions ?hidden=${actions === nothing}>${actions}</div>`;
   }
 
   /** At the order's foot, held at the window's foot while the order shows: the sentence a quiet Pay

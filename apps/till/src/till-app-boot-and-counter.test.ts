@@ -7848,6 +7848,17 @@ describe("A1208 a retrieved counter order's portions", () => {
       listDefaultZoneOffers: vi.fn().mockResolvedValue(menu),
       retrieveWorkingOrder: vi.fn().mockResolvedValue(held()),
       retrievePlacedOrder: vi.fn().mockResolvedValue(held()),
+      getBillBalance: vi.fn(async (workingOrderId: string) => ({
+        workingOrderId,
+        status: "open",
+        total: "4.50",
+        received: "1.50",
+        reserved: "0.00",
+        outstanding: "3.00",
+        overpaid: "0.00",
+        tips: "0.00",
+        payments: [],
+      })),
       getTabLines: vi
         .fn()
         .mockResolvedValue({ revision: 4, lines: ids.map((id, i) => listedLine(id, i + 1)) }),

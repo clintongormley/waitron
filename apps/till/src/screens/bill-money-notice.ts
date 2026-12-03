@@ -207,6 +207,12 @@ export const billMoneyNoticeStyles = css`
   .bill-order-totals .bill-money-actions {
     --wt-button-padding-inline: var(--wt-space-2);
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 21ch), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    grid-auto-rows: 1fr;
+  }
+
+  .bill-order-totals .bill-money-actions wt-button::part(button) {
+    display: flex;
+    block-size: 100%;
   }
 `;
