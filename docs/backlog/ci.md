@@ -195,6 +195,19 @@ times. The job log, the screenshot and the local shard log are kept in
 1-second default and would fail with an assertion, so the stall is most likely in a plain `await`;
 finding which one is the next step.
 
+**The card-at-the-table case "stops its clock when the send ends, and when the sheet goes" has
+failed at least five times (2026-11-26 to 2026-12-03), on CI and locally under load:
+`apps/till/src/widgets/bill-pay-dialog.test.ts` is flaky, and its root cause needs fixing.** Each
+time it failed with `expected 2 to be 1` at a `vi.getTimerCount()` check, in branches that change
+none of `bill-pay-dialog.ts`: lane I's runs of 26 and 27 November, lane H's of 30 November and
+2 December, lane K's landing rebase of a1761-2 (2 December), lane L's A1643 ledger ("failed once
+under load"), and PR #5003, run 46993180580, `test-till (7)`, job `143870120257`, head
+`72fdc4b6f0` (a server and setup branch; 3,741 of 3,742 shard tests passed). The case counts every
+pending fake timer, not the dialog's own clock, so any other timer still pending when it reads the
+count makes it fail; finding which timer that is (an earlier element left in the page, or a
+component's own `setTimeout`) is the next step. The PR #5003 job log is kept in
+`~/waitron-campaign/receipts/bill-pay-clock-flake-20261203/`.
+
 ## Server shard 2 stalled once on a hosted runner (PR #2664, 2026-11-09)
 
 Run [42690313010](https://github.com/clintongormley/waitron/actions/runs/42690313010), job
