@@ -4332,12 +4332,11 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
 
       await tick(el);
 
-      const split = inDialog(el, "till-split-equally") as TillSplitEqually | null;
-      expect(split).not.toBeNull();
-      expect(text(split!.shadowRoot!.querySelector("[data-split-question]"))).toBe(
-        t("split_equally.question"),
-      );
-      expect(text(split!.shadowRoot!.querySelector("wt-button[data-split-start]"))).toBe(
+      const split = () => inDialog(el, "till-split-equally") as TillSplitEqually | null;
+      await expect
+        .poll(() => text(split()?.shadowRoot?.querySelector("[data-split-question]")))
+        .toBe(t("split_equally.question"));
+      expect(text(split()!.shadowRoot!.querySelector("wt-button[data-split-start]"))).toBe(
         `Start with Guest 1 · ${money("30.00")}`,
       );
       expect(inDialog(el, "[data-quiet-pay-card]")).toBeNull();
@@ -5765,10 +5764,9 @@ describe("the document choice on a handheld", () => {
       expect(documentChoice(el)!.result.invoiceNumber).toBe("F-COUNTER");
 
       emit(documentChoice(el)!, "settlement-close");
-      await flush(el);
+      await expect.poll(() => documentChoice(el)).toBeNull();
 
       expect(ticketView(el)).toBeNull();
-      expect(documentChoice(el)).toBeNull();
       expect(floor(el).checkVisibility()).toBe(true);
     },
   );

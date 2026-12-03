@@ -3047,8 +3047,7 @@ describe("till-app: sending the draft", () => {
       submitDraft.mock.invocationCallOrder[1]!,
     );
     emit(sheet()!, "bill-pay-close");
-    await flush(el);
-    expect(sheet()).toBeNull();
+    await expect.poll(sheet).toBeNull();
     expect(tableOrder(el)!.activeTableId).toBe("t4");
     expect(rows(el)).toEqual([]);
   });
