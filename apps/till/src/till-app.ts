@@ -94,7 +94,6 @@ import "./widgets/device-zones-dialog.js";
 import "./widgets/notice-strip.js";
 import { mainServerStripFor, renderShellServerNotice } from "./widgets/main-server-notice.js";
 import {
-  attendanceConnectionRefusal,
   serverConnectionNotice,
   serverConnectionNoticeStyles,
 } from "./widgets/server-connection-notice.js";
@@ -220,7 +219,7 @@ import {
 } from "./state/sale-refusals.js";
 import { TillApi, isBoxUnreachable, isNetworkFailure, type SessionPerson } from "./api/client.js";
 import type { ChangedDishFields } from "./api/order-types.js";
-import { MAIN_SILENT_MS, NO_BOX_ANSWERING, type ServerRouter } from "./api/server-router.js";
+import { MAIN_SILENT_MS, type ServerRouter } from "./api/server-router.js";
 import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
 import type { SaveKitchenNoteDetail, TillOrderKitchenNote } from "./widgets/order-kitchen-note.js";
 import { WorkingOrderStore } from "./state/working-order.js";
@@ -250,7 +249,7 @@ import {
 } from "./state/draft-sync.js";
 import { fromDraftLine, rebuildReturned } from "./state/draft-lines.js";
 import "./screens/till-lock-screen.js";
-import { renderClockInScreen } from "./screens/till-clock-in-screen.js";
+import { TillOwnTime } from "./screens/till-own-time.js";
 import { StationChoices } from "./screens/station-choices.js";
 import { TableAllergy } from "./screens/table-allergy.js";
 import { HeldOrderMove } from "./screens/held-order-move.js";
@@ -278,30 +277,8 @@ import {
   cancelRefundFill,
   basketPayload,
 } from "./till-app-helpers.js";
-import { renderClockOutSheet } from "./widgets/till-clock-out-sheet.js";
-import "./screens/till-attendance-questions.js";
-import "./screens/till-hours-screen.js";
-import { HoursController, type HoursSnapshot } from "./state/hours.js";
-import { AttendanceController, type AttendanceSnapshot } from "./state/attendance.js";
-import type {
-  AttendanceCommandPayload,
-  OwnAttendanceCommand,
-} from "@waitron/workforce/attendance-contract";
-import { ClockingController, IDLE_CLOCK, type TillClockAction } from "./state/clocking.js";
-import {
-  breakPromptCanClose,
-  clockActionAfterDeferringQuestions,
-  clockActionUnavailable,
-  clockMessage,
-  matchesClockIntent,
-  signInClockAction,
-  type ClockIntent,
-  type SignInClockAction,
-} from "./state/clock-sign-in.js";
-import type { AttendanceChange, AttendanceDayView, HoursSelection } from "./api/client.js";
-import type { TillClockState } from "./api/attendance-api.js";
-import "./widgets/attendance-correction-dialog.js";
-import "./widgets/till-attendance-day-dialog.js";
+import type { TillClockAction } from "./state/clocking.js";
+import type { SignInClockAction } from "./state/clock-sign-in.js";
 import "./screens/till-counter-screen.js";
 import "./screens/till-ticket-view.js";
 import type { SettlementDocumentClose } from "./widgets/settlement-document-dialog.js";
@@ -1394,7 +1371,7 @@ export class TillApp extends LitElement {
     this.deviceSettingsOpen = false;
     this.givingBack = null;
     this.#tenderRefundRead++;
-    this.#stopClocking();
+    this.#ownTime.stopClocking();
     this.#cancelFindBillRead();
     this.#equipmentNfc.stop();
     this.#pendingNfc = undefined;
@@ -1918,38 +1895,8 @@ export class TillApp extends LitElement {
    * loading, leaves a later session alone. */
   #signIns = 0;
   #clockingAvailable = false;
-  #clocking?: ClockingController;
-  #attendance?: AttendanceController;
-  #hours?: HoursController;
-  @state() private hoursSnapshot: HoursSnapshot | null = null;
-  #attendancePersonId = "";
-  #attendanceNeedsInitialRead = false;
-  #attendanceGate: "signin" | "in" | null = null;
-  #attendanceGateVersion = 0;
-  #attendanceSettling = false;
-  #attendanceRefreshClock = false;
-  #lastAttendanceResultId: string | null = null;
-  #attendancePanelVersion = 0;
-  @state() private attendanceDayOpen = false;
-  @state() private attendanceDayDate = "";
-  @state() private attendanceEditor: {
-    kind: "request" | "disagree";
-    changes: AttendanceChange[];
-    day?: AttendanceDayView;
-    questionId: string | null;
-    itemId: string | null;
-    timeZone: string;
-    revision: string;
-  } | null = null;
   @state() private attendancePage = false;
-  @state() private attendanceSnapshot: AttendanceSnapshot | null = null;
-  #clockNeedsInitialRead = false;
-  #clockAccessLost = false;
   @state() private clockPage: SignInClockAction | false = false;
-  @state() private clockedOut = false;
-  @state() private clockSnapshot = IDLE_CLOCK;
-  @state() private clockOutOpen = false;
-  #clockIntent?: ClockIntent;
   /** The draft of an order with no party, which is never saved. */
   #partylessDraft = new WorkingOrderStore();
   #partylessDining: Dining | null = null;
@@ -2215,8 +2162,8 @@ export class TillApp extends LitElement {
           .printerName=${dialog.printerName}
           .opensDrawer=${dialog.opensDrawer}
           .opener=${dialog.opener}
-          .canClockOut=${this.#clocking !== undefined && !this.#clockAccessLost && this.clockSnapshot.state !== null && this.clockSnapshot.state.state !== "out"}
-          .clockBusy=${clockActionUnavailable(this.clockSnapshot, this.attendanceSnapshot)}
+          .canClockOut=${this.#ownTime.canClockOut}
+          .clockBusy=${this.#ownTime.clockActionBusy}
           @drawer-close-dismiss=${dismiss}
         ></till-drawer-close>`;
   }
@@ -3186,12 +3133,7 @@ export class TillApp extends LitElement {
     if (destination === "hours-approval")
       return this.#allowsDestination("hours") && this.permissions.includes("workforce.correct");
     if (destination === "hours")
-      return (
-        !this.deviceMode &&
-        this.operatorName !== "" &&
-        this.#clocking !== undefined &&
-        !this.#clockAccessLost
-      );
+      return !this.deviceMode && this.operatorName !== "" && this.#ownTime.clockAvailable;
     return !this.deviceMode && this.#affordances().includes(destination);
   }
 
@@ -3210,6 +3152,29 @@ export class TillApp extends LitElement {
   override firstUpdated(): void {
     void this.#boot();
   }
+
+  readonly #ownTime = new TillOwnTime(this, {
+    api: () => this.api,
+    operatorSession: () => this.#operatorSession,
+    signIn: () => this.#signIns,
+    operatorPersonId: () => this.operatorPersonId,
+    operatorName: () => this.operatorName,
+    live: () => this.#live,
+    drill: () => this.drill,
+    hoursAllowed: () => this.#allowsDestination("hours"),
+    router: () => this.router,
+    handheld: () => this.formFactor !== "till",
+    staff: () => this.staff,
+    clockPage: () => this.clockPage,
+    setClockPage: (page) => (this.clockPage = page),
+    setAttendancePage: (page) => (this.attendancePage = page),
+    logout: () => this.#onLogout(),
+    openHours: () => this.#navigation.pushDrill({ kind: "hours" }),
+    popDrill: () => this.#navigation.popDrill(),
+    closeDrill: () => this.#navigation.closeDrill(),
+    requestLeave: (proceed) => this.#requestLeave(proceed),
+    loadFloorAfterClockPrompt: () => this.#loadFloorAfterClockPrompt(),
+  });
 
   readonly #tableAllergy = new TableAllergy(this, {
     api: () => this.api,
@@ -3400,7 +3365,7 @@ export class TillApp extends LitElement {
         this.#giveBackSession = new GiveBackSession(this.#tenderRefundScope, this.api);
       }
     }
-    if (changed.has("api")) this.#stopHours();
+    if (changed.has("api")) this.#ownTime.stopHours();
     if (changed.has("drill")) {
       if (this.drill?.kind !== "ticket") {
         this.givingBack = null;
@@ -3408,8 +3373,8 @@ export class TillApp extends LitElement {
       if (this.drill?.kind !== "find-bill") this.#cancelFindBillRead();
       if (this.drill?.kind !== "find-bill" && this.drill?.kind !== "ticket")
         this.historicalReceipt = null;
-      if (this.drill?.kind === "hours") this.#startHours();
-      else this.#stopHours();
+      if (this.drill?.kind === "hours") this.#ownTime.startHours();
+      else this.#ownTime.stopHours();
     }
     if (changed.has("equipmentOpen")) this.#syncEquipmentNfc();
     if (
@@ -3486,7 +3451,7 @@ export class TillApp extends LitElement {
   /** `from`: the kind of screen a kitchen display showed when a press on it was refused. */
   async #boot(from?: KitchenScreenKind, chooseDevice = false): Promise<void> {
     this.#forgetZoneOffers();
-    this.#stopClocking();
+    this.#ownTime.stopClocking();
     this.#stopDepartmentTransfers();
     this.#battery?.stop();
     this.#stopPinScreenPoll();
@@ -3751,518 +3716,13 @@ export class TillApp extends LitElement {
     }
   }
 
-  #stopClocking(): void {
-    this.#stopAttendance();
-    const controller = this.#clocking;
-    this.#clocking = undefined;
-    this.#clockIntent = undefined;
-    this.#clockNeedsInitialRead = false;
-    this.clockPage = false;
-    this.clockOutOpen = false;
-    controller?.stop();
-    this.clockSnapshot = IDLE_CLOCK;
-  }
-
-  #startClocking(personId: string, signIn: number, session: number, prompt: boolean): void {
-    const api = this.api;
-    this.#clockNeedsInitialRead = prompt;
-    this.clockPage = prompt ? "in" : false;
-    const current = () =>
-      this.isConnected &&
-      api === this.api &&
-      signIn === this.#signIns &&
-      session === this.#operatorSession &&
-      controller === this.#clocking;
-    const controller = new ClockingController(
-      api,
-      (snapshot) => {
-        if (!current()) return;
-        this.clockSnapshot = snapshot;
-        if (snapshot.state?.state === "out") this.clockOutOpen = false;
-        const code = snapshot.refusal?.code;
-        if (code === "session.required" || code === "session.not_open") {
-          void this.#onLogout();
-          return;
-        }
-        if (
-          code === "device.forbidden_action" ||
-          code === "attendance.not_permitted" ||
-          code === "device.unauthorized"
-        ) {
-          this.#stopAttendance();
-          this.#clockAccessLost = true;
-          this.#clocking = undefined;
-          this.#clockIntent = undefined;
-          this.#clockNeedsInitialRead = false;
-          this.clockPage = false;
-          controller.stop();
-          return;
-        }
-        if (this.#attendanceNeedsInitialRead && !snapshot.reading && snapshot.state !== null) {
-          this.#attendanceNeedsInitialRead = false;
-          void this.#attendance?.start(this.#attendancePersonId);
-        }
-        if (this.#clockNeedsInitialRead && !snapshot.reading && snapshot.state !== null) {
-          this.#clockNeedsInitialRead = false;
-          this.clockPage = signInClockAction(snapshot.state);
-        } else if (breakPromptCanClose(this.clockPage, snapshot)) {
-          void this.#resumeAfterClockPrompt();
-        }
-        if (this.drill?.kind === "hours" && !snapshot.reading && snapshot.state !== null)
-          this.#startHours();
-      },
-      (action, state) => {
-        if (current()) this.#settleClockAction(action, state);
-      },
-      this.#live,
-    );
-    this.#clocking = controller;
-    void controller.start(personId);
-  }
-
-  #stopAttendance(): void {
-    this.#stopHours();
-    const controller = this.#attendance;
-    this.#attendance = undefined;
-    this.#attendanceNeedsInitialRead = false;
-    this.#attendanceGate = null;
-    ++this.#attendanceGateVersion;
-    this.#attendanceSettling = false;
-    this.#attendanceRefreshClock = false;
-    this.#lastAttendanceResultId = null;
-    this.attendancePage = false;
-    this.attendanceSnapshot = null;
-    ++this.#attendancePanelVersion;
-    this.attendanceDayOpen = false;
-    this.attendanceEditor = null;
-    controller?.stop();
-  }
-
-  #startAttendance(personId: string, signIn: number, session: number, prompt: boolean): void {
-    this.#attendancePersonId = personId;
-    this.#attendanceNeedsInitialRead = true;
-    this.#attendanceGate = prompt ? "signin" : null;
-    this.attendancePage = prompt;
-    const api = this.api;
-    const current = () =>
-      this.isConnected &&
-      api === this.api &&
-      signIn === this.#signIns &&
-      session === this.#operatorSession &&
-      controller === this.#attendance;
-    const controller = new AttendanceController(api, (snapshot) => {
-      if (!current()) return;
-      this.attendanceSnapshot = snapshot;
-      const refusal = snapshot.actionError ?? snapshot.readError;
-      if (refusal?.code === "session.required" || refusal?.code === "session.not_open") {
-        void this.#onLogout();
-        return;
-      }
-      if (snapshot.result !== null && snapshot.result.commandId !== this.#lastAttendanceResultId) {
-        void this.#hours?.refresh();
-        this.#lastAttendanceResultId = snapshot.result.commandId;
-        this.#attendanceRefreshClock = true;
-        this.attendanceEditor = null;
-        queueMicrotask(async () => {
-          if (!current()) return;
-          await controller.refresh();
-          if (current() && this.attendanceDayOpen) await controller.readDay(this.attendanceDayDate);
-        });
-        return;
-      }
-      if (
-        this.#attendanceGate !== null &&
-        !snapshot.reading &&
-        !snapshot.busy &&
-        snapshot.uncertainCommandId === null &&
-        snapshot.inbox !== null &&
-        snapshot.inbox.prompts.length === 0
-      )
-        void this.#settleAttendanceGate();
-    });
-    this.#attendance = controller;
-  }
-
-  #stopHours(): void {
-    const controller = this.#hours;
-    this.#hours = undefined;
-    this.hoursSnapshot = null;
-    controller?.stop();
-  }
-
-  #startHours(): void {
-    if (this.#hours || this.drill?.kind !== "hours" || !this.#allowsDestination("hours")) return;
-    const api = this.api,
-      session = this.#operatorSession,
-      signIn = this.#signIns;
-    const clocking = this.#clocking;
-    const current = () =>
-      this.isConnected &&
-      api === this.api &&
-      session === this.#operatorSession &&
-      signIn === this.#signIns &&
-      controller === this.#hours &&
-      clocking === this.#clocking &&
-      this.drill?.kind === "hours";
-    const controller = new HoursController(api, (snapshot) => {
-      if (!current()) return;
-      this.hoursSnapshot = snapshot;
-      const code = snapshot.readError?.code;
-      if (code === "session.required" || code === "session.not_open") {
-        void this.#onLogout();
-        return;
-      }
-      if (
-        code === "device.forbidden_action" ||
-        code === "device.unauthorized" ||
-        code === "attendance.not_permitted"
-      ) {
-        this.#clockAccessLost = true;
-        this.#stopAttendance();
-        this.#clocking = undefined;
-        clocking?.stop();
-        this.clockSnapshot = { ...this.clockSnapshot, refusal: { code } };
-        this.#navigation.popDrill();
-      }
-    });
-    this.#hours = controller;
-    void controller.start(this.operatorPersonId, { kind: "week" });
-    void this.#attendance?.refresh();
-  }
-
-  #openHours(): void {
-    if (!this.#allowsDestination("hours")) return;
-    this.#navigation.pushDrill({ kind: "hours" });
-    if (this.#hours) {
-      void this.#hours.refresh();
-      void this.#attendance?.refresh();
-    } else this.#startHours();
-  }
-
-  #attendanceMessage(inQuestions = false): string {
-    const snapshot = this.attendanceSnapshot;
-    if (snapshot?.uncertainCommandId) return t("attendance.uncertain");
-    if (snapshot?.retryCommand) return t("attendance.retry_response_message");
-    const error = snapshot?.actionError ?? snapshot?.readError ?? snapshot?.dayError;
-    if (inQuestions && (error ?? this.clockSnapshot.refusal)?.code === NO_BOX_ANSWERING)
-      return attendanceConnectionRefusal(this.router, snapshot?.actionError != null);
-    return error ? codeMessage(error.code) : clockMessage(this.clockSnapshot);
-  }
-  async #retryAttendance(): Promise<void> {
-    if (this.#attendanceNeedsInitialRead) await this.#clocking?.refresh();
-    else await this.#attendance?.retryRead();
-    if (
-      this.attendanceDayOpen &&
-      this.attendanceSnapshot?.inbox &&
-      !this.attendanceSnapshot.uncertainCommandId
-    )
-      await this.#attendance?.readDay(this.attendanceDayDate);
-  }
-
-  async #sendAttendance(
-    payload: AttendanceCommandPayload & { action: OwnAttendanceCommand["action"] },
-    revision?: string,
-  ): Promise<void> {
-    const snapshot = this.attendanceSnapshot;
-    if (!this.#attendance || !snapshot?.inbox || snapshot.busy || snapshot.uncertainCommandId)
-      return;
-    await this.#attendance.act({
-      ...payload,
-      commandId: crypto.randomUUID(),
-      expectedRevision: revision ?? snapshot.inbox.revision,
-    });
-  }
-
-  async #retryAttendanceCommand(): Promise<void> {
-    const command = this.attendanceSnapshot?.retryCommand;
-    if (!command || this.attendanceSnapshot?.busy) return;
-    await this.#attendance?.act(command);
-  }
-
-  async #openAttendanceDay(scope: { date: string }): Promise<void> {
-    const controller = this.#attendance;
-    if (!controller || this.attendanceSnapshot?.busy) return;
-    const version = ++this.#attendancePanelVersion;
-    this.attendanceDayDate = scope.date;
-    this.attendanceDayOpen = true;
-    await controller.refresh();
-    if (
-      version !== this.#attendancePanelVersion ||
-      controller !== this.#attendance ||
-      !this.isConnected
-    )
-      return;
-    const inbox = this.attendanceSnapshot?.inbox;
-    if (!inbox) return;
-    await controller.readDay(this.attendanceDayDate);
-  }
-
-  #closeAttendanceDay(): void {
-    ++this.#attendancePanelVersion;
-    this.attendanceDayOpen = false;
-    this.attendanceEditor = null;
-  }
-
-  #editAttendancePrompt(promptId: string, disagree = false): void {
-    const inbox = this.attendanceSnapshot?.inbox;
-    const prompt = inbox?.prompts.find((candidate) => candidate.id === promptId);
-    if (
-      !prompt ||
-      !inbox ||
-      this.attendanceSnapshot?.busy ||
-      this.attendanceSnapshot?.uncertainCommandId
-    )
-      return;
-    const changes: AttendanceChange[] = [];
-    if (!disagree) {
-      if (prompt.kind === "automatic-out") {
-        const entry = prompt.history.find((entry) => entry.entryId === prompt.automaticEntryId);
-        if (!entry) return;
-        changes.push({
-          target: { entryId: entry.entryId },
-          at: entry.eventAt,
-          offsetMinutes: entry.offsetMinutes,
-        });
-      } else if (prompt.kind === "missing-times") {
-        for (const missingKind of prompt.missingKinds)
-          changes.push({ target: { missingKind }, at: "", offsetMinutes: 0 });
-      } else return;
-    }
-    ++this.#attendancePanelVersion;
-    this.attendanceEditor = {
-      kind: disagree ? "disagree" : "request",
-      changes,
-      questionId: prompt.questionId,
-      itemId: prompt.itemId,
-      timeZone: prompt.timeZone,
-      revision: inbox.revision,
-    };
-  }
-
-  #fixAttendanceEntry(event: Event): void {
-    event.stopPropagation();
-    const day = this.attendanceSnapshot?.day;
-    if (
-      !day ||
-      !this.attendanceDayOpen ||
-      this.attendanceSnapshot?.busy ||
-      this.attendanceSnapshot?.uncertainCommandId ||
-      day.date !== this.attendanceDayDate
-    )
-      return;
-    ++this.#attendancePanelVersion;
-    this.attendanceEditor = {
-      kind: "request",
-      changes: [],
-      day,
-      questionId: null,
-      itemId: null,
-      timeZone: day.timeZone,
-      revision: day.revision,
-    };
-  }
-
-  #saveAttendanceCorrection(
-    event: CustomEvent<{ changes: AttendanceChange[]; reason: string }>,
-  ): void {
-    event.stopPropagation();
-    const editor = this.attendanceEditor;
-    if (!editor) return;
-    const payload: AttendanceCommandPayload =
-      editor.kind === "disagree"
-        ? { action: "disagree", itemId: editor.itemId!, reason: event.detail.reason }
-        : {
-            action: "request",
-            questionId: editor.questionId,
-            changes: event.detail.changes,
-            reason: event.detail.reason,
-          };
-    void this.#sendAttendance(payload, editor.revision);
-  }
-
-  #renderAttendanceEditors() {
-    const snapshot = this.attendanceSnapshot;
-    const blocked = snapshot?.uncertainCommandId != null || snapshot?.retryCommand != null;
-    const recovery = snapshot?.uncertainCommandId
-      ? "uncertain"
-      : snapshot?.retryCommand
-        ? "retry"
-        : null;
-    return html`
-      ${
-        this.attendanceDayOpen
-          ? html`<till-attendance-day-dialog
-              .locale=${currentLocale()}
-              .open=${true}
-              .view=${snapshot?.day ?? null}
-              .date=${this.attendanceDayDate}
-              .shifts=${this.hoursSnapshot?.shifts}
-              .handheld=${this.formFactor !== "till"}
-              .staff=${this.staff}
-              .reading=${snapshot?.dayReading || snapshot?.reading}
-              .busy=${snapshot?.busy ?? false}
-              .blocked=${blocked}
-              .canRetry=${snapshot?.retryCommand != null}
-              .error=${this.#attendanceMessage()}
-              @retry-attendance=${(event: Event) => {
-                event.stopPropagation();
-                void this.#retryAttendance();
-              }}
-              @retry-attendance-command=${(event: Event) => {
-                event.stopPropagation();
-                void this.#retryAttendanceCommand();
-              }}
-              @fix-entry=${this.#fixAttendanceEntry}
-              @attendance-day-close=${(event: Event) => {
-                event.stopPropagation();
-                this.#closeAttendanceDay();
-              }}
-            ></till-attendance-day-dialog>`
-          : nothing
-      }
-      ${
-        this.attendanceEditor
-          ? html`<till-attendance-correction-dialog
-              .open=${true}
-              .initialChanges=${this.attendanceEditor.changes}
-              .workerDay=${this.attendanceEditor.day}
-              .timeZone=${this.attendanceEditor.timeZone}
-              .reasonOnly=${this.attendanceEditor.kind === "disagree"}
-              .busy=${snapshot?.busy ?? false}
-              .blocked=${blocked}
-              .recovery=${recovery}
-              .error=${this.#attendanceMessage()}
-              .reasonRefusal=${snapshot?.actionError?.params?.field === "reason" ? t("attendance.check_reason") : ""}
-              @retry-attendance=${(event: Event) => {
-                event.stopPropagation();
-                void this.#retryAttendance();
-              }}
-              @retry-attendance-command=${(event: Event) => {
-                event.stopPropagation();
-                void this.#retryAttendanceCommand();
-              }}
-              @correction-save=${this.#saveAttendanceCorrection}
-              @correction-cancel=${(event: Event) => {
-                event.stopPropagation();
-                ++this.#attendancePanelVersion;
-                this.attendanceEditor = null;
-              }}
-            ></till-attendance-correction-dialog>`
-          : nothing
-      }
-    `;
-  }
-
-  async #settleAttendanceGate(): Promise<void> {
-    if (this.#attendanceSettling || this.#attendanceGate === null) return;
-    this.#attendanceSettling = true;
-    const version = this.#attendanceGateVersion;
-    const gate = this.#attendanceGate;
-    const controller = this.#attendance;
-    try {
-      if (this.#attendanceRefreshClock) await this.#clocking?.refresh();
-      if (
-        version !== this.#attendanceGateVersion ||
-        controller !== this.#attendance ||
-        !this.isConnected
-      )
-        return;
-      const state = this.clockSnapshot.state;
-      if (
-        state === null ||
-        this.clockSnapshot.error !== null ||
-        this.clockSnapshot.refusal !== null
-      )
-        return;
-      this.#attendanceGate = null;
-      this.attendancePage = false;
-      this.#attendanceRefreshClock = false;
-      this.#clockNeedsInitialRead = false;
-      this.clockPage = gate === "signin" && signInClockAction(state);
-      if (gate === "in" && state.state === "out") await this.#performClockAction("in");
-      else if (!this.clockPage) await this.#resumeAfterClockPrompt();
-    } finally {
-      if (version === this.#attendanceGateVersion) this.#attendanceSettling = false;
-    }
-  }
-
-  async #cancelAttendance(): Promise<void> {
-    if (this.attendanceSnapshot?.busy) return;
-    const action =
-      this.#attendanceGate === "signin" &&
-      clockActionAfterDeferringQuestions(this.clockSnapshot, this.attendanceSnapshot);
-    this.#attendanceGate = null;
-    ++this.#attendanceGateVersion;
-    ++this.#attendancePanelVersion;
-    this.#attendanceSettling = false;
-    this.attendancePage = false;
-    if (action) {
-      this.#clockNeedsInitialRead = false;
-      this.clockPage = action;
-    } else await this.#resumeAfterClockPrompt();
-  }
-
-  async #onClockAction(event: CustomEvent<{ action: TillClockAction }>): Promise<void> {
-    if (
-      this.#clocking === undefined ||
-      clockActionUnavailable(this.clockSnapshot, this.attendanceSnapshot)
-    )
-      return;
-    const action = event.detail.action;
-    if (action === "out") {
-      const state = this.clockSnapshot.state;
-      this.clockOutOpen = state !== null && state.state !== "out";
-      return;
-    }
-    if (action === "in" && !this.clockPage && this.#attendance !== undefined) {
-      this.#attendanceGate = "in";
-      this.#attendanceGateVersion++;
-      this.#attendanceRefreshClock = true;
-      this.attendancePage = true;
-      await this.#attendance.refresh();
-      return;
-    }
-    await this.#performClockAction(action);
-  }
-
-  async #performClockAction(action: TillClockAction): Promise<void> {
-    const controller = this.#clocking;
-    if (
-      controller === undefined ||
-      clockActionUnavailable(this.clockSnapshot, this.attendanceSnapshot)
-    )
-      return;
-    this.#clockIntent = {
-      action,
-      signIn: this.#signIns,
-      session: this.#operatorSession,
-      api: this.api,
-      continueFromPage: this.clockPage !== false,
-    };
-    await controller.act(action);
-  }
-
-  #settleClockAction(action: TillClockAction, state: TillClockState | null): void {
-    const intent = this.#clockIntent;
-    if (!matchesClockIntent(intent, action, this.#signIns, this.#operatorSession, this.api)) return;
-    this.#clockIntent = undefined;
-    if (state === null) return;
-    if (action === "in" && intent.continueFromPage) void this.#resumeAfterClockPrompt();
-    if (action === "out") {
-      this.clockedOut = true;
-      void this.#onLogout();
-    }
-  }
-
-  async #resumeAfterClockPrompt(): Promise<void> {
-    this.#clockNeedsInitialRead = false;
-    this.clockPage = false;
+  #loadFloorAfterClockPrompt(): Promise<boolean> | undefined {
     const tab = this.#activeTab();
     if (this.#inShell() && !this.#floorLoaded && tab === "floor") {
       const signIn = this.#signIns;
       const session = this.#operatorSession;
       const api = this.api;
-      await this.#loadFloorData(
+      return this.#loadFloorData(
         () =>
           !this.isConnected ||
           signIn !== this.#signIns ||
@@ -4270,12 +3730,6 @@ export class TillApp extends LitElement {
           api !== this.api,
       );
     }
-  }
-
-  async #cancelClockIn(): Promise<void> {
-    if (this.clockSnapshot.busy) return;
-    this.#clockIntent = undefined;
-    await this.#resumeAfterClockPrompt();
   }
 
   @state() private kitchenOperator = "";
@@ -4341,9 +3795,9 @@ export class TillApp extends LitElement {
       this.#giveBackSession = new GiveBackSession(this.#tenderRefundScope, this.api);
     }
     this.#stopDepartmentTransfers();
-    this.#stopClocking();
-    this.#clockAccessLost = false;
-    this.clockedOut = false;
+    this.#ownTime.stopClocking();
+    this.#ownTime.clearClockAccessLost();
+    this.#ownTime.clearClockedOut();
     this.#loginPending = true;
     this.#dropOthersDrafts(personId);
     const signIn = ++this.#signIns;
@@ -4360,14 +3814,14 @@ export class TillApp extends LitElement {
       session !== this.#operatorSession ||
       api !== this.api ||
       !this.isConnected;
-    const clocking = this.#clockingAllowed() && !this.#clockAccessLost;
+    const clocking = this.#clockingAllowed() && !this.#ownTime.clockAccessLost;
     if (clocking) {
       this.operatorName = displayName;
       this.operatorPersonId = personId;
       this.permissions = permissions;
       this.#configureSessionActivity();
-      this.#startAttendance(personId, signIn, session, !switched);
-      this.#startClocking(personId, signIn, session, !switched);
+      this.#ownTime.startAttendance(personId, signIn, session, !switched);
+      this.#ownTime.startClocking(personId, signIn, session, !switched);
     }
     this.#polledDefaults.clear();
     this.#polledOccurrences.clear();
@@ -9863,7 +9317,7 @@ export class TillApp extends LitElement {
     try {
       await this.api.switchDeviceProfile(profileId);
       if (session === this.#operatorSession) {
-        this.#stopClocking();
+        this.#ownTime.stopClocking();
         this.#stopDepartmentTransfers();
       }
       this.#equipmentChanged++;
@@ -10004,12 +9458,22 @@ export class TillApp extends LitElement {
     }
     if (timeout !== this.#inactivityTimeoutSeconds) this.#configureSessionActivity();
     if (clocking === this.#clockingAllowed()) return;
-    this.#clockAccessLost = false;
+    this.#ownTime.clearClockAccessLost();
     if (this.#clockingAllowed()) {
-      this.#startAttendance(this.operatorPersonId, this.#signIns, this.#operatorSession, false);
-      this.#startClocking(this.operatorPersonId, this.#signIns, this.#operatorSession, false);
+      this.#ownTime.startAttendance(
+        this.operatorPersonId,
+        this.#signIns,
+        this.#operatorSession,
+        false,
+      );
+      this.#ownTime.startClocking(
+        this.operatorPersonId,
+        this.#signIns,
+        this.#operatorSession,
+        false,
+      );
     } else {
-      this.#stopClocking();
+      this.#ownTime.stopClocking();
       if (this.drill?.kind === "hours") this.#navigation.popDrill();
     }
   }
@@ -19584,7 +19048,7 @@ export class TillApp extends LitElement {
     this.#pendingDeviceZoneSetupRead = false;
     this.#pendingProfileSetup = undefined;
     this.#clearTenderRefundSession();
-    this.#stopClocking();
+    this.#ownTime.stopClocking();
     this.#readerPayments.clear();
     this.#stopDepartmentTransfers();
     this.#resetPartylessDraft();
@@ -22629,40 +22093,9 @@ export class TillApp extends LitElement {
           .canOpenDrawer=${this.#mayOpenDrawer}
         ></till-ticket-view>`;
       case "hours":
-        return html`<till-hours-screen
-          slot="drill"
-          .view=${this.hoursSnapshot?.view ?? null}
-          .shifts=${this.hoursSnapshot?.shifts}
-          .firstRead=${this.hoursSnapshot?.firstRead ?? "quiet"}
-          .handheld=${this.formFactor !== "till"}
-          .backLabel=${t(this.#homeScreen() === "counter" ? "hours.back" : "floor.title")}
-          .reading=${this.hoursSnapshot?.reading || this.attendanceSnapshot?.reading || false}
-          .blocked=${this.attendanceSnapshot?.busy === true || this.attendanceSnapshot?.uncertainCommandId != null || this.attendanceSnapshot?.retryCommand != null || !this.attendanceSnapshot?.inbox || this.attendanceSnapshot?.readError != null}
-          .canRetry=${this.attendanceSnapshot?.retryCommand != null && !this.attendanceSnapshot?.busy}
-          .error=${this.#attendanceMessage() || (this.hoursSnapshot?.readError ? codeMessage(this.hoursSnapshot.readError.code) : "")}
-          @hours-select=${(event: CustomEvent<{ selection: HoursSelection }>) => {
-            event.stopPropagation();
-            if (this.attendanceSnapshot?.inbox) void this.#hours?.select(event.detail.selection);
-          }}
-          @hours-refresh=${(event: Event) => {
-            event.stopPropagation();
-            if (this.#hours) void this.#hours.refresh();
-            else this.#startHours();
-            void this.#attendance?.refresh();
-          }}
-          @hours-day=${(event: CustomEvent<{ date: string }>) => {
-            event.stopPropagation();
-            this.#requestLeave(() => this.#openAttendanceDay(event.detail));
-          }}
-          @hours-retry-response=${(event: Event) => {
-            event.stopPropagation();
-            void this.#retryAttendanceCommand();
-          }}
-          @back=${(event: Event) => {
-            event.stopPropagation();
-            this.#requestLeave(() => this.#navigation.closeDrill());
-          }}
-        ></till-hours-screen>`;
+        return this.#ownTime.renderHours(
+          t(this.#homeScreen() === "counter" ? "hours.back" : "floor.title"),
+        );
       case "schedule":
         return html`<till-schedule-screen
           slot="drill"
@@ -22837,7 +22270,7 @@ export class TillApp extends LitElement {
         ? this.router?.salesWait
         : undefined;
     const coveringSignIn = salesWait !== undefined && mainServerStrip === undefined;
-    const attendanceMessage = this.attendancePage ? this.#attendanceMessage(true) : "";
+    const attendanceMessage = this.attendancePage ? this.#ownTime.attendanceMessage(true) : "";
     const { lateSendWindow, lateSendApproval } = this;
     const served = this.#currentServedCommand();
     const errorLine = (error: CounterError) => {
@@ -22864,17 +22297,8 @@ export class TillApp extends LitElement {
             })
           : nothing
       }
-      ${this.#waitingKitchenNote.renderWaitingKitchenNote()} ${this.#renderAttendanceEditors()}
-      ${renderClockOutSheet(
-        this.api,
-        this.clockOutOpen && this.#clocking ? this.clockSnapshot.state : null,
-        (confirmed) => {
-          if (!this.clockOutOpen) return;
-          this.clockOutOpen = false;
-          if (confirmed && this.clockSnapshot.state?.state !== "out")
-            void this.#performClockAction("out");
-        },
-      )}
+      ${this.#waitingKitchenNote.renderWaitingKitchenNote()}
+      ${this.#ownTime.renderAttendanceEditors()} ${this.#ownTime.renderClockOut()}
       ${this.#tableAllergy.render()} ${this.#heldOrderMove.render()}
       ${
         conflicts !== null && conflicts.current()
@@ -22903,12 +22327,12 @@ export class TillApp extends LitElement {
         @hours-approval=${() => this.#requestLeave(() => this.#navigation.pushDrill({ kind: "hours-approval" }))}
         @my-hours=${(event: Event) => {
           event.stopPropagation();
-          this.#requestLeave(() => this.#openHours());
+          this.#requestLeave(() => this.#ownTime.openHours());
         }}
-        @clock-action=${(event: CustomEvent<{ action: TillClockAction }>) => void this.#onClockAction(event)}
-        @clock-in=${() => void this.#onClockAction(new CustomEvent("clock-action", { detail: { action: "in" } }))}
-        @cancel-clock-in=${() => void this.#cancelClockIn()}
-        @retry-clock-read=${() => void this.#clocking?.refresh()}
+        @clock-action=${(event: CustomEvent<{ action: TillClockAction }>) => void this.#ownTime.onClockAction(event)}
+        @clock-in=${() => void this.#ownTime.onClockAction(new CustomEvent("clock-action", { detail: { action: "in" } }))}
+        @cancel-clock-in=${() => void this.#ownTime.cancelClockIn()}
+        @retry-clock-read=${() => void this.#ownTime.refreshClock()}
         @save-kitchen-note=${(event: CustomEvent<SaveKitchenNoteDetail>) => void this.#onCounterKitchenNote(event)}
         @close-kitchen-note=${(event: CustomEvent<{ scopeKey: string; visit: number }>) => {
           event.stopPropagation();
@@ -23209,8 +22633,7 @@ export class TillApp extends LitElement {
               ></till-device-zones-dialog>`
             : nothing
         }
-        ${this.clockedOut ? html`<p class="refresh-message" role="status" data-clocked-out>${t("clock.recorded_out")} · ${t("clock.logout_failed")}</p>` : nothing}
-        ${this.#clockAccessLost && clockMessage(this.clockSnapshot) ? html`<p class="refresh-message" role="status" data-clock-refusal>${clockMessage(this.clockSnapshot)}</p>` : nothing}
+        ${this.#ownTime.renderStatus()}
         <wt-toast
           class="submitted-toast"
           data-capture-warning
@@ -23517,61 +22940,9 @@ export class TillApp extends LitElement {
             : this.frontDoor === "enrol"
               ? html`<till-enrol-screen .api=${this.api}></till-enrol-screen>`
               : this.attendancePage
-                ? html`<till-attendance-questions
-                    .inbox=${this.attendanceSnapshot?.inbox ?? null}
-                    .busy=${this.attendanceSnapshot?.busy ?? false}
-                    .blocked=${this.attendanceSnapshot?.uncertainCommandId != null || this.attendanceSnapshot?.retryCommand != null}
-                    .canRetry=${this.attendanceSnapshot?.retryCommand != null}
-                    @retry-attendance-command=${(event: Event) => {
-                      event.stopPropagation();
-                      void this.#retryAttendanceCommand();
-                    }}
-                    .reading=${this.attendanceSnapshot?.reading || this.clockSnapshot.reading}
-                    .error=${attendanceMessage}
-                    @attendance-edit=${(event: CustomEvent<{ prompt: { id: string } }>) => {
-                      event.stopPropagation();
-                      this.#editAttendancePrompt(event.detail.prompt.id);
-                    }}
-                    @attendance-confirm=${(event: CustomEvent<{ questionId: string }>) => {
-                      event.stopPropagation();
-                      void this.#sendAttendance({
-                        action: "confirm",
-                        questionId: event.detail.questionId,
-                      });
-                    }}
-                    @attendance-decide=${(
-                      event: CustomEvent<{ itemId: string; action: "accept" | "disagree" }>,
-                    ) => {
-                      event.stopPropagation();
-                      if (event.detail.action === "accept")
-                        void this.#sendAttendance({
-                          action: "accept",
-                          itemId: event.detail.itemId,
-                        });
-                      else {
-                        const prompt = this.attendanceSnapshot?.inbox?.prompts.find(
-                          (prompt) => prompt.itemId === event.detail.itemId,
-                        );
-                        if (prompt) this.#editAttendancePrompt(prompt.id, true);
-                      }
-                    }}
-                    @cancel-attendance=${(event: Event) => {
-                      event.stopPropagation();
-                      void this.#cancelAttendance();
-                    }}
-                    @retry-attendance=${(event: Event) => {
-                      event.stopPropagation();
-                      void this.#retryAttendance();
-                    }}
-                  ></till-attendance-questions>`
+                ? this.#ownTime.renderQuestions(attendanceMessage)
                 : this.clockPage
-                  ? renderClockInScreen(
-                      this.#signIns,
-                      this.api,
-                      this.operatorName,
-                      this.clockPage,
-                      this.clockSnapshot,
-                    )
+                  ? this.#ownTime.renderClockIn(this.clockPage)
                   : shellFormFactor !== undefined
                     ? keyed(
                         currentLocale(),
@@ -23610,9 +22981,9 @@ export class TillApp extends LitElement {
                           .drillMenu=${!signingIn && this.drill !== undefined && this.drill.kind !== "table-order"}
                           .operatorName=${signingIn ? (this.#signInRead?.displayName ?? this.operatorName) : this.operatorName}
                           .legalName=${this.issuer?.venueName ?? ""}
-                          .clockAvailable=${this.#clocking !== undefined && !this.#clockAccessLost}
-                          .clockState=${this.clockSnapshot.state}
-                          .clockBusy=${this.clockSnapshot.busy || this.attendanceSnapshot?.busy === true || this.attendanceSnapshot?.uncertainCommandId != null}
+                          .clockAvailable=${this.#ownTime.clockAvailable}
+                          .clockState=${this.#ownTime.clockState}
+                          .clockBusy=${this.#ownTime.clockBusy}
                           @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
                             if (!event.detail.open) return;
                             const chooser = event.composedPath()[0] as HTMLElement;
@@ -23624,8 +22995,8 @@ export class TillApp extends LitElement {
                           }}
                           .hoursApprovalCount=${canApproveHours ? (approvalCount ?? 0) : undefined}
                           .floorApprovalPending=${canApproveHours && approvalCount === null}
-                          .hoursBusy=${this.clockSnapshot.busy || this.attendanceSnapshot?.busy === true}
-                          .clockError=${this.#attendanceMessage()}
+                          .hoursBusy=${this.#ownTime.hoursBusy}
+                          .clockError=${this.#ownTime.attendanceMessage()}
                           .affordances=${this.#affordanceList}
                           .barTables=${signingIn ? [] : this.#barTables()}
                           @open-bar-table=${(

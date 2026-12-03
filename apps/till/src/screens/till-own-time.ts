@@ -1,0 +1,889 @@
+import type {
+  AttendanceCommandPayload,
+  OwnAttendanceCommand,
+} from "@waitron/workforce/attendance-contract";
+import { html, nothing, type LitElement } from "lit";
+import type { TillClockState } from "../api/attendance-api.js";
+import type {
+  AttendanceChange,
+  AttendanceDayView,
+  HoursSelection,
+  TillApi,
+} from "../api/client.js";
+import type { StaffMember } from "../api/device-session-api.js";
+import type { TillLiveConnection } from "../api/live-connection.js";
+import { NO_BOX_ANSWERING, type ServerRouter } from "../api/server-router.js";
+import { codeMessage } from "../i18n/codes.js";
+import { currentLocale, t } from "../i18n/t.js";
+import { AttendanceController, type AttendanceSnapshot } from "../state/attendance.js";
+import {
+  breakPromptCanClose,
+  clockActionAfterDeferringQuestions,
+  clockActionUnavailable,
+  clockMessage,
+  matchesClockIntent,
+  signInClockAction,
+  type ClockIntent,
+  type SignInClockAction,
+} from "../state/clock-sign-in.js";
+import {
+  ClockingController,
+  IDLE_CLOCK,
+  type ClockingSnapshot,
+  type TillClockAction,
+} from "../state/clocking.js";
+import { HoursController, type HoursSnapshot } from "../state/hours.js";
+import type { Drill } from "../state/till-app-types.js";
+import "../widgets/attendance-correction-dialog.js";
+import "../widgets/till-attendance-day-dialog.js";
+import { attendanceConnectionRefusal } from "../widgets/server-connection-notice.js";
+import { renderClockOutSheet } from "../widgets/till-clock-out-sheet.js";
+import "./till-attendance-questions.js";
+import { renderClockInScreen } from "./till-clock-in-screen.js";
+import "./till-hours-screen.js";
+
+interface AttendanceEditor {
+  kind: "request" | "disagree";
+  changes: AttendanceChange[];
+  day?: AttendanceDayView;
+  questionId: string | null;
+  itemId: string | null;
+  timeZone: string;
+  revision: string;
+}
+
+interface TillOwnTimeCallbacks {
+  api(): TillApi;
+  operatorSession(): number;
+  signIn(): number;
+  operatorPersonId(): string;
+  operatorName(): string;
+  live(): TillLiveConnection | undefined;
+  drill(): Drill | undefined;
+  hoursAllowed(): boolean;
+  router(): ServerRouter | undefined;
+  handheld(): boolean;
+  staff(): StaffMember[];
+  clockPage(): SignInClockAction | false;
+  setClockPage(page: SignInClockAction | false): void;
+  setAttendancePage(page: boolean): void;
+  logout(): Promise<void>;
+  openHours(): void;
+  popDrill(): void;
+  closeDrill(): void;
+  requestLeave(proceed: () => void | Promise<void>): void;
+  loadFloorAfterClockPrompt(): Promise<boolean> | undefined;
+}
+
+export class TillOwnTime {
+  #clocking?: ClockingController;
+  #attendance?: AttendanceController;
+  #hours?: HoursController;
+  #hoursSnapshot: HoursSnapshot | null = null;
+  #attendancePersonId = "";
+  #attendanceNeedsInitialRead = false;
+  #attendanceGate: "signin" | "in" | null = null;
+  #attendanceGateVersion = 0;
+  #attendanceSettling = false;
+  #attendanceRefreshClock = false;
+  #lastAttendanceResultId: string | null = null;
+  #attendancePanelVersion = 0;
+  #attendanceDayOpen = false;
+  #attendanceDayDate = "";
+  #attendanceEditor: AttendanceEditor | null = null;
+  #attendanceSnapshot: AttendanceSnapshot | null = null;
+  #clockNeedsInitialRead = false;
+  #clockAccessLost = false;
+  #clockedOut = false;
+  #clockSnapshot = IDLE_CLOCK;
+  #clockOutOpen = false;
+  #clockIntent?: ClockIntent;
+
+  constructor(
+    private readonly host: LitElement,
+    private readonly callbacks: TillOwnTimeCallbacks,
+  ) {}
+
+  get clockAccessLost(): boolean {
+    return this.#clockAccessLost;
+  }
+
+  clearClockAccessLost(): void {
+    this.#clockAccessLost = false;
+  }
+
+  clearClockedOut(): void {
+    this.clockedOut = false;
+  }
+
+  get clockState(): TillClockState | null {
+    return this.clockSnapshot.state;
+  }
+
+  get clockAvailable(): boolean {
+    return this.#clocking !== undefined && !this.#clockAccessLost;
+  }
+
+  get canClockOut(): boolean {
+    return (
+      this.clockAvailable &&
+      this.clockSnapshot.state !== null &&
+      this.clockSnapshot.state.state !== "out"
+    );
+  }
+
+  get clockActionBusy(): boolean {
+    return clockActionUnavailable(this.clockSnapshot, this.attendanceSnapshot);
+  }
+
+  get hoursBusy(): boolean {
+    return this.clockSnapshot.busy || this.attendanceSnapshot?.busy === true;
+  }
+
+  get clockBusy(): boolean {
+    return this.hoursBusy || this.attendanceSnapshot?.uncertainCommandId != null;
+  }
+
+  refreshClock(): void {
+    void this.#clocking?.refresh();
+  }
+
+  private get clockPage() {
+    return this.callbacks.clockPage();
+  }
+
+  private set clockPage(page: SignInClockAction | false) {
+    this.callbacks.setClockPage(page);
+  }
+
+  private set attendancePage(page: boolean) {
+    this.callbacks.setAttendancePage(page);
+  }
+
+  private get hoursSnapshot() {
+    return this.#hoursSnapshot;
+  }
+
+  private set hoursSnapshot(value: HoursSnapshot | null) {
+    if (Object.is(this.#hoursSnapshot, value)) return;
+    this.#hoursSnapshot = value;
+    this.host.requestUpdate();
+  }
+
+  private get attendanceDayOpen() {
+    return this.#attendanceDayOpen;
+  }
+
+  private set attendanceDayOpen(value: boolean) {
+    if (Object.is(this.#attendanceDayOpen, value)) return;
+    this.#attendanceDayOpen = value;
+    this.host.requestUpdate();
+  }
+
+  private get attendanceDayDate() {
+    return this.#attendanceDayDate;
+  }
+
+  private set attendanceDayDate(value: string) {
+    if (Object.is(this.#attendanceDayDate, value)) return;
+    this.#attendanceDayDate = value;
+    this.host.requestUpdate();
+  }
+
+  private get attendanceEditor() {
+    return this.#attendanceEditor;
+  }
+
+  private set attendanceEditor(value: AttendanceEditor | null) {
+    if (Object.is(this.#attendanceEditor, value)) return;
+    this.#attendanceEditor = value;
+    this.host.requestUpdate();
+  }
+
+  private get attendanceSnapshot() {
+    return this.#attendanceSnapshot;
+  }
+
+  private set attendanceSnapshot(value: AttendanceSnapshot | null) {
+    if (Object.is(this.#attendanceSnapshot, value)) return;
+    this.#attendanceSnapshot = value;
+    this.host.requestUpdate();
+  }
+
+  private get clockedOut() {
+    return this.#clockedOut;
+  }
+
+  private set clockedOut(value: boolean) {
+    if (Object.is(this.#clockedOut, value)) return;
+    this.#clockedOut = value;
+    this.host.requestUpdate();
+  }
+
+  private get clockSnapshot() {
+    return this.#clockSnapshot;
+  }
+
+  private set clockSnapshot(value: ClockingSnapshot) {
+    if (Object.is(this.#clockSnapshot, value)) return;
+    this.#clockSnapshot = value;
+    this.host.requestUpdate();
+  }
+
+  private get clockOutOpen() {
+    return this.#clockOutOpen;
+  }
+
+  private set clockOutOpen(value: boolean) {
+    if (Object.is(this.#clockOutOpen, value)) return;
+    this.#clockOutOpen = value;
+    this.host.requestUpdate();
+  }
+
+  stopClocking(): void {
+    this.#stopAttendance();
+    const controller = this.#clocking;
+    this.#clocking = undefined;
+    this.#clockIntent = undefined;
+    this.#clockNeedsInitialRead = false;
+    this.clockPage = false;
+    this.clockOutOpen = false;
+    controller?.stop();
+    this.clockSnapshot = IDLE_CLOCK;
+  }
+
+  startClocking(personId: string, signIn: number, session: number, prompt: boolean): void {
+    const api = this.callbacks.api();
+    this.#clockNeedsInitialRead = prompt;
+    this.clockPage = prompt ? "in" : false;
+    const current = () =>
+      this.host.isConnected &&
+      api === this.callbacks.api() &&
+      signIn === this.callbacks.signIn() &&
+      session === this.callbacks.operatorSession() &&
+      controller === this.#clocking;
+    const controller = new ClockingController(
+      api,
+      (snapshot) => {
+        if (!current()) return;
+        this.clockSnapshot = snapshot;
+        if (snapshot.state?.state === "out") this.clockOutOpen = false;
+        const code = snapshot.refusal?.code;
+        if (code === "session.required" || code === "session.not_open") {
+          void this.callbacks.logout();
+          return;
+        }
+        if (
+          code === "device.forbidden_action" ||
+          code === "attendance.not_permitted" ||
+          code === "device.unauthorized"
+        ) {
+          this.#stopAttendance();
+          this.#clockAccessLost = true;
+          this.#clocking = undefined;
+          this.#clockIntent = undefined;
+          this.#clockNeedsInitialRead = false;
+          this.clockPage = false;
+          controller.stop();
+          return;
+        }
+        if (this.#attendanceNeedsInitialRead && !snapshot.reading && snapshot.state !== null) {
+          this.#attendanceNeedsInitialRead = false;
+          void this.#attendance?.start(this.#attendancePersonId);
+        }
+        if (this.#clockNeedsInitialRead && !snapshot.reading && snapshot.state !== null) {
+          this.#clockNeedsInitialRead = false;
+          this.clockPage = signInClockAction(snapshot.state);
+        } else if (breakPromptCanClose(this.clockPage, snapshot)) {
+          void this.#resumeAfterClockPrompt();
+        }
+        if (
+          this.callbacks.drill()?.kind === "hours" &&
+          !snapshot.reading &&
+          snapshot.state !== null
+        )
+          this.startHours();
+      },
+      (action, state) => {
+        if (current()) this.#settleClockAction(action, state);
+      },
+      this.callbacks.live(),
+    );
+    this.#clocking = controller;
+    void controller.start(personId);
+  }
+
+  #stopAttendance(): void {
+    this.stopHours();
+    const controller = this.#attendance;
+    this.#attendance = undefined;
+    this.#attendanceNeedsInitialRead = false;
+    this.#attendanceGate = null;
+    ++this.#attendanceGateVersion;
+    this.#attendanceSettling = false;
+    this.#attendanceRefreshClock = false;
+    this.#lastAttendanceResultId = null;
+    this.attendancePage = false;
+    this.attendanceSnapshot = null;
+    ++this.#attendancePanelVersion;
+    this.attendanceDayOpen = false;
+    this.attendanceEditor = null;
+    controller?.stop();
+  }
+
+  startAttendance(personId: string, signIn: number, session: number, prompt: boolean): void {
+    this.#attendancePersonId = personId;
+    this.#attendanceNeedsInitialRead = true;
+    this.#attendanceGate = prompt ? "signin" : null;
+    this.attendancePage = prompt;
+    const api = this.callbacks.api();
+    const current = () =>
+      this.host.isConnected &&
+      api === this.callbacks.api() &&
+      signIn === this.callbacks.signIn() &&
+      session === this.callbacks.operatorSession() &&
+      controller === this.#attendance;
+    const controller = new AttendanceController(api, (snapshot) => {
+      if (!current()) return;
+      this.attendanceSnapshot = snapshot;
+      const refusal = snapshot.actionError ?? snapshot.readError;
+      if (refusal?.code === "session.required" || refusal?.code === "session.not_open") {
+        void this.callbacks.logout();
+        return;
+      }
+      if (snapshot.result !== null && snapshot.result.commandId !== this.#lastAttendanceResultId) {
+        void this.#hours?.refresh();
+        this.#lastAttendanceResultId = snapshot.result.commandId;
+        this.#attendanceRefreshClock = true;
+        this.attendanceEditor = null;
+        queueMicrotask(async () => {
+          if (!current()) return;
+          await controller.refresh();
+          if (current() && this.attendanceDayOpen) await controller.readDay(this.attendanceDayDate);
+        });
+        return;
+      }
+      if (
+        this.#attendanceGate !== null &&
+        !snapshot.reading &&
+        !snapshot.busy &&
+        snapshot.uncertainCommandId === null &&
+        snapshot.inbox !== null &&
+        snapshot.inbox.prompts.length === 0
+      )
+        void this.#settleAttendanceGate();
+    });
+    this.#attendance = controller;
+  }
+
+  stopHours(): void {
+    const controller = this.#hours;
+    this.#hours = undefined;
+    this.hoursSnapshot = null;
+    controller?.stop();
+  }
+
+  startHours(): void {
+    if (this.#hours || this.callbacks.drill()?.kind !== "hours" || !this.callbacks.hoursAllowed())
+      return;
+    const api = this.callbacks.api(),
+      session = this.callbacks.operatorSession(),
+      signIn = this.callbacks.signIn();
+    const clocking = this.#clocking;
+    const current = () =>
+      this.host.isConnected &&
+      api === this.callbacks.api() &&
+      session === this.callbacks.operatorSession() &&
+      signIn === this.callbacks.signIn() &&
+      controller === this.#hours &&
+      clocking === this.#clocking &&
+      this.callbacks.drill()?.kind === "hours";
+    const controller = new HoursController(api, (snapshot) => {
+      if (!current()) return;
+      this.hoursSnapshot = snapshot;
+      const code = snapshot.readError?.code;
+      if (code === "session.required" || code === "session.not_open") {
+        void this.callbacks.logout();
+        return;
+      }
+      if (
+        code === "device.forbidden_action" ||
+        code === "device.unauthorized" ||
+        code === "attendance.not_permitted"
+      ) {
+        this.#clockAccessLost = true;
+        this.#stopAttendance();
+        this.#clocking = undefined;
+        clocking?.stop();
+        this.clockSnapshot = { ...this.clockSnapshot, refusal: { code } };
+        this.callbacks.popDrill();
+      }
+    });
+    this.#hours = controller;
+    void controller.start(this.callbacks.operatorPersonId(), { kind: "week" });
+    void this.#attendance?.refresh();
+  }
+
+  openHours(): void {
+    if (!this.callbacks.hoursAllowed()) return;
+    this.callbacks.openHours();
+    if (this.#hours) {
+      void this.#hours.refresh();
+      void this.#attendance?.refresh();
+    } else this.startHours();
+  }
+
+  attendanceMessage(inQuestions = false): string {
+    const snapshot = this.attendanceSnapshot;
+    if (snapshot?.uncertainCommandId) return t("attendance.uncertain");
+    if (snapshot?.retryCommand) return t("attendance.retry_response_message");
+    const error = snapshot?.actionError ?? snapshot?.readError ?? snapshot?.dayError;
+    if (inQuestions && (error ?? this.clockSnapshot.refusal)?.code === NO_BOX_ANSWERING)
+      return attendanceConnectionRefusal(this.callbacks.router(), snapshot?.actionError != null);
+    return error ? codeMessage(error.code) : clockMessage(this.clockSnapshot);
+  }
+  async #retryAttendance(): Promise<void> {
+    if (this.#attendanceNeedsInitialRead) await this.#clocking?.refresh();
+    else await this.#attendance?.retryRead();
+    if (
+      this.attendanceDayOpen &&
+      this.attendanceSnapshot?.inbox &&
+      !this.attendanceSnapshot.uncertainCommandId
+    )
+      await this.#attendance?.readDay(this.attendanceDayDate);
+  }
+
+  async #sendAttendance(
+    payload: AttendanceCommandPayload & { action: OwnAttendanceCommand["action"] },
+    revision?: string,
+  ): Promise<void> {
+    const snapshot = this.attendanceSnapshot;
+    if (!this.#attendance || !snapshot?.inbox || snapshot.busy || snapshot.uncertainCommandId)
+      return;
+    await this.#attendance.act({
+      ...payload,
+      commandId: crypto.randomUUID(),
+      expectedRevision: revision ?? snapshot.inbox.revision,
+    });
+  }
+
+  async #retryAttendanceCommand(): Promise<void> {
+    const command = this.attendanceSnapshot?.retryCommand;
+    if (!command || this.attendanceSnapshot?.busy) return;
+    await this.#attendance?.act(command);
+  }
+
+  async #openAttendanceDay(scope: { date: string }): Promise<void> {
+    const controller = this.#attendance;
+    if (!controller || this.attendanceSnapshot?.busy) return;
+    const version = ++this.#attendancePanelVersion;
+    this.attendanceDayDate = scope.date;
+    this.attendanceDayOpen = true;
+    await controller.refresh();
+    if (
+      version !== this.#attendancePanelVersion ||
+      controller !== this.#attendance ||
+      !this.host.isConnected
+    )
+      return;
+    const inbox = this.attendanceSnapshot?.inbox;
+    if (!inbox) return;
+    await controller.readDay(this.attendanceDayDate);
+  }
+
+  #closeAttendanceDay(): void {
+    ++this.#attendancePanelVersion;
+    this.attendanceDayOpen = false;
+    this.attendanceEditor = null;
+  }
+
+  #editAttendancePrompt(promptId: string, disagree = false): void {
+    const inbox = this.attendanceSnapshot?.inbox;
+    const prompt = inbox?.prompts.find((candidate) => candidate.id === promptId);
+    if (
+      !prompt ||
+      !inbox ||
+      this.attendanceSnapshot?.busy ||
+      this.attendanceSnapshot?.uncertainCommandId
+    )
+      return;
+    const changes: AttendanceChange[] = [];
+    if (!disagree) {
+      if (prompt.kind === "automatic-out") {
+        const entry = prompt.history.find((entry) => entry.entryId === prompt.automaticEntryId);
+        if (!entry) return;
+        changes.push({
+          target: { entryId: entry.entryId },
+          at: entry.eventAt,
+          offsetMinutes: entry.offsetMinutes,
+        });
+      } else if (prompt.kind === "missing-times") {
+        for (const missingKind of prompt.missingKinds)
+          changes.push({ target: { missingKind }, at: "", offsetMinutes: 0 });
+      } else return;
+    }
+    ++this.#attendancePanelVersion;
+    this.attendanceEditor = {
+      kind: disagree ? "disagree" : "request",
+      changes,
+      questionId: prompt.questionId,
+      itemId: prompt.itemId,
+      timeZone: prompt.timeZone,
+      revision: inbox.revision,
+    };
+  }
+
+  #fixAttendanceEntry(event: Event): void {
+    event.stopPropagation();
+    const day = this.attendanceSnapshot?.day;
+    if (
+      !day ||
+      !this.attendanceDayOpen ||
+      this.attendanceSnapshot?.busy ||
+      this.attendanceSnapshot?.uncertainCommandId ||
+      day.date !== this.attendanceDayDate
+    )
+      return;
+    ++this.#attendancePanelVersion;
+    this.attendanceEditor = {
+      kind: "request",
+      changes: [],
+      day,
+      questionId: null,
+      itemId: null,
+      timeZone: day.timeZone,
+      revision: day.revision,
+    };
+  }
+
+  #saveAttendanceCorrection(
+    event: CustomEvent<{ changes: AttendanceChange[]; reason: string }>,
+  ): void {
+    event.stopPropagation();
+    const editor = this.attendanceEditor;
+    if (!editor) return;
+    const payload: AttendanceCommandPayload =
+      editor.kind === "disagree"
+        ? { action: "disagree", itemId: editor.itemId!, reason: event.detail.reason }
+        : {
+            action: "request",
+            questionId: editor.questionId,
+            changes: event.detail.changes,
+            reason: event.detail.reason,
+          };
+    void this.#sendAttendance(payload, editor.revision);
+  }
+
+  renderAttendanceEditors() {
+    const snapshot = this.attendanceSnapshot;
+    const blocked = snapshot?.uncertainCommandId != null || snapshot?.retryCommand != null;
+    const recovery = snapshot?.uncertainCommandId
+      ? "uncertain"
+      : snapshot?.retryCommand
+        ? "retry"
+        : null;
+    return html`
+      ${
+        this.attendanceDayOpen
+          ? html`<till-attendance-day-dialog
+              .locale=${currentLocale()}
+              .open=${true}
+              .view=${snapshot?.day ?? null}
+              .date=${this.attendanceDayDate}
+              .shifts=${this.hoursSnapshot?.shifts}
+              .handheld=${this.callbacks.handheld()}
+              .staff=${this.callbacks.staff()}
+              .reading=${snapshot?.dayReading || snapshot?.reading}
+              .busy=${snapshot?.busy ?? false}
+              .blocked=${blocked}
+              .canRetry=${snapshot?.retryCommand != null}
+              .error=${this.attendanceMessage()}
+              @retry-attendance=${(event: Event) => {
+                event.stopPropagation();
+                void this.#retryAttendance();
+              }}
+              @retry-attendance-command=${(event: Event) => {
+                event.stopPropagation();
+                void this.#retryAttendanceCommand();
+              }}
+              @fix-entry=${(event: Event) => this.#fixAttendanceEntry(event)}
+              @attendance-day-close=${(event: Event) => {
+                event.stopPropagation();
+                this.#closeAttendanceDay();
+              }}
+            ></till-attendance-day-dialog>`
+          : nothing
+      }
+      ${
+        this.attendanceEditor
+          ? html`<till-attendance-correction-dialog
+              .open=${true}
+              .initialChanges=${this.attendanceEditor.changes}
+              .workerDay=${this.attendanceEditor.day}
+              .timeZone=${this.attendanceEditor.timeZone}
+              .reasonOnly=${this.attendanceEditor.kind === "disagree"}
+              .busy=${snapshot?.busy ?? false}
+              .blocked=${blocked}
+              .recovery=${recovery}
+              .error=${this.attendanceMessage()}
+              .reasonRefusal=${snapshot?.actionError?.params?.field === "reason" ? t("attendance.check_reason") : ""}
+              @retry-attendance=${(event: Event) => {
+                event.stopPropagation();
+                void this.#retryAttendance();
+              }}
+              @retry-attendance-command=${(event: Event) => {
+                event.stopPropagation();
+                void this.#retryAttendanceCommand();
+              }}
+              @correction-save=${(event: CustomEvent<{ changes: AttendanceChange[]; reason: string }>) => this.#saveAttendanceCorrection(event)}
+              @correction-cancel=${(event: Event) => {
+                event.stopPropagation();
+                ++this.#attendancePanelVersion;
+                this.attendanceEditor = null;
+              }}
+            ></till-attendance-correction-dialog>`
+          : nothing
+      }
+    `;
+  }
+
+  async #settleAttendanceGate(): Promise<void> {
+    if (this.#attendanceSettling || this.#attendanceGate === null) return;
+    this.#attendanceSettling = true;
+    const version = this.#attendanceGateVersion;
+    const gate = this.#attendanceGate;
+    const controller = this.#attendance;
+    try {
+      if (this.#attendanceRefreshClock) await this.#clocking?.refresh();
+      if (
+        version !== this.#attendanceGateVersion ||
+        controller !== this.#attendance ||
+        !this.host.isConnected
+      )
+        return;
+      const state = this.clockSnapshot.state;
+      if (
+        state === null ||
+        this.clockSnapshot.error !== null ||
+        this.clockSnapshot.refusal !== null
+      )
+        return;
+      this.#attendanceGate = null;
+      this.attendancePage = false;
+      this.#attendanceRefreshClock = false;
+      this.#clockNeedsInitialRead = false;
+      this.clockPage = gate === "signin" && signInClockAction(state);
+      if (gate === "in" && state.state === "out") await this.#performClockAction("in");
+      else if (!this.clockPage) await this.#resumeAfterClockPrompt();
+    } finally {
+      if (version === this.#attendanceGateVersion) this.#attendanceSettling = false;
+    }
+  }
+
+  async #cancelAttendance(): Promise<void> {
+    if (this.attendanceSnapshot?.busy) return;
+    const action =
+      this.#attendanceGate === "signin" &&
+      clockActionAfterDeferringQuestions(this.clockSnapshot, this.attendanceSnapshot);
+    this.#attendanceGate = null;
+    ++this.#attendanceGateVersion;
+    ++this.#attendancePanelVersion;
+    this.#attendanceSettling = false;
+    this.attendancePage = false;
+    if (action) {
+      this.#clockNeedsInitialRead = false;
+      this.clockPage = action;
+    } else await this.#resumeAfterClockPrompt();
+  }
+
+  async onClockAction(event: CustomEvent<{ action: TillClockAction }>): Promise<void> {
+    if (
+      this.#clocking === undefined ||
+      clockActionUnavailable(this.clockSnapshot, this.attendanceSnapshot)
+    )
+      return;
+    const action = event.detail.action;
+    if (action === "out") {
+      const state = this.clockSnapshot.state;
+      this.clockOutOpen = state !== null && state.state !== "out";
+      return;
+    }
+    if (action === "in" && !this.clockPage && this.#attendance !== undefined) {
+      this.#attendanceGate = "in";
+      this.#attendanceGateVersion++;
+      this.#attendanceRefreshClock = true;
+      this.attendancePage = true;
+      await this.#attendance.refresh();
+      return;
+    }
+    await this.#performClockAction(action);
+  }
+
+  async #performClockAction(action: TillClockAction): Promise<void> {
+    const controller = this.#clocking;
+    if (
+      controller === undefined ||
+      clockActionUnavailable(this.clockSnapshot, this.attendanceSnapshot)
+    )
+      return;
+    this.#clockIntent = {
+      action,
+      signIn: this.callbacks.signIn(),
+      session: this.callbacks.operatorSession(),
+      api: this.callbacks.api(),
+      continueFromPage: this.clockPage !== false,
+    };
+    await controller.act(action);
+  }
+
+  #settleClockAction(action: TillClockAction, state: TillClockState | null): void {
+    const intent = this.#clockIntent;
+    if (
+      !matchesClockIntent(
+        intent,
+        action,
+        this.callbacks.signIn(),
+        this.callbacks.operatorSession(),
+        this.callbacks.api(),
+      )
+    )
+      return;
+    this.#clockIntent = undefined;
+    if (state === null) return;
+    if (action === "in" && intent.continueFromPage) void this.#resumeAfterClockPrompt();
+    if (action === "out") {
+      this.clockedOut = true;
+      void this.callbacks.logout();
+    }
+  }
+
+  async #resumeAfterClockPrompt(): Promise<void> {
+    this.#clockNeedsInitialRead = false;
+    this.clockPage = false;
+    const loading = this.callbacks.loadFloorAfterClockPrompt();
+    if (loading) await loading;
+  }
+
+  async cancelClockIn(): Promise<void> {
+    if (this.clockSnapshot.busy) return;
+    this.#clockIntent = undefined;
+    await this.#resumeAfterClockPrompt();
+  }
+
+  renderClockIn(page: SignInClockAction) {
+    return renderClockInScreen(
+      this.callbacks.signIn(),
+      this.callbacks.api(),
+      this.callbacks.operatorName(),
+      page,
+      this.clockSnapshot,
+    );
+  }
+
+  renderQuestions(attendanceMessage: string) {
+    return html`<till-attendance-questions
+      .inbox=${this.attendanceSnapshot?.inbox ?? null}
+      .busy=${this.attendanceSnapshot?.busy ?? false}
+      .blocked=${this.attendanceSnapshot?.uncertainCommandId != null || this.attendanceSnapshot?.retryCommand != null}
+      .canRetry=${this.attendanceSnapshot?.retryCommand != null}
+      @retry-attendance-command=${(event: Event) => {
+        event.stopPropagation();
+        void this.#retryAttendanceCommand();
+      }}
+      .reading=${this.attendanceSnapshot?.reading || this.clockSnapshot.reading}
+      .error=${attendanceMessage}
+      @attendance-edit=${(event: CustomEvent<{ prompt: { id: string } }>) => {
+        event.stopPropagation();
+        this.#editAttendancePrompt(event.detail.prompt.id);
+      }}
+      @attendance-confirm=${(event: CustomEvent<{ questionId: string }>) => {
+        event.stopPropagation();
+        void this.#sendAttendance({
+          action: "confirm",
+          questionId: event.detail.questionId,
+        });
+      }}
+      @attendance-decide=${(
+        event: CustomEvent<{ itemId: string; action: "accept" | "disagree" }>,
+      ) => {
+        event.stopPropagation();
+        if (event.detail.action === "accept")
+          void this.#sendAttendance({
+            action: "accept",
+            itemId: event.detail.itemId,
+          });
+        else {
+          const prompt = this.attendanceSnapshot?.inbox?.prompts.find(
+            (prompt) => prompt.itemId === event.detail.itemId,
+          );
+          if (prompt) this.#editAttendancePrompt(prompt.id, true);
+        }
+      }}
+      @cancel-attendance=${(event: Event) => {
+        event.stopPropagation();
+        void this.#cancelAttendance();
+      }}
+      @retry-attendance=${(event: Event) => {
+        event.stopPropagation();
+        void this.#retryAttendance();
+      }}
+    ></till-attendance-questions>`;
+  }
+
+  renderHours(backLabel: string) {
+    return html`<till-hours-screen
+      slot="drill"
+      .view=${this.hoursSnapshot?.view ?? null}
+      .shifts=${this.hoursSnapshot?.shifts}
+      .firstRead=${this.hoursSnapshot?.firstRead ?? "quiet"}
+      .handheld=${this.callbacks.handheld()}
+      .backLabel=${backLabel}
+      .reading=${this.hoursSnapshot?.reading || this.attendanceSnapshot?.reading || false}
+      .blocked=${this.attendanceSnapshot?.busy === true || this.attendanceSnapshot?.uncertainCommandId != null || this.attendanceSnapshot?.retryCommand != null || !this.attendanceSnapshot?.inbox || this.attendanceSnapshot?.readError != null}
+      .canRetry=${this.attendanceSnapshot?.retryCommand != null && !this.attendanceSnapshot?.busy}
+      .error=${this.attendanceMessage() || (this.hoursSnapshot?.readError ? codeMessage(this.hoursSnapshot.readError.code) : "")}
+      @hours-select=${(event: CustomEvent<{ selection: HoursSelection }>) => {
+        event.stopPropagation();
+        if (this.attendanceSnapshot?.inbox) void this.#hours?.select(event.detail.selection);
+      }}
+      @hours-refresh=${(event: Event) => {
+        event.stopPropagation();
+        if (this.#hours) void this.#hours.refresh();
+        else this.startHours();
+        void this.#attendance?.refresh();
+      }}
+      @hours-day=${(event: CustomEvent<{ date: string }>) => {
+        event.stopPropagation();
+        this.callbacks.requestLeave(() => this.#openAttendanceDay(event.detail));
+      }}
+      @hours-retry-response=${(event: Event) => {
+        event.stopPropagation();
+        void this.#retryAttendanceCommand();
+      }}
+      @back=${(event: Event) => {
+        event.stopPropagation();
+        this.callbacks.requestLeave(() => this.callbacks.closeDrill());
+      }}
+    ></till-hours-screen>`;
+  }
+
+  renderClockOut() {
+    return renderClockOutSheet(
+      this.callbacks.api(),
+      this.clockOutOpen && this.#clocking ? this.clockSnapshot.state : null,
+      (confirmed) => {
+        if (!this.clockOutOpen) return;
+        this.clockOutOpen = false;
+        if (confirmed && this.clockSnapshot.state?.state !== "out")
+          void this.#performClockAction("out");
+      },
+    );
+  }
+
+  renderStatus() {
+    return html`
+      ${this.clockedOut ? html`<p class="refresh-message" role="status" data-clocked-out>${t("clock.recorded_out")} · ${t("clock.logout_failed")}</p>` : nothing}
+      ${this.#clockAccessLost && clockMessage(this.clockSnapshot) ? html`<p class="refresh-message" role="status" data-clock-refusal>${clockMessage(this.clockSnapshot)}</p>` : nothing}
+    `;
+  }
+}
