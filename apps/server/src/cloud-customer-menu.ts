@@ -1,6 +1,6 @@
 import type { CloudConnectionStatus } from "./cloud-client.js";
 import type { SavedCloudState } from "./cloud-client-types.js";
-import { remoteAccessListed, staffHostnameFrom, validStaffHostname } from "./cloud-tunnel.js";
+import { remoteAccessListed, validStaffHostname } from "./cloud-tunnel.js";
 import type { TlsIdentity } from "./tls.js";
 
 export type CustomerMenuCloudStatus =
@@ -11,11 +11,11 @@ export function customerMenuAdmitted(
   state: SavedCloudState | undefined,
   identity: TlsIdentity | undefined,
 ): boolean {
-  if (state?.environment === "test") return staffHostnameFrom(state) !== undefined;
   const hostname = state?.lifecycle?.view?.services.find(
     ({ service }) => service === "remote_access",
   )?.configuration.staffHostname;
   return (
+    state?.environment === "production" &&
     remoteAccessListed(state) &&
     identity !== undefined &&
     identity.hostname === hostname &&

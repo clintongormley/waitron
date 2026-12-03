@@ -58,6 +58,8 @@ it("shares the production public origin only while its assigned upstream certifi
   const client = createCloudConnection({ ...f.options, customerMenuTls: () => identity });
   try {
     expect((await client.refresh()).installation?.state).toBe("active");
+    expect(await client.customerMenuStatus()).toEqual({ status: "unavailable" });
+    await client.setRemoteAccess(true, async () => {});
     expect(await client.staffAdmitted()).toBe(false);
     expect(await client.customerMenuStatus()).toEqual({ status: "waiting" });
     identity = { hostname: "other.example.test", expiresAt: Date.now() + 60_000 };

@@ -442,6 +442,7 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   Paper previews the sheets in the style window. A set menu’s Customer menu tab prints it on its own.
   Delivery 6 still needs Cloud's live test gateway pairing and messaging preview qualification.
   Production sharing waits on D112-S for gateway certificate trust and renewal, then the D676 paired public HTTPS check.
+  Revisit the production Remote access default when Cloud opens production beyond the pilot venue.
   Browser Back from an open set menu still leaves the menu page. [Production box setup](developers/cloud-connection.md#install-the-production-guest-menu-certificate)
   Hosted copies can show stale prices, allergens and diet labels until Cloud removes them in
   piece 6. [Design](superpowers/specs/2026-11-24-customer-menu-design.md)

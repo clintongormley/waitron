@@ -38,7 +38,7 @@ D112-S plan excludes the legacy `/public/availability` path.
    in Lane I’s questions.md. Move the certificate CLI into the server bundle, copy its JavaScript
    and notices into the release image and document the app-user Compose commands in
    `docs/developers/cloud-connection.md`. Update the dashboard’s English and Spanish switch help
-   so the staff warning applies only to someone using a staff address.
+   with guest-menu help on production boxes and the staff warning on test boxes.
 
 Update the menu backlog. Keep the chain and key in `cloud/staff.crt` and `cloud/staff.key`. Install
 before first start or restart outside trading hours. Lane G’s open D112-S certificate trust
@@ -46,3 +46,8 @@ question owns issuer trust and renewal. The paired public HTTPS check follows at
 This PR does not change live settings or issue production certificates automatically.
 One PR, about 80–120 product lines and 110–160 test lines, plus the CLI move and packaging.
 Two Claude run-it reads cover the staff boundary and Cloud contract.
+
+The watcher’s 19:14 clearance keeps production Remote access off until a manager turns it on at the
+pilot box. Revisit this default when Cloud opens production beyond the pilot venue. A failed
+production tunnel request leaves the worker’s emergency-status read running and still fails an
+explicit Refresh. The test guest listener keeps its existing staff admission check.

@@ -70,11 +70,15 @@ export function validStaffHostname(hostname: unknown): hostname is string {
   );
 }
 
+export function remoteAccessEnabledFor(state: SavedCloudState): boolean {
+  return state.remoteAccessEnabled ?? state.environment === "test";
+}
+
 export function remoteAccessListed(state: SavedCloudState | undefined): boolean {
   const service = state?.lifecycle?.view?.services.find((s) => s.service === "remote_access");
   return (
     !!state?.view?.registration &&
-    state.remoteAccessEnabled !== false &&
+    remoteAccessEnabledFor(state) &&
     !state.lifecycle?.revoked &&
     state.lifecycle?.pending?.action !== "revoke" &&
     !!service &&

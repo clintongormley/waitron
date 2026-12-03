@@ -100,6 +100,8 @@ it("writes the assigned production peer and removes it if the venue binding chan
   const f = await fixture("production");
   try {
     await f.client.refresh();
+    await expect(readFile(f.peer)).rejects.toMatchObject({ code: "ENOENT" });
+    await f.client.setRemoteAccess(true, async () => {});
     expect(JSON.parse(await readFile(f.peer, "utf8"))).toEqual({
       address: "10.77.17.2",
       gatewayPublicKey: f.placement.gatewayPublicKey,

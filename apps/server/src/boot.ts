@@ -4568,7 +4568,9 @@ async function bootServer(
           { ...customerConfig, stateDir: config.stateDir },
           customerView,
           log,
-          () => cloudConnection.customerMenuAdmitted(),
+          config.environment === "production"
+            ? () => cloudConnection.customerMenuAdmitted()
+            : staffAdmitted,
           () => cloudPrimary() && !handoverGate.isClosed(),
           async () => {
             const status = await cloudConnection.customerMenuStatus();

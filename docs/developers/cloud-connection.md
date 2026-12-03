@@ -21,9 +21,9 @@ and observed health separately; a five-minute-old observation reads Health unkno
 No account or Cloud call is
 added to the sale path.
 
-## Submit the test box's tunnel key
+## Submit the box's tunnel key
 
-Use the WireGuard container for remote staff access. The old in-process TCP relay package
+Use the WireGuard container to carry remote traffic to the box. The old in-process TCP relay package
 `@waitron/tunnel` and its `WAITRON_TUNNEL_RELAY_URL`, `WAITRON_TUNNEL_BOX_ID`,
 `WAITRON_TUNNEL_TOKEN` and `WAITRON_TUNNEL_POOL_SIZE` settings are retired. Remove those
 settings from your environment; boot no longer reads them. `WAITRON_TUNNEL_CONTROL_DIR`
@@ -34,12 +34,13 @@ only. Joining a spare box does not use it: a new box asks to join at the main bo
 address, which the person types on its setup page. A staff connection does not enable the parked cloud-standby work.
 
 Box Compose sets `WAITRON_TUNNEL_CONTROL_DIR` to the tunnel container's shared control directory.
-The container saves its private key before publishing `public-key`. The app reads that public file. On a connected test installation, the primary Cloud worker and **Refresh
-status** submit it through the signed `tunnel-provision` action after a successful connection
+The container saves its private key before publishing `public-key`. On a connected installation with remote access on, the primary Cloud worker and **Refresh
+status** read that public file and submit it through the signed `tunnel-provision` action after a successful connection
 refresh. That refresh renews the lease when needed and otherwise reads configuration. The directory is
-optional, and an absent public-key file leaves provisioning alone.
+optional, and an absent public-key file leaves provisioning alone. On a production box the switch
+starts off. Turn it on at the pilot box when Cloud can assign its route.
 
-Cloud chooses the cell and port for an eligible test venue. A 200 reply can still say `unconfigured`.
+Cloud chooses the cell and port for an eligible venue. A 200 reply can still say `unconfigured`.
 An allocated peer says `provisioning` while the box and Cloud bring the route up. The configuration
 writer and runtime apply the returned placement separately.
 
@@ -376,7 +377,7 @@ a restart cannot extend it. Expiry closes remote connections while local HTTPS
 continues. The local peer container grants no access to the rest of your LAN and
 has no SSH support feature.
 
-### Pair a test gateway with the customer menu
+### Pair a gateway with the customer menu
 
 Route the gateway to the serving box's WireGuard address on port `8443`. Use the staff
 hostname from the signed route for both TLS server name and HTTP Host, with no port in
@@ -418,8 +419,9 @@ docker compose exec -T --user waitron app sh -ec '
 ' sh "$upstream" < menu-chain.pem
 ```
 
-Install before first start or restart the app outside trading hours to open the guest listener.
-The gateway connects to port `8443` using the assigned upstream hostname for TLS and Host.
+Install the chain before starting the app. If the box started without a valid certificate, restart
+the app outside trading hours after installing the chain. An already-running guest listener reloads
+a valid replacement automatically. The gateway connects to port `8443` using the assigned upstream hostname for TLS and Host.
 Check the public HTTPS address after pairing. Production uses the certificate for the separate
 guest listener and keeps the staff socket closed.
 

@@ -9,6 +9,7 @@ import {
   createStaffApp,
   startStaffListener,
 } from "./cloud-remote.js";
+import { runCloudCertificate } from "./bin-cloud-certificate.js";
 import forge from "node-forge";
 import type { Logger } from "./logger.js";
 it("public availability exposes no venue data and reevaluates its supplied serving check", async () => {
@@ -27,7 +28,14 @@ it("public availability exposes no venue data and reevaluates its supplied servi
 it("staff key remains private on the venue and repeated requests retain its identity", async () => {
   const root = await mkdtemp(join(tmpdir(), "waitron-cloud-key-"));
   try {
-    const first = await createStaffCsr(root, "staff.sol.example.test"),
+    const request = join(root, "staff.csr");
+    expect(
+      await runCloudCertificate(
+        ["csr", root, "staff.sol.example.test", request],
+        expect.unreachable,
+      ),
+    ).toBe(0);
+    const first = await readFile(request, "utf8"),
       second = await createStaffCsr(root, "staff.sol.example.test");
     const key = await readFile(join(root, "cloud/staff.key"), "utf8");
     expect(first).not.toContain("PRIVATE KEY");
@@ -74,7 +82,14 @@ it("certificate installation verifies the venue key and hostname before replacin
     ]);
     cert.sign(key, forge.md.sha256.create());
     const pem = forge.pki.certificateToPem(cert);
-    await installStaffCertificate(root, "staff.sol.example.test", pem);
+    const chain = join(root, "staff.pem");
+    await writeFile(chain, pem);
+    expect(
+      await runCloudCertificate(
+        ["install", root, "staff.sol.example.test", chain],
+        expect.unreachable,
+      ),
+    ).toBe(0);
     cert.setExtensions([
       {
         name: "subjectAltName",
@@ -118,23 +133,23 @@ it("certificate installation verifies the venue key and hostname before replacin
 });
 
 it("the certificate CLI reports an invalid chain without a Node stack trace", async () => {
-  const { execFile } = await import("node:child_process");
-  const { promisify } = await import("node:util");
   const root = await mkdtemp(join(tmpdir(), "waitron-cert-cli-"));
+  const messages: string[] = [];
+  const report = (message: string) => messages.push(message);
   try {
-    await writeFile(join(root, "chain.pem"), "broken");
-    const result = await promisify(execFile)(process.execPath, [
-      "--import",
-      import.meta.resolve("tsx"),
-      "src/bin-cloud-certificate.ts",
-      "install",
-      root,
-      "staff.example.test",
-      join(root, "chain.pem"),
-    ]).catch((error: { code: number; stderr: string }) => error);
-    expect(result).toHaveProperty("code", 1);
-    expect(result.stderr).toContain("Could not install the staff certificate");
-    expect(result.stderr).not.toContain("node:internal");
+    const chain = join(root, "chain.pem");
+    await writeFile(chain, "broken");
+    expect(await runCloudCertificate([], report)).toBe(1);
+    expect(await runCloudCertificate(["csr", root, "*.example.test", chain], report)).toBe(1);
+    expect(await runCloudCertificate(["install", root, "staff.example.test", chain], report)).toBe(
+      1,
+    );
+    expect(messages).toEqual([
+      expect.stringContaining("Usage: bin-cloud-certificate"),
+      expect.stringContaining("Could not create the signing request"),
+      expect.stringContaining("Could not install the staff certificate"),
+    ]);
+    expect(messages.join("\n")).not.toContain("node:internal");
   } finally {
     await rm(root, { recursive: true, force: true });
   }

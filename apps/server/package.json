@@ -9,7 +9,8 @@
       "waitron-server": "./dist/server.js",
       "waitron-break-glass": "./dist/bin-break-glass.js",
       "waitron-restore": "./dist/bin-restore.js",
-      "waitron-rejoin": "./dist/bin-rejoin.js"
+      "waitron-rejoin": "./dist/bin-rejoin.js",
+      "waitron-cloud-certificate": "./dist/bin-cloud-certificate.js"
     }
   },
   "scripts": {

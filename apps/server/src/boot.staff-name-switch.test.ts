@@ -173,6 +173,7 @@ it("boots the production guest menu over HTTPS without binding the staff socket"
         styleId: null,
       });
     });
+    await f.client.setRemoteAccess(true, async () => {});
     await f.client.refresh();
     const migrations = join(f.stateDir, "migrations");
     await copyMigrationsRoot(migrations);

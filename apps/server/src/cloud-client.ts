@@ -41,7 +41,11 @@ import {
 import { lstat, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { AppError, readVariable } from "@waitron/shared";
-import { readTunnelPublicKey, writeTunnelConfiguration } from "./cloud-tunnel.js";
+import {
+  readTunnelPublicKey,
+  remoteAccessEnabledFor,
+  writeTunnelConfiguration,
+} from "./cloud-tunnel.js";
 import "./errors.js";
 import type {
   CloudPairingView,
@@ -340,7 +344,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
   function project(state: SavedCloudState | undefined): CloudConnectionStatus {
     if (!state) return { state: "not_connected", code: "", signupUrl: `${options.origin}/signup` };
     const installation = projectCloudInstallation(state);
-    const remoteAccessEnabled = state.remoteAccessEnabled !== false;
+    const remoteAccessEnabled = remoteAccessEnabledFor(state);
     const planRequired =
       remoteAccessEnabled &&
       installation?.state === "active" &&
@@ -754,6 +758,8 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     },
     async customerMenuStatus() {
       const state = await read();
+      if (options.environment === "production" && (!state || !remoteAccessEnabledFor(state)))
+        return { status: "unavailable" } as const;
       return projectCustomerMenuCloudStatus(state, project(state), options.customerMenuTls?.());
     },
     async status(): Promise<CloudConnectionStatus> {
@@ -776,7 +782,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         }
       }, true);
     },
-    async refresh(signal?: AbortSignal) {
+    async refresh(signal?: AbortSignal, onTunnelError?: (error: unknown) => void) {
       return run(async () => {
         let state: SavedCloudState | undefined;
         try {
@@ -804,18 +810,19 @@ export function createCloudConnection(options: CloudConnectionOptions) {
           if (!state?.view?.registration) return project(state);
           const client = installationClient(state, save, rememberPaidEmailConfiguration);
           await client.refresh(signal);
-          if (
-            options.tunnelDir &&
-            !state.lifecycle?.revoked &&
-            state.remoteAccessEnabled !== false
-          ) {
+          if (options.tunnelDir && !state.lifecycle?.revoked && remoteAccessEnabledFor(state)) {
             const peerPublicKey = await readTunnelPublicKey(options.tunnelDir);
             if (peerPublicKey === undefined) return project(state);
             const remote = state.lifecycle?.view?.services.find(
               (s) => s.service === "remote_access",
             );
-            if (remote?.configuration.peerPublicKey !== peerPublicKey)
-              await client.provisionTunnel(peerPublicKey, signal);
+            if (remote?.configuration.peerPublicKey !== peerPublicKey) {
+              await client.provisionTunnel(peerPublicKey, signal).catch((error: unknown) => {
+                if (options.environment !== "production" || !onTunnelError || signal?.aborted)
+                  throw error;
+                onTunnelError(error);
+              });
+            }
           }
           return project(state);
         } finally {

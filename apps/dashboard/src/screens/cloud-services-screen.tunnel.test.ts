@@ -72,7 +72,7 @@ for (const [locale, on, off, theme] of [
           : "Al desactivarlo, las cartas públicas dejan de estar disponibles en línea.",
       );
       expect(el.shadowRoot!.textContent).not.toContain(
-        locale === "en" ? "disconnects remote staff" : "desconecta al personal remoto",
+        locale === "en" ? "staff address" : "dirección del personal",
       );
       button()!.click();
       await expect
