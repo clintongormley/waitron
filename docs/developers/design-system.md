@@ -2165,9 +2165,10 @@ options cross the threshold stays open, and focus that was in the search box or 
 whichever of them now takes the keys. The "No results" text sits outside the list box; the reason
 is in the code (`wt-combobox.ts`, the comment above it).
 
-Set a `wt-data-table` column’s `activatesRow: false` when it has an action separate from `rowClick`.
-Clicking blank space in that column does not open the row; its controls keep their own actions. This
-also applies to pinned columns. Both tree and flat tables draw the activator in the first shown
+A `wt-data-table` column’s `activatesRow: false` is for the Products list's Available cell only:
+a click that just misses its switch must not open the product (owner-approved Products spec,
+2026-11-24 §3, kept by the owner 2026-12-03). Clicking blank space in such a column does not open
+the row; its controls keep their own actions. This also applies to pinned columns. Both tree and flat tables draw the activator in the first shown
 column that allows row activation, and pass it to `rowClick` as its second argument, the opener. Without `activatesRow: false`, a control in a clickable row's cell — a `button`, `a`,
 `input`, `select`, `label`, `wt-button`, `wt-row-actions` or `wt-relative-time` — still sits above the row's activator, so
 a click on it reaches that control and not the row: the Menus list's name button opens its menu once,
@@ -2343,13 +2344,12 @@ body cells up by the baseline (`vertical-align: baseline`), so on a tall row the
 the first line of the plain text beside it, not in the row's middle (W75b, owner 2026-10-04). The
 Courses list, the Product editor's **Extras and options** table, the variant table and the option list form start
 their cells at the top instead and push the text's first line down by half of `--wt-tap-min` less
-one line, as the Menus list does. Under the baseline rule, the Courses list's name button lined the
-grip up with the button's last line (`course-list.ts`). Under the baseline rule, a one-line row's
+one line, as the Menus list does. Under the baseline rule, a one-line row's
 text and controls sat up to 1.5 px apart in the Product editor's **Extras and options** table (measured in
 Chromium); the Product editor already had a one-line test that allows only half a pixel, so it
 moved to the top. The option list form moved for the same kind of reason: on CI's Linux Chromium its
 existing one-line test measured the radio 1.5 px from the name under the baseline rule, and that
-test allows 1 px. Like the Courses list, it pads the name's button rather than the cell. The variant
+test allows 1 px. Like the Courses list, it pads the name rather than the cell. The variant
 table does not use the shared styles; its own
 rules also start its cells at the top and push the text down. Guards, weaker than their name: the
 first-line cases in `packages/ui/src/reorder-table.test.ts` (in a 300 px wide table, one theme only)
