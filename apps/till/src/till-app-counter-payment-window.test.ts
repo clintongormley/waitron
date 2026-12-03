@@ -1192,6 +1192,38 @@ it("goes Back from Counter Pay to collect, then to the waiting order list", asyn
   expect(counter().stage).toBe("order");
 });
 
+it("goes Back from the sent order when staff press Counter", async () => {
+  const zones = deviceZonesFixture(["terrace", "bar-de-abajo"], ["z1"], null);
+  const { el, api } = await sentWaitingOrder(
+    () => "no",
+    {
+      getDeviceZones: vi.fn().mockResolvedValue({ ...zones, startingZoneId: "z1" }),
+      listZoneOffers: vi.fn(async (zoneId: string) => ({
+        ...offers,
+        context: { ...offers.context, zoneId },
+      })),
+    },
+    "waiting",
+  );
+  history.back();
+  await expect.poll(() => dialog(el)).toBeNull();
+  const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+  vi.mocked(api.retrievePlacedOrder).mockRejectedValueOnce(
+    new Error("Could not load another order"),
+  );
+  emit(counter, "pay-waiting-order", { id: "another-order" });
+  const notice = () => el.shadowRoot!.querySelector('[role="alert"]')?.textContent ?? "";
+  await expect.poll(notice).toContain(t("waiting.pay_error"));
+  const bar = counter
+    .shadowRoot!.querySelector("till-basket")!
+    .shadowRoot!.querySelector("wt-top-bar")!;
+  emit(bar, "wt-back");
+  await expect.poll(() => counter.shadowRoot!.querySelector("till-counter-floor")).not.toBeNull();
+  expect(notice()).not.toContain(t("waiting.pay_error"));
+  expect(location.pathname).toBe("/pos/tabs/counter/zone/bar-de-abajo");
+  expect(counter.counterWaiting.map(({ id }) => id)).toContain("placed-order");
+});
+
 it("shows the full Counter zone name on the shared Back button at phone width", async () => {
   const { innerWidth, innerHeight } = window;
   onTestFinished(() => page.viewport(innerWidth, innerHeight));
@@ -1449,6 +1481,10 @@ it.each([
     expect(counter?.zoneName).toBe("Downstairs bar");
     expect(counter!.store.lineCount).toBe(0);
     expect(counter!.shadowRoot!.querySelector("till-counter-floor")?.zoneId).toBe("bar-de-abajo");
+    if (leave === "browser Back") {
+      history.back();
+      await expect.poll(() => location.pathname).toBe("/pos/tabs/floor");
+    }
   },
 );
 

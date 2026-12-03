@@ -67,7 +67,7 @@ export class TillNavigation {
   #writingUrl = false;
   #writingWithinStep = false;
   #livePay?: PayStep;
-  #liveCollect?: string;
+  #liveCollect?: Position & { billId: string };
   #approvedPayExit?: "close" | "floor";
   #lastPosition?: RoutePosition;
   readonly #steps = new Map<number, Step>();
@@ -265,16 +265,19 @@ export class TillNavigation {
     const previous = this.read("till-collect");
     if (previous !== billId)
       this.#writeStep({ "till-collect": billId, ...noPayment }, previous !== null, undefined, true);
-    if (this.read("till-collect") === billId) this.#liveCollect = billId;
+    const position = this.#position();
+    if (position && this.read("till-collect") === billId)
+      this.#liveCollect = { ...position, billId };
   }
 
-  #counterCollect(): string | undefined {
-    return this.#liveCollect === this.screen.collectingCounter() ? this.#liveCollect : undefined;
+  #counterCollect(): (Position & { billId: string }) | undefined {
+    const collect = this.#liveCollect;
+    return collect?.billId === this.screen.collectingCounter() ? collect : undefined;
   }
 
   backFromCounterCollect(): boolean {
     const collect = this.#counterCollect();
-    return collect !== undefined && this.read("till-collect") === collect && this.back();
+    return collect !== undefined && this.read("till-collect") === collect.billId && this.back();
   }
 
   openPay(billId: string, surface: "table" | "counter"): void {
@@ -372,7 +375,7 @@ export class TillNavigation {
   ): void {
     const pay = this.#currentPay();
     if (!pay) {
-      const collect = this.#counterCollect();
+      const collect = this.#counterCollect()?.billId;
       if (
         collect !== undefined &&
         collect === ticketBill &&
@@ -392,7 +395,12 @@ export class TillNavigation {
       receiptFor !== undefined &&
       (pay.counterBill ?? this.tableAddress()?.billId) === receiptFor
     ) {
-      this.#writePay("receipt", pay.parent, true, pay.counterBill);
+      const collect = this.#counterCollect();
+      const parent =
+        collect?.billId === pay.counterBill && collect?.index === pay.parent
+          ? this.#steps.get(collect.index)?.parent
+          : undefined;
+      this.#writePay("receipt", parent ?? pay.parent, true, pay.counterBill);
     } else if (!payOpen) this.#retirePay(pay);
   }
 
@@ -503,20 +511,23 @@ export class TillNavigation {
     if (this.#skipRetiredPay(from, position)) return;
     const phase = this.read("till-payment");
     const pay = this.#livePay;
+    const betweenPayScreens = phase === "pay" || phase === "split";
     const dialog = this.host.renderRoot.querySelector("till-bill-pay-dialog");
     if (
       pay &&
       position?.epoch === pay.epoch &&
       position.index > pay.parent &&
       position.index < pay.index &&
-      this.#step() &&
-      (phase === "pay" || phase === "split")
+      this.#step()
     ) {
-      if (pay.phase === "receipt") {
+      if (
+        pay.phase === "receipt" &&
+        (betweenPayScreens || this.read("till-collect") === pay.counterBill)
+      ) {
         history.go(pay.parent - position.index);
         return;
       }
-      if (dialog) {
+      if (dialog && betweenPayScreens) {
         this.#livePay = { ...pay, index: position.index, phase };
         dialog.showSplit(phase === "split");
         return;
@@ -530,13 +541,16 @@ export class TillNavigation {
     if (phase !== null) this.#writeStep(noPayment, true, undefined, true);
     const collect = this.read("till-collect");
     const activeCollect = this.#counterCollect();
-    if (collect === activeCollect) {
-      if (pay?.counterBill !== undefined) return;
-    } else {
+    // Find a bill can sit above a collect entry with a payment window of its own.
+    if (
+      activeCollect &&
+      (position?.epoch !== activeCollect.epoch || position.index < activeCollect.index)
+    ) {
       this.#liveCollect = undefined;
-      if (activeCollect !== undefined) this.screen.releaseCounterOrder(activeCollect);
-      if (collect !== null) this.#writeStep(noCollect, true, undefined, true);
+      this.screen.releaseCounterOrder(activeCollect.billId);
     }
+    if (collect !== null && collect !== this.#counterCollect()?.billId)
+      this.#writeStep(noCollect, true, undefined, true);
     if (this.hasTableAddress()) {
       const address = this.tableAddress();
       if (address) this.screen.restoreTable(address);

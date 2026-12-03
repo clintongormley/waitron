@@ -11798,7 +11798,9 @@ export class TillApp extends LitElement {
   }
 
   #onNewSale(returnToCounter?: () => void): void {
-    if (!this.#inShell() || (returnToCounter && this.#navigation.backFromCounterCollect())) return;
+    if (!this.#inShell()) return;
+    this.errorKey = undefined;
+    if (returnToCounter && this.#navigation.backFromCounterCollect()) return;
     this.#stationChoices.dismiss();
     this.#clearBasket();
     this.invoiceChoice = undefined;
@@ -11809,7 +11811,6 @@ export class TillApp extends LitElement {
     this.originalReceiptAvailable = false;
     this.stage = "order";
     this.collectFlow = undefined;
-    this.errorKey = undefined;
     if (returnToCounter !== undefined) return returnToCounter();
     const deviceHome = this.#homeScreen();
     const stayAtCounter =

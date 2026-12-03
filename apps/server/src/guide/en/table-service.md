@@ -1284,8 +1284,8 @@ For another round at the same seat, choose **+ New bill**. Use **Finish table** 
 To collect a bill, open **Pay** at the Counter or on the table's bill. In ordinary table service,
 send or remove any unsent items first. **To pay** shows the amount at the top of the Pay screen.
 On a wide screen, take the payment in the order column on the right.
-At a table, use your browser's Back button or back gesture to leave **Pay** and return to the
-bill. From a guest's share, Back takes you to **Split equally** first. If you have entered an
+Use your browser’s Back button or back gesture to leave **Pay** and return to the Counter order
+or the table’s bill. From a guest’s share, Back takes you to **Split equally** first. If you have entered an
 amount, choose **Keep editing** to stay on Pay or **Discard** to leave.
 For a full invoice, choose **Full invoice instead** below the choice of what this guest pays ([Issue a full invoice](table-service.md#full-invoice)).
 Items paid on their own with **Items** get a receipt of their own, unless Pay shows **Full invoice**

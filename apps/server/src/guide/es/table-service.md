@@ -1374,8 +1374,9 @@ Para otra ronda en el mismo sitio, elige **+ Cuenta nueva**. Usa **Cerrar mesa**
 Para cobrar una cuenta, abre **Cobrar** en Mostrador o en la cuenta de la mesa. En el servicio de mesa
 habitual, envía o quita primero los artículos sin enviar. **A pagar** muestra el importe en la parte superior de Cobrar.
 En una pantalla ancha, cobra en la columna del pedido, a la derecha.
-En una mesa, usa el botón o el gesto de retroceso del navegador para salir de **Cobrar** y
-volver a la cuenta. Desde la parte de un comensal, vuelves primero a **Dividir a partes iguales**.
+Usa el botón o el gesto de retroceso del navegador para salir de **Cobrar** y volver al pedido
+del mostrador o a la cuenta de la mesa. Desde la parte de un comensal, vuelves primero a
+**Dividir a partes iguales**.
 Si has introducido un importe, elige **Seguir editando** para quedarte en Cobrar o **Descartar** para salir.
 Para una factura completa, elige **Factura completa en su lugar** debajo de la elección de qué paga este comensal ([Emitir una factura completa](table-service.md#full-invoice)).
 Los artículos cobrados aparte con **Artículos** llevan un ticket propio, salvo que Cobrar muestre
