@@ -108,13 +108,16 @@ describe("setup-cert-screen", () => {
 
   it("lets the operator reveal and hide the certificate passphrase", async () => {
     const { el } = await mountWidget<SetupCertScreen>("setup-cert-screen", {});
-    expect(q(el, "[data-test=passphrase]")!.getAttribute("type")).toBe("password");
-    q(el, "[data-test=toggle-passphrase]")!.click();
-    await el.updateComplete;
-    expect(q(el, "[data-test=passphrase]")!.getAttribute("type")).toBe("text");
-    expect(q(el, "[data-test=toggle-passphrase]")!.getAttribute("aria-label")).toBe(
-      "Hide certificate passphrase",
-    );
+    const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+      'wt-input[name="certificate-passphrase"]',
+    )!;
+    const native = field.shadowRoot!.querySelector("input")!;
+    const reveal = field.shadowRoot!.querySelector<HTMLElement>("wt-button")!;
+    expect(native.type).toBe("password");
+    reveal.click();
+    await field.updateComplete;
+    expect(native.type).toBe("text");
+    expect(reveal.getAttribute("aria-label")).toBe("Hide certificate passphrase");
   });
 
   it("reads the file to canonical base64 with NO data: prefix, and emits the cert patch", async () => {
@@ -460,7 +463,9 @@ it.each([
 
 it("uses the icon reveal control for the certificate passphrase", async () => {
   const { el } = await mountWidget<SetupCertScreen>("setup-cert-screen", {});
-  expect(q(el, "[data-test=toggle-passphrase]")!.querySelector("svg")).not.toBeNull();
+  expect(
+    q(el, "[data-test=passphrase]")!.shadowRoot!.querySelector("wt-button svg"),
+  ).not.toBeNull();
 });
 
 it.each(["en-GB", "es-ES"] as const)(

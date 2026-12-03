@@ -229,16 +229,19 @@ describe("wizard Email step", () => {
 
 it("reveals the password only after an explicit action", async () => {
   const { el } = await mount();
-  const input = () =>
-    el.shadowRoot!.querySelector<HTMLElement & { type: string }>("[data-test=password]")!;
-  expect(input().type).toBe("password");
-  button(el, "toggle-password").click();
-  await el.updateComplete;
-  expect(input().type).toBe("text");
-  expect(button(el, "toggle-password").getAttribute("aria-label")).toBe("Hide password");
-  button(el, "toggle-password").click();
-  await el.updateComplete;
-  expect(input().type).toBe("password");
+  const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+    'wt-input[name="smtp-password"]',
+  )!;
+  const native = field.shadowRoot!.querySelector("input")!;
+  const reveal = field.shadowRoot!.querySelector<HTMLElement>("wt-button")!;
+  expect(native.type).toBe("password");
+  reveal.click();
+  await field.updateComplete;
+  expect(native.type).toBe("text");
+  expect(reveal.getAttribute("aria-label")).toBe("Hide password");
+  reveal.click();
+  await field.updateComplete;
+  expect(native.type).toBe("password");
 });
 it("announces a network failure without showing raw transport details", async () => {
   const { el } = await mount(vi.fn().mockRejectedValue(new Error("secret smtp detail")));

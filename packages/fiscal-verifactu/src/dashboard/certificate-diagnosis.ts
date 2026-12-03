@@ -19,7 +19,7 @@ import {
   clearDiagnosisReturn,
   type DiagnosisCandidate,
 } from "./certificate-diagnosis-state.js";
-import { t, type AeatCertificateKey } from "./strings.js";
+import { certificatePasswordVisibility, t, type AeatCertificateKey } from "./strings.js";
 import { day, time } from "./dates.js";
 
 @customElement("dashboard-aeat-certificate-diagnosis")
@@ -212,6 +212,7 @@ export class AeatCertificateDiagnosis extends LitElement {
       <wt-input
         name="diagnosis-certificate-passphrase"
         type="password"
+        .passwordVisibility=${certificatePasswordVisibility()}
         autocomplete="off"
         required
         label=${t("aeat_certificate.dialog.passphrase_label")}

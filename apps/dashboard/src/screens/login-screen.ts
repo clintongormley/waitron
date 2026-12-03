@@ -25,7 +25,7 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
-import { fill, t } from "../i18n/t.js";
+import { passwordVisibility, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { enrolmentCode, enrolPasskey } from "../passkey-enrolment.js";
@@ -186,7 +186,6 @@ export class LoginScreen extends LitElement {
         flex: none;
       }
 
-      .password-toggle svg,
       .method svg,
       .method img {
         display: block;
@@ -194,7 +193,6 @@ export class LoginScreen extends LitElement {
         width: var(--wt-font-size-lg);
         height: var(--wt-font-size-lg);
       }
-      .password-toggle svg,
       .method svg {
         fill: none;
         stroke: currentColor;
@@ -309,9 +307,6 @@ export class LoginScreen extends LitElement {
   private completedLogin: CompletedLogin | null = null;
   @state() private passkeyFactorRequired = false;
   @state() private rememberEmail = this.rememberedLogin?.persistent ?? false;
-  @state() private passwordVisible = false;
-  @state() private newPasswordVisible = false;
-  @state() private pinVisible = false;
   @state() private token: string | null = new URLSearchParams(window.location.search).get("token");
   @state() private actionPurpose: AccountActionPurpose | null = actionPurposeFromUrl();
   @state() private actionValidated = false;
@@ -598,15 +593,14 @@ export class LoginScreen extends LitElement {
   #clearSecrets(): void {
     for (const input of this.shadowRoot?.querySelectorAll<HTMLElementTagNameMap["wt-input"]>(
       'wt-input[name="password"], wt-input[name="new-password"], wt-input[name="new-pin"], wt-input[name="one-time-code"]',
-    ) ?? [])
+    ) ?? []) {
+      input.maskPassword();
       input.value = "";
+    }
     this.password = "";
     this.secondFactor = "";
     this.factorMode = "totp";
     this.pin = "";
-    this.passwordVisible = false;
-    this.newPasswordVisible = false;
-    this.pinVisible = false;
     this.passkeyFactorRequired = false;
     this.attempted = false;
     this.refusalField = null;
@@ -623,7 +617,6 @@ export class LoginScreen extends LitElement {
     if (!this.#check()) return;
     this.email = this.email.trim();
     this.errorKey = null;
-    this.passwordVisible = false;
     // Public method selection never depends on server-side account enrolment.
     this.#showPasswordStep();
   }
@@ -1290,16 +1283,6 @@ export class LoginScreen extends LitElement {
         </p>`;
   }
 
-  #renderPasswordIcon(visible: boolean) {
-    return html`
-      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-        <path d="M1 8s2.5-4 7-4 7 4 7 4-2.5 4-7 4-7-4-7-4Z"></path>
-        <circle cx="8" cy="8" r="2"></circle>
-        ${visible ? html`<path d="m2 2 12 12"></path>` : nothing}
-      </svg>
-    `;
-  }
-
   #rememberChoice() {
     return html`<label class="remember-choice">
       <input
@@ -1372,22 +1355,13 @@ export class LoginScreen extends LitElement {
                     autocomplete="new-password"
                     required
                     label=${t("account.new_password")}
-                    type=${this.newPasswordVisible ? "text" : "password"}
+                    type="password"
+                    .passwordVisibility=${{ ...passwordVisibility(), show: t("account.show_new_password"), hide: t("account.hide_new_password") }}
                     error=${fieldError("new-password")}
                     .value=${this.password}
                     @keydown=${(e: KeyboardEvent) => this.#submitAccountOnEnter(e)}
                     @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onPasswordChange(e)}
                   >
-                    <wt-button
-                      class="password-toggle"
-                      slot="end"
-                      variant="ghost"
-                      data-test="toggle-new-password"
-                      aria-label=${this.newPasswordVisible ? t("account.hide_new_password") : t("account.show_new_password")}
-                      ?disabled=${this.busy}
-                      @click=${() => (this.newPasswordVisible = !this.newPasswordVisible)}
-                      >${this.#renderPasswordIcon(this.newPasswordVisible)}</wt-button
-                    >
                   </wt-input>
                   ${
                     this.actionPurpose === "invitation"
@@ -1398,22 +1372,13 @@ export class LoginScreen extends LitElement {
                             autocomplete="off"
                             required
                             label=${t("account.new_pin")}
-                            type=${this.pinVisible ? "text" : "password"}
+                            type="password"
+                            .passwordVisibility=${{ ...passwordVisibility(), show: t("account.show_new_pin"), hide: t("account.hide_new_pin") }}
                             error=${fieldError("new-pin")}
                             .value=${this.pin}
                             @keydown=${(e: KeyboardEvent) => this.#submitAccountOnEnter(e)}
                             @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onPinChange(e)}
                           >
-                            <wt-button
-                              class="password-toggle"
-                              slot="end"
-                              variant="ghost"
-                              data-test="toggle-new-pin"
-                              aria-label=${this.pinVisible ? t("account.hide_new_pin") : t("account.show_new_pin")}
-                              ?disabled=${this.busy}
-                              @click=${() => (this.pinVisible = !this.pinVisible)}
-                              >${this.#renderPasswordIcon(this.pinVisible)}</wt-button
-                            >
                           </wt-input>
                         `
                       : nothing
@@ -1575,25 +1540,12 @@ export class LoginScreen extends LitElement {
                           autocomplete="current-password"
                           required
                           label=${t("login.password")}
-                          type=${this.passwordVisible ? "text" : "password"}
+                          type="password"
+                          .passwordVisibility=${passwordVisibility()}
                           error=${fieldError("password")}
                           .value=${this.password}
                           @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onPasswordChange(e)}
                         >
-                          <wt-button
-                            class="password-toggle"
-                            slot="end"
-                            variant="ghost"
-                            data-test="toggle-password"
-                            aria-label=${
-                              this.passwordVisible
-                                ? t("login.hide_password")
-                                : t("login.show_password")
-                            }
-                            ?disabled=${this.busy}
-                            @click=${() => (this.passwordVisible = !this.passwordVisible)}
-                            >${this.#renderPasswordIcon(this.passwordVisible)}</wt-button
-                          >
                         </wt-input>
                         ${this.#fieldLink(
                           "reset-by-email",

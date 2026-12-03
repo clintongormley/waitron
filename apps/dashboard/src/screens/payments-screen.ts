@@ -56,7 +56,7 @@ import { dashboardPath } from "../navigation.js";
 import { CARD_PROVIDERS_FROM_READERS_PATH } from "./modules-screen.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { passwordVisibility, currentLocale, fill, t } from "../i18n/t.js";
 import { formatAlertTime, sourceLabel } from "../widgets/alert-format.js";
 import {
   equipmentLabelItems,
@@ -1717,6 +1717,7 @@ export class PaymentsScreen extends LitElement {
       <wt-input
         name="pin"
         type="password"
+        .passwordVisibility=${{ ...passwordVisibility(), show: t("payments.bill.show_manager_pin"), hide: t("payments.bill.hide_manager_pin") }}
         autocomplete="off"
         required
         data-test="held-outcome-pin"
@@ -1846,6 +1847,7 @@ export class PaymentsScreen extends LitElement {
       <wt-input
         name="pin"
         type="password"
+        .passwordVisibility=${{ ...passwordVisibility(), show: t("payments.bill.show_manager_pin"), hide: t("payments.bill.hide_manager_pin") }}
         autocomplete="off"
         required
         data-test="bill-attest-pin"

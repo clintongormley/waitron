@@ -34,7 +34,7 @@ import {
 } from "../api/client.js";
 import type { RecoveryEntryField } from "./recovery-allocation.js";
 import { SetupRecoveryCopy, copyEnvironmentFrom } from "./recovery-copy.js";
-import { t, format } from "../i18n/t.js";
+import { passwordVisibility, t, format } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { oldBoxQuestion } from "./old-box-question.js";
@@ -376,6 +376,7 @@ export class SetupRestoreBucketScreen extends LitElement {
       data-test=${field}
       label=${t(`restore_bucket.field.${field}`)}
       type=${field === "secretAccessKey" ? "password" : "text"}
+      .passwordVisibility=${field === "secretAccessKey" ? { ...passwordVisibility(), show: t("restore_bucket.show_secret"), hide: t("restore_bucket.hide_secret") } : undefined}
       ?required=${requiredBucketFields.some((name) => name === field)}
       autocomplete="off"
       autocapitalize="none"

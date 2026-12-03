@@ -277,7 +277,7 @@ it.each(["password", "pin"])(
     const events = collect(host);
     await type(el, key, "123456");
     const input = q(el, `[data-test=${key}]`)!;
-    const toggle = input.querySelector<HTMLElement>(`[data-test=toggle-${key}]`);
+    const toggle = input.shadowRoot!.querySelector<HTMLElement>("wt-button");
     expect(toggle).not.toBeNull();
     expect(toggle!.querySelector("svg")).not.toBeNull();
     expect(toggle!.getAttribute("aria-label")).toBe(key === "pin" ? "Show PIN" : "Show password");
@@ -412,7 +412,9 @@ it("labels the account form and names a blank field in Spanish", async () => {
   const { el } = await mountWidget<SetupAdminScreen>("setup-admin-screen", {});
   expect(q(el, "h1")!.textContent!.trim()).toBe("Tu cuenta");
   expect(q(el, "[data-test=firstNames]")!.getAttribute("label")).toBe("Nombre(s)");
-  expect(q(el, "[data-test=toggle-pin]")!.getAttribute("aria-label")).toBe("Mostrar PIN");
+  expect(
+    q(el, "[data-test=pin]")!.shadowRoot!.querySelector("wt-button")!.getAttribute("aria-label"),
+  ).toBe("Mostrar PIN");
   expect(q(el, "[data-test=next]")!.textContent!.trim()).toBe("Siguiente");
   await type(el, "firstNames", "Clinton");
   await type(el, "displayName", "Clinton");

@@ -88,6 +88,8 @@ export const restoreEn = {
   "restore_bucket.field.prefix": "Folder",
   "restore_bucket.field.accessKeyId": "Access key ID",
   "restore_bucket.field.secretAccessKey": "Secret access key",
+  "restore_bucket.show_secret": "Show secret access key",
+  "restore_bucket.hide_secret": "Hide secret access key",
   "restore_bucket.endpoint_hint": "For storage other than Amazon S3",
   "restore_bucket.choose_folder":
     "This folder holds several copies. Choose the folder the old box used.",
@@ -300,6 +302,8 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.field.prefix": "Carpeta",
   "restore_bucket.field.accessKeyId": "ID de la clave de acceso",
   "restore_bucket.field.secretAccessKey": "Clave secreta de acceso",
+  "restore_bucket.show_secret": "Mostrar clave secreta",
+  "restore_bucket.hide_secret": "Ocultar clave secreta",
   "restore_bucket.endpoint_hint": "Para proveedores distintos de Amazon S3",
   "restore_bucket.choose_folder":
     "Esta carpeta contiene varias copias. Elige la carpeta que usaba el servidor anterior.",
@@ -517,6 +521,8 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.field.prefix": "Carpeta",
   "restore_bucket.field.accessKeyId": "Identificador de la clau",
   "restore_bucket.field.secretAccessKey": "Clau secreta",
+  "restore_bucket.show_secret": "Mostra la clau secreta",
+  "restore_bucket.hide_secret": "Amaga la clau secreta",
   "restore_bucket.endpoint_hint": "Per a serveis diferents d’Amazon S3",
   "restore_bucket.choose_folder":
     "Aquesta carpeta conté diverses còpies. Tria la carpeta que feia servir el servidor antic.",

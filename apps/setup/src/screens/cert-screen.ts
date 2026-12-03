@@ -13,8 +13,7 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-file-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { passwordIcon } from "../password-icon.js";
-import { currentLocale, format, t } from "../i18n/t.js";
+import { passwordVisibility, currentLocale, format, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { fileInputCopy } from "../file-input-copy.js";
@@ -128,7 +127,6 @@ export class SetupCertScreen extends LitElement {
   @state() private fileName = "";
 
   @state() private passphrase = "";
-  @state() private passphraseVisible = false;
 
   @state() private fileReadFailed = false;
 
@@ -380,7 +378,8 @@ export class SetupCertScreen extends LitElement {
         name="certificate-passphrase"
         hint=${t("cert.passphrase_hint")}
         autocomplete="off"
-        type=${this.passphraseVisible ? "text" : "password"}
+        type="password"
+        .passwordVisibility=${{ ...passwordVisibility(), show: t("cert.show_passphrase"), hide: t("cert.hide_passphrase") }}
         required
         data-test="passphrase"
         error=${errors.passphrase ?? ""}
@@ -388,16 +387,6 @@ export class SetupCertScreen extends LitElement {
         .value=${this.passphrase}
         @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onPassphrase(e)}
       >
-        <wt-button
-          slot="end"
-          variant="ghost"
-          data-test="toggle-passphrase"
-          aria-label=${
-            this.passphraseVisible ? t("cert.hide_passphrase") : t("cert.show_passphrase")
-          }
-          @click=${() => (this.passphraseVisible = !this.passphraseVisible)}
-          >${passwordIcon(this.passphraseVisible)}</wt-button
-        >
       </wt-input>
       ${this.inspecting ? html`<p role="status" class="file-status">${t("cert.checking")}</p>` : nothing}
       <wt-form-actions .error=${this.feedback.message(errors, fieldKeys, t("cert.fix_fields"))}>

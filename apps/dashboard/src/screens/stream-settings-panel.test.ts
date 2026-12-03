@@ -100,7 +100,7 @@ async function mount(api: DashboardApi, props: Partial<StreamSettingsPanel> = {}
 
 const q = (el: StreamSettingsPanel, sel: string) => el.shadowRoot!.querySelector<HTMLElement>(sel);
 const field = (el: StreamSettingsPanel, name: string) =>
-  q(el, `wt-input[name=${name}]`) as HTMLElement & { error: string; value: string; type: string };
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(`wt-input[name=${name}]`)!;
 const text = (el: StreamSettingsPanel, sel: string) => q(el, sel)?.textContent?.trim();
 async function bottomOf(el: StreamSettingsPanel): Promise<string> {
   const actions = q(el, "wt-form-actions") as HTMLElement & { updateComplete: Promise<unknown> };
@@ -495,15 +495,18 @@ describe("stream-settings-panel: the bucket form", () => {
 
   it("shows and hides the secret access key", async () => {
     const { el } = await mount(stubApi());
-    expect(field(el, "bucket-secret-access-key").type).toBe("password");
-    await press(el, "toggle-secret");
-    expect(field(el, "bucket-secret-access-key").type).toBe("text");
-    expect(q(el, "[data-test=toggle-secret]")!.getAttribute("aria-label")).toBe(
-      t("stream.form.hide_secret"),
-    );
-    expect(text(el, "[data-test=toggle-secret]")).toBe("");
-    await press(el, "toggle-secret");
-    expect(field(el, "bucket-secret-access-key").type).toBe("password");
+    const secret = field(el, "bucket-secret-access-key");
+    const native = secret.shadowRoot!.querySelector("input")!;
+    const reveal = secret.shadowRoot!.querySelector<HTMLElement>("wt-button")!;
+    expect(native.type).toBe("password");
+    reveal.click();
+    await secret.updateComplete;
+    expect(native.type).toBe("text");
+    expect(reveal.getAttribute("aria-label")).toBe(t("stream.form.hide_secret"));
+    expect(reveal.textContent!.trim()).toBe("");
+    reveal.click();
+    await secret.updateComplete;
+    expect(native.type).toBe("password");
   });
 
   it("takes back the passed message once a field is changed after Test", async () => {

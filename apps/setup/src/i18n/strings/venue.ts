@@ -2,8 +2,6 @@
 
 export const venueEn = {
   "email.required": "Send an accepted test message before completing setup.",
-  "email.show_password": "Show password",
-  "email.hide_password": "Hide password",
   "email.heading": "Set up email",
   "email.cloud_checking":
     "Checking Cloud staff email… If you continue now, setup uses your mail server.",
@@ -297,8 +295,6 @@ export const venueEn = {
 
 export const venueEs: Record<keyof typeof venueEn, string> = {
   "email.required": "Envía un mensaje de prueba aceptado antes de completar la configuración.",
-  "email.show_password": "Mostrar contraseña",
-  "email.hide_password": "Ocultar contraseña",
   "email.heading": "Configura el correo electrónico",
   "email.cloud_checking":
     "Comprobando el correo del personal en Cloud… Si continúas ahora, la configuración usará tu servidor de correo.",
@@ -601,8 +597,6 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
 export const venueCa: Record<keyof typeof venueEn, string> = {
   "email.required":
     "Abans d’acabar la configuració, envia un missatge de prova que el servidor de correu accepti.",
-  "email.show_password": "Mostra la contrasenya",
-  "email.hide_password": "Amaga la contrasenya",
   "email.heading": "Configura el correu electrònic",
   "email.cloud_checking":
     "S’està comprovant el correu del personal a Cloud… Si continues ara, es farà servir el teu servidor de correu.",

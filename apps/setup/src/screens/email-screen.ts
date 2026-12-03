@@ -20,9 +20,8 @@ import {
   type CloudStaffEmailStatus,
 } from "../api/client.js";
 import { dispatchSetupGoto, dispatchSetupPatch } from "../events.js";
-import { t, format, currentLocale } from "../i18n/t.js";
+import { passwordVisibility, t, format, currentLocale } from "../i18n/t.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
-import { passwordIcon } from "../password-icon.js";
 import { fieldStyles, introStyles, pairStyles } from "../form-styles.js";
 
 type Field = keyof EmailSettingsDraft;
@@ -89,7 +88,6 @@ export class SetupEmailScreen extends LitElement {
     from: "",
   };
   @state() private staffEmail = false;
-  @state() private passwordVisible = false;
   #feedback = new FormFeedback(this);
   @state() private running = false;
   @state() private outcome?: "accepted" | "failed" | SmtpTestCode;
@@ -274,7 +272,8 @@ export class SetupEmailScreen extends LitElement {
       label=${t(`email.${field}.label`)}
       hint=${field === "port" ? format("email.port.hint", { port: this.values.encryption === "tls" ? 465 : 587 }) : t(`email.${field}.hint`)}
       .value=${this.values[field]}
-      type=${field === "password" ? (this.passwordVisible ? "text" : "password") : field === "from" ? "email" : "text"}
+      type=${field === "password" ? "password" : field === "from" ? "email" : "text"}
+      .passwordVisibility=${field === "password" ? passwordVisibility() : undefined}
       inputmode=${field === "port" ? "numeric" : "text"}
       autocomplete="off"
       ?required=${!this.#canSkipMailServer() && ["server", "port", "user", "password", "from"].includes(field)}
@@ -283,20 +282,6 @@ export class SetupEmailScreen extends LitElement {
       @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=test]"))}
       @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change(field, event)}
     >
-      ${
-        field === "password"
-          ? html`<wt-button
-              slot="end"
-              variant="ghost"
-              data-test="toggle-password"
-              aria-label=${t(this.passwordVisible ? "email.hide_password" : "email.show_password")}
-              @click=${() => {
-                this.passwordVisible = !this.passwordVisible;
-              }}
-              >${passwordIcon(this.passwordVisible)}</wt-button
-            >`
-          : nothing
-      }
     </wt-input>`;
   }
   override render(): TemplateResult {

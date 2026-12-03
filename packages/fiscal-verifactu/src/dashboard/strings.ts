@@ -124,6 +124,8 @@ const en = {
   "aeat_certificate.dialog.passphrase_required": "Enter the certificate passphrase.",
   "aeat_certificate.dialog.show_passphrase": "Show certificate passphrase",
   "aeat_certificate.dialog.hide_passphrase": "Hide certificate passphrase",
+  "aeat_certificate.dialog.passphrase_shown": "Passphrase shown",
+  "aeat_certificate.dialog.passphrase_hidden": "Passphrase hidden",
   "aeat_certificate.dialog.fix_fields": "Correct the highlighted fields to continue.",
   "aeat_certificate.dialog.cancel": "Cancel",
   "aeat_certificate.dialog.save": "Save",
@@ -543,6 +545,8 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.dialog.passphrase_required": "Introduce la contraseña del certificado.",
   "aeat_certificate.dialog.show_passphrase": "Mostrar la contraseña del certificado",
   "aeat_certificate.dialog.hide_passphrase": "Ocultar la contraseña del certificado",
+  "aeat_certificate.dialog.passphrase_shown": "Contraseña visible",
+  "aeat_certificate.dialog.passphrase_hidden": "Contraseña oculta",
   "aeat_certificate.dialog.fix_fields": "Corrige los campos marcados para continuar.",
   "aeat_certificate.dialog.cancel": "Cancelar",
   "aeat_certificate.dialog.save": "Guardar",
@@ -870,4 +874,13 @@ export function t(key: AeatCertificateKey, values: Record<string, string | numbe
     const value = values[name];
     return value === undefined ? whole : String(value);
   });
+}
+
+export function certificatePasswordVisibility() {
+  return {
+    show: t("aeat_certificate.dialog.show_passphrase"),
+    hide: t("aeat_certificate.dialog.hide_passphrase"),
+    shown: t("aeat_certificate.dialog.passphrase_shown"),
+    hidden: t("aeat_certificate.dialog.passphrase_hidden"),
+  };
 }

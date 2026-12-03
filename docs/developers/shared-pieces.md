@@ -23,7 +23,7 @@ see [Primitives](design-system.md#primitives).
 
 ## Fields and forms
 
-- `wt-input` takes a single line of text. See **Weight (kg)** in **Ticket**.
+- `wt-input` takes a single line of text. See **Weight (kg)** and **Password** in **Ticket**.
 - `wt-textarea` takes several lines of text. See **Description** and **Kitchen note** below **Kitchen**.
 - `wt-price-input` takes a price using the locale's decimal separator. See **Price (comma decimal)** and **Price by weight**.
 - `wt-number-stepper` takes an editable number with step buttons and optional bounds. See **Minimum**, **Maximum** and **Quantity**.

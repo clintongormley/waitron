@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, svg, type TemplateResult } from "lit";
+import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
@@ -24,7 +24,7 @@ import {
   type EmailSettingsView,
 } from "../api/email-theme-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { fill, t } from "../i18n/t.js";
+import { passwordVisibility, fill, t } from "../i18n/t.js";
 import { guideHref } from "../help-guide.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 
@@ -60,13 +60,6 @@ export class EmailSettingsForm extends LitElement {
         flex: 1;
         min-width: 0;
       }
-      [data-test="reveal"] svg {
-        display: block;
-        width: var(--wt-font-size-lg);
-        height: var(--wt-font-size-lg);
-        fill: none;
-        stroke: currentColor;
-      }
       .success {
         color: var(--wt-color-success);
       }
@@ -93,7 +86,6 @@ export class EmailSettingsForm extends LitElement {
   @state() private busy?: "save" | "test";
   @state() private refusal?: { code: string; field?: Field };
   @state() private accepted = false;
-  @state() private passwordVisible = false;
   #seeded = false;
   #baseline?: Values;
   #scope?: DraftScope<Values>;
@@ -274,7 +266,8 @@ export class EmailSettingsForm extends LitElement {
       data-test=${field}
       label=${t(`email.settings.${field}`)}
       .value=${this.values[field]}
-      type=${field === "password" ? (this.passwordVisible ? "text" : "password") : field === "from" ? "email" : "text"}
+      type=${field === "password" ? "password" : field === "from" ? "email" : "text"}
+      .passwordVisibility=${field === "password" ? passwordVisibility() : undefined}
       placeholder=${field === "port" ? fill("email.settings.port_hint", { port: this.values.encryption === "tls" ? "465" : "587" }) : ""}
       inputmode=${field === "port" ? "numeric" : "text"}
       autocomplete="off"
@@ -288,26 +281,13 @@ export class EmailSettingsForm extends LitElement {
       ${
         field === "password"
           ? html`<wt-help-tooltip
-                slot="help"
-                mode="help-mode"
-                aria-label=${t("email.settings.password_help_label")}
-                guide-href=${guideHref("email.google-workspace")}
-                guide-label=${t("email.settings.password_help_guide")}
-                >${t("email.settings.password_help")}</wt-help-tooltip
-              ><wt-button
-                slot="end"
-                variant="ghost"
-                data-test="reveal"
-                aria-label=${t(this.passwordVisible ? "email.settings.hide_password" : "email.settings.show_password")}
-                @click=${() => {
-                  this.passwordVisible = !this.passwordVisible;
-                }}
-                ><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-                  <path d="M1 8s2.5-4 7-4 7 4 7 4-2.5 4-7 4-7-4-7-4Z"></path>
-                  <circle cx="8" cy="8" r="2"></circle>
-                  ${this.passwordVisible ? svg`<path d="m2 2 12 12"></path>` : nothing}
-                </svg></wt-button
-              >`
+              slot="help"
+              mode="help-mode"
+              aria-label=${t("email.settings.password_help_label")}
+              guide-href=${guideHref("email.google-workspace")}
+              guide-label=${t("email.settings.password_help_guide")}
+              >${t("email.settings.password_help")}</wt-help-tooltip
+            >`
           : nothing
       }
     </wt-input>`;

@@ -6,7 +6,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { fieldStyles, helpLinkStyles } from "../form-styles.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
-import { t, format, localTime } from "../i18n/t.js";
+import { passwordVisibility, t, format, localTime } from "../i18n/t.js";
 
 type Session = {
   displayName: string;
@@ -56,7 +56,6 @@ export class EmergencyStartScreen extends LitElement {
   @state() private statusPending = false;
   @state() private values = { email: "", password: "", code: "" };
   @state() private recovery = false;
-  @state() private revealed = false;
   @state() private pending = true;
   @state() private error = "";
   private feedback = new FormFeedback(this);
@@ -114,7 +113,6 @@ export class EmergencyStartScreen extends LitElement {
     this.feedback.reset();
     this.session = session;
     this.values = { email: "", password: "", code: "" };
-    this.revealed = false;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       this.session = undefined;
@@ -246,7 +244,8 @@ export class EmergencyStartScreen extends LitElement {
       name=${key}
       label=${label}
       required
-      type=${key === "password" && !this.revealed ? "password" : key === "email" ? "email" : "text"}
+      type=${key === "password" ? "password" : key === "email" ? "email" : "text"}
+      .passwordVisibility=${key === "password" ? passwordVisibility() : undefined}
       autocomplete=${key === "email" ? "username" : key === "password" ? "current-password" : "one-time-code"}
       autocapitalize="none"
       autocorrect="off"
@@ -260,20 +259,7 @@ export class EmergencyStartScreen extends LitElement {
         this.values = { ...this.values, [key]: e.detail.value };
       }}
       @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector("[data-action=sign-in]"))}
-      >${
-        key === "password"
-          ? html`<wt-button
-              slot="end"
-              variant="ghost"
-              @click=${() => {
-                this.revealed = !this.revealed;
-              }}
-              aria-label=${t(this.revealed ? "admin.hide_password" : "admin.show_password")}
-              >${t(this.revealed ? "admin.hide_password" : "admin.show_password")}</wt-button
-            >`
-          : nothing
-      }</wt-input
-    >`;
+    ></wt-input>`;
   }
   override render() {
     return html`<main>

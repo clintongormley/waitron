@@ -1,7 +1,7 @@
-import { html, nothing, svg, type TemplateResult } from "lit";
+import { html, type TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import type { CustomBucket } from "./backup-destination-model.js";
-import { t } from "../i18n/t.js";
+import { passwordVisibility, t } from "../i18n/t.js";
 type BucketField = keyof CustomBucket;
 
 export interface BucketFieldRow {
@@ -51,32 +51,20 @@ export function missingBucketField(
   );
 }
 
-export function revealIcon(visible: boolean): TemplateResult {
-  return html`<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-    <path d="M1 8s2.5-4 7-4 7 4 7 4-2.5 4-7 4-7-4-7-4Z"></path>
-    <circle cx="8" cy="8" r="2"></circle>
-    ${visible ? svg`<path d="m2 2 12 12"></path>` : nothing}
-  </svg>`;
-}
-
 export function renderBucketField(
   row: BucketFieldRow,
   options: {
     namePrefix: string;
     testPrefix?: string;
-    toggleTest: string;
     value: string;
     error: string;
     required: boolean;
-    visible: boolean;
     hint?: string;
     change: (value: string) => void;
-    toggle: () => void;
     keydown?: (event: KeyboardEvent) => void;
   },
 ): TemplateResult {
   const secret = row.field === "secretAccessKey";
-  const toggleLabel = t(options.visible ? "stream.form.hide_secret" : "stream.form.show_secret");
   return html`<wt-input
     name=${options.namePrefix + row.name}
     data-test=${ifDefined(options.testPrefix === undefined ? undefined : options.testPrefix + row.name)}
@@ -85,7 +73,8 @@ export function renderBucketField(
     spellcheck="false"
     label=${t(row.labelKey)}
     .required=${options.required}
-    type=${secret && !options.visible ? "password" : "text"}
+    type=${secret ? "password" : "text"}
+    .passwordVisibility=${secret ? { ...passwordVisibility(), show: t("stream.form.show_secret"), hide: t("stream.form.hide_secret") } : undefined}
     autocomplete=${secret ? "new-password" : "off"}
     hint=${options.hint ?? ""}
     .value=${options.value}
@@ -95,18 +84,5 @@ export function renderBucketField(
       event.stopPropagation();
       options.change(event.detail.value);
     }}
-    >${
-      secret
-        ? html`<wt-button
-            slot="end"
-            variant="ghost"
-            class="secret-toggle"
-            data-test=${options.toggleTest}
-            aria-label=${toggleLabel}
-            @click=${options.toggle}
-            >${revealIcon(options.visible)}</wt-button
-          >`
-        : nothing
-    }</wt-input
-  >`;
+  ></wt-input>`;
 }

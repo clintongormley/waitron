@@ -13,8 +13,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-file-input.js";
-import { passwordIcon } from "../password-icon.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { passwordVisibility, currentLocale, t } from "../i18n/t.js";
 import { fileInputCopy } from "../file-input-copy.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { actionsStyles, fieldStyles } from "../form-styles.js";
@@ -86,7 +85,6 @@ export class SetupLiveSourceScreen extends LitElement {
   @state() private importing = false;
   @state() private attempted = false;
   @state() private refusalDismissed = false;
-  @state() private passphraseVisible = false;
 
   constructor() {
     super();
@@ -207,7 +205,8 @@ export class SetupLiveSourceScreen extends LitElement {
           name="export-passphrase"
           hint=${t("live_source.passphrase_hint")}
           label=${t("live_source.passphrase")}
-          type=${this.passphraseVisible ? "text" : "password"}
+          type="password"
+          .passwordVisibility=${{ ...passwordVisibility(), show: t("live_source.show_passphrase"), hide: t("live_source.hide_passphrase") }}
           autocomplete="off"
           required
           error=${this.#passphraseShort ? t("live_source.passphrase_short") : this.#passphraseRefused ? this.errorMessage : ""}
@@ -221,14 +220,6 @@ export class SetupLiveSourceScreen extends LitElement {
             this.#scope?.changed();
           }}
         >
-          <wt-button
-            slot="end"
-            variant="ghost"
-            data-test="toggle-passphrase"
-            aria-label=${t(this.passphraseVisible ? "live_source.hide_passphrase" : "live_source.show_passphrase")}
-            @click=${() => (this.passphraseVisible = !this.passphraseVisible)}
-            >${passwordIcon(this.passphraseVisible)}</wt-button
-          >
         </wt-input>
         <wt-form-actions .error=${bottom}>
           <wt-button

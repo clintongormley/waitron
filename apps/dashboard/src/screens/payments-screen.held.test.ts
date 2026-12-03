@@ -365,6 +365,11 @@ describe("the Record what was done dialog", () => {
     expect(field(el, "note").required).toBe(false);
     expect(field(el, "pin").label).toBe("Manager PIN");
     expect(field(el, "pin").required).toBe(true);
+    const pin = field(el, "pin").shadowRoot!;
+    const reveal = pin.querySelector<HTMLElement>('wt-button[aria-label="Show manager PIN"]');
+    expect(reveal).not.toBeNull();
+    reveal!.click();
+    await vi.waitFor(() => expect(pin.querySelector("input")!.type).toBe("text"));
     for (const name of ["outcome", "note", "pin"])
       expect(field(el, name).getAttribute("name")).toBe(name);
     expect(record(el).textContent!.trim()).toBe("Record");

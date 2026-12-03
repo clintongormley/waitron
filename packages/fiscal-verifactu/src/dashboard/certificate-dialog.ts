@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, svg, type TemplateResult } from "lit";
+import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
@@ -23,7 +23,7 @@ import {
   type DashboardPermissionContinuation,
 } from "@waitron/dashboard-kit";
 import type { AeatCertificateClient, CertificateCardView, InstallAnswerView } from "./client.js";
-import { t, type AeatCertificateKey } from "./strings.js";
+import { certificatePasswordVisibility, t, type AeatCertificateKey } from "./strings.js";
 import { calendarDay } from "./dates.js";
 import { exportGuidesStyles, exportGuidesView } from "./export-guides-view.js";
 import { CERTIFICATE_MAX_BYTES } from "../certificate-limits.js";
@@ -101,13 +101,6 @@ export class AeatCertificateDialog extends LitElement {
         margin: 0;
         color: var(--wt-color-text-muted);
       }
-      [data-test="reveal"] svg {
-        display: block;
-        width: var(--wt-font-size-lg);
-        height: var(--wt-font-size-lg);
-        fill: none;
-        stroke: currentColor;
-      }
     `,
   ];
 
@@ -123,7 +116,6 @@ export class AeatCertificateDialog extends LitElement {
   @state() private draft: Draft = { file: null, passphrase: "" };
   private readonly feedback = new FormFeedback(this);
   @state() private busy = false;
-  @state() private visible = false;
   @state() private refusal?: Refusal;
   #scope?: DraftScope<Draft>;
   #leave?: LeaveCoordinator;
@@ -152,7 +144,11 @@ export class AeatCertificateDialog extends LitElement {
       this.#sourceGeneration++;
       this.#diagnosisCandidate = null;
       this.draft = { file: null, passphrase: "" };
-      this.visible = false;
+      this.shadowRoot
+        ?.querySelector<HTMLElementTagNameMap["wt-input"]>(
+          'wt-input[name="certificate-passphrase"]',
+        )
+        ?.maskPassword();
       this.refusal = undefined;
       this.feedback.reset();
       this.#scope?.commit({ ...this.draft });
@@ -281,7 +277,8 @@ export class AeatCertificateDialog extends LitElement {
     return html`<wt-input
       name="certificate-passphrase"
       label=${t("aeat_certificate.dialog.passphrase_label")}
-      type=${this.visible ? "text" : "password"}
+      type="password"
+      .passwordVisibility=${certificatePasswordVisibility()}
       autocomplete="off"
       required
       .value=${this.draft.passphrase}
@@ -293,24 +290,6 @@ export class AeatCertificateDialog extends LitElement {
         this.#change({ passphrase: event.detail.value }, "passphrase");
       }}
     >
-      <wt-button
-        slot="end"
-        variant="ghost"
-        data-test="reveal"
-        aria-label=${t(
-          this.visible
-            ? "aeat_certificate.dialog.hide_passphrase"
-            : "aeat_certificate.dialog.show_passphrase",
-        )}
-        @click=${() => {
-          this.visible = !this.visible;
-        }}
-        ><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-          <path d="M1 8s2.5-4 7-4 7 4 7 4-2.5 4-7 4-7-4-7-4Z"></path>
-          <circle cx="8" cy="8" r="2"></circle>
-          ${this.visible ? svg`<path d="m2 2 12 12"></path>` : nothing}
-        </svg></wt-button
-      >
     </wt-input>`;
   }
 

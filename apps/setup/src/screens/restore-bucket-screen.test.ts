@@ -697,7 +697,13 @@ describe("SetupRestoreBucketScreen in Spanish", () => {
       venue: VENUE,
     });
     expect(q(el, "h1")!.textContent).toBe("Restaurar desde mi bucket");
-    expect(q(el, "[data-test=secretAccessKey]")!.getAttribute("type")).toBe("password");
+    const field = q(el, "[data-test=secretAccessKey]")!.shadowRoot!;
+    const native = field.querySelector("input")!;
+    expect(native.type).toBe("password");
+    const reveal = field.querySelector<HTMLElement>("wt-button[aria-label]");
+    expect(reveal?.getAttribute("aria-label")).toBe("Mostrar clave secreta");
+    reveal!.click();
+    await vi.waitFor(() => expect(native.type).toBe("text"));
     expect(q(el, "[data-test=venue]")!.textContent).toContain("(NIF 89890001K), local Local.");
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;

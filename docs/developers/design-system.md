@@ -3188,6 +3188,13 @@ and current look and the tooltip beside them (Dashboard sidebar navigation). Gua
 `apps/dashboard/src/screens/menus-screen.a11y.test.ts` and
 `apps/dashboard/src/dashboard-app.sidebar-fold.test.ts`.
 
+### Password visibility
+
+For a password, PIN, passphrase or provider secret, set `type="password"` on `wt-input`.
+Bind `.passwordVisibility` with localized `show` and `hide` button names and `shown`
+and `hidden` announcements. Use a distinct button name for a confirmation field. If a form
+resets and keeps the same field and value, call `maskPassword()` to hide revealed text.
+
 ### Accessible, clickable labels (`wt-input`, `wt-textarea`, `wt-price-input`, `wt-number-stepper`, `wt-switch`, `wt-slider`, `wt-combobox`)
 
 All of them associate their visible `<label>` with the control through a real `for`/`id` pair —

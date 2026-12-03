@@ -196,6 +196,12 @@ export class StripeConnectForm extends LitElement {
       <wt-input
         class="field"
         type="password"
+        .passwordVisibility=${{
+          show: t("payments.stripe.show_secret_key"),
+          hide: t("payments.stripe.hide_secret_key"),
+          shown: t("payments.stripe.secret_shown"),
+          hidden: t("payments.stripe.secret_hidden"),
+        }}
         autocomplete="new-password"
         name="secretKey"
         data-test="secret-key"
@@ -209,6 +215,12 @@ export class StripeConnectForm extends LitElement {
       <wt-input
         class="field"
         type="password"
+        .passwordVisibility=${{
+          show: t("payments.stripe.show_webhook_secret"),
+          hide: t("payments.stripe.hide_webhook_secret"),
+          shown: t("payments.stripe.secret_shown"),
+          hidden: t("payments.stripe.secret_hidden"),
+        }}
         autocomplete="new-password"
         name="webhookSecret"
         data-test="webhook-secret"
