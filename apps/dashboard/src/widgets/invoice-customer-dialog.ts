@@ -402,6 +402,7 @@ export class InvoiceCustomerDialog extends LitElement {
                 countryLabel: t("invoice_customer.identifier_country"),
                 numberHint:
                   this.identifierType === "tax-number" ? t("invoice_customer.tax_id_hint") : "",
+                // This parameter rejects a shared choice that the country package retires.
                 documentLabel: (type: RecipientIdentifierType) =>
                   t(`invoice_customer.identifier.${type}`),
                 countryOptions: () =>

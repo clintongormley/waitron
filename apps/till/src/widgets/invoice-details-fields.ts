@@ -780,6 +780,7 @@ export class TillInvoiceDetailsFields extends LitElement {
         ),
         typeLabel: t("invoice.identifier_type"),
         countryLabel: t("invoice.identifier_country"),
+        // This parameter rejects a shared choice that the country package retires.
         documentLabel: (type: RecipientIdentifierType) => t(`invoice.identifier.${type}`),
         countryOptions: () =>
           RECIPIENT_IDENTIFIER_POLICY.documentCountryCodes.map((value) => ({

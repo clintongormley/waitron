@@ -215,7 +215,7 @@ payment that got its own receipt does not count.
 
 Enter the customer's NIF, NIE or CIF in the first field and keep **Spanish tax ID**. For a passport
 or another accepted document, choose its **Identifier type** and **Issuing country**. Enter its number
-in **Document number** exactly as written. You can use a passport with a Spanish address too.
+in **Document number** exactly as it appears on the document. You can use a passport with a Spanish address too.
 The issuing country belongs to the document, independently of where the customer lives.
 **Back** at the top leaves without saving.
 
