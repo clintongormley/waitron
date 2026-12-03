@@ -217,6 +217,35 @@ describe("Counter switches at the table's 768 px window", () => {
     },
   );
 
+  // In the app, switching from the Floor tab: the shell marks its edges for the Counter only in
+  // its next update, after the Counter has connected and drawn.
+  it.each([
+    [767, 900, false],
+    [767, 600, false],
+    [768, 900, true],
+    [768, 600, true],
+  ])(
+    "at a %i × %i window reads wide as %s from the moment it joins a shell not yet marking its edges",
+    async (width, height, wide) => {
+      const { el, shell } = await inCounterShell(width, height);
+      el.remove();
+      await frames();
+      await shell.updateComplete;
+      expect(shell.hasAttribute("data-order-edge")).toBe(false);
+      const fresh = document.createElement("till-counter-screen") as TillCounterScreen;
+      Object.assign(fresh, { store: el.store, products: offered, menus, selectedMenuId: "drinks" });
+      shell.append(fresh);
+      const readings = [fresh.wide];
+      await fresh.updateComplete;
+      readings.push(fresh.wide);
+      await shell.updateComplete;
+      await settled(fresh);
+      readings.push(fresh.wide);
+      expect(shell.getAttribute("data-order-edge")).toBe("counter");
+      expect(readings).toEqual([wide, wide, wide]);
+    },
+  );
+
   it("weighs a dish in the Menu sheet at a 700 px window, where Pay's keypad would sit under it", async () => {
     const { el } = await inCounterShell(700, 900);
     await userEvent.click(menuButton(el)!);
