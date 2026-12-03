@@ -64,12 +64,12 @@ export function dishLines(view: GiveBackView, options: DishLinesOptions) {
         .map((line) => {
           const label = lineName(line.descriptions, options.namesLocale);
           const credited = line.credited;
-          const description =
+          const cancellation = cancelledLabel(line);
+          const discount =
             credited === undefined
-              ? line.givenFree
-                ? t("give_back.given_free")
-                : cancelledLabel(line)
+              ? ""
               : fill(t("give_back.credited"), { amount: formatMoney(credited, currentLocale()) });
+          const description = line.givenFree ? t("give_back.given_free") : cancellation || discount;
           const checked = options.ticked.includes(line.id);
           const count = cancelFirst ? undefined : options.portionCounts[line.id];
           const amounts = line.portionAmounts;
@@ -103,7 +103,15 @@ export function dishLines(view: GiveBackView, options: DishLinesOptions) {
             .checked=${checked}
             .indeterminate=${partial}
             .disabled=${line.givenFree || !line.available}
-            .portionLabel=${showRefund ? t("give_back.discount") : ""}
+            .portionLabel=${
+              showRefund
+                ? t(
+                    positive(line.cancelled?.owed ?? "0.00")
+                      ? "give_back.refunding_portions"
+                      : "give_back.discount",
+                  )
+                : ""
+            }
             .portionAmount=${showRefund ? formatMoney(refund, currentLocale()) : ""}
             @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
               event.stopPropagation();
@@ -115,6 +123,7 @@ export function dishLines(view: GiveBackView, options: DishLinesOptions) {
                 ? html`<p slot="details" class="muted">${line.optionLabels.join(" · ")}</p>`
                 : nothing
             }
+            ${cancellation && discount ? html`<p slot="details" class="muted">${discount}</p>` : nothing}
             ${extrasOf(line)}
             ${
               !checked || count === undefined || amounts === undefined || amounts.length < 2

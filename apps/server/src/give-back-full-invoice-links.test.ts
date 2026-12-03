@@ -285,10 +285,17 @@ describe("a full invoice's corrective pays its dishes' cancels (section 5)", () 
       ask("dishes", "30.00", { lineIds }),
       reasonId,
     );
+    const [approved] = body.expected;
+    if (approved?.kind !== "correction" || approved.allocation === undefined)
+      throw new Error("Expected a correction with an allocation");
     const path = `/api/transactions/${saleId}/give-back`;
+    const retry = { ...body, allocation: approved.allocation };
     const answer = await send(venue.app, adminCookie, "POST", path, body);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(await send(venue.app, adminCookie, "POST", path, body)).toEqual(answer);
+    expect(await send(venue.app, adminCookie, "POST", path, retry)).toEqual(answer);
+    expect(
+      await send(venue.app, adminCookie, "POST", path, { ...body, lineIds: lineIds.slice(0, 1) }),
+    ).toMatchObject({ status: 409, json: { code: "submission.id_reused" } });
     expect(linksOf(saleId)).toEqual(
       expect.arrayContaining([
         { cancel: croquettes, method: "cash", refund: 3000, amount: 1000 },

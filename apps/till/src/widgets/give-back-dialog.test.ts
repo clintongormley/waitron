@@ -486,14 +486,40 @@ describe("Dishes", () => {
 
   it("quotes the cancellation refund first on a row with money still on served portions", async () => {
     const lines = VIEW.lines.map((line) =>
-      line.id === "paella" ? { ...line, quantity: "2.000", gross: "40.00", left: "40.00" } : line,
+      line.id === "paella"
+        ? { ...line, quantity: "2.000", gross: "40.00", left: "36.00", credited: "4.00" }
+        : line.id === "croquetas"
+          ? PORTION_LINES[0]!
+          : line,
     );
-    const { el } = await mount(withView({ lines }));
+    const api = withView({ lines });
+    api.previewGiveBack.mockImplementation(async (_saleId, request) => ({
+      ...previewFor(request),
+      parts: [
+        {
+          kind: "correction",
+          amount: request.amount,
+          way: "cash",
+          lineIds: ["paella"],
+          allocation: { paella: { count: 0, cents: 2000 } },
+        },
+      ],
+    }));
+    const { el } = await mount(api);
     await choose(el, "dishes");
-    await tick(el, "paella");
     await tick(el, "croquetas");
+    await vi.waitFor(() =>
+      expect(api.previewGiveBack.mock.lastCall?.[1].portionCounts).toEqual({ croquetas: 3 }),
+    );
+    await tick(el, "paella");
     expect(amountField(el).value).toBe("20.00");
+    const paella = dish(el, "paella")!;
+    expect(paella.description).toBe("Cancelled, not served");
+    expect(text(paella)).toContain("Discounted €4.00");
     expect(text(root(el))).toContain("Refund the cancelled portions first.");
+    await vi.waitFor(() => expect(dish(el, "paella")!.portionAmount).toBe("€20.00"));
+    expect(dish(el, "paella")!.portionLabel).toBe("Refunding");
+    expect(api.previewGiveBack.mock.lastCall?.[1].portionCounts).toBeUndefined();
   });
 
   it("fills the amount from what is left, a cancelled dish from what it is owed, and keeps an edit", async () => {

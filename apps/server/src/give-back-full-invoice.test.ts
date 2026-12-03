@@ -2,7 +2,10 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createAdjustmentReason, listAdjustmentReasons } from "@waitron/adjustments";
-import { billAdvances, invoiceCorrections, taxpayer } from "@waitron/db";
+import { recordReplacement } from "@waitron/core";
+import { billAdvances, invoiceCorrections, readLiveSeriesIdTx, taxpayer } from "@waitron/db";
+import { loginWithPin } from "@waitron/identity";
+import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { correctiveRecordsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import {
@@ -770,7 +773,7 @@ describe("steaks given back from a full invoice's row of three", () => {
   /** The corrective's one line as the reprinted receipt and the emailed document carry it. */
   const printedCorrective = async (saleId: string) => {
     const [corrective] = venue.db.all<{ id: string }>(
-      sql`select id from sales where corrects_sale_id = ${saleId}`,
+      sql`select id from sales where corrects_sale_id = ${saleId} and not replaces_original`,
     );
     const receipt = await inTx(venue, (tx) =>
       readTransactionReceipt(venue.backend, tx, venue.cfg, corrective!.id),
@@ -796,7 +799,7 @@ describe("steaks given back from a full invoice's row of three", () => {
     return { receipt: [line], emailed: [line] };
   };
 
-  it("prints the steak cancelled with Refund ticked and given back as -1 at 22.73", async () => {
+  it("reprints a cancelled steak as -1 at 22.73 even after replacing the original", async () => {
     const { billId, saleId, steak } = await threeSteaks();
     const cancelId = await cancelSteak(billId);
     const body = await giveBody(
@@ -806,6 +809,24 @@ describe("steaks given back from a full invoice's row of three", () => {
     const answer = await give(saleId, body);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(correctivesOf(saleId)).toEqual([r1(-2500)]);
+    expect(await printedCorrective(saleId)).toEqual(printedAs("-1"));
+    await inTx(venue, async (tx) => {
+      await refusedByAeat(tx, saleId);
+      const session = await loginWithPin(tx, {
+        deviceId: venue.deviceId,
+        personId: venue.adminId,
+        pin: "1234",
+      });
+      await recordReplacement(tx, venue.backend, {
+        origin: venue.cfg.origin,
+        operationDescription: "Restaurant",
+        nodeId: venue.cfg.nodeId,
+        seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "full_corrective")),
+        correctsSaleId: brandSaleId(saleId),
+        authz: { sessionId: session.id },
+        clock: venue.clock,
+      });
+    });
     expect(await printedCorrective(saleId)).toEqual(printedAs("-1"));
   });
 

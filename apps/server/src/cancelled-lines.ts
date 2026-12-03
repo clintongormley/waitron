@@ -238,7 +238,20 @@ export async function correctionTargetLines(
   saleId: SaleId,
   includeOptionSnapshots = false,
 ) {
-  const target = await correctionTargetFor(tx, saleId);
+  return linesAtCorrectionTarget(
+    tx,
+    saleId,
+    await correctionTargetFor(tx, saleId),
+    includeOptionSnapshots,
+  );
+}
+
+async function linesAtCorrectionTarget(
+  tx: Transaction,
+  saleId: string,
+  target: string,
+  includeOptionSnapshots = false,
+) {
   const lines = await filedLines(tx, target, includeOptionSnapshots);
   if (target === saleId) return { lines, toLine: (id: string) => id };
   const byNumber = new Map(lines.map((line) => [line.lineNo, line.id]));
@@ -252,7 +265,8 @@ export async function correctionTargetLines(
 export async function linesRefundedForCancels(
   tx: Transaction,
   correctionId: string,
-  originalSaleId: SaleId,
+  originalSaleId: string,
+  correctedSaleId: string,
 ): Promise<Set<string>> {
   const links = await tx
     .selectDistinct({ lineId: adjustments.lineId, orderId: adjustments.workingOrderId })
@@ -267,7 +281,7 @@ export async function linesRefundedForCancels(
   if (first === undefined) return new Set();
   const filing = await readBillFiling(tx, first.orderId, originalSaleId);
   const pairs = pairFiling(filing);
-  const { toLine } = await correctionTargetLines(tx, originalSaleId);
+  const { toLine } = await linesAtCorrectionTarget(tx, originalSaleId, correctedSaleId);
   return new Set(
     links.flatMap(({ lineId }) =>
       lineId === null

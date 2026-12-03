@@ -527,8 +527,9 @@ En un ticket anterior, elige **Devolución**. **¿Qué se devuelve?** ofrece tre
 
 - **Platos**. Marca un plato servido para aplicarle un descuento. Si aparecen **−** y **+**,
   úsalos para elegir en cuántas porciones se basa el descuento. **A devolver** se rellena con su
-  valor y puedes reducirlo. Al volver a abrir la devolución, verás la cantidad facturada y lo que
-  ya se ha descontado. Para un plato sin servir, usa **Cancelar** en el pedido si está disponible.
+  valor y puedes reducirlo. Al volver a abrir la devolución, los platos con saldo muestran la
+  cantidad facturada y lo que ya se ha descontado. Para un plato sin servir, usa **Cancelar** en
+  el pedido si está disponible.
   Si un plato tiene porciones canceladas y servidas, devuelve primero las canceladas. Vuelve a abrir la
   devolución para descontar las servidas. Elige **Un importe** para devolver más de lo que valen
   los platos que has marcado.

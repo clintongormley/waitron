@@ -1,10 +1,10 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   adjustmentRefunds,
   findAdjustmentReason,
   listAdjustmentReasons,
 } from "@waitron/adjustments";
-import { tenders, type Transaction } from "@waitron/db";
+import { saleLines, tenders, type Transaction } from "@waitron/db";
 import type { TrustedReading } from "@waitron/fiscal";
 import {
   authorize,
@@ -186,6 +186,7 @@ async function checkResend(
     if (!present[index]) continue;
     if (part.kind === "correction") {
       const row = stored.correction!;
+      const counted = Object.entries(row.allocation ?? {}).filter(([, line]) => line.count > 0);
       if (
         row.gross !== part.amount ||
         JSON.stringify([...(row.lineIds ?? [])].sort()) !== JSON.stringify(part.lineIds ?? []) ||
@@ -193,19 +194,22 @@ async function checkResend(
           JSON.stringify(part.allocation) ||
         (row.allocation !== null &&
           JSON.stringify(
-            orderedEntries(
-              Object.fromEntries(
-                Object.entries(row.allocation)
-                  .filter(([, row]) => row.count > 0)
-                  .map(([id, row]) => [id, row.count]),
-              ),
-            ),
+            orderedEntries(Object.fromEntries(counted.map(([id, row]) => [id, row.count]))),
           ) !== JSON.stringify(ask.request.portionCounts ?? {})) ||
         (ask.request.allocation !== undefined &&
           JSON.stringify(ask.request.allocation) !== JSON.stringify(part.allocation)) ||
         !sameCorrectiveDelivery(row.delivery, ask.request.correctiveDelivery)
       )
         throw new AppError("submission.id_reused", { submissionId: ask.ids.correction });
+      if (row.allocation !== null && counted.length === 0) {
+        const ids = JSON.stringify(Object.keys(row.allocation));
+        const allocated = await tx
+          .select({ dish: sql<string>`coalesce(${saleLines.parentLineId}, ${saleLines.id})` })
+          .from(saleLines)
+          .where(inArray(saleLines.id, sql`(select value from json_each(${ids}))`));
+        if (allocated.some(({ dish }) => !ask.request.lineIds?.includes(dish)))
+          throw new AppError("submission.id_reused", { submissionId: ask.ids.correction });
+      }
       continue;
     }
     const rows = stored[slotOf(ask, part.kind)];
