@@ -218,8 +218,8 @@ export const floorBarStyles = css`
     mask-image: linear-gradient(
       to bottom,
       transparent,
-      #000 var(--fade-top, 0px),
-      #000 calc(100% - var(--fade-bottom, 0px)),
+      var(--wt-color-bg) var(--fade-top, 0px),
+      var(--wt-color-bg) calc(100% - var(--fade-bottom, 0px)),
       transparent
     );
     scroll-padding-block: var(--fade-top, 0px) var(--fade-bottom, 0px);
