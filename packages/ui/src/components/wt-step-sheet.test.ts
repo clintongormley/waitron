@@ -366,6 +366,7 @@ describe("continuing a menu sheet from its anchor", () => {
   it("does not ask to dismiss a wide panel when dragged down from its heading", async () => {
     await page.viewport(1280, 900);
     const { el } = await anchoredSheet("left: 600px; top: 600px");
+    expect(el.hasAttribute("data-sheet-panel")).toBe(true);
     const dismissals: Event[] = [];
     el.addEventListener("wt-step-sheet-dismiss", (event) => dismissals.push(event));
     dragFromHeading(el, 0, 80);
