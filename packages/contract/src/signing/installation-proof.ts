@@ -27,6 +27,7 @@ export type MachineAction =
   | "translation-abandon"
   | "address-lookup"
   | "tunnel-provision"
+  | "planned-handover"
   | "error-report"
   | "release-held"
   | "staff-report"
@@ -44,6 +45,17 @@ export interface MachineClaims {
   lease: string;
   body: string;
 }
+export interface PlannedHandoverConfirmation {
+  origin: string;
+  venueId: string;
+  sourceInstallationId: string;
+  operationId: string;
+  successorNodeId: string;
+  successorCloudPublicKey: string;
+  successorTunnelPublicKey: string;
+  challengeNonce: string;
+}
+const plannedHandoverTag = "waitron-cloud-planned-handover-v1";
 export class InstallationError extends Error {
   readonly code: "invalid_proof" | "unavailable" | "revoked" | "conflict" | "permission_denied";
   constructor(code: InstallationError["code"]) {
@@ -127,7 +139,18 @@ export function encodeMachine(
     ]),
   );
 }
-/** Parses routing fields only. Call verifyMachine with the stored installation key before using any claim. */
+
+function validatePlannedHandoverBody(body: string): void {
+  const parsed: unknown = JSON.parse(body);
+  if (!Array.isArray(parsed) || parsed.length !== 2 || JSON.stringify(parsed) !== body)
+    return invalid();
+  const [tag, value]: unknown[] = parsed;
+  if (tag === "planned-handover-challenge" && typeof value === "string") publicKey(value);
+  else if (tag === "planned-handover-submit") envelope(value);
+  else invalid();
+}
+
+/** Returns unverified claims. Call verifyMachine with the key required by the route before acting on them. */
 export function readMachineClaims(value: unknown): MachineClaims {
   try {
     const { values: v } = envelope(value);
@@ -161,6 +184,7 @@ export function readMachineClaims(value: unknown): MachineClaims {
         "translation-abandon",
         "address-lookup",
         "tunnel-provision",
+        "planned-handover",
         "error-report",
         "release-held",
         "staff-report",
@@ -175,6 +199,10 @@ export function readMachineClaims(value: unknown): MachineClaims {
       v[7].length > 4096
     )
       return invalid();
+    if (v[2] === "planned-handover") {
+      if (v[6] !== "") return invalid();
+      validatePlannedHandoverBody(v[7]);
+    }
     return {
       origin: v[1],
       action: v[2] as MachineAction,
@@ -206,6 +234,63 @@ export function verifyMachine(
     )
       return invalid();
     return c;
+  } catch {
+    return invalid();
+  }
+}
+
+export function encodePlannedHandoverConfirmation(c: PlannedHandoverConfirmation): Buffer {
+  return Buffer.from(
+    JSON.stringify([
+      plannedHandoverTag,
+      c.origin,
+      c.venueId,
+      c.sourceInstallationId,
+      c.operationId,
+      c.successorNodeId,
+      c.successorCloudPublicKey,
+      c.successorTunnelPublicKey,
+      c.challengeNonce,
+    ]),
+  );
+}
+
+export function verifyPlannedHandoverConfirmation(
+  value: unknown,
+  sourcePublicKey: string,
+  expectedOrigin: string,
+): PlannedHandoverConfirmation {
+  try {
+    const { bytes, signature, values: v } = envelope(value);
+    if (
+      v.length !== 9 ||
+      v[0] !== plannedHandoverTag ||
+      !originValid(v[1]) ||
+      v[1] !== expectedOrigin ||
+      !isPairingUuid(v[2]) ||
+      !isPairingUuid(v[3]) ||
+      !isPairingUuid(v[4]) ||
+      !isPairingUuid(v[5]) ||
+      typeof v[6] !== "string" ||
+      typeof v[7] !== "string" ||
+      typeof v[8] !== "string" ||
+      decode(v[8], 43).length !== 32 ||
+      !verify(null, bytes, publicKey(sourcePublicKey), signature)
+    )
+      return invalid();
+    publicKey(v[6]);
+    const tunnelKey = Buffer.from(v[7], "base64");
+    if (tunnelKey.length !== 32 || tunnelKey.toString("base64") !== v[7]) return invalid();
+    return {
+      origin: v[1],
+      venueId: v[2],
+      sourceInstallationId: v[3],
+      operationId: v[4],
+      successorNodeId: v[5],
+      successorCloudPublicKey: v[6],
+      successorTunnelPublicKey: v[7],
+      challengeNonce: v[8],
+    };
   } catch {
     return invalid();
   }
