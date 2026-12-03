@@ -381,7 +381,7 @@ export class TillNavigation {
         ? step.parent
         : this.#beforePayDuplicates(step.retiredPayParent, step);
     const parent = this.#steps.get(parentIndex);
-    if (parentIndex < index && parent?.epoch === pay.epoch && parent.payment !== undefined)
+    if (parent?.epoch === pay.epoch && parent.payment !== undefined)
       return [parentIndex, parent.payment];
   }
 

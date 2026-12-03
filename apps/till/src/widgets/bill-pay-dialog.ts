@@ -985,7 +985,7 @@ export class TillBillPayDialog extends LitElement {
     await host?.updateComplete;
     const button = host?.shadowRoot?.querySelector("wt-button") ?? host;
     await button?.updateComplete;
-    button?.shadowRoot?.querySelector("button")?.focus({ preventScroll: true });
+    button?.shadowRoot?.querySelector("button")?.focus();
   }
 
   async #backFromSecondCard(): Promise<void> {
