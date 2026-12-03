@@ -133,7 +133,7 @@ export class HoursDayDialog extends LitElement {
     if (this.reading && this.open)
       this.#stopLoading = watchFirstRead((stage) => {
         this.firstRead = stage;
-      });
+      }, true);
   }
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) blocked = false;

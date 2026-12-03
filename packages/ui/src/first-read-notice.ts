@@ -1,3 +1,4 @@
+import "./components/wt-button.js";
 import "./components/wt-placeholder.js";
 import "./components/wt-spinner.js";
 import { css, html, nothing } from "lit";
@@ -12,36 +13,65 @@ export const firstReadNoticeStyles = css`
     align-content: start;
   }
 
+  :is(.first-content-read, .first-floor-read) wt-placeholder {
+    --wt-placeholder-fill: var(--wt-color-surface-sunken);
+  }
+
   .first-content-read wt-placeholder {
     min-block-size: var(--wt-tap-min);
   }
 
+  .read-list-shapes {
+    display: grid;
+    gap: var(--wt-space-2);
+    padding: var(--wt-space-3);
+    border: 1px solid var(--wt-color-border);
+    border-radius: var(--wt-radius-lg);
+    background: var(--wt-color-surface);
+  }
+
+  .read-list-shapes wt-placeholder:nth-child(2) {
+    inline-size: 70%;
+  }
+  .read-list-shapes wt-placeholder:nth-child(3) {
+    inline-size: 85%;
+  }
+  .read-list-shapes wt-placeholder:nth-child(4) {
+    inline-size: 60%;
+  }
+
   .first-read-notice {
     position: absolute;
-    inset-block-start: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+    inset-block-start: var(--wt-space-3);
     inset-inline: 0;
     z-index: 1;
   }
 
+  .first-read-notice.inline {
+    position: relative;
+    inset: auto;
+    z-index: auto;
+  }
+
   .first-read-notice:is([data-stage="waiting"], [data-first-read-failed]) {
     display: flex;
-    align-items: flex-start;
-    gap: var(--wt-space-2);
-    padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2)
-      calc(var(--wt-space-3) + var(--wt-space-1) / 2);
-    border-radius: calc(var(--wt-radius-md) + var(--wt-space-1) / 2);
+    align-items: center;
+    gap: var(--wt-space-3);
+    padding: var(--wt-space-3) var(--wt-space-4);
+    border-radius: var(--wt-radius-lg);
     font-size: var(--wt-font-size-md);
-    box-shadow: var(--wt-shadow-2);
   }
 
   .first-read-notice[data-stage="waiting"] {
-    align-items: center;
     background: var(--wt-color-surface-lifted);
     color: var(--wt-color-text-muted);
+    box-shadow: var(--wt-shadow-2);
   }
 
   .first-read-notice[data-first-read-failed] {
-    background: var(--wt-color-tab-danger-tint);
+    flex-wrap: wrap;
+    border: 1px solid var(--wt-color-danger-pulse-dim);
+    background: var(--wt-color-notice-danger-tint);
     color: var(--wt-color-text);
   }
 
@@ -60,13 +90,17 @@ export const firstReadNoticeStyles = css`
     color: var(--wt-color-danger);
   }
 
-  .first-read-notice strong {
-    display: block;
-    font-size: calc(var(--wt-font-size-md) + var(--wt-space-1) / 4);
+  .first-read-notice :is([role="alert"], [role="status"]):not([data-first-read-status]) {
+    position: absolute;
+  }
+
+  .first-read-notice [data-floor-read-failed] {
+    flex: 1 1 min(calc(var(--wt-tap-min) * 3), 100%);
   }
 
   .first-read-notice wt-button {
-    margin-block-start: var(--wt-space-2);
+    flex: none;
+    margin-inline-start: auto;
   }
 
   @media (forced-colors: active) {
@@ -78,14 +112,24 @@ export const firstReadNoticeStyles = css`
 
 export function firstReadNotice(
   view: FirstReadView | { failed: string },
-  copy: { waiting: string; unreachable: string; connectionHint: string; retry: string },
+  copy: { waiting: string; retry: string; unreachable?: string; connectionHint?: string },
   retry?: () => void,
+  inline = false,
 ) {
   const stage = typeof view === "object" ? "failed" : view;
   const waiting = stage === "waiting";
   const unreachable = stage === "unreachable";
   const failed = stage === "failed" || unreachable;
-  return html`<div class="first-read-notice" data-stage=${stage} ?data-first-read-failed=${failed}>
+  const errorMessage = unreachable
+    ? html`<strong>${copy.unreachable}</strong> ${copy.connectionHint}`
+    : typeof view === "object"
+      ? view.failed
+      : nothing;
+  return html`<div
+    class=${inline ? "first-read-notice inline" : "first-read-notice"}
+    data-stage=${stage}
+    ?data-first-read-failed=${failed}
+  >
     ${waiting ? html`<wt-spinner decorative></wt-spinner>` : nothing}
     ${
       failed
@@ -108,25 +152,23 @@ export function firstReadNotice(
           </svg>`
         : nothing
     }
-    <div>
-      <div role="status" data-first-read-status ?data-floor-read-failed=${failed}>
-        ${
-          waiting
-            ? copy.waiting
-            : unreachable
-              ? html`<strong>${copy.unreachable}</strong> ${copy.connectionHint}`
-              : typeof view === "object"
-                ? html`<strong>${view.failed}</strong>`
-                : nothing
-        }
-      </div>
-      ${
-        failed && retry !== undefined
-          ? html`<wt-button data-floor-retry data-first-read-retry @click=${retry}
-              >${copy.retry}</wt-button
-            >`
-          : nothing
-      }
+    <div role="status" ?data-first-read-status=${!failed}>${waiting ? copy.waiting : nothing}</div>
+    <div role="alert" ?data-first-read-status=${failed} ?data-floor-read-failed=${failed}>
+      ${errorMessage}
     </div>
+    ${
+      failed && retry !== undefined
+        ? html`<wt-button variant="secondary" data-floor-retry data-first-read-retry @click=${retry}
+            >${copy.retry}</wt-button
+          >`
+        : nothing
+    }
+  </div>`;
+}
+
+export function listReadShapes() {
+  return html`<div class="read-list-shapes" aria-hidden="true">
+    <wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder>
+    <wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder>
   </div>`;
 }

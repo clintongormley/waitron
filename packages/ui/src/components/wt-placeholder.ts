@@ -7,7 +7,7 @@ export class WtPlaceholder extends LitElement {
     :host {
       display: block;
       pointer-events: none;
-      background: var(--wt-color-border);
+      background: var(--wt-placeholder-fill, var(--wt-color-border));
       border-radius: var(--wt-radius-md);
     }
 

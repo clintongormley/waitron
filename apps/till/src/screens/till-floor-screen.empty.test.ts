@@ -95,7 +95,9 @@ describe("till-floor-screen: an empty floor says why", () => {
             viewMemory: remembered(view),
           });
           expect(text(el, "[data-floor-no-tables]")).toBe(strings["floor.no_tables"]);
-          expect(find(el, "[data-floor-no-tables]")!.getAttribute("role")).toBe("status");
+          expect(find(el, "[data-floor-no-tables] [role=status]")?.textContent?.trim()).toBe(
+            strings["floor.no_tables"],
+          );
           expect(find(el, "wt-floor-map")).toBeNull();
           expect(find(el, ".grid")).toBeNull();
           expect(find(el, "[data-floor-read-failed]")).toBeNull();
@@ -124,9 +126,9 @@ describe("till-floor-screen: an empty floor says why", () => {
             viewMemory: remembered(view),
           });
           expect(text(el, "[data-floor-read-failed]")).toBe(strings["floor.read_failed"]);
-          expect(find(el, "[data-floor-read-failed]")!.getAttribute("role")).toBe("status");
+          expect(find(el, "[data-floor-read-failed]")!.getAttribute("role")).toBe("alert");
           const retry = find(el, "wt-button[data-floor-retry]")!;
-          expect(retry.textContent!.trim()).toBe(strings["find_page.retry"]);
+          expect(retry.textContent!.trim()).toBe(locale === "es" ? "Reintentar" : "Try again");
           expect(retry.getAttribute("variant")).toBe("secondary");
           expect(find(el, "wt-floor-map")).toBeNull();
           expect(find(el, ".grid")).toBeNull();

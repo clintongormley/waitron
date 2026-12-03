@@ -1205,6 +1205,8 @@ Select a period's name on a set to open that period.
 When periods follow the default, **Make default…** shows which will move to the new set and which
 will keep their chosen sets. Confirm when you're ready.
 
+If you see **Floor plans could not be loaded**, choose **Try again** to reload your floor plans.
+
 ## Reset a zone to today's plan {#zone-reset}
 
 When the next service starts, the map puts free tables in place for that service. Tables with guests

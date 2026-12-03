@@ -295,7 +295,8 @@ column: a `--wt-color-notice-danger-tint` ground and a 1px `--wt-color-danger-pu
 draws it today (`packages/venue-service/src/dashboard/floor-plans-screen.ts`; the till's failure
 notice uses `--wt-color-tab-danger-tint`, which one survives is the builder's call). At its start the
 warning-triangle icon in `--wt-color-danger`; then the message in `--wt-color-text` body size; at its
-end a secondary **Try again** button. `role="alert"`. On the till the same box floats over the
+end a secondary **Try again** button. The message has `role="alert"`, with the button outside the
+announcement. On the till the same box floats over the
 loading area as the first-read notice does today, with the till's own icon for a box it cannot reach.
 
 **Nothing here** (`option-E.png`, A): one sentence in `--wt-color-text-muted`, body size, centred

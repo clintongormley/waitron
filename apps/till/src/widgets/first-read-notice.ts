@@ -3,7 +3,9 @@ import {
   firstReadNotice as renderFirstReadNotice,
   firstReadNoticeStyles as noticeStyles,
 } from "@waitron/ui/src/first-read-notice.js";
-import { t } from "../i18n/t.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { currentLocale, t } from "../i18n/t.js";
 import type { FirstReadView } from "../state/first-read.js";
 
 const tillReadStyles = css`
@@ -123,29 +125,17 @@ const tillReadStyles = css`
   .loading-order-row wt-placeholder:first-child {
     min-block-size: calc(var(--wt-space-4) + var(--wt-space-1) / 2);
   }
-
-  .read-failed {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--wt-space-2);
-  }
-
-  .read-failed p {
-    margin: 0;
-  }
 `;
 
-export const firstReadNoticeStyles = [noticeStyles, tillReadStyles];
+export const firstReadNoticeStyles = [noticeStyles, tillReadStyles, emptyReadMessageStyles];
 
 export function firstReadNotice(view: FirstReadView, handheld: boolean, retry?: () => void) {
   return renderFirstReadNotice(
     typeof view === "object" ? { failed: t(view.failed) } : view,
     {
-      waiting: t("first_read.waiting"),
+      ...readStateCopy(currentLocale()),
       unreachable: t("first_read.unreachable"),
       connectionHint: t(handheld ? "first_read.phone_wifi" : "first_read.till_network"),
-      retry: t("first_read.retry"),
     },
     retry,
   );
@@ -205,14 +195,14 @@ export function floorEmptyState(
   retry: () => void,
 ) {
   if (answered)
-    return html`<p data-floor-no-tables role="status">
-      ${t(hasTables ? "floor.no_tables_today" : "floor.no_tables")}
-    </p>`;
+    return html`<div data-floor-no-tables>
+      ${emptyReadMessage(t(hasTables ? "floor.no_tables_today" : "floor.no_tables"))}
+    </div>`;
   if (!failed) return nothing;
-  return html`<div class="read-failed">
-    <p data-floor-read-failed role="status">${t("floor.read_failed")}</p>
-    <wt-button data-floor-retry variant="secondary" @click=${retry}>
-      ${t("find_page.retry")}
-    </wt-button>
-  </div>`;
+  return renderFirstReadNotice(
+    { failed: t("floor.read_failed") },
+    readStateCopy(currentLocale()),
+    retry,
+    true,
+  );
 }
