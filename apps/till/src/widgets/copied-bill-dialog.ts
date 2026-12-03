@@ -103,7 +103,7 @@ export class TillCopiedBillDialog extends LitElement {
       p {
         margin: 0 0 var(--wt-space-3);
         color: var(--wt-color-text);
-        font-size: var(--wt-font-size-md);
+        font-size: var(--wt-font-size-lg);
         line-height: 1.45;
       }
       wt-input {

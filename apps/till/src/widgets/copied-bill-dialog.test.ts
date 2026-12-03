@@ -386,7 +386,7 @@ describe("askIfPaid", () => {
   });
 
   it("paints the sheet, its words and its Back link from their tokens", async () => {
-    const { host, one } = await ask();
+    const { host, one, press } = await ask();
     const tokens = {
       "--wt-color-surface": "rgb(1, 2, 3)",
       "--wt-color-text": "rgb(4, 5, 6)",
@@ -404,8 +404,14 @@ describe("askIfPaid", () => {
     );
     const body = getComputedStyle(one("[data-copied-body]"));
     expect(body.color).toBe(tokens["--wt-color-text"]);
-    expect(body.fontSize).toBe(tokens["--wt-font-size-md"]);
+    expect(body.fontSize).toBe(tokens["--wt-font-size-lg"]);
     const back = one<Button>("[data-copied-back]").shadowRoot!.querySelector("button")!;
     expect(getComputedStyle(back).color).toBe(tokens["--wt-color-primary-text"]);
+
+    await press("[data-copied-paid]");
+    expect(getComputedStyle(one("[data-copied-heading]")).fontSize).toBe(
+      tokens["--wt-font-size-lg"],
+    );
+    expect(getComputedStyle(one("[data-copied-body]")).fontSize).toBe(tokens["--wt-font-size-lg"]);
   });
 });
