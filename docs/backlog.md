@@ -492,8 +492,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash back for a card uses Refund payments and asks for a PIN.
   The till offers the cash choice for a card in both refund windows, including an open correction.
   Owner, 2 December 2026: rebuild the rest on the simpler design. A bill or Counter order may be
-  overpaid; one question, Refund or Keep as tip, asked at the cancel, at Finish or Handed over, or the
-  next day from an Overpaid bills list after the day close closes it. The last-dish and
+  overpaid. Open Refund directly from the bill with a payment and amount filled in. Ask Refund or
+  Keep as tip when cancelling, at Finish or Handed over, or the next day from an Overpaid bills list
+  after the day close closes the bill. The last-dish and
   below-advance refusals go. PR 4c (#4998) is set aside.
   [Design](superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md);
   [earlier design](superpowers/specs/2026-11-24-overpaid-open-bills-design.md).

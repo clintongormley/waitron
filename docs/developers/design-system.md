@@ -8404,8 +8404,9 @@ window. For an open €0.00 Counter set menu with no payments, Pay names the zon
 heading and says there is nothing to pay for the set menu. **Confirm payment** finishes the order
 and opens Customer document. Other zero-total Counter orders and issued-invoice collection use the
 whole-order controls.
-A Counter order paid more than it comes to shows the overpaid notice in place of Pay: **Refund**,
-and **Keep as tip** where tips are on and the person may take payment.
+A retrieved Counter order with payments shows **Total** and **Paid** below the order, followed by
+**Still to pay** if it owes money or **Overpaid** if it has an excess. For an overpaid order the
+totals offer **Refund**, and **Keep as tip** where that action is available. The Pay button is hidden.
 While taking a Counter order with a positive total, the ticket's ⋮ offers Full invoice when full
 invoices are enabled. Pay also offers Full invoice instead. In practice, Approve, Decline and No answer
 are offered before Card; No answer leaves recovery to a manager. Practice phones use the simulator
