@@ -1,4 +1,5 @@
-// Run: pnpm --filter @waitron/server exec tsx scripts/receipt-look.ts <out-dir>
+// Run: pnpm --filter @waitron/server exec tsx scripts/receipt-look.ts <out-dir> [--skip-a4-pictures]
+//   --skip-a4-pictures  writes each A4 invoice as a PDF only, drawing no A4 page pictures
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { escPosCommands } from "@waitron/printing/src/testing/escpos-commands.js";
@@ -11,7 +12,9 @@ import type { ReceiptDocumentInput } from "../src/receipt-document.js";
 import type { BankAccount } from "@waitron/db";
 
 const { default: sharp } = await import("sharp");
-const out = process.argv[2] ?? "/tmp/a663-look";
+const args = process.argv.slice(2);
+const a4Pictures = !args.includes("--skip-a4-pictures");
+const out = args.find((arg) => !arg.startsWith("--")) ?? "/tmp/a663-look";
 mkdirSync(out, { recursive: true });
 
 const aeatQr = (nif: string, number: string, date: string, amount: string): string =>
@@ -563,7 +566,7 @@ for (const [name, input] of Object.entries(SAMPLES))
 const A4: Record<string, ReceiptDocumentInput> = { "full-invoice": { ...FULL, guests: 4 } };
 for (const [name, input] of Object.entries(FULL_INVOICES)) A4[name] = input;
 for (const [name, input] of Object.entries(A4)) {
-  const pages = await renderInvoiceRaster(input, 300);
+  const pages = a4Pictures ? await renderInvoiceRaster(input, 300) : [];
   for (const [index, page] of pages.entries())
     await sharp(page.pixels, { raw: { width: page.width, height: page.height, channels: 1 } })
       .png()
@@ -668,7 +671,7 @@ for (const locale of LOCALES) {
   A1566[`a1566-deferred-${locale}`] = deferred(fixture(locale), ACCOUNT);
 }
 for (const [name, input] of Object.entries(A1566)) {
-  const pages = await renderInvoiceRaster(input, 300);
+  const pages = a4Pictures ? await renderInvoiceRaster(input, 300) : [];
   for (const [index, page] of pages.entries())
     await sharp(page.pixels, { raw: { width: page.width, height: page.height, channels: 1 } })
       .png()
@@ -734,7 +737,7 @@ for (const locale of LOCALES)
     ["reissued", reissuedIn(locale)],
     ["credit", creditIn(locale)],
   ] as const) {
-    const pages = await renderInvoiceRaster(input, 300);
+    const pages = a4Pictures ? await renderInvoiceRaster(input, 300) : [];
     for (const [index, page] of pages.entries())
       await sharp(page.pixels, { raw: { width: page.width, height: page.height, channels: 1 } })
         .png()
@@ -793,7 +796,7 @@ for (const locale of ["es-ES", "en-GB"])
   for (const invoiceType of ["R4", "R1"] as const) {
     const input = toZeroIn(locale, invoiceType);
     const name = `to-zero-${invoiceType}-${locale}`;
-    const pages = await renderInvoiceRaster(input, 300);
+    const pages = a4Pictures ? await renderInvoiceRaster(input, 300) : [];
     for (const [index, page] of pages.entries())
       await sharp(page.pixels, { raw: { width: page.width, height: page.height, channels: 1 } })
         .png()
