@@ -2180,6 +2180,19 @@ row menu's Edit. The drag handle and the row menu are lifted above it and keep t
 and a hovered row, or one holding focus, paints `--wt-color-bg`. Guard: the "attached row" cases in
 `apps/dashboard/src/widgets/product-editor.test.ts`.
 
+Any other plain table whose rows open something uses `rowActivate` and `rowActivateStyles`
+(`packages/ui/src/row-activate.ts`), the shared form of that button. Put `rowActivate({ label,
+onClick })` in any cell of the row: it draws a transparent button over the whole row, named by
+`label`, and `onClick` receives that button as the opener to give focus back to. A button, link,
+field, `label`, `wt-button`, `wt-row-actions`, `wt-switch`, `wt-combobox`, `wt-input` or drag
+handle in the row sits above it and keeps its own action. The focus ring is drawn on the button,
+and a hovered row, or one holding focus, paints `--wt-row-activate-surface`, which is
+`--wt-color-surface-lifted` unless the screen sets it on its table, or on `:host` in a style after
+`rowActivateStyles`. The Courses list opens a course's rename from its row, and the Cancel and
+Discount reasons lists open a reason's editor. Guards: `packages/ui/src/row-activate.test.ts` and
+the row cases in `apps/dashboard/src/widgets/course-list.test.ts` and
+`packages/adjustments/src/dashboard/reasons-screen.test.ts`.
+
 `wt-button variant="link"` draws an action as underlined text in
 `--wt-color-primary-text`, at `--wt-font-weight-normal`, with a transparent fill and border.
 Use it for an action that changes a list or opens a choice, such as the Rota's **Show everyone**

@@ -5,6 +5,8 @@ import {
   baseStyles,
   belongsToComposition,
   reorder,
+  rowActivate,
+  rowActivateStyles,
   type ReorderModel,
 } from "@waitron/ui";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
@@ -106,6 +108,7 @@ export class CourseList extends LitElement {
     baseStyles,
     ReorderController.styles,
     ReorderController.tableStyles,
+    rowActivateStyles,
     css`
       :host {
         display: block;
@@ -114,9 +117,8 @@ export class CourseList extends LitElement {
         padding: var(--wt-space-3) var(--wt-space-1);
         border: 0;
       }
-      /* Not the shared baseline, which lines the grip and row menu up with the name button's LAST
-         line once the name wraps. The name pads its first line to the centre of a tap target
-         instead, where the top-aligned grip and menu have theirs. */
+      /* Top-aligned, not the shared baseline: the name pads its first line to the centre of a tap
+         target, where the top-aligned grip and menu have theirs. */
       tbody td {
         vertical-align: top;
         padding-block: var(--wt-space-1);
@@ -134,19 +136,10 @@ export class CourseList extends LitElement {
         text-align: end;
       }
       .open-name {
-        width: 100%;
+        display: block;
         min-height: var(--wt-tap-min);
         padding: calc((var(--wt-tap-min) - 1lh) / 2) 0;
-        border: 0;
-        background: transparent;
-        color: inherit;
-        font: inherit;
-        text-align: start;
         overflow-wrap: anywhere;
-        cursor: pointer;
-      }
-      .open-name:hover {
-        opacity: var(--wt-opacity-hover);
       }
       th.name-heading,
       td.name-cell {
@@ -308,7 +301,7 @@ export class CourseList extends LitElement {
       this.dispatchEvent(new Event("focus-add-course", { bubbles: true, composed: true }));
       return;
     }
-    return this.#focus(id === NEW ? '[data-test="add-course"]' : `[data-test="name-${id}"]`);
+    return this.#focus(id === NEW ? '[data-test="add-course"]' : `[data-test="open-${id}"]`);
   }
 
   // ── Moves ──────────────────────────────────────────────────────────────────────────────────────
@@ -650,15 +643,11 @@ export class CourseList extends LitElement {
         ${
           edit
             ? this.#nameField(edit, t("kitchen.course_name"))
-            : html`<button
-                type="button"
-                class="open-name"
-                data-test=${`name-${course.id}`}
-                aria-label=${`${t("kitchen.rename_course")}: ${course.name}`}
-                @click=${() => void this.#open(course.id, course.name)}
-              >
-                ${course.name}
-              </button>`
+            : html`${rowActivate({
+                  label: `${t("kitchen.rename_course")}: ${course.name}`,
+                  onClick: () => void this.#open(course.id, course.name),
+                  test: `open-${course.id}`,
+                })}<span class="open-name" data-test=${`name-${course.id}`}>${course.name}</span>`
         }
       </td>
       ${

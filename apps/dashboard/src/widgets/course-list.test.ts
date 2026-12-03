@@ -176,7 +176,8 @@ it.each([
   },
 );
 
-const nameButton = (el: CourseList, id: string) => q(el, `[data-test="name-${id}"]`);
+const courseName = (el: CourseList, id: string) => q(el, `[data-test="name-${id}"]`);
+const rowButton = (el: CourseList, id: string) => q(el, `[data-test="open-${id}"]`);
 const field = (el: CourseList) => q<WtInput>(el, 'wt-input[name="course-name"]');
 const alertLine = (el: CourseList) => q(el, "[role=alert]");
 
@@ -216,7 +217,7 @@ function leaveField(el: CourseList): void {
 }
 
 async function openRename(el: CourseList, id: string): Promise<void> {
-  nameButton(el, id)!.click();
+  rowButton(el, id)!.click();
   await el.updateComplete;
   await field(el)!.updateComplete;
 }
@@ -253,14 +254,14 @@ function capture<T>(target: EventTarget, type: string): T[] {
 }
 
 describe("loading", () => {
-  it("lists every course in the server's order, each name drawn as a button", async () => {
+  it("lists every course in the server's order, each row opened by a button", async () => {
     const api = stubApi();
     const { el } = await mount(api);
     expect(api.listCourses).toHaveBeenCalledTimes(1);
     expect(rowIds(el)).toEqual(["c1", "c2", "c3"]);
-    expect(nameButton(el, "c2")!.tagName).toBe("BUTTON");
-    expect(nameButton(el, "c2")!.textContent!.trim()).toBe("Mains");
-    expect(nameButton(el, "c2")!.getAttribute("aria-label")).toBe(
+    expect(rowButton(el, "c2")!.tagName).toBe("BUTTON");
+    expect(courseName(el, "c2")!.textContent!.trim()).toBe("Mains");
+    expect(rowButton(el, "c2")!.getAttribute("aria-label")).toBe(
       `${t("kitchen.rename_course")}: Mains`,
     );
   });
@@ -349,6 +350,48 @@ describe("loading", () => {
 });
 
 describe("renaming", () => {
+  it("opens the rename from a click on a later cell's blank space", async () => {
+    const api = stubApi();
+    const { el } = await mount(api);
+    el.showCourseSettings = true;
+    await settle(el);
+    const row = q(el, 'tr[data-course="c2"]')!;
+    const cell = row.querySelector<HTMLElement>('[data-test="course-product-count"]')!;
+    const rect = cell.getBoundingClientRect();
+    const position = { x: rect.width - 6, y: rect.height / 2 };
+    expect(el.shadowRoot!.elementFromPoint(rect.left + position.x, rect.top + position.y)).toBe(
+      rowButton(el, "c2"),
+    );
+    await userEvent.click(cell, { position, force: true });
+    await el.updateComplete;
+    await field(el)!.updateComplete;
+    expect(field(el)!.closest("tr")).toBe(row);
+    expect(field(el)!.value).toBe("Mains");
+    expect(el.shadowRoot!.querySelectorAll('wt-input[name="course-name"]')).toHaveLength(1);
+  });
+
+  it("keeps one keyboard stop that opens the row: its button, named for Rename", async () => {
+    const { el } = await mount(stubApi());
+    const cell = q(el, 'tr[data-course="c2"] td.name-cell')!;
+    const buttons = [...cell.querySelectorAll("button")];
+    expect(buttons).toEqual([rowButton(el, "c2")]);
+    expect(rowButton(el, "c2")!.getAttribute("aria-label")).toBe(
+      `${t("kitchen.rename_course")}: Mains`,
+    );
+  });
+
+  it("does only the row menu's own action from the menu", async () => {
+    const api = stubApi();
+    const { el } = await mount(api);
+    const menu = q(el, 'tr[data-course="c2"] wt-row-actions')!;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await el.updateComplete;
+    expect(field(el)).toBeNull();
+    await userEvent.click(q(el, '[data-test="remove-c2"]')!);
+    await vi.waitFor(() => expect(deleteDialog(el)).not.toBeNull());
+    expect(field(el)).toBeNull();
+  });
+
   it("opens a named, labelled field holding the name, with focus in it", async () => {
     const { el } = await mount(stubApi());
     await openRename(el, "c1");
@@ -363,7 +406,7 @@ describe("renaming", () => {
 
   it("opens from the keyboard: Enter on the name", async () => {
     const { el } = await mount(stubApi());
-    nameButton(el, "c2")!.focus();
+    rowButton(el, "c2")!.focus();
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
     expect(field(el)!.value).toBe("Mains");
@@ -380,7 +423,7 @@ describe("renaming", () => {
     expect(api.updateCourse).toHaveBeenCalledWith("c1", { name: "Entrées" });
     expect(api.listCourses).toHaveBeenCalledTimes(2);
     expect(field(el)).toBeNull();
-    expect(el.shadowRoot!.activeElement).toBe(nameButton(el, "c1"));
+    expect(el.shadowRoot!.activeElement).toBe(rowButton(el, "c1"));
   });
 
   it("saves nothing on an Enter that confirms an input method's text (key code 229), and saves on the next Enter", async () => {
@@ -425,7 +468,7 @@ describe("renaming", () => {
     await settle(el);
     expect(api.updateCourse).not.toHaveBeenCalled();
     expect(field(el)).toBeNull();
-    expect(nameButton(el, "c1")!.textContent!.trim()).toBe("Starters");
+    expect(courseName(el, "c1")!.textContent!.trim()).toBe("Starters");
   });
 
   it("reverts on Escape without saving, keeps the Escape to itself, and puts focus back on the name", async () => {
@@ -442,8 +485,8 @@ describe("renaming", () => {
     expect(api.updateCourse).not.toHaveBeenCalled();
     expect(escapes).not.toHaveBeenCalled();
     expect(field(el)).toBeNull();
-    expect(nameButton(el, "c1")!.textContent!.trim()).toBe("Starters");
-    expect(el.shadowRoot!.activeElement).toBe(nameButton(el, "c1"));
+    expect(courseName(el, "c1")!.textContent!.trim()).toBe("Starters");
+    expect(el.shadowRoot!.activeElement).toBe(rowButton(el, "c1"));
   });
 
   it("refuses a blank name before sending, marking it under the field until it is changed", async () => {
@@ -1015,7 +1058,7 @@ describe("reordering", () => {
     expect(rowIds(el)).toEqual(["c2", "c1", "c3"]);
     expect(api.moveCourse).toHaveBeenCalledWith("c1", 1);
     await settle(el);
-    expect(nameButton(el, "c3")!.textContent!.trim()).toBe("Puddings");
+    expect(courseName(el, "c3")!.textContent!.trim()).toBe("Puddings");
     expect(el.shadowRoot!.activeElement).toBe(q(el, '[data-test="drag-c1"]'));
   });
 
@@ -1066,10 +1109,10 @@ describe("reordering", () => {
     await vi.waitFor(() => expect(api.listCourses).toHaveBeenCalledTimes(2));
     await settle(el);
     expect(rowIds(el)).toEqual(["c2", "c1", "c3"]);
-    expect(nameButton(el, "c3")!.textContent!.trim()).toBe("Desserts");
+    expect(courseName(el, "c3")!.textContent!.trim()).toBe("Desserts");
     answer(copy(after));
     await vi.waitFor(() =>
-      expect(nameButton(el, "c3")!.textContent!.trim()).toBe("Updated desserts"),
+      expect(courseName(el, "c3")!.textContent!.trim()).toBe("Updated desserts"),
     );
     expect(rowIds(el)).toEqual(["c2", "c1", "c3"]);
     expect(api.listCourses).toHaveBeenCalledTimes(3);
@@ -1143,7 +1186,7 @@ describe("reordering", () => {
     await settle(el);
     expect(updateCourse).toHaveBeenCalledTimes(2);
     expect(rowIds(el)).toEqual(["c1", "c3", "c2"]);
-    expect(nameButton(el, "c1")!.textContent!.trim()).toBe("Entrées");
+    expect(courseName(el, "c1")!.textContent!.trim()).toBe("Entrées");
   });
 
   it("keeps rows moved while a rename was saved where they were put when the rename's refresh lands", async () => {
@@ -1198,7 +1241,7 @@ describe("reordering", () => {
       ["c1", 1],
     ]);
     expect(rowIds(el)).toEqual(["c2", "c1", "c3"]);
-    expect(nameButton(el, "c2")!.textContent!.trim()).toBe("Main courses");
+    expect(courseName(el, "c2")!.textContent!.trim()).toBe("Main courses");
   });
 
   /** Presses on a course's grip, crosses the rows named in `over` one by one, then lets go. */
@@ -1397,7 +1440,7 @@ describe("layout", () => {
         await vi.waitFor(() => expect(rowIds(el).length).toBeGreaterThan(0));
         expect(el.parentElement!.getAttribute("data-theme")).toBe(theme);
         const row = q(el, 'tr[data-course="c1"]')!;
-        const name = nameButton(el, "c1")!;
+        const name = courseName(el, "c1")!;
         const handle = q(el, '[data-test="drag-c1"]')!;
 
         expect(window.innerWidth).toBe(frame);
@@ -1750,7 +1793,7 @@ describe("permanent delete lifecycle", () => {
     expect(deleteDialog(el)).toBeNull();
     expect(rowIds(el)).toEqual(["c2", "c3"]);
     expect(alertLine(el)!.textContent!.trim()).toBe(codeMessage("connection.failed"));
-    expect(el.shadowRoot!.activeElement).toBe(nameButton(el, "c2"));
+    expect(el.shadowRoot!.activeElement).toBe(rowButton(el, "c2"));
     expect(api.deleteCourse).toHaveBeenCalledExactlyOnceWith("c1");
   });
 
@@ -1774,7 +1817,7 @@ describe("permanent delete lifecycle", () => {
       await el.settled();
       await settle(el);
       expect(el.shadowRoot!.activeElement).toBe(
-        next === "new" ? q(el, '[data-test="add-course"]') : nameButton(el, next!),
+        next === "new" ? q(el, '[data-test="add-course"]') : rowButton(el, next!),
       );
     }
   });
@@ -2000,7 +2043,7 @@ it("saves and clears a customer translation without sending a staff name change"
   });
   await saveSpanish(await open(), "Entrantes", "");
   expect(api.updateCourse).toHaveBeenNthCalledWith(2, "c1", { customerNames: {} });
-  expect(nameButton(el, "c1")?.textContent).toContain("Starters");
+  expect(courseName(el, "c1")?.textContent).toContain("Starters");
 });
 
 it("opens the course's confirmation from Delete in its row menu and returns focus on cancel", async () => {
@@ -2035,7 +2078,7 @@ it.each([
       if (font) host.style.setProperty("--wt-font-family", font);
       await vi.waitFor(() => {
         expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
-        expect(textLines(nameButton(el, "c1")!).length).toBe(1);
+        expect(textLines(courseName(el, "c1")!).length).toBe(1);
       });
     }
   } finally {

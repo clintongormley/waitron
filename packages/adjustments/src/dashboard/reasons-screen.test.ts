@@ -411,6 +411,58 @@ describe("the reasons list", () => {
     expect(field(el, "name").value).toBe("Complaint");
   });
 
+  async function clickRowBlank(el: AdjustmentReasonsScreen, id: string): Promise<HTMLElement> {
+    const row = el.shadowRoot!.querySelector<HTMLElement>(`tr[data-reason="${id}"]`)!;
+    const opener = row.querySelector<HTMLElement>(`[data-test="open-${id}"]`);
+    expect(opener, "the row's button").not.toBeNull();
+    const cell = row.querySelector<HTMLElement>("td.name-cell")!;
+    const rect = cell.getBoundingClientRect();
+    const position = { x: rect.width - 6, y: rect.height / 2 };
+    expect(el.shadowRoot!.elementFromPoint(rect.left + position.x, rect.top + position.y)).toBe(
+      opener,
+    );
+    await userEvent.click(cell, { position, force: true });
+    await settle(el);
+    return opener!;
+  }
+
+  it("opens Edit from a click on a row's blank space, named for the row", async () => {
+    const el = await mount(fakeApi());
+    const opener = await clickRowBlank(el, "c");
+    expect(opener.getAttribute("aria-label")).toBe(`${t("adjustments.edit")}: Complaint`);
+    expect(el.shadowRoot!.querySelectorAll("wt-modal")).toHaveLength(1);
+    expect(modal(el)!.getAttribute("heading")).toBe("Edit discount reason");
+    expect(field(el, "name").value).toBe("Complaint");
+  });
+
+  it("does only the row menu's own action from the menu", async () => {
+    const el = await mount(fakeApi());
+    const menu = el.shadowRoot!.querySelector('tr[data-reason="c"] wt-row-actions')!;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await settle(el);
+    expect(modal(el)).toBeNull();
+    await userEvent.click(find(el, '[data-test="delete-c"]')!);
+    await settle(el);
+    expect(el.shadowRoot!.querySelector('wt-delete-dialog[data-test="delete-reason"]')).not.toBe(
+      null,
+    );
+    expect(modal(el)).toBeNull();
+  });
+
+  it("hands focus back to the clicked row's button when the editor closes, in a browser that does not focus a clicked button", async () => {
+    const el = await mount(fakeApi());
+    // Stands in for a browser that does not focus a clicked button: the editor then has nothing of its own to return to.
+    el.shadowRoot!.addEventListener("mousedown", (event) => event.preventDefault(), {
+      capture: true,
+    });
+    const opener = await clickRowBlank(el, "c");
+    expect(modal(el)).not.toBeNull();
+    expect(el.shadowRoot!.activeElement).not.toBe(opener);
+    await press(el, "cancel-editor");
+    expect(modal(el)).toBeNull();
+    expect(el.shadowRoot!.activeElement).toBe(opener);
+  });
+
   it.each(["save-editor", "cancel-editor"])(
     "returns focus to the discount list's Add button after %s",
     async (action) => {

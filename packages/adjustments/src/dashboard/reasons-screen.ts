@@ -1460,6 +1460,8 @@ export class AdjustmentReasonsScreen extends LitElement {
                 reorder: this.#reorder[kind],
                 add: this.#renderAdd(kind),
                 menu: (reason) => this.#rowMenu(reason),
+                open: (reason, opener) => this.#open({ reason }, opener),
+                busy: this.busy,
               }),
             )
           : nothing

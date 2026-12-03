@@ -2,85 +2,88 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { formatMoney } from "@waitron/shared";
-import type { ReorderController } from "@waitron/ui";
+import { rowActivate, rowActivateStyles, type ReorderController } from "@waitron/ui";
 import type { AdjustmentReason, ReasonKind } from "./client.js";
 import { perLocale } from "./per-locale.js";
 import { t, tf } from "./strings.js";
 
-export const reasonTableStyles = css`
-  thead th {
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-  }
-  .table-wrap {
-    background: var(--wt-color-surface);
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-lg);
-  }
-  .handle-cell,
-  td.actions-cell {
-    width: 1%;
-    padding-inline: 0;
-    white-space: nowrap;
-  }
-  .handle-cell {
-    padding-inline: var(--wt-space-2) var(--wt-space-1);
-  }
-  td.actions-cell {
-    text-align: end;
-  }
-  .actions-cell {
-    position: sticky;
-    inset-inline-end: 0;
-    background: var(--wt-color-surface);
-  }
-  .actions-cell::before {
-    content: "";
-    position: absolute;
-    inset-block: 0;
-    inset-inline-start: 0;
-    border-inline-start: 1px solid var(--wt-color-border);
-  }
-  .reason-list + .reason-list {
-    margin-top: var(--wt-space-6);
-  }
-  .reason-list header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--wt-space-3);
-    margin-bottom: var(--wt-space-2);
-  }
-  .reason-list h2,
-  .limit h2 {
-    margin: 0;
-    font-size: var(--wt-font-size-lg);
-  }
-  .reason-detail {
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-  }
-  .name-cell {
-    overflow-wrap: anywhere;
-  }
-  .approval-column {
-    width: 260px;
-  }
-  .add-short,
-  .approval-inline {
-    display: none;
-  }
-  @container (width <= 600px) {
-    .add-full,
+export const reasonTableStyles = [
+  rowActivateStyles,
+  css`
+    thead th {
+      color: var(--wt-color-text-muted);
+      font-size: var(--wt-font-size-sm);
+    }
+    .table-wrap {
+      background: var(--wt-color-surface);
+      border: 1px solid var(--wt-color-border);
+      border-radius: var(--wt-radius-lg);
+    }
+    .handle-cell,
+    td.actions-cell {
+      width: 1%;
+      padding-inline: 0;
+      white-space: nowrap;
+    }
+    .handle-cell {
+      padding-inline: var(--wt-space-2) var(--wt-space-1);
+    }
+    td.actions-cell {
+      text-align: end;
+    }
+    .actions-cell {
+      position: sticky;
+      inset-inline-end: 0;
+      background: var(--wt-color-surface);
+    }
+    .actions-cell::before {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 0;
+      border-inline-start: 1px solid var(--wt-color-border);
+    }
+    .reason-list + .reason-list {
+      margin-top: var(--wt-space-6);
+    }
+    .reason-list header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--wt-space-3);
+      margin-bottom: var(--wt-space-2);
+    }
+    .reason-list h2,
+    .limit h2 {
+      margin: 0;
+      font-size: var(--wt-font-size-lg);
+    }
+    .reason-detail {
+      color: var(--wt-color-text-muted);
+      font-size: var(--wt-font-size-sm);
+    }
+    .name-cell {
+      overflow-wrap: anywhere;
+    }
     .approval-column {
-      display: none;
+      width: 260px;
     }
     .add-short,
     .approval-inline {
-      display: revert;
+      display: none;
     }
-  }
-`;
+    @container (width <= 600px) {
+      .add-full,
+      .approval-column {
+        display: none;
+      }
+      .add-short,
+      .approval-inline {
+        display: revert;
+      }
+    }
+  `,
+];
 
 const percentFormat = perLocale(
   (locale) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }),
@@ -123,6 +126,8 @@ export function reasonTable({
   reorder,
   add,
   menu,
+  open,
+  busy,
 }: {
   kind: ReasonKind;
   rows: readonly AdjustmentReason[];
@@ -130,6 +135,8 @@ export function reasonTable({
   reorder: ReorderController;
   add: TemplateResult;
   menu: (reason: AdjustmentReason) => TemplateResult;
+  open: (reason: AdjustmentReason, opener: HTMLElement) => void;
+  busy: boolean;
 }) {
   const heading = t(`adjustments.list.${kind}`);
   const discount = kind === "comp";
@@ -138,6 +145,12 @@ export function reasonTable({
     return html`<tr data-reason=${reason.id}>
       <td class="handle-cell">${reorder.handle(reason.id)}</td>
       <td class="name-cell">
+        ${rowActivate({
+          label: `${t("adjustments.edit")}: ${reason.name}`,
+          onClick: (opener) => open(reason, opener),
+          disabled: busy,
+          test: `open-${reason.id}`,
+        })}
         <strong>${reason.name}</strong>
         ${reason.noteRequired ? html`<wt-lozenge>${t("adjustments.note_required")}</wt-lozenge>` : nothing}
         ${
