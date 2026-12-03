@@ -90,7 +90,6 @@ import {
 } from "./widgets/server-connection-notice.js";
 import { diskStopScreen } from "./widgets/disk-stop-screen.js";
 import "./widgets/cloud-emergency-dialog.js";
-import type { DeviceZonesRefusal } from "./widgets/device-zones-dialog.js";
 import { deviceZoneNavigation } from "./state/device-zones.js";
 import { emptyCounterOffers } from "./state/empty-counter-offers.js";
 import { placeDraftLines, type DraftPlacement } from "./state/draft-place.js";
@@ -197,7 +196,6 @@ import type {
   Sent,
 } from "./state/bill-windows.js";
 import {
-  drawerError,
   isReaderRefusal,
   mealEndError,
   profileRefusalOf,
@@ -243,6 +241,9 @@ import { TillOwnTime } from "./screens/till-own-time.js";
 import { StationChoices } from "./screens/station-choices.js";
 import { TableAllergy } from "./screens/table-allergy.js";
 import { HeldOrderMove } from "./screens/held-order-move.js";
+import { DeviceSettings } from "./screens/till-device-settings.js";
+import { ManualDrawer } from "./screens/till-manual-drawer.js";
+import { PartyKitchenNote } from "./screens/till-party-kitchen-note.js";
 import { WaitingKitchenNote } from "./screens/waiting-kitchen-note.js";
 import { tillAppStyles } from "./till-app-styles.js";
 import {
@@ -502,7 +503,6 @@ import type { WaiterFloatIntent } from "./widgets/till-waiter-float-menu.js";
 import "./widgets/find-bill-dialog.js";
 import { pickedUpMessage } from "./widgets/equipment-labels.js";
 import "./widgets/profile-dialog.js";
-import type { ProfileNotice } from "./widgets/profile-dialog.js";
 import type { FindBillPayDetail } from "./widgets/find-bill-dialog.js";
 import type { StringKey } from "./i18n/strings.js";
 import { TillHeldOrders, type MoveHeldOrderDetail } from "./widgets/held-orders.js";
@@ -1348,7 +1348,7 @@ export class TillApp extends LitElement {
     this.#closeFinishRefunds();
     clearTimeout(this.#servedTimer);
     this.servedCommand = null;
-    this.#closeDeviceZones();
+    this.#deviceSettings.closeZones();
     this.deviceSettingsOpen = false;
     this.givingBack = null;
     this.#tenderRefundRead++;
@@ -2183,20 +2183,34 @@ export class TillApp extends LitElement {
   }
   @state() private deviceZoneSelection: DeviceZoneSelection | null = null;
   @state() private deviceSettingsOpen = false;
-  @state() private deviceZonesOpen = false;
-  @state() private deviceZonesReading = false;
-  @state() private deviceZonesSaving = false;
-  @state() private deviceZonesEditing: DeviceZoneSelection | null = null;
-  @state() private deviceZonesReadError = "";
-  @state() private deviceZonesRefusal?: DeviceZonesRefusal;
+  readonly #deviceSettings = new DeviceSettings(this, {
+    api: () => this.api,
+    deviceId: () => this.deviceId,
+    operatorName: () => this.operatorName,
+    operatorSession: () => this.#operatorSession,
+    closeSettings: () => (this.deviceSettingsOpen = false),
+    choosesZones: () => this.#choosesZones(),
+    zoneSelection: () => this.deviceZoneSelection,
+    hidesOrderZone: (input) => this.#hidesOrderZone(input),
+    requestsOut: () => this.#requestsOut(),
+    tableZoneOnProfile: (zones) => this.#tableZoneOnProfile(zones),
+    acceptZoneSelection: (selection) => this.#acceptZoneSelection(selection),
+    showZoneNotice: (message) => (this.deviceZonesNotice = message),
+    readIdentity: () => this.#readIdentity(),
+    activeProfileId: () => this.activeProfileId,
+    approvedProfiles: () => this.approvedProfiles,
+    hasOpenOrder: () => this.#counterHasItems || this.#partylessDraft.lines.length > 0,
+    leaveCoordinator: () => this.leave.coordinator,
+    basketOwner: this.#basketOwner,
+    draftSync: () => this.#draftSync,
+    recordProfileSwitch: (session) => this.#recordProfileSwitch(session),
+    enterSwitchedProfile: (session) => this.#enterSwitchedProfile(session),
+  });
   @state() private deviceZonesNotice = "";
   /** Set where the sign-in read of the device's zones failed, so the no-zones section does not
    * blame the profile. */
   @state() private deviceZonesUnread = false;
   @state() private deviceZonesRetrying = false;
-  #deviceZonesOpening = 0;
-  #deviceZonesRead = 0;
-  #deviceZonesWrite = 0;
   #pendingDeviceZoneSelection: DeviceZoneSelection | null = null;
   #pendingDeviceZoneSetup?: { till: TillInfo; asked: number };
   #pendingDeviceZoneSetupRead = false;
@@ -2503,21 +2517,19 @@ export class TillApp extends LitElement {
   @state() private submittedNotice: string | null = null;
   @state() private servedCommand: ServedCommand | null = null;
   #servedTimer?: ReturnType<typeof setTimeout>;
-  /**
-   * Authorizers for an open cash-drawer override; `undefined` means the dialog is closed, and a possibly
-   * empty array opens it.
-   */
-  @state() private overrideAuthorizers?: StaffMember[];
-  /** The refusal shown inside the open override dialog; cleared before each attempt so a repeat
-   * re-shows. */
-  @state() private overrideError: ApproverRefusal | null = null;
   /** The device's equipment as the server last said; `null` until it has been read, while the pay
    * screens offer the reader the boot read named. */
   @state() private deviceEquipment: DeviceEquipment | null = null;
   @state() private staffNotices: readonly StaffNotice[] = [];
   /** The box offers this till "Check the time", from the latest equipment read applied. */
   @state() private checkTimeOffered = false;
-  @state() private drawerOpening = false;
+  readonly #manualDrawer = new ManualDrawer(this, {
+    api: () => this.api,
+    clearErrorKeepingLateChange: () => this.#clearErrorKeepingLateChange(),
+    reportError: (error) => (this.errorKey = error),
+    lateChangeShown: () => this.#lateChangeShown(),
+    readEquipment: () => this.#readEquipment(),
+  });
   @state() private drawerDialog: {
     kind: "close" | "cash";
     printerId: string;
@@ -2543,9 +2555,6 @@ export class TillApp extends LitElement {
   @state() private approvedProfiles: ProfileChoice[] = [];
   @state() private activeProfileId = "";
   @state() private profileKitchenScreen: ResolvedKitchenScreen | undefined;
-  @state() private profileOpen = false;
-  @state() private profileNotice: ProfileNotice = null;
-  @state() private profileBusy = false;
   /** Equipment choices are sent one at a time, each once the one before has answered or been cut
    * off, so each answer is newer than the one before. A choice with no answer within
    * `TABLE_REQUEST_LIMIT_MS` is cut off, so it cannot hold back the picks after it; a cut-off
@@ -3881,7 +3890,7 @@ export class TillApp extends LitElement {
     this.#loginPending = false;
     this.operatorPersonId = personId;
     if (tableToResume === undefined) this.#resumeOrderDraft();
-    if (switched) this.#endProfileSwitch();
+    if (switched) this.#deviceSettings.endProfileSwitch();
     this.permissions = permissions;
     this.#syncDepartmentTransfers();
     this.errorKey =
@@ -5888,150 +5897,14 @@ export class TillApp extends LitElement {
     }
   }
 
-  #partyKitchenNoteSave?: {
-    partyId: string;
-    visit: number;
-    session: number;
-    pending: boolean;
-    result: Promise<boolean>;
-  };
-  #partyKitchenNoteAttempt?: {
-    partyId: string;
-    visit: number;
-    session: number;
-    revision: number;
-    note: string | null;
-    ownerRevision: number;
-    submissionId: string;
-  };
-
-  #startPartyKitchenNote(
-    detail: SaveKitchenNoteDetail,
-    editor?: TillOrderKitchenNote,
-  ): Promise<boolean> {
-    const partyId = this.orderParty?.id;
-    if (
-      !partyId ||
-      detail.scopeKey !== `party:${partyId}` ||
-      (editor && detail.visit !== editor.visit)
-    )
-      return Promise.resolve(false);
-    const visit = this.#orderVisit;
-    const session = this.#operatorSession;
-    const prior = this.#partyKitchenNoteSave;
-    if (
-      prior?.partyId === partyId &&
-      prior.visit === visit &&
-      prior.session === session &&
-      prior.pending
-    )
-      return prior.result;
-    const write = {
-      partyId,
-      visit,
-      session,
-      pending: true,
-      result: this.#savePartyKitchenNote(detail, editor),
-    };
-    this.#partyKitchenNoteSave = write;
-    void write.result.then(() => {
-      write.pending = false;
-    });
-    return write.result;
-  }
-
-  async #savePartyKitchenNote(
-    detail: SaveKitchenNoteDetail,
-    editor?: TillOrderKitchenNote,
-  ): Promise<boolean> {
-    const party = this.orderParty;
-    if (!party) return false;
-    const visit = this.#orderVisit;
-    const session = this.#operatorSession;
-    const current = () =>
-      this.isConnected &&
-      session === this.#operatorSession &&
-      visit === this.#orderVisit &&
-      this.orderParty?.id === party.id;
-    const prior = this.#partyKitchenNoteAttempt;
-    const attempt =
-      prior?.partyId === party.id &&
-      prior.visit === visit &&
-      prior.session === session &&
-      prior.revision === detail.revision &&
-      prior.note === detail.note
-        ? prior
-        : {
-            partyId: party.id,
-            visit,
-            session,
-            revision: detail.revision,
-            note: detail.note,
-            ownerRevision: Math.max(party.revision, party.kitchenNote.ownerRevision),
-            submissionId: crypto.randomUUID(),
-          };
-    this.#partyKitchenNoteAttempt = attempt;
-    if (editor) editor.refusal = "";
-    try {
-      const snapshot = await this.api.setKitchenNote(
-        { partyId: party.id },
-        {
-          submissionId: attempt.submissionId,
-          expectedPartyRevision: attempt.ownerRevision,
-          expectedNoteRevision: detail.revision,
-          note: detail.note,
-        },
-      );
-      if (!current()) return false;
-      if (this.orderParty!.kitchenNote.revision <= snapshot.revision)
-        this.orderParty = {
-          ...this.orderParty!,
-          revision: Math.max(snapshot.ownerRevision, this.orderParty!.revision),
-          kitchenNote: snapshot,
-        };
-      this.#partyKitchenNoteAttempt = undefined;
-      editor?.closeEditor();
-      return true;
-    } catch (error) {
-      if (!current()) return false;
-      const code = (error as { code?: string }).code;
-      if (["kitchen_note.out_of_date", "party.out_of_date"].includes(code ?? "")) {
-        try {
-          const snapshot = await this.api.getKitchenNote({ partyId: party.id });
-          if (!current()) return false;
-          this.orderParty = {
-            ...this.orderParty!,
-            revision: Math.max(snapshot.ownerRevision, this.orderParty!.revision),
-            kitchenNote: snapshot,
-          };
-          this.#partyKitchenNoteAttempt = undefined;
-          editor?.closeEditor();
-          this.errorKey = "held.changed_elsewhere";
-        } catch {
-          if (current() && editor) editor.refusal = codeMessage(code!);
-        }
-      } else if (editor) editor.refusal = codeMessage(code ?? "server.internal");
-      return false;
-    }
-  }
-
-  async #flushPartyKitchenNote(): Promise<boolean> {
-    const write = this.#partyKitchenNoteSave;
-    if (
-      !write ||
-      write.partyId !== this.orderParty?.id ||
-      write.visit !== this.#orderVisit ||
-      write.session !== this.#operatorSession
-    )
-      return true;
-    const saved = await write.result;
-    return (
-      saved &&
-      write.partyId === this.orderParty?.id &&
-      write.visit === this.#orderVisit &&
-      write.session === this.#operatorSession
-    );
-  }
+  readonly #partyKitchenNote = new PartyKitchenNote(this, {
+    api: () => this.api,
+    orderParty: () => this.orderParty,
+    setOrderParty: (party) => (this.orderParty = party),
+    orderVisit: () => this.#orderVisit,
+    operatorSession: () => this.#operatorSession,
+    reportError: (error) => (this.errorKey = error),
+  });
 
   readonly #waitingKitchenNote = new WaitingKitchenNote(this, {
     api: () => this.api,
@@ -6074,7 +5947,7 @@ export class TillApp extends LitElement {
     const table = event
       .composedPath()
       .some((node) => node instanceof HTMLElement && node.localName === "till-table-order-screen");
-    if (table) void this.#startPartyKitchenNote(event.detail, editor);
+    if (table) void this.#partyKitchenNote.start(event.detail, editor);
     else void this.#startCounterKitchenNote(event.detail, editor);
   }
 
@@ -8164,34 +8037,6 @@ export class TillApp extends LitElement {
     if (this.#store.id === id) this.#store.markChoiceSaved(saved.revision);
   }
 
-  /**
-   * Tries the direct open first and holds no policy or role knowledge, so it stays correct if the drawer
-   * policy changes mid-shift; `authorization.not_permitted` opens the supervisor override.
-   */
-  async #onOpenDrawer(): Promise<void> {
-    if (this.drawerOpening) return;
-    this.drawerOpening = true;
-    this.#clearErrorKeepingLateChange();
-    try {
-      await this.api.openDrawer();
-      await this.#readEquipment();
-    } catch (error) {
-      if ((error as { code?: string }).code === "authorization.not_permitted") {
-        await this.#openOverrideDialog();
-      } else {
-        this.#showDrawerError((error as { code?: string }).code);
-      }
-    } finally {
-      this.drawerOpening = false;
-    }
-  }
-
-  #showDrawerError(code?: string): void {
-    const late = this.#lateChangeShown();
-    const key = drawerError(code);
-    this.errorKey = late === undefined ? key : { lateChange: late, also: key };
-  }
-
   /** Reads the equipment again first, so a profile list changed since boot is offered; a failed
    * read opens on the equipment last known. */
   async #onOpenEquipment(): Promise<void> {
@@ -8202,55 +8047,6 @@ export class TillApp extends LitElement {
     if (session !== this.#operatorSession) return;
     this.equipmentError = null;
     this.equipmentOpen = true;
-  }
-
-  #closeDeviceZones(): void {
-    this.deviceZonesOpen = false;
-    this.deviceZonesReading = false;
-    this.deviceZonesSaving = false;
-    this.#deviceZonesOpening++;
-    this.#deviceZonesRead++;
-  }
-
-  #openDeviceZones(): void {
-    if (!this.isConnected || this.operatorName === "" || !this.#choosesZones()) return;
-    this.deviceSettingsOpen = false;
-    if (this.deviceZonesOpen) return;
-    this.#deviceZonesOpening++;
-    this.deviceZonesEditing = this.deviceZoneSelection;
-    this.deviceZonesRefusal = undefined;
-    this.deviceZonesReadError = "";
-    this.deviceZonesOpen = true;
-    void this.#readDeviceZonesEditor();
-  }
-
-  async #readDeviceZonesEditor(): Promise<void> {
-    const read = ++this.#deviceZonesRead;
-    const opening = this.#deviceZonesOpening;
-    const session = this.#operatorSession;
-    const api = this.api;
-    const device = this.deviceId;
-    const write = this.#deviceZonesWrite;
-    const current = () =>
-      this.isConnected &&
-      this.deviceZonesOpen &&
-      opening === this.#deviceZonesOpening &&
-      session === this.#operatorSession &&
-      api === this.api &&
-      device === this.deviceId &&
-      read === this.#deviceZonesRead &&
-      write === this.#deviceZonesWrite;
-    this.deviceZonesReading = true;
-    try {
-      const selection = await api.getDeviceZones();
-      if (!current()) return;
-      this.deviceZonesEditing = selection;
-      this.deviceZonesReadError = "";
-    } catch {
-      if (current()) this.deviceZonesReadError = t("device_zones.read_failed");
-    } finally {
-      if (current()) this.deviceZonesReading = false;
-    }
   }
 
   #hidesOrderZone(
@@ -8322,8 +8118,8 @@ export class TillApp extends LitElement {
     const api = this.api;
     const device = this.deviceId;
     const profile = this.activeProfileId;
-    const opening = this.#deviceZonesOpening;
-    const write = this.#deviceZonesWrite;
+    const opening = this.#deviceSettings.zoneOpening;
+    const write = this.#deviceSettings.zoneWrite;
     const current = () =>
       !signal.aborted &&
       this.isConnected &&
@@ -8331,8 +8127,8 @@ export class TillApp extends LitElement {
       api === this.api &&
       device === this.deviceId &&
       profile === this.activeProfileId &&
-      opening === this.#deviceZonesOpening &&
-      write === this.#deviceZonesWrite;
+      opening === this.#deviceSettings.zoneOpening &&
+      write === this.#deviceSettings.zoneWrite;
     const selection = await api.getDeviceZones({ signal });
     if (!current()) return;
     const previous = this.#pendingDeviceZoneSelection ?? this.deviceZoneSelection;
@@ -8350,17 +8146,21 @@ export class TillApp extends LitElement {
     this.#pendingDeviceZoneSelection = selection;
     this.#pendingDeviceZoneSetupRead = true;
     this.requestUpdate();
-    if (this.deviceZonesOpen) {
-      this.#deviceZonesRead++;
-      this.deviceZonesReading = false;
-      this.deviceZonesEditing = selection;
-    }
+    this.#deviceSettings.refreshOpenZones(selection);
     const asked = ++this.#setupAsked;
     const setup = await api.getTill({ signal });
     if (!current()) return;
     this.#pendingDeviceZoneSetupRead = false;
     this.#pendingDeviceZoneSetup = { till: setup, asked };
     this.#queueProfileSetup(setup, asked);
+    this.#reconcileSavedDeviceZones();
+  }
+
+  #acceptZoneSelection(selection: DeviceZoneSelection): void {
+    this.#pendingDeviceZoneSelection = selection;
+    this.#pendingDeviceZoneSetup = undefined;
+    this.#pendingDeviceZoneSetupRead = false;
+    this.deviceZonesNotice = "";
     this.#reconcileSavedDeviceZones();
   }
 
@@ -8399,81 +8199,6 @@ export class TillApp extends LitElement {
     ) {
       const zoneId = this.#deviceNavigation()?.counterZoneIds[0];
       if (zoneId) void this.#selectCounterZone(zoneId);
-    }
-  }
-
-  async #saveDeviceZones(input: DeviceZoneSelectionInput): Promise<void> {
-    if (
-      !this.deviceZonesOpen ||
-      this.deviceZonesSaving ||
-      !this.isConnected ||
-      this.operatorName === ""
-    )
-      return;
-    const inTheWay = this.#hidesOrderZone(input);
-    if (inTheWay !== undefined || this.#requestsOut()) {
-      this.deviceZonesRefusal = {
-        message: t(
-          inTheWay !== "table"
-            ? "device_zones.order_in_zone"
-            : this.deviceZonesEditing !== null &&
-                !this.#tableZoneOnProfile(this.deviceZonesEditing.zones)
-              ? "device_zones.table_zone_removed"
-              : "device_zones.table_order_in_zone",
-        ),
-      };
-      return;
-    }
-    const opening = this.#deviceZonesOpening;
-    const session = this.#operatorSession;
-    const api = this.api;
-    const device = this.deviceId;
-    const write = ++this.#deviceZonesWrite;
-    this.#deviceZonesRead++;
-    this.deviceZonesReading = false;
-    const current = () =>
-      this.isConnected &&
-      this.deviceZonesOpen &&
-      opening === this.#deviceZonesOpening &&
-      session === this.#operatorSession &&
-      api === this.api &&
-      device === this.deviceId &&
-      write === this.#deviceZonesWrite;
-    this.deviceZonesSaving = true;
-    this.deviceZonesRefusal = undefined;
-    try {
-      const selection = await api.setDeviceZones(input);
-      if (!current()) return;
-      this.shadowRoot!.querySelector("till-device-zones-dialog")?.acceptSaved(input);
-      this.#closeDeviceZones();
-      this.#pendingDeviceZoneSelection = selection;
-      this.#pendingDeviceZoneSetup = undefined;
-      this.#pendingDeviceZoneSetupRead = false;
-      this.deviceZonesNotice = "";
-      this.#reconcileSavedDeviceZones();
-      const savedWrite = this.#deviceZonesWrite;
-      try {
-        await api.getDeviceZones();
-      } catch {
-        if (
-          this.isConnected &&
-          session === this.#operatorSession &&
-          api === this.api &&
-          device === this.deviceId &&
-          savedWrite === this.#deviceZonesWrite
-        )
-          this.deviceZonesNotice = t("device_zones.read_failed");
-      }
-    } catch (error) {
-      if (current()) {
-        const refusal = error as { code?: string; field?: unknown };
-        this.deviceZonesRefusal = {
-          code: refusal.code,
-          field: typeof refusal.field === "string" ? refusal.field : undefined,
-        };
-      }
-    } finally {
-      if (current()) this.deviceZonesSaving = false;
     }
   }
 
@@ -8657,96 +8382,12 @@ export class TillApp extends LitElement {
     this.profileKitchenScreen = identity.kitchenScreens?.[0];
   }
 
-  /** Reads the device again first, so the dialog offers the approvals as they stand now. */
-  async #onOpenProfile(): Promise<void> {
-    const session = this.#operatorSession;
-    await this.#readIdentity();
-    if (session !== this.#operatorSession) return;
-    this.profileNotice = null;
-    this.profileBusy = false;
-    this.profileOpen = true;
-  }
-
-  async #onProfileSwitch(event: CustomEvent<{ profileId: string }>): Promise<void> {
-    if (this.profileBusy) return;
-    const { profileId } = event.detail;
-    if (profileId === this.activeProfileId) {
-      this.profileOpen = false;
-      return;
+  #recordProfileSwitch(session: number): void {
+    if (session === this.#operatorSession) {
+      this.#ownTime.stopClocking();
+      this.#stopDepartmentTransfers();
     }
-    if (this.#counterHasItems || this.#partylessDraft.lines.length > 0) {
-      this.profileNotice = "order_open";
-      return;
-    }
-    if (this.leave.coordinator.isDirty(undefined, [this.#basketOwner])) {
-      const session = this.#operatorSession;
-      const chooser = this.renderRoot.querySelector("till-profile-dialog");
-      await this.leave.coordinator.request({
-        scopes: "all",
-        except: [this.#basketOwner],
-        reason: "navigation",
-        proceed: () => {
-          if (
-            session !== this.#operatorSession ||
-            !this.isConnected ||
-            !chooser?.isConnected ||
-            chooser !== this.renderRoot.querySelector("till-profile-dialog")
-          )
-            return;
-          return this.#switchProfile(profileId);
-        },
-      });
-    } else await this.#switchProfile(profileId);
-  }
-
-  async #switchProfile(profileId: string): Promise<void> {
-    if (this.profileBusy) return;
-    if (this.#counterHasItems || this.#partylessDraft.lines.length > 0) {
-      this.profileNotice = "order_open";
-      return;
-    }
-    const session = this.#operatorSession;
-    this.profileNotice = null;
-    this.profileBusy = true;
-    const sync = this.#draftSync;
-    if (sync !== undefined) {
-      const ownEditWaiting = sync.ownEditWaiting;
-      const saved = await sync.flush();
-      if (session !== this.#operatorSession) return;
-      if (saved !== "saved" && !lostNothing(saved, ownEditWaiting)) {
-        this.profileBusy = false;
-        this.profileNotice =
-          saved !== "failed" && DRAFT_REFUSALS.has(saved.refused)
-            ? "draft_replaced"
-            : "draft_unsaved";
-        return;
-      }
-    }
-    try {
-      await this.api.switchDeviceProfile(profileId);
-      if (session === this.#operatorSession) {
-        this.#ownTime.stopClocking();
-        this.#stopDepartmentTransfers();
-      }
-      this.#equipmentChanged++;
-    } catch (error) {
-      if (session !== this.#operatorSession) return;
-      const code = (error as { code?: unknown } | null)?.code;
-      this.profileNotice = { code: typeof code === "string" ? code : "server.internal" };
-      this.profileBusy = false;
-      return;
-    }
-    if (session !== this.#operatorSession) return;
-    try {
-      await this.#enterSwitchedProfile(session);
-    } finally {
-      this.#endProfileSwitch();
-    }
-  }
-
-  #endProfileSwitch(): void {
-    this.profileBusy = false;
-    this.profileOpen = false;
+    this.#equipmentChanged++;
   }
 
   #applyVenueSetup(till: TillInfo, asked: number): void {
@@ -8843,7 +8484,7 @@ export class TillApp extends LitElement {
       pending === undefined ||
       this.operatorName === "" ||
       this.#loginPending ||
-      this.profileBusy ||
+      this.#deviceSettings.profileBusy ||
       this.#requestsOut() ||
       this.#counterHasItems ||
       this.#store.persisted ||
@@ -9033,40 +8674,6 @@ export class TillApp extends LitElement {
       // The device can keep a choice after its operator leaves; refresh without their notice.
       void this.#rereadIfStale();
       this.#endSavingIfSettled();
-    }
-  }
-
-  /** The picker is the server's list of authorizers; the client holds no policy or role knowledge. */
-  async #openOverrideDialog(): Promise<void> {
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    try {
-      const authorizers = await this.api.listDrawerAuthorizers({ signal: limit.signal });
-      this.overrideError = null;
-      this.overrideAuthorizers = authorizers;
-    } catch {
-      this.#showDrawerError();
-    } finally {
-      limit.done();
-    }
-  }
-
-  /** A wrong or throttled PIN keeps the dialog open for a retry. The PIN is never stored on the app
-   * or logged. */
-  async #onOverrideConfirm(event: Event): Promise<void> {
-    const { personId, pin } = (event as CustomEvent<{ personId: string; pin: string }>).detail;
-    this.overrideError = null; // fresh attempt: clear any prior error so a repeat re-shows
-    try {
-      await this.api.openDrawer({ personId, pin });
-      this.#closeOverrideDialog();
-      await this.#readEquipment();
-    } catch (error) {
-      const code = (error as { code?: string }).code;
-      if (code === "pin.invalid" || code === "pin.throttled") {
-        this.overrideError = approverRefusal(error, personId);
-      } else {
-        this.#closeOverrideDialog();
-        this.#showDrawerError(code);
-      }
     }
   }
 
@@ -10229,11 +9836,6 @@ export class TillApp extends LitElement {
               }}
             ></till-supervisor-override-dialog>`
       }`;
-  }
-
-  #closeOverrideDialog(): void {
-    this.overrideAuthorizers = undefined;
-    this.overrideError = null;
   }
 
   #onNewSale(returnToCounter?: () => void): void {
@@ -12407,7 +12009,7 @@ export class TillApp extends LitElement {
     let followUp: DraftFollowUp;
     try {
       if (
-        !(await this.#flushPartyKitchenNote()) ||
+        !(await this.#partyKitchenNote.flush()) ||
         visit !== this.#orderVisit ||
         !live() ||
         this.orderParty?.id !== partyId
@@ -12903,7 +12505,7 @@ export class TillApp extends LitElement {
       this.errorKey = undefined;
       if (await this.#refuseWithGroupsUnread()) return;
       if (
-        !(await this.#flushPartyKitchenNote()) ||
+        !(await this.#partyKitchenNote.flush()) ||
         visit !== this.#orderVisit ||
         session !== this.#operatorSession ||
         !current()
@@ -13042,7 +12644,7 @@ export class TillApp extends LitElement {
     this.errorKey = undefined;
     try {
       if (await this.#refuseWithGroupsUnread()) return;
-      if (!(await this.#flushPartyKitchenNote()) || !live()) return;
+      if (!(await this.#partyKitchenNote.flush()) || !live()) return;
       const party = this.orderParty!;
       const answer = await composition.api.moveLinesToGroup(
         party.id,
@@ -13357,7 +12959,7 @@ export class TillApp extends LitElement {
       this.#billCompositionCurrent(composition) && this.#billChoiceCurrent(expectedEdit);
     this.errorKey = undefined;
     try {
-      if (!(await this.#flushPartyKitchenNote()) || !live()) return;
+      if (!(await this.#partyKitchenNote.flush()) || !live()) return;
       const party = this.orderParty;
       if (party === null) return;
       const allergy = await this.#tableAllergy.prepare(
@@ -18448,9 +18050,9 @@ export class TillApp extends LitElement {
     this.shadowRoot?.querySelector<TillProblemReport>("till-problem-report")?.close();
     this.#counterRefreshRequest++;
     this.#basketRefreshing = undefined;
-    this.#closeDeviceZones();
+    this.#deviceSettings.closeZones();
     this.deviceSettingsOpen = false;
-    this.deviceZonesEditing = null;
+    this.#deviceSettings.clearZoneEditing();
     this.deviceZonesNotice = "";
     this.#pendingDeviceZoneSelection = null;
     this.#pendingDeviceZoneSetup = undefined;
@@ -18513,7 +18115,7 @@ export class TillApp extends LitElement {
     this.equipmentTaken = null;
     this.nfcNotice = null;
     this.#pendingNfc = undefined;
-    this.profileOpen = false;
+    this.#deviceSettings.closeProfile();
     this.invoiceRecipientBill = undefined;
     this.invoiceRecipientOpen = false;
     this.invoiceRecipientRefusal = "";
@@ -18581,7 +18183,7 @@ export class TillApp extends LitElement {
         session !== this.#operatorSession ||
         api !== this.api ||
         id !== this.activeTabId ||
-        (unanswered === undefined && !(await this.#flushPartyKitchenNote())) ||
+        (unanswered === undefined && !(await this.#partyKitchenNote.flush())) ||
         visit !== this.#orderVisit ||
         session !== this.#operatorSession ||
         api !== this.api ||
@@ -18819,7 +18421,12 @@ export class TillApp extends LitElement {
     let readerLost = false;
     let unknown = false;
     try {
-      if (!(await this.#flushDraft()) || left() || !(await this.#flushPartyKitchenNote()) || left())
+      if (
+        !(await this.#flushDraft()) ||
+        left() ||
+        !(await this.#partyKitchenNote.flush()) ||
+        left()
+      )
         return;
       const expectedEdit = this.#draftSync?.expectedEditFor(billId);
       if (expectedEdit == null) throw { code: "draft.out_of_date" };
@@ -18925,7 +18532,7 @@ export class TillApp extends LitElement {
       session !== this.#operatorSession ||
       api !== this.api ||
       id !== this.activeTabId ||
-      (!unconfirmed && !(await this.#flushPartyKitchenNote())) ||
+      (!unconfirmed && !(await this.#partyKitchenNote.flush())) ||
       visit !== this.#orderVisit ||
       session !== this.#operatorSession ||
       api !== this.api ||
@@ -21597,9 +21204,9 @@ export class TillApp extends LitElement {
         .notices=${notices}
         .checkTimeOffered=${this.checkTimeOffered}
         .canOpenDrawer=${this.#mayOpenDrawer}
-        .drawerBusy=${this.drawerOpening}
+        .drawerBusy=${this.#manualDrawer.opening}
         .wordsOnly=${wordsOnly}
-        @till-open-drawer=${wordsOnly ? nothing : () => void this.#onOpenDrawer()}
+        @till-open-drawer=${wordsOnly ? nothing : () => void this.#manualDrawer.open()}
         @till-check-time=${wordsOnly ? nothing : () => (this.boxTimeOpen = true)}
       ></till-notice-strip
       >${
@@ -21715,8 +21322,7 @@ export class TillApp extends LitElement {
                   node instanceof HTMLElement && node.localName === "till-table-order-screen",
               )
           ) {
-            if (this.#partyKitchenNoteSave?.visit === this.#orderVisit)
-              this.#partyKitchenNoteSave = undefined;
+            this.#partyKitchenNote.close();
           } else if (
             event.detail.scopeKey === this.#store.kitchenNoteScopeKey &&
             event.detail.visit === this.#store.loadGeneration
@@ -21770,7 +21376,7 @@ export class TillApp extends LitElement {
         @retry-email=${() => void this.#documentDelivery.onRetryEmail()}
         @invoice-email-send=${(event: Event) => void this.#documentDelivery.onSendEmail(event)}
         @invoice-email-cancel=${() => this.#documentDelivery.onEmailCancel()}
-        @open-drawer=${() => void this.#onOpenDrawer()}
+        @open-drawer=${() => void this.#manualDrawer.open()}
         @find-bill=${() =>
           this.#requestLeave(() => {
             this.#cancelFindBillRead();
@@ -21787,8 +21393,8 @@ export class TillApp extends LitElement {
               : undefined;
         }}
         @find-bill-close=${() => this.#navigation.dismissPay("counter")}
-        @override-confirm=${(event: Event) => void this.#onOverrideConfirm(event)}
-        @override-cancel=${() => this.#closeOverrideDialog()}
+        @override-confirm=${(event: Event) => void this.#manualDrawer.confirmOverride(event)}
+        @override-cancel=${() => this.#manualDrawer.closeOverride()}
         @show-schedule=${() => {
           if (this.drill?.kind === "schedule") return;
           this.#requestLeave(() => this.#onShowSchedule());
@@ -21923,8 +21529,8 @@ export class TillApp extends LitElement {
         @open-waiter-float=${(event: CustomEvent<WaiterFloatIntent>) =>
           this.#showDrawerDialog("cash", event.detail.opener, event.detail)}
         @open-settings=${() => (this.deviceSettingsOpen = true)}
-        @open-device-zones=${() => this.#openDeviceZones()}
-        @open-profile=${() => void this.#onOpenProfile()}
+        @open-device-zones=${() => this.#deviceSettings.openZones()}
+        @open-profile=${() => void this.#deviceSettings.openProfile()}
         @logout=${() => this.#requestLeave(() => this.#onLogout(), "signout")}
         @wt-locale-selected=${(e: CustomEvent<{ code: string }>) => {
           if (e.detail.code === currentLocale()) return;
@@ -21977,7 +21583,7 @@ export class TillApp extends LitElement {
                 <wt-button
                   data-settings-zones
                   variant="secondary"
-                  @click=${() => this.#openDeviceZones()}
+                  @click=${() => this.#deviceSettings.openZones()}
                   >${t("device_zones.title")}</wt-button
                 >
                 <wt-button
@@ -21989,22 +21595,7 @@ export class TillApp extends LitElement {
               </wt-dialog>`
             : nothing
         }
-        ${
-          this.deviceZonesOpen
-            ? html`<till-device-zones-dialog
-                .open=${true}
-                .selection=${this.deviceZonesEditing}
-                .loading=${this.deviceZonesReading}
-                .busy=${this.deviceZonesSaving}
-                .readError=${this.deviceZonesReadError}
-                .refusal=${this.deviceZonesRefusal}
-                @save-device-zones=${(event: CustomEvent<DeviceZoneSelectionInput>) => void this.#saveDeviceZones(event.detail)}
-                @retry-device-zones=${() => void this.#readDeviceZonesEditor()}
-                @close-device-zones=${() => this.#closeDeviceZones()}
-              ></till-device-zones-dialog>`
-            : nothing
-        }
-        ${this.#ownTime.renderStatus()}
+        ${this.#deviceSettings.renderZones()} ${this.#ownTime.renderStatus()}
         <wt-toast
           class="submitted-toast"
           data-capture-warning
@@ -22092,22 +21683,7 @@ export class TillApp extends LitElement {
               ></till-equipment-dialog>`
             : nothing
         }
-        ${
-          this.profileOpen
-            ? html`<till-profile-dialog
-                .open=${true}
-                .profiles=${this.approvedProfiles}
-                .activeProfileId=${this.activeProfileId}
-                .notice=${this.profileNotice}
-                .busy=${this.profileBusy}
-                @profile-switch=${(event: CustomEvent<{ profileId: string }>) =>
-                  void this.#onProfileSwitch(event)}
-                @close=${() => {
-                  if (!this.profileBusy) this.profileOpen = false;
-                }}
-              ></till-profile-dialog>`
-            : nothing
-        }
+        ${this.#deviceSettings.renderProfile()}
         ${
           this.findingBill
             ? html`<till-find-bill-dialog
@@ -22148,18 +21724,8 @@ export class TillApp extends LitElement {
               ></till-cloud-emergency-dialog>`
             : nothing
         }
-        <!-- The reusable supervisor-override dialog, present only while an
-             override is in flight. It takes the eligible authorizers + the retry error as PROPS and emits
-             override-confirm/override-cancel (wired on the app wrapper above) — the app owns the request. -->
-        ${
-          this.overrideAuthorizers !== undefined
-            ? html`<till-supervisor-override-dialog
-                .authorizers=${this.overrideAuthorizers}
-                .error=${this.overrideError}
-              ></till-supervisor-override-dialog>`
-            : nothing
-        }
-        ${this.#renderCancelItem()} ${this.#renderFinishTable()} ${this.#renderAdjusting()}
+        ${this.#manualDrawer.renderOverride()} ${this.#renderCancelItem()}
+        ${this.#renderFinishTable()} ${this.#renderAdjusting()}
         ${discountsCheck(this.adjusting === null ? this.#billDiscounts.check : null)}
         ${changedDishQuestion(this.#changedDish.view)} ${discountApproval(this.#billDiscounts)}
         ${this.#renderBillPaying()} ${this.#renderDeferredClosing()}
