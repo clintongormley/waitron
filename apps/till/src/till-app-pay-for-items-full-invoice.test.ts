@@ -548,6 +548,37 @@ describe("till-app: Pay for items on a printed full invoice", () => {
     },
   );
 
+  it.each(["en", "es"] as const)(
+    "the window opened after the Cash screen's read failed says in %s, before the payment is taken, that a corrective invoice cancels the printed full invoice",
+    async (locale) => {
+      let failed = false;
+      const answered = { total: "12.00", applied: "12.00", tip: "0.00", change: "38.00" };
+      const { el, api } = await payForTarta([printedFullInvoice], {
+        previewItemPayment: vi.fn(async (_id: string, ask: { tendered?: string }) => {
+          if (ask.tendered === undefined || failed) return answered;
+          failed = true;
+          throw { code: "server.internal" };
+        }),
+      });
+      await vi.waitFor(() => expect(payInvoiceLine(el)?.invoice).toBeTruthy());
+      setLocale(locale);
+      await flush(el);
+      await choosePayMethod(el, "cash");
+      await type(el, "tendered", "50");
+      await vi.waitFor(() => expect(failed).toBe(true));
+      await flush(el);
+      expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
+
+      await press(el, "[data-pay-continue]");
+      await vi.waitFor(() => expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull());
+      expect(inDialog(el, "[data-cash-pay]")).toBeNull();
+      expect(text(inDialog(el, "[data-pay-own-bill]"))).toBe(
+        fillIn(t("bill_pay.items_own_bill_printed_full"), { customer: "Example Trading SL" }),
+      );
+      expect(api.payForItems).not.toHaveBeenCalled();
+    },
+  );
+
   it("on a bill reopened from a printed receipt and switched to a full invoice, shows that full invoice with Change and Receipt instead, as the box issues it", async () => {
     const switched = billOf({
       workingOrderId: "wo-4",
