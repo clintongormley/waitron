@@ -343,6 +343,18 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       table !== ""
         ? fill(t("paid.back_to"), { place: table })
         : t(this.newSale ? "action.new_sale" : "action.back");
+    const nextLabel = continuingItems
+      ? t("paid.items_next_guest")
+      : next === undefined
+        ? back
+        : fill(t("paid.pay_bill"), { bill: billLabel(next) });
+    const tableBalance =
+      next === undefined || continuingItems
+        ? nothing
+        : html`<div>
+            <dt>${fill(t("paid.owed_on_table"), { table })}</dt>
+            <dd>${billLabel(next)} ${money(stillOwed(next))}</dd>
+          </div>`;
     const paidBy = t(payment.method === "cash" ? "tender.cash" : "tender.card");
     return html`<wt-dialog
       ${trackDialog()}
@@ -361,47 +373,45 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         .backLabel=${table || t("action.back")}
         .sentence=${fill(t(payment.method === "cash" ? "paid.in_cash" : "paid.by_card"), { amount: money(payment.amount) })}
         .extraLine=${itemView !== undefined && payment.change !== null && payment.change !== "0.00" ? fill(t("paid.change"), { amount: money(payment.change) }) : null}
-        .next=${billsUnconfirmed ? null : itemView !== undefined ? (continuingItems ? t("paid.items_next_guest") : back) : next === undefined ? back : fill(t("paid.pay_bill"), { bill: billLabel(next) })}
+        .next=${billsUnconfirmed ? null : nextLabel}
         .payRest=${billsUnconfirmed ? null : (itemView?.rest ?? null)}
-        .backToTable=${billsUnconfirmed || (itemView === undefined ? next !== undefined : continuingItems) ? back : null}
+        .backToTable=${billsUnconfirmed || continuingItems || next !== undefined ? back : null}
         .slip=${this.paymentSlip ?? null}
-        @paid-next=${() => this.#close(itemView === undefined ? next?.workingOrderId : continuingItems ? { way: "items" } : null)}
+        @paid-next=${() => this.#close(continuingItems ? { way: "items" } : next?.workingOrderId)}
         @paid-rest=${() => this.#close({ way: "whole" })}
         @paid-back=${() => this.#close()}
       >
-        ${this.#paidReceipt()}
+        ${this.#paidReceipt()} ${itemView?.content}
         ${
-          itemView?.content ??
-          html`<dl class="paid-facts">
-            <div>
-              <dt>${t("bill_pay.method")}</dt>
-              <dd>${payment.reader === undefined ? paidBy : `${paidBy} · ${payment.reader}`}</dd>
-            </div>
-            ${
-              payment.tip === "0.00"
-                ? nothing
-                : html`<div>
-                    <dt>${t("bill_pay.tip")}</dt>
-                    <dd>${money(payment.tip)}</dd>
-                  </div>`
-            }
-            ${
-              payment.change === null || payment.change === "0.00"
-                ? nothing
-                : html`<div data-settlement-change>
-                    <dt>${t("label.change")}</dt>
-                    <dd>${money(payment.change)}</dd>
-                  </div>`
-            }
-            ${
-              next === undefined
-                ? nothing
-                : html`<div>
-                    <dt>${fill(t("paid.owed_on_table"), { table })}</dt>
-                    <dd>${billLabel(next)} ${money(stillOwed(next))}</dd>
-                  </div>`
-            }
-          </dl>`
+          itemView !== undefined
+            ? tableBalance === nothing
+              ? nothing
+              : html`<dl class="paid-facts">${tableBalance}</dl>`
+            : html`<dl class="paid-facts">
+                <div>
+                  <dt>${t("bill_pay.method")}</dt>
+                  <dd>
+                    ${payment.reader === undefined ? paidBy : `${paidBy} · ${payment.reader}`}
+                  </dd>
+                </div>
+                ${
+                  payment.tip === "0.00"
+                    ? nothing
+                    : html`<div>
+                        <dt>${t("bill_pay.tip")}</dt>
+                        <dd>${money(payment.tip)}</dd>
+                      </div>`
+                }
+                ${
+                  payment.change === null || payment.change === "0.00"
+                    ? nothing
+                    : html`<div data-settlement-change>
+                        <dt>${t("label.change")}</dt>
+                        <dd>${money(payment.change)}</dd>
+                      </div>`
+                }
+                ${tableBalance}
+              </dl>`
         }
         ${
           checking

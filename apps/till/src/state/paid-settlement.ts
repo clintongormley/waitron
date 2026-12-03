@@ -128,7 +128,10 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
     if (moved) actions.showCredited(next);
   }
 
-  async function payNext(next: string, way?: "items" | "whole"): Promise<void> {
+  async function payNext(
+    next: string,
+    items?: { way: "items" | "whole"; document: SettlementDocument },
+  ): Promise<void> {
     const visit = actions.visit();
     const current = () => visit === actions.visit();
     const { bills, read } = await actions.readBills(false, false, true);
@@ -137,7 +140,10 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
       actions.setError("table.reread_failed");
       return;
     }
-    if (!bills.some((bill) => bill.workingOrderId === next && owesPayment(bill))) return;
+    if (!bills.some((bill) => bill.workingOrderId === next && owesPayment(bill))) {
+      if (items !== undefined && actions.shown() === null) await backToTable(items.document);
+      return;
+    }
     if (!(await actions.switchTo(next)) || actions.billId() !== next) return;
     const [lines, balance] = await Promise.all([actions.readLines(), actions.readBalance()]);
     if (!current() || actions.billId() !== next) return;
@@ -148,7 +154,8 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
     await host.updateComplete;
     const order = host.renderRoot.querySelector("till-table-order-screen");
     await order?.updateComplete;
-    if (current() && actions.billId() === next && order?.orderId === next) order.openPay(way);
+    if (current() && actions.billId() === next && order?.orderId === next)
+      order.openPay(items?.way);
   }
 
   return {
@@ -164,10 +171,14 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
       const paid = bills.find((bill) => bill.workingOrderId === id);
       const items = document?.items;
       const remaining = itemsRead?.document === document ? itemsRead?.remaining : undefined;
+      const nextBills =
+        items === undefined
+          ? bills
+          : bills.filter((bill) => bill.workingOrderId !== document?.returnTo);
       return {
         table: table ? actions.tableTitle() : "",
         bill: paid === undefined ? "" : billLabel(paid),
-        next: table && billsStatus === "ready" ? nextPaidBill(bills, id) : undefined,
+        next: table && billsStatus === "ready" ? nextPaidBill(nextBills, id) : undefined,
         checking:
           table && (billsStatus === "loading" || (items !== undefined && remaining === undefined)),
         retry:
@@ -197,10 +208,9 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
           if (next === null && !document.keepsBasket) actions.newSale();
         }
         actions.clearTicket();
-        const bill =
-          typeof next === "string" ? next : next === null ? undefined : document.returnTo;
-        if (bill !== undefined)
-          void payNext(bill, typeof next === "object" ? next?.way : undefined);
+        if (typeof next === "string") void payNext(next);
+        else if (next !== null && document.returnTo !== undefined)
+          void payNext(document.returnTo, { way: next.way, document });
       };
       if (document.surface === "table" || document.keepsBasket) close();
       else actions.replaceBasket(close);

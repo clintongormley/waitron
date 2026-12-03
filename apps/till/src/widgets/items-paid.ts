@@ -11,7 +11,8 @@ import type { PaidTable } from "../state/paid-settlement.js";
 export const itemsPaidStyles = css`
   .items-paid-card {
     margin-inline: var(--wt-space-3);
-    padding: var(--wt-space-3);
+    padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2)
+      calc(var(--wt-space-3) + var(--wt-space-1) / 2);
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-md);
     background: var(--wt-color-surface);
@@ -20,16 +21,27 @@ export const itemsPaidStyles = css`
     display: flex;
     justify-content: space-between;
     gap: var(--wt-space-2);
+    font-size: calc(var(--wt-font-size-md) + var(--wt-field-line-width));
     font-weight: var(--wt-font-weight-bold);
   }
   .items-paid-card p,
   .items-paid-remaining h2 {
     margin: 0;
     color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
+  }
+  .items-paid-card p {
+    font-size: var(--wt-font-size-md);
   }
   .items-paid-remaining h2 {
-    padding-inline: var(--wt-space-3);
+    padding: calc(var(--wt-space-3) + var(--wt-space-1) / 2) var(--wt-space-4)
+      calc(var(--wt-space-2) - var(--wt-space-1) / 2);
+    font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
+  }
+  .items-paid-remaining wt-dish-pick-row::part(row) {
+    grid-template-columns: minmax(var(--wt-space-5), auto) minmax(0, 1fr) auto;
+  }
+  .items-paid-remaining wt-dish-pick-row::part(mark) {
+    display: none;
   }
 `;
 
@@ -48,7 +60,7 @@ export function itemsPaid(
     ({ quantity, name }) => `${formatDecimalInput(quantity, locale)} ${name}`,
   );
   return {
-    subtitle: due === null || sourceLabel === "" ? sourceLabel : fill(t("paid.items_left"), labels),
+    subtitle: due === null || sourceLabel === "" ? bill : fill(t("paid.items_left"), labels),
     rest: due === null ? null : fill(t("paid.pay_the_rest"), labels),
     content: html`
       <section class="items-paid-card" data-items-paid-bill>
