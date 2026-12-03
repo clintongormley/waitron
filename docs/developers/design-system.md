@@ -3726,7 +3726,7 @@ exported by `@waitron/ui`) share this conversion. The server still receives its 
 format. Keep the conversion in the browser so a Spanish keyboard does not change the amount stored.
 
 On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the keypad with an
-amount field. Its first row is **1 2 3**. The field uses `input-mode="none"` to keep the device
+amount field. Its first row is **1 2 3**. The field uses `inputmode="none"` to keep the device
 keyboard shut and accepts physical keys in the editable text box. Tapping the keypad keeps the
 amount as entered. A valid money amount shows two decimal places once you leave both controls.
 

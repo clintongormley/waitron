@@ -203,7 +203,6 @@ export class WtInput extends LitElement {
   @property() type = "text";
   @property({ attribute: "inputmode" }) override inputMode = "";
   @property({ attribute: "decimal-locale" }) decimalLocale = "";
-  @property({ attribute: "input-mode" }) inputModeOverride = "";
   @property() autocomplete = "";
   /** HTML reads `spellcheck="false"` as off; a plain Lit Boolean would read any present attribute as on. */
   @property({ converter: { fromAttribute: (value: string | null) => value !== "false" } })
@@ -383,7 +382,7 @@ export class WtInput extends LitElement {
         name=${this.name || nothing}
         .value=${locale ? live(this.formatInputValue(this.value)) : this.value}
         type=${locale || revealed ? "text" : this.type}
-        inputmode=${this.inputModeOverride || (locale ? "decimal" : this.inputMode || nothing)}
+        inputmode=${this.inputMode || (locale ? "decimal" : nothing)}
         autocomplete=${decoration?.autocomplete ?? (this.autocomplete || DEFAULT_AUTOCOMPLETE[this.type] || nothing)}
         autocapitalize=${this.autocapitalize || (search ? "none" : nothing)}
         autocorrect=${search || !this.autocorrect ? "off" : nothing}

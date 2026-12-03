@@ -1183,7 +1183,7 @@ for (const locale of ["en", "es"]) {
 }
 
 test("an amount entered with a custom keypad keeps its editable decimal field with inputmode none", async () => {
-  const el = await mount('<wt-input decimal-locale="es" input-mode="none"></wt-input>');
+  const el = await mount('<wt-input decimal-locale="es" inputmode="none"></wt-input>');
   const input = el.shadowRoot!.querySelector("input")!;
   expect(input.inputMode).toBe("none");
   input.focus();

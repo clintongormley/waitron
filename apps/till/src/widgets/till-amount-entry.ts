@@ -48,7 +48,7 @@ export function amountEntry(options: AmountEntryOptions) {
       ${ref(field)}
       fixed-unit
       align-amount-end
-      input-mode="none"
+      inputmode="none"
       name=${options.name}
       .label=${options.label}
       .locale=${options.unit === undefined ? locale : ""}
