@@ -118,6 +118,36 @@ describe("opening and closing", () => {
   });
 });
 
+function dragFromHeading(el: WtStepSheet, travelX: number, travelY: number): void {
+  const heading = sheet(el).querySelector("h2")!;
+  for (const type of ["pointerdown", "pointermove", "pointerup"]) {
+    heading.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        composed: true,
+        isPrimary: true,
+        pointerId: 1,
+        pointerType: "touch",
+        clientX: type === "pointerdown" ? 0 : travelX,
+        clientY: type === "pointerdown" ? 0 : travelY,
+      }),
+    );
+  }
+}
+
+it("asks to dismiss only for a downward swipe of sufficient length", async () => {
+  const el = await openSheet();
+  const reasons: string[] = [];
+  el.addEventListener("wt-step-sheet-dismiss", (event) => {
+    reasons.push((event as CustomEvent<{ reason: string }>).detail.reason);
+  });
+  dragFromHeading(el, 0, 59);
+  dragFromHeading(el, 150, 70);
+  expect(reasons).toEqual([]);
+  dragFromHeading(el, 0, 60);
+  expect(reasons).toEqual(["swipe"]);
+});
+
 describe("modal sheets", () => {
   it("blocks the bill and asks before Escape closes, then returns focus to the opener", async () => {
     const opener = (await mount("<button>Pay</button>")) as HTMLButtonElement;
@@ -331,6 +361,15 @@ describe("continuing a menu sheet from its anchor", () => {
     const drawn = getComputedStyle(sheet(el));
     expect([drawn.borderTopLeftRadius, drawn.borderBottomLeftRadius]).toEqual(["19px", "19px"]);
     expect(getComputedStyle(handle(el)).display).toBe("none");
+  });
+
+  it("does not ask to dismiss a wide panel when dragged down from its heading", async () => {
+    await page.viewport(1280, 900);
+    const { el } = await anchoredSheet("left: 600px; top: 600px");
+    const dismissals: Event[] = [];
+    el.addEventListener("wt-step-sheet-dismiss", (event) => dismissals.push(event));
+    dragFromHeading(el, 0, 80);
+    expect(dismissals).toEqual([]);
   });
 
   it("lines up with the anchor's end when its align says so, and opens below an anchor near the top", async () => {

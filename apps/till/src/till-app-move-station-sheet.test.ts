@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import type { WtAnswerRow, WtStepSheet } from "@waitron/ui";
 import { flush, mountApp, openPartyTable, tabLine } from "../test/party-app-fixture.js";
 import { openSentDetails } from "../test/open-sent-row.js";
@@ -90,7 +90,10 @@ async function openStationSheet(el: TillApp) {
   return stationSheet(el)!;
 }
 
-afterEach(() => page.viewport(1280, 900));
+afterEach(async () => {
+  await commands.parkTouch();
+  await page.viewport(1280, 900);
+});
 
 function deepActive(): Element | null {
   let active = document.activeElement;
@@ -422,6 +425,7 @@ describe("a table's sent dish moves station in a step sheet", () => {
     ["Escape", 1280],
     ["a tap on the dimmed page", 390],
     ["a tap on the dimmed page", 1280],
+    ["a swipe from the heading", 390],
   ] as const)("gives focus back to the dish's ⋮ after %s at %i wide", async (how, width) => {
     await page.viewport(width, 800);
     const { el } = await tableWithSentWine({}, width);
@@ -433,6 +437,11 @@ describe("a table's sent dish moves station in a step sheet", () => {
       .shadowRoot!.querySelector("li[data-open] [data-sent-more]")!
       .shadowRoot!.querySelector("button")!;
     if (how === "Escape") await userEvent.keyboard("{Escape}");
+    else if (how === "a swipe from the heading")
+      await commands.touchGesture({
+        at: "wt-step-sheet[data-move-station-sheet] h2",
+        moveBy: { x: 0, y: 80 },
+      });
     else
       await userEvent.click(step.shadowRoot!.querySelector<HTMLElement>("[part='layer']")!, {
         position: { x: 4, y: 4 },

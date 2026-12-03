@@ -75,9 +75,11 @@ export class WtStepSheet extends LitElement {
         flex-direction: column;
         flex: none;
       }
+      :host(:not([data-sheet-panel])) .grip {
+        touch-action: pan-x pinch-zoom;
+      }
       .handle {
         ${menuSheetHandleStyles}
-        touch-action: pan-x pinch-zoom;
       }
       wt-dialog {
         --wt-dialog-surface: var(--wt-color-surface);
@@ -101,9 +103,6 @@ export class WtStepSheet extends LitElement {
       wt-dialog .sheet {
         max-height: none;
         background: var(--wt-color-surface);
-      }
-      wt-dialog .grip {
-        touch-action: pan-x pinch-zoom;
       }
       wt-dialog .handle {
         margin-block-start: var(--wt-space-3);

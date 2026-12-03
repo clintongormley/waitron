@@ -323,7 +323,7 @@ describe("askIfPaid", () => {
     expect(text(one("[data-copied-back]"))).toBe(spanish("action.back"));
   });
 
-  describe("closing like Back, by real pointer input (the gestures are tested once, in discounts-check-dialog.test.ts)", () => {
+  describe("closing like Back by tapping outside", () => {
     const DIMMED = "[data-test-dimmed]";
     const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
 
