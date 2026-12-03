@@ -199,7 +199,7 @@ export function sectionCountNote(
   unavailable: number,
 ) {
   const note = countOf(key, count);
-  return html`<span part="note"
+  return html`<span part="note drag-count"
     >${note}${unavailable ? " · " + countOf("product.unavailable_count", unavailable) : ""}</span
   >`;
 }

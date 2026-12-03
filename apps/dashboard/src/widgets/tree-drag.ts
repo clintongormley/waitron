@@ -4,39 +4,58 @@ import {
   releasePageCursor,
 } from "@waitron/ui/src/reorder-table.js";
 import { liveMediaImage } from "@waitron/ui/src/live-media-image.js";
+import {
+  dragCopyStyles,
+  dragGapStyles,
+  fitDragRowPaint,
+  placeDragCopyBelowPointer,
+} from "@waitron/ui/src/components/wt-drag-copy.js";
 import { css, html, nothing } from "lit";
+import { styleMap } from "lit/directives/style-map.js";
+import { swatchChip } from "./swatch-styles.js";
 import "@waitron/ui/src/components/wt-icon.js";
 
 /** What follows the pointer during a drag of a tree table's row. */
-export interface DragGhost {
+export interface TreeDragCopy {
   label: string;
   image: string | null;
   folder: boolean;
+  swatch?: string | null;
+  mediaSize?: number;
+  nameWeight?: string;
+  arrow?: { label: string; width: number; fontSize: string };
+  count?: string;
 }
 
 export type DropGap = { key: string; side: "before" | "after"; row?: HTMLElement | null };
 
 /** For a host whose `wt-data-table` draws the rows being dragged. */
 export const treeDragStyles = css`
-  wt-data-table::part(dragging) {
-    opacity: var(--wt-opacity-disabled);
+  wt-data-table::part(dragging),
+  wt-data-table::part(drop-into-row) {
+    position: relative;
+    /* The outline sits over the pinned cell but below the screen's sticky actions. */
+    isolation: isolate;
   }
-  wt-data-table::part(drop-target) {
-    border-inline-start: var(--wt-selected-ring);
+  wt-data-table::part(dragging)::after {
+    ${dragGapStyles}
+    z-index: 3;
   }
-  /* Painted on every cell, not the row: the pinned cell paints its own background over the row's. */
+  wt-data-table::part(dragging-cell) {
+    opacity: 0;
+  }
   wt-data-table::part(drop-into) {
     background: var(--wt-color-surface-lifted);
-    box-shadow:
-      inset 0 var(--wt-field-line-width-active) 0 var(--wt-color-primary),
-      inset 0 calc(-1 * var(--wt-field-line-width-active)) 0 var(--wt-color-primary);
   }
-  /* A shadow has no logical offset: this draws the right-hand edge. */
-  wt-data-table::part(drop-into-end) {
-    box-shadow:
-      inset 0 var(--wt-field-line-width-active) 0 var(--wt-color-primary),
-      inset 0 calc(-1 * var(--wt-field-line-width-active)) 0 var(--wt-color-primary),
-      inset calc(-1 * var(--wt-field-line-width-active)) 0 0 var(--wt-color-primary);
+  wt-data-table::part(drop-into-row)::after {
+    content: "";
+    position: absolute;
+    inset: var(--wt-space-1) calc(var(--wt-space-1) + var(--drag-row-right)) var(--wt-space-1)
+      calc(var(--wt-space-1) + var(--drag-row-left));
+    z-index: 3;
+    border: var(--wt-field-line-width-active) dashed var(--wt-color-primary);
+    border-radius: var(--wt-radius-md);
+    pointer-events: none;
   }
   wt-data-table[dense-rows] {
     --tree-drop-gap: var(--wt-space-2);
@@ -52,66 +71,139 @@ export const treeDragStyles = css`
     padding-block-end: calc(var(--tree-drop-gap, var(--wt-space-3)) + var(--wt-tap-min));
     border-block-end: var(--wt-field-line-width-active) dashed var(--wt-color-primary);
   }
-  /* Placed by a transform from the pointer's own coordinates, which are physical. */
-  .drag-ghost {
-    position: fixed;
-    top: 0;
-    left: 0;
-    z-index: 3;
-    display: flex;
-    align-items: center;
-    gap: var(--wt-space-2);
-    margin: var(--wt-space-3) 0 0 var(--wt-space-3);
-    padding: var(--wt-space-2) var(--wt-space-3);
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
-    background: var(--wt-color-surface-lifted);
-    color: var(--wt-color-text);
-    box-shadow: var(--wt-shadow-2);
-    pointer-events: none;
+  ${dragCopyStyles}
+  .drag-copy img,
+  .drag-copy [part~="color-swatch"] {
+    flex: none;
+    width: var(--drag-copy-media-size, var(--wt-space-6));
+    height: var(--drag-copy-media-size, var(--wt-space-6));
   }
-  .drag-ghost img,
-  .ghost-thumb {
-    width: var(--wt-tap-min);
-    height: var(--wt-tap-min);
+  .drag-copy img {
     border-radius: var(--wt-radius-md);
     object-fit: cover;
-    background: var(--wt-color-surface);
+  }
+  .drag-copy [part~="color-swatch"] {
+    box-sizing: border-box;
+    border: 1px solid var(--wt-color-border);
+    border-radius: var(--wt-radius-sm);
+  }
+  .drag-copy-arrow {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    line-height: 1;
+  }
+  .drag-copy-name strong {
+    font-weight: var(--drag-copy-name-weight, var(--wt-font-weight-bold));
+  }
+  .drag-copy-name {
+    min-width: 0;
+  }
+  .drag-copy-count {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+    margin-inline-start: var(--wt-space-2);
   }
 `;
 
-export function dragGhost(ghost: DragGhost | null) {
-  if (!ghost) return nothing;
-  return html`<div class="drag-ghost" data-test="drag-ghost" aria-hidden="true">
-    ${
-      ghost.image
-        ? html`<img src=${liveMediaImage(ghost.image, "square")} alt="" draggable="false" />`
-        : ghost.folder
-          ? html`<wt-icon name="folder" size="lg"></wt-icon>`
-          : html`<span class="ghost-thumb"></span>`
-    }<span>${ghost.label}</span>
+export function treeDragCopy(copy: TreeDragCopy | null) {
+  if (!copy) return nothing;
+  const mediaSize = copy.mediaSize ? `${copy.mediaSize}px` : undefined;
+  const arrow = copy.arrow;
+  return html`<div
+    class="drag-copy"
+    aria-hidden="true"
+    inert
+    style=${styleMap({
+      "--drag-copy-media-size": mediaSize,
+      "--drag-copy-name-weight": copy.nameWeight,
+    })}
+  >
+    <wt-icon name="grip"></wt-icon>${
+      arrow
+        ? html`<span
+            class="drag-copy-arrow"
+            style=${styleMap({ width: `${arrow.width}px`, fontSize: arrow.fontSize })}
+            >${arrow.label}</span
+          >`
+        : nothing
+    }${
+      copy.image
+        ? html`<img src=${liveMediaImage(copy.image, "square")} alt="" draggable="false" />`
+        : copy.swatch !== undefined
+          ? swatchChip(copy.swatch)
+          : copy.folder
+            ? html`<wt-icon name="folder" size="lg"></wt-icon>`
+            : nothing
+    }<span class="drag-copy-name"
+      ><strong>${copy.label}</strong>${
+        copy.count ? html`<span class="drag-copy-count">${copy.count}</span>` : nothing
+      }</span
+    >
   </div>`;
 }
 
-export function placeDragGhost(root: ParentNode, point: { x: number; y: number }): void {
-  root
-    .querySelector<HTMLElement>(".drag-ghost")
-    ?.style.setProperty("transform", `translate(${point.x}px, ${point.y}px)`);
+export function treeDragDetails(
+  row: HTMLElement | null,
+  grouped: boolean,
+): Pick<TreeDragCopy, "arrow" | "count" | "mediaSize" | "nameWeight"> {
+  const media =
+    row?.querySelector<HTMLElement>('[part~="thumbnail"]') ??
+    row?.querySelector<HTMLElement>('[part~="color-swatch"]');
+  const mediaSize = media?.offsetWidth;
+  if (grouped) return { mediaSize };
+  const arrow = row?.querySelector<HTMLElement>(".tree-arrow, .tree-toggle");
+  const count = row?.querySelector(
+    '[part~="drag-count"], [part~="count"], [part~="variant-count"]',
+  );
+  const name = row?.querySelector(
+    '[part~="name"], [part~="product-name"], [part~="set-menu-link"], [part~="folder-name"] strong',
+  );
+  return {
+    mediaSize,
+    nameWeight: name ? getComputedStyle(name).fontWeight : undefined,
+    arrow: arrow
+      ? {
+          label: arrow.textContent!.trim(),
+          width: arrow.offsetWidth,
+          fontSize: getComputedStyle(arrow).fontSize,
+        }
+      : undefined,
+    count: count?.textContent?.trim(),
+  };
+}
+
+export function placeTreeDragCopy(root: ParentNode, row: HTMLElement | null, y: number): void {
+  const copy = root.querySelector<HTMLElement>(".drag-copy");
+  const name = row?.querySelector('[part~="tree-cell"]')?.closest("td");
+  if (copy && row && name)
+    placeDragCopyBelowPointer(
+      copy,
+      y,
+      row.getBoundingClientRect().left,
+      name.getBoundingClientRect().width,
+    );
 }
 
 const MARKS = [
   "dragging",
+  "dragging-cell",
   "drop-target",
   "drop-into",
-  "drop-into-end",
+  "drop-into-row",
   "drop-gap-before",
   "drop-gap-after",
 ];
 
 /** The table re-renders rows in place, so marks are cleared and set again by key, never kept. */
 export function clearDragMarks(root: ShadowRoot): void {
-  for (const row of root.querySelectorAll('[part~="dragging"]'))
-    row.removeAttribute("aria-disabled");
+  for (const row of root.querySelectorAll<HTMLElement>(
+    '[part~="dragging"], [part~="drop-into-row"]',
+  )) {
+    if (row.part.contains("dragging")) row.removeAttribute("aria-disabled");
+    row.style.removeProperty("--drag-row-left");
+    row.style.removeProperty("--drag-row-right");
+  }
   for (const name of MARKS)
     for (const element of root.querySelectorAll(`[part~="${name}"]`)) element.part.remove(name);
 }
@@ -136,16 +228,20 @@ export function shownRow(
 }
 
 export function markDragging(row: HTMLElement | null): void {
-  row?.part.add("dragging");
-  // Faded text needs no contrast only as part of an inactive control, which the row is until the drop.
-  row?.setAttribute("aria-disabled", "true");
+  if (!row) return;
+  fitDragRowPaint(row);
+  row.part.add("dragging");
+  row.setAttribute("aria-disabled", "true");
+  for (const cell of row.querySelectorAll(":scope > td")) cell.part.add("dragging-cell");
 }
 
 export function markInto(row: HTMLElement | null): void {
-  const cells = [...(row?.querySelectorAll<HTMLElement>(":scope > td") ?? [])];
+  if (!row) return;
+  fitDragRowPaint(row);
+  const cells = row.querySelectorAll(":scope > td");
   cells[0]?.part.add("drop-target");
   for (const cell of cells) cell.part.add("drop-into");
-  cells.at(-1)?.part.add("drop-into-end");
+  row.part.add("drop-into-row");
 }
 
 export function markGap(root: ShadowRoot, gap: DropGap): void {

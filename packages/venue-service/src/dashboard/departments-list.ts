@@ -8,6 +8,7 @@ import {
   type DataTableColumn,
 } from "@waitron/ui";
 import { tableNoMatches } from "@waitron/dashboard-kit";
+import { dragCopyStyles, dragGapStyles } from "@waitron/ui/src/components/wt-drag-copy.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -85,7 +86,19 @@ export class DepartmentsList extends LitElement {
         outline-offset: var(--wt-focus-offset);
       }
       wt-data-table::part(dragging) {
-        opacity: var(--wt-opacity-disabled);
+        position: relative;
+        isolation: isolate;
+      }
+      wt-data-table::part(dragging)::after {
+        ${dragGapStyles}
+        z-index: 3;
+      }
+      wt-data-table::part(dragging-cell) {
+        opacity: 0;
+      }
+      wt-data-table::part(keyboard-drag-grip) {
+        position: relative;
+        z-index: 4;
       }
       wt-data-table::part(zone-drop-space) {
         padding: 0;
@@ -94,10 +107,8 @@ export class DepartmentsList extends LitElement {
         pointer-events: none;
       }
       wt-data-table::part(zone-drop-line) {
-        block-size: var(--wt-field-line-width-active);
         margin-inline-start: var(--wt-space-4);
-        border-radius: var(--wt-radius-full);
-        background: var(--wt-color-primary);
+        border-block-start: var(--wt-field-line-width-active) dashed var(--wt-color-primary);
       }
       .visually-hidden {
         position: absolute;
@@ -107,12 +118,7 @@ export class DepartmentsList extends LitElement {
         clip-path: inset(50%);
         white-space: nowrap;
       }
-      wt-data-table::part(zone-row-lift) {
-        --wt-table-row-background: var(--wt-color-surface-lifted);
-        background: var(--wt-color-surface-lifted);
-        box-shadow: var(--wt-shadow-2);
-        border-radius: var(--wt-radius-md);
-      }
+      ${dragCopyStyles}
       wt-data-table::part(department-cell) {
         --wt-table-row-background: var(--wt-color-bg);
       }
@@ -209,6 +215,7 @@ export class DepartmentsList extends LitElement {
   private generation = {};
   private readonly drag = new DepartmentsZonesDrag(
     () => this.shadowRoot?.querySelector("wt-data-table")?.shadowRoot ?? undefined,
+    () => this.shadowRoot!,
     () => this.model,
     (zoneId, placement, keyboard) => void this.move(zoneId, placement, keyboard),
     (zone, department, index, total) => {

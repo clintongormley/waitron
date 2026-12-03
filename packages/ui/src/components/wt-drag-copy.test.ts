@@ -1,6 +1,13 @@
+import { css } from "lit";
 import { afterEach, expect, test } from "vitest";
 import { cleanup, mount } from "../test-helpers.js";
-import { createDragCopy, dragCopyStyles } from "./wt-drag-copy.js";
+import {
+  createDragCopy,
+  dragCopyStyles,
+  dragGapStyles,
+  fitDragRowPaint,
+  placeDragCopyBelowPointer,
+} from "./wt-drag-copy.js";
 
 afterEach(cleanup);
 
@@ -25,4 +32,51 @@ test("paints the grip-and-name copy with the host's tokens", async () => {
   expect(style.boxShadow).toBe("rgb(7, 8, 9) 0px 0px 0px 1px");
   expect(style.borderRadius).toBe("7px");
   expect(style.rotate).toBe("-1.5deg");
+});
+
+test("anchors a narrow copy to the row as the pointer moves vertically", async () => {
+  const host = await mount("<div></div>");
+  const root = host.attachShadow({ mode: "open" });
+  root.adoptedStyleSheets = [dragCopyStyles.styleSheet!];
+  const copy = createDragCopy(root, "A short name");
+  placeDragCopyBelowPointer(copy, 70, 20, 200);
+  expect(getComputedStyle(copy).top).toBe("94px");
+  expect(getComputedStyle(copy).left).toBe("20px");
+  expect(copy.offsetWidth).toBeLessThan(200);
+  copy.querySelector("span")!.textContent = "A long product name that cannot fit on a single line";
+  placeDragCopyBelowPointer(copy, 110, 20, 140);
+  expect(getComputedStyle(copy).top).toBe("134px");
+  expect(getComputedStyle(copy).left).toBe("20px");
+  expect(copy.offsetWidth).toBe(140);
+});
+
+test("fits both sides of the dashed outline inside a horizontally scrolled table", async () => {
+  const scroller = await mount(`
+    <div class="scroll" style="width: 200px; overflow-x: auto">
+      <table style="width: 500px; border-collapse: collapse"><tbody><tr><td>Name</td></tr></tbody></table>
+    </div>
+  `);
+  const row = scroller.querySelector("tr")!;
+  const style = css`
+    tr {
+      position: relative;
+    }
+    tr::after {
+      ${dragGapStyles}
+    }
+  `;
+  const sheet = style.styleSheet!;
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  try {
+    scroller.scrollLeft = 36;
+    expect(scroller.scrollLeft).toBe(36);
+    fitDragRowPaint(row);
+    const box = getComputedStyle(row, "::after");
+    expect(box.left).toBe("44px");
+    expect(box.right).toBe("272px");
+  } finally {
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
+      (current) => current !== sheet,
+    );
+  }
 });

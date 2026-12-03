@@ -10197,7 +10197,7 @@ it.each(retirementLooks)(
   },
 );
 
-it("drags a Structure row under held headings with its preview at the pointer", async () => {
+it("drags a Structure row under held headings into a section", async () => {
   await page.viewport(1280, 800);
   onTestFinished(() => page.viewport(1280, 844));
   const client = api();
@@ -10233,12 +10233,8 @@ it("drags a Structure row under held headings with its preview at the pointer", 
     y = point.top + point.height / 2;
   send("pointermove", x, y);
   await widget.updateComplete;
-  const ghost = widget.shadowRoot!.querySelector<HTMLElement>('[data-test="drag-ghost"]')!;
-  expect(ghost.textContent).toContain("Burger");
-  const rect = ghost.getBoundingClientRect();
-  const style = getComputedStyle(ghost);
-  expect(rect.left).toBeCloseTo(x + parseFloat(style.marginLeft), 0);
-  expect(rect.top).toBeCloseTo(y + parseFloat(style.marginTop), 0);
+  expect(rowOf(el, "m-burger")!.part.contains("dragging")).toBe(true);
+  expect(rowOf(el, "m-drinks")!.querySelector('[part~="drop-target"]')).not.toBeNull();
   send("pointerup", x, y);
   await settleStructure(el);
   expect(topLevelKeys(el)).toEqual(["m-drinks", "m-fav"]);
@@ -10246,7 +10242,7 @@ it("drags a Structure row under held headings with its preview at the pointer", 
   await vi.waitFor(() => expect(rowOf(el, "m-drinks/m-burger")).not.toBeNull());
   expect(currentPlace(el)).toBe("Lunch Menu › Drinks");
   expect(writeCalls(client)).toEqual([]);
-  expect(widget.shadowRoot!.querySelector('[data-test="drag-ghost"]')).toBeNull();
+  expect(table.shadowRoot!.querySelector('[part~="dragging"], [part~="drop-target"]')).toBeNull();
 });
 
 it.each(
