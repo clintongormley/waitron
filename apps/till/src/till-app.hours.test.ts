@@ -6,6 +6,7 @@ import { clockApp, clockState, deferred, signIn, shellAction, working } from "..
 import { hoursView } from "../test/hours-fixtures.js";
 import { attendanceEntry, attendanceItem } from "../test/attendance-fixtures.js";
 import type { TillApp } from "./till-app.js";
+import { hoursViewSpanish } from "@waitron/workforce/hours-strings";
 import type { PersonHours } from "./api/client.js";
 import type { TillHoursScreen } from "./screens/till-hours-screen.js";
 const locale = currentLocale();
@@ -62,6 +63,25 @@ it("a selected hours day reuses the existing calendar-day editor with authoritat
   )!;
   expect(dialog.open).toBe(true);
   expect(dialog.date).toBe("2026-01-05");
+});
+it("shows the day in the till's selected language", async () => {
+  const f = await clockApp({ state: clockState("working", "in") });
+  await signIn(f.el);
+  await working(f.el);
+  setLocale("es-ES");
+  await f.el.updateComplete;
+  await f.el.shadowRoot!.querySelector("till-shell")!.updateComplete;
+  await open(f.el);
+  await vi.waitFor(() => expect(screen(f.el)!.view).not.toBeNull());
+  await userEvent.click(screen(f.el)!.shadowRoot!.querySelector('[data-fix="2026-01-05"]')!);
+  await expect
+    .poll(() =>
+      f.el
+        .shadowRoot!.querySelector("till-attendance-day-dialog")
+        ?.shadowRoot?.querySelector("[data-fix-entry]")
+        ?.textContent?.trim(),
+    )
+    .toBe(hoursViewSpanish["attendance.fix_hours"]);
 });
 it.each([{ enabled: false }, { action: false }])(
   "a signed-in worker without hours access cannot open a forged menu event: %j",

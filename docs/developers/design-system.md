@@ -946,10 +946,11 @@ Use `wt-placeholder` for shapes that stand in for content on a first read. Set t
 size and position where you place it. The element paints a rounded sunken surface and stays
 out of the tab order and screen reader announcements.
 
-Till screens share the first-read timer and notice. Keep the screen controls available while
-the timer waits to draw shapes. Put the notice over the loading area and keep **Try again**
-outside the live message. Keep content in place once you have shown it. On Floor, draw the last
-positions for the device's allowed zones when known, or leave one plain grey area.
+Till screens and the dashboard's hours day share the first-read timer and notice from `@waitron/ui`.
+Keep the screen controls available while the timer waits to draw shapes. Put the notice over the
+loading area and keep **Try again** outside the live message. Keep content in place once you have
+shown it. On Floor, draw the last positions for the device's allowed zones when known, or leave one
+plain grey area.
 
 On the waiting notice, set `wt-spinner`'s `--wt-spinner-track` and `--wt-spinner-arc` to
 the border and primary tokens for the grey track and teal leading arc.
@@ -8642,3 +8643,7 @@ The till adds its Back bar. The dashboard opens My hours on its own page, with E
 the heading when it is available. The hours column is about 760 px wide. The Week and Month choices sit beside the
 period stepper when they fit. Day rows sit in a bordered card with large corners. The payroll note
 follows the days, with its padlock.
+
+Opening a day shows the worked total and the rota range, followed by the recorded times and who
+added them. The till opens a full-screen panel with Back. The dashboard opens a dialog with the
+recorded times in a bordered card with large corners. Close returns focus to the day button.

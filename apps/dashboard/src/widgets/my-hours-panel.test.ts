@@ -92,7 +92,9 @@ async function click(el: MyHoursPanel, selector: string) {
 async function openDay(el: MyHoursPanel) {
   await ready(el);
   await userEvent.click(hoursRoot(el).querySelector<HTMLElement>('[data-day="2026-01-05"]')!);
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-day]")).not.toBeNull());
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("workforce-hours-day-dialog")?.view?.date)
+    .toBe("2026-01-05");
 }
 function save(el: MyHoursPanel) {
   el.shadowRoot!.querySelector("dashboard-attendance-proposal-dialog")!.dispatchEvent(
@@ -169,23 +171,66 @@ it("keeps the rota while a refresh updates the hours worked in the same week", a
 });
 it("keeps another worker's day hidden and shows the right record on retry", async () => {
   let dayReads = 0;
+  const otherWorkerRecord = hoursView({ personId: "p2" }).record;
+  otherWorkerRecord.entries[0]!.entry.eventAt = "2026-01-05T19:30:00Z";
   const { el } = await mount({
     fetch: async (url) => {
       if (url.endsWith("/inbox")) return inbox();
-      if (url.includes("/day?")) return ++dayReads === 1 ? { ...day(), personId: "p2" } : day();
+      if (url.includes("/day?"))
+        return ++dayReads === 1 ? { ...day(), personId: "p2", record: otherWorkerRecord } : day();
       return hoursView({ selection: { kind: "week" } });
     },
   });
   await ready(el);
   await userEvent.click(hoursRoot(el).querySelector<HTMLElement>('[data-day="2026-01-05"]')!);
-  await expect.poll(() => el.shadowRoot!.querySelector("[data-read-error]")).not.toBeNull();
-  expect(el.shadowRoot!.querySelector("[data-day]")).toBeNull();
+  const panel = page.elementLocator(el);
+  await expect.element(panel.getByRole("dialog", { name: "Monday 5 January" })).toBeVisible();
+  const detail = page.elementLocator(el.shadowRoot!.querySelector("workforce-hours-day-dialog")!);
+  await expect.element(detail.getByRole("status")).toBeVisible();
+  await expect.element(detail.getByText("Worked", { exact: true })).not.toBeInTheDocument();
+  await expect.element(detail.getByText(/20:30/)).not.toBeInTheDocument();
 
-  await openDay(el);
+  await detail.getByRole("button", { name: "Retry read" }).click();
 
+  await expect.element(detail.getByText("Worked", { exact: true })).toBeVisible();
+  await expect.element(detail.getByText(/18:00/)).toBeVisible();
+  await expect.element(detail.getByText(/20:30/)).not.toBeInTheDocument();
   expect(dayReads).toBe(2);
-  expect(el.shadowRoot!.querySelector("[data-day] h2")?.textContent).toBe("2026-01-05");
-  expect(el.shadowRoot!.querySelector("[data-read-error]")).toBeNull();
+  await expect.element(detail.getByRole("status")).not.toBeInTheDocument();
+});
+it("shows the chosen day's rota and returns focus to the day button when closed", async () => {
+  const { el } = await mount({
+    fetch: async (url) => {
+      if (url.endsWith("/inbox")) return inbox();
+      if (url.includes("/hours?")) return hoursView({ selection: { kind: "week" } });
+      if (url.includes("/day?")) return day();
+      if (url.includes("/schedule/shifts?"))
+        return [
+          {
+            id: "morning",
+            startsAt: "2026-01-05T09:00:00Z",
+            endsAt: "2026-01-05T13:30:00Z",
+            startsOffsetMinutes: 60,
+            endsOffsetMinutes: 60,
+            description: null,
+            rosterVersionId: "published",
+          },
+        ];
+      return { available: false, canExportAll: false };
+    },
+  });
+  await ready(el);
+  const opener = hoursRoot(el).querySelector<HTMLElement>('[data-day="2026-01-05"]')!;
+  opener.focus();
+  await userEvent.keyboard("{Enter}");
+  const panel = page.elementLocator(el);
+  await expect.element(panel.getByRole("dialog", { name: "Monday 5 January" })).toBeVisible();
+  const detail = page.elementLocator(el.shadowRoot!.querySelector("workforce-hours-day-dialog")!);
+  await expect.element(detail.getByText(/Shift on the rota:/), { timeout: 2000 }).toBeVisible();
+  await expect.element(detail.getByText("10:00", { exact: true })).toBeVisible();
+  await expect.element(detail.getByText("14:30", { exact: true })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => hoursRoot(el).activeElement).toBe(opener);
 });
 it("shows both clock stamps in a personal Hours question", async () => {
   const value = inbox();

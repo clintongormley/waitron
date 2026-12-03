@@ -1,0 +1,386 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
+import { cleanup, mount as mountElement } from "@waitron/ui/src/test-helpers.js";
+import { dayRequest, hoursDay, hoursView } from "../../test/hours-view-fixtures.js";
+import { HoursDayDialog } from "./hours-day-dialog.js";
+import { hoursViewSpanish } from "./strings.js";
+
+afterEach(() => {
+  vi.useRealTimers();
+  cleanup();
+});
+
+async function mount(props: Partial<HoursDayDialog> = {}) {
+  const el = (await mountElement(
+    "<workforce-hours-day-dialog></workforce-hours-day-dialog>",
+  )) as HoursDayDialog;
+  Object.assign(el, { open: true, view: hoursDay(), date: "2026-10-14", ...props });
+  await el.updateComplete;
+  await el.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
+  return { el };
+}
+function watch(el: HTMLElement, type: string) {
+  const seen: CustomEvent[] = [];
+  el.addEventListener(type, (event) => seen.push(event as CustomEvent));
+  return seen;
+}
+function button(el: HoursDayDialog, selector: string) {
+  return el.shadowRoot!.querySelector<HTMLElement>(selector)!;
+}
+
+describe("chosen-day attendance detail", () => {
+  it("uncertain day actions offer separate receipt reads and explicit response retries", async () => {
+    const { el } = await mount({ blocked: true, canRetry: true, error: "The answer was lost." });
+    const reads = watch(el, "retry-attendance");
+    const retries = watch(el, "retry-attendance-command");
+    const fixes = watch(el, "fix-entry");
+    expect(button(el, "[data-fix-entry]").hasAttribute("disabled")).toBe(true);
+    await userEvent.click(button(el, "[data-retry]"));
+    await userEvent.click(button(el, "[data-retry-command]"));
+    expect(reads.map((event) => [event.bubbles, event.composed])).toEqual([[true, true]]);
+    expect(retries.map((event) => [event.bubbles, event.composed])).toEqual([[true, true]]);
+    expect(fixes).toEqual([]);
+    el.reading = true;
+    await el.updateComplete;
+    expect(button(el, "[data-retry]").hasAttribute("disabled")).toBe(true);
+    expect(button(el, "[data-retry-command]").hasAttribute("disabled")).toBe(true);
+    button(el, "[data-retry]").click();
+    button(el, "[data-retry-command]").click();
+    expect(reads).toHaveLength(1);
+    expect(retries).toHaveLength(1);
+    el.reading = false;
+    el.busy = true;
+    await el.updateComplete;
+    button(el, "[data-retry]").click();
+    expect(reads).toHaveLength(1);
+    const retry = button(el, "[data-retry-command]");
+    el.remove();
+    retry.click();
+    expect(retries).toHaveLength(1);
+  });
+
+  it("shows effective stored times and their automatic/worker confirmation separately", async () => {
+    const { el } = await mount();
+    const time = el.shadowRoot!.querySelector("[data-effective] time")!;
+    expect(time.textContent).toBe("01:30");
+    expect(time.getAttribute("title")).toBe("2026-10-14 01:30 +02:00");
+    expect(time.getAttribute("datetime")).toBe("2026-10-13T23:30:00.000Z");
+    expect(el.shadowRoot!.textContent).toContain("Added by Waitron");
+    expect(el.shadowRoot!.textContent).not.toContain("Confirmed by the worker");
+    const next = hoursDay();
+    next.record.entries[0]!.confirmedByWorker = true;
+    el.view = next;
+    await el.updateComplete;
+    expect(el.shadowRoot!.textContent).toContain("Confirmed by the worker");
+  });
+
+  it("shows the worker a pending request without any manager decision buttons", async () => {
+    const { el } = await mount({
+      view: {
+        ...hoursDay(),
+        items: [dayRequest({ direction: "worker_request", status: "waiting-manager" })],
+      },
+    });
+    expect(el.shadowRoot!.textContent).toContain("Waiting for a manager");
+    expect(el.shadowRoot!.querySelector("[data-approve]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-decline]")).toBeNull();
+  });
+
+  it("terminal/disputed/proposed history stays visible without manager settlement buttons", async () => {
+    const data = hoursDay();
+    data.items = [
+      dayRequest({ status: "disputed" }),
+      dayRequest({ id: "other", status: "approved", selfApproved: true }),
+      dayRequest({ id: "waiting", status: "waiting-worker" }),
+    ];
+    const { el } = await mount({ view: data });
+    expect(el.shadowRoot!.textContent).toContain("Disputed — both versions stay on record");
+    expect(el.shadowRoot!.textContent).toContain("Self-approved by an admin");
+    expect(el.shadowRoot!.textContent).toContain("Waiting for the worker");
+    expect(el.shadowRoot!.querySelector("[data-approve]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-decline]")).toBeNull();
+    expect(el.shadowRoot!.textContent).toContain("Finished the stock count");
+  });
+
+  it("a successful read can show no entries and still offer missing times", async () => {
+    const data = hoursDay();
+    data.record.entries = [];
+    data.items = [];
+    const { el } = await mount({ view: data });
+    expect(el.shadowRoot!.textContent).toContain("No recorded times on this date.");
+    expect(button(el, "[data-fix-entry]").hasAttribute("disabled")).toBe(false);
+  });
+
+  it("loading/unknown day prevents writes, while a request refusal alone does not", async () => {
+    const { el } = await mount({ reading: true });
+    expect(el.shadowRoot!.querySelector("[data-fix-entry]")).toBeNull();
+    el.reading = false;
+    el.error = "Could not send the request";
+    await el.updateComplete;
+    expect(button(el, "[data-fix-entry]").hasAttribute("disabled")).toBe(false);
+    expect(el.shadowRoot!.querySelector("[role=status]")!.textContent).toBe(
+      "Could not send the request",
+    );
+    el.busy = true;
+    await el.updateComplete;
+    expect(button(el, "[data-fix-entry]").hasAttribute("disabled")).toBe(true);
+  });
+
+  it("a close announced by a field inside the dialog leaves it open", async () => {
+    const { el } = await mount();
+    const closes = watch(el, "attendance-day-close");
+    el.shadowRoot!.querySelector("wt-top-bar")!.dispatchEvent(
+      new CustomEvent("wt-close", { bubbles: true, composed: true }),
+    );
+    await el.updateComplete;
+    expect(closes).toEqual([]);
+    expect(el.open).toBe(true);
+  });
+  it("Cancel closes without a save and a detached control cannot send a fix", async () => {
+    const { el } = await mount();
+    const closes = watch(el, "attendance-day-close");
+    const fixes = watch(el, "fix-entry");
+    const fix = button(el, "[data-fix-entry]");
+    const closed = new Promise((resolve) =>
+      el.addEventListener("attendance-day-close", resolve, { once: true }),
+    );
+    await userEvent.click(
+      el.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!.querySelector("wt-button")!,
+    );
+    await closed;
+    expect(closes).toHaveLength(1);
+    expect(fixes).toEqual([]);
+    el.remove();
+    fix.click();
+    expect(fixes).toEqual([]);
+  });
+});
+
+it("shows the pending request with its proposed time and no Fix my hours action", async () => {
+  const { el } = await mount({
+    view: {
+      ...hoursDay(),
+      items: [dayRequest({ direction: "worker_request", status: "waiting-manager" })],
+    },
+  });
+  expect(el.shadowRoot!.querySelector("[data-waiting]")?.textContent ?? "").toContain(
+    "Waiting for a manager",
+  );
+  expect(el.shadowRoot!.querySelector("[data-waiting]")?.textContent).toMatch(
+    /You asked to change your clock-out to/,
+  );
+  expect(el.shadowRoot!.querySelector("[data-waiting] time")?.textContent ?? "").toContain("18:00");
+  expect(el.shadowRoot!.querySelector("[data-fix-entry]")).toBeNull();
+});
+it("says when the request was sent on the 24-hour clock in the venue's time zone, in English", async () => {
+  const item = dayRequest({ direction: "worker_request", status: "waiting-manager" });
+  const { el } = await mount({
+    locale: "en",
+    view: {
+      ...hoursDay(),
+      items: [
+        {
+          ...item,
+          history: item.history.map((entry) =>
+            entry.entryId === "proposed-out"
+              ? { ...entry, recordedAt: "2026-10-14T19:02:00.000Z" }
+              : entry,
+          ),
+        },
+      ],
+    },
+  });
+  expect(el.shadowRoot!.querySelector("[data-waiting] small")?.textContent).toBe(
+    "Sent to the managers at 21:02.",
+  );
+});
+
+it("uses the dashboard locale for recorded times, rota and Close", async () => {
+  const data = hoursDay();
+  const shift = {
+    startsAt: "2026-10-14T07:00:00Z",
+    endsAt: "2026-10-14T11:00:00Z",
+    startsOffsetMinutes: 120,
+    endsOffsetMinutes: 120,
+  };
+  const { el } = await mount({
+    dashboard: true,
+    locale: "es-ES",
+    view: data,
+    shifts: [
+      shift,
+      { ...shift, startsAt: "2026-10-14T21:00:00Z", endsAt: "2026-10-15T00:00:00Z" },
+      { ...shift, startsAt: "2026-10-15T07:00:00Z", endsAt: "2026-10-15T11:00:00Z" },
+    ],
+  });
+  const root = el.shadowRoot!;
+  expect(root.querySelector("[data-effective] dt")!.textContent).toBe(
+    hoursViewSpanish["hours.entry_out"],
+  );
+  const rota = root.querySelector('[slot="breakdown"]')!;
+  expect(rota.textContent).toContain(hoursViewSpanish["hours.rota_day"]);
+  expect([...rota.querySelectorAll("time")].map((time) => time.textContent)).toEqual([
+    "09:00",
+    "13:00",
+    "23:00",
+    "02:00 (+1)",
+  ]);
+  const closed = new Promise((resolve) =>
+    el.addEventListener("attendance-day-close", resolve, { once: true }),
+  );
+  const close = root.querySelector(".dashboard-actions wt-button:last-child")!;
+  expect(close.textContent).toContain(hoursViewSpanish["hours.day_close"]);
+  await userEvent.click(close);
+  await closed;
+  expect(el.open).toBe(false);
+});
+
+it("opens Fix my hours for the selected day while a stale day is uneditable", async () => {
+  const { el } = await mount();
+  const fixes = watch(el, "fix-entry");
+  const fix = button(el, "[data-fix-entry]");
+  await userEvent.click(fix);
+  expect(fixes).toHaveLength(1);
+  el.date = "2026-10-15";
+  fix.click();
+  await el.updateComplete;
+  expect(fixes).toHaveLength(1);
+  expect(el.shadowRoot!.querySelector("[data-fix-entry]")).toBeNull();
+});
+
+it("groups the break and shows the reason for a correction beside the affected time", async () => {
+  const view = hoursDay();
+  const [base] = view.record.entries;
+  view.record.sessions = hoursView().record.sessions.map((session) => ({
+    ...session,
+    workDate: view.date,
+    personId: view.personId,
+    startedAt: "2026-10-14T07:00:00Z",
+    endedAt: "2026-10-14T15:00:00Z",
+  }));
+  view.record.entries = [
+    {
+      ...base!,
+      entry: { ...base!.entry, entryId: "start", entryKind: "in", eventAt: "2026-10-14T07:00:00Z" },
+      author: { kind: "worker", personId: view.personId },
+    },
+    {
+      ...base!,
+      entry: {
+        ...base!.entry,
+        entryId: "break-start",
+        entryKind: "break_start",
+        eventAt: "2026-10-14T11:00:00Z",
+      },
+      author: { kind: "manager", personId: "known" },
+      corrected: true,
+    },
+    {
+      ...base!,
+      entry: {
+        ...base!.entry,
+        entryId: "break-end",
+        entryKind: "break_end",
+        eventAt: "2026-10-14T11:15:00Z",
+      },
+      author: { kind: "manager", personId: "unknown" },
+      selfApproved: true,
+      disputed: true,
+    },
+  ];
+  view.items = [
+    dayRequest({
+      status: "declined",
+      changes: [
+        { target: { entryId: "break-end" }, at: "2026-10-14T11:20:00Z", offsetMinutes: 120 },
+      ],
+      reason: "Break ended earlier",
+    }),
+  ];
+  const { el } = await mount({
+    view,
+    dashboard: true,
+    staff: [{ personId: "known", displayName: "Sam" }],
+  });
+  const root = el.shadowRoot!;
+  expect(root.querySelector("wt-amount-block")!.textContent).toContain("8 h 00 min");
+  expect(root.querySelector("[data-effective=start] dd")!.textContent).not.toContain("Added by");
+  const breakRow = root.querySelector("[data-effective=break-start]")!;
+  expect(breakRow.querySelector("dt")!.textContent).toBe("Break");
+  expect([...breakRow.querySelectorAll("time")].map((time) => time.textContent)).toEqual([
+    "13:00",
+    "13:15",
+  ]);
+  expect(breakRow.textContent).toContain("Added by Sam");
+  expect(breakRow.textContent).toContain("Added by a manager");
+  expect(breakRow.textContent).toContain("Corrected");
+  expect(breakRow.textContent).toContain("Self-approved by an admin");
+  expect(breakRow.textContent).toContain("Disputed");
+  expect(breakRow.querySelector("[data-item]")!.textContent).toContain("Break ended earlier");
+  expect(root.querySelector("[data-effective=break-end]")).toBeNull();
+});
+
+it("shows both times when the worker asked to add a missing shift", async () => {
+  const view = hoursDay();
+  view.items = [
+    dayRequest({
+      status: "waiting-manager",
+      changes: [
+        { target: { missingKind: "in" }, at: "2026-10-14T07:00:00Z", offsetMinutes: 120 },
+        { target: { missingKind: "out" }, at: "2026-10-14T15:00:00Z", offsetMinutes: 120 },
+      ],
+    }),
+  ];
+  const { el } = await mount({ view });
+  const pending = el.shadowRoot!.querySelector("[data-waiting]")!;
+  expect(pending.textContent).toMatch(
+    /You asked to add your clock-in at\s+09:00\s+· clock-out\s+17:00/,
+  );
+});
+
+it.each([
+  {
+    dashboard: true,
+    handheld: false,
+    hint: "Check this device is connected to the venue's network.",
+  },
+  { dashboard: false, handheld: true, hint: "Check this phone is on the venue's WiFi." },
+  {
+    dashboard: false,
+    handheld: false,
+    hint: "Check this till is connected to the venue's network.",
+  },
+])(
+  "shows the connection hint for a slow read ($dashboard, $handheld)",
+  async ({ dashboard, handheld, hint }) => {
+    const { el } = await mount({ dashboard, handheld });
+    vi.useFakeTimers();
+    el.reading = true;
+    await el.updateComplete;
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(el.shadowRoot!.querySelector("[data-first-read-status]")!.textContent).toContain(hint);
+    el.reading = false;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-first-read-status]")).toBeNull();
+  },
+);
+
+it("contains the dashboard's recorded times in a rounded card", async () => {
+  const { el } = await mount({ dashboard: true });
+  const times = el.shadowRoot!.querySelector("dl")!;
+  const style = getComputedStyle(times);
+  expect(style.borderTopWidth).toBe("1px");
+  expect(style.borderBottomWidth).toBe("1px");
+  expect(style.borderTopLeftRadius).toBe(style.getPropertyValue("--wt-radius-lg").trim());
+  expect(getComputedStyle(times.querySelector("[data-effective]")!).borderTopWidth).toBe("0px");
+
+  el.dashboard = false;
+  await el.updateComplete;
+  expect(getComputedStyle(el.shadowRoot!.querySelector("dl")!).borderTopWidth).toBe("0px");
+
+  const empty = hoursDay();
+  empty.record.entries = [];
+  Object.assign(el, { dashboard: true, view: empty });
+  await el.updateComplete;
+  expect(getComputedStyle(el.shadowRoot!.querySelector("dl")!).borderTopWidth).toBe("0px");
+});

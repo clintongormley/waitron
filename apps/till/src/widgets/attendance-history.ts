@@ -5,6 +5,7 @@ import type { AttendancePrompt, CorrectionItem } from "../api/client.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 
+import { attendanceStatusKey } from "@waitron/workforce/hours-strings";
 import { storedAttendanceTime } from "@waitron/workforce/hours-time";
 export {
   attendanceDuration,
@@ -214,14 +215,5 @@ export function questionAttendanceProposal(item: CorrectionItem, timeZone: strin
 }
 
 export function attendanceStatus(status: CorrectionItem["status"]): string {
-  const keys: Record<CorrectionItem["status"], StringKey> = {
-    "waiting-manager": "attendance.waiting_manager",
-    "waiting-worker": "attendance.waiting_worker",
-    approved: "attendance.approved",
-    declined: "attendance.declined",
-    disputed: "attendance.disputed",
-    settled: "attendance.settled",
-    overtaken: "attendance.overtaken",
-  };
-  return t(keys[status]);
+  return t(attendanceStatusKey(status));
 }
