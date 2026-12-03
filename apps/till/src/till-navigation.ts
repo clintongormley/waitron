@@ -40,6 +40,7 @@ type PayStep = RoutePosition & {
 interface Step {
   epoch: string;
   route: string;
+  pathname: string;
   parent: number;
   opening?: number;
   payment?: PayPhase;
@@ -73,6 +74,7 @@ interface TillNavigationScreen {
   restoreTable(address: TableAddress): void;
   replaceInvalidTable(): void;
   tableOpening(): boolean;
+  payingReopenedBill(): string | undefined;
   collectingCounter(): string | undefined;
   counterBusy(): boolean;
   releaseCounterOrder(billId: string): void;
@@ -224,6 +226,17 @@ export class TillNavigation {
     const screen = this.tableScreen();
     await screen?.updateComplete;
     if (!current()) return;
+    const pay = this.#currentPay();
+    if (
+      address === null &&
+      pay &&
+      pay.counterBill === undefined &&
+      this.tableAddress()?.tableId === tableId &&
+      this.screen.payingReopenedBill() === billId
+    ) {
+      this.#replacePayBill(pay, billId);
+      return;
+    }
     const pane =
       (this.screen.handheld() ? (address?.pane ?? screen?.historyPane) : undefined) ?? "order";
     this.#openTable(tableId, billId, pane, address !== undefined);
@@ -338,6 +351,16 @@ export class TillNavigation {
       : undefined;
   }
 
+  #replacePayBill(pay: PayStep, billId: string): void {
+    if (this.tableAddress()?.billId === billId) return;
+    const step = this.#step();
+    // Resolve duplicates before changing the address they are compared with.
+    if (step?.retiredPayParent !== undefined)
+      step.retiredPayParent = this.#beforePayDuplicates(step.retiredPayParent, step);
+    this.#writeStep({ "till-bill": billId }, true, undefined, true);
+    this.#livePay = { ...pay, route: this.#route() };
+  }
+
   enterSplit(): boolean {
     const pay = this.#currentPay();
     if (pay?.phase === "share") return this.back();
@@ -429,12 +452,19 @@ export class TillNavigation {
     const parent = from.slice(0, from.lastIndexOf("/") + 1);
     const phase = this.read("till-payment");
     const pay = this.#currentPay();
+    const step = this.#step();
+    const previous = pay && this.#steps.get(pay.index - 1);
     const next = pay && this.#steps.get(pay.index + 1);
     return (
       (phase === "share" && location.pathname === parent + "split") ||
       (phase === "split" && location.pathname === parent + "pay") ||
+      (pay !== undefined &&
+        step?.retiredPayParent !== undefined &&
+        step.retiredPayParent < pay.index - 1 &&
+        previous?.epoch === pay.epoch &&
+        previous.pathname === location.pathname) ||
       ((phase === "share" || phase === "split" || isPayChild(phase)) &&
-        this.#step()?.retiredPayParent !== undefined &&
+        step?.retiredPayParent !== undefined &&
         (location.pathname === from ||
           (phase === "items" &&
             location.pathname.startsWith(parent) &&
@@ -611,6 +641,7 @@ export class TillNavigation {
       this.#steps.set(after.index, {
         epoch: after.epoch,
         route: this.#route(),
+        pathname: location.pathname,
         parent: before.index,
         opening,
       });
@@ -618,6 +649,7 @@ export class TillNavigation {
       this.#steps.set(after.index, {
         ...step,
         route: this.#route(),
+        pathname: location.pathname,
         payment: changes["till-payment"] === null ? undefined : step.payment,
       });
     }
@@ -673,6 +705,9 @@ export class TillNavigation {
         if (index === position.index && ancestor === phase) {
           this.#livePay = { ...pay, index, route: step.route, phase: ancestor };
           for (const closed of leaving) dialog.leavePayChild(closed);
+          const billId = this.screen.payingReopenedBill();
+          if (pay.counterBill === undefined && billId !== undefined)
+            this.#replacePayBill(this.#livePay, billId);
           return;
         }
         child = ancestor;

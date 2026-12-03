@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { navigationGuardFor } from "@waitron/ui";
 import {
   balanceOf,
   bill120,
@@ -13,6 +14,7 @@ import {
   equipmentItem,
   equipmentWith,
   BAR_PRINTER,
+  floor,
   heldTable,
   inDialog,
   paymentStart,
@@ -43,6 +45,8 @@ import {
   pressPayDish,
 } from "../test/bill-pay-app.js";
 import { takeCash } from "../test/cash-pay.js";
+import { deferred } from "../test/clock-app.js";
+import { liveReadFixture } from "../test/live-connection.js";
 import { cancelReason, cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import {
   billChoiceText,
@@ -51,7 +55,7 @@ import {
 import { TillApp } from "./till-app.js";
 import { billLabel } from "./state/bill-state.js";
 import { codeMessage } from "./i18n/codes.js";
-import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
+import { DraftSync, TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
 import { fill, setLocale, t } from "./i18n/t.js";
 import type { TillApi } from "./api/client.js";
 import type { BillBalance, BillPaymentResult, BillPaymentView } from "./api/payments-api.js";
@@ -977,22 +981,32 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     ).toEqual(["6", "7"]);
   });
 
-  it("a declined card on a printed bill moves to the reopened bill and says so", async () => {
+  async function declinedPrintedBill(
+    overrides: Record<string, unknown> = {},
+    onDecline?: () => void,
+  ) {
     let paid = false;
     // The draft fixture serves wo-5, so it stands for the reopened bill.
     const reopened = balanceOf({ workingOrderId: "wo-5" });
+    const other = billOf({ workingOrderId: "wo-decoy", billNumber: 1 });
+    const reopenedBill = billOf({ workingOrderId: "wo-5", billNumber: 2 });
     const { el } = await mountApp({
       ...withReader(),
-      getPartyBills: vi.fn(async () =>
-        paid ? [creditedWo4, billOf({ workingOrderId: "wo-5", billNumber: 2 })] : [printedWo4],
-      ),
+      getPartyBills: vi.fn(async () => (paid ? [creditedWo4, other, reopenedBill] : [printedWo4])),
       getBillBalance: vi.fn().mockResolvedValue(balanceOf({ status: "placed" })),
       previewItemPayment: vi.fn().mockResolvedValue(itemsPreview({ change: null })),
       payForItems: vi.fn(async () => {
         paid = true;
+        onDecline?.();
         return { ...onWo9("declined", "failed", putBack), sourceBalance: reopened };
       }),
+      ...overrides,
     });
+    return { el, reopened };
+  }
+
+  it("a declined card on a printed bill moves to the reopened bill and says so", async () => {
+    const { el, reopened } = await declinedPrintedBill();
     await choosePrintedItems(el, [4, 5]);
     await choosePayMethod(el, "card");
     await takeBillPaymentFromDialog(el);
@@ -1016,6 +1030,88 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     await press(el, "[data-pay-continue]");
     expect(vi.mocked(api.previewItemPayment).mock.calls.at(-1)![0]).toBe("wo-5");
   });
+
+  it.each(["floor", "live refresh", "Pay closed during the switch"] as const)(
+    "Back after a declined card returns to the reopened printed bill (%s)",
+    async (entry) => {
+      const opener = "/pos/tabs/floor";
+      const reopened = `${opener}/table/t4/bill/wo-5`;
+      history.replaceState(null, "", "/pos/");
+      const closesPay = entry === "Pay closed during the switch";
+      const racesSwitch = closesPay || entry === "live refresh";
+      const held = deferred<void>();
+      let switching = false;
+      const flushDraft = DraftSync.prototype.flush;
+      const live = liveReadFixture();
+      const { el } = await declinedPrintedBill(
+        { smallScreen: true, readLiveEvents: live.read },
+        racesSwitch ? holdSwitch : undefined,
+      );
+      function holdSwitch() {
+        const spy = vi.spyOn(DraftSync.prototype, "flush").mockImplementationOnce(async function (
+          this: DraftSync,
+          signal,
+        ) {
+          const saving = flushDraft.call(this, signal);
+          switching = true;
+          await held.promise;
+          return saving;
+        });
+        onTestFinished(() => spy.mockRestore());
+      }
+      await choosePrintedItems(el, [4, 5]);
+      await choosePayMethod(el, "card");
+      const push = vi.spyOn(history, "pushState");
+      onTestFinished(() => push.mockRestore());
+      if (racesSwitch) {
+        live.event("ready");
+        await flush(el);
+      }
+      try {
+        await takeBillPaymentFromDialog(el);
+        if (racesSwitch) {
+          await expect.poll(() => switching).toBe(true);
+          expect(tableOrder(el).orderId).toBe("wo-4");
+          if (closesPay) await closeBillPay(el);
+          else {
+            live.event("change", JSON.stringify([{ type: "working_orders" }]));
+            await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-5");
+            await expect.poll(() => location.pathname).toBe(`${reopened}/payment/items`);
+            return;
+          }
+        }
+      } finally {
+        held.resolve(undefined);
+      }
+      if (!closesPay) {
+        await expect.poll(() => location.pathname).toBe(`${reopened}/payment/items`);
+        history.back();
+        await expect.poll(() => location.pathname).toBe(`${reopened}/payment/pay`);
+        expect(inDialog(el, '[data-quiet-pay-way="items"]')).not.toBeNull();
+        history.back();
+      }
+      await expect.poll(() => location.pathname).toBe(reopened);
+      expect(tableOrder(el).orderId).toBe("wo-5");
+      expect(dialog(el)).toBeNull();
+      if (entry === "floor") {
+        const tableIndex = navigationGuardFor(window)!.position.index;
+        history.back();
+        await expect.poll(() => floor(el)).not.toBeNull();
+        expect(location.pathname).toBe(`${opener}/zone/z1`);
+        expect(navigationGuardFor(window)!.position.index).toBe(tableIndex - 1);
+        history.forward();
+        await expect.poll(() => location.pathname).toBe(reopened);
+      }
+      const replace = vi.spyOn(history, "replaceState");
+      onTestFinished(() => replace.mockRestore());
+      history.forward();
+      await expect
+        .poll(() => String(replace.mock.calls.at(-1)?.[2]))
+        .toBe(location.origin + reopened);
+      expect(dialog(el)).toBeNull();
+      expect(push).not.toHaveBeenCalled();
+    },
+  );
 
   it("a declined card whose dishes could not go back to the reopened bill shows the bill they stayed on", async () => {
     let paid = false;
@@ -1213,6 +1309,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
   });
 
   it("on a phone, a card pending on a printed bill then declined, its dishes kept on their own bill, shows that bill", async () => {
+    history.replaceState(null, "", "/pos/");
     let paid = false;
     let declined = false;
     const pendingOn9 = balanceOf({
@@ -1301,6 +1398,14 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     expect(text(tableOrder(el).shadowRoot!.querySelector("[data-bill-gone]"))).toBe(kept);
     expect(windowCredited(el)).toBe(kept);
     expect(dialog(el)!.balance?.workingOrderId).toBe("wo-9");
+    const reopened = "/pos/tabs/floor/table/t4/bill/wo-9";
+    expect(location.pathname).toBe(`${reopened}/payment/items`);
+    history.back();
+    await expect.poll(() => location.pathname).toBe(`${reopened}/payment/pay`);
+    history.back();
+    await expect.poll(() => location.pathname).toBe(reopened);
+    expect(tableOrder(el).orderId).toBe("wo-9");
+    expect(dialog(el)).toBeNull();
   });
 
   it("Cancel payment stops the reader under the table's bill", async () => {
