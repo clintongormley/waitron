@@ -12,7 +12,8 @@ import { describe, expect, it } from "vitest";
  * and `packages/*\/src` (`testing/` folders left out). It flags an SQL equality on
  * `corrects_sale_id`, a Drizzle `eq(`/`inArray(` whose first argument is a `correctsSaleId`
  * column, and a call to `ownCorrectivesOf(`. A sum built any other way passes it: a column renamed
- * through an alias in a `sql` template, a comparison split across lines, `ownCorrectivesOf` under
+ * through an alias in a `sql` template, a comparison split across lines, an `in (…)` list, a column
+ * wrapped in a function call, as in `c.id = coalesce(s.restates_sale_id, s.corrects_sale_id)`, `ownCorrectivesOf` under
  * another name, any other helper it does not recognise, or SQL outside those folders, such as the `sale_settlements_check_coverage` trigger in `packages/db/triggers/core.sql`.
  */
 
@@ -124,12 +125,6 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     fragment: "inArray(sales.correctsSaleId, [...saleIds]), eq(sales.replacesOriginal, true)",
     lines: 1,
     reason: "finds the replacement itself, the invoice a later correction is filed against",
-  },
-  {
-    file: "apps/server/src/tax-office-list.ts",
-    fragment: "left join sales c on c.id = s.corrects_sale_id",
-    lines: 1,
-    reason: "names the one invoice a listed corrective corrects; it sums nothing",
   },
   {
     file: "packages/reporting/src/top-sellers.ts",

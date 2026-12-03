@@ -50,6 +50,10 @@ export const ACCOUNTANT_EXPORT_WORDS = {
     invoiceSheet: "Issued invoices",
     purchaseSheet: "Recorded purchases",
     corrective: { receipt: "Corrective receipt", invoice: "Corrective invoice" },
+    restatement: {
+      receipt: "Corrective receipt by substitution — amounts are the change",
+      invoice: "Corrective invoice by substitution — amounts are the change",
+    },
     void: { receipt: "Voided", invoice: "Voided" },
     replacement: {
       receipt: "Replacement corrective receipt — do not add (repeats the original)",
@@ -93,7 +97,7 @@ export const ACCOUNTANT_EXPORT_WORDS = {
       voidedAt: "Voided at (UTC)",
     } satisfies Record<InvoiceLineKey, string>,
     invoiceNotesColumn:
-      "Notes: voids listed again as minus rows under the day this column gives; replacement correctives flagged, not added; an invoice issued after its sale day is listed under that day",
+      "Notes: voids listed again as minus rows under the day this column gives; replacement correctives flagged, not added; an invoice issued after its sale day is listed under that day, except a corrective by substitution whose amounts are the change, listed under its own issue day",
     purchaseColumns: [
       "Invoice number",
       "Purchase id",
@@ -165,6 +169,10 @@ export const ACCOUNTANT_EXPORT_WORDS = {
     invoiceSheet: "Facturas emitidas",
     purchaseSheet: "Compras registradas",
     corrective: { receipt: "Ticket rectificativo", invoice: "Factura rectificativa" },
+    restatement: {
+      receipt: "Ticket rectificativo por sustitución — importes: la diferencia",
+      invoice: "Factura rectificativa por sustitución — importes: la diferencia",
+    },
     void: { receipt: "Anulada", invoice: "Anulada" },
     replacement: {
       receipt: "Ticket rectificativo por sustitución — no sumar (repite el original)",
@@ -208,7 +216,7 @@ export const ACCOUNTANT_EXPORT_WORDS = {
       voidedAt: "Anulada el (UTC)",
     } satisfies Record<InvoiceLineKey, string>,
     invoiceNotesColumn:
-      "Notas: las anulaciones figuran además como filas en negativo, en el día que indica esta columna; los rectificativos por sustitución se indican, no se suman; una factura expedida después del día de la operación figura en ese día",
+      "Notas: las anulaciones figuran además como filas en negativo, en el día que indica esta columna; los rectificativos que repiten el original se indican, no se suman; una factura expedida después del día de la operación figura en ese día, salvo un rectificativo por sustitución cuyos importes son la diferencia, que figura en su día de expedición",
     purchaseColumns: [
       "Número de factura",
       "Id. de compra",

@@ -293,6 +293,7 @@ describe("the lists", () => {
       "apps/server/src/move-bill.dining.test.ts",
       "apps/server/src/reissue-corrections.test.ts",
       "apps/server/src/return-records.real.test.ts",
+      "apps/server/src/tax-office-list.kinds.e2e.test.ts",
       "apps/server/src/testing/later-sale-date-fixture.ts",
       "apps/server/src/upgrade-sale.test.ts",
       "packages/identity/src/passkey-providers.ts",

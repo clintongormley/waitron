@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it } from "vitest";
-import { CORE_MIGRATIONS, readVenueClock, withTransaction, type Database } from "@waitron/db";
+import {
+  CORE_MIGRATIONS,
+  readVenueClock,
+  withTransaction,
+  type Database,
+  type Transaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { seedSale, seedVenueWithSeries, seedVoid } from "@waitron/reporting/test/fixtures.js";
@@ -343,5 +349,48 @@ describe("the tax office's invoice list", () => {
     expect(walked).toHaveLength(10);
     expect(new Set(walked).size).toBe(10);
     expect(second.rows[0]!.issuedAt).toBe(at("03"));
+  });
+
+  // sales_one_restatement_uq and sales_restatement_names_latest keep an invoice's restatements in
+  // one line, so only a query answering two ends reaches this.
+  it("throws rather than guess when a corrected invoice's restatements end in two versions", async () => {
+    const target = randomUUID();
+    const reads = [
+      [
+        {
+          id: randomUUID(),
+          series_code: "A",
+          invoice_number: 3,
+          issued_at: at("06"),
+          issue_date: "2026-11-06",
+          issue_time: "13:00:00",
+          supply_day: null,
+          customer_name: null,
+          customer_tax_id: null,
+          vat_breakdown: "[]",
+          total: "-100",
+          kind: "R5",
+          differences_of: target,
+          corrected_series: "A",
+          corrected_number: 1,
+          reissued_series: null,
+          reissued_number: null,
+          cancelled_at: null,
+        },
+      ],
+      [
+        { target, code: "A", invoice_number: 2 },
+        { target, code: "A", invoice_number: 4 },
+      ],
+    ];
+    const twoLatest = {
+      execute: () => Promise.resolve({ rows: reads.shift() }),
+    } as unknown as Transaction;
+    await expect(
+      listTaxOfficeInvoices(twoLatest, {
+        issued: { from: "2026-11-01", to: "2026-11-30", timeZone: "Europe/Madrid" },
+        limit: 50,
+      }),
+    ).rejects.toThrow(`sales: the restatements of ${target} do not end in one version`);
   });
 });

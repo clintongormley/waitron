@@ -436,6 +436,53 @@ describe("the month's export", () => {
     expect(lines[1]).toContain('"2026-09-30","23:00:00"');
   });
 
+  it("writes a restatement as filed: its restated total and split, naming the version it replaces", async () => {
+    const { saleId: receipt } = await issueAt("2026-05-04T11:00:00.000Z", seriesIds.standard, {
+      lines: [{ vatRate: "10", lineTotal: "9.00" }],
+    });
+    const restatement = await inTx(venue, async (tx) => {
+      const [stored] = await tx.select().from(sales).where(eq(sales.id, receipt));
+      const [corrective] = await tx
+        .select({ id: invoiceSeries.id })
+        .from(invoiceSeries)
+        .where(
+          and(eq(invoiceSeries.nodeId, venue.cfg.nodeId), eq(invoiceSeries.purpose, "corrective")),
+        );
+      const [row] = await tx
+        .insert(sales)
+        .values({
+          ...stored!,
+          id: undefined,
+          seriesId: corrective!.id,
+          invoiceNumber: 1,
+          issuedAt: "2026-05-06T11:00:00.000Z",
+          workingOrderId: null,
+          total: -300,
+          vatBreakdown: [{ rate: "10.00", base: "-2.73", tax: "-0.27" }],
+          correctsSaleId: receipt,
+          correctionReason: "article_80",
+          restatesSaleId: receipt,
+          restatedTotal: 600,
+          restatedVatBreakdown: [{ rate: "10.00", base: "5.45", tax: "0.55" }],
+          supplyDay: "2026-05-04",
+        })
+        .returning({ id: sales.id });
+      return row!.id;
+    });
+
+    const lines = csvLines(
+      await unzipped(
+        await exportMonth(mount({ render: countingRender().render }), "2026-05", {
+          headers: { "Accept-Language": "en-GB" },
+        }),
+      ),
+    );
+    const number = await numberOf(restatement);
+    expect(lines.filter((line) => line.startsWith(`"${number}",`))).toEqual([
+      `"${number}","R5","2026-05-06","12:00:00","2026-05-04","","","10.00","5.45","0.55","6.00","${await numberOf(receipt)}","",""`,
+    ]);
+  });
+
   it("gives a README and a header-only CSV for a month with no invoices", async () => {
     const files = await unzipped(await exportMonth(mount(), "2025-06"));
     expect(Object.keys(files).sort()).toEqual(["README.txt", "invoices.csv"]);
