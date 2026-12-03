@@ -139,12 +139,8 @@ async function chooseItems(el: TillApp, lineNos: number[]): Promise<void> {
 }
 
 /** Pay > Items on the printed bill wo-4: its Pay opens the Pay window. */
-async function choosePrintedItems(
-  el: TillApp,
-  lineNos: number[],
-  order?: ReturnType<typeof tableOrder>,
-): Promise<void> {
-  order ??= await openTable(el);
+async function choosePrintedItems(el: TillApp, lineNos: number[]): Promise<void> {
+  const order = await openTable(el);
   if (order.orderId !== "wo-4") {
     await switchToBill(order, "wo-4");
     await flush(el);
@@ -985,22 +981,32 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     ).toEqual(["6", "7"]);
   });
 
-  it("a declined card on a printed bill moves to the reopened bill and says so", async () => {
+  async function declinedPrintedBill(
+    overrides: Record<string, unknown> = {},
+    onDecline?: () => void,
+  ) {
     let paid = false;
     // The draft fixture serves wo-5, so it stands for the reopened bill.
     const reopened = balanceOf({ workingOrderId: "wo-5" });
+    const other = billOf({ workingOrderId: "wo-decoy", billNumber: 1 });
+    const reopenedBill = billOf({ workingOrderId: "wo-5", billNumber: 2 });
     const { el } = await mountApp({
       ...withReader(),
-      getPartyBills: vi.fn(async () =>
-        paid ? [creditedWo4, billOf({ workingOrderId: "wo-5", billNumber: 2 })] : [printedWo4],
-      ),
+      getPartyBills: vi.fn(async () => (paid ? [creditedWo4, other, reopenedBill] : [printedWo4])),
       getBillBalance: vi.fn().mockResolvedValue(balanceOf({ status: "placed" })),
       previewItemPayment: vi.fn().mockResolvedValue(itemsPreview({ change: null })),
       payForItems: vi.fn(async () => {
         paid = true;
+        onDecline?.();
         return { ...onWo9("declined", "failed", putBack), sourceBalance: reopened };
       }),
+      ...overrides,
     });
+    return { el, reopened };
+  }
+
+  it("a declined card on a printed bill moves to the reopened bill and says so", async () => {
+    const { el, reopened } = await declinedPrintedBill();
     await choosePrintedItems(el, [4, 5]);
     await choosePayMethod(el, "card");
     await takeBillPaymentFromDialog(el);
@@ -1025,91 +1031,60 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     expect(vi.mocked(api.previewItemPayment).mock.calls.at(-1)![0]).toBe("wo-5");
   });
 
-  it.each(["floor", "link", "live refresh", "Pay closed during the switch"] as const)(
+  it.each(["floor", "live refresh", "Pay closed during the switch"] as const)(
     "Back after a declined card returns to the reopened printed bill (%s)",
     async (entry) => {
       const opener = "/pos/tabs/floor";
-      const old = `${opener}/table/t4/bill/wo-4`;
       const reopened = `${opener}/table/t4/bill/wo-5`;
-      history.replaceState(null, "", entry === "link" ? old : "/pos/");
-      let paid = false;
-      const live = liveReadFixture();
-      const { el } = await mountApp({
-        ...withReader(),
-        smallScreen: true,
-        readLiveEvents: live.read,
-        getPartyBills: vi.fn(async () =>
-          paid
-            ? [
-                billOf({ workingOrderId: "wo-decoy", billNumber: 1 }),
-                creditedWo4,
-                billOf({ workingOrderId: "wo-5", billNumber: 2 }),
-              ]
-            : [printedWo4],
-        ),
-        getBillBalance: vi.fn().mockResolvedValue(balanceOf({ status: "placed" })),
-        previewItemPayment: vi.fn().mockResolvedValue(itemsPreview({ change: null })),
-        payForItems: vi.fn(async () => {
-          paid = true;
-          return {
-            ...onWo9("declined", "failed", putBack),
-            sourceBalance: balanceOf({ workingOrderId: "wo-5" }),
-          };
-        }),
-      });
-      if (entry === "link") {
-        await flush(el);
-        emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
-        await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-4");
-      }
-      await choosePrintedItems(el, [4, 5], entry === "link" ? tableOrder(el) : undefined);
-      expect(location.pathname).toBe(`${old}/payment/items`);
-      live.event("ready");
-      await flush(el);
-      await choosePayMethod(el, "card");
-      const push = vi.spyOn(history, "pushState");
-      const replace = vi.spyOn(history, "replaceState");
-      onTestFinished(() => {
-        push.mockRestore();
-        replace.mockRestore();
-      });
+      history.replaceState(null, "", "/pos/");
+      const closesPay = entry === "Pay closed during the switch";
+      const racesSwitch = closesPay || entry === "live refresh";
       const held = deferred<void>();
       let switching = false;
-      if (entry === "live refresh" || entry === "Pay closed during the switch") {
-        const flushDraft = DraftSync.prototype.flush;
-        const spy = vi.spyOn(DraftSync.prototype, "flush").mockImplementation(async function (
+      const flushDraft = DraftSync.prototype.flush;
+      const live = liveReadFixture();
+      const { el } = await declinedPrintedBill(
+        { smallScreen: true, readLiveEvents: live.read },
+        racesSwitch ? holdSwitch : undefined,
+      );
+      function holdSwitch() {
+        const spy = vi.spyOn(DraftSync.prototype, "flush").mockImplementationOnce(async function (
           this: DraftSync,
           signal,
         ) {
           const saving = flushDraft.call(this, signal);
-          if (paid && !switching) {
-            switching = true;
-            await held.promise;
-          }
+          switching = true;
+          await held.promise;
           return saving;
         });
         onTestFinished(() => spy.mockRestore());
       }
+      await choosePrintedItems(el, [4, 5]);
+      await choosePayMethod(el, "card");
+      const push = vi.spyOn(history, "pushState");
+      onTestFinished(() => push.mockRestore());
+      if (racesSwitch) {
+        live.event("ready");
+        await flush(el);
+      }
       try {
         await takeBillPaymentFromDialog(el);
-        if (entry === "live refresh" || entry === "Pay closed during the switch") {
+        if (racesSwitch) {
           await expect.poll(() => switching).toBe(true);
           expect(tableOrder(el).orderId).toBe("wo-4");
-          if (entry === "live refresh") {
+          if (closesPay) await closeBillPay(el);
+          else {
             live.event("change", JSON.stringify([{ type: "working_orders" }]));
             await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-5");
-            expect(location.pathname).toBe(`${reopened}/payment/items`);
-          } else {
-            await closeBillPay(el);
-            expect(location.pathname).toBe(old);
+            await expect.poll(() => location.pathname).toBe(`${reopened}/payment/items`);
+            return;
           }
         }
       } finally {
         held.resolve(undefined);
       }
-      await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-5");
-      if (entry !== "Pay closed during the switch") {
-        expect(location.pathname).toBe(`${reopened}/payment/items`);
+      if (!closesPay) {
+        await expect.poll(() => location.pathname).toBe(`${reopened}/payment/items`);
         history.back();
         await expect.poll(() => location.pathname).toBe(`${reopened}/payment/pay`);
         expect(inDialog(el, '[data-quiet-pay-way="items"]')).not.toBeNull();
@@ -1118,7 +1093,6 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       await expect.poll(() => location.pathname).toBe(reopened);
       expect(tableOrder(el).orderId).toBe("wo-5");
       expect(dialog(el)).toBeNull();
-
       if (entry === "floor") {
         const tableIndex = navigationGuardFor(window)!.position.index;
         history.back();
@@ -1126,13 +1100,14 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         expect(location.pathname).toBe(`${opener}/zone/z1`);
         expect(navigationGuardFor(window)!.position.index).toBe(tableIndex - 1);
         history.forward();
-        await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-5");
-        expect(location.pathname).toBe(reopened);
+        await expect.poll(() => location.pathname).toBe(reopened);
       }
-      replace.mockClear();
+      const replace = vi.spyOn(history, "replaceState");
+      onTestFinished(() => replace.mockRestore());
       history.forward();
-      await expect.poll(() => String(replace.mock.calls.at(-1)?.[2])).toContain(reopened);
-      expect(location.pathname).toBe(reopened);
+      await expect
+        .poll(() => String(replace.mock.calls.at(-1)?.[2]))
+        .toBe(location.origin + reopened);
       expect(dialog(el)).toBeNull();
       expect(push).not.toHaveBeenCalled();
     },

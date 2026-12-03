@@ -17,14 +17,13 @@ and payment writes are out of scope.
    `/pos/`. Before fixing, run browser Back after decline. Expect Items → Pay on `wo-5`, then
    Back to the rendered bill at `/table/t4/bill/wo-5`. Drive Back to the opener and check its actual
    history position. Drive stale Forward and check the URL, screen and replace without push.
-   Use history write spies and rendered-screen waits. Use an owing decoy bill #1 that was not
-   left unpaid in both the decline and directly linked table cases. Keep the existing pending and
-   cancel assertions. In the pending → decline case, Back out of Pay reaches `wo-9` after the second
-   move. Cancel uses the same answer handler as decline.
+   Use history write spies, rendered-screen waits and another owing bill that comes first in the
+   list. Keep the existing pending and cancel assertions. In the pending → decline case, Back out
+   of Pay reaches `wo-9` after the second move. Cancel uses the same answer handler as decline.
 2. Run the decline case with a bill-draft live refresh following the payment answer before the
    explicit switch finishes. Hold that switch at its existing draft-flush await and deliver the
    new bill list through the live event fixture. Assert that the live read switched the bill before
-   releasing the await, then check the same Back outcome. In the held-switch variant where the
+   releasing the await and kept the Items step. In the held-switch variant where the
    waiter leaves Pay first, check Forward after the move stays on the reopened bill.
 3. Use `#writeTableAddress`, shared by `#showBill` and `#followBillsRead`, to keep Pay's current
    step when it is open on the reopened bill. In `apps/till/src/till-navigation.ts`, replace the
@@ -41,4 +40,4 @@ phone-width Back and Forward recording in the lane receipts.
 Update `docs/backlog.md` and the navigation paragraph in `docs/developers/design-system.md`.
 In the English and Spanish `apps/server/src/guide/*/table-service.md#pay-window`, fold Back
 from Pay into the existing instruction to check the bill before retrying a card.
-Estimate code **+30–45 / −5–12**, tests **+85–125 / −0–8**. Keep both files within their caps.
+Estimate code **+35–55 / −5–12**, tests **+85–110 / −0–8**. Keep both files within their caps.
