@@ -46,6 +46,7 @@ export const tableHeadingStyles = css`
     color: inherit;
     background: transparent;
     font: inherit;
+    text-align: inherit;
     cursor: pointer;
   }
 
