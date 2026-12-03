@@ -116,6 +116,20 @@ async function enableProductSelection(el: UnitsScreen, dialog: HTMLElement): Pro
   await dialog.querySelector("wt-data-table")!.updateComplete;
 }
 
+const moveAction = (dialog: HTMLElement) =>
+  dialog
+    .querySelector("wt-selecting-header")!
+    .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=move-products]")!;
+
+async function openMovePicker(el: UnitsScreen, dialog: HTMLElement) {
+  await userEvent.click(moveAction(dialog));
+  const picker = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
+    "[data-test=move-unit-dialog]",
+  )!;
+  expect(picker.open).toBe(true);
+  return picker;
+}
+
 async function flush(el: UnitsScreen): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
   await el.updateComplete;
@@ -178,26 +192,54 @@ describe("units-screen", () => {
     expect(table.shadowRoot!.querySelector("[data-test=select-p1]")).not.toBeNull();
   });
 
-  it("shows the selected product count and Cancel while selecting", async () => {
+  it("passes the Units count to the bar and keeps the pop-up open on Cancel", async () => {
     setLocale("en-GB");
     const el = await mount(inUseApi());
     const dialog = await openInUseModal(el);
     await enableProductSelection(el, dialog);
-    expect(dialog.querySelector("[data-test=selected-count]")!.textContent).toBe("0 selected");
-    dialog
-      .querySelector("wt-data-table")!
-      .shadowRoot!.querySelector<HTMLInputElement>("[data-test=select-p1]")!
-      .click();
+    const table = dialog.querySelector("wt-data-table")!;
+    const bar = table.querySelector("wt-selecting-header")!;
+    const selectedCount = () => bar.shadowRoot!.querySelector("[role=status]")!.textContent?.trim();
+    expect(selectedCount()).toBe("0 selected");
+    expect(moveAction(dialog).disabled).toBe(true);
+    await userEvent.click(table.shadowRoot!.querySelector("[data-test=select-p1]")!);
+    await bar.updateComplete;
+    expect(selectedCount()).toBe("1 selected");
+    await userEvent.click(bar.shadowRoot!.querySelector('[part="cancel"]')!);
     await el.updateComplete;
-    expect(dialog.querySelector("[data-test=selected-count]")!.textContent).toBe("1 selected");
-    const cancel = dialog.querySelector<HTMLElement>("[data-test=select-products]")!;
-    expect(cancel.textContent?.trim()).toBe("Cancel selection");
-    cancel.click();
-    await el.updateComplete;
-    expect(dialog.querySelector("[data-test=selected-count]")).toBeNull();
-    expect(dialog.querySelector("wt-data-table")!.selectable).toBe(false);
+    expect(dialog.open).toBe(true);
+    expect(bar.open).toBe(false);
+    expect(table.selectable).toBe(false);
+    expect(el.shadowRoot!.activeElement?.getAttribute("data-test")).toBe("select-products");
     await enableProductSelection(el, dialog);
-    expect(dialog.querySelector("[data-test=selected-count]")!.textContent).toBe("0 selected");
+    expect(selectedCount()).toBe("0 selected");
+  });
+
+  it("clears a filled Products search before Escape cancels the ticks", async () => {
+    const el = await mount(inUseApi());
+    const dialog = await openInUseModal(el);
+    await enableProductSelection(el, dialog);
+    const table = dialog.querySelector("wt-data-table")!;
+    await userEvent.click(
+      table.shadowRoot!.querySelector<HTMLInputElement>("[data-test=select-p1]")!,
+    );
+    const search = dialog.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
+    await userEvent.fill(page.elementLocator(search), "Coffee");
+    expect(keysOf(table)).toEqual(["p1"]);
+    await userEvent.keyboard("{Escape}");
+    await el.updateComplete;
+    await table.updateComplete;
+    expect(search.value).toBe("");
+    expect(keysOf(table)).toEqual(["p1", "p2"]);
+    expect(table.selected).toEqual(["p1"]);
+    expect(table.selectable).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await el.updateComplete;
+    await table.updateComplete;
+    expect(table.selected).toEqual([]);
+    expect(table.selectable).toBe(false);
+    expect(dialog.open).toBe(true);
+    expect(el.shadowRoot!.activeElement?.getAttribute("data-test")).toBe("select-products");
   });
 
   it("shows the staff name and searches all names and abbreviations", async () => {
@@ -805,9 +847,10 @@ describe("units-screen", () => {
       .shadowRoot!.querySelector<HTMLInputElement>("[data-test=select-p1]")!
       .click();
     await el.updateComplete;
-    await chooseOption(dialog.querySelector("[data-test=reassign-unit]")!, "u2");
+    const picker = await openMovePicker(el, dialog);
+    await chooseOption(picker.querySelector("wt-combobox")!, "u2");
     await el.updateComplete;
-    dialog.querySelector<HTMLElement>("[data-test=change-unit]")!.click();
+    await userEvent.click(picker.querySelector<HTMLElement>("[data-test=change-unit]")!);
     await flush(el);
     expect(reassignProductsUnit).toHaveBeenCalledWith("u1", ["p1"], "u2");
     expect(dialog.querySelector("wt-data-table")).toBeNull();
@@ -822,6 +865,11 @@ describe("units-screen", () => {
       "(1)",
     );
     expect(api.deleteUnit).not.toHaveBeenCalled();
+    const closed = vi.fn();
+    el.addEventListener("wt-unit-products-closed", closed, { once: true });
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => closed.mock.calls.length).toBe(1);
+    expect(dialog.open).toBe(false);
   });
 
   it("reassigns the checked products to another unit and refreshes the list", async () => {
@@ -837,17 +885,16 @@ describe("units-screen", () => {
     await enableProductSelection(el, dialog);
     productTable.shadowRoot!.querySelector<HTMLInputElement>("[data-test=select-p1]")!.click();
     await el.updateComplete;
-    await chooseOption(dialog.querySelector("[data-test=reassign-unit]")!, "u2");
+    const picker = await openMovePicker(el, dialog);
+    await chooseOption(picker.querySelector("wt-combobox")!, "u2");
     await el.updateComplete;
-    dialog.querySelector<HTMLElement>("[data-test=change-unit]")!.click();
+    picker.querySelector<HTMLElement>("[data-test=change-unit]")!.click();
     await flush(el);
     expect(reassignProductsUnit).toHaveBeenCalledWith("u1", ["p1"], "u2");
     expect((productTable.rows as ProductUsingUnit[]).map((product) => product.id)).toEqual(["p2"]);
   });
 
-  // Nothing failed to LOAD here, so the banner has to carry the refusal's own sentence — the
-  // generic load message would be a lie about what went wrong.
-  it("shows the refusal's own message when a bulk reassignment fails", async () => {
+  it("keeps the chosen destination and ticks on a refused move", async () => {
     const el = await mount(
       stubApi({
         listUnitProducts: vi.fn().mockResolvedValue(inUseProducts),
@@ -861,21 +908,102 @@ describe("units-screen", () => {
       .shadowRoot!.querySelector<HTMLInputElement>("[data-test=select-p1]")!
       .click();
     await el.updateComplete;
-    await chooseOption(dialog.querySelector("[data-test=reassign-unit]")!, "u2");
+    const picker = await openMovePicker(el, dialog);
+    const target = picker.querySelector("wt-combobox")!;
+    await chooseOption(target, "u2");
     await el.updateComplete;
-    dialog.querySelector<HTMLElement>("[data-test=change-unit]")!.click();
+    picker.querySelector<HTMLElement>("[data-test=change-unit]")!.click();
     await flush(el);
-    const alert = el.shadowRoot!.querySelector("[role=alert]")!;
+    const alert = picker.shadowRoot!.querySelector("[role=alert]")!;
     expect(alert.textContent).toContain(codeMessage("unit.not_found"));
     expect(alert.textContent).not.toContain(t("units.load_error"));
+    expect(picker.open).toBe(true);
+    expect(target.value).toBe("u2");
+    expect(dialog.querySelector("wt-data-table")!.selected).toEqual(["p1"]);
+  });
+
+  it.each(["Cancel", "Escape"] as const)(
+    "keeps ticks and returns focus after %s in the move picker",
+    async (exit) => {
+      const el = await mount(inUseApi());
+      const dialog = await openInUseModal(el);
+      await enableProductSelection(el, dialog);
+      const table = dialog.querySelector("wt-data-table")!;
+      await userEvent.click(
+        table.shadowRoot!.querySelector<HTMLInputElement>("[data-test=select-p1]")!,
+      );
+      // WebKit can activate a button with the pointer without giving that button focus.
+      moveAction(dialog).click();
+      await el.updateComplete;
+      const picker = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
+        "[data-test=move-unit-dialog]",
+      )!;
+      expect(picker.open).toBe(true);
+      const target = picker.querySelector("wt-combobox")!;
+      await expect
+        .poll(() => el.shadowRoot!.activeElement?.getAttribute("name"))
+        .toBe("reassign-unit");
+      await chooseOption(target, "u2");
+      if (exit === "Escape") {
+        await userEvent.click(target.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!);
+        const options = target.shadowRoot!.querySelector("[popover]")!;
+        expect(options.matches(":popover-open")).toBe(true);
+        await userEvent.keyboard("{Escape}");
+        expect(options.matches(":popover-open")).toBe(false);
+        expect(picker.open).toBe(true);
+      }
+      const closed = new Promise((resolve) =>
+        picker.addEventListener("wt-close", resolve, { once: true }),
+      );
+      if (exit === "Cancel")
+        await userEvent.click(picker.querySelector<HTMLElement>("[data-test=cancel-unit-move]")!);
+      else await userEvent.keyboard("{Escape}");
+      await closed;
+      await el.updateComplete;
+      expect(moveAction(dialog).shadowRoot!.activeElement?.tagName).toBe("BUTTON");
+      expect(table.selected).toEqual(["p1"]);
+      expect(dialog.open).toBe(true);
+      await openMovePicker(el, dialog);
+      expect(picker.querySelector("wt-combobox")!.value).toBe("");
+    },
+  );
+
+  it("keeps Move to and Cancel above the rows when the Products pop-up scrolls", async () => {
+    const el = await mount(
+      inUseApi(
+        Array.from({ length: 60 }, (_, i) => ({
+          id: `p${i}`,
+          name: `Product ${i}`,
+          active: true,
+        })),
+      ),
+    );
+    const dialog = await openInUseModal(el);
+    await enableProductSelection(el, dialog);
+    const bar = dialog.querySelector("wt-selecting-header")!;
+    const pane = dialog.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+    const row = dialog
+      .querySelector("wt-data-table")!
+      .shadowRoot!.querySelector("tr[data-row-key]")!;
+    const before = row.getBoundingClientRect().top;
+    const stickyTop = pane.getBoundingClientRect().top;
+    expect(bar.getBoundingClientRect().top).toBeGreaterThan(stickyTop);
+    pane.scrollTop = 320;
+    expect(row.getBoundingClientRect().top).toBeLessThan(before);
+    expect(bar.getBoundingClientRect().top).toBeCloseTo(stickyTop, 0);
+    expect(moveAction(dialog).checkVisibility()).toBe(true);
+    expect(bar.shadowRoot!.querySelector('[part="cancel"]')!.checkVisibility()).toBe(true);
   });
 
   it("closes the in-use modal without deleting when Cancel is clicked", async () => {
     const el = await mount(inUseApi());
     const dialog = await openInUseModal(el);
     expect(dialog.open).toBe(true);
+    const closed = new Promise((resolve) =>
+      el.addEventListener("wt-unit-products-closed", resolve, { once: true }),
+    );
     dialog.querySelector<HTMLElement>("[data-test=cancel-in-use]")!.click();
-    await el.updateComplete;
+    await closed;
     expect(dialog.open).toBe(false);
   });
 
@@ -993,23 +1121,11 @@ describe("units-screen", () => {
           modal.querySelector(`[data-test=${id}]`)!.shadowRoot!.querySelector(selector)!;
         const searchBox = control("in-use-search", '[part="field"]').getBoundingClientRect();
         const select = control("select-products", "button").getBoundingClientRect();
-        const picker = control("reassign-unit", '[part="field"]').getBoundingClientRect();
-        const move = control("change-unit", "button").getBoundingClientRect();
         const table = modal.querySelector("wt-data-table")!.getBoundingClientRect();
 
         expect(Math.abs(searchBox.height - select.height)).toBeLessThan(2);
         expect(Math.abs(searchBox.top - select.top)).toBeLessThan(2);
-        expect(Math.abs(picker.height - select.height)).toBeLessThan(2);
-        expect(Math.abs(picker.top - move.top)).toBeLessThan(2);
-        expect(Math.abs(move.right - table.right)).toBeLessThan(2);
-        if (width === 390) {
-          expect(picker.top).toBeGreaterThan(searchBox.bottom);
-          expect(Math.abs(searchBox.right - table.right)).toBeLessThan(2);
-        } else {
-          expect(Math.abs(picker.top - searchBox.top)).toBeLessThan(2);
-          expect(searchBox.width).toBeGreaterThan(picker.width);
-          expect(picker.left - searchBox.right).toBeCloseTo(move.left - picker.right, 0);
-        }
+        expect(Math.abs(searchBox.right - table.right)).toBeLessThan(2);
         const search = control("in-use-search", "input");
         expect(getComputedStyle(search, "::placeholder").fontSize).toBe("14px");
         const close = control("cancel-in-use", "button").getBoundingClientRect();
@@ -1154,14 +1270,14 @@ describe("units-screen", () => {
         listUnitProducts: vi.fn().mockResolvedValue(inUseProducts),
       }),
     );
-    const table = el.shadowRoot!.querySelector("wt-data-table")!;
-    await table.updateComplete;
-    table.shadowRoot!.querySelector<HTMLButtonElement>("[data-test=products-u1]")!.click();
-    await flush(el);
-
-    const select = el.shadowRoot!.querySelector("[data-test=reassign-unit]") as HTMLElement & {
-      options: { label: string }[];
-    };
+    const dialog = await openInUseModal(el);
+    await enableProductSelection(el, dialog);
+    dialog
+      .querySelector("wt-data-table")!
+      .shadowRoot!.querySelector<HTMLInputElement>("[data-test=select-p1]")!
+      .click();
+    const picker = await openMovePicker(el, dialog);
+    const select = picker.querySelector("wt-combobox")!;
     expect(select.options.map((option) => option.label)).toEqual([
       t("units.change_unit_placeholder"),
       t("units.change_unit_each"),
@@ -1171,7 +1287,7 @@ describe("units-screen", () => {
     ]);
   });
 
-  it("picks the reassign target from a dropdown named by its hidden label, which can be cleared", async () => {
+  it("labels the destination and leaves Move disabled until a unit is chosen", async () => {
     const reassignProductsUnit = vi.fn().mockResolvedValue([]);
     const el = await mount(
       stubApi({
@@ -1180,27 +1296,27 @@ describe("units-screen", () => {
       }),
     );
     const dialog = await openInUseModal(el);
-    const target = dialog.querySelector("wt-combobox[name=reassign-unit]") as HTMLElement & {
-      options: { value: string }[];
-      value: string;
-      label: string;
-      hideLabel: boolean;
-      placeholder: string;
-    };
-    expect(target.label).toBe(t("units.change_unit"));
-    expect(target.hideLabel).toBe(true);
-    expect(target.placeholder).toBe(t("units.change_unit_placeholder"));
-    expect(target.value).toBe("");
-    expect(target.options[0]!.value).toBe("");
     await enableProductSelection(el, dialog);
     dialog
       .querySelector("wt-data-table")!
       .shadowRoot!.querySelector<HTMLInputElement>("[data-test=select-p1]")!
       .click();
     await el.updateComplete;
+    const picker = await openMovePicker(el, dialog);
+    const target = picker.querySelector<WtCombobox>("wt-combobox[name=reassign-unit]")!;
+    expect(target.label).toBe(t("folders.destination"));
+    expect(target.hideLabel).toBe(false);
+    expect(target.placeholder).toBe(t("units.change_unit_placeholder"));
+    expect(target.value).toBe("");
+    expect(target.options[0]!.value).toBe("");
+    const move =
+      picker.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=change-unit]")!;
+    expect(move.disabled).toBe(true);
+    move.click();
+    expect(reassignProductsUnit).not.toHaveBeenCalled();
     await chooseOption(target, "u2");
     await el.updateComplete;
-    dialog.querySelector<HTMLElement>("[data-test=change-unit]")!.click();
+    move.click();
     await flush(el);
     expect(reassignProductsUnit).toHaveBeenCalledWith("u1", ["p1"], "u2");
   });
@@ -1221,9 +1337,8 @@ describe("units-screen", () => {
       .shadowRoot!.querySelector<HTMLInputElement>("[data-test=select-p1]")!
       .click();
     await el.updateComplete;
-    const select = dialog.querySelector("[data-test=reassign-unit]") as HTMLElement & {
-      options: { value: string; label: string }[];
-    };
+    const picker = await openMovePicker(el, dialog);
+    const select = picker.querySelector("wt-combobox")!;
     // Pick the Each option by its localized label, then reassign — its value is a sentinel, not a uuid.
     const eachOption = select.options.find(
       (option) => option.label === t("units.change_unit_each"),
@@ -1231,7 +1346,7 @@ describe("units-screen", () => {
     expect(eachOption).toBeTruthy();
     await chooseOption(select, eachOption.value);
     await el.updateComplete;
-    dialog.querySelector<HTMLElement>("[data-test=change-unit]")!.click();
+    picker.querySelector<HTMLElement>("[data-test=change-unit]")!.click();
     await flush(el);
     const clickedUnitId = listUnitProducts.mock.calls[0]![0] as string;
     // Each maps to a null target — assert the null, not the sentinel string.
@@ -1519,17 +1634,15 @@ describe("units-screen", () => {
       }),
     );
     const dialog = await openInUseModal(el);
-    const change = dialog.querySelector<HTMLElement>("[data-test=change-unit]")!;
-    change.click();
-    await el.updateComplete;
-    expect(reassignProductsUnit).not.toHaveBeenCalled();
     await enableProductSelection(el, dialog);
     dialog
       .querySelector("wt-data-table")!
       .shadowRoot!.querySelector<HTMLInputElement>("[data-test=select-p1]")!
       .click();
     await el.updateComplete;
-    await chooseOption(dialog.querySelector("[data-test=reassign-unit]")!, "u2");
+    const picker = await openMovePicker(el, dialog);
+    const change = picker.querySelector<HTMLElement>("[data-test=change-unit]")!;
+    await chooseOption(picker.querySelector("wt-combobox")!, "u2");
     await el.updateComplete;
     change.click();
     change.click();

@@ -120,6 +120,9 @@ it("puts secondary actions under More at phone width and sends the chosen action
   await page.getByRole("button", { name: "Move to…" }).click();
   expect(move.matches(":focus")).toBe(true);
   expect(activated).toEqual([{ action: "move" }]);
+  el.focusAction("delete");
+  expect(remove.matches(":focus")).toBe(true);
+  expect(activated).toEqual([{ action: "move" }]);
   await page.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: "Mark available" }).click();
   expect(activated).toEqual([{ action: "move" }, { action: "available" }]);

@@ -103,5 +103,17 @@ describe.each(["light", "dark"] as const)("units-screen a11y (%s theme)", (theme
     )!;
     await vi.waitFor(() => expect(products.open).toBe(true));
     await expectNoA11yViolations(host);
+    products.querySelector<HTMLElement>("[data-test=select-products]")!.click();
+    await el.updateComplete;
+    const table = products.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    table.shadowRoot!.querySelector<HTMLInputElement>("[data-test=select-p1]")!.click();
+    await el.updateComplete;
+    const bar = table.querySelector("wt-selecting-header")!;
+    await bar.updateComplete;
+    await expectNoA11yViolations(host);
+    bar.shadowRoot!.querySelector<HTMLElement>("[data-test=move-products]")!.click();
+    await el.updateComplete;
+    await expectNoA11yViolations(host);
   });
 });

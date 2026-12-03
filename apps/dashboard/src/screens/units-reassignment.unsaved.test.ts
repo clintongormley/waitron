@@ -76,13 +76,16 @@ async function fixture(overrides: Partial<DashboardApi> = {}) {
   await expect.poll(() => modal.open).toBe(true);
   await screen.updateComplete;
   await modal.updateComplete;
-  return { app, api, screen, modal };
+  const picker = screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
+    "[data-test=move-unit-dialog]",
+  )!;
+  return { app, api, screen, modal, picker };
 }
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 async function select(f: Fixture, ids = ["p1"]) {
   const toggle = f.modal.querySelector<HTMLElement>("[data-test=select-products]")!;
   const table = f.modal.querySelector("wt-data-table")!;
-  if (!table.selectable) {
+  if (toggle) {
     toggle.click();
     await f.screen.updateComplete;
     await table.updateComplete;
@@ -98,7 +101,13 @@ async function select(f: Fixture, ids = ["p1"]) {
   await table.updateComplete;
 }
 async function target(f: Fixture, value = "u2") {
-  await chooseOption(f.modal.querySelector("wt-combobox")!, value);
+  if (!f.picker.open)
+    await userEvent.click(
+      f.modal
+        .querySelector("wt-selecting-header")!
+        .shadowRoot!.querySelector<HTMLElement>("[data-test=move-products]")!,
+    );
+  await chooseOption(f.picker.querySelector("wt-combobox")!, value);
   await f.screen.updateComplete;
 }
 async function question(app: ReassignmentLeaveApp) {
@@ -128,60 +137,43 @@ async function cancel(f: Fixture, route: "cancel" | "escape") {
   }
 }
 
-for (const route of ["escape"] as const) {
-  it(`${route} keeps reassignment selections and target until explicit local Discard`, async () => {
-    const f = await fixture();
-    await select(f);
-    await target(f);
-    expect(unloadProtected()).toBe(true);
-    await cancel(f, "escape");
-    expect((await question(f.app)).open).toBe(true);
-    expect(f.modal.open).toBe(true);
-    await choose(f, "keep");
-    expect(f.modal.querySelector("wt-data-table")!.selected).toEqual(["p1"]);
-    expect(f.modal.querySelector("wt-combobox")!.value).toBe("u2");
-    await expect
-      .poll(
-        () =>
-          f.modal.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=cancel-in-use]")!
-            .shadowRoot!.activeElement?.tagName,
-      )
-      .toBe("BUTTON");
-    await cancel(f, "escape");
-    const closed = new Promise<void>((resolve) => {
-      f.screen.addEventListener("wt-unit-products-closed", () => resolve(), { once: true });
-    });
-    await choose(f, "discard");
-    await closed;
-    await expect.poll(() => f.modal.open).toBe(false);
-    expect(f.api.reassignProductsUnit).not.toHaveBeenCalled();
-    expect(f.api.deleteUnit).not.toHaveBeenCalled();
-    expect(unloadProtected()).toBe(false);
-    const list = f.screen.shadowRoot!.querySelector("wt-data-table")!;
-    list.shadowRoot!.querySelector<HTMLElement>("[data-test=products-u1]")!.click();
-    await expect.poll(() => f.modal.open).toBe(true);
-    expect(f.modal.querySelector("wt-data-table")!.selected).toEqual([]);
-    expect(f.modal.querySelector("wt-combobox")!.value).toBe("");
+async function closePicker(f: Fixture) {
+  const closed = new Promise((resolve) =>
+    f.picker.addEventListener("wt-close", resolve, { once: true }),
+  );
+  await userEvent.click(f.picker.querySelector<HTMLElement>("[data-test=cancel-unit-move]")!);
+  await closed;
+  await f.screen.updateComplete;
+}
+
+function requestNavigation(f: Fixture) {
+  return f.app.leave.coordinator.request({
+    scopes: [f.screen],
+    reason: "navigation",
+    proceed() {},
   });
 }
-for (const changed of ["selection", "target"] as const) {
-  it(`protects a reassignment ${changed} before the other field is filled`, async () => {
-    const f = await fixture();
-    if (changed === "selection") await select(f);
-    else await target(f, "__each__");
-    expect(unloadProtected()).toBe(true);
-    await cancel(f, "escape");
-    expect((await question(f.app)).open).toBe(true);
-    await choose(f, "keep");
-    expect(f.modal.open).toBe(true);
-    expect(f.modal.querySelector("wt-data-table")!.selected).toEqual(
-      changed === "selection" ? ["p1"] : [],
-    );
-    expect(f.modal.querySelector("wt-combobox")!.value).toBe(
-      changed === "target" ? "__each__" : "",
-    );
+
+it("Close discards the selection and reopens with a clean draft", async () => {
+  const f = await fixture();
+  await select(f);
+  expect(unloadProtected()).toBe(true);
+  const closed = new Promise<void>((resolve) => {
+    f.screen.addEventListener("wt-unit-products-closed", () => resolve(), { once: true });
   });
-}
+  await cancel(f, "cancel");
+  await closed;
+  expect(f.modal.open).toBe(false);
+  expect((await question(f.app)).open).toBe(false);
+  expect(f.api.reassignProductsUnit).not.toHaveBeenCalled();
+  expect(f.api.deleteUnit).not.toHaveBeenCalled();
+  expect(unloadProtected()).toBe(false);
+  const list = f.screen.shadowRoot!.querySelector("wt-data-table")!;
+  list.shadowRoot!.querySelector<HTMLElement>("[data-test=products-u1]")!.click();
+  await expect.poll(() => f.modal.open).toBe(true);
+  expect(f.modal.querySelector("wt-data-table")!.selected).toEqual([]);
+  expect(f.picker.open).toBe(false);
+});
 it("untouched, search-only and reverted reassignment closes without a warning", async () => {
   const f = await fixture();
   const search = f.modal.querySelector<HTMLElementTagNameMap["wt-input"]>(
@@ -192,8 +184,12 @@ it("untouched, search-only and reverted reassignment closes without a warning", 
   expect(unloadProtected()).toBe(false);
   await select(f);
   await target(f);
-  await select(f, []);
-  await target(f, "");
+  await closePicker(f);
+  await userEvent.click(
+    f.modal
+      .querySelector("wt-selecting-header")!
+      .shadowRoot!.querySelector<HTMLElement>('[part="cancel"]')!,
+  );
   expect(unloadProtected()).toBe(false);
   await cancel(f, "escape");
   await expect.poll(() => f.modal.open).toBe(false);
@@ -209,23 +205,23 @@ for (const succeeds of [true, false]) {
     const f = await fixture({ reassignProductsUnit: reassign });
     await select(f);
     await target(f, "__each__");
-    f.modal.querySelector<HTMLElement>("[data-test=change-unit]")!.click();
+    f.picker.querySelector<HTMLElement>("[data-test=change-unit]")!.click();
     await expect.poll(() => reassign.mock.calls.length).toBe(1);
     expect(reassign).toHaveBeenCalledExactlyOnceWith("u1", ["p1"], null);
     await expect
-      .poll(() => f.modal.querySelector("[data-test=change-unit]")!.hasAttribute("disabled"))
+      .poll(() => f.picker.querySelector("[data-test=change-unit]")!.hasAttribute("disabled"))
       .toBe(succeeds);
     expect(unloadProtected()).toBe(!succeeds);
-    await userEvent.keyboard("{Escape}");
     if (succeeds) {
+      expect(f.picker.open).toBe(false);
+      await cancel(f, "cancel");
       await expect.poll(() => f.modal.open).toBe(false);
       expect(unloadProtected()).toBe(false);
       expect((await question(f.app)).open).toBe(false);
     } else {
-      expect((await question(f.app)).open).toBe(true);
-      await choose(f, "keep");
+      expect(f.picker.open).toBe(true);
       expect(f.modal.querySelector("wt-data-table")!.selected).toEqual(["p1"]);
-      expect(f.modal.querySelector("wt-combobox")!.value).toBe("__each__");
+      expect(f.picker.querySelector("wt-combobox")!.value).toBe("__each__");
       expect(unloadProtected()).toBe(true);
     }
     expect(f.api.deleteUnit).not.toHaveBeenCalled();
@@ -243,19 +239,20 @@ it("a busy reassignment invalidates an old Discard and ignores departed controls
   });
   await select(f);
   await target(f);
-  await userEvent.keyboard("{Escape}");
+  const leaving = requestNavigation(f);
   const q = await question(f.app);
   expect(q.open).toBe(true);
   const oldDiscard = q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!;
-  f.modal.querySelector<HTMLElement>("[data-test=change-unit]")!.click();
+  f.picker.querySelector<HTMLElement>("[data-test=change-unit]")!.click();
   await f.screen.updateComplete;
   await f.modal.updateComplete;
   await expect.poll(() => q.open).toBe(false);
+  expect(await leaving).toBe("stale");
   oldDiscard.click();
   await userEvent.keyboard("{Escape}");
   expect(f.modal.open).toBe(true);
   expect(f.modal.querySelector("wt-data-table")!.selected).toEqual(["p1"]);
-  const oldTarget = f.modal.querySelector("wt-combobox")!;
+  const oldTarget = f.picker.querySelector("wt-combobox")!;
   oldTarget.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "__each__" }, bubbles: true, composed: true }),
   );
@@ -286,7 +283,7 @@ it("ignores reordered selection events during an in-flight reassignment", async 
   });
   await select(f, ["p2", "p1"]);
   await target(f);
-  f.modal.querySelector<HTMLElement>("[data-test=change-unit]")!.click();
+  f.picker.querySelector<HTMLElement>("[data-test=change-unit]")!.click();
   await f.screen.updateComplete;
   await select(f, ["p1", "p2"]);
   expect(f.modal.querySelector("wt-data-table")!.selected).toEqual(["p2", "p1"]);
@@ -305,13 +302,13 @@ it("busy reassignment keeps target and selection controls unavailable", async ()
   });
   await select(f);
   await target(f);
-  f.modal.querySelector<HTMLElement>("[data-test=change-unit]")!.click();
+  f.picker.querySelector<HTMLElement>("[data-test=change-unit]")!.click();
   await f.screen.updateComplete;
-  expect(f.modal.querySelector("wt-combobox")!.disabled).toBe(true);
+  expect(f.picker.querySelector("wt-combobox")!.disabled).toBe(true);
   expect(f.modal.querySelector("wt-data-table")!.selectable).toBe(false);
-  expect(f.modal.querySelector("[data-test=select-products]")!.hasAttribute("disabled")).toBe(true);
+  expect(f.modal.querySelector("wt-selecting-header")!.cancelDisabled).toBe(true);
   resolve([products[1]]);
-  await expect.poll(() => f.modal.querySelector("wt-combobox")!.disabled).toBe(false);
+  await expect.poll(() => f.picker.open).toBe(false);
 });
 it("a child close report cannot discard the reassignment modal", async () => {
   const f = await fixture();
@@ -342,6 +339,7 @@ it("an ancestor leave preserves reassignment until Discard and resets only local
   expect(await leaving).toBe("kept");
   expect(left).toBe(0);
   expect(f.modal.querySelector("wt-data-table")!.selected).toEqual(["p1"]);
+  expect(f.picker.querySelector("wt-combobox")!.value).toBe("u2");
   const discard = f.app.leave.coordinator.request({
     scopes: [f.screen],
     reason: "navigation",
@@ -354,7 +352,7 @@ it("an ancestor leave preserves reassignment until Discard and resets only local
   await f.screen.updateComplete;
   expect(left).toBe(1);
   expect(f.modal.querySelector("wt-data-table")!.selected).toEqual([]);
-  expect(f.modal.querySelector("wt-combobox")!.value).toBe("");
+  expect(f.picker.open).toBe(false);
   expect(f.api.reassignProductsUnit).not.toHaveBeenCalled();
   expect(f.api.deleteUnit).not.toHaveBeenCalled();
 });
@@ -362,21 +360,24 @@ it("disconnecting a dirty owner cancels its question and reconnects with the ret
   const f = await fixture();
   await select(f);
   await target(f);
-  await userEvent.keyboard("{Escape}");
+  const leaving = requestNavigation(f);
   const q = await question(f.app);
   const discard = q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!;
   f.screen.remove();
   expect(unloadProtected()).toBe(false);
   await expect.poll(() => q.open).toBe(false);
+  expect(await leaving).toBe("stale");
   discard.click();
   f.app.shadowRoot!.prepend(f.screen);
   await f.screen.updateComplete;
   expect(f.modal.open).toBe(true);
   expect(f.modal.querySelector("wt-data-table")!.selected).toEqual(["p1"]);
-  expect(f.modal.querySelector("wt-combobox")!.value).toBe("u2");
+  expect(f.picker.querySelector("wt-combobox")!.value).toBe("u2");
   expect(unloadProtected()).toBe(true);
-  await userEvent.keyboard("{Escape}");
+  const retried = requestNavigation(f);
   expect((await question(f.app)).open).toBe(true);
+  await choose(f, "keep");
+  expect(await retried).toBe("kept");
   expect(f.api.reassignProductsUnit).not.toHaveBeenCalled();
   expect(f.api.deleteUnit).not.toHaveBeenCalled();
 });
@@ -390,8 +391,11 @@ it("native selection registers unload protection and Cancel selection reverts it
   await f.screen.updateComplete;
   expect(table.selected).toEqual(["p1"]);
   expect(unloadProtected()).toBe(true);
-  f.modal.querySelector<HTMLElement>("[data-test=select-products]")!.click();
-  await f.screen.updateComplete;
+  await userEvent.click(
+    f.modal
+      .querySelector("wt-selecting-header")!
+      .shadowRoot!.querySelector<HTMLElement>('[part="cancel"]')!,
+  );
   expect(table.selected).toEqual([]);
   expect(unloadProtected()).toBe(false);
   await cancel(f, "cancel");

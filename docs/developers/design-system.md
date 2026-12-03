@@ -3181,17 +3181,25 @@ checkboxes and drag grips; a drag files rows into a category and keeps the table
 Put the checklist icon button after Filters and before Search. Show its pressed state while
 selecting. Pressing it again clears the selection and leaves the mode.
 
-In Products and Menus Structure, use the dashboard layout of `wt-selecting-header` directly
-below Search. Keep the header mounted and open it when you enter Select mode. It sticks to
+In Products, Menus Structure and the Products sold in… pop-up in Units, use the dashboard layout of
+`wt-selecting-header` directly below Search. Keep the header mounted and open it when you enter Select mode. It sticks to
 the top of the scrolling area and announces the count. Escape clears a filled Search first.
 Pass the count, Cancel and More actions labels in the current language. Use `cancel-accessible-label`
 when another Cancel on the page has a different purpose. Pass action IDs, labels and any destructive,
 disabled or loading states. Set `empty-selection` at zero so an unavailable destructive action keeps
 its danger colour. Handle `wt-selecting-action` using its `detail.action` ID.
+Units calls `focusAction(id)` before opening its destination picker so the dialog can return focus
+to Move to… on browsers that leave focus where it was after a click.
 On a narrow table, the count and Cancel go on the first line. The first ordinary action and any
 destructive actions stay visible below, with the remaining actions under More actions. A busy
 action in that menu shows a spinner both on its row and on the menu trigger while it runs. The menu
 trigger is disabled when every action inside it is unavailable and none is running.
+
+Guard: `scripts/dashboard-selection-bar.test.ts`, weaker than its name. It looks for a literal
+table selection binding, a live count and a button with a known action word in the same source
+file. It can miss counts with unfamiliar wording, buttons whose labels are set through a property,
+and controls assembled across files. It can flag an unrelated action in a file that also draws a
+live selection count.
 
 In Products, the Move to…, Mark available, Mark unavailable, Change takeaway VAT and Delete
 actions work on the ticked rows. Enable availability and takeaway VAT changes when the selection

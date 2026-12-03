@@ -110,8 +110,9 @@ fila para editar su unidad. Ajusta **Decimales** según la precisión con la que
 incluye mililitros, litros, gramos, kilogramos y miligramos con **Se vende por peso o volumen**
 activado. Publica las cartas que venden los productos de la unidad para enviar tus cambios a la caja.
 
-Para eliminar una unidad que sigues usando, abre **Productos** en el menú de su fila. Selecciona
-los productos y muévelos a otra unidad o a **Sin unidad**. Cierra la lista y vuelve a elegir **Eliminar**.
+Para eliminar una unidad que sigues usando, abre **Productos** en el menú de su fila. Pulsa
+**Seleccionar**, marca los productos y pulsa **Mover a…**. Elige otra unidad o **Sin unidad** y pulsa
+**Mover**. Cierra la lista y vuelve a elegir **Eliminar**.
 
 ## Da a un producto hasta tres nombres {#names}
 
