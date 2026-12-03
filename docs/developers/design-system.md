@@ -8179,8 +8179,8 @@ field under it (on a sideways phone, with the choices at their own widths and To
 34 px: the field beside the choices while that leaves it at least `--wt-price-field-width`, its
 bottom level with theirs, as at 844 × 390, and under them otherwise, as at 667 × 375 and 568 × 320;
 its error under both; the left column runs from the header to the foot and scrolls on its own, and
-when that error appears, or the phone turns on its side while it shows, the column alone scrolls the
-tip row above the foot, the keypad staying put); whichever of the typed amount and the Tip amount field the keypad types into
+when the Tip amount field or its error appears, or the phone turns on its side while either shows,
+the column alone scrolls the tip row above the foot, the keypad staying put); whichever of the typed amount and the Tip amount field the keypad types into
 carries the 2 px primary line, the other not; `till-numeric-pad`
 `ascending compact`; and one button in `wt-foot-button-bar` reading "Took €90.00 · give €9.48" or
 "Took €80.52 · no change" once the box's change is in. The screen opens with nothing chosen,

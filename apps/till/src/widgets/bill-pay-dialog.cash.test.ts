@@ -1157,16 +1157,16 @@ it("scrolls the figures alone to bring the tip row and its error above the foot 
   await openCash(el, seen);
   await chooseCash(el, seen, "€100", cashFigure("80.52", "19.48"));
   await leaveTip(el, "part");
+  await settled(el);
   const { column, body, keypadTop, headerBottom } = cashScroll(el);
-  const [keypad, bodyTop] = [keypadTop(), body.scrollTop];
-  expect(column.scrollTop).toBe(0);
+  const [keypad, bodyTop, withField] = [keypadTop(), body.scrollTop, column.scrollTop];
 
   await leaveTip(el, "part", "20");
   const field = find(el, 'wt-input[name="tipAmount"]')!;
   const error = () => field.shadowRoot!.querySelector("[data-error]")!.getBoundingClientRect();
   const footTop = () => find(el, "[data-cash-pay] [slot=footer]")!.getBoundingClientRect().top;
 
-  await expect.poll(() => column.scrollTop).toBeGreaterThan(0);
+  await expect.poll(() => column.scrollTop).toBeGreaterThan(withField);
   // Within a pixel: the scroll lands on whole pixels while the foot's top need not.
   expect(error().bottom).toBeLessThanOrEqual(footTop() + 1);
   expect(find(el, "[data-leave-tip]")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
@@ -1186,6 +1186,27 @@ it("brings a tip error already showing above the foot when the phone turns on it
   await expect.poll(() => column.scrollTop).toBeGreaterThan(0);
   expect(error.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop() + 1);
   expect(choices.getBoundingClientRect().top).toBeGreaterThanOrEqual(headerBottom());
+  expect(body.scrollTop).toBe(0);
+});
+
+it("brings the tip amount field already showing above the foot when the phone turns on its side", async () => {
+  await page.viewport(390, 844);
+  onTestFinished(() => page.viewport(414, 896));
+  const face = await loadPhoneFont();
+  onTestFinished(() => void document.fonts.delete(face));
+  const el = await mount();
+  el.style.setProperty("--wt-font-family", PHONE_FONT);
+  const seen = reads(el);
+  await openCash(el, seen);
+  await chooseCash(el, seen, "€100", cashFigure("80.52", "19.48"));
+  await leaveTip(el, "part");
+  await settled(el);
+  const field = find(el, 'wt-input[name="tipAmount"]')!.shadowRoot!.querySelector('[part="field"]')!;
+  const footTop = () => find(el, "[data-cash-pay] [slot=footer]")!.getBoundingClientRect().top;
+  const { body } = cashScroll(el);
+
+  await page.viewport(667, 375);
+  await expect.poll(() => field.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop() + 1);
   expect(body.scrollTop).toBe(0);
 });
 
@@ -1211,6 +1232,44 @@ for (const locale of ["en", "es"] as const)
 
     expect(error.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop() + 1);
   });
+
+for (const [width, height] of [
+  [667, 375],
+  [568, 320],
+] as const)
+  for (const locale of ["en", "es"] as const)
+    it(`brings the tip amount field above the foot when An amount is chosen on a phone on its side at ${width} by ${height}, and the keypad stays put (${locale})`, async () => {
+      await page.viewport(width, height);
+      onTestFinished(() => page.viewport(414, 896));
+      const face = await loadPhoneFont();
+      onTestFinished(() => void document.fonts.delete(face));
+      setLocale(locale);
+      const el = await mount();
+      el.style.setProperty("--wt-font-family", PHONE_FONT);
+      const seen = reads(el);
+      await openCash(el, seen);
+      await chooseCash(
+        el,
+        seen,
+        formatWholeEuros("100", currentLocale()),
+        cashFigure("80.52", "19.48"),
+      );
+      const { column, keypadTop, headerBottom } = cashScroll(el);
+      const keypad = keypadTop();
+      const footTop = () => find(el, "[data-cash-pay] [slot=footer]")!.getBoundingClientRect().top;
+
+      await leaveTip(el, "part");
+      const field = find(el, 'wt-input[name="tipAmount"]')!;
+      const box = () =>
+        field.shadowRoot!.querySelector('[part="field"]')!.getBoundingClientRect().bottom;
+
+      await expect.poll(box).toBeLessThanOrEqual(footTop() + 1);
+      expect(column.scrollTop).toBeGreaterThan(0);
+      expect(find(el, "[data-leave-tip]")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        headerBottom(),
+      );
+      expect(keypadTop()).toBe(keypad);
+    });
 
 it("scrolls nothing for a tip error on an upright phone", async () => {
   await page.viewport(390, 500);

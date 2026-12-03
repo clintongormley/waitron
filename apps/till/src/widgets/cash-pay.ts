@@ -187,18 +187,19 @@ function footLabel({ ready, tendered, change }: CashScreen): string {
 }
 
 /** On a phone on its side, scrolls the Cash screen's figures column, and nothing else, to bring the
- * tip row and its error above the foot: when the error appears, and when the screen turns on its
- * side with the error showing. */
+ * tip row, its amount field and any error above the foot: when the field or its error appears, and
+ * when the screen turns on its side with either showing. */
 export class SidewaysTipReveal {
-  #shown = false;
+  #shown: "field" | "error" | null = null;
 
   /** After each render of the screen's host. */
   check(root: ParentNode, sideways: boolean): void {
     const field = root.querySelector<
       HTMLElement & { error: string; updateComplete: Promise<unknown> }
     >(TIP_FIELD);
-    const shown = sideways && !!field?.error;
-    if (shown && !this.#shown) void field!.updateComplete.then(() => revealTipRow(field!));
+    const shown = !sideways || field === null ? null : field.error ? "error" : "field";
+    if (shown !== null && shown !== this.#shown)
+      void field!.updateComplete.then(() => revealTipRow(field!));
     this.#shown = shown;
   }
 }
