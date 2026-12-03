@@ -173,7 +173,8 @@ const assigned = (job) =>
 const waitingForRunner = (job) =>
   ["queued", "pending", "waiting", "requested"].includes(job.status);
 const hostedJob = (job) => job.labels.length > 0 && !job.labels.includes("self-hosted");
-const old = (job, now) => now - Date.parse(job.started_at || job.created_at) >= 300_000;
+const waitingSince = (job) => Date.parse(job.started_at || job.created_at);
+const old = (job, now) => now - waitingSince(job) >= 300_000;
 
 async function readInventory(read, unavailable) {
   try {
@@ -215,7 +216,8 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
     queued = 0,
     hosted = 0,
     progressing = false,
-    recent = false;
+    recent = false,
+    oldestWaitingAt = Infinity;
   for (const run of runs.values()) {
     if (options.plannersOnly && run.event !== "pull_request") continue;
     const excluded =
@@ -304,12 +306,15 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
               `${options.prefix || "dt"}-${repositoryId}-${run.id}-${run.run_attempt}-changes-1`,
             ))),
     );
-    if (waiting.length)
+    if (waiting.length) {
       waitingRuns.push(options.plannersOnly ? { ...run, plannerJobs: waiting } : run);
+      for (const job of waiting) oldestWaitingAt = Math.min(oldestWaitingAt, waitingSince(job));
+    }
   }
   return {
     stuck: !options.plannersOnly && (running || progressing) ? [] : waitingRuns,
     waitingRuns,
+    oldestWaitingAt,
     running,
     assignedServerStarts,
     queued,
@@ -782,8 +787,8 @@ export async function healthCommand(command, options, { report, output, refreshC
           const newAssignments = state.assignedServerStarts.filter(
             (startedAt) => startedAt > observedAt && startedAt <= now,
           ).length;
-          if (newAssignments >= slots - serverRunning)
-            waitReason = `Server runner capacity may have changed: ${newAssignments} assigned server jobs started after the observation`;
+          if (newAssignments >= slots - serverRunning && now - state.oldestWaitingAt < 600_000)
+            waitReason = `Server runner capacity may have changed (server jobs started after the observation: ${newAssignments})`;
         }
       }
       assert.ok(

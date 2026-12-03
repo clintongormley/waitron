@@ -163,6 +163,16 @@ describe("server health recovery", () => {
     await expect(check()).rejects.toThrow(/SERVER STUCK.*12/);
   });
 
+  it.each([10, 60])("alarms after a %i minute wait despite a later assignment", async (minutes) => {
+    const f = fixture();
+    f.job.started_at = date(minutes);
+    f.options.capacity = { observedAt: now - 240_000, slots: 14, serverRunning: 13 };
+    sibling(f, { status: "in_progress", runner_id: 8, started_at: date(1) });
+    await expect(health.healthCommand("check", f.options, { report: () => {} })).rejects.toThrow(
+      /SERVER STUCK.*12/,
+    );
+  });
+
   it("keeps reporting the same unassigned job through other server progress", async () => {
     const f = fixture(),
       reports = [];
