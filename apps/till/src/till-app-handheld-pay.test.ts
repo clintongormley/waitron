@@ -48,6 +48,7 @@ import {
   billOf,
   cash,
   dialog,
+  closeBillPay,
   discardUnsavedLeave,
   drafts,
   floor,
@@ -186,16 +187,6 @@ const inOrder = (order: Element, selector: string) =>
 
 async function pressPaySheet(el: TillApp, order: Element): Promise<void> {
   inOrder(order, "[data-pay-sheet]")!.click();
-  await flush(el);
-}
-
-async function closeBillPay(el: TillApp, discardDraft = false): Promise<void> {
-  emit(dialog(el)!, "bill-pay-close");
-  if (discardDraft) {
-    await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(true);
-    await discardUnsavedLeave(el);
-  }
-  await expect.poll(() => dialog(el)).toBeNull();
   await flush(el);
 }
 
@@ -1805,7 +1796,7 @@ describe("an unanswered presented payment on a handheld", () => {
     const original = structuredClone(
       (takeBillPayment.mock.calls.at(-1) as unknown as [string, BillPaymentRequest])[1],
     );
-    await closeBillPay(el, true);
+    await closeBillPay(el);
     getPartyBills.mockResolvedValue([placedBill]);
     emit(shell(el), "screen-select", { screen: "floor" });
     await flush(el);
@@ -1935,7 +1926,7 @@ describe("an unanswered presented payment on a handheld", () => {
     await expect
       .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
       .toBe(t("bill_pay.unconfirmed"));
-    await closeBillPay(el, true);
+    await closeBillPay(el);
 
     emit(order, "find-bill-pay", {
       workingOrderId: "wo-4",
