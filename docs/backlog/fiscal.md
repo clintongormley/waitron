@@ -295,7 +295,9 @@ replacement. A1642 PR 1b lets core's `recordCorrection` store such a restatement
 backend when its caller asks for one; no route asks yet. A1642 PR 1c lets the Veri\*Factu backend file
 it as a substitution naming the latest version. A1642 PR 2a makes a corrective's receipt data name the
 version it corrects and the amount of the correction, and the receipt read answer a restatement with
-the corrected bill; the paper prints its amount and reduction rows from PR 2b, and no route files a restatement yet._
+the corrected bill. A1642 PR 2b makes the receipt printer's paper print the amount of the
+correction and a Reduction row for money given back that names no dish; the A4 page and the emailed
+copy still print 0.00 until PR 4, and no route files a restatement yet._
 _2026-12-03: A1642 PR 2c makes the **Invoices** page (Sales and tax) and its month download show a restatement as
 filed (its corrected total and VAT split, naming the version it replaces) and name the latest version on a
 correction by differences; the accountant sheet keeps the change and labels it a corrective by substitution._
