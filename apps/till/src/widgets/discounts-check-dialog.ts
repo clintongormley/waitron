@@ -85,8 +85,8 @@ export function discountApproval(
   });
 }
 
-/** A question about a bill's discounts, as a bottom sheet; Back closes it like the sheet's own
- * gestures, and every close sends `closeEvent`. */
+/** A question about a bill's discounts. Back and the sheet's gestures close it before reporting
+ * `closeEvent` to the caller. */
 export abstract class DiscountSheet extends LitElement {
   static override styles = [
     baseStyles,

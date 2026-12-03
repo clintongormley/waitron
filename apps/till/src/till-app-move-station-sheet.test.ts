@@ -124,6 +124,7 @@ describe("a table's sent dish moves station in a step sheet", () => {
       moveBy: { x: 0, y: 80 },
     });
     await expect.poll(() => dishSheetOpen(el)).toBe(false);
+    expect(stationSheet(el)).toBeNull();
   });
 
   it.each([390, 1280])("opens where the dish's ⋮ sheet was at %i wide", async (width) => {

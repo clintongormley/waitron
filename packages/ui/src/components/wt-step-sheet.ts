@@ -469,10 +469,8 @@ export class WtStepSheet extends LitElement {
     this.#dismiss("backdrop");
   }
 
-  // Give touch hit testing a target at the handle so a tap cannot select a nearby row.
-  private onHandleClick(event: MouseEvent): void {
-    event.stopPropagation();
-  }
+  // Keep the first touch in the grip when Chromium searches for a tappable target.
+  private readonly gripTap = (): void => {};
 
   private onKeydown(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.isComposing) return;
@@ -525,7 +523,6 @@ export class WtStepSheet extends LitElement {
         part="sheet"
         role=${this.modal || this.plain ? nothing : "dialog"}
         tabindex=${this.plain ? nothing : -1}
-        ?autofocus=${this.modal && this.focusSheet}
         aria-labelledby=${!this.modal && this.heading ? "heading" : nothing}
         aria-label=${!this.modal && !this.plain && !this.heading ? this.ariaLabel : nothing}
         aria-busy=${this.busy ? "true" : nothing}
@@ -533,13 +530,8 @@ export class WtStepSheet extends LitElement {
         ${
           this.plain
             ? nothing
-            : html`<div class="grip">
-                <div
-                  class="handle"
-                  part="handle"
-                  aria-hidden="true"
-                  @click=${this.onHandleClick}
-                ></div>
+            : html`<div class="grip" @click=${this.gripTap}>
+                <div class="handle" part="handle" aria-hidden="true"></div>
                 ${
                   this.backLabel
                     ? html`<button type="button" class="back" part="back" @click=${this.onBack}>

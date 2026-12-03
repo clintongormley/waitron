@@ -324,8 +324,7 @@ export class WtRowActions extends LitElement {
     }
   }
 
-  /** Opens the menu. Positioned synchronously so its first paint is already in place. Does nothing
-   * before the first render or while the host is off the page, where a popover cannot open. */
+  /** Opens and places a drawn menu. A popover can only open while connected to the page. */
   show(): void {
     const popup = this.popup as HTMLElement | null;
     const sheet = this.stepSheet;

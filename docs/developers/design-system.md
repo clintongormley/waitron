@@ -1198,7 +1198,8 @@ menu's language dropdown uses its own control to choose a language.
 
 For a till question that blocks work on the page, set `modal` on `wt-step-sheet`. Its `wt-dialog`
 handles the dimmed page and returns focus to the opener. Set `heading`, or supply visible text in
-`slot="heading"` and name the dialog with `aria-label`. The modal sheet uses `--wt-color-surface`
+`slot="heading"` and name the dialog with `aria-label`. Set `focus-sheet` to start focus on the
+sheet itself, as the till's discount questions do. The modal sheet uses `--wt-color-surface`
 and `--wt-space-4` side padding for its content. Set `--wt-row-actions-sheet-inline-inset` to align
 it over an order column. Swiping down from the handle, Back or the heading of a bottom sheet,
 tapping the dimmed page and pressing Escape send `wt-step-sheet-dismiss`. The screen decides whether to close. The rows scroll independently.
