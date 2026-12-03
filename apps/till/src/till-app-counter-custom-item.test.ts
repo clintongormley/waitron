@@ -15,6 +15,7 @@ import {
   startCounterBasket,
 } from "./widgets/test-helpers.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
+import { deferred } from "../test/clock-app.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
 import {
@@ -830,6 +831,56 @@ describe("a person without the permission, through a supervisor's PIN", () => {
       heading: t("override.title"),
       prompt: t("custom_item.approval_prompt"),
     });
+  });
+
+  it("dismisses Custom item approval when the Counter switches to collection", async () => {
+    const { el, counter } = await pinApp();
+    expect(await askPin(el, counter())).not.toBeNull();
+
+    counter().stage = "collect";
+    await flush(el);
+    counter().stage = "order";
+    await flush(el);
+
+    expect(approval(counter())).toBeNull();
+    expect(windowOf(counter())).toBeNull();
+  });
+
+  it("does not offer a Custom item PIN when the lookup answers after collection starts", async () => {
+    const lookup = deferred<typeof APPROVERS>();
+    const listApprovers = vi.fn().mockReturnValue(lookup.promise);
+    const { el, counter } = await pinApp({ api: { listApprovers } });
+    await askPin(el, counter());
+    expect(listApprovers).toHaveBeenCalledOnce();
+
+    counter().stage = "collect";
+    await flush(el);
+    lookup.resolve(APPROVERS);
+    await flush(el);
+    counter().stage = "order";
+    await flush(el);
+
+    expect(approval(counter())).toBeNull();
+    expect(windowOf(counter())).toBeNull();
+  });
+
+  it("does not open Custom item when a PIN is accepted after collection starts", async () => {
+    const check = deferred<void>();
+    const approveCustomItem = vi.fn().mockReturnValue(check.promise);
+    const { el, counter } = await pinApp({ api: { approveCustomItem } });
+    const dialog = (await askPin(el, counter()))!;
+    await enterPin(el, dialog);
+    expect(approveCustomItem).toHaveBeenCalledOnce();
+
+    counter().stage = "collect";
+    await flush(el);
+    check.resolve();
+    await flush(el);
+    counter().stage = "order";
+    await flush(el);
+
+    expect(approval(counter())).toBeNull();
+    expect(windowOf(counter())).toBeNull();
   });
 
   it("a right PIN opens the window, and Park sends the approval with the new line", async () => {

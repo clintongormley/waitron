@@ -152,6 +152,40 @@ describe("till-floor-screen's details sheet", () => {
     expect(sheetOf(el)).toBeNull();
   });
 
+  it.each([false, true])(
+    "names a table in another room from All zones, including when off the plan (%s)",
+    async (takenOff) => {
+      const joined = today({ joinId: "terrace-join", joinName: "Birthday group" });
+      const visit = party({ tableIds: ["t2", "t3"] });
+      const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+        zones: [zone(), { ...zone(), id: "z2", name: "Dining room", displayOrder: 1 }],
+        tables: [
+          table("t1"),
+          table("t2", {
+            ...seated,
+            zoneId: "z2",
+            label: "2",
+            today: { ...joined, takenOff },
+            party: visit,
+            signals: [{ kind: "bill_requested", requestedAt: "2026-10-10T18:24:00.000Z" }],
+          }),
+          table("t3", { ...seated, zoneId: "z2", today: joined, party: visit }),
+        ],
+        selectedZoneId: "z1",
+        useFloorFooter: true,
+        allZones: true,
+        tablesAnswered: true,
+      });
+      const row = el.shadowRoot!.querySelector<HTMLElement>('[data-floor-table="t2"]')!;
+      expect(row).not.toBeNull();
+      row.focus();
+      await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+      await el.updateComplete;
+
+      expect(sheetOf(el)?.heading).toBe(takenOff ? "Table 2" : "Birthday group");
+    },
+  );
+
   it("shows the saved party actions before layout actions, and Finish last", async () => {
     const el = await mount([
       table("t4", {
