@@ -369,6 +369,103 @@ describe("till-app: paying a table from a handheld", () => {
     expect(inDialog(el, "till-split-equally")).toBeNull();
   });
 
+  it("browser Back returns from Cash to the same guest's share", async () => {
+    const { el } = await mountApp(onPhone());
+    await pressPaySheet(el, await openPhoneTable(el));
+    await choosePayWay(el, "share");
+    await splitAmong(el, 3);
+    const sharePath = location.pathname;
+    await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
+    await press(el, "[data-quiet-pay-cash]");
+    expect(location.pathname).toBe(sharePath.replace(/share$/, "cash"));
+
+    history.back();
+
+    await expect.poll(() => inDialog(el, "[data-cash-pay]")).toBeNull();
+    expect(location.pathname).toBe(sharePath);
+    expect(inDialog(el, "[data-quiet-pay-cash]")).not.toBeNull();
+    expect(inDialog(el, "till-split-equally")).toBeNull();
+  });
+
+  it("browser Back from confirmation returns to Cash at its current address", async () => {
+    const { el } = await mountApp(
+      onPhone(
+        { previewBillPayment: vi.fn().mockResolvedValue(cash("120.00", "30.00")) },
+        { tipsEnabled: true },
+      ),
+    );
+    await pressPaySheet(el, await openPhoneTable(el));
+    await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
+    await type(el, "tendered", "150");
+    await press(el, "[data-pay-continue]");
+    await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+    const cashPath = location.pathname;
+
+    history.back();
+
+    await expect.poll(() => inDialog(el, "[data-cash-pay]")).not.toBeNull();
+    expect(location.pathname).toBe(cashPath);
+    expect(inDialog(el, "[data-cash-typed]")?.textContent?.trim()).toBe("150");
+  });
+
+  it("receipt Back skips Cash and its share after the send answers", async () => {
+    let answer!: (result: BillPaymentResult) => void;
+    const sent = new Promise<BillPaymentResult>((resolve) => (answer = resolve));
+    const takeBillPayment = vi.fn(() => sent);
+    const { el } = await mountApp(
+      onPhone(
+        {
+          takeBillPayment,
+          previewBillPayment: vi.fn(async (_id, request: BillPaymentAsk) =>
+            request.method === "cash"
+              ? cash("40.00", "0.00")
+              : { ...wholeCard, applied: "40.00", charged: "40.00" },
+          ),
+        },
+        { tipsEnabled: false },
+      ),
+    );
+    const order = await openPhoneTable(el);
+    const billPath = location.pathname;
+    await pressPaySheet(el, order);
+    await choosePayWay(el, "share");
+    await splitAmong(el, 3);
+    await expect.poll(() => inDialog(el, "[data-pay-own-receipt]") !== null).toBe(true);
+    await answerOwnReceipt(el, "yes");
+    await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
+    await type(el, "tendered", "40");
+    await press(el, "[data-pay-continue]");
+    await expect.poll(() => takeBillPayment.mock.calls.length).toBe(1);
+    const go = vi.spyOn(history, "go");
+    try {
+      history.back();
+      await expect.poll(() => go.mock.calls).toEqual([[1]]);
+      await expect.poll(() => location.pathname).toBe(`${billPath}/payment/cash`);
+    } finally {
+      go.mockRestore();
+      answer(
+        takenOf(
+          { method: "cash", applied: "40.00", tendered: "40.00", change: "0.00" },
+          { received: "40.00", outstanding: "80.00" },
+          invoiceOf("40.00", "F2"),
+        ),
+      );
+      await flush(el);
+    }
+    await expect.poll(() => location.pathname).toBe(`${billPath}/payment/receipt`);
+
+    history.back();
+
+    await expect.poll(() => location.pathname).toBe(billPath);
+    expect(dialog(el)).toBeNull();
+    expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
+
+    history.back();
+
+    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/zone/z1");
+    expect(tableOrder(el)).toBeNull();
+  });
+
   it("Split's Back returns focus to the Split choice in Pay", async () => {
     const { el } = await mountApp(onPhone());
     const order = await openPhoneTable(el);
@@ -4252,6 +4349,28 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
           .mock.calls.slice(asked)
           .map(([, choice]) => choice),
       ).toEqual([]);
+    });
+
+    it("Back from Split skips the old share when a decline replaced Cash", async () => {
+      const getBillBalance = vi.fn(async () => ownIs("pending"));
+      const { el } = await pendingShare(getBillBalance);
+      await press(el, "[data-pay-next]");
+      const payPath = location.pathname.replace(/share$/, "pay");
+      await expect.poll(() => inDialog(el, "[data-pay-own-receipt]") !== null).toBe(true);
+      await answerOwnReceipt(el, "no");
+      await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
+      await press(el, "[data-quiet-pay-cash]");
+      expect(location.pathname).toBe(payPath.replace(/pay$/, "cash"));
+      getBillBalance.mockResolvedValue(ownIs("declined"));
+      await tick(el);
+      await expect.poll(() => location.pathname).toBe(payPath.replace(/pay$/, "split"));
+      expect(inDialog(el, "till-split-equally")).not.toBeNull();
+
+      history.back();
+
+      await expect.poll(() => location.pathname).toBe(payPath);
+      expect(inDialog(el, "till-split-equally")).toBeNull();
+      expect(inDialog(el, "[data-quiet-pay]")).not.toBeNull();
     });
 
     describe("while Split equally is open", () => {
