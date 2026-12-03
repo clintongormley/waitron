@@ -437,10 +437,26 @@ export const cashPayStyles = css`
     .cash-tiles {
       grid-template-columns: repeat(4, minmax(0, 1fr));
       padding-block: 0;
+      container-type: inline-size;
     }
 
-    .cash-tiles wt-choice-tile::part(button) {
+    /* Each word on one line in a narrow column, picked or not: the longest, "Exacto" in bold, is
+       about 3.3 times the text's size wide, so the text shrinks below its size once a tile's
+       room inside its padding and picked border is narrower than that. At 844 × 390 it keeps its
+       size. */
+    .cash-pay .cash-pay-figures .cash-tiles wt-choice-tile::part(button) {
       min-block-size: var(--wt-tap-min);
+      padding-inline: var(--wt-space-1);
+      font-size: min(
+        var(--wt-font-size-lg),
+        calc(
+          (
+              (100cqi - 3 * var(--wt-space-2)) / 4 - 2 * var(--wt-space-1) - 2 *
+                var(--wt-field-line-width-active)
+            ) /
+            3.3
+        )
+      );
     }
 
     /* With a typed amount, a tip's error and a message above the foot, the error still ends above

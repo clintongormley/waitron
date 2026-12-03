@@ -1201,7 +1201,9 @@ it("brings the tip amount field already showing above the foot when the phone tu
   await chooseCash(el, seen, "€100", cashFigure("80.52", "19.48"));
   await leaveTip(el, "part");
   await settled(el);
-  const field = find(el, 'wt-input[name="tipAmount"]')!.shadowRoot!.querySelector('[part="field"]')!;
+  const field = find(el, 'wt-input[name="tipAmount"]')!.shadowRoot!.querySelector(
+    '[part="field"]',
+  )!;
   const footTop = () => find(el, "[data-cash-pay] [slot=footer]")!.getBoundingClientRect().top;
   const { body } = cashScroll(el);
 
@@ -1406,6 +1408,41 @@ for (const [width, height] of [
         .poll(() => error.getBoundingClientRect().bottom)
         .toBeLessThanOrEqual(footTop() + 1);
     });
+
+for (const [width, height] of [
+  [667, 375],
+  [568, 320],
+] as const)
+  for (const locale of ["en", "es"] as const)
+    for (const tipsEnabled of [true, false])
+      it(`keeps each cash tile's words on one line with tips ${tipsEnabled ? "on" : "off"}, picked or not, on a phone on its side at ${width} by ${height} (${locale})`, async () => {
+        await page.viewport(width, height);
+        onTestFinished(() => page.viewport(414, 896));
+        const face = await loadPhoneFont();
+        onTestFinished(() => void document.fonts.delete(face));
+        setLocale(locale);
+        const el = await mount({ tipsEnabled });
+        el.style.setProperty("--wt-font-family", PHONE_FONT);
+        const seen = reads(el);
+        await openCash(el, seen);
+        const lines = async () => {
+          const tiles = [
+            ...root(el).querySelectorAll<HTMLElement & { updateComplete: Promise<boolean> }>(
+              "[data-cash-tile]",
+            ),
+          ];
+          await Promise.all(tiles.map((each) => each.updateComplete));
+          return tiles.map((each) => {
+            const label = each.shadowRoot!.querySelector('[part="label"]')!;
+            return new Set(textRects(label).map((rect) => Math.round(rect.top))).size;
+          });
+        };
+
+        expect(await lines()).toEqual([1, 1, 1, 1]);
+        await chooseCash(el, seen, t("bill_pay.cash_exact"), cashFigure("80.52", "0.00"));
+        expect(chosen(el)).toEqual([t("bill_pay.cash_exact")]);
+        expect(await lines()).toEqual([1, 1, 1, 1]);
+      });
 
 it("reads the cash again without the tip when the box finds the tip more than is left over", async () => {
   const el = await mount();
