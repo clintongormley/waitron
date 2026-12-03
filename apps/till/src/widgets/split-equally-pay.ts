@@ -10,7 +10,12 @@ import type { TillNavigation } from "../till-navigation.js";
 export const PEOPLE = /^[1-9]\d{0,2}$/;
 export type PayHistory = Pick<
   TillNavigation,
-  "enterSplit" | "leaveSplit" | "startShare" | "enterCash" | "backFromCash" | "retireCash"
+  | "enterSplit"
+  | "leaveSplit"
+  | "startShare"
+  | "enterPayChild"
+  | "backFromPayChild"
+  | "retirePayChild"
 >;
 
 /** What Split equally shows is read from these afresh at every render: the run is the one record

@@ -66,9 +66,11 @@ export function paymentDraftScope(
   current: () => PaymentDraft,
   comparable: (value: PaymentDraft) => string,
   restore: (value: PaymentDraft) => void,
+  parent?: object,
 ) {
   return leave?.register<PaymentDraft>({
     id,
+    parent,
     current,
     snapshot: (value) => ({ ...value, picks: value.picks.map(([line, units]) => [line, units]) }),
     equal: (a, b) => comparable(a) === comparable(b),
@@ -94,4 +96,16 @@ export function tipDraftScope(
         JSON.stringify(amountKey(a.amount)) === JSON.stringify(amountKey(b.amount))),
     restore,
   });
+}
+
+export async function leavePaymentDraft(
+  leave: LeaveCoordinator | undefined,
+  draft: { id: object } | undefined,
+  proceed: () => void | Promise<void>,
+  signal?: AbortSignal,
+) {
+  if (leave && draft)
+    return leave.request({ scopes: [draft.id], reason: "navigation", proceed, signal });
+  await proceed();
+  return "proceeded" as const;
 }

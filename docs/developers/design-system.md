@@ -7165,10 +7165,12 @@ the current entry.
 At a table, Pay, Split equally and the guest's share add steps under `/payment/`. Back from
 the share returns to Split equally, then to Pay and the bill. Leaving Pay with an edited amount
 asks whether to keep editing. Cash adds `/payment/cash` to the table or separate Counter Pay
-address. Back and Escape from Cash return to the Pay form or the guest's share. Chosen or typed
-cash gets its own discard question, so the choices on Pay stay. Back from a confirmation over
-Cash returns to Cash at the same address. After payment, the receipt takes the current payment
-entry and Back skips the payment screens. Reloading a table payment address opens the bill.
+address. At a table and in separate Counter Pay, Other card machine and the confirmation over
+either method add `/payment/other-card` and `/payment/confirm`. Back and Escape from confirmation
+return to the method, with a discard question for an edited tip. Back and Escape from the method
+return to Pay or the same guest's share. The discard question there covers that method's edits and
+keeps the choices on Pay. After payment, the receipt takes the current payment entry and Back
+skips the payment screens. Reloading a table payment address opens the bill.
 At the Counter, sending an order or opening one from Waiting adds a collect step. A separate Pay
 window adds the next step. Back returns to the order, then to the Counter you came from. The sent
 order stays in Waiting. Closing the collection window in Find a bill returns to the search.

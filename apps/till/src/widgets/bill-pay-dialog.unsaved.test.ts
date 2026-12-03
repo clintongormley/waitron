@@ -138,7 +138,7 @@ it("manual card references compare trimmed values and keep invalid money disting
   expect(app.requests).toHaveLength(1);
   expect(unload()).toBe(true);
 });
-it("Back from cash confirmation asks only for the staged tip and retains payment entry", async () => {
+it("Escape from cash confirmation asks only for the staged tip and retains payment entry", async () => {
   const { app, form } = await mount();
   await fill(form, "tendered", "20.00");
   click(form, "[data-pay-continue]");
@@ -155,14 +155,14 @@ it("Back from cash confirmation asks only for the staged tip and retains payment
   click(form, "input[name=leaveTip][value=part]");
   await form.updateComplete;
   await fill(form, "tipAmount", "2.00");
-  click(form, "[data-pay-back]");
+  await userEvent.keyboard("{Escape}");
   expect((await question(app)).open).toBe(true);
   expect(app.edits).toBe(0);
   await answer(app, "keep");
   expect(
     form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=tipAmount]")!.value,
   ).toBe("2.00");
-  click(form, "[data-pay-back]");
+  await userEvent.keyboard("{Escape}");
   await answer(app, "discard");
   await expect.poll(() => app.edits).toBe(1);
   form.asked = null;
@@ -350,8 +350,7 @@ it("outside-card details alone protect the draft and normalized reverts are clea
   expect(unload()).toBe(false);
 });
 
-/** Pay's Cash screen, once the box has answered Pay's read. */
-async function openCash(form: TillBillPayDialog) {
+async function pricePay(form: TillBillPayDialog) {
   const reads: TablePayQuoteRequest[] = [];
   form.addEventListener("bill-pay-quote", (event) =>
     reads.push((event as CustomEvent<TablePayQuoteRequest>).detail),
@@ -372,10 +371,56 @@ async function openCash(form: TillBillPayDialog) {
     revisions: {},
   } as TillBillPayDialog["checkedQuote"];
   await form.updateComplete;
+}
+
+/** Pay's Cash screen, once the box has answered Pay's read. */
+async function openCash(form: TillBillPayDialog) {
+  await pricePay(form);
   click(form, "[data-quiet-pay-cash]");
   await form.updateComplete;
   expect(form.shadowRoot!.querySelector("[data-cash-pay]")).not.toBeNull();
 }
+
+it.each(["clean", "edited"])(
+  "Back from %s Other card machine preserves the Pay draft",
+  async (state) => {
+    const { app, form } = await mount({ handheld: true, quiet: true });
+    await pricePay(form);
+    await fill(form, "amount", "12.00");
+    click(form, "[data-quiet-pay-manual]");
+    await form.updateComplete;
+    expect(form.shadowRoot!.querySelector("[name=externalRef]")).not.toBeNull();
+    if (state === "edited") {
+      await fill(form, "externalRef", "Other 17");
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(async () => (await question(app)).open).toBe(true);
+      await answer(app, "keep");
+      expect(form.shadowRoot!.querySelector("wt-input[name=externalRef]")).toHaveProperty(
+        "value",
+        "Other 17",
+      );
+      await userEvent.keyboard("{Escape}");
+      await answer(app, "discard");
+    } else {
+      await userEvent.keyboard("{Escape}");
+    }
+    await expect
+      .poll(() => form.shadowRoot!.querySelector("[data-quiet-pay-manual]"))
+      .not.toBeNull();
+    expect((await question(app)).open).toBe(false);
+    expect(app.closes).toBe(0);
+    expect(form.shadowRoot!.querySelector("wt-input[name=amount]")).toHaveProperty(
+      "value",
+      "12.00",
+    );
+    click(form, "[data-quiet-pay-manual]");
+    await form.updateComplete;
+    expect(form.shadowRoot!.querySelector("wt-input[name=externalRef]")).toHaveProperty(
+      "value",
+      "",
+    );
+  },
+);
 
 it("on the Cash screen, counts a typed amount as unsaved", async () => {
   const { form } = await mount({ quiet: true });

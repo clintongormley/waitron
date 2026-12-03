@@ -9856,6 +9856,7 @@ export class TillApp extends LitElement {
     const choice = this.#payInvoiceChoice(open);
     return html`<till-bill-pay-dialog
         .payHistory=${quiet ? this.#navigation : undefined}
+        .counterPay=${open.surface === "counter"}
         .panelInset=${this.#payOrderPanePlacement(open).start}
         .quiet=${quiet}
         .billName=${open.counterPayPanel ? (this.#counterBillName() ?? this.#store.label ?? "") : bill === undefined ? "" : billLabel(bill)}

@@ -1448,9 +1448,10 @@ lo que has recibido, como **Recibido 90,00 € · cambio 9,48 €**: esa sola pu
 Devuelve ese cambio al cliente. Si el local acepta propinas y hay cambio, una confirmación pregunta
 antes si devolver todo el cambio, dejarlo todo como propina o dejar una cantidad: revisa el cambio
 de nuevo y pulsa **Cobrar**. Si la cuenta ha cambiado entretanto, la pantalla muestra los nuevos
-importes y no cobra nada; revísalos y vuelve a pulsar. Desde Efectivo, vuelve a Cobrar con Atrás.
-Si has elegido o escrito un importe en efectivo, elige **Descartar cambios** para dejar ese importe y
-conservar lo que elegiste en Cobrar.
+importes y no cobra nada; revísalos y vuelve a pulsar. Desde la confirmación, pulsa **Atrás** para
+volver a **Efectivo** u **Otro datáfono**. Pulsa **Atrás** otra vez para volver a **Cobrar** o a la
+parte del mismo cliente. Si cambiaste los datos del pago en esa pantalla, elige **Descartar cambios**
+para dejar esos datos y conservar lo que elegiste en **Cobrar**.
 
 **Tarjeta y lector.** El icono sin contacto de la parte superior de Cobrar abre **Equipo**. Escanea
 con la cámara las etiquetas de Waitron del lector y las impresoras que vas a usar, una tras otra, o
