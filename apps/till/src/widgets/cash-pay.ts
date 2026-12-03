@@ -413,7 +413,7 @@ export const cashPayStyles = css`
     /* The tip amount beside the choices, so both stay above the foot. */
     .cash-pay .tip-choice {
       grid-template-columns: auto minmax(0, 1fr);
-      align-items: end;
+      align-items: start;
     }
 
     .cash-typed {
