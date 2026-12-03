@@ -124,6 +124,8 @@ export const shellEn = {
     "The connection to the box dropped before it finished. Keep this page open, then try again.",
   "shell.restore.archive_resource_limit":
     "The box cannot copy or open this backup within its size and free-space limits, or could not measure its free space. Free disk space on this box or choose a smaller backup, then try again.",
+  "shell.restore.copy_changed":
+    "The backup file changed after you reviewed it. Press Review backup again before restoring.",
   "shell.restore.drive_file_unreadable":
     "The backup file could not be read. Check that the USB stick or drive is still plugged into this box, then press Look again.",
   "shell.restore.staging_failed":
@@ -345,6 +347,8 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
     "Se ha perdido la conexión con el servidor antes de terminar. Mantén esta página abierta y vuelve a intentarlo.",
   "shell.restore.archive_resource_limit":
     "El servidor no puede copiar o abrir este archivo de copia dentro de sus límites de tamaño y espacio libre, o no ha podido medir el espacio libre. Libera espacio en el disco de este servidor o elige una copia más pequeña y vuelve a intentarlo.",
+  "shell.restore.copy_changed":
+    "El archivo de copia ha cambiado después de revisarlo. Pulsa Revisar copia de nuevo antes de restaurarlo.",
   "shell.restore.drive_file_unreadable":
     "No se ha podido leer el archivo de copia. Comprueba que la memoria USB o el disco sigue conectado a este servidor y pulsa Buscar de nuevo.",
   "shell.restore.staging_failed":
@@ -569,6 +573,8 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "S’ha perdut la connexió amb el servidor abans d’acabar. Deixa la pàgina oberta i torna-ho a provar.",
   "shell.restore.archive_resource_limit":
     "El servidor no pot copiar o obrir la còpia dins els límits de mida i espai lliure, o no ha pogut mesurar l’espai lliure. Allibera espai al disc o tria una còpia més petita i torna-ho a provar.",
+  "shell.restore.copy_changed":
+    "El fitxer de còpia de seguretat ha canviat després de revisar-lo. Prem Revisa la còpia de nou abans de restaurar-lo.",
   "shell.restore.drive_file_unreadable":
     "No s’ha pogut llegir el fitxer de còpia de seguretat. Comprova la connexió de la memòria USB o la unitat al servidor i prem Torna a cercar.",
   "shell.restore.staging_failed":

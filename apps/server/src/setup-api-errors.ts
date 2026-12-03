@@ -121,6 +121,7 @@ const ARCHIVE_RESTORE_STATUS: Record<string, ContentfulStatusCode> = {
   "restore.unsafe_entry_path": 422,
   "restore.identity_incomplete": 422,
   "restore.drive_file_unreadable": 409,
+  "restore.copy_changed": 409,
   // The 503 cloud-api.ts and cloud-locked-start.ts already give this code, not this file's 502.
   "cloud.unavailable": 503,
 };
@@ -131,7 +132,6 @@ const ARCHIVE_RESTORE_STATUS: Record<string, ContentfulStatusCode> = {
 export const BUCKET_RESTORE_STATUS: Record<string, ContentfulStatusCode> = {
   ...ARCHIVE_RESTORE_STATUS,
   "restore.stream_folder_required": 409,
-  "restore.stream_copy_changed": 409,
   "restore.stream_pointer_missing": 422,
   "restore.stream_pointer_unverified": 422,
   "backup.stream_pointer_invalid": 422,

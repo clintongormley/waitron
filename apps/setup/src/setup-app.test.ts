@@ -157,7 +157,14 @@ function restoreRequest(
 ): void {
   wizard(el).dispatchEvent(
     new CustomEvent("restore-requested", {
-      detail: { request: { oldBoxGone: false, ...REVIEWED_CREDENTIALS, ...request } },
+      detail: {
+        request: {
+          oldBoxGone: false,
+          selectedSourceId: REVIEWED_PREVIEW.sourceId,
+          ...REVIEWED_CREDENTIALS,
+          ...request,
+        },
+      },
       bubbles: true,
       composed: true,
     }),
@@ -1142,6 +1149,7 @@ describe("setup-app", () => {
     expect(restore).toHaveBeenCalledWith(
       request.file,
       request.masterKey,
+      REVIEWED_PREVIEW.sourceId,
       false,
       REVIEWED_CREDENTIALS,
     );
@@ -4692,7 +4700,7 @@ describe("restore from my bucket", () => {
       const el = await mountSetupApp(
         stubApi({
           restoreFromBucket: vi.fn().mockRejectedValue({
-            code: "restore.stream_copy_changed",
+            code: "restore.copy_changed",
             status: 409,
           }),
         }),
@@ -4990,12 +4998,22 @@ describe("restoring a backup file whose old server may still be running", () => 
       const screen = (await screenHost(el, "restore")) as SetupRestoreScreen;
       expect({ liveSince: screen.liveSince, liveUnknown: screen.liveUnknown }).toEqual(expected);
       expect(screen.errorMessage).toBeUndefined();
-      expect(screen.request).toEqual({ ...backup, oldBoxGone: false });
+      expect(screen.request).toEqual({
+        ...backup,
+        selectedSourceId: REVIEWED_PREVIEW.sourceId,
+        oldBoxGone: false,
+      });
       // The owner confirms: the resend carries the answer.
       restoreRequest(el, { ...backup, oldBoxGone: true });
       await flush(el);
       await flush(el);
-      expect(restore).toHaveBeenLastCalledWith(backup.file, "k", true, REVIEWED_CREDENTIALS);
+      expect(restore).toHaveBeenLastCalledWith(
+        backup.file,
+        "k",
+        REVIEWED_PREVIEW.sourceId,
+        true,
+        REVIEWED_CREDENTIALS,
+      );
       expect(el.shadowRoot!.querySelector("[data-test=screen-done]")).not.toBeNull();
     },
   );
@@ -5035,6 +5053,23 @@ describe("restoring a backup file whose old server may still be running", () => 
       expect(button.disabled).toBe(false);
     },
   );
+
+  it("explains a backup file that changed after review above Restore, marking no field", async () => {
+    const el = await mountSetupApp(
+      stubApi({
+        restore: vi
+          .fn()
+          .mockRejectedValue({ code: "restore.copy_changed", params: {}, status: 409 }),
+      }),
+    );
+    restoreRequest(el, backup);
+    await flush(el);
+    const screen = (await screenHost(el, "restore")) as SetupRestoreScreen;
+    expect(screen.invalidField).toBeUndefined();
+    expect(await bottomOf(screen)).toBe(
+      "The backup file changed after you reviewed it. Press Review backup again before restoring.",
+    );
+  });
 
   it("shows a refused authorisation that names no key under the one master-key field when that key was the authorisation", async () => {
     const el = await mountSetupApp(
@@ -5099,7 +5134,7 @@ describe("restoring a backup file whose old server may still be running", () => 
     await reviewBackup(first);
     first.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
     await vi.waitFor(() => expect(restore).toHaveBeenCalledTimes(1));
-    expect(restore.mock.calls[0]![3]).toEqual({
+    expect(restore.mock.calls[0]![4]).toEqual({
       ...REVIEWED_CREDENTIALS,
       nodeRecoverySecret: fileKey,
     });
@@ -5131,7 +5166,7 @@ describe("restoring a backup file whose old server may still be running", () => 
     await second.updateComplete;
     second.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
     await vi.waitFor(() => expect(restore).toHaveBeenCalledTimes(2));
-    const [, masterKey, , credentials] = restore.mock.calls[1]!;
+    const [, masterKey, , , credentials] = restore.mock.calls[1]!;
     expect(masterKey).toBe(fileKey);
     expect(credentials).toEqual(REVIEWED_CREDENTIALS);
     expect(credentials.nodeRecoverySecret).not.toBe(masterKey);
@@ -7176,7 +7211,7 @@ describe("a recovery request refused because another setup holds the server", ()
     );
     await pressRestore(host);
     await vi.waitFor(() => expect(restore).toHaveBeenCalledTimes(1));
-    const [, masterKey, , credentials] = restore.mock.calls[0]!;
+    const [, masterKey, , , credentials] = restore.mock.calls[0]!;
     expect(masterKey).toBe(PAGE_KEY);
     expect(credentials.nodeRecoverySecret).toBe(MASTER_KEY);
     for (const [, request] of prepareRecovery.mock.calls.slice(1))

@@ -604,7 +604,7 @@ const CLOUD_FIELD_CHECKS: Record<CloudField | "pointId", StringKey> = {
 /** The owner's words for each refusal a rebuild from the bucket can meet whose params add nothing. */
 const BUCKET_ERROR_MESSAGES: Record<string, StringKey> = {
   ...FIRST_SETUP_ERROR_MESSAGES,
-  "restore.stream_copy_changed": "shell.bucket.copy_changed",
+  "restore.copy_changed": "shell.bucket.copy_changed",
   "restore.stream_folder_required": "restore_bucket.folder_required",
   "restore.stream_pointer_missing": "shell.bucket.pointer_missing",
   "restore.stream_pointer_unverified": "shell.bucket.pointer_unverified",
@@ -2426,6 +2426,7 @@ export class SetupApp extends LitElement {
       await this.api.restore(
         request.file,
         request.masterKey,
+        request.selectedSourceId,
         request.oldBoxGone,
         recoveryCredentials(request),
       );
@@ -2467,17 +2468,19 @@ export class SetupApp extends LitElement {
               ? say("shell.restore.administrator_password_missing")
               : code === "restore.connection_interrupted"
                 ? say("shell.restore.connection_interrupted")
-                : fileRefusal(error) === "unreadable"
-                  ? say("shell.restore.drive_file_unreadable")
-                  : code === "restore.archive_resource_limit"
-                    ? say("shell.restore.archive_resource_limit")
-                    : code === "restore.schema_too_new" || code === "provisioning.database_ahead"
-                      ? say("shell.restore.other_version")
-                      : this.restoreInvalidField !== undefined
-                        ? say(RESTORE_FIELD_CHECKS[this.restoreInvalidField])
-                        : typeof code === "string"
-                          ? sayWith("shell.restore.staging_failed_code", { code })
-                          : say("shell.restore.staging_failed"));
+                : code === "restore.copy_changed"
+                  ? say("shell.restore.copy_changed")
+                  : fileRefusal(error) === "unreadable"
+                    ? say("shell.restore.drive_file_unreadable")
+                    : code === "restore.archive_resource_limit"
+                      ? say("shell.restore.archive_resource_limit")
+                      : code === "restore.schema_too_new" || code === "provisioning.database_ahead"
+                        ? say("shell.restore.other_version")
+                        : this.restoreInvalidField !== undefined
+                          ? say(RESTORE_FIELD_CHECKS[this.restoreInvalidField])
+                          : typeof code === "string"
+                            ? sayWith("shell.restore.staging_failed_code", { code })
+                            : say("shell.restore.staging_failed"));
       }
       this.screen = "restore";
     }

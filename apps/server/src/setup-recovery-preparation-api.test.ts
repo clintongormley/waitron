@@ -498,6 +498,7 @@ async function restoreRequest() {
     body: JSON.stringify({
       file: await receiveArchive.onDrive(RESTORE_FILE),
       masterKey: RESTORE_MASTER_KEY_TEXT,
+      selectedSourceId: "reviewed",
     }),
   };
 }

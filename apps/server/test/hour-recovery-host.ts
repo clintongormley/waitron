@@ -52,7 +52,7 @@ import {
 } from "../src/testing/master-key-archive.js";
 import { previewRecoveryArchive, previewRecoveryStream } from "../src/recovery-backup-preview.js";
 import { restoreFromStream } from "../src/restore-stream.js";
-import { recoveryStreamSourceId } from "../src/recovery-source.js";
+import { recoveryArchiveSourceId, recoveryStreamSourceId } from "../src/recovery-source.js";
 import "../src/restore-command.js";
 import {
   stageRestoreRequest,
@@ -664,6 +664,7 @@ export async function archiveRequest(
     body: JSON.stringify({
       file: await placeOnDrive(hostDrives(), f.restore.artifact),
       masterKey: key.secret,
+      selectedSourceId: recoveryArchiveSourceId(f.restore.artifact),
       oldBoxGone: "1",
       recoveryOperation: { binding: f.options.binding, input: f.outcome.input },
       recoveryContext: context,

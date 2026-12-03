@@ -1568,7 +1568,7 @@ describe("stageStreamRestore (the setup wizard's path)", () => {
         venueConfirmed: VENUE.taxId,
       };
       await expect(stageStreamRestore(changed)).rejects.toMatchObject({
-        code: "restore.stream_copy_changed",
+        code: "restore.copy_changed",
       });
       expect(await leftovers(deps.stateDir)).toEqual([]);
     },

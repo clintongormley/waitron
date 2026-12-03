@@ -95,7 +95,12 @@ it("preview, stage and restore ask their checks for the copy's own environment",
         { incoming: { socket } },
       )
     ).status,
-    (await post("/setup-api/restore", { masterKey: MASTER_KEY_TEXT })).status,
+    (
+      await post("/setup-api/restore", {
+        masterKey: MASTER_KEY_TEXT,
+        selectedSourceId: preview.sourceId,
+      })
+    ).status,
   ];
   expect(answers).toEqual([200, 200, 202]);
   expect(read).toHaveBeenCalledWith(expect.objectContaining({ environment: "copy" }));
@@ -104,7 +109,7 @@ it("preview, stage and restore ask their checks for the copy's own environment",
     expect.objectContaining({ environment: "copy" }),
   );
   expect(stageRestore).toHaveBeenCalledWith(
-    expect.objectContaining({ environment: "copy" }),
+    expect.objectContaining({ environment: "copy", selectedSourceId: preview.sourceId }),
     expect.any(Object),
   );
 });

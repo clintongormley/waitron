@@ -25,7 +25,7 @@ it("sends the drive file and separate recovery credentials as JSON fields", asyn
     Response.json({ restoreStaged: true, restarting: true }, { status: 202 }),
   );
   const api = new SetupApi("", transport);
-  await api.restore(file, "archive-key", true, credentials);
+  await api.restore(file, "archive-key", "selected-digest", true, credentials);
   expect(transport.mock.calls[0]![0]).toBe("/setup-api/restore");
   const init = transport.mock.calls[0]![1]!;
   expect(init.headers).toEqual({ "content-type": "application/json" });
@@ -33,6 +33,7 @@ it("sends the drive file and separate recovery credentials as JSON fields", asyn
   const body = sentBody(init);
   expect(body.file).toEqual(file);
   expect(body.masterKey).toBe("archive-key");
+  expect(body.selectedSourceId).toBe("selected-digest");
   expect(Object.hasOwn(body, "recoveryKey")).toBe(false);
   expect(Object.hasOwn(body, "environment")).toBe(false);
   expect(body.oldBoxGone).toBe("1");
@@ -45,7 +46,7 @@ it("a file restore sends the master key once, as masterKey, and never a backup k
     Response.json({ restoreStaged: true, restarting: true }, { status: 202 }),
   );
   const api = new SetupApi("", transport);
-  await api.restore(file, "typed master key", false, {
+  await api.restore(file, "typed master key", "selected-digest", false, {
     ...credentials,
     nodeRecoverySecret: "typed master key",
   });
@@ -78,7 +79,9 @@ it("preserves the refusal and its field when a drive file recovery is rejected",
       { status: 400 },
     ),
   );
-  await expect(api.restore(file, "archive-key", true, credentials)).rejects.toEqual({
+  await expect(
+    api.restore(file, "archive-key", "selected-digest", true, credentials),
+  ).rejects.toEqual({
     code: "setup.request_invalid",
     params: { field: "nodeRecoverySecret" },
     status: 400,
@@ -96,7 +99,7 @@ it("keeps the selected source and isolation declarations in a drive file recover
     oldBoxGone: true,
     soleRecovery: true,
   };
-  await api.restore(file, "archive-key", true, {
+  await api.restore(file, "archive-key", "selected-digest", true, {
     ...credentials,
     recoveryContext,
   });
@@ -115,7 +118,7 @@ it.each(["timeout", "disconnect"])(
     for (const run of [
       () => api.previewRestore(file, "key"),
       () => api.stageRecovery(file, "key", "event"),
-      () => api.restore(file, "key", false, credentials),
+      () => api.restore(file, "key", "selected-digest", false, credentials),
     ]) {
       await expect(run()).rejects.toMatchObject({ code: "restore.connection_interrupted" });
     }

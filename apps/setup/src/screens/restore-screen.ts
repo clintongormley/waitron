@@ -23,7 +23,13 @@ import { t } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { oldBoxQuestion } from "./old-box-question.js";
-import { SetupApi, type ApiError, type DriveFileChoice, sameDriveFile } from "../api/client.js";
+import {
+  SetupApi,
+  type ApiError,
+  type DriveFileChoice,
+  type RecoveryBackupPreview,
+  sameDriveFile,
+} from "../api/client.js";
 import type { DriveFileChange } from "../widgets/drive-backups.js";
 import "../widgets/drive-backups.js";
 import type { RecoveryEntryField } from "./recovery-allocation.js";
@@ -75,6 +81,8 @@ export class SetupRestoreScreen extends LitElement {
   /** As `setup-recovery-copy` last announced. */
   @state() private reviewNeeded = false;
   @state() private recoveryInvalid = false;
+  /** As `setup-recovery-copy` last announced. */
+  @state() private preview?: RecoveryBackupPreview;
   @state() private previewRefusal?: RestoreField;
   /** The master key Review's refusal named, when the typed one did not open the file. */
   @state() private previewKeyName?: string;
@@ -242,11 +250,12 @@ export class SetupRestoreScreen extends LitElement {
     const credentials = this.shadowRoot!.querySelector<SetupRecoveryCopy>(
       "setup-recovery-copy",
     )?.readCredentials({ file, masterKey: this.masterKey });
-    if (!credentials) return;
+    if (!credentials || this.preview === undefined) return;
     dispatchRestoreRequested(this, {
       ...credentials,
       file,
       masterKey: this.masterKey,
+      selectedSourceId: this.preview.sourceId,
       oldBoxGone: this.#askingOldBox && this.oldBoxGone,
     });
   }
@@ -325,6 +334,10 @@ export class SetupRestoreScreen extends LitElement {
         @recovery-review-needed=${(event: CustomEvent<{ needed: boolean }>) => {
           event.stopPropagation();
           this.reviewNeeded = event.detail.needed;
+        }}
+        @recovery-preview=${(event: CustomEvent<{ preview?: RecoveryBackupPreview }>) => {
+          event.stopPropagation();
+          this.preview = event.detail.preview;
         }}
         .errorMessage=${shownRefusal}
         .refusedField=${this.invalidField}

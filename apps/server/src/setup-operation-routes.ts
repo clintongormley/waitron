@@ -139,7 +139,10 @@ function restoreFields(
       }
     })(),
   );
-  return { masterKey, oldBoxGone, credentials } as const;
+  const selectedSourceId = form.get("selectedSourceId");
+  if (selectedSourceId === undefined || Buffer.byteLength(selectedSourceId) > 4096)
+    invalidRequest("selectedSourceId");
+  return { masterKey, oldBoxGone, credentials, selectedSourceId } as const;
 }
 export const MAX_CONFIGURATION_UPLOAD_BYTES = 64 * 1024 * 1024;
 // Finish joining reads nothing from its body, so every resend counts as the same request.
@@ -771,6 +774,7 @@ export function mountSetupOperationRoutes(
               "recoveryOperation",
               "nodeRecoverySecret",
               "recoveryContext",
+              "selectedSourceId",
             ],
             exactFields: true,
             drive: true,
@@ -779,7 +783,8 @@ export function mountSetupOperationRoutes(
               checked = readFields(fields);
             },
           });
-          const { masterKey, oldBoxGone, credentials } = checked ?? readFields(upload.fields);
+          const { masterKey, oldBoxGone, credentials, selectedSourceId } =
+            checked ?? readFields(upload.fields);
           c.header("Cache-Control", "no-store");
           const hash = createHash("sha256")
             .update(oldBoxGone ? "\0confirmed\0" : "\0")
@@ -787,7 +792,10 @@ export function mountSetupOperationRoutes(
             .update("\0");
           for await (const bytes of createReadStream(upload.artifactPath))
             hash.update(bytes as Buffer);
-          const requestHash = hash.update("\0").update(JSON.stringify(credentials)).digest("hex");
+          const requestHash = hash
+            .update("\0")
+            .update(JSON.stringify([credentials, selectedSourceId]))
+            .digest("hex");
           const execute = async (): Promise<Response> => {
             await stageRestore(
               {
@@ -797,6 +805,7 @@ export function mountSetupOperationRoutes(
                 recoveryKey: await openingKeyFor(upload!, masterKey),
                 masterKey,
                 environment: "copy",
+                selectedSourceId,
                 ...credentials,
               },
               { oldBoxGone, ...(deps.writeDiskMasterKey === undefined ? {} : { masterKey }) },

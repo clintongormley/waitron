@@ -269,8 +269,24 @@ describe("SetupRestoreScreen", () => {
       ...REVIEWED_CREDENTIALS,
       file: BACKUP,
       masterKey: KEY,
+      selectedSourceId: REVIEWED_PREVIEW.sourceId,
       oldBoxGone: false,
     });
+  });
+
+  it("Restore names the copy Review backup answered for, so the box refuses a file changed since", async () => {
+    const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+    await fill(el, { file: true, masterKey: true, acknowledge: true });
+    const listener = vi.fn();
+    host.addEventListener("restore-requested", listener);
+    await reviewBackup(el, { ...REVIEWED_PREVIEW, sourceId: "copy-on-the-stick" });
+    q(el, "[data-test=restore]")!.click();
+    expect(
+      listener.mock.calls.map(
+        ([event]) =>
+          (event as CustomEvent<{ request: RestoreRequestDetail }>).detail.request.selectedSourceId,
+      ),
+    ).toEqual(["copy-on-the-stick"]);
   });
 
   it("lists the box's drives when it opens, and again on Look again", async () => {
@@ -379,6 +395,7 @@ describe("SetupRestoreScreen", () => {
     const request: KeptRestoreRequest = {
       file: OTHER,
       masterKey: KEY,
+      selectedSourceId: REVIEWED_PREVIEW.sourceId,
       oldBoxGone: false,
     };
     const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", { request });
@@ -397,6 +414,7 @@ describe("SetupRestoreScreen", () => {
     const request: KeptRestoreRequest = {
       file: OTHER,
       masterKey: KEY,
+      selectedSourceId: REVIEWED_PREVIEW.sourceId,
       oldBoxGone: false,
     };
     const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
@@ -446,6 +464,7 @@ describe("SetupRestoreScreen", () => {
     const request: KeptRestoreRequest = {
       file: OTHER,
       masterKey: KEY,
+      selectedSourceId: REVIEWED_PREVIEW.sourceId,
       oldBoxGone: false,
     };
     const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", { request });
@@ -463,6 +482,7 @@ describe("SetupRestoreScreen", () => {
     const request: KeptRestoreRequest = {
       file: BACKUP,
       masterKey: KEY,
+      selectedSourceId: REVIEWED_PREVIEW.sourceId,
       oldBoxGone: true,
     };
     const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
@@ -553,6 +573,7 @@ describe("SetupRestoreScreen", () => {
     const request: KeptRestoreRequest = {
       file: BACKUP,
       masterKey: KEY,
+      selectedSourceId: REVIEWED_PREVIEW.sourceId,
       oldBoxGone: false,
     };
     const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
@@ -581,6 +602,7 @@ describe("SetupRestoreScreen", () => {
     const request: KeptRestoreRequest = {
       file: BACKUP,
       masterKey: KEY,
+      selectedSourceId: REVIEWED_PREVIEW.sourceId,
       oldBoxGone: true,
     };
     const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
@@ -706,6 +728,7 @@ describe("SetupRestoreScreen", () => {
     const REQUEST: KeptRestoreRequest = {
       file: BACKUP,
       masterKey: KEY,
+      selectedSourceId: REVIEWED_PREVIEW.sourceId,
       oldBoxGone: false,
     };
     const REFUSAL = {
@@ -1093,6 +1116,7 @@ describe("Restore from backup's master key", () => {
     const request: KeptRestoreRequest = {
       file: BACKUP,
       masterKey: KEY,
+      selectedSourceId: REVIEWED_PREVIEW.sourceId,
       oldBoxGone: false,
     };
     const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {

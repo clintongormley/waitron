@@ -2537,6 +2537,11 @@ function sealedRestore(plaintext: Uint8Array): Buffer {
   return sealed;
 }
 
+/** The id Review backup gives the file holding `plaintext`, sealed: its SHA-256. */
+function reviewedId(plaintext: Uint8Array): string {
+  return createHash("sha256").update(sealedRestore(plaintext)).digest("hex");
+}
+
 async function postRestore(
   app: Hono,
   plaintext: Uint8Array,
@@ -2551,6 +2556,7 @@ async function postRestore(
       body: JSON.stringify({
         file: await receiveArchive.onDrive(sealedRestore(plaintext)),
         masterKey: RESTORE_MASTER_KEY_TEXT,
+        selectedSourceId: reviewedId(plaintext),
         ...fields,
       }),
     },
@@ -2917,6 +2923,7 @@ describe("POST /setup-api/restore", () => {
           recoveryKey: RESTORE_OPENING_KEY,
           masterKey: RESTORE_MASTER_KEY_TEXT,
           environment: "copy",
+          selectedSourceId: reviewedId(Uint8Array.from([1, 2, 3])),
         },
         { oldBoxGone: false },
       );
@@ -3207,7 +3214,7 @@ describe("POST /setup-api/restore-bucket", () => {
 
   it("maps each refusal a rebuild can meet to its status", async () => {
     const cases: [AppError, number][] = [
-      [new AppError("restore.stream_copy_changed", {}), 409],
+      [new AppError("restore.copy_changed", {}), 409],
       [new AppError("restore.manifest_invalid", { reason: "invalid" }), 422],
       [new AppError("restore.stream_pointer_missing", {}), 422],
       [new AppError("restore.stream_pointer_unverified", { reason: "signature" }), 422],
@@ -3361,6 +3368,7 @@ describe("POST /setup-api/restore-bucket", () => {
         recoveryKey: RESTORE_OPENING_KEY,
         masterKey: RESTORE_MASTER_KEY_TEXT,
         environment: "copy",
+        selectedSourceId: reviewedId(Uint8Array.from([1])),
       },
       { oldBoxGone: true },
     );
@@ -3400,6 +3408,43 @@ describe("POST /setup-api/restore-bucket", () => {
       });
       expect(confirmed.status).toBe(409);
       expect(await confirmed.json()).toMatchObject({ error: { code: "setup.operation_conflict" } });
+      expect((await operations.read())?.requestHash).toBe(hash);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("does not replay one reviewed copy's completion for another copy's restore", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "waitron-setup-restore-copy-"));
+    try {
+      const operations = createSetupOperationStore(dir);
+      const stageRestore = vi.fn(async () => {});
+      const app = new Hono();
+      mountSetup(
+        app,
+        { environment: "preproduction", operations, stageRestore, requestRestart: vi.fn() },
+        noopLog,
+      );
+      expect((await postRestore(app, Uint8Array.from([1]))).status).toBe(202);
+      const hash = (await operations.read())?.requestHash;
+
+      const restarted = new Hono();
+      mountSetup(
+        restarted,
+        {
+          environment: "preproduction",
+          operations: createSetupOperationStore(dir),
+          stageRestore,
+          requestRestart: vi.fn(),
+        },
+        noopLog,
+      );
+      const other = await postRestore(restarted, Uint8Array.from([1]), undefined, {
+        selectedSourceId: reviewedId(Uint8Array.from([2])),
+      });
+      expect(other.status).toBe(409);
+      expect(await other.json()).toMatchObject({ error: { code: "setup.operation_conflict" } });
+      expect(stageRestore).toHaveBeenCalledOnce();
       expect((await operations.read())?.requestHash).toBe(hash);
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -4446,10 +4491,25 @@ describe("setup routes — remaining refusals and resumption paths", () => {
         (file) => ({
           file: { ...file, path: `../sdb1/${(file as { path: string }).path}` },
           masterKey: RESTORE_MASTER_KEY_TEXT,
+          selectedSourceId: reviewedId(Uint8Array.from([1])),
         }),
         "file",
       ],
       ["no master key", (file) => ({ file }), "masterKey"],
+      [
+        "no reviewed copy",
+        (file) => ({ file, masterKey: RESTORE_MASTER_KEY_TEXT }),
+        "selectedSourceId",
+      ],
+      [
+        "a reviewed copy's id over 4,096 bytes",
+        (file) => ({
+          file,
+          masterKey: RESTORE_MASTER_KEY_TEXT,
+          selectedSourceId: "a".repeat(4097),
+        }),
+        "selectedSourceId",
+      ],
       [
         "a backup key in place of the master key",
         (file) => ({ file, recoveryKey: "a backup key" }),
@@ -4507,6 +4567,7 @@ describe("setup routes — remaining refusals and resumption paths", () => {
 
     it.each<[string, Record<string, unknown>, string]>([
       ["no master key", {}, "masterKey"],
+      ["no reviewed copy", { masterKey: RESTORE_MASTER_KEY_TEXT }, "selectedSourceId"],
       [
         "an environment, as an older page sent",
         { masterKey: RESTORE_MASTER_KEY_TEXT, environment: "production" },
@@ -4567,6 +4628,7 @@ describe("setup routes — remaining refusals and resumption paths", () => {
           body: JSON.stringify({
             file: { drive: "sda1", path: name },
             masterKey: RESTORE_MASTER_KEY_TEXT,
+            selectedSourceId: reviewedId(Uint8Array.from([1])),
           }),
         });
         expect([res.status, await res.json()]).toEqual([
@@ -4625,6 +4687,7 @@ describe("setup routes — remaining refusals and resumption paths", () => {
           recoveryKey: RESTORE_OPENING_KEY,
           masterKey: RESTORE_MASTER_KEY_TEXT,
           environment: "copy",
+          selectedSourceId: reviewedId(Uint8Array.from([4, 5])),
         },
         { oldBoxGone: false, ...(installed ? { masterKey: RESTORE_MASTER_KEY_TEXT } : {}) },
       );

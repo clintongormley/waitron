@@ -236,6 +236,8 @@ export interface ArchiveFileRestoreRequest<
   kind: "archive-file";
   artifactPath: string;
   signal?: AbortSignal;
+  /** The copy the person reviewed; staging refuses any other file. */
+  selectedSourceId?: string;
 }
 export type ArchiveRequest<E extends RestoreTarget = DeploymentEnvironment> =
   ArchiveRestoreRequest<E> | ArchiveFileRestoreRequest<E>;
@@ -429,7 +431,7 @@ export async function stageStreamRestore(
   const prepared = await prepareStreamRestore(deps);
   try {
     if (deps.selectedSourceId !== undefined && prepared.sourceId !== deps.selectedSourceId) {
-      throw new AppError("restore.stream_copy_changed", {});
+      throw new AppError("restore.copy_changed", {});
     }
     if (!confirmsVenue(prepared.venue, deps.venueConfirmed)) {
       throw new AppError("restore.stream_venue_unconfirmed", { ...prepared.venue });
@@ -875,6 +877,12 @@ export async function validateArchiveForStaging(
       ? await validateArtifactFile({ ...validation, artifactPath: candidate.artifactPath })
       : await validateArtifact({ ...validation, artifact: candidate.artifact });
   try {
+    if (
+      candidate.kind === "archive-file" &&
+      candidate.selectedSourceId !== undefined &&
+      validated.sourceId !== candidate.selectedSourceId
+    )
+      throw new AppError("restore.copy_changed", {});
     await assertArchiveNotAhead(validated, deps);
     await refuseIfArchiveSourceLive({ ...deps, validated });
     const checks = await readStagingChecks(validated.databasePath, authority);

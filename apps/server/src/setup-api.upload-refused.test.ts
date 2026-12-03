@@ -55,7 +55,7 @@ const routes = {
       requestRestart: vi.fn(),
       recoveryOperationPath: "/run/recovery-operation.json",
     }),
-    body: (file: object) => ({ file, masterKey: MASTER_KEY_TEXT }),
+    body: (file: object) => ({ file, masterKey: MASTER_KEY_TEXT, selectedSourceId: "reviewed" }),
     accepted: 202,
   },
 } as const;

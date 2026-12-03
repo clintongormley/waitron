@@ -153,6 +153,7 @@ it.each(["archive", "bucket"])(
               ? JSON.stringify({
                   file: await placeOnDrive(join(scratch, "drives"), artifact),
                   masterKey: ARCHIVE_KEY_TEXT,
+                  selectedSourceId: recoveryArchiveSourceId(artifact),
                   oldBoxGone: "1",
                   recoveryOperation: operation,
                   nodeRecoverySecret: PAPER_KEY,
@@ -280,6 +281,7 @@ async function restoreFile(current: Uint8Array, fields: Record<string, string>) 
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         file: await placeOnDrive(join(scratch, "drives"), artifact),
+        selectedSourceId: recoveryArchiveSourceId(artifact),
         oldBoxGone: "1",
         recoveryOperation: operation,
         ...fields,

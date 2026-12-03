@@ -2110,7 +2110,9 @@ declare module "@waitron/shared" {
     /** The owner's bucket holds no current pointer to rebuild from. */
     "restore.stream_pointer_missing": Record<string, never>;
     "restore.stream_folder_required": { folders: string[] };
-    "restore.stream_copy_changed": Record<string, never>;
+    /** The file or bucket copy a restore found is not the one the person reviewed (setup sends
+     * the reviewed copy's `selectedSourceId`); nothing was staged. */
+    "restore.copy_changed": Record<string, never>;
     "restore.stream_pointer_unverified": {
       reason: "signature" | "key_or_access";
     };

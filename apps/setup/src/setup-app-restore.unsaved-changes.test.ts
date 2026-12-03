@@ -15,6 +15,7 @@ import {
   fakeDriveList,
   mountWidget,
   REVIEWED_CREDENTIALS,
+  REVIEWED_PREVIEW,
   reviewBackup,
   typeMasterKey,
 } from "./widgets/test-helpers.js";
@@ -188,7 +189,13 @@ describe("setup archive restore unsaved changes", () => {
     await reviewBackup(form);
     q(form, "[data-test=restore]").click();
     await expect.poll(() => screen(el)).toBe("done");
-    expect(api.restore).toHaveBeenCalledExactlyOnceWith(backup, KEY, false, REVIEWED_CREDENTIALS);
+    expect(api.restore).toHaveBeenCalledExactlyOnceWith(
+      backup,
+      KEY,
+      REVIEWED_PREVIEW.sourceId,
+      false,
+      REVIEWED_CREDENTIALS,
+    );
     expect(warning(el).open).toBe(false);
     expect(unload()).toBe(false);
   });

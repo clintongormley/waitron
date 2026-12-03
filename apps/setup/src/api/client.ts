@@ -748,16 +748,20 @@ export class SetupApi {
     });
   }
 
-  /** `oldBoxGone` answers `restore.stream_source_live`/`restore.stream_source_unchecked`. */
+  /** `selectedSourceId` is the reviewed copy's `sourceId`; the box refuses another file as
+   * `restore.copy_changed`. `oldBoxGone` answers
+   * `restore.stream_source_live`/`restore.stream_source_unchecked`. */
   async restore(
     file: DriveFileChoice,
     masterKey: string,
+    selectedSourceId: string,
     oldBoxGone: boolean,
     recovery: RecoveryRestoreCredentials,
   ): Promise<RestoreOutcome> {
     const res = await sendDriveRequest(this.#fetchImpl, this.#baseUrl + "/setup-api/restore", {
       file,
       masterKey,
+      selectedSourceId,
       oldBoxGone: oldBoxGone ? "1" : "0",
       recoveryOperation: recovery.recoveryOperation,
       // The box takes the master key as the authorisation too when no separate one is sent.

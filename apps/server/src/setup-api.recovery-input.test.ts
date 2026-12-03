@@ -106,6 +106,7 @@ async function request(kind: string, supplied: Record<string, unknown> = credent
         body: JSON.stringify({
           file: await receiveArchive.onDrive(ARCHIVE),
           masterKey: MASTER_KEY_TEXT,
+          selectedSourceId: "selected-copy-digest",
           oldBoxGone: "1",
           ...supplied,
         }),
@@ -156,6 +157,7 @@ it.each(["archive", "bucket", "cloud"])(
                 kind: "archive-file",
                 artifactPath: expect.stringMatching(/\/drive-[^/]+\/archive$/),
                 signal: expect.any(AbortSignal),
+                selectedSourceId: "selected-copy-digest",
               }
             : { kind: "archive-file", artifactPath: "/fixture/cloud-archive" }),
           recoveryKey: kind === "archive" ? OPENING_KEY : "archive-cloud-key",
@@ -547,7 +549,7 @@ it.each([false, true])(
     const response = await app.request("/setup-api/restore", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ file, masterKey: MASTER_KEY_TEXT }),
+      body: JSON.stringify({ file, masterKey: MASTER_KEY_TEXT, selectedSourceId: "reviewed" }),
     });
     expect(response.status).toBe(refused ? 422 : 202);
     expect(path).toMatch(/\/drive-[^/]+\/archive$/);
