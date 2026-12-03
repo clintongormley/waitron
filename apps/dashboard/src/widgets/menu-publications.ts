@@ -1,4 +1,4 @@
-import { formatCalendarDay, formatRecentDate } from "@waitron/shared";
+import { formatCalendarDay, formatRecentMinute } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
@@ -706,7 +706,7 @@ export class MenuPublicationsPanel extends LitElement {
     if (this.isConnected) void this.#refresh();
   }
 
-  #columns(): DataTableColumn<Edition>[] {
+  #columns(timeZone: string): DataTableColumn<Edition>[] {
     return [
       {
         key: "version",
@@ -717,12 +717,10 @@ export class MenuPublicationsPanel extends LitElement {
       {
         key: "time",
         label: t("menu_publications.time_column"),
-        cell: ({ versionId, local }) => {
-          const date = formatRecentDate(local.date, screenLocale(), {
-            timeZone: this.answer?.timeZone,
-          });
+        cell: ({ versionId, local, activatesAt }) => {
+          const time = formatRecentMinute(activatesAt, screenLocale(), { timeZone });
           return html`<span data-test=${`time-${versionId}`}
-            >${withRepeatedOffset(local, `${date} ${local.time}`)}</span
+            >${withRepeatedOffset(local, time)}</span
           >`;
         },
       },
@@ -947,7 +945,7 @@ export class MenuPublicationsPanel extends LitElement {
                   aria-label=${t("menu_publications.heading")}
                   noMatchesMessage=${tableNoMatches()}
                   .rows=${queued}
-                  .columns=${this.#columns()}
+                  .columns=${this.#columns(this.answer!.timeZone)}
                   .rowKey=${(edition: Edition) => edition.versionId}
                 ></wt-data-table>`
         }

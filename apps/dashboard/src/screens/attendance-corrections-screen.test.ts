@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { createRequest, LiveData } from "@waitron/dashboard-kit";
 import type {
@@ -281,6 +281,8 @@ async function details(root: ParentNode) {
 it.each(["current", "changed"] as const)(
   "approves only displayed eligible days when the list is %s",
   async (state) => {
+    vi.setSystemTime(new Date("2026-10-16T01:30:00Z"));
+    onTestFinished(() => vi.useRealTimers());
     const own = { personId: "manager", date: "2026-10-15", digest: "B".repeat(64) };
     const other = { personId: "worker", date: "2026-10-16", digest: "C".repeat(64) };
     const times = [
@@ -348,6 +350,7 @@ it.each(["current", "changed"] as const)(
     expect(section.textContent).toContain("Finished days");
     expect(section.textContent).toContain("Ana Worker");
     expect(section.textContent).toContain("Morgan Manager");
+    expect(section.querySelector('time[datetime="2026-10-15"]')?.textContent).toBe("15 Oct 2026");
     expect(section.textContent).toContain("11:00");
     expect(section.textContent).toContain("Approve all 1");
     await click(section, "[data-approve-all]");

@@ -73,6 +73,7 @@ describe("diagnostics-screen", () => {
     ["es-ES", "Ayer 19:00:01"],
   ])("dates yesterday's Tokyo log line in %s", async (locale, label) => {
     setLocale(locale);
+    // Tokyo has crossed midnight and the UTC test browser has not.
     vi.setSystemTime(new Date("2026-08-31T16:00:00Z"));
     onTestFinished(() => vi.useRealTimers());
     const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {

@@ -38,13 +38,15 @@ function calendarMinute(at: Date, timeZone: string | undefined): { day: string; 
 
 type DateDisplay = { now?: Date; timeZone?: string };
 
+export function formatRelativeDay(daysAgo: 0 | 1, locale: string): string {
+  const word = new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-daysAgo, "day");
+  return `${word.charAt(0).toLocaleUpperCase(locale)}${word.slice(1)}`;
+}
+
 function recentDay(day: string, today: string, locale: string): string {
   // Compare calendar days on a UTC timeline so an intervening clock change cannot skew the count.
   const daysAgo = (Date.parse(today) - Date.parse(day)) / msPerDay;
-  if (daysAgo === 0 || daysAgo === 1) {
-    const word = new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-daysAgo, "day");
-    return `${word.charAt(0).toLocaleUpperCase(locale)}${word.slice(1)}`;
-  }
+  if (daysAgo === 0 || daysAgo === 1) return formatRelativeDay(daysAgo, locale);
   return dateFormat(locale, {
     timeZone: "UTC",
     day: "numeric",

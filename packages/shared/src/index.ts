@@ -85,6 +85,7 @@ export {
   formatLogTimestamp,
   formatRecentDate,
   formatRecentMinute,
+  formatRelativeDay,
 } from "./date-time.js";
 export {
   JOIN_SIDES,

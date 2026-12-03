@@ -33,7 +33,8 @@ it("uses the display zone across midnight and keeps calendar dates on their own 
   expect(formatRecentMinute(priorDay, "en-GB", options)).toBe("Yesterday 23:59");
   expect(formatRecentDate(priorDay, "es-ES", options)).toBe("Ayer");
   expect(formatRecentDate("2026-01-01", "en-GB", options)).toBe("Today");
-  expect(formatClockTime(priorDay, options.timeZone)).toBe("23:59");
+  expect(formatRecentDate("2024-11-03", "en-GB", options)).toBe("3 Nov 2024");
+  expect(formatClockTime(new Date(priorDay), options.timeZone)).toBe("23:59");
 });
 
 it("calls the 23-hour spring-change day yesterday from the next local midnight", () => {

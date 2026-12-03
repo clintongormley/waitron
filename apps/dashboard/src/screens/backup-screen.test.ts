@@ -533,6 +533,8 @@ describe("backup-screen", () => {
   });
 
   it("starts one manual backup and follows live status to the destination result", async () => {
+    vi.setSystemTime(new Date("2026-11-20T20:01:00Z"));
+    onTestFinished(() => vi.useRealTimers());
     const request = deferred<void>();
     const runBackupNow = vi.fn(() => request.promise);
     const api = stubApi({ runBackupNow }, ENABLED);
@@ -552,7 +554,9 @@ describe("backup-screen", () => {
     });
     request.resolve();
     await vi.waitFor(() => {
-      expect(q(el, "[data-test=backup-run-status]")).toHaveTextContent("Copia manual en curso");
+      expect(q(el, "[data-test=backup-run-status]")).toHaveTextContent(
+        "Copia manual en curso (inicio: Hoy 20:00)",
+      );
     });
     await expect.element(button).toBeDisabled();
 
