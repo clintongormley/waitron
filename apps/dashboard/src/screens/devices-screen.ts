@@ -1698,6 +1698,7 @@ export class DevicesScreen extends LitElement {
       filterSearchPlaceholder=${t("categories.combobox_search")}
       filterNoResultsLabel=${t("categories.combobox_no_results")}
       searchable
+      wrap-to-fit
       searchLabel=${t("devices.search")}
       data-test="devices-table"
       viewKey="waitron.devices.table"

@@ -68,7 +68,9 @@ In **Devices**, choose **Edit** from the device's row menu.
 Choose **Inherit** to follow the profile's equipment, or choose a named item to set it on this
 device. Where a device uses that kind of equipment, a blank cell in **Devices** follows the profile.
 
-Waitron alerts you when a device's battery is low; if its battery reading in **Devices** is grey or says **Not reported**, check its charge on the device itself.
+On a narrow screen, scroll the **Devices** table sideways to see **Battery**. Waitron alerts you
+when a device's battery is low. If the reading is grey or says **Not reported**, check its charge
+on the device itself.
 
 In **Devices**, check **Invoice printer** to see the choice set on a device. **· A4** after
 the printer's name identifies an A4 printer.

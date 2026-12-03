@@ -766,6 +766,27 @@ describe("the device table", () => {
       expect(cell(el, "x").textContent!.trim()).toBe(t("devices.battery_not_reported", "es-ES"));
     });
 
+    it.each([390, 1280])("shows the whole missing Battery reading at %i px", async (width) => {
+      await page.viewport(width, 900);
+      try {
+        const el = await mountBattery([{ ...till, receiptPrinterId: null }]);
+        const table = devicesTable(el).shadowRoot!;
+        const scroll = table.querySelector<HTMLElement>(".scroll")!;
+        const actions = table.querySelector('tbody td[data-pinned="end"]')!;
+        if (width === 390) scroll.scrollLeft = scroll.scrollWidth;
+        await document.fonts.ready;
+        const label = cell(el, till.id);
+        expect(label.textContent!.trim()).toBe(t("devices.battery_not_reported", "es-ES"));
+        const text = document.createRange();
+        text.selectNodeContents(label);
+        const bounds = text.getBoundingClientRect();
+        expect(bounds.left).toBeGreaterThanOrEqual(scroll.getBoundingClientRect().left);
+        expect(bounds.right).toBeLessThanOrEqual(actions.getBoundingClientRect().left);
+      } finally {
+        await page.viewport(1280, 900);
+      }
+    });
+
     it("greys a report more than ten minutes old and says when it was taken", async () => {
       const el = await mountBattery([reported("old", 82, false, 11)]);
       const shown = cell(el, "old");
