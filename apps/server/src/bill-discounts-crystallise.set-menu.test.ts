@@ -149,6 +149,8 @@ it("records a set menu's discount the same whether given in the comp window or h
     refundHandoff: false,
     refundValue: null,
     reappliesAdjustmentId: null,
+    sharedFromBillName: null,
+    sharedFromPercentBp: null,
     line: 9,
     splits: [],
     lines: [{ lineId: 9, reduction: 140, quantity: 1000 }],

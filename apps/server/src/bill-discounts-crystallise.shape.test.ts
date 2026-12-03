@@ -164,6 +164,8 @@ function recordAsApplied(fields: Record<string, unknown>) {
     refundHandoff: false,
     refundValue: null,
     reappliesAdjustmentId: null,
+    sharedFromBillName: null,
+    sharedFromPercentBp: null,
     line: null,
     splits: [],
     ...fields,

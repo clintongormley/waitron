@@ -21,10 +21,10 @@ const listed = (ids: readonly string[]) =>
  * its target's copy (`copyOf`, each line's copy by its id): the same action, percentage, reason,
  * people, note and time, an amount as what its record took off, and a dish's or an extra's stage as
  * its record holds it, naming the record it gives again (plan A1621 D17). A share of another
- * bill's whole-bill discount is held again as a share, on the line its record names. A record that
- * came off the bill, ended, is not given again, nor is an amount that took nothing off. A dish's
- * discount over several of its rows is held on each, as giving holds it on each portion of a till
- * row.
+ * bill's whole-bill discount is held again as a share, with no stage, on the line its record
+ * names. A record that came off the bill, ended, is not given again, nor is an amount that took
+ * nothing off. A dish's discount over several of its rows is held on each, as giving holds it on
+ * each portion of a till row.
  */
 export async function giveDiscountsAgain(
   tx: Transaction,

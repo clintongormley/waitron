@@ -328,6 +328,10 @@ describe("the adjustments table", () => {
       { ...share, shared_from_percent_bp: 10001 },
       "adjustments_shared_from_ck",
     );
+    await adjustmentRefused(
+      { ...share, shared_from_percent_bp: 1000.5 },
+      "adjustments_shared_from_ck",
+    );
   });
 
   it("refuses a blank reason name", async () => {
