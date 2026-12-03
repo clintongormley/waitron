@@ -111,6 +111,7 @@ const COLOR_TOKENS: Record<string, ["light" | "dark", string]> = {
   success: ["light", "color-success"],
   warning: ["light", "color-warning"],
   highlight: ["light", "color-highlight"],
+  "badge-neutral-tint": ["light", "color-badge-neutral-tint"],
   "night-page": ["dark", "color-bg"],
   "night-surface": ["dark", "color-surface"],
   "night-surface-raised": ["dark", "color-surface-raised"],

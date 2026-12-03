@@ -25,6 +25,7 @@ colors:
   success: "#1a7f5a"
   warning: "#8a5300"
   highlight: "#fff3b0"
+  badge-neutral-tint: "#e8eaef"
   night-page: "#101216"
   night-surface: "#191c22"
   night-surface-raised: "#22262e"
@@ -120,10 +121,10 @@ components:
     rounded: "{rounded.md}"
     height: "56px"
   lozenge:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.badge-neutral-tint}"
     textColor: "{colors.ink}"
     rounded: "{rounded.full}"
-    padding: "0 12px"
+    padding: "4px 8px"
   table-token:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
@@ -221,7 +222,7 @@ table state) as decoration: a status colour used for decoration teaches staff to
 
 **The Paired Colour Rule.** The accent, status, table-state and calendar palette fills each come
 with their own text colour in the token file (`on-*`). Prep-station fills take ordinary body text,
-and a colour that is data, such as a lozenge's category colour, takes black or white text,
+and a colour that is data, such as a category's colour on a till tile, takes black or white text,
 whichever reads better.
 
 ## Typography
@@ -300,7 +301,7 @@ below, and add a token rather than an inline value when a new step is needed.
 ## Shapes
 
 Gently rounded throughout. Small details such as dashed badges use 4px corners; buttons, fields,
-table tokens and list rows use 8px; cards and dialogs use 16px; lozenges, round icon buttons and
+table tokens and list rows use 8px; cards and dialogs use 16px; status badges, round icon buttons and
 status dots are fully rounded. The filled field box rounds only its top corners and runs a straight
 line along its bottom. A table token carries a coloured left edge that names its state; under
 reduced motion, when nothing pulses, a forgotten table's edge widens instead.
@@ -367,12 +368,9 @@ be found is solid teal from the start.
 - **Banner:** full width, the venue's logo (or the Waitron lockup) and the legal name on the left,
   the account menu at the right once signed in.
 
-### Lozenges
+### Status badges
 
-Fully rounded pills, 12px side padding, small text, for short labels such as "Archived". A plain
-lozenge sits on white with a hairline, in normal weight. Given a category colour it fills with that
-colour, in bold, with black or white text, though no screen passes it one yet. Counts use
-`wt-count-badge`, not a lozenge.
+A status badge (`wt-lozenge`) is a short word or two in a fully rounded soft tint: small bold text, 4px above and below and 8px at the sides, no border, no icon, on one line. Its colour comes from what it says: grey for a plain fact, blue for what is current or in use, green for going well, amber for needs a look, red for failed or money back. Counts use `wt-count-badge`, not a status badge.
 
 ### Table Token (signature)
 

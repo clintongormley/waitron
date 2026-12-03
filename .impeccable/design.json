@@ -326,6 +326,20 @@
           "oklch(95% 0.033 99)"
         ]
       },
+      "badge-neutral-tint": {
+        "role": "neutral",
+        "displayName": "Badge Neutral Tint",
+        "tonalRamp": [
+          "oklch(15% 0.004 269)",
+          "oklch(26% 0.006 269)",
+          "oklch(37% 0.007 269)",
+          "oklch(48% 0.009 269)",
+          "oklch(60% 0.009 269)",
+          "oklch(72% 0.007 269)",
+          "oklch(84% 0.006 269)",
+          "oklch(95% 0.004 269)"
+        ]
+      },
       "night-page": {
         "role": "neutral",
         "displayName": "Night Page",
@@ -712,9 +726,9 @@
       "name": "Lozenge",
       "kind": "chip",
       "refersTo": "lozenge",
-      "description": "A pill for a short label: plain on the surface in normal weight, or filled with a category's own colour, which is data, with black or white text, whichever reads better, in bold, though no screen passes it a colour yet.",
-      "html": "<span class=\"ds-lozenge ds-lozenge-plain\">Archived</span> <span class=\"ds-lozenge\" style=\"background: #256bb1; color: #ffffff\">Mains</span>",
-      "css": ".ds-lozenge { display: inline-flex; align-items: center; padding: 0 var(--wt-space-3, 12px); border: 1px solid transparent; border-radius: var(--wt-radius-full, 9999px); font-family: var(--wt-font-family, system-ui, -apple-system, 'Segoe UI', sans-serif); font-size: var(--wt-font-size-sm, 0.75rem); font-weight: var(--wt-font-weight-bold, 600); line-height: calc(var(--wt-tap-min, 44px) / 1.6); text-wrap: nowrap; } .ds-lozenge-plain { background: var(--wt-color-surface, #ffffff); border-color: var(--wt-color-border, #d6d9e0); color: var(--wt-color-text, #231f20); font-weight: var(--wt-font-weight-normal, 400); }"
+      "description": "A status badge: a short word or two in a fully rounded soft tint, in its meaning's colour, with no border.",
+      "html": "<span class=\"ds-lozenge\">Unavailable</span> <span class=\"ds-lozenge ds-lozenge-danger\">Refund</span>",
+      "css": ".ds-lozenge { display: inline-flex; align-items: center; padding: var(--wt-space-1, 4px) var(--wt-space-2, 8px); border-radius: var(--wt-radius-full, 9999px); background: var(--wt-color-badge-neutral-tint, #e8eaef); color: var(--wt-color-text, #231f20); font-family: var(--wt-font-family, system-ui, -apple-system, 'Segoe UI', sans-serif); font-size: var(--wt-font-size-sm, 0.75rem); font-weight: var(--wt-font-weight-bold, 600); text-wrap: nowrap; } .ds-lozenge-danger { background: var(--wt-color-notice-danger-tint, #f5e5e4); color: var(--wt-color-danger, #b3261e); }"
     },
     {
       "name": "Table Token",
@@ -749,7 +763,7 @@
       },
       {
         "name": "The Paired Colour Rule",
-        "body": "The accent, status, table-state and calendar palette fills each come with their own text colour in the token file (`on-*`). Prep-station fills take ordinary body text, and a colour that is data, such as a lozenge's category colour, takes black or white text, whichever reads better.",
+        "body": "The accent, status, table-state and calendar palette fills each come with their own text colour in the token file (`on-*`). Prep-station fills take ordinary body text, and a colour that is data, such as a category's colour on a till tile, takes black or white text, whichever reads better.",
         "section": "colors"
       },
       {
