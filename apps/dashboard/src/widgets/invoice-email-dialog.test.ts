@@ -280,6 +280,11 @@ it("keeps the typed address when asked to open again while it is open", async ()
   await el.updateComplete;
   expect(input(el).value).toBe("ana@example.com");
   expect(send(el).disabled).toBe(false);
+  const closed = dialogClosed(dialog(el));
+  dialog(el).querySelector<WtButton>("[data-email-cancel]")!.click();
+  await closed;
+  await open(el, "bill-2");
+  expect(input(el).value).toBe("");
 });
 
 it("ignores typing while the address is being sent", async () => {

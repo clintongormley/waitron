@@ -20,9 +20,6 @@ export function renderInvoiceEmailDialog(
   busy: boolean,
   refusal?: InvoiceEmailRefusal,
 ) {
-  const message =
-    refusal &&
-    (refusal.code === undefined ? t("invoice.delivery_error") : codeMessage(refusal.code));
   return html`<wt-invoice-email-dialog
     ${trackDialog()}
     open
@@ -35,10 +32,17 @@ export function renderInvoiceEmailDialog(
       send: t("action.send"),
       cancel: t("action.cancel"),
     }}
-    .refusal=${guard([refusal, message], () =>
+    .refusal=${guard([refusal], () =>
       refusal?.field === "recipient"
         ? { recipient: true }
-        : refusal && { message, clearOnEdit: refusal.field !== undefined },
+        : refusal && {
+            get message() {
+              return refusal.code === undefined
+                ? t("invoice.delivery_error")
+                : codeMessage(refusal.code);
+            },
+            clearOnEdit: refusal.field !== undefined,
+          },
     )}
     .send=${(recipient: string) =>
       owner.dispatchEvent(

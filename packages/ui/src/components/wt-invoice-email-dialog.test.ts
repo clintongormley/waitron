@@ -1,40 +1,26 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 import { cleanup, formMessageOf, host, mount } from "../test-helpers.js";
-import "./wt-invoice-email-dialog.js";
-
-const labels = {
-  heading: "Send by email",
-  address: "Customer email",
-  invalid: "Enter a valid address.",
-  fixFields: "Correct the marked fields.",
-  send: "Send",
-  cancel: "Cancel",
-};
+import {
+  emailLabels as labels,
+  fillEmail,
+  mountInvoiceEmailForm,
+} from "../../test/invoice-email-form.js";
 
 afterEach(cleanup);
 
 async function open() {
   await mount("<div></div>");
-  const form = document.createElement("wt-invoice-email-dialog");
+  const { form, dialog, field, send, actions } = await mountInvoiceEmailForm(host, {
+    withDrafts: true,
+  });
   const sent = vi.fn<(recipient: string) => void>();
-  form.labels = labels;
   form.send = sent;
-  form.open = true;
-  host.append(form);
-  await form.updateComplete;
-  const dialog = form.shadowRoot!.querySelector("wt-dialog")!;
-  await dialog.updateComplete;
-  const field = dialog.querySelector("wt-input")!;
-  await field.updateComplete;
-  const input = field.shadowRoot!.querySelector("input")!;
-  const send = dialog.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-email-send]")!;
-  const actions = dialog.querySelector("wt-form-actions")!;
   const fill = async (value: string) => {
-    await userEvent.fill(page.elementLocator(input), value);
+    await fillEmail(field!, value);
     await form.updateComplete;
   };
-  return { form, field, dialog, send, sent, fill, actions };
+  return { form, field: field!, dialog, send, sent, fill, actions };
 }
 
 it("sizes the address field from the form width token", async () => {
@@ -80,15 +66,57 @@ it.each(["ana@", "ana@example", "ana.example.com"])(
   },
 );
 
-it("allows retry after a refusal and sends with Enter", async () => {
-  const { form, send, sent, fill, actions } = await open();
-  await fill("ana@example.com");
+it("holds an in-flight send, allows retry after a refusal and closes on success", async () => {
+  const { form, field, dialog, send, sent, fill, actions } = await open();
+  await fill("\u00a0ana@example.com\u00a0");
   await userEvent.keyboard("{Enter}");
   expect(sent.mock.calls).toEqual([["ana@example.com"]]);
-  form.refusal = { message: "Email is unavailable." };
+  form.busy = true;
+  await form.updateComplete;
+  field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "other@example.com" } }));
+  send.click();
+  expect(field.value).toBe("\u00a0ana@example.com\u00a0");
+  expect(sent).toHaveBeenCalledOnce();
+  form.busy = false;
+  form.refusal = { message: "Email is unavailable.", clearOnEdit: true };
   await form.updateComplete;
   expect(actions.error).toBe("Email is unavailable.");
   expect(send.disabled).toBe(false);
+  await fill("other@example.com");
+  expect(actions.error).toBe("");
   send.click();
-  expect(sent.mock.calls).toEqual([["ana@example.com"], ["ana@example.com"]]);
+  expect(sent.mock.calls).toEqual([["ana@example.com"], ["other@example.com"]]);
+  const leaked = vi.fn();
+  host.addEventListener("wt-close", leaked);
+  const closed = new Promise((resolve) =>
+    dialog.addEventListener("wt-close", resolve, { once: true }),
+  );
+  form.open = false;
+  await closed;
+  expect(leaked).not.toHaveBeenCalled();
+  form.open = true;
+  await form.updateComplete;
+  expect(dialog.querySelector("wt-input")!.value).toBe("");
+});
+
+it("Cancel discards a refused draft and allows an empty reopen", async () => {
+  const { form, field, dialog, sent, fill } = await open();
+  await fill("ana@example.com");
+  dialog.querySelector<HTMLElement>("[data-email-cancel]")!.focus();
+  expect(field.matches(":focus-within")).toBe(false);
+  form.refusal = { recipient: true };
+  await expect.poll(() => field.error).toBe(labels.invalid);
+  await expect.poll(() => field.matches(":focus-within")).toBe(true);
+  await fill("other@example.com");
+  expect(field.error).toBe("");
+  const cancelled = vi.fn();
+  host.addEventListener("wt-invoice-email-cancel", cancelled);
+  dialog.querySelector<HTMLElement>("[data-email-cancel]")!.click();
+  await expect.poll(() => cancelled.mock.calls.length).toBe(1);
+  expect(form.open).toBe(false);
+  expect(sent).not.toHaveBeenCalled();
+  form.refusal = undefined;
+  form.open = true;
+  await form.updateComplete;
+  expect(dialog.querySelector("wt-input")!.value).toBe("");
 });

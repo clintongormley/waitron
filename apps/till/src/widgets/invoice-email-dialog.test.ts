@@ -73,7 +73,7 @@ function sends(el: InvoiceEmailFixture) {
   return sent;
 }
 
-describe("till-invoice-email-dialog", () => {
+describe("the till invoice email dialog", () => {
   it("asks for the customer's address in a required email field, with no address filled in", async () => {
     const el = await mount();
     const input = field(el);
@@ -201,11 +201,12 @@ describe("till-invoice-email-dialog", () => {
   it("leaves the owner's refusal as given once typed over, and shows the next one", async () => {
     const el = await mount();
     await type(el, "ana@example.com");
-    const refusal = { code: "management.request_invalid", field: "recipient" };
+    const refusal = { code: "management.request_invalid", field: "requestKey" };
     el.refusal = refusal;
     await el.updateComplete;
     await type(el, "ana@example.org");
     expect(el.refusal).toBe(refusal);
+    setLocale("es-ES");
     // The owner's binding setting the same refusal again does not bring it back.
     el.refusal = refusal;
     el.requestUpdate("refusal");
@@ -214,8 +215,7 @@ describe("till-invoice-email-dialog", () => {
     expect(bottom(el)).toBe("");
     el.refusal = { ...refusal };
     await el.updateComplete;
-    expect(field(el).error).toBe(t("invoice.email_invalid"));
-    expect(bottom(el)).toBe(t("form.fix_fields"));
+    expect(bottom(el)).toBe(codeMessage("management.request_invalid"));
   });
 
   it("puts a refusal that names no field at the bottom, with Send still enabled", async () => {
