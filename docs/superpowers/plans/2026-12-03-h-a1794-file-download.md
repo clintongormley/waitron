@@ -14,7 +14,7 @@ links to retained files and the layout of the problem-report screens as they are
   pipe a one-line copy and the `view.download ===` comparison from
   `apps/server/src/restricted-page.ts` through ESLint with
   `--stdin --stdin-filename apps/dashboard/src/x.ts`. Expect the copy to fail and the comparison
-  to pass. The rule misses computed names, attribute calls and template markup.
+  to pass. The rule misses computed names, object copies, attribute calls, markup and scripts inside strings.
 - [ ] In `packages/ui/src/save-file.test.ts`, check that saving a Blob clicks once under the given
   name and revokes its exact URL. If the click throws, assert that the same error reaches the caller
   and the URL is revoked. For a supplied URL, assert `href`, the filename and no revocation. Check

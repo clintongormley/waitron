@@ -44,7 +44,7 @@ it("removes the attached link and revokes its Blob URL when the click fails", ()
   }
 
   expect(thrown).toBe(error);
-  expect(click.mock.contexts[0]?.parentElement).toBeNull();
+  expect(click.mock.contexts[0]).toHaveProperty("parentElement", null);
   expect(revoke).toHaveBeenCalledExactlyOnceWith(url);
 });
 
@@ -63,7 +63,7 @@ it("clicks an attached link with the supplied URL and filename and leaves the UR
     saveFileUrl(url, "invoice.pdf", document.body);
 
     expect(click).toHaveBeenCalledTimes(1);
-    expect(click.mock.contexts[0]?.parentElement).toBeNull();
+    expect(click.mock.contexts[0]).toHaveProperty("parentElement", null);
     expect(revoke).not.toHaveBeenCalled();
   } finally {
     URL.revokeObjectURL(url);

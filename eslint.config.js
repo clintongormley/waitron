@@ -44,7 +44,7 @@ export default tseslint.config(
         "error",
         {
           selector:
-            "AssignmentExpression[left.type='MemberExpression'][left.computed=false][left.property.name='download']",
+            "AssignmentExpression[left.type='MemberExpression'][left.computed=false][left.property.type='Identifier'][left.property.name='download']",
           message: "Use saveFile or saveFileUrl from @waitron/ui to start a file download.",
         },
       ],

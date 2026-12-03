@@ -96,7 +96,7 @@ see [Primitives](design-system.md#primitives).
 
 ## Helpers
 
-- Use `saveFile` to download a Blob or `saveFileUrl` for a URL you already have. With `saveFileUrl`, the caller controls when to revoke a Blob URL. ESLint catches direct `.download` assignments, with computed properties, attribute calls and template markup outside its scope. [Source](../../packages/ui/src/save-file.ts)
+- Use `saveFile` to download a Blob or `saveFileUrl` for a URL you already have. With `saveFileUrl`, the caller controls when to revoke a Blob URL. ESLint flags direct `.download` assignments on any object in production TypeScript under `apps/` and `packages/`, outside the helper. The rule misses computed keys, `Object.assign`, attribute calls, markup and scripts inside strings. [Source](../../packages/ui/src/save-file.ts)
 - Use `qrSvg` for an inline code, `qrPngDataUrl` for an image or download, and `qrModules` when you need to draw the squares yourself. ESLint's import rule blocks static imports of the encoder packages outside the shared module. [Source](../../packages/shared/src/qr.ts)
 - Use `renderBoxLabel`, `boxLabelAddress` and `drawBoxLabelQr` to show the case label for a box's emergency switch page. [Source](../../packages/ui/src/box-label.ts)
 - `wt-drag-copy.ts` supplies the styles for the tilted drag copy and dashed empty slot. It positions the copy under the pointer in lists and below it in trees and zones. [Source](../../packages/ui/src/components/wt-drag-copy.ts)
