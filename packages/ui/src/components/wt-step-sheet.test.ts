@@ -26,6 +26,7 @@ afterEach(cleanup);
 
 const layer = (el: Element) => el.shadowRoot!.querySelector<HTMLElement>('[part="layer"]')!;
 const sheet = (el: Element) => el.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+const handle = (el: Element) => el.shadowRoot!.querySelector<HTMLElement>('[part="handle"]')!;
 const back = (el: Element) => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="back"]');
 
 const ROWS =
@@ -114,6 +115,68 @@ describe("opening and closing", () => {
     } finally {
       opener.remove();
     }
+  });
+});
+
+function dragFromHeading(el: WtStepSheet, travelX: number, travelY: number): void {
+  const heading = sheet(el).querySelector("h2")!;
+  for (const type of ["pointerdown", "pointermove", "pointerup"]) {
+    heading.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        composed: true,
+        isPrimary: true,
+        pointerId: 1,
+        pointerType: "touch",
+        clientX: type === "pointerdown" ? 0 : travelX,
+        clientY: type === "pointerdown" ? 0 : travelY,
+      }),
+    );
+  }
+}
+
+it("asks to dismiss only for a downward swipe of sufficient length", async () => {
+  const el = await openSheet();
+  const reasons: string[] = [];
+  el.addEventListener("wt-step-sheet-dismiss", (event) => {
+    reasons.push((event as CustomEvent<{ reason: string }>).detail.reason);
+  });
+  dragFromHeading(el, 0, 59);
+  dragFromHeading(el, 150, 70);
+  expect(reasons).toEqual([]);
+  dragFromHeading(el, 0, 60);
+  expect(reasons).toEqual(["swipe"]);
+});
+
+describe("modal sheets", () => {
+  it("blocks the bill and asks before Escape closes, then returns focus to the opener", async () => {
+    const opener = (await mount("<button>Pay</button>")) as HTMLButtonElement;
+    opener.focus();
+    const el = document.createElement("wt-step-sheet");
+    el.setAttribute("modal", "");
+    el.heading = "Has this table paid?";
+    el.innerHTML = "<button>Not paid</button>";
+    host.append(el);
+    el.open = true;
+    await el.updateComplete;
+
+    const native = el.shadowRoot!.querySelector("wt-dialog")?.shadowRoot?.querySelector("dialog");
+    expect(native?.matches(":modal")).toBe(true);
+    expect(deepActive()).toBe(el.querySelector("button"));
+    opener.focus();
+    expect(deepActive()).toBe(el.querySelector("button"));
+
+    const reasons: string[] = [];
+    el.addEventListener("wt-step-sheet-dismiss", (event) => {
+      reasons.push((event as CustomEvent<{ reason: string }>).detail.reason);
+    });
+    await userEvent.keyboard("{Escape}");
+    expect(reasons).toEqual(["escape"]);
+    expect(native?.matches(":modal")).toBe(true);
+    el.open = false;
+    await el.updateComplete;
+    expect(native?.matches(":modal")).toBe(false);
+    expect(deepActive()).toBe(opener);
   });
 });
 
@@ -297,7 +360,17 @@ describe("continuing a menu sheet from its anchor", () => {
     expect(box.bottom).toBeCloseTo(opener.top - 8, 0);
     const drawn = getComputedStyle(sheet(el));
     expect([drawn.borderTopLeftRadius, drawn.borderBottomLeftRadius]).toEqual(["19px", "19px"]);
-    expect(getComputedStyle(sheet(el), "::before").display).toBe("none");
+    expect(getComputedStyle(handle(el)).display).toBe("none");
+  });
+
+  it("does not ask to dismiss a wide panel when dragged down from its heading", async () => {
+    await page.viewport(1280, 900);
+    const { el } = await anchoredSheet("left: 600px; top: 600px");
+    expect(el.hasAttribute("data-sheet-panel")).toBe(true);
+    const dismissals: Event[] = [];
+    el.addEventListener("wt-step-sheet-dismiss", (event) => dismissals.push(event));
+    dragFromHeading(el, 0, 80);
+    expect(dismissals).toEqual([]);
   });
 
   it("lines up with the anchor's end when its align says so, and opens below an anchor near the top", async () => {
@@ -553,7 +626,7 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     )) as WtStepSheet;
     el.open = true;
     await el.updateComplete;
-    expect(getComputedStyle(sheet(el), "::before").backgroundColor).not.toBe(
+    expect(getComputedStyle(handle(el)).backgroundColor).not.toBe(
       getComputedStyle(sheet(el)).backgroundColor,
     );
   });
@@ -586,8 +659,8 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     expect(drawn.backgroundColor).toBe(ground);
     expect([drawn.borderTopLeftRadius, drawn.borderTopRightRadius]).toEqual(["19px", "19px"]);
     expect(drawn.borderBottomLeftRadius).toBe("0px");
-    const handle = getComputedStyle(sheet(el), "::before");
-    expect([handle.width, handle.height, handle.backgroundColor]).toEqual([
+    const grip = getComputedStyle(handle(el));
+    expect([grip.width, grip.height, grip.backgroundColor]).toEqual([
       "40px",
       "5px",
       "rgb(4, 5, 6)",

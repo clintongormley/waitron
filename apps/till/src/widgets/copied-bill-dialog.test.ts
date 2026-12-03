@@ -5,6 +5,7 @@ import { en, es, type StringKey } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
 import { askIfPaid, type CopiedBill, type TillCopiedBillDialog } from "./copied-bill-dialog.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { dialogOpenUnder } from "./track-dialog.js";
 
 declare module "vitest/browser" {
   interface BrowserCommands {
@@ -32,6 +33,7 @@ async function ask(bill: CopiedBill = { label: "Table 9" }, signal?: AbortSignal
   const answer = reply.then((replied) => replied && replied.answer);
   const sheet = host.querySelector<TillCopiedBillDialog>("till-copied-bill-dialog")!;
   await sheet.updateComplete;
+  await sheet.shadowRoot!.querySelector("wt-step-sheet")?.updateComplete;
   const one = <T extends HTMLElement = HTMLElement>(selector: string) =>
     sheet.shadowRoot!.querySelector<T>(selector)!;
   const press = async (selector: string) => {
@@ -49,6 +51,7 @@ function deepActive(): Element | null {
 
 const accessibleName = (sheet: TillCopiedBillDialog) =>
   sheet
+    .shadowRoot!.querySelector("wt-step-sheet")!
     .shadowRoot!.querySelector("wt-dialog")!
     .shadowRoot!.querySelector("dialog")!
     .getAttribute("aria-label");
@@ -320,13 +323,17 @@ describe("askIfPaid", () => {
     expect(text(one("[data-copied-back]"))).toBe(spanish("action.back"));
   });
 
-  describe("closing like Back, by real pointer input (the gestures are tested once, in discounts-check-dialog.test.ts)", () => {
-    const DIMMED = "till-copied-bill-dialog wt-dialog dialog > [part=body]";
+  describe("closing like Back by tapping outside", () => {
+    const DIMMED = "[data-test-dimmed]";
     const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
 
     it("a tap on the dimmed bill answers nothing; a tap on the sheet does not", async () => {
       await page.viewport(414, 1400);
-      const { answer } = await ask();
+      const { answer, host } = await ask();
+      host.insertAdjacentHTML(
+        "beforeend",
+        '<div data-test-dimmed style="position:fixed;inset:0 auto auto 0;width:40px;height:40px"></div>',
+      );
       const settled = vi.fn();
       void answer.then(settled);
 
@@ -338,8 +345,48 @@ describe("askIfPaid", () => {
     });
   });
 
+  it("swiping the shared handle backs out and hands focus to the bill", async () => {
+    const { el: host } = await mountWidget<HTMLDivElement>("div", {});
+    const opener = document.createElement("button");
+    host.append(opener);
+    opener.focus();
+    const answer = askIfPaid(host, { label: "Table 9" });
+    await host.querySelector("till-copied-bill-dialog")!.updateComplete;
+    expect(dialogOpenUnder(host)).toBe(true);
+
+    const shared = host
+      .querySelector("till-copied-bill-dialog")!
+      .shadowRoot!.querySelector("wt-step-sheet");
+    expect(shared?.open).toBe(true);
+    const handle = 'till-copied-bill-dialog wt-step-sheet [part="handle"]';
+    await commands.touchGesture({ at: handle, moveBy: { x: 0, y: 80 } });
+    await expect(answer).resolves.toBeNull();
+    expect(dialogOpenUnder(host)).toBe(false);
+    expect(deepActive()).toBe(opener);
+  });
+
+  it("lets staff scroll a long refusal without dismissing the question", async () => {
+    await page.viewport(390, 420);
+    const { one, press, answer } = await ask({
+      label: "Table 9",
+      refusal: "This bill has received payments. ".repeat(12),
+    });
+    const rows = one("wt-step-sheet").shadowRoot!.querySelector<HTMLElement>('[part="rows"]')!;
+    await commands.touchGesture({
+      at: "till-copied-bill-dialog [data-copied-body]",
+      moveBy: { x: 0, y: -70 },
+    });
+    await expect.poll(() => rows.scrollTop).toBeGreaterThan(0);
+    await commands.touchGesture({
+      at: 'till-copied-bill-dialog [role="alert"]',
+      moveBy: { x: 0, y: 70 },
+    });
+    await press("[data-copied-normal]");
+    await expect(answer).resolves.toEqual({ answer: "normal" });
+  });
+
   it("paints the sheet, its words and its Back link from their tokens", async () => {
-    const { host, one } = await ask();
+    const { host, one, press } = await ask();
     const tokens = {
       "--wt-color-surface": "rgb(1, 2, 3)",
       "--wt-color-text": "rgb(4, 5, 6)",
@@ -350,16 +397,21 @@ describe("askIfPaid", () => {
     const themed = host.parentElement!;
     for (const [token, value] of Object.entries(tokens)) themed.style.setProperty(token, value);
 
-    expect(getComputedStyle(one("wt-full-screen-panel")).backgroundColor).toBe(
-      tokens["--wt-color-surface"],
-    );
+    const surface = one("wt-step-sheet").shadowRoot!.querySelector('[part="sheet"]')!;
+    expect(getComputedStyle(surface).backgroundColor).toBe(tokens["--wt-color-surface"]);
     expect(getComputedStyle(one("[data-copied-heading]")).fontSize).toBe(
       tokens["--wt-font-size-lg"],
     );
     const body = getComputedStyle(one("[data-copied-body]"));
     expect(body.color).toBe(tokens["--wt-color-text"]);
-    expect(body.fontSize).toBe(tokens["--wt-font-size-md"]);
+    expect(body.fontSize).toBe(tokens["--wt-font-size-lg"]);
     const back = one<Button>("[data-copied-back]").shadowRoot!.querySelector("button")!;
     expect(getComputedStyle(back).color).toBe(tokens["--wt-color-primary-text"]);
+
+    await press("[data-copied-paid]");
+    expect(getComputedStyle(one("[data-copied-heading]")).fontSize).toBe(
+      tokens["--wt-font-size-lg"],
+    );
+    expect(getComputedStyle(one("[data-copied-body]")).fontSize).toBe(tokens["--wt-font-size-lg"]);
   });
 });

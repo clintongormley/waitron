@@ -754,6 +754,7 @@ export class WtDialog extends LitElement {
   override render() {
     return html`
       <dialog
+        part="dialog"
         ?data-panel-inset=${(this.panelInset ?? 0) > 0}
         style=${styleMap({
           "--wt-dialog-inset-inline-start":

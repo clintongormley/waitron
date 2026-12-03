@@ -22,6 +22,11 @@ describe.each(["light", "dark"] as const)("wt-step-sheet a11y (%s theme)", (them
     await expectNoA11yViolations(host);
   });
 
+  test("modal with a message", async () => {
+    await openThemed('modal message="The kitchen did not answer."', theme);
+    await expectNoA11yViolations(host);
+  });
+
   test("open with a message", async () => {
     await openThemed('back-label="Void 1 Croquettes" message="The kitchen did not answer."', theme);
     await expectNoA11yViolations(host);
