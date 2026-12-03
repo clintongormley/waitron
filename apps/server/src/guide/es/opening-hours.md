@@ -54,6 +54,8 @@ Si tienes el rol de supervisor, elige una estación en **Mostrar** para consulta
 
 Si una estación recibe pedidos después de que termine un periodo, su fila muestra el horario ampliado. Para cambiar cuándo recibe pedidos una estación, edita sus periodos, cartas o **Últimos pedidos** en **Periodos**, sus rutas en **Estaciones de preparación** o los horarios de cierre de las zonas que le envían pedidos. Abre una fecha para leer los horarios de las estaciones y elige **Cambiar últimos pedidos en Periodos** para ajustar cuándo una estación deja de recibir pedidos.
 
+En **Estaciones de preparación**, edita una estación y abre **Color** para ver qué otras estaciones usan cada color.
+
 ## Selecciona varios días {#select-days}
 
 Elige **Seleccionar días** en Año, Mes o Semana. Marca las fechas una a una o arrastra para marcar un tramo. En el móvil, mantén pulsado antes de arrastrar en Año o Mes. En Semana en el móvil, desliza el día para pasar al siguiente. La selección se mantiene al cambiar de vista, mes o año.
@@ -94,6 +96,8 @@ Pulsa un bloque para cambiar su rol o el número de personas. Arrastra su borde 
 ## Edita los periodos y consulta sus horarios {#periods}
 
 Abre **Periodos** en **Configuración del local**, junto a **Calendario**. Elige una fila para editarla, o **Añadir periodo** para crear uno. Usa el menú **⋯** de la fila para editarlo o eliminarlo.
+
+Abre **Color** para ver qué otros periodos del departamento usan cada color. Al editar una temporada, la lista muestra qué otras temporadas usan cada color.
 
 La columna de horario muestra la semana estándar de la temporada actual. Elige una temporada o un día especial en **Abierto en** para consultar su horario. **Ahora** indica el periodo en curso en cada departamento.
 

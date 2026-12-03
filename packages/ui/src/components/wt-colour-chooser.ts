@@ -1,4 +1,4 @@
-import { popupIndex, popupPlacement } from "../popup-helpers.js";
+import { popupIndex, popupPlacement, scrollingBox } from "../popup-helpers.js";
 import { LitElement, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
@@ -18,13 +18,7 @@ export interface ColourChoice {
   usedBy?: readonly string[];
 }
 
-function lineCount(element: Element): number {
-  const range = document.createRange();
-  range.selectNodeContents(element);
-  return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
-}
-
-/** A form field showing the chosen colour, which opens a panel of colour tiles. */
+/** A form field showing the chosen colour, which opens a list of named colours. */
 @customElement("wt-colour-chooser")
 export class WtColourChooser extends LitElement {
   static override shadowRootOptions = delegatesFocusShadowRootOptions;
@@ -38,63 +32,13 @@ export class WtColourChooser extends LitElement {
         max-width: var(--wt-field-max-width);
       }
 
-      :host([swatch]) {
-        inline-size: var(--wt-field-height);
-      }
-
-      :host([swatch]) .field {
-        background: transparent;
-        box-shadow: none;
-        outline: none;
-      }
-
-      :host([swatch]) .field::after {
-        content: none;
-      }
-
-      :host([swatch]) .trigger {
-        justify-content: center;
-        padding: 0;
-        border: var(--wt-field-line-width) solid var(--wt-color-border);
-        border-radius: var(--wt-radius-sm);
-        background: var(--wt-color-surface);
-      }
-
-      :host([swatch]) .trigger:focus-visible {
-        outline: var(--wt-focus-ring);
-        outline-offset: var(--wt-focus-offset);
-      }
-
-      :host([swatch]) .field[data-invalid] .trigger {
-        border-color: var(--wt-color-danger);
-      }
-
-      :host([swatch]) .trigger:disabled {
-        background: var(--wt-color-field-fill-disabled);
-      }
-
-      :host([swatch]) .trigger .swatch {
-        inline-size: calc(var(--wt-space-5) + var(--wt-space-1));
-        block-size: calc(var(--wt-space-5) + var(--wt-space-1));
-      }
-
-      :host([swatch]) .chevron {
-        position: absolute;
-        inset-inline-end: var(--wt-space-1);
-        inset-block-end: var(--wt-space-1);
-        inline-size: var(--wt-font-size-sm);
-        block-size: var(--wt-font-size-sm);
-        color: var(--wt-color-text-muted);
-      }
-
       /* The trigger under it takes the click: the label names the trigger through aria-labelledby,
          not through for. */
       .field-label {
         pointer-events: none;
       }
 
-      .field-label.visually-hidden,
-      :host([swatch]) .value {
+      .field-label.visually-hidden {
         ${visuallyHiddenStyles}
       }
 
@@ -122,11 +66,23 @@ export class WtColourChooser extends LitElement {
 
       .swatch {
         flex: none;
-        width: var(--wt-space-4);
-        height: var(--wt-space-4);
+        inline-size: calc(var(--wt-space-4) + var(--wt-space-1));
+        block-size: calc(var(--wt-space-4) + var(--wt-space-1));
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-sm);
         background: var(--swatch-fill);
+      }
+
+      .trigger[aria-expanded="true"] .chevron {
+        transform: rotate(180deg);
+      }
+
+      .field[data-expanded]:not([data-invalid]) {
+        box-shadow: inset 0 calc(-1 * var(--wt-field-line-width-active)) 0 var(--wt-color-primary);
+      }
+
+      .field[data-expanded]:not([data-invalid]) .field-label {
+        color: var(--wt-color-field-label-focus);
       }
 
       [popover] {
@@ -134,21 +90,37 @@ export class WtColourChooser extends LitElement {
         margin: 0;
         padding: var(--wt-space-2);
         border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
+        border-radius: var(--wt-radius-lg);
         background: var(--wt-color-surface);
         color: var(--wt-color-text);
-        box-shadow: var(--wt-shadow-2);
+        box-shadow: var(--wt-shadow-1);
         overflow-y: auto;
+        overscroll-behavior: contain;
       }
 
       [role="radiogroup"] {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: var(--wt-space-2);
+        grid-template-rows: repeat(var(--colour-rows), auto);
+        grid-auto-flow: column;
+        column-gap: var(--wt-space-2);
       }
 
-      [role="radiogroup"][data-columns="4"] {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+      [data-phone] [role="radiogroup"] {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: none;
+        grid-auto-flow: row;
+      }
+
+      [data-phone][data-more]::after {
+        content: "";
+        position: sticky;
+        display: block;
+        bottom: calc(-1 * var(--wt-space-2));
+        block-size: var(--wt-space-5);
+        margin-block-start: calc(-1 * var(--wt-space-5));
+        background: linear-gradient(transparent, var(--wt-color-surface));
+        pointer-events: none;
       }
 
       .tile {
@@ -157,46 +129,64 @@ export class WtColourChooser extends LitElement {
         gap: var(--wt-space-2);
         min-width: 0;
         min-height: var(--wt-tap-min);
-        padding: var(--wt-space-2) var(--wt-space-3);
-        border: 1px solid var(--wt-color-border);
+        padding: var(--wt-space-1) var(--wt-space-3);
+        border: 0;
         border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface);
+        background: transparent;
         color: var(--wt-color-text);
         font: inherit;
         text-align: start;
         cursor: pointer;
       }
 
-      /* Keep the checked mark inside the tile so its focus outline remains separate. */
       .tile[aria-checked="true"] {
-        box-shadow: inset 0 0 0 var(--wt-field-line-width-active) var(--wt-color-primary);
+        background: var(--wt-color-row-selected);
         font-weight: var(--wt-font-weight-bold);
       }
 
-      .tile-text {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-2);
-        min-width: 0;
+      .tile .swatch {
+        inline-size: calc(var(--wt-space-4) + var(--wt-space-3) / 2);
+        block-size: calc(var(--wt-space-4) + var(--wt-space-3) / 2);
       }
 
-      .names {
-        display: grid;
-        min-width: 0;
-      }
-
-      .colour-name,
-      .used-by {
+      .colour-name {
+        flex: none;
+        margin-inline-end: auto;
+        max-inline-size: 50%;
         overflow-wrap: anywhere;
       }
 
       .used-by {
+        max-inline-size: calc(6 * var(--wt-space-5));
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-wrap: nowrap;
+        text-align: end;
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-normal);
       }
 
+      .check {
+        flex: 0 0 var(--wt-font-size-md);
+        inline-size: var(--wt-font-size-md);
+        block-size: var(--wt-font-size-md);
+      }
+
+      wt-icon.check {
+        color: var(--wt-color-primary);
+      }
+
       @media (forced-colors: active) {
+        wt-icon.check {
+          color: Highlight;
+        }
+
+        [data-phone][data-more]::after {
+          display: none;
+        }
+
         .swatch {
           forced-color-adjust: none;
           border-color: CanvasText;
@@ -226,8 +216,6 @@ export class WtColourChooser extends LitElement {
   @property({ type: Boolean }) required = false;
   /** Keeps the label only as the trigger's name, for a field in a table row. */
   @property({ type: Boolean, attribute: "hide-label" }) hideLabel = false;
-  /** Shows only the colour square and chevron, keeping the trigger's accessible name. */
-  @property({ type: Boolean, reflect: true }) swatch = false;
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property() error = "";
   /** A used colour's accessible name; `names` are its `usedBy`, joined with ", ". */
@@ -239,6 +227,8 @@ export class WtColourChooser extends LitElement {
   @state() private expanded = false;
   @query("button.trigger") private trigger!: HTMLButtonElement;
   @query("[popover]") private popup!: HTMLElement | null;
+  @query(".popup-room") private popupRoom!: HTMLElement;
+  private popupBox: HTMLElement | null = null;
 
   private readonly labelId = uniqueId("wt-colour-chooser-label");
   private readonly valueId = uniqueId("wt-colour-chooser-value");
@@ -263,7 +253,8 @@ export class WtColourChooser extends LitElement {
   override disconnectedCallback(): void {
     // A popover removed from the page closes without a toggle event.
     this.expanded = false;
-    window.removeEventListener("resize", this.onWindowResize);
+    this.releasePopupRoom();
+    window.removeEventListener("resize", this.onPopupBoundsChange);
     super.disconnectedCallback();
   }
 
@@ -284,35 +275,96 @@ export class WtColourChooser extends LitElement {
     return this.popup!.querySelector<HTMLButtonElement>('[role="radio"][tabindex="0"]');
   }
 
-  private positionPopup(): void {
-    const anchor = this.trigger.getBoundingClientRect();
+  private positionPopup(keepRoom = false): void {
     const popup = this.popup!;
-    // Read before the cap and columns change below, either of which can clamp it.
     const scrollTop = popup.scrollTop;
-    // The width is set before measuring, because it decides how the names wrap and so the height.
-    popup.style.width = "max-content";
-    popup.style.minWidth = `${anchor.width}px`;
+    const singleColumn =
+      getComputedStyle(this).getPropertyValue("--wt-colour-chooser-single-column").trim() === "1";
+    const changedColumns = popup.hasAttribute("data-phone") !== singleColumn;
+    popup.toggleAttribute("data-phone", singleColumn);
+    const nearestBox = scrollingBox(this);
+    const dialogBody = nearestBox?.closest("dialog") ? nearestBox : null;
+    if (this.popupBox !== dialogBody) {
+      this.releasePopupRoom();
+      this.popupBox = dialogBody;
+      this.popupBox?.addEventListener("scroll", this.onPopupBoundsChange);
+    }
+
+    const width = this.trigger.getBoundingClientRect().width;
+    popup.style.width = dialogBody ? `${width}px` : "max-content";
+    popup.style.minWidth = `${width}px`;
     popup.style.maxWidth = `${innerWidth - 16}px`;
     popup.style.maxHeight = `${innerHeight - 16}px`;
-    const group = popup.querySelector<HTMLElement>('[role="radiogroup"]')!;
-    const columnsBefore = group.dataset.columns;
-    // Set here, not through render(): the line count below reads this layout at once.
-    group.dataset.columns = "4";
-    if ([...group.querySelectorAll(".colour-name")].some((name) => lineCount(name) > 1))
-      group.dataset.columns = "2";
-    const box = popup.getBoundingClientRect();
-    const placement = popupPlacement(anchor, box.height, innerHeight, "above");
+    const naturalHeight = popup.scrollHeight + 2 * popup.clientTop;
+    const gap = dialogBody ? 4 : 0;
+    let placement = this.placementIn(dialogBody, naturalHeight, gap);
+    if (!keepRoom) {
+      if (dialogBody && singleColumn) {
+        // A compact dialog can grow below its field. Leave only the space the list can use.
+        this.popupRoom.style.blockSize = `${naturalHeight + gap}px`;
+        placement = this.placementIn(dialogBody, naturalHeight, gap);
+        this.popupRoom.style.blockSize = placement.above
+          ? ""
+          : `${Math.min(naturalHeight, placement.maxHeight) + gap}px`;
+        placement = this.placementIn(
+          dialogBody,
+          naturalHeight,
+          gap,
+          placement.above ? "above" : "below",
+        );
+      } else if (this.popupRoom.style.blockSize) {
+        this.popupRoom.style.removeProperty("block-size");
+        placement = this.placementIn(dialogBody, naturalHeight, gap);
+      }
+    } else if (this.popupRoom.style.blockSize) {
+      placement = this.placementIn(dialogBody, naturalHeight, gap, "below");
+    }
     popup.style.maxHeight = `${placement.maxHeight}px`;
-    popup.scrollTop = scrollTop;
+    const { left } = this.trigger.getBoundingClientRect();
     const maxLeft = Math.max(0, innerWidth - popup.getBoundingClientRect().width - 8);
-    popup.style.left = `${Math.max(0, Math.min(anchor.left, maxLeft))}px`;
+    popup.style.left = `${Math.max(0, Math.min(left, maxLeft))}px`;
     popup.style.top = `${placement.top}px`;
-    // A change of columns moves every tile, so the kept scroll position can hide the chosen one.
-    if (group.dataset.columns !== columnsBefore)
-      this.tabStop()?.scrollIntoView({ block: "nearest" });
+    popup.scrollTop = scrollTop;
+    if (changedColumns) this.tabStop()?.scrollIntoView({ block: "nearest" });
+    this.markRemainingRows();
   }
 
-  private readonly onWindowResize = (): void => this.positionPopup();
+  private placementIn(
+    body: HTMLElement | null,
+    height: number,
+    gap: number,
+    mode: "above" | "below" = "above",
+  ) {
+    const anchor = this.trigger.getBoundingClientRect();
+    const box = body?.getBoundingClientRect();
+    const top = Math.max(0, box?.top ?? 0);
+    const bottom = Math.min(innerHeight, box?.bottom ?? innerHeight);
+    const local = { top: anchor.top - top, bottom: anchor.bottom - top };
+    const placement = popupPlacement(local, height, bottom - top, mode, { gap });
+    return {
+      top: top + placement.top,
+      maxHeight: placement.maxHeight,
+      above: placement.top < local.top,
+    };
+  }
+
+  private releasePopupRoom(): void {
+    this.popupBox?.removeEventListener("scroll", this.onPopupBoundsChange);
+    this.popupBox = null;
+    this.popupRoom?.style.removeProperty("block-size");
+  }
+
+  private markRemainingRows(): void {
+    const popup = this.popup!;
+    popup.toggleAttribute(
+      "data-more",
+      popup.scrollHeight - popup.clientHeight - popup.scrollTop > 1,
+    );
+  }
+
+  private readonly onPopupBoundsChange = (event: Event): void => {
+    if (this.popup?.matches(":popover-open")) this.positionPopup(event.type === "scroll");
+  };
 
   private closeAndReturnFocus(): void {
     this.hide();
@@ -364,8 +416,11 @@ export class WtColourChooser extends LitElement {
   private onToggle(): void {
     // Not the event's newState: an open event queued before a removal arrives after it.
     this.expanded = this.popup!.matches(":popover-open");
-    if (this.expanded) window.addEventListener("resize", this.onWindowResize);
-    else window.removeEventListener("resize", this.onWindowResize);
+    if (this.expanded) window.addEventListener("resize", this.onPopupBoundsChange);
+    else {
+      window.removeEventListener("resize", this.onPopupBoundsChange);
+      this.releasePopupRoom();
+    }
   }
 
   private onTileClick(choice: ColourChoice, event: MouseEvent): void {
@@ -394,20 +449,20 @@ export class WtColourChooser extends LitElement {
       aria-label=${usedBy ? this.usedByLabel(choice.label, usedBy) : choice.label}
       @click=${(event: MouseEvent) => this.onTileClick(choice, event)}
     >
-      <span class="tile-text" aria-hidden="true">
-        ${this.renderSwatch(choice.fill)}
-        <span class="names">
-          <span class="colour-name">${choice.label}</span>
-          ${usedBy ? html`<span class="used-by">${usedBy}</span>` : nothing}
-        </span>
-      </span>
+      ${this.renderSwatch(choice.fill)}
+      <span class="colour-name" aria-hidden="true">${choice.label}</span>
+      ${usedBy ? html`<span class="used-by" aria-hidden="true">${usedBy}</span>` : nothing}
+      ${
+        checked
+          ? html`<wt-icon class="check" name="check" aria-hidden="true"></wt-icon>`
+          : html`<span class="check" aria-hidden="true"></span>`
+      }
     </button>`;
   }
 
   override render() {
     const chosen = this.chosen;
     const hasError = this.error !== "";
-    const hiddenLabel = this.hideLabel || this.swatch;
     const stopIndex = chosen ? this.choices.indexOf(chosen) : 0;
     const triggerId = this.name || this.generatedTriggerId;
     return html`
@@ -417,13 +472,14 @@ export class WtColourChooser extends LitElement {
         data-label=${fieldLabelState({ value: chosen?.label ?? "", hint: "", placeholder: "" })}
         ?data-invalid=${hasError}
         ?data-disabled=${this.disabled}
+        ?data-expanded=${this.expanded}
         ?data-compact=${this.hideLabel}
       >
         <label
-          class=${hiddenLabel ? "field-label visually-hidden" : "field-label"}
+          class=${this.hideLabel ? "field-label visually-hidden" : "field-label"}
           id=${this.labelId}
           ><span class="field-label-text">${this.label}</span>${
-            this.required && !hiddenLabel
+            this.required && !this.hideLabel
               ? html`<span class="required" data-required aria-hidden="true">*</span>`
               : nothing
           }</label
@@ -460,15 +516,18 @@ export class WtColourChooser extends LitElement {
         aria-labelledby=${this.labelId}
         @toggle=${this.onToggle}
         @keydown=${this.onPanelKeydown}
+        @scroll=${this.markRemainingRows}
       >
         <div
           role="radiogroup"
+          style=${styleMap({ "--colour-rows": String(Math.max(1, Math.ceil(this.choices.length / 2))) })}
           aria-labelledby=${this.labelId}
           aria-required=${this.required ? "true" : "false"}
         >
           ${this.choices.map((choice, index) => this.renderTile(choice, index === stopIndex))}
         </div>
       </div>
+      <div class="popup-room"></div>
     `;
   }
 }

@@ -503,7 +503,7 @@ it("Escape with the colour panel open closes only the panel, and the dialog stay
   expect(chooser(el).shadowRoot!.activeElement).toBe(chooserTrigger(el));
 });
 
-it("the colour swatch exposes its required state to screen readers", async () => {
+it("the colour field exposes its required state to screen readers", async () => {
   const el = await mount(true);
   expect(chooser(el).required).toBe(true);
   await chooser(el).updateComplete;
@@ -559,34 +559,37 @@ it("with no colour chosen, the chooser shows none and its first tile is the tab 
   ).toEqual([0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]);
 });
 
-it.each([true, false])("swatch error fits and gets focus (%s)", async (isPage) => {
-  const [width, height] = [innerWidth, innerHeight];
-  onTestFinished(() => page.viewport(width, height));
-  await page.viewport(390, 844);
-  const el = document.createElement("period-dialog");
-  el.page = isPage;
-  el.menus = menus;
-  el.departmentName = "Restaurant";
-  el.period = { ...structuredClone(period), colour: "beige" as never };
-  el.open = true;
-  applyTokens(el);
-  hosts.push(el);
-  document.body.append(el);
-  await el.updateComplete;
-  await change(el, "name", { value: "Dinner" });
-  save(el).click();
-  await expect.poll(() => chooser(el).shadowRoot!.activeElement).toBe(chooserTrigger(el));
-  const colour = chooser(el);
-  const row = colour.parentElement!.getBoundingClientRect();
-  const button = chooserTrigger(el).getBoundingClientRect();
-  const name = field(el, "name").getBoundingClientRect();
-  const error = colour.shadowRoot!.querySelector('[part="error"]')!;
-  expect(error.textContent?.trim()).toBe("Choose a colour.");
-  expect(error.getBoundingClientRect().width).toBeCloseTo(row.width, 0);
-  expect(button.width).toBeCloseTo(button.height, 0);
-  expect(button.top).toBeCloseTo(name.top, 0);
-  expect(button.right).toBeLessThan(name.left);
-});
+it.each([true, false])(
+  "the full colour field and its error fit above the name (%s)",
+  async (isPage) => {
+    const [width, height] = [innerWidth, innerHeight];
+    onTestFinished(() => page.viewport(width, height));
+    await page.viewport(390, 844);
+    const el = document.createElement("period-dialog");
+    el.page = isPage;
+    el.menus = menus;
+    el.departmentName = "Restaurant";
+    el.period = { ...structuredClone(period), colour: "beige" as never };
+    el.open = true;
+    applyTokens(el);
+    hosts.push(el);
+    document.body.append(el);
+    await el.updateComplete;
+    await change(el, "name", { value: "Dinner" });
+    save(el).click();
+    await expect.poll(() => chooser(el).shadowRoot!.activeElement).toBe(chooserTrigger(el));
+    const colour = chooser(el);
+    const row = colour.parentElement!.getBoundingClientRect();
+    const button = chooserTrigger(el).getBoundingClientRect();
+    const name = field(el, "name").getBoundingClientRect();
+    const error = colour.shadowRoot!.querySelector('[part="error"]')!;
+    expect(error.textContent?.trim()).toBe("Choose a colour.");
+    expect(button.bottom).toBeLessThanOrEqual(name.top);
+    expect(button.width).toBeCloseTo(name.width, 0);
+    expect(button.width).toBeGreaterThan(button.height);
+    expect(error.getBoundingClientRect().right).toBeLessThanOrEqual(row.right + 0.5);
+  },
+);
 
 it("a refusal naming colour shows on the colour field", async () => {
   const el = await mount(true);

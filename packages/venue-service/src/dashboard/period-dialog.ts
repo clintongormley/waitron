@@ -127,26 +127,6 @@ export class PeriodDialog extends LitElement {
         font-weight: var(--wt-font-weight-bold);
         text-transform: uppercase;
       }
-      .name-row {
-        display: grid;
-        grid-template-columns: var(--wt-field-height) minmax(0, 1fr);
-        column-gap: var(--wt-space-2);
-        align-items: start;
-        container-type: inline-size;
-      }
-      .name-row wt-colour-chooser {
-        display: contents;
-      }
-      .name-row wt-colour-chooser::part(field) {
-        grid-area: 1 / 1;
-      }
-      .name-row wt-colour-chooser::part(error) {
-        grid-area: 2 / 1;
-        inline-size: 100cqi;
-      }
-      .name-row wt-input {
-        grid-area: 1 / 2;
-      }
       wt-disclosure::part(chevron) {
         transform: rotate(-90deg);
       }
@@ -717,36 +697,33 @@ export class PeriodDialog extends LitElement {
           }}
         ></wt-combobox>`
       : nothing;
-    const nameRow = html`
-      <div class="name-row">
-        <wt-colour-chooser
-          swatch
-          name="colour"
-          label=${t("hours.colour")}
-          required
-          .value=${this.draft.colour}
-          .choices=${this.colourChoices(this.shownColourUsers)}
-          .usedByLabel=${this.usedByLabel}
-          .error=${this.error("colour")}
-          ?disabled=${this.busy}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => {
-            event.stopPropagation();
-            if (current()) this.changed("colour", event.detail.value);
-          }}
-        ></wt-colour-chooser>
-        <wt-input
-          name="name"
-          label=${t("menu.period_name")}
-          required
-          .value=${this.draft.name}
-          .error=${this.error("name")}
-          ?disabled=${this.busy}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => {
-            event.stopPropagation();
-            if (current()) this.changed("name", event.detail.value);
-          }}
-        ></wt-input>
-      </div>
+    const nameAndColour = html`
+      <wt-colour-chooser
+        name="colour"
+        label=${t("hours.colour")}
+        required
+        .value=${this.draft.colour}
+        .choices=${this.colourChoices(this.shownColourUsers)}
+        .usedByLabel=${this.usedByLabel}
+        .error=${this.error("colour")}
+        ?disabled=${this.busy}
+        @wt-change=${(event: CustomEvent<{ value: string }>) => {
+          event.stopPropagation();
+          if (current()) this.changed("colour", event.detail.value);
+        }}
+      ></wt-colour-chooser>
+      <wt-input
+        name="name"
+        label=${t("menu.period_name")}
+        required
+        .value=${this.draft.name}
+        .error=${this.error("name")}
+        ?disabled=${this.busy}
+        @wt-change=${(event: CustomEvent<{ value: string }>) => {
+          event.stopPropagation();
+          if (current()) this.changed("name", event.detail.value);
+        }}
+      ></wt-input>
     `;
     const menuFields = html`
       <div class="card-fields">
@@ -784,7 +761,7 @@ export class PeriodDialog extends LitElement {
         ${!pickDepartment && departmentName ? html`<p class="department">${departmentName}</p>` : nothing}
         <wt-card raised>
           <div class="card-fields">
-            ${departmentField} ${nameRow} ${this.floorPlanField(current)}
+            ${departmentField} ${nameAndColour} ${this.floorPlanField(current)}
           </div>
         </wt-card>
         <section aria-labelledby="menus-heading">

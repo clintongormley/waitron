@@ -1,6 +1,6 @@
 import { STATION_COLOURS, type StationColour } from "@waitron/shared";
 import { css, unsafeCSS } from "lit";
-import { PERIOD_COLOUR_TOKENS } from "./period-colour-styles.js";
+import { CALENDAR_COLOUR_TOKENS } from "@waitron/ui";
 
 /** The tokens that paint a station of each colour, spelt out so the token-name guard reads them. */
 const stationTints: Partial<Record<StationColour, { fill: string; dot: string; pale: string }>> = {
@@ -85,8 +85,8 @@ export const STATION_COLOUR_TOKENS = Object.fromEntries(
   STATION_COLOURS.map((colour) => [
     colour,
     stationTints[colour] ?? {
-      fill: `color-mix(in srgb, ${PERIOD_COLOUR_TOKENS[colour].fill} 15%, var(--wt-color-surface))`,
-      dot: PERIOD_COLOUR_TOKENS[colour].fill,
+      fill: `color-mix(in srgb, ${CALENDAR_COLOUR_TOKENS[colour].fill} 15%, var(--wt-color-surface))`,
+      dot: CALENDAR_COLOUR_TOKENS[colour].fill,
       pale: "var(--wt-color-station-grey-pale)",
     },
   ]),

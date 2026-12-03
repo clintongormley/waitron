@@ -1,5 +1,5 @@
-import type { ColourChoice } from "@waitron/ui";
-import { STATION_COLOURS, type StationColour } from "@waitron/shared";
+import { calendarColourChoices, type ColourChoice } from "@waitron/ui";
+import { type StationColour } from "@waitron/shared";
 import { STATION_COLOUR_TOKENS } from "./station-colour-styles.js";
 import { t } from "./strings.js";
 
@@ -13,12 +13,9 @@ export function stationColourChoices(
   stations: readonly StationColourUser[],
   excludeId?: string,
 ): ColourChoice[] {
-  return STATION_COLOURS.map((colour) => ({
-    value: colour,
-    label: t(`hours.colour.${colour}`),
-    fill: STATION_COLOUR_TOKENS[colour].dot,
-    usedBy: stations
-      .filter((station) => station.id !== excludeId && station.colour === colour)
-      .map((station) => station.name),
-  }));
+  return calendarColourChoices(
+    (colour) => t(`hours.colour.${colour}`),
+    stations.filter((station) => station.id !== excludeId),
+    (colour) => STATION_COLOUR_TOKENS[colour].dot,
+  );
 }

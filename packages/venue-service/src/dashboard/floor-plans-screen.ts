@@ -3,7 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { rowActionTail, baseStyles, pageTitleStyles } from "@waitron/ui";
+import { CALENDAR_COLOUR_TOKENS, rowActionTail, baseStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-notice.js";
@@ -28,7 +28,6 @@ import "./floor-plan-set-delete-dialog.js";
 import { format } from "./hours-view.js";
 import { guideHref } from "./help-guide.js";
 import { periodPath, periodsPath } from "./opening-hours-paths.js";
-import { PERIOD_COLOUR_TOKENS } from "./period-colour-styles.js";
 import { refusalOf } from "./refusal.js";
 import { t } from "./strings.js";
 
@@ -51,7 +50,7 @@ export function layoutPath(setId: string, zoneId: string): string {
 }
 
 const swatchColours = unsafeCSS(
-  Object.entries(PERIOD_COLOUR_TOKENS)
+  Object.entries(CALENDAR_COLOUR_TOKENS)
     .map(([colour, { fill }]) => `.swatch[data-colour="${colour}"] { background: ${fill}; }`)
     .join("\n"),
 );

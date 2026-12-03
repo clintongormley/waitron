@@ -233,6 +233,11 @@ export {
   type ComboboxOption,
   type WtComboboxVariant,
 } from "./components/wt-combobox.js";
+export {
+  CALENDAR_COLOUR_TOKENS,
+  calendarColourChoices,
+  type ColourUser,
+} from "./calendar-colour-choices.js";
 export { WtColourChooser, type ColourChoice } from "./components/wt-colour-chooser.js";
 export {
   WtAddressLookup,

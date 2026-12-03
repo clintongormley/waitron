@@ -88,6 +88,11 @@ export const GRAPHIC_USES: readonly GraphicUse[] = [
     draws: "the check icon on the current answer",
   },
   {
+    file: "packages/ui/src/components/wt-colour-chooser.ts",
+    selector: "wt-icon.check",
+    draws: "the check icon on the selected colour",
+  },
+  {
     file: "packages/ui/src/components/wt-data-table.ts",
     selector: ".eye-toggle wt-icon",
     draws: "the column chooser's eye icon",

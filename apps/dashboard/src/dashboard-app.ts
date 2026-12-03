@@ -852,6 +852,10 @@ export class DashboardApp extends LitElement {
          --custom-property, so the breakpoint is a literal here, in index.html's page-frame query and
          in the JS DRAWER_BREAKPOINT constant that drives the narrow state. */
       @media (max-width: 48rem) {
+        :host {
+          --wt-colour-chooser-single-column: 1;
+        }
+
         /* A phone cannot fit the lockup, the legal name, the mode pill and the trailing controls on
            one line, so the name, the pill and, signed in with a venue logo, Powered by take a second
            row and the trailing controls stay at the trailing edge of the first. The lockup's column

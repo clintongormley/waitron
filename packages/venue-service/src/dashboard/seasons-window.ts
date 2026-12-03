@@ -81,10 +81,6 @@ export class SeasonsWindow extends LitElement {
         --wt-modal-compact-width: calc(13 * var(--wt-tap-min) - var(--wt-space-3));
         --wt-modal-inline-margin: var(--wt-space-4);
       }
-      wt-colour-chooser::part(swatch) {
-        inline-size: var(--wt-font-size-xl);
-        block-size: var(--wt-font-size-xl);
-      }
       .start-label {
         display: block;
         margin-block-end: var(--wt-space-2);
