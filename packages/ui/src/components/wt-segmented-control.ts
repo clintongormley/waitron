@@ -10,6 +10,20 @@ export interface SegmentedOption {
   inherited?: true;
 }
 
+/** Every box `node` sits in that is scrolled down, through slots and shadow roots, with how far.
+ * The row's measuring states can shorten such a box's content for a moment; the browser then
+ * clamps its scroll and does not move it back. */
+function scrolledBoxes(node: Element): [Element, number][] {
+  const found: [Element, number][] = [];
+  for (let at: Element | null = node; at !== null;) {
+    const up: Element | null =
+      at.assignedSlot ?? at.parentElement ?? ((at.getRootNode() as ShadowRoot).host || null);
+    if (up !== null && up.scrollTop > 0) found.push([up, up.scrollTop]);
+    at = up;
+  }
+  return found;
+}
+
 @customElement("wt-segmented-control")
 export class WtSegmentedControl extends LitElement {
   static override shadowRootOptions = delegatesFocusShadowRootOptions;
@@ -201,6 +215,7 @@ export class WtSegmentedControl extends LitElement {
       group.removeAttribute("data-squeezed");
       return;
     }
+    const scrolled = scrolledBoxes(this);
     group.toggleAttribute("data-squeezed", true);
     const space = this.getBoundingClientRect().width;
     group.toggleAttribute("data-squeezed", false);
@@ -208,6 +223,7 @@ export class WtSegmentedControl extends LitElement {
     const wholeWords = group.getBoundingClientRect().width;
     group.toggleAttribute("data-measuring", false);
     group.toggleAttribute("data-squeezed", wholeWords > space + 0.5);
+    for (const [box, top] of scrolled) box.scrollTop = top;
   }
 
   override focus(options?: FocusOptions): void {

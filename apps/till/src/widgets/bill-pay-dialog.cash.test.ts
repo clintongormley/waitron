@@ -1189,6 +1189,29 @@ it("brings a tip error already showing above the foot when the phone turns on it
   expect(body.scrollTop).toBe(0);
 });
 
+for (const locale of ["en", "es"] as const)
+  it(`keeps the tip error above the foot on a 667 by 375 phone on its side once the screen renders again (${locale})`, async () => {
+    await page.viewport(667, 375);
+    onTestFinished(() => page.viewport(414, 896));
+    const face = await loadPhoneFont();
+    onTestFinished(() => void document.fonts.delete(face));
+    setLocale(locale);
+    const el = await mount();
+    el.style.setProperty("--wt-font-family", PHONE_FONT);
+    const { error, footTop } = await tipTooHigh(el);
+    const { column } = cashScroll(el);
+    await expect.poll(() => column.scrollTop).toBeGreaterThan(0);
+
+    // Every render of the screen hands the choices their options again, and they measure their
+    // labels again. The browser's scroll anchoring can put back some of what that measuring moves,
+    // depending on the font; off, only what the screen does counts.
+    column.style.overflowAnchor = "none";
+    el.requestUpdate();
+    await el.updateComplete;
+
+    expect(error.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop() + 1);
+  });
+
 it("scrolls nothing for a tip error on an upright phone", async () => {
   await page.viewport(390, 500);
   onTestFinished(() => page.viewport(414, 896));

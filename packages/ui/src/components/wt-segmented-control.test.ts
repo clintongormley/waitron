@@ -439,6 +439,60 @@ test("widening the space back brings whole words back, and each state then holds
   expectInsideControl(el);
 });
 
+// The row's width sets the box's height: the square under it is as tall as the row is wide. Scroll
+// anchoring is off, so only what the control does moves the box.
+const SCROLLER = "block-size: 100px; inline-size: 400px; overflow-y: auto; overflow-anchor: none";
+const ROW_SETS_HEIGHT = `<div style="display: inline-block">
+    <wt-segmented-control name="ordering" label="Ordered on its own by"></wt-segmented-control>
+    <div style="aspect-ratio: 1"></div>
+  </div>`;
+type Control = HTMLElementTagNameMap["wt-segmented-control"];
+const scrolledArrangements: [string, (place: HTMLElement) => [HTMLElement, Control]][] = [
+  [
+    "around it",
+    (place) => {
+      place.innerHTML = `<div style="${SCROLLER}">${ROW_SETS_HEIGHT}</div>`;
+      return [place.firstElementChild as HTMLElement, place.querySelector("wt-segmented-control")!];
+    },
+  ],
+  [
+    "outside the shadow root it is in",
+    (place) => {
+      place.innerHTML = `<div style="${SCROLLER}"><div></div></div>`;
+      const inner = place.querySelector("div div")!.attachShadow({ mode: "open" });
+      inner.innerHTML = ROW_SETS_HEIGHT;
+      return [place.firstElementChild as HTMLElement, inner.querySelector("wt-segmented-control")!];
+    },
+  ],
+  [
+    "inside the shadow root its slot is in",
+    (place) => {
+      place.innerHTML = `<div>${ROW_SETS_HEIGHT}</div>`;
+      const shadow = place.firstElementChild!.attachShadow({ mode: "open" });
+      shadow.innerHTML = `<div style="${SCROLLER}"><slot></slot></div>`;
+      return [
+        shadow.firstElementChild as HTMLElement,
+        place.querySelector("wt-segmented-control")!,
+      ];
+    },
+  ],
+];
+for (const [where, arrange] of scrolledArrangements)
+  test(`measuring the labels leaves a box scrolled ${where} where it was, though the row's width sets the box's height`, async () => {
+    const place = await mount("<div></div>");
+    const [scroller, el] = arrange(place);
+    el.options = options;
+    await el.updateComplete;
+    scroller.scrollTop = scroller.scrollHeight;
+    const bottom = scroller.scrollTop;
+    expect(bottom, "the box can scroll").toBeGreaterThan(0);
+
+    el.options = [...options];
+    await el.updateComplete;
+
+    expect(scroller.scrollTop).toBe(bottom);
+  });
+
 test("new labels are measured again", async () => {
   const el = await setupNarrow(220, ["Sí", "No", "Quizá"]);
   expect(givenWay(el)).toBe(false);
