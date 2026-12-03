@@ -8,7 +8,7 @@ const UI = "packages/ui/src/components";
 const VENUE = "packages/venue-service/src/dashboard";
 const STAFFING = "packages/staffing/src/dashboard";
 
-const SHARED_MENU = `${UI}/wt-row-actions.ts`;
+const SHARED_PLACEMENT = new Set([`${UI}/wt-row-actions.ts`, "packages/ui/src/popup-helpers.ts"]);
 const COORDINATE_WRITES = new Map([
   ["apps/dashboard/src/dashboard-app.ts", 2],
   ["apps/dashboard/src/widgets/product-appearance.ts", 2],
@@ -74,7 +74,7 @@ test("new anchored pop-ups use shared placement", () => {
     const name = relative(ROOT, file);
     const source = readFileSync(file, "utf8");
     if (
-      name === SHARED_MENU ||
+      SHARED_PLACEMENT.has(name) ||
       (!COORDINATE_WRITES.has(name) && !/\b(popover|showPopover|placePopover)\b/.test(source))
     )
       continue;

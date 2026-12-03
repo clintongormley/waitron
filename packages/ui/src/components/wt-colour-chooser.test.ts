@@ -726,7 +726,7 @@ describe("keys on the closed trigger", () => {
 });
 
 describe("position", () => {
-  test("the open palette follows its field inside a scrolling form", async () => {
+  test("the open palette follows its field, then returns focus when the field scrolls out of sight", async () => {
     const { el, trigger, panel, root, tile } = await mountChooser();
     const form = document.createElement("div");
     form.style.cssText = "height: 360px; overflow: auto; width: 350px;";
@@ -739,6 +739,10 @@ describe("position", () => {
     expect(trigger.getBoundingClientRect().bottom).toBeCloseTo(before - 48, 0);
     await expect.poll(() => panel.getBoundingClientRect().top).toBeCloseTo(before - 48, 0);
     expect(root.activeElement).toBe(tile("blue"));
+    form.scrollTop = 180;
+    await expect.poll(() => panel.matches(":popover-open")).toBe(false);
+    expect(root.activeElement).toBe(trigger);
+    expect(form.scrollTop).toBe(180);
   });
 
   test("before the first painted frame the panel's top is at the trigger's bottom and its left at the trigger's left", async () => {

@@ -338,7 +338,7 @@ describe("the exact time", () => {
     await vi.waitFor(() => expect(button.getAttribute("aria-expanded")).toBe("false"));
   });
 
-  test("closes when the table it sits in scrolls its rows inside its own box", async () => {
+  test("closes when its table scrolls the phrase out of sight", async () => {
     const { el, scroll } = await timesInTable();
     const { button, tip } = parts(el);
     await userEvent.click(button);
@@ -350,7 +350,7 @@ describe("the exact time", () => {
     await vi.waitFor(() => expect(tip.matches(":popover-open")).toBe(false));
   });
 
-  test("closes when a box around the table it sits in scrolls", async () => {
+  test("closes when a box around its table scrolls the phrase out of sight", async () => {
     const { el } = await timesInTable();
     const table = (el.getRootNode() as ShadowRoot).host;
     const box = document.createElement("div");
@@ -366,7 +366,7 @@ describe("the exact time", () => {
     await vi.waitFor(() => expect(tip.matches(":popover-open")).toBe(false));
   });
 
-  test("closes when the body of a dialog it is slotted into scrolls", async () => {
+  test("closes when the dialog body scrolls its slotted phrase out of sight", async () => {
     const dialogHost = await mount(
       `<wt-dialog open heading="Devices"><wt-relative-time datetime="${AT}" locale="en-GB"></wt-relative-time><div style="height: ${innerHeight * 2}px"></div></wt-dialog>`,
     );
@@ -383,7 +383,7 @@ describe("the exact time", () => {
     await vi.waitFor(() => expect(tip.matches(":popover-open")).toBe(false));
   });
 
-  test("closes when the page scrolls", async () => {
+  test("closes when the page scrolls the phrase out of sight", async () => {
     const el = await shown(MINUTE);
     const tall = document.createElement("div");
     tall.style.height = `${innerHeight * 3}px`;

@@ -1,4 +1,5 @@
 import {
+  dismissPickerPopup,
   popupIndex,
   popupPlacement,
   scrollingBox,
@@ -255,7 +256,7 @@ export class WtColourChooser extends LitElement {
     this.stopWatchingAnchor = watchPopupAnchor(
       this.trigger,
       () => this.positionPopup(true),
-      () => this.hide(),
+      () => dismissPickerPopup(popup, this.trigger),
     );
     this.tabStop()?.focus();
   }

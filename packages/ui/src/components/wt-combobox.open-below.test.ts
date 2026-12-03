@@ -59,13 +59,34 @@ async function open(trigger: HTMLElement) {
   await new Promise(requestAnimationFrame);
 }
 
-test("an open list follows its field when staff scroll the panel", async () => {
-  const { body, trigger, popup } = await inPanel({ height: 600, before: 140, after: 600, rows: 2 });
+test("an open list follows its field without undoing a scroll that leaves less room", async () => {
+  const { body, trigger, popup } = await inPanel({ height: 600, before: 400, after: 600, rows: 8 });
   await open(trigger);
-  const before = trigger.getBoundingClientRect().bottom;
-  body.scrollTop += 48;
-  expect(trigger.getBoundingClientRect().bottom).toBeCloseTo(before - 48, 0);
-  await expect.poll(() => popup.getBoundingClientRect().top).toBeCloseTo(before - 48, 0);
+  const madeRoom = body.scrollTop;
+  const before = popup.getBoundingClientRect();
+  expect(madeRoom).toBeGreaterThan(100);
+  body.scrollTop = 10;
+  await expect
+    .poll(() => popup.getBoundingClientRect().top)
+    .toBeCloseTo(before.top + madeRoom - 10, 0);
+  expect(popup.getBoundingClientRect().top).toBeCloseTo(trigger.getBoundingClientRect().bottom, 0);
+  expect(body.scrollTop).toBe(10);
+  expect(popup.getBoundingClientRect().height).toBeLessThan(before.height);
+});
+
+test("scrolling a list's field away puts keyboard focus back without moving the panel", async () => {
+  const { el, body, trigger, popup } = await inPanel({
+    height: 600,
+    before: 100,
+    after: 600,
+    rows: 2,
+  });
+  await open(trigger);
+  expect(popup.contains(el.shadowRoot!.activeElement)).toBe(true);
+  body.scrollTop = 240;
+  await expect.poll(() => popup.matches(":popover-open")).toBe(false);
+  expect(el.shadowRoot!.activeElement).toBe(trigger);
+  expect(body.scrollTop).toBe(240);
 });
 
 test("a field near the foot bar scrolls up so its list opens below it, above the foot bar, where the window has no room below", async () => {
@@ -509,6 +530,12 @@ test("with stay-in-box, when neither side has room for three rows, the box scrol
   expect(getComputedStyle(el).marginBottom).toBe("0px");
   expect(rowsShown(el).whole).toBeGreaterThanOrEqual(3);
   expect(rowsShown(el).cut).toBe(true);
+
+  body.scrollTop = 0;
+  await expect
+    .poll(() => popup.getBoundingClientRect().bottom)
+    .toBeCloseTo(trigger.getBoundingClientRect().top, 0);
+  expect(body.scrollTop).toBe(0);
 });
 
 test("with stay-in-box, at the end of the box's content with no room for three rows either side, the box scrolls back until the field meets its foot, and the list opens above", async () => {

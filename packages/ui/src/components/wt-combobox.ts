@@ -12,11 +12,12 @@ import { delegatesFocusShadowRootOptions, dispatchWtChange, uniqueId } from "../
 import { CHECK_ICON_PATH } from "./wt-icon.js";
 import {
   cutThroughRow,
+  dismissPickerPopup,
   popupIndex,
   popupPlacement,
+  positionComboboxPopup,
   scrollForThreeRows,
   scrollingBox,
-  setPopupPosition,
   watchPopupAnchor,
 } from "../popup-helpers.js";
 
@@ -897,7 +898,7 @@ export class WtCombobox extends LitElement {
     this.stopWatchingAnchor = watchPopupAnchor(
       this.trigger,
       () => this.positionPopup(false, false),
-      () => this.popup.hidePopover(),
+      () => dismissPickerPopup(this.popup, this.trigger),
     );
     this.focusPanelControl();
     // The search text changes the rows, so measure the re-rendered list. The await resolves on a
@@ -962,21 +963,13 @@ export class WtCombobox extends LitElement {
     const listHeight = this.listbox.getBoundingClientRect().height;
     const room = Math.max(0, Math.min(listHeight, maxHeight - extra));
     this.listbox.style.maxHeight = `${this.stayInBox && room < listHeight ? cutThroughRow(this.listbox, room) : room}px`;
-    const popup = this.popup.getBoundingClientRect();
-    const { left } = popupPlacement(anchor, popup.height, innerHeight, "below", {
-      inline: { anchor, width: popup.width, viewportWidth: innerWidth, leftMargin: 0 },
-    });
-    setPopupPosition(this.popup, {
-      left,
-      top: this.panelAbove
-        ? Math.max(
-            bounds.top + 8,
-            keepTop ? Math.min(previousTop, anchor.top - popup.height) : anchor.top - popup.height,
-          )
-        : keepTop && !this.openBelow
-          ? Math.min(previousTop, bounds.bottom - popup.height - 8)
-          : anchor.bottom,
-    });
+    positionComboboxPopup(
+      this.popup,
+      anchor,
+      bounds,
+      this.panelAbove,
+      keepTop && (this.panelAbove || !this.openBelow) ? previousTop : undefined,
+    );
     this.listbox.scrollTop = scrollTop;
   }
 
