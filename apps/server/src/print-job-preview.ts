@@ -1,5 +1,5 @@
-import QRCode from "qrcode";
-import { gridForWidth, readRasterText } from "@waitron/printing";
+import { QR_QUIET_ZONE, gridForWidth, readRasterText } from "@waitron/printing";
+import { qrModules } from "@waitron/shared/src/qr.js";
 
 export type PrintPreviewBlock =
   | { kind: "text"; text: string; align?: "center" | "right" }
@@ -131,23 +131,21 @@ export function previewPrintJob(
     result.qrData.push(storedQr);
     outputLength += storedQr.length;
     try {
-      const qr = QRCode.create([{ mode: "byte", data: Buffer.from(storedQr, "latin1") }], {
-        errorCorrectionLevel: qrLevel,
-      });
-      const side = (qr.modules.size + 8) * qrSize;
+      const modules = qrModules(Buffer.from(storedQr, "latin1"), { errorCorrectionLevel: qrLevel });
+      const side = (modules.length + 2 * QR_QUIET_ZONE) * qrSize;
       if (side > 2048) {
         result.omittedGraphics = true;
         return true;
       }
       const stride = Math.ceil(side / 8);
       const bytes = new Uint8Array(stride * side);
-      for (let y = 0; y < qr.modules.size; y++) {
-        for (let x = 0; x < qr.modules.size; x++) {
-          if (!qr.modules.get(y, x)) continue;
+      for (let y = 0; y < modules.length; y++) {
+        for (let x = 0; x < modules.length; x++) {
+          if (!modules[y]![x]) continue;
           for (let dy = 0; dy < qrSize; dy++) {
             for (let dx = 0; dx < qrSize; dx++) {
-              const px = (x + 4) * qrSize + dx;
-              const py = (y + 4) * qrSize + dy;
+              const px = (x + QR_QUIET_ZONE) * qrSize + dx;
+              const py = (y + QR_QUIET_ZONE) * qrSize + dy;
               bytes[py * stride + (px >> 3)]! |= 0x80 >> (px % 8);
             }
           }

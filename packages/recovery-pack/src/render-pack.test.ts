@@ -81,7 +81,7 @@ async function rendered(bytes: Uint8Array, scale = 0, scanned?: readonly number[
   const loading = getDocument({ data: Uint8Array.from(bytes), useSystemFonts: false });
   const pdf = await loading.promise;
   try {
-    const pages: { text: string; qr: string | null }[] = [];
+    const pages: { text: string; qr: ReturnType<typeof jsQR> }[] = [];
     for (let n = 1; n <= pdf.numPages; n++) {
       const page = await pdf.getPage(n);
       const content = await page.getTextContent();
@@ -89,7 +89,7 @@ async function rendered(bytes: Uint8Array, scale = 0, scanned?: readonly number[
         .flatMap((item) => ("str" in item ? [item.str] : []))
         .join(" ")
         .replace(/\s+/g, " ");
-      let qr: string | null = null;
+      let qr: ReturnType<typeof jsQR> = null;
       if (scale > 0 && (scanned?.includes(n - 1) ?? true)) {
         const viewport = page.getViewport({ scale });
         const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
@@ -97,7 +97,7 @@ async function rendered(bytes: Uint8Array, scale = 0, scanned?: readonly number[
         await page.render({ canvas: canvas as never, canvasContext: context as never, viewport })
           .promise;
         const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-        qr = jsQR(pixels.data, canvas.width, canvas.height)?.data ?? null;
+        qr = jsQR(pixels.data, canvas.width, canvas.height);
       }
       pages.push({ text, qr });
     }
@@ -126,9 +126,15 @@ describe("the master key's page", () => {
     expect(page!.qr).not.toBeNull();
   });
 
-  it("the key's QR code reads back as the printed key", async () => {
-    const [page] = await rendered(await renderRecoveryPack(input()), 3, [0]);
-    expect(page!.qr).toBe(masterKey);
+  it("reads back the printed key with four blank squares on the left", async () => {
+    const scale = 3;
+    const [page] = await rendered(await renderRecoveryPack(input()), scale, [0]);
+    const qr = page!.qr;
+    expect(qr?.data).toBe(masterKey);
+    const { topLeftCorner, topRightCorner } = qr!.location;
+    const squareWidth = (topRightCorner.x - topLeftCorner.x) / (17 + 4 * qr!.version);
+    const leftBorder = topLeftCorner.x - 48 * scale;
+    expect(leftBorder / squareWidth).toBeCloseTo(4, 0);
   });
 
   it("is in Spanish for a Spanish speaker", async () => {
@@ -570,8 +576,8 @@ describe("the secrets on the pages", () => {
   it("draws each code as text and as a QR code that reads back as the same text", async () => {
     const pages = await rendered(await renderRecoveryPack(input()), 3, [0, 1]);
     expect(squash(pages[1]!.text)).toContain(bucketCode);
-    expect(pages[1]!.qr).toBe(bucketCode);
-    expect(pages[0]!.qr).toBe(masterKey);
+    expect(pages[1]!.qr?.data).toBe(bucketCode);
+    expect(pages[0]!.qr?.data).toBe(masterKey);
   });
 
   it("draws a grouped key's spaces as plain spaces when its spaces carry no meaning", async () => {
@@ -587,7 +593,7 @@ describe("the secrets on the pages", () => {
       },
     };
     const pages = await rendered(await renderRecoveryPack(input({ parts: [page] })), 3, [1]);
-    expect(pages[1]!.qr).toBe(grouped);
+    expect(pages[1]!.qr?.data).toBe(grouped);
     expect(pages[1]!.text).toContain(grouped);
     expect(pages[1]!.text).not.toContain("\u02fd");
   });

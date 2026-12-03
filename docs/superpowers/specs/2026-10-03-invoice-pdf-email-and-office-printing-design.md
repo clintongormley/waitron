@@ -179,6 +179,7 @@ So this printer would be sent PDF, and could be sent Apple Raster, but not PWG R
   - No package makes PDFs.
   - The box image installs no browser and no font package ([Dockerfile:75,84,137](../../../deploy/Dockerfile#L137)). The only font file in the tree that a PDF might reuse is the dashboard's `google-sans-medium-latin.woff2`: one weight, Latin characters only.
   - The server already makes QR codes at error-correction level M ([qr-matrix.ts:9-10](../../../apps/server/src/qr-matrix.ts#L9-L10)).
+    (2026-12-03: the encoder moved to [Shared](../../../packages/shared/src/qr.ts).)
 - **Receipts.**
   - The receipt is laid out straight into receipt-printer commands (ESC/POS). There is no layout model that a second output could share ([receipt-ticket.ts:125-134](../../../apps/server/src/receipt-ticket.ts#L125-L134)).
   - In a demo or a venue preparing to go live, every receipt carries a practice warning ([receipt-ticket.ts:158-162](../../../apps/server/src/receipt-ticket.ts#L158-L162)).

@@ -1,3 +1,4 @@
+import { qrModules } from "@waitron/shared/src/qr.js";
 import {
   DOTS_PER_COLUMN,
   SETTING_WIDTHS,
@@ -11,12 +12,13 @@ import {
 } from "@waitron/printing";
 import type { SupportedLocale } from "@waitron/shared";
 import { CALIBRATION_PAGE_WORDS } from "./i18n/test-page.js";
-import { qrModules } from "./qr-matrix.js";
 
 /** The narrowest paper's setting: every caption is drawn to it, so it fits any roll. */
 const CAPTION_SETTING: EscSetting = { paperWidth: "58mm", resolution: "180dpi" };
 /** Fixed sample content, not a tax-agency link, so scanning a sample submits nothing. */
 const SAMPLE_QR_TEXT = "Waitron 30-40 mm";
+/** A four-square border would make the sample 366 dots wide on a 360-dot printer. */
+const SAMPLE_QR_BORDER = 3;
 
 const NARROWEST_FIRST = [...SETTING_WIDTHS].sort((a, b) => a.widthDots - b.widthDots);
 
@@ -87,8 +89,9 @@ export function formatTestPage({ locale }: { locale: SupportedLocale }): Uint8Ar
   );
   b.line();
   caption(c.qrQuestion);
-  // 53 squares at 6 dots: 39.8 mm at 203 dpi. A 3-square border keeps it at 354 dots, within 360.
-  b.qrRaster(withQuietZone(qrModules(SAMPLE_QR_TEXT, { version: 9 }), 3), { moduleSize: 6 }).line();
+  b.qrRaster(withQuietZone(qrModules(SAMPLE_QR_TEXT, { version: 9 }), SAMPLE_QR_BORDER), {
+    moduleSize: 6,
+  }).line();
   b.line();
 
   return b.feedAndCut().bytes();

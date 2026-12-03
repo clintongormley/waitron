@@ -69,13 +69,9 @@ keep all four lists. Dashboard, till and UI remain unmeasured.
 
 **Left behind by the till QR library upgrade (qrcode-generator 1 -> 2, 2026-09-20).**
 
-The till's receipt preview draws its QR through `qrSvg`
-(`apps/till/src/screens/till-receipt-preview.ts`). The printed QR's test reads the error-correction
-level back out of the format-information bits (`formatInfoLevel` in
-`apps/server/src/qr-matrix.test.ts`) with negative controls, which asserts what art. 21.1 mandates.
-Giving the till the same reader needs a matrix accessor as well (`qrSvg` returns a
-string, never the library's `qr` object) and a module-boundary decision about where the helper
-lives.
+The Till's receipt preview still draws with its own encoder. A1794's second QR pull request moves it
+to the shared encoder and verification in [`qr.test.ts`](../../packages/shared/src/qr.test.ts).
+The shared test reads the error-correction level back from the matrix and decodes the rendered link.
 
 ## One esbuild copy older than ours stays in the tree: `drizzle-kit`'s own range holds it
 

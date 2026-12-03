@@ -1,3 +1,5 @@
+import { qrModules } from "@waitron/shared/src/qr.js";
+import { QR_QUIET_ZONE } from "@waitron/shared/src/qr-quiet-zone.js";
 import PDFDocument from "pdfkit";
 import { create, type Font } from "fontkit";
 import { PACK_WORDS, type PackCoverLocale, type PackLocale } from "./i18n/pack-words.js";
@@ -9,7 +11,6 @@ import {
   type RecoveryPackFile,
 } from "./pack-file.js";
 import type { PackPart, RecoveryPackPage } from "./page.js";
-import { qrModules } from "./qr.js";
 
 export type { PackPart, RecoveryPackPage } from "./page.js";
 
@@ -331,11 +332,12 @@ export async function renderRecoveryPack(input: RenderPackInput): Promise<Uint8A
   };
   const qr = (text: string, x: number, y: number, size: number) => {
     const modules = qrModules(text);
-    const cell = size / (modules.length + 8);
+    const cell = size / (modules.length + 2 * QR_QUIET_ZONE);
     pdf.save();
     modules.forEach((row, r) =>
       row.forEach((dark, c) => {
-        if (dark) pdf.rect(x + (c + 4) * cell, y + (r + 4) * cell, cell, cell);
+        if (dark)
+          pdf.rect(x + (c + QR_QUIET_ZONE) * cell, y + (r + QR_QUIET_ZONE) * cell, cell, cell);
       }),
     );
     pdf.fill("black");

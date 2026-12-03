@@ -13,10 +13,16 @@
     "mutation": "stryker run"
   },
   "devDependencies": {
+    "@napi-rs/canvas": "^1.1.1",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
+    "@types/qrcode": "^1.5.5",
     "@vitest/coverage-v8": "^4.1.12",
+    "jsqr": "^1.4.0",
     "typescript": "^7.0.0",
     "vitest": "^4.1.12"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
   }
 }

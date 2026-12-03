@@ -1,3 +1,4 @@
+import { qrModules } from "@waitron/shared/src/qr.js";
 import {
   QR_QUIET_ZONE,
   chooseQrDots,
@@ -12,7 +13,6 @@ import {
   type MonoRaster,
   type TextStyle,
 } from "@waitron/printing";
-import { qrModules } from "./qr-matrix.js";
 import { tableLines, type ReceiptTable, type ReceiptTableRow } from "./receipt-table.js";
 import { taxTableLines, type TaxTableRow } from "./receipt-tax-table.js";
 import {

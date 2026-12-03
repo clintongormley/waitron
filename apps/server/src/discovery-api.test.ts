@@ -3,6 +3,8 @@ import { X509Certificate } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Hono } from "hono";
+import jsQR from "jsqr";
+import sharp from "sharp";
 import { it, expect, afterEach, beforeAll } from "vitest";
 import { mountDiscovery } from "./discovery-api.js";
 import { NOT_SET_UP_WORDS, TRUST_PAGE_WORDS } from "./i18n/trust-page.js";
@@ -112,6 +114,21 @@ it("renders a trust page with the CA link and the inline QR", async () => {
   expect(html).toContain(ca.fingerprint256);
   expect(html).toContain('data-qr="https://192.168.1.5:8080"'); // the injected QR svg
   expect(html).toMatch(/iOS/); // per-OS steps present
+});
+
+it("draws the box address with four blank squares around the certificate-help QR", async () => {
+  const app = appFor(await stateDirWithCa(), { renderQrSvg: undefined });
+  const response = await app.request("/setup/trust");
+  const svg = (await response.text()).match(/<figure>(<svg[\s\S]*?<\/svg>)\s*<\/figure>/)?.[1];
+  expect(svg).toBeDefined();
+  const { data, info } = await sharp(Buffer.from(svg!), { density: 576 })
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const code = jsQR(Uint8ClampedArray.from(data), info.width, info.height);
+  expect(code?.data).toBe("https://192.168.1.5:8080");
+  expect(code?.location.topLeftCorner.x).toBeCloseTo(32);
+  expect(code?.location.topLeftCorner.y).toBeCloseTo(32);
 });
 
 it("serves the HTTPS trust guide in the browser's language", async () => {

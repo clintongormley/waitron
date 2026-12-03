@@ -1,5 +1,5 @@
 import type { Context, Hono } from "hono";
-import QRCode from "qrcode";
+import { qrSvg } from "@waitron/shared/src/qr.js";
 import { buildReachInfo } from "./box-reach.js";
 import type { ReachInfo } from "./box-reach.js";
 import type { Logger } from "./logger.js";
@@ -30,19 +30,15 @@ export interface DiscoveryDeps {
   notSetUp?: boolean;
   /** Injected for tests. */
   listIpv4?: () => string[];
-  /** Injected for tests; default `QRCode.toString(text, { type: "svg", margin: 1 })`. */
-  renderQrSvg?: (text: string) => Promise<string>;
+  renderQrSvg?: (text: string) => string | Promise<string>;
 }
 
 /** Existing discovery clients keep this path; /ca.crt also survives an HTTP-to-HTTPS upgrade. */
 const CA_DOWNLOAD_PATH = "/setup-api/ca.crt";
 
-const defaultRenderQrSvg = (text: string): Promise<string> =>
-  QRCode.toString(text, { type: "svg", margin: 1 });
-
 /** Mount public certificate help/downloads and, when enabled, setup's discovery document. */
 export function mountDiscovery(app: Hono, deps: DiscoveryDeps, log: Logger): void {
-  const renderQrSvg = deps.renderQrSvg ?? defaultRenderQrSvg;
+  const renderQrSvg = deps.renderQrSvg ?? qrSvg;
 
   const getReach = (): ReachInfo =>
     buildReachInfo({
@@ -140,7 +136,7 @@ export function mountDiscovery(app: Hono, deps: DiscoveryDeps, log: Logger): voi
   app.get("/setup/trust", async (c) => {
     const reach = getReach();
     const [qr, certificate] = await Promise.all([
-      reach.qrTarget ? renderQrSvg(reach.qrTarget) : Promise.resolve(null),
+      reach.qrTarget ? renderQrSvg(reach.qrTarget) : null,
       deps.serveBoxCa === false ? {} : readBoxCertificateDetails(deps.stateDir),
     ]);
     const html = renderTrustPage({
