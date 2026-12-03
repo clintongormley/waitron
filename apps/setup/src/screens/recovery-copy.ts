@@ -237,11 +237,9 @@ export class SetupRecoveryCopy extends LitElement {
     const field =
       this.error === "key" || this.error === "namedKey"
         ? "masterKey"
-        : this.error === "environment"
-          ? "environment"
-          : this.error === "file" || this.error === "unreadable"
-            ? "file"
-            : cause?.params?.field;
+        : this.error === "file" || this.error === "unreadable"
+          ? "file"
+          : cause?.params?.field;
     this.dispatchEvent(
       new CustomEvent("preview-refusal", {
         detail: { field, cause },
@@ -340,6 +338,7 @@ export class SetupRecoveryCopy extends LitElement {
       if (current() && !this.#endIfSetupConflict(cause)) {
         const error = cause as ApiError | undefined;
         const field = error?.params?.field;
+        // File and bucket restores take the copy's own environment; only Cloud refuses one.
         this.error =
           error?.code === "restore.manifest_invalid"
             ? error.params?.reason === "unsupported"
@@ -355,7 +354,7 @@ export class SetupRecoveryCopy extends LitElement {
                     ? "namedKey"
                     : error?.code === "promotion.break_glass_invalid" || field === "masterKey"
                       ? "key"
-                      : error?.code === "restore.environment_mismatch" || field === "environment"
+                      : cloudPointId !== undefined && error?.code === "restore.environment_mismatch"
                         ? "environment"
                         : error?.code === "backup.artifact_invalid" ||
                             error?.code === "backup.archive_invalid" ||

@@ -211,6 +211,32 @@ describe("SetupRestoreScreen", () => {
     expect(await bottomOf(el)).toBe(FIX_FIELDS);
   });
 
+  it("a review refused for its environment shows the panel's general refusal and marks no field", async () => {
+    const api = new SetupApi("", async () =>
+      Response.json(
+        {
+          error: {
+            code: "restore.environment_mismatch",
+            params: { backup: "production", target: "preproduction" },
+          },
+        },
+        { status: 409 },
+      ),
+    );
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", { api });
+    await fill(el, { file: true, masterKey: true, acknowledge: true });
+    const copy = q<SetupRecoveryCopy>(el, "setup-recovery-copy")!;
+    await copy.updateComplete;
+    copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+    const panelError = () =>
+      (copy.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error;
+    await expect.poll(panelError).not.toBe("");
+    expect(panelError()).toBe("Couldn't review this backup.");
+    await el.updateComplete;
+    expect(await bottomOf(el)).toBe("");
+    expect(fieldMessages(el)).toEqual([]);
+  });
+
   it("has no environment field and sends none", async () => {
     const previews: Record<string, unknown>[] = [];
     const api = new SetupApi("", async (_input, init) => {
