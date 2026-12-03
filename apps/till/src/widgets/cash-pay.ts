@@ -425,7 +425,6 @@ export const cashPayStyles = css`
       line-height: calc(var(--wt-tap-min) - 2 * var(--wt-field-line-width-active));
     }
 
-    /* An empty breakdown as a flex item would push the amount off centre by its gap. */
     .cash-pay-figures wt-amount-block:not(:has([data-quiet-pay-breakdown]))::part(breakdown) {
       display: none;
     }

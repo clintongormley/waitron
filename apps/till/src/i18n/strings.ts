@@ -5653,7 +5653,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.tip_none": "Nada",
   "bill_pay.tip_all": "Todo el cambio",
   "bill_pay.tip_part": "Una cantidad",
-  "bill_pay.tip_amount": "Propina",
+  "bill_pay.tip_amount": "Cantidad",
   "bill_pay.tip_amount_invalid": "Introduce una propina mayor que cero y de {amount} como mucho",
   "bill_pay.take": "Cobrar",
   "bill_pay.take_on_reader": "Cobrar {amount} en {reader}",
