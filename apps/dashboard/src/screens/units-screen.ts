@@ -896,6 +896,7 @@ export class UnitsScreen extends LitElement {
                     label=${t("units.in_use_search")}
                     placeholder=${t("units.in_use_search")}
                     variant="outlined"
+                    clear-label=${t("home.clear_search")}
                     @keydown=${(event: KeyboardEvent) => {
                       if (this.selectingProducts)
                         selectionEscape(event, () => void this.#leaveProductSelection());

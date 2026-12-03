@@ -312,12 +312,12 @@ it("opens on today's finished sales, newest first, under a top bar and a search 
   expect(topBar(el).heading).toBe("Find a bill");
   expect(topBar(el).subtitle).toBe("Paid today");
   const field = searchField(el);
-  expect(field.getAttribute("variant")).toBe("filled");
+  expect(field.getAttribute("variant")).toBe("outlined");
   expect(field.shadowRoot!.querySelector("input")!.getAttribute("aria-label")).toBe(
     "Number, table, name, card digits or amount",
   );
   expect(field.getAttribute("placeholder")).toBe("Number, table, name, card digits or amount");
-  expect(field.querySelector('wt-icon[slot="end"]')!.getAttribute("name")).toBe("search");
+  expect(field.shadowRoot!.querySelector('wt-icon[name="menu-search"]')).not.toBeNull();
   expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe("Today");
   expect(words(el.shadowRoot!.querySelector("[data-order-label]"))).toBe("Newest first");
 });

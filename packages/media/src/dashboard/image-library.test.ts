@@ -477,6 +477,25 @@ it("sends search and sort to the server", async () => {
   );
 });
 
+it("clears the visible search and reads page one again", async () => {
+  const client = await mount();
+  const search = page.getByRole("searchbox", { name: "Search images" });
+  await expect.element(search, { timeout: 1000 }).toBeVisible();
+  await search.fill("bread");
+  await vi.waitFor(() =>
+    expect(client.listImages).toHaveBeenLastCalledWith(
+      expect.objectContaining({ search: "bread" }),
+    ),
+  );
+  await page.getByRole("button", { name: "Clear search", exact: true }).click({ timeout: 1000 });
+  await expect.element(search).toHaveValue("");
+  await vi.waitFor(() =>
+    expect(client.listImages).toHaveBeenLastCalledWith(
+      expect.objectContaining({ search: "", offset: 0 }),
+    ),
+  );
+});
+
 it("searches once typing has paused for 250 ms, so a burst of keystrokes sends one request", async () => {
   const client = await mount();
   const before = client.listImages.mock.calls.length;

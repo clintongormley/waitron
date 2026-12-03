@@ -1925,7 +1925,10 @@ describe("venue-routing-grid", () => {
       expect(rowLabels(el)).toEqual(["All categories", "▾ Drinks", "▾ Cocktails", "Mojito"]);
       await userEvent.click(toggle(el, "drinks"));
       await el.updateComplete;
-      await search(el, "");
+      await page
+        .getByRole("button", { name: "Clear search", exact: true })
+        .click({ timeout: 1000 });
+      await el.updateComplete;
       expect(rowLabels(el)).toEqual(before);
       expect(parentOnly(el).some(Boolean)).toBe(false);
       expect(status(el)).toBe("");

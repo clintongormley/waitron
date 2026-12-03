@@ -1438,8 +1438,10 @@ export class AdjustmentReasonsScreen extends LitElement {
       data-test="search"
       name="search"
       type="search"
-      autocomplete="off"
+      variant="outlined"
+      clear-label=${t("adjustments.clear_search")}
       label=${t("adjustments.search")}
+      placeholder=${t("adjustments.search")}
       .value=${this.search}
       @wt-change=${(event: CustomEvent<{ value: string }>) => (this.search = event.detail.value)}
     ></wt-input>`;

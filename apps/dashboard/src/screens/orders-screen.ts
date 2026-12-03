@@ -467,7 +467,9 @@ export class OrdersScreen extends LitElement {
         ></wt-input>
         <wt-input
           name="q"
-          label=${t("orders.search")}
+          type="search"
+          variant="outlined"
+          clear-label=${t("home.clear_search")}
           placeholder=${t("orders.search_hint")}
           .error=${errorFor("q")}
           .value=${this.filter.q ?? ""}

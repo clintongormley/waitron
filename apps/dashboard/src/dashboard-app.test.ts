@@ -9132,6 +9132,7 @@ describe("the nav search", () => {
       | (HTMLElement & { type: string; label: string; hideLabel: boolean; placeholder: string })
       | null;
     expect(box!.type).toBe("search");
+    expect(box!.getAttribute("variant")).toBe("outlined");
     expect(box!.label).toBe(t("nav.search"));
     expect(box!.hideLabel).toBe(true);
     expect(box!.placeholder).toBe(t("nav.search"));

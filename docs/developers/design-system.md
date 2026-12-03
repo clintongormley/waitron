@@ -4749,12 +4749,15 @@ The border, its focus, invalid and disabled forms, and the missing bottom line c
 lifted `data-highlight`, the open list's border and the room that keeps a thicker border from
 moving the text. The outlined `wt-input` is the 44px search field, on `--wt-color-bg`, with no
 drawn label, a `start` slot for its icon, and an invalid border at `--wt-field-line-width` that
-thickens only while focused, outside forced colours. For search, pass `type="search"`, a
-`placeholder` that names what you can find, and a localized `clear-label`. The field uses the
+thickens only while focused, outside forced colours. For a standalone search, pass `type="search"`,
+a `placeholder` that names what you can find, and a localized `clear-label`. The field uses the
 surface colour and supplies a magnifier. While it has text, ✕ clears it and returns focus to the
 input. Escape clears editable search text outside text composition. The hint names the input
-unless you pass `label`. Tests: `wt-combobox.boxed.test.ts`, and the
-boxed cases in `wt-combobox.a11y.test.ts` and `wt-combobox.forced-colors.test.ts`.
+unless you pass `label`. Keep the open combobox’s internal search line.
+`scripts/native-form-fields.test.ts` checks literal search types and search names in product
+TypeScript. Its scan cannot see computed markup or attributes. Tests: `wt-input.test.ts`,
+`wt-combobox.boxed.test.ts`, and the boxed cases in `wt-combobox.a11y.test.ts` and
+`wt-combobox.forced-colors.test.ts`.
 
 #### Inherited values
 

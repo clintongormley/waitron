@@ -1037,7 +1037,8 @@ export class MenuPatchDialog extends LitElement {
         <wt-input
           name="menu-patch-search"
           type="search"
-          label=${t("menu_patch.search")}
+          variant="outlined"
+          clear-label=${t("home.clear_search")}
           placeholder=${t("menu_patch.search_placeholder")}
           .value=${this.search}
           @wt-change=${(event: CustomEvent<{ value: string }>) => {

@@ -726,6 +726,7 @@ export class CustomerMenuPage extends LitElement {
               name="dish-search"
               type="search"
               variant="outlined"
+              clear-label=${words.text.clearSearch!}
               hide-label
               label=${words.text.searchDishes!}
               placeholder=${words.text.searchDishes!}

@@ -542,6 +542,7 @@ describe("dashboard Orders", () => {
     const replace = vi.spyOn(history, "replaceState");
     const search =
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=q]")!;
+    expect(search.shadowRoot!.querySelector("input")!.type).toBe("search");
     const read = vi.mocked(api.background.listOrdersPage);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
