@@ -38,6 +38,11 @@ counting each request once) and priced it at Anthropic's published API rates.
    2".** Codex reads the `.claude/rules/` files only for the folders it works in, as Claude Code
    does, rather than all of them (the owner: "I don't want to kill codex quota either"). A week after
    A2 lands, Codex's session records are checked for those reads.
+6. **(2026-12-03, before B2) How lane C runs the live trial: "One item at a time".** B2 starts once
+   lane C's items open at the time (TILL-REDESIGN-ORDER-MENU, A1802, the parked A1800) have landed
+   or parked. During the trial lane C keeps one unparked item open at a time, and a firing runs on
+   Sonnet only when every item it may touch is marked `trial: sonnet`. The plan's "the in-progress
+   item's mark" assumed one item at a time, which lane C does not otherwise keep.
 
 ## What we found (the spec)
 
