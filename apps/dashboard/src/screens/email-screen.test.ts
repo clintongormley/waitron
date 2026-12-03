@@ -234,7 +234,9 @@ it.each(["resumed", "changed", "operator", "failed"] as const)(
     });
     const resume = page.getByRole("button", { name: "Resume sending" });
     await expect.element(resume).toBeVisible();
-    expect(q(el, ".pause")?.textContent).toContain("bounced or were reported as spam");
+    expect(q(el, ".pause")?.textContent).toMatch(
+      /bounced or were reported as spam.*paid emails such as invoices and daily sales reports/,
+    );
     expect(q(el, ".pause")?.textContent).toContain("Blocked addresses stay blocked.");
     await resume.click();
     expect(send).toHaveBeenCalledExactlyOnceWith(pauseId);

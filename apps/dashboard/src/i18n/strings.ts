@@ -1655,7 +1655,7 @@ export const en = {
     "Email is not configured. Invitations and password-reset links cannot be delivered.",
   "email.empty": "No captured messages yet.",
   "email.pause.notice":
-    "Waitron Cloud paused paid email after too many recent messages bounced or were reported as spam. Cloud cannot send new invoice or daily sales report emails during the pause.",
+    "Waitron Cloud paused paid email after too many recent messages bounced or were reported as spam. Cloud cannot send paid emails such as invoices and daily sales reports during the pause.",
   "email.pause.review":
     "Review the delivery failures below, then choose Resume sending. Blocked addresses stay blocked.",
   "email.pause.operator":
@@ -6930,9 +6930,9 @@ export const es: Record<StringKey, string> = {
     "El correo no está configurado. No se pueden enviar invitaciones ni enlaces para restablecer contraseñas.",
   "email.empty": "Todavía no hay mensajes guardados.",
   "email.pause.notice":
-    "Waitron Cloud ha pausado el correo de pago porque demasiados mensajes recientes se han devuelto o se han marcado como correo no deseado. Durante la pausa, Cloud no puede enviar nuevos correos con facturas ni informes diarios de ventas.",
+    "Waitron Cloud ha pausado el correo de pago porque demasiados mensajes recientes se han devuelto o se han marcado como correo no deseado. Durante la pausa, Cloud no puede enviar correos de pago, como facturas e informes diarios de ventas.",
   "email.pause.review":
-    "Revisa los fallos de entrega de abajo y pulsa Reanudar envíos. Las direcciones bloqueadas seguirán bloqueadas.",
+    "Revisa los fallos de entrega de abajo y elige Reanudar envíos. Las direcciones bloqueadas seguirán bloqueadas.",
   "email.pause.operator":
     "Cloud avisa al titular del local y a Waitron. Al ser una pausa repetida, solo Waitron puede levantarla tras revisarla.",
   "email.pause.resume": "Reanudar envíos",

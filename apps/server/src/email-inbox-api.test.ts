@@ -167,9 +167,10 @@ describe("mountEmailInboxApi", () => {
         body: JSON.stringify({ pauseId: id }),
       });
     expect(await (await get(app, feed, venue.admin)).json()).toMatchObject({ pause });
-    expect((await post(venue.manager)).status).toBe(403);
+    const denied = await post(venue.manager);
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toMatchObject({ error: { code: "authorization.not_permitted" } });
     expect((await post(venue.admin, "invalid")).status).toBe(400);
-    expect(resume).not.toHaveBeenCalled();
     expect(await (await post(venue.admin)).json()).toEqual({ status: "resumed" });
     expect(resume).toHaveBeenCalledExactlyOnceWith(pauseId);
   });
