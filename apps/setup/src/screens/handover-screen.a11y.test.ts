@@ -175,7 +175,7 @@ describe.each(["en-GB", "es-ES"])("emergency handover %s", (locale) => {
             await expectNoA11yViolations(host);
             await shoot(stage);
             if (stage === "main-answering") {
-              el.shadowRoot!.querySelector("details")!.open = true;
+              el.shadowRoot!.querySelector("wt-disclosure")!.open = true;
               await expectNoA11yViolations(host);
               await shoot(`${stage}-open`);
             }

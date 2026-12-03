@@ -178,10 +178,6 @@ export class MenuPreviewPanel extends LitElement {
       }
       .warnings wt-disclosure::part(chevron) {
         grid-column: 3;
-        transform: rotate(-90deg);
-      }
-      .warnings wt-disclosure[open]::part(chevron) {
-        transform: none;
       }
       .blockers {
         border-inline-start: var(--wt-space-1) solid var(--wt-color-danger);

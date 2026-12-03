@@ -616,9 +616,9 @@ it("shows captured old/new civil and business dates, transition boundaries and r
     dayCutover: "06:00",
   });
   const preview = q(el, "[data-test=clock-preview]")!;
-  const utc = preview.querySelector("details")!;
+  const utc = preview.querySelector("wt-disclosure")!;
   expect(utc.open).toBe(false);
-  expect(utc.querySelector("summary")?.textContent?.trim()).toBe("Times in UTC");
+  expect(utc.heading).toBe("Times in UTC");
   for (const instant of [
     "2026-10-06T04:30:00.000Z",
     "2026-10-25T01:00:00.000Z",
@@ -628,7 +628,7 @@ it("shows captured old/new civil and business dates, transition boundaries and r
     expect(utc.textContent).toContain(instant);
     expect(preview.innerText).not.toContain(instant);
   }
-  await userEvent.click(page.elementLocator(utc.querySelector("summary")!));
+  await userEvent.click(page.elementLocator(utc.shadowRoot!.querySelector("button")!));
   expect(utc.open).toBe(true);
   expect(preview.textContent).toContain("2026-10-05");
   expect(preview.textContent).toContain("06:30");
@@ -664,7 +664,7 @@ it("offers the proposed clock when repairing a saved clock that cannot be read",
   const proposed = q(el, "[data-test=clock-proposed]")!;
   expect(proposed.textContent).toContain("Atlantic/Canary");
   expect(proposed.textContent).toContain("No clock change found within 400 days.");
-  const deadlines = q(el, "[data-test=clock-preview] details dl")!;
+  const deadlines = q(el, "[data-test=clock-preview] wt-disclosure dl")!;
   expect([...deadlines.querySelectorAll("dd")].map((value) => value.textContent)).toEqual([
     "None scheduled",
     "2026-10-06T03:36:00.000Z",

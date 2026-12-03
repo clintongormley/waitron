@@ -27,6 +27,7 @@ import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-tabs.js";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -687,12 +688,8 @@ export class PrintersScreen extends LitElement {
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-sm);
       }
-      .probe-panel summary {
-        cursor: pointer;
-        font-weight: var(--wt-font-weight-bold);
-      }
-      .probe-panel[open] summary {
-        margin-bottom: var(--wt-space-3);
+      .probe-panel::part(section) {
+        padding-block: 0;
       }
       .scan-actions {
         justify-content: flex-end;
@@ -5430,8 +5427,11 @@ export class PrintersScreen extends LitElement {
           : nothing,
       )}
       ${bluetooth ? html`<p class="hint" data-test="bluetooth-note">${t("printers.bluetooth_pair_note")}</p>` : nothing}
-      <details class="probe-panel" data-test="probe-panel">
-        <summary>${t("printers.probe_title")}</summary>
+      <wt-disclosure
+        class="probe-panel"
+        data-test="probe-panel"
+        heading=${t("printers.probe_title")}
+      >
         <p class="hint">${t("printers.probe_hint")}</p>
         <div
           class="field-row"
@@ -5510,7 +5510,7 @@ export class PrintersScreen extends LitElement {
                 )
           }
         </p>
-      </details>
+      </wt-disclosure>
       <div class="actions scan-actions">
         <wt-button
           data-test="scan-printers"

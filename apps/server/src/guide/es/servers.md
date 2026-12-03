@@ -128,7 +128,7 @@ servidor de reserva y añade `/handover/emergency`, por ejemplo
 
 La página comprueba primero si el servidor principal responde a tu dispositivo. Si responde, la
 página dice **El servidor principal responde**: elige **Volver a la caja** (**Volver** si no
-llegaste desde una caja) y sigue trabajando. Si aun así necesitas pasar el local, abre **Aun así
+llegaste desde una caja) y sigue trabajando. Si aun así necesitas pasar el local, selecciona el encabezado **Aun así
 necesito pasar el local a este servidor** para ver el enlace a la página Servidores del servidor
 principal y [haz el traspaso](servers.md#hand-over) desde allí; si el servidor principal está
 averiado, apágalo y elige **Comprobar otra vez**.

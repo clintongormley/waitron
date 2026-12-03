@@ -13,7 +13,7 @@ usa **Personalizar columnas** para ocultar **Método** o cambiar el orden de las
 ## Consulta y reimprime un cierre de caja {#drawer-close-history}
 
 En el panel, abre **Ventas** y elige las fechas en **Desde** y **Hasta**. En **Historial de cierres
-de caja**, elige un cajón y abre una fila para ver quién contó el efectivo, si hubo alguna diferencia,
+de caja**, elige un cajón y selecciona el encabezado de una fila para ver quién contó el efectivo, si hubo alguna diferencia,
 cuánto se retiró para el banco y cuánto quedó en el cajón. Los recuentos pendientes aparecen en cualquier fecha que elijas. Un cierre terminado aparece el día en
 que se completó.
 

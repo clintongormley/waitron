@@ -2951,11 +2951,9 @@ it("when the main box answers, going back is the main action and the handover is
   expect(goBack(el).getAttribute("href")).toBe(TILL);
   expect(goBack(el).textContent!.trim()).toBe(t("handover.emergency.leave_till"));
   expect(goBack(el).classList.contains("primary")).toBe(true);
-  const details = q<HTMLDetailsElement>(el, "details");
+  const details = q<HTMLElementTagNameMap["wt-disclosure"]>(el, "wt-disclosure");
   expect(details.open).toBe(false);
-  expect(details.querySelector("summary")!.textContent!.trim()).toBe(
-    t("handover.emergency.still_move"),
-  );
+  expect(details.heading).toBe(t("handover.emergency.still_move"));
   expect(details.textContent).toContain(t("handover.emergency.still_move_body"));
   expect(details.querySelector(`a[href="${MAIN}/servers"]`)).not.toBeNull();
   expect(details.contains(q(el, "[data-test=main-check-again]"))).toBe(true);
@@ -4289,7 +4287,7 @@ it.each(["en-GB", "es-ES"])(
     await authenticate(el);
     expect(heading(el)).toBe(t("handover.emergency.switching_to"));
     expect(q(el, "[data-test=emergency-copy]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("details")).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-disclosure")).toBeNull();
     expect(el.shadowRoot!.textContent).not.toContain(saved.reason);
     expect(el.shadowRoot!.querySelector(`a[href="${preview.sourceServersUrl}"]`)).toBeNull();
     q(el, "[data-test=authenticate]").click();

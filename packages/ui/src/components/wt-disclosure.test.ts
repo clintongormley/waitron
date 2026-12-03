@@ -1,8 +1,9 @@
 import { expect, test, afterEach } from "vitest";
-import { commands } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import { cleanup, host, mount, mountInShadowRoot } from "../test-helpers.js";
 import "./wt-disclosure.js";
 import "./wt-card.js";
+import "./wt-row-actions.js";
 
 afterEach(cleanup);
 
@@ -76,12 +77,42 @@ function tokenColour(token: string): string {
   return colour;
 }
 
-test("the section chevron is small and muted beside its heading", async () => {
+test("the section chevron is small and muted", async () => {
   const el = await mount('<wt-disclosure heading="Kitchen"><p>body</p></wt-disclosure>');
   host.style.setProperty("--wt-font-size-sm", "12px");
   const chevron = el.shadowRoot!.querySelector<HTMLElement>(".chevron")!;
   expect(chevron.getBoundingClientRect().width).toBe(12);
   expect(getComputedStyle(chevron).color).toBe(tokenColour("--wt-color-text-muted"));
+});
+
+test("a heading supplied by the screen names the disclosure button", async () => {
+  const el = await mount(
+    '<wt-disclosure><span slot="heading">Two lunches</span><p>body</p></wt-disclosure>',
+  );
+  await expect
+    .element(page.elementLocator(el.shadowRoot!.querySelector("button")!))
+    .toHaveAccessibleName("Two lunches");
+});
+
+test("in a menu the heading keeps it open and a section action closes it", async () => {
+  const menu = await mount(`
+    <wt-row-actions label="Options">
+      <wt-disclosure heading="Testing">
+        <button type="button">Choose station</button>
+      </wt-disclosure>
+    </wt-row-actions>`);
+  const disclosure = menu.querySelector("wt-disclosure")!;
+  const heading = disclosure.shadowRoot!.querySelector("button")!;
+  const popup = menu.shadowRoot!.querySelector("[popover]")!;
+
+  await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+  expect(popup.matches(":popover-open")).toBe(true);
+  await userEvent.click(heading);
+  expect(disclosure.open).toBe(true);
+  expect(popup.matches(":popover-open")).toBe(true);
+  await disclosure.whenSettled();
+  await userEvent.click(disclosure.querySelector("button")!);
+  expect(popup.matches(":popover-open")).toBe(false);
 });
 
 test("a summary the page slots in is drawn small and muted like the component's own", async () => {
@@ -462,15 +493,15 @@ function layout(el: HTMLElement) {
   };
 }
 
-test("the chevron follows the heading at desktop and phone widths", async () => {
+test("the chevron sits at the far end of the heading row at desktop and phone widths", async () => {
   const el = await mount(
-    '<wt-disclosure heading="Customer-facing names" summary="ES label"><p>body</p></wt-disclosure>',
+    '<wt-disclosure heading="Names" summary="ES label"><p>body</p></wt-disclosure>',
   );
   for (const width of [600, 320]) {
     host.style.width = `${width}px`;
     const closed = layout(el);
     expect(closed.chevronLeft).toBeGreaterThanOrEqual(closed.headingRight);
-    expect(closed.chevronLeft - closed.headingRight).toBeLessThanOrEqual(24);
+    expect(closed.chevronRight).toBeCloseTo(closed.rowRight, 0);
     expect(closed.rowRight).toBe(el.getBoundingClientRect().right);
   }
 });
@@ -498,7 +529,6 @@ test("the heading and chevron stay where they are when the section opens, the he
   const open = layout(el);
   expect(open).toEqual(closed);
   expect(closed.chevronLeft).toBeGreaterThanOrEqual(closed.headingRight);
-  expect(closed.chevronLeft - closed.headingRight).toBeLessThanOrEqual(24);
   expect(closed.rowRight).toBe(el.getBoundingClientRect().right);
 });
 

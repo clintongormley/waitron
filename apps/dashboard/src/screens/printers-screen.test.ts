@@ -502,7 +502,7 @@ function typeField(el: PrintersScreen, sel: string, value: string): void {
 
 async function checkPrinterAddress(el: PrintersScreen, host: string): Promise<void> {
   await openDiscovery(el);
-  q(el, "[data-test=probe-panel] summary")!.click();
+  q(el, "[data-test=probe-panel]")!.shadowRoot!.querySelector("button")!.click();
   typeField(el, "[data-test=probe-host]", host);
   q(el, "[data-test=probe-printer]")!.click();
   await flush(el);
@@ -1046,7 +1046,7 @@ describe("guided printer calibration", () => {
     await flush(adding);
     q(adding, "[data-test=open-add-printer]")!.click();
     await flush(adding);
-    q(adding, "[data-test=probe-panel] summary")!.click();
+    q(adding, "[data-test=probe-panel]")!.shadowRoot!.querySelector("button")!.click();
     await flush(adding);
     const probe = q(adding, "[data-test=probe-host]") as import("@waitron/ui").WtInput;
     await probe.updateComplete;
@@ -2517,9 +2517,9 @@ describe("printers-screen", () => {
     await flush(el);
     q(el, "[data-test=open-add-printer]")!.click();
     await flush(el);
-    const probePanel = q(el, "[data-test=probe-panel]") as HTMLDetailsElement;
+    const probePanel = q(el, "[data-test=probe-panel]") as HTMLElementTagNameMap["wt-disclosure"];
     expect(probePanel.open).toBe(false);
-    q(el, "[data-test=probe-panel] summary")!.click();
+    q(el, "[data-test=probe-panel]")!.shadowRoot!.querySelector("button")!.click();
     await flush(el);
     const control = q(el, "[data-test=probe-host]") as import("@waitron/ui").WtInput;
     await control.updateComplete;
@@ -8352,7 +8352,7 @@ describe("printers-screen forms say what is wrong beside the field and in the bo
   it("focuses the first invalid address field and re-checks every change until Check address works again", async () => {
     const { el } = await mounted();
     await openDiscovery(el);
-    q(el, "[data-test=probe-panel] summary")!.click();
+    q(el, "[data-test=probe-panel]")!.shadowRoot!.querySelector("button")!.click();
     typeField(el, "[data-test=probe-port]", "70000");
     q(el, "[data-test=probe-printer]")!.click();
     await flush(el);
@@ -8378,7 +8378,7 @@ describe("printers-screen forms say what is wrong beside the field and in the bo
     const probe = vi.fn().mockRejectedValue({ code: "printer.probe_busy" });
     const { el } = await mounted({ probePrinterAddress: probe });
     await openDiscovery(el);
-    q(el, "[data-test=probe-panel] summary")!.click();
+    q(el, "[data-test=probe-panel]")!.shadowRoot!.querySelector("button")!.click();
     const address = "[data-test=probe-host]";
     const check = "[data-test=probe-printer]";
     typeField(el, address, "https://10.0.0.50:9100/");
@@ -8422,7 +8422,7 @@ describe("printers-screen forms say what is wrong beside the field and in the bo
         .mockRejectedValue({ code: "management.request_invalid", params: { field: "host" } }),
     });
     await openDiscovery(el);
-    q(el, "[data-test=probe-panel] summary")!.click();
+    q(el, "[data-test=probe-panel]")!.shadowRoot!.querySelector("button")!.click();
     typeField(el, "[data-test=probe-host]", "10.0.0.49");
     q(el, "[data-test=probe-printer]")!.click();
     await flush(el);
@@ -8469,7 +8469,7 @@ describe("printers-screen forms say what is wrong beside the field and in the bo
           probePrinterAddress: vi.fn().mockRejectedValue({ code: "printer.probe_busy" }),
         });
         await openDiscovery(el);
-        (q(el, "[data-test=probe-panel]") as HTMLDetailsElement).open = true;
+        (q(el, "[data-test=probe-panel]") as HTMLElementTagNameMap["wt-disclosure"]).open = true;
         typeField(el, "[data-test=probe-host]", "10.0.0.50");
         q(el, "[data-test=probe-printer]")!.click();
         await flush(el);
@@ -15025,7 +15025,7 @@ it("draws Check address level with the address fields beside it", async () => {
     await flush(el);
     q(el, "[data-test=open-add-printer]")!.click();
     await flush(el);
-    q(el, "[data-test=probe-panel] summary")!.click();
+    q(el, "[data-test=probe-panel]")!.shadowRoot!.querySelector("button")!.click();
     await flush(el);
     const port = q(el, "[data-test=probe-port]")!.getBoundingClientRect();
     const check = q(el, "[data-test=probe-printer]")!.getBoundingClientRect();

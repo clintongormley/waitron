@@ -73,10 +73,12 @@ it("draws the warning icon when prices are unavailable", async () => {
 it("opens six individual menus, showing recorded options, free places and a charged cancellation", async () => {
   const { el } = await mountBill(6);
   const menus = Array.from(
-    el.shadowRoot!.querySelectorAll<HTMLDetailsElement>("details[data-bill-menu]"),
+    el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-disclosure"]>(
+      "wt-disclosure[data-bill-menu]",
+    ),
   );
   expect(menus.map((menu) => menu.open)).toEqual(Array(6).fill(true));
-  expect(menus.map((menu) => menu.querySelector("summary .name")!.textContent)).toEqual([
+  expect(menus.map((menu) => menu.querySelector("[slot=heading] .name")!.textContent)).toEqual([
     "Daily menu",
     "Daily menu",
     "Daily menu",
@@ -112,7 +114,7 @@ it("aligns quantities and dish names with their menu and indents the included pl
     };
     await el.updateComplete;
     const root = el.shadowRoot!;
-    const menu = root.querySelector("summary .name")!;
+    const menu = root.querySelector("[slot=heading] .name")!;
     const [plate, other] = root.querySelectorAll("[data-bill-dish]");
     const name = other!.querySelector(".name")!;
     const price = other!.querySelector(".amount")!;
@@ -130,7 +132,12 @@ it("aligns quantities and dish names with their menu and indents the included pl
     const options = name.querySelector(".more")!;
     expect(options.textContent).toBe("Chips");
     expect(getComputedStyle(options).fontWeight).toBe("400");
-    expect(root.querySelector("summary wt-icon")!.getBoundingClientRect().width).toBe(12);
+    expect(
+      root
+        .querySelector("wt-disclosure")!
+        .shadowRoot!.querySelector("[part=chevron]")!
+        .getBoundingClientRect().width,
+    ).toBe(12);
   } finally {
     await page.viewport(innerWidth, innerHeight);
   }
@@ -141,14 +148,16 @@ it.each(["light", "dark"] as const)(
   async (theme) => {
     const { el, host } = await mountBill(7, theme);
     const groups = Array.from(
-      el.shadowRoot!.querySelectorAll<HTMLDetailsElement>("details[data-bill-menu-kind]"),
+      el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-disclosure"]>(
+        "wt-disclosure[data-bill-menu-kind]",
+      ),
     );
     expect(groups.map((group) => group.open)).toEqual([false, false]);
-    expect(groups[0]!.querySelector("summary .amount")!.textContent).toBe("€89.00");
+    expect(groups[0]!.querySelector("[slot=heading] .amount")!.textContent).toBe("€89.00");
     await expectNoA11yViolations(host);
-    await userEvent.click(groups[0]!.querySelector("summary")!);
+    await userEvent.click(groups[0]!.shadowRoot!.querySelector("button")!);
     expect(groups[0]!.open).toBe(true);
-    expect(Array.from(groups[0]!.querySelectorAll("details"), ({ open }) => open)).toEqual(
+    expect(Array.from(groups[0]!.querySelectorAll("wt-disclosure"), ({ open }) => open)).toEqual(
       Array(6).fill(true),
     );
     const comp = groups[0]!.querySelector<HTMLElement>("[data-comp-menu]")!;
@@ -242,7 +251,7 @@ it("draws a set menu's discount once, under its set menu, and the bill's and a g
   const root = el.shadowRoot!;
 
   expect(rows.map((row) => row.discount.id).sort()).toEqual(["d-bill", "d-gone", "d-menu"]);
-  const menus = root.querySelectorAll("details[data-bill-menu]");
+  const menus = root.querySelectorAll("wt-disclosure[data-bill-menu]");
   const under = menus[1]!.nextElementSibling as TillBillDiscountRow;
   expect(under.localName).toBe("till-bill-discount-row");
   expect(under.discount.id).toBe("d-menu");
@@ -274,7 +283,9 @@ it("draws no Discounts heading when its only discount sits under its set menu", 
 
 it("draws a folded type's set-menu discounts under its folded row, where they show while it is closed", async () => {
   const { el, rows } = await withDiscounts(7, [onMenu("d-menu", "2")]);
-  const group = el.shadowRoot!.querySelector<HTMLDetailsElement>("details[data-bill-menu-kind]")!;
+  const group = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-disclosure"]>(
+    "wt-disclosure[data-bill-menu-kind]",
+  )!;
 
   expect(group.open).toBe(false);
   expect(rows.map((row) => row.discount.id)).toEqual(["d-menu"]);
@@ -392,7 +403,7 @@ it("draws every held discount once in Bill, a dish's and an extra's by the dish 
 
   expect(rows.map((row) => row.discount.id).sort()).toEqual(discounts.map(({ id }) => id).sort());
   const byId = (id: string) => rows.find((row) => row.discount.id === id)!;
-  const menus = root.querySelectorAll("details[data-bill-menu]");
+  const menus = root.querySelectorAll("wt-disclosure[data-bill-menu]");
   expect(byId("d-sirloin").previousElementSibling).toBe(menus[0]);
   expect(byId("d-sirloin").checkVisibility()).toBe(true);
   expect(labelOf(byId("d-sirloin"))).toBe("Discount €2.00 · Sirloin");
@@ -407,7 +418,7 @@ it("draws every held discount once in Bill, a dish's and an extra's by the dish 
   expect(labelOf(byId("d-flan"))).toBe("Discount €0.70 · Flan");
 
   const drawnCharges = [
-    ...root.querySelectorAll("summary .amount, [data-bill-dish] .amount"),
+    ...root.querySelectorAll("[slot=heading] .amount, [data-bill-dish] .amount"),
   ].reduce((sum, amount) => sum + cents(amount.textContent!), 0);
   const drawnOff = rows.reduce(
     (sum, row) =>
@@ -422,7 +433,9 @@ it("draws every held discount once in Bill, a dish's and an extra's by the dish 
 
 it("draws a folded type's dish discount beside its folded row, naming the dish, where it shows while the row is closed", async () => {
   const { el, rows } = await billWithDishDiscounts(7, [onDish("d-sirloin", "l-sirloin", "2.00")]);
-  const group = el.shadowRoot!.querySelector<HTMLDetailsElement>("details[data-bill-menu-kind]")!;
+  const group = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-disclosure"]>(
+    "wt-disclosure[data-bill-menu-kind]",
+  )!;
 
   expect(group.open).toBe(false);
   expect(rows.map((row) => row.discount.id)).toEqual(["d-sirloin"]);

@@ -23,6 +23,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -2476,7 +2477,19 @@ export class PaymentsScreen extends LitElement {
     </wt-dialog>`;
   }
 
-  @state() private backupOpen = false;
+  @state() private backupAudit?: symbol;
+
+  async #toggleBackupAudit(event: CustomEvent<{ open: boolean }>): Promise<void> {
+    const section = event.currentTarget as HTMLElementTagNameMap["wt-disclosure"];
+    if (event.target !== section) return;
+    if (event.detail.open) {
+      this.backupAudit = Symbol();
+      return;
+    }
+    const audit = this.backupAudit;
+    await section.whenSettled();
+    if (!section.open && this.backupAudit === audit) this.backupAudit = undefined;
+  }
 
   override render(): TemplateResult {
     return html`<h1 tabindex="-1">
@@ -2512,15 +2525,9 @@ export class PaymentsScreen extends LitElement {
           : nothing
       }
 
-      <wt-button
-        variant="secondary"
-        @click=${() => {
-          this.backupOpen = !this.backupOpen;
-        }}
-        aria-expanded=${this.backupOpen}
-        >${t("payments.backup.title")}</wt-button
-      >
-      ${this.backupOpen ? html`<dashboard-backup-audit .api=${this.api}></dashboard-backup-audit>` : nothing}
+      <wt-disclosure heading=${t("payments.backup.title")} @wt-toggle=${this.#toggleBackupAudit}>
+        ${this.backupAudit === undefined ? nothing : keyed(this.backupAudit, html`<dashboard-backup-audit .api=${this.api}></dashboard-backup-audit>`)}
+      </wt-disclosure>
       ${this.#renderPartialDialog()} ${keyed(this.billAction, this.#renderBillDialog())}
       ${keyed(this.heldAction, this.#renderHeldDialog())}
     `;

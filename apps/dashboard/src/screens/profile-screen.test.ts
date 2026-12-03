@@ -829,7 +829,7 @@ describe("your profile", () => {
     const qr = el.shadowRoot!.querySelector<HTMLImageElement>("[data-test=authenticator-qr]")!;
     expect(qr.src).toMatch(/^data:image\/png;base64,/);
     expect(qr.alt).toBe(t("profile.authenticator_qr_alt"));
-    const fallback = el.shadowRoot!.querySelector<HTMLDetailsElement>(
+    const fallback = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-disclosure"]>(
       "[data-test=authenticator-key-fallback]",
     )!;
     expect(fallback.open).toBe(false);

@@ -1,4 +1,5 @@
 import { html, nothing } from "lit";
+import "@waitron/ui/src/components/wt-disclosure.js";
 import type { StringKey } from "./i18n/strings.js";
 import { t } from "./i18n/t.js";
 
@@ -38,10 +39,7 @@ function guideBody(guide: (typeof GUIDES)[number]) {
 }
 
 function closedGuide(guide: (typeof GUIDES)[number]) {
-  return html`<details>
-    <summary>${t(guide.title)}</summary>
-    ${guideBody(guide)}
-  </details>`;
+  return html`<wt-disclosure heading=${t(guide.title)}> ${guideBody(guide)} </wt-disclosure>`;
 }
 
 /**
@@ -70,11 +68,10 @@ export function certificateExportHelp(userAgent: string) {
               <h3>${t(chosen.title)}</h3>
               ${guideBody(chosen)}
             </div>
-            <details data-test="other-guides">
-              <summary>${t("cert_help.other_guides")}</summary>
+            <wt-disclosure data-test="other-guides" heading=${t("cert_help.other_guides")}>
               <p>${t("cert_help.transfer")}</p>
               ${GUIDES.filter((guide) => guide !== chosen).map(closedGuide)}
-            </details>`
+            </wt-disclosure>`
         : GUIDES.map(closedGuide)
     }
   </section>`;

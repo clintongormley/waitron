@@ -345,7 +345,9 @@ async function savedMenuRows(status: "open" | "placed", discounts: PendingDiscou
 
 it("comps one saved set-menu row from Bill", async () => {
   const { rows, seen } = await savedMenuRows("open");
-  const menu = rows.shadowRoot!.querySelectorAll<HTMLDetailsElement>("details[data-bill-menu]")[1]!;
+  const menu = rows.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-disclosure"]>(
+    "wt-disclosure[data-bill-menu]",
+  )[1]!;
   expect(menu.open).toBe(true);
   expect(menu.querySelector("[data-cancel-line], [data-move-station]")).toBeNull();
   const comp = menu.querySelector<HTMLElement>("[data-comp-menu]")!;
@@ -358,7 +360,7 @@ it("comps one saved set-menu row from Bill", async () => {
 
 it("shows the Menu row without Discount… when the bill can no longer be adjusted", async () => {
   const { rows } = await savedMenuRows("placed");
-  expect(rows.shadowRoot!.querySelector("details[data-bill-menu]")).not.toBeNull();
+  expect(rows.shadowRoot!.querySelector("wt-disclosure[data-bill-menu]")).not.toBeNull();
   expect(rows.shadowRoot!.querySelector("[data-comp-menu]")).toBeNull();
 });
 
@@ -400,7 +402,7 @@ it("draws a set menu's discount once in Bill, under its set menu, and a gone set
   const rows = await discountRows(el);
 
   expect(rows.map((row) => row.discount.id).sort()).toEqual(["d-gone", "d-menu"]);
-  const menu = view.shadowRoot!.querySelectorAll("details[data-bill-menu]")[1]!;
+  const menu = view.shadowRoot!.querySelectorAll("wt-disclosure[data-bill-menu]")[1]!;
   const under = menu.nextElementSibling as TillBillDiscountRow;
   expect(under.discount.id).toBe("d-menu");
   expect(labelOf(under)).toBe("10%");
@@ -497,7 +499,7 @@ it("draws a dish's and an extra's discount once in Bill, by the dish they are on
   expect(ids(rows)).toEqual(["d-bacon", "d-burger", "d-sirloin"]);
   expect(rows.every((row) => view.shadowRoot!.contains(row))).toBe(true);
   const byId = (id: string) => rows.find((row) => row.discount.id === id)!;
-  const sirloinMenu = [...view.shadowRoot!.querySelectorAll("details[data-bill-menu]")].find(
+  const sirloinMenu = [...view.shadowRoot!.querySelectorAll("wt-disclosure[data-bill-menu]")].find(
     (menu) => menu.textContent!.includes("Sirloin"),
   );
   expect(byId("d-sirloin").previousElementSibling).toBe(sirloinMenu);

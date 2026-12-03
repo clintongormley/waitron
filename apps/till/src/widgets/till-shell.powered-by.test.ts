@@ -411,7 +411,7 @@ describe("Powered by Waitron at the foot of a cash register's More", () => {
       expect(moreMenu(el).lastElementChild).toBe(line);
       const rule = line.previousElementSibling!;
       expect(rule.matches("hr.menu-rule")).toBe(true);
-      expect(rule.previousElementSibling!.matches("details[data-testing]")).toBe(true);
+      expect(rule.previousElementSibling!.matches("wt-disclosure[data-testing]")).toBe(true);
     });
   });
 

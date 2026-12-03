@@ -430,10 +430,16 @@ it.each([
     const promoted = help.querySelector("[data-test=export-guide] h3")!;
     expect(promoted.textContent).toContain(expected);
     expect(help.querySelector("[data-test=export-guide] ol")!.children.length).toBeGreaterThan(0);
-    const others = help.querySelector<HTMLDetailsElement>("[data-test=other-guides]")!;
+    const others = help.querySelector<HTMLElementTagNameMap["wt-disclosure"]>(
+      "[data-test=other-guides]",
+    )!;
     expect(others.open).toBe(false);
-    expect(others.querySelectorAll("details")).toHaveLength(2);
-    expect(others.textContent).not.toContain(expected);
+    const titles = Array.from(
+      others.querySelectorAll("wt-disclosure"),
+      (section) => section.heading,
+    );
+    expect(titles).toHaveLength(2);
+    expect(titles).not.toContain(expected);
   } finally {
     ua.mockRestore();
   }
@@ -449,12 +455,12 @@ it.each([
     const help = q(el, "[data-test=certificate-export-help]")!;
     expect(help.querySelector("[data-test=export-guide]")).toBeNull();
     expect(help.querySelector("[data-test=other-guides]")).toBeNull();
-    expect([...help.querySelectorAll("details > summary")].map((s) => s.textContent)).toEqual([
+    expect([...help.querySelectorAll("wt-disclosure")].map((section) => section.heading)).toEqual([
       "Windows (Chrome)",
       "macOS (Keychain Access)",
       "Firefox",
     ]);
-    expect(help.querySelector("details[open]")).toBeNull();
+    expect(help.querySelector("wt-disclosure[open]")).toBeNull();
     expect(help.textContent).toContain("another computer");
   } finally {
     ua.mockRestore();

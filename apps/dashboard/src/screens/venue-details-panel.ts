@@ -15,6 +15,7 @@ import {
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-address-lookup.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
@@ -521,8 +522,7 @@ export class VenueDetailsPanel extends LitElement {
     return html`<div data-test="clock-preview">
       ${this.#clockView(preview.current, false)}${this.#clockView(preview.proposed, true)}
       <p>${t("venue_details.cutover_mapping")}</p>
-      <details>
-        <summary>${t("venue_details.times_in_utc")}</summary>
+      <wt-disclosure heading=${t("venue_details.times_in_utc")}>
         <p>${t("venue_details.preview_at")} ${preview.at}</p>
         ${this.#utcTransitions(preview.current, "venue_details.current_clock")}
         ${this.#utcTransitions(preview.proposed, "venue_details.proposed_clock")}
@@ -532,7 +532,7 @@ export class VenueDetailsPanel extends LitElement {
           <dt>${t("venue_details.cloud_deadline")}</dt>
           <dd>${preview.backupDeadlines.cloud ?? t("venue_details.no_deadline")}</dd>
         </dl>
-      </details>
+      </wt-disclosure>
     </div>`;
   }
   #needsAcknowledgement(patch: VenueDetailPatch): boolean {

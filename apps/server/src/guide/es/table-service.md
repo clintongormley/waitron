@@ -144,7 +144,7 @@ muestra el estado actual del pago y los reembolsos completados, aunque hayan cam
 **Descargar para tu gestor (XLSX)** incluye una hoja separada de estos pagos, seleccionados por
 fecha del calendario y no por el cambio de día de negocio.
 
-En **Comprobar pagos con tarjeta**, en **Ventas e impuestos**, abre **Comparación de SumUp** para consultar un día natural
+En **Comprobar pagos con tarjeta**, en **Ventas e impuestos**, selecciona el encabezado **Comparación de SumUp** para consultar un día natural
 en la zona horaria del local. Una coincidencia vincula una anotación de la misma cuenta con un
 cargo de SumUp del mismo importe, incluida la propina, con un margen de 30 minutos. Comprueba
 los cargos ambiguos o sin coincidencia en SumUp antes de corregir nada. La comparación no envía

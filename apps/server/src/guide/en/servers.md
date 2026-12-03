@@ -114,7 +114,7 @@ open the spare’s HTTPS address with `/handover/emergency` at the end, for exam
 
 The page first checks whether the main box answers your device. If it does, the page says **The
 main box is answering**: choose **Go back to the till** (**Go back** when you did not come from a
-till) and carry on. If you still need to move the venue, open **I still need to move the venue
+till) and carry on. If you still need to move the venue, select the heading **I still need to move the venue
 to this box** for the link to the main box's Servers page and [hand over](servers.md#hand-over)
 from there; if the main box is broken, switch it off and choose **Check again**.
 

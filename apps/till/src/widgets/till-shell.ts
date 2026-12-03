@@ -69,6 +69,7 @@ import { edgeFadeStyles, markOverflow, oncePerFrame } from "./edge-fade.js";
 import { menuThemeChoices, themeChooser } from "./theme-chooser.js";
 import "./guide-sheet.js";
 import { hoursApprovalMenuItem } from "./till-hours-approval-menu-item.js";
+import { tillTestingMenu } from "./till-testing-menu.js";
 import { waiterFloatMenu, type WaiterFloatMenuOptions } from "./till-waiter-float-menu.js";
 import { reportAvailable } from "../problem-report.js";
 import { aboutHeading, readLegalAbout } from "../legal-about.js";
@@ -298,9 +299,10 @@ export class TillShell extends LitElement {
       .head:has(.till-strip) .clock-dot {
         flex: none;
       }
-      [data-testing] summary {
-        min-height: var(--wt-tap-min);
-        cursor: pointer;
+      [data-testing]::part(section) {
+        padding: 0;
+      }
+      [data-testing]::part(header) {
         padding: var(--wt-space-2) var(--wt-space-4);
       }
       .tab,
@@ -1464,10 +1466,7 @@ export class TillShell extends LitElement {
       ${this.#reportOption()}${this.#aboutOption()} ${action("logout", "logout", t("shell.logout"))}
       ${
         this.testingKitchen && this.affordances.includes("station")
-          ? html`<details data-testing>
-              <summary>${t("shell.testing")}</summary>
-              ${action("station", "show-station", t("station.open"))}
-            </details>`
+          ? tillTestingMenu(() => this.#emit("show-station"))
           : nothing
       }
       ${this.#poweredBy()}

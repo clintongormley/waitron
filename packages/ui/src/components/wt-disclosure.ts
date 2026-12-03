@@ -80,7 +80,7 @@ export class WtDisclosure extends LitElement {
          while closed, never moves either of them. */
       .header {
         display: grid;
-        grid-template-columns: auto 1fr;
+        grid-template-columns: minmax(0, 1fr) auto;
         grid-template-rows: minmax(var(--wt-tap-min), auto) auto;
         align-items: center;
         column-gap: var(--wt-space-3);
@@ -100,8 +100,13 @@ export class WtDisclosure extends LitElement {
         cursor: default;
       }
 
+      :host(:not([has-error])) .header:is(:hover, :focus-visible) {
+        background: var(--wt-color-field-fill);
+      }
+
       .heading {
         font-weight: var(--wt-font-weight-bold);
+        overflow-wrap: anywhere;
       }
 
       .summary {
@@ -141,7 +146,6 @@ export class WtDisclosure extends LitElement {
       .chevron {
         grid-column: 2;
         grid-row: 1;
-        justify-self: start;
         width: var(--wt-font-size-sm);
         height: var(--wt-font-size-sm);
         color: var(--wt-color-text-muted);
@@ -375,11 +379,12 @@ export class WtDisclosure extends LitElement {
             type="button"
             class="header"
             part="header"
+            data-keep-open
             aria-expanded=${this.open ? "true" : "false"}
             aria-controls=${this.bodyId}
             @click=${this.onToggle}
           >
-            <span class="heading" part="heading">${this.heading}</span
+            <span class="heading" part="heading"><slot name="heading">${this.heading}</slot></span
             ><wt-icon class="chevron" part="chevron" name="chevron-down"></wt-icon>
             ${this.open || this.closing ? nothing : html`<span class=${this.summaryFades ? "summary-slot fade-in" : "summary-slot"} part="summary"><slot name="summary">${this.renderSummary()}</slot></span>`}
           </button>

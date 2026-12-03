@@ -346,7 +346,7 @@ it("uses the approved title and strip sizes, and colours clearing and overdue co
     now,
   });
   const root = el.shadowRoot!;
-  expect(root.querySelector(".floor-job-tables summary")).toBeNull();
+  expect(root.querySelector(".floor-job-tables")).toBeNull();
   const collection = root.querySelector('[data-job="ready"]')!;
   const edge = () => getComputedStyle(collection).borderInlineStartColor;
   const fresh = edge();
