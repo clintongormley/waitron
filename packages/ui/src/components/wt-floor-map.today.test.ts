@@ -170,6 +170,7 @@ it.each(["a rectangular table", "joined seats"] as const)(
             },
           ];
     const el = await map([left!, ...mixed, right!], 800, 60);
+    expect((await boxIn(el, button(el, "b1"))).width).toBe(kind === "joined seats" ? 40 : 20);
     for (const id of ["b0", "b2"]) {
       expect((await boxIn(el, button(el, id))).width).toBe(20);
     }

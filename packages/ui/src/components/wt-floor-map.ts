@@ -926,7 +926,7 @@ export class WtFloorMap extends LitElement {
   protected override render(): TemplateResult {
     const view = this.#view;
     const crop = this.#crop();
-    // A fitted view always has its measured size.
+    // A view is only set after the map has been measured.
     const size = this.#size;
     const overflows =
       this.compact &&
