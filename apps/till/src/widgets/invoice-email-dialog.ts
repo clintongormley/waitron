@@ -1,6 +1,7 @@
-import { html } from "lit";
+import { html, nothing } from "lit";
 import { guard } from "lit/directives/guard.js";
 import "@waitron/ui/src/components/wt-invoice-email-dialog.js";
+import type { InvoiceDeliveryStatus } from "../api/invoice-delivery-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import { trackDialog } from "./track-dialog.js";
@@ -12,6 +13,24 @@ export interface InvoiceEmailSendDetail {
 export interface InvoiceEmailRefusal {
   code?: string;
   field?: string;
+}
+
+interface InvoiceEmailDialogOwner extends HTMLElement {
+  emailOpen: boolean;
+  canPrintReceipt: boolean;
+  deliveries?: InvoiceDeliveryStatus | null;
+  deliveryBusy: boolean;
+  emailRefusal?: InvoiceEmailRefusal;
+}
+
+export function renderOpenInvoiceEmailDialog(owner: InvoiceEmailDialogOwner) {
+  if (!owner.emailOpen || !owner.canPrintReceipt) return nothing;
+  return renderInvoiceEmailDialog(
+    owner,
+    owner.deliveries?.actions.email?.designation === "duplicate",
+    owner.deliveryBusy,
+    owner.emailRefusal,
+  );
 }
 
 export function renderInvoiceEmailDialog(

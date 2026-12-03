@@ -20,7 +20,7 @@ import { renderReceipt } from "./till-receipt-preview.js";
 import "./till-receipt-full-invoice.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import {
-  renderInvoiceEmailDialog,
+  renderOpenInvoiceEmailDialog,
   type InvoiceEmailRefusal,
 } from "../widgets/invoice-email-dialog.js";
 import type {
@@ -884,17 +884,7 @@ export class TillTicketView extends LitElement {
           : nothing
       }
       ${this.renderOriginalDelivery({ showPrintReprint: documentPrinter !== nothing })}
-      ${
-        this.emailOpen && this.canPrintReceipt
-          ? renderInvoiceEmailDialog(
-              this,
-              this.deliveries?.actions.email?.designation === "duplicate",
-              this.deliveryBusy,
-              this.emailRefusal,
-            )
-          : nothing
-      }
-      ${documentPrinter}
+      ${renderOpenInvoiceEmailDialog(this)} ${documentPrinter}
       ${
         r.takenOffBy === undefined
           ? nothing
