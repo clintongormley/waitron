@@ -2858,7 +2858,7 @@ describe("a handheld's zones", () => {
           exact: true,
         });
         expect(counts.query()).toBeInstanceOf(HTMLParagraphElement);
-        expect(floor(el).shadowRoot!.querySelector("summary")).toBeNull();
+        expect(floor(el).shadowRoot!.querySelector(".floor-job-tables")).toBeNull();
       } finally {
         await resetPage();
       }
