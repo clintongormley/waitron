@@ -224,7 +224,7 @@ it.each(["resumed", "changed", "operator", "failed"] as const)(
       .fn()
       .mockResolvedValue({ status: scenario === "resumed" ? "resumed" : "changed" });
     if (scenario === "failed") send.mockRejectedValueOnce({ code: "cloud.unavailable" });
-    await mountWidget<EmailScreen>("dashboard-email-screen", {
+    const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
       api: Object.assign(client, {
         liveData: new LiveData(),
         background: { ...client, getEmailFailures: read },
@@ -234,18 +234,20 @@ it.each(["resumed", "changed", "operator", "failed"] as const)(
     });
     const resume = page.getByRole("button", { name: "Resume sending" });
     await expect.element(resume).toBeVisible();
+    expect(q(el, ".pause")?.textContent).toContain("bounced or were reported as spam");
+    expect(q(el, ".pause")?.textContent).toContain("Blocked addresses stay blocked.");
     await resume.click();
     expect(send).toHaveBeenCalledExactlyOnceWith(pauseId);
     if (scenario === "failed") {
-      await expect
-        .element(page.getByText("Waitron Cloud could not resume sending. Try again."))
-        .toBeVisible();
+      await vi.waitFor(() =>
+        expect(q(el, ".pause wt-notice")?.textContent).toContain("Try again."),
+      );
       await expect.element(resume).toBeEnabled();
       return;
     }
     await expect.element(resume).not.toBeInTheDocument();
     expect(read).toHaveBeenCalledTimes(2);
-    const operator = page.getByText("Only Waitron can resume sending for this venue.");
+    const operator = page.getByText("Cloud alerts the venue owner and Waitron.");
     if (scenario === "operator") await expect.element(operator).toBeVisible();
     else await expect.element(operator).not.toBeInTheDocument();
     const resumed = page.getByText("Waitron Cloud resumed sending.");

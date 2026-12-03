@@ -475,16 +475,18 @@ export class EmailScreen extends LitElement {
               ${
                 pause.operatorRequired
                   ? html`<p>${t("email.pause.operator")}</p>`
-                  : html`<wt-button
-                      .loading=${this.resumeRequest !== undefined}
-                      @click=${() => void this.#resumePaidMail(pause.pauseId)}
-                      >${t("email.pause.resume")}</wt-button
-                    >`
+                  : html`<p>${t("email.pause.review")}</p>
+                      <wt-button
+                        .loading=${this.resumeRequest !== undefined}
+                        @click=${() => void this.#resumePaidMail(pause.pauseId)}
+                        >${t("email.pause.resume")}</wt-button
+                      >`
               }
+              ${feedback === "failed" ? html`<wt-notice duration="0" class="error">${t("email.pause.failed")}</wt-notice>` : nothing}
             </div>`
           : nothing
       }
-      ${feedback ? html`<p><wt-notice duration="0" class=${feedback === "failed" ? "error" : ""}>${t(`email.pause.${feedback}`)}</wt-notice></p>` : nothing}
+      ${feedback && (!pause || feedback !== "failed") ? html`<p><wt-notice duration="0" class=${feedback === "failed" ? "error" : ""}>${t(`email.pause.${feedback}`)}</wt-notice></p>` : nothing}
       ${failed ? html`<p class="error" role="status">${codeMessage(failed)}</p>` : nothing}
       ${
         feed?.entries.length

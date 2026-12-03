@@ -1654,8 +1654,12 @@ export const en = {
   "email.unconfigured":
     "Email is not configured. Invitations and password-reset links cannot be delivered.",
   "email.empty": "No captured messages yet.",
-  "email.pause.notice": "Waitron Cloud has paused paid email for this venue.",
-  "email.pause.operator": "Only Waitron can resume sending for this venue.",
+  "email.pause.notice":
+    "Waitron Cloud paused paid email after too many recent messages bounced or were reported as spam. Cloud cannot send new invoice or daily sales report emails during the pause.",
+  "email.pause.review":
+    "Review the delivery failures below, then choose Resume sending. Blocked addresses stay blocked.",
+  "email.pause.operator":
+    "Cloud alerts the venue owner and Waitron. Only Waitron can lift this repeat pause after reviewing it.",
   "email.pause.resume": "Resume sending",
   "email.pause.resumed": "Waitron Cloud resumed sending.",
   "email.pause.changed": "Waitron Cloud did not resume sending.",
@@ -6926,8 +6930,12 @@ export const es: Record<StringKey, string> = {
   "email.unconfigured":
     "El correo no está configurado. No se pueden enviar invitaciones ni enlaces para restablecer contraseñas.",
   "email.empty": "Todavía no hay mensajes guardados.",
-  "email.pause.notice": "Waitron Cloud ha pausado el correo de pago de este local.",
-  "email.pause.operator": "Solo Waitron puede reanudar los envíos de este local.",
+  "email.pause.notice":
+    "Waitron Cloud ha pausado el correo de pago porque demasiados mensajes recientes se han devuelto o se han marcado como correo no deseado. Durante la pausa, Cloud no puede enviar nuevos correos con facturas ni informes diarios de ventas.",
+  "email.pause.review":
+    "Revisa los fallos de entrega de abajo y pulsa Reanudar envíos. Las direcciones bloqueadas seguirán bloqueadas.",
+  "email.pause.operator":
+    "Cloud avisa al titular del local y a Waitron. Al ser una pausa repetida, solo Waitron puede levantarla tras revisarla.",
   "email.pause.resume": "Reanudar envíos",
   "email.pause.resumed": "Waitron Cloud ha reanudado los envíos.",
   "email.pause.changed": "Waitron Cloud no ha reanudado los envíos.",
