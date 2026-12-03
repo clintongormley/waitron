@@ -5,13 +5,7 @@ import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import type { Hono } from "hono";
 import { verifyPassword } from "@waitron/identity";
 import { beginStartAgainGuess } from "@waitron/provisioning";
-import {
-  AppError,
-  hasCode,
-  isAppError,
-  FALLBACK_LOCALE,
-  type SupportedLocale,
-} from "@waitron/shared";
+import { AppError, hasCode, isAppError, type SupportedLocale } from "@waitron/shared";
 import type { Logger } from "./logger.js";
 import { errnoOf } from "./errno.js";
 import {
@@ -22,7 +16,7 @@ import {
   type StartAgainMessage,
 } from "./recovery-start-again.js";
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
-import { resolveLoginLocale } from "./login-locale.js";
+import { boxMessageLocale } from "./guide-pages.js";
 import { sentFromThisOrigin } from "./own-page.js";
 
 export type AuthorizeAdministrator = (hashes: readonly string[]) => Promise<void>;
@@ -32,7 +26,7 @@ export interface AdministratorChoiceDeps {
   throttleId: string;
   choose: (authorize: AuthorizeAdministrator) => Promise<string>;
   onFinished: () => Promise<void>;
-  completedPage?: (locale: SupportedLocale, folder: string) => string;
+  completedPage?: (locale: SupportedLocale, folder: string) => Promise<string>;
   eventPrefix?: string;
 }
 export type AdministratorView = {
@@ -59,7 +53,7 @@ export function mountAdministratorChoice(
   let completed = false;
   let unfinished = false;
   app.post(deps.path, async (c) => {
-    const locale = resolveLoginLocale(c.req.header("Accept-Language"), FALLBACK_LOCALE);
+    const locale = boxMessageLocale(c);
     const secure = isSecure(c);
     c.header("Cache-Control", "no-store");
     c.header("Vary", "Accept-Language");
@@ -114,7 +108,7 @@ export function mountAdministratorChoice(
       try {
         result = await answer(200, { kind: "moved", folder });
       } catch {
-        result = c.html((deps.completedPage ?? movedPage)(locale, folder), 200);
+        result = c.html(await (deps.completedPage ?? movedPage)(locale, folder), 200);
         record("warn", `${deps.eventPrefix ?? "recovery.environment"}_draw_failed`, {});
       }
       record("info", `${deps.eventPrefix ?? "recovery.environment"}_moved`, { folder });

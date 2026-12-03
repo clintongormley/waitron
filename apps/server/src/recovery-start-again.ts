@@ -9,20 +9,13 @@ import {
   type StartAgainSurvey,
   type StartAgainUnit,
 } from "@waitron/provisioning";
-import {
-  AppError,
-  FALLBACK_LOCALE,
-  hasCode,
-  isAppError,
-  type SupportedLocale,
-} from "@waitron/shared";
+import { AppError, hasCode, isAppError, type SupportedLocale } from "@waitron/shared";
 import { FULL_DISK_BYTES, fullDiskFailure } from "./boot-failure.js";
 import "./errors.js";
-import { resolveLoginLocale } from "./login-locale.js";
 import type { Logger } from "./logger.js";
 import { sentFromThisOrigin } from "./own-page.js";
 import { escapeHtml } from "./html-page.js";
-import { renderBoxMessage } from "./guide-pages.js";
+import { boxMessageLocale, renderBoxFormAnswer } from "./guide-pages.js";
 import type { RecoveryDeps } from "./recovery-surface.js";
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
 import { lowestFreeBytes } from "./start-space.js";
@@ -291,17 +284,18 @@ export function movedFolder(setAside: { state: string; venue: string }): string 
 }
 
 /** Drawn without the page's `render`, for a recorded Move whose answer page failed to draw. */
-export function movedPage(locale: SupportedLocale, folder: string): string {
-  return renderBoxMessage(
-    locale,
-    RECOVERY_PAGE_WORDS[locale].heading,
-    `<p>${escapeHtml(START_AGAIN_PAGE_WORDS[locale].moved(folder))}</p>\n`,
-  );
+export function movedPage(locale: SupportedLocale, folder: string): Promise<string> {
+  return renderBoxFormAnswer(locale, (lang) => ({
+    title: RECOVERY_PAGE_WORDS[lang].heading,
+    body: `<p>${escapeHtml(START_AGAIN_PAGE_WORDS[lang].moved(folder))}</p>\n`,
+  }));
 }
 
-function keptPage(locale: SupportedLocale): string {
-  const kept = OPERATOR_WORDS["setup.start_again_kept"]![locale];
-  return renderBoxMessage(locale, kept.title, `<p>${escapeHtml(kept.action)}</p>\n`);
+function keptPage(locale: SupportedLocale): Promise<string> {
+  return renderBoxFormAnswer(locale, (lang) => {
+    const kept = OPERATOR_WORDS["setup.start_again_kept"]![lang];
+    return { title: kept.title, body: `<p>${escapeHtml(kept.action)}</p>\n` };
+  });
 }
 
 /**
@@ -325,7 +319,7 @@ export function mountStartAgainChoice(
   let moved: { kind: "moved"; folder: string } | undefined;
 
   app.post("/recovery-api/start-again", async (c) => {
-    const locale = resolveLoginLocale(c.req.header("Accept-Language"), FALLBACK_LOCALE);
+    const locale = boxMessageLocale(c);
     c.header("Cache-Control", "no-store");
     c.header("Vary", "Accept-Language");
     const page = async (status: 200 | Refusal["status"], view: Omit<StartAgainView, "locale">) =>
@@ -389,12 +383,12 @@ export function mountStartAgainChoice(
         // The choice is answered either way.
       }
     };
-    const recorded = async (view: Omit<StartAgainView, "locale">, fallback: string) => {
+    const recorded = async (view: Omit<StartAgainView, "locale">, fallback: Promise<string>) => {
       let answer: Response;
       try {
         answer = await page(200, view);
       } catch {
-        answer = c.html(fallback, 200);
+        answer = c.html(await fallback, 200);
         try {
           log?.("warn", "recovery.start_again_draw_failed", { choice: result.choice });
         } catch {

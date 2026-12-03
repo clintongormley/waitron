@@ -33,7 +33,7 @@ import {
   type AdministratorView,
 } from "./recovery-administrator.js";
 import { escapeHtml } from "./html-page.js";
-import { renderBoxMessage } from "./guide-pages.js";
+import { renderBoxFormAnswer } from "./guide-pages.js";
 import "./errors.js";
 
 export interface RestoreRecoveryDeps {
@@ -138,11 +138,10 @@ export function mountRestoreDiscard(
       onFinished: deps.onFinished,
       eventPrefix: "recovery.restore_discard",
       completedPage: (locale: SupportedLocale) =>
-        renderBoxMessage(
-          locale,
-          RESTORE_DISCARD_WORDS[locale].move,
-          `<p>${escapeHtml(RESTORE_DISCARD_WORDS[locale].done)}</p>`,
-        ),
+        renderBoxFormAnswer(locale, (lang) => ({
+          title: RESTORE_DISCARD_WORDS[lang].move,
+          body: `<p>${escapeHtml(RESTORE_DISCARD_WORDS[lang].done)}</p>`,
+        })),
       choose: async (authorize) => {
         const hold = await lockVenueDatabase(deps.roots.venueDir);
         try {

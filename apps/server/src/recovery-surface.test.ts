@@ -317,6 +317,32 @@ describe("the page's language", () => {
   const english = OPERATOR_WORDS[code]!["en-GB"];
   const spanish = OPERATOR_WORDS[code]!["es-ES"];
 
+  it("switches a recovery card in both directions without signing in", async () => {
+    const app = recoveryApp({ state, logDir: "/nonexistent", onRetry: vi.fn() });
+    await using browser = await chromium.launch();
+    const page = await browser.newPage({ locale: "en-GB" });
+    await page.route("https://box.example/**", async (route) => {
+      const request = route.request();
+      const answer = await app.request(request.url(), { headers: request.headers() });
+      await route.fulfill({
+        status: answer.status,
+        headers: Object.fromEntries(answer.headers),
+        body: await answer.text(),
+      });
+    });
+    await page.goto("https://box.example/");
+    expect(await page.locator("html").getAttribute("lang")).toBe("en-GB");
+    await page.getByRole("link", { name: "Español" }).click({ timeout: 1_000 });
+    expect(await page.locator("html").getAttribute("lang")).toBe("es-ES");
+    expect(await page.getByRole("heading", { level: 1 }).innerText()).toBe(
+      "Waitron no ha arrancado",
+    );
+    await page.getByRole("link", { name: "English" }).click({ timeout: 1_000 });
+    expect(await page.locator("html").getAttribute("lang")).toBe("en-GB");
+    expect(await page.getByRole("heading", { level: 1 }).innerText()).toBe("Waitron did not start");
+    expect(await page.context().cookies()).toEqual([]);
+  });
+
   it("is Spanish, and only Spanish, when the browser prefers Spanish", async () => {
     const res = await pageResponse(code, { acceptLanguage: SPANISH });
     const body = joinedDetails(await res.text());
@@ -904,11 +930,11 @@ describe("a start refused by a holder that stopped", () => {
     const english = await pageFor(code, "server");
     expect(english).not.toContain("está ocupada por");
     expect(english).not.toContain("Espera dos minutos");
-    expect(english).not.toContain('lang="es');
+    expect(english).toContain('<html lang="en-GB">');
     const spanish = await pageFor(code, "server", SPANISH);
     expect(spanish).not.toContain("held by");
     expect(spanish).not.toMatch(/wait two minutes/i);
-    expect(spanish).not.toContain('lang="en');
+    expect(spanish).toContain('<html lang="es-ES">');
   });
 
   it("tells the operator to wait for the holder to be ended, then retry, then switch the box off and on", async () => {
@@ -1714,6 +1740,28 @@ describe("recoveryApp's Start again choice", () => {
       tls(),
     );
 
+  it("switches the recorded Move answer in place without submitting the choice again", async () => {
+    const chooser = vi.fn<NonNullable<StartAgain["choose"]>>(MOVED);
+    const { app: surface } = app(chooser);
+    const answer = await choose(surface, "move");
+    expect(answer.status).toBe(200);
+    await using browser = await chromium.launch();
+    const page = await browser.newPage();
+    await page.setContent(await answer.text());
+    const folder = "state/records/set-aside/s1";
+    expect(await page.getByText(WORDS.moved(folder), { exact: true }).isVisible()).toBe(true);
+    await page.getByRole("button", { name: "Español" }).click({ timeout: 1_000 });
+    expect(await page.locator("html").getAttribute("lang")).toBe("es-ES");
+    expect(
+      await page
+        .getByText(START_AGAIN_PAGE_WORDS["es-ES"].moved(folder), { exact: true })
+        .isVisible(),
+    ).toBe(true);
+    await page.getByRole("button", { name: "English" }).click({ timeout: 1_000 });
+    expect(await page.getByText(WORDS.moved(folder), { exact: true }).isVisible()).toBe(true);
+    expect(chooser).toHaveBeenCalledOnce();
+  });
+
   it("recoveryApp with startAgain draws the section between the action and Retry, and mounts the route", async () => {
     const { app: surface } = app();
     const body = await (await surface.request("/", {}, tls())).text();
@@ -1883,7 +1931,11 @@ describe("recoveryApp's Start again choice", () => {
   it("a draw asked for the kept code draws the kept page even when nothing set the latch", async () => {
     const { startAgain } = startAgainOf();
     const draw = startAgainDraw(filesFoundDeps(startAgain), () => false);
-    const page = await draw({ code: "setup.start_again_kept", locale: "en-GB", secure: true });
+    const { body: page } = await draw({
+      code: "setup.start_again_kept",
+      locale: "en-GB",
+      secure: true,
+    });
     expect(page).toContain(escapeHtml(KEPT.title));
     expect(page).not.toContain(escapeHtml(FOUND.title));
     expect(page).not.toContain(escapeHtml(WORDS.filesFound));

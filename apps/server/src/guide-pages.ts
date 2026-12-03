@@ -7,7 +7,13 @@ import { GUIDE_FRAME_WORDS } from "./i18n/guide-pages.js";
 import type { Logger } from "./logger.js";
 import { escapeHtml } from "./html-page.js";
 import { TRUST_PAGE_LOGO_SVG } from "./trust-page-logo.js";
-import type { SupportedLocale } from "@waitron/shared";
+import {
+  FALLBACK_LOCALE,
+  SUPPORTED_LOCALES,
+  isSupportedLocale,
+  type SupportedLocale,
+} from "@waitron/shared";
+import { resolveLoginLocale } from "./login-locale.js";
 
 type GuideLanguage = (typeof GUIDE_LANGUAGES)[number];
 
@@ -79,6 +85,11 @@ border-block-end: 1px solid var(--wt-color-border);
 }
 .logo svg { display: block; }
 .box-page-header svg { inline-size: 224px; max-inline-size: 100%; block-size: auto; }
+.box-page-header:has(.box-languages) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--wt-space-2); }
+.box-languages { display: flex; gap: var(--wt-space-2); font-size: var(--wt-font-size-sm); }
+.box-languages button { font: inherit; color: var(--wt-color-primary-text); background: transparent; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+.box-languages button[aria-pressed="true"] { color: inherit; text-decoration: none; }
+.box-languages button:focus-visible { outline: var(--wt-focus-ring); outline-offset: var(--wt-focus-offset); }
 h1 { font-size: var(--wt-font-size-xl); margin: var(--wt-space-2) 0 var(--wt-space-4); }
 h2 { font-size: var(--wt-font-size-lg); margin: 0 0 var(--wt-space-2); }
 p, li { overflow-wrap: anywhere; }
@@ -233,7 +244,7 @@ export function renderBoxPage(
   title: string,
   body: string,
   extraStyle = "",
-  { head = "", documentTitle = `${title} · Waitron` } = {},
+  { head = "", documentTitle = `${title} · Waitron`, header = "" } = {},
 ): string {
   return `<!doctype html>
 <html lang="${lang}">
@@ -247,7 +258,7 @@ ${head}<title>${escapeHtml(documentTitle)}</title>
 </head>
 <body>
 <main>
-<header class="box-page-header"><div class="logo">${TRUST_PAGE_LOGO_SVG}</div></header>
+<header class="box-page-header"><div class="logo">${TRUST_PAGE_LOGO_SVG}</div>${header}</header>
 ${body}
 </main>
 </body>
@@ -265,21 +276,70 @@ export function renderLogoBoxPage(
   return renderBoxPage(locale.startsWith("es") ? "es" : "en", title, body, extraStyle, { head });
 }
 
+export const BOX_LANGUAGE = "box-language";
+const BOX_LANGUAGES = [...SUPPORTED_LOCALES].sort((a, b) => a.code.localeCompare(b.code));
+
+export function boxMessageLocale(c: Context): SupportedLocale {
+  const choice = c.req.query(BOX_LANGUAGE);
+  return isSupportedLocale(choice)
+    ? choice
+    : resolveLoginLocale(c.req.header("Accept-Language"), FALLBACK_LOCALE);
+}
+
+export interface BoxMessage {
+  title: string;
+  body: string;
+  style?: string;
+}
+const messageBody = ({ title, body }: BoxMessage) => `<h1>${escapeHtml(title)}</h1>\n${body}`;
+
+// Swapping a recorded answer stays in this document, since requesting it again would replay a POST.
+const SWITCH_ANSWER = `<script>
+const alternate = document.querySelector("#box-alternate");
+const languages = document.querySelectorAll(".box-languages button");
+for (const button of languages) button.addEventListener("click", () => {
+  if (button.lang === document.documentElement.lang) return;
+  const shown = document.querySelector("#box-answer");
+  shown.replaceWith(alternate.content.firstElementChild);
+  alternate.content.append(shown);
+  document.documentElement.lang = button.lang;
+  document.title = document.querySelector("#box-answer h1").textContent;
+  for (const choice of languages) choice.setAttribute("aria-pressed", String(choice === button));
+});
+</script>`;
+
 export function renderBoxMessage(
   locale: SupportedLocale,
-  title: string,
-  body: string,
-  extraStyle = "",
+  message: BoxMessage,
+  choice: URLSearchParams | BoxMessage,
 ): string {
-  const heading = `<h1>${escapeHtml(title)}</h1>`;
-  return renderBoxPage(
-    locale,
-    title,
-    `${heading}
-${body}`,
-    extraStyle,
-    { documentTitle: title },
-  );
+  const links = choice instanceof URLSearchParams;
+  const languages = BOX_LANGUAGES.map(({ code: lang, label }) => {
+    const active = lang === locale;
+    if (!links)
+      return `<button type="button" lang="${lang}" aria-pressed="${active}">${label}</button>`;
+    if (active) return `<span lang="${lang}">${label}</span>`;
+    const params = new URLSearchParams(choice);
+    params.set(BOX_LANGUAGE, lang);
+    return `<a lang="${lang}" hreflang="${lang}" href="?${escapeHtml(params.toString())}">${label}</a>`;
+  });
+  const label = locale === "es-ES" ? "Idioma" : "Language";
+  const body = links
+    ? messageBody(message)
+    : `<div id="box-answer">${messageBody(message)}</div><template id="box-alternate"><div id="box-answer">${messageBody(choice)}</div></template>${SWITCH_ANSWER}`;
+  return renderBoxPage(locale, message.title, body, message.style, {
+    documentTitle: message.title,
+    header: `<nav class="box-languages" aria-label="${label}">${languages.join("")}</nav>`,
+  });
+}
+
+export async function renderBoxFormAnswer(
+  locale: SupportedLocale,
+  message: (locale: SupportedLocale) => BoxMessage | Promise<BoxMessage>,
+): Promise<string> {
+  const other = locale === "en-GB" ? "es-ES" : "en-GB";
+  const current = await message(locale);
+  return renderBoxMessage(locale, current, await message(other));
 }
 
 export function boxPageAnswer(
