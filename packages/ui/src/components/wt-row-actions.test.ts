@@ -156,6 +156,92 @@ it("closes a menu when a scroll takes its trigger off screen", async () => {
   expect(scroller.scrollTop).toBe(320);
 });
 
+describe("an anchored menu at a scroll boundary", () => {
+  test.each([
+    { source: "scroller", edge: "bottom", clip: "top" },
+    { source: "scroller", edge: "top", clip: "bottom" },
+    { source: "scroller", edge: "right", clip: "left" },
+    { source: "scroller", edge: "left", clip: "right" },
+    { source: "window", edge: "bottom", clip: "top" },
+    { source: "window", edge: "top", clip: "bottom" },
+    { source: "window", edge: "right", clip: "left" },
+    { source: "window", edge: "left", clip: "right" },
+  ] as const)("closes at the $clip edge of the $source", async ({ source, edge, clip }) => {
+    const windowClip = source === "window";
+    const { clientWidth, clientHeight } = document.documentElement;
+    const scroller = await mount(`
+      <div style="position:fixed;left:${windowClip ? -40 : 40}px;top:${windowClip ? -40 : 40}px;
+        width:${windowClip ? clientWidth + 100 : 160}px;
+        height:${windowClip ? clientHeight + 100 : 240}px;border:6px solid;overflow:auto">
+        <div style="position:relative;width:${2 * clientWidth + 900}px;height:${2 * clientHeight + 900}px">
+          <wt-row-actions label="Menu" style="position:absolute;left:${clientWidth + 250}px;top:${clientHeight + 250}px">
+            <button>Edit</button>
+          </wt-row-actions>
+        </div>
+      </div>`);
+    const menu = scroller.querySelector<WtRowActions>("wt-row-actions")!;
+    await menu.updateComplete;
+    const trigger = menu.shadowRoot!.querySelector("button")!;
+    const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+    const frame = scroller.getBoundingClientRect();
+    const innerLeft = frame.left + scroller.clientLeft;
+    const innerTop = frame.top + scroller.clientTop;
+    const boundary = windowClip
+      ? { left: 0, top: 0, right: clientWidth, bottom: clientHeight }
+      : {
+          left: innerLeft,
+          top: innerTop,
+          right: innerLeft + scroller.clientWidth,
+          bottom: innerTop + scroller.clientHeight,
+        };
+    const initial = trigger.getBoundingClientRect();
+    scroller.scrollTo(initial.left - 120, initial.top - 120);
+    await frames(2);
+    menu.show();
+    await afterInitialPlacement();
+    const horizontal = clip === "left" || clip === "right";
+    const scroll = horizontal ? "scrollLeft" : "scrollTop";
+    const inside = clip === "left" || clip === "top" ? 1 : -1;
+    const limit = boundary[clip];
+    scroller[scroll] += trigger.getBoundingClientRect()[edge] - (limit + inside);
+    await frames(2);
+    expect(trigger.getBoundingClientRect()[edge]).toBe(limit + inside);
+    expect(popup.matches(":popover-open")).toBe(true);
+    if (!windowClip && clip === "right") {
+      expect(popup.getBoundingClientRect().left).toBe(limit - 1);
+    }
+
+    scroller[scroll] += inside;
+    expect(trigger.getBoundingClientRect()[edge]).toBe(limit);
+    await expect.poll(() => popup.matches(":popover-open")).toBe(false);
+  });
+});
+
+test.each([
+  { mode: "anchored menu", sheet: "", open: false },
+  { mode: "bottom sheet", sheet: 'bottom-sheet sheet-variant="menu"', open: true },
+])("scrolls the page with an open $mode", async ({ sheet, open }) => {
+  const pageContent = await mount(`<div style="height:${innerHeight + 400}px;padding-top:100px">
+    <wt-row-actions label="Menu" ${sheet}><button>Edit</button></wt-row-actions>
+  </div>`);
+  const menu = pageContent.querySelector<WtRowActions>("wt-row-actions")!;
+  await menu.updateComplete;
+  const trigger = menu.shadowRoot!.querySelector("button")!;
+  const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  menu.show();
+  await afterInitialPlacement();
+  window.scrollTo(0, 250);
+  try {
+    await expect.poll(() => window.scrollY).toBe(250);
+    await frames(2);
+    expect(trigger.getBoundingClientRect().bottom).toBeLessThan(0);
+    expect(popup.matches(":popover-open")).toBe(open);
+  } finally {
+    window.scrollTo(0, 0);
+    await frames(2);
+  }
+});
+
 it("leaves a 4px gap under an anchored menu trigger", async () => {
   const menu = (await mount(
     '<wt-row-actions label="Menu"><button>Edit</button></wt-row-actions>',

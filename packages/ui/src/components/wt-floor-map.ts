@@ -926,14 +926,13 @@ export class WtFloorMap extends LitElement {
   protected override render(): TemplateResult {
     const view = this.#view;
     const crop = this.#crop();
+    // A view is only set after the map has been measured.
     const size = this.#size;
     const overflows =
       this.compact &&
-      this.#touched &&
       crop !== null &&
       view !== null &&
-      size !== null &&
-      (crop.width * view.scale > size.width || crop.height * view.scale > size.height);
+      (crop.width * view.scale > size!.width || crop.height * view.scale > size!.height);
     if (this.placeholders.length > 0) return renderFloorPlaceholders(this.placeholders, view);
     const still = this.#still();
     return html`<span class="name-probe" part="name-probe" aria-hidden="true"></span>
