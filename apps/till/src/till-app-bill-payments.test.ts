@@ -10763,6 +10763,7 @@ describe("till-app: the Cash screen's read of the cash chosen", () => {
     await expect.poll(() => cashAsks(previewBillPayment)).toEqual(["130.00"]);
 
     await back(el);
+    await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(true);
     await discardUnsavedLeave(el);
     await expect.poll(() => inDialog(el, "[data-cash-pay]")).toBeNull();
     out.reject({ code: "server.internal", status: 500 });
