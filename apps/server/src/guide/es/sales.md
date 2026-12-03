@@ -4,6 +4,12 @@ Al consultar un día anterior, las cifras de **Ventas** pueden cambiar si se reg
 con esa fecha. En **Historial de cierres de caja**, cada cierre terminado conserva el recuento y la
 retirada que guardaste.
 
+## Ordena las tablas de los informes {#sort-report-tables}
+
+Pulsa el encabezado de una columna en **Cobros por dispositivo** o **IVA por tipo** para
+ordenar las filas. En **Cobros por dispositivo**,
+usa **Personalizar columnas** para ocultar **Método** o cambiar el orden de las columnas.
+
 ## Consulta y reimprime un cierre de caja {#drawer-close-history}
 
 En el panel, abre **Ventas** y elige las fechas en **Desde** y **Hasta**. En **Historial de cierres

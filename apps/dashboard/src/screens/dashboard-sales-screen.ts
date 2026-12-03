@@ -8,10 +8,11 @@ import { ContentLanguageController } from "@waitron/ui";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, pageTitleStyles } from "@waitron/ui";
+import { baseStyles, pageTitleStyles, type DataTableColumn } from "@waitron/ui";
 import { formatMoney, formatRecentMinute } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
+import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-input.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
@@ -32,12 +33,16 @@ import type {
   DailyCloseDto,
   ReportPrinter,
   SalesPeriodDto,
+  TenderMethodRow,
+  VatRateRow,
   VatSummaryDto,
 } from "../api/reporting-api.js";
 import { today } from "../date-utils.js";
 import { PATH_SEPARATOR } from "../widgets/category-form.js";
 
 const money = (value: string): string => formatMoney(value, currentLocale());
+
+type TenderRow = TenderMethodRow & { key: string; device: string };
 
 interface CategoryRow {
   kind: CategoryTotalDto["kind"] | "direct";
@@ -117,7 +122,7 @@ export class SalesScreen extends LitElement {
         flex-wrap: wrap;
         gap: var(--wt-space-4);
       }
-      table + .metric {
+      wt-data-table + .metric {
         margin-top: var(--wt-space-2);
       }
       .metric {
@@ -836,42 +841,68 @@ export class SalesScreen extends LitElement {
   }
 
   #renderTender(cash: CashUpDto, summary: ClosureSummaryDto): TemplateResult {
+    const rows = cash.byOrigin.flatMap((origin) =>
+      origin.byMethod
+        .filter((line) => line.method !== "deferred")
+        .map(({ method, ...line }) => ({
+          ...line,
+          key: `${origin.deviceId ?? origin.source}-${method}`,
+          device: sourceLabel(origin),
+          method: method === "cash" || method === "card" ? t(`reports.${method}`) : method,
+        })),
+    );
+    const columns: DataTableColumn<TenderRow>[] = [
+      {
+        key: "device",
+        label: t("sales.device"),
+        rowHeader: true,
+        cell: (row) => row.device,
+        sortValue: (row) => row.device,
+      },
+      {
+        key: "method",
+        label: t("sales.method"),
+        choosable: "shown",
+        cell: (row) => row.method,
+        sortValue: (row) => row.method,
+      },
+      {
+        key: "amount",
+        label: t("sales.amount"),
+        numeric: true,
+        cell: (row) => money(row.amount),
+        sortValue: (row) => Number(row.amount),
+      },
+      {
+        key: "tip",
+        label: t("sales.tip"),
+        numeric: true,
+        cell: (row) => money(row.tip),
+        sortValue: (row) => Number(row.tip),
+      },
+    ];
     return html`
       <h2>${t("sales.tender_title")}</h2>
-      <table data-test="tender-table">
-        <thead>
-          <tr>
-            <th scope="col">${t("sales.device")}</th>
-            <th scope="col">${t("sales.method")}</th>
-            <th scope="col" class="num">${t("sales.amount")}</th>
-            <th scope="col" class="num">${t("sales.tip")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${cash.byOrigin.map((origin) =>
-            origin.byMethod
-              .filter((line) => line.method !== "deferred")
-              .map(
-                (line) =>
-                  html`<tr
-                    data-test=${`tender-row-${origin.deviceId ?? origin.source}-${line.method}`}
-                  >
-                    <th scope="row">${sourceLabel(origin)}</th>
-                    <td>${line.method}</td>
-                    <td class="num">${money(line.amount)}</td>
-                    <td class="num">${money(line.tip)}</td>
-                  </tr>`,
-              ),
-          )}
-        </tbody>
-        <tfoot>
-          <tr>
-            <th scope="row" colspan="2">${t("sales.tender_total")}</th>
-            <td class="num" data-test="tender-total">${money(summary.received)}</td>
-            <td class="num" data-test="tip-total">${money(cash.tipTotal)}</td>
-          </tr>
-        </tfoot>
-      </table>
+      <wt-data-table
+        report
+        data-test="tender-table"
+        aria-label=${t("sales.tender_title")}
+        viewKey="waitron.sales.tender"
+        customiseColumnsLabel=${t("table.customise_columns")}
+        customiseLabel=${t("table.customise")}
+        restoreColumnsLabel=${t("table.restore_columns")}
+        doneLabel=${t("table.done")}
+        moveColumnLabel=${t("table.move_column")}
+        showColumnLabel=${t("table.show_column")}
+        hideColumnLabel=${t("table.hide_column")}
+        alwaysShownColumnLabel=${t("table.column_always_shown")}
+        lastShownColumnLabel=${t("table.column_last_shown")}
+        columnPositionLabel=${t("table.column_position")}
+        .rows=${rows}
+        .columns=${columns}
+        .rowKey=${(row: TenderRow) => row.key}
+        .totalsRows=${[{ label: t("sales.total"), cells: { amount: money(summary.received), tip: money(cash.tipTotal) } }]}
+      ></wt-data-table>
       ${renderMetric(
         t("sales.deferred_payments"),
         money(summary.deferredPayments),
@@ -881,38 +912,43 @@ export class SalesScreen extends LitElement {
   }
 
   #renderVat(vat: VatSummaryDto): TemplateResult {
+    const rate = new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 2 });
+    const columns: DataTableColumn<VatRateRow>[] = [
+      {
+        key: "rate",
+        label: t("sales.rate"),
+        rowHeader: true,
+        cell: (row) => `${rate.format(Number(row.rate))}%`,
+        sortValue: (row) => Number(row.rate),
+      },
+      {
+        key: "base",
+        label: t("sales.base"),
+        numeric: true,
+        cell: (row) => money(row.base),
+        sortValue: (row) => Number(row.base),
+      },
+      {
+        key: "tax",
+        label: t("sales.tax"),
+        numeric: true,
+        cell: (row) => money(row.tax),
+        sortValue: (row) => Number(row.tax),
+      },
+    ];
     return html`
       <h2>${t("sales.vat_title")}</h2>
-      <table data-test="vat-table">
-        <thead>
-          <tr>
-            <th scope="col">${t("sales.rate")}</th>
-            <th scope="col" class="num">${t("sales.base")}</th>
-            <th scope="col" class="num">${t("sales.tax")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${vat.byRate.map(
-            (row) =>
-              html`<tr data-test=${`vat-row-${row.rate}`}>
-                <th scope="row">${row.rate}</th>
-                <td class="num">${money(row.base)}</td>
-                <td class="num">${money(row.tax)}</td>
-              </tr>`,
-          )}
-        </tbody>
-        <tfoot>
-          <tr>
-            <th scope="row">${t("sales.base_total")}</th>
-            <td class="num" data-test="vat-base-total">${money(vat.baseTotal)}</td>
-            <td class="num" data-test="vat-tax-total">${money(vat.taxTotal)}</td>
-          </tr>
-          <tr>
-            <th scope="row" colspan="2">${t("sales.gross_total")}</th>
-            <td class="num" data-test="vat-gross-total">${money(vat.grossTotal)}</td>
-          </tr>
-        </tfoot>
-      </table>
+      <wt-data-table
+        report
+        data-test="vat-table"
+        aria-label=${t("sales.vat_title")}
+        viewKey="waitron.sales.vat"
+        .rows=${vat.byRate}
+        .columns=${columns}
+        .rowKey=${(row: VatRateRow) => row.rate}
+        .totalsRows=${[{ label: t("sales.total"), cells: { base: money(vat.baseTotal), tax: money(vat.taxTotal) } }]}
+      ></wt-data-table>
+      ${renderMetric(t("sales.gross_total"), money(vat.grossTotal), "vat-gross-total")}
     `;
   }
 

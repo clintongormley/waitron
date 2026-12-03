@@ -60,6 +60,80 @@ async function table(props: Partial<WtDataTable<Row>> = {}): Promise<WtDataTable
   return el;
 }
 
+test("keeps a native totals row under sorted report rows and follows column choices", async () => {
+  const viewKey = "test.report";
+  localStorage.setItem(`${viewKey}:column-order`, JSON.stringify(["name", "detail", "amount"]));
+  localStorage.setItem(`${viewKey}:columns`, JSON.stringify({ detail: false }));
+  const el = await table({
+    viewKey,
+    report: true,
+    columns: [
+      { ...nameColumn, rowHeader: true, sortValue: (row) => row.name },
+      { key: "amount", label: "Amount", cell: () => "€8.00", numeric: true, align: "start" },
+      { key: "detail", label: "Details", cell: () => "Details", choosable: "shown" },
+    ],
+    totalsRows: [{ label: "Total", cells: { amount: "€24.00", detail: "Three items" } }],
+  });
+  const root = el.shadowRoot!;
+  const footer = root.querySelector("tfoot tr");
+  expect(footer).not.toBeNull();
+  const heading = root.querySelector("tbody th[scope=row]")!;
+  const total = footer!.querySelector("th[scope=row]")!;
+  const amount = root.querySelector("tbody td")!;
+  const headings = [...root.querySelectorAll("thead th")].map((cell) => cell.textContent!.trim());
+  expect(headings).toEqual(["Name", "Amount"]);
+  expect(getComputedStyle(heading).color).toBe(getComputedStyle(amount).color);
+  expect(getComputedStyle(heading).fontSize).toBe(getComputedStyle(amount).fontSize);
+  expect(getComputedStyle(amount).fontVariantNumeric).toBe("tabular-nums");
+  expect(getComputedStyle(amount).textAlign).toBe("end");
+  expect(heading.parentElement!.getBoundingClientRect().height).toBe(44);
+  expect(getComputedStyle(total).color).toBe(getComputedStyle(amount).color);
+  const totalAmount = getComputedStyle(footer!.querySelector("td")!);
+  expect(totalAmount.textAlign).toBe("end");
+  expect(totalAmount.fontVariantNumeric).toBe("tabular-nums");
+  expect(getComputedStyle(total).borderTopWidth).toBe("2px");
+  expect(getComputedStyle(total).fontWeight).toBe("600");
+  expect(getComputedStyle(heading).fontWeight).toBe(getComputedStyle(amount).fontWeight);
+  expect([...footer!.children].map((cell) => cell.textContent!.trim())).toEqual([
+    "Total",
+    "€24.00",
+  ]);
+
+  await userEvent.click(page.elementLocator(root.querySelector('[data-sort="name"]')!));
+  expect([...root.querySelectorAll("tbody th")].map((cell) => cell.textContent!.trim())).toEqual([
+    "Drinks",
+    "Eggs",
+    "Food",
+  ]);
+  expect(root.querySelector("tfoot tr")?.textContent).toContain("€24.00");
+
+  el.viewKey = "test.report.reordered";
+  localStorage.setItem(`${el.viewKey}:column-order`, JSON.stringify(["detail", "amount"]));
+  await el.updateComplete;
+  expect(
+    [...root.querySelector("tfoot tr")!.children].map((cell) => cell.textContent!.trim()),
+  ).toEqual(["Total", "Three items", "€24.00"]);
+  el.rows = [];
+  await el.updateComplete;
+  expect(root.querySelectorAll("thead th")).toHaveLength(3);
+  expect(root.querySelectorAll("tbody tr")).toHaveLength(0);
+  expect(root.querySelector("tfoot tr")?.textContent).toContain("€24.00");
+});
+
+test.each(["selection", "row controls"])(
+  "leaves totals out of a table with %s",
+  async (control) => {
+    const el = await table({
+      columns: [nameColumn, statusColumn],
+      selectable: control === "selection",
+      rowControls: control === "row controls" ? () => "Reorder" : undefined,
+      totalsRows: [{ label: "Total", cells: { status: 3 } }],
+    });
+    expect(el.shadowRoot!.querySelectorAll("tbody tr")).toHaveLength(3);
+    expect(el.shadowRoot!.querySelector("tfoot")).toBeNull();
+  },
+);
+
 test("repeats the shown columns within one tree table under each named row", async () => {
   const el = await table({
     rows: [...rows, { id: "tea", parent: "drinks", name: "Tea", status: "active" }],
@@ -323,6 +397,30 @@ test("sort and plain heading labels line up in the same table", async () => {
   const sorted = box(root.querySelector('[part="column-heading-name"]')!);
   const plain = box(root.querySelector('[part="column-heading-status"]')!);
   expect(sorted.top).toBeCloseTo(plain.top, 0);
+});
+
+test("numeric heading text lines up with its values before and after sorting", async () => {
+  const el = await table({
+    columns: [
+      nameColumn,
+      {
+        key: "price",
+        label: "Price",
+        numeric: true,
+        cell: () => html`<span>€8.00</span>`,
+        sortValue: () => 8,
+      },
+    ],
+  });
+  const root = el.shadowRoot!;
+  const button = root.querySelector('[data-sort="price"]')!;
+  const heading = button.querySelector('[part="column-heading-price"]')!;
+  const firstPrice = () => root.querySelector("tbody td:last-child span")!;
+  expect(box(heading).right).toBeCloseTo(box(firstPrice()).right, 0);
+  await userEvent.click(page.elementLocator(button));
+  expect(box(heading).right).toBeCloseTo(box(firstPrice()).right, 0);
+  expect(button.querySelector(".indicator")!.textContent).toBe("▲");
+  expect(box(button.querySelector(".indicator")!).right).toBeLessThan(box(heading).left);
 });
 
 test("the keyboard focus ring clears the sort label and arrow", async () => {

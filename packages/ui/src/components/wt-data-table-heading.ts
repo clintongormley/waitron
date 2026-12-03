@@ -51,6 +51,7 @@ export const tableHeadingStyles = css`
 
   .sort:has(.visually-hidden) {
     min-inline-size: var(--wt-tap-min);
+    vertical-align: middle;
   }
 
   .sort:focus-visible {
@@ -64,6 +65,14 @@ export const tableHeadingStyles = css`
   .head-label {
     position: relative;
     display: inline-block;
+  }
+
+  th:not([aria-sort]) .indicator {
+    display: none;
+  }
+
+  th[data-align="end"] .indicator {
+    order: -1;
   }
 
   .indicator {

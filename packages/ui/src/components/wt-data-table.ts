@@ -40,6 +40,12 @@ import { revealFocusedTableControl } from "./wt-data-table-focus.js";
 import { tableFilterStyles } from "./wt-data-table-filter-styles.js";
 import { mergeColumnOrder } from "./wt-data-table-column-order.js";
 import {
+  renderFlatTableCell,
+  renderTableTotals,
+  tableReportStyles,
+  type DataTableTotalsRow,
+} from "./wt-data-table-report.js";
+import {
   copyChoices,
   filterChoice,
   isFilterChoice,
@@ -89,6 +95,10 @@ export interface DataTableColumn<Row> {
     multiple?: { countLabel: (count: number) => string };
   };
   align?: "start" | "end";
+  /** Aligns the heading and values to the end and gives digits equal width. */
+  numeric?: boolean;
+  /** A native row heading for flat reports without a row click action. */
+  rowHeader?: boolean;
   /** Offers the column in the column chooser, shown or hidden until the person chooses. Absent, the
    * column is always shown. A hidden column still filters and is still searched, but does not sort. */
   choosable?: "shown" | "hidden";
@@ -170,6 +180,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
   static override styles = [
     baseStyles,
     tableHeadingStyles,
+    tableReportStyles,
     tableFilterStyles,
     css`
       .visually-hidden {
@@ -968,6 +979,9 @@ export class WtDataTable<Row = unknown> extends LitElement {
   @property({ type: Boolean, reflect: true, attribute: "wrap-to-fit" }) wrapToFit = false;
   /** Reduce body padding while letting controls and wrapping text set the row's height. */
   @property({ type: Boolean, reflect: true, attribute: "dense-rows" }) denseRows = false;
+  @property({ type: Boolean, reflect: true }) report = false;
+  /** Totals for flat tables without selection or row controls. The first column holds the label. */
+  @property({ attribute: false }) totalsRows: readonly DataTableTotalsRow[] = [];
   @state() private sideFilters = false;
   @state() private searchText = "";
   /** Every filter choice, chosen or restored, keyed by column key: a string for a single-choice
@@ -2666,7 +2680,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
               role="columnheader"
               scope="col"
               part=${`column-${column.key}`}
-              data-align=${column.align ?? "start"}
+              data-align=${column.numeric ? "end" : (column.align ?? "start")}
+              ?data-numeric=${column.numeric}
               data-pinned=${column.pinned ?? nothing}
               data-actions=${column.key === "actions" ? "" : nothing}
               @pointerdown=${column.sortValue === undefined ? nothing : rememberCellPress}
@@ -3174,7 +3189,10 @@ export class WtDataTable<Row = unknown> extends LitElement {
       return this.serverPaging === undefined ? message : this.#withToolbar(message);
     }
     const { visible, ranks: searchRanks, filterMatches, hasFilters } = this.#searched();
-    if (this.rows.length === 0) {
+    const isTree = this.rowParent !== undefined;
+    const showTotals =
+      this.totalsRows.length > 0 && !isTree && !this.selectable && this.rowControls === undefined;
+    if (this.rows.length === 0 && !showTotals) {
       const empty = tableMessage(this.emptyMessage, "empty-action");
       return this.keepToolbarWhenEmpty ||
         this.serverPaging !== undefined ||
@@ -3184,10 +3202,9 @@ export class WtDataTable<Row = unknown> extends LitElement {
     }
 
     const label = this.ariaLabel || undefined;
-    const isTree = this.rowParent !== undefined;
     const treeVisible = isTree ? this.#treeShown().shown : undefined;
     const renderedCount = isTree ? treeVisible!.rows.length : visible.length;
-    if (renderedCount === 0)
+    if (renderedCount === 0 && !(showTotals && this.rows.length === 0))
       return this.#withToolbar(tableMessage(this.noMatchesMessage, "no-matches-action"));
 
     const preferred = this.#shownColumns();
@@ -3210,6 +3227,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
       return this.#withToolbar(
         html`<div class="scroll" tabindex="0" role="region" aria-label=${label ?? nothing}>
           <table
+            aria-label=${this.report ? (label ?? nothing) : nothing}
             ?data-selectable=${this.selectable}
             ?data-center-controls=${this.rowControls !== undefined && this.rowControlsAlign === "center"}
             data-locked-columns=${widths ? "" : nothing}
@@ -3232,37 +3250,31 @@ export class WtDataTable<Row = unknown> extends LitElement {
                 return html`
                   <tr data-row-key=${key} class=${classMap({ clickable: clicks })}>
                     ${this.#renderSelectCell(key, row, false)}
-                    ${shown.map(
-                      (column, ci) => html`
-                        <td
-                          part=${cellParts || nothing}
-                          data-align=${column.align ?? "start"}
-                          data-pinned=${column.pinned ?? nothing}
-                          data-actions=${column.key === "actions" ? "" : nothing}
-                          data-row-activate=${column.activatesRow === false ? "false" : nothing}
-                          @click=${
-                            column.pinned && column.activatesRow !== false && clicks
-                              ? (event: Event) => this.#openFromPinnedCell(event, row)
-                              : nothing
-                          }
-                        >
+                    ${shown.map((column, ci) =>
+                      renderFlatTableCell(
+                        column,
+                        cellParts,
+                        html`
                           ${
                             ci === activatorColumn && clicks
                               ? html`<button
-                                    class="row-activate"
-                                    aria-label=${this.rowClickLabel(row)}
-                                    @click=${() => this.rowClick!(row)}
-                                  ></button
-                                  >${column.cell(row, { ancestorOnly: false })}`
-                              : column.cell(row, { ancestorOnly: false })
-                          }
-                        </td>
-                      `,
+                                  class="row-activate"
+                                  aria-label=${this.rowClickLabel(row)}
+                                  @click=${() => this.rowClick!(row)}
+                                ></button>`
+                              : nothing
+                          }${column.cell(row, { ancestorOnly: false })}
+                        `,
+                        column.pinned && column.activatesRow !== false && clicks
+                          ? (event: Event) => this.#openFromPinnedCell(event, row)
+                          : undefined,
+                      ),
                     )}
                   </tr>
                 `;
               })}
             </tbody>
+            ${showTotals && shown.length > 0 ? renderTableTotals(this.totalsRows, shown) : nothing}
           </table>
         </div>`,
       );
@@ -3344,7 +3356,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
                         role="gridcell"
                         colspan=${ci === 0 && span > 1 ? span : nothing}
                         part=${cellParts || nothing}
-                        data-align=${column.align ?? "start"}
+                        data-align=${column.numeric ? "end" : (column.align ?? "start")}
+                        ?data-numeric=${column.numeric}
                         data-pinned=${column.pinned ?? nothing}
                         data-actions=${column.key === "actions" ? "" : nothing}
                         data-row-activate=${column.activatesRow === false ? "false" : nothing}
