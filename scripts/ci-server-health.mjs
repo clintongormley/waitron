@@ -765,15 +765,16 @@ export async function healthCommand(command, options, { report, output }) {
           report(`Queued workflow ${message}`);
         },
       );
+      const waitingRunIds = state.waitingRuns.map((run) => run.id).join(", ");
+      const full = !!waitingRunIds && serverFull(options);
       assert.ok(
-        !state.waitingRuns.length || serverFull(options),
-        `SERVER STUCK: runs ${state.waitingRuns.map((run) => run.id).join(", ")} have jobs waiting at least five minutes for a server runner.`,
+        !waitingRunIds || full,
+        `SERVER STUCK: runs ${waitingRunIds} have jobs waiting at least five minutes for a server runner.`,
       );
-      report(
-        short
-          ? "Queued workflow inventory was short; unread runs may contain waiting work."
-          : "No stalled server queue needs attention.",
-      );
+      if (full) report(`Server runner pool is full. Runs ${waitingRunIds} are still waiting.`);
+      if (short)
+        report("Queued workflow inventory was short; unread runs may contain waiting work.");
+      else if (!full) report("No stalled server queue needs attention.");
     } else if (command === "recover" || command === "recover-planners") {
       const { retried, preserved = [] } = await recoverServer({
         ...options,

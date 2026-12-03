@@ -125,7 +125,7 @@ describe("server health recovery", () => {
       });
       if (state === "full") {
         await check;
-        expect(reports.join("\n")).toContain("No stalled");
+        expect(reports.join("\n")).toMatch(/Server runner pool is full.*12/);
       } else await expect(check).rejects.toThrow(/SERVER STUCK.*12/);
       expect(f.calls.every(([, options]) => !options.method)).toBe(true);
     },
@@ -157,9 +157,10 @@ describe("server health recovery", () => {
               ],
             }
           : request(path, options);
-    f.options.capacity = { observedAt: now, slots: 6, serverRunning: 5, serverWaiting: 1 };
     const check = () =>
       health.healthCommand("check", f.options, { report: (line) => reports.push(line) });
+    await check();
+    f.options.capacity = { observedAt: now, slots: 6, serverRunning: 5, serverWaiting: 1 };
     await expect(check()).rejects.toThrow(/SERVER STUCK.*12/);
     f.options.request = request;
     sibling(f, { status: "in_progress", runner_id: 8, started_at: date(1) });

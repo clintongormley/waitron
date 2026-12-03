@@ -462,8 +462,9 @@ owned unavailable-label PR drill; rerunning an unrelated failing job is not that
 
 The following `check` command reads the queue without changing runs. A server job waiting five
 minutes without a runner raises `SERVER STUCK` on each check that can still see the wait, even
-when other server jobs are making progress. The check stays quiet when its capacity snapshot
-is less than five minutes old and shows all of a positive number of server slots occupied. The
+when other server jobs are making progress. The check reports the waiting runs without failing
+when the workflow's capacity snapshot is less than five minutes old and shows every server slot
+occupied. A snapshot with zero slots never suppresses the alarm. The
 machine-local stall watcher reports failed health workflows for
 intervention. `check` accepts a short queued workflow list after its existing reread and
 logs `Queued workflow discovery count shortfall` with counts and IDs. Running lists and job
