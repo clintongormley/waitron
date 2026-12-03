@@ -721,7 +721,7 @@ it("aligns Counter choices with table zones and opens Shop once from the keyboar
     for (const row of counterRows) {
       const label = row.shadowRoot!.querySelector(".label")!;
       expect(label.getBoundingClientRect().left).toBe(roomLabel.getBoundingClientRect().left);
-      expect(row.getBoundingClientRect().height).toBe(52);
+      expect(row.parentElement!.getBoundingClientRect().height).toBe(52);
     }
     expect(room.getAttribute("aria-checked")).toBe("true");
     room.focus();
