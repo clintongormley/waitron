@@ -174,6 +174,15 @@ async function takeLocalStatusSlot(): Promise<void> {
   await new Promise<void>((resolve) => statusSlotWaiters.push(resolve));
 }
 
+/** The row menu's own button, for an item of that menu: focus goes back to it. */
+function rowMenuTrigger(event: Event): HTMLElement | undefined {
+  return (
+    (event.currentTarget as HTMLElement)
+      .closest("wt-row-actions")
+      ?.shadowRoot?.querySelector<HTMLButtonElement>("button") ?? undefined
+  );
+}
+
 function releaseLocalStatusSlot(): void {
   const next = statusSlotWaiters.shift();
   if (next) next();
@@ -947,20 +956,8 @@ export class PaymentsScreen extends LitElement {
     }
   }
 
-  #openEditor(
-    reader: ReaderRow,
-    mode: "edit" | "details" | "unpair",
-    from?: Event | HTMLElement,
-  ): void {
-    const menu =
-      from instanceof Event
-        ? (from.currentTarget as HTMLElement | null)?.closest("wt-row-actions")
-        : undefined;
-    this.#opener =
-      (from instanceof HTMLElement ? from : undefined) ??
-      menu?.shadowRoot?.querySelector<HTMLButtonElement>("button") ??
-      this.renderRoot.querySelector<HTMLElement>("h1") ??
-      undefined;
+  #openEditor(reader: ReaderRow, mode: "edit" | "details" | "unpair", opener?: HTMLElement): void {
+    this.#opener = opener ?? this.renderRoot.querySelector<HTMLElement>("h1") ?? undefined;
     this.#editScope?.dispose();
     this.#editScope = undefined;
     this.#readerOperation = undefined;
@@ -2213,7 +2210,7 @@ export class PaymentsScreen extends LitElement {
               icon="menu-edit"
               data-test=${`edit-${reader.id}`}
               ?disabled=${this.busy}
-              @click=${(event: Event) => this.#openEditor(reader, "edit", event)}
+              @click=${(event: Event) => this.#openEditor(reader, "edit", rowMenuTrigger(event))}
               >${t("action.edit_dialog")}</wt-button
             >
             ${equipmentLabelItems(reader.id, (window, opener) => {
@@ -2225,7 +2222,7 @@ export class PaymentsScreen extends LitElement {
               icon="menu-details"
               data-test=${`details-${reader.id}`}
               ?disabled=${this.busy}
-              @click=${(event: Event) => this.#openEditor(reader, "details", event)}
+              @click=${(event: Event) => this.#openEditor(reader, "details", rowMenuTrigger(event))}
               >${t("payments.details")}</wt-button
             >
             ${rowActionTail(true, [
@@ -2236,7 +2233,7 @@ export class PaymentsScreen extends LitElement {
                     variant="danger"
                     data-test=${`unpair-${reader.id}`}
                     ?disabled=${this.busy}
-                    @click=${(event: Event) => this.#openEditor(reader, "unpair", event)}
+                    @click=${(event: Event) => this.#openEditor(reader, "unpair", rowMenuTrigger(event))}
                   >
                     ${fill("payments.unpair_dialog", { provider: this.#providerName(reader.provider) })}</wt-button
                   >`

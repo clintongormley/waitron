@@ -2582,7 +2582,8 @@ export class PrintersScreen extends LitElement {
       <wt-button
         icon="menu-edit"
         data-test=${`edit-agent-${agent.id}`}
-        @click=${(event: Event) => this.#openAgentEditor(agent, event)}
+        @click=${(event: Event) =>
+          this.#openAgentEditor(agent, this.#openRowMenuButton(event.currentTarget as HTMLElement))}
         >${t("action.edit_dialog")}</wt-button
       >
       ${rowActionTail(true, [
@@ -3005,9 +3006,8 @@ export class PrintersScreen extends LitElement {
     }
   }
 
-  #openPrinter(p: Printer, event?: Event): void {
+  #openPrinter(p: Printer): void {
     this.#disposeCalibrationDraft();
-    if (event) this.#rememberEditTrigger(event);
     this.#closeTest();
     this.calibrationStep = 1;
     this.drawerTestSent = false;
@@ -3634,7 +3634,8 @@ export class PrintersScreen extends LitElement {
                 slot="secondary"
                 data-test="calibrate-printer-details"
                 @click=${(event: Event) => {
-                  this.#openPrinter(p, event);
+                  this.#editTrigger = this.#openRowMenuButton(event.currentTarget as HTMLElement);
+                  this.#openPrinter(p);
                 }}
                 >${t("printers.calibrate")}</wt-button
               ><wt-button
@@ -4182,7 +4183,7 @@ export class PrintersScreen extends LitElement {
             .rowClick=${(r: PrinterTableRow, opener: HTMLElement) =>
               this.#showPrinterStatus(printerRowId(r), opener)}
             .rowClickLabel=${(r: PrinterTableRow) =>
-              `${t("menus.open")}: ${r.kind === "receipt" ? r.printer.name : r.row.name}`}
+              `${t("printers.open")}: ${r.kind === "receipt" ? r.printer.name : r.row.name}`}
             .loading=${this.loading}
             .loadingMessage=${t("printers.table_loading")}
             .emptyMessage=${t("printers.no_printers")}
@@ -4571,23 +4572,18 @@ export class PrintersScreen extends LitElement {
     );
   }
 
-  #openAgentEditor(agent: PrintAgentRow, from: Event | HTMLElement): void {
-    this.#rememberEditTrigger(from);
+  #openAgentEditor(agent: PrintAgentRow, opener: HTMLElement | undefined): void {
+    this.#editTrigger = opener;
     this.formAttempted = false;
     this.errorKey = null;
     this.#editAgent(agent);
   }
 
-  #rememberEditTrigger(from: Event | HTMLElement): void {
-    if (from instanceof HTMLElement) {
-      this.#editTrigger = from;
-      return;
-    }
-    const trigger = this.#rowMenuButton(from.currentTarget as HTMLElement);
+  /** The row menu's button, while the menu that `action` sits in is open. */
+  #openRowMenuButton(action: HTMLElement): HTMLButtonElement | undefined {
+    const trigger = this.#rowMenuButton(action);
     const menu = trigger?.getRootNode() as ShadowRoot | undefined;
-    this.#editTrigger = menu?.querySelector("[popover]")?.matches(":popover-open")
-      ? trigger
-      : undefined;
+    return menu?.querySelector("[popover]")?.matches(":popover-open") ? trigger : undefined;
   }
 
   #tabAction(key: "open-add-printer" | "open-add-agent"): HTMLElement | null {

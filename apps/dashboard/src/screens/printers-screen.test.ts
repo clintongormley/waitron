@@ -16039,7 +16039,7 @@ describe("the printers and print agents tables' row click", () => {
   it("opens a printer's details from a later cell's blank space", async () => {
     const { el, table } = await mountOn("printers");
     const { button, cell, position } = await rowParts(table, "receipt:p1");
-    expect(button.getAttribute("aria-label")).toBe(`${t("menus.open")}: Kitchen`);
+    expect(button.getAttribute("aria-label")).toBe(`${t("printers.open")}: Kitchen`);
     const write = vi.spyOn(history, "pushState");
     onTestFinished(() => write.mockRestore());
     await userEvent.click(cell, { position, force: true });
