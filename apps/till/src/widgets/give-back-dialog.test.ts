@@ -406,7 +406,7 @@ describe("Dishes", () => {
     const currency = field.shadowRoot!.querySelector('[part="currency"]')!.getBoundingClientRect();
     const gap = locale === "es-ES" ? currency.left - content.right : digitsLeft - currency.right;
     expect(input.value).toBe(displayed);
-    expect(styles.fontSize).toBe("18px");
+    expect(styles.textAlign).toBe("end");
     expect(gap).toBeGreaterThanOrEqual(0);
     expect(gap).toBeLessThan(12);
   });

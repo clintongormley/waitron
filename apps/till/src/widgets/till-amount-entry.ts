@@ -30,6 +30,19 @@ export function amountEntry(options: AmountEntryOptions) {
   const setEditing = (editing: boolean) => {
     if (field.value) field.value.keepEditing = editing;
   };
+  const editFromField = async (event: FocusEvent) => {
+    const input = event.composedPath()[0];
+    if (!(input instanceof HTMLInputElement)) return;
+    // Let the browser place the caret before removing the display-only decimal padding.
+    await Promise.resolve();
+    if (!input.matches(":focus")) return;
+    const { value, selectionStart, selectionEnd, selectionDirection } = input;
+    setEditing(true);
+    await field.value?.updateComplete;
+    if (input.matches(":focus") && value !== input.value) {
+      input.setSelectionRange(selectionStart, selectionEnd, selectionDirection ?? undefined);
+    }
+  };
   return {
     field: html`<wt-price-input
       ${ref(field)}
@@ -48,7 +61,7 @@ export function amountEntry(options: AmountEntryOptions) {
       ?disabled=${options.disabled}
       @wt-change=${options.change}
       @keydown=${options.keydown}
-      @focusin=${() => setEditing(true)}
+      @focusin=${editFromField}
       @focusout=${() => setEditing(false)}
     ></wt-price-input>`,
     pad: html`<till-numeric-pad

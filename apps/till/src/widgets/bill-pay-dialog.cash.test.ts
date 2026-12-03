@@ -416,6 +416,7 @@ it("types Spanish cash from a till's keyboard without marking an unfinished deci
   input.focus();
   input.setSelectionRange(2, 2);
   await userEvent.keyboard(",");
+  await el.updateComplete;
   expect(input.value).toBe("13,");
   expect(field.error).toBe("");
   expect(foot(el).disabled).toBe(true);

@@ -2718,6 +2718,7 @@ describe("typing cash and weights with a keyboard", () => {
     await userEvent.keyboard("0,5");
     await field.updateComplete;
     expect(input.value).toBe("20,5");
+    input.focus();
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
     expect(confirmed).toHaveBeenCalledExactlyOnceWith({ method: "cash", amount: "20.5" });

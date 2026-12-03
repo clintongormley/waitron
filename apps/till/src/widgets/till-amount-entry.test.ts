@@ -61,7 +61,8 @@ it("pairs the keypad with its own editable amount field", async () => {
   expect(input.value).toBe("3,50");
 
   input.focus();
-  await field.updateComplete;
+  input.setSelectionRange(1, 1);
+  await expect.poll(() => [input.value, input.selectionStart]).toEqual(["3,5", 1]);
   input.setSelectionRange(input.value.length, input.value.length);
   await userEvent.keyboard("0");
   expect(second).toBe("3.50");
