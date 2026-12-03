@@ -256,7 +256,7 @@ const subsequentEdits: Array<[string, (draft: MenuStructureDraft) => void]> = [
         image: null,
       }),
   ],
-  ["include", (draft) => draft.editFolder("root", "include", { showAsFolder: false })],
+  ["included menu folder", (draft) => draft.editFolder("root", "include", { showAsFolder: false })],
 ];
 
 it.each(subsequentEdits)("ends the removal offer after a %s edit", (_, edit) => {

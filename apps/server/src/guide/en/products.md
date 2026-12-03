@@ -367,8 +367,8 @@ In **Structure**, open a product’s row menu and choose **Edit product**. Choos
 
 In **Structure**, open the menu or section’s row actions to add dishes or sections. Drag a row
 by its handle to move it. To move or remove several at once, choose **Select** and tick their
-rows. If the confirmation lists several rows, check the list before choosing **Delete**.
-When the Undo bar appears, choose **Undo** before making another edit or saving.
+rows. For a saved section, choose **Delete** in the confirmation, then **Save** to apply the
+removal. To bring back a draft removal, choose **Undo** on the bar before your next edit or Save.
 
 Choose a section row and copy the address if you need to link back to that section.
 When naming a menu or section, leave a customer-facing name blank to use the name beside the
