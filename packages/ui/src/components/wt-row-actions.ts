@@ -27,7 +27,7 @@ const actionRowStyles = css`
   min-height: var(--wt-tap-min);
   padding: var(--wt-space-1) var(--wt-space-4) var(--wt-space-1) var(--wt-space-3);
   border: 0 solid transparent;
-  border-radius: var(--wt-radius-sm);
+  border-radius: var(--wt-sheet-row-radius, var(--wt-radius-sm));
   background: transparent;
   color: var(--wt-color-text);
   font: inherit;
@@ -191,7 +191,6 @@ export class WtRowActions extends LitElement {
         width: 100%;
       }
       :host([bottom-sheet]) ::slotted(:is(button, a[href])) {
-        border-radius: 0;
         border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
       }
       :host([bottom-sheet]) ::slotted(wt-button) {

@@ -20,7 +20,7 @@ export const floorMenuLayerStyles = css`
     ${menuSheetSectionHeadingStyles}
     display: block;
   }
-  .floor-menu :is(.floor-operator, .floor-clock-actions) {
+  .floor-menu .floor-clock-actions {
     padding-inline: 0;
   }
   @media (max-height: 680px) {

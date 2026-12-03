@@ -882,6 +882,7 @@ test("a native bill choice uses the shared row layout and keeps checked focus an
   expect(getComputedStyle(icon).color).toBe("rgb(7, 8, 9)");
   expect(getComputedStyle(checked!).paddingInlineStart).toBe("0px");
   expect(checked!.getBoundingClientRect().height).toBe(52);
+  expect(getComputedStyle(checked!).borderRadius).toBe("0px");
   expect(icon.getBoundingClientRect().left - value.getBoundingClientRect().right).toBeCloseTo(6);
   await userEvent.keyboard("{ArrowUp}");
   expect(document.activeElement).toBe(first);

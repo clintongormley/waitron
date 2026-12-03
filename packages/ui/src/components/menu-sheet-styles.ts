@@ -46,6 +46,7 @@ export const sheetSurfaceStyles = css`
 /** Only the rows scroll, so the grab handle and heading stay at the sheet's top. */
 export const menuSheetRowsStyles = css`
   --wt-sheet-row-divider-width: var(--wt-field-line-width);
+  --wt-sheet-row-radius: 0px;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
