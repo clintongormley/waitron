@@ -6,9 +6,11 @@ retirada que guardaste.
 
 ## Ordena las tablas de los informes {#sort-report-tables}
 
-Pulsa el encabezado de una columna en **Cobros por dispositivo** o **IVA por tipo** para
-ordenar las filas. En **Cobros por dispositivo**,
-usa **Personalizar columnas** para ocultar **Método** o cambiar el orden de las columnas.
+Pulsa el encabezado de una columna para ordenar las filas de **Por departamento**,
+**Cobros por dispositivo**, **IVA por tipo** u **Otros terminales**. En el **Resumen**, puedes
+ordenar **Por departamento** y **Pedidos que tardan demasiado** del mismo modo.
+
+Usa **Personalizar columnas** donde aparezca para elegir qué detalles mostrar y cambiar su orden.
 
 ## Consulta y reimprime un cierre de caja {#drawer-close-history}
 

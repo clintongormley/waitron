@@ -1,15 +1,13 @@
 import "../widgets/handover-report-warning.js";
 import "../widgets/drawer-close-history.js";
-import {
-  renderDepartmentTakings,
-  departmentTakingsStyles,
-} from "../widgets/department-takings-table.js";
+import { renderDepartmentTakings } from "../widgets/department-takings-table.js";
+import { renderOutsidePayments } from "../widgets/outside-payments-table.js";
 import { ContentLanguageController } from "@waitron/ui";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { saveFile, baseStyles, pageTitleStyles, type DataTableColumn } from "@waitron/ui";
-import { formatMoney, formatRecentMinute } from "@waitron/shared";
+import { formatMoney } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-data-table.js";
@@ -74,7 +72,6 @@ export class SalesScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
-    departmentTakingsStyles,
     metricStyles,
     topSellersStyles,
     css`
@@ -95,9 +92,6 @@ export class SalesScreen extends LitElement {
         flex-wrap: wrap;
         gap: var(--wt-space-4);
         margin-bottom: var(--wt-space-4);
-      }
-      .table-scroll {
-        overflow-x: auto;
       }
       table {
         width: 100%;
@@ -755,8 +749,9 @@ export class SalesScreen extends LitElement {
   #renderClose(close: DailyCloseDto): TemplateResult {
     return html`
       <div data-test="daily-close">
-        ${renderDepartmentTakings(close.departmentTakings)}
-        ${this.#renderTender(close.cash, close.closureSummary)} ${this.#renderOutside(close)}
+        ${renderDepartmentTakings(close.departmentTakings, "waitron.sales.departments")}
+        ${this.#renderTender(close.cash, close.closureSummary)}
+        ${renderOutsidePayments(close.outsidePayments, close.timeZone)}
         ${this.#renderVat(close.vat)}
         <h2>${t("sales.counts_title")}</h2>
         <div class="counts" data-test="counts">
@@ -773,55 +768,6 @@ export class SalesScreen extends LitElement {
         ${renderTopSellers(close.topSellers, this.#topSellerLabels())}
       </div>
     `;
-  }
-
-  #renderOutside(close: DailyCloseDto): TemplateResult | typeof nothing {
-    if (close.outsidePayments.length === 0) return nothing;
-    return html` <h2>${t("sales.outside_title")}</h2>
-      <p class="muted">${t("sales.outside_current")}</p>
-      <div
-        class="table-scroll"
-        data-test="outside-payments"
-        role="region"
-        aria-label=${t("sales.outside_title")}
-        tabindex="0"
-      >
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">${t("sales.outside_bill")}</th>
-              <th scope="col">${fill("sales.outside_time", { zone: close.timeZone })}</th>
-              <th scope="col">${t("sales.outside_source")}</th>
-              <th scope="col">${t("sales.outside_machine")}</th>
-              <th scope="col">${t("sales.outside_operation")}</th>
-              <th scope="col">${t("sales.amount")}</th>
-              <th scope="col">${t("sales.outside_state")}</th>
-              <th scope="col">${t("sales.outside_refund_total")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${close.outsidePayments.map(
-              (payment) =>
-                html`<tr>
-                  <th scope="row" title=${payment.workingOrderId}>
-                    #${payment.orderNumber}<br />${payment.invoiceNumber ?? ""}
-                  </th>
-                  <td>
-                    ${formatRecentMinute(payment.settledAt, currentLocale(), { timeZone: close.timeZone })}
-                  </td>
-                  <td>
-                    ${payment.externalProvider === null ? "—" : t(`sales.outside_${payment.externalProvider}`)}
-                  </td>
-                  <td>${payment.externalMachine ?? "—"}</td>
-                  <td>${payment.externalRef ?? "—"}</td>
-                  <td class="num">${money(payment.amount)}</td>
-                  <td>${t(`sales.outside_${payment.state}`)}</td>
-                  <td class="num">${money(payment.refunded)}</td>
-                </tr>`,
-            )}
-          </tbody>
-        </table>
-      </div>`;
   }
 
   #renderPeriod(period: SalesPeriodDto): TemplateResult {

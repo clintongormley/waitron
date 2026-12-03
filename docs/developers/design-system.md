@@ -2681,7 +2681,10 @@ Set `report` for one-line report rows at `--wt-tap-min` height. Mark numeric col
 `numeric: true` to align the headings and values to the right and give digits equal width.
 Sort on the raw number, even when the displayed value contains a currency sign or thousands
 separator. In a flat report without a row click action, use `rowHeader: true` for the column
-that names each row.
+that names each row. By department uses separate column choices on Sales & takings and Overview.
+Its Unallocated row stays last when you sort. Other card machines keeps the amount and successful
+refunds visible. The Overview's Orders taking too long card keeps the count and any load message
+above the table, with Minutes always visible.
 
 Give a flat report without row selection or row controls `totalsRows` to show the report's supplied
 totals below the detail. Each row has a `label` for the first column and `cells` keyed by column.

@@ -3,7 +3,7 @@ import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/
 import "./dashboard-overview-screen.js";
 import type { OverviewScreen } from "./dashboard-overview-screen.js";
 import type { DashboardApi } from "../api/client.js";
-import type { SalesOverview } from "../api/reporting-api.js";
+import type { OverdueOrder, SalesOverview } from "../api/reporting-api.js";
 
 const overview: SalesOverview = {
   businessDay: "2026-08-29",
@@ -38,11 +38,21 @@ const overview: SalesOverview = {
   ],
 };
 
-function stubApi(withSellers: boolean): DashboardApi {
+const overdue = {
+  orderId: "order-1",
+  orderNumber: 12,
+  tableLabel: "Terrace 4",
+  stationName: "Grill",
+  ageMinutes: 24,
+  band: "overdue",
+} satisfies OverdueOrder;
+
+function stubApi(populated: boolean): DashboardApi {
   return {
     getSalesOverview: vi
       .fn()
-      .mockResolvedValue(withSellers ? overview : { ...overview, topSellers: [] }),
+      .mockResolvedValue(populated ? overview : { ...overview, topSellers: [] }),
+    getOverdueOrders: vi.fn().mockResolvedValue({ orders: populated ? [overdue] : [] }),
   } as unknown as DashboardApi;
 }
 async function flush(el: OverviewScreen): Promise<void> {

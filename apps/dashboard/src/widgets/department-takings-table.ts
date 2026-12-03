@@ -1,62 +1,73 @@
-import { css, html } from "lit";
+import { html } from "lit";
+import type { DataTableColumn } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-data-table.js";
 import { formatMoney } from "@waitron/shared";
 import type { DepartmentTakingsDto } from "../api/reporting-api.js";
 import { currentLocale, t } from "../i18n/t.js";
 
-export function renderDepartmentTakings(rows: DepartmentTakingsDto[]) {
-  const money = (value: string) => formatMoney(value, currentLocale());
+export function renderDepartmentTakings(rows: DepartmentTakingsDto[], viewKey: string) {
+  const title = t("reports.by_department");
   if (rows.length === 0)
-    return html`<h2>${t("reports.by_department")}</h2>
+    return html`<h2>${title}</h2>
       <p class="muted" data-test="departments-empty">${t("reports.departments_empty")}</p>`;
-  const sorted = [...rows].sort((a, b) => {
-    if (a.departmentId === null) return b.departmentId === null ? 0 : 1;
-    if (b.departmentId === null) return -1;
-    return (a.departmentName ?? "").localeCompare(b.departmentName ?? "", currentLocale());
-  });
-  return html` <h2>${t("reports.by_department")}</h2>
+  const locale = currentLocale();
+  const money = (value: string) => formatMoney(value, locale);
+  const name = (row: DepartmentTakingsDto) => row.departmentName ?? t("reports.unallocated");
+  const sorted = [...rows].sort((a, b) => name(a).localeCompare(name(b), locale));
+  const methods = [
+    ["cash", t("reports.cash")],
+    ["card", t("reports.card")],
+    ["deferred", t("sales.deferred_payments")],
+  ] as const;
+  const columns: DataTableColumn<DepartmentTakingsDto>[] = [
+    {
+      key: "department",
+      label: t("reports.department"),
+      rowHeader: true,
+      cell: (row) => (row.active === false ? `${name(row)} · ${t("reports.inactive")}` : name(row)),
+      sortValue: name,
+    },
+    ...methods.map(([key, label]): DataTableColumn<DepartmentTakingsDto> => {
+      const amount = (row: DepartmentTakingsDto) =>
+        row.byMethod.find((line) => line.method === key)?.amount ?? "0.00";
+      return {
+        key,
+        label,
+        numeric: true,
+        choosable: "shown",
+        cell: (row) => money(amount(row)),
+        sortValue: (row) => Number(amount(row)),
+      };
+    }),
+    {
+      key: "bills",
+      label: t("sales.bills_closed"),
+      numeric: true,
+      choosable: "shown",
+      cell: (row) => `${row.billsClosed.count} · ${money(row.billsClosed.total)}`,
+      sortValue: (row) => row.billsClosed.count,
+    },
+  ];
+  return html`<h2>${title}</h2>
     <p class="muted" data-test="department-note">${t("reports.department_note")}</p>
-    <div
-      class="department-takings"
-      role="region"
-      aria-label=${t("reports.by_department")}
-      tabindex="0"
-    >
-      <table data-test="department-table">
-        <thead>
-          <tr>
-            <th scope="col">${t("reports.department")}</th>
-            <th scope="col" class="num">${t("reports.cash")}</th>
-            <th scope="col" class="num">${t("reports.card")}</th>
-            <th scope="col" class="num">${t("sales.deferred_payments")}</th>
-            <th scope="col" class="num">${t("sales.bills_closed")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${sorted.map((row) => {
-            const amount = (method: string) =>
-              money(row.byMethod.find((line) => line.method === method)?.amount ?? "0.00");
-            return html`<tr data-test=${`department-row-${row.departmentId ?? "unallocated"}`}>
-              <th scope="row">
-                ${row.departmentName ?? t("reports.unallocated")}${row.active === false ? html` · ${t("reports.inactive")}` : ""}
-              </th>
-              <td class="num">${amount("cash")}</td>
-              <td class="num">${amount("card")}</td>
-              <td class="num">${amount("deferred")}</td>
-              <td class="num">${row.billsClosed.count} · ${money(row.billsClosed.total)}</td>
-            </tr>`;
-          })}
-        </tbody>
-      </table>
-    </div>`;
+    <wt-data-table
+      report
+      data-test="department-table"
+      aria-label=${title}
+      viewKey=${viewKey}
+      customiseColumnsLabel=${t("table.customise_columns")}
+      customiseLabel=${t("table.customise")}
+      restoreColumnsLabel=${t("table.restore_columns")}
+      doneLabel=${t("table.done")}
+      moveColumnLabel=${t("table.move_column")}
+      showColumnLabel=${t("table.show_column")}
+      hideColumnLabel=${t("table.hide_column")}
+      alwaysShownColumnLabel=${t("table.column_always_shown")}
+      lastShownColumnLabel=${t("table.column_last_shown")}
+      columnPositionLabel=${t("table.column_position")}
+      .rows=${sorted}
+      .columns=${columns}
+      .rowKey=${(row: DepartmentTakingsDto) => row.departmentId ?? "unallocated"}
+      .rowGroup=${(row: DepartmentTakingsDto) => Number(row.departmentId === null)}
+    ></wt-data-table>`;
 }
-
-export const departmentTakingsStyles = css`
-  .department-takings {
-    overflow-x: auto;
-    max-width: 100%;
-  }
-  .department-takings .num {
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-  }
-`;
