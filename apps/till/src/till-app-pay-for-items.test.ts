@@ -4,6 +4,7 @@ import {
   bill120,
   billOf,
   cash,
+  closeBillPay,
   dialog,
   flush,
   emit,
@@ -1637,8 +1638,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       await chooseFirst(el);
       await takeBillPaymentFromDialog(el);
       await flush(el);
-      emit(dialog(el)!, "bill-pay-close");
-      await flush(el);
+      await closeBillPay(el);
       return el;
     }
 
