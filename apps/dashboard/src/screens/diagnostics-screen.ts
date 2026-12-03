@@ -387,7 +387,7 @@ export class DiagnosticsScreen extends LitElement {
           type="search"
           variant="outlined"
           placeholder=${t("diagnostics.filter.search")}
-          clear-label=${t("home.clear_search")}
+          clear-label=${t("search.clear")}
           .value=${this.search}
           @wt-change=${(event: CustomEvent<{ value: string }>) => (this.search = event.detail.value)}
         ></wt-input>

@@ -472,7 +472,7 @@ export class OrdersScreen extends LitElement {
           name="q"
           type="search"
           variant="outlined"
-          clear-label=${t("home.clear_search")}
+          clear-label=${t("search.clear")}
           placeholder=${t("orders.search_hint")}
           .error=${errorFor("q")}
           .value=${this.filter.q ?? ""}

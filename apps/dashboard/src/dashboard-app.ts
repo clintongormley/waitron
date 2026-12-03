@@ -3564,7 +3564,7 @@ export class DashboardApp extends LitElement {
                 type="search"
                 name="nav-search"
                 variant="outlined"
-                clear-label=${t("home.clear_search")}
+                clear-label=${t("search.clear")}
                 autocomplete="off"
                 data-test="nav-search"
                 label=${t("nav.search")}

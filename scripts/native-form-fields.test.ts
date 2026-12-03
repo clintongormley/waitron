@@ -300,16 +300,14 @@ test("literal search fields use the shared outlined search", () => {
       const type = attributeValue(attributes, "type");
       const fieldName = attributeValue(attributes, "name") ?? "";
       const namedSearch = tag === "wt-input" && /(?:^|-)search(?:-|$)/.test(fieldName);
-      // The unused picker is removed in A1806's last slice.
-      if (
-        type !== "search" &&
-        (!namedSearch || name === "apps/dashboard/src/widgets/allergen-picker.ts")
-      )
-        return false;
+      const unusedPicker =
+        fieldName === "allergen-search" && name === "apps/dashboard/src/widgets/allergen-picker.ts";
+      if (type !== "search" && (!namedSearch || unusedPicker)) return false;
       return (
         tag !== "wt-input" ||
         type !== "search" ||
-        attributeValue(attributes, "variant") !== "outlined"
+        attributeValue(attributes, "variant") !== "outlined" ||
+        !attributeValue(attributes, "clear-label")
       );
     });
     return lines.map((line) => `${name}:${line}`);

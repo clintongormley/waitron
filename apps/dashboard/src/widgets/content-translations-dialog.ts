@@ -976,7 +976,7 @@ export class ContentTranslationsDialog extends LitElement {
                   name="search"
                   type="search"
                   variant="outlined"
-                  clear-label=${t("home.clear_search")}
+                  clear-label=${t("search.clear")}
                   placeholder=${t("content_gaps.search")}
                   hide-label
                   .value=${this.search}

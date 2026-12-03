@@ -108,7 +108,7 @@ export function productSearchAndSelect(
       name="menu-search"
       type="search"
       variant="outlined"
-      clear-label=${t("home.clear_search")}
+      clear-label=${t("search.clear")}
       hide-label
       placeholder=${searchLabel}
       label=${searchLabel}

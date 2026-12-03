@@ -400,7 +400,7 @@ export class SectionAddProducts extends LitElement {
           name="search"
           type="search"
           variant="outlined"
-          clear-label=${t("home.clear_search")}
+          clear-label=${t("search.clear")}
           placeholder=${t("add_products.search")}
           .value=${this.search}
           @wt-change=${(event: CustomEvent<{ value: string }>) => {

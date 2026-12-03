@@ -64,9 +64,7 @@ describe("diagnostics-screen", () => {
       await expect.element(search).toBeVisible();
       const { top } = search.element().getBoundingClientRect();
       await search.fill("timeout");
-      await expect
-        .element(page.getByRole("button", { name: t("home.clear_search") }))
-        .toBeVisible();
+      await expect.element(page.getByRole("button", { name: t("search.clear") })).toBeVisible();
       expect(search.element().getBoundingClientRect().top).toBe(top);
       expect(el.shadowRoot!.querySelector("wt-input")!.shadowRoot!.activeElement).toBe(
         search.element(),

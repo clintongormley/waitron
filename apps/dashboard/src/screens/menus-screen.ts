@@ -2426,7 +2426,7 @@ export class MenusScreen extends LitElement {
           name="structure-search"
           type="search"
           variant="outlined"
-          clear-label=${t("home.clear_search")}
+          clear-label=${t("search.clear")}
           label=${t("menus.search_structure")}
           placeholder=${t("menus.search_structure")}
           hide-label
