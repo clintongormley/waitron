@@ -32,6 +32,7 @@ describe("the node-local manifest", () => {
       "settings:modules|venue.db|transferred",
       "module-records/<module>.json#prepared|state|transferred",
       "module-records/<module>.json#retained|state|source-only",
+      "disk-root/|state|destination-owned",
       "stop-mark.json|state|destination-owned",
       "replaced.json|state|destination-owned",
       "replaced-reset.json|state|destination-owned",
