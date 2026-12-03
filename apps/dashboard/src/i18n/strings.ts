@@ -614,7 +614,7 @@ export const en = {
   "folders.destination": "Destination",
   "folders.cancel_selection": "Cancel",
   "folders.delete_products_body":
-    "This can't be undone. The till stops selling the products, and they come off the extras lists that offer them. Their past sales are kept.",
+    "The till stops selling the products, and they come off the extras lists that offer them.",
   "folders.off_menus": "They come off the {count} menus they are on.",
   "folders.off_menus_one": "They come off the one menu they are on.",
   "folders.off_menus_unknown": "They come off every menu they are on.",
@@ -638,6 +638,7 @@ export const en = {
   "folders.keep_no_category": "with no category",
   "folders.delete_contents_one": "Delete its {items} too",
   "folders.delete_contents_many": "Delete their {items} too",
+  "folders.delete_empty": "The category is empty.",
   "folders.delete_contents_warning": "This can't be undone.",
   "folders.count": "{count} categories",
   "folders.count_one": "1 category",
@@ -651,6 +652,7 @@ export const en = {
   "folders.preview_loading": "Checking which products change station…",
   "folders.preview_error": "The routing preview could not be loaded. Retry the preview or cancel.",
   "folders.preview_retry": "Retry preview",
+  "folders.summary_loading": "Checking what this affects…",
   "folders.summary_error":
     "What these categories hold could not be read, so they cannot be deleted yet.",
   "folders.summary_changed":
@@ -3192,12 +3194,17 @@ export const en = {
   "product.course": "Course",
   "product.search": "Search products",
   "product.delete_extra_lists": "Removed from these extras lists:",
-  "product.delete_named": "Delete {name}",
-  "product.delete_variant_named": "Delete {name}",
+  "product.delete_extra_lists_many": "Removed from these extras lists:",
+  "product.delete_named": "Delete {name}?",
+  "product.delete_variant_named": "Delete {name}?",
   "product.delete_warning":
-    "This can't be undone. The till stops selling the product, and it comes off the extras lists that offer it. Its past sales are kept, and a new product can take its name.",
-  "product.delete_variant_warning":
-    "This can't be undone. The till stops offering the variant. Its past sales are kept.",
+    "The till stops selling the product, and it comes off the extras lists that offer it.",
+  "product.delete_variant_warning": "The till stops offering the variant.",
+  "product.delete_changes": "What changes",
+  "product.delete_keeps_sales": "Its past sales are kept.",
+  "product.delete_keeps_many_sales": "Their past sales are kept.",
+  "product.delete_keeps_sales_and_name":
+    "Its past sales are kept, and a new product can take its name.",
   "product.deleted_badge": "Deleted",
   "product.variant_delete_pending_badge": "Deleted when saved",
   "product.keep_variant": "Keep",
@@ -5844,7 +5851,7 @@ export const es: Record<StringKey, string> = {
   "folders.destination": "Destino",
   "folders.cancel_selection": "Cancelar",
   "folders.delete_products_body":
-    "No se puede deshacer. La caja deja de vender los productos y estos salen de las listas de extras que los ofrecen. Sus ventas pasadas se conservan.",
+    "La caja deja de vender los productos y estos salen de las listas de extras que los ofrecen.",
   "folders.off_menus": "Salen de las {count} cartas en las que están.",
   "folders.off_menus_one": "Salen de la carta en la que están.",
   "folders.off_menus_unknown": "Salen de todas las cartas en las que están.",
@@ -5870,6 +5877,7 @@ export const es: Record<StringKey, string> = {
   "folders.keep_no_category": "sin categoría",
   "folders.delete_contents_one": "Eliminar también {items}",
   "folders.delete_contents_many": "Eliminar también {items}",
+  "folders.delete_empty": "La categoría está vacía.",
   "folders.delete_contents_warning": "No se puede deshacer.",
   "folders.count": "{count} categorías",
   "folders.count_one": "1 categoría",
@@ -5884,6 +5892,7 @@ export const es: Record<StringKey, string> = {
   "folders.preview_error":
     "No se ha podido cargar la vista previa de los destinos. Vuelve a intentarlo o cancela.",
   "folders.preview_retry": "Reintentar vista previa",
+  "folders.summary_loading": "Comprobando a qué afecta…",
   "folders.summary_error":
     "No se pudo leer lo que contienen estas categorías, así que aún no se pueden eliminar.",
   "folders.summary_changed":
@@ -8492,12 +8501,17 @@ export const es: Record<StringKey, string> = {
   "product.course": "Orden de plato",
   "product.search": "Buscar productos",
   "product.delete_extra_lists": "Sale de estas listas de extras:",
-  "product.delete_named": "Eliminar {name}",
-  "product.delete_variant_named": "Eliminar {name}",
+  "product.delete_extra_lists_many": "Salen de estas listas de extras:",
+  "product.delete_named": "¿Eliminar {name}?",
+  "product.delete_variant_named": "¿Eliminar {name}?",
   "product.delete_warning":
-    "No se puede deshacer. La caja deja de vender el producto y este sale de las listas de extras que lo ofrecen. Sus ventas pasadas se conservan y un producto nuevo puede usar su nombre.",
-  "product.delete_variant_warning":
-    "No se puede deshacer. La caja deja de ofrecer la variante. Sus ventas pasadas se conservan.",
+    "La caja deja de vender el producto y este sale de las listas de extras que lo ofrecen.",
+  "product.delete_variant_warning": "La caja deja de ofrecer la variante.",
+  "product.delete_changes": "Qué cambia",
+  "product.delete_keeps_sales": "Sus ventas pasadas se conservan.",
+  "product.delete_keeps_many_sales": "Sus ventas pasadas se conservan.",
+  "product.delete_keeps_sales_and_name":
+    "Sus ventas pasadas se conservan y un producto nuevo puede usar su nombre.",
   "product.deleted_badge": "Eliminado",
   "product.variant_delete_pending_badge": "Se elimina al guardar",
   "product.keep_variant": "Conservar",

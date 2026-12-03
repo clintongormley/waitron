@@ -160,9 +160,9 @@ Revisa los cambios de estación de preparación, si los hay, y elige **Mover** p
 También puedes soltar los elementos en **Todos los productos** para sacarlos de su categoría.
 Revisa también los cambios de estación al abrir **Mover a…** desde la barra de herramientas.
 
-Al eliminar una categoría, elige si quieres conservar su contenido o eliminarlo también.
-Comprueba adónde se moverá el contenido si lo conservas. Los productos que hayas marcado se
-eliminan con cualquiera de las dos opciones.
+Elige **Eliminar** y confirma para borrar una categoría, aunque esté vacía. Si tiene contenido,
+elige si quieres conservarlo o eliminarlo. Comprueba adónde se moverá si lo conservas. Los
+productos que hayas marcado se eliminan con cualquiera de las dos opciones.
 
 Mientras añades una categoría o le cambias el nombre, elige el cuadrado junto al nombre para fijar su
 color. Elige **Heredar** para usar el color que aparece en esa opción. Elige una muestra para fijar

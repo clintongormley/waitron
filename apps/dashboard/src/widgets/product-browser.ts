@@ -39,7 +39,7 @@ import { codeMessage, codeOf } from "../i18n/codes.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-spinner.js";
+import "@waitron/ui/src/components/wt-delete-dialog.js";
 import {
   acceptsMenuDrop,
   type CategoryNameDraft,
@@ -64,7 +64,7 @@ import { selectionEscape } from "@waitron/ui/src/components/wt-selecting-header.
 import { ProductAvailabilityActions, productSelectionOf } from "./product-availability-actions.js";
 import { ProductTakeawayVatActions } from "./product-takeaway-vat-actions.js";
 import type { ProductAvailabilityChange } from "./product-tree-availability.js";
-import { deleteExtraListWarning } from "./delete-extra-lists.js";
+import { deleteExtraListWarning, deleteExtraListWarningStyles } from "./delete-extra-lists.js";
 import { offMenusSentence } from "./off-menus.js";
 import { countOf } from "./count-text.js";
 import {
@@ -98,6 +98,7 @@ export class ProductBrowser extends LitElement {
   }
   static override styles = [
     baseStyles,
+    deleteExtraListWarningStyles,
     routingPreviewStyles,
     formMessageStyles,
     productAvailabilityFeedbackStyles,
@@ -108,9 +109,6 @@ export class ProductBrowser extends LitElement {
         display: block;
         min-width: 0;
         container-type: inline-size;
-      }
-      .delete-extra-lists {
-        overflow-wrap: anywhere;
       }
       .error {
         color: var(--wt-color-danger);
@@ -165,6 +163,7 @@ export class ProductBrowser extends LitElement {
   @state() private summaries: FolderSummary[] = [];
   @state() private summaryLoading = false;
   @state() private summaryFailed = false;
+  @state() private liveMenuBlockedChoice: FolderContents | null = null;
   @state() private affectedMenuCount: number | null = null;
   #deleteImpactRead = 0;
   #productsToDelete: string[] = [];
@@ -541,6 +540,7 @@ export class ProductBrowser extends LitElement {
     this.contents = "move_up";
     this.summaries = [];
     this.summaryFailed = false;
+    this.liveMenuBlockedChoice = null;
     this.operationError = "";
     this.operation = selection.productIds.length ? "delete" : null;
     if (!selection.categoryIds.length) return;
@@ -554,15 +554,7 @@ export class ProductBrowser extends LitElement {
       this.summaries = current.categoryIds.map((id) =>
         summaries.find((summary) => summary.id === id)!,
       );
-      if (
-        !current.productIds.length &&
-        this.summaries.every(
-          (summary) => summary.folders === 0 && summary.products === 0 && summary.routes === 0,
-        )
-      ) {
-        this.summaryLoading = false;
-        await this.#confirm("delete");
-      } else this.operation = "delete";
+      this.operation = "delete";
     } catch {
       if (!this.operationSelection.productIds.length && !this.operationSelection.categoryIds.length)
         return;
@@ -611,15 +603,16 @@ export class ProductBrowser extends LitElement {
   get #deleteWaiting(): boolean {
     return !this.selected.length || this.summaryLoading;
   }
-  /** A confirmation from the dialog reads its counts again before deleting. */
-  async #confirm(operation = this.operation, fromDialog = false): Promise<void> {
-    if (fromDialog) this.#operationFeedback.press();
-    if (fromDialog && !this.#routingReady) return;
+  async #confirm(): Promise<void> {
+    const operation = this.operation;
+    this.#operationFeedback.press();
+    if (!this.#routingReady) return;
     if (
       this.operationBusy ||
       this.summaryLoading ||
       this.summaryFailed ||
       !operation ||
+      (operation === "delete" && this.liveMenuBlockedChoice !== null) ||
       (operation === "move" && !this.destination)
     )
       return;
@@ -634,8 +627,7 @@ export class ProductBrowser extends LitElement {
           this.destination === "top" ? null : this.destination,
         );
       else {
-        if (fromDialog && this.operationSelection.categoryIds.length && !(await this.#unchanged()))
-          return;
+        if (this.operationSelection.categoryIds.length && !(await this.#unchanged())) return;
         try {
           await this.api.deleteProductItems(
             this.operationSelection,
@@ -667,12 +659,13 @@ export class ProductBrowser extends LitElement {
       this.operation = null;
       this.selected = drop ? this.selected.filter((key) => !drop.keys.includes(key)) : [];
     } catch (error) {
+      const code = codeOf(error);
       this.operation = operation;
-      this.operationError = refusalText(
-        codeOf(error),
-        (error as { params?: unknown } | null)?.params,
-        { includeSingleProduct: this.operationSelection.categoryIds.length > 0 },
-      );
+      this.liveMenuBlockedChoice =
+        operation === "delete" && code === "product.on_live_menu" ? this.#contentsChoice() : null;
+      this.operationError = refusalText(code, (error as { params?: unknown } | null)?.params, {
+        includeSingleProduct: this.operationSelection.categoryIds.length > 0,
+      });
       if (operation === "move") this.actionError = this.operationError;
     } finally {
       this.operationBusy = false;
@@ -738,11 +731,25 @@ export class ProductBrowser extends LitElement {
   #chooseContents(event: Event): void {
     const radio = event.currentTarget as HTMLInputElement;
     if (!radio.isConnected || this.operationBusy || this.operation !== "delete") return;
-    this.contents = radio.value === "delete" ? "delete" : "move_up";
+    const choice = radio.value === "delete" ? "delete" : "move_up";
+    if (choice === this.contents) return;
+    this.contents = choice;
+    if (this.liveMenuBlockedChoice === "delete" && choice === "move_up") {
+      this.liveMenuBlockedChoice = null;
+      this.operationError = "";
+    }
     this.#operationScope?.changed();
   }
+  #closeOperation(event: Event): void {
+    event.stopPropagation();
+    if (event.target !== event.currentTarget || !(event.currentTarget as HTMLElement).isConnected)
+      return;
+    if (!this.operationBusy && !this.summaryLoading) this.operation = null;
+  }
+
   #operationDialog() {
-    if (!this.operation) return nothing;
+    if (this.operation === "delete") return this.#deleteDialog();
+    if (this.operation !== "move") return nothing;
     const selection = this.operationSelection;
     const count = selection.productIds.length + selection.categoryIds.length;
     const excluded = new Set(
@@ -752,128 +759,55 @@ export class ProductBrowser extends LitElement {
       { value: "top", label: t("categories.none") },
       ...categoryTree(this.categories).filter(({ value }) => !excluded.has(value)),
     ];
-    const categoryDelete = this.operation === "delete" && selection.categoryIds.length > 0;
-    const impact = categoryDelete ? this.#contentsImpact() : null;
-    const heading =
-      this.operation === "move"
-        ? countOf("folders.move_heading", count)
-        : deleteSelectionHeading(selection, this.categories, this.products);
-    const deletesContents =
-      impact !== null && (impact.folders > 0 || impact.active > 0) && this.contents === "delete";
-    const deletingCount = this.#productsToDelete.length;
-    const offMenus = deletingCount
-      ? offMenusSentence(
-          deletesContents
-            ? "folders.delete_off_menus"
-            : selection.productIds.length === 1
-              ? "product.off_menus"
-              : "folders.off_menus",
-          this.affectedMenuCount,
-        )
-      : "";
-    const blocked =
-      this.summaryLoading ||
-      this.summaryFailed ||
-      !this.#routingReady ||
-      (this.operation === "move" && !this.destination);
+    const hasMoves = Boolean(this.routingPreview?.moves.length);
+    const blocked = !this.#routingReady || !this.destination;
     const bottom = this.#operationFeedback.message(
       { action: this.operationError, preview: this.previewError },
       new Set(),
       "",
     );
     return html`<wt-modal
-      size=${this.operation === "move" && this.routingPreview?.moves.length ? "wide" : "compact"}
-      .height=${this.operation === "move" && this.routingPreview?.moves.length ? "medium" : undefined}
+      size=${hasMoves ? "wide" : "compact"}
+      .height=${hasMoves ? "medium" : undefined}
       .open=${true}
-      .heading=${heading}
-      .dismissible=${!this.operationBusy && !this.summaryLoading}
+      .heading=${countOf("folders.move_heading", count)}
+      .dismissible=${!this.operationBusy}
       .beforeClose=${this.#operationScope ? this.#beforeOperationClose : undefined}
-      @wt-close=${(event: Event) => {
-        event.stopPropagation();
-        if (
-          event.target !== event.currentTarget ||
-          !(event.currentTarget as HTMLElement).isConnected
-        )
-          return;
-        if (!this.operationBusy && !this.summaryLoading) this.operation = null;
-      }}
+      @wt-close=${this.#closeOperation}
     >
       <form
         @submit=${(event: Event) => {
           event.preventDefault();
-          if (!(event.currentTarget as HTMLElement).isConnected) return;
-          void this.#confirm(this.operation, true);
+          if ((event.currentTarget as HTMLElement).isConnected) void this.#confirm();
         }}
       >
-        ${
-          this.operation === "move"
-            ? html`<wt-combobox
-                ?preserve-order=${true /* Preserve category tree. */}
-                name="destination"
-                required
-                label=${t("folders.destination")}
-                searchPlaceholder=${t("categories.combobox_search")}
-                noResultsLabel=${t("categories.combobox_no_results")}
-                .options=${destinations}
-                .value=${this.destination}
-                .disabled=${this.operationBusy}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                  event.stopPropagation();
-                  if (
-                    !(event.currentTarget as HTMLElement).isConnected ||
-                    this.operationBusy ||
-                    !this.operation
-                  )
-                    return;
-                  this.destination = event.detail.value;
-                  this.#operationScope?.changed();
-                }}
-              ></wt-combobox>`
-            : html`
-                ${
-                  selection.productIds.length
-                    ? html`<p>
-                        ${t(categoryDelete ? "folders.delete_contents_warning" : "folders.delete_products_body")}
-                        ${deletesContents ? nothing : offMenus}
-                      </p>`
-                    : nothing
-                }
-                ${categoryDelete ? categoryDeletePaths(selection, this.categories) : nothing}
-                ${this.summaryLoading ? html`<wt-spinner></wt-spinner>` : nothing}
-                ${
-                  impact && !this.summaryLoading && !this.summaryFailed
-                    ? categoryDeleteChoices(
-                        selection,
-                        this.categories,
-                        impact,
-                        this.contents,
-                        this.operationBusy,
-                        (event) => this.#chooseContents(event),
-                      )
-                    : nothing
-                }
-                ${
-                  deletesContents
-                    ? html`${!selection.productIds.length ? html`<p>${t("folders.delete_contents_warning")}</p>` : nothing}
-                      ${offMenus ? html`<p>${offMenus}</p>` : nothing}`
-                    : nothing
-                }
-              `
-        }
-        ${
-          this.operation === "delete"
-            ? deleteExtraListWarning(this.products, this.#productsToDelete, this.extraLists)
-            : nothing
-        }
-        ${
-          this.operation === "move"
-            ? html`<div data-test="folder-routing-preview">
-                ${this.previewBusy ? html`<p role="status">${t("folders.preview_loading")}</p>` : nothing}
-                ${this.routingPreview ? routingPreviewTable(this.routingPreview) : nothing}
-                ${this.previewRetry ? html`<wt-button data-test="retry-routing-preview" variant="secondary" @click=${() => void this.#readRoutingPreview()}>${t("folders.preview_retry")}</wt-button>` : nothing}
-              </div>`
-            : nothing
-        }
+        <wt-combobox
+          preserve-order
+          name="destination"
+          required
+          label=${t("folders.destination")}
+          searchPlaceholder=${t("categories.combobox_search")}
+          noResultsLabel=${t("categories.combobox_no_results")}
+          .options=${destinations}
+          .value=${this.destination}
+          .disabled=${this.operationBusy}
+          @wt-change=${(event: CustomEvent<{ value: string }>) => {
+            event.stopPropagation();
+            if (
+              !(event.currentTarget as HTMLElement).isConnected ||
+              this.operationBusy ||
+              !this.operation
+            )
+              return;
+            this.destination = event.detail.value;
+            this.#operationScope?.changed();
+          }}
+        ></wt-combobox>
+        <div data-test="folder-routing-preview">
+          ${this.previewBusy ? html`<p role="status">${t("folders.preview_loading")}</p>` : nothing}
+          ${this.routingPreview ? routingPreviewTable(this.routingPreview) : nothing}
+          ${this.previewRetry ? html`<wt-button data-test="retry-routing-preview" variant="secondary" @click=${() => void this.#readRoutingPreview()}>${t("folders.preview_retry")}</wt-button>` : nothing}
+        </div>
       </form>
       <div slot="footer" class="operation-footer">
         ${formMessage(bottom)}
@@ -881,27 +815,118 @@ export class ProductBrowser extends LitElement {
           <wt-button
             slot="cancel"
             variant="secondary"
-            .disabled=${this.operationBusy || this.summaryLoading}
+            .disabled=${this.operationBusy}
             @click=${(event: Event) => {
-              if (!(event.currentTarget as HTMLElement).isConnected) return;
-              this.#requestOperationClose();
+              if ((event.currentTarget as HTMLElement).isConnected) this.#requestOperationClose();
             }}
             >${t("folders.cancel_selection")}</wt-button
           >
           <wt-button
             data-test="confirm"
-            variant=${blocked ? "secondary" : this.operation === "delete" ? "danger" : "primary"}
+            variant=${blocked ? "secondary" : "primary"}
             .loading=${this.operationBusy}
             .disabled=${this.operationBusy || blocked}
             @click=${(event: Event) => {
-              if (!(event.currentTarget as HTMLElement).isConnected) return;
-              void this.#confirm(this.operation, true);
+              if ((event.currentTarget as HTMLElement).isConnected) void this.#confirm();
             }}
-            >${this.operation === "delete" ? t("action.delete") : t("folders.confirm_move")}</wt-button
+            >${t("folders.confirm_move")}</wt-button
           >
         </wt-form-actions>
       </div>
     </wt-modal>`;
+  }
+
+  #deleteDialog() {
+    const selection = this.operationSelection;
+    const impact = selection.categoryIds.length ? this.#contentsImpact() : null;
+    const heading = deleteSelectionHeading(selection, this.categories, this.products);
+    const singleProduct = selection.productIds.length === 1;
+    const [summary] = this.summaries;
+    const emptyCategory =
+      selection.categoryIds.length === 1 &&
+      selection.productIds.length === 0 &&
+      summary?.folders === 0 &&
+      summary.products === 0 &&
+      summary.routes === 0;
+    const deletesContents = impact !== null && this.#contentsChoice() === "delete";
+    const offMenus = this.#productsToDelete.length
+      ? offMenusSentence(
+          deletesContents
+            ? "folders.delete_off_menus"
+            : singleProduct
+              ? "product.off_menus"
+              : "folders.off_menus",
+          this.affectedMenuCount,
+        )
+      : "";
+    return html`<wt-delete-dialog
+      open
+      .impact=${{
+        target: { id: selection.categoryIds[0] ?? selection.productIds[0]!, name: heading },
+        refusals: [],
+        ends: [],
+        removes: [],
+      }}
+      .copy=${{
+        heading,
+        summary: () => ({
+          sentence: emptyCategory ? t("folders.delete_empty") : "",
+          ends: impact
+            ? []
+            : [
+                t(singleProduct ? "product.delete_warning" : "folders.delete_products_body"),
+                t(
+                  singleProduct
+                    ? "product.delete_keeps_sales_and_name"
+                    : "product.delete_keeps_many_sales",
+                ),
+                offMenus,
+              ].filter(Boolean),
+          irreversible:
+            this.liveMenuBlockedChoice !== null ? undefined : t("folders.delete_contents_warning"),
+        }),
+        refusals: "",
+        ends: t("product.delete_changes"),
+        cancel: t("folders.cancel_selection"),
+        confirm: t("action.delete"),
+        retry: "",
+        loading: t("folders.summary_loading"),
+        refusal: () => "",
+      }}
+      .loading=${this.summaryLoading}
+      .dismissible=${!this.summaryLoading}
+      .confirmDisabled=${this.summaryFailed || this.liveMenuBlockedChoice !== null}
+      .submitting=${this.operationBusy}
+      .beforeClose=${this.#operationScope ? this.#beforeOperationClose : undefined}
+      .actionError=${this.operationError}
+      @wt-close=${this.#closeOperation}
+      @wt-delete-confirm=${(event: Event) => {
+        if ((event.currentTarget as HTMLElement).isConnected) void this.#confirm();
+      }}
+    >
+      <form
+        @submit=${(event: Event) => {
+          event.preventDefault();
+          if ((event.currentTarget as HTMLElement).isConnected) void this.#confirm();
+        }}
+      >
+        ${impact ? categoryDeletePaths(selection, this.categories) : nothing}
+        ${
+          impact && !this.summaryLoading && !this.summaryFailed
+            ? categoryDeleteChoices(
+                selection,
+                this.categories,
+                impact,
+                this.contents,
+                this.operationBusy,
+                (event) => this.#chooseContents(event),
+              )
+            : nothing
+        }
+        ${impact && offMenus ? html`<p>${offMenus}</p>` : nothing}
+        ${deleteExtraListWarning(this.products, this.#productsToDelete, this.extraLists)}
+      </form>
+    </wt-delete-dialog>`;
   }
 
   #unroutedFolderIds(): string[] {

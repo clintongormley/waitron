@@ -44,12 +44,20 @@ const empty: DeleteImpact = { ...ready, ends: [], removes: [] };
 type State = Partial<
   Pick<
     WtDeleteDialog,
-    "open" | "impact" | "loading" | "submitting" | "readError" | "actionError" | "copy"
+    | "open"
+    | "impact"
+    | "loading"
+    | "submitting"
+    | "readError"
+    | "actionError"
+    | "copy"
+    | "confirmDisabled"
   >
 >;
 
 const states: [string, State][] = [
   ["open and ready", { impact: ready }],
+  ["with Delete disabled", { impact: ready, confirmDisabled: true }],
   ["open and refused", { impact: refused }],
   [
     "refused with a secondary action",

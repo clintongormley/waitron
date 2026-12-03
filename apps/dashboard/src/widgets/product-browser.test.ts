@@ -1126,7 +1126,7 @@ it("Move to… with a category and something inside it selected sends the catego
   await toggleCategory(el, "b");
   await selectKeys(el, ["folder:d", "folder:b", "cola", "stout", "bread"]);
   await press(el, "move");
-  expect(dialog(el)!.heading).toBe("Move 2 items");
+  expect(operationModal(el)!.heading).toBe("Move 2 items");
   expect(dialog(el)!.querySelector("[data-test=confirm]")?.textContent?.trim()).toBe("Move");
   await destination(el, "f");
   await press(el, "confirm");
@@ -2220,8 +2220,10 @@ export const selectionControl = (el: ProductBrowser, action: string) =>
 
 export async function press(el: ProductBrowser, action: string) {
   const button =
-    el.shadowRoot!.querySelector<HTMLElement>(`[data-test="${action}"]`) ??
-    selectionControl(el, action);
+    action === "confirm"
+      ? operationConfirm(el)
+      : (el.shadowRoot!.querySelector<HTMLElement>(`[data-test="${action}"]`) ??
+        selectionControl(el, action));
   expect(button, action).not.toBeNull();
   (action === "select" ? selectButton(el) : button)!.click();
   await el.updateComplete;
@@ -2727,7 +2729,21 @@ it("keeps the phone action bar in place while Delete reads a category", async ()
   );
 });
 
-export const dialog = (el: ProductBrowser) => el.shadowRoot!.querySelector("wt-modal");
+export const dialog = (el: ProductBrowser) =>
+  el.shadowRoot!.querySelector("wt-delete-dialog") ?? el.shadowRoot!.querySelector("wt-modal");
+const deleteRoot = (el: ProductBrowser) =>
+  el.shadowRoot!.querySelector("wt-delete-dialog")?.shadowRoot;
+const operationModal = (el: ProductBrowser) =>
+  deleteRoot(el)?.querySelector("wt-modal") ?? el.shadowRoot!.querySelector("wt-modal");
+const operationConfirm = (el: ProductBrowser) =>
+  deleteRoot(el)?.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=delete-confirm]") ??
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=confirm]");
+const operationCancel = (el: ProductBrowser) =>
+  (deleteRoot(el) ?? el.shadowRoot!).querySelector<HTMLElement>("wt-button[slot=cancel]")!;
+const operationAlert = (el: ProductBrowser) =>
+  operationModal(el)?.shadowRoot?.querySelector(".footer [role=alert]") ??
+  el.shadowRoot!.querySelector("[role=alert]");
+const irreversible = (el: ProductBrowser) => deleteRoot(el)?.querySelector("[data-irreversible]");
 async function confirmDrop(el: ProductBrowser) {
   await el.updateComplete;
   const confirm =
@@ -2915,8 +2931,7 @@ it.each([
         expect(el.shadowRoot!.textContent).toContain("1 category and 2 products"),
       );
     await press(el, "confirm");
-    const confirm =
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=confirm]")!;
+    const confirm = operationConfirm(el)!;
     await vi.waitFor(() => expect(confirm.loading).toBe(true));
     await vi.waitFor(() =>
       expect(
@@ -2943,10 +2958,11 @@ it("draws Delete quiet while its summary loads, then red", async () => {
   vi.mocked(el.api.summariseFolders).mockReturnValueOnce(new Promise((r) => (resolve = r)));
   await selectKeys(el, ["bread", "folder:d"]);
   await press(el, "delete");
-  const confirm =
-    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=confirm]")!;
+  await vi.waitFor(() => expect(operationConfirm(el)?.disabled).toBe(true));
+  const confirm = operationConfirm(el)!;
   expect(confirm.getAttribute("disabled")).not.toBeNull();
   expect(confirm.variant).toBe("secondary");
+  expect(el.shadowRoot!.querySelector("wt-delete-dialog")?.dismissible).toBe(false);
   resolve([{ id: "d", folders: 1, products: 2, activeProducts: 2, routes: 1, ownRoutes: 1 }]);
   await vi.waitFor(() => expect(confirm.getAttribute("disabled")).toBeNull());
   expect(confirm.variant).toBe("danger");
@@ -3007,6 +3023,9 @@ it("keeps the toolbar Delete red while the delete it started is being sent", asy
   );
   await selectKeys(el, ["folder:f"]);
   await press(el, "delete");
+  await vi.waitFor(() => expect(operationConfirm(el)?.disabled).toBe(false));
+  expect(el.api.deleteProductItems).not.toHaveBeenCalled();
+  await press(el, "confirm");
   await vi.waitFor(() => expect(el.api.deleteProductItems).toHaveBeenCalled());
   const remove = toolbarButton(el, "delete");
   await remove.updateComplete;
@@ -3055,7 +3074,7 @@ it("shows a delete refused because a moved-up category's name is taken in the de
   await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("1 category and 2 products"));
   await press(el, "confirm");
   await vi.waitFor(() =>
-    expect(dialog(el)!.querySelector('[role="alert"]')!.textContent).toBe(
+    expect(operationAlert(el)?.textContent).toBe(
       "Another category in the same place already has this name.",
     ),
   );
@@ -3198,15 +3217,20 @@ it("previews a product-only Move to the top level before allowing confirmation",
     null,
   );
 });
-it("deletes only completely summarised empty folders without asking", async () => {
+it("asks before deleting a completely summarised empty category", async () => {
   const el = await mountBrowser();
   vi.mocked(el.api.summariseFolders).mockResolvedValue([
     { id: "f", folders: 0, products: 0, activeProducts: 0, routes: 0, ownRoutes: 0 },
   ]);
   await selectKeys(el, ["folder:f"]);
   await press(el, "delete");
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-delete-dialog")?.open).toBe(true));
+  expect(deleteRoot(el)?.querySelector(".summary")?.textContent).toBe("The category is empty.");
+  expect(el.api.summariseFolders).toHaveBeenCalledExactlyOnceWith(["f"]);
+  expect(el.api.deleteProductItems).not.toHaveBeenCalled();
+  await press(el, "confirm");
   await vi.waitFor(() =>
-    expect(el.api.deleteProductItems).toHaveBeenCalledWith(
+    expect(el.api.deleteProductItems).toHaveBeenCalledExactlyOnceWith(
       { productIds: [], categoryIds: ["f"] },
       "move_up",
       [{ id: "f", folders: 0, products: 0, activeProducts: 0, routes: 0, ownRoutes: 0 }],
@@ -3234,8 +3258,8 @@ it.each([
     vi.mocked(el.api.summariseFolders).mockResolvedValue([summary]);
     await selectKeys(el, ["folder:f"]);
     await press(el, "delete");
-    await vi.waitFor(() => expect(dialog(el)?.heading).toBe(heading));
-    expect(dialog(el)!.querySelector("form p")?.textContent?.trim()).toBe(warning);
+    await vi.waitFor(() => expect(operationModal(el)?.heading).toBe(heading));
+    expect(irreversible(el)?.textContent?.trim()).toBe(warning);
     expect(el.api.deleteProductItems).not.toHaveBeenCalled();
     expect(el.shadowRoot!.querySelector("fieldset")).toBeNull();
     expect(el.shadowRoot!.querySelector("input[name=contents]")).toBeNull();
@@ -3281,9 +3305,8 @@ it.each(["network", "missing", "partial"])(
       );
     await selectKeys(el, ["folder:d", "folder:f"]);
     await press(el, "delete");
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[role=alert]")).not.toBeNull());
-    const confirm =
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=confirm]")!;
+    await vi.waitFor(() => expect(operationAlert(el)).not.toBeNull());
+    const confirm = operationConfirm(el)!;
     expect(confirm.getAttribute("disabled")).not.toBeNull();
     expect(confirm.variant).toBe("secondary");
     expect(el.api.deleteProductItems).not.toHaveBeenCalled();
@@ -3448,7 +3471,7 @@ it("leaves out a single category's path when the title already names it", async 
   const el = await mountBrowser();
   await selectKeys(el, ["folder:d"]);
   await press(el, "delete");
-  await vi.waitFor(() => expect(dialog(el)?.heading).toBe("Delete Drinks?"));
+  await vi.waitFor(() => expect(operationModal(el)?.heading).toBe("Delete Drinks?"));
   expect(dialog(el)!.querySelector('[data-test="deleting"]')).toBeNull();
 });
 it("shows the delete dialog at the compact size", async () => {
@@ -3456,7 +3479,7 @@ it("shows the delete dialog at the compact size", async () => {
   await selectKeys(el, ["folder:d"]);
   await press(el, "delete");
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("fieldset")).not.toBeNull());
-  expect(dialog(el)!.getAttribute("size")).toBe("compact");
+  expect(operationModal(el)!.getAttribute("size")).toBe("compact");
 });
 it.each([
   ["en-GB", contents(0, 0, 0, 0, 2), /disabl/i, "This can't be undone."],
@@ -3472,7 +3495,9 @@ it.each([
     await selectKeys(el, ["folder:f"]);
     await press(el, "delete");
     await vi.waitFor(() =>
-      expect(dialog(el)?.heading).toBe(locale === "es" ? "¿Eliminar Food?" : "Delete Food?"),
+      expect(operationModal(el)?.heading).toBe(
+        locale === "es" ? "¿Eliminar Food?" : "Delete Food?",
+      ),
     );
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-spinner")).toBeNull());
     expect(el.shadowRoot!.querySelector("fieldset")).toBeNull();
@@ -3480,7 +3505,9 @@ it.each([
     const text = [...el.shadowRoot!.querySelector("form")!.querySelectorAll("p")].map((paragraph) =>
       paragraph.textContent!.trim(),
     );
-    expect(text).toEqual([warning]);
+    expect(text).toEqual([]);
+    expect(deleteRoot(el)?.querySelector(".summary")).toBeNull();
+    expect(irreversible(el)?.textContent?.trim()).toBe(warning);
     expect(dialog(el)!.textContent).not.toMatch(disabledWord);
     expect(el.api.deleteProductItems).not.toHaveBeenCalled();
     await press(el, "confirm");
@@ -3519,9 +3546,7 @@ it("asks for confirmation again when only the category's own routing rules chang
   await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
   await press(el, "confirm");
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
-      en["folders.summary_changed"],
-    ),
+    expect(operationAlert(el)?.textContent).toBe(en["folders.summary_changed"]),
   );
   expect(el.api.deleteProductItems).not.toHaveBeenCalled();
 });
@@ -3697,7 +3722,7 @@ it("reads the contents again at Delete and, when they changed, shows the new cou
   await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("1 category and 2 products"));
   await press(el, "confirm");
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
+    expect(operationAlert(el)?.textContent).toBe(
       "These categories changed while this window was open. Review the selection and choose Delete again.",
     ),
   );
@@ -3737,9 +3762,7 @@ it.each([
     if (deletes) await vi.waitFor(() => expect(el.api.deleteProductItems).toHaveBeenCalledOnce());
     else {
       await vi.waitFor(() =>
-        expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
-          en["folders.summary_changed"],
-        ),
+        expect(operationAlert(el)?.textContent).toBe(en["folders.summary_changed"]),
       );
       expect(el.api.deleteProductItems).not.toHaveBeenCalled();
     }
@@ -3800,9 +3823,7 @@ it.each([
     expect(el.shadowRoot!.querySelector("fieldset")).toBeNull();
     await press(el, "confirm");
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
-        en["folders.summary_changed"],
-      ),
+      expect(operationAlert(el)?.textContent).toBe(en["folders.summary_changed"]),
     );
     expect(el.api.deleteProductItems).not.toHaveBeenCalled();
     expect(el.shadowRoot!.querySelector("fieldset")).not.toBeNull();
@@ -3830,7 +3851,7 @@ it.each(["the read at Delete", "the server's refusal"])(
     el.shadowRoot!.querySelector<HTMLInputElement>("input[value=delete]")!.click();
     await el.updateComplete;
     await press(el, "confirm");
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[role=alert]")).not.toBeNull());
+    await vi.waitFor(() => expect(operationAlert(el)).not.toBeNull());
     expect(el.shadowRoot!.querySelector("fieldset")).toBeNull();
     vi.mocked(el.api.deleteProductItems).mockClear();
     await press(el, "confirm");
@@ -3855,9 +3876,7 @@ it("deletes nothing when a category is gone by the time Delete is pressed", asyn
   await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("1 category and 2 products"));
   await press(el, "confirm");
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
-      codeMessage("category.not_found"),
-    ),
+    expect(operationAlert(el)?.textContent).toBe(codeMessage("category.not_found")),
   );
   expect(dialog(el)).not.toBeNull();
   expect(el.api.deleteProductItems).not.toHaveBeenCalled();
@@ -3873,11 +3892,7 @@ it("deletes nothing when the second read leaves a category out", async () => {
   await press(el, "delete");
   await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
   await press(el, "confirm");
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
-      en["folders.summary_error"],
-    ),
-  );
+  await vi.waitFor(() => expect(operationAlert(el)?.textContent).toBe(en["folders.summary_error"]));
   expect(dialog(el)).not.toBeNull();
   expect(el.api.deleteProductItems).not.toHaveBeenCalled();
 });
@@ -3892,11 +3907,7 @@ it("deletes nothing when the second read fails without a code, and says the cont
   await press(el, "delete");
   await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
   await press(el, "confirm");
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
-      en["folders.summary_error"],
-    ),
-  );
+  await vi.waitFor(() => expect(operationAlert(el)?.textContent).toBe(en["folders.summary_error"]));
   expect(dialog(el)).not.toBeNull();
   expect(el.api.deleteProductItems).not.toHaveBeenCalled();
 });
@@ -3911,11 +3922,7 @@ it("deletes nothing when the second read's reply is not a list, and says the con
   await press(el, "delete");
   await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
   await press(el, "confirm");
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
-      en["folders.summary_error"],
-    ),
-  );
+  await vi.waitFor(() => expect(operationAlert(el)?.textContent).toBe(en["folders.summary_error"]));
   expect(dialog(el)).not.toBeNull();
   expect(el.api.deleteProductItems).not.toHaveBeenCalled();
 });
@@ -3930,16 +3937,8 @@ it("after a failed second read keeps Delete enabled, and pressing it again reads
   await press(el, "delete");
   await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
   await press(el, "confirm");
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
-      en["folders.summary_error"],
-    ),
-  );
-  await vi.waitFor(() =>
-    expect(
-      el.shadowRoot!.querySelector("[data-test=confirm]")!.getAttribute("disabled"),
-    ).toBeNull(),
-  );
+  await vi.waitFor(() => expect(operationAlert(el)?.textContent).toBe(en["folders.summary_error"]));
+  await vi.waitFor(() => expect(operationConfirm(el)!.getAttribute("disabled")).toBeNull());
   await press(el, "confirm");
   await vi.waitFor(() => expect(el.api.deleteProductItems).toHaveBeenCalledOnce());
   expect(el.api.summariseFolders).toHaveBeenCalledTimes(3);
@@ -3989,9 +3988,7 @@ it("when the server refuses because the contents changed, shows the new counts, 
   await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("1 category and 2 products"));
   await press(el, "confirm");
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
-      codeMessage("category.contents_changed"),
-    ),
+    expect(operationAlert(el)?.textContent).toBe(codeMessage("category.contents_changed")),
   );
   expect(el.shadowRoot!.textContent).toContain("2 categories and 3 products");
   expect(dialog(el)).not.toBeNull();
@@ -4001,11 +3998,7 @@ it("when the server refuses because the contents changed, shows the new counts, 
     "move_up",
     [{ id: "d", folders: 1, products: 2, activeProducts: 2, routes: 1, ownRoutes: 1 }],
   );
-  await vi.waitFor(() =>
-    expect(
-      el.shadowRoot!.querySelector("[data-test=confirm]")!.getAttribute("disabled"),
-    ).toBeNull(),
-  );
+  await vi.waitFor(() => expect(operationConfirm(el)!.getAttribute("disabled")).toBeNull());
   await press(el, "confirm");
   await vi.waitFor(() => expect(el.api.deleteProductItems).toHaveBeenCalledTimes(2));
   expect(el.api.deleteProductItems).toHaveBeenLastCalledWith(
@@ -4021,6 +4014,9 @@ it("when the server refuses an empty category's delete because it is no longer e
     .mockResolvedValueOnce([
       { id: "f", folders: 0, products: 0, activeProducts: 0, routes: 0, ownRoutes: 0 },
     ])
+    .mockResolvedValueOnce([
+      { id: "f", folders: 0, products: 0, activeProducts: 0, routes: 0, ownRoutes: 0 },
+    ])
     .mockResolvedValue([
       { id: "f", folders: 0, products: 1, activeProducts: 1, routes: 0, ownRoutes: 0 },
     ]);
@@ -4031,10 +4027,10 @@ it("when the server refuses an empty category's delete because it is no longer e
   });
   await selectKeys(el, ["folder:f"]);
   await press(el, "delete");
+  await vi.waitFor(() => expect(operationConfirm(el)?.disabled).toBe(false));
+  await press(el, "confirm");
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
-      codeMessage("category.contents_changed"),
-    ),
+    expect(operationAlert(el)?.textContent).toBe(codeMessage("category.contents_changed")),
   );
   expect(dialog(el)).not.toBeNull();
   expect(contentsLabels(el)).toEqual([
@@ -4053,6 +4049,9 @@ it("when the server refuses an empty category's delete because a disabled produc
     .mockResolvedValueOnce([
       { id: "f", folders: 0, products: 0, activeProducts: 0, routes: 0, ownRoutes: 0 },
     ])
+    .mockResolvedValueOnce([
+      { id: "f", folders: 0, products: 0, activeProducts: 0, routes: 0, ownRoutes: 0 },
+    ])
     .mockResolvedValue([
       { id: "f", folders: 0, products: 1, activeProducts: 0, routes: 0, ownRoutes: 0 },
     ]);
@@ -4063,19 +4062,15 @@ it("when the server refuses an empty category's delete because a disabled produc
   });
   await selectKeys(el, ["folder:f"]);
   await press(el, "delete");
+  await vi.waitFor(() => expect(operationConfirm(el)?.disabled).toBe(false));
+  await press(el, "confirm");
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
-      en["folders.changed_unshown"],
-    ),
+    expect(operationAlert(el)?.textContent).toBe(en["folders.changed_unshown"]),
   );
   expect(dialog(el)).not.toBeNull();
   expect(el.shadowRoot!.querySelector("fieldset")).toBeNull();
   expect(dialog(el)!.textContent).not.toMatch(/disabl/i);
-  await vi.waitFor(() =>
-    expect(
-      el.shadowRoot!.querySelector("[data-test=confirm]")!.getAttribute("disabled"),
-    ).toBeNull(),
-  );
+  await vi.waitFor(() => expect(operationConfirm(el)!.getAttribute("disabled")).toBeNull());
   await press(el, "confirm");
   await vi.waitFor(() =>
     expect(el.api.deleteProductItems).toHaveBeenLastCalledWith(
@@ -4114,26 +4109,17 @@ it.each([
     await selectKeys(el, ["folder:d"]);
     await press(el, "delete");
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("fieldset")).not.toBeNull());
-    await vi.waitFor(() =>
-      expect(
-        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="confirm"]')!
-          .disabled,
-      ).toBe(false),
-    );
+    await vi.waitFor(() => expect(operationConfirm(el)!.disabled).toBe(false));
     const before = shownText();
     await press(el, "confirm");
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
+      expect(operationAlert(el)?.textContent).toBe(
         (locale === "es" ? es : en)["folders.changed_unshown"],
       ),
     );
     expect(dialog(el)).not.toBeNull();
     expect(el.api.summariseFolders).toHaveBeenCalledTimes(3);
-    await vi.waitFor(() =>
-      expect(
-        el.shadowRoot!.querySelector("[data-test=confirm]")!.getAttribute("disabled"),
-      ).toBeNull(),
-    );
+    await vi.waitFor(() => expect(operationConfirm(el)!.getAttribute("disabled")).toBeNull());
     expect(shownText()).toBe(before);
     await press(el, "confirm");
     await vi.waitFor(() => expect(el.api.deleteProductItems).toHaveBeenCalledTimes(2));
@@ -4182,6 +4168,9 @@ it("deleting an empty category from its menu acts on that category alone, and le
   )!;
   menu.show();
   menu.querySelector<HTMLElement>('[data-test="delete-folder-m1"]')!.click();
+  await vi.waitFor(() => expect(operationConfirm(el)?.disabled).toBe(false));
+  expect(el.api.deleteProductItems).not.toHaveBeenCalled();
+  await press(el, "confirm");
   await vi.waitFor(() =>
     expect(el.api.deleteProductItems).toHaveBeenCalledWith(
       { productIds: [], categoryIds: ["m1"] },
@@ -4189,7 +4178,7 @@ it("deleting an empty category from its menu acts on that category alone, and le
       [{ id: "m1", folders: 0, products: 0, activeProducts: 0, routes: 0, ownRoutes: 0 }],
     ),
   );
-  expect(el.api.summariseFolders).toHaveBeenCalledExactlyOnceWith(["m1"]);
+  expect(el.api.summariseFolders).toHaveBeenNthCalledWith(2, ["m1"]);
   expect(dialog(el)).toBeNull();
   expect(menus().filter(isOpen)).toEqual([]);
   el.categories = mains.slice(1);
@@ -4206,15 +4195,12 @@ it.each([1, 2])(
     await selectKeys(el, number === 1 ? ["bread"] : ["bread", "cola"]);
     expect(selectionControl(el, "delete")!.textContent!.trim()).toBe("Delete");
     await press(el, "delete");
-    expect(dialog(el)!.heading).toBe(number === 1 ? "Delete Bread?" : "Delete 2 products?");
-    expect(el.shadowRoot!.textContent).toContain("past sales");
-    expect(el.shadowRoot!.textContent).toContain(
-      "This can't be undone. The till stops selling the products, and they come off the extras lists that offer them. Their past sales are kept.",
-    );
-    expect(el.shadowRoot!.textContent).not.toContain("inactive");
-    expect(el.shadowRoot!.querySelector('[data-test="confirm"]')!.textContent!.trim()).toBe(
-      "Delete",
-    );
+    expect(operationModal(el)!.heading).toBe(number === 1 ? "Delete Bread?" : "Delete 2 products?");
+    expect(deleteBody(el)).toContain("past sales");
+    expect(irreversible(el)?.textContent).toBe("This can't be undone.");
+    expect(deleteBody(el)).toContain(number === 1 ? DELETE_PRODUCT : DELETE_PRODUCTS);
+    expect(deleteBody(el)).not.toContain("inactive");
+    expect(operationConfirm(el)!.textContent!.trim()).toBe("Delete");
     await press(el, "confirm");
     await vi.waitFor(() =>
       expect(el.api.deleteProductItems).toHaveBeenCalledWith(
@@ -4225,10 +4211,17 @@ it.each([1, 2])(
     );
   },
 );
+const DELETE_PRODUCT =
+  "The till stops selling the product, and it comes off the extras lists that offer it. Its past sales are kept, and a new product can take its name.";
 const DELETE_PRODUCTS =
-  "This can't be undone. The till stops selling the products, and they come off the extras lists that offer them. Their past sales are kept.";
+  "The till stops selling the products, and they come off the extras lists that offer them. Their past sales are kept.";
 const deleteBody = (el: ProductBrowser) =>
-  dialog(el)!.querySelector("form > p")!.textContent!.replace(/\s+/g, " ").trim();
+  [
+    ...(deleteRoot(el)?.querySelectorAll("[data-group=ends] li") ?? []),
+    ...dialog(el)!.querySelectorAll("form > p"),
+  ]
+    .map((line) => line.textContent!.replace(/\s+/g, " ").trim())
+    .join(" ");
 async function openBulkDelete(keys: string[], menus: () => Promise<number>) {
   const el = await mountBrowser();
   vi.mocked(el.api.countProductMenus).mockImplementation(menus);
@@ -4254,7 +4247,7 @@ it.each([
 it("says the menus one selected product comes off with the product as the subject", async () => {
   const el = await openBulkDelete(["bread"], () => Promise.resolve(2));
   expect(deleteBody(el)).toBe(
-    "This can't be undone. The till stops selling the products, and they come off the extras lists that offer them. Their past sales are kept. It comes off the 2 menus it is on.",
+    "The till stops selling the product, and it comes off the extras lists that offer it. Its past sales are kept, and a new product can take its name. It comes off the 2 menus it is on.",
   );
 });
 it("says every menu while the products' count loads and when it cannot be read, and Archive still works", async () => {
@@ -4269,7 +4262,7 @@ it("says every menu while the products' count loads and when it cannot be read, 
   await new Promise((resolve) => setTimeout(resolve, 0));
   await el.updateComplete;
   expect(deleteBody(el)).toBe(unknown);
-  expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
+  expect(operationAlert(el)).toBeNull();
   await press(el, "confirm");
   await vi.waitFor(() =>
     expect(el.api.deleteProductItems).toHaveBeenCalledWith(
@@ -4285,7 +4278,7 @@ it("never shows an earlier Archive dialog's late count in the next one", async (
     ["bread", "cola"],
     () => new Promise<number>((resolve) => answers.push(resolve)),
   );
-  dialog(el)!.querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
+  operationCancel(el)!.click();
   await vi.waitFor(() => expect(dialog(el)).toBeNull());
   await press(el, "delete");
   answers[1]!(0);
@@ -4305,7 +4298,7 @@ it("forgets the last Archive dialog's count while the next one's is still being 
   await new Promise((resolve) => setTimeout(resolve, 0));
   await el.updateComplete;
   expect(deleteBody(el)).toContain("the 4 menus");
-  dialog(el)!.querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
+  operationCancel(el)!.click();
   await vi.waitFor(() => expect(dialog(el)).toBeNull());
   (await tableOf(el))
     .shadowRoot!.querySelector<HTMLInputElement>('tr[data-row-key="cola"] input[type="checkbox"]')!
@@ -4313,13 +4306,13 @@ it("forgets the last Archive dialog's count while the next one's is still being 
   await el.updateComplete;
   await press(el, "delete");
   expect(el.api.countProductMenus).toHaveBeenLastCalledWith(["bread"]);
-  expect(deleteBody(el)).toBe(`${DELETE_PRODUCTS} It comes off every menu it is on.`);
+  expect(deleteBody(el)).toBe(`${DELETE_PRODUCT} It comes off every menu it is on.`);
 });
 it("in Spanish, says how many cartas the products come off", async () => {
   setLocale("es");
   const el = await openBulkDelete(["bread", "cola"], () => Promise.resolve(2));
   expect(deleteBody(el)).toBe(
-    "No se puede deshacer. La caja deja de vender los productos y estos salen de las listas de extras que los ofrecen. Sus ventas pasadas se conservan. Salen de las 2 cartas en las que están.",
+    "La caja deja de vender los productos y estos salen de las listas de extras que los ofrecen. Sus ventas pasadas se conservan. Salen de las 2 cartas en las que están.",
   );
 });
 it("counts menus reached by active products in a category and its nested subfolders", async () => {
@@ -4335,14 +4328,14 @@ it("counts menus reached by active products in a category and its nested subfold
   await press(el, "delete");
   await vi.waitFor(() => expect(dialog(el)!.querySelector("input[value=delete]")).not.toBeNull());
   expect(dialog(el)!.textContent).not.toContain(unknown);
-  expect(dialog(el)!.textContent).not.toContain("This can't be undone.");
+  expect(irreversible(el)?.textContent).toBe("This can't be undone.");
   expect(el.api.countProductMenus).not.toHaveBeenCalled();
 
   dialog(el)!.querySelector<HTMLInputElement>("input[value=delete]")!.click();
   await el.updateComplete;
   expect(el.api.countProductMenus).toHaveBeenCalledExactlyOnceWith(["cola", "stout"]);
   expect(dialog(el)!.textContent).toContain(unknown);
-  expect(dialog(el)!.textContent).toContain("This can't be undone.");
+  expect(irreversible(el)?.textContent).toBe("This can't be undone.");
   expect(dialog(el)!.textContent).not.toContain("they come off the extras lists that offer them");
   answer(1);
   await vi.waitFor(() => expect(dialog(el)!.textContent).toContain(counted));
@@ -4350,7 +4343,7 @@ it("counts menus reached by active products in a category and its nested subfold
   dialog(el)!.querySelector<HTMLInputElement>("input[value=move_up]")!.click();
   await el.updateComplete;
   expect(dialog(el)!.textContent).not.toContain("Deleted products");
-  expect(dialog(el)!.textContent).not.toContain("This can't be undone.");
+  expect(irreversible(el)?.textContent).toBe("This can't be undone.");
 });
 it("says nothing about menus when a deleted category's contents archive no product", async () => {
   const el = await mountBrowser({ products: PRODUCTS.filter(({ id }) => id !== "cola") });
@@ -4409,7 +4402,7 @@ it("shows one count below Delete contents when the folder holds only empty subfo
   expect(choice.nextElementSibling?.textContent?.trim()).toBe(
     "Deleted products come off the 2 menus they are on.",
   );
-  expect(deleteBody(el)).toBe("This can't be undone.");
+  expect(irreversible(el)?.textContent?.trim()).toBe("This can't be undone.");
 });
 it("says products picked beside a category come off every menu when their count cannot be read", async () => {
   const el = await mountBrowser();
@@ -4421,7 +4414,8 @@ it("says products picked beside a category come off every menu when their count 
   );
   await new Promise((resolve) => setTimeout(resolve, 0));
   await el.updateComplete;
-  expect(deleteBody(el)).toBe("This can't be undone. It comes off every menu it is on.");
+  expect(deleteBody(el)).toBe("It comes off every menu it is on.");
+  expect(irreversible(el)?.textContent?.trim()).toBe("This can't be undone.");
 });
 it("says Delete for products alone and with categories in Spanish", async () => {
   setLocale("es");
@@ -4430,13 +4424,11 @@ it("says Delete for products alone and with categories in Spanish", async () => 
   await selectKeys(el, ["bread", "cola"]);
   expect(selectionControl(el, "delete")!.textContent!.trim()).toBe("Eliminar");
   await press(el, "delete");
-  expect(dialog(el)!.heading).toBe("¿Eliminar 2 productos?");
-  expect(el.shadowRoot!.textContent).toContain(
-    "No se puede deshacer. La caja deja de vender los productos y estos salen de las listas de extras que los ofrecen. Sus ventas pasadas se conservan.",
+  expect(operationModal(el)!.heading).toBe("¿Eliminar 2 productos?");
+  expect(deleteBody(el)).toContain(
+    "La caja deja de vender los productos y estos salen de las listas de extras que los ofrecen. Sus ventas pasadas se conservan.",
   );
-  expect(el.shadowRoot!.querySelector('[data-test="confirm"]')!.textContent!.trim()).toBe(
-    "Eliminar",
-  );
+  expect(operationConfirm(el)!.textContent!.trim()).toBe("Eliminar");
   cleanupWidgets();
   const mixed = await mountBrowser();
   await toggleCategory(mixed, "d");
@@ -4460,23 +4452,22 @@ it.each(["move", "delete"])(
     await press(el, action);
     if (action === "move") await destination(el, "f");
     await press(el, "confirm");
-    const confirming = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-      'wt-button[data-test="confirm"]',
-    )!;
+    const confirming = operationConfirm(el)!;
     await confirming.updateComplete;
     expect(confirming.shadowRoot!.querySelector("button")!.getAttribute("aria-busy")).toBe("true");
-    expect(dialog(el)!.dismissible).toBe(false);
+    expect(operationModal(el)!.dismissible).toBe(false);
     const cancel = new Event("cancel", { cancelable: true });
-    dialog(el)!.shadowRoot!.querySelector("dialog")!.dispatchEvent(cancel);
+    operationModal(el)!.shadowRoot!.querySelector("dialog")!.dispatchEvent(cancel);
     expect(cancel.defaultPrevented).toBe(true);
     expect(dialog(el)!.open).toBe(true);
     reject({ code: "category.parent_cycle" });
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[role=alert]")).not.toBeNull());
+    await vi.waitFor(() => expect(operationAlert(el)).not.toBeNull());
     expect(dialog(el)!.open).toBe(true);
-    expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent).toBe(
+    expect(operationAlert(el)!.textContent).toBe(
       "Choose a parent outside this category and its descendants.",
     );
-    expect(el.shadowRoot!.querySelector("[role=alert]")!.closest("[slot=footer]")).not.toBeNull();
+    const alert = operationAlert(el)!;
+    expect(alert.closest("[slot=footer]") ?? alert.closest(".footer")).not.toBeNull();
     expect(count(el)).toBe("1 selected");
   },
 );
@@ -4530,7 +4521,7 @@ it("shows a spinner and blocks confirmation while summaries are pending", async 
   expect(el.api.deleteProductItems).not.toHaveBeenCalled();
   resolve([{ id: "d", folders: 1, products: 2, activeProducts: 2, routes: 0, ownRoutes: 0 }]);
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-spinner")).toBeNull());
-  expect(el.shadowRoot!.querySelector("[data-test=confirm]")!.getAttribute("disabled")).toBeNull();
+  expect(operationConfirm(el)!.getAttribute("disabled")).toBeNull();
 });
 
 it("keeps the captured Delete request when Done exits selection during the summary read", async () => {
@@ -4545,7 +4536,7 @@ it("keeps the captured Delete request when Done exits selection during the summa
       ownRoutes: number;
     }[],
   ) => void;
-  vi.mocked(el.api.summariseFolders).mockImplementation(
+  vi.mocked(el.api.summariseFolders).mockImplementationOnce(
     () =>
       new Promise((r) => {
         resolve = r;
@@ -4556,7 +4547,12 @@ it("keeps the captured Delete request when Done exits selection during the summa
   await press(el, "cancel-selection");
   expect((await tableOf(el)).selectable).toBe(false);
   expect(el.api.deleteProductItems).not.toHaveBeenCalled();
-  resolve([{ id: "f", folders: 0, products: 0, activeProducts: 0, routes: 0, ownRoutes: 0 }]);
+  const summary = { id: "f", folders: 0, products: 0, activeProducts: 0, routes: 0, ownRoutes: 0 };
+  vi.mocked(el.api.summariseFolders).mockResolvedValue([summary]);
+  resolve([summary]);
+  await vi.waitFor(() => expect(operationConfirm(el)?.disabled).toBe(false));
+  expect(el.api.deleteProductItems).not.toHaveBeenCalled();
+  await press(el, "confirm");
   await vi.waitFor(() =>
     expect(el.api.deleteProductItems).toHaveBeenCalledExactlyOnceWith(
       { productIds: [], categoryIds: ["f"] },
@@ -4572,16 +4568,12 @@ it("can move after cancelling a failed delete summary", async () => {
   vi.mocked(el.api.summariseFolders).mockRejectedValue(new Error("network"));
   await selectKeys(el, ["folder:d"]);
   await press(el, "delete");
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[role=alert]")).not.toBeNull());
+  await vi.waitFor(() => expect(operationAlert(el)).not.toBeNull());
   dialog(el)!.dispatchEvent(new CustomEvent("wt-close"));
   await el.updateComplete;
   await press(el, "move");
   await destination(el, "f");
-  await vi.waitFor(() =>
-    expect(
-      el.shadowRoot!.querySelector("[data-test=confirm]")!.getAttribute("disabled"),
-    ).toBeNull(),
-  );
+  await vi.waitFor(() => expect(operationConfirm(el)!.getAttribute("disabled")).toBeNull());
   await press(el, "confirm");
   await vi.waitFor(() =>
     expect(el.api.moveProductItems).toHaveBeenCalledWith(
@@ -4591,7 +4583,7 @@ it("can move after cancelling a failed delete summary", async () => {
   );
 });
 
-it("never opens a confirmation while reading or deleting empty folders and blocks duplicate reads", async () => {
+it("blocks duplicate reads and keeps a confirmed empty category open until its delete completes", async () => {
   const el = await mountBrowser();
   let resolve!: (
     value: {
@@ -4603,7 +4595,7 @@ it("never opens a confirmation while reading or deleting empty folders and block
       ownRoutes: number;
     }[],
   ) => void;
-  vi.mocked(el.api.summariseFolders).mockImplementation(
+  vi.mocked(el.api.summariseFolders).mockImplementationOnce(
     () =>
       new Promise((r) => {
         resolve = r;
@@ -4621,9 +4613,15 @@ it("never opens a confirmation while reading or deleting empty folders and block
   expect(dialog(el)).toBeNull();
   await press(el, "delete");
   expect(el.api.summariseFolders).toHaveBeenCalledOnce();
-  resolve([{ id: "f", folders: 0, products: 0, activeProducts: 0, routes: 0, ownRoutes: 0 }]);
+  const summary = { id: "f", folders: 0, products: 0, activeProducts: 0, routes: 0, ownRoutes: 0 };
+  vi.mocked(el.api.summariseFolders).mockResolvedValue([summary]);
+  resolve([summary]);
+  await vi.waitFor(() => expect(operationConfirm(el)?.disabled).toBe(false));
+  expect(el.api.deleteProductItems).not.toHaveBeenCalled();
+  await press(el, "confirm");
   await vi.waitFor(() => expect(el.api.deleteProductItems).toHaveBeenCalledOnce());
-  expect(dialog(el)).toBeNull();
+  expect(dialog(el)?.open).toBe(true);
+  expect(operationConfirm(el)!.disabled).toBe(true);
   finish();
   await vi.waitFor(() => expect(count(el)).toBe("0 selected"));
 });
@@ -4632,9 +4630,9 @@ it("places dialog Cancel on the left and its primary action on the right", async
   const el = await mountBrowser();
   await selectKeys(el, ["bread"]);
   await press(el, "delete");
-  const modal = dialog(el)!;
+  const modal = operationModal(el)!;
   await modal.updateComplete;
-  const actions = el.shadowRoot!.querySelector("wt-form-actions")!;
+  const actions = (deleteRoot(el) ?? el.shadowRoot!).querySelector("wt-form-actions")!;
   await actions.updateComplete;
   const buttons = actions.querySelectorAll("wt-button");
   await Promise.all([...buttons].map((button) => button.updateComplete));
@@ -4664,7 +4662,7 @@ it("Move to… on a category's menu opens the move dialog for that category alon
   const el = await mountBrowser();
   (await tableOf(el)).shadowRoot!.querySelector<HTMLElement>('[data-test="move-d"]')!.click();
   await el.updateComplete;
-  expect(dialog(el)!.heading).toBe("Move 1 item");
+  expect(operationModal(el)!.heading).toBe("Move 1 item");
   expect(el.shadowRoot!.querySelector("wt-combobox")!.options).toEqual([
     { value: "top", label: "No category" },
     { value: "f", label: "Food", depth: 0, valueLabel: "Food" },
@@ -5526,7 +5524,7 @@ it.each(
   });
 });
 
-it.each(["products", "category"])(
+it.each(["products", "category", "mixed selection"])(
   "names products and menus after a %s archive refusal",
   async (selection) => {
     const el = await mountBrowser();
@@ -5544,7 +5542,14 @@ it.each(["products", "category"])(
       },
     });
     await toggleCategory(el, "d");
-    await selectKeys(el, selection === "products" ? ["bread", "cola"] : ["folder:d"]);
+    await selectKeys(
+      el,
+      selection === "products"
+        ? ["bread", "cola"]
+        : selection === "category"
+          ? ["folder:d"]
+          : ["bread", "folder:d"],
+    );
     await press(el, "delete");
     if (selection === "category") {
       await vi.waitFor(() =>
@@ -5555,13 +5560,22 @@ it.each(["products", "category"])(
     }
     await press(el, "confirm");
     await vi.waitFor(() =>
-      expect(dialog(el)!.querySelector("[role=alert]")!.textContent).toBe(
+      expect(operationAlert(el)?.textContent).toBe(
         `${codeMessage("product.on_live_menu")} Products: Bread, Cola. Menus: Dinner, Weekend.`,
       ),
     );
-    expect(
-      el.shadowRoot!.querySelector("[data-test=confirm]")!.getAttribute("disabled"),
-    ).toBeNull();
+    expect(operationConfirm(el)!.disabled).toBe(true);
+    expect(el.api.deleteProductItems).toHaveBeenCalledOnce();
+    if (selection === "category") {
+      el.shadowRoot!.querySelector<HTMLInputElement>("input[value=move_up]")!.click();
+      await vi.waitFor(() => expect(operationConfirm(el)!.disabled).toBe(false));
+      expect(operationAlert(el)).toBeNull();
+    } else if (selection === "mixed selection") {
+      el.shadowRoot!.querySelector<HTMLInputElement>("input[value=delete]")!.click();
+      await el.updateComplete;
+      expect(operationConfirm(el)!.disabled).toBe(true);
+      expect(operationAlert(el)?.textContent).toContain("Dinner, Weekend.");
+    }
   },
 );
 
@@ -5589,18 +5603,20 @@ it.each([
     await el.updateComplete;
     await press(el, "confirm");
     await vi.waitFor(() =>
-      expect(dialog(el)!.querySelector("[role=alert]")!.textContent).toBe(
+      expect(operationAlert(el)?.textContent).toBe(
         `${codeMessage("product.on_live_menu")} ${productsLabel}: Cola. ${menusLabel}: Dinner.`,
       ),
     );
   },
 );
 
-it.each(["products", "folder"] as const)(
+it.each(["products", "folder", "two products"] as const)(
   "names affected extras lists for %s Archive warnings",
   async (entry) => {
+    const multiple = entry === "two products";
+    if (multiple) setLocale("es");
     const lists = [
-      ["affected", "Archive affected sauces", entry === "products" ? "bread" : "cola"],
+      ["affected", "Archive affected sauces", entry === "folder" ? "cola" : "bread"],
       ["unrelated", "Archive unrelated extras", "burger"],
       ["archived", "Archive already archived extras", "lager"],
     ].map(([id, name, productId]) => ({
@@ -5623,7 +5639,11 @@ it.each(["products", "folder"] as const)(
       ],
     }));
     const el = await mountBrowser({ extraLists: lists });
-    await selectKeys(el, entry === "products" ? ["bread"] : ["folder:d"]);
+    if (multiple) await toggleCategory(el, "d");
+    await selectKeys(
+      el,
+      entry === "folder" ? ["folder:d"] : multiple ? ["bread", "cola"] : ["bread"],
+    );
     await press(el, "delete");
     if (entry === "folder") {
       await vi.waitFor(() =>
@@ -5633,6 +5653,10 @@ it.each(["products", "folder"] as const)(
       el.shadowRoot!.querySelector<HTMLInputElement>("input[value=delete]")!.click();
       await el.updateComplete;
     }
+    if (multiple)
+      expect(
+        dialog(el)!.querySelector("[data-test=delete-extra-lists] p")?.textContent?.trim(),
+      ).toBe("Salen de estas listas de extras:");
     expect(dialog(el)!.textContent).toContain("Archive affected sauces");
     expect(dialog(el)!.textContent).not.toContain("Archive unrelated extras");
     expect(dialog(el)!.textContent).not.toContain("Archive already archived extras");
@@ -5801,10 +5825,7 @@ it("A461 Products trims deleted categories and products from Move and resets a l
   await tableOf(el);
   expect(count(el)).toBe("1 selected");
   expect(el.shadowRoot!.querySelector("wt-combobox")!.value).toBe("");
-  expect(
-    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="confirm"]')!
-      .disabled,
-  ).toBe(true);
+  expect(operationConfirm(el)!.disabled).toBe(true);
   await destination(el, "top");
   await press(el, "confirm");
   await vi.waitFor(() =>
@@ -5988,7 +6009,7 @@ it.each([
     await selectKeys(el, [...keys]);
     await press(el, "delete");
     await vi.waitFor(() =>
-      expect(dialog(el)?.shadowRoot?.querySelector("h2")?.textContent).toBe(heading),
+      expect(operationModal(el)?.shadowRoot?.querySelector("h2")?.textContent).toBe(heading),
     );
   },
 );
@@ -6054,8 +6075,7 @@ it("previews the current folder move, ignores replaced reads and waits before co
   await press(el, "move");
   await destination(el, "f");
   await vi.waitFor(() => expect(reads).toHaveLength(1));
-  const confirm = () =>
-    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="confirm"]')!;
+  const confirm = () => operationConfirm(el)!;
   expect(confirm().disabled).toBe(true);
   await destination(el, "top");
   await vi.waitFor(() => expect(reads).toHaveLength(2));
@@ -6116,7 +6136,7 @@ it("counts mixed selections and omits a contents choice when everything inside i
   await selectKeys(el, ["folder:d", "folder:b", "cola"]);
   await press(el, "delete");
   await vi.waitFor(() =>
-    expect(dialog(el)?.shadowRoot?.querySelector("h2")?.textContent).toBe(
+    expect(operationModal(el)?.shadowRoot?.querySelector("h2")?.textContent).toBe(
       "Delete 2 categories and 1 product?",
     ),
   );
@@ -6144,8 +6164,7 @@ it("confirms category Delete using fresh counts without waiting for a station pr
     expect(el.shadowRoot!.querySelector('input[value="delete"]')).not.toBeNull(),
   );
   await userEvent.click(el.shadowRoot!.querySelector<HTMLInputElement>('input[value="delete"]')!);
-  const confirm =
-    dialog(el)!.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="confirm"]')!;
+  const confirm = operationConfirm(el)!;
   expect(confirm.disabled).toBe(false);
   expect(el.api.previewProductItemsRouting).not.toHaveBeenCalled();
   const summary = { id: "d", ...contents(1, 3, 1, 1) };
@@ -6191,9 +6210,7 @@ it.each([
     expect(dialog(el)!.textContent).not.toMatch(/station routing rule|reglas de envío/);
     await userEvent.click(el.shadowRoot!.querySelector<HTMLInputElement>('input[value="delete"]')!);
     await el.updateComplete;
-    expect(
-      Array.from(dialog(el)!.querySelectorAll("form p"), (p) => p.textContent.trim()),
-    ).toContain(warning);
+    expect(irreversible(el)?.textContent?.trim()).toBe(warning);
   },
 );
 
@@ -6225,12 +6242,7 @@ it("retries a failed folder preview without saving and lets a refused destinatio
   await userEvent.click(
     el.shadowRoot!.querySelector<HTMLElement>('[data-test="retry-routing-preview"]')!,
   );
-  await vi.waitFor(() =>
-    expect(
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="confirm"]')!
-        .disabled,
-    ).toBe(false),
-  );
+  await vi.waitFor(() => expect(operationConfirm(el)!.disabled).toBe(false));
   expect(el.api.moveProductItems).not.toHaveBeenCalled();
   vi.mocked(el.api.previewProductItemsRouting).mockRejectedValueOnce({
     code: "category.name_taken",
@@ -6244,12 +6256,7 @@ it("retries a failed folder preview without saving and lets a refused destinatio
   expect(el.shadowRoot!.querySelector("wt-combobox")!.disabled).toBe(false);
   expect(el.shadowRoot!.querySelector('[data-test="retry-routing-preview"]')).toBeNull();
   await destination(el, "f");
-  await vi.waitFor(() =>
-    expect(
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="confirm"]')!
-        .disabled,
-    ).toBe(false),
-  );
+  await vi.waitFor(() => expect(operationConfirm(el)!.disabled).toBe(false));
 });
 
 const takeawayVatButton = (el: ProductBrowser) =>

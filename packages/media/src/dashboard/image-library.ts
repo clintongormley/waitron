@@ -961,7 +961,7 @@ export class ImageLibrary extends LitElement {
     const copy: DeleteDialogCopy = {
       heading: t(blocked ? "image.delete_blocked" : "image.confirm"),
       targetDetail: blocked ? this.#usageCount(uses.length) : t("image.delete_unused"),
-      irreversible: t("image.confirm_help"),
+      irreversible: blocked ? undefined : t("image.confirm_help"),
       cancel: t(blocked ? "image.close" : "image.cancel"),
       confirm: t("image.delete"),
       retry: t("image.retry"),
@@ -981,7 +981,7 @@ export class ImageLibrary extends LitElement {
         removes: [],
       }}
       .copy=${copy}
-      .closeOnly=${blocked}
+      .confirmDisabled=${blocked}
       .submitting=${this.busy}
       .actionError=${this.deleteError ? t("image.delete_error") : ""}
       @wt-delete-confirm=${() => void this.#delete()}
@@ -997,7 +997,7 @@ export class ImageLibrary extends LitElement {
       />
       ${
         blocked
-          ? html`<div slot="blocked-detail" class="delete-uses">
+          ? html`<div class="delete-uses">
               <p>${t("image.delete_blocked_help")}</p>
               ${this.#usageList(uses)}
             </div>`

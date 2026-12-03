@@ -1022,14 +1022,33 @@ describe("menu-screen", () => {
     expect(editor(el).locales).toEqual(["es", "en"]);
   });
 
+  const deleteDialog = (el: ProductsScreen) =>
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-delete-dialog"]>(
+      "wt-delete-dialog[data-test=delete-dialog]",
+    );
+  const deleteRoot = (el: ProductsScreen) => deleteDialog(el)!.shadowRoot!;
+  const deleteModal = (el: ProductsScreen) => deleteRoot(el).querySelector("wt-modal")!;
+  const deleteConfirm = (el: ProductsScreen) =>
+    deleteRoot(el).querySelector<HTMLElement>("[data-test=delete-confirm]")!;
+  const deleteBody = (el: ProductsScreen) =>
+    [...deleteRoot(el).querySelectorAll("[data-group=ends] li")]
+      .map((line) => line.textContent!.trim())
+      .join(" ");
+  const irreversible = (el: ProductsScreen) =>
+    deleteRoot(el).querySelector("[data-irreversible]")!.textContent!.trim();
+
   it("confirms Archive and switches the product off without changing its availability", async () => {
     const api = stubApi();
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
     await flush(el);
     emit(list(el), "delete-product", { productId: "p1" });
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-dialog]")).not.toBeNull();
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-delete]")!.click();
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-delete-dialog"]>(
+        "wt-delete-dialog[data-test=delete-dialog]",
+      )?.open,
+    ).toBe(true);
+    deleteConfirm(el).click();
     await flush(el);
     expect(api.getProductEditor).toHaveBeenCalledWith("p1");
     expect(api.updateProductEditor).toHaveBeenCalledWith("p1", {
@@ -1039,17 +1058,41 @@ describe("menu-screen", () => {
     });
   });
 
+  it("returns focus to Products after the deleted product row disappears", async () => {
+    const api = stubApi();
+    const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
+    await flush(el);
+    const table = await productTable(el);
+    const category = table.shadowRoot!.querySelector<HTMLElement>(
+      'tr[data-row-key="folder:c1"] .row-activate',
+    )!;
+    await userEvent.click(category);
+    const row = () => table.shadowRoot!.querySelector('tr[data-row-key="p1"]');
+    await vi.waitFor(() => expect(row()).not.toBeNull());
+    const menu = row()!.querySelector("wt-row-actions")!;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await userEvent.click(menu.querySelector<HTMLElement>("[data-test=delete-p1]")!);
+    await flush(el);
+    vi.mocked(api.listProducts).mockResolvedValue([{ ...products[0]!, active: false }]);
+
+    await userEvent.click(deleteConfirm(el));
+    await vi.waitFor(() => expect(api.updateProductEditor).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(row()).toBeNull());
+    const add = el.shadowRoot!.querySelector('.header [data-test="add-product"]')!;
+    await vi.waitFor(() => expect(add.matches(":focus-within")).toBe(true));
+  });
+
   it.each([
     [
       "en-GB",
-      "Delete Croquettes",
-      "This can't be undone. The till stops selling the product, and it comes off the extras lists that offer it. Its past sales are kept, and a new product can take its name.",
+      "Delete Croquettes?",
+      "The till stops selling the product, and it comes off the extras lists that offer it. Its past sales are kept, and a new product can take its name.",
       "Delete",
     ],
     [
       "es",
-      "Eliminar Croquettes",
-      "No se puede deshacer. La caja deja de vender el producto y este sale de las listas de extras que lo ofrecen. Sus ventas pasadas se conservan y un producto nuevo puede usar su nombre.",
+      "¿Eliminar Croquettes?",
+      "La caja deja de vender el producto y este sale de las listas de extras que lo ofrecen. Sus ventas pasadas se conservan y un producto nuevo puede usar su nombre.",
       "Eliminar",
     ],
   ])("in %s, asks to delete a product permanently", async (locale, heading, body, action) => {
@@ -1061,10 +1104,16 @@ describe("menu-screen", () => {
       await flush(el);
       emit(list(el), "delete-product", { productId: "p1" });
       await flush(el);
-      const dialog = el.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-dialog]")!;
-      expect(dialog.getAttribute("heading")).toBe(heading);
-      expect(dialog.querySelector("p")!.textContent!.trim()).toBe(body);
-      const confirm = el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-delete]")!;
+      expect(deleteModal(el).heading).toBe(heading);
+      expect(deleteBody(el)).toBe(body);
+      expect(deleteRoot(el).querySelector("[data-group=ends] h3")?.textContent).toBe(
+        locale === "es" ? "Qué cambia" : "What changes",
+      );
+      expect(deleteRoot(el).querySelectorAll("[data-group=ends] li")).toHaveLength(2);
+      expect(irreversible(el)).toBe(
+        locale === "es" ? "No se puede deshacer." : "This can't be undone.",
+      );
+      const confirm = deleteConfirm(el);
       expect(confirm.textContent!.trim()).toBe(action);
     } finally {
       setLocale(before);
@@ -1079,11 +1128,9 @@ describe("menu-screen", () => {
     await flush(el);
     emit(list(el), "delete-product", { productId: "p1" });
     await flush(el);
-    expect(
-      el
-        .shadowRoot!.querySelector<HTMLElement>("[data-test=delete-dialog]")!
-        .getAttribute("heading"),
-    ).toBe(t("product.delete_named").split("{name}").join("Croquettes $&"));
+    expect(deleteModal(el).heading).toBe(
+      t("product.delete_named").split("{name}").join("Croquettes $&"),
+    );
   });
 
   it("names affected extras lists in the product Archive warning", async () => {
@@ -1118,14 +1165,14 @@ describe("menu-screen", () => {
     await flush(el);
     emit(list(el), "delete-product", { productId: "p1" });
     await el.updateComplete;
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-delete]")!.click();
+    deleteConfirm(el).click();
     await flush(el);
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-dialog]")!;
-    expect(dialog.getAttribute("open")).not.toBeNull();
-    const actions = dialog.querySelector("wt-form-actions")!;
+    const dialog = deleteDialog(el)!;
+    expect(dialog.open).toBe(true);
+    const actions = deleteRoot(el).querySelector("wt-form-actions")!;
     const message = await formMessageOf(actions);
     expect(message?.textContent).toBe(codeMessage("server.internal"));
-    expect(dialog.shadowRoot!.querySelector(".footer")!.contains(message)).toBe(true);
+    expect(deleteModal(el).shadowRoot!.querySelector(".footer")!.contains(message)).toBe(true);
     expect(actions.shadowRoot!.querySelector("[data-error]")).toBeNull();
     expect(dialog.textContent).not.toContain(codeMessage("server.internal"));
   });
@@ -1152,14 +1199,16 @@ describe("menu-screen", () => {
     if (path === "archive") {
       emit(list(el), "delete-product", { productId: "p1" });
       await flush(el);
-      el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-delete]")!.click();
+      deleteConfirm(el).click();
       await flush(el);
-      message = await formMessageOf(
-        el.shadowRoot!.querySelector("[data-test=delete-dialog] wt-form-actions")!,
-      );
-      expect(el.shadowRoot!.querySelector("[data-test=delete-dialog]")!.hasAttribute("open")).toBe(
-        true,
-      );
+      message = await formMessageOf(deleteRoot(el).querySelector("wt-form-actions")!);
+      expect(deleteDialog(el)?.open ?? false).toBe(true);
+      const confirmation = deleteRoot(el).querySelector<HTMLElementTagNameMap["wt-button"]>(
+        "[data-test=delete-confirm]",
+      )!;
+      expect(confirmation.disabled).toBe(true);
+      expect(deleteRoot(el).querySelector("[data-irreversible]")).toBeNull();
+      expect(api.updateProductEditor).toHaveBeenCalledOnce();
     } else {
       emit(list(el), "edit-product", { productId: "p1" });
       await flush(el);
@@ -1177,7 +1226,7 @@ describe("menu-screen", () => {
 
   describe("the Archive confirmation names the menus the product comes off", () => {
     const warning =
-      "This can't be undone. The till stops selling the product, and it comes off the extras lists that offer it. Its past sales are kept, and a new product can take its name.";
+      "The till stops selling the product, and it comes off the extras lists that offer it. Its past sales are kept, and a new product can take its name.";
     const deferred = <T>() => {
       let resolve!: (value: T) => void;
       let reject!: (reason: unknown) => void;
@@ -1187,10 +1236,7 @@ describe("menu-screen", () => {
       });
       return { promise, resolve, reject };
     };
-    const dialogOf = (el: ProductsScreen) =>
-      el.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-dialog]")!;
-    const bodyOf = (el: ProductsScreen) =>
-      dialogOf(el).querySelector("p")!.textContent!.replace(/\s+/g, " ").trim();
+    const bodyOf = deleteBody;
     async function openDeleteConfirmation(api: DashboardApi, productId = "p1", locale = "en-GB") {
       const before = currentLocale();
       setLocale(locale);
@@ -1230,7 +1276,7 @@ describe("menu-screen", () => {
         "es",
       );
       expect(bodyOf(el)).toBe(
-        "No se puede deshacer. La caja deja de vender el producto y este sale de las listas de extras que lo ofrecen. Sus ventas pasadas se conservan y un producto nuevo puede usar su nombre. Sale de las 3 cartas en las que está.",
+        "La caja deja de vender el producto y este sale de las listas de extras que lo ofrecen. Sus ventas pasadas se conservan y un producto nuevo puede usar su nombre. Sale de las 3 cartas en las que está.",
       );
     });
 
@@ -1238,7 +1284,7 @@ describe("menu-screen", () => {
       const api = stubApi({ countProductMenus: vi.fn().mockReturnValue(new Promise(() => {})) });
       const el = await openDeleteConfirmation(api);
       expect(bodyOf(el)).toBe(`${warning} It comes off every menu it is on.`);
-      el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-delete]")!.click();
+      deleteConfirm(el).click();
       await flush(el);
       expect(api.updateProductEditor).toHaveBeenCalledWith("p1", {
         ...value,
@@ -1252,14 +1298,14 @@ describe("menu-screen", () => {
       });
       const el = await openDeleteConfirmation(api);
       expect(bodyOf(el)).toBe(`${warning} It comes off every menu it is on.`);
-      expect(dialogOf(el).textContent).not.toContain(codeMessage("server.internal"));
-      el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-delete]")!.click();
+      expect(deleteRoot(el).textContent).not.toContain(codeMessage("server.internal"));
+      deleteConfirm(el).click();
       await flush(el);
       expect(api.updateProductEditor).toHaveBeenCalledWith("p1", {
         ...value,
         active: false,
       });
-      expect(dialogOf(el).getAttribute("open")).toBeNull();
+      expect(deleteDialog(el)?.open).toBe(false);
     });
 
     it("never shows an earlier dialog's late count in the next one", async () => {
@@ -1270,7 +1316,7 @@ describe("menu-screen", () => {
         countProductMenus: vi.fn().mockImplementation(() => counts.shift()!.promise),
       });
       const el = await openDeleteConfirmation(api);
-      dialogOf(el).querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
+      deleteRoot(el).querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
       await flush(el);
       emit(list(el), "delete-product", { productId: "p1" });
       await flush(el);
@@ -1292,7 +1338,7 @@ describe("menu-screen", () => {
       });
       const el = await openDeleteConfirmation(api);
       expect(bodyOf(el)).toContain("the 4 menus");
-      dialogOf(el).querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
+      deleteRoot(el).querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
       await flush(el);
       emit(list(el), "delete-product", { productId: "p2" });
       await flush(el);
@@ -4052,34 +4098,31 @@ describe("menu-screen", () => {
       await flush(el);
       emit(list(el), "delete-product", { productId: "v1" });
       await el.updateComplete;
-      const dialog = el.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-dialog]")!;
       const before = currentLocale();
       setLocale("en-GB");
       el.requestUpdate();
       await el.updateComplete;
       try {
-        expect(dialog.getAttribute("heading")).toBe("Delete Half portion");
-        expect(dialog.textContent).toContain(
-          "This can't be undone. The till stops offering the variant. Its past sales are kept.",
+        expect(deleteModal(el).heading).toBe("Delete Half portion?");
+        expect(deleteBody(el)).toContain(
+          "The till stops offering the variant. Its past sales are kept.",
         );
-        expect(
-          el
-            .shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-delete]")!
-            .textContent!.trim(),
-        ).toBe("Delete");
+        expect(irreversible(el)).toBe("This can't be undone.");
+        expect(deleteConfirm(el).textContent!.trim()).toBe("Delete");
         setLocale("es");
         el.requestUpdate();
         await el.updateComplete;
-        expect(dialog.getAttribute("heading")).toBe("Eliminar Half portion");
-        expect(dialog.textContent).toContain(
-          "No se puede deshacer. La caja deja de ofrecer la variante. Sus ventas pasadas se conservan.",
+        expect(deleteModal(el).heading).toBe("¿Eliminar Half portion?");
+        expect(deleteBody(el)).toContain(
+          "La caja deja de ofrecer la variante. Sus ventas pasadas se conservan.",
         );
+        expect(irreversible(el)).toBe("No se puede deshacer.");
       } finally {
         setLocale(before);
         el.requestUpdate();
         await el.updateComplete;
       }
-      const confirm = el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-delete]")!;
+      const confirm = deleteConfirm(el);
       expect(confirm.textContent!.trim()).toBe(t("action.delete"));
       confirm.click();
       await flush(el);
@@ -4090,7 +4133,7 @@ describe("menu-screen", () => {
         active: false,
         available: false,
       });
-      expect(dialog.getAttribute("open")).toBeNull();
+      expect(deleteDialog(el)?.open).toBe(false);
     });
 
     it("says how many menus a variant comes off, asking about the variant itself", async () => {
@@ -4105,9 +4148,8 @@ describe("menu-screen", () => {
       emit(list(el), "delete-product", { productId: "v1" });
       await flush(el);
       expect(api.countProductMenus).toHaveBeenCalledWith(["v1"]);
-      const dialog = el.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-dialog]")!;
-      expect(dialog.querySelector("p")!.textContent!.replace(/\s+/g, " ").trim()).toBe(
-        "This can't be undone. The till stops offering the variant. Its past sales are kept. It comes off the 2 menus it is on.",
+      expect(deleteBody(el)).toBe(
+        "The till stops offering the variant. Its past sales are kept. It comes off the 2 menus it is on.",
       );
     });
 
@@ -4119,7 +4161,7 @@ describe("menu-screen", () => {
       vi.mocked(api.listProducts).mockRejectedValue({ code: "menu.not_found" });
       emit(list(el), "delete-product", { productId: "v1" });
       await flush(el);
-      el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-delete]")!.click();
+      deleteConfirm(el).click();
       await flush(el);
       expect(api.updateProductEditor).toHaveBeenCalledOnce();
       expect(api.updateProductEditor).toHaveBeenCalledWith("v1", {
@@ -4129,9 +4171,7 @@ describe("menu-screen", () => {
       expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
         codeMessage("menu.not_found"),
       );
-      expect(el.shadowRoot!.querySelector("[data-test=delete-dialog]")!.hasAttribute("open")).toBe(
-        false,
-      );
+      expect(deleteDialog(el)?.open ?? false).toBe(false);
       expect((el as unknown as { busy: boolean }).busy).toBe(false);
     });
 

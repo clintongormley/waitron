@@ -87,7 +87,7 @@ see [Primitives](design-system.md#primitives).
 
 ## Confirmations and recovery
 
-- `wt-delete-dialog` explains what deleting an item affects before someone confirms. [Source](../../packages/ui/src/components/wt-delete-dialog.ts)
+- `wt-delete-dialog` explains what deleting an item affects, shows any choices and lets the screen keep Delete disabled when a choice or refusal blocks it. [Source](../../packages/ui/src/components/wt-delete-dialog.ts)
 - `wt-unsaved-changes` presents the leave or stay choice for an edited draft through `LeaveController`. [Source](../../packages/ui/src/leave-controller.ts)
 - `wt-stop-screen` covers the screen when a condition blocks work. Select **Show disk warning**.
 - `wt-report-dialog` collects a description and offers a downloadable report. Select **Report a problem**.

@@ -4,9 +4,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import type { ContentLanguages } from "@waitron/shared";
 import type { RoutingModel } from "@waitron/venue-service/routing";
 import { baseStyles, pageTitleStyles, setContentLanguages, UrlStateController } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-modal.js";
+import "@waitron/ui/src/components/wt-delete-dialog.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import type { DashboardApi, ExtraList, OptionList, Product } from "../api/client.js";
 import type { Course } from "../api/kitchen-api.js";
@@ -29,7 +27,10 @@ import "../widgets/product-browser.js";
 import { productsAddAction, productsAddActionStyles } from "./products-add-action.js";
 import { ProductsEditorHistory, type ProductsEditorAddress } from "./products-editor-history.js";
 import { offMenusSentence } from "../widgets/off-menus.js";
-import { deleteExtraListWarning } from "../widgets/delete-extra-lists.js";
+import {
+  deleteExtraListWarning,
+  deleteExtraListWarningStyles,
+} from "../widgets/delete-extra-lists.js";
 import { refusalText } from "../widgets/delete-refusal.js";
 import { productsWithAvailability } from "../widgets/product-tree-availability.js";
 import {
@@ -41,14 +42,12 @@ import {
 export class ProductsScreen extends LitElement {
   static override styles = [
     baseStyles,
+    deleteExtraListWarningStyles,
     pageTitleStyles,
     productsAddActionStyles,
     css`
       :host {
         display: block;
-      }
-      .delete-extra-lists {
-        overflow-wrap: anywhere;
       }
       .error {
         color: var(--wt-color-danger);
@@ -83,6 +82,7 @@ export class ProductsScreen extends LitElement {
   /** A read's recovery clears only a read's error. */
   #readErrorShown = false;
   @state() private refusalParams: unknown = null;
+  @state() private deleteOpen = false;
   @state() private deletingProduct: { id: string; name: string; isVariant: boolean } | null = null;
   @state() private deleteErrorKey: string | null = null;
   @state() private deleteErrorParams: unknown = null;
@@ -356,6 +356,7 @@ export class ProductsScreen extends LitElement {
     this.deletingProduct = found
       ? { id: found.id, name: found.name, isVariant: product === undefined }
       : null;
+    this.deleteOpen = found !== undefined;
     this.deleteErrorKey = null;
     this.deleteErrorParams = null;
     this.#showError(null);
@@ -375,14 +376,18 @@ export class ProductsScreen extends LitElement {
   }
 
   #closeDelete(): void {
-    this.deletingProduct = null;
+    this.deleteOpen = false;
     this.deleteErrorKey = null;
     this.deleteErrorParams = null;
   }
 
+  get #liveMenuBlocksDelete(): boolean {
+    return this.deleteErrorKey === "product.on_live_menu";
+  }
+
   async #deleteProduct(): Promise<void> {
     const product = this.deletingProduct;
-    if (!product || this.busy) return;
+    if (!this.deleteOpen || !product || this.busy || this.#liveMenuBlocksDelete) return;
     this.deleting = true;
     this.#showError(null);
     this.deleteErrorKey = null;
@@ -399,6 +404,52 @@ export class ProductsScreen extends LitElement {
     this.#closeDelete();
     await this.#reloadProducts();
     this.deleting = false;
+  }
+
+  #renderDelete() {
+    const target = this.deletingProduct;
+    if (!target) return nothing;
+    return html`<wt-delete-dialog
+      data-test="delete-dialog"
+      .open=${this.deleteOpen}
+      .impact=${{ target, refusals: [], ends: [], removes: [] }}
+      .copy=${{
+        heading: fill(target.isVariant ? "product.delete_variant_named" : "product.delete_named", {
+          name: target.name,
+        }),
+        summary: () => ({
+          sentence: "",
+          ends: [
+            t(target.isVariant ? "product.delete_variant_warning" : "product.delete_warning"),
+            t(
+              target.isVariant
+                ? "product.delete_keeps_sales"
+                : "product.delete_keeps_sales_and_name",
+            ),
+            offMenusSentence("product.off_menus", this.deletingMenus),
+          ].filter(Boolean),
+          irreversible: this.#liveMenuBlocksDelete
+            ? undefined
+            : t("folders.delete_contents_warning"),
+        }),
+        refusals: "",
+        ends: t("product.delete_changes"),
+        cancel: t("action.cancel"),
+        confirm: t("action.delete"),
+        retry: "",
+        loading: "",
+        refusal: () => "",
+      }}
+      .submitting=${this.busy}
+      .confirmDisabled=${this.#liveMenuBlocksDelete}
+      .actionError=${this.deleteErrorKey ? refusalText(this.deleteErrorKey, this.deleteErrorParams) : ""}
+      @wt-delete-confirm=${() => void this.#deleteProduct()}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        if (!this.busy) this.#closeDelete();
+      }}
+      >${deleteExtraListWarning(this.products, [target.id], this.extraLists)}</wt-delete-dialog
+    >`;
   }
 
   async #openPlacement(product: { id: string; name: string }): Promise<void> {
@@ -555,46 +606,7 @@ export class ProductsScreen extends LitElement {
           if (!this.placementBusy) this.#closePlacement();
         }}
       ></dashboard-add-to-menus>
-      <wt-modal
-        size="compact"
-        data-test="delete-dialog"
-        .open=${this.deletingProduct !== null}
-        heading=${fill(
-          this.deletingProduct?.isVariant ? "product.delete_variant_named" : "product.delete_named",
-          { name: this.deletingProduct?.name ?? "" },
-        )}
-        @wt-close=${(event: Event) => {
-          event.stopPropagation();
-          if (!this.busy) this.#closeDelete();
-        }}
-      >
-        <p>
-          ${t(
-            this.deletingProduct?.isVariant
-              ? "product.delete_variant_warning"
-              : "product.delete_warning",
-          )}
-          ${offMenusSentence("product.off_menus", this.deletingMenus)}
-        </p>
-        ${deleteExtraListWarning(this.products, this.deletingProduct ? [this.deletingProduct.id] : [], this.extraLists)}
-        <wt-form-actions
-          slot="footer"
-          .error=${this.deleteErrorKey ? refusalText(this.deleteErrorKey, this.deleteErrorParams) : ""}
-          ><wt-button
-            slot="cancel"
-            variant="secondary"
-            .disabled=${this.busy}
-            @click=${this.#closeDelete}
-            >${t("action.cancel")}</wt-button
-          ><wt-button
-            data-test="confirm-delete"
-            variant="danger"
-            .loading=${this.busy}
-            @click=${() => void this.#deleteProduct()}
-            >${t("action.delete")}</wt-button
-          ></wt-form-actions
-        >
-      </wt-modal>
+      ${this.#renderDelete()}
     `;
   }
 }

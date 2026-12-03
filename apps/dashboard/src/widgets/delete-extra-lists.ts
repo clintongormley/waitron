@@ -1,7 +1,21 @@
-import { html, nothing } from "lit";
+import { css, html, nothing } from "lit";
 import type { ExtraList, Product } from "../api/client.js";
 import { t } from "../i18n/t.js";
 import type { EditorVariant } from "./product-editor-model.js";
+
+export const deleteExtraListWarningStyles = css`
+  .delete-extra-lists {
+    overflow-wrap: anywhere;
+  }
+
+  .delete-extra-lists > p {
+    font-weight: var(--wt-font-weight-bold);
+  }
+
+  .delete-extra-lists > ul {
+    padding-inline-start: var(--wt-space-5);
+  }
+`;
 
 export function deleteExtraListWarning(
   products: readonly Product[],
@@ -17,7 +31,7 @@ export function deleteExtraListWarning(
       if (variant.active && (selected.has(product.id) || selected.has(variant.id)))
         removed.add(variant.id);
   }
-  return deleteExtraListWarningForIds(removed, lists);
+  return deleteExtraListWarningForIds(removed, lists, selected.size > 1);
 }
 
 export function stagedVariantDeleteWarning(
@@ -41,6 +55,7 @@ export function stagedVariantDeleteWarning(
 function deleteExtraListWarningForIds(
   removed: ReadonlySet<string>,
   lists: readonly Pick<ExtraList, "name" | "items">[],
+  multiple = false,
 ) {
   if (removed.size === 0) return nothing;
   const names = [
@@ -52,7 +67,7 @@ function deleteExtraListWarningForIds(
   ];
   return names.length
     ? html`<div class="delete-extra-lists" data-test="delete-extra-lists">
-        <p>${t("product.delete_extra_lists")}</p>
+        <p>${t(multiple ? "product.delete_extra_lists_many" : "product.delete_extra_lists")}</p>
         <ul>
           ${names.map((name) => html`<li>${name}</li>`)}
         </ul>

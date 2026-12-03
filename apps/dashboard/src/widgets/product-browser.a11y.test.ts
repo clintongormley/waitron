@@ -239,10 +239,15 @@ describe.each(["light", "dark"] as const)("menu browser (%s)", (theme) => {
         if (state === "move" || state === "delete") {
           selectionRoot(el).querySelector<HTMLElement>(`[data-test="${state}"]`)!.click();
           await el.updateComplete;
-          await vi.waitFor(() => {
-            if (el.shadowRoot!.querySelector("wt-spinner")) throw new Error("summary pending");
-          });
-          await el.shadowRoot!.querySelector("wt-modal")!.updateComplete;
+          if (state === "delete") {
+            await vi.waitFor(() =>
+              expect(el.shadowRoot!.querySelector("wt-delete-dialog")?.loading).toBe(false),
+            );
+            const shared = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+            const modal = shared.shadowRoot!.querySelector("wt-modal")!;
+            await modal.updateComplete;
+            expect(modal.shadowRoot!.querySelector("dialog")!.open).toBe(true);
+          } else await el.shadowRoot!.querySelector("wt-modal")!.updateComplete;
         }
       }
       await expectNoA11yViolations(host);
