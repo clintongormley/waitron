@@ -3,12 +3,15 @@ import type { BackupManifest } from "./backup-manifest.js";
 import type { DeploymentEnvironment } from "./config.js";
 import "./errors.js";
 
+/** `"copy"` takes whatever environment the opened copy names. */
+export type RestoreTarget = DeploymentEnvironment | "copy";
+
 /**
  * The binary about to place the venue file: its environment, and the schema version each module's
  * own migrations bring a fresh database to.
  */
 export type RestoreCompat = {
-  readonly environment: DeploymentEnvironment;
+  readonly environment: RestoreTarget;
   readonly expectedVersions: Record<string, number>;
 };
 
@@ -18,7 +21,7 @@ export type RestoreCompat = {
  * environment). A module the target does not run is deliberately ignored: its tables restore inert.
  */
 export function checkRestoreCompatibility(manifest: BackupManifest, target: RestoreCompat): void {
-  if (manifest.environment !== target.environment) {
+  if (target.environment !== "copy" && manifest.environment !== target.environment) {
     throw new AppError("restore.environment_mismatch", {
       backup: manifest.environment,
       target: target.environment,

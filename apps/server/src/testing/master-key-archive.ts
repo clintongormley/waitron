@@ -6,6 +6,7 @@ import { sealNodeState } from "../sealed-state.js";
 import { RECOVERY_FILES } from "../state-secrets.js";
 import { HELD_MASTER_KEY, HELD_MASTER_KEY_TEXT } from "./recovery-key.js";
 import type { ArchiveRequest } from "../restore-request.js";
+import type { RestoreTarget } from "../restore-gate.js";
 import type { WaitronModule } from "@waitron/module";
 import { encryptArtifactFileUnderBackupKey } from "../artifact-cipher-file.js";
 import { encryptArtifactUnderBackupKey } from "../artifact-cipher.js";
@@ -64,7 +65,7 @@ export function packSealedArchive(
 
 export async function stageArchiveFixture(
   stateDir: string,
-  candidate: ArchiveRequest,
+  candidate: ArchiveRequest<RestoreTarget>,
   modules?: readonly WaitronModule[],
   migrationsRoot: string | null = null,
   checkAuthority = true,

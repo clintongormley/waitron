@@ -46,6 +46,7 @@ import {
 } from "./operation-authentication.js";
 import { packArchive, unpackArchive, type ArchiveEntry } from "./backup-archive.js";
 import type { DeploymentEnvironment } from "./config.js";
+import type { RestoreTarget } from "./restore-gate.js";
 import { syncFolderHolding, writeFileDurable } from "./fs-atomic.js";
 import type { Logger } from "./logger.js";
 import { ALL_MODULES } from "./modules.js";
@@ -61,6 +62,7 @@ import {
   validateArtifactFile,
   validateDatabaseEntries,
   writeStagedNodeCopy,
+  type CopyTargeted,
   type EntryValidationDeps,
   type PlacementDeps,
   type RestoreFileDeps,
@@ -214,12 +216,13 @@ export async function matchesStagedNodeKey(stateDir: string, sent: unknown): Pro
   return timingSafeEqual(digest(given), digest(held));
 }
 
-export interface ArchiveRestoreRequest {
+/** `E` widens to {@link RestoreTarget} only where staging validates the copy first. */
+export interface ArchiveRestoreRequest<E extends RestoreTarget = DeploymentEnvironment> {
   kind?: "archive";
   artifact: Uint8Array;
   recoveryKey: string;
   masterKey?: string;
-  environment: DeploymentEnvironment;
+  environment: E;
   managedCloud?: { requestId: string; pointId: string };
   snapshotVerification?: SnapshotRecoveryVerification;
   recoveryOperation?: RecoveryOperationInput;
@@ -227,28 +230,29 @@ export interface ArchiveRestoreRequest {
   recoveryContext?: RecoveryEntryContext;
 }
 
-export interface ArchiveFileRestoreRequest extends Omit<
-  ArchiveRestoreRequest,
-  "kind" | "artifact"
-> {
+export interface ArchiveFileRestoreRequest<
+  E extends RestoreTarget = DeploymentEnvironment,
+> extends Omit<ArchiveRestoreRequest<E>, "kind" | "artifact"> {
   kind: "archive-file";
   artifactPath: string;
   signal?: AbortSignal;
 }
-export type ArchiveRequest = ArchiveRestoreRequest | ArchiveFileRestoreRequest;
+export type ArchiveRequest<E extends RestoreTarget = DeploymentEnvironment> =
+  ArchiveRestoreRequest<E> | ArchiveFileRestoreRequest<E>;
 
 /** A rebuild from the bucket: the downloaded database and the unlocked secrets row's entries. */
-export interface StreamRestoreRequest {
+export interface StreamRestoreRequest<E extends RestoreTarget = DeploymentEnvironment> {
   kind: "stream";
   databasePath: string;
   entries: ArchiveEntry[];
-  environment: DeploymentEnvironment;
+  environment: E;
   recoveryOperation?: RecoveryOperationInput;
   nodeRecoverySecret?: string;
   recoveryContext?: RecoveryEntryContext;
 }
 
-export type RestoreRequest = ArchiveRequest | StreamRestoreRequest;
+export type RestoreRequest<E extends RestoreTarget = DeploymentEnvironment> =
+  ArchiveRequest<E> | StreamRestoreRequest<E>;
 
 /** What staging's checks read from the copy being restored. */
 export interface StagingChecks {
@@ -257,12 +261,30 @@ export interface StagingChecks {
   adminVerifiers: readonly string[];
   /** The copy's current master key's name, staged beside its key so the clock page can name it. */
   masterKeyName: string | null;
+  /** The environment the copy's manifest names; required where the request names none. */
+  environment?: DeploymentEnvironment;
 }
+
+type StagingValidation<R> = (
+  request: R,
+  authority: Buffer | undefined,
+) => Promise<StagingChecks & { environment: DeploymentEnvironment }>;
 
 export async function stageRestoreRequest<R extends RestoreRequest>(
   stateDir: string,
   request: R,
   /** `authority` is the authority key of the request's typed master key, when it carries one. */
+  validate?: (request: R, authority: Buffer | undefined) => Promise<StagingChecks | void>,
+): Promise<void>;
+/** A request for the copy's own environment must be validated, which is where that is read. */
+export async function stageRestoreRequest<R extends RestoreRequest<RestoreTarget>>(
+  stateDir: string,
+  request: R,
+  validate: StagingValidation<R>,
+): Promise<void>;
+export async function stageRestoreRequest<R extends RestoreRequest<RestoreTarget>>(
+  stateDir: string,
+  request: R,
   validate?: (request: R, authority: Buffer | undefined) => Promise<StagingChecks | void>,
 ): Promise<void> {
   if (request.kind === "stream" && "snapshotVerification" in request) cloudRecoveryUnavailable();
@@ -329,7 +351,7 @@ export async function stageRestoreRequest<R extends RestoreRequest>(
         phase: "staged",
         request: {
           version: snapshot ? 2 : 1,
-          environment: request.environment,
+          environment: request.environment === "copy" ? checked?.environment : request.environment,
           ...(request.kind === "stream"
             ? { kind: "stream" }
             : request.managedCloud === undefined
@@ -395,7 +417,7 @@ export async function stageRestoreRequest<R extends RestoreRequest>(
  */
 export async function stageStreamRestore(
   deps: PrepareStreamDeps &
-    Omit<EntryValidationDeps, "skipSecrets"> & {
+    CopyTargeted<Omit<EntryValidationDeps, "skipSecrets">> & {
       /** The tax id the owner confirmed; null until they have seen one. */
       venueConfirmed: string | null;
       selectedSourceId?: string;
@@ -434,7 +456,7 @@ export async function stageStreamRestore(
           const checks = await readStagingChecks(validated.databasePath);
           deps.signal?.throwIfAborted();
           const diskRoot = await deps.enrolRestoreDiskKey?.(validated);
-          return { ...checks, diskRoot };
+          return { ...checks, diskRoot, environment: validated.manifest.environment };
         } finally {
           await validated.discard();
         }
@@ -834,12 +856,12 @@ async function adminVerifiersIn(query: BackupQuery): Promise<readonly string[]> 
 /** The setup page's checks on an archive before staging it, `authority` (the typed master key's
  * authority key) included; answers what staging keeps of it. */
 export async function validateArchiveForStaging(
-  candidate: ArchiveRequest,
+  candidate: ArchiveRequest<RestoreTarget>,
   deps: Pick<ValidationDeps, "stateDir" | "migrationsRoot" | "modules"> &
     Omit<Parameters<typeof refuseIfArchiveSourceLive>[0], "validated"> &
     Pick<PlacementDeps, "enrolRestoreDiskKey">,
   authority: Buffer | undefined,
-): Promise<StagingChecks> {
+): Promise<StagingChecks & { environment: DeploymentEnvironment }> {
   const validation = {
     recoveryKey: candidate.recoveryKey,
     masterKey: candidate.masterKey,
@@ -861,7 +883,12 @@ export async function validateArchiveForStaging(
     const diskRoot = candidate.managedCloud
       ? undefined
       : await deps.enrolRestoreDiskKey?.(validated);
-    return { ...checks, openedRecovery: validated.openedRecovery, diskRoot };
+    return {
+      ...checks,
+      openedRecovery: validated.openedRecovery,
+      diskRoot,
+      environment: validated.manifest.environment,
+    };
   } finally {
     await validated.discard();
   }

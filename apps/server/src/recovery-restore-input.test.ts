@@ -32,7 +32,11 @@ import { packSealedArchive, stageArchiveFixture } from "./testing/master-key-arc
 import { runEntry } from "./node-entry.js";
 import { FRESH } from "./recovery-state.js";
 import { runRestore } from "./restore-command.js";
-import { restoreFromArtifactFile, type RestoreOperationRunner } from "./restore.js";
+import {
+  restoreFromArtifactFile,
+  type RestoreFileDeps,
+  type RestoreOperationRunner,
+} from "./restore.js";
 import { writeStreamRestore } from "./restore-stream.js";
 import {
   runStagedRestore,
@@ -476,6 +480,31 @@ it.each(["invalid", "wrong-action"])(
     );
   },
 );
+
+it("a copy's-own request saves the copy's environment, for a file copy", async () => {
+  await stageArchiveFixture(
+    stateDir,
+    { ...(await archiveCandidate()), environment: "copy" },
+    modules,
+  );
+  expect(
+    JSON.parse(await readFile(join(stateDir, "flows/restore/record.json"), "utf8")).request,
+  ).toHaveProperty("environment", "preproduction");
+});
+
+it("placement takes a named environment, never the copy's own (checked by typecheck)", () => {
+  const place = (deps: RestoreFileDeps) =>
+    // @ts-expect-error placement's gate compares the copy with a named environment
+    restoreFromArtifactFile({ ...deps, environment: "copy" });
+  expect(place).toBeTypeOf("function");
+});
+
+it("staging the copy's own environment needs a validation step (checked by typecheck)", async () => {
+  const stage = async () =>
+    // @ts-expect-error only validation reads the copy's environment
+    stageRestoreRequest(stateDir, { ...(await archiveCandidate()), environment: "copy" });
+  expect(stage).toBeTypeOf("function");
+});
 
 it.each(["archive", "stream"] as const)(
   "authenticates a browser-staged %s node key against the selected copy after a live-key change",

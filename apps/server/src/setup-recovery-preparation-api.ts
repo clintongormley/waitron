@@ -13,6 +13,7 @@ import { parseRecoveryEntryContext, type RecoveryEntryContext } from "./recovery
 import { requestFromBox } from "./request-from-box.js";
 import { parseRecoveryOperationInput } from "./recovery-module-operation.js";
 import { sentFromThisOrigin } from "./own-page.js";
+import type { RestoreTarget } from "./restore-gate.js";
 import "./errors.js";
 
 export interface RecoveryPreparationRequest {
@@ -30,7 +31,7 @@ export type ArchivePreparationSource = {
   artifactPath: string;
   recoveryKey: string;
   masterKey?: string;
-  environment: "production" | "preproduction";
+  environment: RestoreTarget;
 };
 export type StageRecovery = (
   eventId: string,

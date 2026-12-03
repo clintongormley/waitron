@@ -1596,6 +1596,14 @@ describe("stageStreamRestore (the setup wizard's path)", () => {
     ).toEqual(["stream-password-hash"]);
   });
 
+  it("a copy's-own request saves the copy's environment, for a bucket copy", async () => {
+    const deps = await stageDeps();
+    await stageStreamRestore({ ...deps, environment: "copy" });
+    expect(
+      JSON.parse(await readFile(join(deps.stateDir, "flows/restore/record.json"), "utf8")).request,
+    ).toHaveProperty("environment", "preproduction");
+  });
+
   it("stages SQLite without reading it into memory once the installed disk accepts the key", async () => {
     const deps = await stageDeps();
     await expect(

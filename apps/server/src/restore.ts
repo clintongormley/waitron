@@ -77,7 +77,7 @@ import type { BackupManifest } from "./backup-manifest.js";
 import { BackupManifestReadError, readBackupManifest } from "./backup-manifest-reader.js";
 import type { DeploymentEnvironment } from "./config.js";
 import type { Logger } from "./logger.js";
-import { checkRestoreCompatibility } from "./restore-gate.js";
+import { checkRestoreCompatibility, type RestoreTarget } from "./restore-gate.js";
 import { assertSafeEntryName } from "./restore-entry-guard.js";
 import type { StateSecretFiles } from "./state-secrets.js";
 import type { RebuildSource } from "./rebuild-first-start.js";
@@ -192,6 +192,12 @@ export interface ValidationDeps {
   readonly skipSecrets?: boolean;
 }
 
+/** The checks before staging may take the copy's own environment; placement never does. */
+export type CopyTargeted<T extends { readonly environment: DeploymentEnvironment }> = Omit<
+  T,
+  "environment"
+> & { readonly environment: RestoreTarget };
+
 /**
  * The output of {@link validateArtifact} and the input to {@link writeValidated}: an artifact that
  * produces one has passed the compatibility GATE and the traversal GUARD, plus identity completeness
@@ -274,7 +280,7 @@ export async function copyStagedCopy(
 
 /** Validate before replacing any destination database, identity or secrets. */
 export async function validateArtifact(
-  deps: ValidationDeps,
+  deps: CopyTargeted<ValidationDeps>,
 ): Promise<ValidatedArtifact & { readonly sourceId: string }> {
   const artifact = Uint8Array.from(deps.artifact);
   let encryptedDir: string | undefined;
@@ -298,7 +304,7 @@ export type EntryValidationDeps = Omit<ValidationDeps, "artifact" | "recoveryKey
 export async function validateDatabaseEntries(
   entries: readonly ArchiveEntry[],
   databasePath: string,
-  deps: EntryValidationDeps,
+  deps: CopyTargeted<EntryValidationDeps>,
 ): Promise<ValidatedArtifact & { readonly sourceId: string }> {
   const { manifest, nodeDump, secretEntries, sealedRecovery } = await validateEntryMetadata(
     [...entries, { name: DB_DUMP_NAME, bytes: new Uint8Array() }],
@@ -317,7 +323,7 @@ export async function validateDatabaseEntries(
 
 async function validateEntryMetadata(
   entries: ArchiveEntry[],
-  deps: EntryValidationDeps,
+  deps: CopyTargeted<EntryValidationDeps>,
 ): Promise<{
   manifest: BackupManifest;
   dumpEntry: ArchiveEntry;
@@ -924,7 +930,7 @@ export type ValidationFileDeps = Omit<ValidationDeps, "artifact"> & {
   readonly archiveKey?: ArchiveKeySlot;
 };
 export async function validateArtifactFile(
-  deps: ValidationFileDeps,
+  deps: CopyTargeted<ValidationFileDeps>,
 ): Promise<ValidatedArtifact & { readonly sourceId: string }> {
   let scratch: string | undefined;
   const discard = async () => {

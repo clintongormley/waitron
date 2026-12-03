@@ -20,6 +20,7 @@ import type { RecoveryBackupPreview } from "./recovery-backup-preview.js";
 import type { RecoveryEntryContext } from "./recovery-entry.js";
 import type { RecoveryOperationInput } from "./recovery-module-operation.js";
 import type { ArchiveRequest } from "./restore-request.js";
+import type { RestoreTarget } from "./restore-gate.js";
 import type { ReceiveArchive } from "./setup-archive-upload.js";
 import type { SetupCloudSignIn } from "./setup-cloud-sign-in.js";
 import type { FirstFiscalHost } from "./setup-first-fiscal-api.js";
@@ -34,7 +35,7 @@ import type { TradingConfig } from "./trading-config.js";
 export interface BucketRestoreSource {
   bucket: BucketConfig;
   masterKey: string;
-  environment: DeploymentEnvironment;
+  environment: RestoreTarget;
 }
 
 export interface BucketRestorePreviewInput extends BucketRestoreSource {
