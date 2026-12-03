@@ -268,9 +268,10 @@ renew an expired token.
 
 The controller publishes `DISPOSABLE_TESTS_CAPACITY`: observed time, usable server slots,
 occupied slots and waiting jobs, plus hosted counts. Preparation and manual work occupy capacity.
-The A1831 publisher counts each promised or admitted job once. If a promise clears before the
-worker takes the slot, the next reading can show that slot as free. Quarantined slots and retained
-runners are excluded.
+A controller with the [A1831 publisher change](../superpowers/plans/2026-12-03-a1831-server-health-full-pool.md)
+counts each promised or admitted job once. If a promise clears before the worker takes the slot,
+the next reading can show that slot as free. Earlier controllers count the job from the time its
+worker records the admission. Quarantined slots and retained runners are excluded.
 A failed free-slot health check publishes zero slots; a full pool uses its recorded capacity.
 
 After licence and sign-off pass, the first attempt fills free server slots, then places enough of

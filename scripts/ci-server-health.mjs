@@ -761,16 +761,9 @@ export async function healthCommand(command, options, { report, output, refreshC
         },
       );
       const waitingRunIds = state.waitingRuns.map((run) => run.id).join(", ");
-      const full =
-        !!waitingRunIds &&
-        serverFull(
-          {
-            ...options,
-            report,
-            capacity: refreshCapacity ? await refreshCapacity() : options.capacity,
-          },
-          true,
-        );
+      const capacity =
+        waitingRunIds && refreshCapacity ? await refreshCapacity() : options.capacity;
+      const full = !!waitingRunIds && serverFull({ ...options, capacity, report }, true);
       assert.ok(
         !waitingRunIds || full,
         `SERVER STUCK: runs ${waitingRunIds} have jobs waiting at least five minutes for a server runner.`,
