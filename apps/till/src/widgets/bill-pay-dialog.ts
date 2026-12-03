@@ -5,8 +5,8 @@ import {
   itemsContinue,
   itemsTitle,
   pickedDishCount,
-  pickableUnits,
-  shownPickQuantity,
+  reconcileItemPicks,
+  pickedDishNames,
 } from "./items-pay.js";
 import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
 import type { TablePayQuote, TablePayQuoteRequest } from "../state/table-pay-quote.js";
@@ -101,7 +101,6 @@ import {
 } from "../state/bill-payment.js";
 import type { CardEntry, PayChoice, PayMethod } from "../state/bill-payment.js";
 import type { DeferredOffer } from "../state/deferred-close.js";
-import { portionGroups } from "../state/portion-groups.js";
 import { overpaidOf } from "../state/bill-state.js";
 import { ShareRun } from "../state/share-run.js";
 import { itemsChoiceOf, paysOnNewBill, type PayItemsInvoice } from "../state/pay-for-items.js";
@@ -566,22 +565,8 @@ export class TillBillPayDialog extends LitElement {
       this.#feedback.reset();
     }
     if (!this.busy && this.asked === null && !this.confirmationLocked) {
-      // A line moved back from a failed Pay for items keeps its id but takes a new line number.
       const before = (changed.get("lines") as PayLine[] | undefined) ?? this.lines;
-      const known = new Set(before.map((line) => line.lineNo));
-      const unitsById = new Map(
-        before.flatMap((line) => {
-          const units = this.picks.get(line.lineNo);
-          return units === undefined ? [] : [[line.lineId, units] as const];
-        }),
-      );
-      const picks = new Map<number, number>();
-      for (const line of this.lines) {
-        const units = known.has(line.lineNo)
-          ? this.picks.get(line.lineNo)
-          : unitsById.get(line.lineId);
-        if (units !== undefined) picks.set(line.lineNo, Math.min(units, pickableUnits(line)));
-      }
+      const picks = reconcileItemPicks(before, this.lines, this.picks);
       if (this.itemsReview && pickedDishCount(picks) < pickedDishCount(this.picks))
         this.itemsReview = false;
       this.picks = picks;
@@ -1878,20 +1863,7 @@ export class TillBillPayDialog extends LitElement {
       case "items": {
         const picked = this.#picked();
         if (picked.length === 0) return t("bill_pay.scope_items_none");
-        const names = portionGroups(
-          picked,
-          (line) => line.portionKey ?? null,
-          (line) => line.lineNo,
-        )
-          .map((group) => {
-            const line = group[0]!;
-            const shown =
-              group.length > 1
-                ? String(group.length)
-                : shownPickQuantity(line, this.picks.get(line.lineNo)!);
-            return shown === "1" ? line.name : `${line.name} ×${shown}`;
-          })
-          .join(", ");
+        const names = pickedDishNames(picked, this.picks);
         return this.#ownBill()
           ? fill(t("bill_pay.scope_items"), {
               items: names,
