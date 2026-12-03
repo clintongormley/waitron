@@ -137,31 +137,40 @@ describe("server health recovery", () => {
     },
   );
 
+  const breakout = {
+    serverOccupied: 9,
+    serverPromised: 2,
+    serverOccupancyObservedAt: now - 13_000,
+  };
+  const printed = "Controller occupancy: 9 occupied, 2 promised; read 2026-11-08T16:59:47.000Z.";
+  const unavailable = "Controller occupancy breakdown unavailable.";
   it.each([
-    [now - 15_000, "Controller occupancy: 9 occupied, 2 promised; read 2026-11-08T16:59:47.000Z."],
-    [now - 300_000, "Controller occupancy: 9 occupied, 2 promised; read 2026-11-08T16:59:47.000Z."],
-    [now, "Controller occupancy breakdown unavailable."],
+    ["fresh observation", now - 15_000, breakout, printed],
+    ["old observation", now - 300_000, breakout, printed],
+    ["older publisher", now, {}, unavailable],
+    ["negative count", now, { ...breakout, serverOccupied: -1 }, unavailable],
+    ["invalid timestamp", now, { ...breakout, serverOccupancyObservedAt: -1 }, unavailable],
   ])(
-    "includes the controller's capacity breakdown in the queue alert (%i)",
-    async (observedAt, detail) => {
-      const f = fixture();
+    "includes the controller's capacity breakdown in the queue alert and summary for %s",
+    async (_case, observedAt, controller, detail) => {
+      const f = fixture(),
+        reports = [];
       const capacity = {
         slots: 12,
         serverRunning: 11,
         serverWaiting: 13,
         observedAt,
-        ...(observedAt === now
-          ? {}
-          : { serverOccupied: 9, serverPromised: 2, serverOccupancyObservedAt: now - 13_000 }),
+        ...controller,
       };
       await expect(
         health.healthCommand("check", f.options, {
-          report: () => {},
+          report: (line) => reports.push(line),
           refreshCapacity: async () => () => capacity,
         }),
       ).rejects.toThrow(
         `SERVER STUCK: runs 12 have jobs waiting at least five minutes for a server runner. ${detail}`,
       );
+      expect(reports.at(-1)).toBe(detail);
     },
   );
 

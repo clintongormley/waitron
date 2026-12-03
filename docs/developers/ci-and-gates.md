@@ -473,8 +473,8 @@ ten minutes. In both cases the check reports which runs are still waiting. When 
 defer the alarm, the log says capacity may have changed.
 When `check` finds a waiting job old enough to raise the alarm, it reads the current capacity
 variable with the same dedicated read credential as planner recovery. It falls back to the
-workflow snapshot if that read is unavailable. On an alarm, the check includes the controller's
-occupied and promised counts and the UTC time it read them, when the chosen observation carries
+workflow snapshot if that read is unavailable. On an alarm, the job log and step summary include the
+controller's occupied and promised counts and the UTC time it read them, when the chosen observation carries
 `serverOccupied`, `serverPromised` and `serverOccupancyObservedAt` (Unix milliseconds). With an older
 publisher, the alert says the breakdown is unavailable. The observed total and age still appear
 in the capacity line. A snapshot with zero slots never suppresses

@@ -506,9 +506,10 @@ function currentServerCapacity(options, checkingQueue = false) {
 
 function controllerOccupancy(observation) {
   const { serverOccupied, serverPromised, serverOccupancyObservedAt } = observation ?? {};
-  const readAt = Number.isSafeInteger(serverOccupancyObservedAt)
-    ? new Date(serverOccupancyObservedAt).toJSON()
-    : null;
+  const readAt =
+    Number.isSafeInteger(serverOccupancyObservedAt) && serverOccupancyObservedAt >= 0
+      ? new Date(serverOccupancyObservedAt).toJSON()
+      : null;
   if (!readAt || ![serverOccupied, serverPromised].every((n) => Number.isSafeInteger(n) && n >= 0))
     return "Controller occupancy breakdown unavailable.";
   return `Controller occupancy: ${serverOccupied} occupied, ${serverPromised} promised; read ${readAt}.`;
@@ -802,10 +803,13 @@ export async function healthCommand(command, options, { report, output, refreshC
             waitReason = `Server runner capacity may have changed (server jobs started after the observation: ${newAssignments})`;
         }
       }
-      if (waitingRunIds && !waitReason)
+      if (waitingRunIds && !waitReason) {
+        const occupancy = controllerOccupancy(observation);
+        report(occupancy);
         assert.fail(
-          `SERVER STUCK: runs ${waitingRunIds} have jobs waiting at least five minutes for a server runner. ${controllerOccupancy(observation)}`,
+          `SERVER STUCK: runs ${waitingRunIds} have jobs waiting at least five minutes for a server runner. ${occupancy}`,
         );
+      }
       if (waitReason) report(`${waitReason}. Runs ${waitingRunIds} are still waiting.`);
       if (short)
         report("Queued workflow inventory was short; unread runs may contain waiting work.");
