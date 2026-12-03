@@ -150,11 +150,11 @@ For the one-month answer time and the venue's other duties, see
 ## Download an invoice customer's data {#invoice-customer-data}
 
 When a customer asks what the venue holds about them, an admin can find their full invoices by
-identifier and download them. On **Orders**, press **Find an invoice customer**. For a Spanish
-tax number, keep **Spanish tax ID**, type the number and press **Find**. Letter case, spaces,
-dots, hyphens and an ES at the start make no difference for that search. For another document,
-choose its actual type and issuing country and enter the number exactly as recorded, including
-spaces and letter case. The window lists the full invoices that match all three; press **Download their
+identifier and download them. On **Orders**, press **Find an invoice customer**. Enter the customer's
+NIF, NIE or CIF in the first field, keep **Spanish tax ID**, and press **Find**. Letter case, spaces,
+dots, hyphens and an ES at the start make no difference for that search. For another document, choose
+its type and issuing country, and enter the number in the first field exactly as recorded, including
+spaces and letter case. The window lists the full invoices that match your search. Press **Download their
 data** to get a ZIP with a PDF copy of each invoice, an `invoices.json` file with the name, tax
 number, document type and issuing country when present, address on each and every address the box emailed it to or tried to, and a
 `README.txt` in the venue's language. Managers do not see this action. A booking holds no

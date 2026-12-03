@@ -162,9 +162,10 @@ El plazo de un mes para responder y las demás obligaciones del local están en
 
 Cuando un cliente pregunta qué datos suyos tiene el local, un administrador puede buscar sus
 facturas completas por su identificador y descargarlas. En **Pedidos**, pulsa **Buscar un cliente
-de factura**. Para un NIF español, mantén **NIF español**, escribe el número y pulsa **Buscar**.
+de factura**. Escribe el NIF, NIE o CIF del cliente en el primer campo, mantén **NIF español** y
+pulsa **Buscar**.
 En esa búsqueda las mayúsculas, los espacios, los puntos, los guiones y un ES al principio no
-cambian nada. Para otro documento, elige su tipo y país emisor e introduce el número exacto tal
+cambian nada. Para otro documento, elige su tipo y país emisor e introduce en el primer campo el número tal
 como se guardó, incluidos los espacios y las mayúsculas. La ventana muestra las facturas completas
 que coinciden en los tres datos;
 pulsa **Descargar sus datos** para obtener un ZIP con una copia en PDF de cada factura, un archivo

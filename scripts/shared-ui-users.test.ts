@@ -12,6 +12,7 @@ const HELPERS = {
   Gestures: "gestures",
   guidePageHref: "guide-page-href",
   HorizontalSwipe: "gestures",
+  invoiceIdentifierFields: "invoice-identifier-fields",
   personInitials: "person-initials",
   popupPlacement: "popup-helpers",
   ProblemReportController: "problem-report",
@@ -262,6 +263,19 @@ test("invoice email adapters use the shared window and field", () => {
     for (const inline of ["wt-dialog", "wt-input", "wt-form-actions"])
       expect(tags, file).not.toContain(inline);
   }
+});
+
+test("invoice entry and customer lookup use the shared identifier fields", () => {
+  for (const file of [
+    "apps/dashboard/src/widgets/invoice-customer-dialog.ts",
+    "apps/till/src/widgets/invoice-details-fields.ts",
+  ]) {
+    const source = readFileSync(join(ROOT, file), "utf8");
+    expect(source, file).toMatch(/\binvoiceIdentifierFields\(/);
+    expect(source, file).not.toMatch(/\bname="(?:taxId|identifierType|identifierCountryCode)"/);
+  }
+  const dashboardWidgets = sourceFilesIn(join(ROOT, "apps/dashboard/src/widgets"));
+  expect(dashboardWidgets.some((file) => file.endsWith("/invoice-tax-id.ts"))).toBe(false);
 });
 
 test("only the shared problem report builds and renders the report dialog", () => {

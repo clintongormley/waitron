@@ -3038,10 +3038,9 @@ export const en = {
   "invoice_customer.identifier.residence-country-id": "Residence-country ID",
   "invoice_customer.identifier.residence-certificate": "Residence certificate",
   "invoice_customer.identifier.other-document": "Other document",
-  "invoice_customer.tax_id": "Tax number",
+  "invoice_customer.tax_id": "Customer NIF, NIE or CIF",
   "invoice_customer.tax_id_hint": "e.g. ES12345678Z",
-  "invoice_customer.tax_id_invalid":
-    "Use only letters and digits; spaces, dots, hyphens and an ES at the start are ignored.",
+  "invoice_customer.tax_id_invalid": "Enter a valid Spanish tax ID.",
   "invoice_customer.find": "Find",
   "invoice_customer.none_document":
     "No full invoices name this document type, issuing country and exact number. Check all three, including spaces and letter case.",
@@ -8355,10 +8354,9 @@ export const es: Record<StringKey, string> = {
     "Documento de identidad del país de residencia",
   "invoice_customer.identifier.residence-certificate": "Certificado de residencia",
   "invoice_customer.identifier.other-document": "Otro documento",
-  "invoice_customer.tax_id": "NIF",
+  "invoice_customer.tax_id": "NIF, NIE o CIF del cliente",
   "invoice_customer.tax_id_hint": "p. ej. ES12345678Z",
-  "invoice_customer.tax_id_invalid":
-    "Usa solo letras y números; se ignoran los espacios, los puntos, los guiones y un ES al principio.",
+  "invoice_customer.tax_id_invalid": "Introduce un identificador fiscal español válido.",
   "invoice_customer.find": "Buscar",
   "invoice_customer.none_document":
     "Ninguna factura completa lleva este tipo de documento, país emisor y número exacto. Revisa los tres, incluidos los espacios y las mayúsculas.",

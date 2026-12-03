@@ -3,6 +3,8 @@ import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import {
   documentCountryNameFor,
+  invoiceTaxIdForSearch,
+  normaliseInvoiceTaxId,
   recipientIdentifierResult,
   RECIPIENT_IDENTIFIER_POLICY,
   type RecipientIdentifierType,
@@ -25,15 +27,13 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-input.js";
-import "@waitron/ui/src/components/wt-combobox.js";
+import { invoiceIdentifierFields } from "@waitron/ui/src/invoice-identifier-fields.js";
 import type { DashboardApi } from "../api/client.js";
 import type { InvoiceCustomerSearchDto } from "../api/orders-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { countOf } from "./count-text.js";
-import { invoiceTaxIdProblem, normaliseInvoiceTaxId } from "./invoice-tax-id.js";
 
 type FoundInvoice = InvoiceCustomerSearchDto["invoices"][number];
 type Draft = {
@@ -162,7 +162,7 @@ export class InvoiceCustomerDialog extends LitElement {
     super.disconnectedCallback();
   }
 
-  #edit(event: CustomEvent<{ value: string }>, field: keyof Draft = "taxId"): void {
+  #edit(field: keyof Draft, event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
     this.#clearOutcome();
     if (field === "identifierType")
@@ -181,8 +181,9 @@ export class InvoiceCustomerDialog extends LitElement {
 
   #ownErrors(): Partial<Record<keyof Draft, string>> {
     if (this.identifierType === "tax-number") {
-      const problem = invoiceTaxIdProblem(this.taxId);
-      return problem === null ? {} : { taxId: t(problem) };
+      return invoiceTaxIdForSearch(this.taxId) === undefined
+        ? { taxId: t("invoice_customer.tax_id_invalid") }
+        : {};
     }
     const result = recipientIdentifierResult({ ...this.#value() });
     if (result.valid) return {};
@@ -390,42 +391,26 @@ export class InvoiceCustomerDialog extends LitElement {
                   this.shadowRoot!.querySelector<HTMLElement>("[data-test=find]"),
                 )}
             >
-              <wt-combobox
-                name="identifierType"
-                search="never"
-                required
-                .label=${t("invoice_customer.identifier_type")}
-                .value=${this.identifierType}
-                .options=${(["tax-number", "vat-number", "passport", "residence-country-id", "residence-certificate", "other-document"] as const).map((value) => ({ value, label: t(`invoice_customer.identifier.${value}`) }))}
-                .error=${fieldError("identifierType")}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => this.#edit(event, "identifierType")}
-              ></wt-combobox>
-              ${
-                this.identifierType === "tax-number"
-                  ? nothing
-                  : html`<wt-combobox
-                      name="identifierCountryCode"
-                      required
-                      .label=${t("invoice_customer.identifier_country")}
-                      .value=${this.identifierCountryCode}
-                      .options=${RECIPIENT_IDENTIFIER_POLICY.documentCountryCodes.map((value) => ({ value, label: documentCountryNameFor(value, currentLocale()) }))}
-                      .error=${fieldError("identifierCountryCode")}
-                      @wt-change=${(event: CustomEvent<{ value: string }>) => this.#edit(event, "identifierCountryCode")}
-                    ></wt-combobox>`
-              }
-              <wt-input
-                name="taxId"
-                autocapitalize="none"
-                autocorrect="off"
-                spellcheck="false"
-                required
-                autocomplete="off"
-                label=${t(this.identifierType === "tax-number" ? "invoice_customer.tax_id" : "invoice_customer.document_number")}
-                hint=${this.identifierType === "tax-number" ? t("invoice_customer.tax_id_hint") : ""}
-                .value=${this.taxId}
-                .error=${fieldError("taxId")}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => this.#edit(event)}
-              ></wt-input>
+              ${invoiceIdentifierFields({
+                values: this.#value(),
+                numberLabel: t(
+                  this.identifierType === "tax-number"
+                    ? "invoice_customer.tax_id"
+                    : "invoice_customer.document_number",
+                ),
+                typeLabel: t("invoice_customer.identifier_type"),
+                countryLabel: t("invoice_customer.identifier_country"),
+                numberHint:
+                  this.identifierType === "tax-number" ? t("invoice_customer.tax_id_hint") : "",
+                documentLabel: (type) => t(`invoice_customer.identifier.${type}`),
+                countryOptions: () =>
+                  RECIPIENT_IDENTIFIER_POLICY.documentCountryCodes.map((value) => ({
+                    value,
+                    label: documentCountryNameFor(value, currentLocale()),
+                  })),
+                error: fieldError,
+                change: (field, event) => this.#edit(field, event),
+              })}
               ${this.#renderFound()} ${this.#renderRefusal()}
             </div>`
           : nothing
