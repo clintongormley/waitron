@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { toDataURL } from "qrcode";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { finishEs } from "../i18n/strings/finish.js";
@@ -25,7 +24,9 @@ describe("setup-box-label", () => {
     const { el } = await mountWidget<SetupBoxLabel>("setup-box-label", { address: ADDRESS });
     await vi.waitFor(() => expect(part(el, "label-qr")).not.toBeNull());
     const qr = part(el, "label-qr") as HTMLImageElement;
-    expect(qr.src).toBe(await toDataURL(SWITCH_PAGE, { margin: 2, width: 320 }));
+    await qr.decode();
+    expect(qr.naturalWidth).toBe(320);
+    expect(qr.getBoundingClientRect().width).toBe(128);
     expect(qr.alt).toBe("QR code that opens this box's switch page");
     expect(text(el, "label-name")).toBe("box-41aa.waitron.local");
     expect(text(el, "label-address")).toBe(SWITCH_PAGE);

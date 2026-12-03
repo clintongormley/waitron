@@ -3,7 +3,7 @@ import { dashboardPath } from "../navigation.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
-import { toDataURL } from "qrcode";
+import { qrPngDataUrl } from "@waitron/shared/src/qr.js";
 import {
   rowActionTail,
   baseStyles,
@@ -458,7 +458,7 @@ export class DevicesScreen extends LitElement {
 
   /** Seen by a test, so it can check what the code encodes. */
   @property({ attribute: false }) qrFor = (text: string): Promise<string> =>
-    toDataURL(text, { margin: 1, width: 192 });
+    qrPngDataUrl(text, 192);
 
   @state() private addingDevice = false;
   @state() private deviceAddress = "";

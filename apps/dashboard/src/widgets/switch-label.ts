@@ -1,7 +1,7 @@
-import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
+import { LitElement, type PropertyValues, type TemplateResult, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { toDataURL } from "qrcode";
 import { baseStyles, type WtModal } from "@waitron/ui";
+import { boxLabelAddress, drawBoxLabelQr, renderBoxLabel } from "@waitron/ui/src/box-label.js";
 import { printEquipmentLabel } from "@waitron/ui/src/print-label.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -47,53 +47,33 @@ export class SwitchLabel extends LitElement {
   /** Replaced in tests, which cannot answer a print dialog. */
   @property({ attribute: false }) printFrame: (view: Window) => void = (view) => view.print();
   /** Replaced in tests, which hold a drawing back. */
-  @property({ attribute: false }) drawQr: (page: string) => Promise<string> = (page) =>
-    toDataURL(page, { margin: 2, width: 320 });
+  @property({ attribute: false }) drawQr: (page: string) => Promise<string> = drawBoxLabelQr;
 
   @state() private qr = "";
-
-  #switchPage(): string {
-    return new URL("/handover/emergency", this.address).href;
-  }
-
-  #name(): string {
-    return new URL(this.address).hostname;
-  }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (!changed.has("address")) return;
     this.qr = "";
-    const page = this.#switchPage();
-    void this.drawQr(page).then((qr) => {
-      if (this.#switchPage() === page) this.qr = qr;
+    const { code } = boxLabelAddress(this.address);
+    void this.drawQr(code).then((qr) => {
+      if (boxLabelAddress(this.address).code === code) this.qr = qr;
     });
   }
 
   override render(): TemplateResult {
-    const page = this.#switchPage();
-    const name = this.#name();
+    const label = {
+      ...boxLabelAddress(this.address),
+      qr: this.qr,
+      note: t("servers.switch_label_words"),
+    };
     return html`<wt-modal
       size="compact"
       data-test="switch-label-modal"
-      heading=${fill("servers.switch_label_title", { name })}
+      heading=${fill("servers.switch_label_title", { name: label.name })}
       .open=${true}
       .opener=${this.opener}
     >
-      <figure>
-        <p class="name" data-test="switch-label-name">${name}</p>
-        ${
-          this.qr === ""
-            ? nothing
-            : html`<img
-                class="qr"
-                data-test="switch-label-qr"
-                src=${this.qr}
-                alt=${t("servers.switch_label_qr_alt")}
-              />`
-        }
-        <code data-test="switch-label-address">${page}</code>
-        <p data-test="switch-label-words">${t("servers.switch_label_words")}</p>
-      </figure>
+      ${renderBoxLabel(label, t("servers.switch_label_qr_alt"))}
       <wt-form-actions slot="footer">
         <wt-button
           slot="cancel"
@@ -107,11 +87,7 @@ export class SwitchLabel extends LitElement {
           variant=${this.qr === "" ? "secondary" : "primary"}
           data-test="print-switch-label"
           ?disabled=${this.qr === ""}
-          @click=${() =>
-            printEquipmentLabel(
-              { qr: this.qr, name, code: page, note: t("servers.switch_label_words") },
-              this.printFrame,
-            )}
+          @click=${() => printEquipmentLabel(label, this.printFrame)}
           >${t("equipment.print")}</wt-button
         >
       </wt-form-actions>

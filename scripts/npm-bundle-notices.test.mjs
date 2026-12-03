@@ -39,13 +39,11 @@ it("leaves workspace sources and virtual modules out of the npm notice", () => {
 });
 
 it("copies the pinned upstream licence when a published package has none", () => {
-  const qrcode = realpathSync(
-    join(ROOT, "apps/till/node_modules/qrcode-generator/dist/qrcode.mjs"),
-  );
-  const content = notices.bundledNpmNotices([qrcode]);
-  expect(content).toContain("qrcode-generator 2.0.4 — upstream licence");
+  const fontkit = realpathSync(join(ROOT, "apps/server/node_modules/fontkit/dist/module.mjs"));
+  const content = notices.bundledNpmNotices([fontkit]);
+  expect(content).toContain("fontkit 2.0.4 — upstream licence");
   expect(content).toContain(
-    readFileSync(join(ROOT, "deploy/third-party/npm-fallback/qrcode-generator@2.0.4.txt"), "utf8"),
+    readFileSync(join(ROOT, "deploy/third-party/npm-fallback/fontkit@2.0.4.txt"), "utf8"),
   );
 });
 

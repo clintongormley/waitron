@@ -1,4 +1,5 @@
 import { useLocale } from "../testing/locale-setup.js";
+import { decodeQrImage } from "../testing/decode-qr.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -3845,6 +3846,10 @@ describe("add a device", () => {
     await vi.waitFor(() =>
       expect(q(el, "[data-test=device-qr]")?.getAttribute("src")).toMatch(/^data:image\/png/),
     );
+    const qr = q(el, "[data-test=device-qr]") as HTMLImageElement;
+    await qr.decode();
+    expect(qr.naturalWidth).toBe(192);
+    expect(await decodeQrImage(qr.src)).toBe("https://waitron.local");
   });
 
   it("shows when the window lapses: the later of the hold's own lapse and the window's", async () => {

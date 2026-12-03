@@ -1,6 +1,7 @@
 import type { WtButton } from "@waitron/ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { decodeQrImage } from "../testing/decode-qr.js";
 import { useLocale } from "../testing/locale-setup.js";
 import type { DashboardApi } from "../api/client.js";
 import type { OwnProfile } from "../api/account-api.js";
@@ -98,7 +99,10 @@ it("opens straight on the authenticator's code to scan, and sends the code typed
   await settle(el);
   expect(api.beginTotp).toHaveBeenCalledExactlyOnceWith({});
   expect(modal(el).heading).toBe(t("profile.setup_authenticator"));
-  expect($(el, "[data-test=authenticator-qr]")).not.toBeNull();
+  const qr = $<HTMLImageElement>(el, "[data-test=authenticator-qr]")!;
+  await qr.decode();
+  expect(qr.naturalWidth).toBe(240);
+  expect(await decodeQrImage(qr.src)).toBe(SETUP.uri);
   expect($(el, "wt-input[name=setupCode]")).not.toBeNull();
   expect(button(el, "save").disabled).toBe(true);
   await expectNoA11yViolations(host);

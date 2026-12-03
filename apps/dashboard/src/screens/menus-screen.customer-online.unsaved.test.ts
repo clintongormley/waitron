@@ -3,7 +3,7 @@ import { LeaveController, registerIcons } from "@waitron/ui";
 import { chooseFiles } from "@waitron/ui/src/test-helpers.js";
 import { printEquipmentLabel } from "@waitron/ui/src/print-label.js";
 import { LitElement, html } from "lit";
-import { toDataURL } from "qrcode";
+import { qrPngDataUrl } from "@waitron/shared/src/qr.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -941,7 +941,7 @@ it("copies the saved address and withholds sharing when availability changes", a
       .toBeVisible();
     expect(qr.element()).toHaveAttribute("src", originalQr);
     const download = page.getByRole("button", { name: "Download QR code" });
-    const png = await toDataURL(url, { width: 512 });
+    const png = await qrPngDataUrl(url, 512);
     expect(originalQr).toBe(png);
     const downloadImage = vi
       .spyOn(HTMLAnchorElement.prototype, "click")

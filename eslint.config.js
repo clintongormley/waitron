@@ -5,6 +5,11 @@ import wcPlugin from "eslint-plugin-wc";
 import { importX } from "eslint-plugin-import-x";
 import eslintConfigPrettier from "eslint-config-prettier";
 
+const qrEncoderImport = {
+  group: ["qrcode", "qrcode/**", "qrcode-generator", "qrcode-generator/**"],
+  message: "Use @waitron/shared/src/qr.js to generate a QR code.",
+};
+
 // Exception globs must be absolute: a `./` form does not match, and a leading `**`
 // does not cross a dot-prefixed folder.
 export default tseslint.config(
@@ -24,6 +29,12 @@ export default tseslint.config(
 
   litPlugin.configs["flat/recommended"],
   wcPlugin.configs["flat/recommended"],
+
+  {
+    files: ["**/*.{ts,js,mjs,cjs,mts,cts}"],
+    ignores: ["packages/shared/src/qr.ts"],
+    rules: { "no-restricted-imports": ["error", { patterns: [qrEncoderImport] }] },
+  },
 
   {
     // Before the package blocks below: a later block's zones replace these, and each of those
@@ -157,6 +168,7 @@ export default tseslint.config(
         "error",
         {
           patterns: [
+            qrEncoderImport,
             {
               group: ["@waitron/verifactu", "@waitron/verifactu/*"],
               message:
@@ -214,6 +226,7 @@ export default tseslint.config(
         "error",
         {
           patterns: [
+            qrEncoderImport,
             {
               group: ["@waitron/verifactu", "@waitron/verifactu/*"],
               message:
@@ -264,6 +277,7 @@ export default tseslint.config(
         "error",
         {
           patterns: [
+            qrEncoderImport,
             {
               group: ["@waitron/verifactu", "@waitron/verifactu/*"],
               message:

@@ -3,7 +3,7 @@ import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { mediaAddress } from "@waitron/ui";
 import type { ReceiptIndent, ReceiptTableRow, TaxTableRow } from "@waitron/shared";
-import { qrSvg } from "../qr.js";
+import { qrSvg } from "@waitron/shared/src/qr.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 
 const itemColumns = ["units", "item", "price", "amount"] as const;

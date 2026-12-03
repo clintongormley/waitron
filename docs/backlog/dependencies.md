@@ -65,14 +65,6 @@ keep all four lists. Dashboard, till and UI remain unmeasured.
 [Conditions and limits](../developers/testing-guide.md#the-setup-optimizer-comparison-on-vite-8-was-inconclusive).
 
 
-## The till's QR pin compares the code against itself, not an authority
-
-**Left behind by the till QR library upgrade (qrcode-generator 1 -> 2, 2026-09-20).**
-
-The Till's receipt preview still draws with its own encoder. A1794's second QR pull request moves it
-to the shared encoder and verification in [`qr.test.ts`](../../packages/shared/src/qr.test.ts).
-The shared test reads the error-correction level back from the matrix and decodes the rendered link.
-
 ## One esbuild copy older than ours stays in the tree: `drizzle-kit`'s own range holds it
 
 `drizzle-kit`'s own range holds it at 0.25.12; since A107 a root `pnpm.overrides` entry moves

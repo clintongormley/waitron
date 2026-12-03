@@ -29,11 +29,9 @@
     "@waitron/ui": "workspace:*",
     "@waitron/ui-core": "workspace:*",
     "@waitron/venue-service": "workspace:*",
-    "lit": "^3.2.0",
-    "qrcode": "^1.5.4"
+    "lit": "^3.2.0"
   },
   "devDependencies": {
-    "@types/qrcode": "^1.5.5",
     "@vitest/browser-playwright": "^4.1.12",
     "@vitest/coverage-v8": "^4.1.12",
     "axe-core": "^4.14.1",

@@ -32,7 +32,7 @@ import {
   type ReactiveController,
   type TemplateResult,
 } from "lit";
-import { toDataURL } from "qrcode";
+import { qrPngDataUrl } from "@waitron/shared/src/qr.js";
 import type { DashboardApi } from "../api/client.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
@@ -700,7 +700,7 @@ export class MenuOnlineSave implements ReactiveController {
         this.#qr = value;
         this.host.requestUpdate();
       };
-      void toDataURL(url, { width: 512 }).then(setQr, () => setQr(null));
+      void qrPngDataUrl(url, 512).then(setQr, () => setQr(null));
     }
   }
 

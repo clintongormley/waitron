@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { qrSvg } from "@waitron/shared/src/qr.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
@@ -31,7 +32,12 @@ it("the till's card shows the heading, the QR code, the link and one line", asyn
   });
   const { frame, lines, buttons } = shown(el);
   expect(frame.heading).toBe("Start the venue in the cloud");
-  expect(el.shadowRoot!.querySelector("[data-emergency-qr] svg")).not.toBeNull();
+  const expectedQr = new DOMParser().parseFromString(qrSvg(entrance.address), "image/svg+xml");
+  expect(
+    el
+      .shadowRoot!.querySelector("[data-emergency-qr] svg")
+      ?.isEqualNode(expectedQr.documentElement),
+  ).toBe(true);
   expect(lines).toEqual(["You will need a copy of the current master key."]);
   expect(buttons).toEqual(["Close", "Open here"]);
   expect(el.shadowRoot!.textContent).not.toContain(entrance.address);

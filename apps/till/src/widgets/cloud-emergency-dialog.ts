@@ -1,11 +1,11 @@
 import { LitElement, css, html } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
+import { qrSvg } from "@waitron/shared/src/qr.js";
 import { baseStyles, type WtDialog } from "@waitron/ui";
 import type { TillCloudEmergency } from "../api/device-session-api.js";
 import { t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { qrSvg } from "../qr.js";
 import { trackDialog } from "./track-dialog.js";
 
 @customElement("till-cloud-emergency-dialog")

@@ -1,7 +1,7 @@
-import qrcode from "qrcode-generator";
+import { qrModules } from "@waitron/shared/src/qr.js";
+import { QR_QUIET_ZONE } from "@waitron/shared/src/qr-quiet-zone.js";
 
 const CELL = 6;
-const MARGIN = 4;
 /** Room for any code these tests film; a smaller code is drawn in its top-left corner. */
 const SIZE = 360;
 
@@ -17,7 +17,7 @@ export function cameraShowing(first: string | null): {
   show: (text: string | null) => void;
   stop: () => void;
 } {
-  let shown = first === null ? null : encode(first);
+  let shown = first === null ? null : qrModules(first);
   const canvas = document.createElement("canvas");
   canvas.width = SIZE;
   canvas.height = SIZE;
@@ -27,12 +27,12 @@ export function cameraShowing(first: string | null): {
     context.fillRect(0, 0, SIZE, SIZE);
     if (shown === null) return;
     context.fillStyle = "#000";
-    for (let row = 0; row < shown.getModuleCount(); row++) {
-      for (let col = 0; col < shown.getModuleCount(); col++) {
-        if (shown.isDark(row, col))
-          context.fillRect((col + MARGIN) * CELL, (row + MARGIN) * CELL, CELL, CELL);
-      }
-    }
+    shown.forEach((row, y) => {
+      row.forEach((dark, x) => {
+        if (dark)
+          context.fillRect((x + QR_QUIET_ZONE) * CELL, (y + QR_QUIET_ZONE) * CELL, CELL, CELL);
+      });
+    });
   };
   draw();
   const redraw = setInterval(draw, 50);
@@ -40,16 +40,9 @@ export function cameraShowing(first: string | null): {
   return {
     stream,
     show: (text) => {
-      shown = text === null ? null : encode(text);
+      shown = text === null ? null : qrModules(text);
       draw();
     },
     stop: () => clearInterval(redraw),
   };
-}
-
-function encode(text: string): ReturnType<typeof qrcode> {
-  const qr = qrcode(0, "M");
-  qr.addData(text);
-  qr.make();
-  return qr;
 }
