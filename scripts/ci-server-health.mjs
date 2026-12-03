@@ -209,7 +209,8 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
     }
   }
   const waitingRuns = [],
-    deferredPlanners = [];
+    deferredPlanners = [],
+    assignedServerStarts = [];
   let running = 0,
     queued = 0,
     hosted = 0,
@@ -275,7 +276,11 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
         serverLabel(job, repositoryId, prefix || "dt", run.id, run.run_attempt),
       );
     }
-    running += jobs.filter(assigned).length;
+    const assignedJobs = jobs.filter(assigned);
+    running += assignedJobs.length;
+    for (const job of assignedJobs) {
+      if (job.runner_id > 0) assignedServerStarts.push(Date.parse(job.started_at));
+    }
     queued += jobs.filter((job) => waitingForRunner(job) && !assigned(job)).length;
     progressing ||= jobs.some(
       (job) =>
@@ -306,6 +311,7 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
     stuck: !options.plannersOnly && (running || progressing) ? [] : waitingRuns,
     waitingRuns,
     running,
+    assignedServerStarts,
     queued,
     hosted,
     recent,
@@ -474,7 +480,7 @@ export async function serverRoute(options) {
   };
 }
 
-function serverFull(options, checkingQueue = false) {
+function currentServerCapacity(options, checkingQueue = false) {
   let capacity;
   try {
     capacity = typeof options.capacity === "function" ? options.capacity() : options.capacity;
@@ -489,12 +495,13 @@ function serverFull(options, checkingQueue = false) {
       `${checkingQueue ? "Queue check" : "Planner rescue"} capacity: ${serverRunning}/${slots} server slots occupied; observation age ${age} ms.`,
     );
   else if (checkingQueue) options.report?.("Queue check capacity unavailable.");
-  return readable && slots > 0 && serverRunning >= slots && age >= 0 && age < 300_000;
+  if (readable && slots > 0 && serverRunning >= 0 && age >= 0 && age < 300_000) return capacity;
 }
 
 export async function recoverServer(options) {
   const { request, repository, wait = delay, plannersOnly = false } = options;
-  if (plannersOnly && serverFull(options)) {
+  const capacity = plannersOnly ? currentServerCapacity(options) : undefined;
+  if (capacity && capacity.serverRunning >= capacity.slots) {
     options.report?.("Planner rescue skipped: server is full in a fresh capacity snapshot.");
     try {
       await serverHealth({ ...options, plannerSkipReason: "server full" });
@@ -761,17 +768,32 @@ export async function healthCommand(command, options, { report, output, refreshC
         },
       );
       const waitingRunIds = state.waitingRuns.map((run) => run.id).join(", ");
-      const capacity =
+      const readCapacity =
         waitingRunIds && refreshCapacity ? await refreshCapacity() : options.capacity;
-      const full = !!waitingRunIds && serverFull({ ...options, capacity, report }, true);
+      const capacity =
+        waitingRunIds &&
+        currentServerCapacity({ ...options, capacity: readCapacity, report }, true);
+      let waitReason;
+      if (capacity) {
+        const { slots, serverRunning, observedAt } = capacity;
+        if (serverRunning >= slots) waitReason = "Server runner pool is full";
+        else {
+          const now = options.now ?? Date.now();
+          const newAssignments = state.assignedServerStarts.filter(
+            (startedAt) => startedAt > observedAt && startedAt <= now,
+          ).length;
+          if (newAssignments >= slots - serverRunning)
+            waitReason = `Server runner capacity may have changed: ${newAssignments} assigned server jobs started after the observation`;
+        }
+      }
       assert.ok(
-        !waitingRunIds || full,
+        !waitingRunIds || waitReason,
         `SERVER STUCK: runs ${waitingRunIds} have jobs waiting at least five minutes for a server runner.`,
       );
-      if (full) report(`Server runner pool is full. Runs ${waitingRunIds} are still waiting.`);
+      if (waitReason) report(`${waitReason}. Runs ${waitingRunIds} are still waiting.`);
       if (short)
         report("Queued workflow inventory was short; unread runs may contain waiting work.");
-      else if (!full) report("No stalled server queue needs attention.");
+      else if (!waitingRunIds) report("No stalled server queue needs attention.");
     } else if (command === "recover" || command === "recover-planners") {
       const { retried, preserved = [] } = await recoverServer({
         ...options,

@@ -137,6 +137,32 @@ describe("server health recovery", () => {
     },
   );
 
+  it.each([
+    [78_755, 12, 13],
+    [85_757, 13, 14],
+  ])(
+    "defers the queue alarm when a new assignment can fill the gap in a %i ms old %i/%i reading",
+    async (age, serverRunning, slots) => {
+      const f = fixture(),
+        reports = [];
+      f.options.capacity = { observedAt: now - age, slots, serverRunning };
+      sibling(f, { status: "in_progress", runner_id: 8, started_at: date(0.5) });
+      await health.healthCommand("check", f.options, { report: (line) => reports.push(line) });
+      expect(reports.join("\n")).toContain("Server runner capacity may have changed");
+      expect(reports.join("\n")).toContain("Runs 12 are still waiting");
+      expect(f.calls.every(([, options]) => !options.method)).toBe(true);
+    },
+  );
+
+  it("alarms when the older capacity reading shows room and no new assignments fill it", async () => {
+    const f = fixture();
+    const check = () => health.healthCommand("check", f.options, { report: () => {} });
+    f.options.capacity = { observedAt: now - 85_757, slots: 14, serverRunning: 0 };
+    await expect(check()).rejects.toThrow(/SERVER STUCK.*12/);
+    sibling(f, { status: "in_progress", runner_id: 8, started_at: date(0.5) });
+    await expect(check()).rejects.toThrow(/SERVER STUCK.*12/);
+  });
+
   it("keeps reporting the same unassigned job through other server progress", async () => {
     const f = fixture(),
       reports = [];
