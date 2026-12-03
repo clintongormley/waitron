@@ -234,6 +234,32 @@ function deleteButton(el: ModifiersScreen, name: "confirm" | "cancel" | "retry" 
     `[data-test="delete-${name}"]`,
   );
 }
+/**
+ * Counts the table's row opens. The screen's next render puts its own handler back, so read the
+ * count right after the click.
+ */
+function countRowOpens(found: Table) {
+  const target = found as unknown as { rowClick: (...args: unknown[]) => void };
+  const opens = vi.fn(target.rowClick);
+  target.rowClick = opens;
+  return opens;
+}
+
+/**
+ * Clicks the cell's top-left padding corner, once the row's open button is what is there: a closing
+ * editor covers the table until it has gone.
+ */
+async function clickCellCorner(found: Table, cell: HTMLElement): Promise<void> {
+  await vi.waitFor(() => {
+    const box = cell.getBoundingClientRect();
+    expect(found.shadowRoot.elementFromPoint(box.x + 2, box.y + 2)).toBe(
+      cell.closest("tr")!.querySelector(".row-activate"),
+    );
+  });
+  // Forced, because the row's button over the point takes the click.
+  await userEvent.click(cell, { position: { x: 2, y: 2 }, force: true });
+}
+
 function detailModal(el: ModifiersScreen) {
   return el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
     'wt-modal[data-test="detail-modal"]',
@@ -817,7 +843,7 @@ it("counts in Spanish, with the singular forms", async () => {
 // ---------------------------------------------------------------------------
 // Add and Edit
 
-it("opens an options editor from its row while Used by opens only the products popup", async () => {
+it("opens an options editor from its row and Used by's blank space, while its count opens only the products popup", async () => {
   const el = await mount(api(), "options");
   const options = table(el, "option-lists");
   await options.updateComplete;
@@ -832,17 +858,25 @@ it("opens an options editor from its row while Used by opens only the products p
   await el.updateComplete;
 
   const usedBy = row.querySelector<HTMLElement>("td:nth-child(3)")!;
-  await userEvent.click(usedBy, { position: { x: 2, y: 2 } });
+  const opens = countRowOpens(options);
+  await clickCellCorner(options, usedBy);
+  expect(opens).toHaveBeenCalledOnce();
   await el.updateComplete;
-  expect(optionForm(el).open).toBe(false);
+  expect(optionForm(el).open).toBe(true);
+  expect(optionForm(el).value).toEqual(optionList);
   expect(detailModal(el).open).toBe(false);
+  optionForm(el).dispatchEvent(new CustomEvent("wt-cancel", { bubbles: true, composed: true }));
+  await el.updateComplete;
+
+  const count = countRowOpens(options);
   await userEvent.click(usedBy.querySelector<HTMLElement>('[data-test="used-by-option-o1"]')!);
+  expect(count).not.toHaveBeenCalled();
   await el.updateComplete;
   expect(detailModal(el).open).toBe(true);
   expect(optionForm(el).open).toBe(false);
 });
 
-it("keeps an unused options list's Used by cell outside row activation", async () => {
+it("opens an unused options list's editor once from a click on its Used by cell", async () => {
   const el = await mount(
     api({
       listOptionLists: vi.fn().mockResolvedValue([{ ...optionList, usage: { products: 0 } }]),
@@ -855,13 +889,15 @@ it("keeps an unused options list's Used by cell outside row activation", async (
     'tbody tr[data-row-key="o1"] td:nth-child(3)',
   )!;
   expect(usedBy.textContent?.trim()).toBe(t("modifiers.not_used"));
-  const box = usedBy.getBoundingClientRect();
-  expect(options.shadowRoot.elementFromPoint(box.x + 2, box.y + 2)).toBe(usedBy);
-  await userEvent.click(usedBy, { position: { x: 2, y: 2 } });
-  expect(optionForm(el).open).toBe(false);
+  const opens = countRowOpens(options);
+  await clickCellCorner(options, usedBy);
+  expect(opens).toHaveBeenCalledOnce();
+  await el.updateComplete;
+  expect(optionForm(el).open).toBe(true);
+  expect(optionForm(el).value).toEqual({ ...optionList, usage: { products: 0 } });
 });
 
-it("opens an extras editor from its row while Used by opens only the products popup", async () => {
+it("opens an extras editor from its row and Used by's blank space, while its count opens only the products popup", async () => {
   const el = await mount();
   const extras = table(el, "extra-lists");
   await extras.updateComplete;
@@ -885,17 +921,25 @@ it("opens an extras editor from its row while Used by opens only the products po
   await el.updateComplete;
 
   const usedBy = row.querySelector<HTMLElement>("td:nth-child(3)")!;
-  await userEvent.click(usedBy, { position: { x: 2, y: 2 } });
+  const opens = countRowOpens(extras);
+  await clickCellCorner(extras, usedBy);
+  expect(opens).toHaveBeenCalledOnce();
   await el.updateComplete;
-  expect(extraForm(el).open).toBe(false);
+  expect(extraForm(el).open).toBe(true);
+  expect(extraForm(el).value).toEqual(extraList);
   expect(detailModal(el).open).toBe(false);
+  extraForm(el).dispatchEvent(new CustomEvent("wt-cancel", { bubbles: true, composed: true }));
+  await el.updateComplete;
+
+  const count = countRowOpens(extras);
   await userEvent.click(usedBy.querySelector<HTMLElement>('[data-test="used-by-extra-e1"]')!);
+  expect(count).not.toHaveBeenCalled();
   await el.updateComplete;
   expect(detailModal(el).open).toBe(true);
   expect(extraForm(el).open).toBe(false);
 });
 
-it("keeps an unused extras list's Used by cell outside row activation", async () => {
+it("opens an unused extras list's editor once from a click on its Used by cell", async () => {
   const el = await mount(
     api({
       listExtraLists: vi.fn().mockResolvedValue([{ ...extraList, usage: { products: 0 } }]),
@@ -907,10 +951,12 @@ it("keeps an unused extras list's Used by cell outside row activation", async ()
     'tbody tr[data-row-key="e1"] td:nth-child(3)',
   )!;
   expect(usedBy.textContent?.trim()).toBe(t("modifiers.not_used"));
-  const box = usedBy.getBoundingClientRect();
-  expect(extras.shadowRoot.elementFromPoint(box.x + 2, box.y + 2)).toBe(usedBy);
-  await userEvent.click(usedBy, { position: { x: 2, y: 2 } });
-  expect(extraForm(el).open).toBe(false);
+  const opens = countRowOpens(extras);
+  await clickCellCorner(extras, usedBy);
+  expect(opens).toHaveBeenCalledOnce();
+  await el.updateComplete;
+  expect(extraForm(el).open).toBe(true);
+  expect(extraForm(el).value).toEqual({ ...extraList, usage: { products: 0 } });
 });
 
 describe.each([

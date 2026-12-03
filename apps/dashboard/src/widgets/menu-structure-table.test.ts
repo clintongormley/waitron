@@ -777,6 +777,62 @@ it("offers Remove for a set menu and removes that placement", async () => {
   expect(removes).toEqual([{ path: [], memberId: "m-daily" }]);
 });
 
+it("opens a set menu once from a click on its Price cell's blank space", async () => {
+  const el = await mount({
+    menus: [{ id: "daily", name: "Daily menu", active: true, kind: "set_menu", setPrice: "14.00" }],
+    nodes: [{ memberId: "m-daily", ref: { kind: "set_menu", menuId: "daily" } }],
+  });
+  const opens = listen(el, "wt-set-menu-open");
+  const price = all(el, 'tr[data-row-key="m-daily"] td').find((cell) =>
+    cell.textContent!.includes("14.00"),
+  )!;
+  const box = price.getBoundingClientRect();
+  expect(table(el).shadowRoot!.elementFromPoint(box.x + 2, box.y + 2)).toBe(
+    row(el, "m-daily")!.querySelector(".row-activate"),
+  );
+  // Forced, because the row's button over the point takes the click.
+  await userEvent.click(price, { position: { x: 2, y: 2 }, force: true });
+  expect(opens).toEqual([{ menuId: "daily" }]);
+});
+
+it("keeps a click in a dish's price field to the field beside a set menu's row", async () => {
+  const lager = products[0]!;
+  const nodes: MenuStructureNode[] = [
+    { memberId: "m-daily", ref: { kind: "set_menu", menuId: "daily" } },
+    productNode("m-lager", lager.id),
+  ];
+  const draft = new MenuStructureDraft();
+  draft.accept(
+    {
+      rootSectionId: "root",
+      root: { id: "root", internalName: "Lunch", names: {}, image: null, color: null, members: [] },
+      nodes,
+      includable: [],
+      placeableSetMenus: [],
+      includedBy: [],
+    },
+    [],
+  );
+  const el = await mount({
+    menus: [{ id: "daily", name: "Daily menu", active: true, kind: "set_menu", setPrice: "14.00" }],
+    nodes,
+    products: [lager],
+    pricing: { draft, offers: draft.offers([lager], new Map()), errors: new Map() },
+  });
+  const opens = listen(el, "wt-set-menu-open");
+  const prices = listen(el, "wt-structure-price");
+  const field = await vi.waitFor(() => row(el, "m-lager")!.querySelector("wt-price-input")!);
+  const input = field.shadowRoot!.querySelector("input")!;
+  const box = input.getBoundingClientRect();
+  const hit = table(el).shadowRoot!.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+  expect(field.contains(hit)).toBe(true);
+  await userEvent.click(input);
+  await userEvent.keyboard("3");
+  await vi.waitFor(() => expect(prices).not.toEqual([]));
+  expect(prices.at(-1)).toMatchObject({ productId: lager.id, value: "3" });
+  expect(opens).toEqual([]);
+});
+
 it("draws an included menu's Open link as the same entry as its Edit and Remove", async () => {
   const el = await mount({ nodes: [...lunchNodes(), wines()] });
   const menu = inTable<HTMLElementTagNameMap["wt-row-actions"]>(

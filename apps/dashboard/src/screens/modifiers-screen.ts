@@ -536,7 +536,6 @@ export class ModifiersScreen extends LitElement {
         key: "usedBy",
         label: t("modifiers.used_by"),
         choosable: "shown",
-        activatesRow: false,
         sortValue: (list) => list.usage.products,
         cell: (list) => this.#usageCell(kind, list),
       },
