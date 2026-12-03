@@ -24,6 +24,7 @@ import {
   FormFeedback,
   bottomMessage,
   draftScopeFor,
+  rowActivateStyles,
   saveActionState,
   type DraftScope,
   type LeaveCoordinator,
@@ -165,6 +166,7 @@ export class AdjustmentReasonsScreen extends LitElement {
     pageTitleStyles,
     ReorderController.styles,
     ReorderController.tableStyles,
+    rowActivateStyles,
     reasonTableStyles,
     css`
       :host {

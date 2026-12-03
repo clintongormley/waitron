@@ -2,93 +2,85 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { formatMoney } from "@waitron/shared";
-import {
-  clickRowFromCell,
-  rowActivate,
-  rowActivateStyles,
-  type ReorderController,
-} from "@waitron/ui";
+import { clickRowFromCell, rowActivate, type ReorderController } from "@waitron/ui";
 import type { AdjustmentReason, ReasonKind } from "./client.js";
 import { perLocale } from "./per-locale.js";
 import { t, tf } from "./strings.js";
 
-export const reasonTableStyles = [
-  rowActivateStyles,
-  css`
-    thead th {
-      color: var(--wt-color-text-muted);
-      font-size: var(--wt-font-size-sm);
-    }
-    .table-wrap {
-      background: var(--wt-color-surface);
-      border: 1px solid var(--wt-color-border);
-      border-radius: var(--wt-radius-lg);
-    }
-    .handle-cell,
-    td.actions-cell {
-      width: 1%;
-      padding-inline: 0;
-      white-space: nowrap;
-    }
-    .handle-cell {
-      padding-inline: var(--wt-space-2) var(--wt-space-1);
-    }
-    td.actions-cell {
-      text-align: end;
-    }
-    .actions-cell {
-      position: sticky;
-      inset-inline-end: 0;
-      background: var(--wt-color-surface);
-    }
-    .actions-cell::before {
-      content: "";
-      position: absolute;
-      inset-block: 0;
-      inset-inline-start: 0;
-      border-inline-start: 1px solid var(--wt-color-border);
-    }
-    .reason-list + .reason-list {
-      margin-top: var(--wt-space-6);
-    }
-    .reason-list header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--wt-space-3);
-      margin-bottom: var(--wt-space-2);
-    }
-    .reason-list h2,
-    .limit h2 {
-      margin: 0;
-      font-size: var(--wt-font-size-lg);
-    }
-    .reason-detail {
-      color: var(--wt-color-text-muted);
-      font-size: var(--wt-font-size-sm);
-    }
-    .name-cell {
-      overflow-wrap: anywhere;
-    }
+export const reasonTableStyles = css`
+  thead th {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+  .table-wrap {
+    background: var(--wt-color-surface);
+    border: 1px solid var(--wt-color-border);
+    border-radius: var(--wt-radius-lg);
+  }
+  .handle-cell,
+  td.actions-cell {
+    width: 1%;
+    padding-inline: 0;
+    white-space: nowrap;
+  }
+  .handle-cell {
+    padding-inline: var(--wt-space-2) var(--wt-space-1);
+  }
+  td.actions-cell {
+    text-align: end;
+  }
+  .actions-cell {
+    position: sticky;
+    inset-inline-end: 0;
+    background: var(--wt-color-surface);
+  }
+  .actions-cell::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    border-inline-start: 1px solid var(--wt-color-border);
+  }
+  .reason-list + .reason-list {
+    margin-top: var(--wt-space-6);
+  }
+  .reason-list header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wt-space-3);
+    margin-bottom: var(--wt-space-2);
+  }
+  .reason-list h2,
+  .limit h2 {
+    margin: 0;
+    font-size: var(--wt-font-size-lg);
+  }
+  .reason-detail {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+  .name-cell {
+    overflow-wrap: anywhere;
+  }
+  .approval-column {
+    width: 260px;
+  }
+  .add-short,
+  .approval-inline {
+    display: none;
+  }
+  @container (width <= 600px) {
+    .add-full,
     .approval-column {
-      width: 260px;
+      display: none;
     }
     .add-short,
     .approval-inline {
-      display: none;
+      display: revert;
     }
-    @container (width <= 600px) {
-      .add-full,
-      .approval-column {
-        display: none;
-      }
-      .add-short,
-      .approval-inline {
-        display: revert;
-      }
-    }
-  `,
-];
+  }
+`;
 
 const percentFormat = perLocale(
   (locale) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }),
