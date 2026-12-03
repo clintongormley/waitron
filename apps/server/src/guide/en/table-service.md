@@ -404,8 +404,8 @@ the **Reason** from the list. A reason that needs a note, such as **Other**, ask
 and the note is recorded as the reason.
 
 While the bill has no invoice, or once its invoice has taken that payment off, **Refund** beside a
-payment that has a ticket of its own opens [Refund from a receipt](table-service.md#give-money-back)
-on that ticket instead.
+payment that has a receipt or invoice of its own opens [Refund from a receipt](table-service.md#give-money-back)
+on that receipt or invoice instead.
 
 Choose **Refund** with the amount shown. If you cannot approve refunds yourself, a supervisor or
 manager enters their PIN. For a cash refund, hand the money to the guest when the result tells you
@@ -414,8 +414,9 @@ to do so.
 If an open bill shows more money than it comes to, choose **Refund** with the extra amount on that
 bill. If several payments can be refunded, choose one in the bill's payments.
 
-If an edit would leave the bill below the total of payments with their own tickets, [refund the
-shortfall on those tickets](table-service.md#give-money-back) before trying the edit again.
+If an edit would leave the bill below the total of payments with their own receipts or invoices,
+[refund the shortfall on those documents](table-service.md#give-money-back) before trying the edit
+again.
 
 If the card provider cannot refund the payment yet, this attempt returned no money.
 You can close the window and start a new refund later.
@@ -970,7 +971,7 @@ dishes instead: take payment, or use **Reopen bill** where it is offered.
 
 When a guest has already paid part of the bill with
 [a receipt of their own](table-service.md#pay-window), the bill lists the dishes, then that payment
-taken off by its ticket number, date and amount.
+taken off by its number, date and amount.
 
 Take payment with **Pay** as usual, in one go or in parts.
 

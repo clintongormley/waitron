@@ -431,8 +431,8 @@ pago** te pide cuánto se devuelve y por qué. Para **Una parte**, escribe el **
 Elige el **Motivo** de la lista. Un motivo que necesita una nota te pide que la escribas, y la nota queda registrada como motivo.
 
 Mientras la cuenta no tenga factura, o cuando su factura ya ha descontado ese pago, **Devolver**
-junto a un pago que tiene su propio ticket abre [Devolución desde un ticket](table-service.md#give-money-back)
-en ese ticket.
+junto a un pago que tiene su propio ticket o factura abre [Devolución desde un ticket](table-service.md#give-money-back)
+en ese ticket o factura.
 
 Elige **Devolver** con el importe mostrado. Si no puedes aprobar devoluciones, un supervisor o
 encargado introduce su PIN. En una devolución en efectivo, entrega el dinero al cliente cuando el
@@ -441,8 +441,8 @@ resultado te lo indique.
 Si una cuenta abierta muestra que se ha pagado de más, elige **Devolver** con el importe que sobra
 en esa cuenta. Si se pueden devolver varios pagos, elige uno en los pagos de la cuenta.
 
-Si un cambio dejara la cuenta por debajo del total de los pagos con ticket propio, [devuelve la
-diferencia en esos tickets](table-service.md#give-money-back) antes de volver a intentarlo.
+Si un cambio dejara la cuenta por debajo del total de los pagos con ticket o factura propios, [devuelve
+la diferencia en esos documentos](table-service.md#give-money-back) antes de volver a intentarlo.
 
 Si el proveedor de pagos aún no puede hacer la devolución, este intento no ha devuelto dinero.
 Puedes cerrar la ventana e iniciar una nueva devolución más tarde.
@@ -1037,7 +1037,7 @@ platos: cobra la cuenta o, si se ofrece, usa **Reabrir cuenta**.
 
 Cuando un cliente ya ha pagado una parte de la cuenta con
 [un ticket propio](table-service.md#pay-window), la cuenta muestra los platos y después descuenta
-ese pago con el número de su ticket, su fecha y su importe.
+ese pago con su número, su fecha y su importe.
 
 Cobra con **Cobrar** como siempre, de una vez o por partes.
 
@@ -1476,8 +1476,8 @@ pregúntale si quiere su propio ticket por ese importe. En la primera pantalla d
 **Cobrar**, responde antes de elegir **Cobrar** o **Efectivo**. Si la pregunta aparece en la
 confirmación, responde antes de cobrar. **Sí** imprime un ticket separado para ese pago. En una
 cuenta con factura completa, **Sí** le da una factura completa por ese importe a nombre del cliente
-de la cuenta, enviada como la factura de la cuenta. **No** lo incluye en el ticket o la factura
-final de la cuenta.
+de la cuenta, enviada como la factura de la cuenta. Con **No**, el pago va en el ticket o la
+factura final de la cuenta.
 Para ver dónde se descontó un pago parcial, abre el ticket de ese pago en **Buscar cuenta**.
 
 **Efectivo y cambio.** Elige **Efectivo** y toca lo que te ha entregado el cliente, **Exacto** o un

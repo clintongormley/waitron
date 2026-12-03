@@ -241,7 +241,7 @@ function hasOriginalJob(q: Transaction, saleId: SQLiteColumn): SQL {
 
 /**
  * This installation's sales made by a device, issued in the last day, that still owe their receipt
- * and have no original job: a bill's invoice, or an advance's own ticket. `workingOrderId` is null
+ * and have no original job: a bill's invoice, or an advance's own receipt or invoice. `workingOrderId` is null
  * for an advance.
  */
 export function owedSales(q: Transaction, nodeId: string, now: Date, saleId?: string) {
@@ -291,10 +291,10 @@ async function originalsPrinter(
 
 /**
  * Queues the original of each owed till sale (a bill's invoice as the till's close request does, an
- * advance's ticket as its payment does) issued at least 10 minutes ago on its device's receipt
- * printer, or, for a full invoice another device saved, on the device's receipt-style invoice
- * printer, or, for one the device saved on a receipt printer, there while it can take it, and says
- * when the next sale will be due. A sale its device cannot print is left until the device changes.
+ * advance's own receipt or invoice as `issueAdvance` does) issued at least 10 minutes ago on its
+ * device's receipt printer, or, for a full invoice another device saved, on the device's
+ * receipt-style invoice printer, or, for one the device saved on a receipt printer, there while it
+ * can take it, and says when the next sale will be due. A sale its device cannot print is left until the device changes.
  */
 export async function printOwedTickets(
   deps: { db: Database; backend: FiscalBackend; cfg: TradingContext; log: Logger },

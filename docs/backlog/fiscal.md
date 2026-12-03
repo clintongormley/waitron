@@ -67,9 +67,10 @@ the adviser is still to confirm the details:
   (owner, 2026-11-19 20:30). So a part payment during the meal is an advance only when its payer
   wants their own receipt.
 
-Built: on a part payment that leaves something owed on a bill with no invoice yet, set for a
-ticket, the till asks "Does this payer want their own receipt for this amount?"
-(`#ownReceiptAsked` in `apps/till/src/widgets/bill-pay-dialog.ts`). **Yes** issues the payer a ticket of one line,
+Built: on a part payment that leaves something owed on a bill with no invoice yet, the till asks
+"Does this payer want their own receipt for this amount?" ("…their own receipt or invoice…" on a
+bill set for a full invoice) (`#ownReceiptAsked` in `apps/till/src/widgets/bill-pay-dialog.ts`).
+**Yes** issues the payer a ticket of one line (a full invoice on a bill set for one, below),
 «Pago a cuenta — consumo en mesa 7», at the dine-in rate of the day it was paid
 (`issueAdvance` in `apps/server/src/bill-advances.ts`). The bill's own invoice, however it is issued,
 takes each advance off (`apps/server/src/advance-deduction.ts`). Its printed ticket lists the
