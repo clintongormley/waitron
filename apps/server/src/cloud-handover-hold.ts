@@ -3,7 +3,13 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { NodeTransaction } from "@waitron/db";
 import { nodeHandoverEvents, type HandoverEvent } from "@waitron/node-db";
-import { connectionPair, drizzleNodeSqlite, NODE_FILE } from "@waitron/store";
+import {
+  connectionPair,
+  drizzleNodeSqlite,
+  immutableFileUrl,
+  NODE_FILE,
+  NODE_WAL_FILE,
+} from "@waitron/store";
 import { desc, eq, sql } from "drizzle-orm";
 import { bootReader, type BootReading } from "./boot-reader.js";
 
@@ -38,14 +44,21 @@ export async function cloudReturnPaused(
   const path = join(venueDir, NODE_FILE);
   try {
     if (lstatSync(path, { throwIfNoEntry: false }) === undefined) return false;
-    using file = new DatabaseSync(path, { readOnly: true, allowExtension: false });
-    if (!file.prepare("select 1 from sqlite_schema where name = 'node_handover_events'").get())
-      return false;
-    const node = drizzleNodeSqlite(connectionPair(file, file), { schema: {} });
-    const hold = latestCloudHold(node);
-    if (hold === undefined) return false;
-    const active = cloudHoldActive(hold.detail, readBoot());
-    if (active !== null) return active;
+    // An ordinary read can create side files. An immutable read skips a hold still in the WAL.
+    const wal = lstatSync(join(venueDir, NODE_WAL_FILE), { throwIfNoEntry: false });
+    if (!wal?.size) {
+      using file = new DatabaseSync(immutableFileUrl(path), {
+        readOnly: true,
+        allowExtension: false,
+      });
+      if (!file.prepare("select 1 from sqlite_schema where name = 'node_handover_events'").get())
+        return false;
+      const node = drizzleNodeSqlite(connectionPair(file, file), { schema: {} });
+      const hold = latestCloudHold(node);
+      if (hold === undefined) return false;
+      const active = cloudHoldActive(hold.detail, readBoot());
+      if (active !== null) return active;
+    }
   } catch {
     // A restore can replace an unreadable node.db after any possible hold has expired.
   }
