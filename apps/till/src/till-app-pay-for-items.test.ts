@@ -24,6 +24,7 @@ import {
   openDialog,
   openTable,
   paella,
+  payDishCheckbox,
   paymentOf,
   press,
   takeBillPaymentFromDialog,
@@ -153,6 +154,38 @@ beforeEach(() => {
 afterEach(cleanupWidgets);
 
 describe("till-app: Pay for items on a bill of their own", () => {
+  it("Back from dish review and Items keeps the table bill and the staged picks", async () => {
+    const { el } = await mountApp({
+      smallScreen: true,
+      previewItemPayment: vi.fn().mockResolvedValue(itemsPreview()),
+    });
+    const order = await openTable(el);
+    const orderPath = location.pathname;
+    await openDialog(el, "rest");
+    expect(location.pathname).toBe(`${orderPath}/payment/pay`);
+    const push = vi.spyOn(history, "pushState");
+    onTestFinished(() => push.mockRestore());
+
+    await choosePayWay(el, "items");
+    await pressPayDish(el, 4);
+    await reviewItems(el);
+    expect(inDialog(el, "[data-items-review]")).not.toBeNull();
+    expect(location.pathname).toBe(`${orderPath}/payment/items-review`);
+
+    history.back();
+    await expect.poll(() => inDialog(el, "[data-items-continue]")).not.toBeNull();
+    expect(location.pathname).toBe(`${orderPath}/payment/items`);
+    expect(payDishCheckbox(dialog(el)!, 4).checked).toBe(true);
+    history.back();
+    await expect.poll(() => inDialog(el, '[data-quiet-pay-way="items"]')).not.toBeNull();
+    expect(location.pathname).toBe(`${orderPath}/payment/pay`);
+    expect(push).toHaveBeenCalledTimes(2);
+
+    await choosePayWay(el, "items");
+    expect(payDishCheckbox(dialog(el)!, 4).checked).toBe(true);
+    expect(order.orderId).toBe("wo-4");
+  });
+
   it("pays for two dishes in cash on a bill of their own, shows its receipt, then the table's bill", async () => {
     const owing = billOf({ workingOrderId: "wo-5", billNumber: 2, outstanding: "20.00" });
     let paid = false;
@@ -268,6 +301,47 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(
       newBill.querySelector("wt-menu-row")!.shadowRoot!.querySelector('[part="check"]'),
     ).not.toBeNull();
+  });
+
+  it("Pay more items from the receipt opens a fresh Items step above Pay", async () => {
+    let paid = false;
+    const { el } = await mountApp({
+      smallScreen: true,
+      previewItemPayment: vi.fn().mockResolvedValue(itemsPreview()),
+      payForItems: vi.fn(async () => {
+        paid = true;
+        return paidOnWo9({}, { total: "90.00", outstanding: "90.00" });
+      }),
+      getTabLines: vi.fn(async () => ({
+        lines: paid ? bill120.slice(0, 3) : bill120,
+        revision: 1,
+      })),
+      getBillBalance: vi.fn(async () =>
+        paid ? balanceOf({ total: "90.00", outstanding: "90.00" }) : balanceOf(),
+      ),
+    });
+    await chooseItems(el, [4, 5]);
+    const orderPath = location.pathname.split("/payment/")[0];
+    await type(el, "tendered", "50");
+    await press(el, "[data-pay-continue]");
+    await press(el, "[data-pay-confirm]");
+    const paidScreen = () =>
+      el
+        .shadowRoot!.querySelector("till-settlement-document-dialog")
+        ?.shadowRoot?.querySelector("till-paid-screen");
+    await expect.poll(() => paidScreen()?.next).toBe(t("paid.items_next_guest"));
+    expect(location.pathname).toBe(`${orderPath}/payment/receipt`);
+    emit(paidScreen()!, "paid-next");
+    await expect.poll(() => inDialog(el, "[data-items-continue]")).not.toBeNull();
+    expect(location.pathname).toBe(`${orderPath}/payment/items`);
+
+    history.back();
+    await expect.poll(() => inDialog(el, '[data-quiet-pay-way="items"]')).not.toBeNull();
+    expect(location.pathname).toBe(`${orderPath}/payment/pay`);
+    history.back();
+    await expect.poll(() => dialog(el)).toBeNull();
+    expect(paidScreen()).toBeUndefined();
+    expect(location.pathname).toBe(orderPath);
   });
 
   it("the new bill's receipt offers the payment slip on the new bill", async () => {

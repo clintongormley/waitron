@@ -13,6 +13,8 @@ import "@waitron/ui/src/components/wt-dish-pick-row.js";
 import "@waitron/ui/src/components/wt-stepper.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { portionGroups } from "../state/portion-groups.js";
+import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
+import { paysOnNewBill } from "../state/pay-for-items.js";
 import type { PayLine } from "./bill-pay-dialog.js";
 
 const money = (value: string): string => formatMoney(value, currentLocale());
@@ -124,6 +126,26 @@ export function shownPickQuantity(line: PayLine, units: number): string {
   return line.unitTotal === null
     ? formatDecimalInput(line.quantity, currentLocale())
     : String(units);
+}
+
+export function itemsReceiptWarning(
+  preview: AllocationPreview,
+  {
+    balance,
+    sentWithoutReceipt,
+    printedCustomer,
+  }: {
+    balance: BillBalance | null;
+    sentWithoutReceipt: boolean;
+    printedCustomer: string | null;
+  },
+): TemplateResult | typeof nothing {
+  if (!paysOnNewBill(preview) || balance?.status !== "placed" || sentWithoutReceipt) return nothing;
+  const said =
+    printedCustomer === null
+      ? t("bill_pay.items_own_bill_printed")
+      : fill(t("bill_pay.items_own_bill_printed_full"), { customer: printedCustomer });
+  return html`<p class="own-bill" data-pay-own-bill>${said}</p>`;
 }
 
 interface ItemsField {

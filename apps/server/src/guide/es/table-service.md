@@ -1409,8 +1409,9 @@ indica cuántas personas quedan por pagar, incluida esta.
 
 En **Artículos**, pulsa una fila para elegir todas sus raciones. Usa **−** y **+** debajo para
 cambiar la cantidad. Un plato vendido al peso se cobra entero. Pulsa **Pagar …** cuando muestre
-el importe y comprueba los platos antes de cobrar. Vuelve a **Artículos** para cambiar la
-selección o a **Cobrar** para ver todas las opciones. Si eliges todos los platos, se cobra toda
+el importe y comprueba los platos antes de cobrar. Pulsa **Atrás** para cambiar la selección en
+**Artículos**. Vuelve a pulsarlo para ver todas las opciones de cobro. Si vuelves a **Artículos**,
+los platos que elegiste siguen seleccionados. Si eliges todos los platos, se cobra toda
 la cuenta. Cuando un cobro por artículos en una mesa se confirma al momento, **Pagado** muestra
 los platos del comensal y lo que queda. Pulsa **Siguiente comensal: elegir platos** para elegir
 los platos del siguiente comensal, **Pagar el resto** para cobrar lo pendiente o **Volver a Mesa**
@@ -1456,9 +1457,9 @@ Devuelve ese cambio al cliente. Si el local acepta propinas y hay cambio, una co
 antes si devolver todo el cambio, dejarlo todo como propina o dejar una cantidad: revisa el cambio
 de nuevo y pulsa **Cobrar**. Si la cuenta ha cambiado entretanto, la pantalla muestra los nuevos
 importes y no cobra nada; revísalos y vuelve a pulsar. Desde la confirmación, pulsa **Atrás** para
-volver a **Efectivo** u **Otro datáfono**. Pulsa **Atrás** otra vez para volver a **Cobrar** o a la
-parte del mismo cliente. Si cambiaste los datos del pago en esa pantalla, elige **Descartar cambios**
-para dejar esos datos y conservar lo que elegiste en **Cobrar**.
+volver a **Efectivo** u **Otro datáfono**. Pulsa **Atrás** otra vez para volver a la revisión de los
+platos, a **Cobrar** o a la parte del mismo comensal, según dónde elegiste el método. Si cambiaste
+los datos del cobro, elige **Descartar cambios** para volver y conservar la selección anterior.
 
 **Tarjeta y lector.** El icono sin contacto de la parte superior de Cobrar abre **Equipo**. Escanea
 con la cámara las etiquetas de Waitron del lector y las impresoras que vas a usar, una tras otra, o
