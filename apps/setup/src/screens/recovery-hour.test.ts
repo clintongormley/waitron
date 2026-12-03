@@ -197,3 +197,17 @@ it.each(["archive", "bucket", "cloud"] as const)(
     expect(el.shadowRoot!.querySelector("setup-recovery-allocation")).toBeNull();
   },
 );
+it("keeps a filing backup's environment under Selected backup once the series are chosen", async () => {
+  const { el, entry } = await mounted("archive");
+  await fill(entry);
+  await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
+  await entry.updateComplete;
+  expect(entry.shadowRoot!.querySelector<HTMLElement>("[data-test=check-venue]")!.hidden).toBe(
+    true,
+  );
+  const rows = [...el.shadowRoot!.querySelectorAll("[data-test=selected-copy] > dl > dt")].filter(
+    (term) => term.textContent!.trim() === "Environment",
+  );
+  expect(rows).toHaveLength(1);
+  expect(rows[0]!.nextElementSibling!.textContent!.trim()).toBe("Production");
+});

@@ -287,7 +287,7 @@ it.each([
     expect(allocation.shadowRoot!.querySelector("vf-recovery-hour")).toBeNull();
   },
 );
-it("shows a filing backup's environment once, under Check this venue, and not under Selected backup", async () => {
+it("shows a filing backup's environment under Selected backup as well as under Check this venue", async () => {
   const { el } = await mount(
     async () =>
       new Response(
@@ -306,20 +306,19 @@ it("shows a filing backup's environment once, under Check this venue, and not un
   review(el);
   await vi.waitFor(() => expect(child(el)!.shadowRoot!.textContent).toContain("Amber Hill"));
   const copy = child(el)!.shadowRoot!.querySelector("[data-test=selected-copy]")!;
+  const rows = [...copy.querySelectorAll(":scope > dl > dt")].filter(
+    (term) => term.textContent!.trim() === "Environment",
+  );
+  expect(rows).toHaveLength(1);
+  expect(rows[0]!.nextElementSibling!.textContent!.trim()).toBe("Production");
   const allocation = copy.querySelector<LitElement>("setup-recovery-allocation")!;
   await allocation.updateComplete;
   const entry = allocation.shadowRoot!.querySelector<LitElement>("vf-recovery-hour")!;
   await entry.updateComplete;
-  const terms = [
-    ...copy.querySelectorAll("dt"),
-    ...allocation.shadowRoot!.querySelectorAll("dt"),
-    ...entry.shadowRoot!.querySelectorAll("dt"),
-  ].filter((term) => term.textContent!.trim() === "Environment");
-  expect(terms).toHaveLength(1);
-  expect(entry.shadowRoot!.querySelector("[data-test=venue-review]")!.contains(terms[0]!)).toBe(
-    true,
-  );
-  expect(terms[0]!.nextElementSibling!.textContent!.trim()).toBe("Production");
+  const venue = entry.shadowRoot!.querySelector("[data-test=venue-review]")!;
+  expect(
+    [...venue.querySelectorAll("dt")].filter((term) => term.textContent!.trim() === "Environment"),
+  ).toHaveLength(1);
 });
 it("shows a refusal beside the review action and allows another attempt", async () => {
   const transport = vi
