@@ -725,7 +725,6 @@ it.each(["en-GB", "es-ES"])(
         detail: {
           request: {
             ...REVIEWED_BUCKET,
-            environment: "production",
             oldBoxGone: false,
             venueConfirmed: null,
           },

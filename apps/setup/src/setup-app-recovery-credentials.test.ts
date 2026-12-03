@@ -77,7 +77,6 @@ it.each(["archive", "bucket"])(
                 }
               : {
                   ...REVIEWED_BUCKET,
-                  environment: "production",
                   oldBoxGone: true,
                   venueConfirmed: null,
                   ...credentials,
@@ -237,7 +236,6 @@ it.each(["archive", "bucket", "cloud"])(
                         }
                       : {
                           ...REVIEWED_BUCKET,
-                          environment: "production",
                           venueConfirmed: null,
                           ...common,
                         },
@@ -289,7 +287,7 @@ it.each(["archive", "bucket"])(
                   file: driveChoice(DRIVE_BACKUP),
                   masterKey: "archive password",
                 }
-              : { ...REVIEWED_BUCKET, environment: "production", venueConfirmed: null }),
+              : { ...REVIEWED_BUCKET, venueConfirmed: null }),
           },
         },
       }),
@@ -377,7 +375,6 @@ it.each([
                         }
                       : {
                           ...REVIEWED_BUCKET,
-                          environment: "production",
                           venueConfirmed: null,
                           ...common,
                         },
@@ -453,7 +450,6 @@ it.each(["archive", "bucket", "cloud"])(
                         }
                       : {
                           ...REVIEWED_BUCKET,
-                          environment: "production",
                           venueConfirmed: null,
                           ...common,
                         },
