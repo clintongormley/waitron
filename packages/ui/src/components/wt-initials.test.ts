@@ -28,6 +28,24 @@ test("takes the second initial from after a run of spaces", async () => {
   expect(el.shadowRoot?.querySelector("span")?.textContent).toBe("JT");
 });
 
+test.each([
+  ["E\u0301lodie (Mira)", "ÉM"],
+  ["Q\u0301uinn Lane", "Q\u0301L"],
+])("keeps the letters and their marks for %s", async (name, expected) => {
+  const el = await mount(`<wt-initials name="${name}"></wt-initials>`);
+  expect(el.shadowRoot?.querySelector("span")?.textContent).toBe(expected);
+});
+
+test("skips a word that contains no letters", async () => {
+  const el = await mount('<wt-initials name="Maya - Lane"></wt-initials>');
+  expect(el.shadowRoot?.querySelector("span")?.textContent).toBe("ML");
+});
+
+test("draws no badge for a name made of digits", async () => {
+  const el = await mount('<wt-initials name="123"></wt-initials>');
+  expect(el.shadowRoot?.querySelector("span")).toBeNull();
+});
+
 test("draws no badge without a name, and defaults to the medium size", async () => {
   const el = await mount("<wt-initials></wt-initials>");
   expect(el.shadowRoot?.querySelector("span")).toBeNull();

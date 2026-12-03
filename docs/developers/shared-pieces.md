@@ -73,6 +73,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-lozenge` labels a status or category with a short pill. [Source](../../packages/ui/src/components/wt-lozenge.ts)
 - `wt-relative-time` shows a time relative to now. See **Updated** and **Closes** above **Ticket**.
 - `wt-initials` shows a person's initials in place of a photo. See the two initials badges beside the counts.
+- `personInitials` gives you the same initials when you draw your own badge, as the Dashboard account button does. [Source](../../packages/ui/src/person-initials.ts)
 - `wt-venue-logo` draws a venue logo at the size needed for a banner, bar or sign-in page. See the paired logos near the bottom.
 - `wt-waitron-lockup` shows the Waitron mark and wordmark. See the Waitron logo above **Powered by**.
 - `wt-powered-by` shows the platform credit with the Waitron wordmark. See **Powered by** at the bottom.

@@ -1494,7 +1494,7 @@ _Formerly B8, parts of B9, and the old Track C's correctness items; part of A9._
 The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-of-each-ui-design.md#a1795--keeping-it-one-of-each) to the watcher.
 
 - **A1794. One of each: the consolidations with no look to decide** (owner, 2026-12-02, "go").
-  One initials rule, one QR maker, one download helper in `@waitron/ui`, one problem-report screen, one passkey routine, and the
+  One QR maker, one download helper in `@waitron/ui`, one problem-report screen, one passkey routine, and the
   behind-the-scenes ones (guide links, gestures, refresh timers, arrow keys). Lane item; file lists in
   the [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#a1794--consolidations-with-no-look-to-decide).
 - **A1798. One of each, round 1: pop-ups and sheets** (owner, 2026-12-02). Every till sheet white with

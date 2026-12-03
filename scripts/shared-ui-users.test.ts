@@ -9,6 +9,7 @@ const UI_CORE = "packages/ui-core";
 const HELPERS = {
   DocumentPrinterForm: "document-printer-form",
   Gestures: "gestures",
+  personInitials: "person-initials",
   popupPlacement: "popup-helpers",
   TickingClock: "ticking-clock",
 } as const;

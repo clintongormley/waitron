@@ -1,4 +1,5 @@
 export { applyTokens } from "./tokens/index.js";
+export { personInitials } from "./person-initials.js";
 export { TickingClock } from "./ticking-clock.js";
 export {
   baseStyles,
