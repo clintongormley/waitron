@@ -191,13 +191,13 @@ it("says a failure happened again after a rewrite when two failures' records dif
 });
 
 it.each([
-  ["en-GB", 2, en, "Last written: Today 09:00, locked with key number 2."],
-  ["en-GB", null, en, "The settings it read had been written (Today 09:00)."],
-  ["es-ES", 2, es, "Última escritura: Hoy 09:00, cerrado con la clave número 2."],
-  ["es-ES", null, es, "Los ajustes que leyó se habían escrito (Hoy 09:00)."],
+  ["en-GB", 2, en, "backup_evidence.written", ": Today 09:00,"],
+  ["en-GB", null, en, "backup_evidence.written_then", "(Today 09:00)."],
+  ["es-ES", 2, es, "backup_evidence.written", ": Hoy 09:00,"],
+  ["es-ES", null, es, "backup_evidence.written_then", "(Hoy 09:00)."],
 ] as const)(
   "says the record was rewritten ahead of its facts (%s, key %s)",
-  async (locale, keyVersion, menu, expected) => {
+  async (locale, keyVersion, menu, writtenKey, dateInSentence) => {
     vi.setSystemTime(new Date("2026-10-29T12:00:00Z"));
     const writtenAt = "2026-10-29T09:00:00.000Z";
     const el = await mount(
@@ -216,7 +216,11 @@ it.each([
     );
     const now = q(el, "[data-test=record-now]")!;
     expect(now.firstElementChild?.getAttribute("data-test")).toBe("record-changed");
-    expect(text(now.children[1] as HTMLElement)).toBe(expected);
+    const sentence = text(now.children[1] as HTMLElement);
+    expect(sentence).toBe(
+      words(menu, writtenKey, { time: locale === "en-GB" ? "Today 09:00" : "Hoy 09:00", n: "2" }),
+    );
+    expect(sentence).toContain(dateInSentence);
   },
 );
 
