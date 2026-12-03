@@ -3805,8 +3805,8 @@ describe("restore, configuration and fiscal-test outcomes", () => {
         el,
         "restore",
         "restore",
-        "The backup could not be staged. Check the file, key and environment. (restore.mystery)",
-        "No se ha podido preparar la copia de seguridad. Revisa el archivo, la clave y el entorno. (restore.mystery)",
+        "The backup could not be staged. Check the file and key. (restore.mystery)",
+        "No se ha podido preparar la copia de seguridad. Revisa el archivo y la clave. (restore.mystery)",
       );
     });
 

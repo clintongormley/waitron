@@ -113,14 +113,16 @@ Once it has joined, it can take over: see [Hand over to a spare box](servers.md#
 that is already gone: to recover then, choose a restore option.
 
 For a backup file, plug the USB stick or drive that holds it into the box, then choose it in
-**Backup file**, type its master key in **Master key** or choose the
-recovery pack that holds it, and choose its **Backup environment**.
+**Backup file**, then type its master key in **Master key** or choose the
+recovery pack that holds it.
 
 For your bucket, enter the bucket name, region, folder and both access keys from your storage
 provider. Enter its storage address if you use a provider other than Amazon S3. Enter the backup’s
-**Master key** or choose its recovery pack, then choose the **Environment** the old box ran in.
+**Master key** or choose its recovery pack.
 If the folder you enter has no copy, **Review backup** looks in the folders directly inside it.
 If it finds several copies, choose the folder the old box used and review it again.
+
+**Selected backup** shows whether the copy is **Live** or **Preparation or demo**, and the restored box runs as that.
 
 For Waitron Cloud, choose **Start Cloud recovery**, enter the code the page shows in your Waitron Cloud account
 (**Open Waitron Cloud**) and approve the request there. Back on the box, choose **Check approval**.
@@ -250,7 +252,7 @@ If the downloaded copy did not pass its checks, try again or choose another back
 If an earlier restore choice is still saved, it will run when the box starts. Choose another restore to replace it.
 
 Until you choose the restore button, the page keeps what you entered only while it stays open.
-Changing the file, bucket details, key or environment discards what it checked, and a reload opens the page's
+Changing the file, bucket details or key discards what it checked, and a reload opens the page's
 first screen; from there choose **Join or recover**, or on "Set up this box" **Join or recover a
 restaurant** (**Recover a restaurant** when that page has found another Waitron box), and start the
 restore again. If the box refuses the

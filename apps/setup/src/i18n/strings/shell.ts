@@ -129,11 +129,9 @@ export const shellEn = {
   "shell.restore.staging_failed":
     "The backup could not be staged. Check the connection and try again. If an earlier restore choice is still saved, it will run when the box starts. Choose another restore to replace it.",
   "shell.restore.staging_failed_code":
-    "The backup could not be staged. Check the file, key and environment. ({code}) If an earlier restore choice is still saved, it will run when the box starts. Choose another restore to replace it.",
+    "The backup could not be staged. Check the file and key. ({code}) If an earlier restore choice is still saved, it will run when the box starts. Choose another restore to replace it.",
   "shell.restore.administrator_password_missing":
     "This backup has no active administrator with a password. Choose another backup.",
-  "shell.restore.environment_mismatch":
-    "The backup comes from the other environment. Choose the environment it came from.",
   "shell.restore.manifest_invalid":
     "The backup manifest is damaged or incomplete. Choose another complete backup.",
   "shell.restore.manifest_unsupported":
@@ -173,8 +171,6 @@ export const shellEn = {
     "The bucket did not answer or refused access. Check the connection and the bucket’s access keys, then try again.",
   "shell.bucket.disk_full":
     "This box's disk filled while the copy was downloading. Nothing on this box was changed. Free some space and try again.",
-  "shell.bucket.environment_mismatch":
-    "The copy comes from the other environment. Choose the environment it came from.",
   "shell.bucket.already_provisioning":
     "Setup is already in progress on this box. Wait for it to finish, then reload this page.",
   "shell.bucket.request_invalid":
@@ -354,11 +350,9 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.restore.staging_failed":
     "No se ha podido preparar la copia de seguridad. Comprueba la conexión e inténtalo de nuevo. Si sigue guardada una restauración anterior, se ejecutará cuando arranque el servidor. Elige otra restauración para sustituirla.",
   "shell.restore.staging_failed_code":
-    "No se ha podido preparar la copia de seguridad. Revisa el archivo, la clave y el entorno. ({code}) Si sigue guardada una restauración anterior, se ejecutará cuando arranque el servidor. Elige otra restauración para sustituirla.",
+    "No se ha podido preparar la copia de seguridad. Revisa el archivo y la clave. ({code}) Si sigue guardada una restauración anterior, se ejecutará cuando arranque el servidor. Elige otra restauración para sustituirla.",
   "shell.restore.administrator_password_missing":
     "Esta copia no tiene ningún administrador activo con contraseña. Elige otra copia de seguridad.",
-  "shell.restore.environment_mismatch":
-    "La copia viene del otro entorno. Elige el entorno del que viene.",
   "shell.restore.manifest_invalid":
     "El manifiesto de la copia está dañado o incompleto. Elige otra copia completa.",
   "shell.restore.manifest_unsupported":
@@ -398,8 +392,6 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
     "El bucket no ha respondido o ha rechazado el acceso. Comprueba la conexión y las claves de acceso del bucket y vuelve a intentarlo.",
   "shell.bucket.disk_full":
     "El disco de este servidor se ha llenado mientras se descargaba la copia. No se ha cambiado nada en este servidor. Libera espacio e inténtalo de nuevo.",
-  "shell.bucket.environment_mismatch":
-    "La copia viene del otro entorno. Elige el entorno del que viene.",
   "shell.bucket.already_provisioning":
     "La configuración ya está en curso en este servidor. Espera a que termine y recarga esta página.",
   "shell.bucket.request_invalid":
@@ -582,10 +574,9 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.restore.staging_failed":
     "No s’ha pogut preparar la còpia de seguretat. Comprova la connexió i torna-ho a provar. Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor. Tria una altra restauració per substituir-la.",
   "shell.restore.staging_failed_code":
-    "No s’ha pogut preparar la còpia de seguretat. Revisa el fitxer, la clau i l’entorn. ({code}) Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor. Tria una altra restauració per substituir-la.",
+    "No s’ha pogut preparar la còpia de seguretat. Revisa el fitxer i la clau. ({code}) Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor. Tria una altra restauració per substituir-la.",
   "shell.restore.administrator_password_missing":
     "La còpia no té cap compte d’administració actiu amb contrasenya. Tria una altra còpia.",
-  "shell.restore.environment_mismatch": "La còpia prové de l’altre entorn. Tria l’entorn d’origen.",
   "shell.restore.manifest_invalid":
     "El manifest de la còpia de seguretat està malmès o incomplet. Tria una altra còpia completa.",
   "shell.restore.manifest_unsupported":
@@ -625,7 +616,6 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "El contenidor no ha respost o ha denegat l’accés. Comprova la connexió i les claus d’accés del contenidor, i torna-ho a provar.",
   "shell.bucket.disk_full":
     "El disc del servidor s’ha omplert durant la descàrrega de la còpia. No s’ha fet cap canvi al servidor. Allibera espai i torna-ho a provar.",
-  "shell.bucket.environment_mismatch": "La còpia prové de l’altre entorn. Tria l’entorn d’origen.",
   "shell.bucket.already_provisioning":
     "El servidor ja s’està configurant. Espera fins al final i torna a carregar la pàgina.",
   "shell.bucket.request_invalid":
@@ -718,7 +708,7 @@ export const shellValencia = {
   "shell.restore.staging_failed":
     "No s’ha pogut preparar la còpia de seguretat. Comprova la connexió i torna-ho a provar. Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor. Tria una altra restauració per a substituir-la.",
   "shell.restore.staging_failed_code":
-    "No s’ha pogut preparar la còpia de seguretat. Revisa el fitxer, la clau i l’entorn. ({code}) Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor. Tria una altra restauració per a substituir-la.",
+    "No s’ha pogut preparar la còpia de seguretat. Revisa el fitxer i la clau. ({code}) Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor. Tria una altra restauració per a substituir-la.",
   "shell.bucket.no_answer":
     "No s’ha pogut restaurar la còpia. Comprova la connexió i torna-ho a provar. Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor. Tria una altra restauració per a substituir-la.",
   "shell.bucket.refused_code":
