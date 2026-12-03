@@ -1,4 +1,4 @@
-import { formatCalendarDay } from "@waitron/shared";
+import { formatRecentDate } from "@waitron/shared";
 import { css, html, nothing } from "lit";
 import type { AttendanceLookups, FinishedAttendanceDay } from "@waitron/dashboard-modules";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -44,7 +44,7 @@ export function renderAttendanceFinishedDays(
   const canApprove = (day: FinishedAttendanceDay) =>
     viewer.canSelfApprove || day.personId !== viewer.personId;
   const eligible = days.filter(canApprove);
-  const labelDate = (date: string) => formatCalendarDay(date, currentLocale());
+  const labelDate = (date: string) => formatRecentDate(date, currentLocale());
   return html`<section data-finished-days aria-labelledby="finished-heading">
     <header class="finished-heading">
       <h2 id="finished-heading">${t("attendance.finished_days")} · ${days.length}</h2>

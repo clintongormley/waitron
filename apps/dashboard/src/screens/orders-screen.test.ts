@@ -1044,12 +1044,14 @@ describe("dashboard Orders", () => {
   });
 
   it("keeps a paid bill's earlier departure visible", async () => {
+    vi.setSystemTime(new Date("2026-09-30T20:00:00Z"));
+    onTestFinished(() => vi.useRealTimers());
     const paid = { ...ROW, status: "paid" as const, stillOwed: null };
     const api = stubApi({ listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows: [paid] }) });
     const { el } = await loaded(api);
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
-    expect(table.shadowRoot!.textContent).toContain("Left without paying on");
+    expect(table.shadowRoot!.textContent).toContain("Left without paying (Today)");
   });
 
   it("names a bill closed as a deferred payment and keeps its earlier departure visible", async () => {
@@ -1059,7 +1061,7 @@ describe("dashboard Orders", () => {
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
     expect(table.shadowRoot!.textContent).toContain("Deferred payment");
-    expect(table.shadowRoot!.textContent).toContain("Left without paying on");
+    expect(table.shadowRoot!.textContent).toContain("Left without paying (");
   });
 
   describe("finding a customer by tax number", () => {

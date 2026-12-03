@@ -1,4 +1,4 @@
-import { formatCalendarDay } from "@waitron/shared";
+import { formatCalendarDay, formatRecentDate } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
@@ -57,6 +57,10 @@ function localDateWords(value: string): string {
 export function localTimeWords(local: LocalTime): string {
   const date = localDateWords(local.date);
   const words = fill("menu_publications.time", { date, time: local.time });
+  return withRepeatedOffset(local, words);
+}
+
+function withRepeatedOffset(local: LocalTime, words: string): string {
   return local.repeated
     ? fill("menu_publications.repeated_time", { time: words, offset: local.offset })
     : words;
@@ -713,10 +717,14 @@ export class MenuPublicationsPanel extends LitElement {
       {
         key: "time",
         label: t("menu_publications.time_column"),
-        cell: (edition) =>
-          html`<span data-test=${`time-${edition.versionId}`}
-            >${localTimeWords(edition.local)}</span
-          >`,
+        cell: ({ versionId, local }) => {
+          const date = formatRecentDate(local.date, screenLocale(), {
+            timeZone: this.answer?.timeZone,
+          });
+          return html`<span data-test=${`time-${versionId}`}
+            >${withRepeatedOffset(local, `${date} ${local.time}`)}</span
+          >`;
+        },
       },
       {
         key: "actions",

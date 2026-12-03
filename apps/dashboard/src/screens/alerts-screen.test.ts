@@ -564,6 +564,7 @@ describe("the open alerts at phone width", () => {
 
   it("keeps the Spanish Since timestamp clear of the pinned Actions column", async () => {
     const { innerWidth: width, innerHeight: height } = window;
+    vi.setSystemTime(new Date("2026-10-24T12:00:00Z"));
     try {
       setLocale("es-ES");
       await page.viewport(390, 844);
@@ -587,13 +588,14 @@ describe("the open alerts at phone width", () => {
       await document.fonts.ready;
       const row = rows(el, "open-alerts-table")[0]!;
       const since = row.children[2]!;
-      expect(since.textContent?.trim()).toBe("22/10/26, 9:00");
+      expect(since.textContent?.trim()).toBe("22 oct 09:00");
       const range = document.createRange();
       range.selectNodeContents(since.querySelector("time") ?? since);
       expect(range.getBoundingClientRect().right).toBeLessThanOrEqual(
         row.lastElementChild!.getBoundingClientRect().left,
       );
     } finally {
+      vi.useRealTimers();
       await page.viewport(width, height);
     }
   });

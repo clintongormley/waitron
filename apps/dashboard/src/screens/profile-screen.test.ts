@@ -1944,7 +1944,7 @@ describe("A403 passkey controls", () => {
 
   it.each([
     ["en-GB", "Added Today"],
-    ["es-ES", "Añadida el Hoy"],
+    ["es-ES", "Añadida (Hoy)"],
   ])("labels the added date in %s", async (locale, expected) => {
     vi.setSystemTime(new Date("2026-09-09T12:00:00Z"));
     const before = currentLocale();

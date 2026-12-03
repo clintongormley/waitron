@@ -207,11 +207,16 @@ export class OverviewScreen extends LitElement {
   }
 
   #renderOverview(overview: SalesOverview): TemplateResult {
-    const { takings, closureSummary, counts, openTables } = overview;
+    const { businessDay, takings, closureSummary, counts, openTables } = overview;
+    // The venue’s current business day can start on the previous calendar date.
+    const dayLabel = formatRecentDate(businessDay, currentLocale(), {
+      now: new Date(businessDay),
+      timeZone: "UTC",
+    });
     const money = (value: string) => formatMoney(value, currentLocale());
     return html`
       <p class="business-day" data-test="business-day">
-        ${formatRecentDate(overview.businessDay, currentLocale())}
+        <time datetime=${businessDay}>${dayLabel}</time>
       </p>
       <div class="cards">
         <wt-card data-test="takings">

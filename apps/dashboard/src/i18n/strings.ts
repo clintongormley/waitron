@@ -535,7 +535,7 @@ export const en = {
   "orders.order_number": "No. {number}",
   "orders.credited_in_full": "Credited in full",
   "orders.credited_in_part": "Credited in part",
-  "orders.left_on": "Left without paying on {date}",
+  "orders.left_on": "Left without paying ({date})",
   "orders.view": "View details",
   "orders.loading": "Loading orders",
   "orders.refused.status": "Choose a status from the list",
@@ -2718,9 +2718,9 @@ export const en = {
   "backup_evidence.no_failures":
     "No failure to use the saved backup settings has been recorded since the box last started.",
   "backup_evidence.again_rewritten":
-    "This happened again after the settings were rewritten at {time}.",
+    "This happened again after the settings were rewritten ({time}).",
   "backup_evidence.again_changed": "This happened again after the saved settings changed.",
-  "backup_evidence.written_then": "The settings it read had been written at {time}.",
+  "backup_evidence.written_then": "The settings it read had been written ({time}).",
   "backup_evidence.cause.key_version_unknown":
     "The saved settings were locked with key number {n}. This box holds key number {m}, so it cannot open them.",
   "backup_evidence.cause.key_version_unknown_two":
@@ -2759,7 +2759,7 @@ export const en = {
   "backup_evidence.removed":
     "What is saved now is no longer the record that failed: that record has been removed since.",
   "backup_evidence.absent": "No backup settings are saved on this box.",
-  "backup_evidence.written": "Last written at {time}, locked with key number {n}.",
+  "backup_evidence.written": "Last written: {time}, locked with key number {n}.",
   "backup_evidence.box_keys": "This box holds key number {m}.",
   "backup_evidence.box_keys_two": "This box holds key numbers {m} and {p}.",
   "backup_evidence.cannot_tell": "Waitron cannot tell which folder or bucket these settings named.",
@@ -5745,7 +5745,7 @@ export const es: Record<StringKey, string> = {
   "orders.order_number": "N.º {number}",
   "orders.credited_in_full": "Abonada por completo",
   "orders.credited_in_part": "Abonada en parte",
-  "orders.left_on": "Se fueron sin pagar el {date}",
+  "orders.left_on": "Se fueron sin pagar ({date})",
   "orders.view": "Ver detalle",
   "orders.loading": "Cargando pedidos",
   "orders.refused.status": "Elige un estado de la lista",
@@ -7158,7 +7158,7 @@ export const es: Record<StringKey, string> = {
   "master_key_shown.continue": "Continuar",
   "profile.totp": "Código de autenticación",
   "profile.code_required": "Introduce tu código de autenticación",
-  "profile.passkey_added": "Añadida el {date}",
+  "profile.passkey_added": "Añadida ({date})",
   "profile.passkey_number": "Passkey {number}",
   "profile.remove_passkey_name": "Eliminar {name}",
   "profile.passkey_last_used": "Último uso: {time}",
@@ -7960,8 +7960,8 @@ export const es: Record<StringKey, string> = {
   "backup.configuration.request_error": "No se pudo crear la exportación de configuración.",
   "backup.status.state": "Copias de seguridad",
   "backup.run_now": "Hacer copia ahora",
-  "backup.status.manual_running": "Copia manual en curso (iniciada el {time})",
-  "backup.status.scheduled_running": "Copia programada en curso (iniciada el {time})",
+  "backup.status.manual_running": "Copia manual en curso (inicio: {time})",
+  "backup.status.scheduled_running": "Copia programada en curso (inicio: {time})",
   "backup.status.stopped_space_low":
     "La última copia se detuvo porque queda poco espacio en el disco. Libera espacio en Estado del servidor y vuelve a intentarlo.",
   "backup.status.stopped_settings_changed":
@@ -7989,7 +7989,7 @@ export const es: Record<StringKey, string> = {
   "backup_evidence.again_rewritten":
     "Volvió a pasar después de que los ajustes se reescribieran ({time}).",
   "backup_evidence.again_changed": "Volvió a pasar después de que cambiaran los ajustes guardados.",
-  "backup_evidence.written_then": "Los ajustes que leyó se habían escrito el {time}.",
+  "backup_evidence.written_then": "Los ajustes que leyó se habían escrito ({time}).",
   "backup_evidence.cause.key_version_unknown":
     "Los ajustes guardados se cerraron con la clave número {n}. Este servidor tiene la clave número {m}, así que no puede abrirlos.",
   "backup_evidence.cause.key_version_unknown_two":

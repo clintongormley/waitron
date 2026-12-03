@@ -1710,23 +1710,17 @@ describe("backup-screen dates", () => {
   it.each([
     ["en-GB", "5 Aug 09:00", "Yesterday 02:00"],
     ["es-ES", "5 ago 09:00", "Ayer 02:00"],
-  ])(
-    "writes the latest backup and key rotation using the date wording in %s",
-    async (locale, rotated, last) => {
-      setLocale(locale);
-      vi.setSystemTime(new Date("2026-09-10T12:00:00Z"));
-      try {
-        const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-          api: stubApi({}, { ...ENABLED, keyRotatedAt: "2026-08-05T09:00:00Z" }),
-        });
-        await flush(el);
-        expect(q(el, "[data-test=key-rotated]")!.textContent!.trim()).toBe(rotated);
-        expect(el.shadowRoot!.textContent).toContain(last);
-      } finally {
-        vi.useRealTimers();
-      }
-    },
-  );
+  ])("shows backup and key dates in %s", async (locale, rotated, last) => {
+    setLocale(locale);
+    vi.setSystemTime(new Date("2026-09-10T12:00:00Z"));
+    onTestFinished(() => vi.useRealTimers());
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
+      api: stubApi({}, { ...ENABLED, keyRotatedAt: "2026-08-05T09:00:00Z" }),
+    });
+    await flush(el);
+    expect(q(el, "[data-test=key-rotated]")!.textContent!.trim()).toBe(rotated);
+    expect(el.shadowRoot!.textContent).toContain(last);
+  });
 });
 
 describe("backup-screen fields", () => {
