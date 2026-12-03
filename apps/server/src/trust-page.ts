@@ -194,10 +194,10 @@ h1 { line-height: 1.2; font-size: 1.5rem; } h2 { font-size: 1.2rem; } section { 
 a { color: light-dark(#007392, #71cfeb); } li { margin-block: .5rem; }
 ${BOX_PAGE_DISCLOSURE_STYLE}
 /* Token values are inlined on this page, light then dark, and kept in step by hand: #626366/#a1a7b3
-   is --wt-color-text-muted, #f2fbfe/#1e3d46 is --wt-color-surface-lifted-subtle,
+   is --wt-color-text-muted. #f2fbfe/#1e3d46 is --wt-color-surface-lifted-subtle (structure.css).
    #b3261e/#ff7f73 is --wt-color-danger, #007392/#71cfeb is
    --wt-color-primary (the button), --wt-color-primary-text (links) and --wt-color-focus (the focus
-   outline), and #ffffff/#001016 is --wt-color-on-primary, all declared in
+   outline), and #ffffff/#001016 is --wt-color-on-primary, from
    packages/ui-core/src/tokens/colors.css. apps/server does not depend on @waitron/ui, and this page must
    stay one self-contained string with no external assets, so it cannot read the custom properties.
    Same arrangement, and the same reason, as packages/ui/brand/README.md. */

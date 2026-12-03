@@ -84,10 +84,9 @@ it.each(["trust", "recovery"])(
   (surface) => {
     const recovery = surface === "recovery";
     const connection = { state: "repair-required", trust: "retained", caAvailable: true } as const;
-    const viewport = { width: 390, height: 844 };
     const options = {
       ...DESKTOP,
-      viewport,
+      viewport: { width: 390, height: 844 },
       javaScriptEnabled: false,
       reducedMotion: "reduce",
     } as const;
@@ -100,7 +99,9 @@ it.each(["trust", "recovery"])(
           const visible =
             style.content === '""' &&
             style.maskImage.includes("data:image/svg+xml") &&
-            style.backgroundColor !== "rgba(0, 0, 0, 0)";
+            style.backgroundColor !== "rgba(0, 0, 0, 0)" &&
+            style.width === "12px" &&
+            getComputedStyle(summary).justifyContent === "space-between";
           return [
             summary.parentElement!.hasAttribute("open"),
             style.rotate,
@@ -115,9 +116,8 @@ it.each(["trust", "recovery"])(
       await check(!recovery);
       await heading.press("Space");
       await check(recovery);
-      expect(await heading.evaluate((summary) => getComputedStyle(summary).outlineStyle)).toBe(
-        "solid",
-      );
+      const focusRing = await heading.evaluate((summary) => getComputedStyle(summary).outlineStyle);
+      expect(focusRing).toBe("solid");
     });
   },
 );
