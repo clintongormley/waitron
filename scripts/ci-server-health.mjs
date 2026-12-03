@@ -475,25 +475,28 @@ export async function serverRoute(options) {
 }
 
 function serverFull(options, capacityLabel) {
+  const checkingQueue = capacityLabel === "Queue check";
   let capacity;
   try {
     capacity = typeof options.capacity === "function" ? options.capacity() : options.capacity;
   } catch {
+    capacity = undefined;
+  }
+  if (
+    !Number.isSafeInteger(capacity?.slots) ||
+    !Number.isSafeInteger(capacity.serverRunning) ||
+    !Number.isSafeInteger(capacity.observedAt)
+  ) {
+    if (checkingQueue) options.report?.("Queue check capacity unavailable.");
     return false;
   }
-  const age = (options.now ?? Date.now()) - capacity?.observedAt;
-  if (validCapacity(capacity))
+  const age = (options.now ?? Date.now()) - capacity.observedAt;
+  if (checkingQueue || validCapacity(capacity))
     options.report?.(
       `${capacityLabel} capacity: ${capacity.serverRunning}/${capacity.slots} server slots occupied; observation age ${age} ms.`,
     );
   return (
-    Number.isSafeInteger(capacity?.slots) &&
-    capacity.slots > 0 &&
-    Number.isSafeInteger(capacity.serverRunning) &&
-    capacity.serverRunning >= capacity.slots &&
-    Number.isSafeInteger(capacity.observedAt) &&
-    age >= 0 &&
-    age < 300_000
+    capacity.slots > 0 && capacity.serverRunning >= capacity.slots && age >= 0 && age < 300_000
   );
 }
 

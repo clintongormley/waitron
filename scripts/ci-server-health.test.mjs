@@ -123,7 +123,6 @@ describe("server health recovery", () => {
                       : now - 13_000,
                 slots: state === "zero" ? 0 : 6,
                 serverRunning: state === "free" ? 5 : state === "text-running" ? "6" : 6,
-                serverWaiting: 1,
               };
       const check = health.healthCommand("check", f.options, {
         report: (line) => reports.push(line),
@@ -136,6 +135,8 @@ describe("server health recovery", () => {
         expect(reports).toContain(
           `Queue check capacity: ${state === "free" ? 5 : 6}/6 server slots occupied; observation age 13000 ms.`,
         );
+      } else if (["missing", "invalid", "text-running"].includes(state)) {
+        expect(reports).toContain("Queue check capacity unavailable.");
       }
       expect(f.calls.every(([, options]) => !options.method)).toBe(true);
     },

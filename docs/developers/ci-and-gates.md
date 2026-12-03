@@ -255,7 +255,8 @@ Only the bounded variable read uses this credential. Queue and health inventorie
 capacity value retains the workflow snapshot. The console and summary distinguish `fresh`,
 `snapshot (no read token)` and `snapshot (fresh read failed)`. Fresh describes the variable read.
 The observation it returns has its own age. When the Server health check sees old waiting jobs,
-it logs the source, occupied slots and age of the capacity it used for that decision.
+it logs the source, occupied and usable slot counts, and observation age. An unreadable count
+or timestamp is logged as unavailable.
 Create the repository-only token with Variables read access and renew it every 90 days;
 trusted same-repository workflow code can access this credential.
 If the source says `snapshot (fresh read failed)`, inspect the job log and stored capacity value;
@@ -266,9 +267,10 @@ renew an expired token.
 | [Variable API](https://docs.github.com/en/rest/actions/variables#get-a-repository-variable) | “Variables” repository permissions (read) | Grant the capacity credential this read permission. |
 
 The controller publishes `DISPOSABLE_TESTS_CAPACITY`: observed time, usable server slots,
-occupied slots and waiting jobs, plus hosted counts. Preparation, manual work and jobs promised
-a slot occupy capacity. A promised or admitted job is counted once, and a cleared promise frees
-its slot for the next snapshot. Quarantined slots and retained runners are excluded.
+occupied slots and waiting jobs, plus hosted counts. Preparation and manual work occupy capacity.
+The A1831 publisher counts each promised or admitted job once. If a promise clears before the
+worker takes the slot, the next reading can show that slot as free. Quarantined slots and retained
+runners are excluded.
 A failed free-slot health check publishes zero slots; a full pool uses its recorded capacity.
 
 After licence and sign-off pass, the first attempt fills free server slots, then places enough of
