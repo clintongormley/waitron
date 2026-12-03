@@ -142,10 +142,18 @@ it("shows only set menus, their prices and their offering menus on the new list"
   expect(page.getByRole("button", { name: /Filters/ }).elements()).toHaveLength(0);
   const cell = holder.element().closest("td")!;
   await userEvent.click(cell, { position: { x: cell.offsetWidth - 4, y: 4 }, force: true });
-  expect(location.pathname).toBe("/set-menus");
-  await holder.click();
+  expect(location.pathname).toBe("/set-menus/menu/daily");
+
+  cleanupWidgets();
+  const linkClient = api();
+  await mount("/set-menus", linkClient);
+  const link = page
+    .getByRole("row")
+    .filter({ hasText: "Daily menu" })
+    .getByRole("link", { name: "Lunch" });
+  await link.click();
   expect(location.pathname).toBe("/menus/menu/lunch/view/structure");
-  expect(client.readSetMenu).not.toHaveBeenCalled();
+  expect(linkClient.readSetMenu).not.toHaveBeenCalled();
 });
 
 it("keeps the phone offering link available for opening in a separate tab", async () => {

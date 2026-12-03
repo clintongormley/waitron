@@ -824,7 +824,7 @@ describe.each(["light", "dark"] as const)("menus list highlighted row (%s)", (th
     const cell = row().querySelector('[data-test="changes-menu-lunch"]')!.closest("td")!;
     const resting = getComputedStyle(cell).backgroundColor;
     expect(resting).not.toBe(lifted);
-    return { host, row, cell, lifted };
+    return { host, table, row, cell, lifted };
   }
 
   it("accessible Unpublished changes link on a focused, highlighted list row", async () => {
@@ -835,8 +835,11 @@ describe.each(["light", "dark"] as const)("menus list highlighted row (%s)", (th
   });
 
   it("accessible Unpublished changes link on a list row highlighted by the pointer", async () => {
-    const { host, row, cell, lifted } = await mountList();
-    await userEvent.hover(cell);
+    const { host, table, row, cell, lifted } = await mountList();
+    const opener = row().querySelector<HTMLButtonElement>(".row-activate")!;
+    const { left, top } = opener.getBoundingClientRect();
+    expect(table.shadowRoot!.elementFromPoint(left + 4, top + 4)).toBe(opener);
+    await userEvent.hover(opener, { position: { x: 4, y: 4 } });
     expect(row().matches(":hover")).toBe(true);
     expect(getComputedStyle(cell).backgroundColor).toBe(lifted);
     await expectNoA11yViolations(host);
