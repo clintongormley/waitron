@@ -60,6 +60,7 @@ import {
   productBatchNotice,
   syncBatchNotice,
 } from "./product-list-action-feedback.js";
+import { selectionEscape } from "@waitron/ui/src/components/wt-selecting-header.js";
 import { ProductAvailabilityActions, productSelectionOf } from "./product-availability-actions.js";
 import { ProductTakeawayVatActions } from "./product-takeaway-vat-actions.js";
 import type { ProductAvailabilityChange } from "./product-tree-availability.js";
@@ -93,15 +94,7 @@ export class ProductBrowser extends LitElement {
   constructor() {
     super();
     new LocaleChangeController(this);
-    observeProductsWidth(this, (phone) => {
-      if (this.phone === phone) return;
-      const restoreDoneFocus = this.#doneButton?.matches(":focus-within");
-      this.phone = phone;
-      if (restoreDoneFocus)
-        void this.updateComplete.then(() => {
-          if (!this.shadowRoot?.activeElement) this.#doneButton?.focus();
-        });
-    });
+    observeProductsWidth(this, (phone) => (this.phone = phone));
   }
   static override styles = [
     baseStyles,
@@ -194,7 +187,9 @@ export class ProductBrowser extends LitElement {
     ready: () => this.selecting && !this.summaryLoading && !this.operationBusy,
     keep: (keys) => (this.selected = keys),
   });
-  readonly #takeawayVatActions = new ProductTakeawayVatActions(this, this.#availability);
+  readonly #takeawayVatActions = new ProductTakeawayVatActions(this, this.#availability, () =>
+    this.#focusSelectionExit(),
+  );
   @state() private actionError = "";
   readonly #operationOwner = {};
   #operationScope?: DraftScope<OperationDraft>;
@@ -283,15 +278,14 @@ export class ProductBrowser extends LitElement {
     if (changed.has("summaries")) this.#operationScope?.changed();
     if (changed.has("operationError")) this.#operationFeedback.newRefusal();
     if (changed.has("products") || changed.has("categories")) this.#keepSelectionOwned();
+    const action = this.renderRoot.querySelector("wt-selecting-header")?.focusedAction();
     if (
       this.selecting &&
       !changed.has("view") &&
-      this.shadowRoot?.activeElement?.matches(
-        'wt-button:is([data-test^="mark-"], [data-test="change-takeaway-vat"])',
-      ) &&
+      (action?.startsWith("mark-") || action === "change-takeaway-vat") &&
       !this.#availability.ids().length
     )
-      this.#doneButton?.focus();
+      this.#focusSelectionExit();
     if (
       [
         "operation",
@@ -986,7 +980,6 @@ export class ProductBrowser extends LitElement {
     this.#selectionVersion++;
   }
 
-  /** Done removes itself, so focus goes back to the mode's toggle rather than to the page. */
   async #leaveSelection(): Promise<void> {
     this.actionError = "";
     this.#resetSelection();
@@ -994,15 +987,13 @@ export class ProductBrowser extends LitElement {
     await this.updateComplete;
     this.renderRoot.querySelector<HTMLElement>('[data-test="select"]')?.focus();
   }
-  get #doneButton(): HTMLElement | null {
-    return this.renderRoot.querySelector('[data-test="cancel-selection"]');
+  #focusSelectionExit(): void {
+    if (!this.selecting || !this.renderRoot.querySelector("wt-selecting-header")?.focusCancel())
+      this.renderRoot.querySelector<HTMLElement>('[data-test="select"]')?.focus();
   }
   readonly #dismissBatchNotice = (event: Event): void => {
     event.stopPropagation();
-    if ((event.currentTarget as HTMLElement).matches(":focus-within"))
-      (
-        this.#doneButton ?? this.renderRoot.querySelector<HTMLElement>('[data-test="select"]')
-      )?.focus();
+    if ((event.currentTarget as HTMLElement).matches(":focus-within")) this.#focusSelectionExit();
     this.#availability.dismissBatchNotice();
   };
 
@@ -1053,6 +1044,9 @@ export class ProductBrowser extends LitElement {
         @drop-items=${(event: CustomEvent<{ keys: string[]; folderId: string | null }>) => {
           event.stopPropagation();
           this.#drop(event.detail.keys, event.detail.folderId);
+        }}
+        @keydown=${(event: KeyboardEvent) => {
+          if (this.selecting) selectionEscape(event, () => void this.#leaveSelection());
         }}
         .selecting=${this.selecting}
         .reordering=${this.selecting}
@@ -1152,8 +1146,8 @@ export class ProductBrowser extends LitElement {
           showSpinner: !this.operation,
           count: this.selected.length,
           hidden: this.hiddenSelected,
-          phone: this.phone,
           deleteWaiting: this.#deleteWaiting,
+          deleting: this.operationBusy && this.operation !== "move",
           availabilityCount: availability.length,
           availabilityWaiting: availability.some((id) => this.#availability.pending.has(id)),
           availabilityWriting: this.#availability.batch,

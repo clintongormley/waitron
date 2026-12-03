@@ -136,9 +136,11 @@ async function mount(api: DashboardApi) {
   );
   rows().querySelector<HTMLInputElement>('[data-test="select-m-burger"]')!.click();
   const move = () =>
-    screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-      '[data-test="selection-move"]',
-    )!;
+    screen
+      .shadowRoot!.querySelector("wt-selecting-header")!
+      .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        '[data-test="selection-move"]',
+      )!;
   await vi.waitFor(() => expect(move().disabled).toBe(false));
   move().click();
   const window = () =>

@@ -53,6 +53,7 @@ export class ProductTakeawayVatActions {
   constructor(
     private readonly host: TakeawayVatHost,
     private readonly availability: ProductAvailabilityActions,
+    private readonly focusSelectionExit: () => void,
   ) {}
 
   open(): void {
@@ -241,12 +242,16 @@ export class ProductTakeawayVatActions {
       .refusal=${this.#refusal}
       .message=${this.#selectionChanged ? t("takeaway_vat_change.selection_changed") : ""}
       @takeaway-vat-save=${(event: CustomEvent<TakeawayVatSave>) => void this.#save(event)}
-      @takeaway-vat-close=${(event: Event) => {
+      @takeaway-vat-close=${async (event: Event) => {
         event.stopPropagation();
         this.#chosen = null;
         this.#refusal = null;
         this.#selectionChanged = false;
         this.host.requestUpdate();
+        await this.host.updateComplete;
+        // The dialog's return target is unavailable once the selection has no eligible products.
+        if (this.host.isConnected && this.availability.ids().length === 0)
+          this.focusSelectionExit();
       }}
     ></dashboard-takeaway-vat-change-dialog>`;
   }

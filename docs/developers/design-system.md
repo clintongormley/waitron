@@ -3135,13 +3135,23 @@ checkboxes and drag grips; a drag files rows into a category and keeps the table
 Put the checklist icon button after Filters and before Search. Show its pressed state while
 selecting. Pressing it again clears the selection and leaves the mode.
 
-While selecting, show a separate bar directly below Search, above the table body. Put the live
-selected count, Move to…, **Mark available**, **Mark unavailable**, **Change takeaway VAT** (only
-where the venue's area charges takeaway VAT), Delete and Done in that bar. Enable the availability
-actions and Change takeaway VAT when the selection includes any products. Each of these actions applies in
-one request to the ticked products and those in ticked categories and their subcategories, even
-when search or filters hide them. The selected count says how many ticks search or filters hide.
-At phone width, put the count and Done on the first line and the action buttons below it.
+In Products and Menus Structure, use the dashboard layout of `wt-selecting-header` directly
+below Search. Keep the header mounted and open it when you enter Select mode. It sticks to
+the top of the scrolling area and announces the count. Escape clears a filled Search first.
+Pass the count, Cancel and More actions labels in the current language. Use `cancel-accessible-label`
+when another Cancel on the page has a different purpose. Pass action IDs, labels and any destructive,
+disabled or loading states. Set `empty-selection` at zero so an unavailable destructive action keeps
+its danger colour. Handle `wt-selecting-action` using its `detail.action` ID.
+On a narrow table, the count and Cancel go on the first line. The first ordinary action and any
+destructive actions stay visible below, with the remaining actions under More actions. A busy
+action in that menu shows a spinner both on its row and on the menu trigger while it runs. The menu
+trigger is disabled when every action inside it is unavailable and none is running.
+
+In Products, the Move to…, Mark available, Mark unavailable, Change takeaway VAT and Delete
+actions work on the ticked rows. Enable availability and takeaway VAT changes when the selection
+includes products. Offer Change takeaway VAT where the venue's area charges it. Those actions
+include products inside ticked categories and subcategories, even when search or filters hide
+them. The count states how many ticks are hidden.
 Keep Customise after Search in the toolbar. A successful category batch briefly shows its product
 count at the bottom. A refusal there stays until Close, Done or another availability change. A
 correction recorded by **Change takeaway VAT** stays there, with **Download the report**, until
@@ -3154,11 +3164,10 @@ closed on reload; an explicit category or product reveal opens only its ancestor
 Until Products first loads, it shows a loading message or a failure with **Try again**.
 After the first load, a failed table read shows its message and **Try again** above the rows you already have.
 
-Products leaves this mode with **Done**. A valid drop opens the Move dialog with its destination
+Leave the mode with **Cancel** or Escape. A valid drop opens the Move dialog with its destination
 selected, including **No category** when you drop on **All products**. Review any changes to
 preparation stations and choose **Move** to save.
-Done clears the selection, leaves the mode and puts focus back on Select, since Done
-itself disappears.
+Cancel clears the selection and returns focus to Select.
 
 For example, selecting Drinks and Bread shows **2 selected** and lets you move both in one
 step. Confirm destructive actions in a `wt-modal` with a `danger` button. Keep a refused

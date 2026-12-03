@@ -290,7 +290,14 @@ async function mount(state: State, theme: "light" | "dark", path: string) {
 const LUNCH = "/menus/menu/menu-lunch/view/structure";
 
 function q(el: MenusScreen, selector: string): HTMLElement {
-  return el.shadowRoot!.querySelector<HTMLElement>(selector)!;
+  const root = el.shadowRoot!;
+  const control =
+    {
+      '[data-test="selection-done"]': '[part="cancel"]',
+      '[data-test="selected-count"]': '[part="count"]',
+    }[selector] ?? selector;
+  return (root.querySelector<HTMLElement>(selector) ??
+    root.querySelector("wt-selecting-header")?.shadowRoot?.querySelector<HTMLElement>(control))!;
 }
 
 /** The shadow root holding the rows of the menu's tree. */
@@ -656,15 +663,16 @@ describe.each(["light", "dark"] as const)("menus screen (%s)", (theme) => {
     await expectNoA11yViolations(host);
   });
 
-  it("accessible Structure tab in combined Select and reorder mode, the toggle pressed and Done shown", async () => {
+  it("accessible Structure tab in combined Select and reorder mode, the toggle pressed before choosing a row", async () => {
     const { el, host } = await mount("populated", theme, LUNCH);
     q(el, '[data-test="select"]').shadowRoot!.querySelector("button")!.click();
-    await vi.waitFor(() => expect(q(el, '[data-test="selection-done"]')).not.toBeNull());
-    expect(
-      q(el, '[data-test="select"]')
-        .shadowRoot!.querySelector("button")!
-        .getAttribute("aria-pressed"),
-    ).toBe("true");
+    await vi.waitFor(() =>
+      expect(
+        q(el, '[data-test="select"]')
+          .shadowRoot!.querySelector("button")
+          ?.getAttribute("aria-pressed"),
+      ).toBe("true"),
+    );
     await vi.waitFor(() =>
       expect(treeRows(el).querySelector('[part~="drag-grip"]')).not.toBeNull(),
     );

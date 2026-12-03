@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanup, mount, mountInShadowRoot } from "../test-helpers.js";
 import { mountThemed } from "../a11y-helpers.js";
@@ -85,6 +85,106 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     expect(ring.outlineStyle).toBe("solid");
     expect(ring.outlineColor).toBe(surface);
   });
+});
+
+it("puts secondary actions under More at phone width and sends the chosen action once", async () => {
+  const el = (await mount(
+    '<wt-selecting-header layout="dashboard" open label="2 selected" cancel-label="Cancel" more-label="More actions">',
+  )) as WtSelectingHeader;
+  el.style.inlineSize = "350px";
+  el.actions = [
+    { id: "move", label: "Move to…" },
+    { id: "available", label: "Mark available" },
+    { id: "delete", label: "Delete", destructive: true },
+  ];
+  const activated: unknown[] = [];
+  el.parentElement!.addEventListener("wt-selecting-action", (event) => {
+    activated.push((event as CustomEvent).detail);
+  });
+
+  await vi.waitFor(() =>
+    expect(page.getByRole("button", { name: "More actions" }).query()).not.toBeNull(),
+  );
+  const trigger = page.getByRole("button", { name: "More actions" }).element();
+  const dots = trigger.querySelector("wt-icon")!;
+  expect(dots.shadowRoot!.querySelector("svg path")).not.toBeNull();
+  expect(getComputedStyle(dots).color).toBe(getComputedStyle(trigger).color);
+  expect(page.getByRole("button", { name: "Mark available" }).query()).toBeNull();
+  const move = page.getByRole("button", { name: "Move to…" }).element();
+  const remove = page.getByRole("button", { name: "Delete" }).element();
+  const exit = page.getByRole("button", { name: "Cancel" }).element();
+  const count = region(el).getBoundingClientRect();
+  expect(exit.getBoundingClientRect().top).toBeLessThan(count.bottom);
+  expect(move.getBoundingClientRect().top).toBeGreaterThanOrEqual(count.bottom);
+  expect(remove.getBoundingClientRect().left).toBeGreaterThan(move.getBoundingClientRect().left);
+  await page.getByRole("button", { name: "Move to…" }).click();
+  expect(move.matches(":focus")).toBe(true);
+  expect(activated).toEqual([{ action: "move" }]);
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Mark available" }).click();
+  expect(activated).toEqual([{ action: "move" }, { action: "available" }]);
+  expect(page.getByRole("menuitem", { name: "Mark available" }).query()).toBeNull();
+
+  el.actions = el.actions.map((action) =>
+    action.id === "available" ? { ...action, loading: true } : action,
+  );
+  await el.updateComplete;
+  const more = el.shadowRoot!.querySelector("wt-row-actions")!;
+  expect(more.querySelector('wt-spinner[slot="badge"]')).not.toBeNull();
+  let cancelled = 0;
+  el.addEventListener("wt-selecting-cancel", () => cancelled++);
+  await page.getByRole("button", { name: "More actions" }).click();
+  const running = page.getByRole("menuitem", { name: "Mark available" }).element();
+  expect(running.getAttribute("aria-busy")).toBe("true");
+  expect(running.querySelector("wt-spinner")).not.toBeNull();
+  await userEvent.keyboard("{Escape}");
+  expect(page.getByRole("menuitem", { name: "Mark available" }).query()).toBeNull();
+  expect(cancelled).toBe(0);
+
+  el.style.inlineSize = "900px";
+  await expect.element(page.getByRole("button", { name: "Mark available" })).toBeVisible();
+  expect(page.getByRole("button", { name: "More actions" }).query()).toBeNull();
+});
+
+it("gives desktop actions room after the count and a softer outline than Cancel", async () => {
+  const el = (await mountThemed(
+    '<wt-selecting-header layout="dashboard" open label="2 selected" cancel-label="Cancel">',
+    "light",
+  )) as WtSelectingHeader;
+  el.style.inlineSize = "900px";
+  el.actions = [{ id: "move", label: "Move to…" }];
+  const move = page.getByRole("button", { name: "Move to…" });
+  await expect.element(move).toBeVisible();
+  const exit = page.getByRole("button", { name: "Cancel" }).element();
+  const bar = getComputedStyle(el);
+  expect(
+    move.element().getBoundingClientRect().left - region(el).getBoundingClientRect().right,
+  ).toBeCloseTo(Number.parseFloat(bar.getPropertyValue("--wt-space-4")));
+  expect(getComputedStyle(move.element()).borderTopColor).not.toBe(
+    getComputedStyle(exit).borderTopColor,
+  );
+});
+
+it("disables More and keeps the danger colour while there are no selected rows", async () => {
+  const el = (await mountThemed(
+    '<wt-selecting-header layout="dashboard" open empty-selection label="0 selected" cancel-label="Cancel" more-label="More actions">',
+    "light",
+  )) as WtSelectingHeader;
+  el.style.inlineSize = "350px";
+  el.actions = [
+    { id: "move", label: "Move to…", disabled: true },
+    { id: "available", label: "Mark available", disabled: true },
+    { id: "delete", label: "Delete", destructive: true, disabled: true },
+  ];
+  const more = page.getByRole("button", { name: "More actions" });
+  const remove = page.getByRole("button", { name: "Delete" });
+  await vi.waitFor(() => expect(more.query()).not.toBeNull());
+  expect((more.element() as HTMLButtonElement).disabled).toBe(true);
+  await expect.element(remove).toBeDisabled();
+  const probe = document.createElement("span");
+  probe.style.color = "var(--wt-color-danger-disabled)";
+  el.parentElement!.append(probe);
+  expect(getComputedStyle(remove.element()).backgroundColor).toBe(getComputedStyle(probe).color);
 });
 
 describe("cancelling", () => {

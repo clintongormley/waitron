@@ -1,5 +1,6 @@
 import { css, html, nothing, type LitElement } from "lit";
 import "@waitron/ui/src/components/wt-segmented-control.js";
+import { type SelectingAction } from "@waitron/ui/src/components/wt-selecting-header.js";
 import { fill, t } from "../i18n/t.js";
 import { countOf } from "./count-text.js";
 import type { ProductsView } from "./product-list.js";
@@ -39,45 +40,6 @@ export function observeProductsWidth(host: LitElement, update: (phone: boolean) 
 }
 
 export const productsToolbarStyles = css`
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--wt-space-2);
-    padding: var(--wt-space-3) 0;
-  }
-  .selection-count {
-    display: grid;
-    font-variant-numeric: tabular-nums;
-  }
-  .actions-phone {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .selection-heading {
-    grid-column: 1 / -1;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--wt-space-2);
-  }
-  .actions-phone > wt-button::part(button) {
-    min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
-  }
-  /* Loading replaces this padding with the spinner and the button gap. */
-  .actions wt-button[data-test^="mark-"]:not([loading]) {
-    --wt-button-padding-inline: calc(
-      var(--wt-space-4) + (var(--wt-font-size-sm) + var(--wt-space-2)) / 2
-    );
-  }
-  .selection-count > span,
-  .selection-count::after {
-    grid-area: 1 / 1;
-  }
-  .selection-count::after {
-    content: attr(data-width-text);
-    visibility: hidden;
-  }
   .empty-tree-action {
     text-align: center;
     margin-block-start: var(--wt-space-3);
@@ -168,8 +130,8 @@ export function productSelectionBar(options: {
   showSpinner: boolean;
   count: number;
   hidden: number;
-  phone: boolean;
   deleteWaiting: boolean;
+  deleting: boolean;
   availabilityCount: number;
   availabilityWaiting: boolean;
   availabilityWriting: boolean | null;
@@ -181,87 +143,70 @@ export function productSelectionBar(options: {
   remove: () => void;
   done: () => void;
 }) {
-  if (!options.selecting && !options.busy) return nothing;
-  const spinner = options.showSpinner && options.busy ? html`<wt-spinner></wt-spinner>` : nothing;
   const selected = countOf("folders.selected", options.count);
-  const count = html`<span
-    class="selection-count"
-    data-test="selected-count"
-    aria-live="polite"
-    data-width-text=${countOf("folders.selected", Math.max(2, options.count))}
-    ><span
-      >${
-        options.hidden
-          ? fill(options.hidden === 1 ? "folders.selected_hidden_one" : "folders.selected_hidden", {
-              selected,
-              hidden: String(options.hidden),
-            })
-          : selected
-      }</span
-    ></span
-  >`;
+  const label = options.hidden
+    ? fill(options.hidden === 1 ? "folders.selected_hidden_one" : "folders.selected_hidden", {
+        selected,
+        hidden: String(options.hidden),
+      })
+    : selected;
   const batchBlocked =
     !options.availabilityCount ||
     options.busy ||
     options.availabilityWaiting ||
     options.availabilityWriting !== null;
-  const done = html`<wt-button
-    data-test="cancel-selection"
-    variant="secondary"
-    @click=${options.done}
-    >${t("action.done")}</wt-button
-  >`;
-  return html`<div
-    slot="toolbar-bottom"
-    class=${options.phone ? "actions actions-phone" : "actions"}
-    data-test="selection-bar"
-    role="group"
-    aria-label=${t("folders.select")}
-  >
-    ${options.selecting && options.phone ? nothing : spinner}
-    ${
-      options.selecting
-        ? html`${options.phone ? html`<div class="selection-heading">${count}${spinner}${done}</div>` : count}
-            <wt-button
-              data-test="move"
-              variant="secondary"
-              .disabled=${!options.count || options.busy}
-              @click=${options.move}
-              >${t("folders.move")}</wt-button
-            >
-            ${[true, false].map((available) => {
-              const batch = options.availabilityWriting;
-              const loading = options.showAvailabilityProgress && batch === available;
-              const action = available ? "available" : "unavailable";
-              return html`<wt-button
-                data-test=${`mark-${action}`}
-                variant="secondary"
-                .loading=${loading}
-                .disabled=${!loading && batchBlocked}
-                @click=${() => options.markAvailability(available)}
-                >${t(available ? "product.mark_available" : "product.mark_unavailable")}</wt-button
-              >`;
-            })}
-            ${
-              options.takeawayVat
-                ? html`<wt-button
-                    data-test="change-takeaway-vat"
-                    variant="secondary"
-                    .disabled=${batchBlocked}
-                    @click=${options.changeTakeawayVat}
-                    >${t("product.change_takeaway_vat")}</wt-button
-                  >`
-                : nothing
-            }
-            <wt-button
-              data-test="delete"
-              variant=${options.deleteWaiting ? "secondary" : "danger"}
-              .disabled=${options.deleteWaiting || options.busy}
-              @click=${options.remove}
-              >${t("action.delete")}</wt-button
-            >
-            ${options.phone ? nothing : done}`
+  const actions: SelectingAction[] = [
+    { id: "move", label: t("folders.move"), disabled: !options.count || options.busy },
+    ...[true, false].map((available) => ({
+      id: available ? "mark-available" : "mark-unavailable",
+      label: t(available ? "product.mark_available" : "product.mark_unavailable"),
+      loading: options.showAvailabilityProgress && options.availabilityWriting === available,
+      disabled: batchBlocked,
+    })),
+  ];
+  if (options.takeawayVat)
+    actions.push({
+      id: "change-takeaway-vat",
+      label: t("product.change_takeaway_vat"),
+      disabled: batchBlocked,
+    });
+  actions.push({
+    id: "delete",
+    label: t("action.delete"),
+    destructive: true,
+    disabled: options.deleteWaiting || options.busy,
+    loading: options.deleting,
+  });
+  const commands = {
+    move: options.move,
+    "mark-available": () => options.markAvailability(true),
+    "mark-unavailable": () => options.markAvailability(false),
+    "change-takeaway-vat": options.changeTakeawayVat,
+    delete: options.remove,
+  };
+  return html`<wt-selecting-header
+      slot="toolbar-bottom"
+      data-test="selection-bar"
+      layout="dashboard"
+      .open=${options.selecting}
+      .label=${label}
+      .emptySelection=${options.count === 0}
+      .countWidthLabel=${countOf("folders.selected", Math.max(2, options.count))}
+      .cancelLabel=${t("action.cancel")}
+      .moreLabel=${t("action.more_actions")}
+      .actions=${actions}
+      @wt-selecting-cancel=${(event: Event) => {
+        event.stopPropagation();
+        options.done();
+      }}
+      @wt-selecting-action=${(event: CustomEvent<{ action: keyof typeof commands }>) => {
+        event.stopPropagation();
+        commands[event.detail.action]();
+      }}
+    ></wt-selecting-header
+    >${
+      options.showSpinner && options.busy
+        ? html`<wt-spinner slot="toolbar-bottom"></wt-spinner>`
         : nothing
-    }
-  </div>`;
+    }`;
 }

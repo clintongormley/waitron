@@ -44,6 +44,9 @@ const product = (
   variants: [],
   courseId: null,
 });
+const selectionRoot = (el: ProductBrowser) =>
+  el.shadowRoot!.querySelector("wt-selecting-header")!.shadowRoot!;
+
 const PRODUCTS = [
   product("cola", "Cola", "d"),
   product("lager", "Lager", "b", false),
@@ -231,10 +234,10 @@ describe.each(["light", "dark"] as const)("menu browser (%s)", (theme) => {
           await table.updateComplete;
         }
         if (state === "bulk") {
-          expect(el.shadowRoot!.querySelector("[data-test=mark-available]")).not.toBeNull();
+          expect(selectionRoot(el).querySelector("[data-test=mark-available]")).not.toBeNull();
         }
         if (state === "move" || state === "delete") {
-          el.shadowRoot!.querySelector<HTMLElement>(`[data-test="${state}"]`)!.click();
+          selectionRoot(el).querySelector<HTMLElement>(`[data-test="${state}"]`)!.click();
           await el.updateComplete;
           await vi.waitFor(() => {
             if (el.shadowRoot!.querySelector("wt-spinner")) throw new Error("summary pending");
@@ -411,12 +414,21 @@ describe.each(["light", "dark"] as const)("menu browser (%s)", (theme) => {
       await table.updateComplete;
       table.shadowRoot!.querySelector<HTMLInputElement>('[data-test="select-bread"]')!.click();
       await el.updateComplete;
-      const button = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      const root = selectionRoot(el);
+      const button = root.querySelector<HTMLButtonElement | HTMLElementTagNameMap["wt-button"]>(
         '[data-test="change-takeaway-vat"]',
       )!;
       expect(button.disabled).toBe(false);
       if (state !== "button") {
-        await userEvent.click(button);
+        const action = () => root.querySelector<HTMLElement>('[data-test="change-takeaway-vat"]')!;
+        await vi.waitFor(() =>
+          expect(root.querySelector("wt-row-actions") !== null).toBe(el.clientWidth <= 640),
+        );
+        const menu = action().closest("wt-row-actions");
+        if (menu) {
+          await page.getByRole("button", { name: "More actions", exact: true }).click();
+          await page.getByRole("menuitem", { name: "Change takeaway VAT", exact: true }).click();
+        } else await userEvent.click(action());
         const dialog = el.shadowRoot!.querySelector("dashboard-takeaway-vat-change-dialog")!;
         await vi.waitFor(() => expect(dialog.open).toBe(true));
         await dialog.updateComplete;

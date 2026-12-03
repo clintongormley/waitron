@@ -1,4 +1,6 @@
-import { afterEach, describe, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { page } from "vitest/browser";
+import type { WtSelectingHeader } from "./wt-selecting-header.js";
 import { cleanup, host } from "../test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "../a11y-helpers.js";
 import "./wt-selecting-header.js";
@@ -13,6 +15,30 @@ describe.each(["light", "dark"] as const)("wt-selecting-header a11y (%s theme)",
 
   test("open", async () => {
     await mountThemed('<wt-selecting-header open label="3 selected" cancel-label="Cancel">', theme);
+    await expectNoA11yViolations(host);
+  });
+
+  test("dashboard actions at desktop and phone widths", async () => {
+    const header = (await mountThemed(
+      '<wt-selecting-header layout="dashboard" open label="3 selected" cancel-label="Cancel" more-label="More actions">',
+      theme,
+    )) as WtSelectingHeader;
+    header.actions = [
+      { id: "move", label: "Move to…" },
+      { id: "available", label: "Mark available" },
+      { id: "unavailable", label: "Mark unavailable", loading: true },
+      { id: "delete", label: "Delete", destructive: true },
+    ];
+    header.style.inlineSize = "900px";
+    await header.updateComplete;
+    await expectNoA11yViolations(host);
+
+    header.style.inlineSize = "350px";
+    await vi.waitFor(() =>
+      expect(page.getByRole("button", { name: "More actions" }).query()).not.toBeNull(),
+    );
+    await expectNoA11yViolations(host);
+    await page.getByRole("button", { name: "More actions" }).click();
     await expectNoA11yViolations(host);
   });
 });
