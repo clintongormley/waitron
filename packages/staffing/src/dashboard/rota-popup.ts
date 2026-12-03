@@ -34,6 +34,7 @@ export class RotaPopup extends LitElement {
   @property() heading = "";
 
   @query("[popover]") private popup!: HTMLElement;
+  @query(".content") private content!: HTMLElement;
   @query("h2") private headingEl!: HTMLElement;
 
   #anchor: HTMLElement | undefined;
@@ -49,7 +50,7 @@ export class RotaPopup extends LitElement {
     this.#stopFollowing();
     this.#stopWatching = showAnchoredPopup(this.popup, anchor, "side");
     if (!this.shown) return;
-    this.#resized.observe(this.popup);
+    this.#resized.observe(this.content);
     if (opening) this.headingEl.focus({ preventScroll: true });
   }
 
@@ -97,7 +98,7 @@ export class RotaPopup extends LitElement {
       @toggle=${this.#toggle}
     >
       <h2 id="heading" tabindex="-1">${this.heading}</h2>
-      <slot></slot>
+      <div class="content"><slot></slot></div>
     </div>`;
   }
 }
