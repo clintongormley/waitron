@@ -102,6 +102,7 @@ describe("planned handover confirmation", () => {
       [7, confirmation.successorTunnelPublicKey.slice(0, -2) + "F="],
       [8, Buffer.alloc(31).toString("base64url")],
       [8, confirmation.challengeNonce + "="],
+      [9, "extra"],
     ] as const) {
       const invalid = [...wire];
       invalid[index] = value;
@@ -110,11 +111,13 @@ describe("planned handover confirmation", () => {
   });
 
   it("authenticates both signed successor requests in the v1 machine envelope", () => {
+    const action = "planned-handover";
     for (const body of [
       JSON.stringify(["planned-handover-challenge", confirmation.successorCloudPublicKey]),
       JSON.stringify(["planned-handover-submit", signConfirmation()]),
     ]) {
-      const request = { ...claims, action: "planned-handover" as const, lease: "", body };
+      const operationId = randomUUID();
+      const request = { ...claims, operationId, action, lease: "", body };
       const bytes = encodeMachine(request);
       expect(bytes.toString()).toBe(
         JSON.stringify([
@@ -122,7 +125,7 @@ describe("planned handover confirmation", () => {
           claims.origin,
           "planned-handover",
           claims.installationId,
-          claims.operationId,
+          operationId,
           now,
           "",
           body,
@@ -132,16 +135,10 @@ describe("planned handover confirmation", () => {
         payload: bytes.toString("base64url"),
         signature: sign(null, bytes, other.privateKey).toString("base64url"),
       };
-      expect(
-        verifyMachine(
-          signed,
-          confirmation.successorCloudPublicKey,
-          claims.origin,
-          "planned-handover",
-          now,
-        ),
-      ).toEqual(request);
-      expect(() => check(signed)).toThrow(InstallationError);
+      const verifySuccessorRequest = (key: string) =>
+        verifyMachine(signed, key, claims.origin, action, now);
+      expect(verifySuccessorRequest(confirmation.successorCloudPublicKey)).toEqual(request);
+      expect(() => verifySuccessorRequest(publicKey)).toThrow(InstallationError);
     }
   });
 
@@ -150,6 +147,7 @@ describe("planned handover confirmation", () => {
     const submit = signConfirmation();
     for (const patch of [
       { body: JSON.stringify(challenge), lease: "{}" },
+      { body: JSON.stringify([...challenge, "extra"]) },
       { body: JSON.stringify(["other", challenge[1]]) },
       { body: JSON.stringify(challenge) + " " },
       { body: JSON.stringify([challenge[0], challenge[1] + "="]) },

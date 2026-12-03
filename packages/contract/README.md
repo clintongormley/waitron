@@ -2,7 +2,7 @@
 
 Use `@waitron/contract` inside Waitron when you need the bytes that a box and Cloud
 sign and verify. The package exports the `waitron-cloud-pair-v3`, `waitron-cloud-pair-v4`, `waitron-cloud-pair-v5`,
-`waitron-cloud-machine-v1` and `waitron-cloud-access-v1` formats for Node.js.
+`waitron-cloud-machine-v1`, `waitron-cloud-planned-handover-v1` and `waitron-cloud-access-v1` formats for Node.js.
 It has no runtime dependencies on other Waitron packages.
 
 Use `pairingPayload` and `verifyPairingProof` for v3 pairing requests. Pass an empty
@@ -30,11 +30,16 @@ Give them the same action tuples and claim fields as v4. The v5 encoder writes
 `waitron-cloud-pair-v5` as the first field of the signed array. Each verifier
 accepts only the marker for its own version.
 
-For an installed box, use `encodeMachine` and `verifyMachine`. `readMachineClaims` parses an envelope
-without verifying its signature; authenticate its claims with the stored installation key through `verifyMachine`
-before using them. Use `createLeaseIssuer` to sign access leases and give
+For an installed box, use `encodeMachine` and `verifyMachine`. `readMachineClaims` returns unverified
+claims. For ordinary machine requests, verify them with the stored installation key. Use `createLeaseIssuer` to sign access leases and give
 `verifyLease` your trusted issuer keys. Keep the venue, installation, environment
 and permission checks in the application that receives the claims.
+
+For planned handover, use `encodePlannedHandoverConfirmation` to write the bytes the old box signs.
+Check the confirmation with `verifyPlannedHandoverConfirmation` and the old box’s registered Cloud key.
+Use the promoted box’s new Cloud public key to verify its two machine requests. Take the key from the
+challenge request for the challenge and from the verified confirmation for the submission. Give each
+request a fresh ID and carry the handover ID inside the confirmation.
 
 Run the format checks and the independent installed-package checks:
 
