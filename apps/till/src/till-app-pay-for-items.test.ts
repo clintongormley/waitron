@@ -4,8 +4,10 @@ import {
   bill120,
   billOf,
   cash,
+  chuleton,
   closeBillPay,
   dialog,
+  ensalada,
   flush,
   emit,
   equipmentItem,
@@ -21,6 +23,7 @@ import {
   money,
   openDialog,
   openTable,
+  paella,
   paymentOf,
   press,
   takeBillPaymentFromDialog,
@@ -240,7 +243,11 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(text(paidScreen.querySelector("[data-items-paid-bill]"))).toContain("Bill 3 · paid");
     expect(text(paidScreen.querySelector("[data-items-paid-bill]"))).toContain("1 Tarta, 1 Vino");
     const remainingDishes = [...paidScreen.querySelectorAll("wt-dish-pick-row")];
-    expect(remainingDishes.map((row) => row.label)).toEqual(["Paella", "Chuletón", "Ensalada"]);
+    expect(remainingDishes.map((row) => row.label)).toEqual([
+      paella.name,
+      chuleton.name,
+      ensalada.name,
+    ]);
     const firstDish = remainingDishes[0]!;
     await firstDish.updateComplete;
     const row = firstDish.shadowRoot!.querySelector<HTMLElement>('[part="row"]')!;
