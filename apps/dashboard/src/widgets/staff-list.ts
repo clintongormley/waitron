@@ -11,6 +11,12 @@ import type { AccessRole, PersonSummary } from "../api/staff-api.js";
 
 const personKey = (person: PersonSummary): string => person.personId;
 
+/** A row click passes its row's button, which the edit dialog hands focus back to on close. */
+export interface EditPersonDetail {
+  personId: string;
+  opener?: HTMLElement;
+}
+
 @customElement("dashboard-staff-list")
 export class StaffList extends LitElement {
   @property({ attribute: false }) accessRoles: AccessRole[] = [];
@@ -27,12 +33,12 @@ export class StaffList extends LitElement {
 
   #edit(event: Event, personId: string): void {
     event.stopPropagation();
+    this.#emitEdit({ personId });
+  }
+
+  #emitEdit(detail: EditPersonDetail): void {
     this.dispatchEvent(
-      new CustomEvent<{ personId: string }>("edit-person", {
-        detail: { personId },
-        bubbles: true,
-        composed: true,
-      }),
+      new CustomEvent<EditPersonDetail>("edit-person", { detail, bubbles: true, composed: true }),
     );
   }
 
@@ -213,6 +219,9 @@ export class StaffList extends LitElement {
         .searchTerm=${this.searchTerm}
         .columns=${this.#columns()}
         .rowKey=${personKey}
+        .rowClick=${(person: PersonSummary, opener: HTMLElement) =>
+          this.#emitEdit({ personId: person.personId, opener })}
+        .rowClickLabel=${(person: PersonSummary) => `${t("action.edit")}: ${person.displayName}`}
         .emptyMessage=${this.emptyMessage ?? t("staff.empty")}
         ><slot name="filters-start" slot="filters-start"></slot
         ><slot name="toolbar-search" slot="toolbar-search"></slot

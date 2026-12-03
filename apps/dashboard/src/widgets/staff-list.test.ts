@@ -1,7 +1,7 @@
 import { accessRoleChoices } from "../testing/access-role-fixture.js";
 import { useLocale } from "../testing/locale-setup.js";
-import { page } from "vitest/browser";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { expectRowMenusOnScreen } from "@waitron/ui/src/test-helpers.js";
 import { roleName, statusName } from "../i18n/domain.js";
@@ -172,6 +172,34 @@ describe("staff-list", () => {
     );
     (await editButton(el, "p1")).click();
     expect((await detail).personId).toBe("p1");
+  });
+
+  it("emits edit-person once, with the row's button as opener, from a click on a later cell's blank space", async () => {
+    const { el } = await mountWidget<StaffList>("dashboard-staff-list", {
+      accessRoles: accessRoleChoices,
+      canAdminister: true,
+      people,
+    });
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    const seen: { personId: string; opener?: HTMLElement }[] = [];
+    el.addEventListener("edit-person", (e) => seen.push((e as CustomEvent).detail));
+    const row = table.shadowRoot!.querySelector<HTMLElement>('tbody tr[data-row-key="p2"]')!;
+    const cell = row.querySelector<HTMLElement>("td:nth-child(2)")!;
+    const button = row.querySelector(".row-activate");
+    await vi.waitFor(() => {
+      const box = cell.getBoundingClientRect();
+      expect(button).not.toBeNull();
+      expect(table.shadowRoot!.elementFromPoint(box.x + 2, box.y + 2)).toBe(button);
+    });
+    expect(button!.getAttribute("aria-label")).toBe(`${t("action.edit")}: Bea`);
+    // Forced, because the row's button over the point takes the click.
+    await userEvent.click(cell, { position: { x: 2, y: 2 }, force: true });
+    expect(seen).toEqual([{ personId: "p2", opener: button }]);
+
+    seen.length = 0;
+    (await editButton(el, "p1")).click();
+    expect(seen).toEqual([{ personId: "p1" }]);
   });
 
   it("emits edit-person as a bubbling, composed event", async () => {

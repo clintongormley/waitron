@@ -931,6 +931,41 @@ describe("staff-screen — row edit", () => {
     expect(editForm(el).person).toEqual(people[0]);
   });
 
+  it("hands focus back to the clicked row's button when the edit dialog closes, in a browser that does not focus a clicked button", async () => {
+    const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
+      canAdminister: true,
+      api: stubApi(),
+    });
+    await flush(el);
+    await list(el).updateComplete;
+    const table = list(el).shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    // Stands in for a browser that does not focus a clicked button: the dialog then has nothing of its own to return to.
+    table.shadowRoot!.addEventListener("mousedown", (event) => event.preventDefault(), {
+      capture: true,
+    });
+    const row = table.shadowRoot!.querySelector<HTMLElement>('tbody tr[data-row-key="p2"]')!;
+    const button = row.querySelector<HTMLElement>(".row-activate")!;
+    const cell = row.querySelector<HTMLElement>("td:nth-child(2)")!;
+    await vi.waitFor(() => {
+      const box = cell.getBoundingClientRect();
+      expect(table.shadowRoot!.elementFromPoint(box.x + 2, box.y + 2)).toBe(button);
+    });
+    await userEvent.click(cell, { position: { x: 2, y: 2 }, force: true });
+    await el.updateComplete;
+    expect(editForm(el).open).toBe(true);
+    expect(editForm(el).person).toEqual(people[1]);
+    expect(table.shadowRoot!.activeElement).not.toBe(button);
+
+    await editForm(el).updateComplete;
+    editForm(el).shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
+    await vi.waitFor(() => expect(editForm(el).open).toBe(false));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await el.updateComplete;
+    expect(table.shadowRoot!.activeElement).toBe(button);
+  });
+
   it("ignores an edit-person for an unknown id (no dialog opens)", async () => {
     const api = stubApi();
     const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
