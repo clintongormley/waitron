@@ -8596,8 +8596,7 @@ describe("a parked counter bill from Find a bill", () => {
     async (_, __, device, row) => {
       const el = await openRow(row, device);
       await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
-      emit(dialog(el)!, "bill-pay-close");
-      await flush(el);
+      await closeBillPay(el);
       expect(dialog(el)).toBeNull();
       expectEmptied(el);
 
@@ -8633,8 +8632,7 @@ describe("a parked counter bill from Find a bill", () => {
     const el = await openRow(partPaid, {});
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
     expect(inDialog(el, 'input[name="way"]:checked')).toHaveProperty("value", "contribution");
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el);
     expect(dialog(el)).toBeNull();
     expect(counterScreen(el)!.store.id).toBe("wo-parked");
     expect(counterScreen(el)!.store.lines).toHaveLength(1);

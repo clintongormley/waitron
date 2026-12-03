@@ -548,9 +548,11 @@ const shareWay = (el: TillApp | TillBillPayDialog) =>
 const sharePayList = (el: TillApp | TillBillPayDialog) =>
   payDialog(el).shadowRoot!.querySelector<WtShareList>("[data-quiet-pay] wt-share-list");
 
-/** Presses the Back of `bar`, a top bar of the Pay window, and lets the window settle. */
 async function pressBack(el: TillApp | TillBillPayDialog, bar: Element): Promise<void> {
-  bar.dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
+  const backToSplit = splitScreen(el) === null;
+  emit(bar, "wt-back");
+  // A history-backed Back changes the screen only after the destination is accepted.
+  await expect.poll(() => splitScreen(el) !== null).toBe(backToSplit);
   await settle(el);
 }
 
@@ -559,6 +561,7 @@ async function openSplit(el: TillApp | TillBillPayDialog): Promise<void> {
   if (sharePayList(el) !== null)
     return pressBack(el, payDialog(el).shadowRoot!.querySelector("[data-quiet-pay] wt-top-bar")!);
   shareWay(el)!.click();
+  await expect.poll(() => splitScreen(el) ?? shareField(el)).not.toBeNull();
   await settle(el);
 }
 
@@ -616,8 +619,7 @@ export async function guestsStillToPay(el: TillApp | TillBillPayDialog): Promise
   const way = shareWay(el);
   if (splitScreen(el) === null) {
     if (way === null || !(way.selected === true || way.checked === true)) return null;
-    way.click();
-    await settle(el);
+    await openSplit(el);
   }
   const screen = splitScreen(el)!;
   const rows = screen.shadowRoot!.querySelector<WtShareList>("wt-share-list")!.shares.length;
@@ -631,10 +633,7 @@ export async function guestsStillToPay(el: TillApp | TillBillPayDialog): Promise
 export async function splitStart(
   el: TillApp | TillBillPayDialog,
 ): Promise<{ count: number; question: string }> {
-  if (splitScreen(el) === null) {
-    shareWay(el)!.click();
-    await settle(el);
-  }
+  if (splitScreen(el) === null) await openSplit(el);
   const screen = splitScreen(el)!;
   const shown = {
     count: screen.shadowRoot!.querySelector<WtStepper>("wt-stepper")!.value,
