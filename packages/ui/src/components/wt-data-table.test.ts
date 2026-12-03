@@ -8,6 +8,7 @@ import {
   host,
   mount,
   mountInShadowRoot,
+  tableSearchInput,
 } from "../test-helpers.js";
 // For its `parkPointer` command type only.
 import type {} from "../a11y-helpers.js";
@@ -1866,7 +1867,7 @@ test("a filtered tree keeps a match's ancestor chain and marks it ancestor-only"
     ],
   });
   await el.updateComplete;
-  const input = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+  const input = tableSearchInput(el.shadowRoot!);
   input.value = "eggs";
   input.dispatchEvent(new Event("input"));
   await el.updateComplete;
@@ -1886,7 +1887,7 @@ test("a search in a tree keeps a match's ancestors and drops everything else", a
     rows: [...treeRows, { id: "cola", parent: "drinks", name: "Cola" }],
     searchable: true,
   });
-  const input = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+  const input = tableSearchInput(el.shadowRoot!);
   input.value = "eggs";
   input.dispatchEvent(new Event("input"));
   await el.updateComplete;
@@ -2291,7 +2292,7 @@ test("a search of only punctuation shows no rows", async () => {
 
 test("the search box ranks too, and keeps a trailing space", async () => {
   const el = await drinksTable({ searchable: true });
-  const input = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+  const input = tableSearchInput(el.shadowRoot!);
   input.value = "gin ";
   input.dispatchEvent(new Event("input"));
   await el.updateComplete;
@@ -2465,7 +2466,7 @@ test("searchable renders a search box that narrows rows", async () => {
       { key: "count", label: "Count", cell: (r: Row) => r.count },
     ],
   });
-  const input = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+  const input = tableSearchInput(el.shadowRoot!);
   expect(input.getAttribute("aria-label")).toBe("Search users");
   input.value = "ad";
   input.dispatchEvent(new Event("input"));
@@ -2476,7 +2477,7 @@ test("searchable renders a search box that narrows rows", async () => {
 
 test("the search box shows its label as the placeholder unless a placeholder is given", async () => {
   const el = await table({ searchable: true, searchLabel: "Search products" });
-  const input = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+  const input = tableSearchInput(el.shadowRoot!);
   expect(input.placeholder).toBe("Search products");
   el.searchPlaceholder = "Name or code";
   await el.updateComplete;
@@ -2496,7 +2497,7 @@ test("noMatchesMessage shows when a search excludes every row", async () => {
       { key: "name", label: "Name", cell: (r: Row) => r.name, searchValue: (r: Row) => r.name },
     ],
   });
-  const input = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+  const input = tableSearchInput(el.shadowRoot!);
   input.value = "zzz";
   input.dispatchEvent(new Event("input"));
   await el.updateComplete;
@@ -2514,7 +2515,7 @@ test("search does not match a column that exposes only a sortValue", async () =>
       { key: "count", label: "Count", cell: (r: Row) => r.count, sortValue: (r: Row) => r.count },
     ],
   });
-  const input = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+  const input = tableSearchInput(el.shadowRoot!);
   input.value = "10";
   input.dispatchEvent(new Event("input"));
   await el.updateComplete;
@@ -2527,7 +2528,7 @@ test("search does not match a column that exposes only a sortValue", async () =>
 
 test("labels the search box 'Search' when the consumer names none", async () => {
   const el = await table({ searchable: true });
-  const input = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+  const input = tableSearchInput(el.shadowRoot!);
   expect(input.getAttribute("aria-label")).toBe("Search");
   expect(input.placeholder).toBe("Search");
 });
@@ -2539,7 +2540,7 @@ test("says 'Nothing matches your search or filters.' when a search clears the ta
       { key: "name", label: "Name", cell: (r: Row) => r.name, searchValue: (r: Row) => r.name },
     ],
   });
-  const input = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+  const input = tableSearchInput(el.shadowRoot!);
   input.value = "zzz";
   input.dispatchEvent(new Event("input"));
   await el.updateComplete;
@@ -2555,7 +2556,7 @@ test("a search term matches with its surrounding spaces trimmed and its case ign
       { key: "name", label: "Name", cell: (r: Row) => r.name, searchValue: (r: Row) => r.name },
     ],
   });
-  const input = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+  const input = tableSearchInput(el.shadowRoot!);
   input.value = "  ADA  ";
   input.dispatchEvent(new Event("input"));
   await el.updateComplete;
@@ -2579,7 +2580,7 @@ test("a column with no text of its own adds nothing to a row's search text", asy
       },
     ],
   });
-  const input = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+  const input = tableSearchInput(el.shadowRoot!);
   input.value = "ada  10";
   input.dispatchEvent(new Event("input"));
   await el.updateComplete;
@@ -2600,7 +2601,7 @@ test("a column whose sortable value is missing adds nothing to a row's search te
       },
     ],
   });
-  const input = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+  const input = tableSearchInput(el.shadowRoot!);
   input.value = "ada  10";
   input.dispatchEvent(new Event("input"));
   await el.updateComplete;
@@ -2651,16 +2652,16 @@ async function tableS(props: Partial<WtDataTable<RowS>> = {}): Promise<WtDataTab
 test("with a filter column, typing a search that matches nothing, and then one that matches, keeps focus in the search box", async () => {
   const el = await tableS({ searchable: true, columns: withStatus });
   const root = el.shadowRoot!;
-  const input = root.querySelector<HTMLInputElement>(".table-search")!;
+  const input = tableSearchInput(root);
   input.focus();
   await userEvent.keyboard("zzz");
   await el.updateComplete;
   expect(root.querySelector(".empty")).not.toBeNull();
-  expect(root.activeElement).toBe(input);
+  expect(root.activeElement?.shadowRoot?.activeElement).toBe(input);
   await userEvent.keyboard("{Backspace}{Backspace}{Backspace}ada");
   await el.updateComplete;
   expect(rowKeysS(el)).toEqual(["1"]);
-  expect(root.activeElement).toBe(input);
+  expect(root.activeElement?.shadowRoot?.activeElement).toBe(input);
 });
 
 test("an empty source table shows only its empty state, even with an initial filter", async () => {
@@ -3512,7 +3513,7 @@ test("filter dropdowns render and narrow rows without a search box", async () =>
 
 test("typed search text stops narrowing once the search box is turned off", async () => {
   const el = await tableS({ searchable: true, columns: withStatus });
-  const input = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+  const input = tableSearchInput(el.shadowRoot!);
   input.value = "ada";
   input.dispatchEvent(new Event("input"));
   await el.updateComplete;
@@ -3524,7 +3525,7 @@ test("typed search text stops narrowing once the search box is turned off", asyn
 
 test("the search box and each filter dropdown carry a semantic name", async () => {
   const el = await tableS({ searchable: true, columns: withStatus });
-  expect(el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!.name).toBe("search");
+  expect(tableSearchInput(el.shadowRoot!).name).toBe("search");
   expect(el.shadowRoot!.querySelector<WtCombobox>('wt-combobox[data-filter="status"]')!.name).toBe(
     "status-filter",
   );
@@ -3554,12 +3555,14 @@ test("the search box and filter dropdown paint from the theme tokens", async () 
   host.style.setProperty("--wt-color-field-fill", "rgb(13, 14, 15)");
   host.style.setProperty("--wt-color-field-underline", "rgb(16, 17, 18)");
   host.style.setProperty("--wt-color-field-value", "rgb(19, 20, 21)");
-  const search = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+  const search = tableSearchInput(el.shadowRoot!);
   const filter = el.shadowRoot!.querySelector<WtCombobox>('wt-combobox[data-filter="status"]')!;
   const box = filter.shadowRoot!.querySelector(".field")!;
   expect(getComputedStyle(el.shadowRoot!.querySelector(".table-search-end")!).gap).toBe("17px");
-  expect(getComputedStyle(search).borderColor).toBe("rgb(1, 2, 3)");
-  expect(getComputedStyle(search).backgroundColor).toBe("rgb(4, 5, 6)");
+  const searchBox = search.getRootNode() as ShadowRoot;
+  const searchFrame = searchBox.querySelector('[part="field"]')!;
+  expect(getComputedStyle(searchFrame).borderColor).toBe("rgb(1, 2, 3)");
+  expect(getComputedStyle(searchFrame).backgroundColor).toBe("rgb(7, 8, 9)");
   expect(getComputedStyle(search).color).toBe("rgb(10, 11, 12)");
   expect(search.getBoundingClientRect().height).toBeGreaterThanOrEqual(52);
   expect(getComputedStyle(box).backgroundColor).toBe("rgb(13, 14, 15)");
@@ -3574,7 +3577,10 @@ test("the search box rounds its corners to the medium radius, not into a pill", 
   const el = await tableS({ searchable: true });
   host.style.setProperty("--wt-radius-md", "7px");
   host.style.setProperty("--wt-radius-full", "9999px");
-  const style = getComputedStyle(el.shadowRoot!.querySelector(".table-search")!);
+  const frame = el
+    .shadowRoot!.querySelector(".table-search")!
+    .shadowRoot!.querySelector('[part="field"]')!;
+  const style = getComputedStyle(frame);
   expect([
     style.borderTopLeftRadius,
     style.borderTopRightRadius,
@@ -3673,7 +3679,7 @@ test("a table hidden after it stacked its search shows Filters, the search and t
 
 test("search and filter combine with AND", async () => {
   const el = await tableS({ searchable: true, columns: withStatus });
-  const input = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+  const input = tableSearchInput(el.shadowRoot!);
   const select = el.shadowRoot!.querySelector<WtCombobox>('wt-combobox[data-filter="status"]')!;
   input.value = "ada";
   input.dispatchEvent(new Event("input"));
@@ -4244,7 +4250,7 @@ test("ignores a stored sort column that no longer exists", async () => {
 
 test("never stores search text, even alongside a real write", async () => {
   const el = await table({ viewKey: "test.table4", searchable: true });
-  const input = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+  const input = tableSearchInput(el.shadowRoot!);
   input.value = "ada";
   input.dispatchEvent(new Event("input"));
   // A sort persists the view; the typed search term must not ride along.
@@ -5471,7 +5477,7 @@ test("the fixed first column keeps sorting a tree's siblings", async () => {
 
 test("search still reads a hidden column", async () => {
   const el = await table({ columns: choosable, searchable: true });
-  const input = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+  const input = tableSearchInput(el.shadowRoot!);
   input.value = "extra-a ";
   input.dispatchEvent(new Event("input"));
   await el.updateComplete;
@@ -5823,12 +5829,14 @@ test("a focused table search paints the shared focus ring and keeps its primary 
   host.style.setProperty("--wt-color-border", "rgb(1, 2, 3)");
   host.style.setProperty("--wt-color-primary", "rgb(4, 5, 6)");
   host.style.setProperty("--wt-focus-ring", "3px solid rgb(7, 8, 9)");
-  const search = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
-  expect(getComputedStyle(search).borderColor).toBe("rgb(1, 2, 3)");
+  const search = tableSearchInput(el.shadowRoot!);
+  const searchBox = search.getRootNode() as ShadowRoot;
+  const searchFrame = searchBox.querySelector('[part="field"]')!;
+  expect(getComputedStyle(searchFrame).borderColor).toBe("rgb(1, 2, 3)");
   search.focus();
   expect(search.matches(":focus-visible")).toBe(true);
-  expect(getComputedStyle(search).borderColor).toBe("rgb(4, 5, 6)");
-  const { outlineColor, outlineStyle, outlineWidth } = getComputedStyle(search);
+  expect(getComputedStyle(searchFrame).borderColor).toBe("rgb(4, 5, 6)");
+  const { outlineColor, outlineStyle, outlineWidth } = getComputedStyle(searchBox.host);
   expect(outlineColor).toBe("rgb(7, 8, 9)");
   expect(outlineStyle).toBe("solid");
   expect(outlineWidth).toBe("3px");
@@ -6603,7 +6611,7 @@ test("when nothing matches, the same box holds the sentence and no empty-action 
     ],
   });
   host.style.setProperty("--wt-color-border", "rgb(1, 2, 3)");
-  const input = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+  const input = tableSearchInput(el.shadowRoot!);
   input.value = "zzz";
   input.dispatchEvent(new Event("input"));
   await el.updateComplete;
@@ -6626,7 +6634,7 @@ test("an empty table whose screen puts nothing in the empty-action slot draws a 
       { key: "name", label: "Name", cell: (r: Row) => r.name, searchValue: (r: Row) => r.name },
     ],
   });
-  const input = searched.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+  const input = tableSearchInput(searched.shadowRoot!);
   input.value = "zzz";
   input.dispatchEvent(new Event("input"));
   await searched.updateComplete;
@@ -9617,7 +9625,7 @@ test.each(
       search.style.flex = "1";
       search.style.minWidth = "0";
       el.append(search);
-    } else search = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+    } else search = tableSearchInput(el.shadowRoot!);
     el.requestUpdate();
     await el.updateComplete;
     await vi.waitFor(() => expect(el.hasAttribute("stacked-search")).toBe(width === 390));
@@ -9678,7 +9686,7 @@ test("A462 Customise stays after both search channels and survives no matches, b
   el.append(forwarded);
   el.requestUpdate();
   await el.updateComplete;
-  const own = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+  const own = tableSearchInput(el.shadowRoot!);
   own.focus();
   await userEvent.keyboard("{Tab}");
   expect(document.activeElement).toBe(forwarded);
@@ -10225,7 +10233,7 @@ test("search text keeps a 16px minimum and follows doubled browser text", async 
   const rootStyle = document.documentElement.getAttribute("style");
   try {
     const el = await table({ searchable: true });
-    const control = el.shadowRoot!.querySelector("input.table-search")!;
+    const control = tableSearchInput(el.shadowRoot!);
     expect(getComputedStyle(control).fontSize).toBe("16px");
     document.documentElement.style.fontSize = "32px";
     expect(getComputedStyle(control).fontSize).toBe("32px");

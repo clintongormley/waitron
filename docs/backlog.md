@@ -1531,9 +1531,9 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   closed and up open; the browser's triangle goes. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-5--expandcollapse-sections-a1803).
 - **A1806. One of each, round 7: search boxes and pick-several lists** (owner, 2026-12-02). Every
-  search box is the white outlined box with a magnifying glass, hint and ✕ (the till's look); a
-  closed pick-several field shows the names, "Manager, Staff +1", not "2 selected"; one shared tick
-  list for Add products and its twins. Lane item;
+  remaining search box moves to the outlined field with a magnifier, hint and ✕; a closed
+  pick-several field shows the names ("Manager, Staff +1"); Add products and its twins use one
+  shared tick list. Retire the unused allergen picker. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-7--search-boxes-and-pick-several-lists-a1806).
 - **A1807. One of each, round 8: number, money, percentage and time entry** (owner, 2026-12-02).
   Remaining dashboard work is the − number + count box, its duration unit and the check against

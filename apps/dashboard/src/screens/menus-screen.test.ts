@@ -24,6 +24,7 @@ import {
   chooseOption,
   expectRowMenusOnScreen,
   formMessageOf,
+  tableSearchInput,
 } from "@waitron/ui/src/test-helpers.js";
 import { MenusScreen } from "./menus-screen.js";
 import { DashboardApi } from "../api/client.js";
@@ -1232,10 +1233,7 @@ describe("the menus list's heading row", () => {
     const el = await mount();
     const list = table(el);
     await list.updateComplete;
-    await userEvent.fill(
-      list.shadowRoot.querySelector<HTMLInputElement>('input[name="search"]')!,
-      "Burger",
-    );
+    await userEvent.fill(tableSearchInput(list.shadowRoot), "Burger");
     await vi.waitFor(() =>
       expect(list.shadowRoot.querySelectorAll('tbody [data-test^="open-menu-"]')).toHaveLength(0),
     );
@@ -1394,7 +1392,7 @@ it.each([
       const el = await mount();
       const list = table(el);
       await list.updateComplete;
-      const search = list.shadowRoot.querySelector<HTMLInputElement>('input[name="search"]');
+      const search = tableSearchInput(list.shadowRoot);
       expect(search).not.toBeNull();
       expect(search!.getAttribute("aria-label")).toBe(label);
       const names = () =>

@@ -12,6 +12,7 @@ import {
   chooseOption,
   expectRowMenusOnScreen,
   formMessageOf,
+  tableSearchInput,
 } from "@waitron/ui/src/test-helpers.js";
 import {
   cleanupWidgets,
@@ -470,7 +471,7 @@ describe("devices-screen", () => {
         });
         await flush(el);
         const table = devicesTable(el);
-        const search = dq(table.shadowRoot!, 'input[name="search"]') as HTMLInputElement | null;
+        const search = tableSearchInput(table.shadowRoot!);
         expect(search).not.toBeNull();
         search!.value = "Handheld";
         search!.dispatchEvent(new Event("input", { bubbles: true, composed: true }));

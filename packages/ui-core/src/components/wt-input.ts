@@ -13,6 +13,7 @@ import {
 } from "../field-styles.js";
 import { delegatesFocusShadowRootOptions, dispatchWtChange, uniqueId } from "../interactive.js";
 import { formatDecimalInput, readDecimalInput } from "../decimal-input.js";
+import "./wt-icon.js";
 
 /** A password field that names no purpose holds a secret other than the person's sign-in, so the
  * browser is told not to fill the saved login into it. */
@@ -113,6 +114,26 @@ export class WtInput extends LitElement {
         color: var(--wt-color-text-muted);
       }
 
+      :host([variant="outlined"]) .field[data-search] {
+        --wt-field-box-fill: var(--wt-color-surface);
+      }
+
+      [data-search] .field-control::-webkit-search-cancel-button {
+        appearance: none;
+      }
+
+      .search-icon {
+        flex: none;
+        width: var(--wt-font-size-lg);
+        height: var(--wt-font-size-lg);
+        color: inherit;
+      }
+
+      .clear-search {
+        --wt-action-text: var(--wt-color-primary-text);
+        font-size: var(--wt-font-size-lg);
+      }
+
       :host([variant="outlined"]) .field:focus-within {
         color: var(--wt-color-text);
       }
@@ -189,6 +210,8 @@ export class WtInput extends LitElement {
   override autocorrect = true;
   @property() override autocapitalize = "";
   @property() placeholder = "";
+  /** Localized name for the outlined search field’s clear action. */
+  @property({ attribute: "clear-label" }) clearLabel = "";
   @property({ attribute: false }) inherited?: InheritedFieldValue;
   @property({ type: Number }) maxlength?: number;
   @property({ type: Number }) step?: number;
@@ -235,8 +258,7 @@ export class WtInput extends LitElement {
 
   private readonly inheritedId = uniqueId("wt-input-inherited");
 
-  private onInput(event: Event): void {
-    const input = event.target as HTMLInputElement;
+  private onInput(event: Event, input = event.target as HTMLInputElement): void {
     const locale = this.inputLocale;
     this.value = locale ? readDecimalInput(input, locale) : input.value;
     if (!this.value) this.maskPassword();
@@ -255,6 +277,24 @@ export class WtInput extends LitElement {
     if (this.hasEnd) this.maskPassword();
   }
 
+  private get sharedSearch(): boolean {
+    return this.variant === "outlined" && this.type === "search" && this.clearLabel !== "";
+  }
+
+  private onSearchKeydown(event: KeyboardEvent): void {
+    const input = event.target as HTMLInputElement;
+    if (event.key !== "Escape" || event.isComposing || input.readOnly || !input.value) return;
+    event.preventDefault();
+    this.clearSearch(event);
+  }
+
+  private clearSearch(event: Event): void {
+    const input = this.shadowRoot!.querySelector("input")!;
+    input.value = "";
+    input.focus();
+    this.onInput(event, input);
+  }
+
   private get visibilityText(): PasswordVisibilityText | undefined {
     return this.type === "password" && !this.inputLocale ? this.passwordVisibility : undefined;
   }
@@ -267,7 +307,8 @@ export class WtInput extends LitElement {
   override willUpdate(changed: PropertyValues<this>): void {
     const text = this.visibilityText;
     // Importing a plain wt-input must not register an unrelated element.
-    if (text && !customElements.get("wt-button")) void import("./wt-button.js");
+    if ((text || this.sharedSearch) && !customElements.get("wt-button"))
+      void import("./wt-button.js");
     // Replacing the value or taking away its hide action must leave it masked.
     if (this.disabled || !text || (changed.has("value") && this.value !== this.#typedValue))
       this.maskPassword();
@@ -317,11 +358,15 @@ export class WtInput extends LitElement {
       type: this.type,
     });
     const outlined = this.variant === "outlined";
+    const search = this.sharedSearch;
+    const clearSearch = search && this.value !== "" && !this.disabled && !this.readonly;
     const hideLabel = this.hideLabel || outlined;
     const showLabel = this.label !== "" && !hideLabel;
     const passwordVisibility = this.visibilityText;
     const revealed = this.visibility === "shown";
-    const hasEnd = !decoration?.endClass && (this.hasEnd || passwordVisibility || decoration?.end);
+    const hasEnd =
+      !decoration?.endClass &&
+      (this.hasEnd || passwordVisibility || clearSearch || decoration?.end);
     const fieldClass = decoration?.fieldClass || (hasEnd ? "has-end" : undefined);
     const label = showLabel ? fieldLabel(inputId, this.label, this.required) : nothing;
     const placeholder =
@@ -336,13 +381,13 @@ export class WtInput extends LitElement {
         type=${locale || revealed ? "text" : this.type}
         inputmode=${locale ? "decimal" : nothing}
         autocomplete=${decoration?.autocomplete ?? (this.autocomplete || DEFAULT_AUTOCOMPLETE[this.type] || nothing)}
-        autocapitalize=${this.autocapitalize || nothing}
-        autocorrect=${this.autocorrect ? nothing : "off"}
-        spellcheck=${this.spellcheck ? nothing : "false"}
-        placeholder=${decoration?.placeholder ?? inherited?.value ?? (this.placeholder || this.hint)}
+        autocapitalize=${this.autocapitalize || (search ? "none" : nothing)}
+        autocorrect=${search || !this.autocorrect ? "off" : nothing}
+        spellcheck=${search || !this.spellcheck ? "false" : nothing}
+        placeholder=${placeholder}
         maxlength=${this.maxlength ?? nothing}
         step=${this.step ?? nothing}
-        aria-label=${hideLabel && this.label ? this.label : nothing}
+        aria-label=${hideLabel ? this.label || (search && (this.placeholder || this.hint)) || nothing : nothing}
         ?required=${this.required}
         ?disabled=${this.disabled}
         ?readonly=${this.readonly}
@@ -354,7 +399,7 @@ export class WtInput extends LitElement {
         aria-controls=${listbox?.id ?? nothing}
         aria-activedescendant=${listbox?.activeId ?? nothing}
         @input=${this.onInput}
-        @keydown=${listbox?.onKeydown}
+        @keydown=${listbox?.onKeydown ?? (search ? this.onSearchKeydown : nothing)}
         @blur=${listbox?.onBlur}
       />
       ${inherited && !inherited.inTable ? this.renderInheritedCue() : nothing}
@@ -376,7 +421,17 @@ export class WtInput extends LitElement {
                   ${revealed ? svg`<path d="m2 2 12 12"></path>` : nothing}
                 </svg>
               </wt-button>`
-            : (decoration?.end ?? nothing)
+            : clearSearch
+              ? html`<wt-button
+                  class="clear-search"
+                  variant="ghost"
+                  shape="round"
+                  aria-label=${this.clearLabel}
+                  @click=${this.clearSearch}
+                >
+                  <span aria-hidden="true">×</span>
+                </wt-button>`
+              : (decoration?.end ?? nothing)
         }
       </slot>
     `;
@@ -389,10 +444,17 @@ export class WtInput extends LitElement {
           ?data-invalid=${this.invalid || hasError}
           ?data-disabled=${this.disabled}
           ?data-compact=${!showLabel}
-          ?data-boxed=${this.variant === "outlined"}
+          ?data-boxed=${outlined}
+          ?data-search=${search}
           ?data-empty=${this.value === ""}
         >
-          ${outlined ? html`<slot name="start"></slot>` : nothing}${this.renderFieldContents(label, input, end)}
+          ${
+            outlined
+              ? html`<slot name="start"
+                  >${search ? html`<wt-icon class="search-icon" name="menu-search"></wt-icon>` : nothing}</slot
+                >`
+              : nothing
+          }${this.renderFieldContents(label, input, end)}
         </div>
         <slot name="help"></slot>
       </div>

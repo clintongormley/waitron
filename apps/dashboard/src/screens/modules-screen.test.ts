@@ -1,3 +1,4 @@
+import { tableSearchInput } from "@waitron/ui/src/test-helpers.js";
 import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
 import { page, userEvent } from "vitest/browser";
 import { html } from "lit";
@@ -344,14 +345,12 @@ it("narrows the modules to those whose shown name or configuration matches the s
       row.getAttribute("data-row-key"),
     );
   const search = async (value: string) => {
-    const box = table.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+    const box = tableSearchInput(table.shadowRoot!);
     box.value = value;
     box.dispatchEvent(new Event("input"));
     await table.updateComplete;
   };
-  expect(table.shadowRoot!.querySelector(".table-search")!.getAttribute("aria-label")).toBe(
-    "Search modules",
-  );
+  expect(tableSearchInput(table.shadowRoot!).getAttribute("aria-label")).toBe("Search modules");
   await search("spanish workforce");
   expect(rowKeys()).toEqual(["module:workforce-es"]);
   await search("needs setup");

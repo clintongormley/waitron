@@ -4,7 +4,12 @@ import { baseStyles } from "../base-styles.js";
 
 export type WtIconSize = "sm" | "md" | "lg";
 
+const MENU_SEARCH_ICON_PATH =
+  "M12.73 7.33A5.4 5.4 0 1 1 1.93 7.33A5.4 5.4 0 1 1 12.73 7.33ZM11.27 7.33A3.93 3.93 0 1 0 3.4 7.33A3.93 3.93 0 1 0 11.27 7.33ZM11.52 10.48L13.85 12.81A0.73 0.73 0 0 1 12.81 13.85L10.48 11.52A0.73 0.73 0 0 1 11.52 10.48Z";
+
 const registry = new Map<string, string>([
+  ["search", MENU_SEARCH_ICON_PATH],
+  ["menu-search", MENU_SEARCH_ICON_PATH],
   ["inherit", "M3 2h1.5v7.25h6.94L8.22 6.03l1.06-1.06 5.03 5.03-5.03 5.03-1.06-1.06 3.22-3.22H3Z"],
 ]);
 

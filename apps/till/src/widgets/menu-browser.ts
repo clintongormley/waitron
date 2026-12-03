@@ -1,3 +1,4 @@
+import "@waitron/ui/src/components/wt-input.js";
 import type { FirstReadView } from "../state/first-read.js";
 import { firstMenuRead, firstReadNoticeStyles } from "./first-read-notice.js";
 import { needsModifierPicker } from "../state/order-line.js";
@@ -15,8 +16,6 @@ import {
   menuSectionTile,
   menuPath,
   menuPathStyles,
-  menuSearch,
-  menuSearchStyles,
   menuTileStyles,
   Gestures,
 } from "@waitron/ui";
@@ -124,7 +123,6 @@ export class TillMenuBrowser extends LitElement {
     countedNameStyles,
     compactDishNameStyles,
     menuPathStyles,
-    menuSearchStyles,
     menuBrowserStyles,
   ];
 
@@ -819,17 +817,19 @@ export class TillMenuBrowser extends LitElement {
                   menu === undefined
                     ? nothing
                     : html`<div data-region="search" ?inert=${this.locked}>
-                        ${menuSearch({
-                          name: "menu-search",
-                          value: this.query,
-                          label: t("menu.search"),
-                          placeholder: t("menu.search_placeholder"),
-                          onChange: (event) => this.#onSearch(event),
-                          help: helpBadge("help.menu.dishes", t("menu.search"), {
+                        <wt-input
+                          type="search"
+                          variant="outlined"
+                          name="menu-search"
+                          placeholder=${t("menu.search_placeholder")}
+                          clear-label=${t("menu.clear_search")}
+                          .value=${this.query}
+                          @wt-change=${this.#onSearch}
+                          >${helpBadge("help.menu.dishes", t("menu.search"), {
                             guide: "products.nutrition-at-the-till",
                             slot: "help",
-                          }),
-                        })}
+                          })}</wt-input
+                        >
                         <slot name="filters"></slot>
                       </div>`
                 }

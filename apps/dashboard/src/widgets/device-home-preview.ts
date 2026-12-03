@@ -1,3 +1,4 @@
+import "@waitron/ui/src/components/wt-input.js";
 import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
@@ -14,8 +15,6 @@ import {
   menuSectionTile,
   menuPath,
   menuPathStyles,
-  menuSearch,
-  menuSearchStyles,
   menuTilePaint,
   menuTileStyles,
   reorder,
@@ -108,7 +107,6 @@ export class DeviceHomePreview extends LitElement {
     menuTileStyles,
     menuHomeStyles,
     menuPathStyles,
-    menuSearchStyles,
     css`
       :host {
         display: block;
@@ -749,16 +747,18 @@ export class DeviceHomePreview extends LitElement {
     return html`<div class="frame">
       <div data-menu-head>
         <div data-region="search">
-          ${menuSearch({
-            name: "home-preview-search",
-            value: this.query,
-            label: t("home.search"),
-            placeholder: t("home.search_placeholder"),
-            onChange: (event) => {
+          <wt-input
+            type="search"
+            variant="outlined"
+            name="home-preview-search"
+            placeholder=${t("home.search_placeholder")}
+            clear-label=${t("home.clear_search")}
+            .value=${this.query}
+            @wt-change=${(event: CustomEvent<{ value: string }>) => {
               event.stopPropagation();
               this.query = event.detail.value;
-            },
-          })}
+            }}
+          ></wt-input>
         </div>
         ${path}
       </div>

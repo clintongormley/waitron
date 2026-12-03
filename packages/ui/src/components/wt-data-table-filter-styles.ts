@@ -12,24 +12,26 @@ export const tableFilterStyles = css`
   }
 
   .table-search {
+    --wt-field-text-font-size-fine: var(--wt-table-search-font-size);
     flex: 1 1 calc(var(--wt-tap-min) * 8);
     min-width: 0;
-    min-height: var(--wt-tap-min);
-    padding: var(--wt-space-2) var(--wt-space-3);
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
-    background: var(--wt-color-bg);
-    color: var(--wt-color-text);
-    font: inherit;
-    font-size: var(--wt-text-control-font-size);
+    max-width: none;
   }
 
-  .table-search::placeholder {
-    color: var(--wt-color-text-muted);
-    opacity: 1;
+  .table-search:focus-within {
+    border-radius: var(--wt-radius-md);
+    outline: var(--wt-focus-ring);
+    outline-offset: var(--wt-focus-offset);
+  }
+
+  @media (forced-colors: active) {
+    .table-search:focus-within {
+      outline: var(--wt-field-line-width-active) solid Highlight;
+    }
   }
 
   .table-search-end {
+    --wt-table-search-font-size: var(--wt-text-control-font-size);
     display: flex;
     align-items: center;
     gap: var(--wt-space-3);
@@ -51,18 +53,5 @@ export const tableFilterStyles = css`
 
   :host([stacked-search]) .table-search-end[data-search] {
     flex-basis: 100%;
-  }
-
-  .table-search:focus-visible {
-    border-color: var(--wt-color-primary);
-    outline: var(--wt-focus-ring);
-    outline-offset: var(--wt-focus-offset);
-  }
-
-  @media (forced-colors: active) {
-    .table-search:focus-visible {
-      outline: var(--wt-field-line-width-active) solid Highlight;
-      outline-offset: var(--wt-focus-offset);
-    }
   }
 `;

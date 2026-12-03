@@ -1,3 +1,4 @@
+import { tableSearchInput } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { registerIcons, setHelpMode } from "@waitron/ui";
@@ -452,12 +453,12 @@ it.each(["en-GB", "es-ES"])(
         row.getAttribute("data-row-key"),
       );
     const search = async (value: string) => {
-      const box = table.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+      const box = tableSearchInput(table.shadowRoot!);
       box.value = value;
       box.dispatchEvent(new Event("input"));
       await table.updateComplete;
     };
-    expect(table.shadowRoot!.querySelector(".table-search")!.getAttribute("aria-label")).toBe(
+    expect(tableSearchInput(table.shadowRoot!).getAttribute("aria-label")).toBe(
       t("access_roles.search"),
     );
     await search("accountant");

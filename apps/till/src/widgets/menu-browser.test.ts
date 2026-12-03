@@ -948,7 +948,7 @@ describe("till-menu-browser", () => {
         )!;
         await field.updateComplete;
         expect(field.variant).toBe("outlined");
-        const icon = field.querySelector<WtIcon>('wt-icon[slot="start"]')!;
+        const icon = field.shadowRoot!.querySelector<WtIcon>('wt-icon[name="menu-search"]')!;
         await icon.updateComplete;
         const tillMagnifier = document.createElement("wt-icon");
         tillMagnifier.name = "search";

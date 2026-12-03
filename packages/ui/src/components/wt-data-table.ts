@@ -1,6 +1,7 @@
 import { DragEdgeScroll } from "../drag-edge-scroll.js";
 import { ChangeObserver } from "../change-observer.js";
 import { subscribePageLanguage } from "../page-language.js";
+import { searchClearText } from "../i18n/search.js";
 import {
   compareSearchRanks,
   createLabelComparator,
@@ -21,6 +22,7 @@ import { registerIcons } from "./wt-icon.js";
 import "./wt-combobox.js";
 import "./wt-button.js";
 import "./wt-dialog.js";
+import "./wt-input.js";
 import "./wt-help-tooltip.js";
 import {
   cellControlStyles,
@@ -908,6 +910,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
   @property() searchLabel = "Search";
   /** Placeholder text for the search box; empty means it repeats `searchLabel`. */
   @property() searchPlaceholder = "";
+  @property() searchClearLabel = "";
   @property() noMatchesMessage = "Nothing matches your search or filters.";
   /** The placeholder of a column filter's search box, which a filter shows above seven rows, its all row included. */
   @property() filterSearchPlaceholder = "Search";
@@ -2854,19 +2857,20 @@ export class WtDataTable<Row = unknown> extends LitElement {
       >
         ${
           this.searchable
-            ? html`<input
+            ? html`<wt-input
                 class="table-search"
+                variant="outlined"
                 type="search"
                 name="search"
-                autocomplete="off"
-                aria-label=${this.searchLabel}
+                label=${this.searchLabel}
                 placeholder=${this.searchPlaceholder || this.searchLabel}
+                clear-label=${this.searchClearLabel || searchClearText(document.documentElement.lang)}
                 .value=${this.searchText}
-                @input=${(event: Event) => {
-                  if (this.serverPaging !== undefined) event.stopPropagation();
-                  this.searchText = (event.target as HTMLInputElement).value;
+                @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                  event.stopPropagation();
+                  this.searchText = event.detail.value;
                 }}
-              />`
+              ></wt-input>`
             : nothing
         }
         <slot

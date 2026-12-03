@@ -2,7 +2,7 @@ import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget, timesAcrossLines } from "../widgets/test-helpers.js";
-import { chooseOptions } from "@waitron/ui/src/test-helpers.js";
+import { chooseOptions, tableSearchInput } from "@waitron/ui/src/test-helpers.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import type { DashboardApi } from "../api/client.js";
 import type { AlertView, AlertsResponse } from "../api/servers-api.js";
@@ -825,7 +825,7 @@ describe("searching and filtering the alerts", () => {
     );
   }
   async function search(el: AlertsScreen, test: string, value: string): Promise<void> {
-    const box = table(el, test).shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+    const box = tableSearchInput(table(el, test).shadowRoot!);
     box.value = value;
     box.dispatchEvent(new Event("input"));
     await flush(el);

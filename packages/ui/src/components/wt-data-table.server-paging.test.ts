@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanup, mount, mountInShadowRoot } from "../test-helpers.js";
+import { cleanup, mount, mountInShadowRoot, tableSearchInput } from "../test-helpers.js";
 import { applyTokens } from "../tokens/index.js";
 import type { DataTableColumn, WtDataTable } from "./wt-data-table.js";
 import "./wt-data-table.js";
@@ -76,10 +76,7 @@ const shown = (el: WtDataTable<Row>) =>
 test("server pages retain supplied row order while search and filters describe the next query", async () => {
   const { el } = await table();
   expect(shown(el)).toEqual(["z", "a"]);
-  await userEvent.fill(
-    page.elementLocator(el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!),
-    "missing",
-  );
+  await userEvent.fill(page.elementLocator(tableSearchInput(el.shadowRoot!)), "missing");
   el.chooseFilter("state", ["held"]);
   await el.updateComplete;
   expect(shown(el)).toEqual(["z", "a"]);
@@ -90,10 +87,7 @@ test("server query events carry effective state and do not repeat for page respo
   expect(queries).toEqual([
     { search: "", sortKey: "name", sortDirection: "ascending", filters: {} },
   ]);
-  await userEvent.fill(
-    page.elementLocator(el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!),
-    "Zed ",
-  );
+  await userEvent.fill(page.elementLocator(tableSearchInput(el.shadowRoot!)), "Zed ");
   el.chooseFilter("state", ["held"]);
   await el.updateComplete;
   expect(queries.at(-1)).toEqual({
@@ -179,10 +173,7 @@ test("date-only filters have a trigger, count and a clear event with no column f
 test("local tables keep their sorting and filtering defaults without emitting server queries", async () => {
   const { el, queries } = await table({ serverPaging: undefined });
   expect(shown(el)).toEqual(["a", "z"]);
-  await userEvent.fill(
-    page.elementLocator(el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!),
-    "missing",
-  );
+  await userEvent.fill(page.elementLocator(tableSearchInput(el.shadowRoot!)), "missing");
   expect(shown(el)).toEqual([]);
   expect(queries).toEqual([]);
   expect(el.shadowRoot!.querySelector("[data-next-page]")).toBeNull();
@@ -194,14 +185,23 @@ test("server search consumes its native input before reporting one composed quer
   const query = vi.fn();
   el.addEventListener("input", input);
   el.addEventListener("wt-query-change", query);
-  await userEvent.fill(
-    page.elementLocator(el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!),
-    "Zed",
-  );
+  await userEvent.fill(page.elementLocator(tableSearchInput(el.shadowRoot!)), "Zed");
   expect(input).not.toHaveBeenCalled();
   expect(query).toHaveBeenCalledTimes(1);
   expect((query.mock.calls[0]![0] as CustomEvent).composed).toBe(true);
   expect((query.mock.calls[0]![0] as CustomEvent).bubbles).toBe(true);
+});
+
+test("clearing a server search issues one query without leaking a field event", async () => {
+  const { el, queries } = await table({ searchLabel: "Find bills" });
+  const fields = vi.fn();
+  el.addEventListener("wt-change", fields);
+  await userEvent.fill(page.getByRole("searchbox", { name: "Find bills" }), "Zed");
+  const clear = page.getByRole("button", { name: "Clear search" });
+  expect(clear.elements()).toHaveLength(1);
+  await userEvent.click(clear);
+  expect(queries.map((query) => query.search)).toEqual(["", "Zed", ""]);
+  expect(fields).not.toHaveBeenCalled();
 });
 
 test("page controls use surface and tap-size tokens", async () => {

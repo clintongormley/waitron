@@ -380,6 +380,8 @@ const panel = (theme: "light" | "dark") => `
       </section>
       <section slot="menu">
         <h3>Menu</h3>
+        <wt-input type="search" variant="outlined" name="dish-search" value="Coffee"
+          placeholder="Find a dish" clear-label="Clear search"></wt-input>
         <wt-data-table class="demo-search-table" aria-label="Menu" searchable></wt-data-table>
       </section>
     </wt-tabs>

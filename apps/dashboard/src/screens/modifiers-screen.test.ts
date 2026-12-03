@@ -13,6 +13,7 @@ import {
   expectFiltersFirst,
   expectRowMenusOnScreen,
   formMessageOf,
+  tableSearchInput,
 } from "@waitron/ui/src/test-helpers.js";
 import { setHelpMode, WtCombobox } from "@waitron/ui";
 import { ModifiersScreen } from "./modifiers-screen.js";
@@ -2135,7 +2136,7 @@ it.each([
 
 async function search(found: Table, text: string): Promise<string> {
   await found.updateComplete;
-  const box = found.shadowRoot.querySelector<HTMLInputElement>('input[name="search"]')!;
+  const box = tableSearchInput(found.shadowRoot);
   box.value = text;
   box.dispatchEvent(new Event("input", { bubbles: true }));
   await found.updateComplete;
@@ -2193,7 +2194,7 @@ it("finds a detail-modal product row by its name", async () => {
 /** Types into a table's search box and returns the sentence it shows once no row is left. */
 async function searchToNothing(found: Table, text = "zzz-nothing"): Promise<string> {
   await found.updateComplete;
-  const box = found.shadowRoot.querySelector<HTMLInputElement>('input[name="search"]')!;
+  const box = tableSearchInput(found.shadowRoot);
   box.value = text;
   box.dispatchEvent(new Event("input", { bubbles: true }));
   await found.updateComplete;
@@ -2495,9 +2496,7 @@ it.each(
     el.parentElement!.style.color = "var(--wt-color-text)";
     const list = el.shadowRoot!.querySelector<HTMLElement>('[data-test="extra-lists"]')!;
     await vi.waitFor(() => {
-      const search = list
-        .shadowRoot!.querySelector<HTMLElement>(".table-search")!
-        .getBoundingClientRect();
+      const search = tableSearchInput(list.shadowRoot!).getBoundingClientRect();
       const chooser = list
         .shadowRoot!.querySelector<HTMLElement>(".columns-trigger")!
         .getBoundingClientRect();
@@ -2510,7 +2509,7 @@ it.each(
       expect(chooser.top).toBeLessThan(search.bottom);
       expect(chooser.right).toBeCloseTo(toolbar.right, 0);
     });
-    const search = list.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+    const search = tableSearchInput(list.shadowRoot!);
     search.focus();
     await userEvent.keyboard("{Tab}");
     expect(list.shadowRoot!.activeElement).toBe(list.shadowRoot!.querySelector(".columns-trigger"));
@@ -2598,7 +2597,7 @@ it("finds a list by an extra's new name after the product is renamed", async () 
   await el.updateComplete;
   await extras.updateComplete;
   expect(extras.shadowRoot.querySelector("tbody")!.textContent).toContain("Sourdough");
-  const box = extras.shadowRoot.querySelector<HTMLInputElement>('input[name="search"]')!;
+  const box = tableSearchInput(extras.shadowRoot);
   box.value = "Sourdough";
   box.dispatchEvent(new Event("input", { bubbles: true }));
   await extras.updateComplete;
