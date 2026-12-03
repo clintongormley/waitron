@@ -313,8 +313,8 @@ export class WtRowActions extends LitElement {
   @property() iconSize: WtIconSize = "md";
   /** The trigger edge the popup lines up with; "end" suits a menu at the trailing edge. */
   @property() align: "start" | "end" = "start";
-  /** Prefer the room below the trigger when a panel would otherwise cover the controls above it.
-   * An ordinary popup may scroll there. A wide menu sheet tries above when it cannot fit below. */
+  /** Prefer below to leave controls above the trigger visible. Ordinary popups may scroll below.
+   * A wide menu sheet tries above when it cannot fit below. */
   @property({ type: Boolean, attribute: "opens-below" }) opensBelow = false;
   /** For an ordinary popup, stay below and scroll even if fewer than one and a half rows fit. */
   @property({ type: Boolean, attribute: "stays-below" }) staysBelow = false;

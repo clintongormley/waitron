@@ -376,7 +376,7 @@ test("the menu switches just above 480 px and puts the panel above a low trigger
 test.each([
   ["tries above by default", "", 300, "above"],
   ["tries below when requested", "opens-below", 300, "below"],
-  ["tries above when there is too little room below", "opens-below", 864, "above"],
+  ["tries above when there is too little room below", "opens-below", 820, "above"],
 ] as const)("a wide menu panel %s", async (_name, placement, top, expected) => {
   await page.viewport(1280, 900);
   const { popup, trigger } = await menuSheet(

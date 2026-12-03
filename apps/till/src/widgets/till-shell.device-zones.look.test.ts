@@ -19,6 +19,7 @@ afterEach(async () => {
   await page.viewport(originalWidth, originalHeight);
 });
 
+// Page padding can keep the bar under 800 px when the window reaches the wide breakpoint.
 it.each([
   [800, 1280, 2],
   [844, 390, 24],
