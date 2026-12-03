@@ -351,7 +351,7 @@ describe("theme words", () => {
     ]);
     const text = warningOn(TWO_FIXES, "handSet.light.text");
     expect(handWarningLines(text, TWO_FIXES)).toEqual([
-      "Light screens: hard to read on Sunken areas, Bar tracks, the 5 zone tab colours and 12 station colours.",
+      "Light screens: hard to read on Sunken areas, Bar tracks, the 5 zone tab colours, Grey labels such as Unavailable and 12 station colours.",
     ]);
     setLocale("es-ES");
     expect(handWarningLines(text, TWO_FIXES)).toEqual([
@@ -361,6 +361,7 @@ describe("theme words", () => {
           es["appearance.colour.surface-sunken"],
           es["appearance.colour.track"],
           es["appearance.against.tabs_all"],
+          es["appearance.against.badge-neutral-tint"],
           esFill("appearance.against.stations", { n: "12" }),
         ]),
       }),
