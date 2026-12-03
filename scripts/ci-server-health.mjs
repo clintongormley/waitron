@@ -474,35 +474,27 @@ export async function serverRoute(options) {
   };
 }
 
-function serverFull(options, capacityLabel) {
-  const checkingQueue = capacityLabel === "Queue check";
+function serverFull(options, checkingQueue = false) {
   let capacity;
   try {
     capacity = typeof options.capacity === "function" ? options.capacity() : options.capacity;
   } catch {
     capacity = undefined;
   }
-  if (
-    !Number.isSafeInteger(capacity?.slots) ||
-    !Number.isSafeInteger(capacity.serverRunning) ||
-    !Number.isSafeInteger(capacity.observedAt)
-  ) {
-    if (checkingQueue) options.report?.("Queue check capacity unavailable.");
-    return false;
-  }
-  const age = (options.now ?? Date.now()) - capacity.observedAt;
-  if (checkingQueue || validCapacity(capacity))
+  const { slots, serverRunning, observedAt } = capacity ?? {};
+  const age = (options.now ?? Date.now()) - observedAt;
+  const readable = [slots, serverRunning, observedAt].every(Number.isSafeInteger);
+  if (readable && (checkingQueue || validCapacity(capacity)))
     options.report?.(
-      `${capacityLabel} capacity: ${capacity.serverRunning}/${capacity.slots} server slots occupied; observation age ${age} ms.`,
+      `${checkingQueue ? "Queue check" : "Planner rescue"} capacity: ${serverRunning}/${slots} server slots occupied; observation age ${age} ms.`,
     );
-  return (
-    capacity.slots > 0 && capacity.serverRunning >= capacity.slots && age >= 0 && age < 300_000
-  );
+  else if (checkingQueue) options.report?.("Queue check capacity unavailable.");
+  return readable && slots > 0 && serverRunning >= slots && age >= 0 && age < 300_000;
 }
 
 export async function recoverServer(options) {
   const { request, repository, wait = delay, plannersOnly = false } = options;
-  if (plannersOnly && serverFull(options, "Planner rescue")) {
+  if (plannersOnly && serverFull(options)) {
     options.report?.("Planner rescue skipped: server is full in a fresh capacity snapshot.");
     try {
       await serverHealth({ ...options, plannerSkipReason: "server full" });
@@ -777,7 +769,7 @@ export async function healthCommand(command, options, { report, output, refreshC
             report,
             capacity: refreshCapacity ? await refreshCapacity() : options.capacity,
           },
-          "Queue check",
+          true,
         );
       assert.ok(
         !waitingRunIds || full,

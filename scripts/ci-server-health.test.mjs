@@ -538,13 +538,16 @@ describe("server health recovery", () => {
     },
   );
 
-  it.each(["check", "route"])(
+  it.each(["check", "route", "check with old waiting work"])(
     "reports the source only when capacity is consulted: %s",
-    async (command) => {
+    async (mode) => {
+      const command = mode === "route" ? "route" : "check";
+      const waiting = mode === "check with old waiting work";
+      const clock = vi.spyOn(Date, "now").mockReturnValue(now);
       const directory = mkdtempSync(tmpdir() + "/unused-capacity-");
       try {
         const f = fixture();
-        f.job.runner_id = 8;
+        if (!waiting) f.job.runner_id = 8;
         let reads = 0;
         await health.main(
           command,
@@ -562,9 +565,9 @@ describe("server health recovery", () => {
               reads++;
               return {
                 value: JSON.stringify({
-                  observedAt: now,
+                  observedAt: now - 13_000,
                   slots: 2,
-                  serverRunning: 0,
+                  serverRunning: 2,
                   serverWaiting: 0,
                 }),
               };
@@ -573,13 +576,20 @@ describe("server health recovery", () => {
             return f.request(path, options);
           },
         );
-        expect(reads).toBe(command === "route" ? 1 : 0);
+        expect(reads).toBe(command === "route" || waiting ? 1 : 0);
         const summary = readFileSync(directory + "/summary", "utf8");
-        expect(summary).not.toContain("CI capacity source:");
-        expect(summary).toContain(
-          command === "route" ? "CI route: hosted" : "No stalled server queue",
-        );
+        if (waiting)
+          expect(summary).toContain(
+            "CI capacity source: fresh\nQueue check capacity: 2/2 server slots occupied; observation age 13000 ms.",
+          );
+        else {
+          expect(summary).not.toContain("CI capacity source:");
+          expect(summary).toContain(
+            command === "route" ? "CI route: hosted" : "No stalled server queue",
+          );
+        }
       } finally {
+        clock.mockRestore();
         rmSync(directory, { recursive: true, force: true });
       }
     },
