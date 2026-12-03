@@ -366,12 +366,10 @@ export class TillNavigation {
   #childParent(pay: PayStep, index = pay.index): [number, PayPhase] | undefined {
     const step = this.#steps.get(index);
     if (step?.epoch !== pay.epoch) return;
-    const duplicate =
-      step.retiredPayParent === undefined ? undefined : this.#steps.get(step.retiredPayParent);
     const parentIndex =
-      duplicate?.epoch === pay.epoch && duplicate.route === step.route
-        ? duplicate.parent
-        : step.parent;
+      step.retiredPayParent === undefined
+        ? step.parent
+        : this.#beforePayDuplicates(step.retiredPayParent, step);
     const parent = this.#steps.get(parentIndex);
     if (parent?.epoch === pay.epoch && parent.payment !== undefined)
       return [parentIndex, parent.payment];
@@ -522,12 +520,7 @@ export class TillNavigation {
       step.retiredPayParent === undefined
     )
       return false;
-    let toIndex = step.retiredPayParent;
-    let parent = this.#steps.get(toIndex);
-    while (parent?.epoch === from.epoch && parent.route === step.route) {
-      toIndex = parent.retiredPayParent ?? parent.parent;
-      parent = this.#steps.get(toIndex);
-    }
+    const toIndex = this.#beforePayDuplicates(step.retiredPayParent, step);
     if (to.index <= toIndex) return false;
     const pay = this.#livePay;
     if (
@@ -539,6 +532,15 @@ export class TillNavigation {
       this.#livePay = { ...pay, index: to.index };
     history.go(toIndex - to.index);
     return true;
+  }
+
+  #beforePayDuplicates(index: number, step: Step): number {
+    let parent = this.#steps.get(index);
+    while (parent?.epoch === step.epoch && parent.route === step.route) {
+      index = parent.retiredPayParent ?? parent.parent;
+      parent = this.#steps.get(index);
+    }
+    return index;
   }
 
   back(toOpening = false): boolean {
@@ -598,7 +600,11 @@ export class TillNavigation {
         opening,
       });
     } else if (replace && step) {
-      this.#steps.set(after.index, { ...step, route: this.#route() });
+      this.#steps.set(after.index, {
+        ...step,
+        route: this.#route(),
+        payment: changes["till-payment"] === null ? undefined : step.payment,
+      });
     }
   }
 

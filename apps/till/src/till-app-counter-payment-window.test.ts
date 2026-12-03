@@ -1475,7 +1475,7 @@ it("Other card machine and confirmation each take one step in separate Counter P
   expect(location.pathname).toBe(payPath.replace(/\/payment\/pay$/, ""));
 });
 
-it("Back from a Counter tender with an expired confirmation skips the retired step", async () => {
+it("Back from a Counter tender skips several refused confirmations", async () => {
   const { innerWidth, innerHeight } = window;
   onTestFinished(() => page.viewport(innerWidth, innerHeight));
   await page.viewport(390, 844);
@@ -1484,13 +1484,15 @@ it("Back from a Counter tender with an expired confirmation skips the retired st
   });
   const payPath = location.pathname;
   await enterCash(el, "50");
-  await press(el, "[data-pay-continue]");
-  await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
-  expect(location.pathname).toBe(payPath.replace(/pay$/, "confirm"));
-
-  await press(el, "[data-pay-confirm]");
-  await expect.poll(() => inDialog(el, "[data-cash-pay]")).not.toBeNull();
-  expect(location.pathname).toBe(payPath.replace(/pay$/, "cash"));
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
+    await press(el, "[data-pay-continue]");
+    await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+    expect(location.pathname).toBe(payPath.replace(/pay$/, "confirm"));
+    await press(el, "[data-pay-confirm]");
+    await expect.poll(() => inDialog(el, "[data-cash-pay]")).not.toBeNull();
+    expect(location.pathname).toBe(payPath.replace(/pay$/, "cash"));
+  }
   history.back();
   const question = () => el.shadowRoot!.querySelector("wt-unsaved-changes")!;
   await expect.poll(() => question().open).toBe(true);
