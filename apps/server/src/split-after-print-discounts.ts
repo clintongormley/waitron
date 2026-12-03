@@ -12,13 +12,19 @@ import { workingOrderLines, type Transaction } from "@waitron/db";
 
 const GIVEN_AGAIN = ["comp", "discount_percent", "discount_amount"] as const;
 
+/** `ids` as one bound value, so the statement's bound values do not grow with the bill. */
+const listed = (ids: readonly string[]) =>
+  sql`(select value from json_each(${JSON.stringify(ids)}))`;
+
 /**
  * Holds on `toBillId` each comp and discount the printed bill `fromBillId` was invoiced with, on
  * its target's copy (`copyOf`, each line's copy by its id): the same action, percentage, reason,
  * people, note and time, an amount as what its record took off, and a dish's or an extra's stage as
- * its record holds it, naming the record it gives again (plan A1621 D17). A record that came off
- * the bill, ended, is not given again. A dish's discount over several of its rows is held on each,
- * as giving holds it on each portion of a till row.
+ * its record holds it, naming the record it gives again (plan A1621 D17). A share of another
+ * bill's whole-bill discount is held again as a share, on the line its record names. A record that
+ * came off the bill, ended, is not given again, nor is an amount that took nothing off. A dish's
+ * discount over several of its rows is held on each, as giving holds it on each portion of a till
+ * row.
  */
 export async function giveDiscountsAgain(
   tx: Transaction,
@@ -43,10 +49,13 @@ export async function giveDiscountsAgain(
       await tx
         .select({ id: adjustmentEndings.adjustmentId })
         .from(adjustmentEndings)
-        .where(inArray(adjustmentEndings.adjustmentId, ids))
+        .where(inArray(adjustmentEndings.adjustmentId, listed(ids)))
     ).map(({ id }) => id),
   );
-  const standing = records.filter(({ id }) => !ended.has(id));
+  const standing = records.filter(
+    ({ id, action, reduction }) =>
+      !ended.has(id) && !(action === "discount_amount" && reduction === 0),
+  );
   const lines = await tx
     .select({
       id: workingOrderLines.id,
@@ -62,14 +71,17 @@ export async function giveDiscountsAgain(
   const covered = await tx
     .select({ adjustmentId: adjustmentLines.adjustmentId, lineId: adjustmentLines.lineId })
     .from(adjustmentLines)
-    .where(inArray(adjustmentLines.adjustmentId, ids));
+    .where(inArray(adjustmentLines.adjustmentId, listed(ids)));
   let position = 0;
   for (const record of standing) {
+    const shared = record.sharedFromBillName !== null;
     const given: NewPendingDiscount = {
       action: record.action as (typeof GIVEN_AGAIN)[number],
       percentBp: record.action === "discount_percent" ? record.percentBp : null,
       amount: record.action === "discount_amount" ? record.reduction : null,
-      origin: "given",
+      origin: shared ? "bill_share" : "given",
+      sharedFromBillName: record.sharedFromBillName,
+      sharedFromPercentBp: record.sharedFromPercentBp,
       givenTogether: randomUUID(),
       position: (position += 1),
       reasonId: record.reasonId,
@@ -87,7 +99,7 @@ export async function giveDiscountsAgain(
     }
     const line = lineOf.get(record.lineId);
     if (line === undefined) continue;
-    if (line.setMenuRole === "set_menu") {
+    if (line.setMenuRole === "set_menu" && !shared) {
       await insertPendingDiscount(tx, {
         ...given,
         workingOrderId: toBillId,
@@ -123,7 +135,7 @@ export async function giveDiscountsAgain(
       ...given,
       lineId: first,
       carvedFrom: carved === undefined ? null : (copyOf.get(carved.from) ?? null),
-      givenStage: record.stage,
+      givenStage: shared ? null : record.stage,
     });
     await copyPendingDiscountsToParts(
       tx,

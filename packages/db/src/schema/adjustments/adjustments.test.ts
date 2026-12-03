@@ -26,6 +26,7 @@ describe("adjustments declarations", () => {
       "adjustments_line_level_ck",
       "adjustments_percent_ck",
       "adjustments_reason_name_ck",
+      "adjustments_shared_from_ck",
       "adjustments_stage_ck",
     ]);
   });

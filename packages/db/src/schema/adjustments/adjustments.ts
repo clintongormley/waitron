@@ -79,6 +79,9 @@ export const adjustments = table(
     refundValue: money("refund_value"),
     /** The comp or discount this one gives again. */
     reappliesAdjustmentId: id("reapplies_adjustment_id"),
+    /** Set on a share of another bill's whole-bill discount, as its held row named it. */
+    sharedFromBillName: label("shared_from_bill_name"),
+    sharedFromPercentBp: rate("shared_from_percent_bp"),
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
   },
   (t) => [
@@ -132,6 +135,15 @@ export const adjustments = table(
           and ${t.lineListUnitPrice} is not null and ${t.lineListUnitPrice} >= 0
           and ${t.quantity} is not null and ${t.quantity} > 0
           and ${t.quantity} <= ${t.lineQuantity})`,
+    ),
+    check(
+      "adjustments_shared_from_ck",
+      sql`(${t.sharedFromBillName} is null and ${t.sharedFromPercentBp} is null)
+        or (${t.sharedFromBillName} is not null and ${t.lineId} is not null
+          and ${t.action} = 'discount_amount'
+          and (${t.sharedFromPercentBp} is null
+            or (typeof(${t.sharedFromPercentBp}) = 'integer'
+              and ${t.sharedFromPercentBp} between 1 and 10000)))`,
     ),
     check(
       "adjustments_bill_level_ck",

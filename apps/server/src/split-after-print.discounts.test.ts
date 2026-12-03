@@ -1,13 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { adjustments } from "@waitron/adjustments";
+import { adjustments, computeAdjustmentReport } from "@waitron/adjustments";
+import { workingOrderLines } from "@waitron/db";
 import { createExtraList, writeProductModifiers } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { currentBusinessDay, resolveVenueClock } from "@waitron/reporting";
+import { decimalToCents } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { REASONS } from "./testing/adjustment-venue.js";
-import { billDiscountReads, writtenAdjustments } from "./testing/bill-discounts.js";
+import { billDiscountReads, holdDiscount, writtenAdjustments } from "./testing/bill-discounts.js";
 import { inTx, seatedWith, send } from "./testing/bill-venue.js";
 import { cancelBody, reasonIdOf } from "./testing/cancel-line.js";
 import { addPortionRound } from "./testing/portion-bill.js";
@@ -143,6 +146,52 @@ function recordsOn(billId: string) {
       .where(eq(adjustments.workingOrderId, billId))
       .orderBy(asc(sql`${adjustments}.rowid`)),
   );
+}
+
+/** The adjustments report's count and reduction in cents, for today. */
+function reportTally() {
+  return inTx(venue, async (tx) => {
+    const clock = await resolveVenueClock(tx, venue.cfg.nodeId);
+    const day = currentBusinessDay(clock);
+    const { overall } = await computeAdjustmentReport(tx, {
+      ...clock,
+      fromBusinessDay: day,
+      toBusinessDay: day,
+    });
+    return { count: overall.count, reduction: decimalToCents(overall.reduction) };
+  });
+}
+
+/** Prices `billId`'s two bound Steaks and their Croquettes as bill-discounts-crystallise.test.ts's
+ * `pizzasAt(101)` prices its pizzas and olives: the first Steak at 1.00 listed at 1.01, the second
+ * at 1.01, each Croquettes 0.125 at 10.03, so they file apart and a cent off the second Steak
+ * files them together, taking nothing off the invoice. Answers the second Steak's line. */
+async function roundingTakesNothing(billId: string): Promise<string> {
+  const steaks = (await fixture.dishesOf(venue, billId)).filter(
+    (line) => line.parentLineId === null,
+  );
+  expect(steaks.map(({ cohortId }) => cohortId !== null)).toEqual([true, true]);
+  const [one, two] = steaks;
+  await inTx(venue, async (tx) => {
+    await tx
+      .update(workingOrderLines)
+      .set({ unitPriceGross: 1003, quantity: 125, unitPrecision: 3, lineTotal: 125 })
+      .where(
+        and(
+          eq(workingOrderLines.workingOrderId, billId),
+          sql`${workingOrderLines.parentLineId} is not null`,
+        ),
+      );
+    await tx
+      .update(workingOrderLines)
+      .set({ unitPriceGross: 100, listUnitPriceGross: 101, lineTotal: 100 })
+      .where(eq(workingOrderLines.id, one!.id));
+    await tx
+      .update(workingOrderLines)
+      .set({ unitPriceGross: 101, lineTotal: 101 })
+      .where(eq(workingOrderLines.id, two!.id));
+  });
+  return two!.id;
 }
 
 const priced = (line: { name: string; unitPriceGross: number; lineTotal: number }) => ({
@@ -372,6 +421,106 @@ describe("Reopen to split gives a printed bill's discounts again", () => {
     await fixture.printed(venue, { ...party, tabId: newBill });
     expect(await inTx(venue, (tx) => writtenAdjustments(tx, newBill))).toEqual(
       first.map((record) => ({ ...record, reappliesAdjustmentId: printedRecord!.id })),
+    );
+  });
+});
+
+describe("Reopen to split and an amount the printed invoice took nothing of", () => {
+  it("reopens the bill, holds nothing again for it, and the report counts it once", async () => {
+    const before = await reportTally();
+    const party = await seatedWith(venue);
+    await orderOn(party, party.tabId, [{ ...dish("Steak"), quantity: "2" }]);
+    const second = await roundingTakesNothing(party.tabId);
+    await inTx(venue, (tx) =>
+      holdDiscount(
+        tx,
+        { reasonId: { complaint: house }, staffId: venue.operatorId },
+        {
+          lineId: second,
+          action: "discount_amount",
+          percentBp: null,
+          amount: 1,
+          origin: "bill_share",
+          sharedFromBillName: "Table 4",
+        },
+      ),
+    );
+    await fixture.printed(venue, party);
+    const [printedRecord, ...others] = await recordsOn(party.tabId);
+    expect(others).toEqual([]);
+    expect(printedRecord).toMatchObject({ action: "discount_amount", reduction: 0 });
+
+    const newBill = await reopen(party.tabId);
+
+    expect(await reads.held(newBill)).toEqual([]);
+    await fixture.printed(venue, { ...party, tabId: newBill });
+    expect(await recordsOn(newBill)).toEqual([]);
+    const after = await reportTally();
+    expect({
+      count: after.count - before.count,
+      reduction: after.reduction - before.reduction,
+    }).toEqual({
+      count: 1,
+      reduction: 0,
+    });
+  });
+});
+
+describe("Reopen to split and a share of another bill's discount", () => {
+  it("holds a dish's share again as a share, which takes from the Steak alone and records at the new invoice as on the same bill never printed", async () => {
+    /** A Steak with its Croquettes and a Tarta, the Steak holding 4.00 as a share of Table 4's
+     * discount, printed: its bill's lines and records once printed. */
+    const printedWithShare = async (party: Party) => {
+      const steak = (await fixture.dishesOf(venue, party.tabId)).find(
+        ({ name }) => name === "Steak",
+      )!;
+      await inTx(venue, (tx) =>
+        holdDiscount(
+          tx,
+          { reasonId: { complaint: house }, staffId: venue.operatorId },
+          {
+            lineId: steak.id,
+            action: "discount_amount",
+            percentBp: null,
+            amount: 400,
+            origin: "bill_share",
+            sharedFromBillName: "Table 4",
+            sharedFromPercentBp: 1000,
+          },
+        ),
+      );
+      await fixture.printed(venue, party);
+    };
+    const neverPrinted = await seat("Steak", "Tarta");
+    await printedWithShare(neverPrinted);
+    const party = await seat("Steak", "Tarta");
+    await printedWithShare(party);
+    const [printedRecord] = await recordsOn(party.tabId);
+
+    const newBill = await reopen(party.tabId);
+
+    const steak = (await fixture.dishesOf(venue, newBill)).find(({ name }) => name === "Steak")!;
+    expect(await reads.held(newBill)).toMatchObject([
+      {
+        lineId: steak.id,
+        action: "discount_amount",
+        amount: 400,
+        origin: "bill_share",
+        sharedFromBillName: "Table 4",
+        sharedFromPercentBp: 1000,
+        givenStage: null,
+        reappliesAdjustmentId: printedRecord!.id,
+      },
+    ]);
+    await fixture.printed(venue, { ...party, tabId: newBill });
+    expect((await fixture.dishesOf(venue, newBill)).map(priced)).toEqual(
+      (await fixture.dishesOf(venue, neverPrinted.tabId)).map(priced),
+    );
+    expect(await inTx(venue, (tx) => writtenAdjustments(tx, newBill))).toEqual(
+      (await inTx(venue, (tx) => writtenAdjustments(tx, neverPrinted.tabId))).map((record) => ({
+        ...record,
+        reappliesAdjustmentId: printedRecord!.id,
+      })),
     );
   });
 });

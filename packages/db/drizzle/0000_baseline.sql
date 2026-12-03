@@ -2517,6 +2517,8 @@ CREATE TABLE `adjustments` (
 	`refund_handoff` integer DEFAULT false NOT NULL,
 	`refund_value` integer,
 	`reapplies_adjustment_id` text,
+	`shared_from_bill_name` text,
+	`shared_from_percent_bp` integer,
 	`created_at` text NOT NULL,
 	FOREIGN KEY (`working_order_id`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`requested_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
@@ -2535,6 +2537,12 @@ CREATE TABLE `adjustments` (
           and "adjustments"."line_list_unit_price" is not null and "adjustments"."line_list_unit_price" >= 0
           and "adjustments"."quantity" is not null and "adjustments"."quantity" > 0
           and "adjustments"."quantity" <= "adjustments"."line_quantity")),
+	CONSTRAINT "adjustments_shared_from_ck" CHECK(("adjustments"."shared_from_bill_name" is null and "adjustments"."shared_from_percent_bp" is null)
+        or ("adjustments"."shared_from_bill_name" is not null and "adjustments"."line_id" is not null
+          and "adjustments"."action" = 'discount_amount'
+          and ("adjustments"."shared_from_percent_bp" is null
+            or (typeof("adjustments"."shared_from_percent_bp") = 'integer'
+              and "adjustments"."shared_from_percent_bp" between 1 and 10000)))),
 	CONSTRAINT "adjustments_bill_level_ck" CHECK("adjustments"."line_id" is not null or ("adjustments"."line_name" is null and "adjustments"."line_quantity" is null
           and "adjustments"."line_list_unit_price" is null and "adjustments"."credited_to" is null and "adjustments"."quantity" is null
           and "adjustments"."stage" is null and "adjustments"."action" in ('discount_percent', 'discount_amount')))

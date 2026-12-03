@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   adjustments,
+  computeAdjustmentReport,
   readPendingDiscounts,
   type NewPendingDiscount,
   type PendingDiscount,
@@ -11,7 +12,8 @@ import { departments, workingOrderLines, workingOrders } from "@waitron/db";
 import { SimulatorPaymentProvider } from "@waitron/payments";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { AppError, centsToDecimal } from "@waitron/shared";
+import { currentBusinessDay, resolveVenueClock } from "@waitron/reporting";
+import { AppError, centsToDecimal, decimalToCents } from "@waitron/shared";
 import { discountViewsOf } from "./bill-discounts-list.js";
 import { readHeldBillDiscounts } from "./bill-discounts-read.js";
 import { insertPartyBill } from "./parties.js";
@@ -676,6 +678,59 @@ describe("A1621-F Pay for items' preview runs the payment's own move and undoes 
     ).toEqual([[reopened!.id, 1000, printed!.id]]);
   });
 
+  it.each([
+    ["10.00 off", tenEuros],
+    ["10% off", {}],
+  ] as const)(
+    "counts a printed bill's %s, given again and split by Pay for items, in the adjustments report as the same bill never printed counts it",
+    async (_, off) => {
+      const report = () =>
+        inTx(venue, async (tx) => {
+          const clock = await resolveVenueClock(tx, venue.cfg.nodeId);
+          const day = currentBusinessDay(clock);
+          const { overall } = await computeAdjustmentReport(tx, {
+            ...clock,
+            fromBusinessDay: day,
+            toBusinessDay: day,
+          });
+          return { count: overall.count, reduction: overall.reduction };
+        });
+      /** The report's count and reduction for a bill holding `off`, printed first when `print`,
+       * whose Tarta is paid for alone and whose rest is then printed. */
+      const counted = async (print: boolean) => {
+        const before = await report();
+        const bill = await billWith([
+          [venue.item("Red wine bottle"), "1"],
+          [venue.item("Tarta"), "1"],
+          [venue.item("Flan"), "1"],
+        ]);
+        await holdOffBill(bill, off);
+        await serveSpecBill(spec, bill.partyId, bill.tabId);
+        if (print) await printSpecBill(spec, bill.partyId, bill.tabId);
+        const picks = [{ lineId: await specLineId(spec, bill.tabId, "Tarta") }];
+        await pay(bill, picks, await preview(bill, picks));
+        const [reopened] = await venue.db
+          .select({ id: workingOrders.id })
+          .from(workingOrders)
+          .where(eq(workingOrders.reopenedFrom, bill.tabId));
+        await printSpecBill(spec, bill.partyId, print ? reopened!.id : bill.tabId);
+        const after = await report();
+        return {
+          count: after.count - before.count,
+          reduction: centsToDecimal(
+            decimalToCents(after.reduction) - decimalToCents(before.reduction),
+          ),
+        };
+      };
+
+      const neverPrinted = await counted(false);
+      const printed = await counted(true);
+
+      expect(neverPrinted.count).toBeGreaterThan(0);
+      expect(printed).toEqual(neverPrinted);
+    },
+  );
+
   it("charges a reader card what its preview showed", async () => {
     const { bill, picks } = await staysPaidAhead();
 
@@ -984,6 +1039,49 @@ describe("Pay for items' preview moves a share of a bill as the regrouping moves
       }
     },
   );
+
+  it("moves a printed Lunch menu's share of a bill, given again on its reopened bill, as on the same bill never printed", async () => {
+    /** Pays 14.00 for the Hake of a bill holding a Lunch menu's 8.40 share, printed first when
+     * `print`; what the preview showed, the bill left and what it holds, by dish, each row saying
+     * whether it names the bill the share came from. */
+    const payHake = async (print: boolean) => {
+      const { bill, hake } = await lunchMovedOnto(6000);
+      const [share] = await inTx(venue, (tx) => readPendingDiscounts(tx, [bill.tabId]));
+      if (print) {
+        await serveSpecBill(spec, bill.partyId, bill.tabId);
+        await printSpecBill(spec, bill.partyId, bill.tabId);
+      }
+      const picks = [{ lineId: hake }];
+      const shown = await preview(bill, picks);
+      await pay(bill, picks, "14.00");
+      const [reopened] = await venue.db
+        .select({ id: workingOrders.id })
+        .from(workingOrders)
+        .where(eq(workingOrders.reopenedFrom, bill.tabId));
+      const left = print ? reopened!.id : bill.tabId;
+      const names = new Map(
+        (
+          await venue.db
+            .select({ id: workingOrderLines.id, name: workingOrderLines.name })
+            .from(workingOrderLines)
+            .where(eq(workingOrderLines.workingOrderId, left))
+        ).map(({ id, name }) => [id, name]),
+      );
+      const held = (await inTx(venue, (tx) => readPendingDiscounts(tx, [left]))).map((row) => ({
+        on: names.get(row.lineId!) ?? null,
+        origin: row.origin,
+        amount: row.amount,
+        namesSource: row.sharedFromBillName === share!.sharedFromBillName,
+      }));
+      return { shown, total: await totalOf(left), held };
+    };
+
+    const neverPrinted = await payHake(false);
+    const printed = await payHake(true);
+
+    expect(neverPrinted.total).toBe("3.10");
+    expect(printed).toEqual(neverPrinted);
+  });
 
   it("names the share it re-homes by the row held, where a home it gives part of the share cannot take it", async () => {
     const { bill, soup, hake } = await lunchMovedOnto(4000);

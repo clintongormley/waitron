@@ -1633,7 +1633,11 @@ touching reopened bills; golden huella; `inmutabilidad`.
 2026-12-03, while building: the plan said PR 8 changes no schema, but a held row had no way to
 carry the record it gives again, so `bill_discounts` gained `reapplies_adjustment_id` (a foreign
 key to `adjustments`; venues reset). The report's check for a later record in the chain reads
-`adjustments` by `reapplies_adjustment_id`, so that column gained an index too.
+`adjustments` by `reapplies_adjustment_id`, so that column gained an index too. A record did not
+say it was a share of another bill's whole-bill discount, so a share was given again as a discount
+of the bill's own, covering the dish's extras and leaving its set menu; `adjustments` gained
+`shared_from_bill_name` and `shared_from_percent_bp`, copied from the held share, and the share is
+held again as a share.
 
 ---
 

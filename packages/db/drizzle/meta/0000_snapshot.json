@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "cb02d70d-01af-421f-88c7-3be3d98e4a37",
+  "id": "77e078ba-3242-4a33-8e4f-ae99142dae2a",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -16556,6 +16556,20 @@
           "notNull": false,
           "autoincrement": false
         },
+        "shared_from_bill_name": {
+          "name": "shared_from_bill_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "shared_from_percent_bp": {
+          "name": "shared_from_percent_bp",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "text",
@@ -16688,6 +16702,10 @@
         "adjustments_line_level_ck": {
           "name": "adjustments_line_level_ck",
           "value": "\"adjustments\".\"line_id\" is null or (\"adjustments\".\"line_name\" is not null and \"adjustments\".\"stage\" is not null\n          and \"adjustments\".\"line_quantity\" is not null and \"adjustments\".\"line_quantity\" > 0\n          and \"adjustments\".\"line_list_unit_price\" is not null and \"adjustments\".\"line_list_unit_price\" >= 0\n          and \"adjustments\".\"quantity\" is not null and \"adjustments\".\"quantity\" > 0\n          and \"adjustments\".\"quantity\" <= \"adjustments\".\"line_quantity\")"
+        },
+        "adjustments_shared_from_ck": {
+          "name": "adjustments_shared_from_ck",
+          "value": "(\"adjustments\".\"shared_from_bill_name\" is null and \"adjustments\".\"shared_from_percent_bp\" is null)\n        or (\"adjustments\".\"shared_from_bill_name\" is not null and \"adjustments\".\"line_id\" is not null\n          and \"adjustments\".\"action\" = 'discount_amount'\n          and (\"adjustments\".\"shared_from_percent_bp\" is null\n            or (typeof(\"adjustments\".\"shared_from_percent_bp\") = 'integer'\n              and \"adjustments\".\"shared_from_percent_bp\" between 1 and 10000)))"
         },
         "adjustments_bill_level_ck": {
           "name": "adjustments_bill_level_ck",
