@@ -6,7 +6,7 @@ In **Drawer close history**, each finished close keeps the count and withdrawal 
 ## Sort the report tables {#sort-report-tables}
 
 Choose a column heading in **Tender by device** or **VAT by rate** to sort the rows.
-Choose it again to reverse the order. Under **Tender by device**, use **Customise columns**
+Under **Tender by device**, use **Customise columns**
 to hide **Method** or change the order of the columns.
 
 ## Find and reprint a drawer close {#drawer-close-history}

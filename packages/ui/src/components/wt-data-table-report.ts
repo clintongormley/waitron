@@ -1,5 +1,4 @@
 import { css, html, nothing } from "lit";
-import { html as staticHtml, literal } from "lit/static-html.js";
 import type { DataTableColumn } from "./wt-data-table.js";
 
 export interface DataTableTotalsRow {
@@ -76,15 +75,32 @@ export function renderFlatTableCell<Row>(
   content: unknown,
   openFromPinnedCell: ((event: Event) => void) | undefined,
 ) {
-  const tag = column.rowHeader ? literal`th` : literal`td`;
-  return staticHtml`<${tag}
-    scope=${column.rowHeader ? "row" : nothing}
-    part=${part || nothing}
-    data-align=${column.numeric ? "end" : (column.align ?? "start")}
-    ?data-numeric=${column.numeric}
-    data-pinned=${column.pinned ?? nothing}
-    data-actions=${column.key === "actions" ? "" : nothing}
-    data-row-activate=${column.activatesRow === false ? "false" : nothing}
-    @click=${openFromPinnedCell ?? nothing}
-  >${content}</${tag}>`;
+  const align = column.numeric ? "end" : (column.align ?? "start");
+  const pinned = column.pinned ?? nothing;
+  const actions = column.key === "actions" ? "" : nothing;
+  const activatesRow = column.activatesRow === false ? "false" : nothing;
+  return column.rowHeader
+    ? html`<th
+        scope="row"
+        part=${part || nothing}
+        data-align=${align}
+        ?data-numeric=${column.numeric}
+        data-pinned=${pinned}
+        data-actions=${actions}
+        data-row-activate=${activatesRow}
+        @click=${openFromPinnedCell ?? nothing}
+      >
+        ${content}
+      </th>`
+    : html`<td
+        part=${part || nothing}
+        data-align=${align}
+        ?data-numeric=${column.numeric}
+        data-pinned=${pinned}
+        data-actions=${actions}
+        data-row-activate=${activatesRow}
+        @click=${openFromPinnedCell ?? nothing}
+      >
+        ${content}
+      </td>`;
 }

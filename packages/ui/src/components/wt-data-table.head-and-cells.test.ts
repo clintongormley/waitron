@@ -88,6 +88,9 @@ test("keeps a native totals row under sorted report rows and follows column choi
   expect(getComputedStyle(amount).textAlign).toBe("end");
   expect(heading.parentElement!.getBoundingClientRect().height).toBe(44);
   expect(getComputedStyle(total).color).toBe(getComputedStyle(amount).color);
+  const totalAmount = getComputedStyle(footer!.querySelector("td")!);
+  expect(totalAmount.textAlign).toBe("end");
+  expect(totalAmount.fontVariantNumeric).toBe("tabular-nums");
   expect(getComputedStyle(total).borderTopWidth).toBe("2px");
   expect(getComputedStyle(total).fontWeight).toBe("600");
   expect(getComputedStyle(heading).fontWeight).toBe(getComputedStyle(amount).fontWeight);
@@ -116,6 +119,20 @@ test("keeps a native totals row under sorted report rows and follows column choi
   expect(root.querySelectorAll("tbody tr")).toHaveLength(0);
   expect(root.querySelector("tfoot tr")?.textContent).toContain("€24.00");
 });
+
+test.each(["selection", "row controls"])(
+  "leaves totals out of a table with %s",
+  async (control) => {
+    const el = await table({
+      columns: [nameColumn, statusColumn],
+      selectable: control === "selection",
+      rowControls: control === "row controls" ? () => "Reorder" : undefined,
+      totalsRows: [{ label: "Total", cells: { status: 3 } }],
+    });
+    expect(el.shadowRoot!.querySelectorAll("tbody tr")).toHaveLength(3);
+    expect(el.shadowRoot!.querySelector("tfoot")).toBeNull();
+  },
+);
 
 test("repeats the shown columns within one tree table under each named row", async () => {
   const el = await table({
