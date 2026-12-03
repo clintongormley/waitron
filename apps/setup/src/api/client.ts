@@ -748,9 +748,7 @@ export class SetupApi {
     });
   }
 
-  /** `selectedSourceId` is the reviewed copy's `sourceId`; the box refuses another file as
-   * `restore.copy_changed`. `oldBoxGone` answers
-   * `restore.stream_source_live`/`restore.stream_source_unchecked`. */
+  /** `oldBoxGone` answers `restore.stream_source_live`/`restore.stream_source_unchecked`. */
   async restore(
     file: DriveFileChoice,
     masterKey: string,

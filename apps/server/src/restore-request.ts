@@ -236,7 +236,6 @@ export interface ArchiveFileRestoreRequest<
   kind: "archive-file";
   artifactPath: string;
   signal?: AbortSignal;
-  /** The copy the person reviewed; staging refuses any other file. */
   selectedSourceId?: string;
 }
 export type ArchiveRequest<E extends RestoreTarget = DeploymentEnvironment> =
