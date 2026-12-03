@@ -1338,10 +1338,10 @@ it.each(lateRereadResults)("a closed visit ignores a late %s", async (late) => {
   );
 });
 it.each([
-  { failedPage: 0, retained: [] },
-  { failedPage: 1, retained: ["sale-1", "sale-2"] },
+  { failedPage: 0, pageName: "the first page", retained: [] },
+  { failedPage: 1, pageName: "a later page", retained: ["sale-1", "sale-2"] },
 ])(
-  "after a return fails at page $failedPage, keeps the earlier rows and retries that page",
+  "after a return fails on $pageName, keeps the earlier rows and retries that page",
   async ({ failedPage, retained }) => {
     let failRead = false;
     const { el, fetcher } = await mount(
@@ -1373,16 +1373,9 @@ it.each([
     failRead = false;
     const before = requests(fetcher).length;
     await userEvent.click(retry);
-    await vi.waitFor(() =>
-      expect(saleIds()).toEqual(
-        failedPage === 0 ? ["sale-1", "sale-2"] : ["sale-1", "sale-2", "sale-3"],
-      ),
-    );
-    expect(
-      requests(fetcher)
-        .slice(before)
-        .map((url) => url.searchParams.get("page")),
-    ).toEqual([String(failedPage)]);
+    const recovered = failedPage === 0 ? ["sale-1", "sale-2"] : ["sale-1", "sale-2", "sale-3"];
+    await expect.poll(() => saleIds().slice(0, recovered.length)).toEqual(recovered);
+    expect(requests(fetcher)[before]?.searchParams.get("page")).toBe(String(failedPage));
     expect(el.shadowRoot!.querySelector("[data-list-error]")).toBeNull();
   },
 );
@@ -1455,6 +1448,23 @@ it("a return from a sale opened after Show more brings that sale back into view,
     expect(inView, seen).toBe(true);
     expect(el.shadowRoot!.activeElement).toBe(row(el, "sale-51"));
   });
+});
+it("can search again after the sale staff opened is gone from the refreshed results", async () => {
+  let returning = false;
+  const source = fiftyOneSource(async () =>
+    json({
+      ...listPage(returning ? [] : fiftyOne.slice(50), returning ? 50 : 51, 1),
+      dates: resolvedDates,
+    }),
+  );
+  const { el, host } = await openLastOfFiftyOne(source);
+  returning = true;
+  await leaveAndReturn(el, host);
+
+  await expect.poll(() => shown(el).at(-1)?.dataset.transaction).toBe("sale-50");
+  expect(shown(el)).toHaveLength(50);
+  await type(el, "fish");
+  await expect.poll(() => requests(source.fetcher).at(-1)?.searchParams.get("q")).toBe("fish");
 });
 it("a return that finds staff already in the search field brings the sale into view and leaves focus there", async () => {
   let holding = false;

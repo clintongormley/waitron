@@ -426,7 +426,7 @@ describe("the question about an amount off a dish whose price changed", () => {
     expect(approvers.at(-1)).toBeUndefined();
   });
 
-  it("offers another approver read after a failure without sending the discount again", async () => {
+  it("waits for a PIN before resending after an approver lookup fails", async () => {
     const { host, question, request, sent, approvers, fire } = setUp();
     host.api.listApprovers.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     question.ask(refusal(burger), request());

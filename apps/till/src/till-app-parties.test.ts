@@ -12237,10 +12237,13 @@ describe("till-app: table relocation editing observations", () => {
       const order = await openPartyTable(el);
       if (surface === "in the picker") {
         await relocationPrompt(el, "move-bill");
-        const panel = order.shadowRoot!.querySelector("[data-action-panel]")!;
         await expect
-          .element(page.elementLocator(panel).getByRole("alert"), { timeout: 2000 })
-          .toHaveTextContent(codeMessage("draft.out_of_date"));
+          .poll(
+            () =>
+              order.shadowRoot!.querySelector('[data-action-panel] [role="alert"]')?.textContent ??
+              "",
+          )
+          .toContain(codeMessage("draft.out_of_date"));
       } else {
         emit(order, "move-bill", { to: { tableId: "t7", seated: { id: "v7", revision: 9 } } });
         await expect
