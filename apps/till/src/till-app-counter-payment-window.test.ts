@@ -1475,7 +1475,12 @@ it("Other card machine and confirmation each take one step in separate Counter P
   expect(location.pathname).toBe(payPath.replace(/\/payment\/pay$/, ""));
 });
 
-it("Back from a Counter tender skips several refused confirmations", async () => {
+it.each([1, 3])(
+  "Back from a Counter tender skips %i refused confirmation steps",
+  backAfterRefusals,
+);
+
+async function backAfterRefusals(refusals: number) {
   const { innerWidth, innerHeight } = window;
   onTestFinished(() => page.viewport(innerWidth, innerHeight));
   await page.viewport(390, 844);
@@ -1484,7 +1489,7 @@ it("Back from a Counter tender skips several refused confirmations", async () =>
   });
   const payPath = location.pathname;
   await enterCash(el, "50");
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < refusals; attempt++) {
     await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
     await press(el, "[data-pay-continue]");
     await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
@@ -1499,7 +1504,7 @@ it("Back from a Counter tender skips several refused confirmations", async () =>
   question().shadowRoot!.querySelector<HTMLElement>('[data-choice="discard"]')!.click();
   await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")).not.toBeNull();
   expect(location.pathname).toBe(payPath);
-});
+}
 
 it("docked Counter Pay keeps only its existing Cash history step", async () => {
   const { innerWidth, innerHeight } = window;

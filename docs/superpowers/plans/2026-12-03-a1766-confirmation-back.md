@@ -29,7 +29,9 @@ with the amendments below. The separate Back-wait test fix landed first in #5063
    The top bar returns to the parent and names Pay or the share. Footer Back and Escape do the same.
    Put existing draft comparison and registration in `widgets/bill-pay-draft.ts` as a separate pure
    move before changing behaviour. Count the moved lines separately.
-   `#beforeClose` handles busy and locked payments first, then confirmation before its Cash parent.
+   `#beforeClose` handles busy payments first. Escape goes back from a confirmation over Cash or
+   Other card machine through the tender's guard, which holds the screen while the payment is locked.
+   An ordinary Pay form uses its existing leave check.
    The guard passes its abort signal to the child’s leave check. Confirmation asks only about the
    tip and runs the existing Back cleanup and `bill-pay-edit` on arrival. Keep holds screen and URL.
 3. Let `settlePay` replace the matching confirmation with the receipt. Receipt Back skips all
