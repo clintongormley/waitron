@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { alertMessage, hasAlertMessage } from "./alerts.js";
 import { codeMessage } from "./codes.js";
 import { ALERT_MESSAGES, ALERT_WORDS } from "./alert-messages.js";
-import { formatIsoMinute } from "../date-utils.js";
+import { formatRecentMinute } from "@waitron/shared";
 import { t } from "./t.js";
 
 it.each([
@@ -858,8 +858,19 @@ describe("the box's clock was stepped", () => {
     byAdmin: true,
     byStaff: false,
   };
-  const from = formatIsoMinute(before);
-  const to = formatIsoMinute(after);
+  const now = new Date(after);
+  beforeEach(() => {
+    vi.setSystemTime(now);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const at = (iso: string, locale: string) =>
+    formatRecentMinute(iso, locale, { now }).replaceAll(" ", "\u00a0");
+  const from = at(before, "en-GB");
+  const to = at(after, "en-GB");
+  const desde = at(before, "es-ES");
+  const hasta = at(after, "es-ES");
 
   function both(params: Record<string, unknown>) {
     const english = alertMessage("clock.corrected", params, "en");
@@ -884,37 +895,37 @@ describe("the box's clock was stepped", () => {
     };
     const { english, spanish } = both(params);
     expect(english).toBe(
-      `The box's clock was set from till Bar 1, confirmed by Ana: moved back 5 minutes, from ${from} to ${to}.`,
+      `The box's clock was set from till Bar 1, confirmed by Ana: moved back 5 minutes (before: ${from}, after: ${to}).`,
     );
     expect(spanish).toBe(
-      `El reloj del servidor se puso con la hora de la caja Bar 1, confirmada por Ana: atrasado 5 minutos, de ${from} a ${to}.`,
+      `El reloj del servidor se puso con la hora de la caja Bar 1, confirmada por Ana: atrasado 5 minutos (antes: ${desde}, después: ${hasta}).`,
     );
   });
 
   it("names the administrator whose device set it", () => {
     const { english, spanish } = both({ ...base, source: "admin", person: "Luis", byAdmin: true });
     expect(english).toBe(
-      `The box's clock was set from Luis's device: moved forward 2 days and 3 hours, from ${from} to ${to}.`,
+      `The box's clock was set from Luis's device: moved forward 2 days and 3 hours (before: ${from}, after: ${to}).`,
     );
     expect(spanish).toBe(
-      `El reloj del servidor se puso con la hora del dispositivo de Luis: adelantado 2 días y 3 horas, de ${from} a ${to}.`,
+      `El reloj del servidor se puso con la hora del dispositivo de Luis: adelantado 2 días y 3 horas (antes: ${desde}, después: ${hasta}).`,
     );
   });
 
   it("says the setup or restore page's device set it, naming the administrator on first setup", () => {
     const named = both({ ...base, source: "setup", person: "Luis", bySetupAdmin: true });
     expect(named.english).toBe(
-      `The box's clock was set from the device showing the setup or restore page, by Luis: moved forward 2 days and 3 hours, from ${from} to ${to}.`,
+      `The box's clock was set from the device showing the setup or restore page, by Luis: moved forward 2 days and 3 hours (before: ${from}, after: ${to}).`,
     );
     expect(named.spanish).toBe(
-      `El reloj del servidor se puso en hora con el dispositivo que mostraba la página de configuración o restauración, por Luis: adelantado 2 días y 3 horas, de ${from} a ${to}.`,
+      `El reloj del servidor se puso en hora con el dispositivo que mostraba la página de configuración o restauración, por Luis: adelantado 2 días y 3 horas (antes: ${desde}, después: ${hasta}).`,
     );
     const nobody = both({ ...base, source: "setup", bySetup: true });
     expect(nobody.english).toBe(
-      `The box's clock was set from the device showing the setup or restore page: moved forward 2 days and 3 hours, from ${from} to ${to}.`,
+      `The box's clock was set from the device showing the setup or restore page: moved forward 2 days and 3 hours (before: ${from}, after: ${to}).`,
     );
     expect(nobody.spanish).toBe(
-      `El reloj del servidor se puso en hora con el dispositivo que mostraba la página de configuración o restauración: adelantado 2 días y 3 horas, de ${from} a ${to}.`,
+      `El reloj del servidor se puso en hora con el dispositivo que mostraba la página de configuración o restauración: adelantado 2 días y 3 horas (antes: ${desde}, después: ${hasta}).`,
     );
   });
 
@@ -927,10 +938,10 @@ describe("the box's clock was stepped", () => {
       const params = { ...base, ...who, confirmationId: null, verified: false, unverified: true };
       const { english, spanish } = both(params);
       expect(english).toBe(
-        `The box tried to set its clock but could not confirm the change took. Its clock read ${from} before and ${to} after (moved forward 2 days and 3 hours). Check the box's clock on the Box status page.`,
+        `The box tried to set its clock but could not confirm the change took. Before: ${from}. After: ${to} (moved forward 2 days and 3 hours). Check the box's clock on the Box status page.`,
       );
       expect(spanish).toBe(
-        `El servidor intentó poner su reloj, pero no ha podido confirmar que el cambio se aplicara. Su reloj marcaba ${from} antes y ${to} después (adelantado 2 días y 3 horas). Comprueba la hora del servidor en Estado del servidor.`,
+        `El servidor intentó poner su reloj, pero no ha podido confirmar que el cambio se aplicara. Antes: ${desde}. Después: ${hasta} (adelantado 2 días y 3 horas). Comprueba la hora del servidor en Estado del servidor.`,
       );
     }
   });
@@ -938,7 +949,7 @@ describe("the box's clock was stepped", () => {
   it("words a direction it does not know neutrally", () => {
     expect(ALERT_WORDS["clock_step_direction"]!.otherwise).toEqual({ en: "moved", es: "cambiado" });
     expect(both({ ...base, direction: "sideways" }).english).toContain(
-      ": moved 2 days and 3 hours,",
+      ": moved 2 days and 3 hours (before:",
     );
   });
 });

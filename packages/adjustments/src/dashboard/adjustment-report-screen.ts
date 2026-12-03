@@ -5,12 +5,18 @@ import {
   codeMessage,
   codeOf,
   currentLocale,
-  formatIsoMinute,
   tableNoMatches,
 } from "@waitron/dashboard-kit";
-import { addDecimal, decimal, formatMoney } from "@waitron/shared";
+import {
+  addDecimal,
+  decimal,
+  formatMoney,
+  formatRecentMinute,
+  subscribeLocalDay,
+} from "@waitron/shared";
 import {
   baseStyles,
+  ChangeObserver,
   pageTitleStyles,
   type ComboboxOption,
   type DataTableColumn,
@@ -342,6 +348,11 @@ export class AdjustmentReportScreen extends LitElement {
       });
     },
   );
+
+  constructor() {
+    super();
+    new ChangeObserver(this, subscribeLocalDay);
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -705,7 +716,8 @@ export class AdjustmentReportScreen extends LitElement {
         key: "time",
         label: t("adjustment_report.entries.time"),
         sortValue: (entry) => entry.createdAt,
-        cell: (entry) => html`<span part="amount">${formatIsoMinute(entry.createdAt)}</span>`,
+        cell: (entry) =>
+          html`<span part="amount">${formatRecentMinute(entry.createdAt, locale)}</span>`,
       },
       {
         key: "action",

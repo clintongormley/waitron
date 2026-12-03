@@ -1,5 +1,37 @@
 const formatters = new Map<string, Intl.DateTimeFormat>();
 const msPerDay = 86_400_000;
+const localDayListeners = new Set<() => void>();
+let localDayTimer: ReturnType<typeof setTimeout> | undefined;
+let localDay: string | undefined;
+
+function refreshLocalDay(): void {
+  const now = new Date();
+  const previous = localDay;
+  localDay = now.toDateString();
+  const midnight = new Date(now);
+  midnight.setHours(24, 0, 0, 0);
+  clearTimeout(localDayTimer);
+  localDayTimer = setTimeout(refreshLocalDay, midnight.getTime() - now.getTime());
+  if (previous !== undefined && previous !== localDay) {
+    for (const listener of localDayListeners) listener();
+  }
+}
+
+export function subscribeLocalDay(listener: () => void): () => void {
+  localDayListeners.add(listener);
+  if (localDayTimer === undefined) {
+    document.addEventListener("visibilitychange", refreshLocalDay);
+    refreshLocalDay();
+  }
+  return () => {
+    localDayListeners.delete(listener);
+    if (localDayListeners.size !== 0) return;
+    document.removeEventListener("visibilitychange", refreshLocalDay);
+    clearTimeout(localDayTimer);
+    localDayTimer = undefined;
+    localDay = undefined;
+  };
+}
 
 function dateFormat(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
   const key = `${locale} ${JSON.stringify(options)}`;
@@ -69,16 +101,41 @@ export function formatRecentDate(
   locale: string,
   { now = new Date(), timeZone }: DateDisplay = {},
 ): string {
-  // A calendar date already names the day. Only an instant needs to be projected into the zone.
-  const day =
-    typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
-      ? value
-      : calendarMinute(new Date(value), timeZone).day;
-  return recentDay(day, calendarMinute(now, timeZone).day, locale);
+  return recentDay(displayDay(value, timeZone), calendarMinute(now, timeZone).day, locale);
 }
 
 export function formatClockTime(instant: string | number | Date, timeZone?: string): string {
   return calendarMinute(new Date(instant), timeZone).time;
+}
+
+export function browserTimeZone(): string {
+  return new Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+export function formatAbsoluteDate(
+  value: string | Date,
+  locale: string,
+  timeZone?: string,
+): string {
+  const { day, month, year } = dateParts(calendarDay(displayDay(value, timeZone)), locale, {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  return `${day} ${month} ${year}`;
+}
+
+export function formatNumericMinute(instant: Date, locale: string): string {
+  const timeZone = browserTimeZone();
+  const day = dateFormat(locale, { timeZone, day: "2-digit", month: "2-digit", year: "numeric" });
+  const time = dateFormat(locale, {
+    timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  return `${day.format(instant)} ${time.format(instant)}`;
 }
 
 export function formatLogTimestamp(
@@ -93,17 +150,53 @@ export function formatLogTimestamp(
   return day === today ? clock : `${recentDay(day, today, locale)} ${clock}`;
 }
 
+function displayDay(value: string | number | Date, timeZone: string | undefined): string {
+  // Only an instant needs to be projected into the display zone.
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? value
+    : calendarMinute(new Date(value), timeZone).day;
+}
+
 function calendarDay(day: string): Date {
   // Use UTC for both reading and formatting a calendar date.
   return new Date(`${day}T00:00:00.000Z`);
 }
 
-export function formatBusinessDate(day: string, locale: string): string {
-  const parts = Object.fromEntries(
-    dateFormat(locale, { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" })
-      .formatToParts(calendarDay(day))
+function dateParts(at: Date, locale: string, options: Intl.DateTimeFormatOptions) {
+  return Object.fromEntries(
+    dateFormat(locale, options)
+      .formatToParts(at)
       .map(({ type, value }) => [type, value]),
   );
+}
+
+export function calendarDateFormatter(
+  locale: string,
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
+  return dateFormat(locale, { ...options, timeZone: "UTC" });
+}
+
+export function formatChangeoverMoment(iso: string, timeZone: string, locale: string): string {
+  const { weekday, day, month, hour, minute } = dateParts(new Date(iso), locale, {
+    timeZone,
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  return `${weekday} ${day} ${month}, ${hour}:${minute}`;
+}
+
+export function formatBusinessDate(day: string, locale: string): string {
+  const parts = dateParts(calendarDay(day), locale, {
+    timeZone: "UTC",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
   return `${parts.weekday} ${parts.day} ${parts.month}`;
 }
 

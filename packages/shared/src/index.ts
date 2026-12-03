@@ -78,14 +78,20 @@ export {
 } from "./iban.js";
 export { formatDuration } from "./duration-format.js";
 export {
+  browserTimeZone,
+  calendarDateFormatter,
+  formatAbsoluteDate,
   formatBusinessDate,
   formatCalendarDay,
+  formatChangeoverMoment,
   formatClockTime,
   formatDayAndMonth,
   formatLogTimestamp,
+  formatNumericMinute,
   formatRecentDate,
   formatRecentMinute,
   formatRelativeDay,
+  subscribeLocalDay,
 } from "./date-time.js";
 export {
   JOIN_SIDES,

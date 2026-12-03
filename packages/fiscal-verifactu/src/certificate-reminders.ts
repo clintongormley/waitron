@@ -1,5 +1,6 @@
 import { enqueueMail, type Transaction } from "@waitron/db";
 import type { FiscalCertificateReminder } from "@waitron/fiscal";
+import { formatAbsoluteDate } from "@waitron/shared";
 import {
   calendarDaysLeft,
   localDate,
@@ -14,17 +15,6 @@ type Language = "en" | "es";
 
 const DAY_MS = 86_400_000;
 const DAY_LOCALES: Record<Language, string> = { en: "en-GB", es: "es-ES" };
-
-// The same options `@waitron/dashboard-kit`'s `{x:date}` uses, so the email and the alert write the
-// day alike; its wording table lives in an app, which a module may not import.
-function formatDay(day: string, language: Language): string {
-  return new Intl.DateTimeFormat(DAY_LOCALES[language], {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${day}T00:00:00.000Z`));
-}
 
 function wording(
   language: Language,
@@ -118,7 +108,7 @@ export function wordReminder({
     ? now.getTime() + DAY_MS
     : Math.min(validUntil.getTime(), Date.parse(nextLocalMidnight(now, timeZone)));
   return {
-    ...wording(language, expired, formatDay(date, language), days),
+    ...wording(language, expired, formatAbsoluteDate(date, DAY_LOCALES[language]), days),
     notice: {
       language,
       timeZone,

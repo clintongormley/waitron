@@ -5,6 +5,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   rowActionTail,
   baseStyles,
+  ChangeObserver,
   pageTitleStyles,
   bottomMessage,
   ContentLanguageController,
@@ -33,7 +34,10 @@ import {
 import {
   contentLanguageCode,
   contentLanguageDisplayName,
+  formatNumericMinute,
+  formatRecentDate,
   resolveEnabledContentText,
+  subscribeLocalDay,
 } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -191,9 +195,8 @@ export class ImageLibrary extends LitElement {
     this.#dragDepth = 0;
     this.dragCount = null;
     const language = currentContentLanguages().defaultLanguage;
-    const now = new Date();
     const takenAt = camera
-      ? `${now.toLocaleDateString(language === "en" ? "en-GB" : language, { day: "2-digit", month: "2-digit", year: "numeric" })} ${now.toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}`
+      ? formatNumericMinute(new Date(), language === "en" ? "en-GB" : language)
       : "";
     const pending = files.map((file): BatchPhoto => ({
       file,
@@ -403,6 +406,7 @@ export class ImageLibrary extends LitElement {
   constructor() {
     super();
     new ContentLanguageController(this);
+    new ChangeObserver(this, subscribeLocalDay);
   }
   override connectedCallback(): void {
     super.connectedCallback();
@@ -1030,11 +1034,7 @@ export class ImageLibrary extends LitElement {
     const image = editor.image;
     const preview = liveMediaImage(image.filename, "square");
     const sourceName = editor.file?.name ?? image.originalFilename;
-    const uploaded = new Date(image.createdAt).toLocaleDateString(currentLocale(), {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-    });
+    const uploaded = formatRecentDate(image.createdAt, currentLocale());
     return html`<wt-modal
       class="photo-editor"
       size=${this.#phone.matches ? nothing : "compact"}

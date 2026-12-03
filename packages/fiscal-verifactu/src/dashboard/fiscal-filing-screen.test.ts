@@ -6,7 +6,6 @@ import { userEvent } from "vitest/browser";
 import {
   codeMessage,
   currentLocale,
-  formatIsoMinute,
   setLocale,
   type DashboardPermissionContinuation,
   type DashboardRequest,
@@ -17,7 +16,7 @@ import type { BoxToday, FilingCaseView, FilingOverviewAnswer } from "../filing-o
 import { REMEDY_REFUSALS, type RemedyRefusal } from "../remedy-refusals.js";
 import { REFUSAL_WORDS } from "./put-right-words.js";
 import { t } from "./strings.js";
-import { formatMoney } from "@waitron/shared";
+import { formatMoney, formatRecentMinute } from "@waitron/shared";
 import { calendarDay as calendar } from "./dates.js";
 import {
   FLAGGED_WARNING,
@@ -35,15 +34,17 @@ import {
 
 const hosts: HTMLElement[] = [];
 let locale = "";
+const minute = (iso: string) => formatRecentMinute(iso, currentLocale());
 
 beforeEach(() => {
   locale = currentLocale();
-  setLocale("en");
+  setLocale("en-GB");
 });
 afterEach(() => {
   for (const h of hosts.splice(0)) h.remove();
   setLocale(locale);
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 async function mount(
@@ -109,13 +110,14 @@ function button(screen: FiscalFilingScreen, name: string): HTMLElement {
 
 describe("vf-fiscal-filing-screen", () => {
   it("shows every part's figures and when it was read, and the first read is passive", async () => {
+    vi.setSystemTime(new Date("2026-11-10T12:00:00Z"));
     const answer = overview();
     const { screen, request } = await mount(vi.fn(async () => answer));
     expect(request).toHaveBeenCalledTimes(1);
     expect(request).toHaveBeenCalledWith("/management-api/fiscal-filing", "GET", undefined, {
       passive: true,
     });
-    expect(text(screen, "[data-test=read-at]")).toBe(`Read at ${formatIsoMinute(answer.readAt)}`);
+    expect(text(screen, "[data-test=read-at]")).toBe("Last read: Today 04:30");
     expect(counts(screen)).toEqual({
       pendiente: "4",
       enviando: "1",
@@ -137,11 +139,9 @@ describe("vf-fiscal-filing-screen", () => {
     ])
       expect(progress).toContain(label);
     expect(text(screen, "[data-test=oldest-waiting]")).toContain(
-      formatIsoMinute("2026-11-10T08:00:00.000Z"),
+      minute("2026-11-10T08:00:00.000Z"),
     );
-    expect(text(screen, "[data-test=last-accepted]")).toContain(
-      formatIsoMinute("2026-11-10T09:00:00.000Z"),
-    );
+    expect(text(screen, "[data-test=last-accepted]")).toContain(minute("2026-11-10T09:00:00.000Z"));
     expect(text(screen, "[data-test=held-without-case]")).toContain("7");
     expect(screen.shadowRoot!.querySelector("[data-test=filing-off]")).toBeNull();
     applyTokens(screen.parentElement!);
@@ -230,7 +230,7 @@ describe("vf-fiscal-filing-screen", () => {
       "AEAT already holds a different record for invoice T1/42, so it refused this box's record.",
     ]);
     expect(flat(items[0]!.querySelector("[data-test=seen]"))).toBe(
-      `Found ${formatIsoMinute(lookup!.observedAt)}`,
+      `Found ${minute(lookup!.observedAt)}`,
     );
     const fold = items[0]!.querySelector("wt-disclosure[data-test=technical]") as HTMLElement & {
       open: boolean;
@@ -255,7 +255,7 @@ describe("vf-fiscal-filing-screen", () => {
     );
     expect(
       flat(spanish.screen.shadowRoot!.querySelector("[data-test=conflict] [data-test=seen]")),
-    ).toBe(`Detectado: ${formatIsoMinute(lookup!.observedAt)}`);
+    ).toBe(`Detectado: ${minute(lookup!.observedAt)}`);
   });
 
   it("says when AEAT holds an invoice under this box's series that this box did not issue", async () => {
@@ -299,7 +299,7 @@ describe("vf-fiscal-filing-screen", () => {
     const notIssued = [...screen.shadowRoot!.querySelectorAll("[data-test=not-issued-here] li")];
     expect(notIssued).toHaveLength(2);
     expect(unfolded(notIssued[0]!)).toBe(
-      `AEAT holds invoice T0/12 (2026-10-28); this box did not issue it. Series T0 · Found ${formatIsoMinute("2026-11-04T10:15:00.000Z")}`,
+      `AEAT holds invoice T0/12 (2026-10-28); this box did not issue it. Series T0 · Found ${minute("2026-11-04T10:15:00.000Z")}`,
     );
     const evidence = flat(notIssued[0]!.querySelector("wt-disclosure[data-test=technical]"));
     for (const shown of ["Correcto", THEIRS, "B87654321", "XX", "ELSEWHERE-7"])
@@ -308,7 +308,7 @@ describe("vf-fiscal-filing-screen", () => {
     const change = text(screen, "[data-test=identity-changes] li");
     expect(change).toBe(
       "The fiscal identity changed from BOX-01 to BOX-02 without a handover. The last invoice this box holds under BOX-01 is T1/40 (2026-11-02). Invoices under BOX-01 that this box does not hold may exist. " +
-        `Changed ${formatIsoMinute("2026-11-03T08:00:00.000Z")}`,
+        `Changed ${minute("2026-11-03T08:00:00.000Z")}`,
     );
     expect(
       screen.shadowRoot!.querySelector("[data-test=missing-history] [data-test=empty]"),
@@ -337,7 +337,7 @@ describe("vf-fiscal-filing-screen", () => {
     const { screen } = await mount(vi.fn(answer));
     expect(text(screen, "[data-test=identity-changes] li")).toBe(
       "The fiscal identity changed from BOX-01 to BOX-02 without a handover. This box holds no invoice under BOX-01. Invoices under BOX-01 that this box does not hold may exist. " +
-        `Changed ${formatIsoMinute("2026-11-03T08:00:00.000Z")}`,
+        `Changed ${minute("2026-11-03T08:00:00.000Z")}`,
     );
 
     setLocale("es");
@@ -381,7 +381,7 @@ describe("vf-fiscal-filing-screen", () => {
     );
     expect(unfolded(item)).toBe(
       "AEAT's answer to 2 records sent together had a different number of lines (1), so Waitron applied none of them. " +
-        `Seen ${formatIsoMinute(REPLY_MISMATCH.detectedAt)} ` +
+        `Seen ${minute(REPLY_MISMATCH.detectedAt)} ` +
         "What happens now When this answer arrived, Waitron put each record back to be sent again, except any already on hold, which stayed on hold. Each record's state now is under Technical details.",
     );
     const fold = item.querySelector("wt-disclosure[data-test=technical]")!;
@@ -530,7 +530,8 @@ describe("vf-fiscal-filing-screen", () => {
     );
   });
 
-  it("says when an invoice was recorded when the warning names no record", async () => {
+  it("labels the record time when the warning names no invoice", async () => {
+    vi.setSystemTime(new Date(TOTALS_WARNING.detectedAt));
     const answer = () =>
       Promise.resolve(
         overview({
@@ -548,14 +549,14 @@ describe("vf-fiscal-filing-screen", () => {
     expect(screen.shadowRoot!.querySelector("[data-test=reply-mismatches]")).toBeNull();
     const items = [...screen.shadowRoot!.querySelectorAll("[data-test=record-warnings] > ul > li")];
     expect(items.map(unfolded)).toEqual([
-      `An invoice recorded at ${formatIsoMinute(TOTALS_WARNING.detectedAt)} has totals that do not match its tax lines. AEAT accepts it; check that sale's prices.`,
-      `An invoice recorded at ${formatIsoMinute(FLAGGED_WARNING.detectedAt)} has something AEAT accepts but may point out.`,
+      `An invoice has totals that do not match its tax lines. Recorded: ${minute(TOTALS_WARNING.detectedAt)}. AEAT accepts it; check that sale's prices.`,
+      `An invoice has something AEAT accepts but may point out. Recorded: ${minute(FLAGGED_WARNING.detectedAt)}.`,
     ]);
 
     setLocale("es");
     const spanish = await mount(vi.fn(answer));
     expect(text(spanish.screen, "[data-test=record-warnings] li")).toContain(
-      `Una factura registrada el ${formatIsoMinute(TOTALS_WARNING.detectedAt)}`,
+      `Registro: ${minute(TOTALS_WARNING.detectedAt)}.`,
     );
   });
 
@@ -624,7 +625,7 @@ describe("vf-fiscal-filing-screen", () => {
     expect(request).toHaveBeenLastCalledWith("/management-api/fiscal-filing", "GET", undefined, {
       passive: true,
     });
-    expect(text(screen, "[data-test=read-at]")).toContain("Read at");
+    expect(text(screen, "[data-test=read-at]")).toContain("Last read");
   });
 
   it("lists each case, and View on a conflict case shows both fingerprints", async () => {
@@ -823,7 +824,7 @@ describe("vf-fiscal-filing-screen", () => {
   });
 
   it("exports every open case, read again, as one file of that answer", async () => {
-    const all = overview({ readAt: "2026-11-10T10:15:00.000Z", totalCases: 1 });
+    const all = overview({ readAt: "2026-11-10T02:15:00.000Z", totalCases: 1 });
     const request = vi.fn(async (path: string) => (path.endsWith("?cases=all") ? all : overview()));
     const blobs: Blob[] = [];
     vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
@@ -841,8 +842,7 @@ describe("vf-fiscal-filing-screen", () => {
     button(screen, "export").click();
     await vi.waitFor(() => expect(names).toHaveLength(1));
     expect(request).toHaveBeenLastCalledWith("/management-api/fiscal-filing?cases=all", "GET");
-    const day = formatIsoMinute(all.readAt).slice(0, 10);
-    expect(names).toEqual([`fiscal-filing-${day}.json`]);
+    expect(names).toEqual(["fiscal-filing-2026-11-09.json"]);
     expect(blobs).toHaveLength(1);
     expect(JSON.parse(await blobs[0]!.text())).toEqual(all);
   });

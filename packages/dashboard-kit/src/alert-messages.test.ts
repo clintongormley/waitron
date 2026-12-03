@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   alertMessage,
   alertWords,
@@ -7,7 +7,6 @@ import {
   registerAlertMessages,
   registerAlertWords,
 } from "./alert-messages.js";
-import { formatIsoMinute } from "./date-format.js";
 
 registerAlertMessages({
   // Placeholder non-English text: dashboard-kit's tests are scanned by the english-only guard.
@@ -261,11 +260,18 @@ describe("alertMessage", () => {
 registerAlertMessages({ "test.minute": { en: "At {when:minute}.", es: "ES {when:minute}." } });
 
 describe("a minute placeholder", () => {
-  it("writes an ISO instant as the browser's local YYYY-MM-DD HH:MM, in either language", () => {
-    const when = "2025-03-14T09:12:40.000Z";
-    expect(alertMessage("test.minute", { when }, "en")).toBe(`At ${formatIsoMinute(when)}.`);
-    expect(alertMessage("test.minute", { when }, "es")).toBe(`ES ${formatIsoMinute(when)}.`);
-    expect(formatIsoMinute(when)).toMatch(/^2025-03-1[345] \d\d:\d\d$/);
+  it("writes the date in the alert language and its time in the browser zone", () => {
+    vi.setSystemTime(new Date(2025, 2, 14, 12));
+    try {
+      const when = new Date(2025, 2, 14, 9, 12, 40).toISOString();
+      const today = new Intl.RelativeTimeFormat("es", { numeric: "auto" }).format(0, "day");
+      expect(alertMessage("test.minute", { when }, "en")).toBe("At Today\u00a009:12.");
+      expect(alertMessage("test.minute", { when }, "es")).toBe(
+        `ES ${today[0]!.toUpperCase()}${today.slice(1)}\u00a009:12.`,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows a dash for a value that is not an instant, never the value", () => {
@@ -327,10 +333,10 @@ describe("a message with variants chosen by a true param", () => {
   });
 
   it("writes a replacing variant's sentence instead, filled from the params, with nothing appended", () => {
-    const when = "2025-03-14T09:12:40.000Z";
+    const when = new Date(2000, 2, 14, 9, 12, 40).toISOString();
     expect(
       alertMessage("test.variants", { count: 0, unknown: true, short: true, when }, "en"),
-    ).toBe(`Could not count since ${formatIsoMinute(when)}.`);
+    ).toBe("Could not count since 14\u00a0Mar\u00a02000\u00a009:12.");
     expect(alertMessage("test.variants", { count: 0, unknown: true }, "es")).toBe("ES unknown.");
   });
 });

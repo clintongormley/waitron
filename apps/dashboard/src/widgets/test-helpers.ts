@@ -713,8 +713,7 @@ export function serveLogos(references: readonly string[]): void {
   afterEach(() => vi.restoreAllMocks());
 }
 
-/** Every time `formatIsoMinute` wrote inside `elements`, including after `wholeTimesText` made it
- * unbreakable, and those whose characters are drawn on more than one line. */
+/** Counts timestamps drawn inside the elements and reports any that cross a line break. */
 export function timesAcrossLines(elements: readonly Node[]): { checked: number; broken: string[] } {
   const broken: string[] = [];
   let checked = 0;
@@ -722,7 +721,7 @@ export function timesAcrossLines(elements: readonly Node[]): { checked: number; 
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
       for (const match of node.textContent!.matchAll(
-        /\d{4}[-\u2011]\d{2}[-\u2011]\d{2}[ \u00a0]\d{2}:\d{2}/g,
+        /(?:\d{4}[-\u2011]\d{2}[-\u2011]\d{2}[ \u00a0]|[\p{L}\p{N}.]+(?:\u00a0[\p{L}\p{N}.]+)*\u00a0)\d{2}:\d{2}/gu,
       )) {
         checked += 1;
         const range = document.createRange();

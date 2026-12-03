@@ -2,7 +2,8 @@ import type { WtDialog } from "@waitron/ui/src/components/wt-dialog.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formatBytes } from "@waitron/dashboard-kit";
-import { baseStyles, pageTitleStyles, visuallyHiddenStyles } from "@waitron/ui";
+import { subscribeLocalDay } from "@waitron/shared";
+import { baseStyles, ChangeObserver, pageTitleStyles, visuallyHiddenStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -353,6 +354,11 @@ export class BoxStatusScreen extends LitElement {
     () => this.api,
     () => this.#readFailed("listAlerts"),
   );
+  constructor() {
+    super();
+    new ChangeObserver(this, subscribeLocalDay);
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
     void this.#networkQueries
