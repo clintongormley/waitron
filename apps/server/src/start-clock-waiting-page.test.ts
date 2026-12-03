@@ -202,6 +202,7 @@ it("shows nothing of the clock until the key is entered, and refuses a wrong key
     expect(await page.locator("#clock-step").isVisible()).toBe(false);
     expect(await page.locator("#clock-key-error").isVisible()).toBe(false);
     const field = page.getByLabel(words.keyLabel);
+    expect(await field.getAttribute("aria-invalid")).toBe("false");
     expect(await field.getAttribute("aria-describedby")).toBeNull();
     await enterKey(page, "not-the-key");
     await expect.poll(() => page.locator("#clock-key-error").isVisible()).toBe(true);
@@ -244,6 +245,7 @@ it.each(["en-GB", "es-ES"] as const)(
         await page.getByRole("button", { name: words.keyContinue }).click();
         await expect.poll(() => page.locator("#clock-step").isVisible()).toBe(true);
         expect(await line.isVisible()).toBe(false);
+        expect(await page.getByLabel(words.keyLabel).getAttribute("aria-invalid")).toBe("false");
         expect(await page.getByLabel(words.keyLabel).getAttribute("aria-describedby")).toBeNull();
         await page.getByLabel(words.keyLabel).fill(other);
         await page.getByRole("button", { name: words.keyContinue }).click();
@@ -263,7 +265,7 @@ it("with the key, shows the done screen's step with both times and their dates",
     await enterKey(page, KEY);
     await expect.poll(() => page.locator("#clock-step").isVisible()).toBe(true);
     expect(await page.locator("#clock-key-error").isVisible()).toBe(false);
-    expect(await page.getByLabel(words.keyLabel).getAttribute("aria-invalid")).toBeNull();
+    expect(await page.getByLabel(words.keyLabel).getAttribute("aria-invalid")).toBe("false");
     expect(await page.locator("#clock-step").innerText()).toContain(words.waitingForClock);
     const today = dateIn("en-GB", NOON_MS);
     await expect.poll(() => page.locator("#clock-device").innerText()).toContain(today);

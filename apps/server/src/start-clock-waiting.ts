@@ -248,11 +248,10 @@ ${escapeHtml(words.serverTime)} <strong id="clock-server"></strong></p>
         : keyLines.keyRefused;
     const invalid = refusal !== null;
     $("clock-key-error").hidden = !invalid;
+    field.setAttribute("aria-invalid", invalid ? "true" : "false");
     if (invalid) {
-      field.setAttribute("aria-invalid", "true");
       field.setAttribute("aria-describedby", "clock-key-error");
     } else {
-      field.removeAttribute("aria-invalid");
       field.removeAttribute("aria-describedby");
     }
   };
