@@ -91,6 +91,12 @@ test("exposes its error as a CSS part, so a screen can place it across a row", a
   expect(error.part.contains("error")).toBe(true);
 });
 
+test("exposes the row holding its field as a CSS part, so a screen can size it in its own row", async () => {
+  const el = await mount('<wt-input label="Tip" name="tip"></wt-input>');
+  const field = el.shadowRoot!.querySelector<HTMLElement>('[part="field"]')!;
+  expect(field.parentElement!.part.contains("row")).toBe(true);
+});
+
 async function screenshotPixel(x: number, y: number): Promise<string> {
   const png = await page.screenshot({ save: false });
   const image = await createImageBitmap(

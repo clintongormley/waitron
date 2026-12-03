@@ -1,7 +1,5 @@
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
-import { Directive, directive, type ElementPart } from "lit/directive.js";
-import { AsyncDirective } from "lit/async-directive.js";
 import {
   compareDecimal,
   decimal,
@@ -188,73 +186,43 @@ function footLabel({ ready, tendered, change }: CashScreen): string {
     .replace("{change}", () => money(change));
 }
 
-/** Scrolls the tip row into view once its field's error appears, so a short screen or large text
- * never leaves the error hidden under the foot. */
-class RevealOnError extends Directive {
+/** On a phone on its side, scrolls the Cash screen's figures column, and nothing else, to bring the
+ * tip row and its error above the foot: when the error appears, and when the screen turns on its
+ * side with the error showing. */
+export class SidewaysTipReveal {
   #shown = false;
 
-  render(invalid: boolean) {
-    this.#shown = invalid;
-    return nothing;
-  }
-
-  override update(part: ElementPart, [invalid]: [boolean]) {
-    if (invalid && !this.#shown) {
-      const row = part.element;
-      void Promise.resolve()
-        .then(
-          () =>
-            row.querySelector<HTMLElement & { updateComplete?: Promise<unknown> }>(TIP_FIELD)
-              ?.updateComplete,
-        )
-        .then(() => row.scrollIntoView({ block: "nearest" }));
-    }
-    return this.render(invalid);
+  /** After each render of the screen's host. */
+  check(root: ParentNode, sideways: boolean): void {
+    const field = root.querySelector<
+      HTMLElement & { error: string; updateComplete: Promise<unknown> }
+    >(`[data-cash-pay] ${TIP_FIELD}`);
+    const shown = sideways && !!field?.error;
+    if (shown && !this.#shown) void field!.updateComplete.then(() => revealTipRow(field!));
+    this.#shown = shown;
   }
 }
 
-const revealOnError = directive(RevealOnError);
-
-/** Equal thirds, except on a phone on its side: there the amount's field sits beside the choices,
- * and three thirds of the widest choice leave it too narrow for its label. */
-class EqualWidthUnlessSideways extends AsyncDirective {
-  readonly #sideways = matchMedia(LANDSCAPE_PHONE);
-  #control?: Element;
-  readonly #apply = () => this.#control?.toggleAttribute("equal-width", !this.#sideways.matches);
-
-  render() {
-    return nothing;
-  }
-
-  override update(part: ElementPart) {
-    if (this.#control === undefined) this.reconnected();
-    this.#control = part.element;
-    this.#apply();
-    return nothing;
-  }
-
-  protected override disconnected() {
-    this.#sideways.removeEventListener("change", this.#apply);
-  }
-
-  protected override reconnected() {
-    this.#sideways.addEventListener("change", this.#apply);
-    this.#apply();
-  }
+function revealTipRow(field: Element): void {
+  const row = field.closest(".tip-choice")?.getBoundingClientRect();
+  const column = field.closest(".cash-pay-figures");
+  if (row === undefined || column === null) return;
+  const view = column.getBoundingClientRect();
+  if (row.bottom > view.bottom) column.scrollTop += Math.ceil(row.bottom - view.bottom);
 }
-
-const equalWidthUnlessSideways = directive(EqualWidthUnlessSideways);
 
 export function cashTipChoice({
   mode,
   disabled,
-  invalid,
+  sideways,
   pick,
   amountField,
 }: {
   mode: TipMode;
   disabled: boolean;
-  invalid: boolean;
+  /** On a phone on its side the choices keep their own widths, leaving the amount's field room
+   * beside them; elsewhere they are equal thirds. */
+  sideways: boolean;
   pick: (mode: TipMode) => void;
   amountField: () => TemplateResult;
 }): TemplateResult {
@@ -263,11 +231,11 @@ export function cashTipChoice({
     { value: "all", label: "bill_pay.tip_all" },
     { value: "part", label: "bill_pay.tip_part" },
   ];
-  return html`<div class="tip-choice" ${revealOnError(mode === "part" && invalid)}>
+  return html`<div class="tip-choice">
     <wt-segmented-control
       class="leave-tip"
       data-leave-tip
-      ${equalWidthUnlessSideways()}
+      ?equal-width=${!sideways}
       name="leaveTip"
       .label=${t("bill_pay.leave_tip")}
       .options=${options.map(({ value, label }) => ({ value, label: t(label) }))}
@@ -510,31 +478,48 @@ export const cashPayStyles = css`
       grid-column: 1 / -1;
     }
 
-    /* The tip amount beside the choices, its bottom level with theirs, and its error under both on
-       one line; the error stays inside the field, so it is still the field's description. */
+    /* The tip amount beside the choices while it keeps an amount's width, its bottom level with
+       theirs, and under them otherwise; its error under both. The error stays inside the field,
+       so it is still the field's description. */
     .cash-pay .tip-choice {
-      grid-template-columns: auto minmax(0, 1fr);
-      align-items: end;
-      row-gap: 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
       margin-block-end: 0;
+    }
+
+    .cash-pay .tip-choice wt-segmented-control {
+      flex: 0 1 auto;
     }
 
     .cash-pay .tip-choice wt-input {
       display: contents;
     }
 
+    .cash-pay .tip-choice wt-input::part(row) {
+      flex: 1 1 var(--wt-price-field-width);
+    }
+
+    /* The error's own space under the field, in place of the row gap. */
     .cash-pay .tip-choice wt-input::part(error) {
-      grid-column: 1 / -1;
+      flex-basis: 100%;
+      margin-block-start: calc(var(--wt-space-1) - var(--wt-space-2));
     }
 
     .cash-pay wt-segmented-control::part(label) {
       margin-block-end: 0;
     }
 
-    /* The left column scrolls on its own, so the tip row can be brought into view above the foot
-       while the keypad stays put. */
+    /* The figures column is as tall as the space between the header and the foot and scrolls on
+       its own, so the tip row can be brought into view above the foot while the keypad stays put. */
+    wt-full-screen-panel[data-cash-pay]::part(body) {
+      display: grid;
+      grid-template-rows: minmax(0, 1fr);
+    }
+
     .cash-pay {
       block-size: 100%;
+      grid-template-rows: minmax(0, 1fr);
     }
 
     .cash-pay-figures {

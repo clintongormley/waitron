@@ -381,7 +381,7 @@ export class WtInput extends LitElement {
       </slot>
     `;
     return html`
-      <div class="row">
+      <div class="row" part="row">
         <div
           class=${fieldClass ? `field ${fieldClass}` : "field"}
           part="field"

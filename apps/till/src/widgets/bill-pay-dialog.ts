@@ -115,6 +115,7 @@ import {
   cashLeftOf,
   cashTipAsked,
   cashTipChoice,
+  SidewaysTipReveal,
   cashTipFor,
   offersTipFromChange,
   tipOf,
@@ -340,6 +341,7 @@ export class TillBillPayDialog extends LitElement {
   @state() private tipAmount = "";
   readonly #feedback = new FormFeedback(this);
   readonly #landscape = new MediaQueryController(this, LANDSCAPE_PHONE);
+  readonly #tipReveal = new SidewaysTipReveal();
   @state() private tipAttempted = false;
   @state() private tipKeyed = false;
   @state() private simulationOutcome: "captured" | "declined" | "attempting" = "captured";
@@ -1103,6 +1105,7 @@ export class TillBillPayDialog extends LitElement {
 
   override updated(): void {
     this.#showPaying();
+    this.#tipReveal.check(this.shadowRoot!, this.#landscape.matches);
     const picking = this.chosenWay === "items" && this.picks.size > 0;
     if (!picking || this.#lastItemsQuote?.request.context !== this.quoteContext)
       this.#lastItemsQuote = null;
@@ -2465,7 +2468,7 @@ export class TillBillPayDialog extends LitElement {
     return cashTipChoice({
       mode: this.tipMode,
       disabled: this.busy || this.confirmationLocked,
-      invalid: !!error,
+      sideways: this.#landscape.matches,
       pick: (mode) => {
         if (!this.isConnected || !this.#active || this.busy) return;
         this.#pickTip(mode, asked, cash);

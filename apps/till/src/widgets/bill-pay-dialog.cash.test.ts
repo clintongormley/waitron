@@ -2,7 +2,14 @@ import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html, nothing } from "lit";
 import { formatMoney, formatWholeEuros } from "@waitron/shared";
-import { cleanupWidgets, leaveTipChoice, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  leaveTipChoice,
+  loadPhoneFont,
+  mountWidget,
+  PHONE_FONT,
+  textRects,
+} from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./bill-pay-dialog.js";
 import { cashPay, cashPayStyles } from "./cash-pay.js";
@@ -1096,18 +1103,205 @@ it("stretches the tip choices to equal thirds of the column, but keeps them to t
   await expect.poll(() => control.hasAttribute("equal-width")).toBe(true);
 });
 
-it("brings the tip row and its error into view when the error appears on a phone on its side too short for both", async () => {
+/** The Cash screen's figures column, the panel's scrolling body, the keypad's top and the header's
+ * bottom, to see what a reveal scrolled. */
+function cashScroll(el: TillBillPayDialog) {
+  return {
+    column: find(el, ".cash-pay-figures")!,
+    body: find(el, "[data-cash-pay]")!.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!,
+    keypadTop: () => find(el, "till-numeric-pad")!.getBoundingClientRect().top,
+    headerBottom: () => find(el, "[data-cash-pay] wt-top-bar")!.getBoundingClientRect().bottom,
+  };
+}
+
+/** Every element under `node` that can scroll, through open shadow roots, with how far it is
+ * scrolled. */
+function scrollers(node: ParentNode): [HTMLElement, number][] {
+  const found: [HTMLElement, number][] = [];
+  for (const each of node.querySelectorAll<HTMLElement>("*")) {
+    if (each.scrollHeight > each.clientHeight) found.push([each, each.scrollTop]);
+    if (each.shadowRoot) found.push(...scrollers(each.shadowRoot));
+  }
+  return found;
+}
+
+/** The nearest element `node` scrolls in, through slots and shadow roots. */
+function scrollerOf(node: Element): HTMLElement {
+  for (let at: Element | null = node; at !== null;) {
+    const up: Element | null =
+      at.assignedSlot ?? at.parentElement ?? ((at.getRootNode() as ShadowRoot).host || null);
+    if (up instanceof HTMLElement && up.scrollHeight > up.clientHeight) return up;
+    at = up;
+  }
+  throw new Error("nothing scrolls");
+}
+
+const scrollTops = (node: ParentNode) =>
+  scrollers(node).map(([each, top]) => [`${each.localName}.${each.className}`, top]);
+
+/** Long enough for a scroll queued behind the field's render to have run. */
+async function settled(el: TillBillPayDialog) {
+  await find<HTMLElement & { updateComplete: Promise<boolean> }>(el, 'wt-input[name="tipAmount"]')
+    ?.updateComplete;
+  await new Promise(requestAnimationFrame);
+  await new Promise(requestAnimationFrame);
+}
+
+it("scrolls the figures alone to bring the tip row and its error above the foot on a phone on its side too short for both, and the keypad stays put", async () => {
   await page.viewport(844, 330);
   onTestFinished(() => page.viewport(414, 896));
   const el = await mount();
-  const { error, choices, footTop } = await tipTooHigh(el);
+  const seen = reads(el);
+  await openCash(el, seen);
+  await chooseCash(el, seen, "€100", cashFigure("80.52", "19.48"));
+  await leaveTip(el, "part");
+  const { column, body, keypadTop, headerBottom } = cashScroll(el);
+  const [keypad, bodyTop] = [keypadTop(), body.scrollTop];
+  expect(column.scrollTop).toBe(0);
 
+  await leaveTip(el, "part", "20");
+  const field = find(el, 'wt-input[name="tipAmount"]')!;
+  const error = () => field.shadowRoot!.querySelector("[data-error]")!.getBoundingClientRect();
+  const footTop = () => find(el, "[data-cash-pay] [slot=footer]")!.getBoundingClientRect().top;
+
+  await expect.poll(() => column.scrollTop).toBeGreaterThan(0);
   // Within a pixel: the scroll lands on whole pixels while the foot's top need not.
-  await expect.poll(() => error.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop() + 1);
-  expect(choices.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-    find(el, "[data-cash-pay] wt-top-bar")!.getBoundingClientRect().bottom,
+  expect(error().bottom).toBeLessThanOrEqual(footTop() + 1);
+  expect(find(el, "[data-leave-tip]")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    headerBottom(),
   );
+  expect([keypadTop(), body.scrollTop]).toEqual([keypad, bodyTop]);
 });
+
+it("brings a tip error already showing above the foot when the phone turns on its side", async () => {
+  await page.viewport(390, 844);
+  onTestFinished(() => page.viewport(414, 896));
+  const el = await mount();
+  const { error, choices, footTop } = await tipTooHigh(el);
+  const { column, body, headerBottom } = cashScroll(el);
+
+  await page.viewport(844, 330);
+  await expect.poll(() => column.scrollTop).toBeGreaterThan(0);
+  expect(error.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop() + 1);
+  expect(choices.getBoundingClientRect().top).toBeGreaterThanOrEqual(headerBottom());
+  expect(body.scrollTop).toBe(0);
+});
+
+it("scrolls nothing for a tip error on an upright phone", async () => {
+  await page.viewport(390, 500);
+  onTestFinished(() => page.viewport(414, 896));
+  const el = await mount();
+  const seen = reads(el);
+  await openCash(el, seen);
+  await chooseCash(el, seen, "€100", cashFigure("80.52", "19.48"));
+  await leaveTip(el, "part");
+  await settled(el);
+  const before = scrollTops(root(el));
+  const { body } = cashScroll(el);
+  // The error would be out of sight under the foot, so a reveal would have something to scroll.
+  expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+
+  await leaveTip(el, "part", "20");
+  await settled(el);
+  expect(find<HTMLElement & { error: string }>(el, 'wt-input[name="tipAmount"]')!.error).not.toBe(
+    "",
+  );
+  expect(scrollTops(root(el))).toEqual(before);
+});
+
+it("scrolls nothing for a tip error in the window opened after the Cash screen's read failed", async () => {
+  await page.viewport(390, 500);
+  onTestFinished(() => page.viewport(414, 896));
+  const el = await mount();
+  const seen = reads(el);
+  const checks = previews(el);
+  await openCash(el, seen);
+  tile(el, "€100")!.click();
+  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "100.00" });
+  await answer(el, seen.at(-1)!, { refusal: { code: "server.internal" } });
+  foot(el).click();
+  await el.updateComplete;
+  el.asked = checks[0]!;
+  el.preview = cashFigure("80.52", "19.48");
+  await el.updateComplete;
+  // The window shows the tip's error once Take is pressed, and focuses its field then.
+  await leaveTip(el, "part");
+  find(el, "[data-pay-confirm]")!.click();
+  await settled(el);
+  const tipError = () =>
+    find<HTMLElement & { error: string }>(el, 'wt-input[name="tipAmount"]')!.error;
+  expect(tipError()).not.toBe("");
+  await leaveTip(el, "part", "5");
+  await settled(el);
+  expect(tipError()).toBe("");
+  // The browser's own scroll anchoring moves the window as the error grows the row; off, only a
+  // scroll the screen makes counts. The field ends at the window's bottom edge, so its error
+  // appears out of sight.
+  for (const [scroller] of scrollers(root(el))) scroller.style.overflowAnchor = "none";
+  const field = find(el, 'wt-input[name="tipAmount"]')!;
+  const scroller = scrollerOf(field);
+  scroller.scrollTop +=
+    field.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom;
+  await new Promise(requestAnimationFrame);
+  const before = scrollTops(root(el));
+
+  await leaveTip(el, "part", "20");
+  await settled(el);
+  expect(tipError()).not.toBe("");
+  expect(scrollTops(root(el))).toEqual(before);
+});
+
+for (const [width, height] of [
+  [667, 375],
+  [568, 320],
+] as const)
+  for (const locale of ["en", "es"] as const)
+    it(`keeps the tip amount field and its label inside the figures column on a phone on its side at ${width} by ${height} (${locale})`, async () => {
+      await page.viewport(width, height);
+      onTestFinished(() => page.viewport(414, 896));
+      const face = await loadPhoneFont();
+      onTestFinished(() => void document.fonts.delete(face));
+      setLocale(locale);
+      const el = await mount();
+      el.style.setProperty("--wt-font-family", PHONE_FONT);
+      const seen = reads(el);
+      await openCash(el, seen);
+      await chooseCash(
+        el,
+        seen,
+        formatWholeEuros("100", currentLocale()),
+        cashFigure("80.52", "19.48"),
+      );
+      const field = find(el, 'wt-input[name="tipAmount"]');
+      expect(field).toBeNull();
+      await leaveTip(el, "part");
+      const tip = find<HTMLElement & { updateComplete: Promise<boolean> }>(
+        el,
+        'wt-input[name="tipAmount"]',
+      )!;
+      const inside = async () => {
+        await tip.updateComplete;
+        const column = find(el, ".cash-pay-figures")!.getBoundingClientRect();
+        const box = tip.shadowRoot!.querySelector('[part="field"]')!.getBoundingClientRect();
+        const input = tip.shadowRoot!.querySelector("input")!.getBoundingClientRect();
+        const label = textRects(tip.shadowRoot!.querySelector(".field-label-text")!);
+        return {
+          field: box.left >= column.left && box.right <= column.right,
+          input: input.left >= box.left && input.right <= box.right,
+          label: label.length === 1 && label[0]!.left >= box.left && label[0]!.right <= box.right,
+        };
+      };
+      const all = { field: true, input: true, label: true };
+
+      expect(await inside()).toEqual(all);
+      await leaveTip(el, "part", "20");
+      expect(await inside()).toEqual(all);
+      const error = tip.shadowRoot!.querySelector("[data-error]")!;
+      const footTop = () => find(el, "[data-cash-pay] [slot=footer]")!.getBoundingClientRect().top;
+      await expect
+        .poll(() => error.getBoundingClientRect().bottom)
+        .toBeLessThanOrEqual(footTop() + 1);
+    });
 
 it("reads the cash again without the tip when the box finds the tip more than is left over", async () => {
   const el = await mount();
