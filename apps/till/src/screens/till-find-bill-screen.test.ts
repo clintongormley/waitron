@@ -712,7 +712,7 @@ it("draws each part of a card sale's row", async () => {
   expect(words(sale.querySelector("[data-number]"))).toBe("T-0412");
   expect(sale.querySelector("[data-amount] .hl")).toBeNull();
 });
-it("sets a row's time on its first line beside the place, pads its label and draws a 16 px Days chevron, as the frame does", async () => {
+it("sets a row's time on its first line beside the place, shows its label as a status badge and draws a 16 px Days chevron, as the frame does", async () => {
   const { el } = await mount(answering([transactionRow({ type: "full-invoice" })]));
   await ready(el);
   const sale = row(el);
@@ -725,8 +725,8 @@ it("sets a row's time on its first line beside the place, pads its label and dra
   const way = sale.querySelector("[data-way]")!;
   expect(Math.abs(middle(time) - middle(place))).toBeLessThanOrEqual(1);
   expect(time.getBoundingClientRect().bottom).toBeLessThanOrEqual(way.getBoundingClientRect().top);
-  const tag = getComputedStyle(sale.querySelector("[data-tag]")!);
-  expect([tag.paddingTop, tag.paddingBottom]).toEqual(["1px", "1px"]);
+  const tag = sale.querySelector<HTMLElement & { tone?: string }>("[data-tag]")!;
+  expect([tag.localName, tag.tone]).toEqual(["wt-lozenge", "neutral"]);
   const chevron = el
     .shadowRoot!.querySelector('[data-sheet="days"]')!
     .querySelector('wt-icon[name="chevron-down"]')!
@@ -902,6 +902,8 @@ it("labels a full invoice and shows its customer", async () => {
   await ready(el);
   expect(words(row(el).querySelector("[data-place]"))).toBe("Table 2");
   expect(words(row(el).querySelector("[data-way] [data-tag]"))).toBe("Full invoice");
+  const tag = row(el).querySelector<HTMLElement & { tone?: string }>("[data-way] [data-tag]")!;
+  expect([tag.localName, tag.tone]).toEqual(["wt-lozenge", "neutral"]);
   expect(words(row(el).querySelector("[data-way]"))).toBe("Full invoice Garcia Lopez SL");
 });
 it("keeps a refund row's identity, sign and the sale's number, under a Refund label", async () => {
@@ -916,6 +918,8 @@ it("keeps a refund row's identity, sign and the sale's number, under a Refund la
   const drawn = row(el, "refund:refund-1");
   expect(drawn.querySelector("[data-way] wt-icon")!.getAttribute("name")).toBe("undo");
   expect(words(drawn.querySelector("[data-way] [data-tag]"))).toBe("Refund");
+  const tag = drawn.querySelector<HTMLElement & { tone?: string }>("[data-way] [data-tag]")!;
+  expect([tag.localName, tag.tone]).toEqual(["wt-lozenge", "danger"]);
   expect(words(drawn.querySelector("[data-amount]"))).toBe("−€13.75");
   expect(words(drawn.querySelector("[data-number]"))).toBe("F/0012");
   const opened = vi.fn();

@@ -3353,6 +3353,10 @@ same colour everywhere. The words carry the meaning; the colour only repeats it.
 These are not status badges: count badges (`wt-count-badge`), pill-shaped buttons such as filter
 chips, plain-text details such as "Credited in part", and the floor's warning chips and marks.
 
+`scripts/status-badge-styles.test.ts` refuses a `.pill`, `.badge` or `.tag` class, or a `pill`,
+`badge` or `tag` part, in a `css` rule outside `wt-lozenge`, bar the files it lists with a reason.
+It is weaker than its name: it reads source text, and a badge drawn under another class name passes.
+
 ### Icon buttons with a tooltip (`wt-icon-button`)
 
 Use `wt-icon-button` for a plain action or toggle, as Products and Structure do for Select.

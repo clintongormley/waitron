@@ -2,6 +2,7 @@ import { css, html, nothing } from "lit";
 import type { Product } from "../api/client.js";
 import { t } from "../i18n/t.js";
 import { countOf } from "./count-text.js";
+import "@waitron/ui/src/components/wt-lozenge.js";
 
 export const productRowStyles = css`
   wt-data-table::part(thumb-frame),
@@ -41,10 +42,7 @@ export const productRowStyles = css`
     font-size: var(--wt-font-size-sm);
   }
   wt-data-table::part(unavailable-label) {
-    border-color: var(--wt-color-danger);
-    color: var(--wt-color-danger);
     margin-inline-start: var(--wt-space-1);
-    font-size: var(--wt-font-size-sm);
   }
   wt-data-table::part(product-name),
   wt-data-table::part(variant-name) {
@@ -70,13 +68,7 @@ export const productRowStyles = css`
     text-indent: calc(var(--wt-space-2) - var(--wt-table-cell-padding-inline));
   }
   wt-data-table[data-phone]::part(unavailable-label) {
-    display: inline;
-    border: 0;
-    padding: 0;
     margin-inline-start: 0;
-  }
-  wt-data-table[data-phone][data-list]::part(unavailable-label) {
-    display: inline-block;
     max-inline-size: 100%;
   }
   wt-data-table::part(phone-row-labels) {
@@ -178,11 +170,11 @@ export function productDetailText(text: string) {
 export function unavailableLabel(available: boolean) {
   return available
     ? nothing
-    : html`<span
-        part="badge unavailable-label"
+    : html`<wt-lozenge
+        part="unavailable-label"
         data-test="availability-badge"
         data-state="unavailable"
-        >${t("product.unavailable_badge")}</span
+        >${t("product.unavailable_badge")}</wt-lozenge
       >`;
 }
 

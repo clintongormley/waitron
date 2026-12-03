@@ -1068,7 +1068,7 @@ describe("product-list", () => {
     expect(table.isExpanded("folder:d")).toBe(true);
   });
 
-  it("shows a red outlined Unavailable label with text", async () => {
+  it("shows a neutral Unavailable badge with text", async () => {
     const { el } = await mountWidget<ProductList>("dashboard-product-list", {
       products: [
         product({ id: "a-on", name: "A", active: true }),
@@ -1076,14 +1076,11 @@ describe("product-list", () => {
         product({ id: "c-off", name: "C", active: false }),
       ],
     });
-    el.style.setProperty("--wt-color-danger", "rgb(16, 17, 18)");
-
-    const badges = (await tableRoot(el)).querySelectorAll<HTMLElement>(
+    const badges = (await tableRoot(el)).querySelectorAll<HTMLElement & { tone?: string }>(
       "[data-test=availability-badge]",
     );
     expect(badges.length).toBe(1);
-    expect(getComputedStyle(badges[0]!).borderTopColor).toBe("rgb(16, 17, 18)");
-    expect(getComputedStyle(badges[0]!).color).toBe("rgb(16, 17, 18)");
+    expect([badges[0]!.localName, badges[0]!.tone]).toEqual(["wt-lozenge", "neutral"]);
     expect(badges[0]!.getAttribute("data-state")).toBe("unavailable");
     expect(badges[0]!.textContent!.trim().length).toBeGreaterThan(0);
   });
@@ -1422,11 +1419,11 @@ describe("product-list", () => {
     expect(parseFloat(frame.width)).toBeGreaterThan(0);
     expect(frame.width).toBe(frame.height);
     expect(parseFloat(frame.borderTopWidth)).toBeGreaterThan(0);
-    for (const test of [
+    const unavailable = root.querySelector<HTMLElement & { tone?: string }>(
       '[data-test=availability-badge][data-state="unavailable"]',
-      "[data-test=ordering-badge]",
-      "[data-test=allergen-state]",
-    ]) {
+    )!;
+    expect([unavailable.localName, unavailable.tone]).toEqual(["wt-lozenge", "neutral"]);
+    for (const test of ["[data-test=ordering-badge]", "[data-test=allergen-state]"]) {
       const badge = getComputedStyle(root.querySelector<HTMLElement>(test)!);
       expect(badge.display, test).toBe("inline-flex");
       expect(parseFloat(badge.borderTopWidth), test).toBeGreaterThan(0);
@@ -1639,7 +1636,10 @@ describe("product-list", () => {
       const label = ham.querySelector('[data-test="availability-badge"]')!;
       const category = ham.querySelector('[part~="phone-category"]')!;
       const labelBox = label.getBoundingClientRect();
-      const danger = getComputedStyle(label).color;
+      const probe = ham.appendChild(document.createElement("span"));
+      probe.style.color = "var(--wt-color-danger)";
+      const danger = getComputedStyle(probe).color;
+      probe.remove();
       expect.soft(getComputedStyle(label).borderTopWidth).toBe("0px");
       const labelText = document.createRange();
       labelText.selectNodeContents(label);
@@ -1846,7 +1846,7 @@ describe("product-list", () => {
     },
   );
 
-  it("keeps the desktop availability label outlined when only the scrolling area is phone-sized", async () => {
+  it("keeps the desktop availability badge's spacing when only the scrolling area is phone-sized", async () => {
     const { el, root, table } = await mountTree({
       view: "list",
       products: [product({ id: "ham", name: "Cabrales", available: false })],
@@ -1855,7 +1855,7 @@ describe("product-list", () => {
     await vi.waitFor(() => expect(table.hasAttribute("narrow")).toBe(true));
     expect(table.hasAttribute("data-phone")).toBe(false);
     const label = root.querySelector('[data-test="availability-badge"]')!;
-    expect(getComputedStyle(label).borderTopWidth).toBe("1px");
+    expect(parseFloat(getComputedStyle(label).marginInlineStart)).toBeGreaterThan(0);
   });
 
   it("names a stored unit with no translated abbreviation by its staff abbreviation, and a variant by its product's unit", async () => {

@@ -125,6 +125,9 @@ describe("till-floor-screen", () => {
     expect(el.shadowRoot!.textContent).toContain("47.50");
     // The "N still to serve" badge carries the pendingToServe count.
     expect(el.shadowRoot!.querySelector("[data-to-serve]")!.textContent).toContain("2");
+    const toServe = el.shadowRoot!.querySelector("[data-to-serve]")!;
+    expect(toServe.localName).toBe("wt-lozenge");
+    expect((toServe as HTMLElement & { tone?: string }).tone).toBe("neutral");
   });
 
   it.each([

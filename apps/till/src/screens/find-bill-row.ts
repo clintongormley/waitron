@@ -9,6 +9,7 @@ import type { TransactionRow } from "../api/find-bill-types.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-lozenge.js";
 
 const label = (key: string) => t(`find_page.${key}` as StringKey);
 
@@ -97,7 +98,13 @@ export function findBillRow(
     >
     <span class="way" data-way>
       ${icon ? html`<wt-icon name=${icon} size="lg" aria-hidden="true"></wt-icon>` : nothing}
-      ${row.type === "sale" ? nothing : html`<span class="tag" data-tag>${label(row.type)}</span>`}
+      ${
+        row.type === "sale"
+          ? nothing
+          : html`<wt-lozenge data-tag tone=${row.type === "refund" ? "danger" : "neutral"}
+              >${label(row.type)}</wt-lozenge
+            >`
+      }
       <span class="detail">${detail(row, where)}</span>
     </span>
     <span class="number" data-number>${receiptNumber(row.invoiceNumber)}</span>
@@ -174,15 +181,6 @@ export const findBillRowStyles = css`
   .detail {
     min-inline-size: 0;
     overflow-wrap: anywhere;
-  }
-  .tag {
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
-    padding: calc(var(--wt-space-1) / 4) calc(var(--wt-space-1) + var(--wt-space-1) / 2);
-    border-radius: var(--wt-radius-full);
-    background: var(--wt-color-surface-sunken);
-    color: var(--wt-color-text);
-    font-weight: var(--wt-font-weight-bold);
   }
   .number {
     grid-column: 3;

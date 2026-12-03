@@ -1,4 +1,5 @@
 import type { PlanRect } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-lozenge.js";
 import {
   floorOtherZone,
   pendingFloorControls,
@@ -2404,8 +2405,8 @@ export class TillFloorScreen extends LitElement {
     if (table.pendingToServe > 0) {
       return {
         kind: undefined,
-        mark: html`<span class="badge to-serve" data-to-serve
-          >${table.pendingToServe} ${t("floor.to_serve")}</span
+        mark: html`<wt-lozenge data-to-serve
+          >${table.pendingToServe} ${t("floor.to_serve")}</wt-lozenge
         >`,
       };
     }
