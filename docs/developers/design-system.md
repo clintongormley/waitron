@@ -8430,8 +8430,9 @@ The foot offers the next payable bill and Back to the table, or starts a new Cou
 closing releases its basket. The slip link uses the payment’s own id. Back and Escape request the
 original if it is still owed. When a table's Items payment confirms, **Paid** shows the
 separate paid bill and the dishes and balance remaining on the source bill. A later card approval
-opens the same screen while Pay is still showing that payment. At the Counter, **Pay** stays open
-and shows **Dishes paid** and **Still on this order**. **Next guest: choose
+opens the same screen while Pay still shows that payment and the paid ticket can be read. If
+the ticket read fails, Pay confirms the charge and requests the owed receipt. At the Counter,
+**Pay** stays open and shows **Dishes paid** and **Still on this order**. **Next guest: choose
 dishes** opens a fresh Items picker. **Pay the rest** opens Whole bill. Both use the same receipt
 step as **Back to the table**. The compact Customer document dialog opens after a settling edit
 or a settlement with no confirmed payment. It follows the issued document, and a full invoice

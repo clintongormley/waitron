@@ -3,7 +3,7 @@ import { expect, it, onTestFinished } from "vitest";
 import { billOf, line, money } from "../../test/bill-pay-app.js";
 import { itemsPaid } from "./items-paid.js";
 
-it("groups only matching portions in the dishes left, with their combined price", () => {
+it("groups matching paid and remaining portions, with the combined price of those left", () => {
   const host = document.createElement("div");
   onTestFinished(() => {
     render(nothing, host);

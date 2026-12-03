@@ -1686,6 +1686,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       expect(getFiledTicket).toHaveBeenCalledExactlyOnceWith("wo-9");
       if (view === "unreadable") {
         expect(text(inDialog(el, "[data-pay-taken]"))).toBe(t("bill_pay.taken"));
+        expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-9", { ifOwed: true });
         await closeBillPay(el);
       }
       await vi.advanceTimersByTimeAsync(5_000);
