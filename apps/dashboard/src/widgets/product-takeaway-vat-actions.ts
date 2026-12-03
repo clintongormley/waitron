@@ -1,3 +1,4 @@
+import { saveFile } from "@waitron/ui";
 import { html, nothing } from "lit";
 import type { ReactiveControllerHost } from "lit";
 import { formatCalendarDay } from "@waitron/dashboard-kit";
@@ -7,7 +8,6 @@ import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { vatRateText } from "../i18n/domain.js";
 import { conjunctionList } from "../i18n/list.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { saveFile } from "../save-file.js";
 import type {
   ProductAvailabilityActions,
   ProductBatchNotice,

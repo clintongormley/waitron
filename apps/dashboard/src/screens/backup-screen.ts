@@ -11,6 +11,7 @@ import { LitElement, type PropertyValues, type TemplateResult, css, html, nothin
 import { customElement, property, state } from "lit/decorators.js";
 import { formatRecentMinute, isPlainWebAddress } from "@waitron/shared";
 import {
+  saveFile,
   baseStyles,
   bottomMessage,
   pageTitleStyles,
@@ -937,12 +938,7 @@ export class BackupScreen extends LitElement {
     try {
       const artifact = await this.api.exportConfiguration(submitted.passphrase);
       if (generation !== this.#generation) return;
-      const url = URL.createObjectURL(artifact);
-      const download = document.createElement("a");
-      download.href = url;
-      download.download = `waitron-configuration-${this.#fileStamp}.enc`;
-      download.click();
-      URL.revokeObjectURL(url);
+      saveFile(artifact, `waitron-configuration-${this.#fileStamp}.enc`);
       if (this.configurationPassphrase === submitted.passphrase) this.configurationPassphrase = "";
       if (this.configurationConfirm === submitted.confirm) this.configurationConfirm = "";
       scope?.commit({ passphrase: "", confirm: "" });

@@ -6,7 +6,7 @@ import {
   type TakeawayVatChange,
 } from "@waitron/shared";
 import { formatCalendarDay } from "@waitron/dashboard-kit";
-import type { SummaryField } from "@waitron/ui";
+import { saveFile, type SummaryField } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import type { DashboardApi } from "../api/client.js";
@@ -16,7 +16,6 @@ import type { StringKey } from "../i18n/strings.js";
 import type { GuideLink } from "../help-guide.js";
 import { vatRateNumber, vatRateText } from "../i18n/domain.js";
 import { inheritedOption } from "./product-editor-model.js";
-import { saveFile } from "../save-file.js";
 import type { TakeawayVatChangeDialog, TakeawayVatSave } from "./takeaway-vat-change-dialog.js";
 import "./takeaway-vat-change-dialog.js";
 

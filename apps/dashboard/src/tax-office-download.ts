@@ -1,3 +1,4 @@
+import { saveFileUrl } from "@waitron/ui";
 import type { DashboardApi } from "./api/client.js";
 import { currentLocale } from "./i18n/t.js";
 
@@ -5,10 +6,7 @@ export type StartDownload = (url: string) => void;
 
 /** A link carrying `download` saves its target without leaving the page. */
 export function startBrowserDownload(url: string): void {
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "";
-  link.click();
+  saveFileUrl(url, "");
 }
 
 /** `YYYY-MM` as the Invoices screen names it, such as "March 2026". */

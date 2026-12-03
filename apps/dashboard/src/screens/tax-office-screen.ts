@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import {
+  saveFileUrl,
   FormFeedback,
   UrlStateController,
   baseStyles,
@@ -356,10 +357,7 @@ export class TaxOfficeScreen extends LitElement {
       const file = await this.api.downloadTaxOfficeInvoicePdf(invoice.id);
       const url = URL.createObjectURL(file);
       if (window.open(url, "_blank") === null) {
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = pdfFileName(invoice.number);
-        link.click();
+        saveFileUrl(url, pdfFileName(invoice.number));
       }
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (error) {

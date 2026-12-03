@@ -11,6 +11,8 @@ const HELPERS = {
   Gestures: "gestures",
   personInitials: "person-initials",
   popupPlacement: "popup-helpers",
+  saveFile: "save-file",
+  saveFileUrl: "save-file",
   TickingClock: "ticking-clock",
 } as const;
 

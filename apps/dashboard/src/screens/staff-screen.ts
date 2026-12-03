@@ -2,7 +2,7 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
-import { baseStyles, pageTitleStyles, TableRequestController } from "@waitron/ui";
+import { saveFile, baseStyles, pageTitleStyles, TableRequestController } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-dialog.js";
@@ -154,12 +154,7 @@ export class StaffScreen extends LitElement {
     try {
       const file = await this.api.downloadPersonalData(person.personId);
       if (this.#download !== download) return;
-      const url = URL.createObjectURL(file.blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = file.fileName ?? "personal-data.zip";
-      link.click();
-      URL.revokeObjectURL(url);
+      saveFile(file.blob, file.fileName ?? "personal-data.zip");
     } catch (error) {
       if (this.#download !== download) return;
       const code = codeOf(error);

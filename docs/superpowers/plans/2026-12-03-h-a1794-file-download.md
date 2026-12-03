@@ -11,14 +11,17 @@ links to retained files and the layout of the problem-report screens as they are
 - [ ] Add `no-restricted-syntax` in `eslint.config.js` for A1795 measure 3. Flag non-computed
   `.download =` assignments in production TypeScript under `apps/` and `packages/`, with the shared
   helper as the sole product exception. Observe ESLint naming the existing copies. After the move,
-  prove a new copy outside the helper fails in a disposable checkout and the `view.download ===` check
-  in `apps/server/src/restricted-page.ts` passes. The rule misses computed names, attribute calls
-  and template markup.
+  pipe a one-line copy and the `view.download ===` comparison from
+  `apps/server/src/restricted-page.ts` through ESLint with
+  `--stdin --stdin-filename apps/dashboard/src/x.ts`. Expect the copy to fail and the comparison
+  to pass. The rule misses computed names, attribute calls and template markup.
 - [ ] In `packages/ui/src/save-file.test.ts`, check that saving a Blob clicks once under the given
   name and revokes its exact URL. If the click throws, assert that the same error reaches the caller
   and the URL is revoked. For a supplied URL, assert `href`, the filename and no revocation. Check
   that an attached link is removed after the click and the default link remains detached.
-  Run the test and expect a missing shared module before moving `apps/dashboard/src/save-file.ts`.
+  This file owns the single click, filename, temporary link cleanup, error propagation and page
+  attachment checks. Keep callers' existing download assertions. Run the test and expect a
+  missing shared module before moving `apps/dashboard/src/save-file.ts`.
 - [ ] Export `saveFile(blob: Blob, name: string, parent?: HTMLElement): void` and
   `saveFileUrl(url: string, name: string, parent?: HTMLElement): void` from `packages/ui/src/save-file.ts`
   and `index.ts`. Share the anchor click and pass `document.body` only where the old path attached
@@ -37,9 +40,8 @@ links to retained files and the layout of the problem-report screens as they are
   Keep the existing URL cleanup with these callers and use the offline app's existing deep import style.
 - [ ] Run the shared test and the existing download cases for the named callers, including
   `order-detail-dialog.delivery.test.ts`, the three problem-report suites and both VeriFactu browser
-  suites. In a real Chromium download, check the suggested filename and bytes for a Blob with a
-  non-ASCII filename and for an already prepared URL. Run the unchanged huella, inmutabilidad,
-  published-sale and till menu-refresh lane gates before the branch review.
+  suites. Run the unchanged huella, inmutabilidad, published-sale and till menu-refresh lane gates
+  before the branch review.
 - [ ] Add both exports to `scripts/shared-ui-users.test.ts` and `docs/developers/shared-pieces.md`.
   Remove the download clause from A1794 in `docs/backlog.md`. Take one signed branch through
   finish-branch, with two Claude run-it reads for the shared package contract, and current-head CI.

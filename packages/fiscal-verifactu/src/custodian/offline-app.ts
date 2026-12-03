@@ -3,6 +3,7 @@ import { state } from "lit/decorators.js";
 import { applyTokens } from "@waitron/ui/src/tokens/index.js";
 import { submitOnEnter } from "@waitron/ui/src/submit-on-enter.js";
 import { focusFirstInvalid } from "@waitron/ui/src/interactive.js";
+import { saveFileUrl } from "@waitron/ui/src/save-file.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-textarea.js";
@@ -341,10 +342,7 @@ export class OfflineCustodyApp extends LitElement {
       new Blob([raw ? (value as string) : JSON.stringify(value)], { type: "application/json" }),
     );
     this.#urls.add(url);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = name;
-    link.click();
+    saveFileUrl(url, name);
     setTimeout(() => {
       URL.revokeObjectURL(url);
       this.#urls.delete(url);
