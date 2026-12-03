@@ -9344,7 +9344,7 @@ export const es: Record<StringKey, string> = {
   "menus.delete_default_choice": "Nueva carta predeterminada del local",
   "menus.delete_dependant": "{name} dejará de incluir esta carta la próxima vez que la publiques.",
   "menus.delete_set_menu_dependant":
-    "{name} dejará de incluir este menú la próxima vez que lo publiques.",
+    "{name} dejará de incluir este menú la próxima vez que la publiques.",
   "menus.delete_permission":
     "Para continuar, identifícate con permiso para gestionar las cartas y sus periodos.",
   "menus.actions": "Acciones",
