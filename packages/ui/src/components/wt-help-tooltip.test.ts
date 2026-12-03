@@ -184,6 +184,27 @@ test("centres the tooltip under its trigger and sits just below it", async () =>
   expect(box.top).toBeCloseTo(anchor.bottom + 4, 0);
 });
 
+test("open help follows its button inside a scrolling form and closes when the button is hidden", async () => {
+  const form = await mount(`<div style="height: 220px; overflow: auto">
+    <div style="height: 100px"></div>
+    <wt-help-tooltip aria-label="Help">Short explanation</wt-help-tooltip>
+    <div style="height: 400px"></div>
+  </div>`);
+  const el = form.querySelector<WtHelpTooltip>("wt-help-tooltip")!;
+  await el.updateComplete;
+  const button = el.shadowRoot!.querySelector("button")!;
+  const tip = el.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  await userEvent.click(button);
+  await expect.poll(() => button.getAttribute("aria-expanded")).toBe("true");
+  form.scrollTop = 48;
+  await expect
+    .poll(() => tip.getBoundingClientRect().top)
+    .toBeCloseTo(button.getBoundingClientRect().bottom + 4, 0);
+  expect(el.shadowRoot!.activeElement).toBe(button);
+  form.scrollTop = 180;
+  await expect.poll(() => button.getAttribute("aria-expanded")).toBe("false");
+});
+
 test("holds a left-edge tooltip at the same margin as a right-edge one", async () => {
   const el = await mount('<wt-help-tooltip aria-label="Help">Short</wt-help-tooltip>');
   // Hard against the left edge: centring alone would put the box at a negative x.

@@ -16,6 +16,8 @@ import {
   popupPlacement,
   scrollForThreeRows,
   scrollingBox,
+  setPopupPosition,
+  watchPopupAnchor,
 } from "../popup-helpers.js";
 
 export interface ComboboxOption {
@@ -891,6 +893,12 @@ export class WtCombobox extends LitElement {
     // Opening synchronously makes its dimensions available before the first paint.
     this.popup.showPopover();
     window.addEventListener("resize", this.onWindowResize);
+    this.stopWatchingAnchor?.();
+    this.stopWatchingAnchor = watchPopupAnchor(
+      this.trigger,
+      () => this.positionPopup(false, false),
+      () => this.popup.hidePopover(),
+    );
     this.focusPanelControl();
     // The search text changes the rows, so measure the re-rendered list. The await resolves on a
     // microtask, still ahead of the frame this paints.
@@ -912,13 +920,14 @@ export class WtCombobox extends LitElement {
   }
 
   private panelAbove = false;
+  private stopWatchingAnchor?: () => void;
 
   private readonly onWindowResize = (): void => {
     this.positionPopup();
     this.scrollRowIntoView(this.activeIndex);
   };
 
-  private positionPopup(keepTop = false): void {
+  private positionPopup(keepTop = false, makeRoom = true): void {
     if (!this.popup.matches(":popover-open")) return;
     let anchor = this.trigger.getBoundingClientRect();
     const scrollTop = this.listbox.scrollTop;
@@ -932,10 +941,12 @@ export class WtCombobox extends LitElement {
     const bounds = this.stayInBox ? this.boxBounds() : { top: 0, bottom: innerHeight };
     let maxHeight: number;
     if (this.openBelow) {
-      maxHeight = this.makeRoomBelow(natural.height);
+      maxHeight = makeRoom
+        ? this.makeRoomBelow(natural.height)
+        : this.boxBounds().bottom - anchor.bottom - 8;
       anchor = this.trigger.getBoundingClientRect();
     } else {
-      if (this.stayInBox && !keepTop) {
+      if (this.stayInBox && !keepTop && makeRoom) {
         scrollForThreeRows(scrollingBox(this), this.listbox, anchor, bounds, natural);
         anchor = this.trigger.getBoundingClientRect();
       }
@@ -952,18 +963,20 @@ export class WtCombobox extends LitElement {
     const room = Math.max(0, Math.min(listHeight, maxHeight - extra));
     this.listbox.style.maxHeight = `${this.stayInBox && room < listHeight ? cutThroughRow(this.listbox, room) : room}px`;
     const popup = this.popup.getBoundingClientRect();
-    const maxLeft = Math.max(0, innerWidth - popup.width - 8);
-    this.popup.style.left = `${Math.max(0, Math.min(anchor.left, maxLeft))}px`;
-    this.popup.style.top = `${
-      this.panelAbove
+    const { left } = popupPlacement(anchor, popup.height, innerHeight, "below", {
+      inline: { anchor, width: popup.width, viewportWidth: innerWidth, leftMargin: 0 },
+    });
+    setPopupPosition(this.popup, {
+      left,
+      top: this.panelAbove
         ? Math.max(
             bounds.top + 8,
             keepTop ? Math.min(previousTop, anchor.top - popup.height) : anchor.top - popup.height,
           )
         : keepTop && !this.openBelow
           ? Math.min(previousTop, bounds.bottom - popup.height - 8)
-          : anchor.bottom
-    }px`;
+          : anchor.bottom,
+    });
     this.listbox.scrollTop = scrollTop;
   }
 
@@ -1096,6 +1109,8 @@ export class WtCombobox extends LitElement {
     this.expanded = false;
     this.restoreOwnMargin();
     window.removeEventListener("resize", this.onWindowResize);
+    this.stopWatchingAnchor?.();
+    this.stopWatchingAnchor = undefined;
     super.disconnectedCallback();
   }
 
@@ -1104,6 +1119,8 @@ export class WtCombobox extends LitElement {
     if (this.expanded) return;
     this.restoreOwnMargin();
     window.removeEventListener("resize", this.onWindowResize);
+    this.stopWatchingAnchor?.();
+    this.stopWatchingAnchor = undefined;
   }
 
   private onKeydown(event: KeyboardEvent): void {

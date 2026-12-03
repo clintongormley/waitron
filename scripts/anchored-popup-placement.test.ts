@@ -12,10 +12,6 @@ const SHARED_MENU = `${UI}/wt-row-actions.ts`;
 const COORDINATE_WRITES = new Map([
   ["apps/dashboard/src/dashboard-app.ts", 2],
   ["apps/dashboard/src/widgets/product-appearance.ts", 2],
-  [`${UI}/wt-colour-chooser.ts`, 2],
-  [`${UI}/wt-combobox.ts`, 2],
-  [`${UI}/wt-help-tooltip.ts`, 2],
-  [`${UI}/wt-relative-time.ts`, 2],
   [`${STAFFING}/rota-popup.ts`, 4],
   [`${VENUE}/paint-grid-parts.ts`, 4],
 ]);

@@ -59,6 +59,15 @@ async function open(trigger: HTMLElement) {
   await new Promise(requestAnimationFrame);
 }
 
+test("an open list follows its field when staff scroll the panel", async () => {
+  const { body, trigger, popup } = await inPanel({ height: 600, before: 140, after: 600, rows: 2 });
+  await open(trigger);
+  const before = trigger.getBoundingClientRect().bottom;
+  body.scrollTop += 48;
+  expect(trigger.getBoundingClientRect().bottom).toBeCloseTo(before - 48, 0);
+  await expect.poll(() => popup.getBoundingClientRect().top).toBeCloseTo(before - 48, 0);
+});
+
 test("a field near the foot bar scrolls up so its list opens below it, above the foot bar, where the window has no room below", async () => {
   const height = innerHeight;
   const { body, trigger, popup } = await inPanel({

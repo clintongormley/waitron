@@ -726,6 +726,21 @@ describe("keys on the closed trigger", () => {
 });
 
 describe("position", () => {
+  test("the open palette follows its field inside a scrolling form", async () => {
+    const { el, trigger, panel, root, tile } = await mountChooser();
+    const form = document.createElement("div");
+    form.style.cssText = "height: 360px; overflow: auto; width: 350px;";
+    el.style.cssText = "margin: 100px 16px 400px;";
+    host.append(form);
+    form.append(el);
+    await openByClick(el);
+    const before = trigger.getBoundingClientRect().bottom;
+    form.scrollTop = 48;
+    expect(trigger.getBoundingClientRect().bottom).toBeCloseTo(before - 48, 0);
+    await expect.poll(() => panel.getBoundingClientRect().top).toBeCloseTo(before - 48, 0);
+    expect(root.activeElement).toBe(tile("blue"));
+  });
+
   test("before the first painted frame the panel's top is at the trigger's bottom and its left at the trigger's left", async () => {
     const { el, trigger, panel } = await mountChooser();
     el.style.marginTop = "120px";

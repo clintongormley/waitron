@@ -1,3 +1,5 @@
+import { scrollAncestors } from "./reorder-table.js";
+
 export function popupIndex(key: string, current: number, count: number): number | undefined {
   const last = count - 1;
   const at = Math.min(current, last);
@@ -23,7 +25,9 @@ interface PopupPlacementOptions {
     anchor: { left: number; right: number };
     width: number;
     viewportWidth: number;
-    alignRight: boolean;
+    alignRight?: boolean;
+    centered?: boolean;
+    leftMargin?: number;
   };
 }
 
@@ -44,14 +48,83 @@ export function popupPlacement(
     ? { top: Math.max(VIEWPORT_MARGIN, aboveBottom - height), maxHeight: above }
     : { top: belowTop, maxHeight: below };
   if (!inline) return placement;
-  const wanted = inline.alignRight ? inline.anchor.right - inline.width : inline.anchor.left;
+  const wanted = inline.centered
+    ? (inline.anchor.left + inline.anchor.right - inline.width) / 2
+    : inline.alignRight
+      ? inline.anchor.right - inline.width
+      : inline.anchor.left;
   const left = Math.max(
-    VIEWPORT_MARGIN,
+    inline.leftMargin ?? VIEWPORT_MARGIN,
     Math.min(wanted, inline.viewportWidth - inline.width - VIEWPORT_MARGIN),
   );
   return opensAbove
     ? { ...placement, left, bottom: viewportHeight - aboveBottom }
     : { ...placement, left };
+}
+
+export function setPopupPosition(
+  popup: HTMLElement,
+  { top, left }: { top: number; left?: number },
+): void {
+  popup.style.top = `${top}px`;
+  if (left !== undefined) popup.style.left = `${left}px`;
+}
+
+export function positionTooltip(anchor: HTMLElement, popup: HTMLElement, gap: number): void {
+  const field = anchor.getBoundingClientRect();
+  const { height, width } = popup.getBoundingClientRect();
+  const placement = popupPlacement(field, height, innerHeight, "above", {
+    gap,
+    inline: {
+      anchor: field,
+      width,
+      viewportWidth: document.documentElement.clientWidth,
+      centered: true,
+    },
+  });
+  const bottomLimit = Math.max(VIEWPORT_MARGIN, innerHeight - height - VIEWPORT_MARGIN);
+  setPopupPosition(popup, {
+    ...placement,
+    top: height > placement.maxHeight ? bottomLimit : placement.top,
+  });
+}
+
+/** Track the flattened tree so a scroll in a shadow root can move the same pop-up as page scroll. */
+export function watchPopupAnchor(
+  anchor: HTMLElement,
+  reposition: () => void,
+  dismiss: () => void,
+): () => void {
+  const targets = scrollAncestors(anchor);
+  const onScroll = (event: Event): void => {
+    const root = document.documentElement;
+    const scroller = event.currentTarget;
+    const { top, bottom, left, right } = anchor.getBoundingClientRect();
+    let bounds = { top: 0, bottom: root.clientHeight, left: 0, right: root.clientWidth };
+    if (scroller instanceof Element && scroller !== root && scroller !== document.body) {
+      const box = scroller.getBoundingClientRect();
+      const y = box.top + scroller.clientTop;
+      const x = box.left + scroller.clientLeft;
+      bounds = {
+        top: Math.max(bounds.top, y),
+        bottom: Math.min(bounds.bottom, y + scroller.clientHeight),
+        left: Math.max(bounds.left, x),
+        right: Math.min(bounds.right, x + scroller.clientWidth),
+      };
+    }
+    if (
+      bottom <= bounds.top ||
+      top >= bounds.bottom ||
+      right <= bounds.left ||
+      left >= bounds.right
+    )
+      dismiss();
+    else reposition();
+  };
+  for (const target of targets) target.addEventListener("scroll", onScroll, { passive: true });
+  return () => {
+    for (const target of targets) target.removeEventListener("scroll", onScroll);
+  };
 }
 
 const ROWS = ".group-heading, [role=option]";

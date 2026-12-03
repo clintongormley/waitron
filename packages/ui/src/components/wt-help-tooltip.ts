@@ -3,6 +3,7 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
 import { delegatesFocusShadowRootOptions, uniqueId } from "../interactive.js";
 import { HelpModeController } from "../help-mode.js";
+import { positionTooltip, watchPopupAnchor } from "../popup-helpers.js";
 
 @customElement("wt-help-tooltip")
 export class WtHelpTooltip extends LitElement {
@@ -70,7 +71,6 @@ export class WtHelpTooltip extends LitElement {
         color: var(--wt-color-on-primary);
       }
 
-      /* Fixed, because positionTooltip writes viewport coordinates onto it. */
       [popover] {
         position: fixed;
         margin: 0;
@@ -78,7 +78,7 @@ export class WtHelpTooltip extends LitElement {
         padding: var(--wt-space-2) var(--wt-space-3);
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface-raised);
+        background: var(--wt-color-surface);
         color: var(--wt-color-text);
         font-weight: var(--wt-font-weight-normal);
         box-shadow: var(--wt-shadow-2);
@@ -114,6 +114,7 @@ export class WtHelpTooltip extends LitElement {
   @query("[popover]") private popup!: HTMLElement;
 
   readonly #help = new HelpModeController(this);
+  private stopWatchingAnchor?: () => void;
 
   override willUpdate(): void {
     // Only the help-mode CSS reads this attribute, so it follows the switch alone.
@@ -135,6 +136,7 @@ export class WtHelpTooltip extends LitElement {
       document.addEventListener("keydown", this.onDocumentKeydown, { capture: true });
       document.addEventListener("focusin", this.onDocumentFocusin, { capture: true });
     } else {
+      this.stopWatching();
       document.removeEventListener("keydown", this.onDocumentKeydown, { capture: true });
       document.removeEventListener("focusin", this.onDocumentFocusin, { capture: true });
     }
@@ -142,6 +144,7 @@ export class WtHelpTooltip extends LitElement {
 
   override disconnectedCallback(): void {
     this.open = false;
+    this.stopWatching();
     document.removeEventListener("keydown", this.onDocumentKeydown, { capture: true });
     document.removeEventListener("focusin", this.onDocumentFocusin, { capture: true });
     super.disconnectedCallback();
@@ -159,6 +162,17 @@ export class WtHelpTooltip extends LitElement {
     // Show synchronously so the box has real dimensions to position against before the first paint.
     this.popup.showPopover();
     this.positionTooltip();
+    window.addEventListener("resize", this.positionTooltip);
+    this.stopWatchingAnchor?.();
+    this.stopWatchingAnchor = watchPopupAnchor(this.trigger, this.positionTooltip, () =>
+      this.hide(),
+    );
+  }
+
+  private stopWatching(): void {
+    window.removeEventListener("resize", this.positionTooltip);
+    this.stopWatchingAnchor?.();
+    this.stopWatchingAnchor = undefined;
   }
 
   /** Escape closes only this tooltip, never an enclosing dismissible dialog too. */
@@ -188,22 +202,11 @@ export class WtHelpTooltip extends LitElement {
     this.popup.hidePopover();
   }
 
-  /** Pixel margins live here rather than in CSS because the arithmetic is viewport-relative. */
-  private positionTooltip(): void {
-    const anchor = this.trigger.getBoundingClientRect();
-    const popup = this.popup.getBoundingClientRect();
-    const centred = anchor.left + anchor.width / 2 - popup.width / 2;
-    this.popup.style.left = `${Math.max(8, Math.min(centred, innerWidth - popup.width - 8))}px`;
-    const below = anchor.bottom + 4;
-    const above = anchor.top - 4 - popup.height;
-    const top =
-      below + popup.height <= innerHeight - 8
-        ? below
-        : above >= 8
-          ? above
-          : innerHeight - popup.height - 8;
-    this.popup.style.top = `${Math.max(8, top)}px`;
-  }
+  private readonly positionTooltip = (): void => {
+    if (!this.popup.matches(":popover-open")) return;
+    const gap = parseFloat(getComputedStyle(this).getPropertyValue("--wt-space-1")) || 0;
+    positionTooltip(this.trigger, this.popup, gap);
+  };
 
   override render() {
     // A link inside a role="tooltip" box would be read as part of the description, so with a link
