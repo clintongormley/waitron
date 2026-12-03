@@ -2812,7 +2812,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     await takeCash(el, { tendered: "50" });
 
     expect(inDialog(el, "wt-form-actions")!.error).toBe(
-      t("sale.clock_unusable_check").replace("{date}", "01/01/2001"),
+      t("sale.clock_unusable_check").replace("{date}", "1 Jan 2001"),
     );
   });
 

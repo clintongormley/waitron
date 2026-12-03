@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
-import { formatMoney } from "@waitron/shared";
+import { formatAbsoluteDate, formatMoney } from "@waitron/shared";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import type { TillApi } from "../api/client.js";
 import type { OpenInvoiceCorrection } from "../api/invoice-correction-types.js";
@@ -47,8 +47,7 @@ function validDate(value: string): boolean {
   const date = new Date(`${value}T00:00:00Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
-const dayText = (value: string) =>
-  new Date(`${value}T00:00:00Z`).toLocaleDateString(currentLocale(), { timeZone: "UTC" });
+const dayText = (value: string) => formatAbsoluteDate(value, currentLocale());
 
 @customElement("till-find-bill-screen")
 export class TillFindBillScreen extends LitElement {

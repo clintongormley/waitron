@@ -29,8 +29,8 @@ const saved = {
   declaredAtMs: 1792147200000,
 };
 const copyTimeZone = "Pacific/Auckland";
-const copyTime = (ms: number, locale: string) =>
-  new Date(ms).toLocaleString(locale, { timeZone: copyTimeZone, timeZoneName: "short" });
+const copyJoined = (locale: string) =>
+  locale === "es-ES" ? "20 sept 2026 00:00 GMT+12" : "20 Sept 2026 00:00 GMT+12";
 const preview = {
   timeZone: copyTimeZone,
   sourceNodeId: "old",
@@ -1883,15 +1883,14 @@ it("asks for password and code checks on the first refused sign-in, without assu
 });
 
 it("shows a fresh copy and asks for confirmation again when it changed before declaration", async () => {
+  vi.setSystemTime(new Date("2026-11-18T12:00:00Z"));
   const { el, posts } = await mount({ changeBeforeDeclare: true });
   await authenticate(el);
   await declarationFields(el);
   q(el, "[data-test=emergency-declare]").click();
   await vi.waitFor(() => expect(actions(el)).toContain("The copy changed while you were reading"));
   expect(heading(el)).toBe(t("handover.emergency.preparing_heading"));
-  expect(q(el, "[data-test=emergency-copy]").textContent).toContain(
-    copyTime(1792152000000, "en-GB"),
-  );
+  expect(q(el, "[data-test=emergency-copy]").textContent).toContain("17 Oct 01:00 GMT+13");
   await proceed(el);
   expect(
     [...el.shadowRoot!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map(
@@ -1915,6 +1914,7 @@ it("shows a fresh copy and asks for confirmation again when it changed before de
 });
 
 it("a changed copy whose fresh check gets no answer drops the old copy and offers Try again", async () => {
+  vi.setSystemTime(new Date("2026-11-18T12:00:00Z"));
   const { el } = await mount({ changeBeforeDeclare: true, later: ["ok", "lost"] });
   await authenticate(el);
   await declarationFields(el);
@@ -1928,9 +1928,7 @@ it("a changed copy whose fresh check gets no answer drops the old copy and offer
   expect(again.disabled).toBe(false);
   again.click();
   await vi.waitFor(() =>
-    expect(q(el, "[data-test=emergency-copy]")?.textContent).toContain(
-      copyTime(1792152000000, "en-GB"),
-    ),
+    expect(q(el, "[data-test=emergency-copy]")?.textContent).toContain("17 Oct 01:00 GMT+13"),
   );
   expect(q<HTMLElement & { disabled: boolean }>(el, "[data-test=proceed]").disabled).toBe(false);
 });
@@ -2144,13 +2142,14 @@ it.each(["en-GB", "es-ES"])(
   "the held-copy action says it is the copy from when this spare joined, with its date (%s)",
   async (locale) => {
     setLocale(locale);
+    vi.setSystemTime(new Date(preview.joinedAtMs));
     const { el, posts } = await mount({ held: true, takes: ["handover.chain_broken"] });
     await check(el);
     await vi.waitFor(() => expect(q(el, "[data-test=emergency-held]")).not.toBeNull(), {
       timeout: 10_000,
     });
-    const joined = copyTime(preview.joinedAtMs, locale);
-    const activity = copyTime(heldActivityMs, locale);
+    const joined = copyJoined(locale);
+    const activity = locale === "es-ES" ? "23 sept 00:00 GMT+12" : "23 Sept 00:00 GMT+12";
     const offer = q(el, "[data-test=held-copy]").textContent!;
     expect(offer).toContain(format("handover.emergency.held_joined", { joined }));
     expect(offer).toContain(`${t("handover.emergency.latest_activity")} ${activity}`);
@@ -2336,7 +2335,7 @@ it("while a newer copy catches up, an earlier followed copy is offered as held w
   const offer = q(el, "[data-test=held-copy]").textContent!;
   expect(offer).not.toContain(
     format("handover.emergency.held_joined", {
-      joined: copyTime(preview.joinedAtMs, "en-GB"),
+      joined: copyJoined("en-GB"),
     }),
   );
   expect(offer).toContain(t("handover.emergency.no_date"));
@@ -4227,10 +4226,10 @@ it.each(["en-GB", "es-ES"])(
     await authenticate(el);
     const copy = q(el, "[data-test=emergency-copy]").textContent!;
     expect(copy).toContain(t("handover.emergency.followed"));
-    expect(copy).toContain("17:00:00 GMT+13");
+    expect(copy).toContain("17:00 GMT+13");
     expect(copy).not.toContain(
       format("handover.emergency.spare_joined", {
-        joined: copyTime(preview.joinedAtMs, locale),
+        joined: copyJoined(locale),
       }),
     );
     expect(copy).not.toContain(t("handover.emergency.held_undated"));
@@ -4325,6 +4324,7 @@ it.each(["en-GB", "es-ES"])(
   async (locale) => {
     setLocale(locale);
     const changed = 1791000000000;
+    vi.setSystemTime(new Date("2026-11-18T12:00:00Z"));
     const { el } = await mount({ followedChangeAtMs: changed });
     expect(q(el, "[data-test=emergency-preview]").textContent!.trim()).toBe(
       t("handover.emergency.continue"),
@@ -4344,11 +4344,11 @@ it.each(["en-GB", "es-ES"])(
     expect([step(el, "follow"), step(el, "check")]).toEqual(["done", "done"]);
     const facts = q(el, "[data-test=emergency-copy]").textContent!;
     expect(facts).toContain(
-      `${t("handover.emergency.latest_activity")} ${copyTime(changed, locale)}`,
+      `${t("handover.emergency.latest_activity")} ${locale === "es-ES" ? "3 oct 17:00 GMT+13" : "3 Oct 17:00 GMT+13"}`,
     );
     expect(facts).not.toContain(
       format("handover.emergency.spare_joined", {
-        joined: copyTime(preview.joinedAtMs, locale),
+        joined: copyJoined(locale),
       }),
     );
     expect(el.shadowRoot!.querySelector(`a[href="${preview.sourceServersUrl}"]`)).toBeNull();

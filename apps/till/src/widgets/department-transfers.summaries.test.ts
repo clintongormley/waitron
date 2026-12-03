@@ -193,15 +193,21 @@ for (const locale of ["en-GB", "es-ES"]) {
   });
 }
 
-it("writes a request's time of day on the 24-hour clock in English", async () => {
+it.each([
+  ["en-GB", "Today 21:00"],
+  ["es-ES", "Hoy 21:00"],
+])("shows a transfer from today on the 24-hour clock in %s", async (locale, label) => {
   const previous = currentLocale();
+  const todayAtNine = new Date(2026, 11, 2, 21);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 2, 22));
   try {
-    setLocale("en");
+    setLocale(locale);
     const api = new TillApi("", async () => new Response("{}"));
     const { el } = await mountWidget<TillDepartmentTransfers>("till-department-transfers", {
       api,
       snapshot: {
-        incoming: [{ ...incoming, createdAt: "2026-10-07T21:00:00.000Z" }],
+        incoming: [{ ...incoming, createdAt: todayAtNine.toISOString() }],
         sent: [],
         receivingAllowed: true,
         notifications: [],
@@ -210,12 +216,11 @@ it("writes a request's time of day on the 24-hour clock in English", async () =>
     });
     el.open = true;
     await el.updateComplete;
-    const hour = new Date("2026-10-07T21:00:00.000Z").getHours();
     const shown = el.shadowRoot!.querySelector("[data-incoming=incoming-1] time")!.textContent!;
-    expect(shown).toContain(`${hour}:00`);
-    expect(shown).not.toMatch(/AM|PM/);
+    expect(shown).toBe(label);
   } finally {
     setLocale(previous);
+    vi.useRealTimers();
   }
 });
 

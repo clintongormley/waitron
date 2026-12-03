@@ -6,7 +6,7 @@ import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 
 const context = {
   accountUrl: "https://cloud.example.test/account",
-  copyExpiresAt: "2026-11-17T22:30:00.000Z",
+  copyExpiresAt: new Date(2026, 10, 17, 22, 30).toISOString(),
 };
 const session = {
   personId: "owner",
@@ -20,6 +20,7 @@ const session = {
 afterEach(() => {
   cleanupWidgets();
   setLocale("en-GB");
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -250,7 +251,8 @@ it("retries a failed initial read and loads only the emergency entry", async () 
 });
 
 it("shows the source contact and reason after retrying an unavailable status read", async () => {
-  const contact = "2026-11-17T22:00:00.000Z";
+  const contact = new Date(2026, 10, 17, 22).toISOString();
+  vi.setSystemTime(new Date(contact));
   const status = vi
     .fn()
     .mockReturnValueOnce(Response.json({ error: { code: "cloud.unavailable" } }, { status: 503 }))
@@ -261,7 +263,7 @@ it("shows the source contact and reason after retrying an unavailable status rea
   await vi.waitFor(() => {
     const time = el.shadowRoot!.querySelector("[data-source-contact]");
     expect(time?.getAttribute("datetime")).toBe(contact);
-    expect(time?.textContent?.trim()).toBeTruthy();
+    expect(time?.textContent?.trim()).toBe("17 Nov 2026 22:00");
     expect(el.shadowRoot!.textContent).toContain(
       "Cloud reported recent contact with the old box. Reload this page to check again.",
     );
@@ -271,12 +273,15 @@ it("shows the source contact and reason after retrying an unavailable status rea
 
 it("shows an unknown source contact and a known closure in Spanish", async () => {
   setLocale("es-ES");
+  vi.setSystemTime(new Date(2026, 10, 17, 22));
   const { el } = await mount("management_session.required", true, () =>
     Response.json({ sourceLastHeardAt: null, reason: "no_payment_method" }),
   );
   await vi.waitFor(() => {
     expect(el.shadowRoot!.textContent).toContain(startEs["emergency.source_contact_unknown"]);
     expect(el.shadowRoot!.textContent).toContain(startEs["emergency.status_no_payment_method"]);
+    const expiry = el.shadowRoot!.querySelector("[data-copy-expiry]");
+    expect(expiry?.textContent?.trim()).toBe("17 nov 2026 22:30");
   });
 });
 

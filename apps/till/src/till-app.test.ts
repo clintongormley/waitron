@@ -12368,7 +12368,7 @@ describe("till-app", () => {
       emit(c, "collect-card", {});
       await flush(el);
       expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent!).toContain(
-        t("sale.clock_unusable_check").replace("{date}", "01/01/2001"),
+        t("sale.clock_unusable_check").replace("{date}", "1 ene 2001"),
       );
     });
 
@@ -12380,13 +12380,13 @@ describe("till-app", () => {
         offsetMinutes: 60,
         status: 409,
       });
-      expect(text).toContain(t("sale.clock_unusable").replace("{date}", "01/01/2001"));
+      expect(text).toContain(t("sale.clock_unusable").replace("{date}", "1 ene 2001"));
       expect(text).not.toContain(t("sale.refused"));
     });
 
     it.each([
-      [0, "27/10/2024"],
-      [60, "28/10/2024"],
+      [0, "27 oct 2024"],
+      [60, "28 oct 2024"],
     ])(
       "a wrong clock at offset %i shows the date in the reading's own offset (%s)",
       async (offsetMinutes, date) => {
@@ -14349,7 +14349,7 @@ describe("till-app", () => {
             },
             { method: "cash", amount: "30.00" },
           ),
-        ).toBe(t("sale.clock_unusable").replace("{date}", "01/01/2001"));
+        ).toBe(t("sale.clock_unusable").replace("{date}", "1 ene 2001"));
       });
     });
     it("A773 Find a bill ignores a collection answer from a replaced API", async () => {
@@ -15060,7 +15060,7 @@ describe("till-app", () => {
           },
           { method: "cash", amount: "5" },
         );
-        expect(text).toContain(t("sale.clock_unusable").replace("{date}", "01/01/2001"));
+        expect(text).toContain(t("sale.clock_unusable").replace("{date}", "1 ene 2001"));
       });
     });
 

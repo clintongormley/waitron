@@ -153,7 +153,9 @@ export class EmergencyStartScreen extends LitElement {
                   ${
                     at
                       ? html`${t("emergency.source_contact")}
-                          <time data-source-contact datetime=${at}>${localTime(at)}</time>.`
+                          <time data-source-contact datetime=${at}
+                            >${localTime(at, "absolute")}</time
+                          >.`
                       : t("emergency.source_contact_unknown")
                   }
                 </p>
@@ -264,7 +266,7 @@ export class EmergencyStartScreen extends LitElement {
   override render() {
     return html`<main>
       <h1>${t("emergency.heading")}</h1>
-      ${this.context ? html`<p>${t("emergency.stops")} <time data-copy-expiry datetime=${this.context.copyExpiresAt}>${localTime(this.context.copyExpiresAt)}</time>.</p>` : nothing}
+      ${this.context ? html`<p>${t("emergency.stops")} <time data-copy-expiry datetime=${this.context.copyExpiresAt}>${localTime(this.context.copyExpiresAt, "absolute")}</time>.</p>` : nothing}
       ${
         this.session
           ? html`<p role="status">

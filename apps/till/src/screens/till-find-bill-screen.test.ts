@@ -152,11 +152,11 @@ it("formats both lists in the venue time zone even when the browser uses another
   expect(words(row(el).querySelector("[data-time]"))).toBe("23:30");
   await vi.waitFor(() =>
     expect(words(sheetOf(el, "owed-strip")?.querySelector("[data-strip-detail]"))).toContain(
-      "13/10/2026",
+      "13 Oct 2026",
     ),
   );
 });
-it("leaves out the date of a bill left today in the venue's time zone, and of a refund opened today", async () => {
+it("leaves out the date of a bill left today and labels a refund opened today in the venue's zone", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-10-15T21:45:00.000Z"));
   const { el } = await mount(
@@ -183,7 +183,7 @@ it("leaves out the date of a bill left today in the venue's time zone, and of a 
   await userEvent.keyboard("{Escape}");
   await openSheet(el, "refunds-strip");
   expect(rowLabel(el.shadowRoot!.querySelector('[data-correction="correction-1"]')!)).toBe(
-    "T/0012 · 14:00 · Overcharged · Left to refund",
+    "T/0012 · Today 14:00 · Overcharged · Left to refund",
   );
 });
 it("writes a sale's and a refund's time of day on the 24-hour clock in English", async () => {
@@ -212,14 +212,14 @@ it("writes a sale's and a refund's time of day on the 24-hour clock in English",
   expect(words(row(el).querySelector("[data-time]"))).toBe("22:58");
   await openSheet(el, "refunds-strip");
   expect(rowLabel(el.shadowRoot!.querySelector('[data-correction="correction-1"]')!)).toBe(
-    "T/0012 · 14:00 · Overcharged · Left to refund",
+    "T/0012 · Today 14:00 · Overcharged · Left to refund",
   );
 });
 it.each([
   ["2026-10-15T20:58:00.000Z", "22:58"],
   ["2026-10-13T20:58:00.000Z", "Tue"],
   ["2026-10-09T20:58:00.000Z", "Fri"],
-  ["2026-10-08T20:58:00.000Z", "08/10"],
+  ["2026-10-08T20:58:00.000Z", "8 Oct"],
 ])("a sale issued at %s shows %s as its time", async (issuedAt, time) => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-10-15T21:30:00.000Z"));
@@ -464,7 +464,7 @@ it("custom dates mark each field and never query until a valid range is chosen",
     to: "2026-10-26",
     page: "0",
   });
-  expect(topBar(el).subtitle).toBe("Paid 25/10/2026 – 26/10/2026");
+  expect(topBar(el).subtitle).toBe("Paid 25 Oct 2026 – 26 Oct 2026");
 });
 it("an error keeps the search and Days chip and Retry reads the same days again", async () => {
   let calls = 0;
@@ -1626,6 +1626,8 @@ const openCorrection = (patch: Record<string, unknown> = {}) => ({
 });
 
 it("lists the refunds under way in a lifted strip whose sheet opens the one chosen", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-20T12:00:00Z"));
   const correction = {
     id: "correction-1",
     saleId: "sale-1",
@@ -1666,12 +1668,12 @@ it("lists the refunds under way in a lifted strip whose sheet opens the one chos
   await openSheet(el, "refunds-strip");
   const button = el.shadowRoot!.querySelector<HTMLElement>('[data-correction="correction-1"]')!;
   expect(menuRow(button)).toEqual({
-    label: "T/0012 · 15/10/2026, 14:00 · Overcharged · Left to refund",
+    label: "T/0012 · 15 Oct 14:00 · Overcharged · Left to refund",
     value: "€4.05",
     chevron: true,
   });
   expect(menuRow(el.shadowRoot!.querySelector('[data-correction="correction-2"]')!)).toEqual({
-    label: "T/0013 · 15/10/2026, 14:00 · Overcharged · Waiting for the card company",
+    label: "T/0013 · 15 Oct 14:00 · Overcharged · Waiting for the card company",
     value: "€15.00",
     chevron: true,
   });
@@ -1695,6 +1697,8 @@ it("says one refund under way and what is left to refund", async () => {
 });
 
 it("says in Spanish, in a short line, that a refund waits for the card company", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-20T12:00:00Z"));
   const { el } = await mount(
     findBillApi(undefined, [openCorrection({ invoiceNumber: "T/0013", pending: "15.00" })]),
   );
@@ -1711,7 +1715,7 @@ it("says in Spanish, in a short line, that a refund waits for the card company",
   );
   await openSheet(el, "refunds-strip");
   expect(menuRow(el.shadowRoot!.querySelector('[data-correction="correction-1"]')!)).toEqual({
-    label: "T/0013 · 15/10/2026, 14:00 · Overcharged · Pendiente de la tarjeta",
+    label: "T/0013 · 15 oct 14:00 · Overcharged · Pendiente de la tarjeta",
     value: "15,00\u00a0€",
     chevron: true,
   });
@@ -1726,12 +1730,14 @@ it("shows no corrections section when none is under way", async () => {
 });
 
 it("writes a reason exactly as typed, even one holding replacement patterns", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-20T12:00:00Z"));
   const reason = "Paid $& twice {left}";
   const { el } = await mount(findBillApi(undefined, [openCorrection({ reason })]));
   await ready(el);
   await openSheet(el, "refunds-strip");
   expect(rowLabel(el.shadowRoot!.querySelector('[data-correction="correction-1"]')!)).toBe(
-    `T/0012 · 15/10/2026, 14:00 · ${reason} · Left to refund`,
+    `T/0012 · 15 Oct 14:00 · ${reason} · Left to refund`,
   );
 });
 
@@ -1881,8 +1887,8 @@ it.each([
     departed,
     "[data-owed]",
     "Unpaid bills",
-    "T4 · Ana · €30.00 owed · Left without paying on 15/10/2026",
-    { label: "T4 · Ana · Left without paying on 15/10/2026", value: "€30.00", chevron: true },
+    "T4 · Ana · €30.00 owed · Left without paying on 15 Oct 2026",
+    { label: "T4 · Ana · Left without paying on 15 Oct 2026", value: "€30.00", chevron: true },
   ],
   [
     "a parked counter order",
@@ -1991,7 +1997,7 @@ it("names the unpaid bills and counter orders in Spanish", async () => {
   const strip = sheetOf(el, "owed-strip")!;
   await strip.updateComplete;
   expect(strip.shadowRoot!.querySelector('[part="trigger"]')!.getAttribute("aria-label")).toBe(
-    "2 cuentas abiertas, T4 · Ana · Debe 30,00\u00a0€ · Se fueron sin pagar el 15/10/2026, abrir la lista",
+    "2 cuentas abiertas, T4 · Ana · Debe 30,00\u00a0€ · Se fueron sin pagar el 15 oct 2026, abrir la lista",
   );
 });
 
@@ -2106,7 +2112,7 @@ it("draws the bills strip's line whole at 390 px in Spanish, wrapping it rather 
     });
     await el.updateComplete;
     expect(words(detail)).toBe(
-      "Terraza 12 · Familia Ruiz Fernández · Debe 1234,50 € · Se fueron sin pagar el 15/10/2026",
+      "Terraza 12 · Familia Ruiz Fernández · Debe 1234,50 € · Se fueron sin pagar el 15 oct 2026",
     );
     expect(detail.scrollWidth).toBeLessThanOrEqual(detail.clientWidth);
     expect(new Set(textRects(detail).map((rect) => Math.round(rect.top))).size).toBeGreaterThan(1);

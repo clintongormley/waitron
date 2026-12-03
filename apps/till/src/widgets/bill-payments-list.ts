@@ -1,5 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
+import { calendarDateFormatter, compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, fill, t, vatSplitText } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { AdvanceTicket, BillBalance, BillPaymentView } from "../api/payments-api.js";
@@ -97,13 +97,11 @@ export function billPayBalance(balance: BillBalance | null): TemplateResult {
 
 /** A part payment's own ticket as printed: number, issue day, total and each VAT rate's split. */
 function advanceTicket(ticket: AdvanceTicket): string {
-  const [year, month, day] = ticket.issuedOn.split("-").map(Number);
-  const date = new Intl.DateTimeFormat(currentLocale(), {
+  const date = calendarDateFormatter(currentLocale(), {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
-    timeZone: "UTC",
-  }).format(Date.UTC(year!, month! - 1, day!));
+  }).format(new Date(ticket.issuedOn));
   return [
     fill(t("bill_pay.payment_ticket"), {
       number: ticket.invoiceNumber,

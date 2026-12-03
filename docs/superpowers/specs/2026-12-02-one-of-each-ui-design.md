@@ -384,6 +384,9 @@ Each question below is quoted as the owner saw it, then the answer the owner pic
   `packages/media/src/dashboard/image-library.ts`.
 - Both clock-check screens show the full date and year, for example "2 Dec 2026 13:09". That
   keeps both dates visible when the clock being checked would give a misleading "Today".
+- Setup uses the full date and year inside sentences that name a deadline, clock reading or saved
+  event. The till’s refund acknowledgment shows the full date in UTC. Standalone history and copy
+  activity labels still use Today and Yesterday.
 - "How long ago": the till's copies of `Math.floor((now - since) / 60_000)` (`widgets/fired-ago.ts`,
   `station-queue.ts`, `counter-waiting.ts`, `pass-board.ts`, `sent-row.ts`, `state/floor-look.ts`,
   `state/floor-jobs.ts`, `state/table-signals.ts`, `state/release-reminder.ts`,

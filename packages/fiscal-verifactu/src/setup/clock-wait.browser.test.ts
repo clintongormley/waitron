@@ -4,7 +4,6 @@ import {
   ClockWait,
   clockProblem,
   clockWaitStrings,
-  dateTimeFormat,
   remainingAsClock,
   renderClockProblem,
   renderClockRows,
@@ -391,16 +390,6 @@ it("says in Spanish that the code exists and when a new one is made", () => {
   }
 });
 
-it("builds each language, zone and style's formatter once", () => {
-  const minute = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" } as const;
-  const first = dateTimeFormat("es", "Atlantic/Canary", minute);
-  expect(dateTimeFormat("es", "Atlantic/Canary", { ...minute })).toBe(first);
-  expect(first.format(Date.parse("2026-10-18T20:04:00Z"))).toBe("21:04");
-  expect(dateTimeFormat("en", "Atlantic/Canary", minute)).not.toBe(first);
-  expect(dateTimeFormat("es", "Europe/Madrid", minute)).not.toBe(first);
-  expect(dateTimeFormat("es", "Atlantic/Canary", { dateStyle: "medium" })).not.toBe(first);
-});
-
 describe("the two times the clock step shows", () => {
   const at = Date.parse("2026-10-18T12:30:20Z");
   const reading = (source: string, ms: number) => ({
@@ -436,10 +425,10 @@ describe("the two times the clock step shows", () => {
   const minuteStart = Date.parse("2026-10-18T12:30:00Z");
 
   it("names the server's time and this device's, each one time to the minute", () => {
-    const target = draw([reading("box", at), reading("browser", at + 5 * 60_000)]);
+    const target = draw([reading("box", at), reading("browser", at + 24 * 60 * 60_000)]);
     expect(rows(target)).toEqual([
-      ["Box time", "18 October 2026 at 14:30"],
-      ["This device", "18 October 2026 at 14:35"],
+      ["Box time", "18 Oct 2026 14:30"],
+      ["This device", "19 Oct 2026 14:30"],
     ]);
     expect(text(target)).not.toContain(" – ");
     expect(text(target)).not.toContain("Z");
@@ -451,8 +440,8 @@ describe("the two times the clock step shows", () => {
       reading("browser", minuteStart + 45_000),
     ]);
     expect(rows(target)).toEqual([
-      ["Box time", "18 October 2026 at 14:30:00"],
-      ["This device", "18 October 2026 at 14:30:45"],
+      ["Box time", "18 Oct 2026 14:30:00"],
+      ["This device", "18 Oct 2026 14:30:45"],
     ]);
   });
 
@@ -462,7 +451,7 @@ describe("the two times the clock step shows", () => {
       "es",
     );
     expect(rows(target)).toEqual([
-      ["Hora del servidor", "18 de octubre de 2026 a las 14:30:00"],
+      ["Hora del servidor", "18 oct 2026 14:30:00"],
       ["Este dispositivo", "No disponible"],
     ]);
   });
@@ -474,15 +463,15 @@ describe("the two times the clock step shows", () => {
       reading("internet", minuteStart + 125_000),
     ]);
     expect(rows(target)).toEqual([
-      ["Box time", "18 October 2026 at 14:30"],
-      ["This device", "18 October 2026 at 14:32"],
+      ["Box time", "18 Oct 2026 14:30"],
+      ["This device", "18 Oct 2026 14:32"],
     ]);
   });
 
   it("a server with no reading of its own says so", () => {
     expect(rows(draw([reading("browser", at)]))).toEqual([
       ["Box time", "Unavailable"],
-      ["This device", "18 October 2026 at 14:30"],
+      ["This device", "18 Oct 2026 14:30"],
     ]);
   });
 });
@@ -537,8 +526,8 @@ describe("the question when the clocks differ", () => {
         text(row.querySelector("dd")),
       ]),
     ).toEqual([
-      ["Box time", "18 October 2026 at 14:30"],
-      ["This device", "18 October 2026 at 14:35"],
+      ["Box time", "18 Oct 2026 14:30"],
+      ["This device", "18 Oct 2026 14:35"],
     ]);
     expect(text(target)).not.toContain("No invoice series is created");
     expect(target.querySelectorAll("wt-button")).toHaveLength(2);
@@ -895,8 +884,8 @@ describe("Confirm the time", () => {
         text(row.querySelector("dd")),
       ]),
     ).toEqual([
-      ["Box time", "18 October 2026 at 14:30:00"],
-      ["This device", "18 October 2026 at 14:30:05"],
+      ["Box time", "18 Oct 2026 14:30:00"],
+      ["This device", "18 Oct 2026 14:30:05"],
     ]);
     expect(text(section.querySelector("[data-test=confirm-time]"))).toBe("Confirm the time");
     expect(press).not.toHaveBeenCalled();

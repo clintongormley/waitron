@@ -1,5 +1,8 @@
 import {
   FALLBACK_LOCALE,
+  formatAbsoluteDate,
+  formatAbsoluteTime,
+  formatClockTime,
   formatMoney,
   staffCatalogueText,
   type RegionalStaffText,
@@ -80,12 +83,11 @@ export function clockUnusableText(
   offsetMinutes: number,
   checkTime = false,
 ): string {
-  const date = new Intl.DateTimeFormat(locale, {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(Date.parse(clockAt) + offsetMinutes * 60_000));
+  const date = formatAbsoluteDate(
+    new Date(Date.parse(clockAt) + offsetMinutes * 60_000),
+    locale,
+    "UTC",
+  );
   return t(checkTime ? "sale.clock_unusable_check" : "sale.clock_unusable").replace(
     "{date}",
     () => date,
@@ -116,24 +118,13 @@ export function carriedText(
   );
 }
 
-/** The hour and minute of `at` on the 24-hour clock, in the active locale's separator. */
 export function clockTime(at: Date | number, timeZone?: string): string {
-  return new Intl.DateTimeFormat(locale, {
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-    timeZone,
-  }).format(at);
+  return formatClockTime(at, timeZone, locale);
 }
 
 /** The date and time of day of `at` in the till's own time zone, joined with a no-break space. */
 export function clockDateTime(at: Date | number): string {
-  const date = new Intl.DateTimeFormat(locale, {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  }).format(at);
-  return `${date}\u00a0${clockTime(at)}`;
+  return formatAbsoluteTime(at, locale).replace(/ (?=\d{2}:\d{2}$)/, "\u00a0");
 }
 
 export function pickLocale(

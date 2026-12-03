@@ -278,7 +278,7 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "emergency.not_started":
     "El local no se ha iniciado aquí. La declaración y la activación aún no están disponibles.",
   "emergency.actor": "Sesión iniciada como {name}.",
-  "emergency.stops": "Esta copia se detiene como máximo a las",
+  "emergency.stops": "Esta copia se detiene como máximo el",
   "emergency.sign_out": "Cerrar sesión",
   "emergency.fix_fields": "Corrige los campos marcados para iniciar sesión.",
   "emergency.required": "Introduce este valor.",
@@ -392,7 +392,7 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "connect.refusal.join_full_listed":
     "Ya hay otros {max} servidores pidiendo unirse al servidor principal. En su página Servidores, descarta los que no reconozcas y vuelve a elegir Unirse aquí.",
   "connect.refusal.join_full_recent":
-    "El servidor principal ha recibido {max} solicitudes para unirse en los últimos {minutes} minutos, contando las terminadas con No o Empezar de nuevo, que su página Servidores ya no muestra. Espera hasta las {retryAt} y vuelve a elegir Unirse. Descartar una solicitud en su página Servidores libera un sitio antes.",
+    "El servidor principal ha recibido {max} solicitudes para unirse en los últimos {minutes} minutos, contando las terminadas con No o Empezar de nuevo, que su página Servidores ya no muestra. Espera hasta el {retryAt} y vuelve a elegir Unirse. Descartar una solicitud en su página Servidores libera un sitio antes.",
   "connect.refusal.join_waiting":
     "Este servidor ya está esperando para unirse, o todavía está terminando su última solicitud. Elige Empezar de nuevo para cancelar esa solicitud y hacer otra.",
   "connect.refusal.join_approving":
@@ -641,7 +641,7 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "connect.refusal.join_full_listed":
     "Ja hi ha {max} servidors més que han demanat incorporar-se al servidor principal. A la pàgina Servidors del servidor principal, descarta les sol·licituds desconegudes. Torna a la pàgina d’incorporació i tria Uneix-te.",
   "connect.refusal.join_full_recent":
-    "El servidor principal ha rebut {max} sol·licituds d’incorporació en els últims {minutes} minuts. S’hi compten les que s’han tancat amb No o Torna a començar, que ja no apareixen a la pàgina Servidors. Espera fins a {retryAt} i torna a triar Uneix-te. Si descartes una sol·licitud a la pàgina Servidors, alliberaràs un lloc abans.",
+    "El servidor principal ha rebut {max} sol·licituds d’incorporació en els últims {minutes} minuts. S’hi compten les que s’han tancat amb No o Torna a començar, que ja no apareixen a la pàgina Servidors. Espera fins al {retryAt} i torna a triar Uneix-te. Si descartes una sol·licitud a la pàgina Servidors, alliberaràs un lloc abans.",
   "connect.refusal.join_waiting":
     "El servidor de reserva ja està esperant la incorporació o encara està tancant l’última sol·licitud. Tria Torna a començar. Es cancel·larà la sol·licitud i se’n farà una de nova.",
   "connect.refusal.join_approving":
@@ -784,7 +784,7 @@ export const startValencia = {
   "connect.refusal.join_full_listed":
     "Ja hi ha {max} servidors més que han demanat incorporar-se al servidor principal. A la pàgina Servidors del servidor principal, descarta les sol·licituds desconegudes. Torna a la pàgina d’incorporació i tria Unix-te.",
   "connect.refusal.join_full_recent":
-    "El servidor principal ha rebut {max} sol·licituds d’incorporació en els últims {minutes} minuts. S’hi compten les que s’han tancat amb No o Torna a començar, que ja no apareixen a la pàgina Servidors. Espera fins a {retryAt} i torna a triar Unix-te. Si descartes una sol·licitud a la pàgina Servidors, alliberaràs un lloc abans.",
+    "El servidor principal ha rebut {max} sol·licituds d’incorporació en els últims {minutes} minuts. S’hi compten les que s’han tancat amb No o Torna a començar, que ja no apareixen a la pàgina Servidors. Espera fins al {retryAt} i torna a triar Unix-te. Si descartes una sol·licitud a la pàgina Servidors, alliberaràs un lloc abans.",
   "connect.refusal.unreachable":
     "El servidor de reserva no ha rebut cap resposta vàlida del servidor principal a l’adreça indicada. Revisa l’adreça i comprova si el servidor principal està encès. Després, torna a triar Unix-te.",
   "connect.refusal.clocks_apart":

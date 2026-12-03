@@ -32,7 +32,14 @@ import {
 } from "@waitron/ui";
 import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
 import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-reader.js";
-import { formatDuration, isValidEmail, makeBrowserUuid } from "@waitron/shared";
+import {
+  formatAbsoluteTime,
+  formatDuration,
+  formatRecentMinute,
+  formatZoneName,
+  isValidEmail,
+  makeBrowserUuid,
+} from "@waitron/shared";
 import {
   SetupApi,
   fileRefusal,
@@ -1468,8 +1475,10 @@ export class SetupHandoverScreen extends LitElement {
     this.proceeded = false;
     void this.#focusHeading();
   }
-  #copyTime(ms: number, timeZone: string): string {
-    return new Date(ms).toLocaleString(currentLocale(), { timeZone, timeZoneName: "short" });
+  #copyTime(ms: number, timeZone: string, style: "recent" | "absolute"): string {
+    const locale = currentLocale();
+    const formatter = style === "absolute" ? formatAbsoluteTime : formatRecentMinute;
+    return `${formatter(ms, locale, { timeZone })} ${formatZoneName(ms, locale, timeZone)}`;
   }
   #joinedLine(preview: EmergencyHandoverPreview) {
     return html`<p>
@@ -1477,7 +1486,7 @@ export class SetupHandoverScreen extends LitElement {
         preview.joinedAtMs === null
           ? t("handover.emergency.held_undated")
           : format("handover.emergency.held_joined", {
-              joined: this.#copyTime(preview.joinedAtMs, preview.timeZone),
+              joined: this.#copyTime(preview.joinedAtMs, preview.timeZone, "absolute"),
             })
       }
     </p>`;
@@ -1490,7 +1499,7 @@ export class SetupHandoverScreen extends LitElement {
       preview.copy.source === "followed-copy" && preview.joinedAtMs !== null
         ? html`<p>
             ${format("handover.emergency.spare_joined", {
-              joined: this.#copyTime(preview.joinedAtMs, preview.timeZone),
+              joined: this.#copyTime(preview.joinedAtMs, preview.timeZone, "absolute"),
             })}
           </p>`
         : nothing
@@ -1499,7 +1508,7 @@ export class SetupHandoverScreen extends LitElement {
   #activityLine(preview: EmergencyHandoverPreview) {
     const date = preview.copy.lastChangeAtMs;
     return html`<p>
-      ${date === null ? t("handover.emergency.no_date") : html`<strong>${t("handover.emergency.latest_activity")}</strong> ${this.#copyTime(date, preview.timeZone)}`}
+      ${date === null ? t("handover.emergency.no_date") : html`<strong>${t("handover.emergency.latest_activity")}</strong> ${this.#copyTime(date, preview.timeZone, "recent")}`}
     </p>`;
   }
   #copyHeading(preview: EmergencyHandoverPreview): StringKey {

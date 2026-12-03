@@ -7,7 +7,7 @@ export function oldBoxProblem(): string {
 }
 
 function when(iso: string): TemplateResult {
-  const local = localTime(iso);
+  const local = localTime(iso, "absolute");
   if (local === null) return html`${iso}`;
   return html`<time datetime=${iso}>${local}</time> (${iso})`;
 }

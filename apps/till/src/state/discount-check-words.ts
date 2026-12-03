@@ -1,4 +1,4 @@
-import { capitaliseFirst, decimal, formatMoney } from "@waitron/shared";
+import { capitaliseFirst, decimal, formatMoney, formatPercent } from "@waitron/shared";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 
@@ -58,16 +58,8 @@ const COSTS: Record<NoLongerApplies["on"]["kind"], StringKey> = {
 
 export const money = (amount: string) => formatMoney(decimal(amount), currentLocale());
 
-const percentFormats = new Map<string, Intl.NumberFormat>();
-
 export function percentText(percentBp: number): string {
-  const locale = currentLocale();
-  let format = percentFormats.get(locale);
-  if (format === undefined) {
-    format = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 2 });
-    percentFormats.set(locale, format);
-  }
-  return format.format(percentBp / 10000);
+  return formatPercent(percentBp / 100, currentLocale());
 }
 
 type DiscountValue = Pick<NoLongerApplies, "action" | "percentBp" | "amount">;

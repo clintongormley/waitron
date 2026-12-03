@@ -1,3 +1,4 @@
+import { formatAbsoluteTime, formatZoneName } from "@waitron/shared";
 import { html, nothing, type ReactiveControllerHost } from "lit";
 import type { HourClockDecision } from "../hour-clock.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -208,24 +209,6 @@ export const clockWaitValencia = {
   laterAfterSet:
     "No es poden crear les sèries de factures. El servidor ara marca una hora anterior a una que ja s’ha fet servir per a crear sèries del local. Probablement l’hora d’este dispositiu és incorrecta. Corregix-la, torna’t a connectar al servidor i torna a triar quina hora és la correcta.",
 } satisfies Partial<typeof clockWaitCa>;
-
-const formats = new Map<string, Intl.DateTimeFormat>();
-
-/** One formatter per language, zone and style, rather than one per redraw of a counting page. */
-export function dateTimeFormat(
-  locale: FiscalSetupLocale,
-  timeZone: string,
-  options: Intl.DateTimeFormatOptions,
-): Intl.DateTimeFormat {
-  const key = JSON.stringify([locale, timeZone, options]);
-  let format = formats.get(key);
-  if (!format) {
-    const language = locale === "en" ? "en-GB" : locale === "es" ? "es-ES" : locale;
-    format = new Intl.DateTimeFormat(language, { ...options, timeZone });
-    formats.set(key, format);
-  }
-  return format;
-}
 
 /** "02:30": the taken-minute wait's figure, `formatRemaining` with two-digit minutes. */
 export function remainingAsClock(ms: number): string {
@@ -660,21 +643,21 @@ export function renderClockRows(
   timeZone: string,
   named: ZoneNaming = false,
 ) {
-  const minutes = dateTimeFormat(locale, timeZone, { dateStyle: "long", timeStyle: "short" });
-  const zoneName = dateTimeFormat(locale, timeZone, { timeZoneName: "short" });
+  const language = locale === "en" ? "en-GB" : locale === "es" ? "es-ES" : locale;
+  const minutes = (ms: number) => formatAbsoluteTime(ms, language, { timeZone });
   const zone = (ms: number) => {
     if (!named) return "";
-    const abbreviation = zoneName.formatToParts(ms).find((p) => p.type === "timeZoneName")!.value;
+    const abbreviation = formatZoneName(ms, language, timeZone);
     return named === true ? ` ${abbreviation}` : `, ${named(abbreviation, ms)}`;
   };
   const box = clock.usable.find((r) => r.source === "box");
-  const boxMinute = box && minutes.format(middle(box));
-  const format = clock.usable.some((r) => r !== box && minutes.format(middle(r)) === boxMinute)
-    ? dateTimeFormat(locale, timeZone, { dateStyle: "long", timeStyle: "medium" })
-    : minutes;
+  const boxMinute = box && minutes(middle(box));
+  const seconds = clock.usable.some((r) => r !== box && minutes(middle(r)) === boxMinute);
   const at = (source: HourClockDecision["usable"][number]["source"]) => {
     const reading = clock.usable.find((r) => r.source === source);
-    return reading ? format.format(middle(reading)) + zone(middle(reading)) : words.unavailable;
+    if (reading === undefined) return words.unavailable;
+    const ms = middle(reading);
+    return formatAbsoluteTime(ms, language, { timeZone, seconds }) + zone(ms);
   };
   return html`${detailRow(words.serverTime, at("box"))}${detailRow(words.thisDevice, at("browser"))}`;
 }

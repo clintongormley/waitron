@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
-import { formatDuration } from "@waitron/shared";
+import { calendarDateFormatter, formatDuration } from "@waitron/shared";
 import type {
   AttendanceChange,
   AttendanceCommand,
@@ -34,19 +34,17 @@ function workerDate(item: CorrectionItem): string {
 }
 
 function shortDate(date: string): string {
-  return new Intl.DateTimeFormat(currentLocale(), {
+  return calendarDateFormatter(currentLocale(), {
     weekday: "short",
     day: "numeric",
     month: "short",
-    timeZone: "UTC",
   }).format(new Date(`${date}T00:00:00Z`));
 }
 
 function weekdayAndDay(date: string): string {
-  const parts = new Intl.DateTimeFormat(currentLocale(), {
+  const parts = calendarDateFormatter(currentLocale(), {
     weekday: "short",
     day: "numeric",
-    timeZone: "UTC",
   }).formatToParts(new Date(`${date}T00:00:00Z`));
   return `${parts.find((part) => part.type === "weekday")?.value} ${parts.find((part) => part.type === "day")?.value}`;
 }

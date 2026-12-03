@@ -72,17 +72,10 @@ const WAITING_EN =
 const CONFIRMED_EN = "Time confirmed. This page shows when the box is ready.";
 const WAITING = { code: "server.waiting_for_clock", status: 503, params: { confirmed: false } };
 const WAITING_CONFIRMED = { ...WAITING, params: { confirmed: true } };
-const SERVER_MS = Date.UTC(2026, 10, 14, 9, 30, 5);
-const DEVICE_MS = Date.UTC(2026, 10, 14, 9, 30, 7);
-const when = (ms: number) =>
-  new Date(ms).toLocaleString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
+const SERVER_MS = new Date(2026, 10, 14, 9, 30, 5).getTime();
+const DEVICE_MS = new Date(2026, 10, 14, 9, 30, 7).getTime();
+const SERVER_LABEL = "14 Nov 2026 09:30:05";
+const DEVICE_LABEL = "14 Nov 2026 09:30:07";
 
 /** The waiting app's clock routes, answering as `start-clock-waiting.ts` does unless told otherwise. */
 function clockApi(
@@ -482,9 +475,9 @@ describe("setup-done-screen", () => {
     await vi.waitFor(() => expect(q(el, "[data-test=clock-step]")).not.toBeNull());
     expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(WAITING_EN);
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=clock-server]")?.textContent).toBe(when(SERVER_MS)),
+      expect(q(el, "[data-test=clock-server]")?.textContent).toBe(SERVER_LABEL),
     );
-    expect(q(el, "[data-test=clock-device]")?.textContent).toBe(when(DEVICE_MS));
+    expect(q(el, "[data-test=clock-device]")?.textContent).toBe(DEVICE_LABEL);
     expect(q(el, "[data-test=clock-confirm]")?.textContent?.trim()).toBe("Confirm the time");
     expect(q(el, "[data-test=clock-this-device]")?.textContent?.trim()).toBe("This device");
     expect(clock.sent.map((call) => call.route)).toEqual(["challenge", "compare"]);
@@ -810,9 +803,9 @@ describe("setup-done-screen", () => {
       nodeRecoveryKey: "node-key-secret",
     });
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=clock-server]")?.textContent).toBe(when(SERVER_MS)),
+      expect(q(el, "[data-test=clock-server]")?.textContent).toBe(SERVER_LABEL),
     );
-    expect(q(el, "[data-test=clock-device]")?.textContent).toBe(when(DEVICE_MS));
+    expect(q(el, "[data-test=clock-device]")?.textContent).toBe(DEVICE_LABEL);
     expect(q(el, "[data-test=clock-note]")).toBeNull();
     expect(
       (q(el, "[data-test=clock-confirm]") as HTMLElement & { disabled: boolean }).disabled,
@@ -837,7 +830,7 @@ describe("setup-done-screen", () => {
       nodeRecoveryKey: "node-key-secret",
     });
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=clock-server]")?.textContent).toBe(when(SERVER_MS)),
+      expect(q(el, "[data-test=clock-server]")?.textContent).toBe(SERVER_LABEL),
     );
     expect(q(el, "[data-test=clock-note]")).toBeNull();
     expect(
@@ -909,7 +902,7 @@ describe("setup-done-screen", () => {
       nodeRecoveryKey: "node-key-secret",
     });
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=clock-server]")?.textContent).toBe(when(SERVER_MS)),
+      expect(q(el, "[data-test=clock-server]")?.textContent).toBe(SERVER_LABEL),
     );
     await vi.waitFor(() => expect(getStatus).toHaveBeenCalledTimes(2));
     q(el, "[data-test=clock-confirm]")!.click();
@@ -922,7 +915,7 @@ describe("setup-done-screen", () => {
     expect(sent.filter((route) => route === "compare")).toHaveLength(1);
     releasePoll();
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=clock-server]")?.textContent).toBe(when(SERVER_MS)),
+      expect(q(el, "[data-test=clock-server]")?.textContent).toBe(SERVER_LABEL),
     );
     expect(q(el, "[data-test=clock-note]")).toBeNull();
     expect(sent.filter((route) => route === "compare")).toHaveLength(2);
@@ -944,7 +937,7 @@ describe("setup-done-screen", () => {
       typeof clockApi
     >);
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=clock-server]")?.textContent).toBe(when(SERVER_MS)),
+      expect(q(el, "[data-test=clock-server]")?.textContent).toBe(SERVER_LABEL),
     );
     q(el, "[data-test=clock-confirm]")!.click();
     await vi.waitFor(() => expect(answerChallenge).toBeDefined());
@@ -955,7 +948,7 @@ describe("setup-done-screen", () => {
   });
 
   it("keeps the latest comparison's times when an earlier one answers after it", async () => {
-    const LATER_SERVER_MS = Date.UTC(2026, 10, 15, 9, 30, 5);
+    const LATER_SERVER_MS = new Date(2026, 10, 15, 9, 30, 5).getTime();
     let status: object = WAITING;
     const held: ((answer: object) => void)[] = [];
     let compares = 0;
@@ -976,7 +969,7 @@ describe("setup-done-screen", () => {
       nodeRecoveryKey: "node-key-secret",
     });
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=clock-server]")?.textContent).toBe(when(SERVER_MS)),
+      expect(q(el, "[data-test=clock-server]")?.textContent).toBe(SERVER_LABEL),
     );
     q(el, "[data-test=clock-confirm]")!.click();
     await vi.waitFor(() => expect(held).toHaveLength(1));
@@ -992,11 +985,11 @@ describe("setup-done-screen", () => {
     ).toBe(true);
     held[1]!({ result: "agrees", deviceMs: DEVICE_MS, serverMs: SERVER_MS });
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=clock-server]")?.textContent).toBe(when(SERVER_MS)),
+      expect(q(el, "[data-test=clock-server]")?.textContent).toBe(SERVER_LABEL),
     );
     held[0]!({ result: "agrees", deviceMs: DEVICE_MS, serverMs: LATER_SERVER_MS });
     await afterATimerTurn(el);
-    expect(q(el, "[data-test=clock-server]")?.textContent).toBe(when(SERVER_MS));
+    expect(q(el, "[data-test=clock-server]")?.textContent).toBe(SERVER_LABEL);
   });
 
   it("draws no clock step while the server has not said it waits", async () => {
@@ -1052,7 +1045,7 @@ describe("setup-done-screen", () => {
       nodeRecoveryKey: "node-key-secret",
     });
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=clock-server]")?.textContent).toBe(when(SERVER_MS)),
+      expect(q(el, "[data-test=clock-server]")?.textContent).toBe(SERVER_LABEL),
     );
     expect(posts.map((request) => new URL(request.url).pathname)).toEqual([
       "/restore-clock/challenge",
@@ -1693,7 +1686,7 @@ describe("setup-done-screen after a start that failed", () => {
       restored: "archive",
     });
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=clock-server]")?.textContent).toBe(when(SERVER_MS)),
+      expect(q(el, "[data-test=clock-server]")?.textContent).toBe(SERVER_LABEL),
     );
     box.answer = GONE;
     await vi.waitFor(() =>
@@ -1736,7 +1729,7 @@ describe("setup-done-screen after a start that failed", () => {
       nodeRecoveryKey: "node-key-secret",
     });
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=clock-server]")?.textContent).toBe(when(SERVER_MS)),
+      expect(q(el, "[data-test=clock-server]")?.textContent).toBe(SERVER_LABEL),
     );
     q(el, "[data-test=clock-this-device]")!.click();
     await vi.waitFor(() => expect(clock.sent.at(-1)?.route).toBe("set"));

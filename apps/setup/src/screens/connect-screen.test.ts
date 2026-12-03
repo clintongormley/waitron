@@ -1,7 +1,7 @@
 import { userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget, mountWithLeave } from "../widgets/test-helpers.js";
-import { localTime, setLocale } from "../i18n/t.js";
+import { setLocale } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import "./connect-screen.js";
 import type { SetupConnectScreen } from "./connect-screen.js";
@@ -434,6 +434,7 @@ describe("setup-connect-screen: the main box's join limits", () => {
     expect(es["connect.refusal.join_full_listed"]).toContain("{max}");
     expect(es["connect.refusal.join_full_recent"]).toContain("{minutes}");
     setLocale("es-ES");
+    vi.setSystemTime(new Date(2026, 10, 21, 10));
     const api = stubApi();
     api.startJoin
       .mockRejectedValueOnce({
@@ -442,7 +443,7 @@ describe("setup-connect-screen: the main box's join limits", () => {
       })
       .mockRejectedValueOnce({
         code: "mirror.join_full",
-        params: { limit: "recent", retryAt: "2026-11-21T10:15:00.000Z", max: 7, minutes: 20 },
+        params: { limit: "recent", retryAt: RETRY_AT, max: 7, minutes: 20 },
       });
     const { el } = await mount(api);
     await type(el, MAIN);
@@ -454,7 +455,7 @@ describe("setup-connect-screen: the main box's join limits", () => {
     const recent = es["connect.refusal.join_full_recent"]
       .replace("{max}", "7")
       .replace("{minutes}", "20")
-      .replace("{retryAt}", localTime("2026-11-21T10:15:00.000Z")!);
+      .replace("{retryAt}", "21 nov 2026 10:15");
     await vi.waitFor(async () => expect(await bottomOf(el)).toBe(recent));
   });
 });
@@ -848,9 +849,9 @@ describe("setup-connect-screen: the words of every state", () => {
   });
 });
 
-const RETRY_AT = "2026-11-21T10:15:00.000Z";
-const PRIMARY_AT = "2026-11-21T10:00:00.000Z";
-const STANDBY_AT = "2026-11-21T10:30:00.000Z";
+const RETRY_AT = new Date(2026, 10, 21, 10, 15).toISOString();
+const PRIMARY_AT = new Date(2026, 10, 21, 10).toISOString();
+const STANDBY_AT = new Date(2026, 10, 21, 10, 30).toISOString();
 
 const JOIN_ONLY = ["back", "join"];
 const START_AGAIN_TOO = ["back", "start-again", "join"];
@@ -905,7 +906,7 @@ describe("setup-connect-screen: the words of every refusal of Join", () => {
         code: "mirror.join_full",
         params: { limit: "recent", retryAt: RETRY_AT, max: 7, minutes: 20 },
       },
-      `The main box has had 7 requests to join in the last 20 minutes, counting ones ended by No or Start again, which its Servers page no longer lists. Wait until ${localTime(RETRY_AT)}, then choose Join again. Dismissing a request on its Servers page frees a place sooner.`,
+      `The main box has had 7 requests to join in the last 20 minutes, counting ones ended by No or Start again, which its Servers page no longer lists. Wait until 21 Nov 2026 10:15, then choose Join again. Dismissing a request on its Servers page frees a place sooner.`,
       JOIN_ONLY,
     ],
     [
@@ -925,7 +926,7 @@ describe("setup-connect-screen: the words of every refusal of Join", () => {
     ],
     [
       { code: "mirror.clocks_apart", params: { primaryAt: PRIMARY_AT, standbyAt: STANDBY_AT } },
-      `The two boxes' clocks are more than 10 minutes apart (the main box reads ${localTime(PRIMARY_AT)}, this box ${localTime(STANDBY_AT)}). If this box's time is wrong, connect it to the internet for a minute so it sets its clock, then choose Join again.`,
+      `The two boxes' clocks are more than 10 minutes apart (the main box reads 21 Nov 2026 10:00, this box 21 Nov 2026 10:30). If this box's time is wrong, connect it to the internet for a minute so it sets its clock, then choose Join again.`,
       JOIN_ONLY,
     ],
     [
@@ -964,6 +965,7 @@ describe("setup-connect-screen: the words of every refusal of Join", () => {
       JOIN_ONLY,
     ],
   ])("%o", async (refusal, words, drawn) => {
+    vi.setSystemTime(new Date(PRIMARY_AT));
     const api = stubApi();
     api.startJoin.mockRejectedValue(refusal);
     const { el } = await mount(api);

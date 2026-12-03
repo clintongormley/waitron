@@ -1,5 +1,10 @@
 import { css, html, nothing } from "lit";
-import { formatMoney } from "@waitron/shared";
+import {
+  calendarDateFormatter,
+  calendarDateKey,
+  formatMoney,
+  formatRecentDate,
+} from "@waitron/shared";
 import type { TransactionRow } from "../api/find-bill-types.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -7,24 +12,16 @@ import "@waitron/ui/src/components/wt-icon.js";
 
 const label = (key: string) => t(`find_page.${key}` as StringKey);
 
-export function venueDay(at: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(at);
-}
-
 function rowTime(issuedAt: string, timeZone: string): string {
   const now = new Date();
   const at = new Date(issuedAt);
-  const days =
-    (Date.parse(venueDay(now, timeZone)) - Date.parse(venueDay(at, timeZone))) / 86_400_000;
+  const day = calendarDateKey(at, timeZone);
+  const days = (Date.parse(calendarDateKey(now, timeZone)) - Date.parse(day)) / 86_400_000;
   const locale = currentLocale();
   if (days === 0) return clockTime(at, timeZone);
-  if (days > 0 && days <= 6) return at.toLocaleDateString(locale, { timeZone, weekday: "short" });
-  return at.toLocaleDateString(locale, { timeZone, day: "2-digit", month: "2-digit" });
+  if (days > 0 && days <= 6)
+    return calendarDateFormatter(locale, { weekday: "short" }).format(new Date(day));
+  return formatRecentDate(day, locale, { now, timeZone });
 }
 
 function place(row: TransactionRow): string {

@@ -1,4 +1,10 @@
-import { decimal, formatMoney, isZeroDecimal, PORTIONS_AT_ONCE } from "@waitron/shared";
+import {
+  calendarDateFormatter,
+  decimal,
+  formatMoney,
+  isZeroDecimal,
+  PORTIONS_AT_ONCE,
+} from "@waitron/shared";
 import { en, es } from "./strings.js";
 import { currentLocale, named, pickLocale } from "./t.js";
 
@@ -1509,11 +1515,10 @@ function soldInvoice(invoiceNumber: unknown, issuedOn: unknown, locale: string):
   if (typeof invoiceNumber !== "string" || typeof issuedOn !== "string") return "";
   const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(issuedOn);
   if (day === null) return "";
-  const date = new Intl.DateTimeFormat(locale, {
+  const date = calendarDateFormatter(locale, {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
-    timeZone: "UTC",
   }).format(Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3])));
   return ` (${invoiceNumber}, ${date})`;
 }

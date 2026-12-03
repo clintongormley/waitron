@@ -1,3 +1,4 @@
+import { formatPercent } from "@waitron/shared";
 import {
   type AgainstItem,
   type ColourWarning,
@@ -347,7 +348,7 @@ export function savedWarningLine(warning: ThemeWarning, choices: ThemeChoices): 
 }
 
 export function textScaleLabel(n: number): string {
-  return new Intl.NumberFormat(currentLocale(), { style: "percent" }).format(n / 100);
+  return formatPercent(n, currentLocale(), 0);
 }
 
 export function textScaleRow(textScale: TextScale): string {

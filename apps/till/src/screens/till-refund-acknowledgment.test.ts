@@ -9,6 +9,7 @@ const locale = currentLocale();
 afterEach(() => {
   cleanupWidgets();
   setLocale(locale);
+  vi.useRealTimers();
 });
 const acknowledgment = {
   parent: "sale" as const,
@@ -145,15 +146,16 @@ it.each(["pending", "failed"] as const)(
     );
   },
 );
-it("writes the completion time on the 24-hour clock in English", async () => {
-  setLocale("en");
+it("shows the full UTC date even when the venue has reached the next day", async () => {
+  setLocale("en-GB");
+  vi.setSystemTime(new Date("2026-12-03T00:30:00+01:00"));
   const { el } = await mount("light", {
     acknowledgment: {
       ...acknowledgment,
-      refund: { ...acknowledgment.refund, completedAt: "2026-10-16T21:01:00Z" },
+      refund: { ...acknowledgment.refund, completedAt: "2026-12-02T22:00:00Z" },
     },
   });
   expect(el.shadowRoot!.querySelector("time")!.textContent!.replace(/\s+/g, " ").trim()).toBe(
-    "10/16/2026, 21:01:00 UTC",
+    "2 Dec 2026 22:00 UTC",
   );
 });

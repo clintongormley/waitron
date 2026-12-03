@@ -6,7 +6,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import { QueryController } from "@waitron/dashboard-kit";
-import { centsToDecimal, formatMoney, formatRecentMinute } from "@waitron/shared";
+import { centsToDecimal, formatMoney, formatPercent, formatRecentMinute } from "@waitron/shared";
 import type { DashboardApi } from "../api/client.js";
 import type {
   CloudOwnerRecoveryRequest,
@@ -24,11 +24,7 @@ function priceDisplay(prices: CloudBilling["prices"] | undefined) {
   const locale = currentLocale();
   const money = (cents: number) => formatMoney(String(centsToDecimal(cents)), locale);
   const vat =
-    prices?.status === "published"
-      ? new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 2 }).format(
-          prices.vatRateBasisPoints / 10000,
-        )
-      : "";
+    prices?.status === "published" ? formatPercent(prices.vatRateBasisPoints / 100, locale) : "";
   return { money, vat };
 }
 

@@ -2,7 +2,9 @@ import { expect, it, vi } from "vitest";
 import {
   browserTimeZone,
   calendarDateFormatter,
+  calendarDateKey,
   formatAbsoluteDate,
+  formatAbsoluteTime,
   formatBusinessDate,
   formatChangeoverMoment,
   formatCalendarDay,
@@ -12,6 +14,7 @@ import {
   formatNumericMinute,
   formatRecentDate,
   formatRecentMinute,
+  formatZoneName,
   subscribeLocalDay,
 } from "./index.js";
 
@@ -40,6 +43,7 @@ it("uses the display zone across midnight and keeps calendar dates on their own 
   expect(formatRecentDate(priorDay, "es-ES", options)).toBe("Ayer");
   expect(formatRecentDate("2026-01-01", "en-GB", options)).toBe("Today");
   expect(formatRecentDate("2024-11-03", "en-GB", options)).toBe("3 Nov 2024");
+  expect(calendarDateKey(priorDay, options.timeZone)).toBe("2025-12-31");
   expect(formatClockTime(new Date(priorDay), options.timeZone)).toBe("23:59");
 });
 
@@ -90,7 +94,25 @@ it("keeps full dates at their stated day and projects timestamps into the select
   const zone = "America/New_York";
   expect(formatAbsoluteDate("2026-01-01", "en-GB", zone)).toBe("1 Jan 2026");
   expect(formatAbsoluteDate("2026-01-01T04:59:00Z", "en-GB", zone)).toBe("31 Dec 2025");
+  expect(formatAbsoluteTime("2026-01-01T04:59:07Z", "en-GB", { timeZone: zone })).toBe(
+    "31 Dec 2025 23:59",
+  );
+  expect(
+    formatAbsoluteTime("2026-01-01T04:59:07Z", "es-ES", { timeZone: zone, seconds: true }),
+  ).toBe("31 dic 2025 23:59:07");
+  const monrovia = { timeZone: "Africa/Monrovia", seconds: true };
+  expect(formatAbsoluteTime("1970-01-01T00:00:07Z", "en-GB", monrovia)).toBe(
+    "31 Dec 1969 23:15:37",
+  );
   expect(formatNumericMinute(new Date(2026, 0, 1, 0, 5), "ja")).toBe("2026/01/01 00:05");
+});
+
+it("keeps locale punctuation in standalone clocks and names a chosen zone", () => {
+  const at = new Date("2026-10-18T21:05:00Z");
+  expect(formatClockTime(at, "Atlantic/Canary", "fi-FI")).toBe("22.05");
+  expect(formatClockTime(new Date(2026, 9, 18, 22, 5), undefined, "fi-FI")).toBe("22.05");
+  expect(formatZoneName(at, "en-GB", "UTC")).toBe("UTC");
+  expect(formatZoneName(at, "en-GB", "Asia/Tokyo", "longGeneric")).toBe("Japan Standard Time");
 });
 
 it("keeps a calendar format in UTC even with a viewer zone in the options", () => {

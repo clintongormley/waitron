@@ -1,4 +1,4 @@
-import { staffCatalogueText } from "@waitron/shared";
+import { formatAbsoluteTime, formatRecentMinute, staffCatalogueText } from "@waitron/shared";
 import { WIZARD_LOCALE } from "../country-name.js";
 import { catalogues, en, type StringKey } from "./strings.js";
 
@@ -45,9 +45,9 @@ export function format(key: StringKey, params: Record<string, string | number>):
 }
 
 /** An ISO time as a date and time in the wizard's language, or null when it names no time. */
-export function localTime(iso: string): string | null {
+export function localTime(iso: string, style: "recent" | "absolute" = "recent"): string | null {
   const at = new Date(iso);
-  return Number.isNaN(at.getTime())
-    ? null
-    : at.toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
+  if (Number.isNaN(at.getTime())) return null;
+  const formatter = style === "absolute" ? formatAbsoluteTime : formatRecentMinute;
+  return formatter(at, locale);
 }
