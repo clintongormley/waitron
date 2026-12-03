@@ -6,6 +6,7 @@ import type {
   AttendanceExportSelection,
 } from "@waitron/dashboard-modules";
 import {
+  saveFile,
   baseStyles,
   bottomMessage,
   draftScopeFor,
@@ -96,7 +97,6 @@ export class AttendanceExportDialog extends LitElement {
   #readGeneration = 0;
   #scope?: DraftScope<Draft>;
   #leave?: LeaveCoordinator;
-  #url?: string;
   #binding() {
     return JSON.stringify([
       this.scopeKey,
@@ -110,13 +110,6 @@ export class AttendanceExportDialog extends LitElement {
   #invalidate() {
     this.#generation++;
     this.busy = false;
-    this.#revoke();
-  }
-  #revoke() {
-    if (this.#url) {
-      URL.revokeObjectURL(this.#url);
-      this.#url = undefined;
-    }
   }
   #release() {
     this.#invalidate();
@@ -287,11 +280,10 @@ export class AttendanceExportDialog extends LitElement {
         ? api.own(selection)
         : api.manager({ ...selection, ...(sent.personId ? { personId: sent.personId } : {}) }));
       if (!current()) return;
-      this.#url = URL.createObjectURL(file);
-      const anchor = document.createElement("a");
-      anchor.href = this.#url;
-      anchor.download = `time-record-${selection.from}-${selection.before}-${selection.audience}.${selection.format}`;
-      anchor.click();
+      saveFile(
+        file,
+        `time-record-${selection.from}-${selection.before}-${selection.audience}.${selection.format}`,
+      );
       if (current()) this.#scope?.commit(sent);
     } catch (error) {
       if (!current()) return;
@@ -301,7 +293,6 @@ export class AttendanceExportDialog extends LitElement {
       else this.actionError = codeMessage(codeOf(error));
     } finally {
       if (current()) this.busy = false;
-      this.#revoke();
     }
   }
   override render() {

@@ -4,7 +4,13 @@ import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import { groupedJoinCode } from "@waitron/shared";
-import { rowActionTail, baseStyles, pageTitleStyles, type DataTableColumn } from "@waitron/ui";
+import {
+  saveFile,
+  rowActionTail,
+  baseStyles,
+  pageTitleStyles,
+  type DataTableColumn,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-data-table.js";
@@ -1023,12 +1029,7 @@ export class ServersScreen extends LitElement {
     this.actionErrorKey = null;
     try {
       const file = await this.api.downloadOldBoxData(row.nodeId);
-      const url = URL.createObjectURL(file.blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = file.fileName ?? "waitron-old-main-box.xlsx";
-      link.click();
-      URL.revokeObjectURL(url);
+      saveFile(file.blob, file.fileName ?? "waitron-old-main-box.xlsx");
     } catch (error) {
       this.actionErrorKey = codeOf(error);
     } finally {

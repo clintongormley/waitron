@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  saveFile,
   baseStyles,
   ChangeObserver,
   pageTitleStyles,
@@ -1130,13 +1131,11 @@ export class FiscalFilingScreen extends LitElement {
     try {
       const answer = await this.client.read({ all: true });
       const blob = new Blob([JSON.stringify(answer, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
       const readAt = new Date(answer.readAt);
-      link.download = `fiscal-filing-${localCalendarDate(readAt, -readAt.getTimezoneOffset())}.json`;
-      link.click();
-      URL.revokeObjectURL(url);
+      saveFile(
+        blob,
+        `fiscal-filing-${localCalendarDate(readAt, -readAt.getTimezoneOffset())}.json`,
+      );
     } catch (error) {
       this.exportError = codeMessage(codeOf(error));
     } finally {

@@ -9,6 +9,7 @@ import {
 } from "@waitron/country-packs";
 import { formatMoney, formatRecentDate } from "@waitron/shared";
 import {
+  saveFile,
   baseStyles,
   bottomMessage,
   FormFeedback,
@@ -254,12 +255,7 @@ export class InvoiceCustomerDialog extends LitElement {
         ? this.api.downloadInvoiceCustomerData(sent.taxId)
         : this.api.downloadInvoiceCustomerData(sent.taxId, identity));
       if (download !== this.#download) return;
-      const url = URL.createObjectURL(file.blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = file.fileName ?? "invoice-customer-data.zip";
-      link.click();
-      URL.revokeObjectURL(url);
+      saveFile(file.blob, file.fileName ?? "invoice-customer-data.zip");
       this.#scope?.commit(sent);
     } catch (error) {
       if (download !== this.#download) return;

@@ -1,6 +1,7 @@
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  saveFile,
   currentThemeChoice,
   draftScopeFor,
   type DraftScope,
@@ -112,22 +113,15 @@ export class SetupProblemReport extends LitElement {
   private download(event: CustomEvent<{ description: string; preview: string }>): void {
     event.stopPropagation();
     if (!this.snapshot || !reportDescriptionValid(this.description)) return;
-    const anchor = document.createElement("a");
-    let url: string | undefined;
     try {
-      url = URL.createObjectURL(
+      saveFile(
         new Blob([event.detail.preview], { type: "text/markdown;charset=utf-8" }),
+        `problem-report-${this.snapshot.id}.md`,
+        document.body,
       );
-      anchor.href = url;
-      anchor.download = `problem-report-${this.snapshot.id}.md`;
-      document.body.append(anchor);
-      anchor.click();
       this.close();
     } catch {
       this.downloadError = t("shell.problem_report.download_failed");
-    } finally {
-      anchor.remove();
-      if (url) URL.revokeObjectURL(url);
     }
   }
   override render() {

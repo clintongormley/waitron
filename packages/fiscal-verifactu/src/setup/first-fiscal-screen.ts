@@ -2,7 +2,13 @@ import "./recovery-hour.js";
 import "./first-hour.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, draftScopeFor, focusFirstInvalid, type DraftScope } from "@waitron/ui";
+import {
+  saveFileUrl,
+  baseStyles,
+  draftScopeFor,
+  focusFirstInvalid,
+  type DraftScope,
+} from "@waitron/ui";
 import type { InitialSetupActions, SetupContribution } from "@waitron/module/src/setup-contract.js";
 interface CustodyRequest {
   softwareId: string;
@@ -332,10 +338,7 @@ export class FirstFiscalScreen extends LitElement {
     const url = URL.createObjectURL(
       new Blob([JSON.stringify(this.request)], { type: "application/json" }),
     );
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = "public-setup-request.json";
-    anchor.click();
+    saveFileUrl(url, "public-setup-request.json");
     setTimeout(() => URL.revokeObjectURL(url), 0);
   }
   #file(test: "allocation-file" | "key-file", label: string, field: "allocationFile" | "keyFile") {

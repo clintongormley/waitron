@@ -2,7 +2,13 @@ import "../widgets/handover-report-warning.js";
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { capitaliseFirst } from "@waitron/shared";
-import { baseStyles, pageTitleStyles, FormFeedback, type ComboboxOption } from "@waitron/ui";
+import {
+  saveFile,
+  baseStyles,
+  pageTitleStyles,
+  FormFeedback,
+  type ComboboxOption,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -124,15 +130,6 @@ export class VatReturnScreen extends LitElement {
     this.refused = refused;
   }
 
-  #save(file: Blob, name: string): void {
-    const url = URL.createObjectURL(file);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = name;
-    link.click();
-    URL.revokeObjectURL(url);
-  }
-
   /** A refusal naming a field that was sent, and is still as sent, goes under that field. */
   #refuse(error: unknown, sent: Partial<Record<Field, string>>): void {
     const code = codeOf(error);
@@ -161,7 +158,7 @@ export class VatReturnScreen extends LitElement {
     this.busy = true;
     try {
       const file = await this.api.downloadVatReturnFile({ ...sent, year: Number(sent.year) });
-      this.#save(file, `modelo-303-${sent.year}-${sent.period}.txt`);
+      saveFile(file, `modelo-303-${sent.year}-${sent.period}.txt`);
       this.#feedback.reset();
     } catch (error) {
       this.#refuse(error, sent);
@@ -178,7 +175,7 @@ export class VatReturnScreen extends LitElement {
     this.correctionsBusy = true;
     try {
       const file = await this.api.downloadVatCorrections({ ...sent, year: Number(sent.year) });
-      this.#save(file, `corrections-${sent.year}-${sent.period}.xlsx`);
+      saveFile(file, `corrections-${sent.year}-${sent.period}.xlsx`);
     } catch (error) {
       this.#refuse(error, sent);
     } finally {

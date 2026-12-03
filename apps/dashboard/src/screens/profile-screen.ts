@@ -2,6 +2,7 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  saveFile,
   baseStyles,
   draftScopeFor,
   FormFeedback,
@@ -32,7 +33,6 @@ import { enrolmentCode, enrolPasskey } from "../passkey-enrolment.js";
 import { linkedCodeMessage, passkeyParams } from "../passkey-errors.js";
 import { sendAcceptedPasskeys } from "../passkey-signals.js";
 import { beginAuthenticator } from "../authenticator-enrolment.js";
-import { saveFile } from "../save-file.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import { profileScreenStyles } from "./profile-screen.styles.js";
 

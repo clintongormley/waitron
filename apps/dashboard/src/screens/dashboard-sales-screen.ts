@@ -8,7 +8,7 @@ import { ContentLanguageController } from "@waitron/ui";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, pageTitleStyles, type DataTableColumn } from "@waitron/ui";
+import { saveFile, baseStyles, pageTitleStyles, type DataTableColumn } from "@waitron/ui";
 import { formatMoney, formatRecentMinute } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -392,12 +392,7 @@ export class SalesScreen extends LitElement {
     this.accountantErrorKey = null;
     try {
       const file = await this.api.downloadAccountantExport(sent);
-      const url = URL.createObjectURL(file);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `accountant-${sent.from}-${sent.to}.xlsx`;
-      link.click();
-      URL.revokeObjectURL(url);
+      saveFile(file, `accountant-${sent.from}-${sent.to}.xlsx`);
     } catch (error) {
       if (generation === this.#exportGeneration) this.accountantErrorKey = codeOf(error);
     } finally {

@@ -37,6 +37,21 @@ export default tseslint.config(
   },
 
   {
+    files: ["apps/**/*.ts", "packages/**/*.ts"],
+    ignores: ["**/*.test.ts", "packages/ui/src/save-file.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "AssignmentExpression[left.type='MemberExpression'][left.computed=false][left.property.type='Identifier'][left.property.name='download']",
+          message: "Use saveFile or saveFileUrl from @waitron/ui to start a file download.",
+        },
+      ],
+    },
+  },
+
+  {
     // Before the package blocks below: a later block's zones replace these, and each of those
     // already refuses every fiscal-verifactu import.
     files: ["**/*.{ts,js,mjs,cjs}"],

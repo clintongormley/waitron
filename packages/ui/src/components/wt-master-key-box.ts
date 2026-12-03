@@ -1,6 +1,7 @@
 import { LitElement, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
+import { saveFileUrl } from "../save-file.js";
 import "./wt-button.js";
 
 /** Every word the box shows, in the screen's language. `name` writes the whole line above the key. */
@@ -105,12 +106,7 @@ export class WtMasterKeyBox extends LitElement {
 
   #download(event: Event, url: string): void {
     event.stopPropagation();
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = this.fileName;
-    document.body.append(anchor);
-    anchor.click();
-    anchor.remove();
+    saveFileUrl(url, this.fileName, document.body);
     this.#used("download");
   }
 

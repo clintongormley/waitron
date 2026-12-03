@@ -12,7 +12,7 @@ import {
 } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { saveFile, baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -289,12 +289,7 @@ export class OrderDetailDialog extends LitElement {
     this.refusal = null;
     try {
       const file = await this.api.downloadOrderInvoicePdf(id);
-      const url = URL.createObjectURL(file);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = pdfFileName(invoiceNumber);
-      link.click();
-      URL.revokeObjectURL(url);
+      saveFile(file, pdfFileName(invoiceNumber));
       this.api.liveData.invalidate([{ type: "invoice_pdf_downloads" }]);
     } catch (error) {
       if (this.orderId === id) this.refusal = codeMessage(codeOf(error));
