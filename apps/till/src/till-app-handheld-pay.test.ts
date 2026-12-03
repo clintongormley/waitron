@@ -4202,23 +4202,19 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
       expect(dialog(el)!.taken).toBeNull();
       const split = () => inDialog(el, "till-split-equally") as TillSplitEqually | null;
       const rows = () =>
-        split()!
-          .shadowRoot!.querySelector<WtShareList>("wt-share-list")!
-          .shares.map(({ name, state }) => [name, state]);
-      const back = async (bar: Element) => {
-        bar.dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
-        await flush(el);
-      };
+        split()
+          ?.shadowRoot?.querySelector<WtShareList>("wt-share-list")
+          ?.shares.map(({ name, state }) => [name, state]);
       const ticked = [
         ["Guest 1", "paid"],
         ["Guest 2", "due"],
         ["Guest 3", "due"],
       ];
 
-      await back(inDialog(el, "[data-quiet-pay] wt-top-bar")!);
-      expect(rows()).toEqual(ticked);
-      await back(split()!.shadowRoot!.querySelector("wt-top-bar")!);
-      expect(split()).toBeNull();
+      emit(inDialog(el, "[data-quiet-pay] wt-top-bar")!, "wt-back");
+      await expect.poll(rows).toEqual(ticked);
+      emit(split()!.shadowRoot!.querySelector("wt-top-bar")!, "wt-back");
+      await expect.poll(split).toBeNull();
       await press(el, '[data-quiet-pay-way="share"]');
 
       expect(rows()).toEqual(ticked);
@@ -4261,9 +4257,9 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     describe("while Split equally is open", () => {
       const split = (el: TillApp) => inDialog(el, "till-split-equally") as TillSplitEqually | null;
       const rows = (el: TillApp) =>
-        split(el)!
-          .shadowRoot!.querySelector<WtShareList>("wt-share-list")!
-          .shares.map(({ name, detail, amount }) => [name, detail, amount]);
+        split(el)
+          ?.shadowRoot?.querySelector<WtShareList>("wt-share-list")
+          ?.shares.map(({ name, detail, amount }) => [name, detail, amount]);
       const inSplit = (el: TillApp, selector: string) =>
         split(el)!.shadowRoot!.querySelector<HTMLElement>(selector)!;
       const quoted = () => vi.mocked(api.previewBillPayment).mock.calls.at(-1)?.[1];
@@ -4273,15 +4269,14 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
       async function openOverPendingCard(getBillBalance: Mock) {
         const { el } = await pendingShare(getBillBalance);
         await press(el, "[data-pay-next]");
-        inDialog(el, "[data-quiet-pay] wt-top-bar")!.dispatchEvent(
-          new CustomEvent("wt-back", { bubbles: true, composed: true }),
-        );
-        await flush(el);
-        expect(rows(el)).toEqual([
-          ["Guest 1", t("split_equally.card"), money("40.00")],
-          ["Guest 2", t("split_equally.due"), money("40.00")],
-          ["Guest 3", t("split_equally.due"), money("40.00")],
-        ]);
+        emit(inDialog(el, "[data-quiet-pay] wt-top-bar")!, "wt-back");
+        await expect
+          .poll(() => rows(el))
+          .toEqual([
+            ["Guest 1", t("split_equally.card"), money("40.00")],
+            ["Guest 2", t("split_equally.due"), money("40.00")],
+            ["Guest 3", t("split_equally.due"), money("40.00")],
+          ]);
         return el;
       }
 
@@ -4321,12 +4316,8 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
           `Start with Guest 1 · ${money("30.00")}`,
         );
 
-        inSplit(el, "wt-top-bar").dispatchEvent(
-          new CustomEvent("wt-back", { bubbles: true, composed: true }),
-        );
-        await flush(el);
-
-        expect(split(el)).toBeNull();
+        emit(inSplit(el, "wt-top-bar"), "wt-back");
+        await expect.poll(() => split(el)).toBeNull();
         expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("120.00"));
         expect(inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(true);
         const bar = dialog(el)!.shadowRoot!.querySelector<WtTopBar>("[data-quiet-pay] wt-top-bar")!;
@@ -4344,13 +4335,10 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
         const el = await openOverPendingCard(getBillBalance);
         getBillBalance.mockResolvedValue(ownIs("declined"));
         await tick(el);
-        const back = async (bar: Element) => {
-          bar.dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
-          await flush(el);
-        };
-
-        await back(inSplit(el, "wt-top-bar"));
-        await back(inDialog(el, "[data-quiet-pay] wt-top-bar")!);
+        const payBar = () => inDialog(el, "[data-quiet-pay] wt-top-bar");
+        emit(inSplit(el, "wt-top-bar"), "wt-back");
+        await expect.poll(payBar).not.toBeNull();
+        emit(payBar()!, "wt-back");
 
         const asked = () => el.shadowRoot!.querySelector("wt-unsaved-changes")?.open ?? false;
         await expect.poll(() => asked() || dialog(el) === null).toBe(true);
@@ -4631,8 +4619,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
 
     await press(el, "[data-pay-close]");
     await closed;
-    await flush(el);
-    expect(dialog(el)).toBeNull();
+    await expect.poll(() => dialog(el)).toBeNull();
 
     await tick(el, 3);
     expect(reads()).toBe(0);
