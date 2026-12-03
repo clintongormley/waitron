@@ -187,39 +187,81 @@ function footLabel({ ready, tendered, change }: CashScreen): string {
 }
 
 /** On a phone on its side, scrolls the Cash screen's figures column, and nothing else, to bring the
- * tip row, its amount field and any error above the foot: when the field or its error appears, when
- * what is above the row moves it down the column, and when the screen turns on its side with either
- * showing. */
+ * tip row, its amount field and any error above the foot: when the field or its error appears, and
+ * when the screen turns on its side with either showing. After that, when the column or what is in
+ * it changes size, it keeps the row above the foot only if the row was above the foot before, so
+ * it never takes back a waiter's own scroll. */
 export class SidewaysTipReveal {
   #shown: string | null = null;
+  #field: Element | null = null;
+  #column: Element | null = null;
+  /** Whether the row was above the foot when the column last settled: after a reveal, and after
+   * each scroll. */
+  #inView = false;
+  readonly #watched = new Set<Element>();
+  readonly #resized = new ResizeObserver(() => {
+    if (this.#inView) this.#reveal();
+  });
+  readonly #scrolled = () => {
+    this.#inView = this.#rowBelow() <= 1;
+  };
 
   /** After each render of the screen's host. */
   check(root: ParentNode, sideways: boolean): void {
-    const field = root.querySelector<
-      HTMLElement & { error: string; updateComplete: Promise<unknown> }
-    >(TIP_FIELD);
-    const shown =
-      !sideways || field === null ? null : `${field.error ? "error" : "field"} ${rowPlace(field)}`;
-    if (shown !== null && shown !== this.#shown)
-      void field!.updateComplete.then(() => revealTipRow(field!));
+    const field = sideways
+      ? root.querySelector<HTMLElement & { error: string; updateComplete: Promise<unknown> }>(
+          TIP_FIELD,
+        )
+      : null;
+    const column = field?.closest(".cash-pay-figures") ?? null;
+    if (column !== this.#column) {
+      this.stop();
+      this.#column = column;
+      column?.addEventListener("scroll", this.#scrolled, { passive: true });
+    }
+    this.#field = field;
+    if (column !== null) this.#watch(column, ...column.children);
+    const shown = column === null ? null : field!.error ? "error" : "field";
+    if (shown !== null && shown !== this.#shown) {
+      this.#inView = true;
+      void field!.updateComplete.then(() => {
+        if (this.#field === field) this.#reveal();
+      });
+    }
     this.#shown = shown;
   }
-}
 
-/** How far down the figures column's content the tip row starts. */
-function rowPlace(field: Element): number {
-  const row = field.closest(".tip-choice");
-  const column = field.closest(".cash-pay-figures");
-  if (row === null || column === null) return 0;
-  return row.getBoundingClientRect().top - column.getBoundingClientRect().top + column.scrollTop;
-}
+  /** When the screen closes. */
+  stop(): void {
+    this.#resized.disconnect();
+    this.#watched.clear();
+    this.#column?.removeEventListener("scroll", this.#scrolled);
+    this.#column = null;
+    this.#field = null;
+    this.#shown = null;
+  }
 
-function revealTipRow(field: Element): void {
-  const row = field.closest(".tip-choice")?.getBoundingClientRect();
-  const column = field.closest(".cash-pay-figures");
-  if (row === undefined || column === null) return;
-  const view = column.getBoundingClientRect();
-  if (row.bottom > view.bottom) column.scrollTop += Math.ceil(row.bottom - view.bottom);
+  /** Observing an element again would report it again, so each is observed once. */
+  #watch(...elements: Element[]): void {
+    for (const each of elements)
+      if (!this.#watched.has(each)) {
+        this.#watched.add(each);
+        this.#resized.observe(each);
+      }
+  }
+
+  /** How far the tip row's bottom is below the column's. */
+  #rowBelow(): number {
+    const row = this.#field?.closest(".tip-choice");
+    if (row == null || this.#column === null) return 0;
+    return row.getBoundingClientRect().bottom - this.#column.getBoundingClientRect().bottom;
+  }
+
+  #reveal(): void {
+    const below = this.#rowBelow();
+    if (below > 0) this.#column!.scrollTop += Math.ceil(below);
+    this.#inView = true;
+  }
 }
 
 export function cashTipChoice({

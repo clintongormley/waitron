@@ -1273,42 +1273,79 @@ for (const [width, height] of [
       expect(keypadTop()).toBe(keypad);
     });
 
-for (const locale of ["en", "es"] as const)
+/** A 667 by 375 phone on its side with €100 chosen and a tip of 5 typed, the box not yet answered
+ * for it, and the tip amount field above the foot. */
+async function tipOfFiveSideways(locale: "en" | "es") {
+  await page.viewport(667, 375);
+  onTestFinished(() => page.viewport(414, 896));
+  const face = await loadPhoneFont();
+  onTestFinished(() => void document.fonts.delete(face));
+  setLocale(locale);
+  const el = await mount();
+  el.style.setProperty("--wt-font-family", PHONE_FONT);
+  const seen = reads(el);
+  await openCash(el, seen);
+  await chooseCash(
+    el,
+    seen,
+    formatWholeEuros("100", currentLocale()),
+    cashFigure("80.52", "19.48"),
+  );
+  await leaveTip(el, "part", "5");
+  await expect
+    .poll(() => seen.at(-1)?.asked.pay)
+    .toEqual({ method: "cash", tendered: "100.00", addedTip: "5" });
+  const field = find(el, 'wt-input[name="tipAmount"]')!.shadowRoot!.querySelector(
+    '[part="field"]',
+  )!;
+  const footTop = () => find(el, "[data-cash-pay] [slot=footer]")!.getBoundingClientRect().top;
+  const inView = () => field.getBoundingClientRect().bottom <= footTop() + 1;
+  await expect.poll(inView).toBe(true);
+  return { el, seen, inView, column: cashScroll(el).column };
+}
+
+/** Two frames: long enough for a scroll event and a resize observation to have been delivered. */
+const frames = async () => {
+  await new Promise(requestAnimationFrame);
+  await new Promise(requestAnimationFrame);
+};
+
+for (const locale of ["en", "es"] as const) {
   it(`keeps the tip amount field above the foot on a 667 by 375 phone on its side once the box's answer adds the tip under To pay (${locale})`, async () => {
-    await page.viewport(667, 375);
-    onTestFinished(() => page.viewport(414, 896));
-    const face = await loadPhoneFont();
-    onTestFinished(() => void document.fonts.delete(face));
-    setLocale(locale);
-    const el = await mount();
-    el.style.setProperty("--wt-font-family", PHONE_FONT);
-    const seen = reads(el);
-    await openCash(el, seen);
-    await chooseCash(
-      el,
-      seen,
-      formatWholeEuros("100", currentLocale()),
-      cashFigure("80.52", "19.48"),
-    );
-    await leaveTip(el, "part", "5");
-    await expect
-      .poll(() => seen.at(-1)?.asked.pay)
-      .toEqual({ method: "cash", tendered: "100.00", addedTip: "5" });
-    const field = find(el, 'wt-input[name="tipAmount"]')!.shadowRoot!.querySelector(
-      '[part="field"]',
-    )!;
-    const footTop = () => find(el, "[data-cash-pay] [slot=footer]")!.getBoundingClientRect().top;
-    await expect
-      .poll(() => field.getBoundingClientRect().bottom)
-      .toBeLessThanOrEqual(footTop() + 1);
+    const { el, seen, inView } = await tipOfFiveSideways(locale);
 
     await answer(el, seen.at(-1)!, { preview: tipped("80.52", "5.00", "14.48") });
     expect(find(el, "[data-cash-pay] [data-quiet-pay-breakdown]")).not.toBeNull();
 
-    await expect
-      .poll(() => field.getBoundingClientRect().bottom)
-      .toBeLessThanOrEqual(footTop() + 1);
+    await expect.poll(inView).toBe(true);
   });
+
+  it(`leaves the figures where the waiter scrolled them, above the tip amount field, when the box's answer adds the tip under To pay on a phone on its side (${locale})`, async () => {
+    const { el, seen, inView, column } = await tipOfFiveSideways(locale);
+    column.scrollTop = 0;
+    await frames();
+    expect(inView(), "scrolled up, the field is under the foot").toBe(false);
+
+    await answer(el, seen.at(-1)!, { preview: tipped("80.52", "5.00", "14.48") });
+    expect(find(el, "[data-cash-pay] [data-quiet-pay-breakdown]")).not.toBeNull();
+    await frames();
+
+    expect(column.scrollTop).toBe(0);
+  });
+
+  it(`keeps the tip amount field above the foot when a phone on its side gets shorter, and lets the waiter scroll after (${locale})`, async () => {
+    const { inView, column } = await tipOfFiveSideways(locale);
+
+    await page.viewport(667, 340);
+    await expect.poll(() => innerHeight).toBe(340);
+    await expect.poll(inView).toBe(true);
+
+    column.scrollTop = 0;
+    await frames();
+    await frames();
+    expect(column.scrollTop).toBe(0);
+  });
+}
 
 it("scrolls nothing for a tip error on an upright phone", async () => {
   await page.viewport(390, 500);

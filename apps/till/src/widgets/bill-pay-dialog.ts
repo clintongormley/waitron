@@ -407,6 +407,7 @@ export class TillBillPayDialog extends LitElement {
     this.#entry = undefined;
     this.#tip = undefined;
     this.#leave = undefined;
+    this.#tipReveal.stop();
     super.disconnectedCallback();
   }
 
