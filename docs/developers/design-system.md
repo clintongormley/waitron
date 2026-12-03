@@ -3174,6 +3174,11 @@ destructive actions stay visible below, with the remaining actions under More ac
 action in that menu shows a spinner both on its row and on the menu trigger while it runs. The menu
 trigger is disabled when every action inside it is unavailable and none is running.
 
+Guard: `scripts/dashboard-selection-bar.test.ts`, weaker than its name. It looks for a literal
+table selection binding, a live count and a button with a known action word in the same source
+file. It can miss controls assembled across files and can flag an unrelated action in a file
+that also draws a live selection count.
+
 In Products, the Move to…, Mark available, Mark unavailable, Change takeaway VAT and Delete
 actions work on the ticked rows. Enable availability and takeaway VAT changes when the selection
 includes products. Offer Change takeaway VAT where the venue's area charges it. Those actions

@@ -236,6 +236,27 @@ describe("units-screen", () => {
     },
   );
 
+  it("clears a filled Products search before Escape cancels the ticks", async () => {
+    const el = await mount(inUseApi());
+    const dialog = await openInUseModal(el);
+    await enableProductSelection(el, dialog);
+    const table = dialog.querySelector("wt-data-table")!;
+    await userEvent.click(
+      table.shadowRoot!.querySelector<HTMLInputElement>("[data-test=select-p1]")!,
+    );
+    const search = dialog.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
+    await userEvent.fill(page.elementLocator(search), "Coffee");
+    expect(keysOf(table)).toEqual(["p1"]);
+    await userEvent.keyboard("{Escape}");
+    expect(search.value).toBe("");
+    expect(keysOf(table)).toEqual(["p1", "p2"]);
+    expect(table.selected).toEqual(["p1"]);
+    expect(table.selectable).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    expect(table.selected).toEqual([]);
+    expect(dialog.open).toBe(true);
+  });
+
   it("shows the staff name and searches all names and abbreviations", async () => {
     setLocale("es-ES");
     const el = await mount();
@@ -859,6 +880,12 @@ describe("units-screen", () => {
       "(1)",
     );
     expect(api.deleteUnit).not.toHaveBeenCalled();
+    const closed = vi.fn();
+    el.addEventListener("wt-unit-products-closed", closed, { once: true });
+    dialog.querySelector<HTMLElement>("[data-test=cancel-in-use]")!.focus();
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => closed.mock.calls.length).toBe(1);
+    expect(dialog.open).toBe(false);
   });
 
   it("reassigns the checked products to another unit and refreshes the list", async () => {

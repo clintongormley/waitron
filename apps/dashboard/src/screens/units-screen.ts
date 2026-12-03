@@ -10,6 +10,7 @@ import {
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
 import type { DeleteDialogCopy } from "@waitron/ui/src/components/wt-delete-dialog.js";
+import { selectionEscape } from "@waitron/ui/src/components/wt-selecting-header.js";
 import { LitElement, css, html, nothing } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -39,7 +40,6 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
-import "@waitron/ui/src/components/wt-selecting-header.js";
 
 type ReassignmentDraft = { products: string[]; target: string };
 
@@ -540,6 +540,7 @@ export class UnitsScreen extends LitElement {
         target,
       );
       this.selectedProducts = [];
+      if (this.inUseProducts.length === 0) this.selectingProducts = false;
       this.#resetMove();
       this.#reassignmentScope?.commit({ products: [], target: "" });
       this.api.liveData.invalidate([{ type: "products" }]);
@@ -891,9 +892,14 @@ export class UnitsScreen extends LitElement {
                     class="in-use-search"
                     data-test="in-use-search"
                     name="in-use-search"
+                    type="search"
                     label=${t("units.in_use_search")}
                     placeholder=${t("units.in_use_search")}
                     variant="outlined"
+                    @keydown=${(event: KeyboardEvent) => {
+                      if (this.selectingProducts)
+                        selectionEscape(event, () => void this.#leaveProductSelection());
+                    }}
                     @wt-change=${(event: CustomEvent<{ value: string }>) => {
                       event.stopPropagation();
                       this.inUseSearch = event.detail.value;

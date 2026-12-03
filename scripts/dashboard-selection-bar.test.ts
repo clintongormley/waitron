@@ -4,9 +4,12 @@ import { expect, it } from "vitest";
 import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 
 const root = join(import.meta.dirname, "..");
+const liveCount =
+  /<(?:div|p|span)\b[^>]*(?:role="status"|aria-live="polite")[^>]*>[^<]*(?:\bselect(?:ion|ed)Count\b|\bselected(?:_\w+)?\b)/i;
+const actionButton =
+  /<(?:wt-)?button\b[^>]*>[^<]*(?:\bmove\b|\breassign\b|\bdelete\b|\bremove\b|\bmark\b|\barchive\b|\bchange\b)/i;
 
-// Weaker than a browser check: this reads literal table-selection bindings and live counts.
-// Count-only pickers without table selection actions are outside this check.
+// Weaker than a browser check: this reads literal bindings, live counts and common action words.
 it("keeps dashboard table selection actions in the shared selection bar", () => {
   const handmade = ["apps/dashboard/src", "packages"].flatMap((dir) =>
     sourceFilesIn(root, dir).filter((file) => {
@@ -18,10 +21,7 @@ it("keeps dashboard table selection actions in the shared selection bar", () => 
         return false;
       const source = readFileSync(join(root, file), "utf8");
       return (
-        /@wt-selection-change=/.test(source) &&
-        /<(?:div|p|span)\b[^>]*(?:role="status"|aria-live="polite")[^>]*>\s*\$\{[^}]*(?:[Ss]elect(?:ion|ed)Count|\.selected(?:_count)?\b)/.test(
-          source,
-        )
+        /@wt-selection-change=/.test(source) && liveCount.test(source) && actionButton.test(source)
       );
     }),
   );
