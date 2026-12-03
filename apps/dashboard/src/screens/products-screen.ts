@@ -4,9 +4,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import type { ContentLanguages } from "@waitron/shared";
 import type { RoutingModel } from "@waitron/venue-service/routing";
 import { baseStyles, pageTitleStyles, setContentLanguages, UrlStateController } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-modal.js";
+import "@waitron/ui/src/components/wt-delete-dialog.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import type { DashboardApi, ExtraList, OptionList, Product } from "../api/client.js";
 import type { Course } from "../api/kitchen-api.js";
@@ -401,6 +399,46 @@ export class ProductsScreen extends LitElement {
     this.deleting = false;
   }
 
+  #renderDelete() {
+    const target = this.deletingProduct;
+    if (!target) return nothing;
+    return html`<wt-delete-dialog
+      data-test="delete-dialog"
+      open
+      .impact=${{ target, refusals: [], ends: [], removes: [] }}
+      .copy=${{
+        heading: fill(target.isVariant ? "product.delete_variant_named" : "product.delete_named", {
+          name: target.name,
+        }),
+        summary: () => ({
+          sentence: [
+            t(target.isVariant ? "product.delete_variant_warning" : "product.delete_warning"),
+            offMenusSentence("product.off_menus", this.deletingMenus),
+          ]
+            .filter(Boolean)
+            .join(" "),
+          ends: [],
+          irreversible: t("folders.delete_contents_warning"),
+        }),
+        refusals: "",
+        ends: "",
+        cancel: t("action.cancel"),
+        confirm: t("action.delete"),
+        retry: "",
+        loading: "",
+        refusal: () => "",
+      }}
+      .submitting=${this.busy}
+      .actionError=${this.deleteErrorKey ? refusalText(this.deleteErrorKey, this.deleteErrorParams) : ""}
+      @wt-delete-confirm=${() => void this.#deleteProduct()}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        if (!this.busy) this.#closeDelete();
+      }}
+      >${deleteExtraListWarning(this.products, [target.id], this.extraLists)}</wt-delete-dialog
+    >`;
+  }
+
   async #openPlacement(product: { id: string; name: string }): Promise<void> {
     const placing = { id: product.id, name: product.name };
     this.placing = placing;
@@ -555,46 +593,7 @@ export class ProductsScreen extends LitElement {
           if (!this.placementBusy) this.#closePlacement();
         }}
       ></dashboard-add-to-menus>
-      <wt-modal
-        size="compact"
-        data-test="delete-dialog"
-        .open=${this.deletingProduct !== null}
-        heading=${fill(
-          this.deletingProduct?.isVariant ? "product.delete_variant_named" : "product.delete_named",
-          { name: this.deletingProduct?.name ?? "" },
-        )}
-        @wt-close=${(event: Event) => {
-          event.stopPropagation();
-          if (!this.busy) this.#closeDelete();
-        }}
-      >
-        <p>
-          ${t(
-            this.deletingProduct?.isVariant
-              ? "product.delete_variant_warning"
-              : "product.delete_warning",
-          )}
-          ${offMenusSentence("product.off_menus", this.deletingMenus)}
-        </p>
-        ${deleteExtraListWarning(this.products, this.deletingProduct ? [this.deletingProduct.id] : [], this.extraLists)}
-        <wt-form-actions
-          slot="footer"
-          .error=${this.deleteErrorKey ? refusalText(this.deleteErrorKey, this.deleteErrorParams) : ""}
-          ><wt-button
-            slot="cancel"
-            variant="secondary"
-            .disabled=${this.busy}
-            @click=${this.#closeDelete}
-            >${t("action.cancel")}</wt-button
-          ><wt-button
-            data-test="confirm-delete"
-            variant="danger"
-            .loading=${this.busy}
-            @click=${() => void this.#deleteProduct()}
-            >${t("action.delete")}</wt-button
-          ></wt-form-actions
-        >
-      </wt-modal>
+      ${this.#renderDelete()}
     `;
   }
 }

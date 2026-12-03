@@ -125,7 +125,11 @@ describe.each(["light", "dark"] as const)("image library accessibility (%s)", (t
     const library = await mount(theme);
     const modal = await openDelete(library);
     expect(modal.querySelector("a")!.textContent).toBe("Toast");
-    expect(modal.shadowRoot!.querySelector("[data-test=delete-confirm]")).toBeNull();
+    expect(
+      modal.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        "[data-test=delete-confirm]",
+      )?.disabled,
+    ).toBe(true);
     await expectNoA11yViolations(host);
   });
   it("exposes the unused photo confirmation", async () => {
@@ -185,6 +189,10 @@ it.each([
   expect([...modal.querySelectorAll("a")].map((link) => link.getAttribute("href"))).toEqual([
     "/venue-operations/department/dining/view/receipt",
   ]);
-  expect(modal.shadowRoot!.querySelector("[data-test=delete-confirm]")).toBeNull();
+  expect(
+    modal.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      "[data-test=delete-confirm]",
+    )?.disabled,
+  ).toBe(true);
   await expectNoA11yViolations(host);
 });

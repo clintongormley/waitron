@@ -150,9 +150,9 @@ any preparation station changes and choose **Move** to save. You can also drop o
 **All products** to move items out of their category. Check the station changes when you open
 **Move to…** from the toolbar too.
 
-When you delete a category, choose whether to keep its contents or delete them too. Check where
-the contents will move if you keep them. Products you ticked yourself are deleted with either
-choice.
+Choose **Delete** and confirm to remove a category, even if it is empty. If it has contents,
+choose whether to keep or delete them. Check where the contents will move if you keep them.
+Products you ticked yourself are deleted with either choice.
 
 While you add or rename a category, choose the square beside its name to set its colour.
 Pick **Inherit** to follow the colour shown in that choice. Pick a swatch to fix the colour here,

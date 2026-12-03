@@ -611,7 +611,8 @@ it("shows usage links and blocks a delete when the server reports uses", async (
   expect(el.shadowRoot!.querySelector("a")!.getAttribute("href")).toBe(
     "/products/product/product-1",
   );
-  expect(deleteConfirm()).toBeNull();
+  expect(deleteConfirm()?.disabled).toBe(true);
+  expect(deleteConfirm()?.variant).toBe("secondary");
   expect(client.deleteImage).not.toHaveBeenCalled();
 });
 
@@ -635,7 +636,7 @@ it("links a blocking variant use to the variant's own product page, not its pare
   expect(el.shadowRoot!.querySelector("a")!.getAttribute("href")).toBe(
     "/products/product/variant-1",
   );
-  expect(deleteConfirm()).toBeNull();
+  expect(deleteConfirm()?.disabled).toBe(true);
 });
 
 it("handles a new use between confirmation and deletion", async () => {
@@ -652,7 +653,7 @@ it("handles a new use between confirmation and deletion", async () => {
   expect(deleteModal().heading).toBe("This photo can't be deleted yet");
   expect(deleteCancel().textContent?.trim()).toBe("Close");
   await vi.waitFor(() => expect(deleteCancel().shadowRoot!.activeElement?.tagName).toBe("BUTTON"));
-  expect(deleteConfirm()).toBeNull();
+  expect(deleteConfirm()?.disabled).toBe(true);
 });
 
 it("selects metadata from the picker without editing the image", async () => {
@@ -898,7 +899,7 @@ it("links a section using the image by its internal name to its editor, and bloc
   expect(deleteDialog()!.querySelector("li a")!.getAttribute("href")).toBe(
     "/menus/menu/drinks-menu/view/structure",
   );
-  expect(deleteConfirm()).toBeNull();
+  expect(deleteConfirm()?.disabled).toBe(true);
 });
 
 it("links a live menu version using the image to its menu, and blocks the delete", async () => {
@@ -917,7 +918,7 @@ it("links a live menu version using the image to its menu, and blocks the delete
     ),
   );
   expect(deleteDialog()!.querySelector("li a")!.getAttribute("href")).toBe("/menus/menu/lunch");
-  expect(deleteConfirm()).toBeNull();
+  expect(deleteConfirm()?.disabled).toBe(true);
 });
 
 for (const [locale, label] of [
@@ -948,7 +949,7 @@ for (const [locale, label] of [
       ).toEqual(["Lunch Menu", label]),
     );
     expect(deleteDialog()!.querySelector("li a")!.getAttribute("href")).toBe("/menus/menu/lunch");
-    expect(deleteConfirm()).toBeNull();
+    expect(deleteConfirm()?.disabled).toBe(true);
   });
 }
 
@@ -984,7 +985,7 @@ for (const [locale, label] of [
     expect(deleteDialog()!.querySelector("li a")!.getAttribute("href")).toBe(
       "/menus/menu/lunch/view/structure",
     );
-    expect(deleteConfirm()).toBeNull();
+    expect(deleteConfirm()?.disabled).toBe(true);
   });
 }
 
@@ -1218,7 +1219,7 @@ it.each(["saved", "thrown", "used"] as const)(
           uses: [{ kind: "product", id: "p", menuId: "menu", name: "Toast", active: true }],
         });
         await vi.waitFor(() => expect(sharedDialog.textContent).toContain("Toast"));
-        expect(deleteConfirm()).toBeNull();
+        expect(deleteConfirm()?.disabled).toBe(true);
       }
       expect(native.open).toBe(true);
       expect(deleteName()).toBe("Pan");
@@ -1348,7 +1349,7 @@ it.each([
     expect(deleteDialog()!.querySelector("li a")!.getAttribute("href")).toBe(
       "/venue-operations/department/dining/view/receipt",
     );
-    expect(deleteConfirm()).toBeNull();
+    expect(deleteConfirm()?.disabled).toBe(true);
   },
 );
 
@@ -2199,7 +2200,7 @@ it.each([
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/venue-operations/department/dining/view/receipt",
     ]);
-    expect(deleteConfirm()).toBeNull();
+    expect(deleteConfirm()?.disabled).toBe(true);
   },
 );
 
@@ -2219,7 +2220,7 @@ it("keeps a live department receipt usage linked to its editor", async () => {
   const link = deleteDialog()!.querySelector("li a")!;
   expect(link.textContent?.trim()).toBe("Bar receipt logo");
   expect(link.getAttribute("href")).toBe("/venue-operations/department/bar%2Fa%26b/view/receipt");
-  expect(deleteConfirm()).toBeNull();
+  expect(deleteConfirm()?.disabled).toBe(true);
 });
 
 it("shows a theme's logo use as 'Logo of theme {name}', linking to the Appearance page, and blocks the delete", async () => {
@@ -2256,7 +2257,7 @@ it("shows a theme's logo use as 'Logo of theme {name}', linking to the Appearanc
   expect(entries()[0]!.querySelector("a")?.textContent).toBe(
     ES["image.theme_logo"].replace("{name}", "River Inn"),
   );
-  expect(deleteConfirm()).toBeNull();
+  expect(deleteConfirm()?.disabled).toBe(true);
   expect(client.deleteImage).not.toHaveBeenCalled();
 });
 
@@ -2270,7 +2271,7 @@ it("links a customer menu logo use to Menus before the image can be deleted", as
   click("[data-test=delete-one]");
   const link = page.getByRole("link", { name: "Customer menu style Lunch logo", exact: true });
   await expect.element(link).toHaveAttribute("href", "/menus");
-  expect(deleteConfirm()).toBeNull();
+  expect(deleteConfirm()?.disabled).toBe(true);
 });
 
 it.each(["departments", "custom_themes", "customer_menu_styles"])(

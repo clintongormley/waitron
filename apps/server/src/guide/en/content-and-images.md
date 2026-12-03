@@ -220,7 +220,7 @@ variant has no photo of its own to remove. The photograph stays in the library f
 products.
 
 To remove a photograph from the library, choose **Delete…** in its **⋮** menu. Check the
-thumbnail and name, then choose **Delete photo**. If anything still uses it, follow the links
+thumbnail and name, then choose **Delete photo**. If the button is greyed out, follow the links
 to remove the photograph from each place before trying again. A section's link opens its menu's
 **Structure** tab, in **Products and menus**, **Menus**, where **Remove image** in the section's
 editor clears it when you save the section. A menu's own photograph is removed the same way

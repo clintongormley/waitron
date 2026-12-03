@@ -324,14 +324,14 @@ describe.each(["light", "dark"] as const)("archive confirmation a11y (%s)", (the
             }),
           );
           await flush(el);
-          const modal = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
-            "[data-test=delete-dialog]",
-          )!;
+          const deleteDialog = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+          await deleteDialog.updateComplete;
+          const modal = deleteDialog.shadowRoot!.querySelector("wt-modal")!;
           await modal.updateComplete;
           const native = modal.shadowRoot!.querySelector("dialog")!;
           expect(native.open).toBe(true);
           expect(modal.heading).toBe(t("product.delete_named").replace("{name}", "Ham croquettes"));
-          const confirm = modal.querySelector<HTMLElement>("[data-test=confirm-delete]")!;
+          const confirm = modal.querySelector<HTMLElement>("[data-test=delete-confirm]")!;
           expect(confirm.textContent!.trim()).toBe(t("action.delete"));
           for (const state of ["confirm", "refusal"]) {
             if (state === "refusal") {
@@ -477,19 +477,20 @@ describe.each(["light", "dark"] as const)("named extras archive warnings (%s)", 
               }
             }
             await flush(el);
-            const modal =
-              entry === "product" || entry === "variant"
-                ? el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
-                    "[data-test=delete-dialog]",
-                  )!
-                : browser.shadowRoot!.querySelector("wt-modal")!;
+            const deleteDialog = (
+              entry === "product" || entry === "variant" ? el : browser
+            ).shadowRoot!.querySelector("wt-delete-dialog")!;
+            await deleteDialog.updateComplete;
+            const modal = deleteDialog.shadowRoot!.querySelector("wt-modal")!;
             await modal.updateComplete;
             const native = modal.shadowRoot!.querySelector("dialog")!;
             expect(native.open).toBe(true);
-            expect(modal.querySelector("[data-test=delete-extra-lists]")!.textContent).toContain(
-              names[0],
-            );
-            expect(modal.querySelector("[data-test=delete-extra-lists]")!.textContent).toContain(
+            expect(
+              deleteDialog.querySelector("[data-test=delete-extra-lists]")!.textContent,
+            ).toContain(names[0]);
+            expect(
+              deleteDialog.querySelector("[data-test=delete-extra-lists]")!.textContent,
+            ).toContain(
               locale === "en"
                 ? "Removed from these extras lists:"
                 : "Sale de estas listas de extras:",

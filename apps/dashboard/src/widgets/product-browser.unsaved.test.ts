@@ -36,6 +36,9 @@ afterEach(() => {
   localStorage.removeItem("waitron.products.view");
   setLocale("en-GB");
 });
+const operationDialog = (browser: ProductBrowser) =>
+  browser.shadowRoot!.querySelector("wt-delete-dialog") ??
+  browser.shadowRoot!.querySelector("wt-modal");
 const counts = { id: "d", folders: 1, products: 3, activeProducts: 2, routes: 1, ownRoutes: 1 };
 function selectionAction(browser: ProductBrowser, action: string) {
   return browser
@@ -82,13 +85,24 @@ async function fixture(
       }),
     );
   else selectionAction(browser, operation).click();
-  await expect.poll(() => browser.shadowRoot!.querySelector("wt-modal")?.open).toBe(true);
+  await expect.poll(() => operationDialog(browser)?.open).toBe(true);
   await browser.updateComplete;
-  const modal = browser.shadowRoot!.querySelector("wt-modal")!;
+  const modal = operationDialog(browser)!;
   await modal.updateComplete;
   return { app, api, browser, modal, operation };
 }
 type Fixture = Awaited<ReturnType<typeof fixture>>;
+const confirm = (f: Fixture) =>
+  (f.operation === "delete" ? f.modal.shadowRoot! : f.modal).querySelector<HTMLElement>(
+    "[data-test=delete-confirm], [data-test=confirm]",
+  )!;
+const cancelButton = (f: Fixture) =>
+  (f.operation === "delete" ? f.modal.shadowRoot! : f.modal).querySelector<HTMLElement>(
+    "wt-button[slot=cancel]",
+  )!;
+const alert = (f: Fixture) =>
+  f.modal.shadowRoot?.querySelector("wt-modal")?.shadowRoot?.querySelector("[role=alert]") ??
+  f.modal.querySelector("[role=alert]");
 async function edit(f: Fixture, reverted = false) {
   if (f.operation === "move") {
     const combo = f.modal.querySelector("wt-combobox")!;
@@ -121,16 +135,14 @@ it("a contents choice hidden by the fresh counts is no longer an unsaved submitt
   const f = await fixture("delete", { summariseFolders });
   await edit(f);
   expect(protectedUnload()).toBe(true);
-  f.modal.querySelector<HTMLElement>("[data-test=confirm]")!.click();
+  confirm(f).click();
   await expect.poll(() => f.modal.querySelector("input[name=contents]")).toBeNull();
-  await expect
-    .poll(() => f.modal.querySelector("[data-test=confirm]")?.hasAttribute("disabled"))
-    .toBe(false);
+  await expect.poll(() => confirm(f).hasAttribute("disabled")).toBe(false);
   expect(f.api.deleteProductItems).not.toHaveBeenCalled();
-  expect(f.modal.textContent).toContain(t("folders.summary_changed"));
+  expect(alert(f)?.textContent).toContain(t("folders.summary_changed"));
   expect(protectedUnload()).toBe(false);
   await cancel(f, "cancel");
-  await expect.poll(() => f.browser.shadowRoot!.querySelector("wt-modal")).toBeNull();
+  await expect.poll(() => operationDialog(f.browser)).toBeNull();
   expect((await question(f)).open).toBe(false);
   expect(f.api.deleteProductItems).not.toHaveBeenCalled();
 });
@@ -147,7 +159,7 @@ async function choose(f: Fixture, decision: "keep" | "discard") {
   await q.updateComplete;
 }
 async function cancel(f: Fixture, route: "cancel" | "escape") {
-  const button = f.modal.querySelector<HTMLElement>("wt-button[slot=cancel]")!;
+  const button = cancelButton(f);
   button.focus();
   if (route === "cancel") button.click();
   else await userEvent.keyboard("{Escape}");
@@ -180,19 +192,15 @@ for (const operation of ["move", "delete"] as const) {
       const f = await fixture(operation);
       await edit(f);
       expect(protectedUnload()).toBe(true);
-      await cancel(f, "escape");
+      await cancel(f, route);
       expect((await question(f)).open).toBe(true);
       expect(f.modal.open).toBe(true);
       await choose(f, "keep");
       expect(value(f)).toBe(operation === "move" ? "f" : "delete");
-      await expect
-        .poll(
-          () => f.modal.querySelector("wt-button[slot=cancel]")!.shadowRoot!.activeElement?.tagName,
-        )
-        .toBe("BUTTON");
+      await expect.poll(() => cancelButton(f).shadowRoot!.activeElement?.tagName).toBe("BUTTON");
       await cancel(f, "escape");
       await choose(f, "discard");
-      await expect.poll(() => f.browser.shadowRoot!.querySelector("wt-modal")).toBeNull();
+      await expect.poll(() => operationDialog(f.browser)).toBeNull();
       expect(f.api.moveProductItems).not.toHaveBeenCalled();
       expect(f.api.deleteProductItems).not.toHaveBeenCalled();
       expect(protectedUnload()).toBe(false);
@@ -211,14 +219,14 @@ for (const operation of ["move", "delete"] as const) {
     await edit(f, true);
     expect(protectedUnload()).toBe(false);
     await cancel(f, "escape");
-    await expect.poll(() => f.browser.shadowRoot!.querySelector("wt-modal")).toBeNull();
+    await expect.poll(() => operationDialog(f.browser)).toBeNull();
     expect((await question(f)).open).toBe(false);
   });
   it(`${operation} successful submission retires only the accepted operation`, async () => {
     const f = await fixture(operation);
     await edit(f);
-    f.modal.querySelector<HTMLElement>("[data-test=confirm]")!.click();
-    await expect.poll(() => f.browser.shadowRoot!.querySelector("wt-modal")).toBeNull();
+    confirm(f).click();
+    await expect.poll(() => operationDialog(f.browser)).toBeNull();
     expect(protectedUnload()).toBe(false);
     expect((await question(f)).open).toBe(false);
     if (operation === "move")
@@ -240,8 +248,8 @@ for (const operation of ["move", "delete"] as const) {
         .mockRejectedValue({ code: "category.name_taken" }),
     });
     await edit(f);
-    f.modal.querySelector<HTMLElement>("[data-test=confirm]")!.click();
-    await expect.poll(() => f.modal.querySelector("[role=alert]")?.textContent).toBeTruthy();
+    confirm(f).click();
+    await expect.poll(() => alert(f)?.textContent).toBeTruthy();
     expect(protectedUnload()).toBe(true);
     await cancel(f, "escape");
     expect((await question(f)).open).toBe(true);
@@ -273,7 +281,7 @@ it("a child close report cannot remove the operation", async () => {
     .querySelector("wt-combobox")!
     .dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
   await f.browser.updateComplete;
-  expect(f.browser.shadowRoot!.querySelector("wt-modal")).toBe(f.modal);
+  expect(operationDialog(f.browser)).toBe(f.modal);
   expect(value(f)).toBe("f");
 });
 for (const operation of ["move", "delete"] as const) {
@@ -292,7 +300,7 @@ for (const operation of ["move", "delete"] as const) {
     const stale = (await question(f)).shadowRoot!.querySelector<HTMLElement>(
       "[data-choice=discard]",
     )!;
-    f.modal.querySelector<HTMLElement>("[data-test=confirm]")!.click();
+    confirm(f).click();
     await f.browser.updateComplete;
     await expect.poll(async () => (await question(f)).open).toBe(false);
     if (operation === "move")
@@ -304,10 +312,13 @@ for (const operation of ["move", "delete"] as const) {
         .querySelector<HTMLInputElement>("input[value=move_up]")!
         .dispatchEvent(new Event("change"));
     stale.click();
-    expect(await f.modal.requestClose("escape")).toBe(false);
+    const surface =
+      f.modal.shadowRoot?.querySelector("wt-modal") ??
+      f.browser.shadowRoot!.querySelector("wt-modal")!;
+    expect(await surface.requestClose("escape")).toBe(false);
     expect(value(f)).toBe(operation === "move" ? "f" : "delete");
     refuse({ code: "category.name_taken" });
-    await expect.poll(() => f.modal.querySelector("[role=alert]")?.textContent).toBeTruthy();
+    await expect.poll(() => alert(f)?.textContent).toBeTruthy();
     expect(protectedUnload()).toBe(true);
     expect(value(f)).toBe(operation === "move" ? "f" : "delete");
   });
@@ -316,13 +327,13 @@ it("departed move controls cannot change or submit a replacement operation", asy
   const f = await fixture("move");
   await edit(f);
   const oldCombo = f.modal.querySelector("wt-combobox")!;
-  const oldConfirm = f.modal.querySelector<HTMLElement>("[data-test=confirm]")!;
+  const oldConfirm = confirm(f);
   await cancel(f, "cancel");
   await choose(f, "discard");
-  await expect.poll(() => f.browser.shadowRoot!.querySelector("wt-modal")).toBeNull();
+  await expect.poll(() => operationDialog(f.browser)).toBeNull();
   selectionAction(f.browser, "move").click();
   await f.browser.updateComplete;
-  const replacement = f.browser.shadowRoot!.querySelector("wt-modal")!;
+  const replacement = operationDialog(f.browser)!;
   oldCombo.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "f" } }));
   await f.browser.updateComplete;
   expect(replacement.querySelector("wt-combobox")!.value).toBe("");
@@ -338,8 +349,8 @@ it("a deletion-count refresh keeps the staged disposition protected", async () =
     summariseFolders: vi.fn().mockResolvedValueOnce([counts]).mockResolvedValue([fresh]),
   });
   await edit(f);
-  f.modal.querySelector<HTMLElement>("[data-test=confirm]")!.click();
-  await expect.poll(() => f.modal.querySelector("[role=alert]")?.textContent).toBeTruthy();
+  confirm(f).click();
+  await expect.poll(() => alert(f)?.textContent).toBeTruthy();
   expect(f.api.deleteProductItems).not.toHaveBeenCalled();
   expect(value(f)).toBe("delete");
   expect(protectedUnload()).toBe(true);
@@ -350,17 +361,17 @@ it("a deletion-count refresh keeps the staged disposition protected", async () =
 for (const route of ["cancel", "close-report"] as const) {
   it(`departed ${route} cannot close a replacement operation`, async () => {
     const f = await fixture("move");
-    const oldCancel = f.modal.querySelector<HTMLElement>("wt-button[slot=cancel]")!;
+    const oldCancel = cancelButton(f);
     await cancel(f, "cancel");
-    await expect.poll(() => f.browser.shadowRoot!.querySelector("wt-modal")).toBeNull();
+    await expect.poll(() => operationDialog(f.browser)).toBeNull();
     selectionAction(f.browser, "move").click();
     await f.browser.updateComplete;
-    const replacement = f.browser.shadowRoot!.querySelector("wt-modal")!;
+    const replacement = operationDialog(f.browser)!;
     if (route === "cancel") oldCancel.click();
     else f.modal.dispatchEvent(new CustomEvent("wt-close"));
     await f.browser.updateComplete;
     await closeReportsDelivered();
-    expect(f.browser.shadowRoot!.querySelector("wt-modal")).toBe(replacement);
+    expect(operationDialog(f.browser)).toBe(replacement);
     expect(replacement.open).toBe(true);
     expect(f.api.moveProductItems).not.toHaveBeenCalled();
   });

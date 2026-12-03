@@ -4,24 +4,29 @@ Staff get the same centred confirmation before deleting a saved item. The owner 
 “A: saved things always ask (Recommended)” in session `8fdcff20-44af-4dfb-b7ba-cbc6def8f8f4`
 at 18:21 CET on 2 December (transcript line 680). The screen list and Undo behaviour are in
 [Round 11](../specs/2026-12-02-one-of-each-ui-design.md#round-11--delete-questions-date-filters-a-field-per-language-printer-choosers-a1812).
-Use existing server requests and storage. Build three PRs within the delete area, subject to the
-watcher’s clearance of the split.
+Use existing server requests and storage. Build the delete slices below.
 
-1. **Dashboard and shared dialog.** In `wt-delete-dialog.ts` reuse the compact modal, summary copy,
-   refusal display and footer. Add a body slot so choices keep their screen’s styling, a disabled
-   confirm input, and route Cancel and Escape through the existing close guard when supplied.
-   Convert `products-screen.ts` (row product and variant) and `product-browser.ts` with
-   `product-category-delete.ts` (selection and empty folders, leaving Move in its existing modal).
-   Convert `menu-delete-dialog.ts` (replacement choices), `menu-customer-style-dialog.ts` (Disable
-   choice), `floor-plan-editor.ts` (saved table asks and still waits for Save),
-   `device-profiles-screen.ts`, `servers-screen.ts` (Remove and Clear, with existing declarations),
-   and `profile-screen.ts` (passkey Remove, with existing proof). In `image-library.ts`, keep the
-   use list and send the refusal through the shared disabled-Delete path. Reason deletion keeps the
-   existing Void alternative. Keep each screen’s request, validation, retry and focus behaviours.
-   **Estimate:** 350–500 added product lines, 175–275 test lines, up to three hours to PR.
+1. **Dashboard and shared dialog.** The watcher cleared this split on 3 December at 02:10 CET
+   after Claude read the plan.
+   - **1a.** Reuse the compact modal, summary copy, refusal display and footer in
+     `wt-delete-dialog.ts`. Add a body slot and a disabled confirmation input. Keep dismissal disabled during a mixed
+     selection’s summary read. Forward the close
+     guard for `product-browser.ts`, where Cancel or Escape must ask before discarding a changed
+     contents choice. Convert the row product and variant in `products-screen.ts`, selection and
+     empty categories in `product-browser.ts` with `product-category-delete.ts`, and the blocked
+     photo in `image-library.ts`. Keep Move in its existing modal. Test the slot, the disabled
+     button and close guard in the shared dialog. Screen tests check their own requests and choices.
+     Land the guard here. **Estimate** 200–300 added product lines and 125–250 changed test lines.
+   - **1b.** Convert `menu-delete-dialog.ts` (replacement choices), `menu-customer-style-dialog.ts`
+     (Disable), `floor-plan-editor.ts`, `device-profiles-screen.ts`, `servers-screen.ts` (Remove
+     and Clear, with existing declarations), and `profile-screen.ts` (passkey Remove, with existing
+     proof). A floor-plan table's question ends with “This table will be removed when you press
+     Save.” and “Esta mesa se eliminará al pulsar Guardar.” Reason deletion keeps the existing
+     Void alternative. **Estimate** 150–250 added product lines and 100–175 changed test lines.
 2. **Menu Structure.** In `menus-screen.ts` and `menu-structure-draft.ts`, use the saved baseline to
-   identify sections that need confirmation, including empty and bulk-selected sections. For other
-   draft removals use the `wt-toast` Undo bar. Restore the removed rows in place and the pending
+   identify sections that need confirmation, including empty and bulk-selected sections. A saved
+   section's question ends with “This section will be removed when you press Save.” and “Esta
+   sección se eliminará al pulsar Guardar.” For other draft removals use the `wt-toast` Undo bar. Restore the removed rows in place and the pending
    price removals to their state before the action. End the offer on the next draft edit or Save.
    **Estimate:** 100–175 added product lines, 65–100 test lines, up to two hours to PR.
 3. **Till.** `party-allergy-dialog.ts` asks through the shared dialog even for an unticked guest.
@@ -31,14 +36,14 @@ watcher’s clearance of the split.
    instance and reuse the bar and styles. **Estimate:** 100–150 added product lines, 70–110 test
    lines, up to two hours to PR.
 
-Add Round 11’s product-source guard in 1a using `native-form-fields.test.ts` as the pattern. Check
-literal delete controls inside a hand-made `wt-dialog` or `wt-modal`. Pin existing exceptions by
-path and count for Access roles, service periods and the remaining 1b/1c dialogs where matched. Name
-what the check misses, including other labels such as the email settings Remove and confirmation
-without a dialog in Purchases. Those additional screens need a watcher decision. Update
-`design-system.md`, the shared catalogue and English and Spanish staff guides where actions change.
-Remove the delete and Undo clause from the A1812 backlog when the three parts land. Date chips, the
-period stepper, language fields and printer lines each have a separate PR.
+The source guard counts written Delete and Remove buttons inside a hand-made `wt-dialog`
+or `wt-modal`. Pin existing exceptions by path and count. In the final delete PR, Access roles,
+service periods, Email settings and Purchases use the shared confirmation and keep each existing
+delete request. Remove each exception as its screen lands. The guard misses labels it cannot read
+as text and two-press controls such as Purchases. Update the design system, shared catalogue and
+English and Spanish guides where actions change. Remove the delete and Undo clause from the A1812
+backlog when the delete work lands. The date chip, period stepper, language fields and printer
+lines each get their own PR.
 
 **Checks.** Extend the existing shared-dialog browser and accessibility suites for disabled
 confirmation, staged Cancel and focus. Keep adopter suites’ existing request and refusal assertions.

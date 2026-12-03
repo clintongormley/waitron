@@ -1549,8 +1549,8 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   till's diet filter. Give Select days and Help the same selected colours. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-10--tabs-switches-and-top-bars-a1811).
 - **A1812. One of each, round 11: delete questions, date filters, a field per language, printers**
-  (owner, 2026-12-02). A saved thing always asks before it is deleted, in the one delete dialog;
-  unsaved things go at once with Undo. Every date filter is the till's Find a bill chip of
+  (owner, 2026-12-02). Move the remaining saved-item confirmations to the shared delete dialog.
+  Give unsaved removals Undo. Every date filter is the till's Find a bill chip of
   ready-made ranges. Language fields name the language; every printer line shows name, paper size
   and state. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-11--delete-questions-date-filters-a-field-per-language-printer-choosers-a1812).

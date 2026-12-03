@@ -136,6 +136,9 @@ export class WtDeleteDialog extends LitElement {
   @property({ type: Boolean }) closeOnly = false;
   @property({ attribute: false }) impact: DeleteImpact | null = null;
   @property({ type: Boolean }) loading = false;
+  @property({ type: Boolean }) dismissible = true;
+  @property({ type: Boolean, attribute: "confirm-disabled" }) confirmDisabled = false;
+  @property({ attribute: false }) beforeClose?: WtModal["beforeClose"];
   @property({ type: Boolean }) submitting = false;
   @property({ type: Boolean }) submittingSecondary = false;
   @property() readError = "";
@@ -151,6 +154,7 @@ export class WtDeleteDialog extends LitElement {
     return (
       this.impact !== null &&
       !this.loading &&
+      !this.confirmDisabled &&
       this.readError === "" &&
       this.impact.refusals.length === 0
     );
@@ -165,10 +169,13 @@ export class WtDeleteDialog extends LitElement {
   override updated(changed: PropertyValues<this>): void {
     const shown = this.open && this.copy !== undefined;
     const closeBecameAvailable =
-      this.closeOnly &&
       !this.busy &&
-      (changed.has("closeOnly") || changed.has("submitting") || changed.has("submittingSecondary"));
-    if (shown && (!this.shown || closeBecameAvailable)) {
+      this.dismissible &&
+      (changed.has("dismissible") ||
+        (this.closeOnly && changed.has("closeOnly")) ||
+        ((this.closeOnly || this.confirmDisabled) &&
+          (changed.has("submitting") || changed.has("submittingSecondary"))));
+    if (shown && this.dismissible && (!this.shown || closeBecameAvailable)) {
       void this.focusCancel();
     }
     this.shown = shown;
@@ -204,7 +211,11 @@ export class WtDeleteDialog extends LitElement {
 
   private onCancel(event: Event): void {
     event.stopPropagation();
-    if (this.busy) return;
+    if (this.busy || !this.dismissible) return;
+    if (this.beforeClose) {
+      void this.modal.requestClose("cancel");
+      return;
+    }
     this.close();
   }
 
@@ -230,16 +241,20 @@ export class WtDeleteDialog extends LitElement {
     </section>`;
   }
 
-  private impactDetails(copy: DeleteDialogCopy | DeleteDialogSummaryCopy, impact: DeleteImpact) {
-    if ("summary" in copy) {
-      const { sentence, paragraphs = [], ends, irreversible } = copy.summary(impact);
+  private impactDetails(
+    copy: DeleteDialogCopy | DeleteDialogSummaryCopy,
+    impact: DeleteImpact,
+    summary?: ReturnType<DeleteDialogSummaryCopy["summary"]>,
+  ) {
+    if (summary) {
+      const { sentence, paragraphs = [], ends } = summary;
       return html`
         ${sentence ? html`<p class="summary">${sentence}</p>` : nothing}
         ${paragraphs.map((line) => html`<p class="summary">${line}</p>`)}
         ${this.group("ends", copy.ends, ends)}
-        ${irreversible ? html`<p class="irreversible" data-irreversible>${irreversible}</p>` : nothing}
       `;
     }
+    if ("summary" in copy) return nothing;
     return html`
       ${this.group(
         "ends",
@@ -251,11 +266,6 @@ export class WtDeleteDialog extends LitElement {
         copy.removes,
         impact.removes.map((item) => copy.item(item)),
       )}
-      ${
-        copy.irreversible
-          ? html`<p class="irreversible" data-irreversible>${copy.irreversible}</p>`
-          : nothing
-      }
     `;
   }
 
@@ -265,6 +275,8 @@ export class WtDeleteDialog extends LitElement {
     const ready = this.ready;
     const secondary = closeOnly ? copy.blockedSecondary : copy.secondary;
     const compact = "summary" in copy;
+    const summary = compact && impact && !closeOnly ? copy.summary(impact) : undefined;
+    const irreversible = compact ? summary?.irreversible : copy.irreversible;
     const beforeRefusals = compact && impact?.refusals.length ? copy.beforeRefusals?.(impact) : "";
     const alternative = !closeOnly && impact ? copy.alternative?.(impact) : undefined;
     const message = closeOnly
@@ -279,7 +291,8 @@ export class WtDeleteDialog extends LitElement {
         .open=${this.open}
         .heading=${copy.heading}
         .opener=${this.opener}
-        .dismissible=${!this.busy}
+        .beforeClose=${this.beforeClose}
+        .dismissible=${this.dismissible && !this.busy}
         @wt-close=${this.onModalClose}
       >
         ${
@@ -307,7 +320,13 @@ export class WtDeleteDialog extends LitElement {
                   copy.refusals,
                   impact.refusals.map((each) => copy.refusal(each)),
                 )}
-                ${this.impactDetails(copy, impact)}
+                ${this.impactDetails(copy, impact, summary)}
+                <slot></slot>
+                ${
+                  irreversible
+                    ? html`<p class="irreversible" data-irreversible>${irreversible}</p>`
+                    : nothing
+                }
                 ${
                   alternative
                     ? html`
@@ -332,7 +351,7 @@ export class WtDeleteDialog extends LitElement {
             slot=${closeOnly && !secondary ? nothing : "cancel"}
             data-test="delete-cancel"
             variant="secondary"
-            ?disabled=${this.busy}
+            ?disabled=${this.busy || !this.dismissible}
             @click=${this.onCancel}
             >${alternative?.cancel ?? copy.cancel}</wt-button
           >

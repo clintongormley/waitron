@@ -597,6 +597,54 @@ test("Cancel closes it with one wt-close and stops its click", async () => {
   expect(clicks).not.toHaveBeenCalled();
 });
 
+test("shows the screen's choices inside the modal", async () => {
+  const el = await openDialog();
+  const choice = document.createElement("button");
+  choice.textContent = "Keep the products";
+  el.append(choice);
+
+  await expect.poll(() => choice.checkVisibility()).toBe(true);
+  choice.focus();
+  expect(deepActiveElement()).toBe(choice);
+});
+
+test("keeps Delete quiet and disabled until the screen allows it", async () => {
+  const el = await openDialog();
+  const confirms = record(el, "wt-delete-confirm");
+  el.setAttribute("confirm-disabled", "");
+  await settle(el);
+
+  expect(inner(el, "confirm").disabled).toBe(true);
+  expect(button(el, "confirm").variant).toBe("secondary");
+  button(el, "confirm").click();
+  expect(confirms).toHaveLength(0);
+
+  el.removeAttribute("confirm-disabled");
+  await settle(el);
+  await userEvent.click(inner(el, "confirm"));
+  expect(confirms.map((event) => event.detail)).toEqual([{ id: "printer-p" }]);
+});
+
+test("Cancel and Escape honor the screen's close guard", async () => {
+  const el = await openDialog();
+  const beforeClose = vi.fn().mockResolvedValue(false).mockResolvedValueOnce(false);
+  Object.assign(el, { beforeClose });
+  await settle(el);
+  const closed = record(el, "wt-close");
+
+  await userEvent.click(inner(el, "cancel"));
+  expect(beforeClose).toHaveBeenLastCalledWith("cancel");
+  expect(nativeDialog(el).open).toBe(true);
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => expect(beforeClose).toHaveBeenLastCalledWith("escape"));
+  expect(nativeDialog(el).open).toBe(true);
+
+  beforeClose.mockResolvedValue(true);
+  await userEvent.click(inner(el, "cancel"));
+  await vi.waitFor(() => expect(closed).toHaveLength(1));
+  expect(nativeDialog(el).open).toBe(false);
+});
+
 test("a close the parent makes itself sends no wt-close", async () => {
   const el = await openDialog();
   const closes = record(el, "wt-close");

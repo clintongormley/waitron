@@ -233,7 +233,7 @@ producto principal, porque la variante no tiene foto propia que quitar. La fotog
 biblioteca para tus otros productos.
 
 Para eliminar una fotografía de la biblioteca, elige **Eliminar…** en su menú **⋮**. Comprueba
-la miniatura y el nombre y elige **Eliminar foto**. Si todavía se usa, sigue los enlaces y
+la miniatura y el nombre y elige **Eliminar foto**. Si el botón está desactivado, sigue los enlaces y
 quita la fotografía de cada sitio antes de volver a intentarlo. El enlace de una sección abre la pestaña **Estructura** de su carta, en
 **Productos y cartas**, **Cartas**, donde **Quitar imagen** en el editor de la sección la borra
 cuando guardas la sección. La fotografía de la propia carta se quita igual, con **Cambiar nombre** en
