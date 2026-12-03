@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
-import { baseStyles } from "../base-styles.js";
+import { baseStyles, popupSurfaceStyles } from "../base-styles.js";
 import { delegatesFocusShadowRootOptions, uniqueId } from "../interactive.js";
 import { HelpModeController } from "../help-mode.js";
 import { positionTooltip, watchPopupAnchor } from "../popup-helpers.js";
@@ -76,12 +76,8 @@ export class WtHelpTooltip extends LitElement {
         margin: 0;
         max-width: var(--wt-dialog-max-width);
         padding: var(--wt-space-2) var(--wt-space-3);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface);
-        color: var(--wt-color-text);
+        ${popupSurfaceStyles}
         font-weight: var(--wt-font-weight-normal);
-        box-shadow: var(--wt-shadow-2);
       }
 
       [part="guide"] {

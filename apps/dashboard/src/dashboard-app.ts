@@ -578,6 +578,14 @@ export class DashboardApp extends LitElement {
         padding: var(--wt-space-1) var(--wt-space-3);
       }
 
+      .strip-panel .nav-item:hover {
+        background: var(--wt-color-bg);
+      }
+
+      .strip-panel .nav-item[aria-current="page"] {
+        background: var(--wt-color-surface-lifted);
+      }
+
       .strip-button > .icon-tooltip::before {
         inset-block: 0;
         inset-inline: auto 100%;

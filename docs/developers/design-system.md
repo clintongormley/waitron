@@ -5269,7 +5269,7 @@ the search box; then direct buttons for the pinned pages and one button per head
 open. The shared icon tooltip appears beside each button. The section holding the current page
 has a `--wt-color-primary` leading edge and a `--wt-color-surface-lifted` fill. A section with one page opens it. A
 section with more opens a panel beside its icon, listing the section's name and its pages. The current
-page in the panel uses the same band, leading edge and bold text as in the full sidebar. The section's
+page in the panel uses a lifted fill with the sidebar's leading edge and bold text. The section's
 icon button keeps the hover fill while its panel is open. The icon for the current section keeps
 its lifted fill. Place the panel before its first paint and lift it to
 stay inside the layout when the icon is low. Picking a page

@@ -257,7 +257,7 @@ its trigger moves on scroll and close it when the trigger leaves view. Stop watc
 pop-up closes or the control leaves the page. `scripts/anchored-popup-placement.test.ts` pins the
 remaining named `placePopover` imports and direct `top`, `left`, `insetBlockStart` and
 `insetInlineStart` assignments to the inline styles of `popup`, `popover`, `menu` or `panel`.
-It scans TypeScript product files mentioning a popover and the remaining sidebar placement.
+It scans TypeScript product files mentioning a popover and the dashboard shell.
 It misses other receiver names, computed and indirect writes, and coordinates set through
 `setProperty`, CSS or markup. Remove an entry as its surface moves to the shared placement.
 

@@ -719,7 +719,7 @@ describe("a section with several pages opens a panel beside its icon", () => {
       const { el, host } = await mountFoldedReading("reports");
       host.style.setProperty("--wt-color-primary-text", "rgb(4, 5, 6)");
       host.style.setProperty("--wt-color-primary", "rgb(7, 8, 9)");
-      host.style.setProperty("--wt-color-surface-raised", "rgb(10, 11, 12)");
+      host.style.setProperty("--wt-color-surface-lifted", "rgb(10, 11, 12)");
       host.style.setProperty("--wt-color-text", "rgb(1, 2, 3)");
       await userEvent.click(stripButton(el, "reports"));
       await el.updateComplete;
@@ -752,7 +752,7 @@ describe("a section with several pages opens a panel beside its icon", () => {
         const box = panel(el)!.getBoundingClientRect();
         expect(box.bottom).toBeLessThan(layout(el).getBoundingClientRect().bottom);
         expect(Math.abs(box.top - reports.getBoundingClientRect().top)).toBeLessThanOrEqual(1);
-        expect(box.left).toBeGreaterThanOrEqual(sidebar(el).getBoundingClientRect().right);
+        expect(box.left - sidebar(el).getBoundingClientRect().right).toBeCloseTo(4, 0);
         expect(box.width).toBeGreaterThan(0);
         const hit = el.shadowRoot!.elementFromPoint(box.left + box.width / 2, box.top + 4);
         expect(panel(el)!.contains(hit)).toBe(true);
@@ -1077,6 +1077,26 @@ it("the magnifier unfolds the sidebar, stores that, and puts the cursor in the s
 });
 
 describe.each(["light", "dark"] as const)("the folded strip (%s theme)", (theme) => {
+  it("keeps the active page and the hovered page distinct from the panel", async () => {
+    await atSize(1280, 800, async () => {
+      localStorage.setItem(FOLDED_KEY, "true");
+      const { el } = await mountApp({}, theme);
+      const team = stripButton(el, "team");
+      await userEvent.click(team);
+      await userEvent.click(panelPages(el)[0]!);
+      await userEvent.click(team);
+      const [current, other] = panelPages(el);
+      expect(current!.getAttribute("aria-current")).toBe("page");
+      await userEvent.hover(other!);
+      const background = getComputedStyle(panel(el)!).backgroundColor;
+      const activeFill = getComputedStyle(current!).backgroundColor;
+      const hoverFill = getComputedStyle(other!).backgroundColor;
+      expect.soft(activeFill).not.toBe(background);
+      expect.soft(hoverFill).not.toBe(background);
+      expect(activeFill).not.toBe(hoverFill);
+    });
+  });
+
   it("has no accessibility violations", async () => {
     await atSize(1280, 800, async () => {
       localStorage.setItem(FOLDED_KEY, "true");

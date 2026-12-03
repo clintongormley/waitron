@@ -56,6 +56,7 @@ it("keeps the appearance panel beside its thumbnail until the thumbnail scrolls 
   await expect.poll(() => panel.getBoundingClientRect().top).toBeCloseTo(top - 30, 0);
   host.scrollTop += 100;
   await expect.poll(() => panel.matches(":popover-open")).toBe(false);
+  expect(el.shadowRoot!.activeElement).toBe(thumb);
   expect(host.scrollTop).toBe(390);
 });
 
