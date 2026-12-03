@@ -33,9 +33,8 @@ const taken = alias(workingOrderLines, "taken");
 
 /**
  * The comps or discounts given on a set-menu row, wherever that row now is, that still take
- * something off one of `setMenuLineIds` or a dish placed in it: a copy made by Split after print
- * names the row it copied, so they are found by what they took off, not by the row they name. A set
- * menu priced 0.00 holds its discount on its supplements alone.
+ * something off one of `setMenuLineIds` or a dish placed in it. A set menu priced 0.00 holds its
+ * discount on its supplements alone.
  */
 async function ownStanding(
   tx: Transaction,
