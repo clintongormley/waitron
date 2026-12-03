@@ -7166,6 +7166,8 @@ describe("till-app", () => {
         expect(overrideDialog(el)).toBeNull();
         expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
 
+        expect(currentApi.listDrawerAuthorizers).not.toHaveBeenCalled();
+
         current.reject(refused);
         await vi.advanceTimersByTimeAsync(0);
         expect(overrideDialog(el)?.authorizers).toEqual([approver]);
