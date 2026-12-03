@@ -1536,11 +1536,10 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   Remaining dashboard work is the − number + count box, its duration unit and the check against
   native number arrows. Every amount typed on the till uses the till's keypad, 1 2 3 on top. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-8--number-money-percentage-and-time-of-day-entry-a1807).
-- **A1809. One of each, round 9: colour pickers** (owner, 2026-12-02). Things marked apart (menu
-  categories, sections, product tiles, staff roles, stations, periods, seasons) pick from the 16
-  named theme colours in one chooser, a borderless two-column list saying what uses each; no custom
-  colours, so the menu stores names. Brand and page colours take one square-plus-code field. Lane
-  item; [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-9--colour-pickers-a1809).
+- **A1809. One of each, round 9: colour pickers** (owner, 2026-12-02). Menu categories, sections
+  and product tiles still need to move to the shared list and store palette names. Brand and page
+  colours still need the square-plus-code field. Lane item.
+  [Spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-9--colour-pickers-a1809).
 - **A1811. One of each, round 10: tabs, switches and top bars** (owner, 2026-12-02). Move the
   remaining station, kitchen, Calendar, language and theme switches to the joined bar, and the
   Calendar's paint and zone rows to choice tiles. Use wrapping pills for allergens, diets and the

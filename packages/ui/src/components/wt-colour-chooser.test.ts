@@ -26,7 +26,7 @@ const CHOICES: readonly ColourChoice[] = [
   { value: "purple", label: "Purple", fill: "var(--wt-color-palette-purple)" },
 ];
 
-/** More names than a 390x700 window has room for. */
+/** A usage list wider than a row can show. */
 const CHOICES_USED_BY_MANY: readonly ColourChoice[] = CHOICES.map((choice) => ({
   ...choice,
   usedBy: Array.from(
@@ -391,9 +391,7 @@ describe("marks", () => {
     expect(tile("red").getAttribute("aria-label")).toBe("Red, Waiter");
     expect(tile("grey").querySelector(".used-by")).toBeNull();
     expect(tile("grey").getAttribute("aria-label")).toBe("Grey");
-    const visible = tile("blue").querySelector(":scope > [aria-hidden='true']")!;
-    expect(visible.textContent).toContain("Blue");
-    expect(visible.textContent).toContain("Runner, Cook");
+    expect(tile("blue").querySelector(".colour-name")!.textContent).toBe("Blue");
     expect(tile("blue").querySelector('[part="swatch"], .swatch')).not.toBeNull();
     el.usedByLabel = (colour, names) => `${colour}, used by ${names}`;
     await el.updateComplete;
@@ -625,12 +623,12 @@ describe("keys in the open panel", () => {
     expect(tile("green").getAttribute("aria-checked")).toBe("true");
     expect(tile("green").matches(":focus-visible")).toBe(true);
     expect(getComputedStyle(tile("green")).outlineStyle).not.toBe("none");
-    // The checked mark itself draws no outline, so the outline above is the focus ring.
+    // The selection stays marked after focus leaves it.
     tile("amber").focus();
     expect(tile("green").matches(":focus")).toBe(false);
     expect(getComputedStyle(tile("green")).outlineStyle).toBe("none");
-    expect(getComputedStyle(tile("green")).boxShadow).not.toBe("none");
-    expect(getComputedStyle(tile("amber")).boxShadow).toBe("none");
+    expect(tile("green").querySelector('wt-icon[name="check"]')).not.toBeNull();
+    expect(tile("amber").querySelector('wt-icon[name="check"]')).toBeNull();
   });
 });
 
@@ -711,9 +709,7 @@ describe("leaving the panel", () => {
 describe("keys on the closed trigger", () => {
   for (const key of ["{ArrowDown}", "{ArrowUp}", "{Enter}", " "]) {
     test(`${key === " " ? "Space" : key} opens the panel on the checked tile`, async () => {
-      const { root, trigger, panel, tile } = await mountChooser(
-        key === "{Enter}" ? 'label="Colour" value="blue" swatch' : undefined,
-      );
+      const { root, trigger, panel, tile } = await mountChooser();
       trigger.focus();
       await userEvent.keyboard(key);
       await vi.waitFor(() => expect(panel.matches(":popover-open")).toBe(true));
@@ -770,7 +766,7 @@ describe("position", () => {
       const { el, panel, trigger } = await mountSixteen();
       el.style.cssText = "position: fixed; left: 16px; top: 420px; width: 358px";
       await openByClick(el);
-      expect(columns(el)).toBe(2);
+      expect(columns(el)).toBe(1);
       const anchor = trigger.getBoundingClientRect();
       // The sixteen really need more room than there is below the trigger.
       expect(panel.scrollHeight).toBeGreaterThan(innerHeight - anchor.bottom - 8);
@@ -808,26 +804,24 @@ describe("position", () => {
     });
   });
 
-  test("in a 390x700 window, more names than fit keep the panel inside it, scrolling, and End brings the last tile into view", async () => {
+  test("in a 390x700 window, more colours than fit keep the panel inside it, scrolling, and End brings the last tile into view", async () => {
     const [width, height] = [innerWidth, innerHeight];
     await page.viewport(390, 700);
     try {
       expect(window.innerWidth).toBe(390);
       expect(window.innerHeight).toBe(700);
-      const { el, root, panel, tile } = await mountChooser();
+      const { el, root, panel, tile } = await mountSixteen();
       el.style.cssText = "position: fixed; right: 8px; bottom: 8px; width: 160px";
-      el.choices = CHOICES_USED_BY_MANY;
-      await el.updateComplete;
       hostSetsValue(el);
       await openByClick(el);
       const box = panel.getBoundingClientRect();
-      // The names really need more room than the window has, so a panel that fits is one that scrolls.
+      // The rows really need more room than the window has, so a panel that fits is one that scrolls.
       expect(panel.scrollHeight).toBeGreaterThan(innerHeight);
       expect(box.top).toBeGreaterThanOrEqual(8 - 0.5);
       expect(box.bottom).toBeLessThanOrEqual(innerHeight - 8 + 0.5);
       await userEvent.keyboard("{End}");
-      await vi.waitFor(() => expect(root.activeElement).toBe(tile("purple")));
-      const last = tile("purple").getBoundingClientRect();
+      await vi.waitFor(() => expect(root.activeElement).toBe(tile("grey")));
+      const last = tile("grey").getBoundingClientRect();
       expect(last.top).toBeGreaterThanOrEqual(box.top - 0.5);
       expect(last.bottom).toBeLessThanOrEqual(box.bottom + 0.5);
     } finally {
@@ -953,53 +947,107 @@ describe("position", () => {
 
 describe("columns", () => {
   for (const language of ["en", "es"] as const) {
-    test(`at 1280px, the sixteen in ${language} sit in four columns, each name on one line`, async () => {
+    test(`at 1280px, the sixteen in ${language} read down each of two columns`, async () => {
       await atViewport(1280, 800, async () => {
         const { el, tiles } = await mountSixteen(sixteen(language));
         await openByClick(el);
-        expect(columns(el)).toBe(4);
-        const tops = tiles().map((tile) => Math.round(tile.getBoundingClientRect().top));
-        expect(new Set(tops.slice(0, 4)).size).toBe(1);
-        expect(tops[4]).toBeGreaterThan(tops[0]!);
+        expect(columns(el)).toBe(2);
+        const [left, right] = [tiles().slice(0, 8), tiles().slice(8)];
+        for (const column of [left, right]) {
+          expect(new Set(column.map((row) => row.getBoundingClientRect().left)).size).toBe(1);
+          for (let i = 1; i < column.length; i++) {
+            expect(column[i]!.getBoundingClientRect().top).toBeGreaterThan(
+              column[i - 1]!.getBoundingClientRect().top,
+            );
+          }
+        }
+        expect(right[0]!.getBoundingClientRect().left).toBeGreaterThan(
+          left[0]!.getBoundingClientRect().left,
+        );
         expectNamesOnOneLine(tiles());
       });
     });
 
-    test(`at 390px, the sixteen in ${language} sit in two columns, each name on one line`, async () => {
+    test(`at 390px, the sixteen in ${language} sit in one column, each name on one line`, async () => {
       await atViewport(390, 844, async () => {
         const { el, tiles } = await mountSixteen(sixteen(language));
         await openByClick(el);
-        expect(columns(el)).toBe(2);
+        expect(columns(el)).toBe(1);
         expectNamesOnOneLine(tiles());
       });
     });
   }
 
-  test("opened at 1280px, closed, and reopened at 390px, the panel has two columns", async () => {
+  test.each([
+    [390, 1],
+    [1280, 2],
+  ])("at %ipx, all choices fit above compact dialog actions", async (width, count) => {
+    await atViewport(width, 700, async () => {
+      const choices = sixteen("es").map((choice) =>
+        choice.value === "amber" ? { ...choice, usedBy: ["Workshop coordinator"] } : choice,
+      );
+      const { el, panel, tile, tiles, root } = await mountSixteen(choices, "red");
+      const modal = document.createElement("wt-modal");
+      modal.size = "compact";
+      modal.heading = "Edit staff role";
+      const save = document.createElement("button");
+      save.slot = "footer";
+      save.textContent = "Save";
+      const name = document.createElement("wt-input");
+      name.label = "Name";
+      name.value = "Bar staff";
+      el.replaceWith(modal);
+      modal.append(name, el, save);
+      modal.open = true;
+      await modal.updateComplete;
+      hostSetsValue(el);
+      await openByClick(el);
+      expect(columns(el)).toBe(count);
+      expectNamesOnOneLine(tiles());
+      expect(parts(el).trigger.getBoundingClientRect().width).toBeCloseTo(
+        panel.getBoundingClientRect().width,
+        0,
+      );
+      const body = modal.shadowRoot!.querySelector('[part="body"]')!.getBoundingClientRect();
+      const bounds = panel.getBoundingClientRect();
+      expect(bounds.top).toBeGreaterThanOrEqual(body.top - 0.5);
+      expect(bounds.bottom).toBeLessThanOrEqual(body.bottom + 0.5);
+      expect(bounds.bottom).toBeLessThan(save.getBoundingClientRect().top);
+      if (count === 1) expect(panel.scrollHeight).toBeGreaterThan(panel.clientHeight);
+      await userEvent.keyboard("{End}");
+      await vi.waitFor(() => expect(root.activeElement).toBe(tile("grey")));
+      expect(tile("grey").getBoundingClientRect().bottom).toBeLessThanOrEqual(bounds.bottom);
+      await userEvent.keyboard("{Enter}");
+      expect(el.value).toBe("grey");
+      expect(modal.open).toBe(true);
+    });
+  });
+
+  test("opened at 1280px, closed, and reopened at 390px, the panel has one column", async () => {
     await atViewport(1280, 800, async () => {
       const { el, panel, tiles } = await mountSixteen();
       await openByClick(el);
-      expect(columns(el)).toBe(4);
+      expect(columns(el)).toBe(2);
       el.hide();
       await vi.waitFor(() => expect(panel.matches(":popover-open")).toBe(false));
       await page.viewport(390, 844);
       expect(window.innerWidth).toBe(390);
       await openByClick(el);
-      expect(columns(el)).toBe(2);
+      expect(columns(el)).toBe(1);
       expectNamesOnOneLine(tiles());
     });
   });
 
-  test("shrinking the window to 390px while open goes to two columns inside the window, and widening it again goes back to four", async () => {
+  test("crossing the Dashboard phone breakpoint while open changes the columns and keeps the panel inside the window", async () => {
     await atViewport(1280, 800, async () => {
       const { el, panel, tiles } = await mountSixteen();
       el.style.cssText = "position: fixed; right: 8px; top: 80px; width: 160px";
       await openByClick(el);
-      expect(columns(el)).toBe(4);
-      await page.viewport(390, 844);
-      expect(window.innerWidth).toBe(390);
+      expect(columns(el)).toBe(2);
+      await page.viewport(700, 844);
+      expect(window.innerWidth).toBe(700);
       await vi.waitFor(() => {
-        expect(columns(el)).toBe(2);
+        expect(columns(el)).toBe(1);
         const box = panel.getBoundingClientRect();
         expect(box.left).toBeGreaterThanOrEqual(0);
         expect(box.right).toBeLessThanOrEqual(innerWidth - 8 + 0.5);
@@ -1007,46 +1055,39 @@ describe("columns", () => {
       expectNamesOnOneLine(tiles());
       await page.viewport(1280, 800);
       expect(window.innerWidth).toBe(1280);
-      await vi.waitFor(() => expect(columns(el)).toBe(4));
+      await vi.waitFor(() => expect(columns(el)).toBe(2));
       expectNamesOnOneLine(tiles());
     });
   });
 
-  test("at one width, one-letter names sit in four columns where the real names need two", async () => {
-    await atViewport(480, 800, async () => {
-      const { el, tiles } = await mountSixteen();
-      await openByClick(el);
-      expect(columns(el)).toBe(2);
-      expectNamesOnOneLine(tiles());
-      el.hide();
-      el.choices = sixteen("en").map((choice) => ({ ...choice, label: choice.label[0]! }));
-      await el.updateComplete;
-      await openByClick(el);
-      expect(columns(el)).toBe(4);
-      expectNamesOnOneLine(tiles());
-    });
-  });
-
-  test("at 1280px, a long list of names under each colour does not take the panel to two columns", async () => {
+  test("a long usage list is clipped with an ellipsis and still named in full", async () => {
     await atViewport(1280, 800, async () => {
-      const { el, tiles } = await mountSixteen(
-        sixteen("en").map((choice) => ({
-          ...choice,
-          usedBy: Array.from({ length: 20 }, (_, i) => `Restaurant department number ${i}`),
-        })),
+      const names = ["Morning preparation", "Afternoon preparation", "Evening preparation"];
+      const choices = sixteen("en").map((choice) =>
+        choice.value === "blue" ? { ...choice, usedBy: names } : choice,
       );
+      const { el, tile } = await mountSixteen(choices);
       await openByClick(el);
-      expect(columns(el)).toBe(4);
-      expectNamesOnOneLine(tiles());
+      const blue = tile("blue");
+      const users = blue.querySelector<HTMLElement>(".used-by")!;
+      expect(columns(el)).toBe(2);
+      expect(users.scrollWidth).toBeGreaterThan(users.clientWidth);
+      expect(getComputedStyle(users).textOverflow).toBe("ellipsis");
+      expect(getComputedStyle(users).textAlign).toBe("end");
+      expect(getComputedStyle(blue).borderTopWidth).toBe("0px");
+      expect(blue.querySelector('wt-icon[name="check"]')).not.toBeNull();
+      await expect
+        .element(page.getByRole("radio", { name: `Blue, ${names.join(", ")}` }))
+        .toBeVisible();
     });
   });
 
-  test("at 1280px, arrows move through the list, not across the rows of four", async () => {
+  test("at 1280px, arrows follow palette order across the column break", async () => {
     await atViewport(1280, 800, async () => {
       const { el, root, tile } = await mountSixteen(sixteen("en"), "yellow");
       const events = hostSetsValue(el);
       await openByClick(el);
-      expect(columns(el)).toBe(4);
+      expect(columns(el)).toBe(2);
       const steps: [string, string, string][] = [
         ["yellow", "{ArrowRight}", "lime"],
         ["red", "{ArrowDown}", "orange"],
@@ -1071,26 +1112,25 @@ describe("columns", () => {
     await atViewport(390, 400, async () => {
       const { el, panel } = await mountSixteen();
       await openByClick(el);
-      expect(columns(el)).toBe(2);
+      expect(columns(el)).toBe(1);
       panel.scrollTop = panel.scrollHeight;
       const scrolled = panel.scrollTop;
       expect(scrolled).toBeGreaterThan(0);
       el.label = "Choose colour";
       await el.updateComplete;
-      expect(columns(el)).toBe(2);
+      expect(columns(el)).toBe(1);
       expect(panel.scrollTop).toBe(scrolled);
     });
   });
 
-  test("narrowing a short window from four columns to two keeps the chosen last colour in view", async () => {
-    await atViewport(1280, 300, async () => {
+  test("narrowing a short window from two columns to one keeps the chosen last colour in view", async () => {
+    await atViewport(1280, 460, async () => {
       const { el, panel, tile } = await mountSixteen(sixteen("en"), "grey");
-      const group = panel.querySelector<HTMLElement>('[role="radiogroup"]')!;
       await openByClick(el);
-      expect(group.dataset.columns).toBe("4");
+      expect(columns(el)).toBe(2);
       expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
-      await page.viewport(450, 300);
-      await vi.waitFor(() => expect(group.dataset.columns).toBe("2"));
+      await page.viewport(450, 460);
+      await vi.waitFor(() => expect(columns(el)).toBe(1));
       expect(panel.scrollHeight).toBeGreaterThan(panel.clientHeight);
       const box = panel.getBoundingClientRect();
       const last = tile("grey").getBoundingClientRect();
@@ -1100,15 +1140,14 @@ describe("columns", () => {
     });
   });
 
-  test("widening a very short window from two columns to four brings the chosen first colour back into view", async () => {
+  test("widening a very short window from one column to two brings the chosen first colour back into view", async () => {
     await atViewport(450, 200, async () => {
       const { el, panel, tile } = await mountSixteen(sixteen("en"), "red");
-      const group = panel.querySelector<HTMLElement>('[role="radiogroup"]')!;
       await openByClick(el);
-      expect(group.dataset.columns).toBe("2");
+      expect(columns(el)).toBe(1);
       panel.scrollTop = panel.scrollHeight;
       await page.viewport(1280, 200);
-      await vi.waitFor(() => expect(group.dataset.columns).toBe("4"));
+      await vi.waitFor(() => expect(columns(el)).toBe(2));
       expect(panel.scrollHeight).toBeGreaterThan(panel.clientHeight);
       const box = panel.getBoundingClientRect();
       const first = tile("red").getBoundingClientRect();
@@ -1118,11 +1157,11 @@ describe("columns", () => {
     });
   });
 
-  test("a resize that keeps two columns leaves the chosen first colour scrolled out of view", async () => {
+  test("a resize that keeps one column leaves the chosen first colour scrolled out of view", async () => {
     await atViewport(390, 400, async () => {
       const { el, panel, tile } = await mountSixteen(sixteen("en"), "red");
       await openByClick(el);
-      expect(columns(el)).toBe(2);
+      expect(columns(el)).toBe(1);
       panel.scrollTop = panel.scrollHeight;
       const scrolled = panel.scrollTop;
       expect(tile("red").getBoundingClientRect().bottom).toBeLessThan(
@@ -1131,7 +1170,7 @@ describe("columns", () => {
       await page.viewport(380, 400);
       await vi.waitFor(() => expect(innerWidth).toBe(380));
       await new Promise((resolve) => requestAnimationFrame(resolve));
-      expect(columns(el)).toBe(2);
+      expect(columns(el)).toBe(1);
       expect(panel.scrollTop).toBe(scrolled);
     });
   });
@@ -1151,13 +1190,12 @@ describe("columns", () => {
       await el.updateComplete;
       scroller.scrollTop = 300;
       window.scrollTo(0, 500);
-      const group = panel.querySelector<HTMLElement>('[role="radiogroup"]')!;
       await openByClick(el);
-      expect(group.dataset.columns).toBe("4");
+      expect(columns(el)).toBe(2);
       const [pageAt, scrollerAt] = [scrollY, scroller.scrollTop];
       expect([pageAt, scrollerAt]).toEqual([500, 300]);
       await page.viewport(450, 300);
-      await vi.waitFor(() => expect(group.dataset.columns).toBe("2"));
+      await vi.waitFor(() => expect(columns(el)).toBe(1));
       expect(panel.scrollTop).toBeGreaterThan(0);
       const box = panel.getBoundingClientRect();
       const last = tile("grey").getBoundingClientRect();
@@ -1325,24 +1363,6 @@ describe("the page around it", () => {
 });
 
 describe("tokens", () => {
-  test("the swatch trigger is a square painted from the field height and palette tokens", async () => {
-    const { trigger } = await mountChooser('label="Colour" value="purple" swatch');
-    host.style.setProperty("--wt-field-height", "64px");
-    host.style.setProperty("--wt-color-palette-purple", "rgb(11, 12, 13)");
-    host.style.setProperty("--wt-color-surface", "rgb(21, 22, 23)");
-    host.style.setProperty("--wt-color-border", "rgb(31, 32, 33)");
-    expect(trigger.getBoundingClientRect()).toMatchObject({ width: 64, height: 64 });
-    expect(getComputedStyle(trigger)).toMatchObject({
-      backgroundColor: "rgb(21, 22, 23)",
-      borderTopColor: "rgb(31, 32, 33)",
-    });
-    const square = trigger.querySelector('[part="swatch"]')!;
-    expect(square.getBoundingClientRect()).toMatchObject({ width: 28, height: 28 });
-    expect(getComputedStyle(square).backgroundColor).toBe("rgb(11, 12, 13)");
-    expect(trigger.querySelector(".value")!.getBoundingClientRect().width).toBeLessThan(2);
-    await expect.element(page.getByRole("combobox")).toHaveAccessibleName("Colour Purple");
-  });
-
   test("a palette token repaints the field's square and the tile's square", async () => {
     const { el, trigger, tile } = await mountChooser();
     host.style.setProperty("--wt-color-palette-blue", "rgb(1, 2, 3)");
@@ -1364,12 +1384,21 @@ describe("tokens", () => {
     expect(getComputedStyle(field).backgroundColor).toBe("rgb(4, 5, 6)");
   });
 
-  test("--wt-color-primary repaints the checked tile's ring, and only that tile's", async () => {
+  test("--wt-color-primary repaints the selected row tint and tick", async () => {
     const { el, tile } = await mountChooser();
     host.style.setProperty("--wt-color-primary", "rgb(7, 8, 9)");
     await openByClick(el);
-    expect(getComputedStyle(tile("blue")).boxShadow).toContain("rgb(7, 8, 9)");
-    expect(getComputedStyle(tile("grey")).boxShadow).toBe("none");
+    const selected = tile("blue");
+    const other = tile("grey");
+    const tint = () => getComputedStyle(selected).backgroundColor;
+    const originalTint = tint();
+    const otherFill = getComputedStyle(other).backgroundColor;
+    const tick = selected.querySelector('wt-icon[name="check"]')!;
+    expect(getComputedStyle(tick).color).toBe("rgb(7, 8, 9)");
+    host.style.setProperty("--wt-color-primary", "rgb(70, 80, 90)");
+    expect(getComputedStyle(tick).color).toBe("rgb(70, 80, 90)");
+    expect(tint()).not.toBe(originalTint);
+    expect(getComputedStyle(other).backgroundColor).toBe(otherFill);
   });
 
   test("--wt-field-max-width caps the field's width", async () => {
@@ -1396,16 +1425,15 @@ describe("tokens", () => {
   });
 });
 
-describe("tokens, in four columns", () => {
-  test("--wt-space-2 sets the gaps between the tiles", async () => {
+describe("tokens, in two columns", () => {
+  test("--wt-space-2 separates the two columns", async () => {
     await atViewport(1280, 800, async () => {
       const { el } = await mountSixteen();
       host.style.setProperty("--wt-space-2", "11px");
       await openByClick(el);
-      expect(columns(el)).toBe(4);
+      expect(columns(el)).toBe(2);
       const group = el.shadowRoot!.querySelector<HTMLElement>('[role="radiogroup"]')!;
       expect(getComputedStyle(group).columnGap).toBe("11px");
-      expect(getComputedStyle(group).rowGap).toBe("11px");
     });
   });
 });

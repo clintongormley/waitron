@@ -35,7 +35,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-slider` adjusts a value along a bounded range. See **Columns** in **Ticket**.
 - `wt-file-input` picks one or more files. See **Photo** and **Photos** above the **Team** tab.
 - `wt-address-lookup` suggests addresses from a provider while accepting street text. See **Street address** in **Ticket**.
-- `wt-colour-chooser` picks a colour from a palette. See **Colour** in **Ticket**.
+- `wt-colour-chooser` picks a named colour and shows what already uses it. See **Colour** in **Ticket**.
 - `wt-master-key-input` accepts a master key for a restore or recovery. See the master key field below **Unpaired**.
 - `wt-master-key-box` shows the saved master key when someone reveals it. See the key box below **Unpaired**.
 - `wt-qr-scanner` reads QR codes from a camera. Select **Show the framed camera** in **Ticket**.

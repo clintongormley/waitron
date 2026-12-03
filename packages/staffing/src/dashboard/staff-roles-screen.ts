@@ -9,12 +9,17 @@ import {
   tableNoMatches,
 } from "@waitron/dashboard-kit";
 import { compareNamedLabels, type DeleteImpact } from "@waitron/shared";
-import { rowActionTail, baseStyles, pageTitleStyles, type DataTableColumn } from "@waitron/ui";
+import {
+  CALENDAR_COLOUR_TOKENS,
+  rowActionTail,
+  baseStyles,
+  pageTitleStyles,
+  type DataTableColumn,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
-import { PERIOD_COLOUR_TOKENS } from "@waitron/venue-service/dashboard/period-colour-styles";
 import { areaKey } from "../slots.js";
 import type { StaffRolesList } from "../staffing-types.js";
 import type { ListedStaffRole, StaffingArea, StaffRole, StaffingApi } from "./client.js";
@@ -46,7 +51,7 @@ function worksInCell(role: ListedStaffRole) {
 }
 
 const swatchColours = unsafeCSS(
-  Object.entries(PERIOD_COLOUR_TOKENS)
+  Object.entries(CALENDAR_COLOUR_TOKENS)
     .map(([colour, { fill }]) => `wt-data-table::part(swatch-${colour}) { background: ${fill}; }`)
     .join("\n"),
 );

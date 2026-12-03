@@ -54,6 +54,8 @@ If you’re a supervisor, choose one station in **Show** to read its **Changes a
 
 If a station takes orders after a period ends, its row shows the longer hours. To change when a station gets orders, edit its periods, menus or **Last orders** times in **Periods**, its routes in **Prep stations**, or the closing times of the zones that send to it. Open a date to read the station hours and follow **Change last orders in Periods** to adjust when a station stops taking orders.
 
+In **Prep stations**, edit a station and open **Colour** to see which other stations use each colour.
+
 ## Select days together {#select-days}
 
 Choose **Select days** in Year, Month or Week. Tick dates one at a time or drag across a run. On a phone, press and hold before dragging in Year or Month. In Week on a phone, swipe the day to move to the next one. Your ticks follow you as you move between views, months and years.
@@ -94,6 +96,8 @@ Select a block to change its role or headcount. Drag its top or bottom edge to c
 ## Edit periods and check their hours {#periods}
 
 Open **Periods** under **Venue setup**, beside **Calendar**. Choose a row to edit it, or **Add period** to create one. Use the row’s **⋯** menu to edit or delete it.
+
+Open **Colour** to see which other periods in the department use each colour. The season editor shows which other seasons use each colour.
 
 The hours column shows the standard week for the current season. Choose a season or special day in **Open in** to check its timetable. **Now** marks the period each department is serving.
 

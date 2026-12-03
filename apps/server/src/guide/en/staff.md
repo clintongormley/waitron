@@ -164,6 +164,8 @@ venue's other duties, see [Data protection](data-protection.md#who-does-what).
 
 ## Choose where a staff role works {#staff-role-areas}
 
+Open **Colour** when you edit a staff role to see which other roles already use each colour. On a phone, scroll the list to see the rest.
+
 In **Staff roles**, the **Works in** column shows where each role applies. Open **Filters** to
 find roles by place. To change where a role works, select its row and choose **Everywhere** or
 **Only in these places**. If you limit the role, select at least one department or prep station.

@@ -10,7 +10,13 @@ import { ChangeObserver } from "../change-observer.js";
 import { subscribePageLanguage } from "../page-language.js";
 import { delegatesFocusShadowRootOptions, dispatchWtChange, uniqueId } from "../interactive.js";
 import { CHECK_ICON_PATH } from "./wt-icon.js";
-import { cutThroughRow, popupIndex, popupPlacement, scrollForThreeRows } from "../popup-helpers.js";
+import {
+  cutThroughRow,
+  popupIndex,
+  popupPlacement,
+  scrollForThreeRows,
+  scrollingBox,
+} from "../popup-helpers.js";
 
 export interface ComboboxOption {
   value: string;
@@ -930,7 +936,7 @@ export class WtCombobox extends LitElement {
       anchor = this.trigger.getBoundingClientRect();
     } else {
       if (this.stayInBox && !keepTop) {
-        scrollForThreeRows(this.scrollingBox(), this.listbox, anchor, bounds, natural);
+        scrollForThreeRows(scrollingBox(this), this.listbox, anchor, bounds, natural);
         anchor = this.trigger.getBoundingClientRect();
       }
       const local = { top: anchor.top - bounds.top, bottom: anchor.bottom - bounds.top };
@@ -966,7 +972,7 @@ export class WtCombobox extends LitElement {
    * host's top; returns the height left below the field. A margin on the host gives the
    * box room to scroll when the field sits near the end of its content. */
   private makeRoomBelow(height: number): number {
-    const box = this.scrollingBox();
+    const box = scrollingBox(this);
     const top = box ? box.getBoundingClientRect().top + box.clientTop : 0;
     const bottom = Math.min(innerHeight, box ? top + box.clientHeight : innerHeight);
     const field = this.trigger.getBoundingClientRect();
@@ -995,7 +1001,7 @@ export class WtCombobox extends LitElement {
   /** The part of the window the nearest scrolling box shows, inside its borders; the window when
    * there is no such box. */
   private boxBounds(): { top: number; bottom: number } {
-    const box = this.scrollingBox();
+    const box = scrollingBox(this);
     if (!box) return { top: 0, bottom: innerHeight };
     const top = box.getBoundingClientRect().top + box.clientTop;
     return { top: Math.max(0, top), bottom: Math.min(innerHeight, top + box.clientHeight) };
@@ -1008,20 +1014,6 @@ export class WtCombobox extends LitElement {
     if (this.ownMargin === null) return;
     this.style.marginBlockEnd = this.ownMargin;
     this.ownMargin = null;
-  }
-
-  private scrollingBox(): HTMLElement | null {
-    let node: Node | null = this.assignedSlot ?? this.parentNode;
-    while (node) {
-      if (node instanceof ShadowRoot) {
-        node = node.host;
-        continue;
-      }
-      if (node instanceof HTMLElement && /^(auto|scroll)$/.test(getComputedStyle(node).overflowY))
-        return node;
-      node = (node as Element).assignedSlot ?? node.parentNode;
-    }
-    return null;
   }
 
   /** Set while a render runs with focus in the panel. A render can swap the panel's control

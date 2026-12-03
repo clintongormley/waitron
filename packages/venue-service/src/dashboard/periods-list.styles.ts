@@ -1,9 +1,9 @@
 import { css, unsafeCSS } from "lit";
-import { PERIOD_COLOUR_TOKENS } from "./period-colour-styles.js";
+import { CALENDAR_COLOUR_TOKENS } from "@waitron/ui";
 import { SEASON_TINT_TOKENS } from "./season-tint.js";
 
 const swatchColours = unsafeCSS(
-  Object.entries(PERIOD_COLOUR_TOKENS)
+  Object.entries(CALENDAR_COLOUR_TOKENS)
     .map(
       ([colour, { fill }]) =>
         `wt-data-table::part(colour-${colour}), [part~="colour-${colour}"] { background: ${fill}; }`,

@@ -100,3 +100,17 @@ export function cutThroughRow(list: HTMLElement, room: number): number {
   }
   return room;
 }
+
+export function scrollingBox(element: HTMLElement): HTMLElement | null {
+  let node: Node | null = element.assignedSlot ?? element.parentNode;
+  while (node) {
+    if (node instanceof ShadowRoot) {
+      node = node.host;
+      continue;
+    }
+    if (node instanceof HTMLElement && /^(auto|scroll)$/.test(getComputedStyle(node).overflowY))
+      return node;
+    node = (node as Element).assignedSlot ?? node.parentNode;
+  }
+  return null;
+}
