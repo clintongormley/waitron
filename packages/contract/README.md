@@ -38,8 +38,9 @@ and permission checks in the application that receives the claims.
 For planned handover, use `encodePlannedHandoverConfirmation` to write the bytes the old box signs.
 Check the confirmation with `verifyPlannedHandoverConfirmation` and the old box’s registered Cloud key.
 Use the promoted box’s new Cloud public key to verify its two machine requests. Take the key from the
-challenge request for the challenge and from the verified confirmation for the submission. Give each
-request a fresh ID and carry the handover ID inside the confirmation.
+challenge request for the challenge and from the verified confirmation for the submission. Use the
+old box’s installation ID in both requests. On submission, check the request’s origin and installation
+ID against the confirmation. Give each request a fresh ID and carry the handover ID inside the confirmation.
 
 Run the format checks and the independent installed-package checks:
 
