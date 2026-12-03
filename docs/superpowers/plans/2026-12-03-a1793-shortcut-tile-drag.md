@@ -32,13 +32,13 @@ This slice is for shortcuts. PR 4 covers the two till drags.
   motion. Clear the destination between cells as today. Turn off the transition as release
   clears the offsets, and use the existing keyed render, move event and focus restoration.
 - [ ] Run the same browser file, `src/widgets/device-home-preview.a11y.test.ts`, and the shared
-  drag-copy browser suites. Check the inert copy and reduced motion while held. Capture real
+  drag-copy browser suites, including the whole-tile paint and gap in `wt-drag-copy.test.ts`. Check the inert copy and reduced motion while held. Capture real
   pointer drags in English and Spanish at 390 px and desktop widths in light and dark, next to the
-  approved picture. Verify the grip stays focused during the drag and the gap is distinguishable
+  approved picture. Capture the pointer crossing a row gap. Verify the grip stays focused during
+  the drag and the gap is distinguishable
   from the Add tile and any missing shortcut.
 - [ ] Document the landing slot in `docs/developers/design-system.md`,
-  `docs/developers/shared-pieces.md`, `DESIGN.md` and the English and Spanish Products
-  guides' device home page section. Run the guide-link and design-token guards. Send the
+  `docs/developers/shared-pieces.md` and `DESIGN.md`. Run the guide-link and design-token guards. Send the
   pictures through the watcher for the owner's landing decision.
 
-Estimate 110–160 added production lines and 60–105 added test lines, plus the guide and design edits.
+Estimate 110–160 added production lines and 60–105 added test lines, plus the design edits.

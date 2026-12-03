@@ -4,6 +4,7 @@ import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
+import { styleMap } from "lit/directives/style-map.js";
 import {
   ContentLanguageController,
   currentContentLanguages,
@@ -26,6 +27,10 @@ import {
   pointerElementsAt,
   releasePageCursor,
 } from "@waitron/ui/src/reorder-table.js";
+import {
+  dragCopyStyles,
+  placeDragCopyBelowPointer,
+} from "@waitron/ui/src/components/wt-drag-copy.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import {
@@ -107,6 +112,7 @@ export class DeviceHomePreview extends LitElement {
     menuTileStyles,
     menuHomeStyles,
     menuPathStyles,
+    dragCopyStyles,
     css`
       :host {
         display: block;
@@ -159,13 +165,19 @@ export class DeviceHomePreview extends LitElement {
         min-width: 0;
       }
 
-      .shortcut > .tile,
+      .shortcut-paint:not(.drag-copy) {
+        position: relative;
+        display: grid;
+        min-width: 0;
+      }
+
+      .shortcut-paint > .tile,
       .controls {
         grid-area: 1 / 1;
       }
 
-      .shortcut > div.tile,
-      .shortcut > wt-button.tile::part(button) {
+      .shortcut-paint > div.tile,
+      .shortcut-paint > wt-button.tile::part(button) {
         padding-block-start: var(--wt-tap-min);
       }
 
@@ -183,12 +195,12 @@ export class DeviceHomePreview extends LitElement {
         pointer-events: auto;
       }
 
-      .shortcut:has(> .tile[data-painted]) .controls {
+      .shortcut-paint:has(> .tile[data-painted]) .controls {
         --wt-action-native-icon-color: var(--tile-ink);
       }
 
-      .shortcut:has(> .tile[data-painted]) .grip,
-      .shortcut:has(> .tile[data-painted]) .controls wt-button::part(button) {
+      .shortcut-paint:has(> .tile[data-painted]) .grip,
+      .shortcut-paint:has(> .tile[data-painted]) .controls wt-button::part(button) {
         color: var(--tile-ink);
       }
 
@@ -208,16 +220,24 @@ export class DeviceHomePreview extends LitElement {
         cursor: var(--reorder-drag-cursor, grab);
       }
 
-      .shortcut[data-dragging] {
-        opacity: var(--wt-opacity-disabled);
+      /* The fixed cells receive hits even while another tile is painted in their place. */
+      [data-shortcut-drag] .shortcut-paint,
+      [data-shortcut-drag] .controls > * {
+        pointer-events: none;
       }
 
-      .shortcut[data-drop="before"] {
-        box-shadow: calc(-1 * var(--wt-space-1)) 0 0 0 var(--wt-color-primary);
+      [data-shortcut-drag] .shortcut-paint:not(.drag-copy) {
+        transition: translate var(--wt-duration-move);
       }
 
-      .shortcut[data-drop="after"] {
-        box-shadow: var(--wt-space-1) 0 0 0 var(--wt-color-primary);
+      @media (prefers-reduced-motion: reduce) {
+        [data-shortcut-drag] .shortcut-paint:not(.drag-copy) {
+          transition: none;
+        }
+      }
+
+      [data-drag-gap="tile"] > * {
+        opacity: 0;
       }
 
       .grip:disabled {
@@ -348,6 +368,7 @@ export class DeviceHomePreview extends LitElement {
 
   /** `repeat` moves a tile by moving its node, and a focused node that is moved loses focus. */
   protected override updated(): void {
+    this.#placeCopy();
     const memberId = this.#refocus;
     this.#refocus = null;
     if (memberId === null) return;
@@ -464,6 +485,19 @@ export class DeviceHomePreview extends LitElement {
 
   #trackDrop(): void {
     this.dropOn = this.#shortcutAt(this.#pointer.x, this.#pointer.y, this.#press!.memberId);
+    this.#placeCopy();
+  }
+
+  #placeCopy(): void {
+    const copy = this.shadowRoot?.querySelector<HTMLElement>(".drag-copy");
+    if (!copy) return;
+    const cell = copy.parentElement!.getBoundingClientRect();
+    const grid = copy.parentElement!.parentElement!.getBoundingClientRect();
+    const { x, y } = this.#pointer;
+    const left = Math.max(grid.left, Math.min(x - cell.width / 2, grid.right - cell.width));
+    copy.style.width = `${cell.width}px`;
+    copy.style.height = `${cell.height}px`;
+    placeDragCopyBelowPointer(copy, y, left, grid.width);
   }
 
   readonly #onPointerUp = (event: PointerEvent): void => {
@@ -505,11 +539,25 @@ export class DeviceHomePreview extends LitElement {
     document.removeEventListener("keydown", this.#onDragKey, true);
   }
 
-  #dropSide(memberId: string): "before" | "after" | typeof nothing {
-    const press = this.#press;
-    if (press === null || this.dropOn !== memberId) return nothing;
-    const ids = this.#shortcutIds();
-    return ids.indexOf(memberId) < ids.indexOf(press.memberId) ? "before" : "after";
+  #slideOffsets(ids: string[]): Map<string, string> {
+    const offsets = new Map<string, string>();
+    if (this.dropOn === null || this.#press === null) return offsets;
+    const preview = reorder(ids, ids.indexOf(this.#press.memberId), ids.indexOf(this.dropOn));
+    const cells = new Map(
+      [...this.shadowRoot!.querySelectorAll<HTMLElement>(".shortcut")].map((cell) => [
+        cell.dataset.memberId,
+        cell,
+      ]),
+    );
+    for (const [slot, id] of preview.entries()) {
+      if (id === ids[slot]) continue;
+      const from = cells.get(id);
+      const to = cells.get(ids[slot]);
+      if (from && to) {
+        offsets.set(id, `${to.offsetLeft - from.offsetLeft}px ${to.offsetTop - from.offsetTop}px`);
+      }
+    }
+    return offsets;
   }
 
   #hiddenReason(ref: DocumentTile, placed: Placed): string {
@@ -565,48 +613,71 @@ export class DeviceHomePreview extends LitElement {
     };
   }
 
-  #editCell(tile: HomeTile, index: PreviewIndex, placed: Placed): TemplateResult {
+  #editCell(
+    tile: HomeTile,
+    index: PreviewIndex,
+    placed: Placed,
+    translate?: string,
+  ): TemplateResult {
     const { memberId } = tile;
     const { face, name, paint } = this.#shortcutFace(tile, index, placed);
+    const dragging = this.#press?.dragging === true && this.#press.memberId === memberId;
     return html`<div
       class="shortcut"
       style=${paint ?? nothing}
       data-member-id=${memberId}
-      data-drop=${this.#dropSide(memberId)}
-      ?data-dragging=${this.#press?.dragging === true && this.#press.memberId === memberId}
+      ?data-dragging=${dragging}
     >
-      ${face}
-      <div class="controls">
-        <button
-          type="button"
-          class="grip"
-          data-test=${`grip-${memberId}`}
-          aria-label=${`${t("members.reorder")}: ${name}`}
-          ?disabled=${this.busy}
-          @keydown=${(event: KeyboardEvent) => this.#gripKey(event, memberId, name)}
-          @pointerdown=${(event: PointerEvent) => this.#gripDown(event, memberId, name)}
-        >
-          <wt-icon name="grip"></wt-icon>
-        </button>
-        <wt-button
-          variant="ghost"
-          data-test=${`remove-${memberId}`}
-          aria-label=${`${t("home.remove")}: ${name}`}
-          .disabled=${this.busy}
-          @click=${() => {
-            if (!this.busy) this.#send("wt-shortcut-remove", { memberId });
-          }}
-          ><wt-icon name="bin"></wt-icon
-        ></wt-button>
+      <div
+        class="shortcut-paint"
+        style=${styleMap({ translate })}
+        data-drag-gap=${dragging ? "tile" : nothing}
+      >
+        ${face}${this.#shortcutControls(name, memberId)}
       </div>
+      ${
+        dragging
+          ? html`<div class="drag-copy shortcut-paint" data-whole-tile inert aria-hidden="true">
+              ${face}${this.#shortcutControls(name)}
+            </div>`
+          : nothing
+      }
+    </div>`;
+  }
+
+  #shortcutControls(name: string, memberId?: string): TemplateResult {
+    return html` <div class="controls">
+      <button
+        type="button"
+        class="grip"
+        data-test=${memberId === undefined ? nothing : `grip-${memberId}`}
+        aria-label=${`${t("members.reorder")}: ${name}`}
+        ?disabled=${this.busy}
+        @keydown=${memberId === undefined ? nothing : (event: KeyboardEvent) => this.#gripKey(event, memberId, name)}
+        @pointerdown=${memberId === undefined ? nothing : (event: PointerEvent) => this.#gripDown(event, memberId, name)}
+      >
+        <wt-icon name="grip"></wt-icon>
+      </button>
+      <wt-button
+        variant="ghost"
+        data-test=${memberId === undefined ? nothing : `remove-${memberId}`}
+        aria-label=${`${t("home.remove")}: ${name}`}
+        .disabled=${this.busy}
+        @click=${() => {
+          if (memberId !== undefined && !this.busy) this.#send("wt-shortcut-remove", { memberId });
+        }}
+        ><wt-icon name="bin"></wt-icon
+      ></wt-button>
     </div>`;
   }
 
   #editCells(list: HomeTile[], index: PreviewIndex, placed: Placed): TemplateResult {
+    const tiles = this.#editable(list);
+    const offsets = this.#slideOffsets(tiles.map((tile) => tile.memberId));
     return html`${repeat(
-        this.#editable(list),
+        tiles,
         (tile) => tile.memberId,
-        (tile) => this.#editCell(tile, index, placed),
+        (tile) => this.#editCell(tile, index, placed, offsets.get(tile.memberId)),
       )}<wt-button
         class="add"
         variant="secondary"
@@ -744,7 +815,7 @@ export class DeviceHomePreview extends LitElement {
       view = this.#sectionView(trail, index);
       path = this.#path(trail);
     } else view = this.#home(document, index, placed);
-    return html`<div class="frame">
+    return html`<div class="frame" ?data-shortcut-drag=${this.#press?.dragging === true}>
       <div data-menu-head>
         <div data-region="search">
           <wt-input

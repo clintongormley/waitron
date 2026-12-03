@@ -288,6 +288,12 @@ and shows its name and leading details. A dashed blue line marks a drop between 
 pale blue with a dashed outline marks the row you will drop into. When you move a zone with the
 keyboard, the grip stays visible and the dashed line shows where you can drop it.
 
+On **Menus → Device home page**, the whole shortcut keeps its own colours in the tilted copy.
+The copy hangs just below the pointer and stays within the sides of the preview. The other tiles
+slide aside as you drag, opening a full-size dashed slot where the shortcut would land. When the
+pointer is between rows, the tiles slide home. Your new order takes effect in the editor when you
+release over a shortcut, and you choose **Save** to keep it.
+
 `--wt-color-primary-text` is the primary colour as small text: `#007392` light, `#71cfeb` dark,
 the same values as Waitron's own `--wt-color-primary`. It is 4.5:1 or more on `--wt-color-bg`,
 `--wt-color-surface`, `--wt-color-surface-raised` and `--wt-color-surface-lifted` in both themes,
