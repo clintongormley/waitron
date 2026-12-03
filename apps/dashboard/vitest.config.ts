@@ -90,6 +90,7 @@ const browserProject = {
   extends: true,
   test: {
     name: "browser",
+    sequence: { groupOrder: 2 },
     globals: true,
     clearMocks: false,
     exclude: [
@@ -160,6 +161,8 @@ const nodeTimezoneProject = {
   extends: true,
   test: {
     name: "node-tz",
+    // Before the browser projects, so the native file's own Chromium does not start beside theirs (A1820).
+    sequence: { groupOrder: 1 },
     globals: true,
     clearMocks: false,
     environment: "node",

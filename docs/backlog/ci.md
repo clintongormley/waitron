@@ -140,32 +140,6 @@ the service-status browser suite failed with Playwright's "Frame was detached" d
 whole-workspace run, and then passed on its own with no code change. The original log and screenshot were kept; the cause is unexplained, so retain them
 again on the next sighting rather than re-running to green.
 
-**The native reload case in the dashboard's live-connection test has failed twice (PR #3686, 2026-11-17; PR #4481, 2026-11-27).**
-Run [44177182245](https://github.com/clintongormley/waitron/actions/runs/44177182245),
-`test-dashboard (6)`, job `134372042174`: the native reload case at
-`apps/dashboard/test/live-connection-native.test.ts:127` reached its 20-second timeout before
-`page.goto`. The retained Playwright trace shows launch beginning at 21:16:22.127Z, browser
-startup completing at 21:16:43.151Z and navigation beginning at 21:16:43.603Z. Later launches
-in that file completed under a second. The changed SumUp branch leaves the isolated test and
-its two dashboard-kit source inputs unchanged; the named case passed locally in 979 ms.
-The dashboard failures found in the first 24 recent failed runs were different assertions;
-no earlier occurrence of this startup timeout was found in that search. Resource contention
-has not been established. Logs, trace and history are retained in
-`~/waitron-campaign-f/receipts/sumup-real-card-followups-20261117/` (`bd2-ci-dashboard-6.log`,
-`native-failure-history-matches.json`, `native-reload-local.log`). Watcher 22:31 cleared one
-failed-job rerun on the same head; a pass is not a repair. A second occurrence needs a priority
-root-cause fix with its trace retained before retrying.
-
-Second sighting, PR #4481 (2026-11-27), run
-[46014545840](https://github.com/clintongormley/waitron/actions/runs/46014545840), `test-dashboard
-(6)`, job `140558838963`, head `7228e17566`: the same case (`live-connection-native.test.ts:128`)
-failed differently. `page.goto` itself hit its 3-second timeout (`withLivePage`, line 114) while
-Vite was scanning dependencies and four other browser test files in the shard were starting. The
-branch changes neither the test nor the dashboard code it loads. One rerun of the failed job passed;
-that is not a repair. The job log is kept at
-`~/waitron-campaign-c/receipts/a1571-pr2-native-reload-20261127/`; no trace was retained this time.
-This is the second occurrence, so the root-cause fix above is now due.
-
 **The QR scanner's refused-decoder case has failed three times on CI (2026-11-26 and 2026-11-27)
 and in no attempt to reproduce it locally or in a Linux container.**
 `packages/ui/src/components/wt-qr-scanner.decoder-refused.test.ts` saw no `wt-qr-unavailable`
