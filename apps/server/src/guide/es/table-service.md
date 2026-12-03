@@ -1409,7 +1409,12 @@ En **Artículos**, pulsa una fila para elegir todas sus raciones. Usa **−** y 
 cambiar la cantidad. Un plato vendido al peso se cobra entero. Pulsa **Pagar …** cuando muestre
 el importe y comprueba los platos antes de cobrar. Vuelve a **Artículos** para cambiar la
 selección o a **Cobrar** para ver todas las opciones. Si eliges todos los platos, se cobra toda
-la cuenta. Si la tarjeta se
+la cuenta. Cuando un cobro por artículos en una mesa se confirma al momento, **Pagado** muestra
+los platos del comensal y lo que queda. Pulsa **Siguiente comensal: elegir platos** para elegir
+los platos del siguiente comensal, **Pagar el resto** para cobrar lo pendiente o **Volver a Mesa**
+para volver al pedido.
+
+Si la tarjeta se
 rechaza o pulsas **Cancelar cobro**, comprueba si los platos están en esta cuenta antes de volver a
 cobrar. Si están en otra cuenta, cóbrala desde el selector de cuentas de la mesa. Mientras su
 tarjeta sigue en curso, la caja que la cobró muestra **Se está cobrando en la**

@@ -8276,10 +8276,9 @@ a card going through changes a status already on the page. Content in the `resul
 sentence's place, 16 px under the top bar and 12 px in from the sides, and is announced as part of
 that status, not as a status of its own. Then comes whatever the host slots under it, and a foot
 with the next step (primary), Back to the table (secondary) where the host names it, and Print
-payment slip as the foot's link over the note "Only if the guest asks. It prints once." Once the
-slip is queued the link becomes the muted text "Slip printed", which does nothing; a failed print
-keeps the link and shows the alert. On a phone held sideways the tick and amount sit beside what
-the host slots and stay in view while it scrolls; in the foot, the next step and Back to the
+payment slip as the foot's link. Once the slip is queued, the link becomes the muted text "Slip
+printed", which does nothing. A failed print keeps the link and shows the alert. On a phone held
+sideways the tick and amount sit beside what the host slots and stay in view while it scrolls; in the foot, the next step and Back to the
 table sit side by side with any refusal on its own line above them, and the slip sits in a
 narrower column beside them.
 
@@ -8374,9 +8373,12 @@ payment for the amount, method, tip and change. The document line shows complete
 text and opens delivery controls when a document can still be sent, checked or handed over.
 The foot offers the next payable bill and Back to the table, or starts a new Counter sale when
 closing releases its basket. The slip link uses the payment’s own id. Back and Escape request the
-original if it is still owed. The compact Customer document dialog opens after Pay for items
-makes and settles a separate bill, after a settling edit or after a settlement with no confirmed payment. It follows the issued
-document, and a full invoice keeps its recorded recipient.
+original if it is still owed. When a table's Items payment confirms immediately, **Paid** shows the
+separate paid bill and the dishes and balance remaining on the source bill. **Next guest: choose
+dishes** opens a fresh Items picker. **Pay the rest** opens Whole bill. Both use the same receipt
+step as **Back to the table**. The compact Customer document dialog opens after a settling edit
+or a settlement with no confirmed payment. It follows the issued document, and a full invoice
+keeps its recorded recipient.
 
 ### Departments and zones
 

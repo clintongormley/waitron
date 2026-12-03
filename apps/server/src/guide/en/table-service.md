@@ -1318,7 +1318,12 @@ In **Items**, tap a row to choose all its portions. Use **−** and **+** below 
 count. A dish sold by weight is paid whole. Tap **Pay for …** when it shows the price, then check
 the dishes before taking payment. Go back to **Items** to change the selection or back to **Pay**
 to see all the payment choices.
-Choosing every dish pays the whole bill. If the card is declined or you choose **Cancel payment**,
+Choosing every dish pays the whole bill. When an Items payment at a table confirms straight away,
+**Paid** shows the guest's dishes and what remains. Choose **Next guest: choose dishes** to pick
+the next guest's dishes, **Pay the rest** to take the remaining balance, or **Back to Table** to
+return to the order.
+
+If the card is declined or you choose **Cancel payment**,
 check this bill for the dishes before trying again. If they are on a separate bill, pay that bill
 from the table's bill switcher.
 While their card is still out, the till that

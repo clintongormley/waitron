@@ -4,8 +4,10 @@ import {
   bill120,
   billOf,
   cash,
+  chuleton,
   closeBillPay,
   dialog,
+  ensalada,
   flush,
   emit,
   equipmentItem,
@@ -21,6 +23,7 @@ import {
   money,
   openDialog,
   openTable,
+  paella,
   paymentOf,
   press,
   takeBillPaymentFromDialog,
@@ -179,6 +182,13 @@ describe("till-app: Pay for items on a bill of their own", () => {
       payForItems,
       getPartyBills,
       getReceiptPrintStatus,
+      getBillBalance: vi.fn(async () =>
+        paid ? balanceOf({ total: "90.00", outstanding: "90.00" }) : balanceOf(),
+      ),
+      getTabLines: vi.fn(async () => ({
+        lines: paid ? bill120.slice(0, 3) : bill120,
+        revision: 1,
+      })),
     });
     await chooseItems(el, [4, 5]);
     await type(el, "tendered", "50");
@@ -225,7 +235,26 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(ticket.cashChange).toBe("20.00");
     expect(getReceiptPrintStatus).toHaveBeenCalledWith("wo-9");
     expect(dialog(el)).toBeNull();
-    expect(tableOrder(el).billBalance?.workingOrderId).toBe("wo-4");
+    expect(tableOrder(el).orderId).toBe("wo-4");
+    await expect
+      .poll(() => ticket.shadowRoot!.querySelector("till-paid-screen")?.subtitle)
+      .toBe(`Bill 1 · ${money("90.00")} left`);
+    const paidScreen = ticket.shadowRoot!.querySelector("till-paid-screen")!;
+    expect(text(paidScreen.querySelector("[data-items-paid-bill]"))).toContain("Bill 3 · paid");
+    expect(text(paidScreen.querySelector("[data-items-paid-bill]"))).toContain("1 Tarta, 1 Vino");
+    const remainingDishes = [...paidScreen.querySelectorAll("wt-dish-pick-row")];
+    expect(remainingDishes.map((row) => row.label)).toEqual([
+      paella.name,
+      chuleton.name,
+      ensalada.name,
+    ]);
+    const firstDish = remainingDishes[0]!;
+    await firstDish.updateComplete;
+    const row = firstDish.shadowRoot!.querySelector<HTMLElement>('[part="row"]')!;
+    const quantity = firstDish.shadowRoot!.querySelector<HTMLElement>("#dish-quantity")!;
+    expect(quantity.getBoundingClientRect().left - row.getBoundingClientRect().left).toBeCloseTo(
+      Number.parseFloat(getComputedStyle(row).paddingLeft),
+    );
 
     emit(ticket, "settlement-close");
     await flush(el, 6);
@@ -242,24 +271,148 @@ describe("till-app: Pay for items on a bill of their own", () => {
   });
 
   it("the new bill's receipt offers the payment slip on the new bill", async () => {
+    let paidAlready = false;
     const printPaymentSlip = vi.fn().mockResolvedValue(undefined);
     const { el } = await mountApp({
       getDeviceEquipment: vi.fn().mockResolvedValue({
         roles: [roleOf("payment_slip", BAR_PRINTER, [BAR_PRINTER])],
       }),
       previewItemPayment: vi.fn().mockResolvedValue(itemsPreview()),
-      payForItems: vi.fn().mockResolvedValue(paidOnWo9({ id: "new-payment" })),
+      payForItems: vi.fn(async () => {
+        paidAlready = true;
+        return paidOnWo9({ id: "new-payment" });
+      }),
+      getBillBalance: vi.fn(async () =>
+        paidAlready ? balanceOf({ status: "settled", outstanding: "0.00" }) : balanceOf(),
+      ),
+      getTabLines: vi.fn(async () => {
+        if (paidAlready) throw { code: "tab.not_open" };
+        return { lines: bill120, revision: 1 };
+      }),
       printPaymentSlip,
     });
     await chooseItems(el, [4, 5]);
     await takeCash(el, { tendered: "50" });
 
-    el.shadowRoot!.querySelector("till-settlement-document-dialog")!
-      .shadowRoot!.querySelector<HTMLElement>("[data-print-payment-slip]")!
-      .click();
+    const ticket = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
+    const screen = () => ticket.shadowRoot!.querySelector("till-paid-screen");
+    await expect.poll(() => screen()?.next).toBe("Back to Table 4");
+    const paid = screen()!;
+    expect(paid.shadowRoot!.querySelector("[data-pay-rest]")).toBeNull();
+    paid.shadowRoot!.querySelector<HTMLElement>("[data-print-payment-slip]")!.click();
     await flush(el);
 
     expect(printPaymentSlip).toHaveBeenCalledExactlyOnceWith("wo-9", "new-payment");
+    expect(paid.shadowRoot!.querySelector("[data-print-payment-slip]")).toBeNull();
+  });
+
+  it("offers the table's other unpaid bill when the Items source is settled", async () => {
+    let paid = false;
+    const { el } = await mountApp({
+      getPartyBills: vi.fn(async () => [
+        paid ? billOf({ status: "settled", outstanding: "0.00" }) : billOf(),
+        billOf({ workingOrderId: "wo-5", billNumber: 2, outstanding: "20.00" }),
+        ...(paid
+          ? [
+              billOf({
+                workingOrderId: "wo-9",
+                billNumber: 3,
+                status: "settled",
+                outstanding: "0.00",
+              }),
+            ]
+          : []),
+      ]),
+      getBillBalance: vi.fn(async () =>
+        paid ? balanceOf({ status: "settled", outstanding: "0.00" }) : balanceOf(),
+      ),
+      previewItemPayment: vi.fn().mockResolvedValue(itemsPreview()),
+      payForItems: vi.fn(async () => {
+        paid = true;
+        return paidOnWo9();
+      }),
+    });
+    await chooseItems(el, [4, 5]);
+    await takeCash(el, { tendered: "50" });
+    const ticket = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
+    const screen = () => ticket.shadowRoot!.querySelector("till-paid-screen");
+    await expect.poll(() => screen()?.next).toBe("Pay Bill 2");
+    expect(screen()?.subtitle).toBe("Bill 3");
+    expect(text(screen()!.querySelector("[data-items-paid-bill]"))).toContain("Bill 3 · paid");
+    expect(text(screen()!)).toContain(`Bill 2 ${money("20.00")}`);
+    expect(screen()?.payRest).toBeNull();
+    expect(screen()?.backToTable).toBe("Back to Table 4");
+  });
+
+  it.each([
+    ["choose dishes", "[data-pay-next]", "items"],
+    ["pay the rest", "[data-pay-rest]", "whole"],
+    ["return to the reopened bill if settled elsewhere", "[data-pay-next]", null],
+  ] as const)("after retrying the reopened bill, can %s", async (_action, button, way) => {
+    let paid = false;
+    let refuse = true;
+    let settledElsewhere = false;
+    const source = balanceOf({ workingOrderId: "wo-5", total: "108.00", outstanding: "108.00" });
+    const printReceipt = vi.fn().mockResolvedValue(undefined);
+    const { el } = await mountApp({
+      getPartyBills: vi.fn(async () =>
+        paid
+          ? [
+              creditedWo4,
+              billOf({
+                workingOrderId: "wo-5",
+                total: "108.00",
+                status: settledElsewhere ? "settled" : "open",
+                outstanding: settledElsewhere ? "0.00" : "108.00",
+              }),
+              billOf({
+                workingOrderId: "wo-9",
+                billNumber: 2,
+                status: "settled",
+                outstanding: "0.00",
+              }),
+            ]
+          : [printedWo4],
+      ),
+      getBillBalance: vi.fn(async (id: string) => {
+        if (id !== "wo-5") return balanceOf({ status: "placed" });
+        if (refuse) throw { code: "network" };
+        return settledElsewhere ? { ...source, status: "settled", outstanding: "0.00" } : source;
+      }),
+      getTabLines: vi.fn(async (id: string) => {
+        if (id === "wo-5" && settledElsewhere) throw { code: "tab.not_open" };
+        return {
+          lines: id === "wo-5" ? bill120.filter((dish) => dish !== tarta) : bill120,
+          revision: 1,
+        };
+      }),
+      previewItemPayment: vi
+        .fn()
+        .mockResolvedValue(itemsPreview({ total: "12.00", applied: "12.00", change: "38.00" })),
+      payForItems: vi.fn(async () => {
+        paid = true;
+        return paidOnWo9({ applied: "12.00", change: "38.00" }, source);
+      }),
+      printReceipt,
+    });
+    await choosePrintedItems(el, [4]);
+    await takeCash(el, { tendered: "50" });
+    const ticket = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
+    const screen = () => ticket.shadowRoot!.querySelector("till-paid-screen");
+    await expect
+      .poll(() => screen()?.querySelector("[data-items-paid-retry]") ?? null)
+      .not.toBeNull();
+    expect(screen()!.shadowRoot!.querySelector(button)).toBeNull();
+    expect(tableOrder(el).orderId).toBe("wo-4");
+    refuse = false;
+    screen()!.querySelector<HTMLElement>("[data-items-paid-retry]")!.click();
+    await expect.poll(() => screen()?.shadowRoot!.querySelector(button) ?? null).not.toBeNull();
+    settledElsewhere = way === null;
+    screen()!.shadowRoot!.querySelector<HTMLElement>(button)!.click();
+    await expect.poll(() => tableOrder(el).orderId).toBe("wo-5");
+    if (way === null) expect(dialog(el)).toBeNull();
+    else await expect.poll(() => dialog(el)?.way).toBe(way);
+    expect(printReceipt).toHaveBeenCalledExactlyOnceWith("wo-9", { ifOwed: true });
   });
 
   it("on a phone, closing the new bill's receipt shows the table's bill, not an earlier bill owing", async () => {

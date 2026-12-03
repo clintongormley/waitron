@@ -3,7 +3,7 @@ import type { LitElement } from "lit";
 import type { BuiltInScreen } from "./built-in-screens.js";
 import { diag } from "./diagnostics.js";
 import { isTillDestination, tillPath, type TillDestination } from "./navigation.js";
-import type { Drill, SettlementDocument } from "./state/till-app-types.js";
+import type { Drill, SettlementDocument, SettlementNext } from "./state/till-app-types.js";
 
 const noPayment = { "till-payment": null };
 const noTable = { "till-table": null, "till-bill": null, "till-pane": null };
@@ -70,7 +70,7 @@ interface TillNavigationScreen {
   counterBusy(): boolean;
   releaseCounterOrder(billId: string): void;
   closePay(surface: "table" | "counter"): void;
-  closePayReceipt(next: string | null): void;
+  closePayReceipt(next: SettlementNext): void;
 }
 
 export class TillNavigation {
@@ -495,7 +495,7 @@ export class TillNavigation {
     } else if (!payOpen) this.#retirePay(pay);
   }
 
-  closePayReceipt(next: string | null, done = false): void {
+  closePayReceipt(next: SettlementNext, done = false): void {
     const pay = this.#currentPay();
     if (pay?.phase === "receipt") {
       if (next === null && !done && this.#backFromPay()) return;

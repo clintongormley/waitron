@@ -9,7 +9,7 @@ import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { t } from "../i18n/t.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
-import { LANDSCAPE_PHONE } from "./chooser-styles.js";
+import { LANDSCAPE_PHONE, PHONE_WIDTH } from "./chooser-styles.js";
 import type { PaymentSlipAction } from "./pay-equipment.js";
 
 /** Print payment slip as the foot's link: once queued it is plain text, so it cannot print twice. */
@@ -28,7 +28,6 @@ function slipLink(action: PaymentSlipAction | null) {
       @click=${action.print}
       >${t("payment_slip.request")}</wt-button
     >
-    <p class="slip-note" data-paid-slip-note>${t("payment_slip.link_note")}</p>
     ${
       action.state === "failed"
         ? html`<p role="alert">${t("payment_slip.capture_failed")}</p>`
@@ -64,6 +63,16 @@ export class TillPaidScreen extends LitElement {
         color: inherit;
       }
 
+      @media ${unsafeCSS(PHONE_WIDTH)} {
+        :host([data-items-paid]) .tick {
+          margin-block-start: var(--wt-space-3);
+        }
+
+        :host([data-items-paid]) slot:not(.given) + wt-amount-block {
+          padding-block-start: var(--wt-space-2);
+        }
+      }
+
       slot[name="result"]::slotted(*) {
         margin: var(--wt-space-4) var(--wt-space-3) 0;
       }
@@ -93,16 +102,10 @@ export class TillPaidScreen extends LitElement {
         justify-items: center;
       }
 
-      .slip-note,
       .slip-printed,
       [role="alert"] {
         margin: 0;
         text-align: center;
-      }
-
-      .slip-note {
-        color: var(--wt-color-text-muted);
-        font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
       }
 
       .slip-printed {
@@ -156,6 +159,7 @@ export class TillPaidScreen extends LitElement {
   @property() receiptLine = "";
   @property({ attribute: false }) extraLine: string | null = null;
   @property({ attribute: false }) next: string | null = null;
+  @property({ attribute: false }) payRest: string | null = null;
   /** Null where the next step already leaves for the table. */
   @property({ attribute: false }) backToTable: string | null = null;
   @property({ attribute: false }) slip: PaymentSlipAction | null = null;
@@ -171,7 +175,7 @@ export class TillPaidScreen extends LitElement {
     back?.focus();
   }
 
-  #send(name: "paid-next" | "paid-back"): void {
+  #send(name: "paid-next" | "paid-rest" | "paid-back"): void {
     this.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true }));
   }
 
@@ -229,6 +233,17 @@ export class TillPaidScreen extends LitElement {
                 @click=${() => this.#send("paid-next")}
                 >${this.next}</wt-button
               >`
+        }
+        ${
+          this.payRest === null
+            ? nothing
+            : html`<wt-button
+                variant="secondary"
+                data-pay-rest
+                @click=${() => this.#send("paid-rest")}
+              >
+                ${this.payRest}
+              </wt-button>`
         }
         ${
           this.backToTable === null
