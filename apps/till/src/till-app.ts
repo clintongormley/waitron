@@ -2987,6 +2987,14 @@ export class TillApp extends LitElement {
       restoreTable: (address) => void this.#restoreAddressedTable(address),
       replaceInvalidTable: () => this.#replaceInvalidTable(),
       tableOpening: () => this.tableOpening,
+      payingReopenedBill: () => {
+        const pay = this.billPaying;
+        return pay?.surface === "table" &&
+          pay.visit === this.#orderVisit &&
+          pay.billId === this.#reopenedByItems?.to
+          ? pay.billId
+          : undefined;
+      },
       collectingCounter: () => (this.stage === "collect" ? this.#store.id : undefined),
       counterBusy: () => this.#counterOrderInFlight(),
       releaseCounterOrder: (billId) => this.#releaseCounterOrder(billId),
@@ -10521,15 +10529,15 @@ export class TillApp extends LitElement {
           address == null ? undefined : await this.#loadPartyBills(undefined, false);
         if (address != null) {
           if (left() || session !== this.#operatorSession) return;
-          if (
-            !addressedBills?.bills?.some(
-              (bill) => bill.workingOrderId === address.billId && owing(bill),
-            )
-          ) {
+          const bills = addressedBills?.bills?.filter(owing) ?? [];
+          const addressed = bills.some((bill) => bill.workingOrderId === address.billId)
+            ? address.billId
+            : reopenedTo(this.#reopenedByItems, address.billId, bills);
+          if (addressed === undefined) {
             this.#replaceInvalidTable();
             return;
           }
-          this.activeTabId = address.billId;
+          this.activeTabId = addressed;
         }
         const [[, bills], opened] = await Promise.all([
           addressedBills === undefined

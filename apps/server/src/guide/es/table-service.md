@@ -1417,9 +1417,9 @@ los platos del comensal y lo que queda. Pulsa **Siguiente comensal: elegir plato
 los platos del siguiente comensal, **Pagar el resto** para cobrar lo pendiente o **Volver a Mesa**
 para volver al pedido.
 
-Si la tarjeta se
-rechaza o pulsas **Cancelar cobro**, comprueba si los platos están en esta cuenta antes de volver a
-cobrar. Si están en otra cuenta, cóbrala desde el selector de cuentas de la mesa. Mientras su
+Si la tarjeta se rechaza o pulsas **Cancelar cobro**, usa **Atrás** para salir de **Cobrar**.
+Comprueba si los platos están en la cuenta antes de volver a cobrar. Si están en otra cuenta,
+cóbrala desde el selector de cuentas de la mesa. Mientras su
 tarjeta sigue en curso, la caja que la cobró muestra **Se está cobrando en la**
 y el número de su cuenta; no vuelvas a cobrar esos platos. En una cuenta impresa, **Artículos**
 anula el ticket y reabre la cuenta. En una factura completa, una factura rectificativa la anula.
