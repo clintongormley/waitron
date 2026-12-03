@@ -27,6 +27,7 @@ import { encryptArtifact } from "./artifact-cipher.js";
 import { type ArchiveEntry, packArchive } from "./backup-archive.js";
 import type { BackupManifest } from "./backup-manifest.js";
 import { DEFAULT_MIGRATIONS_ROOT, DEFAULT_STATE_ROOT } from "./boot.js";
+import { cloudReturnPaused } from "./cloud-handover-hold.js";
 import { ALL_MODULES } from "./modules.js";
 import { runRejoin } from "./rejoin-command.js";
 import type { RestoreFileDeps, ValidatedArtifact } from "./restore.js";
@@ -1310,6 +1311,26 @@ describe("waitron-restore restore, the venue folder", () => {
 
   const IN_USE =
     "restore failed: provisioning.database_in_use — another process, usually the Waitron server, is using this venue folder; stop it first (docker compose stop app)";
+
+  it("reports the wait before a damaged node database can be replaced", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "waitron-damaged-node-"));
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      await writeFile(join(dir, "node.db"), "damaged database");
+      const out = vi.fn();
+      const ready = vi.fn();
+      const wait = cloudReturnPaused(dir, out).then(ready);
+      expect(out).toHaveBeenCalledWith(expect.stringContaining("waiting 20 seconds"));
+      await vi.advanceTimersByTimeAsync(19_999);
+      expect(ready).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      await wait;
+      expect(ready).toHaveBeenCalledWith(false);
+    } finally {
+      vi.useRealTimers();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 
   function heldElsewhere(seen: string[]): (venueDir: string) => Promise<never> {
     return async (venueDir) => {

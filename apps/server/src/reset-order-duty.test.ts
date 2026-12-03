@@ -165,7 +165,7 @@ function start(
     stateDir?: string;
     modules?: WaitronModule[];
     returnPass?: () => Promise<unknown>;
-    readBoot?: () => { id: string; ms: number };
+    readBoot?: () => { id: string | null; ms: number };
   } = {},
 ) {
   const restart = vi.fn();
@@ -255,9 +255,20 @@ it("saves the wiping marker before the acknowledgement, which carries setAside a
   const main = await standIn((seen) =>
     signedOrder(seen, { orderId: "order-1", acceptLoss: false }, { sample: LACKING }),
   );
+  const stages: (string | null)[] = [];
+  const write = suite.node.withWriteLock;
+  const lock = vi.spyOn(suite.node, "withWriteLock").mockImplementation((body) =>
+    write(async () => {
+      const result = await body();
+      stages.push(await markerOnDisk());
+      return result;
+    }),
+  );
   const { duty, restart } = start(main.fetch);
   await vi.waitFor(() => expect(restart).toHaveBeenCalledTimes(1));
   await duty.stop();
+  lock.mockRestore();
+  expect(stages).toEqual(['{"phase":"wiping","setAside":true}']);
   expect(main.seen).toEqual([
     {
       body: expect.objectContaining({
@@ -292,7 +303,7 @@ it("saves the wiping marker before the acknowledgement, which carries setAside a
   });
 });
 
-it("keeps a reset order unacknowledged during the Cloud hold and acts after it expires", async () => {
+it.each(["reboot", null])("withholds reset until the Cloud hold expires (%s)", async (id) => {
   await withNodeTransaction(suite.node, (tx) =>
     appendHandoverEventTx(tx, {
       nodeId: source,
@@ -306,8 +317,11 @@ it("keeps a reset order unacknowledged during the Cloud hold and acts after it e
   );
   const parked = parkedClock(1);
   let ms = 19_999;
+  const elapsed = id === null ? vi.spyOn(performance, "now").mockReturnValue(0) : undefined;
+  const logs: string[] = [];
   const { duty, restart } = start(main.fetch, parked.time, {
-    readBoot: () => ({ id: "reboot", ms }),
+    readBoot: () => ({ id, ms }),
+    log: (_level, event) => logs.push(event),
   });
   try {
     await vi.waitFor(() =>
@@ -315,12 +329,15 @@ it("keeps a reset order unacknowledged during the Cloud hold and acts after it e
     );
     expect(main.seen.map(({ body, marker }) => [body.ack, marker])).toEqual([[undefined, null]]);
     expect(await markerOnDisk()).toBeNull();
+    expect(logs).toEqual(["reset-order.cloud_hold"]);
+    elapsed?.mockReturnValue(20_000);
     ms = 20_000;
     parked.resume();
     await vi.waitFor(() => expect(restart).toHaveBeenCalledTimes(1));
     expect(main.seen.at(-1)?.body.ack).toMatchObject({ orderId: "order-1" });
   } finally {
     await duty.stop();
+    elapsed?.mockRestore();
   }
 });
 

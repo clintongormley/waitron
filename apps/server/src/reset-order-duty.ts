@@ -206,7 +206,10 @@ export function startResetOrderDuty(deps: ResetOrderDutyDeps): {
         });
         return true;
       });
-      if (!saved) return false;
+      if (!saved) {
+        if (!stopping.signal.aborted) note("reset-order.cloud_hold", {});
+        return false;
+      }
     } catch (error) {
       note("reset-order.save_failed", { errorCode: codeOf(error) });
       return false;

@@ -1,7 +1,6 @@
 import { lstatSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { setTimeout as delay } from "node:timers/promises";
 import type { NodeTransaction } from "@waitron/db";
 import { nodeHandoverEvents, type HandoverEvent } from "@waitron/node-db";
 import { connectionPair, drizzleNodeSqlite, NODE_FILE } from "@waitron/store";
@@ -31,7 +30,11 @@ export function cloudHoldActive({ bootId, untilMs }: HandoverEvent["detail"], bo
 }
 
 /** The caller already holds the venue lock, so no other process can issue another confirmation. */
-export async function cloudReturnPaused(venueDir: string, readBoot = readHandoverBoot) {
+export async function cloudReturnPaused(
+  venueDir: string,
+  out: (line: string) => void,
+  readBoot = readHandoverBoot,
+) {
   const path = join(venueDir, NODE_FILE);
   try {
     if (lstatSync(path, { throwIfNoEntry: false }) === undefined) return false;
@@ -46,6 +49,7 @@ export async function cloudReturnPaused(venueDir: string, readBoot = readHandove
   } catch {
     // A restore can replace an unreadable node.db after any possible hold has expired.
   }
-  await delay(CLOUD_HANDOVER_HOLD_MS);
+  out("Checking for a planned Cloud handover. This box is waiting 20 seconds.");
+  await new Promise<void>((resolve) => setTimeout(resolve, CLOUD_HANDOVER_HOLD_MS));
   return false;
 }

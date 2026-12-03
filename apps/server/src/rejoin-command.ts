@@ -111,7 +111,10 @@ export async function runRejoin(deps: {
   }
 
   try {
-    if (await cloudReturnPaused(venueDir, deps.readBoot)) return reportCode(CLOUD_RETURN_PAUSED);
+    if (await cloudReturnPaused(venueDir, deps.out, deps.readBoot)) {
+      deps.out(`rejoin failed: ${CLOUD_RETURN_PAUSED}`);
+      return 1;
+    }
     const open = deps.openDb ?? openVenue;
     const migrate =
       deps.migrate ??

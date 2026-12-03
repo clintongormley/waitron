@@ -443,9 +443,9 @@ async function resolveRestoreTarget(
     return 1;
   }
   try {
-    if (await cloudReturnPaused(venueDir, deps.readBoot)) {
+    if (await cloudReturnPaused(venueDir, deps.out, deps.readBoot)) {
       hold.release();
-      deps.out(CLOUD_RETURN_PAUSED);
+      deps.out(`restore failed: ${CLOUD_RETURN_PAUSED}`);
       return 1;
     }
     const phase = await readRestoreFlowPhase(stateDir);

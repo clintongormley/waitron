@@ -7,7 +7,7 @@ import { CLOUD_CONNECTION_FILE } from "@waitron/store";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   CORE_MIGRATIONS,
   withNodeTransaction,
@@ -380,8 +380,23 @@ describe("POST /api/node/peer-status", () => {
       );
       expect(await (await confirm()).json()).toEqual(proof);
       expect(await events()).toEqual(saved);
-      await writeReplacedResetMarker(stateDir, { phase: "wiping", setAside: false });
-      const refused = await confirm({ ...body, nonce: Buffer.alloc(32, 4).toString("base64url") });
+      using lock = vi.spyOn(suite.node, "withWriteLock");
+      let release!: () => void;
+      const paused = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const marking = withNodeTransaction(suite.node, async () => {
+        await paused;
+        await writeReplacedResetMarker(stateDir, { phase: "wiping", setAside: false });
+      });
+      const confirmation = confirm({ ...body, nonce: Buffer.alloc(32, 4).toString("base64url") });
+      try {
+        await vi.waitFor(() => expect(lock).toHaveBeenCalledTimes(2));
+      } finally {
+        release();
+        await marking;
+      }
+      const refused = await confirmation;
       expect(refused.status).toBe(400);
       expect(await events()).toEqual(saved);
     } finally {
