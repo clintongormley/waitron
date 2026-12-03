@@ -940,7 +940,8 @@ it.each([
       await enterApproval(f.el);
       await vi.waitFor(() => expect(alertText(f.el)).toContain(message));
       expect(screen(f.el)!.shadowRoot!.querySelector("[data-finished-days]")).toBeNull();
-      expect(menuEntry(f.el)!.textContent?.trim()).toBe("To approve");
+      expect(approvalName(f.el)).toBe("Hours to approve");
+      expect(menuEntry(f.el)!.querySelector("wt-count-badge")).toBeNull();
       f.getAttendanceManagerQueue.mockResolvedValue({
         items: [],
         finishedDays: [{ ...other, times: [...times] }],
@@ -950,7 +951,8 @@ it.each([
         expect(screen(f.el)!.shadowRoot!.textContent).toContain("Javier Torres"),
       );
       expect(alertText(f.el)).toBeUndefined();
-      expect(menuEntry(f.el)!.textContent?.trim()).toBe("To approve · 1");
+      await expect.poll(() => approvalName(f.el)).toBe("Hours to approve 1");
+      expect(menuEntry(f.el)!.querySelector("wt-count-badge")!.count).toBe(1);
     } finally {
       await resetPage();
     }

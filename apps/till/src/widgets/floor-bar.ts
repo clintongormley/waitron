@@ -16,6 +16,7 @@ import type { FloorZone, TableState } from "../api/floor-api.js";
 import type { CounterReadyZone } from "../state/counter-ready.js";
 import { helpBadgeLabel, helpText, type HelpKey } from "../i18n/help-strings.js";
 import { countText, t } from "../i18n/t.js";
+import type { BarTable } from "../state/bar-tables.js";
 import type { TillClockAction } from "../state/clocking.js";
 import {
   floorJob,
@@ -133,7 +134,16 @@ export const floorBarStyles = css`
     background: var(--wt-color-surface);
     border-block-start: 1px solid var(--wt-color-border);
   }
-  @container (min-width: 800px) {
+  [data-drill-controls] > .floor-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  [data-drill-controls] > .floor-bar > .floor-menu {
+    grid-column: 2;
+  }
+  @media (min-width: 800px) {
+    .floor-bar {
+      padding-left: max(var(--wt-space-4), env(safe-area-inset-left));
+    }
     .floor-bar [data-floor-zone-chooser] {
       inline-size: calc(7 * var(--wt-tap-min) + var(--wt-space-6));
       max-inline-size: 100%;
@@ -146,7 +156,7 @@ export const floorBarStyles = css`
     pointer-events: none;
   }
   @media (orientation: portrait) {
-    .shell:has(> .floor-controls) > .region,
+    .shell:has(> .floor-controls:not([data-drill-controls])) > .region,
     .floor-controls {
       margin-inline: calc(-1 * var(--wt-page-padding, 0px));
     }
@@ -602,6 +612,30 @@ export function floorControls(
           : floor.footerControls(actions)
       }${menu}
     </footer>
+  </div>`;
+}
+
+export function floorBarTable(table: BarTable, asTab: boolean, open: () => void): TemplateResult {
+  return html`<button
+    type="button"
+    class="bar-table"
+    role=${asTab ? "tab" : nothing}
+    data-bar-table=${table.tableId}
+    aria-selected=${asTab ? String(table.current) : nothing}
+    tabindex=${asTab ? (table.current ? 0 : -1) : nothing}
+    aria-label=${table.unsent ? t("shell.table_unsent").replace("{table}", () => table.name) : nothing}
+    @click=${open}
+  >
+    ${table.unsent ? html`<wt-icon name="floor-unsent" aria-hidden="true"></wt-icon>` : nothing}${table.name}
+  </button>`;
+}
+
+export function drillControls(
+  menu: TemplateResult,
+  shortcuts: TemplateResult | typeof nothing,
+): TemplateResult {
+  return html`<div class="floor-controls" data-drill-controls>
+    <footer class="floor-bar">${shortcuts}${menu}</footer>
   </div>`;
 }
 

@@ -373,6 +373,23 @@ test("the menu switches just above 480 px and puts the panel above a low trigger
   }
 });
 
+test.each([
+  ["tries above by default", "", 300, "above"],
+  ["tries below when requested", "opens-below", 300, "below"],
+  ["tries above when there is too little room below", "opens-below", 820, "above"],
+] as const)("a wide menu panel %s", async (_name, placement, top, expected) => {
+  await page.viewport(1280, 900);
+  const { popup, trigger } = await menuSheet(
+    "<button>Edit</button>",
+    `${placement} style="position: fixed; top: ${top}px; left: 36px"`,
+  );
+  const panel = popup.querySelector('[part="sheet"]')!;
+  const button = trigger.getBoundingClientRect();
+  if (expected === "below")
+    await expect.poll(() => panel.getBoundingClientRect().top).toBeCloseTo(button.bottom + 8, 0);
+  else await expect.poll(() => panel.getBoundingClientRect().bottom).toBeCloseTo(button.top - 8, 0);
+});
+
 test("a panel uses the room below a high trigger and keeps that edge as rows arrive", async () => {
   await page.viewport(1280, 900);
   const { el, popup, trigger } = await menuSheet(

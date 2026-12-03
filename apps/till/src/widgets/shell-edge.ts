@@ -4,6 +4,19 @@ import { css } from "lit";
  * screen does too, and the screen pads itself back by --wt-screen-edge. A sticky box stops at its
  * scroller's padding, so that box has none. */
 export const shellEdgeStyles = css`
+  /* The overlay reaches the page edges while its content stays inside the page padding. */
+  .drill {
+    position: absolute;
+    inset: 0 calc(-1 * var(--wt-page-padding, 0px)) calc(-1 * var(--wt-page-padding, 0px));
+    padding: 0 var(--wt-page-padding, 0px) var(--wt-page-padding, 0px);
+    overflow: auto;
+    background: var(--wt-color-bg);
+  }
+  .shell:has(> [data-drill-controls]) .drill {
+    inset-block-end: 0;
+    padding-block-end: 0;
+  }
+
   :host([data-order-edge]:not([data-order-edge="counter"])) .shell {
     margin-block-start: calc(-1 * var(--wt-page-padding, 0px));
   }

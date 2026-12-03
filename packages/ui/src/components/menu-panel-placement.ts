@@ -29,7 +29,7 @@ export interface MenuPanelFrom {
  * with the trigger's `align` edge, kept inside the layer's padding and a `--wt-space-2` gap, and as
  * tall as `measure()` reads once its width is set.
  *
- * Fresh, it goes above the trigger if it fits there, else below it if it fits there; fitting
+ * Fresh, it tries its preferred side first, then the other; fitting
  * neither side but the window, over the trigger against the margin on the side with more room, so it
  * shows whole; taller than the window, on the side with more room, its height capped to that side's.
  *
@@ -48,6 +48,7 @@ export function placeMenuPanel(
   align: "start" | "end",
   measure: () => number,
   from?: MenuPanelFrom,
+  preferredSide: "above" | "below" = "above",
 ): MenuPanelPlace | undefined {
   const { style } = panel;
   const box = trigger.getBoundingClientRect();
@@ -75,10 +76,10 @@ export function placeMenuPanel(
   const below = Math.max(0, last - bottom);
   const fits = height <= last - first;
   const fresh: MenuPanelSide =
-    height <= above
-      ? "above"
-      : height <= below
-        ? "below"
+    height <= below && (preferredSide === "below" || height > above)
+      ? "below"
+      : height <= above
+        ? "above"
         : above >= below
           ? fits
             ? "top"

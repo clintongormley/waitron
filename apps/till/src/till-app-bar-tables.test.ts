@@ -606,7 +606,8 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     expect(el.shadowRoot!.querySelector("till-find-bill-screen")?.checkVisibility()).toBe(true);
     const offerReads = api.listZoneOffers!.mock.calls.length;
 
-    barButton(el, "t9").click();
+    const controls = shell(el).shadowRoot!.querySelector("[data-drill-controls]")!;
+    await page.elementLocator(controls).getByRole("button", { name: /T9/ }).click();
     await flush(el, 6);
     expect(el.shadowRoot!.querySelector("till-find-bill-screen")?.checkVisibility() ?? false).toBe(
       false,

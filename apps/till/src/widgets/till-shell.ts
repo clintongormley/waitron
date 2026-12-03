@@ -24,7 +24,9 @@ import {
 import { currentLocale, t } from "../i18n/t.js";
 import type { TillFloorScreen } from "../screens/till-floor-screen.js";
 import {
+  drillControls,
   floorBarStyles,
+  floorBarTable,
   floorControls,
   floorHoursRows,
   floorMoreRow,
@@ -464,16 +466,6 @@ export class TillShell extends LitElement {
       .language-corner {
         padding: var(--wt-space-3) var(--wt-space-4);
       }
-
-      /* Its padding box reaches the screen's edges, so a sheet a screen places against it can;
-         the padding keeps the screen itself inside the page's padding. */
-      .drill {
-        position: absolute;
-        inset: 0 calc(-1 * var(--wt-page-padding, 0px)) calc(-1 * var(--wt-page-padding, 0px));
-        padding: 0 var(--wt-page-padding, 0px) var(--wt-page-padding, 0px);
-        overflow: auto;
-        background: var(--wt-color-bg);
-      }
     `,
     counterHeaderStyles,
     shellEdgeStyles,
@@ -490,6 +482,7 @@ export class TillShell extends LitElement {
   @property({ attribute: false }) counterFloorContext?: CounterFloorContext;
   @property({ attribute: false }) floorKitchenRows: readonly FloorKitchenRow[] = [];
   @property({ attribute: false }) floorKitchenOpen = false;
+  @property({ attribute: false }) drillMenu = false;
   @property() operatorName = "";
   /** Names the venue's logo for a screen reader. */
   @property() legalName = "";
@@ -730,7 +723,7 @@ export class TillShell extends LitElement {
   /** Never wider than half the room beside the selected table's button, so the reveal can place
    * that button clear of both fades; full width while no table's button is selected. */
   #sizeFade(): number {
-    const strip = this.renderRoot.querySelector<HTMLElement>(".head .bar-tables");
+    const strip = this.renderRoot.querySelector<HTMLElement>(".bar-tables");
     if (!strip) return 0;
     const full = parseFloat(getComputedStyle(strip).getPropertyValue("--wt-space-6")) * FADE_SPACES;
     const selected = strip.querySelector('[aria-selected="true"]');
@@ -743,7 +736,9 @@ export class TillShell extends LitElement {
   }
 
   #markOverflow(): void {
-    for (const strip of this.renderRoot.querySelectorAll<HTMLElement>(".head .edge-fade"))
+    for (const strip of this.renderRoot.querySelectorAll<HTMLElement>(
+      ".head .edge-fade, [data-drill-controls] .edge-fade",
+    ))
       markOverflow(strip);
   }
 
@@ -846,7 +841,7 @@ export class TillShell extends LitElement {
   /** A strip that changes width can leave the selected table's button outside it, so its reveal
    * runs again then; a redraw at the same width leaves a person's own scroll alone. */
   #observeStrip(): void {
-    const strip = this.renderRoot.querySelector(".head .bar-tables") ?? undefined;
+    const strip = this.renderRoot.querySelector(".bar-tables") ?? undefined;
     this.#stripObserver ??= new ResizeObserver((entries) => {
       if (entries.some((entry) => entry.target === this.#watchedStrip)) {
         this.#revealedBar = undefined;
@@ -1483,21 +1478,6 @@ export class TillShell extends LitElement {
     return screen === "kitchen" ? "" : t(`tab.${screen}`);
   }
 
-  #barTable(table: BarTable, asTab: boolean): TemplateResult {
-    return html`<button
-      type="button"
-      class="bar-table"
-      role=${asTab ? "tab" : nothing}
-      data-bar-table=${table.tableId}
-      aria-selected=${asTab ? String(table.current) : nothing}
-      tabindex=${asTab ? (table.current ? 0 : -1) : nothing}
-      aria-label=${table.unsent ? t("shell.table_unsent").replace("{table}", () => table.name) : nothing}
-      @click=${() => this.#emit("open-bar-table", { tableId: table.tableId, held: table.held })}
-    >
-      ${table.unsent ? html`<wt-icon name="floor-unsent" aria-hidden="true"></wt-icon>` : nothing}${table.name}
-    </button>`;
-  }
-
   #onTabsKeydown(event: KeyboardEvent): void {
     const list = event.currentTarget as HTMLElement;
     if (list.getAttribute("role") !== "tablist") return;
@@ -1598,7 +1578,7 @@ export class TillShell extends LitElement {
               role="none"
               @scroll=${this.#overflowFrame.schedule}
             >
-              ${tables.map((table) => this.#barTable(table, asTabs))}
+              ${tables.map((table) => floorBarTable(table, asTabs, () => this.#emit("open-bar-table", { tableId: table.tableId, held: table.held })))}
             </div>`
           : nothing
       }
@@ -1610,6 +1590,7 @@ export class TillShell extends LitElement {
     const floor = this.querySelector<TillFloorScreen>(":scope > till-floor-screen");
     const handheld = this.formFactor === "phone-portrait";
     const showFooter = !hasDrill && !this.#barless();
+    const drillFooter = hasDrill && this.drillMenu && !this.#barless();
     const bottomFloor = showFooter ? floor : null;
     const counterFooter =
       showFooter &&
@@ -1648,6 +1629,10 @@ export class TillShell extends LitElement {
           )
         : [];
     const till = this.formFactor === "till";
+    const findBillShortcuts =
+      !till &&
+      this.barTables.length > 0 &&
+      this.drillNodes?.some((node) => node.matches("till-find-bill-screen:not([hidden])"));
     const wideFloor = bottomFloor !== null && !this.narrowFloor;
     const brand = till
       ? counterFooter || wideFloor
@@ -1671,6 +1656,7 @@ export class TillShell extends LitElement {
           bottomFloor ||
           counterFooter ||
           startingFooter ||
+          drillFooter ||
           this.floorKitchenOpen ||
           edgeHidesHeader(this) ||
           (this.phone &&
@@ -1726,9 +1712,14 @@ export class TillShell extends LitElement {
                 this.#clock.now,
                 (event, detail) => this.#emit(event, detail),
               )
-            : startingFooter
-              ? startingFloorControls(this.#tillMenu())
-              : nothing
+            : drillFooter
+              ? drillControls(
+                  this.#floorMenu(),
+                  findBillShortcuts ? this.#primaryTabs([], undefined, false, "") : nothing,
+                )
+              : startingFooter
+                ? startingFloorControls(this.#tillMenu())
+                : nothing
         }
       </div>
       <till-guide-sheet

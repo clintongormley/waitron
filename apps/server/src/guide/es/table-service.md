@@ -292,6 +292,7 @@ la configuración.
 
 ## Buscar cuenta {#find-a-bill}
 
+Abre **Buscar cuenta** desde **Más** (☰). Si aparece **Cuentas y efectivo**, abre esa sección primero.
 **Buscar cuenta** muestra las ventas terminadas, de la más reciente a la más antigua. Usa el campo
 de búsqueda de arriba para buscar por número, mesa, nombre, últimas cifras de una tarjeta o un importe, como 80,52. Se abre con las ventas
 de hoy: para una anterior, elige los días en el botón debajo de la búsqueda, como **Cualquier fecha** o
@@ -299,6 +300,9 @@ de hoy: para una anterior, elige los días en el botón debajo de la búsqueda, 
 las devoluciones. Encima de las ventas, una franja cuenta las cuentas de clientes que se fueron sin
 pagar y los pedidos de mostrador aún sin terminar: tócala y elige uno para abrirlo. Las devoluciones
 aún sin terminar están en una franja propia encima de ella: tócala y elige una para continuar.
+
+En un dispositivo de mano, toca un acceso directo junto a **Más** para abrir esa mesa. Usa
+la flecha de retroceso en el pedido de la mesa para volver a **Buscar cuenta**.
 
 ## Elegir un documento y una impresora {#invoice-printer}
 
@@ -1326,7 +1330,7 @@ Un dispositivo muestra todas las zonas que permite su perfil. Si solo atiendes l
 zonas estorban, así que puedes elegir cuáles muestra este dispositivo y en cuál se abre.
 En **Sala** o **Mostrador**, toca el nombre de la zona abajo y elige **Elegir zonas para este móvil**
 o **Elegir zonas para este dispositivo**.
-En las demás pantallas, abre **Más** (☰) y elige **Zonas en este dispositivo** en **Ajustes**.
+Si **Más** (☰) ofrece **Ajustes**, también puedes elegir **Zonas en este dispositivo** allí.
 Marca **Mostrar** en cada zona que quieras, elige la que **Abre primero** y toca **Guardar**.
 Tu elección tiene prioridad sobre la zona inicial del perfil. Si no has elegido ninguna y el perfil
 tampoco, entras en **Sala** si hay zonas de mesas o en el primer **Mostrador** si solo hay mostradores.

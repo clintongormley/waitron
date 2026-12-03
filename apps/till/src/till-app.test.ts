@@ -25226,6 +25226,7 @@ describe("W69 till shell leave routes", () => {
     options: Record<string, unknown> = {},
     activity?: ReturnType<typeof fakeSessionActivity>,
     theme?: "light" | "dark",
+    fromFloor = false,
   ) {
     const { el } = await mountApp(
       {
@@ -25239,6 +25240,10 @@ describe("W69 till shell leave routes", () => {
     );
     if (activity) el.sessionActivity = activity as never;
     await toCounter(el);
+    if (fromFloor) {
+      selectTab(el, "floor");
+      await expect.poll(() => shell(el)!.activeScreen).toBe("floor");
+    }
     emit(shell(el)!, "show-schedule");
     await flush(el);
     const owner = schedule(el)!;
@@ -25522,7 +25527,7 @@ describe("W69 till shell leave routes", () => {
   for (const locale of ["en-GB", "es-ES"])
     for (const theme of ["light", "dark"] as const)
       for (const width of [390, 1280])
-        it(`native shell tab/Keep/Escape/Discard, ${locale}, ${theme}, ${width}`, async () => {
+        it(`Schedule Back to Floor keeps or discards the request, ${locale}, ${theme}, ${width}`, async () => {
           const size = { width: window.innerWidth, height: window.innerHeight };
           await page.viewport(width, 900);
           try {
@@ -25532,12 +25537,15 @@ describe("W69 till shell leave routes", () => {
               },
               undefined,
               theme,
+              true,
             );
             expect(currentLocale()).toBe(locale);
-            const tab =
-              shell(el)!.shadowRoot!.querySelector<HTMLButtonElement>("button:last-of-type")!;
-            expect(tab.textContent?.trim()).toBe(locale === "es-ES" ? "Sala" : "Floor");
-            await userEvent.click(tab);
+            const back = owner
+              .shadowRoot!.querySelector("wt-top-bar")!
+              .shadowRoot!.querySelector("wt-button")!
+              .shadowRoot!.querySelector("button")!;
+            expect(back.checkVisibility()).toBe(true);
+            await userEvent.click(back);
             await expect.poll(() => question(el).open).toBe(true);
             const q = question(el);
             const keep = q
@@ -25553,14 +25561,14 @@ describe("W69 till shell leave routes", () => {
             expect(schedule(el)).toBe(owner);
             expect(input.value).toBe("Family visit");
             expect(location.href).toBe(href);
-            await expect.poll(() => tab.matches(":focus")).toBe(true);
+            await expect.poll(() => back.matches(":focus")).toBe(true);
             await page.screenshot({
               path: `__screenshots__/w69-till-shell-look/${locale}-${theme}-${width}-kept.png`,
             });
-            await userEvent.click(tab);
+            await userEvent.click(back);
             await answer(el, "keep");
             expect(input.value).toBe("Family visit");
-            await userEvent.click(tab);
+            await userEvent.click(back);
             await answer(el, "discard");
             await expect.poll(() => schedule(el)).toBeNull();
             expect(shell(el)!.activeScreen).toBe("floor");

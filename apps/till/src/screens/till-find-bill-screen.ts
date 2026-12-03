@@ -74,6 +74,9 @@ export class TillFindBillScreen extends LitElement {
         background: var(--wt-color-surface);
         border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
       }
+      wt-top-bar::part(back-label) {
+        white-space: normal;
+      }
       .chips {
         display: flex;
         flex-wrap: wrap;
@@ -313,6 +316,7 @@ export class TillFindBillScreen extends LitElement {
           </div>`;
     return findBillStrip({
       name: "owed-strip",
+      opensBelow: true,
       title: countText(this.owedTotal, "find_page.bills_open", "find_page.bills_open_one"),
       detail: billLines(this.owed[0]!, timeZone).strip,
       sheetLabel: label("unpaid_and_counter_orders"),

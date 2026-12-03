@@ -2583,6 +2583,19 @@ describe("a handheld's zones", () => {
       await vi.waitFor(() =>
         expect(el.shadowRoot!.querySelector("till-find-bill-screen")).not.toBeNull(),
       );
+      const root = shell(el).shadowRoot!;
+      expect(root.querySelector(".head") === null).toBe(true);
+      expect(root.querySelector(".body")!.hasAttribute("inert")).toBe(true);
+      const more = root.querySelector<HTMLElement>('footer wt-row-actions[data-test="more-menu"]')!;
+      expect(more.getAttribute("sheet-variant")).toBe("menu");
+      await userEvent.click(more.shadowRoot!.querySelector("button")!);
+      await vi.waitFor(() =>
+        expect(more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true),
+      );
+      expect(more.querySelector("wt-help-switch")).not.toBeNull();
+      await userEvent.click(more.querySelector<HTMLElement>('[data-floor-layer-link="phone"]')!);
+      expect(more.querySelector("[data-floor-layer-back]")).not.toBeNull();
+      await userEvent.keyboard("{Escape}");
       el.shadowRoot!.querySelector("till-find-bill-screen")!.dispatchEvent(
         new CustomEvent("find-bill-back", { bubbles: true, composed: true }),
       );
@@ -4200,7 +4213,7 @@ describe("a handheld's zones", () => {
       ["phone-portrait", 900, 844],
       ["phone-portrait", 1024, 768],
     ] as const)(
-      "on a wide handheld, opening a table takes the Floor and its bar off the screen; an overlay from ☰ is drawn over the bar (%s, %i px)",
+      "on a wide handheld, the table hides Floor and Find a bill replaces its bar with More (%s, %i px)",
       async (formFactor, width, height) => {
         // The real page: tokens on <html> (main.ts), index.html's style, and the app inside #app.
         await pageAt(width, height);
@@ -4247,7 +4260,6 @@ describe("a handheld's zones", () => {
         const returnedBar = floorBar(el)!;
         const box = returnedBar.getBoundingClientRect();
         const centre = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
-        const barColour = rgb(getComputedStyle(returnedBar).backgroundColor);
         const more = returnedBar.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
           'wt-row-actions[data-test="more-menu"]',
         )!;
@@ -4261,12 +4273,19 @@ describe("a handheld's zones", () => {
           expect(floorBar(el)).toBeNull();
           expect(shell(el).shadowRoot!.querySelector("main")?.inert).toBe(true);
         });
+        const drillBar = shell(el).shadowRoot!.querySelector("[data-drill-controls] footer")!;
+        expect([...drillBar.children].map((child) => child.getAttribute("data-test"))).toEqual([
+          "more-menu",
+        ]);
+        expect(drill.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+          drillBar.getBoundingClientRect().top,
+        );
         expect(centre.y).toBeLessThan(window.innerHeight);
         const painted = await paintedAt(document.body, centre.x, centre.y);
         const overlay = rgb(getComputedStyle(drill).backgroundColor);
-        // The control: the bar and the overlay are painted in colours the check can tell apart.
+        const barColour = rgb(getComputedStyle(drillBar).backgroundColor);
         expect(distance(overlay, barColour)).toBeGreaterThan(4);
-        expect(distance(painted, overlay)).toBeLessThan(4);
+        expect(distance(painted, barColour)).toBeLessThan(4);
       },
     );
 

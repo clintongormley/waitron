@@ -19,6 +19,31 @@ afterEach(async () => {
   await page.viewport(originalWidth, originalHeight);
 });
 
+// Page padding can keep the bar under 800 px when the window reaches the wide breakpoint.
+it.each([
+  [800, 1280, 2],
+  [844, 390, 24],
+])(
+  "keeps the Counter chooser compact and aligned at %i × %i with %i px page padding",
+  async (width, height, sidePadding) => {
+    await page.viewport(width, height);
+    const { el, host } = await mountWidget<TillShell>("till-shell", {
+      activeScreen: "counter",
+      counterZones: [{ id: "bar", name: "Downstairs bar" }],
+      selectedCounterZoneId: "bar",
+    });
+    host.style.paddingInline = `${sidePadding}px`;
+    await vi.waitFor(() => {
+      const footer = el.shadowRoot!.querySelector("[data-floor-bar]")!.getBoundingClientRect();
+      const chooser = el
+        .shadowRoot!.querySelector("[data-floor-zone-chooser]")!
+        .getBoundingClientRect();
+      expect(chooser.width).toBeLessThan(400);
+      expect(chooser.left - footer.left).toBe(16);
+    });
+  },
+);
+
 for (const locale of ["en-GB", "es-ES"]) {
   for (const theme of ["light", "dark"] as const) {
     for (const width of [390, 1280]) {
