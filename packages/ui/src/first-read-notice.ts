@@ -13,7 +13,7 @@ export const firstReadNoticeStyles = css`
     align-content: start;
   }
 
-  :is(.first-content-read, .first-floor-read) wt-placeholder {
+  .read-list-shapes wt-placeholder {
     --wt-placeholder-fill: var(--wt-color-surface-sunken);
   }
 

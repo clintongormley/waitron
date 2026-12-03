@@ -414,6 +414,21 @@ it("asks to reopen when the read answers for another drawer", async () => {
   expect(el.shadowRoot?.querySelector("[name=amountLeft]")).toBeNull();
 });
 
+it("draws visible placeholders against the dark drawer panel", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const requests = api();
+  requests.readDrawerClose.mockReturnValue(new Promise(() => {}));
+  const { el } = await mountWidget<TillDrawerClose>(
+    "till-drawer-close",
+    { api: requests, printerId: "bar" },
+    "dark",
+  );
+  await vi.advanceTimersByTimeAsync(300);
+  const shape = el.shadowRoot!.querySelector("wt-placeholder")!;
+  const panel = el.shadowRoot!.querySelector("wt-full-screen-panel")!;
+  expect(getComputedStyle(shape).backgroundColor).not.toBe(getComputedStyle(panel).backgroundColor);
+});
+
 it("names the failed drawer read and retries it when the box replies with HTTP 500", async () => {
   setLocale("en-GB");
   const requests = api();

@@ -6,7 +6,6 @@ import { styleMap } from "lit/directives/style-map.js";
 import { CALENDAR_COLOUR_TOKENS, rowActionTail, baseStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-icon.js";
-import "@waitron/ui/src/components/wt-notice.js";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import {
@@ -862,9 +861,9 @@ export class FloorPlansScreen extends LitElement {
       </p>
       ${
         this.readError
-          ? html`<wt-notice class="read-notice" duration="0" role="none" data-test="read-error">
+          ? html`<div class="read-notice" data-test="read-error">
               ${firstReadNotice({ failed: this.readError }, copy, () => this.api.rereadFloorPlanSets(), true)}
-            </wt-notice>`
+            </div>`
           : nothing
       }
       ${this.actionError ? html`<p role="alert" data-test="action-error">${this.actionError}</p>` : nothing}
