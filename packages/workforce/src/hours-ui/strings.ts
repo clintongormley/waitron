@@ -1,4 +1,3 @@
-import { readStateEnglish, readStateSpanish } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { CorrectionItem } from "../attendance-contract.js";
 
 export const hoursViewEnglish = {
@@ -7,7 +6,6 @@ export const hoursViewEnglish = {
   "attendance.fix_hours": "Fix my hours",
   "attendance.self_approved": "Self-approved by an admin",
   "attendance.time": "Time",
-  "first_read.waiting": readStateEnglish.waiting,
   "first_read.unreachable": "Can't reach the box",
   "first_read.phone_wifi": "Check this phone is on the venue's WiFi.",
   "first_read.till_network": "Check this till is connected to the venue's network.",
@@ -69,7 +67,6 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "attendance.fix_hours": "Corregir mis horas",
   "attendance.self_approved": "Aprobado por el propio administrador",
   "attendance.time": "Hora",
-  "first_read.waiting": readStateSpanish.waiting,
   "first_read.unreachable": "No se puede conectar con el servidor",
   "first_read.phone_wifi": "Comprueba que este móvil está en el WiFi del local.",
   "first_read.till_network": "Comprueba que esta caja está conectada a la red del local.",
