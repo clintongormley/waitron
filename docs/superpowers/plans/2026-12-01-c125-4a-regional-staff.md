@@ -30,6 +30,9 @@ Each named group is a starting cut. Split oversized groups at complete topics, s
 
 - Complete setup through the owner write, dashboard sign-in/settings and a till sign-in/sale in both languages. Read a recovery refusal, a guide anchor, Station and Pass, an alert and sample mail/exports. Check exact Valencian after reload, stale replies, weighted/tied browser preferences, alias and `q=0`, dates/plurals, document `lang` and English/Spanish controls. Send Lane P pictures before landing the relevant PRs.
 - Before enabling either language in group 9, check that the reset, ended join and handover instructions name the same Servers page, status and actions as the dashboard’s group 3 catalogues.
+- Before enabling either language in group 9, make built-in and custom access roles with the same
+  name distinguishable wherever the dashboard lists them, including the picker. Verify this with
+  existing custom roles named Personal and Responsable alongside the translated built-in roles.
 - Before enabling either language in group 9, check that the emergency-switch declaration records the language of the statements the administrator confirms.
 - Keep the `es-ES` venue default in 03, 07, 08, 12, 17, 25, 43 and 46, as the watcher cleared on 1 Dec at 08:50. Honor the person’s explicit or browser choice. This preserves the default used by the eight `readVenueLocale` callers that check `=== "es-ES"` in `boot.ts` (seven) and `replacement-hold.ts` (one).
 - Estimate 20–27k code/copy and 1–1.8k test lines across roughly 40 PRs. The spec counts 9,871 English catalogue entries. `wc -l apps/server/src/guide/en/*.md` gives 6,529 English guide lines.
