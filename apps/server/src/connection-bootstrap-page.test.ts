@@ -765,14 +765,22 @@ it.each(["missing", "invalid", "blocked"])(
   },
 );
 
-it("without JavaScript certificate help keeps readable device inks", async () => {
-  const context = await browser!.newContext({ colorScheme: "dark", javaScriptEnabled: false });
+it("without JavaScript certificate help keeps readable device inks and instructions", async () => {
+  const context = await browser!.newContext({
+    colorScheme: "dark",
+    javaScriptEnabled: false,
+    viewport: { width: 390, height: 844 },
+  });
   try {
     const page = await context.newPage();
     await open(page, retained, undefined, { connection: undefined });
     expect(await page.getByRole("link", { name: "Download the certificate" }).isVisible()).toBe(
       true,
     );
+    const instructions = page.getByText("Your browser may ask you to confirm the download", {
+      exact: false,
+    });
+    expect(await instructions.evaluate((node) => getComputedStyle(node).fontSize)).toBe("14px");
     expect(await page.locator(".wt-logo-ink").evaluate((word) => getComputedStyle(word).fill)).toBe(
       "rgb(236, 238, 242)",
     );

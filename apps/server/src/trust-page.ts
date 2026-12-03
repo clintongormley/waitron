@@ -16,7 +16,7 @@ import type { VenueNameState } from "./mdns.js";
 const STYLE = `${BOX_PAGE_DISCLOSURE_STYLE}
 section { margin-block: var(--wt-space-6); }
 li { margin-block: var(--wt-space-2); }
-.note { color: var(--wt-color-text-muted); font-size: var(--wt-font-size-sm); }
+.note { color: var(--wt-color-text-muted); }
 .accent, .warning-words { color: var(--wt-color-danger); }
 .warning-words { font-weight: var(--wt-font-weight-bold); }
 .button { display: inline-block; padding: var(--wt-space-3) var(--wt-space-4); border-radius: var(--wt-radius-md); font-weight: var(--wt-font-weight-bold);
