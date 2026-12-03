@@ -4761,6 +4761,9 @@ describe("dashboard-app", () => {
       await flush(el);
       const layout = () => el.shadowRoot!.querySelector<HTMLElement>(".layout")!;
       const scrim = () => el.shadowRoot!.querySelector<HTMLElement>(".scrim");
+      const colourColumns = () =>
+        getComputedStyle(el).getPropertyValue("--wt-colour-chooser-single-column").trim();
+      expect(colourColumns()).toBe("1");
 
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-toggle]")!.click();
       await el.updateComplete;
@@ -4770,6 +4773,7 @@ describe("dashboard-app", () => {
       await page.viewport(1280, 800);
       expect(window.innerWidth).toBe(1280);
       await el.updateComplete;
+      expect(colourColumns()).toBe("");
       expect(layout().classList.contains("drawer-open")).toBe(false);
       expect(scrim()).toBeNull();
     } finally {

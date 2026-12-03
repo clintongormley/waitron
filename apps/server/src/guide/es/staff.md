@@ -175,7 +175,7 @@ Waitron no guarda una lista de estas solicitudes, así que anota la solicitud y 
 registros del local. El plazo de un mes para responder y las demás obligaciones del local están en
 [Protección de datos](data-protection.md#who-does-what).
 
-## Elige el color de un rol de personal {#staff-role-colour}
+## Elegir el color de un rol de personal {#staff-role-colour}
 
 Al editar un rol de personal, abre **Color** para ver qué otros roles usan cada color.
 

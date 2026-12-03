@@ -995,7 +995,7 @@ describe("columns", () => {
   test.each([
     [390, 1],
     [1280, 2],
-  ])("at %ipx, all choices fit above compact dialog actions", async (width, count) => {
+  ])("at %ipx, choices stay accessible above compact dialog actions", async (width, count) => {
     await atViewport(width, 700, async () => {
       const choices = sixteen("es").map((choice) =>
         choice.value === "amber" ? { ...choice, usedBy: ["Workshop coordinator"] } : choice,
@@ -1065,6 +1065,7 @@ describe("columns", () => {
       const body = modal.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
       const closedScrollHeight = body.scrollHeight;
       await openByClick(el);
+      expect(columns(el)).toBe(1);
       expect(panel.getBoundingClientRect().bottom).toBeLessThan(
         trigger.getBoundingClientRect().top,
       );
