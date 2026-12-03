@@ -318,6 +318,9 @@ describe("the old box's acceptance route", () => {
       const changed = await r.post(accept(Buffer.alloc(32, 9).toString("base64")));
       expect(changed.status).toBe(409);
       expect(await errorCode(changed)).toBe("handover.indicator_mismatch");
+      const omitted = await r.post(sent);
+      expect(omitted.status).toBe(409);
+      expect(await errorCode(omitted)).toBe("handover.indicator_mismatch");
     });
 
     it("answers the text as stored, not an object written out again", async () => {
