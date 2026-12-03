@@ -829,9 +829,6 @@ _Formerly A3, A8 and B6; part of A9._ Detail: [backlog/printers.md](backlog/prin
 
 
 
-- **Waitron carries two QR encoders; consolidate on `qrcode-generator`** — Small.
-  [Detail](backlog/printers.md#waitron-carries-two-qr-encoders-consolidate-on-qrcode-generator)
-
 - **The virtual PDF printer.** Print-payload retention is handled by daily housekeeping; virtual PDF output remains.
   [Detail](backlog/printers.md#the-virtual-pdf-printer)
 

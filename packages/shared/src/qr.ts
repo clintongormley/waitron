@@ -1,7 +1,7 @@
 import QRCode, { type QRCodeSegment } from "qrcode";
 import { QR_QUIET_ZONE } from "./qr-quiet-zone.js";
 
-/** Dark modules are true. Level M is required for receipt codes. */
+/** Dark modules are true. Receipt codes use level M (Orden HAC/1177/2024 art. 21.1). */
 export function qrModules(
   text: string | Uint8Array,
   options: { version?: number; errorCorrectionLevel?: "L" | "M" | "Q" | "H" } = {},

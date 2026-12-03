@@ -174,26 +174,6 @@ still include failed jobs with no attempts left and drawer claims awaiting a res
 live document leases. The review measured higher claim cost with both queued work and exhausted
 failures present; it did not isolate which part of the statement caused that increase.
 
-## Waitron carries two QR encoders; consolidate on `qrcode-generator`
-
-When consolidating, check the receipt's `qrRaster` path separately from `EscBuilder.qr`, and
-retain the error-correction choice documented in `apps/server/src/qr-matrix.ts`. These are the
-two QR audit pointers carried forward from the old aged-batch detail; A517 changes neither.
-
-**Waitron carries two QR encoders; consolidate on `qrcode-generator` — Small.** `apps/server` imports
-`qrcode` (in `qr-matrix.ts`, `print-job-preview.ts`, `discovery-api.ts`) while `apps/till` uses
-`qrcode-generator` (`qr.ts`). The server's three call sites use only `.create()` (the module matrix)
-and `.toString({ type: "svg" })` — no PNG — so `qrcode`'s `pngjs` is never exercised and its `yargs`
-(pulled only because `qrcode` ships a CLI bin) is dead weight. `qrcode-generator` is isomorphic,
-**zero-dependency**, and covers both the matrix (`getModuleCount()`/`isDark()`) and the SVG case.
-Switch the three server sites over and drop `qrcode`; hoist the receipt's hand-ported
-money/date/label formatters into `packages/shared` too (the paper receipt already drifts from the
-screen by an NBSP normalisation). **The gate before landing:** `print-job-preview.ts` reconstructs a
-QR from stored raw `latin1` bytes through `qrcode`'s byte-mode segment API; `qrcode-generator` has a
-`'Byte'` mode, but this path must produce a byte-identical, still-scannable QR — these are fiscal
-receipt QRs AEAT's own app must verify — so it needs a render→decode check and a real scan, not
-just a green typecheck.
-
 ## Photographs and timings of pictures on paper
 
 Still owed: photographs of a kitchen ticket and the ruler page, and the two jobs
@@ -261,7 +241,8 @@ around A4 printing).
 - Verify live Google address completion during Cloud-connected Prepare setup on the owner's real box with Google lookup configured.
 - **A739, two looks at paper.** The payment slip's new lines (#4337) after the box's next update, and, for a new
   reader payment whose first receipt has no card details, a receipt copy after the background lookup
-  fills them in.
+  fills them in. Compare money, date and label formatting with the on-screen receipt before
+  sharing those formatters.
 - **A773 physical-till trial: dragging, after A1585.** On 25 November holding a line on the Pixel Tablet opened
   the browser's menu every time, so nothing could be dragged; the owner asked for it to be fixed, not removed. Holding a
   new dish now selects it, and a dish drags by its grip. Once A1585 is on the box, try on the tablet both dragging a new

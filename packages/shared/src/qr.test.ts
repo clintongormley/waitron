@@ -29,7 +29,7 @@ function formatInfoLevel(m: readonly (readonly boolean[])[]): "L" | "M" | "Q" | 
 }
 
 const LINK =
-  "https://prewww2.aeat.es/wlpl/TIKE-CONT/ValidarQR?nif=B12345678&numserie=A%2F1&fecha=17-08-2026&importe=20.90";
+  "https://waitron.example/connect?venue=front-room&returnTo=%2Ftable%2F12&device=handheld&source=help";
 
 describe("qrModules", () => {
   it("returns a square matrix of the link's grid size", () => {
