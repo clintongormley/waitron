@@ -3,7 +3,7 @@ import { createCanvas } from "@napi-rs/canvas";
 import jsQR from "jsqr";
 import { create, type Font } from "fontkit";
 import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, PDFName, PDFString } from "pdf-lib";
 import { MAX_PACK_PDF, type RecoveryPackFile } from "./pack-file.js";
 import { readRecoveryPackPdf } from "./read-pack-pdf.js";
 import { PACK_WORDS, PART_WORDS } from "./i18n/pack-words.js";
@@ -154,7 +154,9 @@ describe("the master key's page", () => {
     expect(pages[0]!.text).toBe(
       `Paquet de recuperació de Waitron · Bar Nora Clau mestra · 2026-11-23 · QZJV 88DP 74BA YPVB RRM5 XFV2 WPQY B5M5 Clau mestra ${cloud} · rescue.venue.example`,
     );
-    expect((await PDFDocument.load(bytes)).getTitle()).toBe("Paquet de recuperació de Waitron");
+    const pdf = await PDFDocument.load(bytes);
+    expect(pdf.getTitle()).toBe("Paquet de recuperació de Waitron");
+    expect(pdf.catalog.lookupMaybe(PDFName.of("Lang"), PDFString)?.decodeText()).toBe(locale);
     expect(await readRecoveryPackPdf(bytes)).toEqual(file);
   });
 

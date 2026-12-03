@@ -6377,8 +6377,32 @@ describe("the wizard's language", () => {
     provisionRequest(el);
     await flush(el);
     expect(provision).toHaveBeenCalledOnce();
-    expect(provision.mock.calls[0]).toHaveLength(1);
+    expect(provision.mock.calls[0]).toHaveLength(3);
+    expect(provision.mock.calls[0]![1]).toBeUndefined();
+    expect(provision.mock.calls[0]![2]).toBe("es-ES");
   });
+
+  it.each(["demo", "prepare"] as const)(
+    "sends the visible Valencian language for the completion pack in %s mode",
+    async (mode) => {
+      const provision = vi.fn().mockResolvedValue({ provisioned: true, restarting: true });
+      const el = await mountWithBrowserLanguages(["en-GB"], stubApi({ provision }));
+      const previous = currentLocale();
+      try {
+        setLocale("ca-ES-valencia");
+        patch(el, { mode });
+        provisionRequest(el);
+        await flush(el);
+        expect(provision).toHaveBeenCalledWith(
+          expect.objectContaining({ mode }),
+          undefined,
+          "ca-ES-valencia",
+        );
+      } finally {
+        setLocale(previous);
+      }
+    },
+  );
 });
 
 describe("application unsaved changes renderer", () => {

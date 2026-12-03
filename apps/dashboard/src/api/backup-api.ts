@@ -1,4 +1,5 @@
 import type { DashboardRequest, DownloadedFile } from "@waitron/dashboard-kit";
+import type { PackCoverLocale } from "@waitron/recovery-pack";
 import { CloudApi } from "./cloud-api.js";
 
 // ── Backup admin types ───────────────────────────────────────────────────────────────────────
@@ -345,7 +346,7 @@ export class BackupApi extends CloudApi {
    * nothing between is read. A non-2xx that is not the box's refusal rejects as `connection.failed`.
    */
   async makeRecoveryPack(
-    body: { locale: "en" | "es"; masterKey: string } | { locale: "en" | "es"; newMasterKey: true },
+    body: { locale: PackCoverLocale } & ({ masterKey: string } | { newMasterKey: true }),
   ): Promise<MadeRecoveryPack> {
     const file = await this.#request<DownloadedFile>("/api/backup/recovery-pack", "POST", body, {
       as: "file",

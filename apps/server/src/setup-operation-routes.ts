@@ -10,6 +10,7 @@ import {
   type MadeMasterKey,
   makeNewMasterKey,
 } from "@waitron/provisioning";
+import { isPackCoverLocale, packCoverLocaleFor } from "@waitron/recovery-pack";
 import {
   type Logger,
   createErrorBoundary,
@@ -376,13 +377,12 @@ export function mountSetupOperationRoutes(
         const writeDiskSlot = setupDiskSlotWriter(deps.writeDiskMasterKey, stateDir, db);
         await writeDiskSlot(result.nodeId, made.masterKey, false);
         const shown = { made, madeAt: madeAt.toISOString() };
-        const packLocale =
-          resolveLoginLocale(
-            c.req.header("X-Waitron-Recovery-Pack-Locale"),
-            venue.admin.locale ?? FALLBACK_LOCALE,
-          ) === "es-ES"
-            ? "es"
-            : "en";
+        const packLanguage = c.req.header("X-Waitron-Recovery-Pack-Locale");
+        const packLocale = isPackCoverLocale(packLanguage)
+          ? packLanguage
+          : packCoverLocaleFor(
+              resolveLoginLocale(packLanguage, venue.admin.locale ?? FALLBACK_LOCALE),
+            );
         const pack = await makeMasterKeyRecoveryPack(db, packLocale, log, shown);
         recoveryPackPdf = pack?.pdf;
         const trading: TradingConfig = {

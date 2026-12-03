@@ -1,6 +1,6 @@
 import PDFDocument from "pdfkit";
 import { create, type Font } from "fontkit";
-import { PACK_WORDS, type PackLocale } from "./i18n/pack-words.js";
+import { PACK_WORDS, type PackCoverLocale, type PackLocale } from "./i18n/pack-words.js";
 import {
   buildRecoveryPackFile,
   MAX_PACK_PDF,
@@ -14,7 +14,7 @@ import { qrModules } from "./qr.js";
 export type { PackPart, RecoveryPackPage } from "./page.js";
 
 export type RenderPackInput = {
-  locale: keyof typeof PACK_WORDS;
+  locale: PackCoverLocale;
   timeZone: string;
   loadFonts: () => Promise<{ regular: Uint8Array; mono: Uint8Array }>;
   pack: { venueName: string; madeAt: string; number: number };
@@ -136,6 +136,7 @@ export async function renderRecoveryPack(input: RenderPackInput): Promise<Uint8A
   };
   const real = new PDFDocument({
     ...layout,
+    lang: locale,
     info: { Title: words.title, WaitronRecoveryDigest: await digestOf(fileBytes) } as never,
   });
   // Each page is drawn here first, to find the largest text size at which it fits on one sheet.

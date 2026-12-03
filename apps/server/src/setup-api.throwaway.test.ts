@@ -19,7 +19,7 @@ import {
 } from "@waitron/db";
 import { readRecoveryPackPdf } from "@waitron/recovery-pack/src/read-pack-pdf.js";
 import { AppError, decodeMasterKeyCode, encodeMasterKeyCode } from "@waitron/shared";
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, PDFName, PDFString } from "pdf-lib";
 import * as invoiceFont from "./invoice-font.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -902,6 +902,17 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
     const { recoveryPackPdf } = await response.json();
     const pack = await PDFDocument.load(Buffer.from(recoveryPackPdf, "base64"));
     expect(pack.getTitle()).toBe("Waitron recovery pack");
+  });
+
+  it.each(["ca-ES", "ca-ES-valencia"])("draws the completion pack in %s", async (locale) => {
+    const response = await realApp(PREPRODUCTION_BOX)(body("prepare"), {
+      headers: { "accept-language": "es-ES", "x-waitron-recovery-pack-locale": locale },
+    });
+    expect(response.status).toBe(200);
+    const { recoveryPackPdf } = await response.json();
+    const pack = await PDFDocument.load(Buffer.from(recoveryPackPdf, "base64"));
+    expect(pack.getTitle()).toBe("Paquet de recuperació de Waitron");
+    expect(pack.catalog.lookupMaybe(PDFName.of("Lang"), PDFString)?.decodeText()).toBe(locale);
   });
 
   it("delivers the text key without a pack record when PDF drawing fails", async () => {

@@ -1369,6 +1369,19 @@ async function firstPageCodes(bytes: ArrayBuffer): Promise<[string | null, strin
   }
 }
 
+it.each([
+  ["ca-ES", "Inicia el local a Waitron Cloud"],
+  ["ca-ES-valencia", "Inicia el local en Waitron Cloud"],
+] as const)("prints the recovery pack and Cloud caption in %s", async (locale, caption) => {
+  const f = fixture({ cloud: cloudPack() });
+  const { secret: masterKey } = await mintMasterKey(suite.db, { madeAt: KEY_MADE });
+  const response = await f.make(masterKey, {}, { locale, masterKey });
+  expect(response.status).toBe(200);
+  const bytes = await response.arrayBuffer();
+  expect(await firstPageText(bytes)).toContain(caption);
+  expect(await readRecoveryPackPdf(new Uint8Array(bytes))).toMatchObject({ masterKey });
+});
+
 it.each(["en", "es"] as const)(
   "a pack made while connected has the Cloud QR code on its first page, reading back as the address (%s)",
   async (locale) => {

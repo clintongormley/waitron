@@ -18,6 +18,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-master-key-box.js";
 import "@waitron/ui/src/components/wt-master-key-input.js";
 import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
+import { packCoverLocaleFor } from "@waitron/recovery-pack/src/i18n/pack-words.js";
 import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
 import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-reader.js";
 import type { DashboardApi } from "../api/client.js";
@@ -226,7 +227,7 @@ export class RecoveryPackDialog extends LitElement {
     if (this.kind === "check") return this.#checkBackup();
     const generation = this.#generation;
     const api = this.api;
-    const locale = currentLocale().startsWith("es") ? "es" : "en";
+    const locale = packCoverLocaleFor(currentLocale());
     this.refusal = "";
     this.keyRefusal = null;
     this.busy = true;
@@ -534,7 +535,7 @@ export class RecoveryPackDialog extends LitElement {
 
   /** Kept on the page while a lost answer is shown, so Try again sends the same key. */
   #keyField(): TemplateResult {
-    const words = MASTER_KEY_FIELD_WORDS[currentLocale().startsWith("es") ? "es" : "en"];
+    const words = MASTER_KEY_FIELD_WORDS[packCoverLocaleFor(currentLocale())];
     const refusal = this.keyRefusal;
     return html`<wt-master-key-input
       required
