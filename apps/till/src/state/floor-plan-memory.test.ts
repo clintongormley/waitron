@@ -14,7 +14,7 @@ it("uses the remaining table shapes when parts of a saved floor plan are invalid
   localStorage.setItem(
     key("floor-plan"),
     JSON.stringify([
-      ["terrace", 17, 2, 4],
+      ["terrace", 17, 2, 4, 4, 0],
       ["terrace", 4, 2, 8, 6],
       ["terrace", 17, 2, -4, 4],
       ["room", 9, 3, 5, 6],

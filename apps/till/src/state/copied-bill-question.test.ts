@@ -15,7 +15,7 @@ async function question(api: Partial<Record<keyof TillApi, unknown>>, shown: Sho
   const { el } = await mountWidget<HTMLDivElement>("div", {});
   const host = {
     api: () => api as unknown as TillApi,
-    session: () => 1,
+    session: vi.fn(() => 1),
     shown: vi.fn(() => shown),
     reread: vi.fn(async () => {}),
     showing: vi.fn(() => true),
@@ -112,18 +112,21 @@ it.each(["balance", "receipt"] as const)(
   },
 );
 
-it("does not ask about a copied bill when its read finishes after staff leave it", async () => {
+it("does not ask about a copied bill when its read finishes after staff sign out", async () => {
   const order = { fromCopy: true, revision: 9, expectedEdit: null, orderNumber: 12 };
   let answer!: (value: typeof order) => void;
   const read = new Promise<typeof order>((resolve) => (answer = resolve));
   const retrieveWorkingOrder = vi.fn().mockReturnValue(read);
   const { asking, host, sheet } = await question({ retrieveWorkingOrder }, { fromCopy: true });
-  const pay = asking.goOn("wo-4", "table", () => false);
+  const finished = vi.fn();
+  void Promise.resolve(asking.goOn("wo-4", "table", () => true)).then(finished);
   expect(retrieveWorkingOrder).toHaveBeenCalledWith("wo-4");
-  asking.close();
+  host.session.mockReturnValue(2);
   answer(order);
 
-  await expect(pay).resolves.toBe(false);
-  expect(sheet()).toBeNull();
+  await vi.waitFor(() => {
+    expect(sheet()).toBeNull();
+    expect(finished).toHaveBeenCalledWith(false);
+  });
   expect(host.reread).not.toHaveBeenCalled();
 });

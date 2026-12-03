@@ -152,9 +152,12 @@ describe("till-floor-screen's details sheet", () => {
     expect(sheetOf(el)).toBeNull();
   });
 
-  it.each([false, true])(
-    "names a table in another room from All zones, including when off the plan (%s)",
-    async (takenOff) => {
+  it.each([
+    { state: "on the plan", takenOff: false, heading: "Birthday group" },
+    { state: "off the plan", takenOff: true, heading: "Table 2" },
+  ])(
+    "names a table in another room from All zones when it is $state",
+    async ({ takenOff, heading }) => {
       const joined = today({ joinId: "terrace-join", joinName: "Birthday group" });
       const visit = party({ tableIds: ["t2", "t3"] });
       const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
@@ -182,7 +185,7 @@ describe("till-floor-screen's details sheet", () => {
       await userEvent.keyboard("{Shift>}{F10}{/Shift}");
       await el.updateComplete;
 
-      expect(sheetOf(el)?.heading).toBe(takenOff ? "Table 2" : "Birthday group");
+      expect(sheetOf(el)?.heading).toBe(heading);
     },
   );
 

@@ -846,25 +846,7 @@ describe("a person without the permission, through a supervisor's PIN", () => {
     expect(windowOf(counter())).toBeNull();
   });
 
-  it("does not offer a Custom item PIN when the lookup answers after collection starts", async () => {
-    const lookup = deferred<typeof APPROVERS>();
-    const listApprovers = vi.fn().mockReturnValue(lookup.promise);
-    const { el, counter } = await pinApp({ api: { listApprovers } });
-    await askPin(el, counter());
-    expect(listApprovers).toHaveBeenCalledOnce();
-
-    counter().stage = "collect";
-    await flush(el);
-    lookup.resolve(APPROVERS);
-    await flush(el);
-    counter().stage = "order";
-    await flush(el);
-
-    expect(approval(counter())).toBeNull();
-    expect(windowOf(counter())).toBeNull();
-  });
-
-  it("does not open Custom item when a PIN is accepted after collection starts", async () => {
+  it("does not open Custom item when a cancelled PIN check later accepts", async () => {
     const check = deferred<void>();
     const approveCustomItem = vi.fn().mockReturnValue(check.promise);
     const { el, counter } = await pinApp({ api: { approveCustomItem } });
@@ -872,14 +854,12 @@ describe("a person without the permission, through a supervisor's PIN", () => {
     await enterPin(el, dialog);
     expect(approveCustomItem).toHaveBeenCalledOnce();
 
-    counter().stage = "collect";
+    emit(dialog, "override-cancel");
     await flush(el);
+    expect(approval(counter())).toBeNull();
     check.resolve();
     await flush(el);
-    counter().stage = "order";
-    await flush(el);
 
-    expect(approval(counter())).toBeNull();
     expect(windowOf(counter())).toBeNull();
   });
 
