@@ -170,21 +170,6 @@ it("leaves a tip typed for the card on Pay out of Cash", async () => {
   expect(text(find(el, "[data-quiet-pay-amount]"))).toBe(money("80.52"));
 });
 
-it("can type cash in the amount field and ask the box for change", async () => {
-  const el = await mount();
-  const seen = reads(el);
-  await openCash(el, seen);
-  const field = root(el).querySelector<HTMLElementTagNameMap["wt-price-input"]>(
-    'wt-price-input[name="tendered"]',
-  );
-  expect(field).not.toBeNull();
-  const input = field!.shadowRoot!.querySelector("input")!;
-  input.focus();
-  await userEvent.keyboard("100.5");
-  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "100.5" });
-  expect(foot(el).disabled).toBe(true);
-});
-
 it("asks the box for cash with the amount chosen and shows its change", async () => {
   const el = await mount();
   const seen = reads(el);
@@ -420,13 +405,22 @@ it("goes back to Pay with the way to pay kept", async () => {
   expect(find<HTMLElement & { value: string }>(el, 'wt-input[name="amount"]')!.value).toBe("40");
 });
 
-it("types from a till's keyboard into the amount", async () => {
+it("types Spanish cash from a till's keyboard without marking an unfinished decimal wrong", async () => {
+  setLocale("es-ES");
   const el = await mount();
   const seen = reads(el);
   await openCash(el, seen);
-  await userEvent.keyboard("12{Backspace}3.5");
-  await el.updateComplete;
-  expect(cashField(el).value).toBe("13.5");
+  await userEvent.keyboard("12{Backspace}3");
+  const field = cashField(el);
+  const input = field.shadowRoot!.querySelector("input")!;
+  input.focus();
+  input.setSelectionRange(2, 2);
+  await userEvent.keyboard(",");
+  expect(input.value).toBe("13,");
+  expect(field.error).toBe("");
+  expect(foot(el).disabled).toBe(true);
+  await userEvent.keyboard("5");
+  expect(input.value).toBe("13,5");
   await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "13.5" });
 });
 

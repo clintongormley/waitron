@@ -59,4 +59,12 @@ it("pairs the keypad with its own editable amount field", async () => {
   other.focus();
   await field.updateComplete;
   expect(input.value).toBe("3,50");
+
+  input.focus();
+  await field.updateComplete;
+  input.setSelectionRange(input.value.length, input.value.length);
+  await userEvent.keyboard("0");
+  expect(second).toBe("3.50");
+  await userEvent.keyboard("{Tab}");
+  expect(pad.shadowRoot!.activeElement?.getAttribute("data-key")).toBe("1");
 });

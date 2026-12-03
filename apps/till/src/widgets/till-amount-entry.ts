@@ -23,22 +23,13 @@ interface AmountEntryOptions {
   escape?: () => void;
 }
 
-const focusClickedKey = {
-  capture: true,
-  handleEvent(event: MouseEvent) {
-    if (!event.isTrusted) return;
-    // Some browsers leave a clicked button unfocused. Give the pressed key focus for the edit.
-    event
-      .composedPath()
-      .find((node) => node instanceof HTMLButtonElement)
-      ?.focus({ preventScroll: true });
-  },
-};
-
 /** Keep the field and the keypad paired when quick amounts or other controls sit between them. */
 export function amountEntry(options: AmountEntryOptions) {
   const field = createRef<WtPriceInput>();
   const locale = currentLocale();
+  const setEditing = (editing: boolean) => {
+    if (field.value) field.value.keepEditing = editing;
+  };
   return {
     field: html`<wt-price-input
       ${ref(field)}
@@ -57,23 +48,25 @@ export function amountEntry(options: AmountEntryOptions) {
       ?disabled=${options.disabled}
       @wt-change=${options.change}
       @keydown=${options.keydown}
+      @focusin=${() => setEditing(true)}
+      @focusout=${() => setEditing(false)}
     ></wt-price-input>`,
     pad: html`<till-numeric-pad
       ?compact=${options.compact}
       ?inert=${options.disabled}
       .disabled=${options.disabled ?? false}
       .value=${formatDecimalInput(options.padValue ?? options.value, "en")}
-      @click=${focusClickedKey}
-      @focusin=${() => {
-        if (field.value) field.value.keepEditing = true;
-      }}
+      @focusin=${() => setEditing(true)}
       @focusout=${(event: FocusEvent) => {
         const pad = event.currentTarget as HTMLElement;
-        if (field.value && !pad.contains(event.relatedTarget as Node | null)) {
-          field.value.keepEditing = false;
-        }
+        if (!pad.contains(event.relatedTarget as Node | null)) setEditing(false);
       }}
-      @wt-change=${options.change}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => {
+        const pad = event.currentTarget as HTMLElement;
+        // A hardware key can reach the pad before anything in it has focus.
+        if (!pad.matches(":focus-within")) pad.focus({ preventScroll: true });
+        options.change(event);
+      }}
       @pad-enter=${options.enter}
       @pad-escape=${options.escape}
     ></till-numeric-pad>`,

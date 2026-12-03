@@ -6,7 +6,7 @@ import {
   formatWholeEuros,
   type Decimal,
 } from "@waitron/shared";
-import { submitOnEnter, type LeaveCoordinator } from "@waitron/ui";
+import { formatDecimalInput, submitOnEnter, type LeaveCoordinator } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-amount-block.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -312,7 +312,7 @@ export function cashPay(screen: CashScreen): TemplateResult {
   const tiled = !screen.typed && tiles.some(({ amount }) => amount === screen.tendered);
   // Cash no tile offers any longer, after the amount to pay moved, shows where typed cash does.
   const typed = screen.tendered !== "" && !tiled;
-  const invalidEntry = screen.typed && !cashTyped(screen.tendered);
+  const invalidEntry = screen.typed && !cashTyped(formatDecimalInput(screen.tendered, "en"));
   const error = screen.error || (invalidEntry ? t("bill_pay.tendered_invalid") : "");
   const hasTileError = error !== "" && !typed;
   const entry = amountEntry({

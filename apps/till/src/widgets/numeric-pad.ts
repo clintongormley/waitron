@@ -191,8 +191,12 @@ export class TillNumericPad extends LitElement implements PadKeyTarget {
     `;
   }
 
+  override focus(options?: FocusOptions): void {
+    this.shadowRoot?.querySelector<HTMLElement>(".pad")?.focus(options);
+  }
+
   override render() {
-    return html`<div class="pad" part="pad">
+    return html`<div class="pad" part="pad" tabindex="-1">
       ${this.#keys().map((padKey) => this.#renderKey(padKey))}
     </div>`;
   }

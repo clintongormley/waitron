@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { deferred } from "../../test/clock-app.js";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { inputContentBox } from "@waitron/ui/src/test-helpers.js";
+import { cleanupWidgets, measured, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { en, es } from "../i18n/strings.js";
@@ -382,6 +383,32 @@ describe("Dishes", () => {
     expect(getComputedStyle(control).textAlign).toBe("end");
     expect(control.getBoundingClientRect().height).toBeCloseTo(44, 0);
     expect(text(nextButton(el))).toBe("Next · €4.00");
+  });
+
+  it.each([
+    ["en-GB", "8.50"],
+    ["es-ES", "8,50"],
+  ])("keeps the compact refund amount and its currency apart in %s", async (locale, displayed) => {
+    setLocale(locale);
+    const { el } = await mount();
+    await choose(el, "goodwill");
+    await type(el, "8.5");
+    const field = amountField(el);
+    const input = field.shadowRoot!.querySelector("input")!;
+    input.blur();
+    await field.updateComplete;
+    await measured();
+    const styles = getComputedStyle(input);
+    const canvas = document.createElement("canvas").getContext("2d")!;
+    canvas.font = `${styles.fontWeight} ${styles.fontSize} ${styles.fontFamily}`;
+    const content = inputContentBox(input);
+    const digitsLeft = content.right - canvas.measureText(input.value).width;
+    const currency = field.shadowRoot!.querySelector('[part="currency"]')!.getBoundingClientRect();
+    const gap = locale === "es-ES" ? currency.left - content.right : digitsLeft - currency.right;
+    expect(input.value).toBe(displayed);
+    expect(styles.fontSize).toBe("18px");
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThan(12);
   });
 
   it("lists the dishes with only what Waitron knows, extras under their dish", async () => {

@@ -2695,7 +2695,7 @@ describe("typing cash and weights with a keyboard", () => {
     return { el, store };
   }
 
-  it("in Spanish, 20,5 shows as 20,50 at rest and Enter pays only once the total is covered", async () => {
+  it("in Spanish, 20,5 stays as typed and Enter pays only once the total is covered", async () => {
     setLocale("es-ES");
     onTestFinished(() => setLocale("en"));
     const { el, confirmed } = await paying();
@@ -2704,35 +2704,23 @@ describe("typing cash and weights with a keyboard", () => {
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
     expect(confirmed).not.toHaveBeenCalled();
-    await userEvent.keyboard("0,5");
-    await el.updateComplete;
     const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
       'wt-price-input[name="tendered"]',
     )!;
+    const input = field.shadowRoot!.querySelector("input")!;
+    await userEvent.fill(input, "20,55.");
+    expect(query(el, ".confirm")).toHaveProperty("disabled", true);
+    await userEvent.fill(input, "20,555");
+    expect(field.error).toBe(t("bill_pay.tendered_invalid"));
+    expect(query(el, ".confirm")).toHaveProperty("disabled", true);
+    await userEvent.fill(input, "2");
+    await blurAll();
+    await userEvent.keyboard("0,5");
     await field.updateComplete;
-    expect(field.shadowRoot!.querySelector("input")!.value).toBe("20,50");
+    expect(input.value).toBe("20,5");
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
     expect(confirmed).toHaveBeenCalledExactlyOnceWith({ method: "cash", amount: "20.5" });
-  });
-
-  it("keeps Counter cash invalid and holds Confirm until the entered amount is valid", async () => {
-    const { el, confirmed } = await paying();
-    const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
-      'wt-price-input[name="tendered"]',
-    );
-    expect(field).not.toBeNull();
-    const input = field!.shadowRoot!.querySelector("input")!;
-    input.focus();
-    await userEvent.fill(input, "20.55,");
-    expect(query(el, ".confirm")).toHaveProperty("disabled", true);
-    await userEvent.fill(input, "20.555");
-    await el.updateComplete;
-    expect(field!.error).toBe(t("bill_pay.tendered_invalid"));
-    expect(query(el, ".confirm")).toHaveProperty("disabled", true);
-    await userEvent.keyboard("{Backspace}{Enter}");
-    await el.updateComplete;
-    expect(confirmed).toHaveBeenCalledExactlyOnceWith({ method: "cash", amount: "20.55" });
   });
 
   it("Enter with a weight adds that much of the product", async () => {

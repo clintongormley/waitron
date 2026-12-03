@@ -274,8 +274,8 @@ export class TillWaiterFloat extends LitElement {
     const entry = amountEntry({
       name: "amount",
       label,
-      value: this.input,
-      padValue: this.quick === undefined ? this.input : "",
+      value: this.quick === undefined ? this.input : "",
+      placeholder: this.quick ?? "",
       error: this.input !== "" && this.#entered() === null ? t("drawer_close.amount") : "",
       compact: true,
       disabled: this.busy,

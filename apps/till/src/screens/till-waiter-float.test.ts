@@ -51,7 +51,7 @@ it("opens a withdrawal from More and replaces the suggested amount when staff ty
   const panel = el.shadowRoot!.querySelector<TillWaiterFloat>("till-waiter-float")!;
   await panel.updateComplete;
   const amount = panel.shadowRoot!.querySelector('wt-price-input[name="amount"]')!;
-  expect(amount.shadowRoot!.querySelector("input")!.value).toBe("100.00");
+  expect(amount.shadowRoot!.querySelector("input")!.placeholder).toBe("100.00");
   const quick = panel.shadowRoot!.querySelector("wt-choice-tile")!;
   expect(quick.getBoundingClientRect().bottom).toBeLessThan(amount.getBoundingClientRect().top);
   const pad = panel.shadowRoot!.querySelector("till-numeric-pad")!;
@@ -424,6 +424,17 @@ it.each([
   await mountFloat(api, "settle");
   await userEvent.click(page.getByRole("button", { name: "Finish · float settled" }));
   await expect.element(page.getByText(note)).toBeVisible();
+});
+
+it("replaces a quick withdrawal amount on the first physical key in the field", async () => {
+  setLocale("es-ES");
+  const api = floatApi();
+  const { el } = await mountFloat(api, "withdraw");
+  const field = el.shadowRoot!.querySelector("wt-price-input")!;
+  const input = field.shadowRoot!.querySelector("input")!;
+  await userEvent.click(input);
+  await userEvent.keyboard("1,5{Enter}");
+  expect(api.withdrawWaiterFloat).toHaveBeenCalledWith(expect.objectContaining({ amount: "1.50" }));
 });
 
 it("keeps a typed amount to cents and shows nothing to take once it is cleared", async () => {
