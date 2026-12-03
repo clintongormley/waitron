@@ -2167,10 +2167,13 @@ is in the code (`wt-combobox.ts`, the comment above it).
 
 A `wt-data-table` column’s `activatesRow: false` is for the Products list's Available cell only:
 a click that just misses its switch must not open the product (owner-approved Products spec,
-2026-11-24 §3, kept by the owner 2026-12-03). Clicking blank space in such a column does not open
+2026-11-24 §3, kept by the owner 2026-12-03, when the owner asked that every other row open from
+a click anywhere on it, reversing A813, commit `4be612b238`). The guard
+`scripts/row-opt-out.test.ts` reads source text for `activatesRow` and allows it only in
+`apps/dashboard/src/widgets/product-list.ts`, not which column there sets it; nothing checks that a
+table with an Edit item opens on a row click. Clicking blank space in such a column does not open
 the row; its controls keep their own actions. This also applies to pinned columns. Both tree and flat tables draw the activator in the first shown
-column that allows row activation, and pass it to `rowClick` as its second argument, the opener. Without `activatesRow: false`, a control in a clickable row's cell — a `button`, `a`,
-`input`, `select`, `label`, `wt-button`, `wt-row-actions` or `wt-relative-time` — still sits above the row's activator, so
+column that allows row activation, and pass it to `rowClick` as its second argument, the opener. Without `activatesRow: false`, a control in a clickable row's cell — any of those `rowActivateButtonStyles` lists in `packages/ui/src/row-activate.ts`, the list the plain tables below share — still sits above the row's activator, so
 a click on it reaches that control and not the row: the Menus list's name button opens its menu once,
 by its own click (the "opens its menu once" cases in `apps/dashboard/src/screens/menus-screen.test.ts`).
 
@@ -2186,16 +2189,16 @@ menu's Edit. Both sit in the editor's dialog, whose panel is the raised surface,
 Every plain table whose rows open something uses `rowActivate` and `rowActivateStyles`
 (`packages/ui/src/row-activate.ts`), the shared form of that button. Put `rowActivate({ label,
 onClick })` in any cell of the row: it draws a transparent button over the whole row, named by
-`label`, and `onClick` receives that button as the opener to give focus back to. A button, link,
-field, `label`, `wt-button`, `wt-row-actions`, `wt-switch`, `wt-combobox`, `wt-input` or drag
-handle in the row sits above it and keeps its own action. A cell layered above the button, such
+`label`, and `onClick` receives that button as the opener to give focus back to. The controls
+`rowActivateButtonStyles` lists, among them buttons, links, fields, switches and drag handles,
+sit above it and keep their own action. A cell layered above the button, such
 as a sticky actions cell with its own background, takes `@click=${clickRowFromCell}`, so a click
 on its blank space clicks the row's button while a click on its content does only that content's
 action. The focus ring is drawn on the button,
-and a hovered row, or one holding focus, paints `--wt-row-activate-surface`, which is
-`--wt-color-surface-lifted` unless the screen sets it on its table, or on `:host` in a style after
-`rowActivateStyles`. The Courses list opens a course's rename from its row, and the Cancel and
-Discount reasons lists open a reason's editor, also from their sticky menu cell's blank space.
+and a hovered row, or one holding keyboard focus, paints `--wt-row-activate-surface`, which is
+`--wt-color-surface-lifted` unless the screen sets it. The Courses list opens a course's rename
+from its row, the option list form an option's editor, and the Cancel and Discount reasons lists a
+reason's editor, also from their sticky menu cell's blank space.
 Guards: `packages/ui/src/row-activate.test.ts` and
 the row cases in `apps/dashboard/src/widgets/course-list.test.ts` and
 `packages/adjustments/src/dashboard/reasons-screen.test.ts`.
@@ -2359,9 +2362,8 @@ first line's box, so a control up to about half a line off still passes. For a o
 shared table's case checks only that the handle's icon has its middle inside the line; only the
 Product editor's and the option list form's check that the text shares one centre line with
 controls beside it (the option list form's checks the radio and the row menu, not the grip), to
-within half a pixel and one pixel respectively. The option list form's one-line case still passed with
-its name's padding removed, because the button's minimum height centres one line; only its
-wrapping-name case failed.
+within half a pixel and one pixel respectively. The option list form's one-line case still passes with
+its name's padding removed; only its wrapping-name cases fail.
 
 **The Menus list says beside a menu's state when it was published, and links its unpublished
 changes and its price clashes under that.** Status says what is live: "Unpublished" for a menu

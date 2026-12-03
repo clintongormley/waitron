@@ -128,9 +128,8 @@ are relative to this file.
 - **A table row with an open or edit action opens from a click anywhere on it; only the links and
   controls inside it keep their own action** (owner, 2026-12-03, reversing A813). The one column
   whose blank space opens nothing is the Products list's Available (owner, 2026-11-24 spec §3, kept
-  2026-12-03). Guard: `scripts/row-opt-out.test.ts`, weaker than its name: it reads source text for
-  `activatesRow` and allows it only in `apps/dashboard/src/widgets/product-list.ts`, not which
-  column there sets it; nothing checks that a table with an Edit item opens on a row click.
+  2026-12-03). Guard: `scripts/row-opt-out.test.ts`, weaker than its name.
+  [Limits](../../docs/developers/design-system.md#primitives).
 - **Markup a screen hands to `wt-data-table` as a cell is styled with `part=`/`::part()`, never a
   CSS class.** Guard: `scripts/data-table-cell-classes.test.ts`, weaker than its name.
   Receipt: [design-system.md](../../docs/developers/design-system.md#primitives).

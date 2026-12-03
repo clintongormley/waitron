@@ -11,7 +11,7 @@ Search and column sorting cover everyone who matches your filters. Use **Previou
 
 ## Names and contact details {#staff-details}
 
-As a manager, open a person's row menu and choose **Edit** to change their names and telephone.
+As a manager, select a person's row, or choose **Edit** in its menu, to change their names and telephone.
 Their email is their login address. Changing someone else's address needs an extra permission, which only Admin holds by default.
 
 For a foreign phone number, start with `+` and its country code, for example `+44 7700 900123`.

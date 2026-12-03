@@ -32,7 +32,7 @@ If the page says nothing can be sent until the tax agency's certificate is insta
 ## Filing cases {#cases}
 
 Each row is a record that still needs a decision; **Reason** says why. **Held behind it** counts
-the records waiting behind that one. Open the row's menu and choose **View** to see what the
+the records waiting behind that one. Select a row, or choose **View** in its menu, to see what the
 record is, where it stands, AEAT's reply in its own words (in Spanish), and **What happens now**.
 The codes and fingerprints your tax adviser may ask for are under **Technical details**.
 

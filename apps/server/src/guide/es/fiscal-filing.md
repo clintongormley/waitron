@@ -34,7 +34,7 @@ instálalo en **Ajustes del local → Negocio**.
 ## Casos de remisión {#cases}
 
 Cada fila es un registro que aún necesita una decisión; **Motivo** dice por qué. **Detenidos
-detrás** cuenta los registros que esperan detrás de él. Abre el menú de la fila y elige **Ver**
+detrás** cuenta los registros que esperan detrás de él. Selecciona una fila, o elige **Ver** en su menú,
 para ver qué es el registro, en qué punto está, la respuesta de la AEAT con sus propias palabras y
 **Qué pasa ahora**. Los códigos y las huellas que puede pedirte tu asesor fiscal están en
 **Detalles técnicos**.
