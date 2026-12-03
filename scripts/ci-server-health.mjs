@@ -500,12 +500,23 @@ function currentServerCapacity(options, checkingQueue = false) {
       `${checkingQueue ? "Queue check" : "Planner rescue"} capacity: ${serverRunning}/${slots} server slots occupied; observation age ${age} ms.`,
     );
   else if (checkingQueue) options.report?.("Queue check capacity unavailable.");
-  if (readable && slots > 0 && serverRunning >= 0 && age >= 0 && age < 300_000) return capacity;
+  const current = readable && slots > 0 && serverRunning >= 0 && age >= 0 && age < 300_000;
+  return { observation: capacity, current: current ? capacity : undefined };
+}
+
+function controllerOccupancy(observation) {
+  const { serverOccupied, serverPromised, serverOccupancyObservedAt } = observation ?? {};
+  const readAt = Number.isSafeInteger(serverOccupancyObservedAt)
+    ? new Date(serverOccupancyObservedAt).toJSON()
+    : null;
+  if (!readAt || ![serverOccupied, serverPromised].every((n) => Number.isSafeInteger(n) && n >= 0))
+    return "Controller occupancy breakdown unavailable.";
+  return `Controller occupancy: ${serverOccupied} occupied, ${serverPromised} promised; read ${readAt}.`;
 }
 
 export async function recoverServer(options) {
   const { request, repository, wait = delay, plannersOnly = false } = options;
-  const capacity = plannersOnly ? currentServerCapacity(options) : undefined;
+  const capacity = plannersOnly ? currentServerCapacity(options).current : undefined;
   if (capacity && capacity.serverRunning >= capacity.slots) {
     options.report?.("Planner rescue skipped: server is full in a fresh capacity snapshot.");
     try {
@@ -775,9 +786,9 @@ export async function healthCommand(command, options, { report, output, refreshC
       const waitingRunIds = state.waitingRuns.map((run) => run.id).join(", ");
       const readCapacity =
         waitingRunIds && refreshCapacity ? await refreshCapacity() : options.capacity;
-      const capacity =
-        waitingRunIds &&
-        currentServerCapacity({ ...options, capacity: readCapacity, report }, true);
+      const { observation, current: capacity } = waitingRunIds
+        ? currentServerCapacity({ ...options, capacity: readCapacity, report }, true)
+        : {};
       let waitReason;
       if (capacity) {
         const { slots, serverRunning, observedAt } = capacity;
@@ -791,10 +802,10 @@ export async function healthCommand(command, options, { report, output, refreshC
             waitReason = `Server runner capacity may have changed (server jobs started after the observation: ${newAssignments})`;
         }
       }
-      assert.ok(
-        !waitingRunIds || waitReason,
-        `SERVER STUCK: runs ${waitingRunIds} have jobs waiting at least five minutes for a server runner.`,
-      );
+      if (waitingRunIds && !waitReason)
+        assert.fail(
+          `SERVER STUCK: runs ${waitingRunIds} have jobs waiting at least five minutes for a server runner. ${controllerOccupancy(observation)}`,
+        );
       if (waitReason) report(`${waitReason}. Runs ${waitingRunIds} are still waiting.`);
       if (short)
         report("Queued workflow inventory was short; unread runs may contain waiting work.");

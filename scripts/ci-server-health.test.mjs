@@ -138,6 +138,34 @@ describe("server health recovery", () => {
   );
 
   it.each([
+    [now - 15_000, "Controller occupancy: 9 occupied, 2 promised; read 2026-11-08T16:59:47.000Z."],
+    [now - 300_000, "Controller occupancy: 9 occupied, 2 promised; read 2026-11-08T16:59:47.000Z."],
+    [now, "Controller occupancy breakdown unavailable."],
+  ])(
+    "includes the controller's capacity breakdown in the queue alert (%i)",
+    async (observedAt, detail) => {
+      const f = fixture();
+      const capacity = {
+        slots: 12,
+        serverRunning: 11,
+        serverWaiting: 13,
+        observedAt,
+        ...(observedAt === now
+          ? {}
+          : { serverOccupied: 9, serverPromised: 2, serverOccupancyObservedAt: now - 13_000 }),
+      };
+      await expect(
+        health.healthCommand("check", f.options, {
+          report: () => {},
+          refreshCapacity: async () => () => capacity,
+        }),
+      ).rejects.toThrow(
+        `SERVER STUCK: runs 12 have jobs waiting at least five minutes for a server runner. ${detail}`,
+      );
+    },
+  );
+
+  it.each([
     [78_755, 12, 13],
     [85_757, 13, 14],
   ])(
