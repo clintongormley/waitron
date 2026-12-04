@@ -962,6 +962,7 @@ export const CODE_MESSAGES: Readonly<
   "management.request_invalid": {
     en: "Check the form and try again",
     es: "Revisa el formulario e inténtalo de nuevo",
+    "ca-ES": "Revisa el formulari i torna-ho a provar.",
   },
 
   "device_profile.not_found": {
@@ -1735,14 +1736,18 @@ export const CODE_MESSAGES: Readonly<
   "management.origin_refused": {
     en: "The box did not make this change because this page's address is not one it trusts. Open the dashboard at the box's own address and make the change again.",
     es: "El servidor no ha hecho este cambio porque no confía en la dirección de esta página. Abre el panel en la propia dirección del servidor y vuelve a hacer el cambio.",
+    "ca-ES":
+      "El servidor no ha fet el canvi perquè no confia en l’adreça d’aquesta pàgina. Obre el tauler a l’adreça pròpia del servidor i torna a fer el canvi.",
+    "ca-ES-valencia":
+      "El servidor no ha fet el canvi perquè no confia en l’adreça d’esta pàgina. Obri el tauler en l’adreça pròpia del servidor i torna a fer el canvi.",
   },
   "recovery.pack_origin_refused": {
     en: "Print the recovery pack or make a new master key from the dashboard's own page, not from another site.",
     es: "Imprime el paquete de recuperación o crea una clave maestra nueva desde la propia página del panel, no desde otro sitio.",
     "ca-ES":
-      "Imprimeix el paquet de recuperació o crea una clau mestra nova des de la pàgina del tauler del servidor.",
+      "Imprimeix el paquet de recuperació o crea una clau mestra nova des de la pàgina del tauler mateix.",
     "ca-ES-valencia":
-      "Imprimix el paquet de recuperació o crea una clau mestra nova des de la pàgina del tauler del servidor.",
+      "Imprimix el paquet de recuperació o crea una clau mestra nova des de la pàgina del tauler mateix.",
   },
   "backup.stream_settings_unreadable": {
     en: "The saved settings for the continuous copy can't be read.",
@@ -2172,9 +2177,9 @@ export const CODE_MESSAGES: Readonly<
     en: "This main box did not take over directly from that old main box, so it cannot send it the wipe, and it was not asked to wipe itself. Choose Remove from venue on its row, then wipe that box from a terminal.",
     es: "Este servidor principal no sustituyó directamente a ese servidor principal anterior, así que no puede enviarle el borrado y no se le ha pedido que se borre. Elige Retirar del local en su fila y luego borra ese servidor desde un terminal.",
     "ca-ES":
-      "Aquest servidor principal no va substituir directament el servidor principal anterior, així que no li pot enviar l’ordre i no se li ha demanat que s’esborri. Tria «Treu del local» a la fila del servidor anterior i després esborra’l des d’un terminal.",
+      "Aquest servidor principal no va substituir directament el servidor principal anterior, així que no li pot enviar l’ordre d’esborrament i no se li ha demanat que s’esborri. Tria «Treu del local» a la fila del servidor anterior i després esborra’l des d’un terminal.",
     "ca-ES-valencia":
-      "Este servidor principal no va substituir directament el servidor principal anterior, així que no li pot enviar l’orde i no se li ha demanat que s’esborre. Tria «Trau del local» en la fila del servidor anterior i després esborra’l des d’un terminal.",
+      "Este servidor principal no va substituir directament el servidor principal anterior, així que no li pot enviar l’orde d’esborrament i no se li ha demanat que s’esborre. Tria «Trau del local» en la fila del servidor anterior i després esborra’l des d’un terminal.",
   },
   "handover.old_box_data_unavailable": {
     en: "That box is not listed as the old main box any more, so nothing was downloaded. Refresh the list to see where it stands.",
@@ -2424,7 +2429,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES":
       "Els dos servidors tenen programari o mòduls activats diferents. Tria «Atura» i configura el mateix programari i els mateixos mòduls als dos servidors abans de traspassar el local.",
     "ca-ES-valencia":
-      "Els dos servidors tenen programari o mòduls activats diferents. Tria «Para» i configura el mateix programari i els mateixos mòduls als dos servidors abans de traspassar el local.",
+      "Els dos servidors tenen programari o mòduls activats diferents. Tria «Para» i configura el mateix programari i els mateixos mòduls en els dos servidors abans de traspassar el local.",
   },
   "handover.key_ring_mismatch": {
     en: "The spare has a missing or different encryption key needed for this venue. Choose Stop and join the spare again before handing over.",
@@ -2464,7 +2469,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES":
       "Els ajustos d’aquest servidor han canviat durant el traspàs. Consulta la pàgina «Servidors» al servidor principal actual abans d’iniciar un altre traspàs.",
     "ca-ES-valencia":
-      "Els ajustos d’este servidor han canviat durant el traspàs. Consulta la pàgina «Servidors» al servidor principal actual abans d’iniciar un altre traspàs.",
+      "Els ajustos d’este servidor han canviat durant el traspàs. Consulta la pàgina «Servidors» en el servidor principal actual abans d’iniciar un altre traspàs.",
   },
   "handover.indicator_untrusted": {
     en: "The final copy’s description could not be verified as coming from the old box. Check the list of boxes on the current main box before trying again.",
@@ -2520,7 +2525,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES":
       "El servidor de reserva no ha pogut confirmar que hi caben dues còpies senceres del local, a més de l’espai que ha de quedar lliure perquè pugui arrencar. Aquest intent s’ha acabat i el servidor principal continua fent vendes. Tria «Atura», fes lloc al servidor de reserva i torna a traspassar el local.",
     "ca-ES-valencia":
-      "El servidor de reserva no ha pogut confirmar que hi caben dues còpies senceres del local, a més de l’espai que ha de quedar lliure perquè puga arrancar. Este intent s’ha acabat i el servidor principal continua fent vendes. Tria «Para», fes lloc al servidor de reserva i torna a traspassar el local.",
+      "El servidor de reserva no ha pogut confirmar que hi caben dues còpies senceres del local, a més de l’espai que ha de quedar lliure perquè puga arrancar. Este intent s’ha acabat i el servidor principal continua fent vendes. Tria «Para», fes lloc en el servidor de reserva i torna a traspassar el local.",
   },
   "handover.no_room_to_place": {
     en: "This box's disk has no room to put the accepted copy of the venue in place. It asks the old box to give up filing once there is room. The old box stays stopped.",

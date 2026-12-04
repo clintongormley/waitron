@@ -307,6 +307,26 @@ describe("servers screen list", () => {
     }
   });
 
+  it.each([
+    ["ca-ES", "Imprimeix"],
+    ["ca-ES-valencia", "Imprimix"],
+  ])("names a till in the printed QR instructions in %s", async (locale, print) => {
+    setLocale(locale);
+    const el = await mount();
+    menuTrigger(el, STANDBY).click();
+    rowMenu(el, STANDBY)
+      ?.querySelector<HTMLElement>(`[data-test="switch-label-${STANDBY}"]`)
+      ?.click();
+    await flush(el);
+    const label = el.shadowRoot?.querySelector("dashboard-switch-label");
+    await label?.updateComplete;
+    const printButton = label?.shadowRoot?.querySelector("[data-test=print-switch-label]");
+    expect([
+      label?.shadowRoot?.textContent?.includes("amb qualsevol caixa o mòbil"),
+      printButton?.textContent?.trim(),
+    ]).toEqual([true, print]);
+  });
+
   it("names the address in the row menu's accessible name", async () => {
     const el = await mount();
     const menu = rowMenu(el, STANDBY)!;

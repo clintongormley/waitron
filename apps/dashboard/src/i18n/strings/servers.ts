@@ -7,7 +7,7 @@ export const catalanServers = {
   "servers.switch_label_title": "Codi QR: {name}",
   "servers.switch_label_qr_alt": "Codi QR que obre la pàgina de canvi d’aquest servidor",
   "servers.switch_label_words":
-    "Si el servidor principal falla, escaneja aquest codi amb qualsevol punt de venda o mòbil connectat a la xarxa del local",
+    "Si el servidor principal falla, escaneja aquest codi amb qualsevol caixa o mòbil connectat a la xarxa del local",
   "servers.handover_intro":
     "Les vendes s’aturen en aquest servidor mentre es transfereix la còpia final. Al servidor de reserva, torna a iniciar sessió, confirma les dades i posa el local en marxa. La còpia conserva els pagaments que ja s’han registrat. Mantén els dos servidors connectats.",
   "servers.handover_no_password":
@@ -125,6 +125,7 @@ export const catalanServers = {
   "servers.clear_title": "Vols treure de la llista aquest servidor retirat?",
   "servers.clear_explanation":
     "En treure’l, alliberes el lloc que ocupa a la llista de servidors. Si intenta tornar amb la identitat anterior, aquest servidor principal el rebutjarà. Per tornar-lo a fer servir, restableix-lo i afegeix-lo com a servidor de reserva nou.",
+  "equipment.print": "Imprimeix",
   "action.delete_warning": "Això no es pot desfer.",
   "fresh_sign_in.retry": "Torna-ho a provar",
   "profile.password_recovery":
@@ -132,10 +133,11 @@ export const catalanServers = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianServers = {
+  "equipment.print": "Imprimix",
   "servers.switch_label": "Imprimix el codi QR",
   "servers.switch_label_qr_alt": "Codi QR que obri la pàgina de canvi d’este servidor",
   "servers.switch_label_words":
-    "Si el servidor principal falla, escaneja este codi amb qualsevol punt de venda o mòbil connectat a la xarxa del local",
+    "Si el servidor principal falla, escaneja este codi amb qualsevol caixa o mòbil connectat a la xarxa del local",
   "servers.handover_intro":
     "Les vendes es paren en este servidor mentre es transferix la còpia final. En el servidor de reserva, torna a iniciar sessió, confirma les dades i posa el local en marxa. La còpia conserva els pagaments que ja s’han registrat. Mantín els dos servidors connectats.",
   "servers.handover_no_password":

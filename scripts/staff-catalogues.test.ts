@@ -198,9 +198,12 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
       Object.entries(dashboardEnglish).filter(
         ([key]) =>
           key.startsWith("servers.") ||
-          ["action.delete_warning", "fresh_sign_in.retry", "profile.password_recovery"].includes(
-            key,
-          ),
+          [
+            "action.delete_warning",
+            "equipment.print",
+            "fresh_sign_in.retry",
+            "profile.password_recovery",
+          ].includes(key),
       ),
     ),
     base: catalanServers,
@@ -238,53 +241,14 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
 ];
 
 function dashboardBoxCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
-  const sections = /^(membership|mirror|backup)\.|^recovery\.pack_/;
-  const serversHandoverCodes = new Set([
-    "handover.request_invalid",
-    "handover.step_out_of_order",
-    "handover.operation_conflict",
-    "handover.operation_in_progress",
-    "handover.return_outstanding",
-    "handover.reset_loss_unaccepted",
-    "handover.reset_not_previous_main",
-    "handover.old_box_data_unavailable",
-    "handover.old_box_data_wipe_ordered",
-    "handover.old_box_unreachable",
-    "handover.old_box_data_refused",
-    "handover.old_box_data_busy",
-    "handover.old_box_data_too_large",
-    "handover.return_not_outstanding",
-    "handover.restriction_conflict",
-    "handover.stepping_down",
-    "handover.known_handover",
-    "handover.peer_unknown",
-    "handover.operation_unknown",
-    "handover.not_a_spare",
-    "handover.promotion_running",
-    "handover.membership_mismatch",
-    "handover.not_main_box",
-    "handover.venue_not_supported",
-    "handover.destination_not_spare",
-    "handover.destination_not_joined",
-    "handover.destination_unaddressable",
-    "handover.destination_unreachable",
-    "handover.restarted_before_stepdown",
-    "handover.superseded_during_start",
-    "handover.membership_changed",
-    "handover.backup_settings_differ",
-    "handover.modules_differ",
-    "handover.key_ring_mismatch",
-    "handover.source_check_failed",
-    "handover.settings_unreadable",
-    "handover.destination_settings_unreadable",
-    "handover.settings_changed",
-    "handover.no_room_at_offer",
-  ]);
+  const sections =
+    /^(membership|mirror|backup)\.|^recovery\.pack_|^management\.(origin_refused|request_invalid)$/;
   return Object.fromEntries(
     Object.entries(dashboardCodes)
       .filter(
         ([code, words]) =>
-          (sections.test(code) || serversHandoverCodes.has(code)) && words[locale] !== undefined,
+          (sections.test(code) || (code.startsWith("handover.") && words["ca-ES"] !== undefined)) &&
+          words[locale] !== undefined,
       )
       .map(([code, words]) => [code, words[locale]!]),
   );

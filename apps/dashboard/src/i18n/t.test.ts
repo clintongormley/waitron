@@ -34,6 +34,21 @@ it("uses the Valencian wording when sign-in is required", () => {
   );
 });
 
+it("keeps the Valencian wording for a handover after settings changed", () => {
+  expect(codeMessage("handover.settings_changed", "ca-ES-valencia")).toContain(
+    "en el servidor principal actual",
+  );
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "names the server's own Dashboard when a request comes from another page in %s",
+  (locale) => {
+    expect(codeMessage("management.origin_refused", locale)).toContain(
+      "adreça pròpia del servidor",
+    );
+  },
+);
+
 it.each([
   ["ca-ES", "Treu del local", "Treu de la llista"],
   ["ca-ES-valencia", "Trau del local", "Trau de la llista"],
