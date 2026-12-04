@@ -946,6 +946,12 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   to open the window. Google proof and the later sign-in steps remain in the
   [design](superpowers/specs/2026-11-09-a1437-dashboard-sign-in-rules-design.md).
 
+- **A1844. Every item the dashboard opens is a real link** (owner, 2026-12-04, "i agree"). Ctrl-,
+  Cmd- or middle-click, or the right-click link menu, opens the item in a new tab: the list with
+  that item's window open. Each table row becomes one link; item windows without an address get
+  one, and Back closes them. Lane D;
+  [spec](superpowers/specs/2026-12-04-items-open-as-links-design.md).
+
 - **A venue without Cloud gets no dashboard email codes, texts or Google sign-in (left by A1437).**
   The owner, 2026-11-09: require a Cloud login for now; supporting a venue without one "shouldn't be
   forgotten". Low priority.
