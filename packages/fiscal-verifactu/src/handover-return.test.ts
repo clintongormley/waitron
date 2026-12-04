@@ -2410,22 +2410,26 @@ async function returnedLinks() {
   return receiver.db.select().from(returnedSaleBills);
 }
 
-async function originalForReceiver() {
-  const source = await original("Source", 1, copyBase);
+async function originalOnBill() {
+  const node = await seedNode(suite.db, "Source");
+  await copyBase();
+  const bill = await seedWorkingOrder(suite.db, { nodeId: node.nodeId, status: "placed" });
+  const receipt = await seedSale(suite.db, node, 1, { workingOrderId: bill.id });
+  const source = await appendOriginal(node, "Source", 1, receipt);
   const returned = await withTransaction(suite.db, (tx) =>
     readReturnedOriginals(tx, source.nodeId),
   );
-  return { source, returned };
+  return { source, returned, billId: bill.id };
 }
 
 it("links a returned sale to the bill it was sold on", async () => {
-  const { source, returned } = await originalForReceiver();
+  const { source, returned, billId } = await originalOnBill();
   const bill = await seedWorkingOrder(receiver.db, {
+    id: billId,
     nodeId: source.nodeId,
     status: "placed",
     beforeRestore: true,
   });
-  returned.sales[0]!.working_order_id = bill.id;
 
   expect(
     await withTransaction(receiver.db, (tx) =>
@@ -2440,8 +2444,7 @@ it("links a returned sale to the bill it was sold on", async () => {
 });
 
 it("writes no link for a bill this box never held", async () => {
-  const { source, returned } = await originalForReceiver();
-  returned.sales[0]!.working_order_id = "bill-only-on-the-old-box";
+  const { source, returned } = await originalOnBill();
 
   expect(
     await withTransaction(receiver.db, (tx) =>
@@ -2454,9 +2457,10 @@ it("writes no link for a bill this box never held", async () => {
 });
 
 it("links a sale to a bill staff already closed as paid on the old box", async () => {
-  const { source, returned } = await originalForReceiver();
+  const { source, returned, billId } = await originalOnBill();
   await seedRefundActors(receiver.db);
   const bill = await seedWorkingOrder(receiver.db, {
+    id: billId,
     nodeId: source.nodeId,
     status: "abandoned",
     beforeRestore: true,
@@ -2469,7 +2473,6 @@ it("links a sale to a bill staff already closed as paid on the old box", async (
     personId: "manager",
     answeredAt: "2026-07-20T17:21:30.000Z",
   });
-  returned.sales[0]!.working_order_id = bill.id;
 
   expect(
     await withTransaction(receiver.db, (tx) =>
@@ -2538,13 +2541,13 @@ it("adds the old box's payment to a receipt this box already held, on a placed m
 });
 
 it("a resent batch writes no second link", async () => {
-  const { source, returned } = await originalForReceiver();
+  const { source, returned, billId } = await originalOnBill();
   const bill = await seedWorkingOrder(receiver.db, {
+    id: billId,
     nodeId: source.nodeId,
     status: "placed",
     beforeRestore: true,
   });
-  returned.sales[0]!.working_order_id = bill.id;
   for (let sent = 0; sent < 2; sent++)
     expect(
       await withTransaction(receiver.db, (tx) =>
