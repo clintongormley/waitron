@@ -416,6 +416,7 @@ import {
   previewPayment,
   takePayment,
   withItems,
+  withoutItemsInvoice,
   withoutPayInvoices,
 } from "./state/pay-for-items.js";
 import {
@@ -14944,7 +14945,7 @@ export class TillApp extends LitElement {
     if (notCharged) {
       // The put-back moved the table's bill's revisions, so its confirmation could only be refused.
       this.billPaying = {
-        ...withoutPayInvoices(now),
+        ...withoutItemsInvoice(now),
         ...shown,
         ...(own === undefined || now.quote?.request.asked === now.asked
           ? { asked: null, preview: null }

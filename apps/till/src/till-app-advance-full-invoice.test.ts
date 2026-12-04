@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import {
+  choosePayMethod,
+  equipmentItem,
+  equipmentWith,
+  openDialog,
+  openTable,
+  readyBillCharge,
   answerOwnReceipt,
   balanceOf,
   choosePayWay,
@@ -226,6 +232,53 @@ describe("till-app: a part payer's own full invoice", () => {
     expect(sent()).toHaveLength(2);
     expect(sent()[1]).toMatchObject({ ownReceipt: true });
     expect(sent()[1]).not.toHaveProperty("invoice");
+  });
+
+  it("a declined card keeps the payer's Yes and their full invoice, and Try again sends it", async () => {
+    const reader = { id: "5b1c3a52-0000-4000-8000-000000000001", name: "Barra" };
+    const onReader = (state: "failed" | "received") =>
+      takenOf({ method: "card", applied: "30.00", tendered: null, change: null, state }, {});
+    const el = await mountApp({
+      ...partPaid(),
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        fullInvoices: true,
+        cardProvider: "stripe_terminal",
+        capabilities: ["print-receipt", "integrated-card-payment"],
+        activeReaders: [{ ...reader, provider: "stripe_terminal" }],
+        defaultReaderId: reader.id,
+      }),
+      getDeviceEquipment: vi
+        .fn()
+        .mockResolvedValue(
+          equipmentWith(equipmentItem(reader.id, reader.name, { provider: "stripe" })),
+        ),
+      previewBillPayment: vi
+        .fn()
+        .mockResolvedValue({ kind: "allocated", applied: "30.00", tip: "0.00", change: null }),
+      takeBillPayment: vi
+        .fn()
+        .mockResolvedValueOnce({ ...onReader("failed"), outcome: "declined" })
+        .mockResolvedValueOnce(onReader("received")),
+    });
+    await openTable(el);
+    await openDialog(el, "contribution");
+    await type(el, "amount", "30");
+    await choosePayMethod(el, "card");
+    await answerOwnReceipt(el, "yes");
+    await chooseGuest(el, "[data-full-invoice-instead]");
+    await userEvent.click(await readyBillCharge(el));
+    await flush(el);
+    await vi.waitFor(() =>
+      expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.card_declined")),
+    );
+
+    expect(inDialog(el, 'input[name="ownReceipt"][value="yes"]')!.checked).toBe(true);
+    expect(lineText(el)).toMatch(/^Full invoice · Example Guest/);
+    await userEvent.click(await readyBillCharge(el));
+    await flush(el);
+    expect(sent()).toHaveLength(2);
+    expect(sent()[1]).toMatchObject({ ownReceipt: true, invoice: guestInvoice });
   });
 
   it("offers Receipt instead, on the payer's line and on its screen, only while the payment is within the simplified-invoice limit", async () => {

@@ -120,9 +120,16 @@ export function payerInvoiceOf(
 export function withoutPayInvoices<
   T extends { itemsInvoice?: ItemsInvoice; ownInvoice?: ItemsInvoice },
 >(open: T): T {
+  const next = withoutItemsInvoice(open);
+  delete next.ownInvoice;
+  return next;
+}
+
+/** `open` without its items' invoice. A card that took nothing keeps the payer's own choice, as Pay
+ * keeps their Yes, for Try again. */
+export function withoutItemsInvoice<T extends { itemsInvoice?: ItemsInvoice }>(open: T): T {
   const next = { ...open };
   delete next.itemsInvoice;
-  delete next.ownInvoice;
   return next;
 }
 
