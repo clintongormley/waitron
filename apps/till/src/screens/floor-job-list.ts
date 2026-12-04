@@ -1,6 +1,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { formatMoney } from "@waitron/shared";
+import type { ZoneTab } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import type { TableState } from "../api/floor-api.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
@@ -27,6 +28,7 @@ interface ListActions {
   open: (table: TableState, job?: FloorOrderOpen) => void;
   card: (table: TableState) => TemplateResult;
   allZones: boolean;
+  rooms?: readonly ZoneTab[];
   counters: readonly CounterReadyZone[];
   openCounter: (zoneId: string) => void;
   transfers: readonly DepartmentTransfer[];
@@ -122,11 +124,124 @@ function tableCount(
   </wt-disclosure>`;
 }
 
-export function floorJobList(
-  jobs: ReturnType<typeof floorJobs>,
-  now: number,
-  actions: ListActions,
-): TemplateResult {
+type Jobs = ReturnType<typeof floorJobs>;
+
+function stationRows(stations: Jobs["stations"], now: number, actions: ListActions) {
+  const collect = actions.collect;
+  return html`${repeat(
+    stations,
+    (rows) => rows[0]!.station.stationId,
+    (rows) => html`
+      <h3 class="floor-job-station">
+        ${rows[0]!.station.stationName}
+        <span>${countText(rows.length, "floor.job_table_count", "floor.job_table_one")}</span>
+      </h3>
+      <ul>
+        ${repeat(
+          rows,
+          ({ table }) => table.id,
+          (job) => {
+            const { table, station, since } = job;
+            const label = tableJobName(table, job.name);
+            const [first, ...rest] =
+              station.collection?.dishes.map(
+                ({ name, quantity }) => `${quantityText(quantity)} ${name}`,
+              ) ?? [];
+            const detail =
+              first === undefined
+                ? readyText(station.count)
+                : html`<strong>${first}</strong>${rest.map((dish) => ` · ${dish}`)}`;
+            const minutes = Number.isFinite(since) ? collectedMinutes(since, now) : undefined;
+            return row(
+              table,
+              "ready",
+              label,
+              detail,
+              minutes === undefined
+                ? undefined
+                : fill(t("floor.job_minutes"), { m: String(minutes) }),
+              actions.open,
+              collect && station.collection?.items?.length
+                ? action(
+                    t("floor.job_collected"),
+                    label,
+                    () => collect.collect({ ...job, name: label }),
+                    collect.busy,
+                  )
+                : nothing,
+              minutes !== undefined && minutes >= station.readyWarningAfterMinutes,
+            );
+          },
+        )}
+      </ul>
+    `,
+  )}`;
+}
+
+function otherRows(other: Jobs["other"], actions: ListActions) {
+  return other.length === 0
+    ? nothing
+    : html`<ul>
+        ${repeat(
+          other,
+          ({ kind, table }) => `${kind}:${table.id}`,
+          ({ table, kind, name, text, time }) => {
+            const label = tableJobName(table, name);
+            const warning = kind === "table-warning" ? tableWarning(table.signals) : undefined;
+            const direct = floorOrderAction(table, kind);
+            const shortcut = direct?.kind === "fire" ? actions.canFire : actions.canPay;
+            const button =
+              direct && shortcut
+                ? action(t(direct.kind === "fire" ? "table.group_fire" : "action.pay"), label, () =>
+                    actions.open(table, { floorAction: direct }),
+                  )
+                : kind === "clearing"
+                  ? action(t("floor.job_cleared"), label, () => actions.clear(table))
+                  : kind === "moving" && actions.move
+                    ? action(
+                        t("floor.mark_moved"),
+                        label,
+                        () => actions.move!(table),
+                        actions.moving(table),
+                      )
+                    : warning && actions.snooze
+                      ? action(t("floor.snooze_warning"), label, () =>
+                          actions.snooze!(table, warning),
+                        )
+                      : nothing;
+            return row(
+              table,
+              kind,
+              text,
+              tableDetails(table, label, kind),
+              time,
+              actions.open,
+              button,
+            );
+          },
+        )}
+      </ul> `;
+}
+
+function jobsByRoom(rooms: readonly ZoneTab[], jobs: Jobs, now: number, actions: ListActions) {
+  return repeat(
+    rooms,
+    ({ key }) => key,
+    ({ key, name }) => {
+      const stations = jobs.stations
+        .map((rows) => rows.filter(({ table }) => table.zoneId === key))
+        .filter((rows) => rows.length > 0);
+      const other = jobs.other.filter(({ table }) => table.zoneId === key);
+      if (stations.length === 0 && other.length === 0) return nothing;
+      return html`<section data-floor-job-zone>
+        <h2 class="floor-job-section">${name}</h2>
+        ${stationRows(stations, now, actions)} ${otherRows(other, actions)}
+      </section>`;
+    },
+  );
+}
+
+export function floorJobList(jobs: Jobs, now: number, actions: ListActions): TemplateResult {
   const collect = actions.collect;
   const collectedName = collect?.undoName;
   const calm =
@@ -151,63 +266,12 @@ export function floorJobList(
       ${collectedName === undefined ? nothing : action(t("expo.undo"), collectedName, () => collect!.undo(), collect!.undoBusy)}
     </div>
     ${
-      jobs.stations.length === 0
-        ? nothing
-        : html`
-            <h2 class="floor-job-section">${t("floor.job_to_collect")}</h2>
-            ${repeat(
-              jobs.stations,
-              (rows) => rows[0]!.station.stationId,
-              (rows) => html`
-                <h3 class="floor-job-station">
-                  ${rows[0]!.station.stationName}
-                  <span
-                    >${countText(rows.length, "floor.job_table_count", "floor.job_table_one")}</span
-                  >
-                </h3>
-                <ul>
-                  ${repeat(
-                    rows,
-                    ({ table }) => table.id,
-                    (job) => {
-                      const { table, station, since } = job;
-                      const label = tableJobName(table, job.name);
-                      const [first, ...rest] =
-                        station.collection?.dishes.map(
-                          ({ name, quantity }) => `${quantityText(quantity)} ${name}`,
-                        ) ?? [];
-                      const detail =
-                        first === undefined
-                          ? readyText(station.count)
-                          : html`<strong>${first}</strong>${rest.map((dish) => ` · ${dish}`)}`;
-                      const minutes = Number.isFinite(since)
-                        ? collectedMinutes(since, now)
-                        : undefined;
-                      return row(
-                        table,
-                        "ready",
-                        label,
-                        detail,
-                        minutes === undefined
-                          ? undefined
-                          : fill(t("floor.job_minutes"), { m: String(minutes) }),
-                        actions.open,
-                        collect && station.collection?.items?.length
-                          ? action(
-                              t("floor.job_collected"),
-                              label,
-                              () => collect.collect({ ...job, name: label }),
-                              collect.busy,
-                            )
-                          : nothing,
-                        minutes !== undefined && minutes >= station.readyWarningAfterMinutes,
-                      );
-                    },
-                  )}
-                </ul>
-              `,
-            )}
-          `
+      actions.rooms === undefined
+        ? jobs.stations.length === 0
+          ? nothing
+          : html`<h2 class="floor-job-section">${t("floor.job_to_collect")}</h2>
+              ${stationRows(jobs.stations, now, actions)}`
+        : jobsByRoom(actions.rooms, jobs, now, actions)
     }
     ${
       actions.counters.length === 0
@@ -230,54 +294,9 @@ export function floorJobList(
               )}
             </ul>`
     }
-    ${jobs.other.length || actions.transfers.length ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
+    ${(actions.rooms === undefined && jobs.other.length > 0) || actions.transfers.length > 0 ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
     ${transferJobs(actions.transfers, now, actions.zoneId)}
-    ${
-      jobs.other.length === 0
-        ? nothing
-        : html`<ul>
-            ${repeat(
-              jobs.other,
-              ({ kind, table }) => `${kind}:${table.id}`,
-              ({ table, kind, name, text, time }) => {
-                const label = tableJobName(table, name);
-                const warning = kind === "table-warning" ? tableWarning(table.signals) : undefined;
-                const direct = floorOrderAction(table, kind);
-                const shortcut = direct?.kind === "fire" ? actions.canFire : actions.canPay;
-                const button =
-                  direct && shortcut
-                    ? action(
-                        t(direct.kind === "fire" ? "table.group_fire" : "action.pay"),
-                        label,
-                        () => actions.open(table, { floorAction: direct }),
-                      )
-                    : kind === "clearing"
-                      ? action(t("floor.job_cleared"), label, () => actions.clear(table))
-                      : kind === "moving" && actions.move
-                        ? action(
-                            t("floor.mark_moved"),
-                            label,
-                            () => actions.move!(table),
-                            actions.moving(table),
-                          )
-                        : warning && actions.snooze
-                          ? action(t("floor.snooze_warning"), label, () =>
-                              actions.snooze!(table, warning),
-                            )
-                          : nothing;
-                return row(
-                  table,
-                  kind,
-                  text,
-                  tableDetails(table, label, kind),
-                  time,
-                  actions.open,
-                  button,
-                );
-              },
-            )}
-          </ul> `
-    }
+    ${actions.rooms === undefined ? otherRows(jobs.other, actions) : nothing}
     ${tableCount(jobs.calm, seated, actions.card)} ${tableCount(jobs.free, free, actions.card)}
   </div>`;
 }

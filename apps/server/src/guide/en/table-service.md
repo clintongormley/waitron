@@ -1102,8 +1102,9 @@ can name a bill only at a table. The name is not printed on station tickets or r
 On **Floor**, check the ready count on each table. If the line above the bottom bar names another
 zone with food ready, tap it to open that zone. The zone menu also shows each zone's current cue.
 
-To see ready dishes across rooms, choose **All zones** and look under **To collect**. Each row
-names the table and shows how long its food has waited. Once it reaches the station's
+To see ready dishes across rooms, choose **All zones**. Look under the room's name beside the maps,
+or under **To collect** in the full list. Each row names the table and shows how long its food has
+waited. Once it reaches the station's
 [**Ready warning** time](kitchen-service.md#service-lifetime), the row is highlighted. Tap the row
 to open the table.
 
@@ -1155,10 +1156,12 @@ free table.
 Tap an **Accept transfer** row to review the request. On the map it appears above the tables.
 In the list, find it under **Other jobs**.
 
-If you cover several rooms, choose **All zones** in the zone menu to see their jobs together.
-Tap a table to open it, then return to **Floor** to pick up the same list. On a till that serves
-Counter, tap a ready Counter row to open its queue. When you’re looking at one room, tap the job
-above the bottom bar to go to the zone that needs you next.
+If you cover several rooms, choose **All zones** in the zone menu. On a wide screen, tap a room's
+map to open the room, or work through its jobs beside the maps. Tap **List** for the full-width list
+and **Map** to bring back the maps. On a narrow screen, **All zones** opens the list.
+Tap a table's job to open the table, then return to **Floor** to pick up where you left off.
+On a till that serves Counter, tap a ready Counter row to open its queue. When you’re looking at one
+room, tap the job above the bottom bar to go to the zone that needs you next.
 
 Tap **List** or **Map** at the bottom to change the view. The device keeps your choice for each zone, so the zone opens the same way
 next time, and switching one zone leaves the others as they were. A zone you have not switched

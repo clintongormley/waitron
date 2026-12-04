@@ -1,11 +1,15 @@
-import type { FloorPulse, FloorRing } from "@waitron/ui";
+import { toFloorTable, type FloorPulse, type FloorRing, type FloorTable } from "@waitron/ui";
+import { decimal, isZeroDecimal } from "@waitron/shared";
 import type { TableState } from "../api/floor-api.js";
 import type { StringKey } from "../i18n/strings.js";
+import { t } from "../i18n/t.js";
 import type { MapKind } from "../state/floor-look.js";
+import { seatsFor } from "../state/floor-map.js";
 import { shownUnder } from "../state/floor-today.js";
 import { reminderDueAt } from "../state/release-reminder.js";
 import { byPrecedence, lateBand, type TableStateKind } from "../state/table-precedence.js";
 import { chipState, heldChip, signalChips } from "../widgets/signal-chips.js";
+import { unsentText } from "../widgets/table-details-sheet.js";
 
 export const WAITING = {
   clear: {
@@ -59,5 +63,42 @@ export function tableChips(table: TableState, now: number) {
   const held = heldChip(table.signals, reminderDueAt(table.party?.reminder), now);
   return byPrecedence(held === null ? chips : [...chips, held], (chip) =>
     chipState(chip, table.signals),
+  );
+}
+
+/**
+ * A `TableState` carries both the placement half and the occupancy half, so it is passed as both. A
+ * seated party's token shows what it still owes; a table needing clearing shows that in the status
+ * chip.
+ */
+export function floorTableToken(table: TableState, now: number, fireDue: boolean): FloorTable {
+  const tabTotal =
+    table.party === null
+      ? table.tabTotal
+      : isZeroDecimal(decimal(table.party.outstanding))
+        ? null
+        : table.party.outstanding;
+  const status = needsClearing(table)
+    ? {
+        id: "needs-clearing",
+        label: t("floor.needs_clearing"),
+        color: "var(--wt-color-warning)",
+      }
+    : null;
+  return toFloorTable(
+    { id: table.id, label: shownUnder(table), seats: seatsFor(table) },
+    {
+      ...table,
+      timingBand: lateBand(table),
+      // The server reads a table no party holds as free; one needing clearing must not look ready to seat.
+      state: needsClearing(table) ? "open-tab" : table.state,
+      tabTotal,
+      status,
+      reservedTime: table.nextReservation?.time ?? null,
+      unsentDrafts: table.party?.unsentDrafts.map(unsentText),
+      partyName: shownPartyName(table),
+      fireDue,
+      chips: tableChips(table, now),
+    },
   );
 }

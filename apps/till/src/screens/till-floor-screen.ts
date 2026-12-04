@@ -17,6 +17,7 @@ import { LitElement, type PropertyValues, type TemplateResult, html, nothing } f
 import { repeat } from "lit/directives/repeat.js";
 import { floorMapStyles } from "./floor-map-styles.js";
 import { tillFloorScreenStyles } from "./till-floor-screen-styles.js";
+import { floorOverview, floorOverviewStyles, type OverviewRoom } from "./floor-overview.js";
 import {
   floorAcceptsPaging,
   floorPagingDirection,
@@ -48,16 +49,8 @@ import {
   renderFloorChips,
   renderFloorRing,
   resolveActiveTabKey,
-  toFloorTable,
 } from "@waitron/ui";
-import type {
-  FloorMapDrop,
-  FloorMapTable,
-  FloorRing,
-  FloorTable,
-  WtFloorMap,
-  ZoneTab,
-} from "@waitron/ui";
+import type { FloorMapDrop, FloorMapTable, FloorRing, WtFloorMap, ZoneTab } from "@waitron/ui";
 import { decimal, formatMoney, isZeroDecimal, partyTablesName } from "@waitron/shared";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import { floorDetailsSheet, type FloorDetailsOptions } from "../widgets/floor-table-menu.js";
@@ -165,6 +158,7 @@ import {
 import {
   WAITING,
   type Waiting,
+  floorTableToken,
   needsClearing,
   shownPartyName,
   RING_OF,
@@ -274,6 +268,8 @@ function placedAt(table: TableState, pending: Map<string, TodayPlacement>): Tabl
     : { ...table, today: { ...table.today, placement } };
 }
 
+const allZonesViewKey = "";
+
 interface ZoneOnScreen {
   tabs: ZoneTab[];
   marks: ReadonlyMap<string, ZoneJob>;
@@ -286,6 +282,7 @@ interface ZoneOnScreen {
   listed: TableState[];
   onMap: FloorMapTable[];
   unplaced: TableState[];
+  overviewRooms?: OverviewRoom[];
 }
 
 @customElement("till-floor-screen")
@@ -299,6 +296,7 @@ export class TillFloorScreen extends LitElement {
     floorTablePressStyles,
     firstReadNoticeStyles,
     floorMapStyles,
+    floorOverviewStyles,
     floorZonePagingStyles,
     floorRingStyles,
     signalChipStyles,
@@ -505,6 +503,7 @@ export class TillFloorScreen extends LitElement {
 
   @property({ attribute: false }) useFloorFooter = false;
   @property({ attribute: false }) wideFloor = false;
+  @property({ attribute: false }) wideOverview = false;
 
   get #compactFloor(): boolean {
     return this.useFloorFooter && !this.wideFloor;
@@ -525,12 +524,13 @@ export class TillFloorScreen extends LitElement {
   override updated(changed: PropertyValues<this>): void {
     this.toggleAttribute(
       "data-floor-job-list",
-      this.shadowRoot!.querySelector("[data-floor-job-list]") !== null,
+      this.shadowRoot!.querySelector(".screen > [data-floor-job-list]") !== null,
     );
     if (
       this.useFloorFooter &&
       (this.#footerZone !== this.#zone ||
         changed.has("firstRead") ||
+        changed.has("tablesAnswered") ||
         changed.has("knownZones") ||
         changed.has("counterReady"))
     )
@@ -871,7 +871,7 @@ export class TillFloorScreen extends LitElement {
 
   #toggleView(current: FloorView): void {
     const next = current === "map" ? "list" : "map";
-    const key = this.#zone.activeKey;
+    const key = this.#showAllZones ? allZonesViewKey : this.#zone.activeKey;
     this.viewOverride = new Map(this.viewOverride).set(key, next);
     if (key !== undefined) this.viewMemory?.remember(key, next);
   }
@@ -1713,43 +1713,6 @@ export class TillFloorScreen extends LitElement {
     </div>`;
   }
 
-  /**
-   * A `TableState` carries both the placement half and the occupancy half, so it is passed as both. A
-   * seated party's token shows what it still owes; a table needing clearing shows that in the status
-   * chip.
-   */
-  #toFloorTable(table: TableState): FloorTable {
-    const tabTotal =
-      table.party === null
-        ? table.tabTotal
-        : isZeroDecimal(decimal(table.party.outstanding))
-          ? null
-          : table.party.outstanding;
-    const status = needsClearing(table)
-      ? {
-          id: "needs-clearing",
-          label: t("floor.needs_clearing"),
-          color: "var(--wt-color-warning)",
-        }
-      : null;
-    return toFloorTable(
-      { id: table.id, label: shownUnder(table), seats: seatsFor(table) },
-      {
-        ...table,
-        timingBand: lateBand(table),
-        // The server reads a table no party holds as free; one needing clearing must not look ready to seat.
-        state: needsClearing(table) ? "open-tab" : table.state,
-        tabTotal,
-        status,
-        reservedTime: table.nextReservation?.time ?? null,
-        unsentDrafts: table.party?.unsentDrafts.map(unsentText),
-        partyName: shownPartyName(table),
-        fireDue: this.#fireDue(table),
-        chips: tableChips(table, this.#drawnAt),
-      },
-    );
-  }
-
   #zoneOnScreen(): ZoneOnScreen {
     const inputs = [
       this.tables,
@@ -1757,6 +1720,7 @@ export class TillFloorScreen extends LitElement {
       this.activeZone,
       this.useFloorFooter,
       this.allZones,
+      this.wideOverview,
       this.canChangeToday,
       this.refusedZoneId,
       this.viewOverride,
@@ -1799,6 +1763,18 @@ export class TillFloorScreen extends LitElement {
       : (this.viewOverride.get(activeKey) ??
         (activeKey === undefined ? undefined : this.viewMemory?.read(activeKey)) ??
         (onMap.length > 0 ? "map" : "list"));
+    const overviewRooms =
+      roomKeys !== null && this.wideOverview && this.#savedView(allZonesViewKey) !== "list"
+        ? tabs
+            .filter(({ key }) => roomKeys.has(key))
+            .map((tab) => ({
+              ...tab,
+              tables: mapTables(
+                this.tables.filter(({ zoneId }) => zoneId === tab.key),
+                this.#drawnAt,
+              ),
+            }))
+        : undefined;
     return {
       tabs,
       marks,
@@ -1810,7 +1786,12 @@ export class TillFloorScreen extends LitElement {
       listed,
       onMap,
       unplaced,
+      overviewRooms,
     };
+  }
+
+  #savedView(key: string) {
+    return this.viewOverride.get(key) ?? this.viewMemory?.read(key);
   }
 
   #floorMapCopy(): { label: string; allergy: string; pan: string } {
@@ -1824,18 +1805,22 @@ export class TillFloorScreen extends LitElement {
   }
   footerControls(actions: FloorChooserActions) {
     if (!this.#zone) return nothing;
-    const { tabs, marks, activeKey, view } = this.#zone;
+    const { tabs, marks, activeKey, view, overviewRooms } = this.#zone;
+    const footerView = overviewRooms === undefined ? view : "map";
+    const canToggle =
+      !this.#showAllZones ||
+      (this.wideOverview && this.tablesAnswered && this.firstRead === undefined);
     return floorZoneControls(
       tabs,
       marks,
       {
         active: activeKey,
-        view,
+        view: footerView,
         allZones: this.#showAllZones,
         select: (key) => this.#selectZone(key),
         selectAll: this.setAllZones === undefined ? undefined : () => this.#selectZone(null),
-        toggle: () => this.#toggleView(view),
-        pending: pendingFloorControls(this, this.activeZone),
+        toggle: canToggle ? () => this.#toggleView(footerView) : undefined,
+        pending: this.#showAllZones ? undefined : pendingFloorControls(this, this.activeZone),
         layout: this.shadowRoot?.querySelector("till-floor-zone-menu")?.layoutLayer(),
       },
       actions,
@@ -1875,7 +1860,8 @@ export class TillFloorScreen extends LitElement {
   }
 
   override render() {
-    const { refusedZone, activeKey, planned, view, listed, onMap, unplaced } = this.#zone;
+    const { refusedZone, activeKey, planned, view, listed, onMap, unplaced, overviewRooms } =
+      this.#zone;
     const transferZoneId = this.#showAllZones ? undefined : activeKey;
     const firstRead = this.firstRead;
     const knownZone =
@@ -1899,6 +1885,29 @@ export class TillFloorScreen extends LitElement {
       (!this.#showAllZones || this.tablesAnswered)
         ? floorJobs(listed, this.#drawnAt)
         : null;
+    const jobList =
+      jobs === null
+        ? nothing
+        : floorJobList(jobs, this.#drawnAt, {
+            open: (table, job) => this.#openTable(table, null, undefined, job),
+            card: (table) => this.#card(table),
+            allZones: this.#showAllZones,
+            rooms: overviewRooms,
+            counters: this.#showAllZones ? this.counterReady : [],
+            transfers: this.incomingTransfers,
+            zoneId: transferZoneId,
+            openCounter: (zoneId) =>
+              this.#emit("counter-zone-selected", { zoneId, counterFloor: true }),
+            collect: this.canCollectFloorJobs ? this.#jobActions : undefined,
+            canFire: this.canChangeToday,
+            canPay: this.canPayFloorJobs,
+            clear: (table) => this.#markCleared(table),
+            move: this.canChangeToday ? (table) => this.#markMoved(table) : undefined,
+            moving: (table) => this.sendingToday.has(table.id),
+            snooze: this.canSnoozeWarnings
+              ? (table, warning) => this.#onWarningSnooze(table, warning)
+              : undefined,
+          });
     this.#jobChange = jobs?.nextChange ?? Number.POSITIVE_INFINITY;
     const showMap = firstRead === undefined && empty === nothing && view === "map";
     return html`
@@ -1999,25 +2008,14 @@ export class TillFloorScreen extends LitElement {
                         (table) => this.#card(table),
                       )}
                     </div>`
-                  : floorJobList(jobs, this.#drawnAt, {
-                      open: (table, job) => this.#openTable(table, null, undefined, job),
-                      card: (table) => this.#card(table),
-                      allZones: this.#showAllZones,
-                      counters: this.#showAllZones ? this.counterReady : [],
-                      transfers: this.incomingTransfers,
-                      zoneId: transferZoneId,
-                      openCounter: (zoneId) =>
-                        this.#emit("counter-zone-selected", { zoneId, counterFloor: true }),
-                      collect: this.canCollectFloorJobs ? this.#jobActions : undefined,
-                      canFire: this.canChangeToday,
-                      canPay: this.canPayFloorJobs,
-                      clear: (table) => this.#markCleared(table),
-                      move: this.canChangeToday ? (table) => this.#markMoved(table) : undefined,
-                      moving: (table) => this.sendingToday.has(table.id),
-                      snooze: this.canSnoozeWarnings
-                        ? (table, warning) => this.#onWarningSnooze(table, warning)
-                        : undefined,
-                    })
+                  : overviewRooms === undefined
+                    ? jobList
+                    : floorOverview(
+                        overviewRooms,
+                        this.#zone.marks,
+                        (key) => this.#selectZone(key),
+                        jobList,
+                      )
                 : this.#plannedMap(onMap, unplaced, activeKey)
         }
         ${this.useFloorFooter ? nothing : this.pagingDots()} ${this.#seatDialog()}
@@ -2035,7 +2033,7 @@ export class TillFloorScreen extends LitElement {
   ): TemplateResult {
     const rooms = this.#pagingRooms();
     const at = rooms.findIndex(({ key }) => key === activeKey);
-    const view = (key: string) => this.viewOverride.get(key) ?? this.viewMemory?.read(key);
+    const view = (key: string) => this.#savedView(key);
     const swipes =
       at < 0
         ? null
@@ -2090,7 +2088,7 @@ export class TillFloorScreen extends LitElement {
       @click=${() => this.#openTable(table, null, undefined, this.#compactFloor ? { draft: true } : undefined)}
     >
       <wt-table-token
-        .table=${this.#toFloorTable(table)}
+        .table=${floorTableToken(table, this.#drawnAt, this.#fireDue(table))}
         .reducedMotion=${this.reducedMotion}
         .locale=${currentLocale()}
         .labels=${{

@@ -1178,8 +1178,9 @@ En **Sala**, consulta cuántos platos están listos en cada mesa. Si el aviso en
 indica que hay comida lista en otra zona, tócalo para ir allí. También puedes ver el aviso de
 cada zona en el menú de zonas.
 
-Para ver los platos listos en varias salas, elige **Todas las zonas** y consulta **Para recoger**.
-Cada fila indica la mesa y cuánto tiempo lleva esperando su comida. La fila se resalta al alcanzar
+Para ver los platos listos en varias salas, elige **Todas las zonas**. Busca el nombre de la sala al
+lado de los mapas o consulta **Para recoger** en la lista completa. Cada fila indica la mesa y
+cuánto tiempo lleva esperando su comida. La fila se resalta al alcanzar
 el tiempo de [**Listo sin recoger**](kitchen-service.md#service-lifetime) de la estación. Toca la
 fila para abrir la mesa.
 
@@ -1236,10 +1237,14 @@ ocupada o libre.
 Toca una fila de **Aceptar traspaso** para revisar la solicitud. En el mapa aparece encima de las
 mesas. En la lista, búscala en **Otras tareas**.
 
-Si atiendes varias salas, elige **Todas las zonas** en el menú de zonas para ver sus tareas juntas.
-Toca una mesa para abrirla y vuelve a **Sala** para seguir en la misma lista. Si tu TPV también
-atiende el mostrador, toca la fila de un mostrador con pedidos listos para abrir su cola. Cuando veas
-una sola sala, toca la tarea encima de la barra inferior para ir a la zona que necesita tu atención.
+Si atiendes varias salas, elige **Todas las zonas** en el menú de zonas. En una pantalla ancha, toca
+el mapa de una sala para abrirla o consulta sus tareas al lado de los mapas. Toca **Lista** para ver
+la lista a todo el ancho y **Mapa** para volver a ver los mapas. En una pantalla estrecha,
+**Todas las zonas** abre la lista.
+Toca una tarea de una mesa para abrir la mesa y vuelve a **Sala** para seguir donde lo dejaste.
+Si tu TPV también atiende el mostrador, toca la fila de un mostrador con pedidos listos para abrir
+su cola. Cuando veas una sola sala, toca la tarea encima de la barra inferior para ir a la zona que
+necesita tu atención.
 
 Toca **Lista** o **Mapa** abajo para cambiar la vista. El dispositivo guarda tu elección para cada zona, así
 que la zona se abre igual la próxima vez, y cambiar una zona no cambia las demás. Una zona que no

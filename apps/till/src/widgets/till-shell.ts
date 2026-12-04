@@ -268,11 +268,12 @@ export class TillShell extends LitElement {
   @queryAssignedElements({ slot: "drill" }) private drillNodes!: HTMLElement[];
 
   @state() private phone = false;
-  @state() private narrowFloor = false;
+  @state() private narrowFloor?: boolean;
 
   get isNarrowFloor(): boolean {
     return (
-      this.narrowFloor || (this.formFactor === "phone-portrait" && this.counterZones.length > 0)
+      this.narrowFloor === true ||
+      (this.formFactor === "phone-portrait" && this.counterZones.length > 0)
     );
   }
 
@@ -1344,6 +1345,7 @@ export class TillShell extends LitElement {
     if (floor) {
       floor.useFloorFooter = !this.#barless();
       floor.wideFloor = !this.isNarrowFloor;
+      floor.wideOverview = this.narrowFloor === false;
     }
     const nameInMore = this.#nameInMore();
     this.#shownName = nameInMore;
