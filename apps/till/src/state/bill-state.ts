@@ -239,8 +239,6 @@ export function billLabel(bill: Pick<PartyBill, "billNumber" | "billName">): str
   return bill.billName === null ? label : `${label} · ${bill.billName}`;
 }
 
-/** A bill's label as a menu that writes it lowercase inside a sentence reads it: Spanish's
- * "la cuenta 2". */
 /** The bill's name as Pay shows it: the Counter's name on its Pay panel, none off a table, and
  * null for a table's bill no longer in its list. */
 export function payBillName(
@@ -254,6 +252,8 @@ export function payBillName(
   return bill === undefined ? null : billLabel(bill);
 }
 
+/** A bill's label as a menu that writes it lowercase inside a sentence reads it: Spanish's
+ * "la cuenta 2". */
 export function billLabelInText(label: string): string {
   return label.charAt(0).toLocaleLowerCase() + label.slice(1);
 }

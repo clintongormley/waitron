@@ -267,7 +267,7 @@ describe("sharePaidScreen", () => {
     expect(drawn(run).receiptLine).toBe("Own invoice is being emailed to acme@example.com");
   });
 
-  it("a receipt chosen on a full-invoice bill says Own receipt sent to Bar", () => {
+  it("an own receipt the run recorded with no invoice says Own receipt sent to Bar, even on a bill now set for a full invoice", () => {
     const taken: ShareTaken = { pending: "24.44" };
     const run = recorded({ ownReceipt: true, taken });
     run.received(taken, payPrinterOf(printers(true)));
