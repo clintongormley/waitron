@@ -114,9 +114,6 @@ export class TaxOfficeScreen extends LitElement {
         align-items: start;
         margin-bottom: var(--wt-space-4);
       }
-      .filters wt-button {
-        margin-block-start: calc(var(--wt-field-height) - var(--wt-tap-min));
-      }
       .filters wt-combobox {
         width: calc(var(--wt-cell-name-max-width) + var(--wt-space-4));
       }
