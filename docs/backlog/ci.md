@@ -181,17 +181,6 @@ beside finish-branch's server tests on the same machine, and its test name was n
 job log is kept in `~/waitron-campaign-b/receipts/a1660-till-bill-payments-flake-20261203/`. A
 second CI sighting makes it a root-cause item.
 
-**The till's "an earlier Pay's equipment answer, arriving after a newer Pay's, leaves the newer
-reader shown" case has failed once on CI (2026-12-04): `apps/till/src/till-app-till-device-sheet.test.ts`.**
-On PR #5027, run [47388526384](https://github.com/clintongormley/waitron/actions/runs/47388526384),
-`test-till (1)`, job `145235756337`, head `c370829402`: right after the case closes the first Pay
-window and flushes once, the Pay window was still there (`expected <till-bill-pay-dialog> to be
-null`). That branch does not change Pay's close or the equipment reads; locally the file passed 5
-of 5 runs on the branch, earlier lanes' till logs show the case passing, and the rerun of the
-failed job passed. The job log is kept in
-`~/waitron-campaign/receipts/a-full-invoice-9-device-sheet-flake-20261204/`. A second CI sighting
-makes it a root-cause item.
-
 **The stream supervisor's "stops its own leftover configured with an absolute path" case has failed
 once on CI (2026-12-04): `packages/stream/src/supervisor.test.ts`.** On PR #4961, run
 [47401139147](https://github.com/clintongormley/waitron/actions/runs/47401139147) attempt 1,

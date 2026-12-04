@@ -22,6 +22,7 @@ import {
   cash,
   choosePayMethod,
   choosePayWay,
+  closeBillPay,
   deviceSheet,
   deviceSheetOpen,
   dialog,
@@ -586,9 +587,7 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
     openPay();
     await flush(el);
     await vi.waitFor(() => expect(typeof answerFirst).toBe("function"));
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
-    expect(dialog(el)).toBeNull();
+    await closeBillPay(el);
 
     openPay();
     await flush(el);
