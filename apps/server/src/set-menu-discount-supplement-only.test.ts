@@ -13,7 +13,7 @@ import { insertPartyBill } from "./parties.js";
 import { payForItems, previewPayForItems } from "./pay-for-items.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { REASONS } from "./testing/adjustment-venue.js";
-import { crystallised } from "./testing/bill-discounts.js";
+import { billDiscountReads, crystallised } from "./testing/bill-discounts.js";
 import { moveDishes } from "./testing/bill-action-fixture.js";
 import { ensureOperator } from "./testing/cancel-line.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
@@ -93,6 +93,8 @@ async function soupAndSirloin(items: readonly string[] = []) {
   };
 }
 
+const { held, shown } = billDiscountReads(() => venue);
+
 async function total(billId: string) {
   return (await specRows(spec, billId)).reduce((sum, { lineTotal }) => sum + lineTotal, 0);
 }
@@ -112,15 +114,8 @@ async function askFor(billId: string, lineId: string, terms: Terms): Promise<Adj
   }));
 }
 
-/** Previews `terms` on the line, checking it wrote nothing, then applies them; answers the preview
- * and the id of what the apply recorded. */
-async function previewThenApply(billId: string, lineId: string, terms: Terms) {
-  const ask = await askFor(billId, lineId, terms);
-  const before = await specRows(spec, billId);
-  const preview = await inTx(venue, (tx) =>
-    previewAdjustment(tx, venue.cfg, ask, venue.cfg.locale),
-  );
-  expect(await specRows(spec, billId)).toEqual(before);
+/** Applies the ask, which holds it on the bill and writes no record. */
+async function hold(ask: AdjustmentAsk) {
   const { adjustmentIds } = await inTx(venue, (tx) =>
     applyAdjustment(
       tx,
@@ -130,6 +125,18 @@ async function previewThenApply(billId: string, lineId: string, terms: Terms) {
     ),
   );
   expect(adjustmentIds).toEqual([]);
+}
+
+/** Previews `terms` on the line, checking it wrote nothing, then applies them; answers the preview
+ * and the id of what the apply recorded. */
+async function previewThenApply(billId: string, lineId: string, terms: Terms) {
+  const ask = await askFor(billId, lineId, terms);
+  const before = await specRows(spec, billId);
+  const preview = await inTx(venue, (tx) =>
+    previewAdjustment(tx, venue.cfg, ask, venue.cfg.locale),
+  );
+  expect(await specRows(spec, billId)).toEqual(before);
+  await hold(ask);
   // A set menu's comp or discount is held on the bill; its record is written with the invoice's
   // lines.
   await crystallised(venue, billId);
@@ -155,17 +162,22 @@ async function move(from: Bill, to: Bill, lineIds: string[]) {
 }
 
 it("moves a Daily whose 10% fell only on the Sirloin's supplement whole when both its dishes move, keeping the 10%", async () => {
-  const { bill, soup, sirloin } = await soupAndSirloin(["Water"]);
-  await previewThenApply(
-    bill.tabId,
-    await specLineId(spec, bill.tabId, "Daily menu"),
-    percent(1000),
-  );
-  expect(await total(bill.tabId)).toBe(650);
+  const { bill, daily, soup, sirloin } = await soupAndSirloin(["Water"]);
+  await hold(await askFor(bill.tabId, daily, percent(1000)));
+  const [ten] = await held(bill.tabId);
+  expect(ten).toMatchObject({ setMenuLineId: daily, percentBp: 1000 });
+  expect(await shown(bill.tabId)).toBe("6.50");
   const target = await otherBill(bill);
 
   await move(bill, target, [soup, sirloin]);
 
+  expect(await held(bill.tabId)).toEqual([]);
+  expect(await held(target.tabId)).toMatchObject([
+    { id: ten!.id, setMenuLineId: await specLineId(spec, target.tabId, "Daily menu") },
+  ]);
+  expect(await shown(target.tabId)).toBe("4.50");
+  expect(await shown(bill.tabId)).toBe("2.00");
+  await crystallised(venue, target.tabId);
   expect(await specGrouping(spec, target.tabId)).toEqual({
     rows: [
       { what: "Soup", price: 0, in: "Daily menu 1" },

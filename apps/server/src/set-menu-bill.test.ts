@@ -1,13 +1,7 @@
 import { and, eq, type Query } from "drizzle-orm";
 import { SQLiteSelectBase } from "drizzle-orm/sqlite-core";
 import { expect, it, vi } from "vitest";
-import {
-  adjustmentLines,
-  billSetMenuCopies,
-  products,
-  workingOrderLines,
-  workingOrders,
-} from "@waitron/db";
+import { billSetMenuCopies, products, workingOrderLines, workingOrders } from "@waitron/db";
 import { recordAdjustment } from "@waitron/adjustments";
 import { decimal, type ProductAllergens } from "@waitron/shared";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -385,43 +379,6 @@ it.each([false, true])(
     expect((await read(id)).dishes.map((dish) => dish.lineId)).toEqual(chargeKept ? [lineId] : []);
   },
 );
-
-it("keeps a dish reduced by a bill-wide discount placed but unavailable for moves", async () => {
-  const id = await tableBill();
-  const { lineId } = await placeDish(id, 1);
-  await inTx(venue, async (tx) => {
-    const adjustmentId = await recordAdjustment(tx, {
-      workingOrderId: id,
-      line: null,
-      quantity: null,
-      reason: {
-        id: "discount",
-        name: "Discount",
-        policy: {
-          kind: "comp",
-          actions: ["discount_amount"],
-          maxAmount: null,
-          maxPercentBp: null,
-          maxBillComp: null,
-          noteRequired: false,
-        },
-      },
-      action: "discount_amount",
-      percentBp: null,
-      beforeAmount: decimal("15.00"),
-      afterAmount: decimal("14.00"),
-      reduction: decimal("1.00"),
-      nominalValue: decimal("15.00"),
-      requestedBy: venue.operator.personId,
-      approvedBy: null,
-      note: null,
-    });
-    await tx
-      .insert(adjustmentLines)
-      .values({ adjustmentId, lineId, quantity: 1000, reduction: 100 });
-  });
-  expect((await read(id)).dishes).toMatchObject([{ lineId, movable: false }]);
-});
 
 it("loads the requested versions in a single read across the basket", async () => {
   const id = await tableBill();

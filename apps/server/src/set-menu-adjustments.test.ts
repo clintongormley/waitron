@@ -179,7 +179,7 @@ it("a bill discount spreads over set menus and surcharges and the ticket matches
   expect(sale!.total).toBe(6480);
 });
 
-it("releases a dish with its own reduction and leaves a whole-bill reduction in its saved place", async () => {
+it("releases a dish with its own reduction and leaves one under a whole-bill discount in its place, free to move", async () => {
   const savedAfter = async (fix: (billId: string, lineId: string) => Promise<unknown>) => {
     const tab = await seatWithNoAllergies(venue, await venue.table(crypto.randomUUID()));
     await sendSpecDishes(spec, tab, [
@@ -209,14 +209,11 @@ it("releases a dish with its own reduction and leaves a whole-bill reduction in 
     ],
     [
       true,
-      async (billId: string) => {
-        await adjust(billId, null, { action: "discount_percent", percentBp: 1000 });
-        await crystallised(venue, billId);
-      },
+      (billId: string) => adjust(billId, null, { action: "discount_percent", percentBp: 1000 }),
     ],
   ] as const) {
     const { dish, menuId } = await savedAfter(fix);
-    if (inSetMenu) expect(dish).toMatchObject({ setMenuLineId: menuId, place: 1, movable: false });
+    if (inSetMenu) expect(dish).toMatchObject({ setMenuLineId: menuId, place: 1, movable: true });
     else expect(dish).toBeUndefined();
   }
 });

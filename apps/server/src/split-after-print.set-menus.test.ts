@@ -238,7 +238,6 @@ it("a set-menu dish a whole-bill discount reduced splits after print in its set 
     (await inTx(venue, (tx) => readBillSetMenus(tx, billId))).dishes.find(
       (dish) => dish.lineId === lineId,
     )!.movable;
-  for (const sirloin of sirloins) expect(await movable(tab.tabId, sirloin.id)).toBe(false);
   const old = await specRows(spec, tab.tabId);
   const { billId } = await split(tab.tabId);
 

@@ -423,12 +423,13 @@ it("brings a 10% Daily back holding its 10% when the card paying for both its di
   expect(await shown(bill.tabId)).toBe("19.10");
 });
 
-it("moves a Daily of a bill discounted 10% as a whole with both its dishes, holding its part (D51, until 3c)", async () => {
+it("moves a Daily of a bill discounted 10% as a whole with both its dishes, holding its part (D51)", async () => {
   const bill: Bill = await seatWithNoAllergies(venue, await venue.table(randomUUID()));
   await send(bill, ["Soup", "Hake"], ["Water"]);
   await discountSpecLine(spec, bill.tabId, null, 1000);
-  await crystallised(venue, bill.tabId);
-  expect(await total(bill.tabId)).toBe(1440);
+  const [tenOffBill] = await held(bill.tabId);
+  expect(tenOffBill).toMatchObject({ lineId: null, setMenuLineId: null, percentBp: 1000 });
+  expect(await shown(bill.tabId)).toBe("14.40");
   const target = await otherBill(bill);
 
   await move(bill, target, [
@@ -436,6 +437,20 @@ it("moves a Daily of a bill discounted 10% as a whole with both its dishes, hold
     await specLineId(spec, bill.tabId, "Hake"),
   ]);
 
+  expect(await held(bill.tabId)).toMatchObject([{ id: tenOffBill!.id, percentBp: 1000 }]);
+  expect(await held(target.tabId)).toMatchObject([
+    {
+      lineId: await specLineId(spec, target.tabId, "Daily menu"),
+      setMenuLineId: null,
+      action: "discount_amount",
+      amount: 140,
+      origin: "bill_share",
+    },
+  ]);
+  expect(await shown(target.tabId)).toBe("12.60");
+  expect(await shown(bill.tabId)).toBe("1.80");
+  await crystallised(venue, target.tabId);
+  await crystallised(venue, bill.tabId);
   expect(await specGrouping(spec, target.tabId)).toEqual({
     rows: [
       { what: "Soup", price: 0, in: "Daily menu 1" },

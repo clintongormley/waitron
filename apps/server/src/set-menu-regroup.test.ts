@@ -685,33 +685,6 @@ it("leaves a set menu whose dish carries a service cancellation, as a reopened b
   expect(await rows(bill.tabId)).toEqual(before);
 });
 
-it("leaves the dishes a whole-bill discount reduced as they are, with their list price cleared (D15)", async () => {
-  const bill = await seated();
-  await send(bill, "Soup", "Hake");
-  await ungroup(bill.tabId);
-  await adjust(bill.tabId, null, { action: "discount_percent", percentBp: 1000 });
-  await crystallised(venue, bill.tabId);
-  await inTx(venue, (tx) =>
-    tx
-      .update(workingOrderLines)
-      .set({ listUnitPriceGross: null })
-      .where(eq(workingOrderLines.workingOrderId, bill.tabId)),
-  );
-  const reduced = await venue.db
-    .select({ lineId: adjustmentLines.lineId })
-    .from(adjustmentLines)
-    .where(
-      inArray(
-        adjustmentLines.lineId,
-        (await rows(bill.tabId)).map(({ id }) => id),
-      ),
-    );
-  expect(reduced).toHaveLength(2);
-  const before = await rows(bill.tabId);
-  expect(await regroup(bill.tabId)).toEqual(new Set());
-  expect(await rows(bill.tabId)).toEqual(before);
-});
-
 it("leaves a dish stamped above its price, with no adjustment naming it, as it is (D30)", async () => {
   const { bill, daily, soup, hake } = await groupedSoupAndHake();
   await stamp(soup.id, 600);
