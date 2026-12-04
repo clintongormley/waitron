@@ -371,6 +371,11 @@ rows. Choose a section row and copy the address if you need to link back to that
 When naming a menu or section, leave a customer-facing name blank to use the name beside the
 arrow. Type the name to fix it for that language.
 
+When editing a menu or section, open **Colour** to see the named palette and which of the menu's
+sections already use each colour. Pick **No colour** for a plain swatch. On an included menu shown
+as a folder, pick **Use included menu colour** to follow it, or choose a colour to fix it for
+this folder.
+
 Enter a price beside a dish to set its price on this menu. Expand a dish with variants to price
 each one. Clear an entered price to use the usual price. A price you change applies everywhere
 the dish or variant appears on this menu. Choose the clash link on the Menus list or the menu heading,

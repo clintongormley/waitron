@@ -165,7 +165,7 @@ describe("PUT /management-api/sections/:id/members/:memberId/folder", () => {
     expect(await json(direct, 200)).toEqual({ showAsFolder: false, overrides: {} });
     expect(await folderOf(app, f)).toEqual({ showAsFolder: false, overrides: {} });
 
-    const overrides = { names: { es: "Copas y refrescos" }, color: "#aabbcc", image: null };
+    const overrides = { names: { es: "Copas y refrescos" }, color: "teal", image: null };
     const folder = await send(app, "PUT", folderPath(f), {
       body: { showAsFolder: true, overrides },
     });
@@ -178,7 +178,7 @@ describe("PUT /management-api/sections/:id/members/:memberId/folder", () => {
     const f = await lunchIncludingDrinks(app);
     const refused = await send(app, "PUT", folderPath(f), {
       cookie: staffCookie,
-      body: { showAsFolder: false, overrides: { color: "#aabbcc" } },
+      body: { showAsFolder: false, overrides: { color: "teal" } },
     });
     expect(await json(refused, 403)).toMatchObject({
       error: { code: "authorization.not_permitted" },
@@ -243,7 +243,7 @@ describe("PUT /management-api/sections/:id/members/:memberId/folder", () => {
     expect(await json(gap, 200)).toEqual({ showAsFolder: true, overrides: {} });
     expect(await folderOf(app, f)).toEqual({ showAsFolder: true, overrides: {} });
     const colour = await send(app, "PUT", folderPath(f), {
-      body: { showAsFolder: true, overrides: { color: "#AABBCC" } },
+      body: { showAsFolder: true, overrides: { color: "#aabbcc" } },
     });
     expect(await json(colour, 400)).toEqual({
       error: { code: "menu_section.invalid", params: { field: "color" } },

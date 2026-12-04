@@ -1,3 +1,4 @@
+import type { CalendarColour } from "../calendar-colours.js";
 import type { HomeOrder } from "./menu-document-types.js";
 
 /** Every section belongs to one menu. */
@@ -22,7 +23,7 @@ export interface SectionDetails {
   /** Customer-facing names by language; `{}` when the section has none. */
   names: Record<string, string>;
   image: string | null;
-  color: string | null;
+  color: CalendarColour | null;
   members: SectionMember[];
 }
 
@@ -31,7 +32,7 @@ export interface IncludeFolderOverrides {
   /** Only the languages fixed here; a blank value fixes "no name in this language". */
   names?: Record<string, string>;
   image?: string | null;
-  color?: string | null;
+  color?: CalendarColour | null;
 }
 
 /** How one include shows the menu it includes. */
@@ -50,7 +51,7 @@ export interface IncludeFolderInput {
 export interface Presentation {
   names: Record<string, string>;
   image: string | null;
-  color: string | null;
+  color: CalendarColour | null;
 }
 
 /** Details for creating or changing an owned section. */
@@ -58,7 +59,7 @@ export interface SectionInput {
   internalName: string;
   names?: Record<string, string>;
   image?: string | null;
-  color?: string | null;
+  color?: CalendarColour | null;
 }
 
 /** One shortcut of a Device Home Page. */

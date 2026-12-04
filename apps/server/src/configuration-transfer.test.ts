@@ -482,7 +482,7 @@ function venue(taxId: string): VenueRequest {
 }
 
 const bundle: ConfigurationBundle = {
-  version: 69,
+  version: 70,
   contentLanguages: null,
   holidayArea: null,
   settings: {},
@@ -1622,7 +1622,7 @@ describe("configuration transfer database path", () => {
     });
     await withTransaction(suite.db, async (tx) => {
       const category = await createCategory(tx, { name: "Cakes", color: "#b12525" });
-      await createMenu(tx, { name: "Painted menu", color: "#aabbcc" });
+      await createMenu(tx, { name: "Painted menu", color: "teal" });
       const product = await createProduct(tx, {
         categoryId: category.id,
         name: "Cake",
@@ -1658,7 +1658,7 @@ describe("configuration transfer database path", () => {
     const bundles = {
       products: repaint("products", "#256bb1"),
       categories: repaint("categories", "#b12525"),
-      sections: repaint("sections", "#aabbcc"),
+      sections: repaint("sections", "teal"),
     };
 
     for (const [table, bundle] of Object.entries(bundles)) {
@@ -2208,7 +2208,7 @@ it("transfers sections and their members, remapping ids, with a section's image"
       name: "Drinks (internal)",
       names: { es: "Bebidas" },
       image: image.filename,
-      color: "#aabbcc",
+      color: "teal",
     });
     const drinks = await readSection(
       tx,
@@ -2251,7 +2251,7 @@ it("transfers sections and their members, remapping ids, with a section's image"
     expect(drinks).toMatchObject({
       names: { es: "Bebidas" },
       image: original.image,
-      color: "#aabbcc",
+      color: "teal",
     });
     expect(beer!.ownerMenuId).toBe(importedDrinks!.id);
     const [product] = await tx
@@ -2277,7 +2277,7 @@ it("transfers sections and their members, remapping ids, with a section's image"
   });
 });
 
-it("an include's folder photo travels with the configuration", async () => {
+it("an include's folder photo and named colour travel with the configuration", async () => {
   const photo = await samplePreparedImage({ width: 8 });
   const source = await applyVenue(planVenue(venue("B55667711"), ALL_MODULES), {
     db: suite.db,
@@ -2304,8 +2304,8 @@ it("an include's folder photo travels with the configuration", async () => {
     const overrides = {
       image: image.filename,
       names: { en: "Bar", es: "Barra" },
-      color: "#112233",
-    };
+      color: "blue",
+    } as const;
     await tx
       .update(sectionMembers)
       .set({ ...columnsFromOverrides(overrides) })
@@ -6500,7 +6500,7 @@ it("A725 transfers station and department choices", async () => {
     new Date("2026-10-06T10:00:00Z"),
     versions,
   );
-  expect(exported.version).toBe(69);
+  expect(exported.version).toBe(70);
   expect(exported.tables).not.toHaveProperty("table_service_statuses");
   expect(exported.tables.kitchen_stations!.length).toBeGreaterThan(0);
   for (const station of exported.tables.kitchen_stations!)

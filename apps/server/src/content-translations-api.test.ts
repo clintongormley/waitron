@@ -389,7 +389,7 @@ async function fixture() {
       member.id,
       {
         showAsFolder: false,
-        overrides: { names: { ca: "CLIENT CA drinks" }, color: "#123456", image: null },
+        overrides: { names: { ca: "CLIENT CA drinks" }, color: "teal", image: null },
       },
       "es",
     );

@@ -1,11 +1,4 @@
-import {
-  makeT,
-  registerCatalogue,
-  registerCodeMessages,
-  resolveNameTable,
-  type NameTable,
-} from "@waitron/dashboard-kit";
-import type { CalendarColour } from "../staffing-types.js";
+import { makeT, registerCatalogue, registerCodeMessages } from "@waitron/dashboard-kit";
 
 // Registers its catalogue and code messages at load, so importing `t` is enough to resolve them.
 
@@ -610,25 +603,4 @@ export function countWords(
   return tf(`staffing.rota.${kind}_count`, { count: String(count) }, locale);
 }
 
-const COLOUR_NAMES: NameTable = {
-  red: { en: "Red", es: "Rojo" },
-  orange: { en: "Orange", es: "Naranja" },
-  amber: { en: "Amber", es: "Ámbar" },
-  yellow: { en: "Yellow", es: "Amarillo" },
-  lime: { en: "Lime", es: "Lima" },
-  green: { en: "Green", es: "Verde" },
-  teal: { en: "Teal", es: "Turquesa" },
-  cyan: { en: "Cyan", es: "Cian" },
-  sky: { en: "Sky", es: "Celeste" },
-  blue: { en: "Blue", es: "Azul" },
-  indigo: { en: "Indigo", es: "Índigo" },
-  purple: { en: "Purple", es: "Morado" },
-  magenta: { en: "Magenta", es: "Magenta" },
-  pink: { en: "Pink", es: "Rosa" },
-  brown: { en: "Brown", es: "Marrón" },
-  grey: { en: "Grey", es: "Gris" },
-};
-
-export function colourName(colour: CalendarColour, locale?: string): string {
-  return resolveNameTable(COLOUR_NAMES, colour, locale);
-}
+export { calendarColourName as colourName } from "@waitron/dashboard-kit";

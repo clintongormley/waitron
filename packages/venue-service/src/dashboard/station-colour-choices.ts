@@ -1,7 +1,7 @@
+import { calendarColourName } from "@waitron/dashboard-kit";
 import { calendarColourChoices, type ColourChoice } from "@waitron/ui";
 import { type StationColour } from "@waitron/shared";
 import { STATION_COLOUR_TOKENS } from "./station-colour-styles.js";
-import { t } from "./strings.js";
 
 export interface StationColourUser {
   id: string;
@@ -14,7 +14,7 @@ export function stationColourChoices(
   excludeId?: string,
 ): ColourChoice[] {
   return calendarColourChoices(
-    (colour) => t(`hours.colour.${colour}`),
+    calendarColourName,
     stations.filter((station) => station.id !== excludeId),
     (colour) => STATION_COLOUR_TOKENS[colour].dot,
   );

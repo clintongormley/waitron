@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { calendarColourName } from "@waitron/dashboard-kit";
 import { page, userEvent } from "vitest/browser";
 import { setLocale } from "@waitron/dashboard-kit";
 import { applyTokens, setHelpMode } from "@waitron/ui";
@@ -918,7 +919,7 @@ it("typing in another field keeps the chooser's choices; a language change rebui
     expect(chooser(el).choices.map(({ value, label }) => ({ value, label }))).toEqual(
       CALENDAR_COLOURS.map((value) => ({
         value,
-        label: VENUE_SERVICE_STRINGS.es[`hours.colour.${value}`],
+        label: calendarColourName(value, "es"),
       })),
     );
   } finally {

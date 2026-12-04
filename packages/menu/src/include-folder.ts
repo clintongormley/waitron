@@ -5,7 +5,8 @@ import {
   contentLanguageTag,
   FALLBACK_LOCALE,
   type ContentLanguages,
-  isStoredColor,
+  isCalendarColour,
+  type CalendarColour,
   MEDIA_FILENAME,
 } from "@waitron/shared";
 import { readContentLanguages } from "./content-languages.js";
@@ -171,12 +172,12 @@ function importedOverrides(row: Record<string, unknown>): IncludeFolderOverrides
     (row.folder_image_fixed !== 1 || typeof image !== "string" || !MEDIA_FILENAME.test(image))
   )
     refuse("folder_image");
-  if (color !== null && (row.folder_color_fixed !== 1 || !isStoredColor(color)))
+  if (color !== null && (row.folder_color_fixed !== 1 || !isCalendarColour(color)))
     refuse("folder_color");
   return {
     ...(names === undefined ? {} : { names }),
     ...(row.folder_image_fixed === 1 ? { image: image as string | null } : {}),
-    ...(row.folder_color_fixed === 1 ? { color: color as string | null } : {}),
+    ...(row.folder_color_fixed === 1 ? { color: color as CalendarColour | null } : {}),
   };
 }
 

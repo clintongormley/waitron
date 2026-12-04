@@ -1,3 +1,4 @@
+import { chooseMenuColour } from "./test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { t } from "../i18n/t.js";
@@ -14,7 +15,7 @@ const stored: SectionDetails = {
   internalName: "Drinks",
   names: { en: "Something to drink", es: "Bebidas" },
   image: "photo",
-  color: "#aa3300",
+  color: "orange",
   members: [],
 };
 
@@ -75,20 +76,18 @@ it("opens a create with nothing typed with Save quiet, and spaces alone change n
   await expectReady(el);
 });
 
-const chosen = (el: Form) =>
-  el.shadowRoot!.querySelector<HTMLElement>('button[role="radio"][aria-checked="true"]')!.dataset
-    .color;
+const chosen = (el: Form) => el.shadowRoot!.querySelector("wt-colour-chooser")!.value;
 
 it("opens a create on its start colour with Save quiet until a name is typed", async () => {
-  const el = await mount(null, { startColor: "#ededab" });
-  expect(chosen(el)).toBe("#ededab");
+  const el = await mount(null, { startColor: "blue" });
+  expect(chosen(el)).toBe("blue");
   await expectQuiet(el);
   change(el, "internalName", "Specials");
   await expectReady(el);
 });
 
 it("opens a stored section with no colour as having none, whatever the start colour", async () => {
-  const el = await mount({ ...stored, color: null }, { startColor: "#ededab" });
+  const el = await mount({ ...stored, color: null }, { startColor: "blue" });
   expect(chosen(el)).toBe("");
   await expectQuiet(el);
 });
@@ -96,10 +95,7 @@ it("opens a stored section with no colour as having none, whatever the start col
 it.each([
   ["the internal name", (el: Form) => change(el, "internalName", "Bar")],
   ["a customer name", (el: Form) => change(el, "names-es", "Bebidas frías")],
-  [
-    "the colour",
-    (el: Form) => el.shadowRoot!.querySelector<HTMLElement>("[data-color='#256bb1']")!.click(),
-  ],
+  ["the colour", (el: Form) => chooseMenuColour(el, "blue")],
   [
     "the image",
     (el: Form) =>

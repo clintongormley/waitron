@@ -45,7 +45,7 @@ const section = (key: string, name: string, offered: string): DocumentMember => 
   internalName: `${key}-internal`,
   names: { en: name },
   image: null,
-  color: "#edabab",
+  color: "pink",
   members: [member(offered)],
 });
 

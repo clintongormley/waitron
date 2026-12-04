@@ -479,7 +479,7 @@ describe("menu translation writes", () => {
           .set({
             showAsFolder: false,
             ...columnsFromOverrides({
-              color: "#123456",
+              color: "teal",
               image: null,
               names: { ca: "CLIENT CA drinks" },
             }),
@@ -510,7 +510,7 @@ describe("menu translation writes", () => {
           expect(row).toMatchObject({
             showAsFolder: false,
             folderNames: { ca: "CLIENT CA drinks", en: "English" },
-            folderColor: "#123456",
+            folderColor: "teal",
             folderColorFixed: true,
             folderImage: null,
             folderImageFixed: true,

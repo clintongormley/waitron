@@ -1,6 +1,7 @@
 import { liveMediaImage } from "@waitron/ui/src/live-media-image.js";
 import { css, html, nothing } from "lit";
-import { isStoredColor } from "@waitron/shared";
+import { CALENDAR_COLOUR_TOKENS } from "@waitron/ui";
+import { isCalendarColour, isStoredColor } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-icon.js";
 import { fill } from "../i18n/t.js";
 import { leftToBrowser } from "../navigation.js";
@@ -103,11 +104,16 @@ export function productMediaFrame(
   lazy = false,
   fallbackIcon?: string,
 ) {
-  const painted = isStoredColor(color);
+  const paint = isCalendarColour(color)
+    ? CALENDAR_COLOUR_TOKENS[color].fill
+    : isStoredColor(color)
+      ? color
+      : undefined;
+  const painted = paint !== undefined;
   return html`<span
     part=${`${image ? "thumb-frame media-photo-frame" : "thumb-placeholder"} color-swatch media-frame${image && painted ? " photo-ring" : ""}${painted ? (inherited ? " inherited" : "") : " empty"}`}
     data-test=${image ? "thumb" : "thumb-placeholder"}
-    style=${painted ? `--product-media-color:${color}` : nothing}
+    style=${painted ? `--product-media-color:${paint}` : nothing}
     aria-hidden="true"
     >${image ? html`<img part="thumbnail" loading=${lazy ? "lazy" : nothing} src=${liveMediaImage(image, "square")} alt="" draggable="false" />` : fallbackIcon ? html`<wt-icon part="media-placeholder-icon" name=${fallbackIcon}></wt-icon>` : nothing}</span
   >`;

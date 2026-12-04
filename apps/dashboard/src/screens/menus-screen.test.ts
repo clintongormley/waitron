@@ -1,3 +1,5 @@
+import type { CalendarColour } from "@waitron/shared";
+import { chooseMenuColour } from "../widgets/test-helpers.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { LitElement, html } from "lit";
 import { LeaveController, NavigationGuard } from "@waitron/ui";
@@ -1032,7 +1034,7 @@ it("lists the menus by name, and reverses that order when the name heading is pr
 });
 
 it("draws the menu's own colour on its Structure root row, and the colour its settings then save once it is opened again", async () => {
-  let color: string | null = "#aa3300";
+  let color: CalendarColour = "orange";
   const client = api();
   const read = client.getMenuStructure.getMockImplementation() as (
     id: string,
@@ -1041,34 +1043,35 @@ it("draws the menu's own colour on its Structure root row, and the colour its se
     const value = await read(id);
     return id === "menu-lunch" ? { ...value, root: { ...value.root, color } } : value;
   });
-  client.updateMenuDetails.mockImplementation(async (_id: string, input: { color: string }) => {
-    color = input.color;
-  });
+  client.updateMenuDetails.mockImplementation(
+    async (_id: string, input: { color: CalendarColour }) => {
+      color = input.color;
+    },
+  );
   const el = await mountLunch(client);
+  el.style.setProperty("--wt-color-palette-orange", "rgb(170, 51, 0)");
+  el.style.setProperty("--wt-color-palette-teal", "rgb(170, 187, 204)");
   const chip = () => rowOf(el, "root")!.querySelector<HTMLElement>('[part~="color-swatch"]')!;
   await settleStructure(el);
   expect(getComputedStyle(chip()).backgroundColor).toBe("rgb(170, 51, 0)");
   await click(el, "back");
   await inTable(el, "rename-menu-lunch");
-  const swatch = inModal(el, "menu-form", 'button[data-color]:not([data-color=""])');
-  const picked = swatch.dataset.color!;
-  expect(picked).not.toBe("#aa3300");
-  swatch.click();
+  const form = q<HTMLElementTagNameMap["dashboard-section-details-form"]>(
+    el,
+    '[data-test="menu-form"]',
+  )!;
+  chooseMenuColour(form, "teal");
   await el.updateComplete;
   inModal(el, "menu-form", '[data-test="menu-save"]').click();
   await vi.waitFor(() => expect(modal(el, "menu-form").open).toBe(false));
   expect(client.updateMenuDetails).toHaveBeenCalledWith(
     "menu-lunch",
-    expect.objectContaining({ color: picked }),
+    expect.objectContaining({ color: "teal" }),
   );
   await inTable(el, "edit-menu-lunch");
   await vi.waitFor(() => expect(structure(el)).not.toBeNull());
   await settleStructure(el);
-  const probe = document.createElement("span");
-  probe.style.backgroundColor = picked;
-  document.body.append(probe);
-  onTestFinished(() => probe.remove());
-  expect(getComputedStyle(chip()).backgroundColor).toBe(getComputedStyle(probe).backgroundColor);
+  expect(getComputedStyle(chip()).backgroundColor).toBe("rgb(170, 187, 204)");
 });
 
 it("opens the menu and tab the address names, and leaves the list by the Back control", async () => {
@@ -3017,7 +3020,7 @@ const ownSectionNode = (n: number): MenuStructureNode => ({
   internalName: `Own ${n}`,
   names: {},
   image: null,
-  color: null,
+  color: n === 0 ? "blue" : "green",
   ownerMenuId: "menu-lunch",
   children: [],
 });
@@ -3026,6 +3029,7 @@ const includedWineNode: MenuStructureNode = {
   memberId: "included-wine",
   ref: { kind: "section", sectionId: "wine-root" },
   internalName: "Wine menu",
+  color: "purple",
   includedMenuId: "wine",
   ownerMenuId: "wine",
   folder: { showAsFolder: true, overrides: {} },
@@ -3034,7 +3038,11 @@ const includedWineNode: MenuStructureNode = {
 
 /** The colour the open section form has chosen; "" for none. */
 function chosenColor(el: MenusScreen): string {
-  return inModal(el, "new-section", 'button[role="radio"][aria-checked="true"]').dataset.color!;
+  return inModal<HTMLElementTagNameMap["wt-colour-chooser"]>(
+    el,
+    "new-section",
+    'wt-colour-chooser[name="section-color"]',
+  ).value;
 }
 
 async function createAt(el: MenusScreen, key: string, name: string): Promise<void> {
@@ -3044,20 +3052,33 @@ async function createAt(el: MenusScreen, key: string, name: string): Promise<voi
 }
 
 it.each([
-  ["no sections of its own", [productNode("m-burger", "p-burger")], "#edabab"],
+  ["no sections of its own", [productNode("m-burger", "p-burger")], "blue"],
   [
     "two sections of its own beside a product and an included menu",
     [ownSectionNode(0), productNode("m-burger", "p-burger"), includedWineNode, ownSectionNode(1)],
-    "#ededab",
+    "purple",
   ],
-  ["eight sections of its own", [0, 1, 2, 3, 4, 5, 6, 7].map(ownSectionNode), "#edabab"],
+  [
+    "eight sections of its own using two colours",
+    [0, 1, 2, 3, 4, 5, 6, 7].map(ownSectionNode),
+    "purple",
+  ],
 ])(
-  "starts a new top-level section in a menu with %s with the next pale colour and stages it",
+  "starts a new top-level section in a menu with %s with the first unused named colour and stages it",
   async (_label, nodes, expected) => {
     const client = api({ getMenuStructure: vi.fn(async () => lunchWith(nodes)) });
     const el = await mountLunch(client);
     await createAt(el, "", "Ciders");
     expect(chosenColor(el)).toBe(expected);
+    const chooser = inModal<HTMLElementTagNameMap["wt-colour-chooser"]>(
+      el,
+      "new-section",
+      'wt-colour-chooser[name="section-color"]',
+    );
+    expect(chooser.choices.find(({ value }) => value === "blue")?.usedBy).toEqual(
+      nodes.length > 1 ? ["Own 0"] : [],
+    );
+    expect(chooser.choices.find(({ value }) => value === "purple")?.usedBy).toEqual([]);
     inModal(el, "new-section", '[data-test="new-section-save"]').click();
     await vi.waitFor(() => expect(modal(el, "new-section").open).toBe(false));
     expect(writeCalls(client)).toEqual([]);
@@ -3086,8 +3107,14 @@ it("stages no colour when the starting colour of a new top-level section is clea
   await emptyAdd(el, "new-section");
   type(inModal(el, "new-section", 'wt-input[name="internalName"]'), "Ciders");
   await el.updateComplete;
-  expect(chosenColor(el)).toBe("#edabab");
-  inModal(el, "new-section", 'button[data-color=""]').click();
+  expect(chosenColor(el)).toBe("blue");
+  const chooser = inModal<HTMLElementTagNameMap["wt-colour-chooser"]>(
+    el,
+    "new-section",
+    'wt-colour-chooser[name="section-color"]',
+  );
+  chooser.show();
+  chooser.shadowRoot!.querySelector<HTMLButtonElement>('[data-value=""]')!.click();
   await el.updateComplete;
   expect(chosenColor(el)).toBe("");
   inModal(el, "new-section", '[data-test="new-section-save"]').click();
@@ -3096,7 +3123,7 @@ it("stages no colour when the starting colour of a new top-level section is clea
   expect(structure(el).nodes?.at(-1)).toMatchObject({ internalName: "Ciders", color: null });
 });
 
-it("edits a top-level section with no colour as having none, Save quiet, while a new one would start pale", async () => {
+it("edits a top-level section with no colour as having none, Save quiet, while a new one would pick a colour", async () => {
   const el = await mountLunch(api());
   await rowAction(el, "m-drinks", "edit");
   await vi.waitFor(() => expect(modal(el, "new-section").open).toBe(true));
@@ -3698,7 +3725,7 @@ function winesClient(folder: IncludeFolder, overrides: ApiOverrides = {}) {
       return {
         ...answer,
         rootSectionId: "wine-root",
-        root: { ...answer.root, id: "wine-root", internalName: "Wines", names, color: "#112233" },
+        root: { ...answer.root, id: "wine-root", internalName: "Wines", names, color: "teal" },
         nodes: [productNode("wine-chips", "p-chips")],
       };
     }
@@ -3709,7 +3736,7 @@ function winesClient(folder: IncludeFolder, overrides: ApiOverrides = {}) {
       internalName: "Wines",
       names: { ...names },
       image: null,
-      color: "#112233",
+      color: "teal",
       includedMenuId: "wine",
       ownerMenuId: "wine",
       folder: structuredClone(folder),
@@ -6170,7 +6197,7 @@ describe("an include's Edit dialog", () => {
       ),
     );
     await el.updateComplete;
-    includeForm(el).shadowRoot!.querySelector<HTMLElement>("[data-color='#256bb1']")!.click();
+    chooseMenuColour(includeForm(el), "blue");
     await includeForm(el).updateComplete;
     includeSave(el).click();
     await vi.waitFor(() => expect(includeModal(el).open).toBe(false));
@@ -6179,7 +6206,7 @@ describe("an include's Edit dialog", () => {
     expect(structureWrite(client).rootMembers.at(-1)).toEqual({
       id: "included-wine",
       ref: { kind: "section", sectionId: "wine-root" },
-      folder: { showAsFolder: true, overrides: { color: "#256bb1" } },
+      folder: { showAsFolder: true, overrides: { color: "blue" } },
     });
   });
 
@@ -6199,7 +6226,7 @@ describe("an include's Edit dialog", () => {
     );
     const el = await mountLunch(client);
     await openWines(el);
-    includeForm(el).shadowRoot!.querySelector<HTMLElement>("[data-color='#256bb1']")!.click();
+    chooseMenuColour(includeForm(el), "blue");
     await includeForm(el).updateComplete;
     includeSave(el).click();
     await vi.waitFor(() => expect(includeModal(el).open).toBe(false));

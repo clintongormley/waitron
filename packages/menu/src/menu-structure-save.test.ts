@@ -292,7 +292,7 @@ it.each([
       draft.rootMembers = [
         {
           ...member(section(f.drinks)),
-          folder: { showAsFolder: true, overrides: { color: "blue" } },
+          folder: { showAsFolder: true, overrides: { color: "#0000ff" as never } },
         },
       ];
       break;

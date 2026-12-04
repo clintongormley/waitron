@@ -82,7 +82,7 @@ function drinks(extra: Partial<Extract<DocumentMember, { kind: "section" }>> = {
       DocumentMember,
       { kind: "section" }
     >),
-    color: "#b12525",
+    color: "red",
     image: mediaTestReference("drinks.webp"),
     ...extra,
   };

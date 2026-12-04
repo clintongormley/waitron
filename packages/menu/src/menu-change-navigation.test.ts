@@ -131,7 +131,7 @@ function section(
 function document(): MenuDocument {
   const drinks = section("drinks", [{ kind: "product", menuItemId: "mi-soup", productId: "soup" }]);
   return {
-    format: 7,
+    format: 8,
     menuNames: {},
     menuId: "lunch",
     menuName: "Lunch",

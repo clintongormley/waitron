@@ -540,7 +540,7 @@ export function menuDocument(
   };
   walk(members);
   return {
-    format: 7,
+    format: 8,
     menuNames: {},
     menuId: "menu-lunch",
     menuName,
@@ -773,4 +773,10 @@ export function streamsOver(liveData: LiveData) {
     },
   });
   return { streams, liveUpdates };
+}
+
+export function chooseMenuColour(form: Element, value: string): void {
+  const chooser = form.shadowRoot!.querySelector("wt-colour-chooser")!;
+  chooser.show();
+  chooser.shadowRoot!.querySelector<HTMLButtonElement>(`[data-value="${value}"]`)!.click();
 }

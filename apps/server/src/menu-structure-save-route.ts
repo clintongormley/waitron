@@ -2,6 +2,7 @@ import type { Hono } from "hono";
 import { saveMenuStructure } from "@waitron/menu";
 import {
   normaliseUuid,
+  type CalendarColour,
   type IncludeFolder,
   type MenuStructureMemberInput,
   type MenuStructureSaveInput,
@@ -50,7 +51,7 @@ function bodyOf(value: unknown): MenuStructureSaveInput {
           ]),
         ),
         image: requireNullableString(image, path + ".image"),
-        color: requireNullableString(color, path + ".color"),
+        color: requireNullableString(color, path + ".color") as CalendarColour | null,
         members: rows(members, path + ".members", memberOf),
       };
     }),

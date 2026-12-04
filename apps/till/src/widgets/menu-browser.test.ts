@@ -101,7 +101,7 @@ function section(
   internalName: string,
   names: Record<string, string>,
   members: DocumentMember[],
-  color: string | null = null,
+  color: Extract<DocumentMember, { kind: "section" }>["color"] = null,
   image: string | null = null,
 ): DocumentMember {
   return { kind: "section", sectionId: id, internalName, names, image, color, members };
@@ -2301,13 +2301,7 @@ describe("till-menu-browser", () => {
     const junk = product("junk", "Junk", { color: "not-a-colour" });
     const plainGone = product("plaingone", "Plain gone", { available: false });
     const inside = product("inside", "Inside");
-    const red = section(
-      "sec-red",
-      "red-internal",
-      { en: "Red (EN)" },
-      [member("inside")],
-      "#b12525",
-    );
+    const red = section("sec-red", "red-internal", { en: "Red (EN)" }, [member("inside")], "red");
     const painted = [blue, pink, blueGone, pinkGone, unset, bare, junk, plainGone, inside];
 
     const WHITE = "rgb(255, 255, 255)";
@@ -3172,8 +3166,8 @@ describe("till-menu-browser", () => {
     it("never paints a folder in its override colour", async () => {
       const folder: DocumentMember = {
         ...(bar as SectionNode),
-        color: "#256bb1",
-        fixed: { color: "#256bb1" },
+        color: "blue",
+        fixed: { color: "blue" },
       };
       const { el } = await mount({ menu: lunch({ structure: { members: [folder] } }) });
       const tile = entry(el, "structure", "Bar (EN)");

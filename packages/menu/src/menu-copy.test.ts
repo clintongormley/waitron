@@ -60,7 +60,7 @@ async function fixture(): Promise<Fixture> {
       await createMenu(tx, {
         name: "Lunch",
         names: { en: "Lunch menu", es: "Menú del día" },
-        color: "#aa3300",
+        color: "orange",
       })
     ).id;
     const desserts = (await createMenu(tx, { name: "Desserts" })).id;
@@ -100,7 +100,7 @@ async function fixture(): Promise<Fixture> {
       await createSectionIn(tx, lunchRoot, {
         internalName: "Drinks",
         names: { en: "Drinks", es: "Bebidas" },
-        color: "#112233",
+        color: "blue",
       })
     ).id;
     await addMember(tx, drinks, { kind: "product", productId: lemonade });
@@ -110,7 +110,7 @@ async function fixture(): Promise<Fixture> {
     const include = await addMember(tx, lunchRoot, { kind: "section", sectionId: dessertsRoot });
     await setIncludeFolder(tx, lunchRoot, include.id, {
       showAsFolder: false,
-      overrides: { names: { en: "Sweets" }, color: "#445566" },
+      overrides: { names: { en: "Sweets" }, color: "teal" },
     });
     const juiceMember = await addMember(tx, lunchRoot, { kind: "product", productId: juice });
     await removeMember(tx, lunchRoot, juiceMember.id);
@@ -330,7 +330,7 @@ describe("duplicateMenu", () => {
         child: f.dessertsRoot,
         showAsFolder: false,
         folderNames: { en: "Sweets" },
-        folderColor: "#445566",
+        folderColor: "teal",
         folderColorFixed: true,
         folderImage: null,
         folderImageFixed: false,

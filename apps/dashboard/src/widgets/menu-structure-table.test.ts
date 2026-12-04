@@ -2746,11 +2746,15 @@ describe("colour swatches", () => {
   ];
   const paintedLunch = (): MenuStructureNode[] =>
     lunchNodes().map((node) =>
-      node.memberId === "m-drinks" ? { ...node, color: "#aa3300" } : node,
+      node.memberId === "m-drinks" ? { ...node, color: "orange" } : node,
     );
 
   async function mountColoured(props: Partial<MenuStructureTable> = {}) {
-    return mount({ products: coloured, categories, nodes: paintedLunch(), ...props });
+    const el = await mount({ products: coloured, categories, nodes: paintedLunch(), ...props });
+    el.style.setProperty("--wt-color-palette-orange", "rgb(170, 51, 0)");
+    el.style.setProperty("--wt-color-palette-magenta", "rgb(122, 31, 61)");
+    el.style.setProperty("--wt-color-palette-amber", "rgb(192, 160, 0)");
+    return el;
   }
   const swatchOf = (el: MenuStructureTable, key: string) =>
     row(el, key)!.querySelector<HTMLElement>(`[data-test="color-${CSS.escape(key)}"]`)!;
@@ -2806,10 +2810,10 @@ describe("colour swatches", () => {
   });
 
   it("the swatch shows the folder's fixed colour while it is a folder", async () => {
-    const ownColour = { ...wines(), color: "#7a1f3d" };
+    const ownColour: MenuStructureNode = { ...wines(), color: "magenta" };
     const fixed = (showAsFolder: boolean): MenuStructureNode => ({
       ...ownColour,
-      folder: { showAsFolder, overrides: { color: "#c0a000" } },
+      folder: { showAsFolder, overrides: { color: "amber" } },
     });
     const el = await mountColoured({ nodes: [...paintedLunch(), fixed(true)] });
     expect(getComputedStyle(chipOf(el, "included-wine")).backgroundColor).toBe("rgb(192, 160, 0)");
@@ -2823,14 +2827,14 @@ describe("colour swatches", () => {
     expect(getComputedStyle(chipOf(el, "included-wine")).backgroundColor).toBe("rgb(122, 31, 61)");
   });
 
-  it("draws a colour that is not lowercase #rrggbb as none, so it never reaches the style", async () => {
+  it("keeps a malformed colour out of a product or section style attribute", async () => {
     const malformed = "#256bb1;position:fixed;inset:0";
     const el = await mountColoured({
       products: coloured.map((item) =>
         item.id === "p-burger" ? { ...item, color: malformed } : item,
       ),
       nodes: lunchNodes().map((node) =>
-        node.memberId === "m-drinks" ? { ...node, color: malformed } : node,
+        node.memberId === "m-drinks" ? { ...node, color: malformed as never } : node,
       ),
     });
     for (const key of ["m-burger", "m-drinks"]) {
@@ -2867,7 +2871,7 @@ describe("colour swatches", () => {
         await page.viewport(width, 844);
         const red = { ...wines() };
         red.children = red.children!.map((child) =>
-          child.memberId === "wine-red" ? { ...child, color: "#7a1f3d" } : child,
+          child.memberId === "wine-red" ? { ...child, color: "magenta" } : child,
         );
         const el = await mountColoured({ reordering, nodes: [...paintedLunch(), red] });
         await toggle(el, "included-wine");
@@ -2975,7 +2979,7 @@ describe("colour swatches", () => {
   it("draws the swatches inside an included menu as colour alone, not as buttons", async () => {
     const red = { ...wines() };
     red.children = red.children!.map((child) =>
-      child.memberId === "wine-red" ? { ...child, color: "#7a1f3d" } : child,
+      child.memberId === "wine-red" ? { ...child, color: "magenta" } : child,
     );
     const el = await mountColoured({
       nodes: [...paintedLunch(), red],
@@ -3153,13 +3157,20 @@ it("shows menu and section photos in Structure and follows the included folder's
   onTestFinished(() => {
     fetch.mockRestore();
   });
-  const section = { ...drinksNode("m-drinks"), image: sectionImage, color: "#aa3300" };
-  const included = { ...wines(), image: menuImage, color: "#7a1f3d" };
+  const section: MenuStructureNode = {
+    ...drinksNode("m-drinks"),
+    image: sectionImage,
+    color: "orange",
+  };
+  const included: MenuStructureNode = { ...wines(), image: menuImage, color: "magenta" };
   const el = await mount({
     nodes: [section, included],
     menuImage: rootImage,
-    menuColor: "#aabbcc",
+    menuColor: "teal",
   });
+  el.style.setProperty("--wt-color-palette-teal", "rgb(170, 187, 204)");
+  el.style.setProperty("--wt-color-palette-orange", "rgb(170, 51, 0)");
+  el.style.setProperty("--wt-color-palette-magenta", "rgb(122, 31, 61)");
   const photoOf = (key: string) => row(el, key)!.querySelector<HTMLImageElement>("img");
 
   await expect.poll(() => photoOf("root")?.getAttribute("src")).toBe(`/media/square/${rootImage}`);
@@ -4506,7 +4517,8 @@ describe("the menu's own row", () => {
   );
 
   it("paints the menu's book placeholder with its own colour and keeps the same name alignment without a colour", async () => {
-    const el = await mount({ menuColor: "#aabbcc" });
+    const el = await mount({ menuColor: "teal" });
+    el.style.setProperty("--wt-color-palette-teal", "rgb(170, 187, 204)");
     const frame = row(el, "root")!.querySelector('[part~="folder-frame"]')!;
     expect(frame.querySelector("button, a")).toBeNull();
     const chip = frame.querySelector<HTMLElement>('[part~="thumb-placeholder"]')!;

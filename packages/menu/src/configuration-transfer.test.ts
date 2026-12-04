@@ -250,7 +250,7 @@ describe("validateMenuConfiguration: colours", () => {
           ],
         };
 
-  it.each(["products", "categories", "sections"])(
+  it.each(["products", "categories"])(
     "refuses a %s colour that is not lowercase #rrggbb",
     (table) => {
       for (const color of ["#256bb1;position:fixed;inset:0", "#256BB1", "red", "", 7]) {
@@ -264,7 +264,7 @@ describe("validateMenuConfiguration: colours", () => {
     },
   );
 
-  it.each(["products", "categories", "sections"])(
+  it.each(["products", "categories"])(
     "accepts a %s colour that is lowercase #rrggbb, null or absent",
     (table) => {
       for (const color of ["#256bb1", null, undefined]) {
@@ -272,6 +272,17 @@ describe("validateMenuConfiguration: colours", () => {
       }
     },
   );
+  it("accepts only named, null or omitted section colours", () => {
+    for (const color of ["teal", null, undefined])
+      expect(() => validateMenuConfiguration(coloured("sections", color))).not.toThrow();
+    for (const color of ["#256bb1", "burgundy", "", 7])
+      expect(() => validateMenuConfiguration(coloured("sections", color))).toThrowError(
+        expect.objectContaining({
+          code: "setup.request_invalid",
+          params: { field: "sections.color" },
+        }),
+      );
+  });
 });
 
 describe("validateMenuConfiguration: a variant's category and colour", () => {
@@ -411,7 +422,8 @@ describe("validateMenuConfiguration: include folders", () => {
     ]),
     ["folder_image", "bad.jpg"],
     ["folder_image", 5],
-    ["folder_color", "#ABCDEF"],
+    ["folder_color", "#abcdef"],
+    ["folder_color", "burgundy"],
     ["folder_color", 5],
   ])("refuses malformed imported %s of %j", (field, value) => {
     expect(() =>
@@ -428,7 +440,7 @@ describe("validateMenuConfiguration: include folders", () => {
   it.each(["image", "color"])("refuses a fixed folder %s without its flag", (field) => {
     expect(() =>
       validateMenuConfiguration(
-        bundle({ [`folder_${field}`]: field === "image" ? `${"a".repeat(64)}.webp` : "#112233" }),
+        bundle({ [`folder_${field}`]: field === "image" ? `${"a".repeat(64)}.webp` : "blue" }),
       ),
     ).toThrowError(refusedAs(`section_members.folder_${field}`));
   });
@@ -440,7 +452,7 @@ describe("validateMenuConfiguration: include folders", () => {
         folder_names: '{"en":"Bar","es":"Barra"}',
         folder_image: `${"a".repeat(64)}.webp`,
         folder_image_fixed: 1,
-        folder_color: "#112233",
+        folder_color: "blue",
         folder_color_fixed: 1,
       },
       {

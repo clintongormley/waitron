@@ -1,0 +1,25 @@
+# A1809 PR 1b — Named menu colours
+
+The [Round 9 spec](../specs/2026-12-02-one-of-each-ui-design.md#round-9--colour-pickers-a1809) records the owner's “A1 - what does it look like on a phone”, “No custom colours (Recommended)” and “D: square + code, default named (Recommended)”. The queue asks to move menu categories, sections and product tiles to palette names across storage, exports and every reader. The watcher cleared two venue resets on 3 December at 23:04, after Claude reviewed the plan. PR 2 covers brand and page fields.
+
+## 1b-i — Sections, menu roots and folder placements
+
+After a venue reset, staff can choose a palette colour or No colour for a section or menu root. A folder can follow its menu, choose No colour or fix any palette colour. The list shows what else uses the colour. Dashboard structure and preview paint the theme token. Till section tiles stay plain.
+
+- Storage and transfer. Use `enumType` and `enumCheck` on `sections.color` and `section_members.folder_color`, keeping the fixed flag. Add a shared palette-name predicate and carry the value through section and publication types. Validate section saves, folder saves and current imports in `packages/menu/src/{sections,include-folder,configuration-transfer}.ts`. Bump menu document 7 to 8 and configuration bundle 69 to 70. Keep refusals at their existing boundaries. Rebuild core's starting migration.
+- Editors and readers. Extend `wt-colour-chooser` with the no-colour and inherited presentations. Share the 16 translated names through Dashboard Kit with Staffing and Venue Service. Use the existing structure for peer colours in `section-details-form.ts`, `include-folder-form.ts` and `menus-screen.ts`. Pick the first unused name for a new owned top-level section and leave a new nested section uncoloured. Render named section and folder swatches with theme tokens in the Structure and Preview media path. Retire the unused pale swatch helper. Keep contemporary product and category colours working through the same views.
+- Demo and tests. The demo uses those hex values only for categories (`seed-menus.ts`), so leave the presets for 1b-ii. Update the published format in the Madrid fixture adapter and keep the JSON and its digests frozen. SQLite proves named/null storage and hex refusal, menu tests prove writes, import refusals, folder inheritance and publication format, and server transfer proves the round trip and old-bundle refusal. Browser tests prove selection, the three folder states and token paint. Update only fixtures that use section, root or folder colours in this slice.
+- Size and time. About 240–350 production and 250–400 test lines, plus generated migration files. Open the PR in 1½ hours.
+
+## 1b-ii — Categories, venue default and product tiles
+
+After a second venue reset, staff can set a named colour or follow the category or venue default. Save affects only the field edited. The till and Dashboard preview paint the matching theme fill and text.
+
+- Move `categories.color`, `products.color` and `MENU_SETTINGS.defaultColor` in DB, Shared, Menu and Provisioning. Keep omission distinct from null and variants without a colour. Keep publication snapshots and bump both formats once more. Rebuild core's starting migration and move the seeded default to cyan.
+- Reuse the chooser in Dashboard category and product editors, with their peer names and existing error focus. Wire theme tokens through Shared's `tileFill`, UI's `menu-tile-styles.ts`, Till's tiles, Dashboard's product media and device preview. Retire the menu grid. Keep hex validation for brand and page colours. Run `rg -n 'isStoredColor|isHexColor|background:\$\{'` on menu and painter paths and include the results in the PR. Hex checks and raw hex paint there should serve only brand and page colours.
+- Let Menu own colour inheritance and delayed publication, and `tileFill` own neutral fallback and plain sections. Test theme token pairing once and keep the till's 3:1 sold-out stripe check for all 16 names in both themes. The theme already checks palette text contrast. Test colour-only Save and product error focus at their editors. This slice carries the bulk of the roughly 70 hex-using test files. Update the Products guides and developer docs.
+- Size and time. About 250–350 production and 350–500 test lines, plus generated migration files. Stop at three hours and report what is usable, what remains, and the simplest cut. Checkpoint passing storage, readers and fixtures if the editor work remains.
+
+## Both PRs
+
+Start each change with an observed failing check. Run changed suites, Madrid, the schema, trigger and starting-migration guards, and the untouched fiscal huella and immutability tests. Run Review Focus 1 and 2 in `till-api.sell-published.test.ts` and the Till refresh suite. Compare changed editors closed and open in English and Spanish, both themes, desktop and 390 px, beside A1. Route the pictures through Lane P and the owner. Each PR starts with “venue reset” and requires two Claude run-it reviews, the normal push gate and current-head CI.

@@ -23,7 +23,7 @@ export function nullOrUuid(value: unknown, field: string): string | null {
 export function sectionInput(body: Record<string, unknown>, creating: true): SectionInput;
 export function sectionInput(body: Record<string, unknown>, creating: false): SectionPatch;
 export function sectionInput(body: Record<string, unknown>, creating: boolean): SectionPatch {
-  const result: SectionPatch = {};
+  const result: Omit<SectionPatch, "color"> & { color?: string | null } = {};
   if (creating || body.internalName !== undefined) {
     if (typeof body.internalName !== "string")
       throw new AppError("management.request_invalid", { field: "internalName" });
@@ -44,7 +44,7 @@ export function sectionInput(body: Record<string, unknown>, creating: boolean): 
       throw new AppError("management.request_invalid", { field });
     result[field] = value;
   }
-  return result;
+  return result as SectionPatch;
 }
 export function memberRef(value: unknown): MemberRef {
   if (isPlainObject(value)) {

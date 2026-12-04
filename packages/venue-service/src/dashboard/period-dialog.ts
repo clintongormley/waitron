@@ -1,3 +1,4 @@
+import { calendarColourName } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -355,7 +356,7 @@ export class PeriodDialog extends LitElement {
       NO_COLOUR_USERS
     );
   }
-  private readonly colourChoices = rememberedColourChoices((colour) => t(`hours.colour.${colour}`));
+  private readonly colourChoices = rememberedColourChoices(calendarColourName);
   private readonly usedByLabel = (colour: string, names: string) =>
     format("hours.colour_used_by", { colour, names });
   private get floorPlanSets() {

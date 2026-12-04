@@ -66,8 +66,9 @@ Product and single-variant saves scan the active names in the same parent scope 
 Configuration imports compare names directly too, grouping products separately from each
 product's variants (`validateMenuConfiguration`, `packages/menu/src/configuration-transfer.ts`).
 An import refuses an `active` value other than 0 or 1, a category or product name that is not
-text, a product, category or section colour other than null or lowercase `#rrggbb`, or a variant
-that stores its own category or colour, with `setup.request_invalid` naming the column.
+text, a product or category colour other than null or lowercase `#rrggbb`, or a variant that
+stores its own category or colour. It also checks that a section or folder colour is null or a
+palette name. The refusal is `setup.request_invalid` with the field that failed.
 
 You store one allergen declaration. Saving sorts cereal and nut kinds and removes repeats;
 `null` means you have not reviewed it, while `{}` means you reviewed it and declared none.
@@ -591,13 +592,13 @@ Open the pencil-marked thumbnail beside Name to choose a product's colour. **Inh
 colour it would take from its current category or the venue default. Choose a palette swatch to
 give the product its own colour. A category's colour chooser also shows the inherited colour in
 its **Inherit** choice.
-A colour is lowercase `#rrggbb`, or null for none. A save refuses anything else, an empty string
+A product or category colour is lowercase `#rrggbb`, or null for none. A save refuses anything else, an empty string
 included, as `product.invalid` with `field: "color"`; a default colour is refused as
 `category.invalid` with `field: "color"` (`saveMenuDefaultColor`,
 `packages/menu/src/settings.ts`). A configuration import refuses the whole
-bundle when a product's, a category's or a menu section's colour, or the default, is anything else,
-as `setup.request_invalid` with `field` set to `products.color`, `categories.color`,
-`sections.color` (`validateMenuConfiguration`, `packages/menu/src/configuration-transfer.ts`)
+bundle when a product's or category's colour or the default is anything else,
+as `setup.request_invalid` with `field` set to `products.color`, `categories.color`
+(`validateMenuConfiguration`, `packages/menu/src/configuration-transfer.ts`)
 or `settings.menu.defaultColor` (`checkImportedSettings`, `packages/provisioning/src/settings-transfer.ts`). A category's colour is set from the colour
 square before its name in the Products tree, or from the one in the box that names or renames it
 ([product-categories.md](product-categories.md)). The default is set from the square before
@@ -618,13 +619,13 @@ product's own colour goes into the next version's offer in the same way
 (`packages/menu/src/menu-document.test.ts`), though no test reads a menu's status after one. A live version in an
 earlier document format is not sold from: [product-categories.md](product-categories.md).
 
-A menu section has a colour of its own, set in the section form. Only its swatch in a menu's
-Structure tree shows it: the till and the Device home preview draw every section tile plain
-(`apps/till/src/widgets/menu-tiles.ts`), and the products inside the section keep their own colours. The section form for a new
-section at a menu's top level opens on the next pale swatch, picked by how many top-level sections
-of its own the menu has (red first, back to red after magenta); a new section inside another opens
-with none (`paleSwatch`, `packages/ui/src/category-color.ts`, called from
-`apps/dashboard/src/screens/menus-screen.ts`).
+Use the named palette for a menu, a section or the folder that represents an included menu.
+Choose **No colour** for a plain swatch. On a folder, choose **Use included menu colour** to follow
+the menu. An explicit choice stays set when the included menu changes. These colours paint the
+swatches in Dashboard Structure and Preview. The till and Device Home Page preview draw section
+tiles plain, and products keep their own colours. A new top-level section starts with the first
+named colour unused by the menu's own top-level sections. A nested section starts with no colour
+(`firstUnusedCalendarColour`, called from `apps/dashboard/src/screens/menus-screen.ts`).
 
 On the till (`apps/till/src/widgets/menu-tiles.ts`), a product tile with a colour fills with it,
 and its labels switch to black or white,

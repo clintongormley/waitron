@@ -13,7 +13,7 @@ import {
   newId,
   table,
 } from "../columns.js";
-import type { SectionRole } from "@waitron/shared";
+import { CALENDAR_COLOURS, type SectionRole } from "@waitron/shared";
 
 // Not in `@waitron/shared`'s menu-document/section-types.ts: the dashboard imports that file, and
 // scripts/dashboard-browser-purity.test.ts refuses a runtime value in it.
@@ -26,6 +26,7 @@ const SECTION_ROLES = [
 const everyRoleListed: SectionRole extends (typeof SECTION_ROLES)[number] ? true : never = true;
 void everyRoleListed;
 const sectionRole = enumType(SECTION_ROLES);
+const calendarColour = enumType(CALENDAR_COLOURS);
 
 /** An ordered list of products and other sections. A reporting category is not a section. */
 export const sections = table(
@@ -37,7 +38,7 @@ export const sections = table(
     role: sectionRole("role").notNull().default("section"),
     ownerMenuId: id("owner_menu_id").notNull(),
     image: label("image"),
-    color: label("color"),
+    color: calendarColour("color"),
   },
   (t) => [
     foreignKey({
@@ -46,6 +47,7 @@ export const sections = table(
       name: "sections_owner_menu_fk",
     }),
     check("sections_role_ck", enumCheck(t.role)),
+    check("sections_color_ck", enumCheck(t.color)),
     check("sections_root_name_ck", sql`(${t.role} = 'menu_root') = (${t.internalName} is null)`),
     uniqueIndex("sections_one_root_per_menu_uq")
       .on(t.ownerMenuId, t.role)
@@ -71,7 +73,7 @@ export const sectionMembers = table(
     folderNames: json<Record<string, string>>("folder_names"),
     folderImage: label("folder_image"),
     folderImageFixed: flag("folder_image_fixed").notNull().default(false),
-    folderColor: label("folder_color"),
+    folderColor: calendarColour("folder_color"),
     folderColorFixed: flag("folder_color_fixed").notNull().default(false),
   },
   (t) => [
@@ -100,6 +102,7 @@ export const sectionMembers = table(
     index("section_members_child_idx").on(t.childSectionId),
     index("section_members_product_idx").on(t.productId),
     check("section_members_folder_names_ck", jsonShapeCheck(t.folderNames, "object")),
+    check("section_members_folder_palette_ck", enumCheck(t.folderColor)),
     check(
       "section_members_folder_image_ck",
       sql`${t.folderImage} is null or ${t.folderImageFixed} = 1`,

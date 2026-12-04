@@ -265,11 +265,11 @@ describe("folder", () => {
     const [row] = list("lunch", ["s:drinks"]);
     const graph = buildSectionGraph(
       [root("lunch", "menu-lunch"), root("drinks", "menu-drinks")],
-      [{ ...row!, showAsFolder: false, ...columnsFromOverrides({ color: "#112233" }) }],
+      [{ ...row!, showAsFolder: false, ...columnsFromOverrides({ color: "blue" }) }],
     );
     expect(graph.folder(row!.id)).toEqual({
       showAsFolder: false,
-      overrides: { color: "#112233" },
+      overrides: { color: "blue" },
     });
   });
 });

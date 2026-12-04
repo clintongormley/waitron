@@ -129,7 +129,7 @@ describe("menu inclusions and owned sections", () => {
       createSectionIn(tx, f.ar, {
         internalName: "Staff section",
         names: { en: "Guest section" },
-        color: "#abcdef",
+        color: "sky",
       }),
     );
     await app((tx) => addMember(tx, own.id, section(f.br)));
@@ -137,7 +137,7 @@ describe("menu inclusions and owned sections", () => {
     expect(answer.nodes[0]).toMatchObject({
       internalName: "Staff section",
       names: { en: "Guest section" },
-      color: "#abcdef",
+      color: "sky",
       image: null,
       ownerMenuId: f.a,
     });
@@ -172,13 +172,13 @@ describe("menu inclusions and owned sections", () => {
       updateMenuDetails(tx, f.a, {
         name: "Staff evening",
         names: { en: "Guest evening" },
-        color: "#123456",
+        color: "cyan",
       }),
     );
     expect(await app((tx) => readSection(tx, f.ar))).toMatchObject({
       internalName: "Staff evening",
       names: { en: "Guest evening" },
-      color: "#123456",
+      color: "cyan",
       image: null,
     });
   });

@@ -62,12 +62,12 @@ describe("menu names on creation and rename", () => {
       await tx.update(menus).set({ name: "Lunch" }).where(eq(menus.id, second.id));
     });
     await app((tx) => updateMenuDetails(tx, second.id, { name: "Lunch", names: { en: "Midday" } }));
-    await app((tx) => updateMenuDetails(tx, second.id, { color: "#112233" }));
+    await app((tx) => updateMenuDetails(tx, second.id, { color: "blue" }));
     expect((await app(listMenus)).map((row) => row.name)).toEqual(["Lunch", "Lunch"]);
     expect((await app((tx) => readMenuStructure(tx, second.id))).root).toMatchObject({
       internalName: "Lunch",
       names: { en: "Midday" },
-      color: "#112233",
+      color: "blue",
     });
     await expect(
       app((tx) => updateMenuDetails(tx, second.id, { name: "LUNCH" })),

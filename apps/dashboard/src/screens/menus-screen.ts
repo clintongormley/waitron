@@ -1,4 +1,9 @@
-import type { ContentLanguages, MenuStructureSaveResult } from "@waitron/shared";
+import {
+  firstUnusedCalendarColour,
+  type CalendarColour,
+  type ContentLanguages,
+  type MenuStructureSaveResult,
+} from "@waitron/shared";
 import type { CustomerMenuCloudStatus } from "../api/cloud-api.js";
 import { customerMenuLink, customerMenuPublicUrl } from "../widgets/customer-menu-link.js";
 import type { MenuSettingsAnswer } from "../api/menu-api.js";
@@ -33,7 +38,6 @@ import {
   currentContentLanguages,
   UrlStateController,
   encodePathSegment,
-  paleSwatch,
   rowActionTail,
   type DataTableColumn,
 } from "@waitron/ui";
@@ -54,6 +58,7 @@ import "@waitron/ui/src/components/wt-segmented-control.js";
 import { PATH_SEPARATOR } from "../widgets/category-form.js";
 import { FOLLOWING_FOLDER } from "@waitron/menu/src/include-folder-presentation.js";
 import { foldName } from "@waitron/menu/src/name-uniqueness.js";
+import { menuSectionColourUsers } from "../widgets/menu-colour-choices.js";
 import { memberName } from "../widgets/member-names.js";
 import "../widgets/menu-structure-table.js";
 import {
@@ -567,7 +572,7 @@ export class MenusScreen extends LitElement {
   #menuFormGeneration = 0;
   @state() private placingSetMenu = false;
   @state() private includedRoot = "";
-  @state() private menuPresentation: SectionDetails | null = null;
+  @state() private menuFormStructure: MenuStructure | null = null;
   /** The include whose Edit dialog is open, as the structure held it when the dialog opened. */
   @state() private editingInclude: {
     listId: string;
@@ -1357,19 +1362,19 @@ export class MenusScreen extends LitElement {
   async #openMenuForm(menu: MenuSummary | null): Promise<void> {
     const generation = ++this.#menuFormGeneration;
     this.menuFormErrors = {};
-    this.menuPresentation = null;
+    this.menuFormStructure = null;
     this.menuForm = null;
-    let details: SectionDetails | null = null;
+    let structure: MenuStructure | null = null;
     if (menu) {
       try {
-        details = (await this.api.getMenuStructure(menu.id)).root;
+        structure = await this.api.getMenuStructure(menu.id);
       } catch {
         if (generation === this.#menuFormGeneration) this.loadError = true;
         return;
       }
     }
     if (generation !== this.#menuFormGeneration) return;
-    this.menuPresentation = details;
+    this.menuFormStructure = structure;
     this.menuForm = { id: menu?.id ?? null, name: menu?.name ?? "" };
   }
 
@@ -2044,7 +2049,8 @@ export class MenusScreen extends LitElement {
       .busy=${this.busy}
       .api=${this.api}
       .languages=${currentContentLanguages()}
-      .value=${this.menuPresentation}
+      .value=${this.menuFormStructure?.root ?? null}
+      .colourUsers=${menuSectionColourUsers(this.menuFormStructure, this.menuForm?.id ?? "", this.menuFormStructure?.root?.id)}
       .fieldErrors=${this.menuFormErrors}
       heading=${this.menuForm?.id ? fill("menus.rename_heading", { name: this.menuForm.name }) : t("menus.create")}
       @wt-submit=${(event: CustomEvent<SectionInput>) => {
@@ -3033,6 +3039,7 @@ export class MenusScreen extends LitElement {
       menuName=${node ? this.#nodeName(node) : ""}
       .own=${node ? ownPresentation(node) : { names: {}, image: null, color: null }}
       .value=${node?.folder ?? null}
+      .colourUsers=${node ? menuSectionColourUsers(this.structure, this.menuId, undefined, node.memberId) : []}
       @wt-close=${{
         // The form stops its dialog's close, so it is caught on its way in.
         handleEvent: () => this.#windowClosed(),
@@ -3049,12 +3056,15 @@ export class MenusScreen extends LitElement {
     ></dashboard-include-folder-form>`;
   }
 
-  /** A new top-level section takes the next pale swatch by the menu's own top-level sections. */
-  #newSectionColor(): string | null {
+  #newSectionColor(): CalendarColour | null {
     const structure = this.structure;
     if (!structure || this.creatingSection?.listId !== structure.rootSectionId) return null;
-    return paleSwatch(
-      structure.nodes.filter((node) => node.ref.kind === "section" && !node.includedMenuId).length,
+    return firstUnusedCalendarColour(
+      structure.nodes.flatMap((node) =>
+        node.ref.kind === "section" && node.ownerMenuId === this.menuId && node.color
+          ? [{ colour: node.color }]
+          : [],
+      ),
     );
   }
 
@@ -3084,6 +3094,7 @@ export class MenusScreen extends LitElement {
         .languages=${currentContentLanguages()}
         .value=${this.editingSection}
         .startColor=${this.#newSectionColor()}
+        .colourUsers=${this.creatingSection || this.editingSection ? menuSectionColourUsers(this.structure, this.menuId, this.editingSection?.id) : []}
         heading=${this.editingSection ? t("menus.edit_section") : fill("menus.new_section_heading", { list: this.creatingSection?.name ?? "" })}
         @wt-close=${{
           // The form stops its dialog's close, so it is caught on its way in.

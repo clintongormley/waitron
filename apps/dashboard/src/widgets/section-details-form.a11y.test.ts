@@ -21,7 +21,7 @@ describe.each(["light", "dark"] as const)("section details (%s)", (theme) => {
                   internalName: "Starters",
                   names: { en: "To begin", es: "Para empezar" },
                   image: null,
-                  color: "#aa3300",
+                  color: "orange",
                   members: [],
                 }
               : null,

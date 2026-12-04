@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "77e078ba-3242-4a33-8e4f-ae99142dae2a",
+  "id": "806f20e5-4103-4c81-b147-add6f0e9b23c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -15033,6 +15033,10 @@
           "name": "section_members_folder_names_ck",
           "value": "json_valid(\"section_members\".\"folder_names\") and json_type(\"section_members\".\"folder_names\") = 'object'"
         },
+        "section_members_folder_palette_ck": {
+          "name": "section_members_folder_palette_ck",
+          "value": "\"section_members\".\"folder_color\" in ('red', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'purple', 'magenta', 'pink', 'brown', 'grey')"
+        },
         "section_members_folder_image_ck": {
           "name": "section_members_folder_image_ck",
           "value": "\"section_members\".\"folder_image\" is null or \"section_members\".\"folder_image_fixed\" = 1"
@@ -15145,6 +15149,10 @@
         "sections_role_ck": {
           "name": "sections_role_ck",
           "value": "\"sections\".\"role\" in ('section', 'menu_root', 'home_layout')"
+        },
+        "sections_color_ck": {
+          "name": "sections_color_ck",
+          "value": "\"sections\".\"color\" in ('red', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'purple', 'magenta', 'pink', 'brown', 'grey')"
         },
         "sections_root_name_ck": {
           "name": "sections_root_name_ck",

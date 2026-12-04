@@ -252,6 +252,35 @@ it("refuses a root section with a name and a plain section without one", async (
   );
 });
 
+it("stores named section and fixed-folder colours and refuses hex codes", async () => {
+  const [menu] = await db.insert(menus).values({ name: "Named colours" }).returning();
+  const [section] = await db
+    .insert(sections)
+    .values({ internalName: "Drinks", ownerMenuId: menu!.id })
+    .returning();
+  const member = crypto.randomUUID();
+  await db.execute(sql`insert into section_members (id, section_id, position, missing_name, folder_color_fixed)
+    values (${member}, ${section!.id}, 0, 'Missing', 1)`);
+
+  await db.execute(sql`update sections set color = 'teal' where id = ${section!.id}`);
+  await db.execute(sql`update section_members set folder_color = 'blue' where id = ${member}`);
+  expect(
+    (await db.execute(sql`select color from sections where id = ${section!.id}`)).rows,
+  ).toEqual([{ color: "teal" }]);
+  expect(
+    (await db.execute(sql`select folder_color from section_members where id = ${member}`)).rows,
+  ).toEqual([{ folder_color: "blue" }]);
+
+  const sectionError = await captureError(() =>
+    db.execute(sql`update sections set color = '#112233' where id = ${section!.id}`),
+  );
+  expect(engineErrorMessage(sectionError)).toContain("sections_color_ck");
+  const folderError = await captureError(() =>
+    db.execute(sql`update section_members set folder_color = '#112233' where id = ${member}`),
+  );
+  expect(engineErrorMessage(folderError)).toContain("section_members_folder_palette_ck");
+});
+
 it("refuses inconsistent fixed folder values and non-object names, and accepts the three folder states", async () => {
   const [menu] = await db.insert(menus).values({ name: "Folder columns" }).returning();
   const [section] = await db
@@ -265,7 +294,7 @@ it("refuses inconsistent fixed folder values and non-object names, and accepts t
     values (${member}, ${section!.id}, 0, 'Missing')`);
   for (const [column, value, check] of [
     ["folder_image", image, "section_members_folder_image_ck"],
-    ["folder_color", "#112233", "section_members_folder_color_ck"],
+    ["folder_color", "blue", "section_members_folder_color_ck"],
     ...["[]", "3", "nope"].map((value) => [
       "folder_names",
       value,
@@ -282,7 +311,7 @@ it("refuses inconsistent fixed folder values and non-object names, and accepts t
   for (const [imageFixed, imageValue, colorFixed, colorValue, names] of [
     [0, null, 0, null, null],
     [1, null, 1, null, null],
-    [1, image, 1, "#112233", '{"es":"Desserts"}'],
+    [1, image, 1, "blue", '{"es":"Desserts"}'],
   ]) {
     await db.execute(sql`update section_members set folder_image_fixed = ${imageFixed}, folder_image = ${imageValue},
       folder_color_fixed = ${colorFixed}, folder_color = ${colorValue}, folder_names = ${names} where id = ${member}`);
@@ -490,9 +519,11 @@ describe("the menu tables carry no taxpayer column", () => {
       extra_list_items_portion_ck: `"extra_list_items"."portion" > 0`,
       product_modifiers_one_reference_ck: `("product_modifiers"."extra_list_id" is null) <> ("product_modifiers"."option_list_id" is null)`,
       sections_root_name_ck: `("sections"."role" = 'menu_root') = ("sections"."internal_name" is null)`,
+      sections_color_ck: `"sections"."color" in ('red', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'purple', 'magenta', 'pink', 'brown', 'grey')`,
       sections_role_ck: `"sections"."role" in ('section', 'menu_root', 'home_layout')`,
       section_members_folder_names_ck: `json_valid("section_members"."folder_names") and json_type("section_members"."folder_names") = 'object'`,
       section_members_folder_image_ck: `"section_members"."folder_image" is null or "section_members"."folder_image_fixed" = 1`,
+      section_members_folder_palette_ck: `"section_members"."folder_color" in ('red', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'purple', 'magenta', 'pink', 'brown', 'grey')`,
       section_members_folder_color_ck: `"section_members"."folder_color" is null or "section_members"."folder_color_fixed" = 1`,
       section_members_one_ref_ck: `("section_members"."product_id" is null or "section_members"."child_section_id" is null) and (("section_members"."product_id" is null and "section_members"."child_section_id" is null) = ("section_members"."missing_name" is not null))`,
       menu_releases_state_ck: `"menu_releases"."state" in ('queued', 'live', 'superseded', 'cancelled')`,

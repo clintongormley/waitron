@@ -19,6 +19,7 @@ import type {
   CustomerMenuStyle,
   CustomerMenuStyleCommand,
   MemberRef,
+  CalendarColour,
   IncludeFolder,
   SectionDetails,
   SectionInput,
@@ -81,7 +82,7 @@ export interface MenuStructureNode {
   internalName?: string;
   names?: Record<string, string>;
   image?: string | null;
-  color?: string | null;
+  color?: CalendarColour | null;
   ownerMenuId?: string;
   includedMenuId?: string;
   /** Present exactly when `includedMenuId` is. */

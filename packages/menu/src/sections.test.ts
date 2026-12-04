@@ -158,7 +158,7 @@ describe("section details", () => {
       createOwned(tx, {
         internalName: "  Drinks  ",
         names: { en: "Something to drink", es: "ES drinks" },
-        color: "#aabbcc",
+        color: "teal",
       }),
     );
     expect(drinks).toEqual({
@@ -166,7 +166,7 @@ describe("section details", () => {
       internalName: "Drinks",
       names: { en: "Something to drink", es: "ES drinks" },
       image: null,
-      color: "#aabbcc",
+      color: "teal",
       members: [],
     });
     // Customer names are optional.
@@ -179,13 +179,13 @@ describe("section details", () => {
     );
     expect(updated).toEqual({ ...drinks, internalName: "Cold drinks", names: {}, color: null });
     // An absent key leaves its value alone.
-    expect(await app((tx) => updateSection(tx, drinks.id, { color: "#000000" }))).toEqual({
+    expect(await app((tx) => updateSection(tx, drinks.id, { color: "grey" }))).toEqual({
       ...updated,
-      color: "#000000",
+      color: "grey",
     });
     expect(await app((tx) => updateSection(tx, drinks.id, {}))).toEqual({
       ...updated,
-      color: "#000000",
+      color: "grey",
     });
   });
 
@@ -214,8 +214,8 @@ describe("section details", () => {
       [{ names: "ES drinks" as unknown as Record<string, string> }, { field: "names" }],
       [{ names: ["ES drinks"] as unknown as Record<string, string> }, { field: "names" }],
       [{ names: null as unknown as Record<string, string> }, { field: "names" }],
-      [{ color: "#ABCDEF" }, { field: "color" }],
-      [{ color: "red" }, { field: "color" }],
+      [{ color: "#abcdef" as never }, { field: "color" }],
+      [{ color: "burgundy" as never }, { field: "color" }],
       [{ image: 7 as unknown as string }, { field: "image" }],
       // No media row holds this file.
       [{ image: `${"a".repeat(64)}.jpg` }, { field: "image" }],

@@ -5,11 +5,12 @@ import { afterEach, expect, it, vi } from "vitest";
 import {
   cleanupWidgets,
   closeReportsDelivered,
-  customSquarePixels,
+  chooseMenuColour,
   dialogMessageOf,
   expectMessageAboveButtons,
   mountWidget,
 } from "./test-helpers.js";
+import type { SectionDetails } from "@waitron/shared";
 import "./section-details-form.js";
 import "./option-label-form.js";
 afterEach(cleanupWidgets);
@@ -68,7 +69,7 @@ it("preserves the draft across refusals and submits all details on Enter", async
         internalName: "Starters",
         names: { en: "To begin", es: "Para empezar" },
         image: "photo",
-        color: "#aa3300",
+        color: "orange",
         members: [],
       },
     },
@@ -96,16 +97,16 @@ it("preserves the draft across refusals and submits all details on Enter", async
     internalName: "First courses",
     names: { en: "To begin", es: "Para empezar" },
     image: "photo",
-    color: "#aa3300",
+    color: "orange",
   });
 });
 
-const sectionValue = {
+const sectionValue: SectionDetails = {
   id: "drinks",
   internalName: "Drinks",
   names: { en: "Something to drink", es: "Bebidas" },
-  image: null as string | null,
-  color: "#aabbcc" as string | null,
+  image: null,
+  color: "blue",
   members: [],
 };
 async function detailsForm(
@@ -331,41 +332,25 @@ it("saves a removed image as none", async () => {
   saveButton(el).click();
   expect((submitted.mock.calls[0]![0] as CustomEvent).detail.image).toBeNull();
 });
-it("sets a custom colour from the native colour input", async () => {
+it("saves a named palette colour selected in the chooser", async () => {
   const el = await detailsForm();
-  const input = el.shadowRoot!.querySelector<HTMLInputElement>('input[type="color"]')!;
-  input.value = "#123456";
-  input.dispatchEvent(new Event("input", { bubbles: true }));
+  chooseMenuColour(el, "teal");
   await el.updateComplete;
   const submitted = vi.fn();
   el.addEventListener("wt-submit", submitted);
   saveButton(el).click();
-  expect((submitted.mock.calls[0]![0] as CustomEvent).detail.color).toBe("#123456");
+  expect((submitted.mock.calls[0]![0] as CustomEvent).detail.color).toBe("teal");
 });
-it("draws the Custom square empty for no colour and saves none", async () => {
-  const el = await detailsForm({ value: { ...sectionValue, color: null } });
-  const { inside, border, borderColor, beside } = await customSquarePixels(el.shadowRoot!);
-  expect(inside).not.toEqual([0, 0, 0, 255]);
-  expect(inside).toEqual(beside);
-  expect(border).toEqual(borderColor);
-  expect(border).not.toEqual(beside);
+it("offers No colour first and clears an existing section's colour", async () => {
+  const el = await detailsForm();
+  const chooser = el.shadowRoot!.querySelector("wt-colour-chooser")!;
+  expect(chooser.choices[0]).toMatchObject({ value: "", label: t("editor.color_none") });
+  chooseMenuColour(el, "");
+  await el.updateComplete;
   const submitted = vi.fn();
   el.addEventListener("wt-submit", submitted);
-  changeField(el, "internalName", "Drinks bar");
-  await el.updateComplete;
   saveButton(el).click();
   expect((submitted.mock.calls[0]![0] as CustomEvent).detail.color).toBeNull();
-});
-it("paints the custom colour and rings it only when a colour is set", async () => {
-  const el = await detailsForm();
-  const custom = await customSquarePixels(el.shadowRoot!);
-  expect(custom.inside).toEqual([0xaa, 0xbb, 0xcc, 255]);
-  expect([custom.row[0], custom.row[1]]).toEqual([custom.ringColor, custom.ringColor]);
-  cleanupWidgets();
-  const other = await detailsForm({ value: { ...sectionValue, color: null } });
-  const none = await customSquarePixels(other.shadowRoot!);
-  expect(none.row[0]).toEqual(none.borderColor);
-  expect(none.borderColor).not.toEqual(none.ringColor);
 });
 
 it.each([
@@ -405,20 +390,6 @@ it.each([
     }
   },
 );
-it("leaves the colour caption out of the group-label look the names heading takes", async () => {
-  const el = await detailsForm();
-  const heading = el.shadowRoot!.querySelector<HTMLElement>(
-    '[data-test="customer-names-heading"]',
-  )!;
-  const caption = el.shadowRoot!.querySelector<HTMLElement>("fieldset.color legend")!;
-  const headingStyle = getComputedStyle(heading);
-  const captionStyle = getComputedStyle(caption);
-  expect(headingStyle.textTransform).toBe("uppercase");
-  expect(captionStyle.textTransform).toBe("none");
-  expect(captionStyle.color).not.toBe(headingStyle.color);
-  expect(captionStyle.marginBottom).not.toBe("0px");
-  expect(captionStyle.marginBottom).toBe(headingStyle.marginBottom);
-});
 it("shows each blank customer-facing name inheriting from the default language's name, then the internal name, as they are typed", async () => {
   const { el } = await mountWidget<HTMLElementTagNameMap["dashboard-section-details-form"]>(
     "dashboard-section-details-form",

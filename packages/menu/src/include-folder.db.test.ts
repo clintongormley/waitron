@@ -33,7 +33,7 @@ async function fixture(): Promise<MenusFixture & { include: string; soupMember: 
   await app((tx) =>
     tx
       .update(sections)
-      .set({ image: libraryImageName("drinks.jpg"), color: "#445566" })
+      .set({ image: libraryImageName("drinks.jpg"), color: "teal" })
       .where(eq(sections.id, f.drinks)),
   );
   const { nodes } = await app((tx) => readMenuStructure(tx, f.lunch));
@@ -77,12 +77,12 @@ describe("setIncludeFolder", () => {
         },
       ],
       [
-        { image: libraryImageName("drinks.jpg"), color: "#112233", names: { es: "Desserts" } },
+        { image: libraryImageName("drinks.jpg"), color: "blue", names: { es: "Desserts" } },
         {
           folder_names: '{"es":"Desserts"}',
           folder_image: libraryImageName("drinks.jpg"),
           folder_image_fixed: 1,
-          folder_color: "#112233",
+          folder_color: "blue",
           folder_color_fixed: 1,
         },
       ],
@@ -117,7 +117,7 @@ describe("setIncludeFolder", () => {
       internalName: "Drinks",
       names: { en: "Something to drink" },
       image: libraryImageName("drinks.jpg"),
-      color: "#445566",
+      color: "teal",
     });
     const soup = nodes.find((node) => node.memberId === f.soupMember)!;
     expect("folder" in soup).toBe(false);
@@ -139,12 +139,12 @@ describe("setIncludeFolder", () => {
       await app((tx) =>
         setIncludeFolder(tx, f.lunchRoot, f.include, {
           showAsFolder: true,
-          overrides: { names: { en: " Bar ", es: "  " }, color: "#112233" },
+          overrides: { names: { en: " Bar ", es: "  " }, color: "blue" },
         }),
       ),
     ).toEqual({
       showAsFolder: true,
-      overrides: { names: { en: "Bar" }, color: "#112233" },
+      overrides: { names: { en: "Bar" }, color: "blue" },
     });
     expect(
       await app((tx) =>
@@ -159,7 +159,7 @@ describe("setIncludeFolder", () => {
 
   it("leaves the stored overrides alone when none are sent", async () => {
     const f = await fixture();
-    const overrides = { names: { en: "Bar" }, color: "#112233" };
+    const overrides = { names: { en: "Bar" }, color: "blue" } as const;
     await app((tx) =>
       setIncludeFolder(tx, f.lunchRoot, f.include, { showAsFolder: true, overrides }),
     );
@@ -253,9 +253,9 @@ describe("setIncludeFolder", () => {
   it("refuses a bad colour, a photo not in the library, and names that are not text", async () => {
     const f = await fixture();
     const cases: [unknown, string][] = [
-      [{ color: "#ABCDEF" }, "color"],
+      [{ color: "#abcdef" }, "color"],
       [{ color: 5 }, "color"],
-      [{ color: { hex: "#112233" } }, "color"],
+      [{ color: { hex: "blue" } }, "color"],
       [{ image: libraryImageName("not-in-library.jpg") }, "image"],
       [{ image: 5 }, "image"],
       [{ image: true }, "image"],
@@ -304,7 +304,7 @@ describe("setIncludeFolder", () => {
     await app((tx) =>
       setIncludeFolder(tx, f.lunchRoot, f.include, {
         showAsFolder: false,
-        overrides: { names: { en: "Bar" }, image: null, color: "#112233" },
+        overrides: { names: { en: "Bar" }, image: null, color: "blue" },
       }),
     );
     expect(await app((tx) => readMenuStructure(tx, f.drinksMenu))).toEqual(drinksBefore);

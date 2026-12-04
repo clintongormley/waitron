@@ -502,7 +502,7 @@ describe("collecting what is missing", () => {
           showAsFolder: false,
           overrides: {
             names: { ca: "CLIENT-CA Begudes de la casa" },
-            color: "#123456",
+            color: "teal",
             image: null,
           },
         },

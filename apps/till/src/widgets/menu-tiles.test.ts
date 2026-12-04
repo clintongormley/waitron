@@ -58,7 +58,7 @@ const red: DocumentMember = {
   internalName: "red-internal",
   names: { en: "Starters" },
   image: null,
-  color: "#b12525",
+  color: "red",
   members: [member("bravas")],
 };
 
@@ -68,7 +68,7 @@ const emptied: DocumentMember = {
   internalName: "emptied-internal",
   names: { en: "Cheeses" },
   image: null,
-  color: "#256bb1",
+  color: "blue",
   members: [member("manchego")],
 };
 

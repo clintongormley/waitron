@@ -1820,7 +1820,7 @@ for (const locale of ["en", "es"] as const) {
             }
           >;
         };
-        document.format = 7;
+        document.format = 8;
         document.menuNames = menuNames.get(row.menu_id);
         if ("handheld" in document.home) {
           expect(document.home.handheld.order).toBe(document.home.till.order);

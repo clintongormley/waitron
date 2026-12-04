@@ -1,3 +1,4 @@
+import { chooseMenuColour } from "./test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { IncludeFolder, IncludeFolderInput, Presentation } from "@waitron/shared";
@@ -10,11 +11,11 @@ afterEach(cleanupWidgets);
 const own: Presentation = {
   names: { en: "Drinks", es: "Bebidas" },
   image: "own-photo",
-  color: "#112233",
+  color: "teal",
 };
 const stored: IncludeFolder = {
   showAsFolder: true,
-  overrides: { names: { en: "Bar", es: "Barra" }, image: "folder-photo", color: "#aa3300" },
+  overrides: { names: { en: "Bar", es: "Barra" }, image: "folder-photo", color: "orange" },
 };
 
 async function mount(value: IncludeFolder | null = stored): Promise<Form> {
@@ -82,18 +83,9 @@ it("goes quiet again when a typed name is typed back", async () => {
 });
 
 it.each([
-  [
-    "a palette colour",
-    (el: Form) => el.shadowRoot!.querySelector<HTMLElement>("[data-color='#256bb1']")!.click(),
-  ],
-  [
-    "a custom colour",
-    (el: Form) => {
-      const input = el.shadowRoot!.querySelector<HTMLInputElement>('input[name="include-color"]')!;
-      input.value = "#123456";
-      input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-    },
-  ],
+  ["a palette colour", (el: Form) => chooseMenuColour(el, "blue")],
+  ["No colour", (el: Form) => chooseMenuColour(el, "")],
+  ["the included menu's colour", (el: Form) => chooseMenuColour(el, "follow")],
   [
     "the photo",
     (el: Form) =>

@@ -12,7 +12,13 @@ import {
 import { touchSetMenu } from "./set-menus.js";
 import { loadSectionGraph, reachableProducts, type SectionGraph } from "./section-graph.js";
 import { directIncludedMenus, includableMenus } from "./menu-inclusion.js";
-import type { IncludeFolder, MemberRef, SectionInput, SectionDetails } from "@waitron/shared";
+import type {
+  CalendarColour,
+  IncludeFolder,
+  MemberRef,
+  SectionInput,
+  SectionDetails,
+} from "@waitron/shared";
 import "./errors.js";
 
 /** One member of a menu's structure; `children` is present exactly when the member is a section. */
@@ -23,7 +29,7 @@ export interface MenuStructureNode {
   internalName?: string;
   names?: Record<string, string>;
   image?: string | null;
-  color?: string | null;
+  color?: CalendarColour | null;
   ownerMenuId?: string;
   includedMenuId?: string;
   /** How this include shows its menu; present exactly when `includedMenuId` is. */

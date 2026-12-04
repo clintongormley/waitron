@@ -69,6 +69,26 @@ describe.each(["light", "dark"] as const)("wt-colour-chooser a11y (%s theme)", (
     await expectNoA11yViolations(host);
   });
 
+  test("an inherited colour and a No colour choice", async () => {
+    const el = await mountChooser('value="follow"', theme);
+    el.choices = [
+      {
+        value: "follow",
+        label: "Follow",
+        selectedLabel: "Blue inherited",
+        inherited: true,
+        fill: "var(--wt-color-palette-blue)",
+      },
+      { value: "", label: "No colour" },
+      ...CHOICES,
+    ];
+    await el.updateComplete;
+    await expectNoA11yViolations(host);
+    el.show();
+    await el.updateComplete;
+    await expectNoA11yViolations(host);
+  });
+
   test("closed, with a value in no choice", async () => {
     await mountChooser('value="pink"', theme);
     await expectNoA11yViolations(host);
