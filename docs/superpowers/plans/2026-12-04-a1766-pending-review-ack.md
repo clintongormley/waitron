@@ -2,8 +2,10 @@
 
 When you go Back from dish review to Items while the box is sending an acknowledgment, you stay
 on Items when the reply arrives. If you open review again, **View acknowledgment** can start its
-own request immediately. The same rule applies when you leave a payment screen that already has
-its own Back step, including Cash or Other card machine confirmation reached from dish review.
+own request immediately. For payment screens with their own Back step, the reply belongs to the
+screen that asked for it. If you move to another payment screen, including forward to Cash or
+Other card machine confirmation, you stay on that screen. You can start a fresh read wherever
+**View acknowledgment** is offered.
 [Design decisions 7–12](../specs/2026-12-01-till-browser-back-design.md#decisions) keep Back on the
 screen below the one you close. Docked Counter Pay and acknowledgments from screens still lacking
 Back steps keep their pending work.
