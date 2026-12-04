@@ -253,6 +253,37 @@ it("Cancel returns to the collection window on the same bill", async () => {
   expect(api.closeDeferred).not.toHaveBeenCalled();
 });
 
+it("a documents read that fails says so on the screen", async () => {
+  const { el, api } = await closeFromFindBill({
+    getFiledTicket: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+  });
+  await confirm(el);
+  await vi.waitFor(() => expect(api.getFiledTicket).toHaveBeenCalledWith("wo-9"));
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.textContent).toContain(t("deferred_close.ticket_unread")),
+  );
+  expect(documents(el)).toBeNull();
+  expect(closing(el)).toBeNull();
+});
+
+it("Cancel after no answer, with the bill not closed, reads the bill back into the collection window", async () => {
+  const getDeferredClosure = vi.fn().mockResolvedValue({ closure: null });
+  const { el, api } = await closeFromFindBill({
+    closeDeferred: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+    getDeferredClosure,
+  });
+  await confirm(el);
+  await vi.waitFor(() => expect(closing(el)?.busy).toBe(false));
+  await cancel(el);
+  await vi.waitFor(() =>
+    expect(collection(el)?.querySelector("[data-close-deferred]")).toBeTruthy(),
+  );
+  expect(getDeferredClosure).toHaveBeenCalledWith("wo-9");
+  expect(api.getFindBill).toHaveBeenCalledTimes(2);
+  expect(vi.mocked(api.getFindBill).mock.calls[1]![0]).toBe("wo-9");
+  expect(api.getFiledTicket).not.toHaveBeenCalled();
+});
+
 it("a documents read answering after another bill was opened leaves that bill's window alone", async () => {
   for (const answer of ["ticket", "failure"] as const) {
     let release!: () => void;
