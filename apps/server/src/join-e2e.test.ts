@@ -972,6 +972,77 @@ describe("a deleted device comes back as the same device", () => {
     expect((await errorOf(refused)).code).toBe("session.required");
   });
 
+  describe("a profile edit that would turn it into or out of a kitchen screen", () => {
+    async function editProfile(
+      venue: Venue,
+      profileId: string,
+      formFactor: "pos" | "kds",
+    ): Promise<Response> {
+      return send(mountProfiles(venue), "PUT", `/management-api/device-profiles/${profileId}`, {
+        cookie: venue.managerCookie,
+        body: {
+          name: `Edited ${randomUUID()}`,
+          formFactor,
+          capabilities: formFactor === "kds" ? ["act-as-kds"] : [],
+        },
+      });
+    }
+
+    async function formFactorOf(profileId: string): Promise<string> {
+      const [row] = await suite.db
+        .select({ formFactor: deviceProfiles.formFactor })
+        .from(deviceProfiles)
+        .where(eq(deviceProfiles.id, profileId));
+      return row!.formFactor;
+    }
+
+    it("is refused while an active device holds the till profile, and its signed-in session carries on; once the device is deleted its sessions are already ended", async () => {
+      const venue = await setupVenue(suite.db);
+      const app = mountWithSignIn(venue);
+      const profileId = await seedProfile("pos");
+      const holdId = await openWindow(app, venue);
+      const device = await addDevice(app, venue, holdId, "Bar till", profileId);
+      const [cookie] = await signedInOn([device]);
+
+      const refused = await editProfile(venue, profileId, "kds");
+      expect(refused.status).toBe(409);
+      expect(await errorOf(refused)).toEqual({ code: "device_profile.in_use", params: {} });
+      expect(await formFactorOf(profileId)).toBe("pos");
+      expect(await openSessionsOn(device.deviceId)).toBe(1);
+      expect((await sessionRead(app, cookie!)).status).toBe(200);
+
+      await disable(app, venue, device.deviceId);
+      expect(await openSessionsOn(device.deviceId)).toBe(0);
+      expect((await editProfile(venue, profileId, "kds")).status).toBe(200);
+      expect(await formFactorOf(profileId)).toBe("kds");
+    });
+
+    it("is refused while an active device holds the kitchen profile", async () => {
+      const venue = await setupVenue(suite.db);
+      const app = mountWithSignIn(venue);
+      const kitchenId = await seedProfile("kds");
+      await withTransaction(suite.db, (tx) =>
+        offerOnProfile(tx, kitchenId, stationScreen(venue.defaultStationId)),
+      );
+      const holdId = await openWindow(app, venue);
+      const joined = await knock(app, "Kitchen");
+      expect(
+        (
+          await pair(app, venue, holdId, joined, {
+            name: "Kitchen",
+            profileId: kitchenId,
+            kitchenScreens: [stationScreen(venue.defaultStationId)],
+          })
+        ).status,
+      ).toBe(200);
+
+      const refused = await editProfile(venue, kitchenId, "pos");
+      expect(refused.status).toBe(409);
+      expect(await errorOf(refused)).toEqual({ code: "device_profile.in_use", params: {} });
+      expect(await formFactorOf(kitchenId)).toBe("kds");
+    });
+  });
+
   it("a sign-in overtaken by a move onto another till profile still signs in", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountWithSignIn(venue);

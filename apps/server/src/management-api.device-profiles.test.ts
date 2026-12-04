@@ -2665,6 +2665,52 @@ describe("Management API — who and where a device profile serves (W97)", () =>
     expect((await listed(stored!.id))!.admittedStaffRoleIds).toEqual([]);
   });
 
+  it("never carries a kitchen profile's stored job roles into a till, on a PUT or a copy that omits them", async () => {
+    const kitchen = { formFactor: "kds" as const, capabilities: ["act-as-kds"] };
+    const storedRows = (profileId: string) =>
+      suite.db
+        .select({ staffRoleId: deviceProfileAdmissionRoles.staffRoleId })
+        .from(deviceProfileAdmissionRoles)
+        .where(eq(deviceProfileAdmissionRoles.deviceProfileId, profileId));
+    const staleKitchen = async () => {
+      const [stored] = await seedDeviceProfiles(suite.db, {
+        name: uniqueName("Stale kitchen"),
+        ...kitchen,
+        admitted: [waiter],
+      });
+      expect(await storedRows(stored!.id)).toEqual([{ staffRoleId: waiter }]);
+      return stored!;
+    };
+
+    const converted = await staleKitchen();
+    const put = await send("PUT", handheld(converted.name, ordering), converted.id);
+    expect(put.status).toBe(200);
+    expect((put.body as Detail).admittedStaffRoleIds).toEqual([]);
+    expect((await read(converted.id)).admittedStaffRoleIds).toEqual([]);
+    expect(await storedRows(converted.id)).toEqual([]);
+
+    const source = await staleKitchen();
+    const copied = await mountApp().request(`/management-api/device-profiles/${source.id}/copy`, {
+      method: "POST",
+      headers: { ...JSON_HEADERS, cookie },
+      body: JSON.stringify(handheld(uniqueName("Till from kitchen"), ordering)),
+    });
+    expect(copied.status).toBe(201);
+    const copy = (await copied.json()) as Detail;
+    expect(copy.admittedStaffRoleIds).toEqual([]);
+    expect(await storedRows(copy.id)).toEqual([]);
+
+    const named = await staleKitchen();
+    const explicit = await send(
+      "PUT",
+      handheld(named.name, { ...ordering, admittedStaffRoleIds: [chef] }),
+      named.id,
+    );
+    expect(explicit.status).toBe(200);
+    expect((await read(named.id)).admittedStaffRoleIds).toEqual([chef]);
+    expect(await storedRows(named.id)).toEqual([{ staffRoleId: chef }]);
+  });
+
   it("reads back a zone switched off since it was chosen, so the manager sees what is stored", async () => {
     const spare = await withTransaction(suite.db, (tx) =>
       createServiceZone(tx, {
