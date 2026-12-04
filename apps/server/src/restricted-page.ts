@@ -290,12 +290,8 @@ function refusalMessages(
   }
 }
 
-/**
- * Offers a passkey sign-in where the browser can make one: asks this box for a challenge, has the
- * browser answer it, and posts the answer as the passkey form's one field. Its words come from the
- * button's `data-failed`, so one script serves every language. A wipe that began after the page was
- * drawn answers 409, and the page is fetched again to say so.
- */
+// The restricted start serves no app assets, and the download page allows this script by its
+// inline hash. Keep the passkey call here so it also works on a restricted box.
 const PASSKEY_SCRIPT = `(() => {
   const button = document.getElementById("old-box-data-passkey");
   const form = document.getElementById("old-box-data-passkey-form");

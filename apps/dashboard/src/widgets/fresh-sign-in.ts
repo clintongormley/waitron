@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { WebAuthnAbortService } from "@simplewebauthn/browser";
+import { cancelPasskeyAuthentication } from "@waitron/ui/src/passkey-sign-in.js";
 import { autofillUsername, autofillUsernameStyles, baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -139,7 +139,7 @@ export class FreshSignIn extends LitElement {
   /** The library's cancel stops whichever ceremony the page has open, so only while it is ours. */
   #closePrompt(): void {
     this.#attempt++;
-    if (this.#prompting) WebAuthnAbortService.cancelCeremony();
+    if (this.#prompting) cancelPasskeyAuthentication();
     this.#prompting = false;
   }
 

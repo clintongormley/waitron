@@ -1,12 +1,11 @@
 import {
   WebAuthnError,
-  startAuthentication,
   startRegistration,
   type AuthenticationResponseJSON,
   type PublicKeyCredentialCreationOptionsJSON,
-  type PublicKeyCredentialRequestOptionsJSON,
   type RegistrationResponseJSON,
 } from "@simplewebauthn/browser";
+import { requestPasskeyAssertion } from "@waitron/ui/src/passkey-sign-in.js";
 import { html, type TemplateResult } from "lit";
 import type { PasskeyChallenge } from "./api/account-api.js";
 import { codeMessage, paramsOf } from "./i18n/codes.js";
@@ -45,9 +44,8 @@ function isCancellation(error: unknown): boolean {
 export function authenticateWithPasskey(
   challenge: PasskeyChallenge,
 ): Promise<AuthenticationResponseJSON> {
-  const optionsJSON = challenge.options as unknown as PublicKeyCredentialRequestOptionsJSON;
-  return startAuthentication({ optionsJSON }).catch((error: unknown) => {
-    throw wrongAddressOr(error, optionsJSON.rpId, challenge.origin);
+  return requestPasskeyAssertion(challenge.options).catch((error: unknown) => {
+    throw wrongAddressOr(error, challenge.options.rpId, challenge.origin);
   });
 }
 

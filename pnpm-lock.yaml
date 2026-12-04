@@ -458,9 +458,6 @@ importers:
 
   apps/setup:
     dependencies:
-      '@simplewebauthn/browser':
-        specifier: ^14.0.0
-        version: 14.0.0
       '@waitron/country':
         specifier: workspace:*
         version: link:../../packages/country
@@ -2344,6 +2341,9 @@ importers:
       '@oddbird/popover-polyfill':
         specifier: 0.7.3
         version: 0.7.3
+      '@simplewebauthn/browser':
+        specifier: ^14.0.0
+        version: 14.0.0
       '@waitron/diagnostics':
         specifier: workspace:*
         version: link:../diagnostics

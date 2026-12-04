@@ -7,13 +7,16 @@ const ROOT = join(import.meta.dirname, "..");
 const UI = "packages/ui";
 const UI_CORE = "packages/ui-core";
 const HELPERS = {
+  cancelPasskeyAuthentication: "passkey-sign-in",
   DocumentPrinterForm: "document-printer-form",
   Gestures: "gestures",
   personInitials: "person-initials",
   popupPlacement: "popup-helpers",
   ProblemReportController: "problem-report",
+  requestPasskeyAssertion: "passkey-sign-in",
   saveFile: "save-file",
   saveFileUrl: "save-file",
+  supportsPasskeyAutofill: "passkey-sign-in",
   TickingClock: "ticking-clock",
 } as const;
 
@@ -143,6 +146,7 @@ const definitions = new Map<string, string>(Object.keys(HELPERS).map((name) => [
 const uses = new Map<string, Set<string>>();
 const helperFiles: string[] = [];
 const reportCopies: string[] = [];
+const passkeyCopies: string[] = [];
 const helperNames = Object.keys(HELPERS);
 
 for (const file of ["apps", "packages"].flatMap((dir) => sourceFilesIn(join(ROOT, dir)))) {
@@ -153,30 +157,42 @@ for (const file of ["apps", "packages"].flatMap((dir) => sourceFilesIn(join(ROOT
   const declared = new Set<string>();
   if (file.endsWith(".html")) {
     for (const tag of markupTags(source)) tags.add(tag);
-  } else if (source.includes("wt-") || source.includes("@waitron/diagnostics")) {
+  } else if (
+    source.includes("wt-") ||
+    source.includes("@waitron/diagnostics") ||
+    source.includes("@simplewebauthn/browser")
+  ) {
     const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
     scan(ast, tags, declared);
-    if (name !== INTERNAL_USERS.get("wt-report-dialog")) {
-      for (const statement of ast.statements) {
-        if (
-          !ts.isImportDeclaration(statement) ||
-          !ts.isStringLiteral(statement.moduleSpecifier) ||
-          (statement.moduleSpecifier.text !== "@waitron/diagnostics" &&
-            !statement.moduleSpecifier.text.startsWith("@waitron/diagnostics/"))
+    for (const statement of ast.statements) {
+      if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
+        continue;
+      const from = statement.moduleSpecifier.text;
+      const bindings = statement.importClause?.namedBindings;
+      if (!bindings || !ts.isNamedImports(bindings)) continue;
+      const names = bindings.elements.map(
+        (specifier) => (specifier.propertyName ?? specifier.name).text,
+      );
+      if (
+        name !== INTERNAL_USERS.get("wt-report-dialog") &&
+        (from === "@waitron/diagnostics" || from.startsWith("@waitron/diagnostics/")) &&
+        names.some((imported) => ["captureClientReport", "renderClientReport"].includes(imported))
+      )
+        reportCopies.push(name);
+      // This sees named imports. Namespace and default imports, dynamic imports, re-exports
+      // and direct WebAuthn calls (including the restricted page's inline code) can escape it.
+      if (
+        name !== `${UI}/src/passkey-sign-in.ts` &&
+        (from === "@simplewebauthn/browser" || from.startsWith("@simplewebauthn/browser/")) &&
+        names.some((imported) =>
+          [
+            "startAuthentication",
+            "browserSupportsWebAuthnAutofill",
+            "WebAuthnAbortService",
+          ].includes(imported),
         )
-          continue;
-        const bindings = statement.importClause?.namedBindings;
-        if (
-          bindings &&
-          ts.isNamedImports(bindings) &&
-          bindings.elements.some((specifier) =>
-            ["captureClientReport", "renderClientReport"].includes(
-              (specifier.propertyName ?? specifier.name).text,
-            ),
-          )
-        )
-          reportCopies.push(name);
-      }
+      )
+        passkeyCopies.push(name);
     }
   }
   if (!file.endsWith(".html")) {
@@ -249,4 +265,8 @@ test("only the shared problem report builds and renders the report dialog", () =
     file !== shared && tags.has("wt-report-dialog") ? [file] : [],
   );
   expect([...new Set([...dialogs, ...reportCopies])].sort()).toEqual([]);
+});
+
+test("only the shared passkey routine imports the assertion, autofill and cancellation APIs", () => {
+  expect([...new Set(passkeyCopies)].sort()).toEqual([]);
 });

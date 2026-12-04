@@ -14,11 +14,10 @@ import "@waitron/ui/src/components/wt-master-key-input.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-spinner.js";
 import {
-  browserSupportsWebAuthnAutofill,
-  startAuthentication,
-  WebAuthnAbortService,
-  type PublicKeyCredentialRequestOptionsJSON,
-} from "@simplewebauthn/browser";
+  cancelPasskeyAuthentication,
+  requestPasskeyAssertion,
+  supportsPasskeyAutofill,
+} from "@waitron/ui/src/passkey-sign-in.js";
 import {
   autofillUsername,
   autofillUsernameStyles,
@@ -458,11 +457,7 @@ export class SetupHandoverScreen extends LitElement {
     this.#autofillOn = true;
     const attempt = this.#autofillAttempt;
     const current = () => attempt === this.#autofillAttempt && this.isConnected;
-    try {
-      if (!(await browserSupportsWebAuthnAutofill())) return;
-    } catch {
-      return;
-    }
+    if (!(await supportsPasskeyAutofill())) return;
     if (!current()) return;
     this.#autofillTimer = setTimeout(() => {
       if (!current()) return;
@@ -475,12 +470,7 @@ export class SetupHandoverScreen extends LitElement {
       const { options } = await this.api.switchPasskeyChallenge();
       if (!current()) return;
       this.#autofillWaiting = true;
-      response = await startAuthentication({
-        optionsJSON: options as PublicKeyCredentialRequestOptionsJSON,
-        useBrowserAutofill: true,
-        // The email input is in this element's shadow root, which the library's query cannot see.
-        verifyBrowserAutofillInput: false,
-      });
+      response = await requestPasskeyAssertion(options, "autofill");
     } catch {
       return;
     } finally {
@@ -500,7 +490,7 @@ export class SetupHandoverScreen extends LitElement {
     this.#renewDue = false;
     clearTimeout(this.#autofillTimer);
     this.#autofillTimer = undefined;
-    if (this.#autofillWaiting) WebAuthnAbortService.cancelCeremony();
+    if (this.#autofillWaiting) cancelPasskeyAuthentication();
     this.#autofillWaiting = false;
   }
   #restartPolling(): void {
@@ -749,9 +739,7 @@ export class SetupHandoverScreen extends LitElement {
       // Every call aborts the ceremony before it, so the field's offer must not renew over this one.
       this.#stopAutofill();
       this.#modalOpen = true;
-      this.#assertion = await startAuthentication({
-        optionsJSON: options as PublicKeyCredentialRequestOptionsJSON,
-      });
+      this.#assertion = await requestPasskeyAssertion(options);
     } catch (cause) {
       throw cause instanceof PasskeyNeedsPress ? cause : new PasskeyNotUsed();
     } finally {

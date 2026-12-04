@@ -1,15 +1,7 @@
 import { isValidEmail } from "@waitron/shared";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import {
-  browserSupportsWebAuthnAutofill,
-  startAuthentication,
-  WebAuthnAbortService,
-} from "@simplewebauthn/browser";
-import type {
-  AuthenticationResponseJSON,
-  PublicKeyCredentialRequestOptionsJSON,
-} from "@simplewebauthn/browser";
+import type { AuthenticationResponseJSON } from "@simplewebauthn/browser";
 import {
   autofillUsername,
   autofillUsernameStyles,
@@ -25,6 +17,11 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
+import {
+  cancelPasskeyAuthentication,
+  requestPasskeyAssertion,
+  supportsPasskeyAutofill,
+} from "@waitron/ui/src/passkey-sign-in.js";
 import { passwordVisibility, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
@@ -464,7 +461,7 @@ export class LoginScreen extends LitElement {
     this.#clearConditionalRenewal();
     this.passkeyAttempt += 1;
     this.busy = false;
-    WebAuthnAbortService.cancelCeremony();
+    cancelPasskeyAuthentication();
   }
 
   #updateResetCountdown(): void {
@@ -1048,11 +1045,7 @@ export class LoginScreen extends LitElement {
     // Anything that cancels the passkey ceremony while this one is still starting (Google pressed
     // meanwhile, a reset) stops it too.
     const before = this.passkeyAttempt;
-    try {
-      if (!(await browserSupportsWebAuthnAutofill())) return;
-    } catch {
-      return;
-    }
+    if (!(await supportsPasskeyAutofill())) return;
     await this.updateComplete;
     if (!this.#canUseConditionalPasskey() || before !== this.passkeyAttempt) return;
     const attempt = ++this.passkeyAttempt;
@@ -1087,13 +1080,7 @@ export class LoginScreen extends LitElement {
       const { challengeHandle, options } = challenge;
       this.#waitToRenewConditionalPasskey(requestedAt + PASSKEY_RENEWAL_MS);
       // Any rejection from the passkey prompt also ends it quietly.
-      const response = await startAuthentication({
-        optionsJSON: options as unknown as PublicKeyCredentialRequestOptionsJSON,
-        useBrowserAutofill: true,
-        // The eligible email input lives in this component's shadow root, which the library's
-        // document-level query cannot see. The component renders that input before this call.
-        verifyBrowserAutofillInput: false,
-      }).catch(() => null);
+      const response = await requestPasskeyAssertion(options, "autofill").catch(() => null);
       if (attempt !== this.passkeyAttempt) return;
       this.#clearConditionalRenewal();
       if (response === null || !this.#canUseConditionalPasskey()) return;
