@@ -115,6 +115,7 @@ export const probeOfflineNavigation: BrowserCommand<
       return { path: new URL(subject.url()).pathname, hostname: new URL(subject.url()).hostname };
     }
     const heading = await subject.locator("h1").textContent();
+    const decorativeLogos = await subject.locator('main > header svg[aria-hidden="true"]').count();
     const paragraphs = await subject.locator("main > p").allTextContents();
     const link = await subject.getByRole("link").evaluate((element) => {
       const anchor = element as HTMLAnchorElement;
@@ -145,6 +146,7 @@ export const probeOfflineNavigation: BrowserCommand<
     await subject.goto(origin + "/pos/tabs/redirect");
     return {
       heading,
+      decorativeLogos,
       paragraphs,
       ...link,
       caches,

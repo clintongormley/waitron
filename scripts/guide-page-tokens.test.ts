@@ -2,11 +2,24 @@
 // in the blocks below, and never renders the page.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import ts from "typescript";
 import { expect, it } from "vitest";
-import { GUIDE_PAGE_TOKENS, GUIDE_THEME_KEY } from "../apps/server/src/guide-pages.js";
+import {
+  BOX_PAGE_STYLE,
+  GUIDE_PAGE_TOKENS,
+  GUIDE_THEME_KEY,
+} from "../apps/server/src/guide-pages.js";
+import { TRUST_PAGE_LOGO_SVG } from "../apps/server/src/trust-page-logo.js";
+import { offlinePageStyles } from "../apps/till/offline-page-styles.js";
 import { THEME_STORAGE_KEY } from "../packages/ui/src/theme-choice.js";
 
-const tokens = join(import.meta.dirname, "../packages/ui-core/src/tokens");
+import { sourceFilesIn } from "./no-till-as-issuer.mjs";
+
+const root = join(import.meta.dirname, "..");
+const tokens = join(root, "packages/ui-core/src/tokens");
+const printAgent = "apps/print-agent/src/setup-page.ts";
+const offlineTill = "apps/till/src/offline-worker.ts";
+const source = (file: string) => readFileSync(join(root, file), "utf8");
 
 function read(file: string): string {
   return readFileSync(join(tokens, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
@@ -62,4 +75,68 @@ it("each size the guide page copies matches the token", () => {
 
 it("the page's theme script reads the key the apps save the theme under", () => {
   expect(GUIDE_THEME_KEY).toBe(THEME_STORAGE_KEY);
+});
+
+const standalonePages = [
+  { file: offlineTill, css: offlinePageStyles() },
+  { file: printAgent, css: /const PAGE_STYLE = `([^`]+)`/.exec(source(printAgent))?.[1] ?? "" },
+];
+
+it.each(standalonePages)("$file keeps the standalone card and its tokens in step", ({ css }) => {
+  for (const selector of ["body {", "main {", ".box-page-header {", "h1 {"]) {
+    expect(block(css, selector)).toBe(block(BOX_PAGE_STYLE, selector));
+  }
+  const mobile = "@media (max-width: 480px) {";
+  for (const selector of ["body {", "main {"]) {
+    expect(block(block(css, mobile), selector)).toBe(
+      block(block(BOX_PAGE_STYLE, mobile), selector),
+    );
+  }
+  const names = new Set([...css.matchAll(/var\((--wt-[\w-]+)/g)].map(([, name]) => name!));
+  expect(names.size).toBeGreaterThan(0);
+  for (const name of names) {
+    const expected = declared(BOX_PAGE_STYLE, name);
+    expect(expected, name).toHaveLength(1);
+    expect(declared(css, name), name).toEqual(expected);
+  }
+});
+
+it.each([offlineTill, printAgent])("%s inlines the same logo as the box card", (file) => {
+  const drawing = (svg: string) =>
+    [...svg.matchAll(/(?:viewBox|d|transform|fill-rule)="([^"]+)"/g)].map(([, value]) => value);
+  const expected = drawing(TRUST_PAGE_LOGO_SVG);
+  const logo = /<svg\b[\s\S]*?<\/svg>/.exec(source(file))?.[0] ?? "";
+  expect(expected.length).toBeGreaterThan(0);
+  expect(drawing(logo)).toEqual(expected);
+});
+
+// Only string and template literals in production TypeScript under these three apps' src folders.
+// A document assembled without a literal doctype inside a single string can escape the check.
+it("keeps standalone documents in the box shell and its two offline copies", () => {
+  const shells = new Set(["apps/server/src/guide-pages.ts", offlineTill, printAgent]);
+  const offenders: string[] = [];
+  for (const app of ["server", "till", "print-agent"]) {
+    for (const file of sourceFilesIn(root, `apps/${app}/src`)) {
+      if (
+        !file.endsWith(".ts") ||
+        /\.test\.ts$|\/(?:test|testing)\//.test(file) ||
+        shells.has(file)
+      )
+        continue;
+      const contents = source(file);
+      if (!/<!doctype html/i.test(contents)) continue;
+      const visit = (node: ts.Node) => {
+        if (
+          (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) &&
+          /<!doctype html/i.test(node.text)
+        ) {
+          const { line } = node.getSourceFile().getLineAndCharacterOfPosition(node.getStart());
+          offenders.push(`${file}:${line + 1}`);
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(ts.createSourceFile(file, contents, ts.ScriptTarget.Latest, true));
+    }
+  }
+  expect(offenders).toEqual([]);
 });

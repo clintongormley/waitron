@@ -55,6 +55,22 @@ const RUNNING: AgentStatus = {
 };
 const CONFIG: AgentConfig = { serverUrl: "https://box.test", name: "kitchen" };
 
+it("shows the connection prompt and the setup form inside one branded card", async () => {
+  const app = createSetupApp(
+    deps({
+      snapshot: async () =>
+        snapshot({ status: { ...RUNNING, phase: "pending", verificationCode: "123456" } }),
+    }),
+  );
+  const html = await (await request(app, "/")).text();
+  const card = /<main>\s*<header class="box-page-header">([\s\S]*?)<\/main>/.exec(html)?.[1] ?? "";
+  expect(card).toContain("<svg");
+  expect(card).toContain('aria-hidden="true"');
+  expect(card.match(/<h1>/g)).toHaveLength(1);
+  expect(card).toContain("123456");
+  expect(card).toContain('action="/setup"');
+});
+
 describe("createSetupApp — access states", () => {
   it.each([
     ["unjoined", false, false, "loopback", 200, "serverUrl"],
