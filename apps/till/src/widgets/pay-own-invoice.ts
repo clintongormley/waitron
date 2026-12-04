@@ -44,17 +44,20 @@ export function renderOwnReceiptChoice(
   answer: (yes: boolean) => void,
   raise: (name: OwnInvoiceEvent, receiptAllowed: boolean) => void,
 ): TemplateResult {
-  const key = view.savedInvoice === null ? "bill_pay.own_receipt" : "bill_pay.own_invoice";
-  const answers = [
-    { value: "yes", yes: true, label: t(`${key}_yes`) },
-    { value: "no", yes: false, label: t(`${key}_no`) },
-  ];
   const allowed = receiptAllowed(view, asked);
   const own = view.ownInvoice?.line ?? null;
   const line = own === null || allowed ? own : { ...own, receiptAllowed: false };
   const offered = view.invoiceChoiceOffered || line !== null;
+  // Yes may lead to either; No names the final document the bill is set for.
+  const asks =
+    offered || view.savedInvoice !== null ? "bill_pay.own_invoice" : "bill_pay.own_receipt";
+  const final = view.savedInvoice === null ? "bill_pay.own_receipt" : "bill_pay.own_invoice";
+  const answers = [
+    { value: "yes", yes: true, label: t(`${asks}_yes`) },
+    { value: "no", yes: false, label: t(`${final}_no`) },
+  ];
   return html`<fieldset class="choice" data-pay-own-receipt ?disabled=${view.busy}>
-    <legend>${t(key)}<span class="required" aria-hidden="true">&#8288;*</span></legend>
+    <legend>${t(asks)}<span class="required" aria-hidden="true">&#8288;*</span></legend>
     <div class="options">
       ${answers.map(({ value, yes, label }) =>
         radio("ownReceipt", value, label, asked.answer === yes, () => answer(yes)),
