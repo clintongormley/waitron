@@ -156,7 +156,7 @@ export async function closeBillDeferredTx(
     if (issued.correctsSaleId !== null) throw ineligible("correction");
     await refuseTouchedSale(tx, issued.id, ineligible);
   }
-  if ((await stagedChoice(tx, order, issued)) !== requestedChoice(request))
+  if (canonicalJson(await deferredCloseChoice(tx, order, issued)) !== requestedChoice(request))
     throw new AppError("deferred_close.conflict", { workingOrderId: billId });
   let invoice: PricedInvoice | undefined;
   let total: Decimal;
@@ -469,14 +469,6 @@ function requestedChoice(request: CloseDeferredRequest): string {
   });
 }
 
-async function stagedChoice(
-  tx: Transaction,
-  order: typeof workingOrders.$inferSelect,
-  issued: typeof sales.$inferSelect | undefined,
-): Promise<string> {
-  return canonicalJson(await deferredCloseChoice(tx, order, issued));
-}
-
 /** The bill's staged invoice choice, or what its issued invoice froze. */
 async function deferredCloseChoice(
   tx: Transaction,
@@ -527,22 +519,8 @@ async function deferredCloseChoice(
   };
 }
 
-type DeferredCloseChoice = Awaited<ReturnType<typeof deferredCloseChoice>>;
-
-export interface DeferredCloseFacts {
-  revision: number;
-  total: string;
-  invoiceType: "F1" | "F2";
-  recipient: DeferredCloseChoice["recipient"];
-  receiptLanguage: string;
-  invoiceDelivery?: BillInvoiceDelivery;
-}
-
 /** What a close of this issued bill repeats, in its request's form; null while it has no invoice. */
-export async function readDeferredCloseFacts(
-  tx: Transaction,
-  workingOrderId: string,
-): Promise<DeferredCloseFacts | null> {
+export async function readDeferredCloseFacts(tx: Transaction, workingOrderId: string) {
   const [issued] = await tx.select().from(sales).where(eq(sales.workingOrderId, workingOrderId));
   if (issued === undefined) return null;
   const [order] = await tx.select().from(workingOrders).where(eq(workingOrders.id, workingOrderId));
