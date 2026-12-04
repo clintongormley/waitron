@@ -1310,7 +1310,7 @@ describe("till-app", () => {
     expect(askSaleDeadEnds).toHaveBeenCalledTimes(2);
   });
 
-  it("leaves a Place refusal visible when its follow-up question has no answer", async () => {
+  it("shows the retry wording when a Place station recheck has no answer", async () => {
     const askSaleDeadEnds = vi
       .fn()
       .mockResolvedValueOnce({ sends: false, deadEnds: [], stations: [] })
@@ -1331,9 +1331,7 @@ describe("till-app", () => {
     await flush(el);
     expect(askSaleDeadEnds).toHaveBeenCalledTimes(2);
     expect(placeOrder).toHaveBeenCalledOnce();
-    expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toContain(
-      t("place.refused"),
-    );
+    expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toContain(t("place.error"));
   });
 
   it("lets Pay proceed when the question has no answer", async () => {

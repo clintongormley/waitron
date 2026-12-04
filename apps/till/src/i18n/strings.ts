@@ -2170,7 +2170,7 @@ export const en = {
   // A PERMANENT refusal, unlike `sale.error`: retrying cannot work. It must never say nothing was
   // charged, because a settle path can reach it after a card was already charged on a terminal.
   "sale.refused":
-    "This sale cannot be filed with the tax agency. The till has recorded nothing, and trying again will not help — the venue's invoice settings need fixing, so call whoever set this box up. If you already charged a card on the terminal, refund it there.",
+    "The invoice record could not be saved for the tax agency. No sale was recorded. Trying again without changes will not help. If it has a full invoice, check its customer's details; if they are right, this is a fault in Waitron. If you already charged a card on the terminal, refund it there.",
   // Their "tell a manager" is the owner's stated exception to never sending the person elsewhere: a
   // waiter at a stopped till has no step of their own (2026-11-06, A1384).
   "sale.disk_full":
@@ -2341,7 +2341,7 @@ export const en = {
     "The box did not answer. Send again: the station will not get the order twice.",
   // Placing takes no tender, so unlike `sale.refused` this says nothing about charges or refunds.
   "place.refused":
-    "This order cannot be filed with the tax agency. Trying again will not help — the venue's invoice settings need fixing, so call whoever set this box up.",
+    "The till could not complete this order because its invoice record could not be saved for the tax agency. No invoice was recorded. Trying again without changes will not help. If it has a full invoice, check its customer's details; if they are right, this is a fault in Waitron.",
   // Shown when a list's refresh failed: the plain key when no write came before it, an `_after_*`
   // key after a write that SUCCEEDED, when only the list refresh behind it failed.
   "refresh.held": "The list of parked orders could not refresh.",
@@ -2980,6 +2980,8 @@ export const en = {
   "staff_notice.since": "since {time}",
   "staff_notice.unknown": "The box needs attention",
   "staff_notice.tell_manager": "Tell a manager",
+  "staff_notice.check_fiscal_filing":
+    "Check the records set aside under Fiscal filing in the dashboard",
   "staff_notice.see_box_status": "See Box status in the dashboard",
   "staff_notice.check_time": "Check the time",
   "staff_notice.correct_device_time": "Correct it in this device's settings",
@@ -5244,7 +5246,7 @@ export const es: Record<StringKey, string> = {
   "sale.email_unavailable_print":
     "Para terminar esta venta ahora, abre Factura completa y, en Enviar la factura, elige Imprimirla si aparece y después Impresora de tickets.",
   "sale.refused":
-    "Esta venta no se puede registrar en Hacienda. La caja no ha registrado nada y reintentar no servirá de nada: hay que corregir los datos de facturación del local, así que avisa a quien configuró este servidor. Si ya has cobrado con tarjeta en el datáfono, devuelve el importe ahí.",
+    "No se ha podido guardar el registro de facturación para Hacienda. No se ha registrado la venta. Volver a intentarlo sin hacer cambios no servirá de nada. Si lleva factura completa, revisa los datos del cliente; si son correctos, es un fallo de Waitron. Si ya has cobrado con tarjeta en el datáfono, devuelve el importe ahí.",
   "sale.disk_full":
     "Venta no registrada: el servidor no tiene espacio en disco. No cobres hasta que se resuelva; avisa al encargado.",
   "sale.disk_full_manual_card":
@@ -5416,7 +5418,7 @@ export const es: Record<StringKey, string> = {
   "place.unconfirmed":
     "El servidor no respondió. Vuelve a enviarlo: la estación no recibirá el pedido dos veces.",
   "place.refused":
-    "Este pedido no se puede registrar en Hacienda. Reintentar no servirá de nada: hay que corregir los datos de facturación del local, así que avisa a quien configuró este servidor.",
+    "La caja no ha podido completar este pedido porque no se ha podido guardar su registro de facturación para Hacienda. No se ha registrado ninguna factura. Volver a intentarlo sin hacer cambios no servirá de nada. Si lleva factura completa, revisa los datos del cliente; si son correctos, es un fallo de Waitron.",
   "refresh.held": "La lista de pedidos aparcados no se pudo actualizar.",
   "refresh.held_after_park":
     "El pedido se aparcó, pero la lista de pedidos aparcados no se pudo actualizar.",
@@ -6051,6 +6053,8 @@ export const es: Record<StringKey, string> = {
   "staff_notice.since": "desde {time}",
   "staff_notice.unknown": "El servidor necesita atención",
   "staff_notice.tell_manager": "Avisa al encargado",
+  "staff_notice.check_fiscal_filing":
+    "Revisa los registros apartados en Remisión a la AEAT en el panel",
   "staff_notice.see_box_status": "Consulta Estado del servidor en el panel",
   "staff_notice.check_time": "Comprobar la hora",
   "staff_notice.correct_device_time": "Corrígela en los ajustes del dispositivo",

@@ -187,7 +187,7 @@ describe("till-cancel-credit-dialog: refusals", () => {
       "Esta cuenta tiene un pago, así que no se puede anular su ticket.",
     );
     expect(actions(shared).error).toBe(
-      "Este local no tiene una serie para rectificar facturas simplificadas. Avisa a un responsable",
+      "Este servidor no tiene una serie para rectificar facturas simplificadas. No se ha registrado la rectificación. Es un fallo de Waitron.",
     );
   });
 

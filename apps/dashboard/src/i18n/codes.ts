@@ -110,8 +110,8 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "S’ha parat la sol·licitud. El resultat no està disponible.",
   },
   "fiscal.fingerprint_mismatch": {
-    en: "Fingerprint check failed; ask a manager.",
-    es: "Ha fallado la comprobación de la huella; avisa a un responsable.",
+    en: "A check failed and the new invoice record was not saved. This is a fault in Waitron.",
+    es: "Una comprobación ha fallado y no se ha guardado el nuevo registro de facturación. Es un fallo de Waitron.",
   },
   "fiscal.chain_handed_over": {
     en: "This box is no longer the main box, so it cannot add new records for the tax agency. Open this page on the main box.",

@@ -125,7 +125,7 @@ export function staffNoticeText(
         "staff_notice.fiscal.records_unsent_one",
       ),
       // A held record waits for a person to resolve its filing case, so it is not retried.
-      hint: t(held === 0 ? "staff_notice.retried" : TELL_MANAGER),
+      hint: t(held === 0 ? "staff_notice.retried" : "staff_notice.check_fiscal_filing"),
     };
   }
   return unknownText();

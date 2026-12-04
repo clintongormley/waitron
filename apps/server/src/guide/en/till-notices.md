@@ -111,8 +111,8 @@ running out. Free space before it runs out, on the
 
 **12 sales not yet sent to the tax agency · Retried automatically** is blue. Sending sales to the
 tax agency has failed, and the box keeps trying by itself. The sales are recorded on the box, so
-you can keep selling. A sale that needs a person to sort it out is not retried, so while any of the
-waiting sales needs one, the hint reads **Tell a manager** instead.
+you can keep selling. For records set aside, open [Fiscal filing](fiscal-filing.md) in the dashboard
+and check **Set aside**.
 
 **Printer “Kitchen” not printing · since 21:16** is amber. A ticket sent to that printer at 21:16
 has waited two minutes or more without printing, or the box has stopped trying to send it. A

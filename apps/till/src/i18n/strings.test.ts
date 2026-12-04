@@ -20,6 +20,33 @@ it.each([
  */
 describe("the permanent-refusal messages", () => {
   it.each([
+    [
+      "en-GB",
+      "No sale was recorded. Trying again without changes will not help.",
+      "No invoice was recorded. Trying again without changes will not help.",
+      "for the tax agency",
+      "If it has a full invoice, check its customer's details; if they are right, this is a fault in Waitron.",
+    ],
+    [
+      "es-ES",
+      "No se ha registrado la venta. Volver a intentarlo sin hacer cambios no servirá de nada.",
+      "No se ha registrado ninguna factura. Volver a intentarlo sin hacer cambios no servirá de nada.",
+      "para Hacienda",
+      "Si lleva factura completa, revisa los datos del cliente; si son correctos, es un fallo de Waitron.",
+    ],
+  ])(
+    "explains why retrying a permanent refusal in %s will not help",
+    (locale, saleOutcome, placeOutcome, filing, nextStep) => {
+      const catalogue = catalogues[locale];
+      expect(catalogue?.["sale.refused"]).toContain(saleOutcome);
+      expect(catalogue?.["place.refused"]).toContain(placeOutcome);
+      expect(catalogue?.["place.refused"]).toContain(filing);
+      expect(catalogue?.["sale.refused"]).toContain(nextStep);
+      expect(catalogue?.["place.refused"]).toContain(nextStep);
+    },
+  );
+
+  it.each([
     ["en-GB", /terminal/i, /nothing was charged/i],
     ["es-ES", /datáfono/i, /no se ha cobrado nada/i],
   ])(

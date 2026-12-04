@@ -5457,7 +5457,7 @@ export class TillApp extends LitElement {
         this.#onPlaceOrder(true, false, false, lateSend, closedZoneId),
       );
     if (recheck) {
-      this.errorKey = "place.refused";
+      this.errorKey = "place.error";
       await this.#onPlaceOrder(retried, true, inactiveChoice, lateSend, closedZoneId);
     }
   }

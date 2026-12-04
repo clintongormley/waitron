@@ -133,24 +133,18 @@ describe.each(LANGUAGES)("staffNoticeText in %s", (locale, words) => {
     });
   });
 
-  it("gives the unsent count the tell-a-manager hint while a held record is counted", () => {
-    setLocale(locale);
-    expect(
-      staffNoticeText({ code: "fiscal.records_unsent", params: { count: 12, held: 1 } }),
-    ).toEqual({
-      main: words["staff_notice.fiscal.records_unsent"].replace("{n}", "12"),
-      hint: words["staff_notice.tell_manager"],
-    });
-  });
-
   it.each([
+    ["positive", { count: 12, held: 1 }],
     ["missing", { count: 12 }],
     ["a string", { count: 12, held: "0" }],
-  ])("gives the unsent count the tell-a-manager hint when the held count is %s", (_, params) => {
+  ])("points at the records set aside in Fiscal filing when the held count is %s", (_, params) => {
     setLocale(locale);
     expect(staffNoticeText({ code: "fiscal.records_unsent", params })).toEqual({
       main: words["staff_notice.fiscal.records_unsent"].replace("{n}", "12"),
-      hint: words["staff_notice.tell_manager"],
+      hint:
+        locale === "en-GB"
+          ? "Check the records set aside under Fiscal filing in the dashboard"
+          : "Revisa los registros apartados en Remisión a la AEAT en el panel",
     });
   });
 
