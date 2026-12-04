@@ -1032,6 +1032,17 @@ on the same head in a focused local Chromium run.
 [Failed job](https://github.com/clintongormley/waitron/actions/runs/47352773919/job/145110323728),
 [Lane F’s evidence](https://github.com/clintongormley/waitron/pull/5169#issuecomment-7414514867).
 
+**Recurrence, 4 December 2026 (lane N, PR #5175 at `72f9e1798e`).** Till shard 2 reached its
+360-second process deadline (exit 124) while `src/till-app.test.ts` was still running, 226.7 s in at
+its last progress line, with no assertion failure; the rerun passed. In the same attempt till shard
+5 failed one race case in `src/till-app-till-device-sheet.test.ts` ("an earlier Pay's equipment
+answer, arriving after a newer Pay's, leaves the newer reader shown", `expected
+<till-bill-pay-dialog> to be null`); that file passed 20 of 20 locally on the head and on the rerun.
+The branch touches neither file. The blocked operation is still unknown.
+[Shard 2](https://github.com/clintongormley/waitron/actions/runs/47387841046/job/145233379414),
+[shard 5](https://github.com/clintongormley/waitron/actions/runs/47387841046/job/145233379460),
+[evidence](https://github.com/clintongormley/waitron/pull/5175#issuecomment-7419379947).
+
 ## A1230: dashboard shard 1's blocked operation is unknown
 
 Main CI run `41046955691`, job `124036233860`, ended at its 360-second
