@@ -1,8 +1,9 @@
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, pageTitleStyles } from "@waitron/ui";
+import { baseStyles, pageTitleStyles, type DataTableColumn } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-data-table.js";
 import { t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
@@ -30,18 +31,6 @@ export class PlannedActualScreen extends LitElement {
       .pickers {
         display: flex;
         margin-bottom: var(--wt-space-4);
-      }
-      table {
-        width: 100%;
-        border-collapse: collapse;
-        color: var(--wt-color-text);
-      }
-      th,
-      td {
-        background: var(--wt-color-surface);
-        border: 1px solid var(--wt-color-border);
-        padding: var(--wt-space-2);
-        text-align: left;
       }
       .muted {
         color: var(--wt-color-text-muted);
@@ -97,7 +86,8 @@ export class PlannedActualScreen extends LitElement {
       "getPlannedVsActual",
       [this.weekMonday, weekEnd(this.weekMonday)],
       (value) => {
-        this.rows = value;
+        // The table keeps incoming order when two displayed names compare equal.
+        this.rows = [...value].sort((a, b) => a.workDate.localeCompare(b.workDate));
         this.rowsLoaded = true;
       },
     );
@@ -160,34 +150,56 @@ export class PlannedActualScreen extends LitElement {
           ? this.rowsLoaded
             ? html`<p class="muted" data-test="empty">${t("planned.empty")}</p>`
             : nothing
-          : html`<table>
-              <thead>
-                <tr>
-                  <th scope="col">${t("planned.person")}</th>
-                  <th scope="col">${t("planned.day")}</th>
-                  <th scope="col">${t("planned.planned_minutes")}</th>
-                  <th scope="col">${t("planned.worked_minutes")}</th>
-                  <th scope="col">${t("planned.late_minutes")}</th>
-                  <th scope="col">${t("planned.flags")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${this.rows.map(
-                  (r) =>
-                    html`<tr data-test=${`row-${r.personId}-${r.workDate}`}>
-                      <th scope="row">${this.#name(r.personId)}</th>
-                      <td>${r.workDate}</td>
-                      <td>${r.plannedMinutes}</td>
-                      <td>${r.workedMinutes}</td>
-                      <td>${r.lateMinutes}</td>
-                      <td>${this.#flags(r)}</td>
-                    </tr>`,
-                )}
-              </tbody>
-            </table>`
+          : this.#renderTable()
       }
       ${this.errorKey ? this.#renderError(this.errorKey) : nothing}
     `;
+  }
+  #renderTable(): TemplateResult {
+    const name = (row: PlannedVsActualRow) => this.#name(row.personId);
+    const day = (row: PlannedVsActualRow) => row.workDate;
+    const flags = (row: PlannedVsActualRow) => this.#flags(row);
+    const columns: DataTableColumn<PlannedVsActualRow>[] = [
+      { key: "person", label: t("planned.person"), rowHeader: true, cell: name, sortValue: name },
+      { key: "day", label: t("planned.day"), cell: day, sortValue: day },
+      ...(["planned", "worked", "late"] as const).map((kind) => {
+        const key = `${kind}Minutes` as const;
+        const minutes = (row: PlannedVsActualRow) => row[key];
+        return {
+          key,
+          label: t(`planned.${kind}_minutes`),
+          numeric: true,
+          cell: minutes,
+          sortValue: minutes,
+        };
+      }),
+      {
+        key: "flags",
+        label: t("planned.flags"),
+        choosable: "shown",
+        cell: flags,
+        sortValue: flags,
+      },
+    ];
+    return html`<wt-data-table
+      report
+      aria-label=${t("planned.title")}
+      sortKey="person"
+      viewKey="waitron.planned-actual"
+      customiseColumnsLabel=${t("table.customise_columns")}
+      customiseLabel=${t("table.customise")}
+      restoreColumnsLabel=${t("table.restore_columns")}
+      doneLabel=${t("table.done")}
+      moveColumnLabel=${t("table.move_column")}
+      showColumnLabel=${t("table.show_column")}
+      hideColumnLabel=${t("table.hide_column")}
+      alwaysShownColumnLabel=${t("table.column_always_shown")}
+      lastShownColumnLabel=${t("table.column_last_shown")}
+      columnPositionLabel=${t("table.column_position")}
+      .rows=${this.rows}
+      .columns=${columns}
+      .rowKey=${(row: PlannedVsActualRow) => `${row.personId}-${row.workDate}`}
+    ></wt-data-table>`;
   }
 }
 

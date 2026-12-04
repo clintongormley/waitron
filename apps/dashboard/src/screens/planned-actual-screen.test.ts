@@ -47,7 +47,15 @@ async function flush(el: PlannedActualScreen): Promise<void> {
   await new Promise((r) => setTimeout(r, 0));
   await el.updateComplete;
 }
-afterEach(cleanupWidgets);
+afterEach(() => {
+  cleanupWidgets();
+  localStorage.removeItem("waitron.planned-actual:columns");
+  sessionStorage.removeItem("waitron.planned-actual");
+});
+
+function reportRoot(el: PlannedActualScreen): ShadowRoot {
+  return el.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+}
 
 /** Sends the week field's `wt-change`, as a date the operator finished typing does. */
 function chooseWeek(week: HTMLElement, value: string): void {
@@ -68,8 +76,74 @@ describe("planned-actual-screen", () => {
       monday,
       new Date(Date.parse(`${monday}T00:00:00Z`) + 7 * MS_PER_DAY).toISOString().slice(0, 10),
     );
-    expect(el.shadowRoot!.textContent).toContain("Ana");
-    expect(el.shadowRoot!.textContent).toContain("240");
+    expect(reportRoot(el).textContent).toContain("Ana");
+    expect(reportRoot(el).textContent).toContain("240");
+  });
+
+  it("opens by displayed person name and day, then sorts Planned by minutes", async () => {
+    const reportRows = [
+      { ...rows[0]!, workDate: "2026-03-04", plannedMinutes: 180 },
+      { ...rows[0]!, plannedMinutes: 15 },
+      { ...rows[0]!, personId: "p2", plannedMinutes: 120 },
+    ];
+    const api = stubApi({
+      listStaff: vi
+        .fn()
+        .mockResolvedValue([{ ...staff[0]!, personId: "p2", displayName: "Ada" }, ...staff]),
+      getPlannedVsActual: vi.fn().mockResolvedValue(reportRows),
+    });
+    const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
+      api,
+    });
+    await flush(el);
+    const displayedMinutes = () =>
+      [...reportRoot(el).querySelectorAll("tbody tr")].map((row) =>
+        row.children[2]?.textContent?.trim(),
+      );
+    const people = page.getByRole("rowheader").elements();
+    expect(people.map((cell) => cell.textContent?.trim())).toEqual(["Ada", "Ana", "Ana"]);
+    expect(displayedMinutes()).toEqual(["120", "15", "180"]);
+
+    await page.getByRole("button", { name: t("planned.planned_minutes"), exact: true }).click();
+    await expect.poll(displayedMinutes).toEqual(["15", "120", "180"]);
+    expect(
+      reportRoot(el).querySelector("thead [aria-sort=ascending] [data-sort=plannedMinutes]"),
+    ).not.toBeNull();
+  });
+
+  it("right-aligns the three minute headings and values with even-width digits", async () => {
+    const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
+      api: stubApi(),
+    });
+    await flush(el);
+    for (const row of reportRoot(el).querySelectorAll("thead tr, tbody tr")) {
+      for (const cell of [...row.children].slice(2, 5)) {
+        const style = getComputedStyle(cell);
+        expect(style.textAlign).toMatch(/^(end|right)$/);
+        expect(style.fontVariantNumeric).toContain("tabular-nums");
+      }
+    }
+  });
+
+  it("lets staff hide Flags while keeping the day and minute columns", async () => {
+    const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
+      api: stubApi(),
+    });
+    await flush(el);
+    await page.getByRole("button", { name: t("table.customise_columns") }).click();
+    await page
+      .elementLocator(reportRoot(el).querySelector('[data-column-row="flags"] .eye-toggle')!)
+      .click();
+    const headings = [...reportRoot(el).querySelectorAll("thead [part^=column-heading-]")].map(
+      (cell) => cell.textContent?.trim(),
+    );
+    expect(headings).toEqual([
+      t("planned.person"),
+      t("planned.day"),
+      t("planned.planned_minutes"),
+      t("planned.worked_minutes"),
+      t("planned.late_minutes"),
+    ]);
   });
 
   it("passes a Monday..Monday+7 half-open window (from = Monday, to = from + 7 days)", async () => {
@@ -161,7 +235,7 @@ describe("planned-actual-screen", () => {
       api,
     });
     await flush(el);
-    const text = el.shadowRoot!.textContent ?? "";
+    const text = reportRoot(el).textContent ?? "";
     expect(text).toContain("Ausencia"); // planned.no_show, es
     expect(text).toContain("No previsto"); // planned.unplanned, es
     expect(text).toContain("ghost"); // raw id shown when the person is not in the staff list
@@ -288,7 +362,7 @@ describe("planned-actual-screen — recovery after the server answers again", ()
     expect(el.shadowRoot!.querySelector("[data-test=empty]")).toBeNull();
     liveData.refresh();
     await vi.waitFor(() => expect(errorText(el)).toBeUndefined());
-    expect(el.shadowRoot!.textContent).toContain("240");
+    expect(reportRoot(el).textContent).toContain("240");
   });
 
   it("shows the staff names once the staff read that failed on opening succeeds", async () => {
@@ -309,8 +383,8 @@ describe("planned-actual-screen — recovery after the server answers again", ()
       expect((el as unknown as { errorKey: string | null }).errorKey).toBe("connection.failed"),
     );
     liveData.refresh();
-    await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Ana"));
-    expect(el.shadowRoot!.textContent).toContain("240");
+    await vi.waitFor(() => expect(reportRoot(el).textContent).toContain("Ana"));
+    expect(reportRoot(el).textContent).toContain("240");
     await vi.waitFor(() => expect(errorText(el)).toBeUndefined());
   });
 });

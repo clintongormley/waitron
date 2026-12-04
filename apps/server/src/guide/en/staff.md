@@ -270,6 +270,11 @@ the same day to see the request. If the dashboard says your hours changed, close
 **Fix my hours** again before sending. If a manager sends you a change, answer it in **Check your
 times** at sign-in.
 
+## Compare planned and worked time {#planned-actual}
+
+Open **Planned vs actual** under **Team** and choose a date in **Week**. Select a column heading to
+sort the rows. Use **Customise columns** to reorder the columns or hide **Flags**.
+
 ## Approve finished days {#approve-hours}
 
 On your till, open **More** and choose **Hours to approve** or **To approve**. The number shows how many requests, disputes
