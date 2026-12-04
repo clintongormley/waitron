@@ -136,6 +136,10 @@ BEGIN
   SELECT raise(abort, 'a payer''s invoice choice needs their own receipt')
   WHERE new.own_receipt = 0
     AND (new.recipient_tax_id IS NOT NULL OR new.invoice_delivery IS NOT NULL);
+  SELECT raise(abort, 'a payer''s delivery with no customer is only their plain receipt')
+  WHERE new.recipient_tax_id IS NULL AND new.invoice_delivery IS NOT NULL
+    AND (json_extract(new.invoice_delivery, '$.medium') IS NOT 'receipt'
+      OR json_type(new.invoice_delivery, '$.printerId') IS NOT NULL);
 END;
 --> statement-breakpoint
 CREATE TRIGGER bill_payments_no_delete

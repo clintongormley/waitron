@@ -13,6 +13,7 @@ import {
   BILL_PAYMENT_CHANGE_REFUSAL,
   BILL_PAYMENT_DELETE_REFUSAL,
   BILL_PAYMENT_INVOICE_CUSTOMER_REFUSAL,
+  BILL_PAYMENT_INVOICE_DELIVERY_REFUSAL,
   BILL_PAYMENT_INVOICE_OWN_RECEIPT_REFUSAL,
   REFUND_CHANGE_REFUSAL,
   REFUND_DELETE_REFUSAL,
@@ -758,6 +759,23 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
         recipientTaxId: null,
         invoiceDelivery: { medium: "receipt" },
       });
+    });
+
+    it("stores a receipt delivery naming the device that chose it, with no customer", async () => {
+      const delivery = { medium: "receipt", deviceId: "dev-1" } as const;
+      const id = await insertPayment({ ownReceipt: true, invoiceDelivery: delivery });
+      expect(await choiceOf(id)).toMatchObject({ recipientTaxId: null, invoiceDelivery: delivery });
+    });
+
+    it.each([
+      ["an email delivery", { medium: "email", recipient: "ana@example.com", personId: PERSON }],
+      ["an A4 delivery", { medium: "a4", pagePrinterId: "printer-a4", personId: PERSON }],
+      ["a receipt delivery naming a printer", { medium: "receipt", printerId: "printer-1" }],
+    ] as const)("refuses %s with no customer", async (_name, delivery) => {
+      const error = await captureError(() =>
+        insertPayment({ ownReceipt: true, invoiceDelivery: delivery }),
+      );
+      expect(triggerRaised(error, BILL_PAYMENT_INVOICE_DELIVERY_REFUSAL)).toBe(true);
     });
 
     it.each([

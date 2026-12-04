@@ -98,6 +98,13 @@ export const BILL_PAYMENT_INVOICE_CUSTOMER_REFUSAL = "a payer's invoice customer
 export const BILL_PAYMENT_INVOICE_OWN_RECEIPT_REFUSAL =
   "a payer's invoice choice needs their own receipt";
 
+/**
+ * `bill_payments_invoice_choice_insert`: a delivery with no customer whose medium is not `receipt`,
+ * or which names a `printerId`.
+ */
+export const BILL_PAYMENT_INVOICE_DELIVERY_REFUSAL =
+  "a payer's delivery with no customer is only their plain receipt";
+
 /** `refunds_guard_update`: a fixed column changed, or a pending-only write came late. */
 export const REFUND_CHANGE_REFUSAL = "refund cannot make that change";
 
