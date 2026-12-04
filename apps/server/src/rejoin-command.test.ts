@@ -13,7 +13,7 @@ import {
   type VenueDatabase,
   type VenueLock,
 } from "@waitron/db";
-import { applyMigrations, manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import * as migrations from "@waitron/migrations";
 import { verifactuRecords } from "@waitron/fiscal-verifactu";
 import { describe, expect, it, vi } from "vitest";
 import type { RejoinDeps, RejoinResult } from "./rejoin.js";
@@ -21,10 +21,12 @@ import { runRejoin } from "./rejoin-command.js";
 import { completeRebuild } from "./rebuild-first-start.js";
 import { publishRestoreFlow } from "./restore-flow.js";
 import { seedPreproductionFiscalRecord } from "./testing/fiscal-fixtures.js";
+import { copyImageMigrations } from "./testing/image-migrations.js";
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { BACKUP_ROOM_NOTE_FILE } from "@waitron/provisioning";
 import { REPLACED_RESET_FILE } from "@waitron/store";
 
+const { applyMigrations, manifestSets, migrationOptionsFor } = migrations;
 const RESTORE_RECORD = "flows/restore/record.json";
 
 // Named explicitly rather than left to the `<stateDir>/venue` default, so a case that asserts on
@@ -570,6 +572,76 @@ describe("waitron-rejoin rejoin — default wiring", () => {
           await reopened.close();
         }
         await expect(stat(join(stateDir, "trading.env"))).rejects.toMatchObject({ code: "ENOENT" });
+      } finally {
+        await rm(stateDir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it.each([true, false])(
+    "checks the image migration root before wiping (present: %s)",
+    async (present) => {
+      const stateDir = await mkdtemp(join(tmpdir(), "rejoin-image-"));
+      const venueDir = join(stateDir, "venue");
+      const migrationsRoot = join(stateDir, "drizzle");
+      const tradingEnv = join(stateDir, "trading.env");
+      const trading = "WAITRON_NODE_ID=old\n";
+      const held = signedMembershipDoc(3, {
+        signerNodeId: "carrier-node",
+        nodes: [
+          { nodeId: "carrier-node", contactUrl: "https://carrier", standing: "serving-primary" },
+          { nodeId: NODE, contactUrl: "https://this", standing: "sell-only" },
+        ],
+      });
+      try {
+        const sets = manifestSets();
+        await applyMigrations(venueDir, migrationOptionsFor(sets, null));
+        const seeded = await openVenueDatabase(venueDir);
+        try {
+          await writeNodeMembership(seeded.venue, held);
+        } finally {
+          await seeded.close();
+        }
+        await writeFile(tradingEnv, trading);
+        if (present) await copyImageMigrations(migrationsRoot);
+        const sourceManifest = vi
+          .spyOn(migrations, "manifestSets")
+          .mockReturnValueOnce([
+            { ...sets[0]!, from: join(stateDir, "missing-source") },
+            ...sets.slice(1),
+          ]);
+        const out: string[] = [];
+        try {
+          const code = await runRejoin({
+            argv: ["rejoin", "--accept-loss"],
+            env: {
+              ...base,
+              WAITRON_STATE_DIR: stateDir,
+              WAITRON_VENUE_DIR: venueDir,
+              WAITRON_MIGRATIONS_DIR: migrationsRoot,
+            },
+            out: (line) => out.push(line),
+          });
+          expect({ code, message: out.at(-1) }).toEqual(
+            present
+              ? {
+                  code: 0,
+                  message: `wiped ${venueDir}; next boot is setup mode — re-adopt from carrier-node`,
+                }
+              : { code: 1, message: "rejoin failed" },
+          );
+        } finally {
+          sourceManifest.mockRestore();
+        }
+        const reopened = await openVenueDatabase(venueDir);
+        try {
+          expect(await readNodeMembership(reopened.venue)).toEqual(present ? null : held);
+          expect((await reopened.venue.execute(sql`select id from persons`)).rows).toEqual([]);
+        } finally {
+          await reopened.close();
+        }
+        if (present) await expect(stat(tradingEnv)).rejects.toMatchObject({ code: "ENOENT" });
+        else expect(await readFile(tradingEnv, "utf8")).toBe(trading);
       } finally {
         await rm(stateDir, { recursive: true, force: true });
       }

@@ -16,6 +16,7 @@ import { CLOUD_RETURN_PAUSED, cloudReturnPaused } from "./cloud-handover-hold.js
 import { deploymentEnvironment, resolveConfigDir } from "./config.js";
 import { deleteBackupRoomNote } from "./backup-room-note.js";
 import { wipeVenueDatabases } from "./db-wipe.js";
+import { isUnset } from "./env-value.js";
 import { createLogger } from "./logger.js";
 import { rejoinAsSecondary, type RejoinDeps, type RejoinResult } from "./rejoin.js";
 import { endRestoreFlow } from "./restore-flow.js";
@@ -33,6 +34,12 @@ const ACCEPT_LOSS_WARNING =
 async function openVenue(directory: string): Promise<{ db: Database; close(): Promise<void> }> {
   const store = await openVenueDatabase(directory);
   return { db: store.venue, close: () => store.close() };
+}
+
+function prepareMigrate(env: Env): (directory: string) => Promise<void> {
+  const root = readVariable(env, "WAITRON_MIGRATIONS_DIR");
+  const options = migrationOptionsFor(manifestSets(), isUnset(root) ? null : root);
+  return (directory) => applyMigrations(directory, options);
 }
 
 export async function runRejoin(deps: {
@@ -114,10 +121,6 @@ export async function runRejoin(deps: {
     if (await cloudReturnPaused(venueDir, deps.out, deps.readBoot))
       return reportCode(CLOUD_RETURN_PAUSED);
     const open = deps.openDb ?? openVenue;
-    const migrate =
-      deps.migrate ??
-      ((directory: string) =>
-        applyMigrations(directory, migrationOptionsFor(manifestSets(), null)));
     const rejoin = deps.rejoin ?? rejoinAsSecondary;
 
     // Read once: this is the chart the guards run against.
@@ -145,6 +148,8 @@ export async function runRejoin(deps: {
           closed = true;
         }),
       wipeDatabase: async () => {
+        // A missing journal must leave the box intact for another attempt.
+        const migrate = deps.migrate ?? prepareMigrate(deps.env);
         await removeReplacedResetMarker(stateDir);
         await deleteBackupRoomNote(stateDir);
         const phase = await readRestoreFlowPhase(stateDir);
