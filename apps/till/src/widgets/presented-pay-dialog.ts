@@ -7,6 +7,8 @@ import {
 import type { OutsideCardDetails } from "../api/payments-api.js";
 import { choiceRowStyles } from "./choice-styles.js";
 import { recoveryLink } from "./recovery-refusal.js";
+import { cashDraft, cashPay, cashPayStyles } from "./cash-pay.js";
+import { leavePaymentDraft } from "./bill-pay-draft.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
@@ -87,6 +89,7 @@ export class TillPresentedPayDialog extends LitElement {
     outsideCardStyles,
     payNoticeStyles,
     cardWaitingStyles,
+    cashPayStyles,
     css`
       .body {
         display: flex;
@@ -179,6 +182,9 @@ export class TillPresentedPayDialog extends LitElement {
 
   @state() private method: Method = "card";
   @state() private tendered = "";
+  /** Cash shows the shared Cash screen in place of the sheet. */
+  @state() private cashOpen = false;
+  @state() private cashTyped = false;
   @state() private externalRef = "";
   @state() private outside: OutsideCardDetails = {};
   @state() private attempted = false;
@@ -193,11 +199,17 @@ export class TillPresentedPayDialog extends LitElement {
   #sent: SentCard | null = null;
   #leave?: LeaveCoordinator;
   #entry?: DraftScope<EntryDraft>;
+  #cash?: DraftScope<string>;
+  #methodBeforeCash: Method = "card";
   readonly #baseline: EntryDraft = { tendered: "", externalRef: "", outside: {} };
-  readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
-    this.isConnected &&
-    !this.busy &&
-    (await this.#leave!.request({ scopes: [this], reason, proceed() {} })) === "proceeded";
+  readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
+    if (!this.isConnected || this.busy) return false;
+    if (reason === "escape" && this.#cashShown()) {
+      this.#backFromCash();
+      return false;
+    }
+    return (await this.#leave!.request({ scopes: [this], reason, proceed() {} })) === "proceeded";
+  };
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -211,8 +223,9 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   #dropDraft(): void {
+    this.#cash?.dispose();
     this.#entry?.dispose();
-    this.#entry = undefined;
+    this.#entry = this.#cash = undefined;
   }
 
   #syncDraft(): void {
@@ -246,11 +259,49 @@ export class TillPresentedPayDialog extends LitElement {
     this.#entry?.commit(this.#baseline);
   }
 
+  #cashShown(): boolean {
+    return this.cashOpen && this.confirmation === undefined && !this.scanning;
+  }
+
+  #openCash(): void {
+    this.cashOpen = true;
+    this.attempted = false;
+    this.#leave ??= leaveCoordinatorFor(this);
+    this.#cash ??= cashDraft(
+      this.#leave,
+      this,
+      () => this.tendered,
+      (value) => {
+        this.tendered = value;
+        this.cashTyped = false;
+      },
+    );
+  }
+
+  #leaveCash(): void {
+    this.#cash?.dispose();
+    this.#cash = undefined;
+    this.tendered = "";
+    this.cashTyped = false;
+    this.cashOpen = false;
+    this.#entry?.changed();
+  }
+
+  #backFromCash(): void {
+    if (this.busy) return;
+    void leavePaymentDraft(this.#leave, this.#cash, () => {
+      this.#leaveCash();
+      this.method = this.#methodBeforeCash;
+    });
+  }
+
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("open") && this.open) {
       this.#dropDraft();
       this.method = this.#methods()[0] ?? "card";
       this.tendered = "";
+      this.cashOpen = false;
+      this.cashTyped = false;
       this.externalRef = "";
       this.outside = {};
       this.attempted = false;
@@ -259,13 +310,17 @@ export class TillPresentedPayDialog extends LitElement {
     }
     const offered = this.#methods();
     if (offered.length > 0 && !offered.includes(this.method)) this.method = offered[0]!;
+    if (this.cashOpen && this.method !== "cash") this.#leaveCash();
     if (changed.has("refusal")) this.shownRefusal = this.refusal;
     const wanted =
       this.open && !this.autoPicking && payRowWantsOpen(this.equipment, this.fixedReader);
     if (wanted && !this.#rowWanted) this.rowOpen = true;
     this.#rowWanted = wanted;
     // A send under way drops any question already asked about leaving.
-    if (changed.has("busy") && this.busy) this.#entry?.commit(this.#baseline);
+    if (changed.has("busy") && this.busy) {
+      this.#entry?.commit(this.#baseline);
+      this.#cash?.commit("");
+    }
     if (changed.has("busy") && !this.busy) this.#sent = null;
     this.#syncDraft();
   }
@@ -313,7 +368,7 @@ export class TillPresentedPayDialog extends LitElement {
   /** The shown field a refusal names, or null when it names none shown. */
   #refusalField(): Field | null {
     const named = this.shownRefusal?.field;
-    if (named === "tendered" && this.method === "cash") return "tendered";
+    if (named === "tendered" && this.method === "cash" && this.#cashShown()) return "tendered";
     if (named === "externalRef" && this.method === "manual") return "externalRef";
     return null;
   }
@@ -361,6 +416,11 @@ export class TillPresentedPayDialog extends LitElement {
 
   async #take(): Promise<void> {
     if (!this.open || this.busy || !this.#offered() || this.#held()) return;
+    if (this.method === "cash" && !this.cashOpen) {
+      this.#methodBeforeCash = "cash";
+      this.#openCash();
+      return;
+    }
     this.attempted = true;
     this.shownRefusal = null;
     if (this.#ownErrors().size > 0) {
@@ -389,7 +449,7 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   override render() {
-    const waiting = this.#cardWaiting();
+    const waiting = this.#cardWaiting() ?? (this.#cashShown() ? this.#cashScreen() : null);
     const view = waiting === null ? this.#view() : null;
     return html`<wt-dialog
       ${trackDialog()}
@@ -431,6 +491,46 @@ export class TillPresentedPayDialog extends LitElement {
       subtitle: this.billName,
       notice: this.notice,
       stop: this.readerStop,
+    });
+  }
+
+  /** The change is the sheet's own sum: the presented sheet asks the box nothing before taking. */
+  #cashScreen(): TemplateResult {
+    const tendered = typedAmount(this.tendered);
+    const valid = tendered !== null && compareDecimal(decimal(tendered), decimal("0")) > 0;
+    const own = valid ? this.#ownErrors() : new Map<Field, string>();
+    const errors = this.#fieldErrors(own);
+    const ready = valid && own.size === 0 && !this.#held();
+    const change =
+      ready && tendered !== null && typedAmount(this.amount) !== null
+        ? subtractDecimal(decimal(tendered), decimal(this.amount))
+        : null;
+    const read = (value: string, typed: boolean) => {
+      if (this.busy) return;
+      this.tendered = value;
+      this.cashTyped = typed;
+      this.#cash?.changed();
+      this.#entry?.changed();
+      this.#changed("tendered");
+    };
+    return cashPay({
+      billName: this.billName,
+      due: typedAmount(this.amount) === null ? null : this.amount,
+      tendered: this.tendered,
+      typed: this.cashTyped,
+      change,
+      error: errors.get("tendered") ?? "",
+      bottom: this.#bottomMessage(errors),
+      recovery: recoveryLink(this.shownRefusal),
+      notices: html`${payNotice(this.notice)}`,
+      busy: this.busy,
+      ready,
+      back: () => this.#backFromCash(),
+      choose: (amount) => read(amount, false),
+      type: (value) => read(value, true),
+      proceed: () => {
+        if (ready) void this.#take();
+      },
     });
   }
 
@@ -587,7 +687,13 @@ export class TillPresentedPayDialog extends LitElement {
         .checked=${checked}
         @change=${(event: Event) => {
           event.stopPropagation();
+          if (method !== "cash") {
+            this.method = method;
+            return;
+          }
+          this.#methodBeforeCash = this.method;
           this.method = method;
+          this.#openCash();
         }}
       />
       <span>${t(label[method])}</span>
@@ -608,48 +714,40 @@ export class TillPresentedPayDialog extends LitElement {
         methods.length === 0
           ? nothing
           : html`${
-              this.method === "cash"
-                ? this.#input("tendered", t("bill_pay.tendered"), this.tendered, {
-                    required: true,
-                    error: errors.get("tendered"),
-                  })
-                : this.method === "manual"
-                  ? html`${this.#input("externalRef", t("tender.card_ref"), this.externalRef, {
-                      error: errors.get("externalRef"),
-                    })}${outsideCardFields(
-                      this.outside,
-                      (value) => {
-                        this.outside = value;
-                        this.#entry?.changed();
-                      },
-                      this.sumUpConnected,
-                      this.busy,
-                    )}`
-                  : nothing
+              this.method === "manual"
+                ? html`${this.#input("externalRef", t("tender.card_ref"), this.externalRef, {
+                    error: errors.get("externalRef"),
+                  })}${outsideCardFields(
+                    this.outside,
+                    (value) => {
+                      this.outside = value;
+                      this.#entry?.changed();
+                    },
+                    this.sumUpConnected,
+                    this.busy,
+                  )}`
+                : nothing
             }
             ${this.#equipmentRow()}`
       }`;
   }
 
   #input(
-    name: "tendered" | "externalRef",
+    name: "externalRef",
     label: string,
     value: string,
-    opts: { required?: boolean; error?: string },
+    opts: { error?: string },
   ): TemplateResult {
     return html`<wt-input
       name=${name}
-      decimal-locale=${name === "tendered" ? currentLocale() : nothing}
       autocomplete="off"
       .disabled=${this.busy}
       .label=${label}
       .value=${value}
-      .required=${opts.required === true}
       .error=${opts.error ?? ""}
       @wt-change=${(event: CustomEvent<{ value: string }>) => {
         event.stopPropagation();
-        if (name === "tendered") this.tendered = event.detail.value;
-        else this.externalRef = event.detail.value;
+        this.externalRef = event.detail.value;
         this.#entry?.changed();
         this.#changed(name);
       }}

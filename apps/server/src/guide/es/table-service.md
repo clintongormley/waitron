@@ -1458,7 +1458,8 @@ Para ver dónde se descontó un pago parcial, abre el ticket de ese pago en **Bu
 **Efectivo y cambio.** Elige **Efectivo** y toca lo que te ha entregado el cliente, **Exacto** o un
 importe redondo, o escríbelo en el teclado. Revisa **Cambio a devolver** y pulsa el botón que dice
 lo que has recibido, como **Recibido 90,00 € · cambio 9,48 €**: esa sola pulsación cobra el pago.
-Devuelve ese cambio al cliente. Si el local acepta propinas y hay cambio, una confirmación pregunta
+Devuelve ese cambio al cliente. En una cuenta ya presentada, **Efectivo** abre la misma pantalla
+para toda la cuenta, sin propina del cambio. Si el local acepta propinas y hay cambio, una confirmación pregunta
 antes si devolver todo el cambio, dejarlo todo como propina o dejar una cantidad: revisa el cambio
 de nuevo y pulsa **Cobrar**. Si la cuenta ha cambiado entretanto, la pantalla muestra los nuevos
 importes y no cobra nada; revísalos y vuelve a pulsar. Desde la confirmación, pulsa **Atrás** para

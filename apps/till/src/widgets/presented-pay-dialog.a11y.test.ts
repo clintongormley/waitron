@@ -99,10 +99,17 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
     await expectNoA11yViolations(host);
   });
 
-  it("has no violations in cash with the field marked after an empty submission", async () => {
+  it("has no violations on the Cash screen with a short amount marked", async () => {
     const { el, host } = await mount();
     await pressed(el, 'input[name="method"][value="cash"]');
-    await pressed(el, "[data-presented-pay-take]");
+    const pad = el.shadowRoot!.querySelector("[data-cash-pay] till-numeric-pad")!;
+    for (const key of ["5", "0"]) {
+      pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+      await el.updateComplete;
+    }
+    expect(
+      el.shadowRoot!.querySelector<HTMLElement & { error: string }>('[name="tendered"]')!.error,
+    ).toBe(t("bill_pay.tendered_short"));
     await expectNoA11yViolations(host);
   });
 

@@ -1365,7 +1365,8 @@ To see what took a part payment off, open the part payment's receipt in **Find a
 **Cash and change.** Choose **Cash**, then tap what the guest handed over, **Exact** or a round
 amount, or type it on the keypad. Check **Change to give**, then press the button that says what
 you took, such as **Took €90.00 · give €9.48**: that one press takes the payment. Give that change
-to the guest. If the venue takes tips and there is change, a confirmation asks first whether to
+to the guest. On a bill already presented, **Cash** opens the same screen for the whole bill, with
+no tip from the change. If the venue takes tips and there is change, a confirmation asks first whether to
 return all the change, leave all of it as a tip, or leave an amount: check the change again, then
 press **Take payment**. If the bill changed meanwhile, the screen shows the new amounts and takes
 nothing; check them and press again. From the confirmation, use **Back** to return to **Cash** or

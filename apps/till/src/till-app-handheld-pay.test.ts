@@ -1611,6 +1611,36 @@ describe("a presented bill on a handheld", () => {
     expect(documentChoice(el)).not.toBeNull();
   });
 
+  it("the Cash screen's tile is collected with the same body as before", async () => {
+    const { el } = await openPresented();
+    inPresented(el, 'input[name="method"][value="cash"]')!.click();
+    await presented(el)!.updateComplete;
+    [
+      ...presented(el)!.shadowRoot!.querySelectorAll<HTMLElement & { label: string }>(
+        "[data-cash-tile]",
+      ),
+    ]
+      .find((tile) => tile.label === "€140")!
+      .click();
+    await presented(el)!.updateComplete;
+    inPresented(el, "[data-cash-pay] [data-pay-continue]")!.click();
+    await flush(el);
+
+    expect(vi.mocked(api.collectOrder).mock.calls).toEqual([
+      ["wo-4", { method: "cash", amount: "140.00" }, undefined, editOfBill, null],
+    ]);
+    expect(presented(el)).toBeNull();
+  });
+
+  it("a till, not a phone, opens the same Cash screen at the bill's amount", async () => {
+    const { el } = await openPresented({ smallScreen: false });
+    expect((el as unknown as { handheldMode: boolean }).handheldMode).toBe(false);
+    inPresented(el, 'input[name="method"][value="cash"]')!.click();
+    await presented(el)!.updateComplete;
+
+    expect(text(inPresented(el, "[data-cash-pay] [data-quiet-pay-amount]"))).toBe(money("120.00"));
+  });
+
   it("cash is collected with what was handed over, then the document choice shows", async () => {
     const { el } = await openPresented();
     await payFromSheet(el, { method: "cash", tendered: "150.00" });

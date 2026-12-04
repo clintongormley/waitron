@@ -42,10 +42,21 @@ async function mount() {
 function click(form: TillPresentedPayDialog, selector: string) {
   form.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
 }
+async function openCash(form: TillPresentedPayDialog) {
+  click(form, "[data-presented-pay-take]");
+  await form.updateComplete;
+}
+function back(form: TillPresentedPayDialog) {
+  form
+    .shadowRoot!.querySelector("[data-cash-pay] wt-top-bar")!
+    .dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
+}
+const onCash = (form: TillPresentedPayDialog) =>
+  form.shadowRoot!.querySelector("[data-cash-pay]") !== null;
 async function fill(form: TillPresentedPayDialog, name: string, value: string) {
-  const field = form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
-    `[name=${name}]`,
-  )!;
+  const field = form.shadowRoot!.querySelector<
+    HTMLElementTagNameMap["wt-input"] | HTMLElementTagNameMap["wt-price-input"]
+  >(`[name=${name}]`)!;
   await field.updateComplete;
   const input = field.shadowRoot!.querySelector<HTMLInputElement>("input")!;
   await userEvent.fill(page.elementLocator(input), value);
@@ -70,34 +81,54 @@ function unload() {
   return event.defaultPrevented;
 }
 
-for (const route of ["Close", "Escape"] as const) {
-  it(`${route} with typed cash asks first, and closes only on Discard`, async () => {
+for (const route of ["Back", "Escape"] as const) {
+  it(`${route} from Cash with typed cash asks first, and leaves Cash only on Discard`, async () => {
     const { app, form } = await mount();
+    await openCash(form);
     const input = await fill(form, "tendered", "40.00");
-    if (route === "Close") click(form, "[data-presented-pay-close]");
+    if (route === "Back") back(form);
     else await userEvent.keyboard("{Escape}");
     expect((await question(app)).open).toBe(true);
-    expect(app.closes).toBe(0);
+    expect(onCash(form)).toBe(true);
     await answer(app, "keep");
     expect(input.value).toBe("40.00");
     expect(unload()).toBe(true);
 
-    if (route === "Close") click(form, "[data-presented-pay-close]");
+    if (route === "Back") back(form);
     else await userEvent.keyboard("{Escape}");
     await answer(app, "discard");
-    await expect.poll(() => app.closes).toBe(1);
+    await expect.poll(() => onCash(form)).toBe(false);
+    expect(app.closes).toBe(0);
     expect(unload()).toBe(false);
     expect(app.paid).toEqual([]);
   });
 }
 
+it("a navigation away with typed cash asks first, and closes only on Discard", async () => {
+  const { app, form } = await mount();
+  await openCash(form);
+  await fill(form, "tendered", "40.00");
+  const dialog = form.shadowRoot!.querySelector("wt-dialog")!;
+  void dialog.requestClose("navigation");
+  expect((await question(app)).open).toBe(true);
+  await answer(app, "keep");
+  expect(app.closes).toBe(0);
+  void dialog.requestClose("navigation");
+  await answer(app, "discard");
+  await expect.poll(() => app.closes).toBe(1);
+  expect(app.paid).toEqual([]);
+});
+
 it("an untouched sheet, or cash typed back to empty, closes without a question", async () => {
   const { app, form } = await mount();
   expect(unload()).toBe(false);
+  await openCash(form);
   await fill(form, "tendered", "40");
   expect(unload()).toBe(true);
   await fill(form, "tendered", "");
   expect(unload()).toBe(false);
+  back(form);
+  await expect.poll(() => onCash(form)).toBe(false);
   click(form, "[data-presented-pay-close]");
   await expect.poll(() => app.closes).toBe(1);
   expect((await question(app)).open).toBe(false);
@@ -123,8 +154,9 @@ it("a typed operation number counts, compared trimmed", async () => {
 
 it("a payment being sent drops a pending question and blocks closing; a refusal keeps the draft", async () => {
   const { app, form } = await mount();
+  await openCash(form);
   await fill(form, "tendered", "40.00");
-  click(form, "[data-presented-pay-close]");
+  back(form);
   const q = await question(app);
   expect(q.open).toBe(true);
   const old = q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!;
@@ -143,6 +175,7 @@ it("a payment being sent drops a pending question and blocks closing; a refusal 
 
 it("closing from outside and reopening starts a clean sheet", async () => {
   const { form } = await mount();
+  await openCash(form);
   await fill(form, "tendered", "40.00");
   form.open = false;
   await form.updateComplete;
@@ -150,13 +183,17 @@ it("closing from outside and reopening starts a clean sheet", async () => {
   form.open = true;
   await form.updateComplete;
   expect(unload()).toBe(false);
+  expect(onCash(form)).toBe(false);
+  await openCash(form);
   expect(
-    form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=tendered]")!.value,
+    form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>("[name=tendered]")!
+      .value,
   ).toBe("");
 });
 
 it("a removed sheet holds nothing", async () => {
   const { form } = await mount();
+  await openCash(form);
   await fill(form, "tendered", "40.00");
   form.remove();
   expect(unload()).toBe(false);
