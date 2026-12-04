@@ -7891,7 +7891,11 @@ portion can be taken back. Change… on a held dish takes it back to New order a
 a fired dish not started it asks "Has the kitchen started it?" in place, the same way, with Not
 started yet and Started as `wt-answer-row`s under a Back named Change… (`sentChangeAsk`,
 `apps/till/src/widgets/sent-change-step.ts`); on a started dish, and after Started, it opens a
-window holding only the dish's Change dish fields.
+window holding only the dish's Change dish fields. The dish's words, the question, a refusal and the answers share
+the rows' `--wt-menu-row-padding-start` edge. A refusal is the sheet's danger message line under
+the dish's words; once the box says the dish cannot go back, Cancel… takes the answers' place and
+Change… is no longer offered. While Change… or Move to station… waits, that row stays busy at full
+strength and keeps focus; the other rows are disabled.
 Move to station… opens a `wt-step-sheet` anchored to the dish's More (`moveStationSheet`,
 `apps/till/src/widgets/move-station-sheet.ts`): the stations as `wt-answer-row`s across the same sheet surface, the one making
 the dish marked current with "Making it now", a Back to the dish's sheet, and one tap moves it. A row of one dish with no Serve buttons,
