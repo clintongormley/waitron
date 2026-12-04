@@ -10,13 +10,20 @@ import {
   correctiveRecordsOf,
   filedInvoiceOf,
 } from "@waitron/fiscal-verifactu/test/invoice-records.js";
-import { centsToDecimal, decimal } from "@waitron/shared";
+import { centsToDecimal } from "@waitron/shared";
 import { departments } from "@waitron/venue-service";
 import type { Hono } from "hono";
 import { readBillEditState } from "./bill-editing.js";
 import { readPartyBills } from "./parties.js";
 import { chooseFullInvoice, CUSTOMER_TAX_ID } from "./testing/full-invoice-give-back.js";
-import { inTx, seatedWith, send, statusOf, type Answer } from "./testing/bill-venue.js";
+import {
+  inTx,
+  seatedWith,
+  send,
+  statusOf,
+  withSimplifiedInvoiceLimit,
+  type Answer,
+} from "./testing/bill-venue.js";
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import * as fixture from "./testing/split-after-print-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
@@ -108,17 +115,6 @@ function previewItems(billId: string, body: unknown, app: Hono = venue.app): Pro
 async function ticketOf(billId: string) {
   const sold = await fixture.invoiceOf(venue, billId);
   return { taxId: sold.counterpartyTaxId, kind: filedInvoiceOf(venue.db, sold.id).kind };
-}
-
-/** The routes with a simplified-invoice limit of `limit`. */
-async function withReceiptLimit<T>(limit: string, run: (app: Hono) => Promise<T>): Promise<T> {
-  const before = venue.cfg.simplifiedInvoiceLimit;
-  venue.cfg.simplifiedInvoiceLimit = decimal(limit);
-  try {
-    return await run(venue.appWith({}));
-  } finally {
-    venue.cfg.simplifiedInvoiceLimit = before;
-  }
 }
 
 /** Sets the unpaid bill's invoice back to a receipt. */
@@ -592,7 +588,7 @@ describe("Pay for items on a printed full invoice", () => {
     const party = await printedFull("Tarta", "House salad");
     const receipt = { invoice: { invoiceType: "F2" } };
 
-    await withReceiptLimit("10.00", async (app) => {
+    await withSimplifiedInvoiceLimit(venue, "10.00", async (app) => {
       const previewed = await previewItems(
         party.tabId,
         await itemBody(party, party.tabId, "House salad", receipt),

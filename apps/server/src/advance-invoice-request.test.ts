@@ -1,14 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
-import { billPayments } from "@waitron/db";
+import { describe, expect, it, vi } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { decimal } from "@waitron/shared";
 import type { Hono } from "hono";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { ACME } from "./testing/bill-invoice-fixture.js";
-import { inTx, send } from "./testing/bill-venue.js";
+import { inTx, paymentRows, send, withSimplifiedInvoiceLimit } from "./testing/bill-venue.js";
 import { chooseFullInvoice, setReceiptContact } from "./testing/full-invoice-give-back.js";
 import "./errors.js";
 
@@ -34,27 +31,15 @@ async function fullInvoiceBill(...names: string[]): Promise<string> {
   return billId;
 }
 
-function paymentRows(billId: string) {
-  return inTx(venue(), (tx) =>
-    tx.select().from(billPayments).where(eq(billPayments.workingOrderId, billId)),
-  );
-}
-
 async function paymentRow(billId: string) {
-  const rows = await paymentRows(billId);
+  const rows = await paymentRows(venue(), billId);
   expect(rows).toHaveLength(1);
   return rows[0]!;
 }
 
 /** The routes with Spain's simplified-invoice limit of €3,000. */
-async function withTicketLimit<T>(run: (app: Hono) => Promise<T>): Promise<T> {
-  const before = venue().cfg.simplifiedInvoiceLimit;
-  venue().cfg.simplifiedInvoiceLimit = decimal("3000.00");
-  try {
-    return await run(venue().appWith({}));
-  } finally {
-    venue().cfg.simplifiedInvoiceLimit = before;
-  }
+function withTicketLimit<T>(run: (app: Hono) => Promise<T>): Promise<T> {
+  return withSimplifiedInvoiceLimit(venue(), "3000.00", run);
 }
 
 function readerCard(
@@ -62,8 +47,9 @@ function readerCard(
   amount: string,
   extra: Record<string, unknown> = {},
   app: Hono = venue().app,
+  cookie: string = venue().cookie,
 ) {
-  return send(app, venue().cookie, "POST", `/api/working-orders/${billId}/payments`, {
+  return send(app, cookie, "POST", `/api/working-orders/${billId}/payments`, {
     submissionId: randomUUID(),
     kind: "contribution",
     amount,
@@ -125,7 +111,7 @@ describe("a payer's own receipt naming its own invoice", () => {
       code: "management.request_invalid",
       params: { field: "invoice" },
     });
-    expect(await paymentRows(billId)).toEqual([]);
+    expect(await paymentRows(venue(), billId)).toEqual([]);
   });
 
   it("a full invoice whose customer has no name is refused, writing nothing", async () => {
@@ -140,7 +126,7 @@ describe("a payer's own receipt naming its own invoice", () => {
       code: "invoice.recipient_invalid",
       params: { field: "legalName" },
     });
-    expect(await paymentRows(billId)).toEqual([]);
+    expect(await paymentRows(venue(), billId)).toEqual([]);
   });
 
   it("an emailed full invoice is refused while invoice email cannot be sent, writing nothing, and taken once it can", async () => {
@@ -158,7 +144,7 @@ describe("a payer's own receipt naming its own invoice", () => {
 
     expect(refused.status).toBe(409);
     expect(refused.json).toMatchObject({ code: "invoice_delivery.email_unavailable" });
-    expect(await paymentRows(billId)).toEqual([]);
+    expect(await paymentRows(venue(), billId)).toEqual([]);
 
     await inTx(venue(), (tx) => setReceiptContact(tx, "dining@example.test"));
     const paid = await cash(
@@ -189,12 +175,12 @@ describe("a payer's own receipt naming its own invoice", () => {
     const changed = await cash(billId, "30.00", { ...toAcme, invoice: { invoiceType: "F2" } });
 
     expect(changed.json).toMatchObject({ code: "submission.id_reused" });
-    expect(await paymentRows(billId)).toHaveLength(1);
+    expect(await paymentRows(venue(), billId)).toHaveLength(1);
 
     const again = await cash(billId, "30.00", toAcme);
 
     expect(again.status, JSON.stringify(again.json)).toBe(200);
-    expect(await paymentRows(billId)).toHaveLength(1);
+    expect(await paymentRows(venue(), billId)).toHaveLength(1);
   });
 
   it("a receipt for €3,500 on a €4,000 full-invoice bill is refused before any payment, in cash and on the reader", async () => {
@@ -215,10 +201,44 @@ describe("a payer's own receipt naming its own invoice", () => {
     expect(inCash.json).toMatchObject({ code: "sale.total_exceeds_simplified_limit" });
     expect(onReader.json).toMatchObject({ code: "sale.total_exceeds_simplified_limit" });
     expect(venue().card.collectCalls).toHaveLength(collects);
-    expect(await paymentRows(billId)).toEqual([]);
+    expect(await paymentRows(venue(), billId)).toEqual([]);
   });
 
-  it("a full invoice for €3,500 on a €4,000 full-invoice bill is taken", async () => {
+  it("a receipt for €3,500 that another reader's pending €500 would complete is refused before its row and its reader", async () => {
+    const billId = await fullInvoiceBill(
+      ...Array<string>(33).fill("Tasting menu"),
+      "Salad bowl",
+      "Salad bowl",
+    );
+
+    const { refused, collectsDuring, rowsDuring } = await withTicketLimit(async (app) => {
+      const release = venue().card.holdNextCollect();
+      const before = venue().card.collectCalls.length;
+      const first = readerCard(billId, "500.00", {}, app);
+      await vi.waitFor(() => expect(venue().card.collectCalls).toHaveLength(before + 1));
+      const answer = await readerCard(
+        billId,
+        "3500.00",
+        { ownReceipt: true, invoice: { invoiceType: "F2" } },
+        app,
+        venue().cookie2,
+      );
+      const seen = {
+        refused: answer,
+        collectsDuring: venue().card.collectCalls.slice(before),
+        rowsDuring: await paymentRows(venue(), billId),
+      };
+      release();
+      expect((await first).status).toBe(200);
+      return seen;
+    });
+
+    expect(refused.json).toMatchObject({ code: "sale.total_exceeds_simplified_limit" });
+    expect(collectsDuring.map((call) => call.readerRef)).toEqual(["reader-1"]);
+    expect(rowsDuring).toMatchObject([{ applied: 50000, ownReceipt: false }]);
+  });
+
+  it("an own receipt for €3,500 naming no invoice on a €4,000 full-invoice bill is taken with the bill's full invoice", async () => {
     const billId = await fullInvoiceBill(
       ...Array<string>(33).fill("Tasting menu"),
       "Salad bowl",
@@ -229,5 +249,28 @@ describe("a payer's own receipt naming its own invoice", () => {
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
     expect(await paymentRow(billId)).toMatchObject({ invoiceType: "F1" });
+  });
+
+  it("a full invoice to Acme the payer names for €3,500 on a €4,000 full-invoice bill is taken", async () => {
+    const billId = await fullInvoiceBill(
+      ...Array<string>(33).fill("Tasting menu"),
+      "Salad bowl",
+      "Salad bowl",
+    );
+
+    const paid = await withTicketLimit((app) =>
+      cash(
+        billId,
+        "3500.00",
+        { ownReceipt: true, invoice: { invoiceType: "F1", recipient: ACME } },
+        app,
+      ),
+    );
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(await paymentRow(billId)).toMatchObject({
+      invoiceType: "F1",
+      recipientTaxId: "12345678Z",
+    });
   });
 });

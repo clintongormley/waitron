@@ -38,7 +38,7 @@ import {
   type PayForItemsAsk,
   type PayForItemsRequest,
 } from "./pay-for-items.js";
-import { invoiceEmailAvailableFor, isEmailDelivery } from "./invoice-choice-delivery.js";
+import { invoiceEmailAvailableFor } from "./invoice-choice-delivery.js";
 import { itemsInvoiceDelivery, parseItemsInvoice } from "./pay-for-items-invoice.js";
 import { refundBillPayment, refundProvidersOf, refundTender } from "./bill-refunds.js";
 import { keepOverpaidAsTip } from "./bill-overpaid.js";
@@ -449,17 +449,11 @@ export function mountBillPaymentsApi(
       }
       if (request.invoice !== undefined) {
         assertProfileAction(device, "take-orders");
-        const delivery = itemsInvoiceDelivery(request.invoice);
-        // Read before the payment's transaction, and not for a resend, which answers as the first did.
-        if (
-          isEmailDelivery(delivery) &&
-          (await findSubmission(deps.db, id, request.submissionId)).payment === undefined
-        )
-          request.invoiceEmailAvailable = await invoiceEmailAvailableFor(
-            deps.db,
-            delivery,
-            deps.invoiceEmailAvailable,
-          );
+        request.invoiceEmailAvailable = await invoiceEmailAvailableFor(
+          deps.db,
+          itemsInvoiceDelivery(request.invoice),
+          deps.invoiceEmailAvailable,
+        );
       }
       const saleCfg = sendingCfg(cfg, c, device);
       const operator = { personId, sessionId };

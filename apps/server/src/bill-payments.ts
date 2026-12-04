@@ -662,9 +662,8 @@ export async function beginBillPayment(
     req.ownReceipt === true
       ? await paymentInvoiceColumns(tx, deps.backend, cfg, workingOrderId, req, operator.personId)
       : {};
-  // A part payment's own receipt issues its own invoice before the bill's.
-  if (req.ownReceipt === true && !covers)
-    refuseTicketOverLimit(cfg, ownInvoice, allocation.applied);
+  // Not exempt when it covers the bill: money pending on another reader may yet be declined.
+  if (req.ownReceipt === true) refuseTicketOverLimit(cfg, ownInvoice, allocation.applied);
   // A reserved card may finish on recovery, so save the language once the bill is covered.
   if (req.receiptLanguage !== undefined && covers)
     await storeSentReceiptLanguage(tx, workingOrderId, payable, req.receiptLanguage);
