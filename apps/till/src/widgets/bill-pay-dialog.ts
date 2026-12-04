@@ -7,7 +7,6 @@ import {
   itemsTitle,
   pickedDishCount,
   reconcileItemPicks,
-  pickedDishNames,
   type PayLine,
 } from "./items-pay.js";
 import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
@@ -61,7 +60,9 @@ import {
   type WtShareList,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-input.js";
+import { pressIfEnabled } from "../state/pad-keys.js";
+import { payInput, type PayAmountName } from "./bill-pay-input.js";
+import { payScope } from "./bill-pay-scope.js";
 import {
   payEquipmentRow,
   payNotice,
@@ -97,7 +98,7 @@ import {
 } from "./bill-payments-list.js";
 import { holdsOtherPayments, shareGivenBack, shareList, shareTitle } from "./share-pay.js";
 import { paidFeedback, sharePaidScreen, sharePaidStyles } from "./share-paid.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { CapabilityFlag } from "../layout.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
@@ -169,14 +170,6 @@ function quoteKeyOf(request: TablePayQuoteRequest | null): string {
   return request === null ? "" : JSON.stringify(request);
 }
 
-/**
- * Takes part of a bill: chosen items, an amount, or an equal share among the people still to pay,
- * in cash, or by card on the device's reader or keyed by hand. Each way shows what it covers
- * before it acts; the confirmation shows the server's allocation (what the bill takes, the change
- * or the card's charge, the tip) before anything is taken. It holds no request of its own: the app answers `bill-pay-preview`
- * with {@link asked} and {@link preview}, a refusal with {@link refusal}, and a payment taken with
- * {@link taken} and the bill's new {@link balance}.
- */
 @customElement("till-bill-pay-dialog")
 export class TillBillPayDialog extends LitElement {
   static override styles = [
@@ -307,6 +300,8 @@ export class TillBillPayDialog extends LitElement {
   @state() private tipMode: TipMode = "none";
   @state() private tipAmount = "";
   readonly #feedback = new FormFeedback(this);
+  readonly #editedAmounts = new Set<Field>();
+  @state() private selectedAmount: PayAmountName | null = null;
   readonly #landscape = new MediaQueryController(this, LANDSCAPE_PHONE);
   @state() private tipAttempted = false;
   @state() private simulationOutcome: "captured" | "declined" | "attempting" = "captured";
@@ -443,6 +438,7 @@ export class TillBillPayDialog extends LitElement {
     this.outside = value.outside;
     this.simulationOutcome = value.simulationOutcome;
     this.#feedback.attempted = false;
+    this.#editedAmounts.clear();
   }
 
   #syncDrafts(): void {
@@ -564,6 +560,8 @@ export class TillBillPayDialog extends LitElement {
       this.itemsReview = false;
       this.ownReceipt = null;
       this.#feedback.reset();
+      this.#editedAmounts.clear();
+      this.selectedAmount = null;
     }
     if (!this.busy && this.asked === null && !this.confirmationLocked) {
       const before = (changed.get("lines") as PayLine[] | undefined) ?? this.lines;
@@ -771,6 +769,8 @@ export class TillBillPayDialog extends LitElement {
     this.outside = {};
     const refusalDismissed = this.#shownRefusal === null;
     this.#feedback.reset();
+    this.#editedAmounts.clear();
+    this.selectedAmount = null;
     if (refusalDismissed) this.#feedback.dismiss("refusal");
     this.#noTip();
   }
@@ -915,6 +915,13 @@ export class TillBillPayDialog extends LitElement {
     ) {
       errors.set("cardTip", t("bill_pay.tip_invalid"));
     }
+    return errors;
+  }
+
+  #entryErrors(method = this.method): Map<Field, string> {
+    const errors = this.#ownErrors(method);
+    if (!this.#feedback.attempted)
+      for (const field of errors.keys()) if (!this.#editedAmounts.has(field)) errors.delete(field);
     return errors;
   }
 
@@ -1210,7 +1217,8 @@ export class TillBillPayDialog extends LitElement {
         : base === null
           ? ""
           : includingTip(base);
-    const own = this.#feedback.attempted ? this.#ownErrors() : new Map<Field, string>();
+    const own = this.#entryErrors(this.quietEntry ? this.method : "card");
+    if (!this.quietEntry && !this.quietTip) own.delete("cardTip");
     const errors = this.#fieldErrors(own);
     const manual = this.#canKeyCard;
     const sharePay = this.#sharePay;
@@ -1291,11 +1299,13 @@ export class TillBillPayDialog extends LitElement {
                   ? "bill_pay.quiet_breakdown_share"
                   : "bill_pay.quiet_breakdown",
               tip: tip === null || base === null ? undefined : this.#money(tip),
-              busy: this.busy || itemsUnpriced,
+              busy: this.busy || itemsUnpriced || own.has("cardTip"),
               expanded: this.quietTip,
               edit: () => {
-                if (!removeItemsTip) this.quietTip = !this.quietTip;
-                else {
+                if (!removeItemsTip) {
+                  this.quietTip = !this.quietTip;
+                  if (this.quietTip) this.selectedAmount = "cardTip";
+                } else {
                   this.cardTip = "";
                   this.quietTip = false;
                   this.#changedDraft();
@@ -1405,7 +1415,7 @@ export class TillBillPayDialog extends LitElement {
                 ? undefined
                 : {
                     primary: !card && this.takesManualCard,
-                    disabled: !this.#canAsk() || (reviewItems && !quoted),
+                    disabled: own.has("amount") || !this.#canAsk() || (reviewItems && !quoted),
                     run: () => this.#quietMethod("manual"),
                   },
             })}`,
@@ -1861,54 +1871,18 @@ export class TillBillPayDialog extends LitElement {
     };
   }
 
-  #picked(): PayLine[] {
-    return this.lines.filter((line) => this.picks.has(line.lineNo));
-  }
-
-  #ownBill(): this is { preview: AllocationPreview & { total: string } } {
-    return paysOnNewBill(this.preview);
-  }
-
-  /** What the way covers, as far as the dialog knows before the server allocates it. */
   #scope(): string {
-    switch (this.chosenWay) {
-      case "whole":
-        return this.balance === null
-          ? ""
-          : t("table.bill_to_pay").replace("{amount}", () =>
-              this.#money(
-                this.asked?.choice.kind === "whole" && this.preview !== null
-                  ? this.preview.applied
-                  : this.balance!.outstanding,
-              ),
-            );
-      case "items": {
-        const picked = this.#picked();
-        if (picked.length === 0) return t("bill_pay.scope_items_none");
-        const names = pickedDishNames(picked, this.picks);
-        return this.#ownBill()
-          ? fill(t("bill_pay.scope_items"), {
-              items: names,
-              amount: this.#money(this.preview.total),
-            })
-          : fill(t("bill_pay.scope_items_unpriced"), { items: names });
-      }
-      case "contribution": {
-        const amount = typedAmount(this.typedAmountValue);
-        return amount === null
-          ? t("bill_pay.scope_contribution_empty")
-          : t("bill_pay.scope_contribution").replace("{amount}", () => this.#money(amount));
-      }
-      case "share": {
-        const outstanding = this.#money(this.balance?.outstanding ?? "0");
-        const people = this.people.trim();
-        return PEOPLE.test(people)
-          ? t("bill_pay.scope_share")
-              .replace("{amount}", () => outstanding)
-              .replace("{n}", people)
-          : t("bill_pay.scope_share_empty").replace("{amount}", () => outstanding);
-      }
-    }
+    return payScope({
+      way: this.chosenWay,
+      balance: this.balance,
+      asked: this.asked,
+      preview: this.preview,
+      lines: this.lines,
+      picks: this.picks,
+      amount: this.typedAmountValue,
+      people: this.people,
+      money: (value) => this.#money(value),
+    });
   }
 
   #radio(
@@ -1939,40 +1913,58 @@ export class TillBillPayDialog extends LitElement {
     </label>`;
   }
 
-  #enter(event: KeyboardEvent, selector: string): void {
+  #enter(selector: string, event?: KeyboardEvent): void {
     if (selector === "[data-pay-continue]" && this.#opening && !this.quietEntry) return;
-    submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>(selector));
+    const button = this.renderRoot.querySelector<HTMLElement>(selector);
+    if (event) submitOnEnter(event, button);
+    else pressIfEnabled(button);
+  }
+
+  #padAmount(): PayAmountName | null {
+    const tender = this.#tenderAmount();
+    return this.chosenWay === "contribution" && (this.selectedAmount ?? "amount") !== tender
+      ? "amount"
+      : tender;
+  }
+
+  #tenderAmount(): PayAmountName | null {
+    if (this.#opening && !this.quietEntry) return this.quietTip ? "cardTip" : null;
+    if (this.handheld && this.#methods().length === 0) return null;
+    if (this.method === "cash") return "tendered";
+    return this.tipsEnabled ? "cardTip" : null;
   }
 
   #input(
-    name: Field | "externalRef",
+    name: PayAmountName | "people" | "externalRef" | "tipAmount",
     label: string,
     value: string,
     set: (value: string) => void,
     opts: { required?: boolean; error?: string; submit: string },
   ): TemplateResult {
-    return html`<wt-input
-      name=${name}
-      decimal-locale=${name !== "externalRef" && name !== "people" ? currentLocale() : nothing}
-      autocomplete="off"
-      .disabled=${this.busy || this.confirmationLocked}
-      .label=${label}
-      .value=${value}
-      .required=${opts.required === true}
-      .error=${opts.error ?? ""}
-      @wt-change=${(event: CustomEvent<{ value: string }>) => {
-        event.stopPropagation();
+    return payInput({
+      name,
+      label,
+      value,
+      ...opts,
+      disabled: this.busy || this.confirmationLocked,
+      selected: name === this.#padAmount(),
+      compact: this.#landscape.matches,
+      select: (name) => (this.selectedAmount = name),
+      change: (value) => {
         if (!this.isConnected || !this.#active || this.busy || this.confirmationLocked) return;
-        set(event.detail.value);
+        if (name === "amount" || name === "tendered" || name === "cardTip")
+          this.#editedAmounts.add(name);
+        set(value);
         this.#changedDraft();
         if (name !== "externalRef") this.#changed(name);
-      }}
-      @keydown=${(event: KeyboardEvent) => this.#enter(event, opts.submit)}
-    ></wt-input>`;
+      },
+      keydown: (event) => this.#enter(opts.submit, event),
+      enter: () => this.#enter(opts.submit),
+    });
   }
 
   #form(): SheetView {
-    const own = this.#feedback.attempted ? this.#ownErrors() : new Map<Field, string>();
+    const own = this.#entryErrors();
     const errors = this.#fieldErrors(own);
     const bottom = this.#bottomMessage(errors);
     const body = html`<fieldset

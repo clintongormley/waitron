@@ -6412,7 +6412,7 @@ describe("till-app: a venue that takes no tips", () => {
     await type(el, "amount", "150");
     await choosePayMethod(el, "manual");
 
-    expect(inDialog(el, 'wt-input[name="cardTip"]')).toBeNull();
+    expect(inDialog(el, 'wt-price-input[name="cardTip"]')).toBeNull();
     await press(el, "[data-pay-continue]");
 
     expect(previewBillPayment).toHaveBeenCalledWith(
@@ -6425,7 +6425,7 @@ describe("till-app: a venue that takes no tips", () => {
       },
       { signal: expect.any(AbortSignal) },
     );
-    expect(inDialog(el, 'wt-input[name="amount"]')!.error).toBe(
+    expect(inDialog(el, 'wt-price-input[name="amount"]')!.error).toBe(
       t("bill_pay.chargeable").replace("{amount}", money("30.00")),
     );
     expect(paymentStart(el)!.disabled).toBe(false);

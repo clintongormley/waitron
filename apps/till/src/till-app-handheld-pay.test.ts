@@ -9167,7 +9167,8 @@ describe("a parked counter bill from Find a bill", () => {
   async function payCash(el: TillApp, owed: string) {
     if (inDialog(el, 'input[name="method"][value="cash"]') !== null)
       await choosePayMethod(el, "cash");
-    if (inDialog(el, 'wt-input[name="tendered"]') !== null) await type(el, "tendered", owed);
+    if (inDialog(el, '.pay-amount-entry wt-price-input[name="tendered"]') !== null)
+      await type(el, "tendered", owed);
     await takeBillPaymentFromDialog(el);
   }
 

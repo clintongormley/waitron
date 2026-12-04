@@ -40,7 +40,7 @@ export const quietPayStyles = css`
     display: none;
   }
 
-  .quiet-pay-controls > [data-pay-way] + :is([data-pay-lines], wt-input[name="amount"]) {
+  .quiet-pay-controls > [data-pay-way] + :is([data-pay-lines], .pay-amount-entry) {
     margin-block-start: calc(var(--wt-space-4) + var(--wt-space-1));
   }
 

@@ -334,6 +334,36 @@ it("holds both tenders while checking a changed card tip", async () => {
   expect(tender("cash")?.disabled).toBe(true);
 });
 
+it("puts the keypad under a newly opened tip and explains an invalid tip on Pay", async () => {
+  const el = await mount({
+    quiet: true,
+    way: "contribution",
+    amount: "20",
+    cardReader: "simulator",
+  });
+  await showCardQuote(el, "20.00");
+  expect(button(el, "[data-quiet-pay-card]").disabled).toBe(false);
+  await click(el, "[data-quiet-pay-tip]");
+  await type(el, "cardTip", "0.001");
+
+  const tip = field(el, "cardTip")!;
+  expect.soft(tip.nextElementSibling?.localName).toBe("till-numeric-pad");
+  expect(tip.error).toBe(t("bill_pay.tip_invalid"));
+  expect(button(el, "[data-quiet-pay-card]").disabled).toBe(true);
+  expect(button(el, "[data-quiet-pay-tip]").disabled).toBe(true);
+  expect(button(el, "[data-clear-card-tip]").disabled).toBe(false);
+});
+
+it("keeps Other card machine from opening while the edited contribution is invalid", async () => {
+  const el = await mount({ quiet: true, way: "contribution", amount: "20" });
+  const otherCard = "[data-quiet-pay-manual]";
+  expect(button(el, otherCard).disabled).toBe(false);
+  await type(el, "amount", "0");
+  expect(button(el, otherCard).disabled).toBe(true);
+  await type(el, "amount", "25");
+  expect(button(el, otherCard).disabled).toBe(false);
+});
+
 it("leaves a tip entered for another card machine out of the opening amount when only that machine can take cards", async () => {
   const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
   await click(el, "[data-quiet-pay-manual]");
@@ -576,7 +606,7 @@ const field = (el: TillBillPayDialog, name: string) =>
       updateComplete: Promise<unknown>;
       value: string;
     }
-  >(`wt-input[name="${name}"]`);
+  >(`:is(wt-input, wt-price-input)[name="${name}"]:not([data-cash-pay] *)`);
 const actions = (el: TillBillPayDialog) =>
   root(el).querySelector<HTMLElement & { error: string }>("wt-form-actions")!;
 const button = (el: TillBillPayDialog, selector: string) =>
@@ -1150,6 +1180,62 @@ describe("till-bill-pay-dialog: paying for items", () => {
 });
 
 describe("till-bill-pay-dialog: contributing and splitting equally", () => {
+  it("routes the single Pay keypad to the contribution and then to the selected card tip", async () => {
+    const el = await mount({ way: "contribution", takesCash: false });
+    const asked = capture<PayRequest>(el, "bill-pay-preview");
+    const press = async (key: string) => {
+      const pads = root(el).querySelectorAll("till-numeric-pad");
+      expect(pads).toHaveLength(1);
+      const button = pads[0]!.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!;
+      await userEvent.click(button);
+      await el.updateComplete;
+    };
+
+    await press("0");
+    expect(button(el, "[data-pay-continue]").disabled).toBe(true);
+    await press("backspace");
+    await press("4");
+    await press("0");
+    field(el, "cardTip")!.shadowRoot!.querySelector("input")!.focus();
+    await el.updateComplete;
+    await press("1");
+    await press("0");
+    await click(el, "[data-pay-continue]");
+
+    expect(asked).toMatchObject([
+      {
+        choice: { kind: "contribution", amount: "40" },
+        pay: { method: "card", addedTip: "10" },
+      },
+    ]);
+  });
+
+  it("uses the stepped People count in the Counter share request", async () => {
+    const el = await mount({ way: "share", counter: true, takesCash: false });
+    const asked = capture<PayRequest>(el, "bill-pay-preview");
+    const people = root(el).querySelector<HTMLElementTagNameMap["wt-stepper"]>(
+      'wt-stepper[name="people"]',
+    )!;
+    expect(people.value).toBe(0);
+    expect(people.max).toBe(999);
+    expect(people.shadowRoot!.querySelector("input")).toBeNull();
+    await click(el, "[data-pay-continue]");
+    expect(asked).toEqual([]);
+    expect(text(people.nextElementSibling)).toBe(t("bill_pay.people_invalid"));
+    await expect.poll(() => people.shadowRoot!.activeElement).toBe(quantityButton(people, 1));
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}{Tab}");
+    expect(people.shadowRoot!.activeElement).toBe(quantityButton(people, 1));
+    expect(quantityButton(people, -1).disabled).toBe(true);
+    quantityButton(people, 1).click();
+    await el.updateComplete;
+    expect(people.value).toBe(1);
+    expect(quantityButton(people, -1).disabled).toBe(true);
+    quantityButton(people, 1).click();
+    await el.updateComplete;
+    await click(el, "[data-pay-continue]");
+    expect(asked[0]?.choice).toEqual({ kind: "share", shareOf: 2 });
+  });
+
   it("asks for a contribution of the amount typed, read with a decimal comma", async () => {
     const el = await mount({ way: "contribution" });
     const asked = capture<PayRequest>(el, "bill-pay-preview");
@@ -1170,6 +1256,17 @@ describe("till-bill-pay-dialog: contributing and splitting equally", () => {
   it("starts a contribution at the amount it was opened with", async () => {
     const el = await mount({ way: "contribution", amount: "40.00" });
     expect(field(el, "amount")!.value).toBe("40.00");
+  });
+
+  it("clears the previous bill's amount error when opening another bill", async () => {
+    const el = await mount({ way: "contribution", amount: "25" });
+    await type(el, "amount", "0");
+    expect(field(el, "amount")!.error).toBe(t("bill_pay.amount_invalid"));
+
+    el.balance = balanceOf({ workingOrderId: "wo-next" });
+    el.amount = "";
+    await el.updateComplete;
+    expect(field(el, "amount")!.error).toBe("");
   });
 
   it("asks for an equal share among the people still to pay, and shows what they share", async () => {
@@ -1266,8 +1363,6 @@ describe("till-bill-pay-dialog: its own checks", () => {
   it.each([
     ["contribution", "amount", "0", "bill_pay.amount_invalid"],
     ["contribution", "amount", "abc", "bill_pay.amount_invalid"],
-    ["share", "people", "0", "bill_pay.people_invalid"],
-    ["share", "people", "1.5", "bill_pay.people_invalid"],
   ] as const)("refuses a %s %s of %s on Counter", async (way, name, value, key) => {
     const el = await mount({ way, counter: true });
     await type(el, name, value);
@@ -1335,6 +1430,17 @@ describe("till-bill-pay-dialog: confirming cash", () => {
       first,
     ]);
     expect(text(root(el).querySelector("[data-pay-tip]"))).toContain(money("5.00"));
+  });
+
+  it("keeps the existing cash-change entry on the keyboard", async () => {
+    const el = await mount();
+    const first = await toConfirm(el, cashPreview("35.00", "15.00"));
+    const asked = capture<PayRequest>(el, "bill-pay-preview");
+    await pick(el, "leaveTip", "part");
+    expect(root(el).querySelector("till-numeric-pad")).toBeNull();
+    field(el, "tipAmount")!.shadowRoot!.querySelector("input")!.focus();
+    await userEvent.keyboard("5{Enter}");
+    expect(asked).toEqual([{ ...first, pay: { method: "cash", tendered: "50", addedTip: "5" } }]);
   });
 
   it("refuses a tip larger than the change beside the tip, and holds the payment until it is fixed", async () => {
@@ -1615,7 +1721,11 @@ describe("till-bill-pay-dialog: refusals and answers", () => {
       if (method === "card") await pick(el, "method", "card");
       el.refusal = { code: "management.request_invalid", field: refused };
       await el.updateComplete;
-      expect(field(el, name)!.error).toBe(codeMessage("management.request_invalid"));
+      expect(
+        name === "people"
+          ? text(root(el).querySelector('[name="people"] + .field-error'))
+          : field(el, name)!.error,
+      ).toBe(codeMessage("management.request_invalid"));
     },
   );
 
@@ -4554,6 +4664,31 @@ describe("till-bill-pay-dialog: Pay on a phone", () => {
     });
   const box = (el: TillBillPayDialog, selector: string) =>
     root(el).querySelector(selector)!.getBoundingClientRect();
+
+  it.each([
+    [1024, 768, 69],
+    [390, 844, 76],
+    [844, 390, 46],
+  ])(
+    "draws the Pay amount and correctly sized keys at %i × %i",
+    async (width, height, keyHeight) => {
+      await pageAt(width, height);
+      onTestFinished(resetPage);
+      const el = await mount({ way: "contribution", takesCash: false });
+      const amount = field(el, "amount")!.shadowRoot!;
+      const label = amount.querySelector(".field-label-text")!;
+      expect(parseFloat(getComputedStyle(label).fontSize)).toBeLessThan(24);
+      const pad = root(el).querySelector("till-numeric-pad")!;
+      await pad.updateComplete;
+      const key = pad.shadowRoot!.querySelector<HTMLElement>('[data-key="3"]')!;
+      expect(Math.round(key.getBoundingClientRect().height)).toBe(keyHeight);
+      await userEvent.click(key);
+      await el.updateComplete;
+      const input = amount.querySelector("input")!;
+      expect(input.value).toBe("3");
+      expect(parseFloat(getComputedStyle(input).fontSize)).toBeGreaterThanOrEqual(40);
+    },
+  );
 
   it("on its side, puts Charge and Cash in one row and every way to pay in view", async () => {
     await pageAt(390, 844);

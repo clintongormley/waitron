@@ -22049,7 +22049,7 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
         const window = el.shadowRoot!.querySelector("till-bill-pay-dialog")!;
         expect(window).not.toBeNull();
         const amount = window
-          .shadowRoot!.querySelector('wt-input[name="tendered"]')!
+          .shadowRoot!.querySelector('wt-price-input[name="tendered"]')!
           .shadowRoot!.querySelector("input")!;
         amount.value = "5";
         amount.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
