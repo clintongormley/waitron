@@ -42,6 +42,7 @@ import { lstat, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { AppError, readVariable } from "@waitron/shared";
 import {
+  freshHandoverTunnelKey,
   readTunnelPublicKey,
   remoteAccessEnabledFor,
   writeTunnelConfiguration,
@@ -513,6 +514,8 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         state?.environment !== "test" ||
         !registration ||
         state.lifecycle?.revoked ||
+        !remoteAccessEnabledFor(state) ||
+        state.lifecycle?.pending?.action === "revoke" ||
         registration.venueId !== state.venueId
       )
         return;
@@ -522,6 +525,14 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         sourceInstallationId: registration.installationId,
         sign: (bytes: Uint8Array) => signCloudPayload(bytes, state.privateKey),
       };
+    },
+    prepareHandoverTunnel(signal: AbortSignal) {
+      const { tunnelDir, environment } = options;
+      if (environment !== "test" || !tunnelDir) return Promise.resolve(undefined);
+      return run(async () => {
+        if (await readState()) return;
+        return freshHandoverTunnelKey(tunnelDir, signal);
+      }).catch(() => undefined);
     },
     setupSignInAvailable: signIn.setupSignInAvailable,
     addressLookup: services.addressLookup,

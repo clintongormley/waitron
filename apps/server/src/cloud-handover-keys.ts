@@ -1,14 +1,6 @@
-import {
-  createPrivateKey,
-  createPublicKey,
-  generateKeyPairSync,
-  type KeyObject,
-} from "node:crypto";
-import { lstat, readFile } from "node:fs/promises";
+import { createPublicKey, generateKeyPairSync } from "node:crypto";
 import { join } from "node:path";
 import { writeFileDurable } from "@waitron/provisioning";
-import { errnoOf } from "./errno.js";
-import { reachDisk } from "./sync-path.js";
 
 export interface CloudHandoverKeys {
   successorCloudPublicKey: string;
@@ -39,44 +31,27 @@ export function readCloudHandoverKeys(value: unknown): CloudHandoverKeys | undef
   }
 }
 
-function encodePrivateKey(key: KeyObject): string {
-  return key.export({ format: "der", type: "pkcs8" }).toString("base64url");
+export interface CloudHandoverTarget {
+  sourceInstallationId: string;
+  successorTunnelPublicKey: string;
 }
 
-function publicKey(encoded: string, type: "ed25519" | "x25519"): Buffer {
-  const key = createPrivateKey({
-    key: Buffer.from(encoded, "base64url"),
-    format: "der",
-    type: "pkcs8",
-  });
-  if (key.asymmetricKeyType !== type) throw new Error("Invalid saved handover key");
-  return createPublicKey(key).export({ format: "der", type: "spki" });
-}
-
-export async function keepCloudHandoverKeys(operationDir: string): Promise<CloudHandoverKeys> {
-  const path = join(operationDir, "cloud-keys.json");
-  if (
-    !(await lstat(path).catch((error: unknown) => {
-      if (errnoOf(error) !== "ENOENT") throw error;
-    }))
-  ) {
-    const keys = {
-      cloudPrivateKey: encodePrivateKey(generateKeyPairSync("ed25519").privateKey),
-      tunnelPrivateKey: encodePrivateKey(generateKeyPairSync("x25519").privateKey),
-    };
-    // The destination duty writes these keys in its serial loop. An unpublished staging file can
-    // be replaced because no acceptance has used its keys.
-    await writeFileDurable(path, JSON.stringify(keys), 0o600);
-  }
-  const info = await lstat(path);
-  if (!info.isFile() || info.size > 4096 || (info.mode & 0o077) !== 0)
-    throw new Error("Invalid saved handover keys");
-  const keys = JSON.parse(await readFile(path, "utf8"));
-  await reachDisk(operationDir);
+export async function keepCloudHandoverKeys(
+  operationDir: string,
+  target: CloudHandoverTarget,
+): Promise<CloudHandoverKeys> {
+  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const cloudPrivateKey = privateKey.export({ format: "der", type: "pkcs8" }).toString("base64url");
+  // Only the serial acceptance step can replace this file. A recorded acceptance reuses its bytes.
+  await writeFileDurable(
+    join(operationDir, "cloud-keys.json"),
+    JSON.stringify({ ...target, cloudPrivateKey }),
+    0o600,
+  );
   return {
-    successorCloudPublicKey: publicKey(keys.cloudPrivateKey, "ed25519").toString("base64url"),
-    successorTunnelPublicKey: publicKey(keys.tunnelPrivateKey, "x25519")
-      .subarray(-32)
-      .toString("base64"),
+    successorCloudPublicKey: publicKey
+      .export({ format: "der", type: "spki" })
+      .toString("base64url"),
+    successorTunnelPublicKey: target.successorTunnelPublicKey,
   };
 }

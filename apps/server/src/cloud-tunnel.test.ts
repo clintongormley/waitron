@@ -73,6 +73,22 @@ it("withholds the old public key while a box reset waits for rotation", async ()
   }
 });
 
+it("keeps a box's independent Cloud tunnel when offered a planned handover", async () => {
+  const f = await fixture();
+  try {
+    f.configure();
+    await f.client.refresh();
+    const peer = await readFile(f.peer, "utf8");
+    await expect(
+      f.client.prepareHandoverTunnel(AbortSignal.timeout(1_000)),
+    ).resolves.toBeUndefined();
+    expect(await readFile(f.peer, "utf8")).toBe(peer);
+    expect(await readTunnelPublicKey(f.tunnelDir)).toBe(f.placement.peerPublicKey);
+  } finally {
+    await f.close();
+  }
+});
+
 it.each(["ready", "provisioning"])(
   "writes only the assigned peer fields for a %s service, with a public file mode",
   async (serviceState) => {
@@ -280,11 +296,13 @@ it("retains the pending stop while Cloud is offline and never republishes the pe
   const f = await fixture();
   try {
     await f.client.refresh();
+    expect((await f.client.plannedHandoverSource())?.sourceInstallationId).toBe(f.installationId);
     f.offline();
     await expect(f.client.revoke(async () => {})).rejects.toMatchObject({
       code: "cloud.unavailable",
     });
     const restarted = createCloudConnection({ ...f.options, tunnelDir: f.tunnelDir });
+    expect(await restarted.plannedHandoverSource()).toBeUndefined();
     await expect(restarted.refresh()).rejects.toMatchObject({ code: "cloud.unavailable" });
     await expect(readFile(f.peer)).rejects.toMatchObject({ code: "ENOENT" });
     f.online();

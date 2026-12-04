@@ -1,4 +1,5 @@
 import { EventEmitter } from "node:events";
+import { createPrivateKey, createPublicKey, generateKeyPairSync } from "node:crypto";
 import type { Worker } from "node:worker_threads";
 import { isCopyIntact, copyCheckRunning } from "./handover-integrity.js";
 import {
@@ -44,6 +45,9 @@ import {
   writeMirrorLink,
 } from "@waitron/node-db";
 import type { ErrorCode } from "@waitron/shared";
+import { HANDOVER_DIR } from "@waitron/store";
+import { installationFixture } from "../test/cloud-installation-fixture.js";
+import { createCloudConnection } from "./cloud-client.js";
 import type { CaptureDeps } from "./handover-capture.js";
 import type { CompareOutcome } from "./handover-compare.js";
 import {
@@ -53,6 +57,7 @@ import {
   type DestinationDutyDeps,
 } from "./handover-destination-duty.js";
 import { mountHandoverSourceApi } from "./handover-source-api.js";
+import { acceptFinalCopy, readStoredAcceptance } from "./handover-acceptance.js";
 import { abandonHandover, advanceHandover, beginHandover, waitHandover } from "./handover-store.js";
 import type { Logger } from "./logger.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
@@ -201,9 +206,12 @@ async function rig({ mode = "mirror" as "mirror" | "primary", closedOperation = 
   const peerDeps = { db, node: suite.node, ring: RING, nodeId: m1 };
 
   /** M1's running answers: its status always, the copy routes as in its restricted start only. */
-  function m1App({ restricted }: { restricted: boolean }): Hono {
+  function m1App(
+    { restricted }: { restricted: boolean },
+    cloud?: Parameters<typeof mountPeerStatusApi>[3],
+  ): Hono {
     const app = new Hono();
-    mountPeerStatusApi(app, peerDeps, () => {});
+    mountPeerStatusApi(app, peerDeps, () => {}, cloud);
     if (restricted) mountHandoverSourceApi(app, captureDeps, () => {});
     return app;
   }
@@ -295,6 +303,112 @@ function closeServer(server: Server): Promise<void> {
 const settle = () => new Promise((resolve) => setTimeout(resolve, SEVERAL_TICKS_MS));
 
 describe("the spare fetches the old box's final copy", () => {
+  it.each([
+    ["replaces staged server-made tunnel keys with the key the companion publishes", "unchanged"],
+    ["keeps the signed Cloud source when status fails during a comparison retry", "unavailable"],
+    ["omits Cloud keys when a new signed reply shows Remote access is off", "disabled"],
+  ] as const)("%s", async (_description, sourceStatus) => {
+    const r = await rig();
+    const cloud = await installationFixture();
+    onTestFinished(() => cloud.close());
+    const operationDir = join(r.stateDir, HANDOVER_DIR, OP);
+    const keyFile = join(operationDir, "cloud-keys.json");
+    const encoded = (key: ReturnType<typeof createPrivateKey>) =>
+      key.export({ format: "der", type: "pkcs8" }).toString("base64url");
+    await mkdir(operationDir, { recursive: true });
+    await writeFile(
+      keyFile,
+      JSON.stringify({
+        cloudPrivateKey: encoded(generateKeyPairSync("ed25519").privateKey),
+        tunnelPrivateKey: encoded(generateKeyPairSync("x25519").privateKey),
+      }),
+      { mode: 0o600 },
+    );
+    const tunnelDir = join(r.stateDir, "tunnel");
+    const rotation = join(tunnelDir, "rotate-key");
+    const publicFile = join(tunnelDir, "public-key");
+    const previousKey = Buffer.alloc(32, 1).toString("base64");
+    const freshKey = Buffer.alloc(32, 2).toString("base64");
+    await mkdir(tunnelDir);
+    await writeFile(publicFile, previousKey);
+    const spare = createCloudConnection({ ...cloud.options, stateDir: r.stateDir, tunnelDir });
+    let compares = 0;
+    let refusedStatus = false;
+    await r.stepDownM1();
+    await r.listen(
+      r.m1App(
+        { restricted: true },
+        {
+          config: { stateDir: cloud.stateDir, environment: "preproduction" },
+          origin: cloud.options.origin,
+          venue: cloud.options,
+        },
+      ),
+      (url, handle) => {
+        if (url !== "/api/node/peer-status" || sourceStatus !== "unavailable" || compares === 0)
+          return handle;
+        return (_request, response) => {
+          refusedStatus = true;
+          response.writeHead(503).end();
+        };
+      },
+    );
+    await r.start({
+      accept: acceptFinalCopy,
+      compare: async () => {
+        compares++;
+        if (sourceStatus === "unchanged" || compares > 1) return { ok: true };
+        if (sourceStatus === "disabled") await cloud.client.setRemoteAccess(false, async () => {});
+        return { ok: false, reason: "handover.copy_check_failed", detail: null };
+      },
+      compareRetryMs: 1,
+      prepareHandoverTunnel: spare.prepareHandoverTunnel,
+    });
+    if (sourceStatus === "disabled") {
+      await vi.waitFor(async () => expect((await r.m2Row()).state).toBe("copy_accepted"), {
+        timeout: 10_000,
+      });
+      expect(JSON.parse(await readStoredAcceptance(r.m2Store, OP)).body).not.toHaveProperty(
+        "cloudKeys",
+      );
+      expect(await readFile(publicFile, "utf8")).toBe(previousKey);
+      expect(logLines).toContainEqual([
+        "info",
+        "handover-destination.cloud_keys_omitted",
+        { operationId: OP, reason: "no_eligible_status" },
+      ]);
+      return;
+    }
+    await vi.waitFor(() => expect(existsSync(rotation)).toBe(true), { timeout: 10_000 });
+    expect(refusedStatus).toBe(sourceStatus === "unavailable");
+    await writeFile(publicFile, freshKey);
+    await rm(rotation);
+    await vi.waitFor(async () => expect((await r.m2Row()).state).toBe("copy_accepted"), {
+      timeout: 10_000,
+    });
+    const saved = JSON.parse(await readFile(keyFile, "utf8"));
+    expect(saved).toEqual({
+      sourceInstallationId: cloud.installationId,
+      successorTunnelPublicKey: freshKey,
+      cloudPrivateKey: expect.any(String),
+    });
+    expect((await stat(keyFile)).mode & 0o777).toBe(0o600);
+    const cloudPublicKey = createPublicKey(
+      createPrivateKey({
+        key: Buffer.from(saved.cloudPrivateKey, "base64url"),
+        format: "der",
+        type: "pkcs8",
+      }),
+    )
+      .export({ format: "der", type: "spki" })
+      .toString("base64url");
+    const acceptance = JSON.parse(await readStoredAcceptance(r.m2Store, OP));
+    expect(acceptance.body.cloudKeys).toEqual({
+      successorCloudPublicKey: cloudPublicKey,
+      successorTunnelPublicKey: freshKey,
+    });
+  });
+
   it("fetches once M1's restricted start answers, through the real routes", async () => {
     const r = await rig();
     const compare = vi.fn(async () => ({ ok: true as const }));

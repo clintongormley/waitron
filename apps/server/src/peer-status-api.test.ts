@@ -305,7 +305,18 @@ describe("POST /api/node/peer-status", () => {
         successorTunnelPublicKey: Buffer.alloc(32, 2).toString("base64"),
       };
       await advanceHandover(deps, OP, "source_stepped_down", {});
-      await advanceHandover(deps, OP, "filing_relinquished", { cloudKeys });
+      const readStatus = async (nodeId: string, privateKey: string, operationId: string) => {
+        const answer = await ask(
+          app,
+          query({ nodeId, privateKey }, { operationId, nonce: NONCE, atMs: 1, purpose: "status" }),
+        );
+        const verified = verifyEnvelope<PeerStatusBody>(await answer.json(), "status", (id) =>
+          id === self ? nodeSigningPublicKey(selfKey) : undefined,
+        );
+        if (!verified.valid) throw new Error("Expected a signed status");
+        return verified.body;
+      };
+      expect((await readStatus(peer, peerKey, OP)).sourceCloudInstallationId).toBeUndefined();
       await withNodeTransaction(suite.node, (tx) =>
         recordHandoverRestrictionTx(tx, {
           nodeId: self,
@@ -315,6 +326,14 @@ describe("POST /api/node/peer-status", () => {
           membershipTerm: 3,
         }),
       );
+      expect((await readStatus(peer, peerKey, OP)).sourceCloudInstallationId).toBe(installationId);
+      expect((await readStatus(peer, peerKey, OTHER_OP)).sourceCloudInstallationId).toBeUndefined();
+      expect((await readStatus(self, selfKey, OP)).sourceCloudInstallationId).toBeUndefined();
+      await cloud.client.setRemoteAccess(false, async () => {});
+      expect((await readStatus(peer, peerKey, OP)).sourceCloudInstallationId).toBeUndefined();
+      await cloud.client.setRemoteAccess(true, async () => {});
+      await advanceHandover(deps, OP, "filing_relinquished", { cloudKeys });
+      expect((await readStatus(peer, peerKey, OP)).sourceCloudInstallationId).toBeUndefined();
       const nonce = Buffer.alloc(32, 3).toString("base64url");
       const body = { operationId: OP, nonce, atMs: 1, purpose: "cloud-handover", ...cloudKeys };
       const successor = { nodeId: peer, privateKey: peerKey };
@@ -334,6 +353,11 @@ describe("POST /api/node/peer-status", () => {
       );
       expect((await ask(app, query(successor))).status).toBe(200);
       expect((await ask(app, query({ nodeId: peer, privateKey: selfKey }, body))).status).toBe(401);
+      await cloud.client.setRemoteAccess(false, async () => {});
+      expect(await (await confirm()).json()).toMatchObject({
+        error: { code: "handover.request_invalid", params: { field: "purpose" } },
+      });
+      await cloud.client.setRemoteAccess(true, async () => {});
       const production = new Hono();
       mountPeerStatusApi(production, { db, ...deps, ring: RING }, () => {}, {
         config: { stateDir, environment: "production" },
