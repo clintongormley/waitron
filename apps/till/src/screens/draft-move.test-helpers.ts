@@ -9,10 +9,9 @@ export function moveChoiceText(choice: Element): string {
 
 /** The Move to sheet's drawn panel, under the screen's shadow root. */
 export function moveSheetPanel(root: ParentNode): HTMLElement {
-  const actions = root
-    .querySelector("[data-draft-move-dialog]")!
-    .shadowRoot!.querySelector("wt-row-actions")!;
-  return actions.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  return root
+    .querySelector("[data-draft-move-sheet]")!
+    .shadowRoot!.querySelector<HTMLElement>("[popover]")!;
 }
 
 /** Waits until the Move to sheet is on the page, or off it. */

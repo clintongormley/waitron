@@ -619,7 +619,7 @@ para tomar nota. Si los clientes necesitan más tiempo, toca **Posponer 5 min** 
 **Tomar nota**, en la tarjeta de la mesa, en su menú o en la parte superior del pedido. Envía el
 pedido para quitar el aviso, incluso si dejas platos para después.
 
-En el móvil, usa el botón o el gesto Atrás del navegador para volver de **Nuevo pedido** a
+En el móvil, usa el botón o el gesto Atrás del navegador para volver de **Carta** a
 **Pedido** en la misma cuenta. Para volver a la pantalla desde la que abriste la cuenta, toca
 **Sala** o **Mostrador** en el pedido.
 

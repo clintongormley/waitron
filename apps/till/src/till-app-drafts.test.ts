@@ -2949,14 +2949,12 @@ describe("till-app: sending the draft", () => {
     await flush(el);
     await userEvent.click(screen.querySelector<HTMLElement>("[data-draft-move]")!);
     await flush(el);
-    const dialog = screen.querySelector<HTMLElement>("[data-draft-move-dialog]")!;
-    const closed = new Promise((resolve) =>
-      dialog.addEventListener("wt-close", resolve, { once: true }),
-    );
+    const dialog = screen.querySelector<HTMLElement>("[data-draft-move-sheet]")!;
+    await moveSheetShown(screen);
     await userEvent.click(
       dialog.querySelector<HTMLElement>('[data-draft-move-to="join:g-mains"]')!,
     );
-    await closed;
+    await moveSheetShown(screen, false);
     await flush(el);
     expect(draft(el).lines[0]!.place).toEqual({ kind: "join", groupId: "g-mains" });
     await act(el, "send-all");
@@ -5845,14 +5843,14 @@ describe("till-app: a menu published while a table's draft is open (D9)", () => 
     await userEvent.click(screen.querySelector<HTMLElement>("[data-draft-move]")!);
     await flush(el);
     expect(
-      screen.querySelector<HTMLElement & { open: boolean }>("[data-draft-move-dialog]")!.open,
+      screen.querySelector<HTMLElement & { open: boolean }>("[data-draft-move-sheet]")!.open,
     ).toBe(true);
 
     await publish(el, { Beer: "6.00" });
     expect(refresh(el)).toBeNull();
-    const dialog = screen.querySelector<HTMLElement>("[data-draft-move-dialog]")!;
+    const dialog = screen.querySelector<HTMLElement>("[data-draft-move-sheet]")!;
     const closed = new Promise((resolve) =>
-      dialog.addEventListener("wt-close", resolve, { once: true }),
+      dialog.addEventListener("wt-step-sheet-dismiss", resolve, { once: true }),
     );
     await moveSheetShown(screen);
     await userEvent.keyboard("{Escape}");
@@ -9054,7 +9052,7 @@ describe("direct New order actions", () => {
     await pressTick(tick);
     expect(tick.getAttribute("aria-checked")).toBe("true");
     await userEvent.click(screen.querySelector<HTMLElement>("[data-draft-move]")!);
-    const move = screen.querySelector<HTMLElement & { open: boolean }>("[data-draft-move-dialog]")!;
+    const move = screen.querySelector<HTMLElement & { open: boolean }>("[data-draft-move-sheet]")!;
     expect(move.open).toBe(true);
     const reads = api.listDrafts.mock.calls.length;
 
@@ -9065,11 +9063,9 @@ describe("direct New order actions", () => {
     expect(draft(el).lines[0]).toBe(selected);
     expect(screen.querySelector("[data-draft-select]")!.getAttribute("aria-checked")).toBe("true");
     expect(move.open).toBe(true);
-    const closed = new Promise<void>((resolve) =>
-      move.addEventListener("wt-close", () => resolve(), { once: true }),
-    );
+    await moveSheetShown(screen);
     await userEvent.click(move.querySelector<HTMLElement>('[data-draft-move-to="new"]')!);
-    await closed;
+    await moveSheetShown(screen, false);
     await flush(el);
     expect(draft(el).lines[0]!.place).toEqual({ kind: "new", slot: 2 });
     expect(api.submitDraft).not.toHaveBeenCalled();

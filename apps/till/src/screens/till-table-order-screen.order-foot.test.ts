@@ -514,7 +514,7 @@ describe("Order opens with its order clear of the dock", () => {
     await showView(el, "order");
     await drawn(el);
     const pane = el.shadowRoot!.querySelector("[data-draft-pane]")!;
-    const first = el.shadowRoot!.querySelector("#draft-title")!.getBoundingClientRect();
+    const first = draftRows(el.shadowRoot!)[0]!.getBoundingClientRect();
     const header = el.shadowRoot!.querySelector("[data-order-top-bar]")!.getBoundingClientRect();
     expect(host.scrollTop).toBeGreaterThan(0);
     expect(Math.abs(pane.getBoundingClientRect().top - header.bottom)).toBeLessThanOrEqual(1);

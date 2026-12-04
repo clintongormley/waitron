@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { WtSelectingHeader } from "@waitron/ui";
-import type { TillDraftMoveSheet } from "../widgets/draft-move-sheet.js";
+import type { WtSelectingHeader, WtStepSheet } from "@waitron/ui";
 import type { PartyAllergyRead } from "@waitron/module";
 import type { TableParty } from "../api/floor-api.js";
 import type { TillBasket } from "../widgets/basket.js";
@@ -18,7 +17,7 @@ import {
 } from "./till-table-order-screen.drag.test-helpers.js";
 import { beer, flan, mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import { scrollAreaOf } from "../widgets/row-text.js";
-import { moveSheetShown } from "./draft-move.test-helpers.js";
+import { moveSheetPanel, moveSheetShown } from "./draft-move.test-helpers.js";
 import {
   footerBalance,
   footerBill,
@@ -686,19 +685,21 @@ it("Move moves every ticked dish, keeping the same line objects, and ends select
   const { el, draft } = await open();
   const before = [...draft.lines];
   await selectTwo(el);
-  const dialog = q(el, "[data-draft-move-dialog]") as TillDraftMoveSheet;
+  const dialog = q(el, "[data-draft-move-sheet]") as WtStepSheet;
   await userEvent.click(move(el));
   await el.updateComplete;
   await dialog.updateComplete;
   await moveSheetShown(el.shadowRoot!);
   expect(dialog.open).toBe(true);
   const closed = new Promise<void>((resolve) =>
-    dialog.addEventListener("wt-close", () => resolve(), { once: true }),
+    dialog.addEventListener("wt-step-sheet-dismiss", () => resolve(), { once: true }),
   );
   await userEvent.keyboard("{Escape}");
   await closed;
   await el.updateComplete;
   expect(dialog.open).toBe(false);
+  await moveSheetShown(el.shadowRoot!, false);
+  expect(move(el).shadowRoot!.activeElement).toBe(move(el).shadowRoot!.querySelector("button"));
   expect(header(el).open).toBe(true);
   expect(ticked(el)).toEqual([1, 2]);
   await userEvent.click(move(el));
@@ -719,17 +720,52 @@ it("Move moves every ticked dish, keeping the same line objects, and ends select
   expect(ticked(el)).toEqual([]);
 });
 
+it.each([
+  [1280, 800, true],
+  [390, 844, false],
+] as const)(
+  "at %i × %i the Move to sheet is a panel over the order column above Move when the window is over 480 px wide, else a bottom sheet across the window",
+  async (width, height, panel) => {
+    await page.viewport(width, height);
+    const { el } = await open(width < 720 ? `${width}px` : undefined);
+    if (width < 720) await showView(el, "order", { ifShown: true });
+    await baskets(el);
+    await selectTwo(el);
+    await userEvent.click(move(el));
+    await el.updateComplete;
+    const sheet = q(el, "[data-draft-move-sheet]");
+    await moveSheetShown(el.shadowRoot!);
+    expect(sheet.hasAttribute("data-sheet-panel")).toBe(panel);
+    const drawn = moveSheetPanel(el.shadowRoot!).querySelector(".sheet")!.getBoundingClientRect();
+    if (panel) {
+      const column = q(el, "[data-draft-pane]").getBoundingClientRect();
+      expect(drawn.left).toBeGreaterThanOrEqual(column.left - 1);
+      expect(drawn.right).toBeLessThanOrEqual(column.right + 1);
+      expect(drawn.bottom).toBeLessThanOrEqual(move(el).getBoundingClientRect().top + 1);
+    } else {
+      expect(drawn.left).toBeLessThanOrEqual(1);
+      expect(drawn.right).toBeGreaterThanOrEqual(width - 1);
+      // The sheet rises into place as it opens.
+      await expect
+        .poll(
+          () =>
+            moveSheetPanel(el.shadowRoot!).querySelector(".sheet")!.getBoundingClientRect().bottom,
+        )
+        .toBeCloseTo(height, 0);
+    }
+  },
+);
+
 it("Move opens a sheet headed Move to: one row per course, its pill word at the right, and a tap moves", async () => {
   const { el, draft } = await open();
   await selectTwo(el);
   await userEvent.click(move(el));
   await el.updateComplete;
-  const sheet = q(el, "[data-draft-move-dialog]");
-  const actions = sheet.shadowRoot!.querySelector("wt-row-actions")!;
-  const steps = actions.shadowRoot!.querySelector("wt-step-sheet")!;
+  const sheet = q(el, "[data-draft-move-sheet]");
   await moveSheetShown(el.shadowRoot!);
-  expect(el.shadowRoot!.querySelector("wt-dialog[data-draft-move-dialog]")).toBeNull();
-  expect(steps.shadowRoot!.querySelector("h2")!.textContent).toBe("Move to");
+  expect(el.shadowRoot!.querySelector("wt-dialog[data-draft-move-sheet]")).toBeNull();
+  expect(sheet.localName).toBe("wt-step-sheet");
+  expect(sheet.shadowRoot!.querySelector("h2")!.textContent).toBe("Move to");
   const choices = [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-move-to]")];
   expect(choices.map((choice) => choice.localName)).toEqual(choices.map(() => "button"));
   expect(choices.every((choice) => choice.hasAttribute("data-row-choice"))).toBe(true);

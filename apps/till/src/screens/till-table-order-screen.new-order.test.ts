@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { OrderGroup } from "../api/kitchen-api.js";
-import type { WtButton, WtDialog } from "@waitron/ui";
+import type { WtButton, WtStepSheet } from "@waitron/ui";
 import { DraftStore } from "../state/draft-sync.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillBasket } from "../widgets/basket.js";
@@ -250,7 +250,7 @@ describe("New order: stored placement and selection", () => {
       { kind: "new", slot: 2, afterGroupId: "held" },
       { kind: "join", groupId: "held" },
     ]);
-    expect(root(el).querySelector<WtDialog>("[data-draft-move-dialog]")!.open).toBe(false);
+    expect(root(el).querySelector<WtStepSheet>("[data-draft-move-sheet]")!.open).toBe(false);
   });
 
   it("puts the selection in a new slot after every other slot, leaving the other slots in place", async () => {
@@ -308,7 +308,7 @@ describe("New order: stored placement and selection", () => {
     oldChoice.click();
     await el.updateComplete;
     expect(draft.lines[0]!.place).toBeUndefined();
-    expect(root(el).querySelector<WtDialog>("[data-draft-move-dialog]")!.open).toBe(false);
+    expect(root(el).querySelector<WtStepSheet>("[data-draft-move-sheet]")!.open).toBe(false);
   });
 
   it("keeps the origin label on joins whose permanent number collides after tables join", async () => {
@@ -400,7 +400,7 @@ describe("New order: stored placement and selection", () => {
     await el.updateComplete;
     expect(draft.lines[0]!.place).toBeUndefined();
     expect(other.lines[0]!.place).toBeUndefined();
-    expect(root(el).querySelector<WtDialog>("[data-draft-move-dialog]")!.open).toBe(false);
+    expect(root(el).querySelector<WtStepSheet>("[data-draft-move-sheet]")!.open).toBe(false);
 
     el.draftStore = draft;
     await el.updateComplete;
@@ -441,7 +441,7 @@ describe("New order: stored placement and selection", () => {
     await el.updateComplete;
     draft.sending = false;
     await el.updateComplete;
-    expect(root(el).querySelector<WtDialog>("[data-draft-move-dialog]")!.open).toBe(false);
+    expect(root(el).querySelector<WtStepSheet>("[data-draft-move-sheet]")!.open).toBe(false);
     expect(draft.lines[0]!.place).toBeUndefined();
     expect(ticked(el, "fire")).toEqual(["true"]);
   });

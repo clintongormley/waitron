@@ -111,7 +111,7 @@ describe.each(["en", "es"] as const)("retired held placement %s", (locale) => {
       await el.updateComplete;
       await userEvent.click(q("[data-draft-move]"));
       await el.updateComplete;
-      const move = q("[data-draft-move-dialog]");
+      const move = q("[data-draft-move-sheet]");
       expect(move.hasAttribute("open")).toBe(true);
       await moveSheetShown(el.shadowRoot!);
       expect(q('[data-draft-move-to="join:held"]').checkVisibility()).toBe(true);

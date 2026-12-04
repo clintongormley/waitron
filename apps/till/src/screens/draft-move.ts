@@ -1,4 +1,5 @@
 import { type ReactiveControllerHost, type TemplateResult, html } from "lit";
+import { styleMap } from "lit/directives/style-map.js";
 import type { TillApi } from "../api/client.js";
 import type { OrderGroup } from "../api/kitchen-api.js";
 import { t } from "../i18n/t.js";
@@ -8,9 +9,10 @@ import type { Place } from "../state/draft-place.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { groupNumberText } from "../widgets/group-name.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
-import "../widgets/draft-move-sheet.js";
+import "@waitron/ui/src/components/wt-step-sheet.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import { placeInGap } from "./draft-drag.js";
+import { type OrderSheetInsets, orderSheetPlacement } from "./table-action-panel-placement.js";
 
 /** What the Move window reads from the order screen. */
 export interface DraftMoveScreen {
@@ -27,6 +29,9 @@ export interface DraftMoveScreen {
   heldGroupIds(): ReadonlySet<string> | undefined;
   heldInOrder(): readonly OrderGroup[];
   endSelecting(): void;
+  sheetInsets(): OrderSheetInsets;
+  /** The selection foot's Move, which the sheet is placed beside when it is drawn as a panel. */
+  moveButton(): Element | null;
 }
 
 interface Opening {
@@ -140,14 +145,19 @@ export class DraftMove {
         <wt-menu-row label=${name?.name ?? fallback} value=${name?.markLabel ?? ""}></wt-menu-row>
       </button>`;
     };
-    return html`<till-draft-move-sheet
+    const open = this.#store === store && !store.editsLocked && !store.sending;
+    // Measuring the order column lays the page out, so only an open sheet does it.
+    const insets = open ? this.screen.sheetInsets() : { start: 0, end: 0 };
+    return html`<wt-step-sheet
       ${trackDialog()}
-      data-draft-move-dialog
+      data-draft-move-sheet
       heading=${t("table.move_to")}
-      .open=${this.#store === store && !store.editsLocked && !store.sending}
-      @wt-close=${(event: Event) => {
+      ?open=${open}
+      .anchor=${open ? this.screen.moveButton() : null}
+      style=${styleMap(orderSheetPlacement(insets))}
+      @wt-step-sheet-dismiss=${(event: Event) => {
         event.stopPropagation();
-        if (event.target === event.currentTarget) this.close();
+        this.close();
       }}
     >
       ${option("fire", t("table.destination_fire_now"), { kind: "fire" })}
@@ -167,6 +177,6 @@ export class DraftMove {
           ),
         )}
       ${option("new", `+ ${t("table.new_course")}`, "new")}
-    </till-draft-move-sheet>`;
+    </wt-step-sheet>`;
   }
 }

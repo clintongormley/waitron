@@ -9,7 +9,7 @@ export const GUIDE_LINKS = {
   "kitchen-service.kitchen-screen": { page: "kitchen-service", section: "kitchen-screen" },
   "kitchen-service.corrections": { page: "kitchen-service", section: "corrections" },
   "kitchen-service.pass-screen": { page: "kitchen-service", section: "pass-screen" },
-  "kitchen-service.after-period": { page: "kitchen-service", section: "after-period" },
+  "table-service.phone-order": { page: "table-service", section: "phone-order" },
   "table-service.service-steps": { page: "table-service", section: "service-steps" },
   "table-service.deferred-payment": { page: "table-service", section: "deferred-payment" },
 } as const;

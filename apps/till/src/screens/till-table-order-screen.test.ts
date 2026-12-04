@@ -1346,15 +1346,16 @@ describe("till-table-order-screen", () => {
         const places = grid(el).store.lines.map((line) => line.place);
         await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-draft-move]")!);
         const dialog = el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>(
-          "[data-draft-move-dialog]",
+          "[data-draft-move-sheet]",
         )!;
         expect(dialog.open).toBe(true);
         await moveSheetShown(el.shadowRoot!);
         const closed = new Promise((resolve) =>
-          dialog.addEventListener("wt-close", resolve, { once: true }),
+          dialog.addEventListener("wt-step-sheet-dismiss", resolve, { once: true }),
         );
         await userEvent.keyboard("{Escape}");
         await closed;
+        await el.updateComplete;
         expect(dialog.open).toBe(false);
         await moveSheetShown(el.shadowRoot!, false);
         expect(sent).toBe(false);
@@ -1415,7 +1416,7 @@ describe("till-table-order-screen", () => {
         heldGroup("g-desserts", 3, "1 × Flan"),
       ];
       const moveDialog = (el: TillTableOrderScreen) =>
-        el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>("[data-draft-move-dialog]")!;
+        el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>("[data-draft-move-sheet]")!;
       const heldChoices = (el: TillTableOrderScreen) =>
         [...moveDialog(el).querySelectorAll<HTMLElement>('[data-draft-move-to^="join:"]')].map(
           (option) => ({
@@ -1431,13 +1432,11 @@ describe("till-table-order-screen", () => {
       }
       async function move(el: TillTableOrderScreen, target: string): Promise<void> {
         const dialog = moveDialog(el);
-        const closed = new Promise((resolve) =>
-          dialog.addEventListener("wt-close", resolve, { once: true }),
-        );
+        await moveSheetShown(el.shadowRoot!);
         await userEvent.click(
           dialog.querySelector<HTMLElement>(`[data-draft-move-to="${target}"]`)!,
         );
-        await closed;
+        await moveSheetShown(el.shadowRoot!, false);
         await el.updateComplete;
       }
 
@@ -1774,7 +1773,7 @@ describe("till-table-order-screen", () => {
       return { ...mounted, draft };
     }
     const freshMoveDialog = (el: TillTableOrderScreen) =>
-      el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>("[data-draft-move-dialog]")!;
+      el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>("[data-draft-move-sheet]")!;
     async function openFreshMove(el: TillTableOrderScreen, index = 0) {
       for (const selected of el.shadowRoot!.querySelectorAll<HTMLElement>(
         '[data-draft-select][aria-checked="true"]',

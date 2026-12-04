@@ -112,7 +112,7 @@ it.each(["busy", "unread", "ordering"] as const)(
     expect(control.variant).toBe("secondary");
     const before = snapshot(draft);
     control.click();
-    expect(q(el, "[data-draft-move-dialog]").hasAttribute("open")).toBe(false);
+    expect(q(el, "[data-draft-move-sheet]").hasAttribute("open")).toBe(false);
     expect(draft.lines).toEqual(before);
   },
 );
@@ -209,7 +209,7 @@ it("a new ownership observation closes the old Move to window after rendering", 
   const before = snapshot(draft);
   el.billEdit = { ...observation, editorVersion: 4 };
   await el.updateComplete;
-  expect(q(el, "[data-draft-move-dialog]").hasAttribute("open")).toBe(false);
+  expect(q(el, "[data-draft-move-sheet]").hasAttribute("open")).toBe(false);
   activate();
   expect(draft.lines).toEqual(before);
 });
@@ -242,7 +242,7 @@ it("an identical service and editor read leaves an open Move to choice usable", 
   el.groups = structuredClone(groups);
   el.billEdit = { ...observation };
   await el.updateComplete;
-  expect(q(el, "[data-draft-move-dialog]").hasAttribute("open")).toBe(true);
+  expect(q(el, "[data-draft-move-sheet]").hasAttribute("open")).toBe(true);
   activate();
   expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 2 });
 });

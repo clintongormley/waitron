@@ -109,7 +109,7 @@ describe("Order's help badge on the foot's Send", () => {
     ["en", helpEn],
     ["es", helpEs],
   ] as const)(
-    "its box links to the guide's section on a dish sent after its period (%s)",
+    "its box links to the guide's section on taking an order on a phone (%s)",
     async (lang, text) => {
       setLocale(lang);
       const { el } = await mountWithLines();
@@ -117,7 +117,7 @@ describe("Order's help badge on the foot's Send", () => {
       await userEvent.click(tip.shadowRoot!.querySelector("button")!);
       expect(isOpen(tip)).toBe(true);
       const link = tip.shadowRoot!.querySelector<HTMLAnchorElement>('[part="guide"]')!;
-      expect(link.getAttribute("href")).toBe(`/help/${lang}/kitchen-service#after-period`);
+      expect(link.getAttribute("href")).toBe(`/help/${lang}/table-service#phone-order`);
       expect(link.textContent).toBe(text["help.guide_link"]);
     },
   );

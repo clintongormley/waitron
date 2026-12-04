@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import {
   beer,
@@ -45,7 +45,10 @@ it.each(["en", "es"] as const)(
     const pane = q(el, "[data-draft-pane]");
     const title = q(el, "#draft-title");
     expect(pane.getAttribute("aria-labelledby")).toBe("draft-title");
-    expect(title.textContent!.trim()).toBe(lang === "en" ? "New order" : "Nuevo pedido");
+    // Spanish words are read from the string tables (the English-only rule).
+    const heading = lang === "en" ? "New order" : t("table.draft_title");
+    if (lang === "es") expect(heading).not.toBe("New order");
+    expect(title.textContent!.trim()).toBe(heading);
     const drawn = title.getBoundingClientRect();
     expect(drawn.width).toBeLessThanOrEqual(1);
     expect(drawn.height).toBeLessThanOrEqual(1);

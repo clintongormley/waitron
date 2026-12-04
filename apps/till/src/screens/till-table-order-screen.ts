@@ -1530,6 +1530,8 @@ export class TillTableOrderScreen extends LitElement {
       endSelecting: () => {
         if (this.#selecting.active) this.#selecting.end();
       },
+      sheetInsets: this.#readOrderSheetInsets,
+      moveButton: () => this.renderRoot.querySelector("[data-selection-foot] [data-draft-move]"),
     },
     this.#selected,
   );
@@ -4181,7 +4183,7 @@ export class TillTableOrderScreen extends LitElement {
 
   #sendHelp(): TemplateResult {
     return helpBadge("help.order.send", t("action.send"), {
-      guide: "kitchen-service.after-period",
+      guide: "table-service.phone-order",
     });
   }
 
