@@ -337,6 +337,38 @@ describe("message", () => {
     expect(read("--wt-color-danger")).not.toBe(read("--wt-color-text"));
   });
 
+  it("draws a data-sheet-question line as the step's question: at the row label's size, regular, with a row's line under it", async () => {
+    const el = await openSheet(
+      "",
+      '<p data-sheet-question>Has the kitchen started it?</p><wt-answer-row label="Not started yet"></wt-answer-row>',
+    );
+    const question = getComputedStyle(el.querySelector("p")!);
+    const answer = el.querySelector("wt-answer-row")!;
+    await answer.updateComplete;
+    const label = getComputedStyle(answer.shadowRoot!.querySelector('[part~="label"]')!);
+    const answerLine = getComputedStyle(answer.shadowRoot!.querySelector("button")!);
+    const probe = document.createElement("span");
+    host.append(probe);
+    probe.style.fontWeight = "var(--wt-font-weight-normal)";
+    expect([question.fontSize, question.fontWeight]).toEqual([
+      label.fontSize,
+      getComputedStyle(probe).fontWeight,
+    ]);
+    expect([
+      question.borderBottomWidth,
+      question.borderBottomStyle,
+      question.borderBottomColor,
+    ]).toEqual([
+      answerLine.borderBottomWidth,
+      answerLine.borderBottomStyle,
+      answerLine.borderBottomColor,
+    ]);
+    const own = (await openSheet('message="Try again."')).shadowRoot!.querySelector(
+      '[part="message"]',
+    )!;
+    expect(question.paddingLeft).toBe(getComputedStyle(own).paddingLeft);
+  });
+
   it("draws a data-sheet-message line among a menu sheet's rows as its own message, toned by data-tone", async () => {
     const menu = (await mount(
       `<wt-row-actions label="Dish" bottom-sheet>

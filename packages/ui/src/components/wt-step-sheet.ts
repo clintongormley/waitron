@@ -158,8 +158,13 @@ export class WtStepSheet extends LitElement {
         outline-offset: var(--wt-focus-offset);
       }
       .message,
-      .rows ::slotted([data-sheet-message]) {
+      .rows ::slotted(:is([data-sheet-message], [data-sheet-question])) {
         ${menuSheetMessageStyles}
+      }
+      .rows ::slotted([data-sheet-question]) {
+        padding-block-end: var(--wt-space-3);
+        border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
+        font-size: var(--wt-menu-row-label-size);
       }
       :host([message-tone="danger"]) .message,
       .rows ::slotted([data-sheet-message][data-tone="danger"]) {
