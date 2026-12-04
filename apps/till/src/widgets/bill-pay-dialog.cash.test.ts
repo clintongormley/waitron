@@ -236,6 +236,23 @@ it("keeps the card from charging a Table amount until the added tip is checked",
   expect(taken).toEqual([{ quote: el.checkedQuote }]);
 });
 
+it("keeps the Table amount fixed on Other card machine until staff go back", async () => {
+  const el = await mount({ handheld: true, takesReaderCard: true, takesManualCard: true });
+  const seen = reads(el);
+  await openAmount(el);
+  await pressKeys(el, ["2", "0"]);
+  find(el, "[data-amount-continue]")!.click();
+  await expect
+    .poll(() => seen.at(-1)?.asked.choice)
+    .toEqual({ kind: "contribution", amount: "20" });
+  await answer(el, seen.at(-1)!, { preview: cardFigure("20.00") });
+  find(el, "[data-quiet-pay-manual]")!.click();
+  await el.updateComplete;
+  expect(text(find(el, "[data-quiet-pay-amount]"))).toBe(money("20.00"));
+  expect(find(el, '[name="amount"]')).toBeNull();
+  expect(find(el, '[name="externalRef"]')).not.toBeNull();
+});
+
 it("opens Cash from Pay at the bill's amount, with nothing chosen", async () => {
   const el = await mount();
   const seen = reads(el);

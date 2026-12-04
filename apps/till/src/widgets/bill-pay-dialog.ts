@@ -1314,7 +1314,8 @@ export class TillBillPayDialog extends LitElement {
       )}
       ${
         this.quietEntry
-          ? html`${this.#wayFields(errors, false, reviewItems)} ${this.#entryFields(errors)}`
+          ? html`${reviewingAmount ? nothing : this.#wayFields(errors, false, reviewItems)}
+            ${this.#entryFields(errors)}`
           : html` ${
               this.quietTip
                 ? partItems
