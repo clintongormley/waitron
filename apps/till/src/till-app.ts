@@ -523,7 +523,7 @@ import type {
   SplitTableDetail,
 } from "./screens/till-table-order-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
-import { renderRefreshNotice } from "./screens/counter-refresh-notice.js";
+import { CounterListRefresh } from "./screens/counter-list-refresh.js";
 import {
   renderDifferentPeopleConfirmation,
   renderMergeInvoiceQuestion,
@@ -729,7 +729,6 @@ import type {
   PresentedPaying,
   PressedBill,
   RefreshList,
-  RefreshRetry,
   Reread,
   Screen,
   ServedCommand,
@@ -744,10 +743,6 @@ import type {
 export { SUBMIT_RETRY_PAUSE_MS } from "./state/draft-sync.js";
 
 const NO_PARTY_DRAFTS: readonly PartyDraft[] = Object.freeze([]);
-// One object each, so a boot's reset of state still at rest schedules no update.
-const NO_REFRESH_RETRIES: Partial<Record<RefreshList, RefreshRetry>> = Object.freeze({});
-
-const REFRESH_RETRY_SECONDS = [5, 10, 30] as const;
 
 /** How long a floor poll's read may stay out before it is cancelled: longer than the floor screen's
  * 15-second re-read, so a slow server's answer still lands, and due before the tick after next. A
@@ -1099,9 +1094,19 @@ export class TillApp extends LitElement {
       limit.done();
     }
     if (replaced()) return;
-    await this.#refreshList("held", "refresh.held_after_move", TABLE_REQUEST_LIMIT_MS, replaced);
+    await this.#counterListRefresh.refreshList(
+      "held",
+      "refresh.held_after_move",
+      TABLE_REQUEST_LIMIT_MS,
+      replaced,
+    );
     if (replaced()) return;
-    await this.#refreshList("waiting", "refresh.waiting", TABLE_REQUEST_LIMIT_MS, replaced);
+    await this.#counterListRefresh.refreshList(
+      "waiting",
+      "refresh.waiting",
+      TABLE_REQUEST_LIMIT_MS,
+      replaced,
+    );
   }
 
   smallScreen: boolean | undefined;
@@ -1382,7 +1387,7 @@ export class TillApp extends LitElement {
     this.#stopFloorPoll();
     this.#endSplitRefusalReads(SPLIT_READS_OFF_PAGE);
     this.#draftSync?.drop();
-    this.#abandonListRefreshes();
+    this.#counterListRefresh.abandonListRefreshes();
     this.#contentLanguageGeneration++;
     clearTimeout(this.#contentLanguageTimer);
     clearTimeout(this.#switchedTimer);
@@ -2952,13 +2957,13 @@ export class TillApp extends LitElement {
   @state() private parking = false;
   /** Re-entry guard for {@link TillApp.#onPlaceOrder}; also disables Place while in flight. */
   @state() private placing = false;
-  @state() private refreshRetries: Partial<Record<RefreshList, RefreshRetry>> = NO_REFRESH_RETRIES;
-  #refreshTimers = new Map<RefreshList, ReturnType<typeof setTimeout>>();
-  readonly #counterListsAnswered = new Set<RefreshList>();
-  #refreshGeneration: Record<RefreshList, number> = {
-    held: 0,
-    waiting: 0,
-  };
+  readonly #counterListRefresh = new CounterListRefresh({
+    api: () => this.api,
+    operatorSession: () => this.#operatorSession,
+    installWaiting: (waiting) => (this.counterWaiting = waiting),
+    installHeld: (held) => (this.heldOrders = held),
+    requestUpdate: () => this.requestUpdate(),
+  });
 
   readonly #navigation = new TillNavigation(
     this,
@@ -3453,7 +3458,7 @@ export class TillApp extends LitElement {
           setLocale(this.#preLoginLocale());
       })
       .catch(() => undefined);
-    this.#abandonListRefreshes();
+    this.#counterListRefresh.abandonListRefreshes();
     clearTimeout(this.#contentLanguageTimer);
     const contentGeneration = ++this.#contentLanguageGeneration;
     try {
@@ -3999,9 +4004,10 @@ export class TillApp extends LitElement {
         ["held", "refresh.held"],
         ["waiting", "refresh.waiting"],
       ] as const;
-      for (const [list, messageKey] of lists) reads.push(this.#refreshList(list, messageKey));
+      for (const [list, messageKey] of lists)
+        reads.push(this.#counterListRefresh.refreshList(list, messageKey));
     } else if (handheld && needsFloor && this.#deviceNavigation()?.counterZoneIds.length) {
-      reads.push(this.#refreshWaiting());
+      reads.push(this.#counterListRefresh.refreshWaiting());
     }
     if (showsCounterLists || this.activeTabKey === "counter") reads.push(this.#loadStations());
     if (showsCounterLists || this.#affordances().includes("schedule")) {
@@ -4021,74 +4027,15 @@ export class TillApp extends LitElement {
     await Promise.all(reads);
   }
 
-  #refreshHeldOrders(): Promise<void> {
-    return this.#refreshList("held");
-  }
-
-  /** Never throws: a failure is said in the list's own retry notice. */
-  #refreshWaiting(): Promise<void> {
-    return this.#refreshList("waiting", "refresh.waiting");
-  }
-
-  /** Never throws: a failure is said in the list's own retry notice. */
   #refreshAfterWrite(list: RefreshList, messageKey: StringKey): Promise<void> {
-    return this.#refreshList(list, messageKey, TABLE_REQUEST_LIMIT_MS);
+    return this.#counterListRefresh.refreshAfterWrite(list, messageKey);
   }
 
-  /**
-   * The lists a counter write changed, read in turn after its result is shown. The write's busy
-   * flag is already cleared, so a read that never answers cannot hold the basket.
-   */
-  async #refreshListsAfterWrite(
+  #refreshListsAfterWrite(
     session: number,
     reads: readonly (readonly [RefreshList, StringKey])[],
   ): Promise<void> {
-    for (const [list, messageKey] of reads) {
-      if (session !== this.#operatorSession) return;
-      await this.#refreshAfterWrite(list, messageKey);
-    }
-  }
-
-  /**
-   * Only the newest refresh of a list may install the list's rows (`heldOrders`,
-   * `counterWaiting`) or start, change or end its retry, and
-   * {@link TillApp.#abandonListRefreshes} makes every earlier request stale. Without a `messageKey`
-   * a failure is also thrown to the caller. A read still out after `limitMs` is cancelled and fails
-   * like any other failed read.
-   */
-  async #refreshList(
-    list: RefreshList,
-    messageKey?: StringKey,
-    limitMs?: number,
-    replaced: () => boolean = () => false,
-  ): Promise<void> {
-    const request = ++this.#refreshGeneration[list];
-    const limit = limitMs === undefined ? undefined : limited(limitMs);
-    const options: [] | [ReadOptions] = limit === undefined ? [] : [{ signal: limit.signal }];
-    let install: () => void;
-    try {
-      install = await this.#loadList(list, ...options);
-    } catch (error) {
-      if (replaced()) return;
-      if (request === this.#refreshGeneration[list]) this.#onRefreshFailed(list, messageKey);
-      if (messageKey === undefined) throw error;
-      return;
-    } finally {
-      limit?.done();
-    }
-    if (request !== this.#refreshGeneration[list] || replaced()) return;
-    this.#counterListsAnswered.add(list);
-    install();
-    this.#endRefreshRetry(list);
-  }
-
-  async #loadList(list: RefreshList, ...options: [] | [ReadOptions]): Promise<() => void> {
-    if (list === "waiting") {
-      const waiting = await this.api.listCounterWaiting(...options);
-      return () => (this.counterWaiting = waiting);
-    }
-    const rows = await this.api.listWorkingOrders(...options);
-    return () => (this.heldOrders = rows);
+    return this.#counterListRefresh.refreshListsAfterWrite(session, reads);
   }
 
   async #loadStations(throwOnFailure = false, ...options: [] | [ReadOptions]): Promise<void> {
@@ -4125,90 +4072,6 @@ export class TillApp extends LitElement {
       if (line.custom === undefined && line.makeAt !== undefined && !available.has(line.makeAt))
         this.#store.setLineMakeAt(index, undefined);
     });
-  }
-
-  /**
-   * One loop per list. A failure while it counts down at most updates what the message says
-   * succeeded. A failure while its attempt is in flight counts as that attempt's failure, whether it
-   * is the attempt's own or a newer request's, which supersedes the attempt.
-   */
-  #onRefreshFailed(list: RefreshList, messageKey: StringKey | undefined): void {
-    const pending = this.refreshRetries[list];
-    if (pending === undefined) {
-      if (messageKey === undefined) return;
-      this.#setRefreshRetry(list, {
-        messageKey,
-        failures: 0,
-        secondsLeft: REFRESH_RETRY_SECONDS[0],
-        inFlight: false,
-      });
-    } else if (!pending.inFlight) {
-      if (messageKey !== undefined) this.#setRefreshRetry(list, { ...pending, messageKey });
-      return;
-    } else {
-      const failures = pending.failures + 1;
-      this.#setRefreshRetry(list, {
-        messageKey: messageKey ?? pending.messageKey,
-        failures,
-        inFlight: false,
-        secondsLeft: REFRESH_RETRY_SECONDS[Math.min(failures, REFRESH_RETRY_SECONDS.length - 1)]!,
-      });
-    }
-    this.#armRefreshTick(list);
-  }
-
-  #setRefreshRetry(list: RefreshList, retry: RefreshRetry | undefined): void {
-    const next = { ...this.refreshRetries };
-    if (retry === undefined) delete next[list];
-    else next[list] = retry;
-    this.refreshRetries = next;
-  }
-
-  #armRefreshTick(list: RefreshList): void {
-    clearTimeout(this.#refreshTimers.get(list));
-    this.#refreshTimers.set(
-      list,
-      setTimeout(() => this.#onRefreshTick(list), 1000),
-    );
-  }
-
-  #onRefreshTick(list: RefreshList): void {
-    const retry = this.refreshRetries[list];
-    if (retry === undefined) return;
-    if (retry.secondsLeft > 1) {
-      this.#setRefreshRetry(list, { ...retry, secondsLeft: retry.secondsLeft - 1 });
-      this.#armRefreshTick(list);
-      return;
-    }
-    void this.#retryRefresh(list);
-  }
-
-  /** Called by the countdown and by "Try now"; an attempt already in flight is not doubled. */
-  async #retryRefresh(list: RefreshList): Promise<void> {
-    const retry = this.refreshRetries[list];
-    if (retry === undefined || retry.inFlight) return;
-    clearTimeout(this.#refreshTimers.get(list));
-    this.#setRefreshRetry(list, { ...retry, inFlight: true });
-    await this.#refreshAfterWrite(list, retry.messageKey);
-  }
-
-  #endRefreshRetry(list: RefreshList): void {
-    clearTimeout(this.#refreshTimers.get(list));
-    this.#refreshTimers.delete(list);
-    if (this.refreshRetries[list] !== undefined) this.#setRefreshRetry(list, undefined);
-  }
-
-  #abandonListRefreshes(): void {
-    this.#refreshGeneration.held++;
-    this.#refreshGeneration.waiting++;
-    this.#counterListsAnswered.clear();
-    for (const timer of this.#refreshTimers.values()) clearTimeout(timer);
-    this.#refreshTimers.clear();
-    this.refreshRetries = NO_REFRESH_RETRIES;
-  }
-
-  #renderRefreshNotice(list: RefreshList): TemplateResult {
-    return renderRefreshNotice(list, this.refreshRetries[list], () => this.#retryRefresh(list));
   }
 
   /** Menu selection filters the product grid without changing the working order or browser history. */
@@ -5317,7 +5180,7 @@ export class TillApp extends LitElement {
   /** Another till took a payment on the basket's order first: the held orders are read again, so
    * its pay card offers to take the rest as a bill payment. A failed read leaves the list. */
   async #readHeldAfterPaidMeanwhile(): Promise<void> {
-    await this.#refreshHeldOrders().catch(() => undefined);
+    await this.#counterListRefresh.refreshHeldOrders().catch(() => undefined);
   }
 
   #afterSaleReads(): (readonly [RefreshList, StringKey])[] {
@@ -5883,7 +5746,7 @@ export class TillApp extends LitElement {
     counterWaiting: () => this.counterWaiting,
     errorKey: (error) => (this.errorKey = error),
     inShell: () => this.#inShell(),
-    refreshWaiting: () => this.#refreshWaiting(),
+    refreshWaiting: () => this.#counterListRefresh.refreshWaiting(),
   });
 
   readonly #counterKitchenNote = new CounterKitchenNote(this, {
@@ -7172,7 +7035,7 @@ export class TillApp extends LitElement {
       if (this.#payWaitingLoading?.request === request) this.#payWaitingLoading = undefined;
       this.#restorePlaceEditLock();
     }
-    await this.#refreshWaiting();
+    await this.#counterListRefresh.refreshWaiting();
   }
 
   #setSavedCounterFlow(mode: HeldOrder["serviceMode"]): void {
@@ -7430,7 +7293,7 @@ export class TillApp extends LitElement {
       if (session !== this.#operatorSession) return;
       this.errorKey = isOrderGone(error) ? "held.stale" : "held.reread_failed";
     }
-    await this.#refreshHeldOrders().catch(() => undefined);
+    await this.#counterListRefresh.refreshHeldOrders().catch(() => undefined);
   }
 
   /** Replaces the basket with the open order `id` as stored, with its lines as the server lists
@@ -7641,11 +7504,15 @@ export class TillApp extends LitElement {
       this.errorKey = discardError(error);
     }
     if (!current()) return;
-    const refresh = this.#refreshGeneration.held + 1;
+    const refresh = this.#counterListRefresh.heldGeneration + 1;
     try {
-      await this.#refreshHeldOrders();
+      await this.#counterListRefresh.refreshHeldOrders();
     } catch {
-      if (current() && refresh === this.#refreshGeneration.held && this.errorKey === undefined)
+      if (
+        current() &&
+        refresh === this.#counterListRefresh.heldGeneration &&
+        this.errorKey === undefined
+      )
         this.errorKey = "refresh.held";
       return;
     }
@@ -20224,7 +20091,7 @@ export class TillApp extends LitElement {
     this.#stationsRead++;
     this.stations = [];
     this.#stationsLoaded = false;
-    this.#abandonListRefreshes();
+    this.#counterListRefresh.abandonListRefreshes();
     this.#setScreen("lock");
     this.#startPinScreenPoll();
     this.#configureSessionActivity();
@@ -20368,12 +20235,12 @@ export class TillApp extends LitElement {
   };
 
   readonly #refreshFloorCounterWaiting = (): void => {
-    void this.#refreshList("waiting", "refresh.waiting", TABLE_REQUEST_LIMIT_MS);
+    void this.#counterListRefresh.refreshList("waiting", "refresh.waiting", TABLE_REQUEST_LIMIT_MS);
   };
 
   readonly #refreshCounterFloorOrders = (): void => {
     this.#refreshFloorCounterWaiting();
-    void this.#refreshList("held", "refresh.held", TABLE_REQUEST_LIMIT_MS);
+    void this.#counterListRefresh.refreshList("held", "refresh.held", TABLE_REQUEST_LIMIT_MS);
   };
 
   #tabBody(tab: BuiltInScreen): TemplateResult | typeof nothing {
@@ -20404,7 +20271,7 @@ export class TillApp extends LitElement {
         .selectedFilters=${this.selectedFilters}
         .heldOrders=${this.heldOrders}
         .counterWaiting=${this.counterWaiting}
-        .ordersAnswered=${this.#counterListsAnswered.size === 2 && this.refreshRetries.held === undefined && this.refreshRetries.waiting === undefined}
+        .ordersAnswered=${this.#counterListRefresh.ordersAnswered}
         .counterFloor=${this.showCounterFloor}
         .incomingTransfers=${transfers ?? []}
         .live=${this.#live}
@@ -21532,7 +21399,8 @@ export class TillApp extends LitElement {
               ></till-find-bill-dialog>`
             : nothing
         }
-        ${this.#renderRefreshNotice("held")} ${this.#renderRefreshNotice("waiting")}
+        ${this.#counterListRefresh.renderRefreshNotice("held")}
+        ${this.#counterListRefresh.renderRefreshNotice("waiting")}
         ${
           shellFormFactor === undefined
             ? nothing
