@@ -304,6 +304,30 @@ test.each([
   },
 );
 
+test.each([
+  ["a 390 px", "width: 390px", true],
+  ["a wide", "width: 1280px", false],
+  ["an 800 px, scaled to 600 px on screen,", "width: 800px; transform: scale(0.75)", false],
+])(
+  "a searchable table first put in %s place draws the toolbar in its final layout from the first frame",
+  async (_, style, stacked) => {
+    const place = await mount(`<div style="${style}"></div>`);
+    const el = document.createElement("wt-data-table") as WtDataTable<Item>;
+    Object.assign(el, {
+      rows: items,
+      columns: [nameColumn],
+      rowKey: (item: Item) => item.id,
+      searchable: true,
+    });
+    el.setAttribute("aria-label", "Items");
+    place.append(el);
+    await el.updateComplete;
+    expect(el.hasAttribute("stacked-search")).toBe(stacked);
+    await frames();
+    expect(el.hasAttribute("stacked-search")).toBe(stacked);
+  },
+);
+
 test("the toolbar's buttons and the Customise dialog's grips and eyes each draw a picture", async () => {
   const el = await itemTable();
   await userEvent.click(part(el, ".columns-trigger"));

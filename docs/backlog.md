@@ -1519,6 +1519,12 @@ changeover. See the [testing guide](developers/testing-guide.md#a-recent-timesta
 
 - **A668-5. Remaining captured root-test failures.** [Detail](backlog/ci.md#a668-5-normal-push-recurrence-2026-10-16).
 
+- **Phone-width table tests in `product-list`, `menu-structure-table` and `products-screen` act
+  before the layout settles (left open by A1846).** A tree or dense-row table at 440 px or less
+  gets `narrow` a frame after its first draw (`#scrollObserver` in `wt-data-table.ts`). Setting it
+  on the first draw failed those tests; on A1846's branch, waiting four frames first also failed
+  the 390 px row-menu and A462 select-all cases. Fix `narrow` and those tests in one change.
+
 - **Test-helper debt:** `provisionTestVenue(db, overrides)` for `apps/server`'s sixty-odd suites and a
   shared `useFiscalMirrorPair()` for the two-clone fiscal suites.
 

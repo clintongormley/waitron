@@ -1158,10 +1158,11 @@ export class WtDataTable<Row = unknown> extends LitElement {
   }
 
   #observeHost(): void {
-    this.toggleAttribute(
-      "stacked-search",
-      this.#hasToolbarSearch() && this.#hostWidth > 0 && this.#hostWidth <= STACKED_SEARCH_WIDTH,
-    );
+    const search = this.#hasToolbarSearch();
+    // Until the observer reports, measure the untransformed width it will report, to the whole pixel.
+    const width =
+      search && !this.#hostWidth && this.hasUpdated ? this.offsetWidth : this.#hostWidth;
+    this.toggleAttribute("stacked-search", search && width > 0 && width <= STACKED_SEARCH_WIDTH);
     if (this.#watchesHost() || this.filterColumnWidths) this.#hostObserver.observe(this);
     else this.#hostObserver.disconnect();
   }

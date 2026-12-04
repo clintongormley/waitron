@@ -2789,7 +2789,9 @@ Guards: the "Tab follows" and A462 Customise cases in
 `packages/ui/src/components/wt-data-table.test.ts` and
 `apps/dashboard/src/widgets/product-browser.test.ts`.
 A frame after a width change, the table sets `stacked-search`; a hidden table measured 0 wide
-has no such attribute. Assigning or removing a forwarded search in an existing toolbar updates
+has no such attribute. When first drawn, a searchable table reads its width at once rather than a
+frame later, so at 640 px or less it is stacked from its first frame (guard: the "first put in" cases in
+`packages/ui/src/components/wt-data-table.lifecycle.test.ts`). Assigning or removing a forwarded search in an existing toolbar updates
 width tracking too. Guards: the hidden-table, forwarded-slot and "only while it is searchable"
 cases in `packages/ui/src/components/wt-data-table.test.ts`, and the phone-width search-and-Customise
 case in `wt-data-table.a11y.test.ts`.
