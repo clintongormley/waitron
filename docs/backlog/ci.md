@@ -1012,6 +1012,16 @@ as three copies at once (157 cases each, about 166 s). The whole job log is kept
 `receipts/till-order-9c/ci-hang-46632977566/`. The passing re-run is not a repair; the blocked operation
 is still unknown.
 
+
+**Recurrence, 4 December 2026 (Lane F, PR #5152 at `68a11d3d23`).** Till shard 2 reached its
+360-second process deadline (exit 124) after 112 files completed. The only unfinished file was
+`src/till-app.test.ts`. Chromium navigated to that file’s iframe about 0.3 seconds before the
+process stopped. The log gives no failed assertion or stack sample for the unfinished file.
+`pnpm exec vitest run src/till-app.test.ts --reporter=default` from `apps/till` passed all 1,313
+cases locally on the PR head. The blocked operation is still unknown.
+[Failed job](https://github.com/clintongormley/waitron/actions/runs/47298905354/job/144925897101),
+[Lane F’s evidence and comparisons](https://github.com/clintongormley/waitron/pull/5152#issuecomment-7406472304).
+
 ## A1230: dashboard shard 1's blocked operation is unknown
 
 Main CI run `41046955691`, job `124036233860`, ended at its 360-second
