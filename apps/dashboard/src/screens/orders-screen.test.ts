@@ -267,6 +267,8 @@ describe("dashboard Orders", () => {
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
     expect(table.columns.find((column) => column.key === "actions")?.pinned).toBe("end");
+    expect.soft(table.columns.find((column) => column.key === "total")?.numeric).toBe(true);
+    expect.soft(table.columns.find((column) => column.key === "owed")?.numeric).toBe(true);
     expect(table.shadowRoot!.textContent).toContain("Left without paying");
     expect(table.shadowRoot!.textContent).toContain("Credited in part");
     expect(table.shadowRoot!.textContent).toContain("€15.00");
