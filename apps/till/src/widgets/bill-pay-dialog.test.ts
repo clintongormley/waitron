@@ -352,6 +352,16 @@ it("puts the keypad under a newly opened tip and explains an invalid tip on Pay"
   expect(button(el, "[data-quiet-pay-card]").disabled).toBe(true);
 });
 
+it("keeps Other card machine from opening while the edited contribution is invalid", async () => {
+  const el = await mount({ quiet: true, way: "contribution", amount: "20" });
+  const otherCard = "[data-quiet-pay-manual]";
+  expect(button(el, otherCard).disabled).toBe(false);
+  await type(el, "amount", "0");
+  expect(button(el, otherCard).disabled).toBe(true);
+  await type(el, "amount", "25");
+  expect(button(el, otherCard).disabled).toBe(false);
+});
+
 it("leaves a tip entered for another card machine out of the opening amount when only that machine can take cards", async () => {
   const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
   await click(el, "[data-quiet-pay-manual]");
@@ -1238,6 +1248,17 @@ describe("till-bill-pay-dialog: contributing and splitting equally", () => {
     expect(field(el, "amount")!.value).toBe("40.00");
   });
 
+  it("clears the previous bill's amount error when opening another bill", async () => {
+    const el = await mount({ way: "contribution", amount: "25" });
+    await type(el, "amount", "0");
+    expect(field(el, "amount")!.error).toBe(t("bill_pay.amount_invalid"));
+
+    el.balance = balanceOf({ workingOrderId: "wo-next" });
+    el.amount = "";
+    await el.updateComplete;
+    expect(field(el, "amount")!.error).toBe("");
+  });
+
   it("asks for an equal share among the people still to pay, and shows what they share", async () => {
     const el = await mount({ way: "items" });
     const asked = capture<PayRequest>(el, "bill-pay-preview");
@@ -1401,6 +1422,18 @@ describe("till-bill-pay-dialog: confirming cash", () => {
       first,
     ]);
     expect(text(root(el).querySelector("[data-pay-tip]"))).toContain(money("5.00"));
+  });
+
+  it("uses the cash change tip keypad to enter and confirm part of the change", async () => {
+    const el = await mount();
+    const first = await toConfirm(el, cashPreview("35.00", "15.00"));
+    const asked = capture<PayRequest>(el, "bill-pay-preview");
+    await pick(el, "leaveTip", "part");
+    const pad = root(el).querySelector("till-numeric-pad");
+    expect(pad?.previousElementSibling).toBe(field(el, "tipAmount"));
+    await userEvent.click(pad!.shadowRoot!.querySelector<HTMLElement>('[data-key="5"]')!);
+    await userEvent.keyboard("{Enter}");
+    expect(asked).toEqual([{ ...first, pay: { method: "cash", tendered: "50", addedTip: "5" } }]);
   });
 
   it("refuses a tip larger than the change beside the tip, and holds the payment until it is fixed", async () => {
