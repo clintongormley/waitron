@@ -648,20 +648,23 @@ export class TillPresentedPayDialog extends LitElement {
       cash: "tender.cash",
       manual: "bill_pay.method_other_terminal",
     } as const;
-    return html`<label class="option">
+    return html`<label
+      class="option"
+      @click=${(event: MouseEvent) => {
+        // An arrow key's click on the radio counts no press, and so does WebKit's click forwarded
+        // from a tap on the label, so a click that counts a press is what opens Cash.
+        if (method !== "cash" || event.detail === 0 || this.cashOpen) return;
+        if (this.busy || this.confirmation !== undefined) return;
+        this.#methodBeforeCash = this.method;
+        this.method = method;
+        this.#openCash();
+      }}
+    >
       <input
         type="radio"
         name="method"
         .value=${method}
         .checked=${checked}
-        @click=${(event: MouseEvent) => {
-          // An arrow key moving through the group also clicks the radio it reaches, counting no
-          // press; only a tap or press opens Cash, so the arrows can move on past it.
-          if (method !== "cash" || event.detail === 0) return;
-          this.#methodBeforeCash = this.method;
-          this.method = method;
-          this.#openCash();
-        }}
         @change=${(event: Event) => {
           event.stopPropagation();
           this.method = method;

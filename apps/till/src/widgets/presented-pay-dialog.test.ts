@@ -1199,6 +1199,40 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
     await userEvent.click(radio(el, "cash").nextElementSibling!);
     await el.updateComplete;
     expect(cashPay(el)).not.toBeNull();
+
+    root(el)
+      .querySelector("[data-cash-pay] wt-top-bar")!
+      .dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(cashPay(el)).toBeNull();
+    expect(radio(el, "card").checked).toBe(true);
+  });
+
+  it("a tap on the word Cash opens nothing while another method's payment is out", async () => {
+    const el = await mount();
+    await pick(el, "manual");
+    await take(el);
+    el.busy = true;
+    await el.updateComplete;
+    radio(el, "cash").nextElementSibling!.dispatchEvent(
+      new MouseEvent("click", { detail: 1, bubbles: true, composed: true }),
+    );
+    el.busy = false;
+    await el.updateComplete;
+    expect(cashPay(el)).toBeNull();
+    expect(radio(el, "manual").checked).toBe(true);
+  });
+
+  it("a tap on the word Cash on the locked sheet opens nothing, then or once unlocked", async () => {
+    const el = await mount({
+      confirmation: { tender: { method: "cash", amount: "70.00" }, outstanding: "62.40" },
+    });
+    radio(el, "cash").nextElementSibling!.dispatchEvent(
+      new MouseEvent("click", { detail: 1, bubbles: true, composed: true }),
+    );
+    el.confirmation = undefined;
+    await el.updateComplete;
+    expect(cashPay(el)).toBeNull();
   });
 
   it("closes when the profile stops taking cash and nothing else is offered", async () => {
