@@ -255,7 +255,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
   it.each(["Cash", "Other card machine"] as const)(
     "Back from an acknowledgment keeps the %s confirmation reached from dish review",
     async (method) => {
-      const { el, orderPath, acknowledgment, open } = await reviewWithRefund({
+      const { el, orderPath, acknowledgment, link, open } = await reviewWithRefund({
         getTill: vi.fn().mockResolvedValue({
           ...till,
           capabilities: [...till.capabilities, "hand-keyed-card-payment"],
@@ -279,6 +279,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
       await expect.poll(acknowledgment).toBeNull();
       expect(location.pathname).toBe(`${orderPath}/payment/confirm`);
       expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+      await expect.poll(() => dialog(el)?.shadowRoot?.activeElement).toBe(inDialog(el, link));
     },
   );
 
