@@ -13,6 +13,7 @@ import {
   pageTitleStyles,
   visuallyHiddenStyles,
   navigationGuardFor,
+  TickingClock,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -308,9 +309,19 @@ export class LoginScreen extends LitElement {
   @state() private actionPurpose: AccountActionPurpose | null = actionPurposeFromUrl();
   @state() private actionValidated = false;
   @state() private actionResent = false;
-  @state() private resetSeconds = 0;
   private readonly resetDeadlines = new Map<string, number>();
-  private resetTimer?: ReturnType<typeof setInterval>;
+  readonly #resetClock = new TickingClock(
+    this,
+    1000,
+    () => {
+      const now = this.#resetClock.now;
+      if (![...this.resetDeadlines.values()].some((deadline) => deadline > now)) {
+        this.#resetClock.stop();
+      }
+      return this.step === "reset-sent";
+    },
+    { startOnConnect: false },
+  );
   private passkeyAttempt = 0;
   #conditionalRenewal?: {
     deadline: number;
@@ -413,7 +424,6 @@ export class LoginScreen extends LitElement {
     this.#generation++;
     this.#connection++;
     super.disconnectedCallback();
-    clearInterval(this.resetTimer);
     this.#cancelPasskeyCeremony();
     this.#clearSecrets();
     this.completedLogin = null;
@@ -464,9 +474,9 @@ export class LoginScreen extends LitElement {
     cancelPasskeyAuthentication();
   }
 
-  #updateResetCountdown(): void {
+  #resetSeconds(): number {
     const deadline = this.resetDeadlines.get(this.email.trim().toLowerCase()) ?? 0;
-    this.resetSeconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    return Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
   }
 
   #shownFields(): Set<string> {
@@ -768,8 +778,7 @@ export class LoginScreen extends LitElement {
   async #requestPasswordReset(): Promise<void> {
     if (this.busy) return;
     this.errorKey = null;
-    this.#updateResetCountdown();
-    if (this.resetSeconds > 0) {
+    if (this.#resetSeconds() > 0) {
       this.step = "reset-sent";
       return;
     }
@@ -779,9 +788,8 @@ export class LoginScreen extends LitElement {
       await this.api.requestPasswordReset(this.email);
       if (!this.#current(generation)) return;
       this.resetDeadlines.set(this.email.trim().toLowerCase(), Date.now() + 60_000);
-      this.#updateResetCountdown();
-      clearInterval(this.resetTimer);
-      if (this.isConnected) this.resetTimer = setInterval(() => this.#updateResetCountdown(), 1000);
+      this.#resetClock.stop();
+      this.#resetClock.start();
       this.step = "reset-sent";
     } catch (error) {
       if (!this.#current(generation)) return;
@@ -1395,6 +1403,7 @@ export class LoginScreen extends LitElement {
     }
     const submitTarget =
       this.step === "email" ? "continue" : this.step === "factor" ? "submit-factor" : "submit";
+    const resetSeconds = this.step === "reset-sent" ? this.#resetSeconds() : 0;
     return html`
       <div class="screen">
         ${
@@ -1619,9 +1628,9 @@ export class LoginScreen extends LitElement {
                               <wt-button
                                 variant="primary"
                                 data-test="resend-reset"
-                                ?disabled=${this.busy || this.resetSeconds > 0}
+                                ?disabled=${this.busy || resetSeconds > 0}
                                 @click=${() => void this.#requestPasswordReset()}
-                                >${this.resetSeconds > 0 ? t("login.resend_countdown").replace("{seconds}", String(this.resetSeconds)) : t("login.resend_link")}</wt-button
+                                >${resetSeconds > 0 ? t("login.resend_countdown").replace("{seconds}", String(resetSeconds)) : t("login.resend_link")}</wt-button
                               >
                             </wt-form-actions>
                           `

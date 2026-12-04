@@ -1339,11 +1339,13 @@ describe("login-screen", () => {
     expect(resend().textContent).toContain("1");
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=change-account]")!.click();
     await el.updateComplete;
+    await vi.advanceTimersByTimeAsync(500);
     await openPassword(el, "bea@x.com");
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=reset-by-email]")!.click();
     await flush(el);
     expect(api.requestPasswordReset).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(1_000);
+    expect(resend().disabled).toBe(true);
+    await vi.advanceTimersByTimeAsync(500);
     expect(resend().disabled).toBe(false);
     resend().click();
     await flush(el);
@@ -2211,12 +2213,13 @@ describe("login-screen: password and second factor", () => {
 describe("login-screen: password reset by email", () => {
   it("sends a reset from the password step, and one resend when Resend is pressed twice", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
-    const second = deferred<void>();
+    const resendReply = deferred<void>();
     const api = stubApi({
       requestPasswordReset: vi
         .fn()
         .mockResolvedValueOnce(undefined)
-        .mockReturnValue(second.promise),
+        .mockResolvedValueOnce(undefined)
+        .mockReturnValue(resendReply.promise),
     });
     const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
     await openPassword(el, "bea@x.com");
@@ -2226,12 +2229,24 @@ describe("login-screen: password reset by email", () => {
     expect(el.shadowRoot!.querySelector("[data-test=reset-sent]")!.textContent).toContain(
       "bea@x.com",
     );
-    await vi.advanceTimersByTimeAsync(60_000);
-    click(el, "resend-reset");
-    click(el, "resend-reset");
-    second.resolve();
+    // The second address expires between ticks unless the clock restarts.
+    await vi.advanceTimersByTimeAsync(500);
+    click(el, "change-account");
+    await openPassword(el, "other@x.com");
+    click(el, "reset-by-email");
     await flush(el);
-    expect(api.requestPasswordReset).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(el.shadowRoot!.querySelector("[data-test=resend-reset][disabled]")).toBeNull();
+    click(el, "resend-reset");
+    click(el, "resend-reset");
+    resendReply.resolve();
+    await flush(el);
+    expect(api.requestPasswordReset).toHaveBeenCalledTimes(3);
+    expect(api.requestPasswordReset).toHaveBeenLastCalledWith("other@x.com");
+    click(el, "change-account");
+    await el.updateComplete;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("starts no countdown when the reset answer arrives after the screen is removed", async () => {
@@ -2242,6 +2257,7 @@ describe("login-screen: password reset by email", () => {
     });
     await openPassword(el);
     click(el, "reset-by-email");
+    expect(vi.getTimerCount()).toBe(0);
     el.remove();
     request.resolve();
     await new Promise((resolve) => setTimeout(resolve, 0));
