@@ -17,8 +17,10 @@ Back steps keep their pending work.
    review address and request the acknowledgment again while the old read is held. Finish the
    old read first and check it neither opens nor releases the new read’s click guard. Finish the
    new read and check Back returns to the reopened review. Cover leaving an addressed Cash
-   confirmation with a held reply in the same file. Counter Pay uses the same step traversal for
-   Back, so rerun its existing cases. Run the new cases before changing product code.
+   confirmation with a held reply in the same file. Check that **Give back** on an overpaid bill
+   can still open an earlier acknowledgment without a Pay step. Counter Pay uses the same step
+   traversal for Back, so rerun its existing cases. Run the four Back cases before changing
+   product code, and prove the **Give back** case by removing the fallback in a disposable copy.
 2. In `apps/till/src/till-navigation.ts`, add `payVisitGuard(): () => boolean`. Capture
    `#currentPay()` and compare that same object on later calls. When no Pay step was active, the
    guard stays true. In `apps/till/src/till-app.ts`, store this predicate in `#openingBillRefund`

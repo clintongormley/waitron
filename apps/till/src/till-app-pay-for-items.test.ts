@@ -3124,6 +3124,33 @@ describe("till-app: a bill paid more than it comes to", () => {
     expect(giving).not.toBeNull();
     expect(giving.suggested).toBe("5.00");
   });
+
+  it("opens an earlier refund acknowledgment from Give back without a Pay step", async () => {
+    const refund = completedBillRefund(overpaidBalance);
+    const balance = await refund.getBillBalance("wo-4");
+    const { el } = await mountApp({
+      getPartyBills: vi.fn().mockResolvedValue([overpaidRow]),
+      getBillBalance: vi.fn().mockResolvedValue({
+        ...balance,
+        payments: [
+          { ...balance.payments[0]!, applied: "9.00", tendered: "9.00", left: "8.00" },
+          paymentOf({ id: "pay-2", applied: "7.00", tendered: "7.00" }),
+        ],
+      }),
+      getTenderRefundAcknowledgment: refund.getTenderRefundAcknowledgment,
+    });
+    const order = await openTable(el);
+    const orderPath = location.pathname;
+    order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!.click();
+    await expect.poll(() => inDialog(el, '[data-payment-refund="pay-2"]')).not.toBeNull();
+    expect(location.pathname).toBe(orderPath);
+
+    await press(el, '[data-payment-refund-ack="refund-1"]');
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("till-refund-acknowledgment"))
+      .not.toBeNull();
+    expect(location.pathname).toBe(orderPath);
+  });
 });
 
 describe("till-app: giving back money just taken on this bill", () => {
