@@ -256,6 +256,7 @@ it("a 500ms hold and drag moves a held heading after its target without renumber
   const gap = getComputedStyle(sourceHeading, "::before");
   expect(gap.content).toBe('""');
   expect(gap.display).not.toBe("none");
+  expect(gap.visibility).toBe("visible");
   expect(gap.borderTopStyle).toBe("dashed");
   expect(
     source.querySelector("[data-held-line]")!.checkVisibility({ visibilityProperty: true }),
@@ -295,6 +296,7 @@ it("a held heading drops before another heading after an unchanged passive read"
   expect(line.display).not.toBe("none");
   expect(line.borderTopStyle).toBe("dashed");
   expect(line.top).toBe("0px");
+  expect(Number.parseFloat(line.width)).toBeGreaterThan(0);
   pointer(window, "pointerup", rect.x + rect.width / 2, rect.top + 1);
   expect(events.map((event) => event.detail.heldGroupIds)).toEqual([["g4", "g3", "other-bill"]]);
 });
