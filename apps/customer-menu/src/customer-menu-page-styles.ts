@@ -385,8 +385,11 @@ export const customerMenuPageStyles = [
         border-radius: var(--wt-radius-md);
       }
       header {
-        grid-template-columns: minmax(0, 1fr) minmax(360px, 44%);
+        grid-template-columns: minmax(0, 1fr) minmax(384px, 44%);
         align-items: center;
+      }
+      header > search {
+        align-self: end;
       }
       .members {
         grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -1331,9 +1331,10 @@ export class ImageLibrary extends LitElement {
           : html`<div class=${this.picker ? "filters" : "filters library-filters"}>
               <wt-input
                 name="image-search"
-                label=${t("image.search")}
-                placeholder=${t("image.search")}
+                type="search"
                 variant="outlined"
+                placeholder=${t("image.search")}
+                clear-label=${t("image.clear_search")}
                 .value=${this.search}
                 @wt-change=${(event: CustomEvent<{ value: string }>) => {
                   this.search = event.detail.value;
@@ -1341,7 +1342,6 @@ export class ImageLibrary extends LitElement {
                   this.#searchTimer = setTimeout(() => this.#filter(), 250);
                   this.#saveListView();
                 }}
-                ><wt-icon slot="start" name="search"></wt-icon
               ></wt-input>
               ${
                 this.picker

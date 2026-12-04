@@ -379,11 +379,6 @@ export class MenusScreen extends LitElement {
         flex: 1;
         min-width: 0;
       }
-      wt-input[name="structure-search"]::part(field) {
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-bg);
-      }
       wt-data-table::part(online-link) {
         color: var(--wt-color-primary-text);
         overflow-wrap: anywhere;
@@ -2430,6 +2425,8 @@ export class MenusScreen extends LitElement {
           slot="toolbar-search"
           name="structure-search"
           type="search"
+          variant="outlined"
+          clear-label=${t("search.clear")}
           label=${t("menus.search_structure")}
           placeholder=${t("menus.search_structure")}
           hide-label

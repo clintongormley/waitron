@@ -575,8 +575,10 @@ export class StaffScreen extends LitElement {
           data-test="search"
           name="search"
           type="search"
-          autocomplete="off"
+          variant="outlined"
           label=${t("staff.search")}
+          placeholder=${t("staff.search")}
+          clear-label=${t("search.clear")}
           .value=${this.search}
           @wt-change=${(event: CustomEvent<{ value: string }>) =>
             (this.search = event.detail.value)}

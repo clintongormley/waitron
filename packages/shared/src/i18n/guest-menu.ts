@@ -39,6 +39,7 @@ no_meat|No meat|Sin carne|Sense carn|Sen carne
 no_fish|No fish|Sin pescado|Sense peix|Sen peixe
 languages|Languages|Idiomas|Idiomes|Idiomas
 searchDishes|Search dishes|Buscar platos|Cerca plats|Buscar pratos
+clearSearch|Clear search|Borrar búsqueda|Esborra la cerca|Borrar a busca
 noDishes|No dishes match your search.|Ningún plato coincide con tu búsqueda.|Cap plat coincideix amb la teva cerca.|Ningún prato coincide coa túa busca.
 menuSections|Menu sections|Secciones de la carta|Seccions de la carta|Seccións da carta
 unavailable|Menu unavailable|Carta no disponible|Carta no disponible|Carta non dispoñible

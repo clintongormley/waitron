@@ -752,7 +752,7 @@ export class DeviceHomePreview extends LitElement {
             variant="outlined"
             name="home-preview-search"
             placeholder=${t("home.search_placeholder")}
-            clear-label=${t("home.clear_search")}
+            clear-label=${t("search.clear")}
             .value=${this.query}
             @wt-change=${(event: CustomEvent<{ value: string }>) => {
               event.stopPropagation();

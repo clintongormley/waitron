@@ -48,11 +48,6 @@ export const productsToolbarStyles = css`
     flex: 1 1 calc(var(--wt-tap-min) * 7);
     min-width: 0;
   }
-  wt-input[name="menu-search"]::part(field) {
-    outline: var(--wt-field-line-width) solid var(--wt-color-border);
-    outline-offset: calc(-1 * var(--wt-field-line-width));
-    border-radius: var(--wt-radius-md);
-  }
   wt-segmented-control {
     flex: none;
     inline-size: max-content;
@@ -112,6 +107,8 @@ export function productSearchAndSelect(
       slot="toolbar-search"
       name="menu-search"
       type="search"
+      variant="outlined"
+      clear-label=${t("search.clear")}
       hide-label
       placeholder=${searchLabel}
       label=${searchLabel}

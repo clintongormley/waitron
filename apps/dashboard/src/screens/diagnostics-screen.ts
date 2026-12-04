@@ -57,7 +57,7 @@ export class DiagnosticsScreen extends LitElement {
         margin-bottom: var(--wt-space-2);
       }
       .filters wt-input {
-        flex: 1 1 auto;
+        flex: 1 1 calc(var(--wt-tap-min) * 4.5);
         min-width: 0;
       }
       .log {
@@ -385,8 +385,9 @@ export class DiagnosticsScreen extends LitElement {
         <wt-input
           name="log-search"
           type="search"
-          autocomplete="off"
-          label=${t("diagnostics.filter.search")}
+          variant="outlined"
+          placeholder=${t("diagnostics.filter.search")}
+          clear-label=${t("search.clear")}
           .value=${this.search}
           @wt-change=${(event: CustomEvent<{ value: string }>) => (this.search = event.detail.value)}
         ></wt-input>

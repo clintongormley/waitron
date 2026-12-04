@@ -73,23 +73,26 @@ const ALLOWED: ReadonlyArray<{ file: string; lines: number; reason: string }> = 
   },
 ];
 
-/** The value of the `type` attribute among a tag's attributes, lowercased. A quote left open by the
- * tag match ending at a `>` runs to the end. */
-function inputType(attributes: string): string | undefined {
+/** A literal attribute value, lowercased. A quote left open by the tag match ending at `>` runs to the end. */
+function attributeValue(attributes: string, name: string): string | undefined {
   for (const attribute of attributes.matchAll(
     /(?:^|\s)([^\s"'=<>/`]+)(?:\s*=\s*(?:"([^"]*)"?|'([^']*)'?|([^\s"'=<>`]+)))?/g,
   )) {
-    if (attribute[1]!.toLowerCase() !== "type") continue;
+    if (attribute[1]!.toLowerCase() !== name) continue;
     return (attribute[2] ?? attribute[3] ?? attribute[4])?.trim().toLowerCase();
   }
   return undefined;
 }
 
-/** Lines of `source` holding a hand-drawn field. The expression inside each `${…}` is blanked to
+/** Lines of `source` holding a matching field. The expression inside each `${…}` is blanked to
  * spaces (newlines kept), so offsets map straight back to lines, an attribute written after a
  * binding is still seen, and a `>` inside a binding does not end the tag. A template nested inside
  * a binding is read again on its own, so lines are kept as a set. */
-export function offendingFields(source: string): number[] {
+function fieldLines(
+  source: string,
+  tags: RegExp,
+  matches: (tag: string, attributes: string) => boolean,
+): number[] {
   const file = ts.createSourceFile("x.ts", source, ts.ScriptTarget.Latest, true);
   const lines = new Set<number>();
   const blank = (text: string) => text.replace(/[^\n]/g, " ");
@@ -103,12 +106,9 @@ export function offendingFields(source: string): number[] {
         text = text.slice(0, from) + blank(text.slice(from, to)) + text.slice(to);
       }
     }
-    for (const match of text.matchAll(/<(select|textarea|input)\b([^>]*)/gi)) {
-      if (match[1]!.toLowerCase() === "input") {
-        const type = inputType(match[2] ?? "");
-        if (type !== undefined && NOT_TEXT.has(type)) continue;
-      }
-      lines.add(file.getLineAndCharacterOfPosition(start + match.index!).line + 1);
+    for (const match of text.matchAll(tags)) {
+      if (matches(match[1]!.toLowerCase(), match[2] ?? ""))
+        lines.add(file.getLineAndCharacterOfPosition(start + match.index!).line + 1);
     }
   };
   const visit = (node: ts.Node) => {
@@ -122,6 +122,13 @@ export function offendingFields(source: string): number[] {
   };
   visit(file);
   return [...lines].sort((a, b) => a - b);
+}
+
+export function offendingFields(source: string): number[] {
+  return fieldLines(source, /<(select|textarea|input)\b([^>]*)/gi, (tag, attributes) => {
+    const type = attributeValue(attributes, "type");
+    return tag !== "input" || type === undefined || !NOT_TEXT.has(type);
+  });
 }
 
 function sourceFilesIn(dir: string): string[] {
@@ -280,4 +287,30 @@ test("literal number fields use a shared field instead of native number arrows",
     return Array.from(types, ({ index }) => name + ":" + source.slice(0, index).split("\n").length);
   });
   expect(offenders).toEqual([]);
+});
+
+// Like the native-field scan, this only sees literal markup and attributes. A computed type,
+// variant or name, even in a template, is outside the check.
+test("literal search fields use the shared outlined search", () => {
+  const offenders = ROOTS.flatMap((root) => sourceFilesIn(join(ROOT, root))).flatMap((file) => {
+    const name = relative(ROOT, file);
+    const source = readFileSync(file, "utf8");
+    if (!/search/i.test(source)) return [];
+    const lines = fieldLines(source, /<(wt-input|input)(?=[\s/>])([^>]*)/gi, (tag, attributes) => {
+      const type = attributeValue(attributes, "type");
+      const fieldName = attributeValue(attributes, "name") ?? "";
+      const namedSearch = tag === "wt-input" && /(?:^|-)search(?:-|$)/.test(fieldName);
+      const unusedPicker =
+        fieldName === "allergen-search" && name === "apps/dashboard/src/widgets/allergen-picker.ts";
+      if (type !== "search" && (!namedSearch || unusedPicker)) return false;
+      return (
+        tag !== "wt-input" ||
+        type !== "search" ||
+        attributeValue(attributes, "variant") !== "outlined" ||
+        !attributeValue(attributes, "clear-label")
+      );
+    });
+    return lines.map((line) => `${name}:${line}`);
+  });
+  expect(offenders.sort()).toEqual([]);
 });

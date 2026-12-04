@@ -1549,9 +1549,8 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   coloured text and no border, in five meanings; count badges unchanged. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-4--status-badges-a1802).
 - **A1806. One of each, round 7: search boxes and pick-several lists** (owner, 2026-12-02). Every
-  remaining search box moves to the outlined field with a magnifier, hint and ✕; a closed
-  pick-several field shows the names ("Manager, Staff +1"); Add products and its twins use one
-  shared tick list. Retire the unused allergen picker. Lane item;
+  closed pick-several field shows the names ("Manager, Staff +1"); Add products and its twins use
+  one shared tick list. Retire the unused allergen picker. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-7--search-boxes-and-pick-several-lists-a1806).
 - **A1807. One of each, round 8: number, money, percentage and time entry** (owner, 2026-12-02).
   The till’s shared keypad has 1 2 3 on top. Pay's remaining amount fields,

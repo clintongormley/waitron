@@ -650,13 +650,14 @@ export class TillFindBillScreen extends LitElement {
         <wt-input
           name="search"
           type="search"
+          variant="outlined"
+          clear-label=${t("menu.clear_search")}
           hide-label
           label=${label("transaction_search")}
           placeholder=${label("transaction_search")}
           autocapitalize="none"
           .value=${this.search}
           @wt-change=${(event: CustomEvent<{ value: string }>) => this.#onSearch(event)}
-          ><wt-icon slot="end" name="search" aria-hidden="true"></wt-icon
         ></wt-input>
         <div class="chips">${this.#daysChip()}${this.#filterChips()}</div>
         ${this.#dateFields()}

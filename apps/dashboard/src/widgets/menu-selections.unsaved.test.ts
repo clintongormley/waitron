@@ -247,12 +247,14 @@ for (const route of ["escape"] as const) {
     await userEvent.fill(page.elementLocator(search.shadowRoot!.querySelector("input")!), "Bread");
     await form.updateComplete;
     expect(form.shadowRoot!.querySelector('input[value="soup"]')).toBeNull();
+    form.shadowRoot!.querySelector<HTMLInputElement>('input[value="bread"]')!.focus();
     await userEvent.keyboard("{Escape}");
     const q = await sectionQuestion(app);
     expect(q.open).toBe(true);
     expect(app.cancelled).toBe(0);
     q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
     await expect.poll(() => q.open).toBe(false);
+    expect(form.shadowRoot!.querySelector('input[value="soup"]')).toBeNull();
     form.shadowRoot!.querySelector<HTMLElement>("[data-test=add]")!.click();
     expect(app.submitted).toEqual([["soup"]]);
     await userEvent.keyboard("{Escape}");
@@ -264,6 +266,26 @@ for (const route of ["escape"] as const) {
     expect(app.leave.coordinator.isDirty()).toBe(false);
   });
 }
+it("Section Add products Escape clears a focused search before asking to discard picks", async () => {
+  const { app, form } = await mountSection();
+  await selectProduct(form, "soup");
+  const search =
+    form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=search]")!;
+  await search.updateComplete;
+  const input = search.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(page.elementLocator(input), "Bread");
+
+  await userEvent.keyboard("{Escape}");
+  expect(input.value).toBe("");
+  expect(form.shadowRoot!.querySelector<HTMLInputElement>('input[value="soup"]')!.checked).toBe(
+    true,
+  );
+  await closeReportsDelivered();
+  expect((await sectionQuestion(app)).open).toBe(false);
+
+  await userEvent.keyboard("{Escape}");
+  expect((await sectionQuestion(app)).open).toBe(true);
+});
 it("Section filters stay exempt while select-all and revert update unload protection", async () => {
   const { app, form } = await mountSection();
   const search =

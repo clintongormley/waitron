@@ -398,7 +398,10 @@ export class SectionAddProducts extends LitElement {
         <wt-input
           class="search"
           name="search"
-          label=${t("add_products.search")}
+          type="search"
+          variant="outlined"
+          clear-label=${t("search.clear")}
+          placeholder=${t("add_products.search")}
           .value=${this.search}
           @wt-change=${(event: CustomEvent<{ value: string }>) => {
             event.stopPropagation();

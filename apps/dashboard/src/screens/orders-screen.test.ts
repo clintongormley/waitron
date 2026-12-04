@@ -536,12 +536,36 @@ describe("dashboard Orders", () => {
     );
   });
 
+  it.each(["en-GB", "es-ES"])(
+    "keeps the full search hint visible on a phone in %s",
+    async (locale) => {
+      const viewport = [innerWidth, innerHeight] as const;
+      await page.viewport(390, 800);
+      try {
+        setLocale(locale);
+        const { el } = await loaded();
+        const field = el.shadowRoot!.querySelector("wt-input[name=q]")!;
+        const input = field.shadowRoot!.querySelector("input")!;
+        await document.fonts.ready;
+        const style = getComputedStyle(input);
+        const metrics = document.createElement("canvas").getContext("2d")!;
+        metrics.font = style.font;
+        const available =
+          input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        expect(available).toBeGreaterThanOrEqual(metrics.measureText(input.placeholder).width);
+      } finally {
+        await page.viewport(...viewport);
+      }
+    },
+  );
+
   it("uses one 200 ms search timer, flushes Enter and replaces search-only history", async () => {
     const { el, api } = await loaded();
     const push = vi.spyOn(history, "pushState");
     const replace = vi.spyOn(history, "replaceState");
     const search =
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=q]")!;
+    expect(search.shadowRoot!.querySelector("input")!.type).toBe("search");
     const read = vi.mocked(api.background.listOrdersPage);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {

@@ -3537,19 +3537,13 @@ export class DashboardApp extends LitElement {
     this.#selectScreen(page.screen, undefined, page.calendarView);
   }
 
-  /** Escape is stopped only when it cleared a term, so on an empty box it still closes the drawer. */
   #onNavSearchKeydown(e: KeyboardEvent): void {
-    if (belongsToComposition(e)) return;
-    if (e.key === "Enter" && this.navSearch.trim() !== "") {
-      const first = this.#shownNav().find((section) => section.pages?.length)?.pages?.[0];
-      if (first) this.#openFromNav(first);
-      else {
-        const inner = destinationMatches(this.navSearch, this.#searchDestinations())[0];
-        if (inner) void this.#openSearchDestination(inner);
-      }
-    } else if (e.key === "Escape" && this.navSearch !== "") {
-      e.stopPropagation();
-      this.navSearch = "";
+    if (e.key !== "Enter" || belongsToComposition(e) || this.navSearch.trim() === "") return;
+    const first = this.#shownNav().find((section) => section.pages?.length)?.pages?.[0];
+    if (first) this.#openFromNav(first);
+    else {
+      const inner = destinationMatches(this.navSearch, this.#searchDestinations())[0];
+      if (inner) void this.#openSearchDestination(inner);
     }
   }
 
@@ -3569,6 +3563,8 @@ export class DashboardApp extends LitElement {
             : html`<wt-input
                 type="search"
                 name="nav-search"
+                variant="outlined"
+                clear-label=${t("search.clear")}
                 autocomplete="off"
                 data-test="nav-search"
                 label=${t("nav.search")}

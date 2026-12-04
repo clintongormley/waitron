@@ -784,7 +784,8 @@ describe("Customer menu page", () => {
     await search.fill("roas ");
     await expect.element(page.getByText(noResults, { exact: true })).toBeVisible();
     await expect.element(page.getByRole("heading", { name: "Allergen key" })).toBeVisible();
-    await search.fill("");
+    await page.getByRole("button", { name: "Clear search", exact: true }).click({ timeout: 1000 });
+    await expect.element(search).toHaveValue("");
     await expect.element(page.getByText("House bread", { exact: true })).toBeVisible();
     await expect.element(page.getByText("Two courses", { exact: true })).toBeVisible();
   });

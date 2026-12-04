@@ -1153,6 +1153,8 @@ export class RoutingGrid extends LitElement {
     return html`<div class="toolbar">
         <wt-input
           type="search"
+          variant="outlined"
+          clear-label=${t("routing.clear_search")}
           name="search"
           hide-label
           autocomplete="off"

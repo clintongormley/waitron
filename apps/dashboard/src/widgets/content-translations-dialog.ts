@@ -97,9 +97,6 @@ export class ContentTranslationsDialog extends LitElement {
       .filters[data-regional] [name="search"] {
         --wt-field-max-width: none;
       }
-      .filters[data-regional] [name="search"]::part(native) {
-        min-block-size: var(--wt-field-height);
-      }
       .review {
         overflow-wrap: anywhere;
         margin-block: var(--wt-space-3);
@@ -977,7 +974,9 @@ export class ContentTranslationsDialog extends LitElement {
                 )}
                 <wt-input
                   name="search"
-                  label=${t("content_gaps.search")}
+                  type="search"
+                  variant="outlined"
+                  clear-label=${t("search.clear")}
                   placeholder=${t("content_gaps.search")}
                   hide-label
                   .value=${this.search}
