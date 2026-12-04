@@ -70,10 +70,15 @@ the adviser is still to confirm the details:
 Built: on a part payment that leaves something owed on a bill with no invoice yet, the till offers
 an own receipt or invoice. In **An amount** on a table bill, the switch starts off
 (`apps/till/src/widgets/amount-pay.ts`). The other eligible payment paths ask **Yes** or **No**
-(`apps/till/src/widgets/pay-own-receipt.ts`). Turning on the switch or answering **Yes** issues the
-payer a ticket of one line (a full invoice on a bill set for one, below),
+(`renderOwnReceiptChoice` in `apps/till/src/widgets/pay-own-invoice.ts`). Turning on the switch or
+answering **Yes** issues the payer a ticket of one line, or a full invoice as they choose in Pay
+(below),
 «Pago a cuenta — consumo en mesa 7», at the dine-in rate of the day it was paid
-(`issueAdvance` in `apps/server/src/bill-advances.ts`). The bill's own invoice, however it is issued,
+(`issueAdvance` in `apps/server/src/bill-advances.ts`). After the switch or **Yes**, on a device
+that takes orders, Pay shows that payer's own invoice line, starting from the bill's choice, and the payment
+row keeps the ticket or full invoice to any customer they choose, sent the way they choose, for
+the advance to be issued from
+([piece 1b plan](../superpowers/plans/2026-12-02-advance-full-invoice.md)). The bill's own invoice, however it is issued,
 takes each advance off (`apps/server/src/advance-deduction.ts`). Its printed ticket lists the
 dishes, then «Pago a cuenta n.º A/12, 19/11/2026 −30,00» for each advance, then the total less the
 advances, with no base or VAT printed under the advance line (`apps/server/src/receipt-advances.test.ts`,
@@ -119,11 +124,6 @@ took the advance off they see that full invoice (`advancesTakenOff`). Since TILL
 so can a receipt still unpaid or closed as a deferred payment: what is owed stays on the receipt,
 a later payment settles the receipt, and the accountant's deferred sheet names the full invoice
 beside the receipt.
-
-After **Yes**, Pay shows that payer's own invoice line, starting from the bill's choice: a payer can
-take a ticket, or a full invoice to any customer, sent the way they choose. The payment row keeps
-that choice, and the advance is issued from it (`issueAdvance`, `apps/server/src/bill-advances.ts`;
-[piece 1b plan](../superpowers/plans/2026-12-02-advance-full-invoice.md)).
 
 To build: an advance paid before the
 day, such as a company's €1,000 for its staff dinner, where staff record the transfer against the
