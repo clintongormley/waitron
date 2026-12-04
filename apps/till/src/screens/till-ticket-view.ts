@@ -16,7 +16,8 @@ import {
   invoicePrintDestination,
 } from "./ticket-delivery.js";
 import { tillTicketViewStyles } from "./till-ticket-view-styles.js";
-import { printerReadRetry, receiptPrinterNote } from "./receipt-printer-note.js";
+import { firstReadNoticeStyles } from "../widgets/first-read-notice.js";
+import { printerReadFailure, receiptPrinterNote } from "./receipt-printer-note.js";
 import { renderReceipt } from "./till-receipt-preview.js";
 import "./till-receipt-full-invoice.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -45,7 +46,7 @@ export function lineName(descriptions: Record<string, string>, locale: string): 
 /** Invoice facts use the filed locale; only operator actions use the UI locale. */
 @customElement("till-ticket-view")
 export class TillTicketView extends LitElement {
-  static override styles = [baseStyles, tillTicketViewStyles];
+  static override styles = [baseStyles, tillTicketViewStyles, firstReadNoticeStyles];
 
   /** Set before the element connects. */
   @property({ attribute: false }) result!: TransactionReceipt;
@@ -390,9 +391,11 @@ export class TillTicketView extends LitElement {
               ${this.invoicePrinterLoading ? html`<p>${t("login.loading")}</p>` : nothing}
               ${
                 this.invoicePrinterReadFailed
-                  ? html`<p>
-                      ${t(receipt ? "document.printer_read_failed" : "invoice.printer_read_failed")}
-                    </p>`
+                  ? printerReadFailure(
+                      t(receipt ? "document.printer_read_failed" : "invoice.printer_read_failed"),
+                      this.invoicePrinterLoading,
+                      () => this.readInvoicePrinters(),
+                    )
                   : role
                     ? html`<wt-combobox
                           name=${receipt ? "receiptPrinterId" : "invoicePrinterId"}
@@ -437,7 +440,17 @@ export class TillTicketView extends LitElement {
                         ${role.choices.length === 0 ? html`<p>${t(receipt ? "document.no_printers" : "invoice.no_printers")}</p>` : nothing}`
                     : nothing
               }
-              ${printerReadRetry(this.invoicePrinterLoading, () => this.readInvoicePrinters())}
+              ${
+                this.invoicePrinterReadFailed
+                  ? nothing
+                  : html`<wt-button
+                      data-test="invoice-printer-refresh"
+                      variant="secondary"
+                      ?loading=${this.invoicePrinterLoading}
+                      @click=${() => this.readInvoicePrinters()}
+                      >${t("hours.refresh")}</wt-button
+                    >`
+              }
             `
           : nothing
       }

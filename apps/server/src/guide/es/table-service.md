@@ -325,7 +325,7 @@ dispositivo lleva la impresora de tickets, Waitron pregunta antes de que te la q
 Espera a que **Imprimir en {printer}** o **Imprimir una copia en {printer}** nombre tu destino y
 púlsalo. Elegir un documento o una impresora, actualizar la lista y volver atrás no imprime nada.
 La copia sigue preguntando el idioma cuando hay más de uno; cancelar no imprime nada. Si la
-elección no se ha guardado, pulsa **Reintentar**; usa **Actualizar** si no se pudieron cargar las impresoras.
+elección no se ha guardado o no se pudieron cargar las impresoras, pulsa **Reintentar**.
 
 Para una factura completa antigua sin cuenta, o una factura rectificativa, ábrela en **Buscar cuenta** y
 elige **Factura**. Una factura rectificativa, o una factura completa hecha a partir de un ticket,

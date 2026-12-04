@@ -30,6 +30,30 @@ it("shows the supplied waiting copy and offers the supplied action only for a fa
   expect(view.querySelector("[data-first-read-retry]")).toBeNull();
 });
 
+it("keeps the retry in place, focused and ignoring presses, while the read is out", async () => {
+  const view = await mount("<div></div>");
+  const retry = vi.fn();
+  const failed = { failed: "Could not load tables." };
+  render(firstReadNotice(failed, copy, retry, true), view);
+  const button = view.querySelector<HTMLElement>("[data-first-read-retry]")!;
+  const inner = () => button.shadowRoot!.querySelector("button")!;
+  await userEvent.click(button);
+  expect(retry).toHaveBeenCalledOnce();
+  expect(inner().getAttribute("aria-disabled")).toBeNull();
+  render(firstReadNotice(failed, copy, retry, true, true), view);
+  await (button as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+  await new Promise(requestAnimationFrame);
+  await new Promise(requestAnimationFrame);
+  expect(view.querySelector("[data-first-read-retry]")).toBe(button);
+  expect(inner().getAttribute("aria-disabled")).toBe("true");
+  expect(button.shadowRoot!.activeElement).toBe(inner());
+  await userEvent.click(button);
+  expect(retry).toHaveBeenCalledOnce();
+  render(firstReadNotice(failed, copy, retry, true, false), view);
+  await userEvent.click(button);
+  expect(retry).toHaveBeenCalledTimes(2);
+});
+
 it("paints a failed read as a danger notice with a separate retry control", async () => {
   const view = await mount("<div></div>");
   render(

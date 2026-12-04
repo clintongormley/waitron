@@ -631,7 +631,7 @@ export const en = {
   "document.receipt": "Receipt",
   "document.invoice": "Invoice",
   "document.taken_off_by": "Taken off by {number}",
-  "document.printer_read_failed": "Could not read the receipt printers. Refresh to try again.",
+  "document.printer_read_failed": "Could not read the receipt printers.",
   "document.no_printers": "No receipt printers are available. Refresh after changing Equipment.",
   "document.no_receipt_printer":
     "No receipt printer is assigned and switched on for this device. Choose one in Equipment, then try again.",
@@ -763,7 +763,7 @@ export const en = {
   "invoice.print_rechecking": "Could not check the original print status. Trying again…",
   "invoice.print_on": "Print on {printer}",
   "invoice.send_on_again": "Send to {printer} again",
-  "invoice.printer_read_failed": "Could not read the invoice printers. Refresh to try again.",
+  "invoice.printer_read_failed": "Could not read the invoice printers.",
   "invoice.receipt_paper": "receipt paper",
   "invoice.no_printers": "No invoice printers are available. Refresh after changing Equipment.",
   "invoice.print_on_copy": "Print a copy on {printer}",
@@ -3723,8 +3723,7 @@ export const es: Record<StringKey, string> = {
   "document.receipt": "Ticket",
   "document.invoice": "Factura",
   "document.taken_off_by": "Descontado en {number}",
-  "document.printer_read_failed":
-    "No se pudieron cargar las impresoras de tickets. Pulsa Actualizar para volver a intentarlo.",
+  "document.printer_read_failed": "No se pudieron cargar las impresoras de tickets.",
   "document.no_printers":
     "No hay impresoras de tickets disponibles. Actualiza después de cambiar el equipo.",
   "document.no_receipt_printer":
@@ -3865,8 +3864,7 @@ export const es: Record<StringKey, string> = {
     "No se ha podido comprobar si se imprimió el original. Volviendo a intentarlo…",
   "invoice.print_on": "Imprimir en {printer}",
   "invoice.send_on_again": "Volver a enviar a {printer}",
-  "invoice.printer_read_failed":
-    "No se pudieron cargar las impresoras de facturas. Actualiza para volver a intentarlo.",
+  "invoice.printer_read_failed": "No se pudieron cargar las impresoras de facturas.",
   "invoice.receipt_paper": "papel de ticket",
   "invoice.no_printers":
     "No hay impresoras de facturas disponibles. Actualiza después de cambiar Equipo.",

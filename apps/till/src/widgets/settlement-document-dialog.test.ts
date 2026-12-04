@@ -7,6 +7,7 @@ import { invoiceOf } from "../../test/bill-pay-app.js";
 import "./settlement-document-dialog.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { InvoiceDeliveryAttempt, OriginalReceiptPrint } from "../api/invoice-delivery-api.js";
 import type { RoleEquipment } from "../api/device-session-api.js";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
@@ -382,7 +383,13 @@ describe("why the receipt Print button is greyed or left out", () => {
     await el.updateComplete;
   };
   const line = (el: TillSettlementDocumentDialog, key: string) =>
-    el.shadowRoot!.querySelector(`[data-test=${key}]`)?.textContent?.trim();
+    el
+      .shadowRoot!.querySelector(
+        key === "receipt-printers-unread"
+          ? `[data-test=${key}] [role=alert]`
+          : `[data-test=${key}]`,
+      )
+      ?.textContent?.trim();
   const lines = (el: TillSettlementDocumentDialog) =>
     [
       "receipt-no-printer",
@@ -442,9 +449,7 @@ describe("why the receipt Print button is greyed or left out", () => {
     el.invoicePrinterReadFailed = true;
     await el.updateComplete;
     expect(lines(el)).toEqual([["receipt-printers-unread", t("document.printer_read_failed")]]);
-    expect(el.shadowRoot!.querySelectorAll("[data-test=invoice-printer-read-retry]")).toHaveLength(
-      1,
-    );
+    expect(el.shadowRoot!.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
     el.invoicePrinterReadFailed = false;
     el.invoicePrinterBlocked = true;
     await el.updateComplete;
@@ -507,17 +512,28 @@ describe("why the receipt Print button is greyed or left out", () => {
       ["the Paid screen's receipt details", paid, openReceiptDetails],
     ] as const)
       it.each([
-        ["still being read", "invoicePrinterLoading", "login.loading", 0],
-        ["unread after a failure", "invoicePrinterReadFailed", "document.printer_read_failed", 1],
+        [
+          "still being read",
+          "invoicePrinterLoading",
+          "login.loading",
+          0,
+          "[data-test=invoice-printer-refresh]",
+        ],
+        [
+          "unread after a failure",
+          "invoicePrinterReadFailed",
+          "document.printer_read_failed",
+          1,
+          "[data-first-read-retry]",
+        ],
       ] as const)(
-        `says once that the receipt printers are %s with the printer list open, and with it closed only after a failure, beside one Refresh button, in ${screen} (${language})`,
-        async (_name, flag, key, closed) => {
+        `says once that the receipt printers are %s with the printer list open, and with it closed only after a failure, beside one button to read them again, in ${screen} (${language})`,
+        async (_name, flag, key, closed, again) => {
           setLocale(language);
           const { el } = await mount(undefined, undefined, extra);
           await reach(el);
           const times = () => el.shadowRoot!.textContent!.split(t(key)).length - 1;
-          const refreshes = () =>
-            el.shadowRoot!.querySelectorAll<HTMLElement>("[data-test=invoice-printer-read-retry]");
+          const refreshes = () => el.shadowRoot!.querySelectorAll<HTMLElement>(again);
           expect(times()).toBe(0);
           el[flag] = true;
           await el.updateComplete;
@@ -525,7 +541,7 @@ describe("why the receipt Print button is greyed or left out", () => {
           expect(times()).toBe(closed);
           expect(refreshes()).toHaveLength(closed);
           if (closed === 1) {
-            expect(refreshes()[0]!.textContent!.trim()).toBe(t("hours.refresh"));
+            expect(refreshes()[0]!.textContent!.trim()).toBe(readStateCopy(language).retry);
             const reads = vi.fn();
             el.addEventListener("invoice-printer-open", reads);
             refreshes()[0]!.click();
@@ -535,7 +551,7 @@ describe("why the receipt Print button is greyed or left out", () => {
             await el.updateComplete;
             expect(times()).toBe(1);
             expect(refreshes()).toHaveLength(1);
-            expect(refreshes()[0]!.hasAttribute("disabled")).toBe(true);
+            expect(refreshes()[0]!.hasAttribute("loading")).toBe(true);
             el.invoicePrinterLoading = false;
             await el.updateComplete;
           }
@@ -543,6 +559,11 @@ describe("why the receipt Print button is greyed or left out", () => {
           await el.updateComplete;
           expect(times()).toBe(1);
           expect(refreshes()).toHaveLength(1);
+          expect(
+            el.shadowRoot!.querySelectorAll(
+              "[data-test=invoice-printer-refresh], [data-first-read-retry]",
+            ),
+          ).toHaveLength(1);
           el[flag] = false;
           el.receiptEquipment = roleOf("receipt", bar, [bar]);
           await el.updateComplete;
@@ -558,9 +579,7 @@ describe("why the receipt Print button is greyed or left out", () => {
       await el.updateComplete;
       expect(line(el, "receipt-printers-unread")).toBe(t("document.printer_read_failed"));
       expect(el.shadowRoot!.querySelector("[data-settlement-closing=no-printer]")).not.toBeNull();
-      expect(
-        el.shadowRoot!.querySelectorAll("[data-test=invoice-printer-read-retry]"),
-      ).toHaveLength(1);
+      expect(el.shadowRoot!.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
     });
 
   it("says nothing with a printer that is switched on", async () => {

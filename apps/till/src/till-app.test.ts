@@ -5504,7 +5504,7 @@ describe("till-app", () => {
     await flush(el);
     expect(part("print-receipt")).toBeNull();
     getDeviceEquipment.mockResolvedValue(receiptPrinterEquipment());
-    await userEvent.click(part("invoice-printer-read-retry")!);
+    await userEvent.click(part("invoice-printer-refresh")!);
     await flush(el);
     await userEvent.click(part("print-receipt")!);
     await flush(el);
@@ -5515,6 +5515,84 @@ describe("till-app", () => {
     expect(ticket(el)!.shadowRoot!.querySelector("[data-test=print-receipt]")).toBeNull();
     expect(getReceiptPrintStatus.mock.calls).toEqual([[id], [id]]);
     expect(currentApi.recordSale).toHaveBeenCalledOnce();
+  });
+
+  describe("while the open printer list's read is out", () => {
+    const openReceiptPrinters = async (firstRead: "fails" | "answers") => {
+      const getDeviceEquipment = vi
+        .fn()
+        .mockResolvedValue({ roles: [roleOf("receipt", null, [BAR_PRINTER])] });
+      const { el } = await mountApp({
+        recordSale: vi.fn().mockResolvedValue({ ...saleResult, invoiceType: "F1" }),
+        getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
+        getDeviceEquipment,
+      });
+      const c = await toCounter(el);
+      c.store.addProduct(coffee, "2");
+      emit(c, "confirm-payment", { method: "cash", amount: "5" });
+      await flush(el);
+      await showTicketDocument(el, "receipt");
+      const view = ticket(el)!;
+      if (firstRead === "fails") getDeviceEquipment.mockRejectedValueOnce(new Error("offline"));
+      await userEvent.click(
+        view.shadowRoot!.querySelector<HTMLElement>("[data-test=invoice-printer-toggle]")!,
+      );
+      await flush(el);
+      return { el, view, getDeviceEquipment };
+    };
+    const pressAndHold = async (
+      el: TillApp,
+      getDeviceEquipment: ReturnType<typeof vi.fn>,
+      button: HTMLElement,
+    ) => {
+      const held = deferred<ReturnType<typeof receiptPrinterEquipment>>();
+      getDeviceEquipment.mockReturnValueOnce(held.promise);
+      await userEvent.click(button);
+      await flush(el);
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      return held;
+    };
+    const busy = (button: HTMLElement) =>
+      button.shadowRoot!.querySelector("button")!.getAttribute("aria-disabled");
+
+    it("keeps Try again in place, focused and ignoring presses, with Loading shown, after a failure", async () => {
+      const { el, view, getDeviceEquipment } = await openReceiptPrinters("fails");
+      const retry = () => view.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+      expect(view.shadowRoot!.textContent).toContain(t("document.printer_read_failed"));
+      expect(view.shadowRoot!.textContent).not.toContain(t("login.loading"));
+      const button = retry()!;
+      const held = await pressAndHold(el, getDeviceEquipment, button);
+      const reads = getDeviceEquipment.mock.calls.length;
+      expect(view.shadowRoot!.textContent).toContain(t("login.loading"));
+      expect(retry()).toBe(button);
+      expect(busy(button)).toBe("true");
+      expect(view.shadowRoot!.activeElement).toBe(button);
+      await userEvent.click(button);
+      await flush(el);
+      expect(getDeviceEquipment.mock.calls.length).toBe(reads);
+      held.resolve(receiptPrinterEquipment());
+      await flush(el);
+      expect(retry()).toBeNull();
+      expect(view.shadowRoot!.textContent).not.toContain(t("login.loading"));
+    });
+
+    it("keeps Refresh focused and ignoring presses", async () => {
+      const { el, view, getDeviceEquipment } = await openReceiptPrinters("answers");
+      const button = view.shadowRoot!.querySelector<HTMLElement>(
+        "[data-test=invoice-printer-refresh]",
+      )!;
+      const held = await pressAndHold(el, getDeviceEquipment, button);
+      const reads = getDeviceEquipment.mock.calls.length;
+      expect(busy(button)).toBe("true");
+      expect(view.shadowRoot!.activeElement).toBe(button);
+      await userEvent.click(button);
+      await flush(el);
+      expect(getDeviceEquipment.mock.calls.length).toBe(reads);
+      held.resolve(receiptPrinterEquipment());
+      await flush(el);
+      expect(busy(button)).toBeNull();
+    });
   });
 
   it("retries the exhausted F1 original once while busy, then checks without filing again", async () => {

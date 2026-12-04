@@ -4,6 +4,7 @@ import { page, userEvent } from "vitest/browser";
 import { codeMessage } from "../i18n/codes.js";
 import { qrSvg } from "@waitron/shared/src/qr.js";
 import { es } from "../i18n/strings.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { t as uiText, setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { TillTicketView } from "./till-ticket-view.js";
@@ -957,7 +958,7 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
     el.addEventListener("invoice-printer-open", (event) => {
       reads.push((event as CustomEvent).detail);
     });
-    await userEvent.click(button(el, "invoice-printer-read-retry")!);
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!);
     expect(reads).toEqual([{ role: "invoice" }]);
     expect(button(el, "print-invoice")!.hasAttribute("disabled")).toBe(false);
     Object.assign(el, { invoicePrinterBlocked: true });
@@ -2439,7 +2440,7 @@ describe("A790 recorded document then printer", () => {
     await press(el, "document-print-toggle");
     expect(part(el, "print-receipt")).toBeNull();
     expect(el.shadowRoot!.querySelector("wt-combobox")!.value).toBe("removed");
-    expect(part(el, "invoice-printer-read-retry")).not.toBeNull();
+    expect(part(el, "invoice-printer-refresh")).not.toBeNull();
     el.receiptEquipment = roleOf("receipt", null, []);
     el.invoicePrinterReadFailed = true;
     await el.updateComplete;
@@ -2514,11 +2515,23 @@ describe("A790 recorded document then printer", () => {
 
   for (const language of ["en-GB", "es-ES"] as const)
     it.each([
-      ["still being read", "invoicePrinterLoading", "login.loading", 0],
-      ["unread after a failure", "invoicePrinterReadFailed", "document.printer_read_failed", 1],
+      [
+        "still being read",
+        "invoicePrinterLoading",
+        "login.loading",
+        0,
+        "[data-test=invoice-printer-refresh]",
+      ],
+      [
+        "unread after a failure",
+        "invoicePrinterReadFailed",
+        "document.printer_read_failed",
+        1,
+        "[data-first-read-retry]",
+      ],
     ] as const)(
-      `says once that the receipt printers are %s with the printer list open, and with it closed only after a failure, beside one Refresh button (${language})`,
-      async (_name, flag, key, closed) => {
+      `says once that the receipt printers are %s with the printer list open, and with it closed only after a failure, beside one button to read them again (${language})`,
+      async (_name, flag, key, closed, again) => {
         setLocale(language);
         const { el } = await mountChoice(
           {
@@ -2529,8 +2542,7 @@ describe("A790 recorded document then printer", () => {
           "F2",
         );
         const times = () => text(el).split(uiText(key)).length - 1;
-        const refreshes = () =>
-          el.shadowRoot!.querySelectorAll<HTMLElement>("[data-test=invoice-printer-read-retry]");
+        const refreshes = () => el.shadowRoot!.querySelectorAll<HTMLElement>(again);
         await press(el, "document-print-toggle");
         expect(times()).toBe(0);
         el[flag] = true;
@@ -2538,12 +2550,17 @@ describe("A790 recorded document then printer", () => {
         expect(part(el, "reprint")).toBeNull();
         expect(times()).toBe(1);
         expect(refreshes()).toHaveLength(1);
+        expect(
+          el.shadowRoot!.querySelectorAll(
+            "[data-test=invoice-printer-refresh], [data-first-read-retry]",
+          ),
+        ).toHaveLength(1);
         await press(el, "invoice-printer-toggle");
         expect(part(el, "invoice-printer-toggle")!.getAttribute("aria-expanded")).toBe("false");
         expect(times()).toBe(closed);
         expect(refreshes()).toHaveLength(closed);
         if (closed === 0) return;
-        expect(refreshes()[0]!.textContent!.trim()).toBe(uiText("hours.refresh"));
+        expect(refreshes()[0]!.textContent!.trim()).toBe(readStateCopy(language).retry);
         const reads: unknown[] = [];
         el.addEventListener("invoice-printer-open", (event) =>
           reads.push((event as CustomEvent).detail),
@@ -2554,7 +2571,7 @@ describe("A790 recorded document then printer", () => {
         await el.updateComplete;
         expect(times()).toBe(1);
         expect(refreshes()).toHaveLength(1);
-        expect(refreshes()[0]!.hasAttribute("disabled")).toBe(true);
+        expect(refreshes()[0]!.hasAttribute("loading")).toBe(true);
         el.invoicePrinterLoading = false;
         el.invoicePrinterReadFailed = false;
         el.receiptEquipment = roleOf("receipt", bar, [bar]);

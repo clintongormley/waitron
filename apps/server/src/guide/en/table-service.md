@@ -304,7 +304,7 @@ Waitron asks before you take it over.
 Wait for **Print on {printer}** or **Print a copy on {printer}** to name your destination, then press
 it. Choosing a document or printer, refreshing the list and going back print nothing. A copy still
 asks for its language when more than one is available; cancelling prints nothing. After a failed
-save, choose **Retry**; use **Refresh** if the list could not load.
+save, choose **Retry**; choose **Try again** if the list could not load.
 
 For an older full invoice with no bill, or a corrective invoice, open it in **Find a bill** and choose
 **Invoice**. A corrective invoice, or a full invoice made from a receipt, can also go by email from
