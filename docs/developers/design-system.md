@@ -4853,7 +4853,7 @@ The border, its focus, invalid and disabled forms, and the missing bottom line c
 lifted `data-highlight`, the open list's border and the room that keeps a thicker border from
 moving the text. The outlined `wt-input` is 44px high by default and uses `--wt-color-bg`, a
 `start` slot for its icon and an invalid border at `--wt-field-line-width` that thickens when
-focused, outside forced colours. Its label is visually hidden. For a standalone search, pass
+focused, outside forced colours. The label names the input. For a standalone search, pass
 `type="search"`, a `placeholder` that names what you can find, and a localized `clear-label`.
 The field uses `--wt-color-surface` and a `--wt-color-field-line` resting border, and supplies a
 magnifier. While it has text, ✕ clears it and returns focus to the

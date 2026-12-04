@@ -12,6 +12,8 @@ export const CLOSE_ICON_PATH =
 
 const registry = new Map<string, string>([
   ["close", CLOSE_ICON_PATH],
+  // Keep the search action's mark consistent when an app registers its own close icon.
+  ["search-clear", CLOSE_ICON_PATH],
   ["search", MENU_SEARCH_ICON_PATH],
   ["menu-search", MENU_SEARCH_ICON_PATH],
   ["inherit", "M3 2h1.5v7.25h6.94L8.22 6.03l1.06-1.06 5.03 5.03-5.03 5.03-1.06-1.06 3.22-3.22H3Z"],

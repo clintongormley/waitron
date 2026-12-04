@@ -109,8 +109,7 @@ export class WtInput extends LitElement {
         font-size: var(--wt-font-size-sm);
       }
 
-      /* The border is boxedFieldStyles'. The inline padding gives back what a thicker border takes,
-         so focus moves neither icon nor text. */
+      /* The inline padding gives back what a thicker border takes, so focus moves neither icon nor text. */
       :host([variant="outlined"]) .field {
         --wt-field-box-fill: var(--wt-color-bg);
         --wt-field-box-line-invalid: var(--wt-field-line-width);
@@ -125,10 +124,11 @@ export class WtInput extends LitElement {
 
       :host([variant="outlined"]) .field[data-search] {
         --wt-field-box-fill: var(--wt-color-surface);
-        --wt-text-control-font-size: max(1rem, 1em, var(--wt-font-size-md));
+        --wt-text-control-font-size: var(--wt-search-text-font-size);
       }
 
-      :host([variant="outlined"]) .field[data-search]:not(:focus-within, [data-invalid]) {
+      :host([variant="outlined"])
+        .field[data-search]:not(:focus-within, [data-invalid], [data-disabled]) {
         border-color: var(--wt-color-field-line);
       }
 
@@ -138,8 +138,8 @@ export class WtInput extends LitElement {
 
       .search-icon {
         flex: none;
-        width: var(--wt-space-5);
-        height: var(--wt-space-5);
+        width: calc(var(--wt-font-size-lg) * 4 / 3);
+        height: calc(var(--wt-font-size-lg) * 4 / 3);
         color: inherit;
       }
 
@@ -451,7 +451,7 @@ export class WtInput extends LitElement {
                   aria-label=${this.clearLabel}
                   @click=${this.clearSearch}
                 >
-                  <wt-icon name="close" aria-hidden="true"></wt-icon>
+                  <wt-icon name="search-clear" aria-hidden="true"></wt-icon>
                 </wt-button>`
               : (decoration?.end ?? nothing)
         }
