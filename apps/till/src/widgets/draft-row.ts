@@ -19,6 +19,7 @@ import { quantityText } from "./dish-format.js";
 import { optionAnswers } from "./option-snapshot.js";
 import { lineProductName, soldByTheUnit } from "./product-name.js";
 import {
+  GRIP_WIDTH,
   OPEN_INSET,
   OPEN_LEAD,
   OPEN_MARGIN,
@@ -243,7 +244,6 @@ export function draftRow(view: DraftRowView): TemplateResult {
 }
 
 const LEAD_WIDTH = css`var(--wt-tap-min)`;
-export const GRIP_WIDTH = css`calc(var(--wt-space-6) + var(--wt-space-1))`;
 export const DRAFT_GRIP_MIN_WIDTH = css`315px`;
 
 /** Last in the basket's styles; each rule matches the specificity of the line-details grid it overrides. */

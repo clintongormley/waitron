@@ -811,8 +811,10 @@ it("Move to's New course row is teal with the plus icon before its words, as the
   expect(icon.getAttribute("aria-hidden")).toBe("true");
   expect(getComputedStyle(icon).color).toBe(colourOf(el, "--wt-color-primary"));
   expect(icon.getBoundingClientRect().right).toBeLessThanOrEqual(
-    choice.querySelector("wt-menu-row")!.shadowRoot!.querySelector(".label")!.getBoundingClientRect()
-      .left,
+    choice
+      .querySelector("wt-menu-row")!
+      .shadowRoot!.querySelector(".label")!
+      .getBoundingClientRect().left,
   );
   const course = q(el, '[data-draft-move-to="fire"]');
   expect(label(course).color).toBe(colourOf(el, "--wt-color-text"));

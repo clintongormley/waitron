@@ -13,7 +13,7 @@ import {
   menuSheetBackIconStyles,
   menuSheetBackStyles,
 } from "@waitron/ui/src/components/menu-sheet-styles.js";
-import { OPEN_INSET, OPEN_LEAD, openRowBox } from "./row-text.js";
+import { GRIP_WIDTH, OPEN_INSET, OPEN_MARGIN, openRowBox } from "./row-text.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
@@ -288,7 +288,7 @@ export const sentOpenStyles = css`
   .sent-row[data-open] {
     ${openRowBox}
     /* The end column loses the box's margin and border, so the price keeps the closed rows' end. */
-    grid-template-columns: ${OPEN_LEAD} minmax(0, 1fr) minmax(
+    grid-template-columns: calc(${GRIP_WIDTH} - ${OPEN_MARGIN}) minmax(0, 1fr) minmax(
         calc(var(--wt-tap-min) - ${OPEN_INSET}),
         auto
       );
@@ -346,7 +346,7 @@ export const sentOpenStyles = css`
     content: "";
     position: absolute;
     inset-block: 0;
-    inset-inline: ${OPEN_LEAD} 0;
+    inset-inline: calc(${GRIP_WIDTH} - ${OPEN_MARGIN}) 0;
   }
   .sent-row[data-open]:has(> .sent-open[data-state-only]) > .sent-row-unfold {
     position: relative;

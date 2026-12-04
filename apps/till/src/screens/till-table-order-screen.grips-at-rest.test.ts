@@ -154,3 +154,26 @@ it.each([390, 1280])(
     expect(drawn.getBoundingClientRect().width).toBe(24);
   },
 );
+
+it.each([390, 1280])(
+  "at %i px a sent row's quantity and name start where a new row's do, 36 px into the row (frame af 1)",
+  async (width) => {
+    await page.viewport(width, 1800);
+    const { el } = await open(`${width}px`);
+    if (width < 1280) await showView(el, "order");
+    const sent = q(el, "till-sent-orders").shadowRoot!.querySelector<HTMLElement>(
+      "li:not([data-sent-portion]) > [data-sent-row]",
+    )!;
+    const sentRow = sent.closest("li")!.getBoundingClientRect();
+    const newRow = rowOpen(el, 1).closest(".entry")!.getBoundingClientRect();
+    expect(sentRow.left).toBeCloseTo(newRow.left, 0);
+    const start = (button: HTMLElement, part: string, row: DOMRect) =>
+      button.querySelector(part)!.getBoundingClientRect().left - row.left;
+    expect(start(sent, ".row-qty", sentRow)).toBeCloseTo(36, 0);
+    expect(start(rowOpen(el, 1), ".row-qty", newRow)).toBeCloseTo(36, 0);
+    expect(start(sent, ".row-text", sentRow)).toBeCloseTo(
+      start(rowOpen(el, 1), ".row-text", newRow),
+      0,
+    );
+  },
+);

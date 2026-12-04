@@ -83,6 +83,10 @@ export const rowTextStyles = css`
   }
 `;
 
+/** An order row's first column: a new row's grip, and the place a sent row keeps for one, so both
+ * start their quantity on one line. */
+export const GRIP_WIDTH = css`calc(var(--wt-space-6) + var(--wt-space-1))`;
+
 export const OPEN_BORDER = css`2px`;
 /** How far an opened row's box sits in from the row's edges. */
 export const OPEN_MARGIN = css`var(--wt-space-2)`;

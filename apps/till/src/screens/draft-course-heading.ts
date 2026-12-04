@@ -11,7 +11,8 @@ import {
 } from "../state/fire-group-name.js";
 import type { OrderSelection } from "../state/order-selection.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
-import { draftSelectBox, GRIP_WIDTH } from "../widgets/draft-row.js";
+import { draftSelectBox } from "../widgets/draft-row.js";
+import { GRIP_WIDTH } from "../widgets/row-text.js";
 
 interface CourseSelection {
   selected: OrderSelection;
