@@ -340,3 +340,164 @@ describe("Pay for items on a printed full invoice", () => {
     expect(choice(el)!.invoice).toBeNull();
   });
 });
+
+describe("A part payer's own receipt", () => {
+  const acme: PayInvoice = {
+    name: "Acme Travel SL",
+    delivery: { by: "email", address: "accounts@acme.example" },
+    receiptAllowed: true,
+  };
+  const acmeInvoice = {
+    invoiceType: "F1" as const,
+    recipient: {
+      legalName: "Acme Travel SL",
+      taxId: "B12345678",
+      address: "Calle Mayor 1, 46001 Valencia",
+      countryCode: "ES",
+    },
+  };
+
+  async function confirming(over: Partial<TillBillPayDialog> = {}) {
+    return mount({
+      quiet: false,
+      way: "contribution",
+      ownReceiptOffered: true,
+      invoiceChoiceOffered: true,
+      asked: {
+        choice: { kind: "contribution", amount: "30.00" },
+        pay: { method: "cash", tendered: "30.00" },
+      },
+      preview: { kind: "allocated", applied: "30.00", tip: "0.00", change: "0.00", charged: null },
+      ...over,
+    });
+  }
+  const answer = async (el: TillBillPayDialog, value: "yes" | "no") => {
+    el.shadowRoot!.querySelector<HTMLElement>(
+      `input[name="ownReceipt"][value="${value}"]`,
+    )!.click();
+    await el.updateComplete;
+  };
+  const ownLine = (el: TillBillPayDialog) =>
+    el.shadowRoot!.querySelector<TillPayInvoiceLine>(
+      "[data-pay-own-invoice] till-pay-invoice-line",
+    );
+  const confirmed = (el: TillBillPayDialog) => {
+    const seen: unknown[] = [];
+    el.addEventListener("bill-pay-confirm", (event) => seen.push((event as CustomEvent).detail));
+    return seen;
+  };
+  const confirm = async (el: TillBillPayDialog) => {
+    el.shadowRoot!.querySelector<HTMLElement>("[data-pay-confirm]")!.click();
+    await el.updateComplete;
+  };
+
+  it("after Yes on a bill set for a receipt shows Full invoice instead; No shows nothing more", async () => {
+    const el = await confirming();
+    expect(ownLine(el)).toBeNull();
+    await answer(el, "yes");
+    const line = ownLine(el)!;
+    await line.updateComplete;
+    expect(line.invoiceOffered).toBe(true);
+    expect(line.invoice).toBeNull();
+    expect(line.shadowRoot!.querySelector("[data-full-invoice-instead]")).not.toBeNull();
+    await answer(el, "no");
+    expect(ownLine(el)).toBeNull();
+  });
+
+  it("after Yes on a bill set for a full invoice shows Full invoice · its customer with Change and Receipt instead", async () => {
+    const el = await confirming({ savedInvoice: office });
+    await answer(el, "yes");
+    const line = ownLine(el)!;
+    await line.updateComplete;
+    const text = line.shadowRoot!.querySelector<HTMLElement>("[data-pay-invoice-text]")!;
+    expect(text.innerText.replace(/\s+/g, " ").trim()).toBe(
+      "Full invoice · Example Trading SL Printed on Office",
+    );
+    expect(line.shadowRoot!.querySelector("[data-change-invoice]")).not.toBeNull();
+    expect(line.shadowRoot!.querySelector("[data-receipt-instead]")).not.toBeNull();
+  });
+
+  it("shows the payer's own choice once set, not the bill's", async () => {
+    const el = await confirming({
+      savedInvoice: office,
+      ownInvoice: { line: acme, invoice: acmeInvoice },
+    });
+    await answer(el, "yes");
+    const line = ownLine(el)!;
+    await line.updateComplete;
+    expect(line.invoice).toEqual(acme);
+  });
+
+  it("Change and Full invoice instead raise pay-own-choose-invoice, never the bill's own event", async () => {
+    const el = await confirming({ savedInvoice: office });
+    const own = vi.fn();
+    const billChoice = vi.fn();
+    el.addEventListener("pay-own-choose-invoice", own);
+    el.addEventListener("pay-choose-invoice", billChoice);
+    await answer(el, "yes");
+    const line = ownLine(el)!;
+    await line.updateComplete;
+    await userEvent.click(line.shadowRoot!.querySelector<HTMLElement>("[data-change-invoice]")!);
+    expect(own).toHaveBeenCalledOnce();
+
+    el.savedInvoice = null;
+    await el.updateComplete;
+    await line.updateComplete;
+    await userEvent.click(
+      line.shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-instead]")!,
+    );
+    expect(own).toHaveBeenCalledTimes(2);
+    expect(billChoice).not.toHaveBeenCalled();
+  });
+
+  it("Receipt instead sets the payer's choice to a receipt, sent with the payment", async () => {
+    const el = await confirming({ savedInvoice: office });
+    const own = vi.fn();
+    const billReceipt = vi.fn();
+    el.addEventListener("pay-own-receipt-instead", own);
+    el.addEventListener("pay-receipt-instead", billReceipt);
+    const sent = confirmed(el);
+    await answer(el, "yes");
+    const line = ownLine(el)!;
+    await line.updateComplete;
+    await userEvent.click(line.shadowRoot!.querySelector<HTMLElement>("[data-receipt-instead]")!);
+    await el.updateComplete;
+    expect(own).toHaveBeenCalledOnce();
+    expect(billReceipt).not.toHaveBeenCalled();
+    expect(el.ownInvoice).toEqual({ line: null, invoice: { invoiceType: "F2" } });
+    await line.updateComplete;
+    expect(line.invoice).toBeNull();
+    expect(line.shadowRoot!.querySelector("[data-full-invoice-instead]")).not.toBeNull();
+    await confirm(el);
+    expect(sent).toEqual([{ ownReceipt: true, invoice: { invoiceType: "F2" } }]);
+  });
+
+  it("sends the payer's full invoice with Yes, only ownReceipt when the payer keeps the bill's choice, and neither with No", async () => {
+    const chosen = await confirming({ ownInvoice: { line: acme, invoice: acmeInvoice } });
+    const sentChosen = confirmed(chosen);
+    await answer(chosen, "yes");
+    await confirm(chosen);
+    expect(sentChosen).toEqual([{ ownReceipt: true, invoice: acmeInvoice }]);
+    cleanupWidgets();
+
+    const kept = await confirming({ savedInvoice: office });
+    const sentKept = confirmed(kept);
+    await answer(kept, "yes");
+    await confirm(kept);
+    expect(sentKept).toEqual([{ ownReceipt: true }]);
+    cleanupWidgets();
+
+    const declined = await confirming({ ownInvoice: { line: acme, invoice: acmeInvoice } });
+    const sentDeclined = confirmed(declined);
+    await answer(declined, "no");
+    await confirm(declined);
+    expect(sentDeclined).toEqual([{}]);
+  });
+
+  it("forgets the payer's choice when the answer goes back to No", async () => {
+    const el = await confirming({ ownInvoice: { line: acme, invoice: acmeInvoice } });
+    await answer(el, "yes");
+    await answer(el, "no");
+    expect(el.ownInvoice).toBeNull();
+  });
+});

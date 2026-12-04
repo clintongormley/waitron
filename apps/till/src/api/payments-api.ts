@@ -3,6 +3,7 @@ import type { OptionSnapshot, ReceiptPresentation, ReceiptElement, Dining } from
 import type { StaffMember } from "./device-session-api.js";
 import type { InvoiceIdentity } from "./floor-api.js";
 import type { InvoiceEvidence } from "./invoice-evidence.js";
+import type { ItemsInvoice } from "./item-payment-types.js";
 import type {
   ItemPaymentAsk,
   ItemPaymentPreview,
@@ -332,6 +333,8 @@ export interface BillPaymentRequest extends BillPaymentAsk, OutsideCardDetails {
   receiptLanguage?: string;
   /** The payer wants their own receipt for this amount. */
   ownReceipt?: true;
+  /** That receipt's own choice; absent, the box copies the bill's. */
+  invoice?: ItemsInvoice;
 }
 /** How one payment splits between the bill, change and tip. */
 export interface AllocationPreview {

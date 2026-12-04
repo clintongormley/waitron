@@ -40,6 +40,7 @@ import { helpBadge } from "./help-badge.js";
 import { recoveryLink } from "./recovery-refusal.js";
 import type { PayInvoice } from "./pay-invoice-line.js";
 import { renderPayInvoiceChoice } from "./pay-items-invoice-line.js";
+import { renderOwnReceiptChoice } from "./pay-own-invoice.js";
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { compareDecimal, decimal, equalShare, formatMoney, type Decimal } from "@waitron/shared";
@@ -102,6 +103,7 @@ import type { DeferredOffer } from "../state/deferred-close.js";
 import { overpaidOf } from "../state/bill-state.js";
 import { ShareRun } from "../state/share-run.js";
 import { itemsChoiceOf, paysOnNewBill, type PayItemsInvoice } from "../state/pay-for-items.js";
+import type { ItemsInvoice } from "../api/item-payment-types.js";
 import {
   heldForEquipment,
   payPrinterOf,
@@ -135,6 +137,7 @@ export interface PayRequest {
 export type BillPayConfirmDetail = {
   readerId?: string;
   ownReceipt?: true;
+  invoice?: ItemsInvoice;
   quote?: TablePayQuote;
 };
 
@@ -182,6 +185,8 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) savedInvoice: PayInvoice | null = null;
   /** Pay for items' choice where the box says the items start as a full invoice; null elsewhere. */
   @property({ attribute: false }) itemsInvoice: PayItemsInvoice | null = null;
+  /** A payer's own receipt, once it differs from the bill's choice; null follows the bill's. */
+  @property({ attribute: false }) ownInvoice: PayItemsInvoice | null = null;
   /** The customer a printed bill's full invoice names; null for a receipt or a bill not printed. */
   @property({ attribute: false }) printedCustomer: string | null = null;
   /** The language the bill prints in, while the venue offers more than one. */
@@ -574,6 +579,11 @@ export class TillBillPayDialog extends LitElement {
     if (changed.has("busy") && this.busy) {
       if (this.#entryBaseline) this.#entry?.commit(this.#entryBaseline);
     }
+    if (
+      (changed as Map<PropertyKey, unknown>).get("ownReceipt") === true &&
+      this.ownReceipt !== true
+    )
+      this.ownInvoice = null;
     this.#syncDrafts();
     this.#syncPaidStep();
   }
@@ -2304,6 +2314,7 @@ export class TillBillPayDialog extends LitElement {
       ...(quote === undefined ? {} : { quote }),
       ...(reader?.id === undefined ? {} : { readerId: reader.id }),
       ...(ownReceipt ? { ownReceipt: true as const } : {}),
+      ...(ownReceipt && this.ownInvoice?.invoice ? { invoice: this.ownInvoice.invoice } : {}),
     } satisfies BillPayConfirmDetail);
   }
 
@@ -2316,11 +2327,16 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #ownReceiptChoice(): TemplateResult {
-    const key = this.savedInvoice === null ? "bill_pay.own_receipt" : "bill_pay.own_invoice";
-    return ownReceiptQuestion(key, this.busy, (value, label, answer) =>
-      this.#radio("ownReceipt", value, label, this.ownReceipt === answer, () => {
-        this.ownReceipt = answer;
-      }),
+    const { ownReceipt, busy, invoiceChoiceOffered, savedInvoice, ownInvoice } = this;
+    return renderOwnReceiptChoice(
+      { ownReceipt, busy, invoiceChoiceOffered, savedInvoice, ownInvoice },
+      (...args) => this.#radio(...args),
+      (yes) => (this.ownReceipt = yes),
+      (name) => {
+        if (name === "pay-own-receipt-instead")
+          this.ownInvoice = { line: null, invoice: { invoiceType: "F2" } };
+        this.#emit(name);
+      },
     );
   }
 
