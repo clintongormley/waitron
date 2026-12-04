@@ -512,10 +512,10 @@ describe("till-app: paying a table from a handheld", () => {
 
   it("a scan removes the QR step before Back from confirmation", async () => {
     const camera = cameraShowing(null);
+    onTestFinished(camera.stop);
     const media = vi.spyOn(navigator.mediaDevices, "getUserMedia").mockResolvedValue(camera.stream);
     const replace = vi.spyOn(history, "replaceState");
     onTestFinished(() => {
-      camera.stop();
       media.mockRestore();
       replace.mockRestore();
     });
