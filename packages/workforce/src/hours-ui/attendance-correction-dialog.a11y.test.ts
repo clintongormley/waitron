@@ -26,6 +26,10 @@ describe.each(["light", "dark"] as const)("attendance correction in %s", (theme)
           ],
         },
         { reasonOnly: true, initialChanges: [] },
+        {
+          dashboard: true,
+          initialChanges: [{ target: { missingKind: "out" as const }, at: "", offsetMinutes: 0 }],
+        },
         { dashboard: true, workerDay: hoursDay() },
         {
           busy: true,

@@ -265,7 +265,17 @@ it("reads the current own day before fixing and sends a reasoned request without
   const { el, sent, paths } = await mount();
   await openDay(el);
   await openCorrection(el);
-  save(el);
+  const editor = el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!;
+  await editor.updateComplete;
+  const time = editor
+    .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="attendanceTime0"]')!
+    .shadowRoot!.querySelector("input")!;
+  const reason = editor
+    .shadowRoot!.querySelector("wt-textarea")!
+    .shadowRoot!.querySelector("textarea")!;
+  await page.elementLocator(time).fill("19:00");
+  await page.elementLocator(reason).fill("Finished stock count");
+  await page.elementLocator(editor).getByRole("button", { name: "Ask a manager" }).click();
   await vi.waitFor(() => expect(sent).toHaveLength(1));
   expect(paths).toContain("/management-api/me/attendance/day?date=2026-01-05");
   expect(sent[0]).toEqual({
@@ -320,7 +330,7 @@ it("keeps the typed correction when a live update replaces the selected day's re
   await expect.poll(() => dayDialog.view?.revision).toBe("changed-by-a-manager");
   await expect.element(send, { timeout: 2000 }).toBeDisabled();
   await expect
-    .element(editor.getByText("The attendance record changed", { exact: false }))
+    .element(editor.getByText("choose Fix my hours again", { exact: false }))
     .toBeVisible();
   expect(time.value).toBe("19:00");
   await expect.element(reason).toHaveValue("Finished stock count");
@@ -329,6 +339,12 @@ it("keeps the typed correction when a live update replaces the selected day's re
   ).toContain("Clocked out · 18:00");
   save(el);
   expect(sent).toEqual([]);
+  await editor.getByRole("button", { name: "Cancel" }).click();
+  await expect.poll(() => sharedDialog.open).toBe(false);
+  await openCorrection(el);
+  expect(
+    sharedDialog.shadowRoot!.querySelector("wt-combobox")!.options.map(({ label }) => label),
+  ).toContain("Clocked out · 20:00");
 });
 it("offers a blank missing shift through the reused worker request form", async () => {
   const { el } = await mount();
@@ -404,6 +420,8 @@ it.each([
   const editor = el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!;
   await expect.poll(() => editor.open).toBe(true);
   expect(editor.initialChanges).toEqual(changes);
+  expect(editor.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Request a time change");
+  expect(editor.shadowRoot!.querySelector(".preview")).toBeNull();
   if (automatic) {
     save(el);
     await expect

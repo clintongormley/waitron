@@ -285,8 +285,8 @@ el período que estás viendo. Selecciona un día para revisarlo y pulsa **Cerra
 
 En el TPV o en el panel, pulsa **Corregir mis horas** en el día con un fichaje incorrecto o que falte. Elige
 el fichaje que quieres cambiar o añadir, indica la hora correcta y el motivo, y pulsa
-**Pedir a un responsable**. Abre el mismo día para ver la solicitud. Si el panel indica que el registro ha cambiado,
-cierra el editor y vuelve a abrir el día antes de enviarla. Si un responsable te
+**Pedir a un responsable**. Abre el mismo día para ver la solicitud. Si el panel indica que tus horas han cambiado,
+cierra el editor y vuelve a pulsar **Corregir mis horas** antes de enviarla. Si un responsable te
 envía un cambio, responde en **Comprueba tus horas** al iniciar sesión.
 
 ## Aprobar los días terminados {#approve-hours}

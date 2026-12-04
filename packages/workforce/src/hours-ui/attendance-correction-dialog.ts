@@ -117,7 +117,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       return;
     }
     if (!this.#opened) {
-      const day = this.#wholeWorkerDay;
+      const day = this.workerDay;
       this.#opened = true;
       this.#zone = this.timeZone;
       this.draft = {
@@ -203,13 +203,9 @@ export class AttendanceCorrectionDialog extends LitElement {
     }
     return result;
   }
-  get #wholeWorkerDay(): AttendanceDayView | undefined {
-    return this.reasonOnly || this.initialChanges.length ? undefined : this.workerDay;
-  }
-
   #unchangedWorkerTimes(changes: AttendanceChange[]): boolean {
     return (
-      !!this.#wholeWorkerDay &&
+      !!this.workerDay &&
       changes.length > 0 &&
       changes.every(({ at, offsetMinutes }, index) => {
         const { original } = this.draft.rows[index]!;
@@ -349,7 +345,7 @@ export class AttendanceCorrectionDialog extends LitElement {
             }
           }
         }
-        const day = this.#wholeWorkerDay;
+        const day = this.workerDay;
         if (day && row.original.at) {
           if (key === "date") row.inferDate = false;
           if (key === "time" && row.inferDate !== false && validTime(row.time)) {
@@ -364,7 +360,7 @@ export class AttendanceCorrectionDialog extends LitElement {
   }
   #chooseTime(event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
-    const day = this.#wholeWorkerDay;
+    const day = this.workerDay;
     if (!day || !this.isConnected || !this.open || this.busy || this.blocked) return;
     const option = workerChoices(day, this.locale)[Number(event.detail.value)];
     if (!option || event.detail.value === "") return;
@@ -505,12 +501,11 @@ export class AttendanceCorrectionDialog extends LitElement {
     const reasonRefusal = this.#feedback.shows("reason") ? this.reasonRefusal : "";
     const error = this.reasonRefusal ? "" : this.error;
     const manager = this.managerDay;
-    const worker = this.#wholeWorkerDay;
+    const worker = this.workerDay;
     const fullScreen = !!(manager || (worker && !this.dashboard));
-    const day = this.workerDay;
-    const all = manager || day ? this.#changes() : null;
+    const all = manager || worker ? this.#changes() : null;
     const workerMinutes =
-      day && all?.length ? previewDayMinutes(day, dayEditorRows(day, all)) : undefined;
+      worker && all?.length ? previewDayMinutes(worker, dayEditorRows(worker, all)) : undefined;
     const choices = worker ? workerChoices(worker, this.locale) : [];
     const choiceIndex = choices.findIndex(
       ({ changes }) =>
@@ -769,11 +764,11 @@ export class AttendanceCorrectionDialog extends LitElement {
           day: "numeric",
         }).format(new Date(manager.view.date))}`
       : this.#t(
-          worker
-            ? "attendance.fix_hours"
-            : this.reasonOnly
-              ? "attendance.disagree_heading"
-              : "attendance.edit_heading",
+          this.reasonOnly
+            ? "attendance.disagree_heading"
+            : this.dashboard && !worker
+              ? "attendance.request_heading"
+              : "attendance.fix_hours",
         );
     return html`<wt-dialog
       ${this.dialogTracking()}

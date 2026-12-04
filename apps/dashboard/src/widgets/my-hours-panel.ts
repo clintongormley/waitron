@@ -594,6 +594,7 @@ export class MyHoursPanel extends LitElement {
   override render() {
     if (!this.active) return nothing;
     const disabled = this.#blocked || this.editorOpen;
+    const workerDay = this.editorChanges.length || this.#editorItem ? undefined : this.editorDay;
     return html`<div class="content">
       <div class="heading">
         <h1>${t("hours.mine")}</h1>
@@ -689,7 +690,7 @@ export class MyHoursPanel extends LitElement {
       <workforce-attendance-correction-dialog
         dashboard
         .locale=${currentLocale()}
-        .workerDay=${this.editorDay}
+        .workerDay=${workerDay}
         .open=${this.editorOpen}
         .initialChanges=${this.editorChanges}
         .timeZone=${this.editorDay?.timeZone ?? "UTC"}
@@ -698,7 +699,7 @@ export class MyHoursPanel extends LitElement {
         .blocked=${this.#pending !== null || this.#stale}
         .recovery=${this.uncertain ? "uncertain" : this.retry ? "retry" : null}
         .reasonRefusal=${this.reasonRefusal}
-        .error=${this.actionError || (this.#stale ? t("attendance.stale") : "")}
+        .error=${this.actionError || (this.#stale ? t(workerDay ? "attendance.request_stale" : "attendance.stale") : "")}
         @correction-save=${this.#save}
         @correction-cancel=${() => {
           this.editorOpen = false;

@@ -150,8 +150,7 @@ export class HoursDayDialog extends LitElement {
       !this.blocked &&
       !this.reading &&
       this.view !== null &&
-      this.view.date === this.date &&
-      !this.view.items.some(({ status }) => status === "waiting-manager")
+      this.view.date === this.date
     );
   }
   #fix(event: Event): void {

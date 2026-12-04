@@ -394,6 +394,8 @@ export const en = {
     "The answer was lost. Retry read to check whether your response was recorded before sending again.",
   "attendance.stale":
     "The attendance record changed. Close this editor and open the current day before responding.",
+  "attendance.request_stale":
+    "Your hours changed. Close this editor and choose Fix my hours again.",
   "attendance.retry_read": "Retry read",
 
   "unsaved.heading": "Discard unsaved changes?",
@@ -5679,6 +5681,8 @@ export const es: Record<StringKey, string> = {
   "attendance.stale":
     "El registro ha cambiado. Cierra el editor y abre la jornada actual antes de responder.",
   "attendance.retry_read": "Volver a consultar",
+  "attendance.request_stale":
+    "Tus horas han cambiado. Cierra el editor y vuelve a pulsar Corregir mis horas.",
 
   "unsaved.heading": "¿Descartar los cambios sin guardar?",
   "unsaved.message": "Tus cambios no se han guardado.",
