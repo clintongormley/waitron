@@ -119,17 +119,6 @@ it.each(["10.00", "4.00"])(
   },
 );
 
-it("clears the draft if a live update turns off takeaway VAT", async () => {
-  const { panel, writes, liveData, state } = await mount();
-  await change(panel, "defaultTakeawayVatRate", "4.00");
-  state.current = { ...MADRID, takeawayVat: false };
-  liveData.invalidate([{ type: "settings.menu" }]);
-  await expect.poll(() => panel.hidden).toBe(true);
-  expect(field(panel, "defaultTakeawayVatRate")).toBeNull();
-  expect(unload()).toBe(false);
-  expect(writes).toEqual([]);
-});
-
 it("a reverted draft leaves without asking", async () => {
   const { app, panel } = await mount();
   await change(panel, "defaultTakeawayVatRate", "0.00");

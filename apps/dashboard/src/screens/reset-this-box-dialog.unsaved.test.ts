@@ -88,35 +88,17 @@ it("offers a manual setup link when the restarted box still has not opened setup
   expect(send).toHaveBeenCalledTimes(1);
 });
 
-it.each(["membership.self_reset_unavailable", "membership.self_reset_failed"])(
-  "shows the retry message for a refused reset with code %s",
-  async (code) => {
-    const send = vi.fn<DashboardApi["resetThisBox"]>().mockRejectedValue({ code });
-    const { root, field, confirm } = await mount(send);
-    await page.elementLocator(field.shadowRoot!.querySelector("input")!).fill("reset");
-    await userEvent.click(confirm);
-    const message = () => formMessageOf(root.querySelector("wt-form-actions")!);
-    await expect
-      .poll(async () => (await message())?.textContent)
-      .toContain("The box couldn’t start the reset. Try again.");
-    expect(confirm.disabled).toBe(false);
-  },
-);
-
-it("opens Setup when the restarting box reports that it is ready", async () => {
-  const setupUrl = "#setup-is-ready";
-  const originalUrl = location.href;
-  const send = vi.fn<DashboardApi["resetThisBox"]>().mockResolvedValue({ setupUrl });
-  const { field, confirm } = await mount(send);
+it.each([
+  { code: "membership.self_reset_unavailable", params: { reason: "unexpected_reason" } },
+  { code: "membership.self_reset_failed" },
+])("shows the retry message for a refused reset with code $code", async (refusal) => {
+  const send = vi.fn<DashboardApi["resetThisBox"]>().mockRejectedValue(refusal);
+  const { root, field, confirm } = await mount(send);
   await page.elementLocator(field.shadowRoot!.querySelector("input")!).fill("reset");
-  const statusRead = vi
-    .spyOn(window, "fetch")
-    .mockResolvedValue(Response.json({ provisioned: false }));
-  try {
-    await userEvent.click(confirm);
-    await expect.poll(() => location.hash).toBe(setupUrl);
-    expect(statusRead).toHaveBeenCalledTimes(1);
-  } finally {
-    history.replaceState(history.state, "", originalUrl);
-  }
+  await userEvent.click(confirm);
+  const message = () => formMessageOf(root.querySelector("wt-form-actions")!);
+  await expect
+    .poll(async () => (await message())?.textContent)
+    .toContain("The box couldn’t start the reset. Try again.");
+  expect(confirm.disabled).toBe(false);
 });

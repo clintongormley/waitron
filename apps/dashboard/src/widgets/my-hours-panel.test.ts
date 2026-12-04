@@ -404,6 +404,29 @@ it("puts a refused correction reason beside the reason field and leaves the form
   expect(sent).toHaveLength(1);
 });
 
+it("blocks a correction until staff reopen the day after its record changes", async () => {
+  let revision = "day-current";
+  const { el, sent, liveData } = await mount({
+    live: true,
+    fetch: async (url) =>
+      url.endsWith("/inbox")
+        ? inbox()
+        : url.includes("/day?")
+          ? { ...day(), revision }
+          : hoursView({ selection: { kind: "week" } }),
+  });
+  await openDay(el);
+  await click(el, "[data-retime]");
+  const dialog = el.shadowRoot!.querySelector("dashboard-attendance-proposal-dialog")!;
+  expect(dialog.blocked).toBe(false);
+  revision = "day-replaced";
+  liveData!.invalidate([{ type: "time_entries" }]);
+  await expect.poll(() => dialog.error).toContain("The attendance record changed.");
+  expect(dialog.blocked).toBe(true);
+  save(el);
+  expect(sent).toEqual([]);
+});
+
 it("retains an action refusal and edited form when read refresh recovers", async () => {
   const { el, sent, liveData } = await mount({
     live: true,

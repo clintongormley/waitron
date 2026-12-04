@@ -223,6 +223,25 @@ describe("dashboard Orders", () => {
     await expect.element(order.getByText(/^Left without paying \(/)).toBeVisible();
   });
 
+  it("leaves Bill and Table blank for an invoice issued without an order", async () => {
+    const row: OrderRowDto = {
+      ...ROW,
+      kind: "sale",
+      orderNumber: null,
+      label: null,
+      tables: [],
+      status: "paid",
+      credited: null,
+      stillOwed: null,
+      departedAt: null,
+    };
+    await loaded(stubApi({ listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows: [row] }) }));
+    const order = page.getByRole("row").filter({ hasText: "A/12" });
+    const cells = order.getByRole("cell");
+    await expect.element(cells.nth(1)).toHaveTextContent(/^\s*$/);
+    await expect.element(cells.nth(2)).toHaveTextContent(/^\s*$/);
+  });
+
   it("keeps the status and staff choices readable in the filter bar", async () => {
     const { el } = await loaded();
     for (const name of ["status", "staff"]) {

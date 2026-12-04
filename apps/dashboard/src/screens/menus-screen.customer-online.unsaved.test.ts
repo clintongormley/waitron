@@ -253,6 +253,8 @@ it.each([false, true])(
     };
     const sections = grip.element().closest("table")!;
     const firstSection = () => sections.querySelector("tbody tr")?.textContent;
+    const printChoices = vi.fn();
+    (sections.getRootNode() as ShadowRoot).host.addEventListener("print-choices", printChoices);
     const start = center(grip.element());
     grip.element().dispatchEvent(new PointerEvent("pointerdown", pointer));
     move(center(target.element()));
@@ -263,10 +265,11 @@ it.each([false, true])(
     if (returned) {
       await expect.poll(firstSection).toContain("Starters");
       await expect.element(saveButton()).toBeDisabled();
-      expect(saveCombined).not.toHaveBeenCalled();
+      expect(printChoices).not.toHaveBeenCalled();
       return;
     }
     await expect.element(saveButton()).toBeEnabled();
+    expect(printChoices).toHaveBeenCalledTimes(1);
     await saveButton().click();
     await expect.element(saveButton()).toBeDisabled();
     expect(saveCombined.mock.calls[0]?.[1].print.sections).toEqual([drinks, starters]);
