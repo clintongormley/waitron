@@ -17,6 +17,24 @@ registerIcons({
     "M3.5 4h9A1.5 1.5 0 0 1 14 5.5v5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 10.5v-5A1.5 1.5 0 0 1 3.5 4ZM3.25 6.75h9.5V5.5a.25.25 0 0 0-.25-.25h-9a.25.25 0 0 0-.25.25Zm0 1.25v2.5a.25.25 0 0 0 .25.25h9a.25.25 0 0 0 .25-.25V8Z",
 });
 
+export function secondCardQuestion(
+  busy: boolean,
+  back: () => void,
+  take: () => void,
+): TemplateResult {
+  return html`<div class="tone" role="alert" data-pay-card-ask>
+    <p class="tone-body">${t("bill_pay.card_in_progress_ask")}</p>
+    <div class="ask-actions">
+      <wt-button variant="secondary" data-pay-card-ask-back .disabled=${busy} @click=${back}>
+        ${t("action.back")}
+      </wt-button>
+      <wt-button variant="primary" data-pay-card-ask-take .disabled=${busy} @click=${take}>
+        ${t("bill_pay.card_in_progress_take")}
+      </wt-button>
+    </div>
+  </div>`;
+}
+
 export type BillReaderStopStatus = BillReaderStopOutcome | "ready" | "sending";
 
 export interface ReaderStopControl {

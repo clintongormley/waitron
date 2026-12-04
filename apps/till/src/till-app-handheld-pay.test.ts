@@ -4071,6 +4071,80 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     }
   }
 
+  it("browser Back closes the second-card question on the same share", async () => {
+    const { el } = await pendingShare();
+    await tick(el);
+    await press(el, "[data-pay-next]");
+    const charge = await readyBillCharge(el);
+    const sharePath = location.pathname;
+    const amount = text(inDialog(el, "[data-quiet-pay-amount]"));
+    expect(sharePath).toMatch(/^\/pos\/.*\/payment\/share$/);
+    expect(amount).toBe(money("40.00"));
+    const push = vi.spyOn(history, "pushState");
+    onTestFinished(() => push.mockRestore());
+
+    await userEvent.click(charge);
+    await expect.poll(() => inDialog(el, "[data-pay-card-ask]")).not.toBeNull();
+    const questionPath = sharePath.replace(/share$/, "second-card");
+    expect(
+      push.mock.calls.map(([, , url]) => new URL(String(url), location.href).pathname),
+    ).toEqual([questionPath]);
+
+    history.back();
+
+    await expect.poll(() => inDialog(el, "[data-pay-card-ask]")).toBeNull();
+    expect(location.pathname).toBe(sharePath);
+    expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(amount);
+    expect(inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);
+    expect(sent()).toHaveLength(1);
+  });
+
+  it("Other card machine keeps its operation number when the second-card question closes", async () => {
+    const { el } = await pendingShare();
+    await tick(el);
+    await press(el, "[data-pay-next]");
+    await readyBillCharge(el);
+    await type(el, "externalRef", "OP-17");
+    const tenderPath = location.pathname;
+    expect(tenderPath).toMatch(/\/payment\/other-card$/);
+    const question = () => inDialog(el, "[data-pay-card-ask]");
+    const ref = () => inDialog(el, 'wt-input[name="externalRef"]');
+    const openQuestion = async () => {
+      await press(el, "[data-pay-continue]");
+      await expect.poll(question).not.toBeNull();
+    };
+
+    await openQuestion();
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(question).toBeNull();
+    expect(location.pathname).toBe(tenderPath);
+    expect(ref()).toHaveProperty("value", "OP-17");
+
+    await openQuestion();
+    await press(el, "[data-pay-card-ask-back]");
+    await expect.poll(question).toBeNull();
+    expect(location.pathname).toBe(tenderPath);
+    expect(ref()).toHaveProperty("value", "OP-17");
+
+    await openQuestion();
+    const replace = vi.spyOn(history, "replaceState");
+    onTestFinished(() => replace.mockRestore());
+    const preview = vi.fn<(event: Event) => void>();
+    dialog(el)!.addEventListener("bill-pay-preview", preview);
+    await press(el, "[data-pay-card-ask-take]");
+    await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+    expect(question()).toBeNull();
+    expect(
+      replace.mock.calls.map(([, , url]) => new URL(String(url), location.href).pathname),
+    ).toContain(tenderPath);
+    expect(location.pathname).toBe(tenderPath.replace(/other-card$/, "confirm"));
+    expect(preview).toHaveBeenCalledOnce();
+    expect(preview.mock.lastCall?.[0]).toMatchObject({
+      detail: { card: { entry: "manual", externalRef: "OP-17" } },
+    });
+    expect(sent()).toHaveLength(1);
+  });
+
   it("warns, names the manager, and reads the bill again every 5 seconds", async () => {
     const { el, reads } = await pendingShare();
 

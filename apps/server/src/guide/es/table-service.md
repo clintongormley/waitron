@@ -1391,6 +1391,9 @@ Usa el botón o el gesto de retroceso del navegador para salir de **Cobrar** y v
 del mostrador o a la cuenta de la mesa. Desde la parte de un comensal, vuelves primero a
 **Dividir a partes iguales**.
 Si has introducido un importe, elige **Seguir editando** para quedarte en Cobrar o **Descartar** para salir.
+En una ventana de Cobrar aparte, si te pregunta si quieres cobrar otro pago con tarjeta, usa
+**Atrás**, el gesto de retroceso del navegador o Escape para volver al mismo formulario y conservar
+tus opciones.
 Para una factura completa, elige **Factura completa en su lugar** debajo de la elección de qué paga este comensal ([Emitir una factura completa](table-service.md#full-invoice)).
 Los artículos cobrados aparte con **Artículos** llevan un ticket propio, salvo que Cobrar muestre
 **Factura completa** y el cliente, como en una factura completa impresa: entonces llevan una factura

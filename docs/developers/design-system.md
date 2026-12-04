@@ -7185,7 +7185,10 @@ return to the method, with a discard question for an edited tip. Back and Escape
 return to Pay, the same guest's share or the dish review you opened the method from. Items and
 its review add `/payment/items` and `/payment/items-review` at a table and in separate Counter Pay.
 Back and Escape take you from review to Items and then Pay, keeping your picks. The discard
-question on an edited payment method keeps the choices on the screen beneath it. After payment, the receipt takes the current payment entry and Back
+question on an edited payment method keeps the choices on the screen beneath it. In those same
+Pay windows, the second-card question adds `/payment/second-card`. Back and Escape return
+to the same form with its choices intact. **Take another** removes the question’s step before
+continuing the payment. After payment, the receipt takes the current payment entry and Back
 skips the payment screens. Reloading a table payment address opens the bill.
 At the Counter, sending an order or opening one from Waiting adds a collect step. A separate Pay
 window adds the next step. Back returns to the order, then to the Counter you came from. The sent
