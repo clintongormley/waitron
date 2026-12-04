@@ -32,8 +32,34 @@ const LOCALIZED_JOB_REASONS = new Set([
   "print_job.drawer_outcome_unknown",
 ]);
 
-export const jobReason = (lastError: string): string =>
-  LOCALIZED_JOB_REASONS.has(lastError) ? codeMessage(lastError) : lastError;
+const SEND_FAILURES = new Set([
+  "print_job.could_not_connect",
+  "print_job.connection_refused",
+  "print_job.stopped_answering",
+  "print_job.delivery_failed",
+]);
+
+export function jobReason(lastError: string): string {
+  if (lastError === "restart") return t("printers.job_result_restart");
+  if (lastError === "timeout") return t("printers.job_result_timeout");
+  if (LOCALIZED_JOB_REASONS.has(lastError) || SEND_FAILURES.has(lastError))
+    return codeMessage(lastError);
+  return pageFailureReason(lastError) ?? codeMessage("print_job.delivery_failed");
+}
+
+export function jobHasFailedSend(job: PrintJobRow): boolean {
+  const reason = job.lastError;
+  return (
+    job.kind !== "a4" &&
+    job.status === "failed" &&
+    reason !== null &&
+    !LOCALIZED_JOB_REASONS.has(reason) &&
+    reason !== "switched" &&
+    reason !== "restart" &&
+    reason !== "timeout" &&
+    pageFailureReason(reason) === undefined
+  );
+}
 
 export function jobWaitMessage(job: PrintJobRow): string | undefined {
   if (job.waitReason !== undefined) return codeMessage(job.waitReason);
@@ -48,7 +74,7 @@ export function jobWaitMessage(job: PrintJobRow): string | undefined {
 
 export function jobErrorMessage(job: PrintJobRow): string | undefined {
   if (job.lastError === null) return undefined;
-  if (job.kind === "a4" && job.lastError === "switched")
-    return t("printers.job_switched_to_receipt");
-  return job.kind === "a4" ? pageFailureReason(job.lastError) : jobReason(job.lastError);
+  if (job.lastError === "switched") return t("printers.job_switched_to_receipt");
+  if (job.kind === "a4") return pageFailureReason(job.lastError) ?? jobReason(job.lastError);
+  return jobReason(job.lastError);
 }

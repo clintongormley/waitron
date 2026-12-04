@@ -29,6 +29,32 @@ export interface Transport {
  * timeout, stalling every later job in the agent's serial push. */
 export const DEFAULT_TCP_TIMEOUT_MS = 5000;
 
+const PRINT_SEND_FAILURE_CODES = [
+  "print_job.could_not_connect",
+  "print_job.connection_refused",
+  "print_job.stopped_answering",
+  "print_job.delivery_failed",
+] as const;
+
+export type PrintSendFailureCode = (typeof PRINT_SEND_FAILURE_CODES)[number];
+
+export function isPrintSendFailureCode(value: string | null): value is PrintSendFailureCode {
+  return PRINT_SEND_FAILURE_CODES.some((code) => code === value);
+}
+
+class PrintSendError extends Error {
+  constructor(
+    readonly reason: PrintSendFailureCode,
+    cause: Error,
+  ) {
+    super(cause.message, { cause });
+  }
+}
+
+export function printSendFailureCode(error: unknown): PrintSendFailureCode {
+  return error instanceof PrintSendError ? error.reason : "print_job.delivery_failed";
+}
+
 export interface NetworkTcpOptions {
   /** Per-send inactivity deadline in ms (default {@link DEFAULT_TCP_TIMEOUT_MS}). */
   timeoutMs?: number;
@@ -51,15 +77,27 @@ export class NetworkTcpTransport implements Transport {
       const socket = net.createConnection({ host, port });
       // Node does NOT sever the socket on `'timeout'`; the handler below destroys it.
       socket.setTimeout(this.timeoutMs);
-      socket.once("error", reject);
+      let connected = false;
+      function fail(error: NodeJS.ErrnoException): void {
+        const reason = connected
+          ? "print_job.stopped_answering"
+          : error.code === "ECONNREFUSED"
+            ? "print_job.connection_refused"
+            : "print_job.could_not_connect";
+        reject(new PrintSendError(reason, error));
+      }
+      socket.once("error", fail);
       socket.once("timeout", () => {
         socket.destroy();
-        reject(new Error(`network_tcp printer ${printer.id} timed out after ${this.timeoutMs}ms`));
+        fail(new Error(`network_tcp printer ${printer.id} timed out after ${this.timeoutMs}ms`));
       });
       socket.once("connect", () => {
+        connected = true;
         // Once flushed, clear the timer so the lingering read-side half-close is not destroyed by a
         // late `'timeout'`.
-        socket.end(Buffer.from(bytes), () => {
+        socket.end(Buffer.from(bytes), (error?: Error | null) => {
+          // A failed flush can call back before the socket emits its error.
+          if (error != null) return fail(error);
           socket.setTimeout(0);
           resolve();
         });

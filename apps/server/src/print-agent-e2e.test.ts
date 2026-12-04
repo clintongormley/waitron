@@ -734,7 +734,7 @@ describe("print-agent end to end", () => {
       }>;
       expect(jobs.find(({ id }) => id === jobId)).toMatchObject({
         status: "failed",
-        lastError: "Bluetooth send failed",
+        lastError: "print_job.delivery_failed",
         attempts: MAX_DELIVERY_ATTEMPTS,
       });
       const printers = (await (

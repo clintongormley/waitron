@@ -25,6 +25,7 @@ import type {
   PairedBluetoothDevice,
 } from "./host.js";
 import { Router } from "./router.js";
+import { printSendFailureCode } from "./transport.js";
 
 /** Failed pulls and active discovery passes use this interval. */
 export const POLL_INTERVAL_MS = 2_000;
@@ -266,14 +267,14 @@ export function createAgent(opts: AgentOptions): Agent {
       outcome = { status: "done" };
       status = { ...status, lastJobAt: host.now() };
     } catch (error) {
-      const message =
-        job.invoiceClaim === undefined
-          ? error instanceof Error
-            ? error.message
-            : String(error)
-          : "transport_failed";
-      outcome = { status: "failed", error: message };
-      status = { ...status, lastError: message };
+      const reason = printSendFailureCode(error);
+      const diagnostic = job.invoiceClaim === undefined ? describeRejection(error) : undefined;
+      outcome = {
+        status: "failed",
+        error: reason,
+        ...(diagnostic === undefined ? {} : { diagnostic }),
+      };
+      status = { ...status, lastError: diagnostic ?? "transport_failed" };
       failed = true;
     }
     if (job.invoiceClaim !== undefined) outcome = { ...outcome, invoiceClaim: job.invoiceClaim };

@@ -2509,6 +2509,11 @@ export const en = {
   "printers.job_held":
     "Waiting at {printer} ({reason}). Check the printer. It will print when ready.",
   "printers.job_switched_to_receipt": "Switched to a receipt printer",
+  "printers.job_result_restart": "The box restarted before it received a result.",
+  "printers.job_result_timeout": "No result was reported in time.",
+  "printers.job_connect_details": "Waitron couldn't connect to {printer}.",
+  "printers.job_one_try": "Tried once.",
+  "printers.job_tries": "Tried {count} times.",
   "printers.job_a4_invoice": "A4 invoice",
   "printers.job_a4_page": "A4 page",
   "printers.job_a4_receipt": "A4 receipt",
@@ -7802,6 +7807,11 @@ export const es: Record<StringKey, string> = {
   "printers.job_held":
     "En espera en {printer} ({reason}). Revisa la impresora. Se imprimirá cuando esté lista.",
   "printers.job_switched_to_receipt": "Se cambió a una impresora de tickets",
+  "printers.job_result_restart": "El servidor se reinició antes de recibir el resultado.",
+  "printers.job_result_timeout": "No se recibió el resultado a tiempo.",
+  "printers.job_connect_details": "Waitron no pudo conectar con {printer}.",
+  "printers.job_one_try": "Se ha intentado una vez.",
+  "printers.job_tries": "Se ha intentado {count} veces.",
   "printers.job_a4_invoice": "Factura en A4",
   "printers.job_a4_page": "Página en A4",
   "printers.job_a4_receipt": "Ticket en A4",

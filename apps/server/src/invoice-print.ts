@@ -19,7 +19,7 @@ import {
   type ClaimedJob,
   type JobOutcome,
 } from "@waitron/printing";
-import type { InvoicePrintClaim } from "@waitron/print-agent";
+import { isPrintSendFailureCode, type InvoicePrintClaim } from "@waitron/print-agent";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
 import type { LayOutSaleReceipt } from "./receipt-print.js";
 import {
@@ -218,25 +218,31 @@ export async function reportInvoicePrintJob(
   tx: Transaction,
   input: { agentId: string; jobId: string; outcome: JobOutcome; invoiceClaim?: InvoicePrintClaim },
   now = new Date(),
-): Promise<void> {
+): Promise<boolean> {
   const [delivery] = await tx
     .select({ id: invoiceDeliveries.id })
     .from(invoiceDeliveries)
     .where(eq(invoiceDeliveries.printJobId, input.jobId));
   if (delivery === undefined) {
-    if (input.invoiceClaim === undefined) await reportPrintJob(tx, input);
-    return;
+    return input.invoiceClaim === undefined && (await reportPrintJob(tx, input)).updated;
   }
-  if (input.invoiceClaim === undefined) return;
+  if (input.invoiceClaim === undefined) return false;
   await expireInvoiceDeliveryClaims(tx, now);
-  await reportInvoiceDelivery(
+  const result = await reportInvoiceDelivery(
     tx,
     { printJobId: input.jobId, token: input.invoiceClaim.token, holder: input.agentId },
     input.outcome.status === "done"
       ? { status: "sent" }
-      : { status: "failed", failureCode: "transport_failed" },
+      : {
+          status: "failed",
+          failureCode: "transport_failed",
+          printFailure: isPrintSendFailureCode(input.outcome.error)
+            ? input.outcome.error
+            : "print_job.delivery_failed",
+        },
     now,
   );
+  return result.updated;
 }
 
 export async function endInvoicePrintDeliveries(

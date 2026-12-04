@@ -325,14 +325,14 @@ describe("invoice receipt API attempt boundary", () => {
       expect(await invoiceDeliveryClaimsDue(suite.db, ctx.now())).toBe(false);
     },
   );
-  it("records a sanitised current printer failure instead of transport text", async () => {
+  it("keeps the typed receipt print reason separate from the invoice delivery code", async () => {
     const ctx = await setup();
     const invoiceClaim = await held(ctx);
     expect(
       (
         await ctx.result({
           status: "failed",
-          error: "customer@example.test password=secret",
+          error: "print_job.connection_refused",
           invoiceClaim,
         })
       ).status,
@@ -345,8 +345,14 @@ describe("invoice receipt API attempt boundary", () => {
     expect(await ctx.jobRow()).toMatchObject({
       status: "failed",
       attempts: MAX_DELIVERY_ATTEMPTS,
-      lastError: "transport_failed",
+      lastError: "print_job.connection_refused",
     });
+    const command = await manager(ctx);
+    const listing = await command("/management-api/print-jobs", undefined, "GET");
+    expect(listing.status).toBe(200);
+    expect(await listing.json()).toContainEqual(
+      expect.objectContaining({ id: ctx.job.jobId, attempts: 1 }),
+    );
   });
   it("blocks a generic result from completing a correlated receipt", async () => {
     const ctx = await setup();
@@ -598,13 +604,13 @@ describe("invoice receipt API attempt boundary", () => {
     ).toBe(204);
     expect(
       (await suite.db.select().from(printJobs).where(eq(printJobs.id, ordinary.jobId)))[0],
-    ).toMatchObject({ status: "failed", attempts: 1, lastError: "ordinary connection detail" });
+    ).toMatchObject({ status: "failed", attempts: 1, lastError: "print_job.delivery_failed" });
     const retried = await ctx.pull();
     expect(retried.map((job) => job.id)).toEqual([]);
     expect((await ctx.result({ status: "done" }, ordinary.jobId)).status).toBe(204);
     expect(
       (await suite.db.select().from(printJobs).where(eq(printJobs.id, ordinary.jobId)))[0],
-    ).toMatchObject({ status: "failed", attempts: 1, lastError: "ordinary connection detail" });
+    ).toMatchObject({ status: "failed", attempts: 1, lastError: "print_job.delivery_failed" });
     expect(await ctx.row()).toMatchObject({ status: "sending", reportedOutcome: null });
   });
   it("retries and completes an ordinary document without an invoice token", async () => {
@@ -625,7 +631,7 @@ describe("invoice receipt API attempt boundary", () => {
     ).toBe(204);
     expect(
       (await suite.db.select().from(printJobs).where(eq(printJobs.id, ordinary.jobId)))[0],
-    ).toMatchObject({ status: "failed", attempts: 1, lastError: "printer offline" });
+    ).toMatchObject({ status: "failed", attempts: 1, lastError: "print_job.delivery_failed" });
     vi.setSystemTime(Date.now() + 5_000);
     const retry = await ctx.pull();
     expect(retry.map((job) => job.id)).toEqual([ordinary.jobId]);
@@ -1279,7 +1285,7 @@ describe("invoice receipt terminal Bluetooth endings", () => {
     ).toEqual(unrelated);
     expect(await ctx.jobRow()).toMatchObject({
       status: "failed",
-      lastError: "transport_failed",
+      lastError: "print_job.delivery_failed",
       attempts: MAX_DELIVERY_ATTEMPTS,
       claimTokenHash: acceptedClaim,
     });

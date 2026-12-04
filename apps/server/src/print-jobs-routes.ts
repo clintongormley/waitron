@@ -19,6 +19,7 @@ import {
   readJsonBody,
   requireBodyUuid,
 } from "@waitron/server-kit";
+import { isPrintSendFailureCode } from "@waitron/print-agent";
 import { AppError } from "@waitron/shared";
 import { eq, sql, desc, and, or, ne, gte, lt, inArray } from "drizzle-orm";
 import type { Hono } from "hono";
@@ -251,6 +252,11 @@ export function mountPrintJobsRoutes(
             const stuck = isStuckJob({ ...job, kind }, printer, seenNow);
             return {
               ...job,
+              // A correlated receipt ends this job after one send. Its stored retry cap guides the queue.
+              attempts:
+                deliveryMedium === "receipt" && isPrintSendFailureCode(job.lastError)
+                  ? 1
+                  : job.attempts,
               ...where,
               ...(kind === "drawer" ? { kind } : {}),
               ...(unseen && (isWaiting({ ...job, kind }) || job.status === "printing")

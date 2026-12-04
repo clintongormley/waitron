@@ -1937,6 +1937,9 @@ importers:
       '@waitron/identity':
         specifier: workspace:*
         version: link:../identity
+      '@waitron/print-agent':
+        specifier: workspace:*
+        version: link:../print-agent
       '@waitron/shared':
         specifier: workspace:*
         version: link:../shared
@@ -1950,9 +1953,6 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^4.1.12
         version: 4.1.12(@vitest/browser@4.1.12)(vitest@4.1.12)
-      '@waitron/print-agent':
-        specifier: workspace:*
-        version: link:../print-agent
       opentype.js:
         specifier: ^2.0.0
         version: 2.0.0

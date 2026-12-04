@@ -834,14 +834,19 @@ describe("createClient — report", () => {
   it("POSTs the outcome to the job's result route and resolves on 204", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(reply(204));
     const client = createClient({ fetch: fetchImpl });
-    expect(await client.report(URL_A, "t", "j1", { status: "failed", error: "boom" })).toEqual({
+    const outcome = {
+      status: "failed" as const,
+      error: "print_job.delivery_failed",
+      diagnostic: `${"e".repeat(500)}TAIL`,
+    };
+    expect(await client.report(URL_A, "t", "j1", outcome)).toEqual({
       ok: true,
       value: undefined,
     });
     const [url, init] = fetchImpl.mock.calls[0]!;
     expect(url).toBe(`${URL_A}/print-api/agent/jobs/j1/result`);
     expect(init.method).toBe("POST");
-    expect(JSON.parse(init.body as string)).toEqual({ status: "failed", error: "boom" });
+    expect(JSON.parse(init.body as string)).toEqual({ ...outcome, diagnostic: "e".repeat(500) });
     expect(init.headers.authorization).toBe("Bearer t");
   });
 

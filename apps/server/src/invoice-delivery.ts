@@ -14,6 +14,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { enqueueA4PrintJob, MAX_DELIVERY_ATTEMPTS, PRINTER_DELETED } from "@waitron/printing";
+import type { PrintSendFailureCode } from "@waitron/print-agent";
 import { AppError } from "@waitron/shared";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
 
@@ -306,7 +307,11 @@ type InvoiceReceiptClaim = { printJobId: string; token: string; holder: string }
 
 export type InvoiceDeliveryOutcome =
   | { status: "sent" }
-  | { status: "failed" | "unknown"; failureCode: "transport_failed" | A4FailureCode };
+  | {
+      status: "failed" | "unknown";
+      failureCode: "transport_failed" | A4FailureCode;
+      printFailure?: PrintSendFailureCode;
+    };
 
 /** How long a claim stays current without a renewal or a report. */
 export const INVOICE_DELIVERY_LEASE_MS = 60_000;
@@ -622,7 +627,11 @@ async function recordDeliveryReport(
       .set(
         outcome.status === "sent"
           ? { status: "done", deliveredAt: now.toISOString(), lastError: null }
-          : { status: "failed", attempts: MAX_DELIVERY_ATTEMPTS, lastError: outcome.failureCode },
+          : {
+              status: "failed",
+              attempts: MAX_DELIVERY_ATTEMPTS,
+              lastError: outcome.printFailure ?? outcome.failureCode,
+            },
       )
       .where(and(eq(printJobs.id, delivery.printJobId), eq(printJobs.claimedBy, holder)));
   }

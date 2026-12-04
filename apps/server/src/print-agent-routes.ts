@@ -1,7 +1,11 @@
 import "./errors.js";
 import { withTransaction, printAgents } from "@waitron/db";
 import { routableServers } from "@waitron/membership";
-import type { InvoicePrintClaim } from "@waitron/print-agent";
+import {
+  isPrintSendFailureCode,
+  MAX_OUTCOME_ERROR_LENGTH,
+  type InvoicePrintClaim,
+} from "@waitron/print-agent";
 import {
   type Logger,
   readJsonBody,
@@ -317,17 +321,29 @@ export function mountPrintAgentRoutes(
       const body = await readJsonBody<{
         status?: unknown;
         error?: unknown;
+        diagnostic?: unknown;
         invoiceClaim?: unknown;
       }>(c);
       const status = requireEnum(body.status, "status", ["done", "failed"] as const);
-      const outcome =
-        status === "done"
-          ? ({ status: "done" } as const)
-          : ({ status: "failed", error: requireString(body.error ?? "", "error") } as const);
       const invoiceClaim = readInvoicePrintClaim(body.invoiceClaim);
-      await withTransaction(deps.db, async (tx) => {
-        await reportInvoicePrintJob(tx, { agentId, jobId, outcome, invoiceClaim }, deps.now?.());
-      });
+      const error = status === "failed" ? requireString(body.error ?? "", "error") : "";
+      const reason = isPrintSendFailureCode(error) ? error : "print_job.delivery_failed";
+      const diagnostic =
+        status === "failed" && invoiceClaim === undefined
+          ? (optionalString(body.diagnostic, "diagnostic") ?? (reason === error ? "" : error))
+          : "";
+      const outcome = status === "done" ? { status } : { status, error: reason };
+      const updated = await withTransaction(deps.db, (tx) =>
+        reportInvoicePrintJob(tx, { agentId, jobId, outcome, invoiceClaim }, deps.now?.()),
+      );
+      if (updated && diagnostic !== "") {
+        log("warn", "print_job.delivery_failed", {
+          agentId,
+          jobId,
+          reason,
+          diagnostic: diagnostic.slice(0, MAX_OUTCOME_ERROR_LENGTH),
+        });
+      }
       return c.body(null, 204);
     }),
   );
