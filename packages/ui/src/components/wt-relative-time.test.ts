@@ -830,10 +830,12 @@ describe("as a calendar, for a moment more than a day gone", () => {
 
   test("re-reads the phrase at the day and at midnight, and not before", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-    const instant = "2026-10-05T23:59:00.000Z";
+    const wakes = vi.spyOn(globalThis, "setTimeout");
+    const instant = "2026-10-23T22:01:00.000Z";
+    const untilMidnight = DAY + 59 * MINUTE;
     vi.setSystemTime(Date.parse(instant) + DAY - 30 * SECOND);
     const el = (await mount(
-      `<wt-relative-time datetime="${instant}" locale="en-GB" time-zone="UTC" calendar></wt-relative-time>`,
+      `<wt-relative-time datetime="${instant}" locale="en-GB" time-zone="Europe/Madrid" calendar></wt-relative-time>`,
     )) as WtRelativeTime;
     expect(words(el)).toBe("23 h 59 min ago");
     await vi.advanceTimersByTimeAsync(30 * SECOND - 1);
@@ -841,13 +843,14 @@ describe("as a calendar, for a moment more than a day gone", () => {
     expect(words(el)).toBe("23 h 59 min ago");
     await vi.advanceTimersByTimeAsync(1);
     await el.updateComplete;
-    expect(words(el)).toBe("Yesterday 23:59");
-    await vi.advanceTimersByTimeAsync(MINUTE - 1);
+    expect(words(el)).toBe("Yesterday 00:01");
+    expect(wakes).toHaveBeenLastCalledWith(expect.any(Function), untilMidnight);
+    await vi.advanceTimersByTimeAsync(untilMidnight - 1);
     await el.updateComplete;
-    expect(words(el)).toBe("Yesterday 23:59");
+    expect(words(el)).toBe("Yesterday 00:01");
     await vi.advanceTimersByTimeAsync(1);
     await el.updateComplete;
-    expect(words(el)).toBe("5 Oct 23:59");
+    expect(words(el)).toBe("24 Oct 00:01");
   });
 
   test("adds the year the moment the new year starts in its zone", async () => {

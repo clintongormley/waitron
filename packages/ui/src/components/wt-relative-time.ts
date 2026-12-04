@@ -43,8 +43,17 @@ const LONGEST_WAIT = 2 ** 31 - 1;
 function calendarChange(at: number, now: number, timeZone: string | undefined): number | null {
   const day = calendarDateKey(at, timeZone);
   const today = calendarDateKey(now, timeZone);
-  // Today and Yesterday can change at midnight in the selected zone.
-  if (Date.parse(today) - Date.parse(day) <= DAY) return 60_000 - (now % 60_000);
+  if (Date.parse(today) - Date.parse(day) <= DAY) {
+    let lastToday = now;
+    // The local day can last more than 24 hours when the clock goes back.
+    let firstLaterDate = now + 2 * DAY;
+    while (firstLaterDate - lastToday > 1) {
+      const middle = lastToday + Math.floor((firstLaterDate - lastToday) / 2);
+      if (calendarDateKey(middle, timeZone) === today) lastToday = middle;
+      else firstLaterDate = middle;
+    }
+    return firstLaterDate - now;
+  }
   const year = today.slice(0, 4);
   if (!day.startsWith(year)) return null;
   const newYear = Date.UTC(Number(year) + 1, 0, 1);
