@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { navigationGuardFor } from "@waitron/ui";
 import {
   balanceOf,
@@ -7,6 +8,7 @@ import {
   cash,
   chuleton,
   closeBillPay,
+  completedBillRefund,
   dialog,
   ensalada,
   flush,
@@ -188,6 +190,78 @@ describe("till-app: Pay for items on a bill of their own", () => {
     await choosePayWay(el, "items");
     expect(payDishCheckbox(dialog(el)!, 4).checked).toBe(true);
     expect(order.orderId).toBe("wo-4");
+  });
+
+  async function reviewWithRefund() {
+    const { el } = await mountApp({
+      ...completedBillRefund(),
+      smallScreen: true,
+      previewItemPayment: vi
+        .fn()
+        .mockResolvedValue(itemsPreview({ total: "12.00", applied: "12.00" })),
+    });
+    await openTable(el);
+    const orderPath = location.pathname;
+    await openDialog(el, "rest");
+    await choosePayWay(el, "items");
+    await pressPayDish(el, 4);
+    await reviewItems(el);
+    expect(location.pathname).toBe(`${orderPath}/payment/items-review`);
+    const acknowledgment = () => el.shadowRoot!.querySelector("till-refund-acknowledgment");
+    const link = '[data-payment-refund-ack="refund-1"]';
+    const open = async () => {
+      await press(el, link);
+      await expect.poll(acknowledgment).not.toBeNull();
+    };
+    return { el, orderPath, acknowledgment, link, open };
+  }
+
+  it("Back from an acknowledgment keeps the table's dish review", async () => {
+    const { el, orderPath, acknowledgment, link, open } = await reviewWithRefund();
+    const push = vi.spyOn(history, "pushState");
+    const replace = vi.spyOn(history, "replaceState");
+    onTestFinished(() => {
+      push.mockRestore();
+      replace.mockRestore();
+    });
+    const closeMethods = [
+      () => history.back(),
+      () => userEvent.keyboard("{Escape}"),
+      () =>
+        userEvent.click(acknowledgment()!.shadowRoot!.querySelector("[data-back-to-find-bill]")!),
+    ];
+    for (const close of closeMethods) {
+      push.mockClear();
+      await open();
+      expect(push).toHaveBeenCalledOnce();
+      expect(location.pathname).toBe(`${orderPath}/payment/refund-acknowledgment`);
+      await close();
+      await expect.poll(acknowledgment).toBeNull();
+      expect(location.pathname).toBe(`${orderPath}/payment/items-review`);
+      expect(inDialog(el, "[data-items-review] wt-dish-pick-row")).toHaveProperty("label", "Tarta");
+      expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("12.00"));
+      await expect.poll(() => dialog(el)?.shadowRoot?.activeElement).toBe(inDialog(el, link));
+      expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+    }
+
+    replace.mockClear();
+    history.forward();
+    await expect.poll(() => replace.mock.calls.length).toBe(1);
+    expect(location.pathname).toBe(`${orderPath}/payment/items-review`);
+    expect(acknowledgment()).toBeNull();
+  });
+
+  it("closes the acknowledgment if the dish in table review disappears", async () => {
+    const { el, orderPath, acknowledgment, open } = await reviewWithRefund();
+    await open();
+    const form = dialog(el)!;
+    form.lines = form.lines.filter((dish) => dish.lineNo !== 4);
+    await expect.poll(acknowledgment).toBeNull();
+    expect(location.pathname).toBe(`${orderPath}/payment/items`);
+    await expect.poll(() => form.shadowRoot?.activeElement).toBe(inDialog(el, "wt-top-bar"));
+    history.back();
+    await expect.poll(() => location.pathname).toBe(`${orderPath}/payment/pay`);
+    expect(inDialog(el, '[data-quiet-pay-way="items"]')).not.toBeNull();
   });
 
   it("pays for two dishes in cash on a bill of their own, shows its receipt, then the table's bill", async () => {

@@ -26,6 +26,7 @@ import type {
   AllocationPreview,
   BillBalance,
   BillPaymentResult,
+  BillRefundView,
   BillPaymentView,
   TillSaleResult,
 } from "../src/api/payments-api.js";
@@ -216,6 +217,38 @@ export function paymentOf(over: Partial<BillPaymentView> = {}): BillPaymentView 
     receivedAt: "2026-09-30T20:00:00.000Z",
     refunds: [],
     ...over,
+  };
+}
+
+export function completedBillRefund(over: Partial<BillBalance> = {}) {
+  const refund: BillRefundView = {
+    id: "refund-1",
+    paymentId: "pay-1",
+    submissionId: "refund-submission",
+    appliedAmount: "1.00",
+    tipAmount: "0.00",
+    reason: "Charged twice",
+    state: "completed",
+    createdAt: "2026-09-30T20:10:00.000Z",
+    completedAt: "2026-09-30T20:10:00.000Z",
+  };
+  const balance = balanceOf({
+    ...over,
+    payments: [paymentOf({ applied: "1.00", tendered: "1.00", left: "0.00", refunds: [refund] })],
+  });
+  return {
+    getBillBalance: vi.fn().mockResolvedValue(balance),
+    getTenderRefundAcknowledgment: vi.fn().mockResolvedValue({
+      parent: "bill",
+      workingOrderId: balance.workingOrderId,
+      paymentReference: refund.paymentId,
+      refund,
+      printQueued: false,
+      issuer: { venueName: "Venue", nif: "61000002T" },
+      customerName: null,
+      method: "cash",
+      last4: null,
+    } satisfies Awaited<ReturnType<TillApi["getTenderRefundAcknowledgment"]>>),
   };
 }
 

@@ -443,6 +443,8 @@ Cuando termine la devolución, elige **Ver justificante** junto a ella en los pa
 En una mesa, si lo abres desde el formulario donde eliges qué pagar, la parte de un comensal o
 una confirmación de **Efectivo** u **Otro datáfono**, usa **Atrás**, el botón Atrás del navegador
 o Esc para volver a esa pantalla.
+Los mismos controles te devuelven a los platos que estabas revisando en una mesa o en una
+ventana aparte de **Cobrar** en el mostrador.
 Si **Cobrar** se abre en una ventana aparte para una cuenta del mostrador que abriste en
 **Buscar cuenta**, usa los mismos controles para volver al importe de la confirmación del pago.
 Después de facturar, puedes abrir la devolución en **Buscar cuenta**.
