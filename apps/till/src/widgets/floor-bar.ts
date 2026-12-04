@@ -505,7 +505,11 @@ export function pendingFloorControls(floor: TillFloorScreen, active: string | un
   if (floor.firstRead === undefined) return undefined;
   const selected = active ?? floor.selectedZoneId;
   const zone = floor.knownZones?.find(({ id }) => id === selected) ?? floor.knownZones?.[0];
-  return { name: zone?.name, view: floor.viewMemory?.read(zone?.id ?? selected ?? "") ?? "map" };
+  const key = zone?.id ?? selected;
+  return {
+    name: zone?.name,
+    view: key === undefined ? "map" : (floor.viewMemory?.read(key) ?? "map"),
+  };
 }
 
 export interface CounterFloorContext {

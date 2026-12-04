@@ -27,6 +27,7 @@ import type { FloorZone } from "./api/floor-api.js";
 import type { CounterWaitingOrder, HeldOrderSummary } from "./api/orders-api.js";
 import type { ZoneOffers } from "./api/menu-api.js";
 import type { TillShell } from "./widgets/till-shell.js";
+import { pendingFloorControls } from "./widgets/floor-bar.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import { ServerRouter } from "./api/server-router.js";
@@ -3924,7 +3925,7 @@ describe("a handheld's zones", () => {
     }
 
     it("opens selected rooms from wide All zones and remembers List separately", async () => {
-      await pageAt(799, 760);
+      await pageAt(847, 760);
       const room = {
         ...readyIn("t-room", "room"),
         today: {
@@ -3966,17 +3967,20 @@ describe("a handheld's zones", () => {
       const cards = () => [
         ...root.querySelectorAll<HTMLButtonElement>("[data-floor-overview-zone]"),
       ];
+      expect(shell(el).clientWidth).toBe(799);
       expect(cards()).toHaveLength(0);
       expect(readyRows(el)).toHaveLength(2);
 
-      await pageAt(800, 760);
+      await page.viewport(848, 760);
+      expect(shell(el).clientWidth).toBe(800);
       await vi.waitFor(() =>
         expect(cards().map((card) => card.dataset.floorOverviewZone)).toEqual(["room", "garden"]),
       );
       expect(zoneChooser(el)?.label).toBe("All zones");
+      expect(floor(el).hasAttribute("data-floor-job-list")).toBe(false);
       expect(cards()[0]!.textContent).toContain(badge);
       expect(cards()[1]!.textContent).toContain("Garden · Closed");
-      await pageAt(1280, 760);
+      await page.viewport(1280, 760);
       const button = cards()[0]!;
       const map = root.querySelector("[data-floor-overview] wt-floor-map")!;
       const table = () => map.shadowRoot!.querySelector("[data-table-id='t-room']")!;
@@ -3999,11 +4003,17 @@ describe("a handheld's zones", () => {
       await switchView(el);
       expect(cards()).toHaveLength(0);
       expect(readyRows(el)).toHaveLength(2);
-      await pageAt(799, 760);
+      expect(floor(el).hasAttribute("data-floor-job-list")).toBe(true);
+      const startingFloor = document.createElement("till-floor-screen");
+      startingFloor.firstRead = "placeholder";
+      startingFloor.viewMemory = floor(el).viewMemory;
+      expect(pendingFloorControls(startingFloor, undefined)?.view).toBe("map");
+      await page.viewport(847, 760);
+      expect(shell(el).clientWidth).toBe(799);
       const viewToggle = () => shell(el).shadowRoot!.querySelector("[data-view-toggle]");
       await vi.waitFor(() => expect(viewToggle()).toBeNull());
       expect(zoneChooser(el)?.label).toBe("All zones");
-      await pageAt(1280, 760);
+      await page.viewport(1280, 760);
       await vi.waitFor(() => expect(viewToggle()).not.toBeNull());
       expect(cards()).toHaveLength(0);
       await switchView(el);
@@ -4033,15 +4043,26 @@ describe("a handheld's zones", () => {
         else observe.call(this, target, options);
       });
       const { el } = await mountHandheld(selection(["room", "garden"], "room"), "till", {
-        getTablesState: vi.fn().mockResolvedValue(readyTables()),
+        getTablesState: vi.fn().mockResolvedValue([]),
       });
-      await showAllJobs(el);
+      await openZoneChooser(el);
+      await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
       const overview = () => floor(el).shadowRoot!.querySelector("[data-floor-overview]");
+      await expect
+        .element(page.getByRole("heading", { name: "Nothing needs doing" }))
+        .toBeVisible();
       expect(overview()).toBeNull();
-      expect(readyRows(el)).toHaveLength(2);
       expect(shell(el).clientWidth).toBe(800);
       measure!();
       await vi.waitFor(() => expect(overview()).not.toBeNull());
+
+      const screen = floor(el);
+      const toggle = () => shell(el).shadowRoot!.querySelector("[data-view-toggle]");
+      await vi.waitFor(() => expect(toggle()).not.toBeNull());
+      screen.tablesAnswered = false;
+      await vi.waitFor(() => expect(toggle()).toBeNull());
+      screen.tablesAnswered = true;
+      await vi.waitFor(() => expect(toggle()).not.toBeNull());
     });
 
     it.each(handhelds)(
