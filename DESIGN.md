@@ -382,7 +382,7 @@ marks for a forgotten table, an unsent order or a course due to fire. Urgent sta
 
 ### Motion
 
-Motion is functional only. A notice fades over 400ms, rows passed during a list drag slide aside in
+Motion is functional only. A notice fades over 400ms, rows passed during a drag in a reorderable table slide aside in
 150ms, a disclosure opens over 900ms, and urgency pulses at the two speeds above.
 
 ## Do's and Don'ts

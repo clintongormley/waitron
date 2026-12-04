@@ -8,7 +8,11 @@ import {
   type DataTableColumn,
 } from "@waitron/ui";
 import { tableNoMatches } from "@waitron/dashboard-kit";
-import { dragCopyStyles, dragGapStyles } from "@waitron/ui/src/components/wt-drag-copy.js";
+import {
+  dragCopyStyles,
+  dragGapStyles,
+  dragTargetBorder,
+} from "@waitron/ui/src/components/wt-drag-copy.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -108,7 +112,7 @@ export class DepartmentsList extends LitElement {
       }
       wt-data-table::part(zone-drop-line) {
         margin-inline-start: var(--wt-space-4);
-        border-block-start: var(--wt-field-line-width-active) dashed var(--wt-color-primary);
+        border-block-start: ${dragTargetBorder};
       }
       .visually-hidden {
         position: absolute;

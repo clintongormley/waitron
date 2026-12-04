@@ -599,6 +599,9 @@ Use **Serve all** on a sent group's heading once you have served all its dishes.
 **Fire the mains** or another held course on the floor. Open the table's order and look just above
 the held course. Tap **Fire** to send it or **Snooze 5 min** to come back to it.
 
+To change when a held group will fire, hold its title and drag towards another held group’s
+heading. Lift your finger when the dashed line shows the gap you want.
+
 ## Reprint a kitchen ticket {#kitchen-ticket-reprint}
 
 When you see **Kitchen ticket not printed** in the order or at the top of the menu, check the
