@@ -1935,7 +1935,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #input(
-    name: PayAmountName | "people" | "externalRef",
+    name: PayAmountName | "people" | "externalRef" | "tipAmount",
     label: string,
     value: string,
     set: (value: string) => void,
@@ -1947,7 +1947,8 @@ export class TillBillPayDialog extends LitElement {
       value,
       ...opts,
       disabled: this.busy || this.confirmationLocked,
-      selected: name === "tipAmount" || name === this.#padAmount(),
+      selected: name === this.#padAmount(),
+      compact: this.#landscape.matches,
       select: (name) => (this.selectedAmount = name),
       change: (value) => {
         if (!this.isConnected || !this.#active || this.busy || this.confirmationLocked) return;

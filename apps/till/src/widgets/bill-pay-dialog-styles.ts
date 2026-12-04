@@ -13,6 +13,11 @@ export const billPayDialogStyles = css`
     min-width: 0;
   }
 
+  .pay-amount-entry > wt-price-input {
+    --wt-text-control-font-size: var(--wt-font-size-payment-amount);
+    font-size: var(--wt-font-size-payment-amount);
+  }
+
   .pay-amount-entry[data-selected] > wt-price-input:not(:focus-within, [disabled])::part(field) {
     outline: var(--wt-focus-ring);
     outline-offset: var(--wt-focus-offset);

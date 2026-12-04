@@ -1432,15 +1432,14 @@ describe("till-bill-pay-dialog: confirming cash", () => {
     expect(text(root(el).querySelector("[data-pay-tip]"))).toContain(money("5.00"));
   });
 
-  it("uses the cash change tip keypad to enter and confirm part of the change", async () => {
+  it("keeps the existing cash-change entry on the keyboard", async () => {
     const el = await mount();
     const first = await toConfirm(el, cashPreview("35.00", "15.00"));
     const asked = capture<PayRequest>(el, "bill-pay-preview");
     await pick(el, "leaveTip", "part");
-    const pad = root(el).querySelector("till-numeric-pad");
-    expect(pad?.previousElementSibling).toBe(field(el, "tipAmount"));
-    await userEvent.click(pad!.shadowRoot!.querySelector<HTMLElement>('[data-key="5"]')!);
-    await userEvent.keyboard("{Enter}");
+    expect(root(el).querySelector("till-numeric-pad")).toBeNull();
+    field(el, "tipAmount")!.shadowRoot!.querySelector("input")!.focus();
+    await userEvent.keyboard("5{Enter}");
     expect(asked).toEqual([{ ...first, pay: { method: "cash", tendered: "50", addedTip: "5" } }]);
   });
 
@@ -4665,6 +4664,28 @@ describe("till-bill-pay-dialog: Pay on a phone", () => {
     });
   const box = (el: TillBillPayDialog, selector: string) =>
     root(el).querySelector(selector)!.getBoundingClientRect();
+
+  it.each([
+    [1024, 768, 69],
+    [390, 844, 76],
+    [844, 390, 46],
+  ])(
+    "draws the Pay amount and correctly sized keys at %i × %i",
+    async (width, height, keyHeight) => {
+      await pageAt(width, height);
+      onTestFinished(resetPage);
+      const el = await mount({ way: "contribution", takesCash: false });
+      const pad = root(el).querySelector("till-numeric-pad")!;
+      await pad.updateComplete;
+      const key = pad.shadowRoot!.querySelector<HTMLElement>('[data-key="3"]')!;
+      expect(Math.round(key.getBoundingClientRect().height)).toBe(keyHeight);
+      await userEvent.click(key);
+      await el.updateComplete;
+      const input = field(el, "amount")!.shadowRoot!.querySelector("input")!;
+      expect(input.value).toBe("3");
+      expect(parseFloat(getComputedStyle(input).fontSize)).toBeGreaterThanOrEqual(40);
+    },
+  );
 
   it("on its side, puts Charge and Cash in one row and every way to pay in view", async () => {
     await pageAt(390, 844);
