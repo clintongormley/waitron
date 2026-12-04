@@ -228,7 +228,7 @@ const billInvoice = {
 async function paidOwn(el: TillBillPayDialog, quotes: TablePayQuoteRequest[]): Promise<void> {
   await choose(el, "contribution");
   const input = root(el)
-    .querySelector('wt-input[name="amount"]')!
+    .querySelector('wt-price-input[name="amount"]')!
     .shadowRoot!.querySelector("input")!;
   input.value = "20.00";
   input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
