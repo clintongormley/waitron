@@ -17,6 +17,10 @@ test.each([false, true])(
     ];
     el.from = { name: "from", label: "From", value: "2027-12-29", required: true };
     el.to = { name: "to", label: "To", value: "2028-01-03", required: true };
+    if (sheet) {
+      el.style.inlineSize = "600px";
+      el.style.setProperty("--wt-date-field-max-width", "180px");
+    }
     const picked = vi.fn((event: Event) => {
       el.chosen = (event as CustomEvent<{ key: string }>).detail.key;
     });
@@ -42,6 +46,7 @@ test.each([false, true])(
     const to = el.shadowRoot!.querySelector('wt-input[name="to"]')!;
     expect(from.getBoundingClientRect().top).toBe(to.getBoundingClientRect().top);
     expect(from.getBoundingClientRect().right).toBeLessThan(to.getBoundingClientRect().left);
+    if (sheet) expect(from.getBoundingClientRect().width).toBe(180);
     const date = el
       .shadowRoot!.querySelector('wt-input[name="from"]')!
       .shadowRoot!.querySelector("input")!;
