@@ -1621,11 +1621,13 @@ describe("the Printers tab at phone width", () => {
         const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
         expect(scroll.scrollWidth).toBeGreaterThan(scroll.clientWidth);
         expect(scroll.scrollLeft).toBe(0);
-        const box = scroll.getBoundingClientRect();
         const menus = [...table.shadowRoot!.querySelectorAll("dashboard-row-actions")];
         expect(menus).toHaveLength(phonePrinters.length);
         for (const [index, menu] of menus.entries()) {
           const button = menu.shadowRoot!.querySelector("button")!;
+          button.scrollIntoView({ block: "nearest", inline: "nearest" });
+          expect(scroll.scrollLeft, `row ${index}`).toBe(0);
+          const box = scroll.getBoundingClientRect();
           const at = button.getBoundingClientRect();
           expect(at.right, `row ${index}`).toBeLessThanOrEqual(box.right);
           expect(at.left, `row ${index}`).toBeGreaterThanOrEqual(box.left);

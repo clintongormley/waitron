@@ -74,6 +74,9 @@ export const printerListStyles = css`
       white-space: normal;
       overflow-wrap: anywhere;
     }
+    #printers-table::part(printer-name) {
+      --wt-button-padding-inline: var(--wt-space-1);
+    }
     #printers-table::part(printer-list-status) {
       display: inline-block;
     }
