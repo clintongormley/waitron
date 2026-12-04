@@ -1368,8 +1368,10 @@ export class WtDataTable<Row = unknown> extends LitElement {
       changed.has("readError") &&
       !changed.get("readError") &&
       this.readError
-    )
-      this.#closeFilters();
+    ) {
+      if (this.filtersPanel.matches(":focus-within")) this.#closeFilters();
+      else this.#hideFilters();
+    }
     if (!this.#offersChooser()) this.chooserOpen = false;
     if (
       this.#columnDrag &&

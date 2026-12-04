@@ -88,7 +88,7 @@ each start, and you can save your backup location or add another spare. To use t
 it from a terminal and add it as a new spare. The old main box this one took over from is wiped
 from its row ([read more](servers.md#old-box-returns)).
 
-If the list fails to reload after you remove a box, use **Try again** to see its current status before you make another change.
+If the list fails to reload after **Remove from venue** or **Clear from list**, choose **Try again** to see the current list before you make another change.
 
 ## Reset a Demo or Preparation box {#reset-this-box}
 

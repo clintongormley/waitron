@@ -179,12 +179,16 @@ test("a failed page read offers one retry without resetting the current results 
   expect(retry).toHaveBeenCalledOnce();
 });
 
-test("a failed local read closes Filters once and staff can reopen them", async () => {
+test.each([390, 1000])("a failed local read closes Filters once at %i px", async (width) => {
   const { el } = await table({ serverPaging: undefined });
-  const button = el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!;
+  el.style.width = `${width}px`;
+  const root = el.shadowRoot!;
+  const button = root.querySelector<HTMLButtonElement>(".filters-trigger")!;
   await userEvent.click(button);
+  if (width === 1000) tableSearchInput(root).focus();
   el.readError = { message: "Read failed", retry: vi.fn() };
   await el.updateComplete;
+  if (width === 1000) expect(root.activeElement).toBe(root.querySelector(".table-search"));
   expect(button.getAttribute("aria-expanded")).toBe("false");
   await userEvent.click(button);
   expect(button.getAttribute("aria-expanded")).toBe("true");
