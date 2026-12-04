@@ -137,7 +137,11 @@ it("starts on the first installed Cloud chain, follows a rename across restart, 
 }, 60000);
 
 const deployments = ["production", "preproduction"] as const;
-it.each(deployments)("serves the %s guest menu over HTTPS", expectGuestBoot, 60_000);
+it.each(deployments)(
+  "serves the %s guest menu over HTTPS",
+  (environment) => expectGuestBoot(environment),
+  60_000,
+);
 it("omits the certificate callback in production without a guest socket", async () => {
   await expectGuestBoot("production", false);
 }, 60_000);
