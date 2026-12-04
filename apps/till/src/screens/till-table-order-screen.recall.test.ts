@@ -1,7 +1,7 @@
 // Layer: the table screen's side of Change… taking a sent dish back to New order, before the app.
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
-import type { WtDialog, WtRowActions } from "@waitron/ui";
+import type { WtDialog, WtMenuRow, WtRowActions } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CurrentOrders, TabLine } from "../api/kitchen-api.js";
 import { DraftStore } from "../state/draft-sync.js";
@@ -273,8 +273,15 @@ it("keeps every action of the held dish's sheet drawn, and spins on Change…, w
   await el.updateComplete;
   await panel.updateComplete;
   expect(drawn()).toEqual(before);
-  expect(inSheet(panel, "[data-sent-line-change] wt-spinner")).not.toBeNull();
-  expect(inSheet(panel, "[data-sent-line-comp] wt-spinner")).toBeNull();
+  const marks = async (action: string) => {
+    const row = inSheet<WtMenuRow>(panel, `[data-sent-line-${action}] wt-menu-row`)!;
+    await row.updateComplete;
+    return [...row.shadowRoot!.querySelectorAll('[part~="trailing"] > :not(.value)')].map((mark) =>
+      mark.getAttribute("part"),
+    );
+  };
+  expect(await marks("change")).toEqual(["spinner"]);
+  expect(await marks("comp")).toEqual(["chevron"]);
 });
 
 it("asks about a fired dish, and Not started yet takes it back to New order", async () => {
@@ -440,10 +447,20 @@ it("opens no Change dish window when the kitchen started the dish after staff cl
   expect(windowOpen(el)).toBe(false);
 });
 
-it("closes the sheet once the dish is back in New order", async () => {
-  const { panel, settle } = await recallWhileBusy();
+it.each([
+  ["as the app's command ends", false],
+  ["after the app's command has ended", true],
+])("closes the sheet once the dish is back in New order, %s", async (_, ended) => {
+  const { el, panel, settle } = await recallWhileBusy();
   const more = inSheet<WtRowActions>(panel, "[data-sent-more]")!;
   const closed = new Promise((resolve) => more.addEventListener("wt-row-actions-toggle", resolve));
+  if (ended) {
+    // Nothing busy is left to disable ⋮, so only the answer can close its sheet.
+    el.groupCommandBusy = false;
+    await el.updateComplete;
+    await panel.updateComplete;
+    expect(more.hasAttribute("disabled")).toBe(false);
+  }
   await settle({ recalledLineId: "d-flan" });
   await closed;
   expect(more.hasAttribute("data-open")).toBe(false);

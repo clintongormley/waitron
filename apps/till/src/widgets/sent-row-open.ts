@@ -424,10 +424,6 @@ export const sentOpenStyles = css`
   [data-sent-action][aria-busy="true"] {
     cursor: progress;
   }
-  [data-sent-action] wt-spinner {
-    margin-inline-end: var(--wt-space-1);
-    color: var(--wt-color-text-muted);
-  }
   .sent-part-back {
     ${menuSheetBackStyles}
   }

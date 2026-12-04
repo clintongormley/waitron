@@ -22,7 +22,6 @@ import "@waitron/ui/src/components/wt-answer-row.js";
 import "@waitron/ui/src/components/wt-dish-facts.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
-import "@waitron/ui/src/components/wt-spinner.js";
 import "./fired-ago.js";
 
 /** "Sent {time} by {name}", or "Held since…" for a held group. */
@@ -176,9 +175,11 @@ function choice(view: SentDishSheetView, { action, act, keepOpen }: SentSheetCho
     @click=${act}
   >
     <wt-icon name=${icon} size="lg" aria-hidden="true"></wt-icon>
-    <wt-menu-row label=${t(words)} ?chevron=${!busy && t(words).endsWith("…")}
-      >${busy ? html`<wt-spinner decorative></wt-spinner>` : nothing}</wt-menu-row
-    >
+    <wt-menu-row
+      label=${t(words)}
+      ?chevron=${t(words).endsWith("…")}
+      ?busy=${busy}
+    ></wt-menu-row>
   </button>`;
 }
 
