@@ -1505,8 +1505,8 @@ Ui now runs 44 shards with a 50-minute limit.
 **Refreshing the browser tables.** Download available reports from several runs into separate
 folders. Set `pkg` to `ui` or `ui-core` in the recipe you run from the repository root. Download
 with `gh run download <run id> -p "mutation-report-$pkg-shard-*" -D <scratch>/<run id>`.
-Each file takes the median of its tested mutations' recorded duration per run. These weights rank
-files for packing. A file with no sample uses the byte fallback. Files that run in dedicated ranges
+Sum each file’s tested mutation durations within each run, then take the median of those sums
+across runs. These weights rank files for packing. A file with no sample uses the byte fallback. Files that run in dedicated ranges
 are packed separately. Use the db-calibrated `scripts/mutation-costs.mjs` only for db.
 
 ```js
@@ -3572,11 +3572,11 @@ names in this table remain historical. The `mutation-shared` row records the ear
 | ci.yml             | publish                           | 3.2                            | 10    |
 | image-smoke.yml    | smoke                             | 5.7 (run 37629651848)          | 15    |
 | mutation.yml       | select                            | not yet measured               | 5     |
-| mutation.yml       | mutation-ui-core (matrix shards)  | 23.8 (run 43559793352); run 43808061319 hit the limit | 25    |
+| mutation.yml       | mutation-ui-core (matrix shards)  | 13.0 (run 47271291162, slowest of 3 completed), with one cancellation at the limit | 25    |
 | mutation.yml       | mutation-ui-core-aggregate        | not yet measured               | 5     |
-| mutation.yml       | mutation-ui (matrix shards)       | 23.7 (run 38256003987, slowest of 30) | 50    |
+| mutation.yml       | mutation-ui (matrix shards)       | 46.0 (run 47271291162, slowest of 40 completed), with one cancellation at the limit | 50    |
 | mutation.yml       | mutation-ui-aggregate             | under 1 (run 38256003987)      | 5     |
-| mutation.yml       | mutation-db (matrix shards)       | 8.8 (since the SQLite switch); 12.2 (run 38241392066); 24.6 (run 44869195665, slowest of 12 completed); that run's shard 11 hit the limit; run 47271291162 also hit the limit at 16 shards | 25    |
+| mutation.yml       | mutation-db (matrix shards)       | 22.3 (run 47271291162, slowest of 15 completed), with one cancellation at the limit | 25    |
 | mutation.yml       | mutation-db-aggregate             | 0.3                            | 5     |
 | mutation.yml       | mutation-node-db                  | not yet measured in CI; the Stryker run took 8 seconds locally | 10    |
 | mutation.yml       | mutation-handover                 | 3.4 (run 42075592113)          | 10    |
