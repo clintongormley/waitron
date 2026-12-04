@@ -523,7 +523,9 @@ describe("emergency Cloud handover", () => {
       return {
         ...entry,
         contactUrl:
-          entry.contactUrl + "é".repeat(Math.floor(roomForUrl / 2)) + "x".repeat(roomForUrl % 2),
+          entry.contactUrl +
+          "\u{10000}".repeat(Math.floor(roomForUrl / 4)) +
+          "x".repeat(roomForUrl % 4),
       };
     });
     const exact = chartBytes(longNodes, revoked, endorsements);
