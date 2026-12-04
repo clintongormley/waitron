@@ -137,27 +137,34 @@ it("sends the signed Cloud challenge and exact source confirmation, then removes
   await expect(readFile(f.path)).rejects.toMatchObject({ code: "ENOENT" });
 });
 
-it.each(["inactive", "changed key", "changed staged key"])(
-  "sends no challenge for %s",
-  async (reason) => {
-    const f = await setup();
-    if (reason === "inactive") f.stop();
-    if (reason === "changed key") f.switchKey();
-    if (reason === "changed staged key") {
-      const state = await f.readAttempt();
-      const wrong = generateKeyPairSync("ed25519").privateKey.export({
-        format: "der",
-        type: "pkcs8",
-      });
-      await writeFile(
-        f.path,
-        JSON.stringify({ ...state, cloudPrivateKey: wrong.toString("base64url") }),
-      );
-    }
-    await f.pass();
-    expect(f.request).not.toHaveBeenCalled();
-  },
-);
+it.each(["inactive", "changed key"])("sends no challenge for %s", async (reason) => {
+  const f = await setup();
+  if (reason === "inactive") f.stop();
+  if (reason === "changed key") f.switchKey();
+  await f.pass();
+  expect(f.request).not.toHaveBeenCalled();
+});
+
+it("stops at the Cloud challenge when the staged signing key no longer matches", async () => {
+  const f = await setup();
+  const state = await f.readAttempt();
+  const wrong = generateKeyPairSync("ed25519").privateKey.export({
+    format: "der",
+    type: "pkcs8",
+  });
+  await writeFile(
+    f.path,
+    JSON.stringify({ ...state, cloudPrivateKey: wrong.toString("base64url") }),
+  );
+  await f.pass();
+  expect(f.request).toHaveBeenCalledOnce();
+  expect(f.confirm).not.toHaveBeenCalled();
+  expect(f.log).toHaveBeenCalledWith(
+    "warn",
+    "cloud.planned_handover_failed",
+    expect.objectContaining({ reason: "challenge_unavailable" }),
+  );
+});
 
 it.each(["lost challenge", "source refusal", "wrong confirmation", "late confirmation"])(
   "leaves reconnection to the Cloud owner without another challenge after %s",

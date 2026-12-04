@@ -5,16 +5,12 @@ import type { JobDefinition } from "./job-runner.js";
 export function cloudConnectionJob(options: {
   connection: CloudConnection;
   isPrimary: () => boolean;
-  plannedHandover?: (
-    connection: CloudConnection,
-    isPrimary: () => boolean,
-  ) => ((signal: AbortSignal) => Promise<void>) | undefined;
+  plannedHandover?: ((signal: AbortSignal) => Promise<void>) | undefined;
   onError?: (error: unknown) => void;
   onEmergencyError?: (error: unknown, level: "info" | "warn") => void;
   managementOrigin?: string;
   onStaffCertificate?: (signal: AbortSignal) => unknown;
 }): JobDefinition {
-  const move = options.plannedHandover?.(options.connection, options.isPrimary);
   return {
     name: "cloud.connection",
     applies: () => true,
@@ -24,7 +20,7 @@ export function cloudConnectionJob(options: {
     async pass({ signal }) {
       try {
         if (options.isPrimary()) {
-          await move?.(signal);
+          await options.plannedHandover?.(signal);
           if (signal.aborted || !options.isPrimary()) return { nextDueAt: null };
           const status = await options.connection
             .refresh(signal, (error) => options.onError?.(error))

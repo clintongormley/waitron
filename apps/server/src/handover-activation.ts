@@ -238,6 +238,17 @@ export interface ChartPost {
   stop(): Promise<void>;
 }
 
+export async function handoverSourceAddress(
+  deps: { node: NodeDatabase; nodeId: string },
+  sourceNodeId: string,
+  contactUrl: string | undefined,
+) {
+  const base = usableBase(contactUrl);
+  const link = await readMirrorLink(deps.node, deps.nodeId);
+  if (base === undefined || link?.originNodeId !== sourceNodeId) return;
+  return { base, ca: link.boxCaPem };
+}
+
 async function sendChartToSource(deps: ChartPostDeps, stopping: AbortSignal): Promise<void> {
   const { mode } = await readNodeMode(deps.node, deps.nodeId);
   if (mode === "mirror") return;
@@ -248,16 +259,15 @@ async function sendChartToSource(deps: ChartPostDeps, stopping: AbortSignal): Pr
   if (chart === null) return;
   const source = chart.body.nodes.find((n) => n.nodeId === sourceNodeId);
   if (source === undefined) return;
-  const link = await readMirrorLink(deps.node, deps.nodeId);
-  const base = usableBase(source.contactUrl);
-  if (link === null || link.originNodeId !== sourceNodeId || base === undefined) {
+  const address = await handoverSourceAddress(deps, sourceNodeId, source.contactUrl);
+  if (!address) {
     deps.log("warn", "handover-activation.chart_no_address", { operationId, sourceNodeId });
     return;
   }
   let answer: Awaited<ReturnType<typeof postMembershipChart>>;
   try {
-    answer = await postMembershipChart(base, chart, {
-      ca: link.boxCaPem,
+    answer = await postMembershipChart(address.base, chart, {
+      ca: address.ca,
       signal: AbortSignal.any([stopping, AbortSignal.timeout(deps.limitMs ?? CHART_POST_LIMIT_MS)]),
     });
   } catch (error) {

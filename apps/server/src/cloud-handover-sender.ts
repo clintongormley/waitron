@@ -1,4 +1,4 @@
-import { createPrivateKey, createPublicKey, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { readFile, unlink } from "node:fs/promises";
 import { encodePlannedHandoverConfirmation, type SignedEnvelope } from "@waitron/contract";
 import { isOperationId } from "@waitron/handover";
@@ -65,17 +65,9 @@ export function createCloudHandoverSender({
     let attempt: Attempt;
     try {
       attempt = JSON.parse(await readFile(path, "utf8")) as Attempt;
-      const privateKey = createPrivateKey({
-        key: Buffer.from(attempt.cloudPrivateKey, "base64url"),
-        format: "der",
-        type: "pkcs8",
-      });
       if (
         !isOperationId(attempt.sourceInstallationId) ||
-        attempt.successorTunnelPublicKey !== keys.successorTunnelPublicKey ||
-        createPublicKey(privateKey)
-          .export({ format: "der", type: "spki" })
-          .toString("base64url") !== keys.successorCloudPublicKey
+        attempt.successorTunnelPublicKey !== keys.successorTunnelPublicKey
       )
         return;
     } catch {
@@ -123,12 +115,7 @@ export function createCloudHandoverSender({
           throw new Error();
         }
         const { nonce } = (await readInstallationReply(response)) as { nonce?: unknown };
-        if (
-          typeof nonce !== "string" ||
-          !/^[\w-]{43}$/.test(nonce) ||
-          Buffer.from(nonce, "base64url").toString("base64url") !== nonce
-        )
-          throw new Error();
+        if (typeof nonce !== "string") throw new Error();
         replay = { path, after: now() + 15_000 };
         reason = "source_confirmation_unavailable";
         const confirmation = await target.confirm(nonce);
@@ -141,12 +128,7 @@ export function createCloudHandoverSender({
           ...keys,
           challengeNonce: nonce,
         }).toString("base64url");
-        if (
-          confirmation.payload !== expected ||
-          !/^[\w-]{86}$/.test(confirmation.signature) ||
-          now() >= submitBefore
-        )
-          throw new Error();
+        if (confirmation.payload !== expected) throw new Error();
         attempt.confirmation = confirmation;
         await save();
       } catch {

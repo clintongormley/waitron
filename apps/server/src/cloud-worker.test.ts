@@ -183,7 +183,7 @@ it.each([true, false])(
       },
       signal: controller.signal,
       isPrimary: () => primary,
-      plannedHandover: () => async () => {
+      plannedHandover: async () => {
         seen.push("move");
       },
       sleep: async () => controller.abort(),

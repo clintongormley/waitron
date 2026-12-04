@@ -52,7 +52,7 @@ import { mountCloudPublic, startStaffListener } from "./cloud-remote.js";
 import { startCustomerMenuListener } from "./customer-menu-public.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { cloudConnectionJob } from "./cloud-worker.js";
-import { plannedCloudMove } from "./cloud-handover-box.js";
+import { cloudMove } from "./cloud-handover-box.js";
 import { cloudErrorReportsJob, createCloudErrorReports } from "./cloud-error-reports.js";
 import { cloudProblemReportsJob, createCloudProblemReports } from "./cloud-problem-reports.js";
 import { mountProblemReportApi } from "./problem-report-api.js";
@@ -4848,11 +4848,12 @@ async function bootServer(
   undoOnFailure.push(() => mdns.stop());
   venueNameAnswers.responder = mdns;
   if (mainSilence?.state().silent === true) mdns.announce(BOX_HOSTNAME);
-  if (cloudConnection)
+  if (cloudConnection) {
+    const move = cloudMove(peerDeps, { config, chartPost, log, cloudConnection, cloudPrimary });
     jobRunner.add(
       cloudConnectionJob({
         connection: cloudConnection,
-        plannedHandover: plannedCloudMove({ ...peerDeps, config, chartPost, log }),
+        plannedHandover: move,
         managementOrigin: config.managementOrigin,
         onEmergencyError: (error, level) =>
           log(level, "cloud.emergency_read_failed", { errorCode: codeOf(error) }),
@@ -4884,6 +4885,7 @@ async function bootServer(
         onError: (error) => log("error", "cloud.refresh_failed", { errorCode: codeOf(error) }),
       }),
     );
+  }
   if (cloudConnection) jobRunner.add(cloudErrorReportsJob(errorReports, cloudPrimary));
   if (problemReports) jobRunner.add(cloudProblemReportsJob(problemReports, problemReportsWritable));
   if (suggestionRunner)
