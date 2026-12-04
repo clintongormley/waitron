@@ -1116,6 +1116,21 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
     expect(paid).toEqual([{ method: "cash", tendered: "90.00" }]);
   });
 
+  it("a press that lands before the keypad's change is drawn checks the cash it sends", async () => {
+    const el = await mount({ amount: "80.52" });
+    const paid = capture<PresentedPayDetail>(el, "presented-pay");
+    await openCash(el);
+    await pressKeys(el, ["9", "0"]);
+    expect(foot(el).disabled).toBe(false);
+
+    const pad = root(el).querySelector("till-numeric-pad")!;
+    pad.shadowRoot!.querySelector<HTMLElement>('[data-key="backspace"]')!.click();
+    foot(el).click();
+    await el.updateComplete;
+    expect(paid).toEqual([]);
+    expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_short"));
+  });
+
   it("Exact reads no change and takes the bill's amount", async () => {
     const el = await mount({ amount: "80.52" });
     const paid = capture<PresentedPayDetail>(el, "presented-pay");

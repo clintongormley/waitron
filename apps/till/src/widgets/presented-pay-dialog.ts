@@ -392,6 +392,7 @@ export class TillPresentedPayDialog extends LitElement {
       this.#openCash();
       return;
     }
+    if (this.method === "cash" && !this.#cashCheck().ready) return;
     this.shownRefusal = null;
     const ref = this.externalRef.trim();
     const reader =
@@ -459,18 +460,24 @@ export class TillPresentedPayDialog extends LitElement {
     });
   }
 
-  /** The change is the sheet's own sum: the presented sheet asks the box nothing before taking. */
-  #cashScreen(): TemplateResult {
+  /** Read from the cash as it is now, so a press before the next render checks what it sends. */
+  #cashCheck() {
     const tendered = typedAmount(this.tendered);
     const valid = tendered !== null && compareDecimal(decimal(tendered), decimal("0")) > 0;
     const due = typedAmount(this.amount) === null ? null : decimal(this.amount);
     const short = valid && due !== null && compareDecimal(decimal(tendered), due) < 0;
-    const errors = this.#fieldErrors(
-      new Map<Field, string>(short ? [["tendered", t("bill_pay.tendered_short")]] : []),
-    );
     const ready = valid && !short && this.#offered() && !this.#held();
     const change =
       ready && tendered !== null && due !== null ? subtractDecimal(decimal(tendered), due) : null;
+    return { short, ready, change };
+  }
+
+  /** The change is the sheet's own sum: the presented sheet asks the box nothing before taking. */
+  #cashScreen(): TemplateResult {
+    const { short, ready, change } = this.#cashCheck();
+    const errors = this.#fieldErrors(
+      new Map<Field, string>(short ? [["tendered", t("bill_pay.tendered_short")]] : []),
+    );
     const read = (value: string, typed: boolean) => {
       if (this.busy) return;
       this.tendered = value;
@@ -493,9 +500,7 @@ export class TillPresentedPayDialog extends LitElement {
       back: () => this.#backFromCash(),
       choose: (amount) => read(amount, false),
       type: (value) => read(value, true),
-      proceed: () => {
-        if (ready) this.#take();
-      },
+      proceed: () => this.#take(),
     });
   }
 
