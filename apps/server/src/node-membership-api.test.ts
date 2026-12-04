@@ -32,7 +32,11 @@ import {
   type StepDownRequest,
   type StepDownResult,
 } from "./handover-stepdown.js";
-import { mountNodeMembershipApi, type NodeMembershipApiDeps } from "./node-membership-api.js";
+import {
+  applyCloudEmergencyChart,
+  mountNodeMembershipApi,
+  type NodeMembershipApiDeps,
+} from "./node-membership-api.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
 
 const RING: KeyRing = loadKeyRing({
@@ -92,7 +96,7 @@ describe("POST /api/node/membership", () => {
     }
     const app = new Hono();
     mountNodeMembershipApi(app, deps, () => {});
-    return { db, self, peer, peerSigner, held, app, stepDown };
+    return { db, self, peer, peerSigner, held, app, stepDown, deps };
   }
 
   async function hand(app: Hono, body: unknown): Promise<{ status: number; body: unknown }> {
@@ -122,6 +126,50 @@ describe("POST /api/node/membership", () => {
     });
     expect(stepDown.mock.calls[0]![0].self).toBeDefined();
     expect(await readNodeMembership(db)).toEqual(fencing);
+  });
+
+  it("saves the Cloud chart before stepdown and repeats an interrupted stepdown", async () => {
+    const { db, deps, self, peer, peerSigner, stepDown } = await boxes();
+    const fencing = chart(5, peerSigner, [
+      [self, "sell-only"],
+      [peer, "serving-primary"],
+    ]);
+    const encoded = Buffer.from(JSON.stringify(fencing)).toString("base64url");
+    stepDown.mockImplementationOnce(async () => {
+      expect(await readNodeMembership(db)).toEqual(fencing);
+      throw new Error("stepdown interrupted");
+    });
+    await expect(applyCloudEmergencyChart(deps, encoded)).rejects.toThrow("stepdown interrupted");
+    expect(await applyCloudEmergencyChart(deps, encoded)).toBe(true);
+    expect(stepDown.mock.calls[1]).toEqual([
+      { kind: "superseded", successorNodeId: peer, membershipTerm: 5 },
+    ]);
+  });
+
+  it("refuses Cloud evidence that is stale, untrusted or has the wrong standings", async () => {
+    const { db, deps, self, peer, peerSigner, held, stepDown } = await boxes();
+    const standings: [string, NodeStanding][] = [
+      [self, "sell-only"],
+      [peer, "serving-primary"],
+    ];
+    const selfSigner = {
+      nodeId: self,
+      privateKey: await readNodeIdentityKey(suite.node, RING, self),
+    };
+    for (const incoming of [
+      chart(3, peerSigner, standings),
+      chart(5, { ...peerSigner, privateKey: generateNodeKeyPair().privateKey }, standings),
+      chart(5, selfSigner, standings),
+      chart(5, peerSigner, [
+        [self, "serving-secondary"],
+        [peer, "serving-primary"],
+      ]),
+    ]) {
+      const encoded = Buffer.from(JSON.stringify(incoming)).toString("base64url");
+      expect(await applyCloudEmergencyChart(deps, encoded)).toBe(false);
+      expect(await readNodeMembership(db)).toEqual(held);
+    }
+    expect(stepDown).not.toHaveBeenCalled();
   });
 
   it("a newer chart that does not fence it is held, and the box keeps selling", async () => {

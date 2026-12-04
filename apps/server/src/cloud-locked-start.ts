@@ -44,7 +44,7 @@ export function createLockedCloudControl(
   binding: EmergencyCopyBinding,
 ) {
   if (state.lifecycle) state.lifecycle = readCloudInstallation(state.lifecycle, state);
-  const client = installationClient(state, async () => {});
+  const client = installationClient(state, async () => {}, undefined);
   return {
     async check(signal?: AbortSignal): Promise<number> {
       assertEmergencyCopyBindingUnexpired(binding, new Date());

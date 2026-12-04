@@ -2,7 +2,11 @@ import { readCloudResponseBytes, signCloudPayload } from "./cloud-signed-request
 import { encodeMachine } from "@waitron/contract";
 import { randomUUID } from "node:crypto";
 import { AppError } from "@waitron/shared";
-import type { CloudRegistration, CloudInstallationCredentials } from "./cloud-client-types.js";
+import type {
+  CloudConnectionOptions,
+  CloudRegistration,
+  CloudInstallationCredentials,
+} from "./cloud-client-types.js";
 import "./errors.js";
 type Action = "renew" | "configuration" | "report" | "revoke";
 interface Envelope {
@@ -345,6 +349,7 @@ export function markRevoked(c: CloudInstallationState): void {
 export function installationClient<T extends CloudInstallationCredentials>(
   state: T,
   save: (state: T) => Promise<void>,
+  onEmergencyChart: CloudConnectionOptions["onEmergencyChart"],
   applyConfiguration?: (state: T, reply: unknown) => void,
 ) {
   const c = (state.lifecycle ??= { unavailable: false, revoked: false });
@@ -375,6 +380,15 @@ export function installationClient<T extends CloudInstallationCredentials>(
           if (value.error === "permission_denied") throw new AppError("cloud.tunnel_refused", {});
         }
         if (response.status === 403 && object(value) && value.error === "revoked") {
+          if (state.environment === "test" && onEmergencyChart && "emergencyChart" in value) {
+            // Keep the signed request pending until the local chart and restriction are saved.
+            delete c.lease;
+            if (
+              typeof value.emergencyChart !== "string" ||
+              !(await onEmergencyChart(value.emergencyChart))
+            )
+              unavailable();
+          }
           markRevoked(c);
           await save(state);
           return;

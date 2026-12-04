@@ -1,5 +1,6 @@
 import { peerBodyLimit } from "./peer-route-limits.js";
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
+import { EMERGENCY_CHART_MAX_BYTES } from "@waitron/contract";
 import {
   persistNodeMembershipIfNewerTx,
   readMembershipTrustSetTx,
@@ -12,6 +13,7 @@ import {
   acceptMembershipDocument,
   canonicalize,
   isFencedStanding,
+  isMembershipDocument,
   servingPrimaryNodeId,
   standingOf,
   type AcceptResult,
@@ -58,6 +60,71 @@ export function saveVerifiedMembership(
   });
 }
 
+function matchesHeld(incoming: SignedMembershipDocument, held: SignedMembershipDocument | null) {
+  return (
+    held !== null &&
+    canonicalize(incoming as unknown as CanonicalValue) ===
+      canonicalize(held as unknown as CanonicalValue)
+  );
+}
+
+async function stepDownIfFenced(
+  deps: NodeMembershipApiDeps,
+  held: SignedMembershipDocument,
+  self?: Context,
+): Promise<void> {
+  // The chart is saved in venue.db before stepdown writes node.db. A replay can finish that write.
+  if (
+    deps.stepDown === undefined ||
+    deps.selling?.() !== true ||
+    !isFencedStanding(standingOf(held, deps.nodeId)) ||
+    (await readHandoverRestriction(deps.node, deps.nodeId)) !== null
+  )
+    return;
+  try {
+    await deps.stepDown({
+      kind: "superseded",
+      successorNodeId: servingPrimaryNodeId(held) ?? null,
+      membershipTerm: held.body.term,
+      ...(self === undefined ? {} : { self }),
+    });
+  } catch (error) {
+    // Another chart's stepdown can record its restriction while this one waits.
+    if (codeOf(error) !== "handover.restriction_conflict") throw error;
+  }
+}
+
+function readEmergencyChart(encoded: string): SignedMembershipDocument | undefined {
+  const bytes = Buffer.from(encoded, "base64url");
+  if (bytes.length > EMERGENCY_CHART_MAX_BYTES || bytes.toString("base64url") !== encoded) return;
+  try {
+    const value: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    if (isMembershipDocument(value)) return value;
+  } catch {
+    return;
+  }
+}
+
+export async function applyCloudEmergencyChart(
+  deps: NodeMembershipApiDeps,
+  encoded: string,
+): Promise<boolean> {
+  const chart = readEmergencyChart(encoded);
+  if (!chart || !isFencedStanding(standingOf(chart, deps.nodeId))) return false;
+  const { nodes } = chart.body;
+  if (
+    servingPrimaryNodeId(chart) !== chart.signerNodeId ||
+    nodes.filter((entry) => entry.standing === "serving-primary").length !== 1 ||
+    new Set(nodes.map((entry) => entry.nodeId)).size !== nodes.length
+  )
+    return false;
+  const { verdict, held } = await saveVerifiedMembership(deps.db, chart);
+  if (!verdict.accepted && (verdict.reason !== "not_newer" || !matchesHeld(chart, held)))
+    return false;
+  await stepDownIfFenced(deps, chart);
+  return true;
+}
+
 /**
  * `POST /api/node/membership` acknowledges a chart just saved or already held if it verifies
  * against current trust. If the held chart fences a selling box, a repeat can repair a stepdown
@@ -74,34 +141,8 @@ export function mountNodeMembershipApi(app: Hono, deps: NodeMembershipApiDeps, l
       const { verdict, held: now } = await saveVerifiedMembership(deps.db, incoming);
       if (!verdict.accepted && verdict.reason !== "not_newer")
         return c.json({ accepted: false }, 200);
-      const accepted =
-        verdict.accepted ||
-        (now !== null &&
-          canonicalize(incoming as unknown as CanonicalValue) ===
-            canonicalize(now as unknown as CanonicalValue));
-      // Decided from the chart held now, saved in venue.db before stepDown writes node.db, so a
-      // re-send repairs a stepdown that failed.
-      if (
-        now === null ||
-        deps.stepDown === undefined ||
-        deps.selling?.() !== true ||
-        !isFencedStanding(standingOf(now, deps.nodeId)) ||
-        // A second restriction write that differs is refused, so a box already restricted keeps
-        // the one it has.
-        (await readHandoverRestriction(deps.node, deps.nodeId)) !== null
-      )
-        return c.json({ accepted }, 200);
-      try {
-        await deps.stepDown({
-          kind: "superseded",
-          successorNodeId: servingPrimaryNodeId(now) ?? null,
-          membershipTerm: now.body.term,
-          self: c,
-        });
-      } catch (error) {
-        // Another request's stepdown for a different chart got there first; this box is stopping.
-        if (codeOf(error) !== "handover.restriction_conflict") throw error;
-      }
+      const accepted = verdict.accepted || matchesHeld(incoming, now);
+      if (now !== null) await stepDownIfFenced(deps, now, c);
       return c.json({ accepted }, 200);
     }),
   );

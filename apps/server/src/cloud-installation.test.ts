@@ -62,6 +62,37 @@ it("refuses cross-installation replies and preserves the last configuration on o
     await f.close();
   }
 });
+it("replays the signed renewal after writing the emergency chart fails", async () => {
+  const f = await installationFixture();
+  const emergencyChart = Buffer.from("signed chart bytes").toString("base64url");
+  const applied: string[] = [];
+  const options = {
+    ...f.options,
+    onEmergencyChart: async (chart: string) => {
+      applied.push(chart);
+      if (applied.length === 1) throw new Error("could not write chart");
+      return true;
+    },
+  };
+  try {
+    f.revoke(emergencyChart);
+    await expect(createCloudConnection(options).refresh()).rejects.toMatchObject({
+      code: "cloud.unavailable",
+    });
+    const first = f.requests.at(-1)!;
+    expect(first[2]).toBe("renew");
+    const restarted = createCloudConnection(options);
+    expect((await restarted.refresh()).installation?.state).toBe("revoked");
+    expect(f.requests.at(-1)![4]).toBe(first[4]);
+    expect(applied).toEqual([emergencyChart, emergencyChart]);
+    const count = f.requests.length;
+    expect((await restarted.refresh()).installation?.state).toBe("revoked");
+    expect(f.requests).toHaveLength(count);
+  } finally {
+    await f.close();
+  }
+});
+
 it("revocation requires live authorization, survives a lost reply, and is never silently reversed", async () => {
   const f = await installationFixture();
   try {

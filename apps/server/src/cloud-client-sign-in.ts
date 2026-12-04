@@ -244,7 +244,9 @@ export function createCloudClientSignIn({
           const held = await setupAddressAttempt(binding);
           if (!held) throw new AppError("cloud.request_unavailable", {});
           const access = setupServiceAccess(held.state, held.attempt, held.registration);
-          await installationClient(access.credentials, async () => {}).ensureLease(signal);
+          await installationClient(access.credentials, async () => {}, undefined).ensureLease(
+            signal,
+          );
           return access;
         },
         true,
@@ -283,7 +285,7 @@ export function createCloudClientSignIn({
             };
             try {
               const signal = AbortSignal.timeout(8000);
-              await installationClient(credentials, async () => {}).ensureLease(signal);
+              await installationClient(credentials, async () => {}, undefined).ensureLease(signal);
               if (await requestSetupCloudEmailGrant(credentials, attempt.requestId, signal))
                 attempt.emailRelayEnabled = true;
             } catch {
