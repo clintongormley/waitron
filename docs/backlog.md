@@ -672,8 +672,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [Table Order styles extraction plan](superpowers/plans/2026-12-04-f-split-till-table-order-styles.md),
   [Counter kitchen-note extraction plan](superpowers/plans/2026-12-04-f-split-till-counter-kitchen-note.md),
   [Floor and Till shell styles extraction plan](superpowers/plans/2026-12-04-f-split-till-floor-shell-styles.md),
-  [Kitchen Station board extraction plan](superpowers/plans/2026-12-04-f-split-till-station-board.md) and
-  [working-order extraction plan](superpowers/plans/2026-12-04-f-split-till-working-order.md).
+  [Kitchen Station board extraction plan](superpowers/plans/2026-12-04-f-split-till-station-board.md),
+  [working-order extraction plan](superpowers/plans/2026-12-04-f-split-till-working-order.md) and
+  [draft-sync extraction plan](superpowers/plans/2026-12-04-f-split-till-draft-sync.md).
 
 - **Check the till above a tablet's own keyboard again (left open by A1563, typing on the till
   with a keyboard, #3986).** On 21 November the owner's Oppo phone passed, and so did the Pixel

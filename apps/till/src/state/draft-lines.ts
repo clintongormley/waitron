@@ -1,6 +1,11 @@
-import { draftLineMergeKey, QUANTITY_SCALE } from "@waitron/shared";
+import { compareDecimal, decimal, draftLineMergeKey, QUANTITY_SCALE } from "@waitron/shared";
 import type { OptionSelection, OptionSnapshot } from "@waitron/shared";
-import type { DraftLineInput, FreshDraftLine, FreshDraftLineInput } from "../api/drafts-api.js";
+import type {
+  DraftLine,
+  DraftLineInput,
+  FreshDraftLine,
+  FreshDraftLineInput,
+} from "../api/drafts-api.js";
 import { menuOfferToTillProduct, type TillMenuOffer, type TillProduct } from "../api/menu-api.js";
 import type { SetMenuOfferLookup } from "./set-menus.js";
 import { notReviewed, setMenuDish } from "./menu-refresh.js";
@@ -15,6 +20,44 @@ import {
 import type { OrderLine, SelectedExtra } from "./working-order.js";
 import { trimQuantity } from "../widgets/dish-format.js";
 import { productUnit } from "../widgets/product-name.js";
+
+/** Key for matching saved rows, with answers and picks in a fixed order. */
+export function lineKey(input: DraftLineInput): string {
+  return JSON.stringify([
+    input.sourceLineId ?? null,
+    input.menuItemId,
+    input.variantId,
+    input.menuVersionId,
+    input.setMenuId ?? null,
+    input.note,
+    input.courseId,
+    input.makeAt ?? null,
+    input.sourceLineId == null ? input.noMerge : true,
+    input.slot,
+    input.joinGroupId,
+    input.afterGroupId,
+    input.beforeGroupId,
+    input.releaseOverride,
+    (input.options ?? []).map((answer) => `${answer.listId} ${answer.labelId}`).sort(),
+    (input.extras ?? [])
+      .flatMap(({ listId, picks }) =>
+        picks.map((pick) => `${listId} ${pick.productId} ${pick.quantity}`),
+      )
+      .sort(),
+  ]);
+}
+
+/** Whether the server's lines are the till's, in the same places. */
+export function sameLines(till: readonly DraftLineInput[], saved: readonly DraftLine[]): boolean {
+  return (
+    till.length === saved.length &&
+    till.every(
+      (line, index) =>
+        lineKey(line) === lineKey(saved[index]!) &&
+        compareDecimal(decimal(line.quantity), decimal(saved[index]!.quantity)) === 0,
+    )
+  );
+}
 
 export function toDraftLineInput(line: OrderLine): DraftLineInput {
   const note = line.note?.trim() ?? "";
