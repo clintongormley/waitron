@@ -7182,15 +7182,7 @@ export class TillApp extends LitElement {
     if (till.setupRevision === this.#setupRevision) this.#setupApplied = asked;
     else {
       this.#applyVenueSetup(till, asked);
-      if (!this.deviceMode) {
-        this.#queueProfileSetup(till, asked);
-      } else if (till.formFactor === "kds") {
-        const timeout = till.inactivityTimeoutSeconds ?? null;
-        if (timeout !== this.#inactivityTimeoutSeconds) {
-          this.#inactivityTimeoutSeconds = timeout;
-          this.#configureSessionActivity();
-        }
-      }
+      if (!this.deviceMode) this.#queueProfileSetup(till, asked);
     }
   }
 
