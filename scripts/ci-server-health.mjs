@@ -175,6 +175,8 @@ function plannerSkip(options, run, jobs, reason) {
 }
 const assigned = (job) =>
   job.status !== "completed" && (job.status === "in_progress" || job.runner_id > 0);
+const busyRunnerStart = (job) =>
+  job.status === "in_progress" && job.runner_id > 0 ? Date.parse(job.started_at) : NaN;
 const waitingForRunner = (job) =>
   ["queued", "pending", "waiting", "requested"].includes(job.status);
 const hostedJob = (job) => job.labels.length > 0 && !job.labels.includes("self-hosted");
@@ -193,6 +195,9 @@ async function readInventory(read, unavailable) {
 
 export async function serverHealth(options, unavailable, staleQueuedCount, plannerShortfall) {
   const { repository, repositoryId, now = Date.now(), prefix = "dt" } = options;
+  // Exclude the whole start second so a job reported within it cannot establish prior occupancy.
+  const firstScanSecond = Math.floor(now / 1000) * 1000;
+  const busyRunnerStarts = new Map();
   assert.match(repository, /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/);
   const runs = new Map();
   for (const status of ["queued", "in_progress"]) {
@@ -286,6 +291,13 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
       );
     }
     running += jobs.filter(assigned).length;
+    for (const job of jobs) {
+      const start = busyRunnerStart(job);
+      if (start < firstScanSecond) {
+        const earliest = busyRunnerStarts.get(job.runner_id) ?? start;
+        busyRunnerStarts.set(job.runner_id, Math.min(earliest, start));
+      }
+    }
     queued += jobs.filter((job) => waitingForRunner(job) && !assigned(job)).length;
     progressing ||= jobs.some(
       (job) =>
@@ -325,6 +337,8 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
     waitingRuns,
     waitingWithRecentPickup,
     running,
+    busyRunnerStarts,
+    scanStartedAt: now,
     queued,
     hosted,
     recent,
@@ -812,13 +826,31 @@ export async function healthCommand(command, requestOptions, { report, output, r
         },
       );
       const waitingRunIds = state.waitingRuns.map((run) => run.id).join(", ");
-      const readCapacity =
-        waitingRunIds && refreshCapacity ? await refreshCapacity() : options.capacity;
+      const update = waitingRunIds ? await refreshCapacity?.() : undefined;
       const { observation, current: capacity } = waitingRunIds
-        ? currentServerCapacity({ ...options, capacity: readCapacity, report }, true)
+        ? currentServerCapacity(
+            { ...options, capacity: update?.read ?? options.capacity, report },
+            true,
+          )
         : {};
+      const controllerReadAt = capacity?.serverOccupancyObservedAt ?? capacity?.observedAt;
+      const runnersBusyAtScanStart = state.busyRunnerStarts.size;
       if (capacity && capacity.serverRunning >= capacity.slots) {
         report(`Server runner pool is full. Runs ${waitingRunIds} are still waiting.`);
+      } else if (
+        capacity &&
+        update?.live &&
+        Number.isSafeInteger(controllerReadAt) &&
+        controllerReadAt >= 0 &&
+        runnersBusyAtScanStart >= capacity.slots &&
+        capacity.serverRunning +
+          [...state.busyRunnerStarts.values()].filter((start) => start > controllerReadAt).length >=
+          capacity.slots
+      ) {
+        const scanTime = new Date(state.scanStartedAt).toISOString();
+        report(
+          `Server runner pool is full based on ${runnersBusyAtScanStart} busy runners at scan start ${scanTime}. Runs ${waitingRunIds} are still waiting.`,
+        );
       } else {
         const { waitingWithRecentPickup } = state;
         if (waitingWithRecentPickup.size)
@@ -938,13 +970,18 @@ export async function main(command, env = process.env, request = githubRequest) 
         source = "snapshot (fresh read failed)";
       }
     }
-    return () => {
-      report(`CI capacity source: ${source}`);
-      return read();
+    return {
+      live: source === "fresh",
+      read: () => {
+        report(`CI capacity source: ${source}`);
+        return read();
+      },
     };
   };
   const capacity =
-    command === "route" || command === "recover-planners" ? await refreshCapacity() : snapshot;
+    command === "route" || command === "recover-planners"
+      ? (await refreshCapacity()).read
+      : snapshot;
   await healthCommand(
     command,
     {

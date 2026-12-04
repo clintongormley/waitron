@@ -137,6 +137,108 @@ describe("server health recovery", () => {
     },
   );
 
+  it.each([
+    ["13 runners already busy", {}, {}, true],
+    ["older publisher with 13 runners busy", {}, { serverOccupancyObservedAt: undefined }, true],
+    [
+      "13 running jobs on 12 distinct runners",
+      { runner_id: 211 },
+      { serverRunning: 12, serverOccupied: 12 },
+      false,
+    ],
+    ["one job completed before its read", { status: "completed" }, {}, false],
+    [
+      "only one runner started after the controller counted 11 of 13",
+      { started_at: "2026-12-04T11:40:00Z" },
+      {},
+      false,
+    ],
+    [
+      "all 13 jobs started before the controller counted 11",
+      {},
+      { serverOccupancyObservedAt: Date.parse("2026-12-04T11:42:00Z") },
+      false,
+    ],
+    [
+      "only the fallback snapshot reports 12 slots",
+      { status: "completed" },
+      { slots: 12 },
+      false,
+      true,
+    ],
+    [
+      "one job starts in the scan's first second",
+      { started_at: "2026-12-04T11:42:17Z" },
+      {},
+      false,
+    ],
+    [
+      "a newer controller reading still shows room",
+      {},
+      { serverOccupancyObservedAt: Date.parse("2026-12-04T11:42:18Z") },
+      false,
+    ],
+  ])("checks the queue with %s", async (_case, lastJob, capacityFields, full, fallback) => {
+    const f = fixture();
+    f.job.started_at = "2026-12-04T11:36:36Z";
+    const earlierRun = { ...f.run, id: 13, event: "pull_request" };
+    const runningJobs = Array.from({ length: 13 }, (_, index) => ({
+      ...f.job,
+      id: 200 + index,
+      run_id: earlierRun.id,
+      labels: ["self-hosted", `dt-42-13-1-server-${index + 1}`],
+      status: "in_progress",
+      runner_id: 200 + index,
+      started_at: index < 11 ? "2026-12-04T11:40:00Z" : "2026-12-04T11:41:53Z",
+      ...(index === 12 ? lastJob : {}),
+    }));
+    const capacity = {
+      observedAt: Date.parse("2026-12-04T11:40:44.497Z"),
+      slots: 13,
+      serverRunning: 11,
+      serverWaiting: 26,
+      serverOccupied: 11,
+      serverPromised: 0,
+      serverOccupancyObservedAt: Date.parse("2026-12-04T11:41:14.348Z"),
+      ...capacityFields,
+    };
+    const request = async (path, options) => {
+      if (path.endsWith("/variables/DISPOSABLE_TESTS_CAPACITY")) {
+        if (fallback) throw new Error("capacity read refused");
+        return { value: JSON.stringify(capacity) };
+      }
+      if (path.includes("status=in_progress"))
+        return { total_count: 2, workflow_runs: [earlierRun, f.run] };
+      if (path.includes("/runs/13/attempts/1/jobs?"))
+        return { total_count: runningJobs.length, jobs: runningJobs };
+      return f.request(path, options);
+    };
+    const directory = mkdtempSync(tmpdir() + "/health-queue-check-");
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-04T11:42:17.325Z"));
+    try {
+      const summary = directory + "/summary";
+      const check = health.main(
+        "check",
+        {
+          GITHUB_REPOSITORY: f.options.repository,
+          GITHUB_REPOSITORY_ID: String(f.options.repositoryId),
+          CAPACITY_READ_TOKEN: "capacity-token",
+          CAPACITY: JSON.stringify(capacity),
+          GITHUB_STEP_SUMMARY: summary,
+        },
+        request,
+      );
+      if (full) {
+        await check;
+        expect(readFileSync(summary, "utf8")).toMatch(/pool is full.*13.*11:42:17.*12.*waiting/i);
+      } else await expect(check).rejects.toThrow(/SERVER STUCK: runs 12 have jobs waiting/);
+      expect(f.calls.every(([, options]) => !options.method)).toBe(true);
+    } finally {
+      clock.mockRestore();
+      rmSync(directory, { recursive: true });
+    }
+  });
+
   const breakout = {
     serverOccupied: 9,
     serverPromised: 2,
@@ -165,7 +267,7 @@ describe("server health recovery", () => {
       await expect(
         health.healthCommand("check", f.options, {
           report: (line) => reports.push(line),
-          refreshCapacity: async () => () => capacity,
+          refreshCapacity: async () => ({ read: () => capacity, live: true }),
         }),
       ).rejects.toThrow(
         `SERVER STUCK: runs 12 have jobs waiting at least five minutes for a server runner. ${detail}`,
