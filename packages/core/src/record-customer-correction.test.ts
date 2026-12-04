@@ -472,6 +472,20 @@ describe("recordCustomerCorrection", () => {
     expect(backend.requests[0]!.correction).not.toHaveProperty("customerChange");
   });
 
+  it("a replacement of an F1 restated with the same customer tells the backend of no customer change", async () => {
+    const invoiceId = await sellFull();
+    await restateThreeOff(invoiceId);
+    backend.requests.length = 0;
+
+    const { saleId: replacementId } = await replace(invoiceId);
+
+    expect(await stored(replacementId)).toMatchObject({
+      counterpartyLegalName: "Ana Garcia",
+      counterpartyAddress: ANA_ADDRESS,
+    });
+    expect(backend.requests[0]!.correction).not.toHaveProperty("customerChange");
+  });
+
   it("a second fix of a replaced F1 names the first", async () => {
     const invoiceId = await sellFull();
     const { saleId: replacementId } = await replace(invoiceId);

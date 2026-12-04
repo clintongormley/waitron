@@ -25,6 +25,15 @@ import {
 } from "./correction-eligibility.js";
 import { latestVersionOf, replacementOrSelf } from "./correction-target.js";
 
+const customerColumns = {
+  counterpartyTaxId: sales.counterpartyTaxId,
+  counterpartyLegalName: sales.counterpartyLegalName,
+  counterpartyCountryCode: sales.counterpartyCountryCode,
+  counterpartyIdentifierType: sales.counterpartyIdentifierType,
+  counterpartyIdentifierCountryCode: sales.counterpartyIdentifierCountryCode,
+  counterpartyAddress: sales.counterpartyAddress,
+};
+
 export interface RecordReplacementInput {
   origin: SaleOrigin;
   operationDescription: string;
@@ -62,6 +71,7 @@ export async function recordReplacement(
       total: sales.total,
       vatBreakdown: sales.vatBreakdown,
       correctsSaleId: sales.correctsSaleId,
+      ...customerColumns,
     })
     .from(sales)
     .where(eq(sales.id, input.correctsSaleId));
@@ -71,21 +81,13 @@ export async function recordReplacement(
   }
 
   // A fix of the customer's details restates the original; the replacement names the customer
-  // as the latest version does, whether or not AEAT accepted that version.
+  // as the latest version does, whether or not AEAT accepted that version, and tells the backend
+  // of a customer change only when those details differ from the original's.
   const sourceId = await latestVersionOf(tx, input.correctsSaleId);
-  const customer = (
-    await tx
-      .select({
-        counterpartyTaxId: sales.counterpartyTaxId,
-        counterpartyLegalName: sales.counterpartyLegalName,
-        counterpartyCountryCode: sales.counterpartyCountryCode,
-        counterpartyIdentifierType: sales.counterpartyIdentifierType,
-        counterpartyIdentifierCountryCode: sales.counterpartyIdentifierCountryCode,
-        counterpartyAddress: sales.counterpartyAddress,
-      })
-      .from(sales)
-      .where(eq(sales.id, sourceId))
-  )[0]!;
+  const customer = (await tx.select(customerColumns).from(sales).where(eq(sales.id, sourceId)))[0]!;
+  const customerChange = (Object.keys(customerColumns) as (keyof typeof customerColumns)[]).some(
+    (column) => customer[column] !== original[column],
+  );
 
   const [voided] = await tx
     .select({ saleId: saleVoids.saleId })
@@ -231,7 +233,7 @@ export async function recordReplacement(
       correctsSaleId: input.correctsSaleId,
       reason: "other",
       replaces: true,
-      ...(sourceId !== input.correctsSaleId && { customerChange: true as const }),
+      ...(customerChange && { customerChange: true as const }),
       ...(input.operationDate === undefined ? {} : { operationDate: input.operationDate }),
     },
   );
