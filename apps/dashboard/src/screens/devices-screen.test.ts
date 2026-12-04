@@ -349,6 +349,17 @@ async function clickAndAwaitClose(el: DevicesScreen, modal: string, button: stri
 
 const text = (el: DevicesScreen, sel: string) => q(el, sel)?.textContent?.trim();
 
+it.each([
+  ["ca-ES", "Afegeix un dispositiu"],
+  ["ca-ES-valencia", "Afig un dispositiu"],
+] as const)("shows the Devices heading and add action in %s", async (locale, add) => {
+  setLocale(locale);
+  const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", { api: stubApi() });
+  await flush(el);
+  expect(text(el, "h1")).toBe("Dispositius");
+  expect(text(el, '[data-test="open-add-device"]')).toBe(add);
+});
+
 /** The screen inside an application that asks before unsaved changes are lost. */
 class DevicesLeaveHost extends LitElement {
   readonly leave = new LeaveController(this);

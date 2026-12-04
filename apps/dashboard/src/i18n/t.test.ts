@@ -41,6 +41,15 @@ it("keeps the Valencian wording for a handover after settings changed", () => {
 });
 
 it.each(["ca-ES", "ca-ES-valencia"])(
+  "explains that a refused pairing needs a new request in %s",
+  (locale) => {
+    expect(codeMessage("device.join_mismatch", locale)).toContain(
+      "El dispositiu ho ha de tornar a demanar",
+    );
+  },
+);
+
+it.each(["ca-ES", "ca-ES-valencia"])(
   "names the server's own Dashboard when a request comes from another page in %s",
   (locale) => {
     expect(codeMessage("management.origin_refused", locale)).toContain(

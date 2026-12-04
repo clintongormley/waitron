@@ -5,6 +5,7 @@ import {
   valencianBackupRecovery,
 } from "../apps/dashboard/src/i18n/strings/backup-recovery.js";
 import { catalanBackups, valencianBackups } from "../apps/dashboard/src/i18n/strings/backups.js";
+import { catalanDevices, valencianDevices } from "../apps/dashboard/src/i18n/strings/devices.js";
 import { catalanServers, valencianServers } from "../apps/dashboard/src/i18n/strings/servers.js";
 import { TABLE_CUSTOMISATION_STRINGS } from "../packages/dashboard-kit/src/strings.js";
 import {
@@ -238,7 +239,55 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     base: dashboardBoxCodeText("ca-ES"),
     overrides: dashboardBoxCodeText("ca-ES-valencia"),
   },
+  {
+    name: "Catalan and Valencian dashboard Devices and Device profiles",
+    english: dashboardDevices(dashboardEnglish),
+    base: catalanDevices,
+    overrides: valencianDevices,
+  },
+  {
+    name: "Catalan and Valencian dashboard device and pairing refusals",
+    english: dashboardDeviceCodeText("en"),
+    base: dashboardDeviceCodeText("ca-ES"),
+    overrides: dashboardDeviceCodeText("ca-ES-valencia"),
+  },
 ];
+
+function dashboardDevices(strings: Strings): Strings {
+  const sections = /^(devices|device_profiles)\./;
+  const sharedKeys = new Set([
+    "action.add",
+    "action.delete_blocked",
+    "action.reordered",
+    "equipment.busy",
+    "equipment.carried_by",
+    "equipment.none",
+    "equipment.none_printer",
+    "form.name_required",
+    "inherit.suffix",
+    "inherit.value",
+    "members.reorder",
+    "payments.reader_unavailable",
+    "payments.reader_unpaired",
+    "printers.list_title",
+    "printers.refresh_failed",
+    "printers.status_disabled",
+    "search.clear",
+  ]);
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) => sections.test(key) || sharedKeys.has(key)),
+  );
+}
+
+function dashboardDeviceCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+  const sections =
+    /^(device|device_profile|join_request|kitchen_screen)\.|^station\.not_allowed$|^reader\.(payment_in_progress|not_held)$/;
+  return Object.fromEntries(
+    Object.entries(dashboardCodes)
+      .filter(([code, words]) => sections.test(code) && words[locale] !== undefined)
+      .map(([code, words]) => [code, words[locale]!]),
+  );
+}
 
 function dashboardBoxCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
   const sections =
