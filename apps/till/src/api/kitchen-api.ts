@@ -198,7 +198,6 @@ export interface StationMoveAnswer {
   revision: number;
   stationId: string;
   moved: { workingOrderLineId: string; fromStationId: string }[];
-  personNotSignedIn?: true;
 }
 
 export interface StationTodayWrite {

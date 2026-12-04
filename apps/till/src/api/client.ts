@@ -699,20 +699,17 @@ export class TillApi extends FindBillApi {
   }
 
   /** `moveDishStation` for a kitchen display's station screen → its device route. */
-  async deviceMoveDishStation(
+  deviceMoveDishStation(
     orderId: string,
     body: StationMoveBody,
     options: ReadOptions = {},
   ): Promise<StationMoveAnswer> {
-    const person = this.#personSource?.() ?? null;
-    const answer = await this.#request<StationMoveAnswer>(
+    return this.#request<StationMoveAnswer>(
       `/api/device/working-orders/${orderId}/lines/move-station`,
       "POST",
       body,
       options.signal,
     );
-    if (answer.personNotSignedIn === true) this.#noticeRefusal(SESSION_PERSON_REFUSAL, person);
-    return answer;
   }
 
   async #request<T>(

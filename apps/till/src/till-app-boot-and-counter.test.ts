@@ -261,8 +261,7 @@ function emit(source: Element, type: string, detail?: unknown): void {
   source.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
 }
 
-const lock = (el: TillApp) =>
-  el.shadowRoot!.querySelector<TillLockScreen>("till-lock-screen:not([compact])");
+const lock = (el: TillApp) => el.shadowRoot!.querySelector<TillLockScreen>("till-lock-screen");
 const shell = (el: TillApp) =>
   el.shadowRoot!.querySelector<
     HTMLElement & {
@@ -7081,94 +7080,55 @@ it.each([false, true])("direct Kitchen mount requires act-as-kds (%s)", async (a
   expect(fixedShell.shadowRoot!.querySelector("header")).toBeNull();
   expect(el.shadowRoot!.querySelector("till-station-screen") !== null).toBe(allowed);
   expect(el.shadowRoot!.querySelector("till-kitchen-screen-notice")).toBeNull();
-  const login = el.shadowRoot!.querySelector<TillLockScreen>("till-lock-screen[compact]");
-  expect(login?.shadowRoot?.querySelector("[data-kitchen-sign-in]") ?? null).toBeNull();
+  expect(el.shadowRoot!.querySelectorAll("till-lock-screen")).toHaveLength(0);
   expect(getDeviceStationScreen).toHaveBeenCalledTimes(1);
 });
 
-it("signs in and out on a kitchen display without replacing its station board", async () => {
-  const moves = new TillClient("", async () =>
-    Response.json({
-      revision: 1,
-      stationId: "grill",
-      moved: [{ workingOrderLineId: "line-1", fromStationId: "bar" }],
-      personNotSignedIn: true,
-    }),
-  );
+it("a kitchen station screen offers no Log in even when staff are listed", async () => {
+  const identity = {
+    deviceId: "staff-kitchen",
+    name: "Kitchen",
+    formFactor: "kds",
+    profileId: "original-kitchen",
+    kitchenScreens: [kitchenScreen("station")],
+  };
+  const getDeviceIdentity = vi.fn().mockResolvedValue(identity);
+  const getDeviceStationScreen = vi.fn().mockResolvedValue({ stations: [] });
+  const listStaff = vi.fn().mockResolvedValue([{ personId: "p1", displayName: "Ana" }]);
   const { el } = await mountApp({
-    namePersonFrom: moves.namePersonFrom.bind(moves),
     getTill: vi.fn().mockResolvedValue({
       ...till,
       formFactor: "kds",
       capabilities: ["act-as-kds"],
     }),
-    getDeviceIdentity: vi.fn().mockResolvedValue({
-      deviceId: "staff-kitchen",
-      name: "Kitchen",
-      formFactor: "kds",
-      kitchenScreens: [kitchenScreen("station")],
-    }),
-    getDeviceStationScreen: vi.fn().mockResolvedValue({ stations: [] }),
-    listStaff: vi.fn().mockResolvedValue([{ personId: "p1", displayName: "Ana" }]),
-    login: vi.fn().mockResolvedValue({ personId: "p1", permissions: [], locale: "es-ES" }),
+    getDeviceIdentity,
+    getDeviceStationScreen,
+    listStaff,
   });
   await flush(el);
-  const board = el.shadowRoot!.querySelector("till-station-screen");
-  expect(board).not.toBeNull();
-  const screen = el.shadowRoot!.querySelector<TillLockScreen>("till-lock-screen[compact]");
-  const signIn = screen?.shadowRoot!.querySelector<HTMLElement>("[data-kitchen-sign-in]");
-  expect(signIn?.textContent?.trim()).toBe(t("action.login"));
-  signIn!.click();
-  await flush(el);
-  await screen!.updateComplete;
-  expect(el.shadowRoot!.querySelector("till-station-screen")).toBe(board);
-  screen!.shadowRoot!.querySelector<HTMLElement>('[data-person="p1"]')!.click();
-  await screen!.updateComplete;
-  const pad = screen!.shadowRoot!.querySelector("till-numeric-pad")!;
-  await (pad as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-  await userEvent.keyboard("1234");
-  await screen!.updateComplete;
-  const submit = screen!.shadowRoot!.querySelector<HTMLElement>(".submit")!;
-  const panel = screen!.shadowRoot!.querySelector<HTMLElement>(".compact")!;
-  const firstKey = pad
-    .shadowRoot!.querySelector('[data-key="1"]')!
-    .shadowRoot!.querySelector("button")!;
-  expect(firstKey.getBoundingClientRect().height).toBe(44);
-  expect(submit.getAttribute("size")).toBe("md");
-  expect(getComputedStyle(submit.parentElement!).position).toBe("sticky");
-  expect(submit.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-    panel.getBoundingClientRect().bottom,
-  );
-  submit.click();
-  await flush(el);
-  expect(api.login).toHaveBeenCalledWith("p1", "1234");
-  expect(screen!.shadowRoot!.querySelector("[data-kitchen-operator]")?.textContent?.trim()).toBe(
-    "Ana",
-  );
-  expect(el.shadowRoot!.querySelector("till-station-screen")).toBe(board);
-  expect(screen!.shadowRoot!.querySelector("till-numeric-pad")).toBeNull();
+  // A start shows the lock screen until it knows the device is a kitchen screen, and that screen
+  // reads the roster; once the station board is read, nothing asks for it again.
+  const rosterReads = () =>
+    listStaff.mock.calls.flatMap(([options], index) =>
+      (options as { everyone?: boolean } | undefined)?.everyone === true
+        ? []
+        : [listStaff.mock.invocationCallOrder[index]!],
+    );
+  const noSignIn = () => {
+    expect(el.shadowRoot!.querySelector("till-station-screen")).not.toBeNull();
+    expect(el.shadowRoot!.querySelectorAll("till-lock-screen")).toHaveLength(0);
+    const boardRead = getDeviceStationScreen.mock.invocationCallOrder.at(-1)!;
+    expect(rosterReads().filter((order) => order > boardRead)).toEqual([]);
+  };
+  noSignIn();
 
-  screen!.shadowRoot!.querySelector<HTMLElement>("[data-kitchen-sign-out]")!.click();
-  await flush(el);
-  expect(api.logout).toHaveBeenCalledOnce();
-  expect(screen!.shadowRoot!.querySelector("[data-kitchen-operator]")).toBeNull();
-  expect(screen!.shadowRoot!.querySelector("[data-kitchen-sign-in]")).not.toBeNull();
-  expect(el.shadowRoot!.querySelector("till-station-screen")).toBe(board);
-
-  emit(screen!, "logged-in", { personId: "p1", displayName: "Ana", permissions: [], locale: null });
-  await flush(el);
-  expect(screen!.shadowRoot!.querySelector("[data-kitchen-operator]")?.textContent?.trim()).toBe(
-    "Ana",
-  );
-  await moves.deviceMoveDishStation("order-1", {
-    submissionId: "move-1",
-    lineIds: ["line-1"],
-    stationId: "grill",
+  getDeviceIdentity.mockResolvedValue({ ...identity, profileId: "other-kitchen" });
+  emit(el.shadowRoot!.querySelector("till-station-screen")!, "kitchen-screen-changed", {
+    from: "station",
   });
+  await vi.waitFor(() => expect(getDeviceIdentity).toHaveBeenCalledTimes(2));
   await flush(el);
-  expect(screen!.shadowRoot!.querySelector("[data-kitchen-operator]")).toBeNull();
-  expect(el.shadowRoot!.querySelector("till-station-screen")).toBe(board);
-  expect(api.logout).toHaveBeenCalledOnce();
+  noSignIn();
 });
 
 it("keeps a kitchen pass as a device board when its profile admits staff", async () => {
@@ -7191,60 +7151,6 @@ it("keeps a kitchen pass as a device board when its profile admits staff", async
   expect(el.shadowRoot!.querySelector("till-pass-screen")).not.toBeNull();
   expect(el.shadowRoot!.querySelector("till-lock-screen")).toBeNull();
 });
-
-it.each(["profile", "screen"] as const)(
-  "clears the cook when the station reloads on a changed %s",
-  async (changed) => {
-    const identity = {
-      deviceId: "staff-kitchen",
-      name: "Kitchen",
-      formFactor: "kds",
-      profileId: "original-kitchen",
-      kitchenScreens: [kitchenScreen("station")],
-    };
-    const getDeviceIdentity = vi.fn().mockResolvedValue(identity);
-    const { el } = await mountApp({
-      getTill: vi
-        .fn()
-        .mockResolvedValue({ ...till, formFactor: "kds", capabilities: ["act-as-kds"] }),
-      getDeviceIdentity,
-      getDeviceStationScreen: vi.fn().mockResolvedValue({ stations: [] }),
-      listStaff: vi.fn().mockResolvedValue([{ personId: "p1", displayName: "Ana" }]),
-    });
-    await flush(el);
-    const compact = () => el.shadowRoot!.querySelector<TillLockScreen>("till-lock-screen[compact]");
-    emit(compact()!, "logged-in", {
-      personId: "p1",
-      displayName: "Ana",
-      permissions: [],
-      locale: null,
-    });
-    await flush(el);
-    expect(compact()?.shadowRoot?.querySelector("[data-kitchen-operator]")?.textContent).toBe(
-      "Ana",
-    );
-
-    getDeviceIdentity.mockResolvedValue(
-      changed === "profile"
-        ? { ...identity, profileId: "other-kitchen" }
-        : { ...identity, kitchenScreens: [kitchenScreen("pass")] },
-    );
-    emit(el.shadowRoot!.querySelector("till-station-screen")!, "kitchen-screen-changed", {
-      from: "station",
-    });
-    await vi.waitFor(() => expect(getDeviceIdentity).toHaveBeenCalledTimes(2));
-    await flush(el);
-
-    if (changed === "screen") {
-      expect(el.shadowRoot!.querySelector("till-pass-screen")).not.toBeNull();
-      expect(api.logout).toHaveBeenCalledOnce();
-      return;
-    }
-    expect(compact()?.shadowRoot?.querySelector("[data-kitchen-operator]") ?? null).toBeNull();
-    expect(compact()?.shadowRoot?.querySelector("[data-kitchen-sign-in]")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("till-station-screen")).not.toBeNull();
-  },
-);
 
 it("opens the profile starting screen in the sign-in history entry", async () => {
   history.replaceState(null, "", "/");

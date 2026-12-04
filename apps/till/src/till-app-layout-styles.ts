@@ -50,7 +50,7 @@ export const tillAppLayoutStyles = css`
     min-height: 0;
   }
 
-  till-lock-screen:not([compact]),
+  till-lock-screen,
   till-enrol-screen {
     flex: 1 0 auto;
   }

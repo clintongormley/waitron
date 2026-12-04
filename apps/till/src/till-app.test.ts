@@ -639,8 +639,7 @@ async function flush(el: TillApp): Promise<void> {
   await el.updateComplete;
 }
 
-const lock = (el: TillApp) =>
-  el.shadowRoot!.querySelector<TillLockScreen>("till-lock-screen:not([compact])");
+const lock = (el: TillApp) => el.shadowRoot!.querySelector<TillLockScreen>("till-lock-screen");
 const modeIndicator = (el: TillApp) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=mode-indicator]");
 const counter = (el: TillApp) =>
