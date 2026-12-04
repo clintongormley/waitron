@@ -21,13 +21,17 @@ import type { LogLevel } from "./logger.js";
 import { mountTillApi } from "./till-api.js";
 import { run } from "./till-api-errors.js";
 import { seedSessionDevice } from "./testing/session-device.js";
-import { DEV_DEVICE_HEADER } from "./device-session.js";
+import { DEV_DEVICE_HEADER, DEVICE_COOKIE } from "./device-session.js";
+import { createStation } from "./kitchen.js";
+import { enrolDeviceForTest } from "./testing/enrol.js";
+import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { SESSION_COOKIE, requireSession } from "./till-session.js";
 import { leaveSessionAlone } from "./testing/tab-person.js";
 import "./errors.js";
 import {
   anna,
   abel,
+  cfg,
   waterOfferId,
   sessionDeviceCookie,
   sessionDeviceId,
@@ -1064,6 +1068,37 @@ describe("a device's profile decides who may sign in on it", () => {
       { personId: abel.id, displayName: "Abel" },
       { personId: anna.id, displayName: "Anna" },
     ]);
+  });
+
+  it("GET /api/staff from a kitchen screen lists nobody, whatever its profile admits", async () => {
+    const app = new Hono();
+    mountTillApi(app, deps(suite.db), collect([]));
+    const [job] = await suite.db.insert(staffRoles).values({ name: randomUUID() }).returning();
+    await suite.db.insert(personStaffRoles).values({ personId: anna.id, staffRoleId: job!.id });
+    const [kitchen] = await withTransaction(suite.db, (tx) =>
+      seedDeviceProfiles(tx, {
+        name: `Kitchen ${randomUUID()}`,
+        formFactor: "kds",
+        capabilities: [],
+        admitted: [job!.id],
+      }),
+    );
+    const station = await withTransaction(suite.db, (tx) =>
+      createStation(tx, { name: `Pass ${randomUUID()}`, isDefault: false }),
+    );
+    const dev = await enrolDeviceForTest(suite.db, cfg, {
+      name: "Pass screen",
+      profileId: kitchen!.id,
+      stationId: station.id,
+    });
+    const cookie = `${DEVICE_COOKIE}=${dev.deviceId}.${dev.token}`;
+
+    const roster = await app.request("/api/staff", { headers: { cookie } });
+    const everyone = await app.request("/api/staff?everyone=true", { headers: { cookie } });
+
+    expect(roster.status).toBe(200);
+    expect(await roster.json()).toEqual([]);
+    expect(await everyone.json()).toContainEqual({ personId: anna.id, displayName: "Anna" });
   });
 
   it("GET /api/staff?everyone=true lists every active person whatever device asks, for a roster rather than a sign-in list", async () => {

@@ -8,7 +8,7 @@ import {
   listStaffAdmittedTo,
   tillSessions,
 } from "@waitron/identity";
-import { isSharedDisplay } from "@waitron/layouts";
+import { type FormFactor, isSharedDisplay } from "@waitron/layouts";
 import { routableServers } from "@waitron/membership";
 import { readJsonBody } from "@waitron/server-kit";
 import { AppError, isAppError, PERSON_HEADER, SUPPORTED_LOCALES } from "@waitron/shared";
@@ -59,6 +59,7 @@ export function mountTillSessionRoutes(
       if (personId === null) throw new AppError("pin.invalid", {}, { reason: "malformed" });
       const proof = await requireDeviceProof(deps, c);
       const { device } = proof;
+      refuseSharedDisplaySignIn(device.formFactor);
       pinThrottle.check(device.deviceId, personId);
       const attempts = { throttle: pinThrottle, slot: device.deviceId };
       if (typeof pin !== "string") {
@@ -78,8 +79,7 @@ export function mountTillSessionRoutes(
           try {
             const opened = await withTransaction(deps.db, async (tx) => {
               const current = await assertDeviceStillProven(tx, proof);
-              if (isSharedDisplay(device.formFactor) !== isSharedDisplay(current.formFactor))
-                throw new AppError("device.forbidden_action", { action: "sign_in" });
+              refuseSharedDisplaySignIn(current.formFactor);
               const opened = await loginWithPin(tx, {
                 deviceId: device.deviceId,
                 personId,
@@ -164,12 +164,14 @@ export function mountTillSessionRoutes(
   );
 
   // Deliberately unauthenticated: the lock screen's roster. No PIN material, role or status. A
-  // request that identifies a device lists only the people its profile admits, unless it asks for
-  // `everyone`, as a roster of colleagues does: that is the list a request with no device gets.
+  // request that identifies a device lists only the people its profile admits, and a kitchen screen
+  // nobody, unless it asks for `everyone`, as a roster of colleagues does: that is the list a request
+  // with no device gets.
   app.get("/api/staff", (c) =>
     run(c, log, async () => {
       // Resolve the device before this turn: a due sighting takes a turn of its own.
       const device = c.req.query("everyone") === "true" ? null : await tryReadDevice(deps, c);
+      if (device !== null && isSharedDisplay(device.formFactor)) return c.json([]);
       const staff = await deps.db.withWriteLock(async () => {
         const tx = deps.db;
         return device === null
@@ -211,4 +213,11 @@ export function mountTillSessionRoutes(
       });
     }),
   );
+}
+
+// Decided by the device alone, before any person is looked up, so the answer is the same for every
+// person id and says nothing about whether an account exists.
+function refuseSharedDisplaySignIn(formFactor: FormFactor): void {
+  if (isSharedDisplay(formFactor))
+    throw new AppError("device.forbidden_action", { action: "sign_in" });
 }

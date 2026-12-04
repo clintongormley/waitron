@@ -43,7 +43,7 @@ import {
 import type { AvailableProduct } from "@waitron/menu";
 import { VerifactuBackend, verifactuRecords } from "@waitron/fiscal-verifactu";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
-import { hashPassword, hashPin, readPersonAuthority } from "@waitron/identity";
+import { hashPassword, hashPin, loginWithPin, readPersonAuthority } from "@waitron/identity";
 import { permissionsForRole } from "@waitron/identity/src/permissions.js";
 import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
 import { planVenue } from "@waitron/provisioning";
@@ -78,6 +78,7 @@ import type { TillSaleResult } from "./till-sale.js";
 import { decodeTicket, opensDrawer } from "./testing/decode-ticket.js";
 import { DRAWER_KICK } from "./receipt-print.js";
 import { DEVICE_COOKIE } from "./device-session.js";
+import { SESSION_COOKIE } from "./till-session.js";
 import { createStation } from "./kitchen.js";
 import { nifWithControlLetter } from "@waitron/fiscal-verifactu/src/testing/seed.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
@@ -965,7 +966,7 @@ describe("sale-time device from the authenticated session", () => {
     expect(fiscalRecords).toHaveLength(0);
   });
 
-  it("refuses a cash sale even with a kitchen display session", async () => {
+  it("refuses a cash sale on a kitchen display even with a session written there", async () => {
     const { cfg, available, operatorId } = await setupVenue();
     const each = available.find((p) => p.pricingUnit === "each")!;
     const app = new Hono();
@@ -982,7 +983,10 @@ describe("sale-time device from the authenticated session", () => {
       stationId: station.id,
     });
     const deviceCookie = `${DEVICE_COOKIE}=${dev.deviceId}.${dev.token}`;
-    const cookie = await loginSession(app, cfg, operatorId, deviceCookie);
+    const session = await withTransaction(suite.db, (tx) =>
+      loginWithPin(tx, { deviceId: dev.deviceId, personId: operatorId, pin: "5555" }),
+    );
+    const cookie = `${SESSION_COOKIE}=${session.token}`;
 
     const id = randomUUID();
     const res = await app.request(`/api/working-orders/${id}/payments`, {
@@ -3152,6 +3156,34 @@ describe("card readers the till cannot drive, and readers named by id", () => {
 });
 
 describe("POST /api/session by device kind", () => {
+  it("refuses a kitchen display as device.forbidden_action naming sign_in", async () => {
+    const { cfg, operatorId } = await setupVenue();
+    const app = new Hono();
+    mountTillApi(app, apiDeps(cfg), noopLog);
+    const station = await withTransaction(suite.db, (tx) =>
+      createStation(tx, { name: "Pass", isDefault: false }),
+    );
+    const dev = await enrolDeviceForTest(suite.db, cfg, {
+      name: "Pass screen",
+      profileId: await seedProfileFF("kds"),
+      stationId: station.id,
+    });
+
+    const res = await app.request("/api/session", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: `${DEVICE_COOKIE}=${dev.deviceId}.${dev.token}`,
+      },
+      body: JSON.stringify({ personId: operatorId, pin: "5555" }),
+    });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      error: { code: "device.forbidden_action", params: { action: "sign_in" } },
+    });
+    expect(res.headers.get("set-cookie")).toBeNull();
+  });
+
   it.each(["pos"] as const)("signs a person in on a %s device", async (ff) => {
     const { cfg, operatorId } = await setupVenue();
     const app = new Hono();

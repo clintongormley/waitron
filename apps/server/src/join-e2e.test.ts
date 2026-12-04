@@ -859,18 +859,16 @@ describe("a deleted device comes back as the same device", () => {
     expect((await sessionRead(app, `${enabledJar}; ${deviceCookieFrom(fresh)}`)).status).toBe(200);
   });
 
-  it.each([
-    ["till", "kds"],
-    ["kds", "till"],
-  ] as const)("refuses a PIN sign-in overtaken by reassignment from %s to %s", async (from, to) => {
+  it("a sign-in overtaken by a move onto a kitchen-screen profile is refused, and opens no session", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountWithSignIn(venue);
-    const profiles = { till: await seedProfile("pos"), kds: await seedProfile("kds") };
+    const profileId = await seedProfile("pos");
+    const kitchenId = await seedProfile("kds");
     await withTransaction(suite.db, (tx) =>
-      offerOnProfile(tx, profiles.kds, stationScreen(venue.defaultStationId)),
+      offerOnProfile(tx, kitchenId, stationScreen(venue.defaultStationId)),
     );
     const holdId = await openWindow(app, venue);
-    const { deviceId, jar } = await addDevice(app, venue, holdId, "Bar till", profiles[from]);
+    const { deviceId, jar } = await addDevice(app, venue, holdId, "Bar till", profileId);
     const [person] = await seedPersons(suite.db, {
       displayName: "Server",
       pinHash: fixturePinHash("4321"),
@@ -878,13 +876,7 @@ describe("a deleted device comes back as the same device", () => {
     });
     between.pinCheckAndSignIn = async () => {
       between.pinCheckAndSignIn = async () => {};
-      await moveOnto(
-        app,
-        venue,
-        deviceId,
-        profiles[to],
-        to === "kds" ? venue.defaultStationId : null,
-      );
+      await moveOnto(app, venue, deviceId, kitchenId, venue.defaultStationId);
     };
 
     const late = await signIn(app, jar, person!.id);
@@ -897,7 +889,7 @@ describe("a deleted device comes back as the same device", () => {
     expect(await openSessionsOn(deviceId)).toBe(0);
   });
 
-  it("admits a cook to the kitchen display and refuses a cook excluded by its profile", async () => {
+  it("a kitchen screen's sign-in is refused before its PIN is checked", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountWithSignIn(venue);
     const kitchenId = await seedProfile("kds");
@@ -917,24 +909,27 @@ describe("a deleted device comes back as the same device", () => {
       pinHash: fixturePinHash("4321"),
       role: "staff",
     });
-    const opened = await signIn(app, joined.jar, person!.id);
-    expect(opened.status).toBe(200);
-    expect(opened.headers.get("set-cookie")).toContain("waitron_till_session=");
-    expect(await openSessionsOn(joined.joinId)).toBe(1);
+    let pinChecked = false;
+    between.pinCheckAndSignIn = async () => {
+      pinChecked = true;
+    };
 
-    await suite.db
-      .delete(deviceProfileAdmissionRoles)
-      .where(eq(deviceProfileAdmissionRoles.deviceProfileId, kitchenId));
     const refused = await signIn(app, joined.jar, person!.id);
-    expect(refused.status).toBe(401);
-    expect((await errorOf(refused)).code).toBe("pin.invalid");
-    expect(refused.headers.get("set-cookie")).toBeNull();
-    expect(await openSessionsOn(joined.joinId)).toBe(1);
-
-    const signedOut = await send(app, "DELETE", "/api/session", {
-      cookie: `${joined.jar}; ${deviceCookieFrom(opened)}`,
+    const refusal = await errorOf(refused);
+    expect(refused.status).toBe(403);
+    expect(refusal).toMatchObject({
+      code: "device.forbidden_action",
+      params: { action: "sign_in" },
     });
-    expect(signedOut.status).toBe(200);
+    expect(refused.headers.get("set-cookie")).toBeNull();
+    expect(pinChecked).toBe(false);
+    expect(await openSessionsOn(joined.joinId)).toBe(0);
+
+    const nobody = await signIn(app, joined.jar, randomUUID());
+    expect(nobody.status).toBe(refused.status);
+    expect(await errorOf(nobody)).toEqual(refusal);
+    expect(nobody.headers.get("set-cookie")).toBeNull();
+    expect(pinChecked).toBe(false);
     expect(await openSessionsOn(joined.joinId)).toBe(0);
   });
 
