@@ -502,6 +502,50 @@ describe("till-app session activity", () => {
     }
   });
 
+  it("a kitchen display says its board could not load only once a read has failed", async () => {
+    let answer!: { resolve: (board: unknown) => void; reject: (error: unknown) => void };
+    const getDeviceStationScreen = vi.fn(
+      () => new Promise((resolve, reject) => (answer = { resolve, reject })),
+    );
+    const { el } = await mountApp({
+      getTill: vi
+        .fn()
+        .mockResolvedValue({ ...till, formFactor: "kds", capabilities: ["act-as-kds"] }),
+      getDeviceIdentity: vi.fn().mockResolvedValue({
+        deviceId: "station-device",
+        name: "Grill",
+        formFactor: "kds",
+        kitchenScreens: [kitchenScreen("station")],
+      }),
+      getDeviceStationScreen,
+      listStaff: vi.fn().mockResolvedValue([{ personId: "p1", displayName: "Ana" }]),
+    });
+    const loading = async () => {
+      await vi.waitFor(() => expect(getDeviceStationScreen).toHaveBeenCalled());
+      await flush(el);
+      const screen = lock(el)!;
+      await screen.updateComplete;
+      expect(screen.shadowRoot!.querySelector("[data-kitchen-retry]")).toBeNull();
+      expect(screen.shadowRoot!.textContent).not.toContain(t("login.kitchen_unavailable"));
+      expect(screen.shadowRoot!.querySelector(".operator-button")).toBeNull();
+    };
+    await loading();
+
+    answer.reject({ code: "server.internal" });
+    await flush(el);
+    const failed = lock(el)!;
+    await failed.updateComplete;
+    expect(failed.shadowRoot!.textContent).toContain(t("login.kitchen_unavailable"));
+    getDeviceStationScreen.mockClear();
+    failed.shadowRoot!.querySelector<HTMLElement>("[data-kitchen-retry]")!.click();
+    await loading();
+
+    answer.resolve({ stations: [] });
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("till-station-screen")).not.toBeNull(),
+    );
+  });
+
   it.each([
     [["act-as-kds", "take-orders"], true],
     [["act-as-kds"], false],
@@ -7106,8 +7150,6 @@ it("a kitchen station screen offers no Log in even when staff are listed", async
     listStaff,
   });
   await flush(el);
-  // A start shows the lock screen until it knows the device is a kitchen screen, and that screen
-  // reads the roster; once the station board is read, nothing asks for it again.
   const rosterReads = () =>
     listStaff.mock.calls.flatMap(([options], index) =>
       (options as { everyone?: boolean } | undefined)?.everyone === true

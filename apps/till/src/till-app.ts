@@ -3358,8 +3358,22 @@ export class TillApp extends LitElement {
     }
   }
 
+  @state() private booting = true;
+
   /** `from`: the kind of screen a kitchen display showed when a press on it was refused. */
   async #boot(from?: KitchenScreenKind, chooseDevice = false): Promise<void> {
+    this.booting = true;
+    // `#startBoot` advances `#bootGeneration` before its first await.
+    const started = this.#startBoot(from, chooseDevice);
+    const generation = this.#bootGeneration;
+    try {
+      await started;
+    } finally {
+      if (generation === this.#bootGeneration) this.booting = false;
+    }
+  }
+
+  async #startBoot(from: KitchenScreenKind | undefined, chooseDevice: boolean): Promise<void> {
     this.#menuOffers.forgetZoneOffers();
     this.#ownTime.stopClocking();
     this.#stopDepartmentTransfers();
@@ -19879,7 +19893,8 @@ export class TillApp extends LitElement {
                           .untilSignedOut=${this.#untilSignedOut}
                           .live=${this.#live}
                           .deviceName=${this.deviceName}
-                          .kitchenUnavailable=${this.formFactor === "kds"}
+                          .kitchenLoading=${this.formFactor === "kds" && this.booting}
+                          .kitchenUnavailable=${this.formFactor === "kds" && !this.booting}
                           @kitchen-retry=${() => void this.#boot()}
                           .legalName=${this.issuer?.venueName ?? ""}
                           .deviceId=${this.deviceId}

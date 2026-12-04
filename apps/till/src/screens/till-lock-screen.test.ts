@@ -753,6 +753,41 @@ describe("till-lock-screen", () => {
     }
   });
 
+  it("shows a kitchen screen that is still loading as the shared first read, not the roster", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
+        api: stubApi(),
+        kitchenLoading: true,
+      });
+      await flushFake(el);
+      const stage = () => query(el, ".first-read-notice")?.getAttribute("data-stage");
+      expect(stage()).toBe("quiet");
+      expect(query(el, ".operator-button")).toBeNull();
+      expect(query(el, "[data-kitchen-retry]")).toBeNull();
+      await vi.advanceTimersByTimeAsync(5_000);
+      await el.updateComplete;
+      expect(stage()).toBe("waiting");
+
+      const parent = el.parentElement!;
+      el.remove();
+      parent.append(el);
+      await flushFake(el);
+      expect(stage()).toBe("quiet");
+      await vi.advanceTimersByTimeAsync(5_000);
+      await el.updateComplete;
+      expect(stage()).toBe("waiting");
+
+      el.kitchenLoading = false;
+      el.kitchenUnavailable = true;
+      await el.updateComplete;
+      expect(query(el, ".first-read-notice")).toBeNull();
+      expect(query(el, "[data-kitchen-retry]")).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("says nothing about a suspended account, only the generic message", async () => {
     const login = vi.fn().mockRejectedValue({ code: "person.suspended" });
     const api = stubApi({ login });

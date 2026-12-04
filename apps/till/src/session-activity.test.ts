@@ -29,36 +29,33 @@ describe("SessionActivity", () => {
     expect(wl.sentinel.release).toHaveBeenCalled();
   });
 
-  it.each([["pos", 300]] as const)(
-    "signs out an idle %s after %s seconds",
-    (kind, timeoutSeconds) => {
-      let fn: (() => void) | undefined;
-      let now = 0;
-      const timers = {
-        setTimer: (f: () => void) => {
-          fn = f;
-          return 1;
-        },
-        clearTimer: () => {
-          fn = undefined;
-        },
-        now: () => now,
-      };
-      const onIdle = vi.fn();
-      const sa = new SessionActivity({
-        wakeLock: { request: async () => ({ released: false, release: async () => {} }) } as never,
-        ...timers,
-      });
-      sa.configure({ loggedIn: true, kind, timeoutSeconds, onIdle });
-      void sa.start();
-      now = timeoutSeconds * 1000 - 1;
-      fn?.();
-      expect(onIdle).not.toHaveBeenCalled();
-      now += 1;
-      fn?.();
-      expect(onIdle).toHaveBeenCalledTimes(1);
-    },
-  );
+  it("signs out an idle till after 300 seconds", () => {
+    let fn: (() => void) | undefined;
+    let now = 0;
+    const timers = {
+      setTimer: (f: () => void) => {
+        fn = f;
+        return 1;
+      },
+      clearTimer: () => {
+        fn = undefined;
+      },
+      now: () => now,
+    };
+    const onIdle = vi.fn();
+    const sa = new SessionActivity({
+      wakeLock: { request: async () => ({ released: false, release: async () => {} }) } as never,
+      ...timers,
+    });
+    sa.configure({ loggedIn: true, kind: "pos", timeoutSeconds: 300, onIdle });
+    void sa.start();
+    now = 300_000 - 1;
+    fn?.();
+    expect(onIdle).not.toHaveBeenCalled();
+    now += 1;
+    fn?.();
+    expect(onIdle).toHaveBeenCalledTimes(1);
+  });
 
   it("never arms an idle timer on a kitchen screen, even when told someone is signed in", async () => {
     const setTimer = vi.fn(() => 1);
