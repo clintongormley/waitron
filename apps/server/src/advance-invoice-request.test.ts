@@ -1,0 +1,233 @@
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { billPayments } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { decimal } from "@waitron/shared";
+import type { Hono } from "hono";
+import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
+import { ACME } from "./testing/bill-invoice-fixture.js";
+import { inTx, send } from "./testing/bill-venue.js";
+import { chooseFullInvoice, setReceiptContact } from "./testing/full-invoice-give-back.js";
+import "./errors.js";
+
+// A payer's own receipt may name its own invoice: a receipt, or a full invoice to a customer of
+// their own, checked before any payment is taken and stored on the payment.
+let advanceVenue: AdvanceVenue;
+
+useVenueDb({
+  resetPerTest: false,
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+  setup: async (db) => {
+    advanceVenue = await provisionAdvanceVenue(db);
+  },
+});
+
+const venue = () => advanceVenue.venue;
+const { seated, cash } = advanceBills(() => advanceVenue);
+
+async function fullInvoiceBill(...names: string[]): Promise<string> {
+  const billId = await seated(...names);
+  await chooseFullInvoice(venue(), billId);
+  return billId;
+}
+
+function paymentRows(billId: string) {
+  return inTx(venue(), (tx) =>
+    tx.select().from(billPayments).where(eq(billPayments.workingOrderId, billId)),
+  );
+}
+
+async function paymentRow(billId: string) {
+  const rows = await paymentRows(billId);
+  expect(rows).toHaveLength(1);
+  return rows[0]!;
+}
+
+/** The routes with Spain's simplified-invoice limit of €3,000. */
+async function withTicketLimit<T>(run: (app: Hono) => Promise<T>): Promise<T> {
+  const before = venue().cfg.simplifiedInvoiceLimit;
+  venue().cfg.simplifiedInvoiceLimit = decimal("3000.00");
+  try {
+    return await run(venue().appWith({}));
+  } finally {
+    venue().cfg.simplifiedInvoiceLimit = before;
+  }
+}
+
+function readerCard(
+  billId: string,
+  amount: string,
+  extra: Record<string, unknown> = {},
+  app: Hono = venue().app,
+) {
+  return send(app, venue().cookie, "POST", `/api/working-orders/${billId}/payments`, {
+    submissionId: randomUUID(),
+    kind: "contribution",
+    amount,
+    method: "card",
+    entry: "reader",
+    applied: amount,
+    tip: "0.00",
+    ...extra,
+  });
+}
+
+describe("a payer's own receipt naming its own invoice", () => {
+  it("a receipt chosen on a full-invoice bill stores no customer", async () => {
+    const billId = await fullInvoiceBill("Tasting menu");
+
+    const paid = await cash(billId, "30.00", { ownReceipt: true, invoice: { invoiceType: "F2" } });
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(await paymentRow(billId)).toMatchObject({
+      invoiceType: "F2",
+      recipientTaxId: null,
+      recipientLegalName: null,
+      recipientAddress: null,
+      recipientCountryCode: null,
+      recipientIdentifierType: null,
+      recipientIdentifierCountryCode: null,
+      invoiceDelivery: null,
+    });
+  });
+
+  it("a full invoice to Acme on a ticket bill stores Acme and its delivery with this device", async () => {
+    const billId = await seated("Tasting menu");
+
+    const paid = await cash(billId, "30.00", {
+      ownReceipt: true,
+      invoice: { invoiceType: "F1", recipient: ACME, delivery: { medium: "receipt" } },
+    });
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(await paymentRow(billId)).toMatchObject({
+      invoiceType: "F1",
+      recipientTaxId: "12345678Z",
+      recipientLegalName: "Acme Travel SL",
+      recipientAddress: "2 Main Street, 08001 Barcelona, Barcelona",
+      recipientCountryCode: "ES",
+      recipientIdentifierType: null,
+      recipientIdentifierCountryCode: null,
+      invoiceDelivery: { medium: "receipt", deviceId: venue().deviceId },
+    });
+  });
+
+  it("an invoice choice without the payer's own receipt is refused, writing nothing", async () => {
+    const billId = await seated("Tasting menu");
+
+    const paid = await cash(billId, "30.00", { invoice: { invoiceType: "F2" } });
+
+    expect(paid.status).toBe(400);
+    expect(paid.json).toMatchObject({
+      code: "management.request_invalid",
+      params: { field: "invoice" },
+    });
+    expect(await paymentRows(billId)).toEqual([]);
+  });
+
+  it("a full invoice whose customer has no name is refused, writing nothing", async () => {
+    const billId = await seated("Tasting menu");
+
+    const paid = await cash(billId, "30.00", {
+      ownReceipt: true,
+      invoice: { invoiceType: "F1", recipient: { ...ACME, legalName: " " } },
+    });
+
+    expect(paid.json).toMatchObject({
+      code: "invoice.recipient_invalid",
+      params: { field: "legalName" },
+    });
+    expect(await paymentRows(billId)).toEqual([]);
+  });
+
+  it("an emailed full invoice is refused while invoice email cannot be sent, writing nothing, and taken once it can", async () => {
+    const billId = await seated("Tasting menu");
+    const body = {
+      ownReceipt: true,
+      invoice: {
+        invoiceType: "F1",
+        recipient: ACME,
+        delivery: { medium: "email", recipient: "acme@example.com" },
+      },
+    };
+
+    const refused = await cash(billId, "30.00", body);
+
+    expect(refused.status).toBe(409);
+    expect(refused.json).toMatchObject({ code: "invoice_delivery.email_unavailable" });
+    expect(await paymentRows(billId)).toEqual([]);
+
+    await inTx(venue(), (tx) => setReceiptContact(tx, "dining@example.test"));
+    const paid = await cash(
+      billId,
+      "30.00",
+      body,
+      venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(true) }),
+    );
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect((await paymentRow(billId)).invoiceDelivery).toEqual({
+      medium: "email",
+      recipient: "acme@example.com",
+      personId: venue().operatorId,
+    });
+  });
+
+  it("the same submission sent again with another choice is refused as another request", async () => {
+    const billId = await seated("Tasting menu");
+    const submissionId = randomUUID();
+    const toAcme = {
+      submissionId,
+      ownReceipt: true,
+      invoice: { invoiceType: "F1", recipient: ACME },
+    };
+    expect((await cash(billId, "30.00", toAcme)).status).toBe(200);
+
+    const changed = await cash(billId, "30.00", { ...toAcme, invoice: { invoiceType: "F2" } });
+
+    expect(changed.json).toMatchObject({ code: "submission.id_reused" });
+    expect(await paymentRows(billId)).toHaveLength(1);
+
+    const again = await cash(billId, "30.00", toAcme);
+
+    expect(again.status, JSON.stringify(again.json)).toBe(200);
+    expect(await paymentRows(billId)).toHaveLength(1);
+  });
+
+  it("a receipt for €3,500 on a €4,000 full-invoice bill is refused before any payment, in cash and on the reader", async () => {
+    const billId = await fullInvoiceBill(
+      ...Array<string>(33).fill("Tasting menu"),
+      "Salad bowl",
+      "Salad bowl",
+    );
+    const receipt = { ownReceipt: true, invoice: { invoiceType: "F2" } };
+
+    const collects = venue().card.collectCalls.length;
+
+    const [inCash, onReader] = await withTicketLimit(async (app) => [
+      await cash(billId, "3500.00", receipt, app),
+      await readerCard(billId, "3500.00", receipt, app),
+    ]);
+
+    expect(inCash.json).toMatchObject({ code: "sale.total_exceeds_simplified_limit" });
+    expect(onReader.json).toMatchObject({ code: "sale.total_exceeds_simplified_limit" });
+    expect(venue().card.collectCalls).toHaveLength(collects);
+    expect(await paymentRows(billId)).toEqual([]);
+  });
+
+  it("a full invoice for €3,500 on a €4,000 full-invoice bill is taken", async () => {
+    const billId = await fullInvoiceBill(
+      ...Array<string>(33).fill("Tasting menu"),
+      "Salad bowl",
+      "Salad bowl",
+    );
+
+    const paid = await withTicketLimit((app) => cash(billId, "3500.00", { ownReceipt: true }, app));
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(await paymentRow(billId)).toMatchObject({ invoiceType: "F1" });
+  });
+});

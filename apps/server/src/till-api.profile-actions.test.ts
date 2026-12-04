@@ -281,6 +281,13 @@ const ROUTES: readonly Row[] = [
   [
     "POST",
     `/api/working-orders/${id}/payments`,
+    "take-orders",
+    forbidden("take-orders"),
+    { ...billPayment("cash"), ownReceipt: true, invoice: { invoiceType: "F2" } },
+  ],
+  [
+    "POST",
+    `/api/working-orders/${id}/payments`,
     "hand-keyed-card-payment",
     forbidden("hand-keyed-card-payment"),
     billPayment("card", "manual"),

@@ -38,7 +38,8 @@ import {
   type PayForItemsAsk,
   type PayForItemsRequest,
 } from "./pay-for-items.js";
-import { parseItemsInvoice } from "./pay-for-items-invoice.js";
+import { invoiceEmailAvailableFor, isEmailDelivery } from "./invoice-choice-delivery.js";
+import { itemsInvoiceDelivery, parseItemsInvoice } from "./pay-for-items-invoice.js";
 import { refundBillPayment, refundProvidersOf, refundTender } from "./bill-refunds.js";
 import { keepOverpaidAsTip } from "./bill-overpaid.js";
 import type { BillRefundRequest } from "./bill-refunds.js";
@@ -163,6 +164,11 @@ function parseRequest(body: Record<string, unknown>): BillPaymentRequest {
   if (body.ownReceipt !== undefined) {
     if (typeof body.ownReceipt !== "boolean") throw invalid("ownReceipt");
     request.ownReceipt = body.ownReceipt;
+  }
+  const invoice = parseItemsInvoice(body.invoice);
+  if (invoice !== undefined) {
+    if (request.ownReceipt !== true) throw invalid("invoice");
+    request.invoice = invoice;
   }
   const guestCount = readGuestCountChoice(body.guestCount);
   if (guestCount !== undefined) request.guestCount = guestCount;
@@ -440,6 +446,20 @@ export function mountBillPaymentsApi(
         deps.cardProvider?.provider !== "simulator"
       ) {
         throw invalid("simulationOutcome");
+      }
+      if (request.invoice !== undefined) {
+        assertProfileAction(device, "take-orders");
+        const delivery = itemsInvoiceDelivery(request.invoice);
+        // Read before the payment's transaction, and not for a resend, which answers as the first did.
+        if (
+          isEmailDelivery(delivery) &&
+          (await findSubmission(deps.db, id, request.submissionId)).payment === undefined
+        )
+          request.invoiceEmailAvailable = await invoiceEmailAvailableFor(
+            deps.db,
+            delivery,
+            deps.invoiceEmailAvailable,
+          );
       }
       const saleCfg = sendingCfg(cfg, c, device);
       const operator = { personId, sessionId };

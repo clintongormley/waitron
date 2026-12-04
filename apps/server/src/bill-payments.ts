@@ -48,11 +48,8 @@ import {
 import type { TillSaleResult } from "./till-sale.js";
 import { billPaymentFingerprint } from "./bill-payment-fingerprint.js";
 import { parseSetMenuWireLines } from "./set-menu-wire-lines.js";
-import {
-  ownReceiptInvoiceColumns,
-  readInvoiceChoiceColumns,
-  refuseUnavailableFullInvoice,
-} from "./working-order-invoice.js";
+import { paymentInvoiceColumns, refuseTicketOverLimit } from "./bill-payment-invoice.js";
+import { refuseUnavailableFullInvoice } from "./working-order-invoice.js";
 import { saveHeldOrderIn } from "./working-order-held-write.js";
 import { refusePaymentInFlight, refuseRefundInProgress } from "./working-order-edit-state.js";
 import { createOpenOrder } from "./working-order-open.js";
@@ -661,6 +658,13 @@ export async function beginBillPayment(
   const covers = coversBill(payable, funds, allocation.applied);
   // Refused before any card is charged: the payment would issue the bill's invoice.
   if (covers) await checkCoveringPayment(tx, workingOrderId, advances, figures);
+  const ownInvoice =
+    req.ownReceipt === true
+      ? await paymentInvoiceColumns(tx, deps.backend, cfg, workingOrderId, req, operator.personId)
+      : {};
+  // A part payment's own receipt issues its own invoice before the bill's.
+  if (req.ownReceipt === true && !covers)
+    refuseTicketOverLimit(cfg, ownInvoice, allocation.applied);
   // A reserved card may finish on recovery, so save the language once the bill is covered.
   if (req.receiptLanguage !== undefined && covers)
     await storeSentReceiptLanguage(tx, workingOrderId, payable, req.receiptLanguage);
@@ -670,10 +674,6 @@ export async function beginBillPayment(
   const slipWanted =
     state === "pending" && (await readerSlipWanted(tx, cfg, req.printCardSlip, deps.readerId));
   const float = req.method === "cash" ? await openWaiterFloat(tx, operator.personId) : undefined;
-  const ownInvoice =
-    req.ownReceipt === true
-      ? ownReceiptInvoiceColumns(await readInvoiceChoiceColumns(tx, workingOrderId))
-      : {};
   const [payment] = await tx
     .insert(billPayments)
     .values({
