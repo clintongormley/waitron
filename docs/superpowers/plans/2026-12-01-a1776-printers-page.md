@@ -143,6 +143,8 @@ the design system. Follow the controls and behaviour at the new base when matchi
 
 **Decision 14. About 190 product lines and 150 test lines, plus the generated baseline.**
 
+The watcher accepted the measured diff on 4 December at 19:56: product +281/−60 and tests +482/−172.
+
 The owner’s “go” on 1 December, recorded in the A1776 queue entry, put the design into the queue.
 The watcher’s 4 December 04:09 note cleared this plan with the required argument and first-column
 changes below. The 04:47 note cleared building on #5127 at `fc60faf98e`. Rebase onto main once
