@@ -134,15 +134,26 @@ export class DraftMove {
     const opening = this.#opening;
     const layout = this.screen.layout(store);
     const names = this.screen.names(store, layout);
+    const holding = layout.filter((group) =>
+      group.sections.some((section) =>
+        section.indexes.some((index) => this.selected.has(store.lines[index]!)),
+      ),
+    );
+    const current = holding.length === 1 ? holding[0]!.key : undefined;
     const option = (key: string, fallback: string, place: Place | "new") => {
       const name = names.get(key);
       return html`<button
         type="button"
         data-row-choice
         data-draft-move-to=${key}
+        aria-current=${key === current ? "true" : nothing}
         @click=${() => this.#move(store, place, opening)}
       >
-        ${place === "new" ? html`<wt-icon name="plus" size="lg" aria-hidden="true"></wt-icon>` : nothing}
+        ${
+          place === "new"
+            ? html`<wt-icon name="plus" size="lg" aria-hidden="true"></wt-icon>`
+            : html`<wt-icon data-row-check name="check" size="lg" aria-hidden="true"></wt-icon>`
+        }
         <wt-menu-row label=${name?.name ?? fallback} value=${name?.markLabel ?? ""}></wt-menu-row>
       </button>`;
     };
@@ -182,12 +193,16 @@ export class DraftMove {
   }
 }
 
-/** The Move to sheet's rows, as the bills sheet's: New course teal, its plus before its words. */
+/** The Move to sheet's rows, as the bills sheet's: a teal check before the course the ticked dishes
+ * are in, and New course teal, its plus in the same column. */
 export const draftMoveStyles = css`
   [data-row-choice][data-draft-move-to] {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     gap: 0;
+  }
+  [data-row-choice][data-draft-move-to]:not([aria-current]) > [data-row-check] {
+    visibility: hidden;
   }
   [data-row-choice][data-draft-move-to] > wt-menu-row {
     grid-column: 2;

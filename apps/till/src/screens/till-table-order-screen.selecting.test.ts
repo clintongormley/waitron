@@ -822,6 +822,42 @@ it("Move to's New course row is teal with the plus icon before its words, as the
   expect(label(course).color).toBe(colourOf(el, "--wt-color-text"));
 });
 
+it("Move to marks the course the ticked dishes are all in with a teal check, and none when they are in two", async () => {
+  const { el } = await open();
+  await holdRow(el, 1);
+  expect(ticked(el)).toEqual([1]);
+  await userEvent.click(move(el));
+  await el.updateComplete;
+  await moveSheetShown(el.shadowRoot!);
+  const marked = () =>
+    [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-move-to]")]
+      .filter((choice) => {
+        const check = choice.querySelector(":scope > [data-row-check]");
+        return check !== null && check.checkVisibility({ visibilityProperty: true });
+      })
+      .map((choice) => choice.dataset.draftMoveTo);
+  expect(marked()).toEqual(["new:1"]);
+  const current = q(el, '[data-draft-move-to="new:1"]');
+  expect(current.getAttribute("aria-current")).toBe("true");
+  const check = current.querySelector<HTMLElement>(":scope > [data-row-check]")!;
+  expect(getComputedStyle(check).color).toBe(colourOf(el, "--wt-color-primary"));
+  // Every row's words start in one column, the New course row's included.
+  const starts = [...el.shadowRoot!.querySelectorAll("[data-draft-move-to] > wt-menu-row")].map(
+    (row) => Math.round(row.shadowRoot!.querySelector(".label")!.getBoundingClientRect().left),
+  );
+  expect(new Set(starts).size).toBe(1);
+  await userEvent.keyboard("{Escape}");
+  await moveSheetShown(el.shadowRoot!, false);
+  await userEvent.click(rowButton(el, 2));
+  await el.updateComplete;
+  await baskets(el);
+  await userEvent.click(move(el));
+  await el.updateComplete;
+  await moveSheetShown(el.shadowRoot!);
+  expect(marked()).toEqual([]);
+  expect(el.shadowRoot!.querySelector("[data-draft-move-to][aria-current]")).toBeNull();
+});
+
 it("a bill print in progress greys the foot and keeps the ticks", async () => {
   const { el } = await open();
   await selectTwo(el);
