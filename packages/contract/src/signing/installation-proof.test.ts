@@ -11,6 +11,7 @@ import {
   verifyPlannedHandoverConfirmation,
   InstallationError,
   type MachineClaims,
+  type Endorsement,
 } from "../index.js";
 const keys = generateKeyPairSync("ed25519"),
   other = generateKeyPairSync("ed25519");
@@ -427,8 +428,9 @@ describe("emergency Cloud handover", () => {
   });
   const a = node(spare.sourceNodeId, "sell-only");
   const b = node(spare.nodeId, "serving-primary");
-  const chartBytes = (nodes = [a, b], revoked?: string[]) => {
-    const body = revoked ? { nodes, revoked, term: 2 } : { nodes, term: 2 };
+  const chartBytes = (nodes = [a, b], revoked?: string[], endorsements: Endorsement[] = []) => {
+    const term = revoked ? Number.MAX_SAFE_INTEGER : 2;
+    const body = revoked ? { nodes, revoked, term } : { nodes, term };
     return Buffer.from(
       JSON.stringify({
         body,
@@ -436,14 +438,14 @@ describe("emergency Cloud handover", () => {
         signature: sign(null, Buffer.from(JSON.stringify(body)), local.privateKey).toString(
           "base64",
         ),
-        endorsements: [],
+        endorsements,
       }),
     );
   };
-  const wireBody = (chart: Buffer, venueId = expected.venueId) =>
+  const wireBody = (chart: Buffer, venueId = expected.venueId, origin = expected.origin) =>
     JSON.stringify([
       "waitron-cloud-emergency-handover-v1",
-      claims.origin,
+      origin,
       venueId,
       id(4),
       claims.operationId,
@@ -509,22 +511,48 @@ describe("emergency Cloud handover", () => {
       ...Array.from({ length: 6 }, (_, index) => node(id(10 + index), "serving-secondary")),
     ];
     const revoked = Array.from({ length: 256 }, (_, index) => id(20 + index));
-    const room = 32768 - chartBytes(nodes, revoked).length;
-    const largeA = {
-      ...a,
-      contactUrl: a.contactUrl + "é".repeat(Math.floor(room / 2)) + "x".repeat(room % 2),
-    };
-    const exact = chartBytes([largeA, ...nodes.slice(1)], revoked);
+    const endorsements = nodes.map(({ nodeId }) => ({
+      nodeId,
+      publicKey: spare.localPublicKey,
+      endorsedBy: b.nodeId,
+      signature: sign(null, Buffer.from(nodeId), local.privateKey).toString("base64"),
+    }));
+    const room = 32768 - chartBytes(nodes, revoked, endorsements).length;
+    const longNodes = nodes.map((entry, index) => {
+      const roomForUrl = Math.floor(room / nodes.length) + (index === 0 ? room % nodes.length : 0);
+      return {
+        ...entry,
+        contactUrl:
+          entry.contactUrl + "é".repeat(Math.floor(roomForUrl / 2)) + "x".repeat(roomForUrl % 2),
+      };
+    });
+    const exact = chartBytes(longNodes, revoked, endorsements);
     expect(exact).toHaveLength(32768);
-    expect(read(exact).chart).toBe(exact.toString("base64url"));
+
+    // A quote is accepted in a machine origin and is escaped in both JSON layers.
+    const origin = "https://" + '"'.repeat(248);
+    expect(new URL(origin).origin).toBe(origin);
+    const largestRequest = (chart: Buffer) => ({
+      ...request(wireBody(chart, expected.venueId, origin)),
+      origin,
+      issuedAt: Number.MAX_SAFE_INTEGER,
+    });
+    const signed = proof(largestRequest(exact));
+    expect(Buffer.byteLength(JSON.stringify(signed))).toBeLessThanOrEqual(65536);
+    expect(
+      verifyEmergencyHandover(signed, { ...expected, origin }, Number.MAX_SAFE_INTEGER).chart,
+    ).toBe(exact.toString("base64url"));
+
+    const [first, ...others] = longNodes;
     const oversized = chartBytes(
-      [{ ...largeA, contactUrl: largeA.contactUrl + "x" }, ...nodes.slice(1)],
+      [{ ...first, contactUrl: first.contactUrl + "x" }, ...others],
       revoked,
+      endorsements,
     );
-    expect(() => readMachineClaims(proof(request(wireBody(oversized))))).toThrow(InstallationError);
-    expect(() =>
-      readMachineClaims(proof({ ...request(wireBody(exact)), action: "renew" })),
-    ).toThrow(InstallationError);
+    expect(() => readMachineClaims(proof(largestRequest(oversized)))).toThrow(InstallationError);
+    expect(() => readMachineClaims(proof({ ...largestRequest(exact), action: "renew" }))).toThrow(
+      InstallationError,
+    );
   });
 
   it("refuses a chart with changed bytes, the wrong signer or a serving old box", () => {

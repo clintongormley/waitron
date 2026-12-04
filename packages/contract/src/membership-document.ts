@@ -45,6 +45,7 @@ const STANDINGS: readonly NodeStanding[] = [
 // These limits bound the work and memory needed to validate a chart.
 export const MAX_ENDORSEMENTS = 8;
 
+// Box admission uses the same limit as chart validation.
 export const MAX_NODES = 8;
 
 /** Revoked ids do not count toward MAX_NODES. */
