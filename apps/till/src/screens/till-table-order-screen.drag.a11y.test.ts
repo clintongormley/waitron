@@ -3,9 +3,15 @@ import { commands, page, userEvent } from "vitest/browser";
 import type { TouchGesture } from "@waitron/ui/src/vitest-pointer-gestures.js";
 import { DraftStore } from "../state/draft-sync.js";
 import type { TillBasket } from "../widgets/basket.js";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  expectNoA11yViolations,
+  mountWidget,
+  focusTick,
+} from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { point, pointer } from "./till-table-order-screen.drag.test-helpers.js";
+import { moveChoiceText, moveSheetShown } from "./draft-move.test-helpers.js";
 import { beer, draftRow, flan, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import { TillTableOrderScreen } from "./till-table-order-screen.js";
 import "../till-app.js";
@@ -82,8 +88,10 @@ describe.each(["en", "es"] as const)("unsent gestures %s", (locale) => {
           await basket.updateComplete;
           expect(basket.shadowRoot!.querySelector("till-modifier-picker")).toBeNull();
         }
-        // At rest the box is a whole tap target; ticking it starts selecting.
+        // At rest the box is hidden until it has keyboard focus; focused, it is a whole tap target,
+        // and ticking it starts selecting.
         const box = el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!;
+        await focusTick(box);
         const atRest = box.getBoundingClientRect();
         expect(atRest.width).toBeGreaterThanOrEqual(44);
         expect(atRest.height).toBeGreaterThanOrEqual(44);
@@ -124,13 +132,13 @@ describe.each(["en", "es"] as const)("unsent gestures %s", (locale) => {
         move.shadowRoot!.querySelector<HTMLButtonElement>("button")!.focus();
         await userEvent.keyboard("{Enter}");
         await el.updateComplete;
-        const action = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        await moveSheetShown(el.shadowRoot!);
+        const action = el.shadowRoot!.querySelector<HTMLButtonElement>(
           '[data-draft-move-to="new"]',
         )!;
-        expect(action.textContent!.trim()).toBe(
-          locale === "en" ? "+ New course" : "+ Nuevo orden del plato",
+        expect(moveChoiceText(action)).toBe(
+          locale === "en" ? "New course" : "Nuevo orden del plato",
         );
-        await action.updateComplete;
         expect(action.checkVisibility()).toBe(true);
         for (const control of [action]) {
           const rect = control.getBoundingClientRect();
@@ -143,7 +151,7 @@ describe.each(["en", "es"] as const)("unsent gestures %s", (locale) => {
         await page.screenshot({
           path: `__screenshots__/a773-unsent-drag-${locale}-${theme}-${width}.png`,
         });
-        action.shadowRoot!.querySelector<HTMLButtonElement>("button")!.focus();
+        action.focus();
         await userEvent.keyboard("{Enter}");
         expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 3 });
         expect(draft.lines[1]!.place).toEqual({ kind: "new", slot: 3 });

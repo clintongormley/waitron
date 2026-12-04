@@ -7,6 +7,7 @@ import {
   orderGroup,
 } from "./screens/till-table-order-screen.current-orders.test-helpers.js";
 import { switchToBill } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
+import { moveSheetShown } from "./screens/draft-move.test-helpers.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
@@ -26,6 +27,7 @@ import {
   partyBillOf,
   pickerCancel,
   type DraftServer,
+  pressTick,
 } from "./widgets/test-helpers.js";
 import { SUBMIT_RETRY_PAUSE_MS, TillApp } from "./till-app.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
@@ -2947,14 +2949,12 @@ describe("till-app: sending the draft", () => {
     await flush(el);
     await userEvent.click(screen.querySelector<HTMLElement>("[data-draft-move]")!);
     await flush(el);
-    const dialog = screen.querySelector<HTMLElement>("[data-draft-move-dialog]")!;
-    const closed = new Promise((resolve) =>
-      dialog.addEventListener("wt-close", resolve, { once: true }),
-    );
+    const dialog = screen.querySelector<HTMLElement>("[data-draft-move-sheet]")!;
+    await moveSheetShown(screen);
     await userEvent.click(
       dialog.querySelector<HTMLElement>('[data-draft-move-to="join:g-mains"]')!,
     );
-    await closed;
+    await moveSheetShown(screen, false);
     await flush(el);
     expect(draft(el).lines[0]!.place).toEqual({ kind: "join", groupId: "g-mains" });
     await act(el, "send-all");
@@ -4565,7 +4565,7 @@ describe("till-app: an order that moves to a party whose groups answer late", ()
         action.getAttribute("data-draft-action"),
       );
     expect(actions()).toEqual(["send-all"]);
-    await userEvent.click(root.querySelector<HTMLElement>('[data-draft-select="0"]')!);
+    await pressTick(root.querySelector<HTMLElement>('[data-draft-select="0"]')!);
     expect(actions()).toEqual(["fire-selected"]);
     expect(
       tableOrder(el)!
@@ -5843,16 +5843,17 @@ describe("till-app: a menu published while a table's draft is open (D9)", () => 
     await userEvent.click(screen.querySelector<HTMLElement>("[data-draft-move]")!);
     await flush(el);
     expect(
-      screen.querySelector<HTMLElement & { open: boolean }>("[data-draft-move-dialog]")!.open,
+      screen.querySelector<HTMLElement & { open: boolean }>("[data-draft-move-sheet]")!.open,
     ).toBe(true);
 
     await publish(el, { Beer: "6.00" });
     expect(refresh(el)).toBeNull();
-    const dialog = screen.querySelector<HTMLElement>("[data-draft-move-dialog]")!;
+    const dialog = screen.querySelector<HTMLElement>("[data-draft-move-sheet]")!;
     const closed = new Promise((resolve) =>
-      dialog.addEventListener("wt-close", resolve, { once: true }),
+      dialog.addEventListener("wt-step-sheet-dismiss", resolve, { once: true }),
     );
-    await userEvent.click(dialog.querySelector<HTMLElement>('[slot="footer"]')!);
+    await moveSheetShown(screen);
+    await userEvent.keyboard("{Escape}");
     await closed;
     await flush(el);
     await poll(el);
@@ -7336,7 +7337,7 @@ describe("fresh draft commands", () => {
     }));
 
     const root = order.shadowRoot!;
-    await userEvent.click(root.querySelector<HTMLElement>('[data-draft-select="0"]')!);
+    await pressTick(root.querySelector<HTMLElement>('[data-draft-select="0"]')!);
     await userEvent.click(root.querySelector<HTMLElement>("[data-draft-remove]")!);
 
     expect(rows(el)).toEqual([]);
@@ -8967,7 +8968,7 @@ describe("direct New order actions", () => {
         const root = order.shadowRoot!;
         await showView(order, "order");
         if (kind === "fire-selected")
-          await userEvent.click(
+          await pressTick(
             [...root.querySelectorAll<HTMLElement>("[data-draft-select]")].find((row) =>
               row.getAttribute("aria-label")!.includes("Steak"),
             )!,
@@ -9048,10 +9049,10 @@ describe("direct New order actions", () => {
     const screen = tableOrder(el)!.shadowRoot!;
     await showView(tableOrder(el)!, "order");
     const tick = screen.querySelector<HTMLElement>("[data-draft-select]")!;
-    await userEvent.click(tick);
+    await pressTick(tick);
     expect(tick.getAttribute("aria-checked")).toBe("true");
     await userEvent.click(screen.querySelector<HTMLElement>("[data-draft-move]")!);
-    const move = screen.querySelector<HTMLElement & { open: boolean }>("[data-draft-move-dialog]")!;
+    const move = screen.querySelector<HTMLElement & { open: boolean }>("[data-draft-move-sheet]")!;
     expect(move.open).toBe(true);
     const reads = api.listDrafts.mock.calls.length;
 
@@ -9062,11 +9063,9 @@ describe("direct New order actions", () => {
     expect(draft(el).lines[0]).toBe(selected);
     expect(screen.querySelector("[data-draft-select]")!.getAttribute("aria-checked")).toBe("true");
     expect(move.open).toBe(true);
-    const closed = new Promise<void>((resolve) =>
-      move.addEventListener("wt-close", () => resolve(), { once: true }),
-    );
+    await moveSheetShown(screen);
     await userEvent.click(move.querySelector<HTMLElement>('[data-draft-move-to="new"]')!);
-    await closed;
+    await moveSheetShown(screen, false);
     await flush(el);
     expect(draft(el).lines[0]!.place).toEqual({ kind: "new", slot: 2 });
     expect(api.submitDraft).not.toHaveBeenCalled();
@@ -9345,7 +9344,7 @@ describe("native app phone order view with mixed dish families", () => {
               expect.objectContaining({ productId: "sauce", quantity: 3 }),
             ]);
             expect(order.lines).toEqual([source, extra]);
-            await userEvent.click(q('[data-draft-select="0"]'));
+            await pressTick(q('[data-draft-select="0"]'));
             await flush(el);
             const reads = api.listDrafts!.mock.calls.length;
             window.dispatchEvent(new Event("focus"));

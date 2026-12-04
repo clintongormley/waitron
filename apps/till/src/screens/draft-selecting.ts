@@ -4,6 +4,7 @@ import type { OrderSelection } from "../state/order-selection.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import type { TillBasket } from "../widgets/basket.js";
 import type { DraftRowTap } from "../widgets/draft-row.js";
+import { GRIP_WIDTH } from "../widgets/row-text.js";
 
 /** What selecting reads from the order screen. */
 export interface DraftSelectingScreen {
@@ -193,7 +194,7 @@ export const draftSelectingStyles = css`
   }
   .draft-course-header:has(> .draft-course-select) > wt-course-heading {
     grid-column: 1 / -1;
-    padding-inline-start: calc(var(--wt-tap-min) + var(--wt-space-4) + var(--wt-space-1));
+    padding-inline-start: calc(${GRIP_WIDTH} + var(--wt-space-4));
   }
   .draft-course-header:has(> .draft-course-select) > [data-draft-course-grip] {
     /* The checkbox takes the grip's place without changing the row's height. */

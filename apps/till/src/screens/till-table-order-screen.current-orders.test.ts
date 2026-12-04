@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, pressTick } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
@@ -827,7 +827,7 @@ describe("held-line move editing observation", () => {
     await sentPanelFor(el);
     const select = q(el, '[data-draft-select="0"]');
     expect(select, "switching to its open bill keeps the fresh dish editable").not.toBeNull();
-    await userEvent.click(select!);
+    await pressTick(select!);
     await el.updateComplete;
     await userEvent.click(q(el, "[data-draft-move]")!);
     await el.updateComplete;

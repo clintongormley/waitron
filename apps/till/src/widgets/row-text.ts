@@ -83,6 +83,10 @@ export const rowTextStyles = css`
   }
 `;
 
+/** An order row's first column: a new row's grip, and the place a sent row keeps for one, so both
+ * start their quantity on one line. */
+export const GRIP_WIDTH = css`calc(var(--wt-space-6) + var(--wt-space-1))`;
+
 export const OPEN_BORDER = css`2px`;
 /** How far an opened row's box sits in from the row's edges. */
 export const OPEN_MARGIN = css`var(--wt-space-2)`;
@@ -119,8 +123,10 @@ export function scrollAreaOf(element: Element): Element {
 export function revealAddedRow(row: HTMLElement, current: () => boolean): void {
   const reveal = () =>
     row.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
-  const area = scrollAreaOf(row);
-  const target = area === document.scrollingElement ? document : area;
+  let area = scrollAreaOf(row);
+  const targetOf = (scroller: Element) =>
+    scroller === document.scrollingElement ? document : scroller;
+  let target = targetOf(area);
   const touches = ["wheel", "touchstart", "pointerdown", "keydown"];
   const placeOf = () => row.getBoundingClientRect().top - areaTop(area) + area.scrollTop;
   const listen = (on: boolean) => {
@@ -139,8 +145,22 @@ export function revealAddedRow(row: HTMLElement, current: () => boolean): void {
     if (still()) reveal();
   }
   let place = placeOf();
+  // A row added while no pane around it overflows is followed into the first one that starts to,
+  // as when the set-menu switch makes a pane that fitted overflow. A row that scrolled in one pane
+  // and now scrolls in another is no longer followed.
   function follow() {
     if (!current() || !row.isConnected) return stop();
+    if (area === document.scrollingElement) {
+      const inner = scrollAreaOf(row);
+      if (inner !== area) {
+        listen(false);
+        area = inner;
+        target = targetOf(area);
+        listen(true);
+        reveal();
+        place = placeOf();
+      }
+    }
     const now = placeOf();
     if (Math.abs(now - place) > 0.5 && still()) reveal();
     place = now;

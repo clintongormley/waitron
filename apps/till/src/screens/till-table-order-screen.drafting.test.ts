@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { WtTextarea } from "@waitron/ui";
-import { cleanupWidgets, stepPortionsTo } from "../widgets/test-helpers.js";
+import { cleanupWidgets, stepPortionsTo, pressTick } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import type { TillModifierPicker } from "../widgets/modifier-picker.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
@@ -256,7 +256,7 @@ describe("till-table-order-screen: one view of the draft", () => {
     await userEvent.click(picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!);
     await el.updateComplete;
     expect(rows(el)).toEqual(["Beer ×3", "Flan ×1"]);
-    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!);
+    await pressTick(el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!);
     await el.updateComplete;
     const remove = el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
       "[data-draft-remove]",

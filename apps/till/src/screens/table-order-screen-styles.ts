@@ -312,9 +312,12 @@ export const tableOrderScreenStyles = css`
   }
 
   .draft-sections {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: var(--wt-space-3);
+  }
+  .draft-sections[data-ruled] {
     padding-top: var(--wt-space-3);
     border-top: 1px solid var(--wt-color-border);
   }
@@ -381,6 +384,23 @@ export const tableOrderScreenStyles = css`
 
   [data-flag-warning] {
     color: var(--wt-color-warning);
+  }
+
+  /* An ordinary table's courses start the order; the heading only names it and takes focus. */
+  /* Positioned, so the hidden heading's box scrolls with the order. */
+  .draft-head[data-names-only] {
+    position: relative;
+    height: 0;
+  }
+  .draft-head[data-names-only] > .draft-title,
+  .draft-sections > .draft-title {
+    ${visuallyHiddenStyles}
+    margin: 0;
+  }
+
+  /* Nothing sent: no box, so no gap above the first course. */
+  [data-sent-orders]:not(:has(> :not(till-sent-orders[data-empty]))) {
+    display: none;
   }
 
   .draft-head {

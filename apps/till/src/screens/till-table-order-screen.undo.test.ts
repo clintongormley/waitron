@@ -6,7 +6,7 @@ import type { TableParty } from "../api/floor-api.js";
 import { DraftStore, DraftSync } from "../state/draft-sync.js";
 import type { OrderLine } from "../state/working-order.js";
 import type { TillBasket } from "../widgets/basket.js";
-import { cleanupWidgets, draftServer } from "../widgets/test-helpers.js";
+import { cleanupWidgets, draftServer, pressTick } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { UNDO_LIMIT_MS, UNDO_SHOWN_MS } from "./draft-undo.js";
 import {
@@ -65,9 +65,7 @@ const undoButton = (el: TillTableOrderScreen) =>
   bar(el)!.querySelector<HTMLButtonElement>("[data-undo]")!;
 
 async function removeTicked(el: TillTableOrderScreen, index: number, beforeRemove = () => {}) {
-  await userEvent.click(
-    el.shadowRoot!.querySelector<HTMLElement>(`[data-draft-select="${index}"]`)!,
-  );
+  await pressTick(el.shadowRoot!.querySelector<HTMLElement>(`[data-draft-select="${index}"]`)!);
   await settled(el);
   beforeRemove();
   el.shadowRoot!.querySelector<HTMLElement>("[data-draft-remove]")!.click();

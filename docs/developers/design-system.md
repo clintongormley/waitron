@@ -1532,8 +1532,8 @@ selection foot's buttons only, and the "newly added line" cases cover a line add
 not a line revealed as the screen first draws.
 
 **The order foot (till redesign 9a).** At every width, on tills and handhelds alike, the order ends in
-one box, `[data-order-dock]`. In ordinary table service, ticking or holding a row in New order starts
-selecting, and the selection foot takes the foot's place. The set-menu Bill view does not select.
+one box, `[data-order-dock]`. In ordinary table service, holding a new row, or ticking its box from the keyboard,
+starts selecting, and the selection foot takes the foot's place. The set-menu Bill view does not select.
 After a new dish is removed, the Undo bar (`wt-toast variant="bar"`, `apps/till/src/screens/draft-undo.ts`)
 opens first in the dock, `--wt-space-3` in from each side and `--wt-space-2` + half `--wt-space-1`
 above what follows, and counts in the dock's measured height; while a new dish is dragged,
@@ -1647,12 +1647,17 @@ The foot's buttons are 56 px tall (`--wt-field-height`) with `--wt-space-3` unde
 service the selection foot offers the bin, Move and Send these while a new row is ticked; it takes
 the foot's place, so the pane still reaches down to it. A ticked row any part of which showed in the
 pane, and which the arriving selection foot would cover, is brought back `--wt-space-2` above it
-(`TickedRowKept`). With help on and a dish in the New order, Send's help badge hangs on the top
+(`TickedRowKept`). With help on and a new dish on the order, Send's help badge hangs on the top
 trailing corner of the foot's Send, inside the window's or column's end; the selection foot has
-none. When the selection foot goes while one of its buttons has focus, focus goes to the New
-order's heading (`SelectionFootFocus`). A table opened side by
-side starts with the New order's heading at the top of the pane when every new row fits under it.
-If the pane reaches the end first, it stops there with every new row visible. When the rows do not
+none. When the selection foot goes while one of its buttons has focus, focus goes to `#draft-title`
+(`SelectionFootFocus`). An ordinary table draws no heading or rule above its first course:
+`#draft-title` stays, visually hidden at the first course's top, to name the pane and take focus;
+a pay-first table draws it as **New · Not sent** with its rule. With nothing sent,
+`[data-sent-orders]` draws nothing and leaves no gap. A table opened side by
+side starts with `#draft-title` at the top of the pane when every new row fits under it.
+If the pane reaches the end first, it stops there with every new row visible, unless that leaves a
+sent course's top no more than a row's height above the pane: then it stops at that course's top, so
+its rows show under their heading and at most a row's height of new rows goes under the dock. When the rows do not
 all fit under the heading, it shows the row of the dish added last `--wt-space-2` above the dock
 (`OrderOpeningPlace`; once, within two seconds of the order first being drawn side by side, and
 not after the order was scrolled or touched): the line the store
@@ -1696,7 +1701,7 @@ the line under the head, what stays and what scrolls with the rows, the gap unde
 dish at 1280 × 800 and 800 × 1280 (and at 844 × 390, with a row ticked and without), the selection foot
 absent with no row ticked and brought in and taken away by a tick at 1280 × 800 and 844 × 390,
 the newest row ticked at opening, and a row the pane's foot clips by 4 px ticked with a real click,
-kept above the arriving selection foot, focus kept when the selection foot goes, the New order's heading at the pane's
+kept above the arriving selection foot, focus kept when the selection foot goes, `#draft-title` at the pane's
 top with every new row whole when they fit, at 1280 × 800 and 844 × 390 in English and Spanish,
 and, under fourteen sent rows at the same two sizes, the line the
 store grew last shown at opening though it is neither the order's last line nor its last row, and
@@ -1963,7 +1968,7 @@ The bill picker and its actions sit together before the Eat here / Take away con
   between them. The list follows the till's Text size setting with a 16 px minimum, puts a muted
   check beside Paid and keeps the amount on one line. The sheet gives each bill at least 52 px,
   divides the rows with a line and leaves at least 20 px below **+ New bill**. At the default
-  text size the leading check sits in a 20 px column.
+  text size the leading check sits in a 20 px column, the words 10 px after it.
   A bill with unsent dishes shows one line per editor. The picker adds an unsent hint on its own
   line when another bill holds the signed-in person's unsent dishes, and marks that bill “Unsent”.
   Scroll to reach **+ New bill**, which is always last. While a bill is being made the action is
@@ -3672,7 +3677,7 @@ guide. Floor: a tables badge above the map or list (its text follows the view an
 floor may be changed), whose box links to the Table service guide's Take the order section; the layout
 banner and the Needs moving window when it offers Leave it here. Order: the foot's Send
 while the New order has a dish (not at a pay-first table or in the set-menu Bill view), whose box
-links to the Station service guide's section on a dish sent after its period ended; the selection
+links to the Table service guide's section on taking an order on a phone; the selection
 foot carries none. Counter's payment buttons carry none yet. At phone width, Floor reserves space at the
 trailing edge so both badges stay inside the window and turning help on moves nothing. The layout
 banner is only as wide as its words and
@@ -7637,13 +7642,24 @@ drawn by `till-basket` with `compactRows`, which the table order screen and the 
 left (`column-grip`, `lg`, in `--wt-color-text-muted`, in a column `--wt-space-6` + `--wt-space-1` wide,
 hidden from assistive technology and not focusable; none while the order is locked, and not drawn
 while the basket is under 315px wide, as on a phone that narrow (a 320px phone keeps its grip, and so does
-the order column beside the menu, 400–420px wide); a row moves there through **Move**), then a selection box
-in a `--wt-tap-min` square (drawn 24 square, radius 6, a 2px `--wt-color-text-muted`
-border; ticked, the brand colour with a white `check`), then one button holding the quantity (`lg`,
+the order column beside the menu, 400–420px wide); a row moves there through **Move**), then one button
+holding the quantity (`lg`,
 bold), the name (`lg`, medium), a muted `sm` second line of extras, each option's answer without its
 question (“Medium”), and the note, and the price (`md`) at the right, then the split control as a
 muted `chevron-down` on a row of more than one. On the second line an extra's own allergen and diet
 labels follow the extra, and a line the second line wraps onto starts where its first line does.
+At rest a row shows only its grip, as frame `af` 1 draws it: its selection box is a checkbox in the
+grip's column, named "Select · <dish> ×<quantity> · …", hidden until it has keyboard focus. Tab
+reaches it; focused, it is drawn over the grip in a `--wt-tap-min` square (24 square, radius 6, a
+2px `--wt-color-border` edge, with the focus ring), and Space ticks it and starts selecting. The row
+keeps no column of its own for the box, and under 315px the grip's column stays, empty, for it.
+While selecting, the box is drawn in the grip's column, `--wt-space-2` in (ticked, the brand colour
+with a white `check`). A pay-first table, which draws no grip, draws the box at rest in the grip's
+column, `--wt-space-2` in, with the same `--wt-color-border` edge; its tap area reaches back over the
+row's side margin to `--wt-tap-min` wide (under 315px, where rows reach the window's edge, over the
+dish's start instead). Opened, such a row's box starts `--wt-space-1` in from the row rather than
+`--wt-space-2`, so the tick, moved by the box's border alone as the quantity is, stays `--wt-space-1`
+clear of both (`--draft-open-margin-start`, set on the screen's `till-basket[data-wide-tap]`).
 On the Counter the row is `plain`: it draws neither the grip nor the selection box and keeps no room
 for them. The quantity starts `--wt-space-3` in, aligned with the receipt-printer status when it
 appears, and a vertical swipe over the row scrolls the order. The Counter also draws
@@ -7707,19 +7723,20 @@ marks the gap. A drop moves the heading and its dishes together, with the timing
 current value. Sent course headings keep their own Fire action.
 
 **Selecting new rows** (`apps/till/src/screens/draft-selecting.ts`, the ticks in
-`apps/till/src/state/order-selection.ts`). On a table's order, a tick on a new row's box, or a
+`apps/till/src/state/order-selection.ts`). On a table's order, Space on a new row's focused box, or a
 500 ms hold on a new row's button or on an unfolded dish's own row, ticks it and starts selecting, a
 hold with the finger still down; moving after that does nothing.
 Not in a pay-first zone, in the set-menu Bill view, or while the order is locked, sending or running a group command. While selecting, `wt-selecting-header`
-takes the top bar's place (on a till, the order column's head only), each row's box takes the grip's
-column, the lead box, the split arrow and the last-added colour are not drawn, a ticked row is
+takes the top bar's place (on a till, the order column's head only), each row's box is drawn in the grip's
+column, the split arrow and the last-added colour are not drawn, a ticked row is
 `--wt-color-surface-lifted`, and a tap ticks or unticks instead of opening the row. Cancel, Escape
 (outside a window), unticking the last row, a bill switch, a lock, a phone's Menu view and the
 set-menu Bill view end it. While selecting, the course checkbox lines up above its dish checkboxes
 on the left, taking the place of the course grip. It draws a bar when some dishes in that course
 are ticked. It ticks the whole course,
 including the rows of an unfolded dish, or clears that course if it was fully ticked. Its tap area
-overlaps the heading's padding so the heading keeps its height when selection starts.
+overlaps the heading's padding so the heading keeps its height when selection starts. The heading's words
+stay where they were at rest, after the grip's column.
 
 **The selection foot** (`renderSelectionFoot`, `apps/till/src/widgets/selection-foot.ts`) takes the
 place of the quiet sentence and the foot in `[data-order-dock]` while selecting, under
@@ -7728,7 +7745,15 @@ the Undo bar: a `wt-foot-button-bar layout="row"` of the bin (`menu-delete`, nam
 three are disabled while the draft's actions are (sending, locked, a group command, a device zone
 without draft actions) or the screen is busy; the bin also when nothing ticked can be removed, and
 Send these when nothing ticked can be sent. The bin removes at once, with Undo, and ends selecting;
-Move opens the Move to… choice and ends selecting once a place is chosen; Send these fires the
+Move opens the **Move to** sheet, a `wt-step-sheet` anchored to Move (`DraftMove`,
+`apps/till/src/screens/draft-move.ts`): a panel over the order column, just above Move, in a window
+wider than 480 px (`--wt-menu-sheet-panel-breakpoint`), else a bottom sheet across the window, one `wt-menu-row` per place with its pill word muted at the right.
+As the bills sheet does, a `--wt-color-primary` `check` stands before the course every ticked dish is
+in (that button `aria-current`), and the last row, **New course**, is `--wt-color-primary-text` with a
+`--wt-color-primary` `plus` in the check's column. The icon and the words stand where the bills
+sheet's do, the words 10 px after the 20 px column (`checkColumnRowStyles`,
+`apps/till/src/screens/check-column-rows.ts`, shared by both sheets). Choosing a place ends
+selecting; dismissing the sheet keeps the ticks and hands focus back to Move. Send these fires the
 ticked dishes as one group and ends selecting when they leave the draft, the ticks staying if
 nothing was sent. After the bin or a send, focus goes to `#draft-title`.
 
@@ -7761,7 +7786,8 @@ and their headings sit on the page colour, with `--wt-space-3` below the last ro
 `apps/till/src/screens/order-columns.ts` paints `till-sent-orders`
 `--wt-color-bg` out to the order column's edges, while the
 new dishes keep the column's `--wt-color-surface`. A row is quiet (`apps/till/src/widgets/sent-row.ts`): normal-weight muted text, the quantity
-in its own column, the name, and the price at the right, the quantity and price on the name's first line (not centred on a two-line row). Its muted second line holds the
+in its own column after an empty one as wide as a new row's grip, so the two kinds of row start
+their quantities on one line, the name, and the price at the right, the quantity and price on the name's first line (not centred on a two-line row). Its muted second line holds the
 dish's extras and note, and the row's state only when that differs from its heading's ("Held",
 "At the pass", "Ready 3 min" in `--wt-color-warning`). A row is one dish, its served and unserved
 portions together: a dish with one of three served is one row ending "1 of 3 served", whether it is

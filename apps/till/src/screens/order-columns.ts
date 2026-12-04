@@ -588,10 +588,11 @@ export class OrderOpeningPlace implements ReactiveController {
     const root = this.host.renderRoot;
     const entries = newRows(root);
     if (entries.length === 0 && !this.short.matches) return 0;
-    const heading = root.querySelector(".draft-head");
+    const heading = root.querySelector("#draft-title");
     if (entries.length > 0 && heading !== null) {
       const top = heading.getBoundingClientRect().top - pane.getBoundingClientRect().top;
-      if (Math.max(...entries.map((row) => footOffset(pane, row))) - top <= 0) return top;
+      if (Math.max(...entries.map((row) => footOffset(pane, row))) - top <= 0)
+        return uncutOffset(pane, root, top);
     }
     const row = lastDish(root, this.draft());
     return row === undefined ? 0 : footOffset(pane, row);
@@ -606,6 +607,34 @@ export function newRows(
   return [...root.querySelectorAll(baskets)].flatMap((basket) => [
     ...(basket.shadowRoot?.querySelectorAll("[part~=entry]") ?? []),
   ]);
+}
+
+/** The sent courses drawn above the new rows, each from its heading. */
+function sentCourses(root: ParentNode): Element[] {
+  const shadow = root.querySelector("till-sent-orders")?.shadowRoot;
+  return [
+    ...root.querySelectorAll("[data-sent-fallback]"),
+    ...(shadow?.querySelectorAll("section.group") ?? []),
+  ];
+}
+
+/** `wanted`, unless the pane reaches its end first with its top inside a sent course, no more than
+ * a row's height below that course's top: then that top, so the course's rows do not show without
+ * its heading, at the cost of at most a row's height of the new rows at the foot. */
+function uncutOffset(pane: HTMLElement, root: ParentNode, wanted: number): number {
+  const lands = Math.min(wanted, pane.scrollHeight - pane.clientHeight - pane.scrollTop);
+  const style = getComputedStyle(pane);
+  const row =
+    parseFloat(style.getPropertyValue("--wt-tap-min")) +
+    parseFloat(style.getPropertyValue("--wt-space-2"));
+  const top = pane.getBoundingClientRect().top;
+  for (const course of sentCourses(root)) {
+    const box = course.getBoundingClientRect();
+    const from = box.top - top;
+    if (from < lands - 0.5 && lands - from <= row + 0.5 && box.bottom - top > lands + 0.5)
+      return from;
+  }
+  return wanted;
 }
 
 const gap = (pane: HTMLElement) =>

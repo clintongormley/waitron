@@ -8,6 +8,7 @@ import type { StringKey } from "../i18n/strings.js";
 import { countText, currentLocale, fill, named, t } from "../i18n/t.js";
 import { billLabel, billNumberLabel, shownBills } from "../state/bill-state.js";
 import { dropdownBoxChevron, dropdownBoxStyles } from "../widgets/dropdown-box-styles.js";
+import { checkColumnRowStyles } from "./check-column-rows.js";
 import type { AdjustTarget } from "../widgets/adjustment-dialog.js";
 
 function owes(bill: PartyBill, amount: string | null = bill.outstanding): string | undefined {
@@ -295,11 +296,7 @@ export const billControlStyles = css`
       env(safe-area-inset-bottom)
     );
   }
-  .bill-switcher-menu [data-row-choice] {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 0;
-  }
+  ${checkColumnRowStyles(css`.bill-switcher-menu [data-row-choice]`)}
   .bill-switcher .bill-switcher-menu [data-row-choice] {
     padding-inline-end: var(--wt-space-1);
   }
@@ -310,7 +307,6 @@ export const billControlStyles = css`
     outline-offset: calc(-1 * var(--wt-focus-offset));
   }
   .bill-switcher-menu wt-menu-row {
-    --wt-menu-row-padding-start: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
     --wt-menu-row-label-size: var(--wt-bill-row-text-size);
     --wt-font-size-md: var(--wt-bill-row-text-size);
     font-variant-numeric: tabular-nums;
@@ -321,13 +317,6 @@ export const billControlStyles = css`
   }
   .bill-switcher-menu wt-menu-row::part(check) {
     color: var(--wt-color-text-muted);
-  }
-  .bill-switcher-menu [data-row-choice] > wt-icon {
-    --wt-action-native-icon-color: var(--wt-color-primary);
-    margin-inline-start: var(--wt-menu-row-padding-start);
-    color: var(--wt-action-native-icon-color);
-    inline-size: max(calc(var(--wt-space-4) + var(--wt-space-1)), var(--wt-font-size-lg));
-    block-size: max(calc(var(--wt-space-4) + var(--wt-space-1)), var(--wt-font-size-lg));
   }
   .bill-switcher-menu [data-row-check] {
     scale: 1 1.05;

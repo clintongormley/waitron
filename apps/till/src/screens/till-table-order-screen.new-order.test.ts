@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { OrderGroup } from "../api/kitchen-api.js";
-import type { WtButton, WtDialog } from "@waitron/ui";
+import type { WtButton, WtStepSheet } from "@waitron/ui";
 import { DraftStore } from "../state/draft-sync.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillBasket } from "../widgets/basket.js";
-import { cleanupWidgets, tokenColour } from "../widgets/test-helpers.js";
+import { cleanupWidgets, tokenColour, pressTick, focusTick } from "../widgets/test-helpers.js";
 import {
   beer,
   flan,
@@ -17,6 +17,7 @@ import {
   tap,
 } from "./till-table-order-screen.test-helpers.js";
 import { point, pointer } from "./till-table-order-screen.drag.test-helpers.js";
+import { moveChoiceText } from "./draft-move.test-helpers.js";
 import type { SubmitDraftDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
 
 const held = (id: string, position: number, displayNumber: number): OrderGroup => ({
@@ -51,7 +52,7 @@ const rowTicks = (el: TillTableOrderScreen, key: string) => [
 const ticked = (el: TillTableOrderScreen, key: string) =>
   rowTicks(el, key).map((box) => box.getAttribute("aria-checked"));
 async function tickGroup(el: TillTableOrderScreen, key: string) {
-  for (const box of rowTicks(el, key)) await userEvent.click(box);
+  for (const box of rowTicks(el, key)) await pressTick(box);
   await el.updateComplete;
 }
 const move = (el: TillTableOrderScreen) => root(el).querySelector<WtButton>("[data-draft-move]");
@@ -174,10 +175,10 @@ describe("New order: stored placement and selection", () => {
     ).toEqual(["0", "1"]);
     expect(ticked(el, "join:held")).toEqual(["false"]);
 
-    await userEvent.click(root(el).querySelector<HTMLButtonElement>('[data-draft-select="0"]')!);
+    await pressTick(root(el).querySelector<HTMLButtonElement>('[data-draft-select="0"]')!);
     await el.updateComplete;
     expect(ticked(el, "new:1")).toEqual(["false", "true"]);
-    await userEvent.click(root(el).querySelector<HTMLButtonElement>('[data-draft-select="0"]')!);
+    await pressTick(root(el).querySelector<HTMLButtonElement>('[data-draft-select="0"]')!);
     await el.updateComplete;
     expect(ticked(el, "new:1")).toEqual(["true", "true"]);
     await tickGroup(el, "new:1");
@@ -224,11 +225,11 @@ describe("New order: stored placement and selection", () => {
         choice.getAttribute("data-draft-move-to"),
       ),
     ).toEqual(["fire", "new:2", "join:first", "join:later", "new"]);
-    expect(root(el).querySelector('[data-draft-move-to="join:first"]')!.textContent).toContain(
+    expect(moveChoiceText(root(el).querySelector('[data-draft-move-to="join:first"]')!)).toContain(
       "Joins Group 7",
     );
-    expect(root(el).querySelector('[data-draft-move-to="new"]')!.textContent!.trim()).toBe(
-      "+ New course",
+    expect(moveChoiceText(root(el).querySelector('[data-draft-move-to="new"]')!)).toBe(
+      "New course",
     );
   });
 
@@ -249,7 +250,7 @@ describe("New order: stored placement and selection", () => {
       { kind: "new", slot: 2, afterGroupId: "held" },
       { kind: "join", groupId: "held" },
     ]);
-    expect(root(el).querySelector<WtDialog>("[data-draft-move-dialog]")!.open).toBe(false);
+    expect(root(el).querySelector<WtStepSheet>("[data-draft-move-sheet]")!.open).toBe(false);
   });
 
   it("puts the selection in a new slot after every other slot, leaving the other slots in place", async () => {
@@ -261,8 +262,8 @@ describe("New order: stored placement and selection", () => {
     draft.setLinePlaces([3], { kind: "new", slot: 4 });
     await el.updateComplete;
     await showView(el, "order", { scripted: true });
-    await userEvent.click(root(el).querySelector<HTMLButtonElement>('[data-draft-select="0"]')!);
-    await userEvent.click(root(el).querySelector<HTMLButtonElement>('[data-draft-select="1"]')!);
+    await pressTick(root(el).querySelector<HTMLButtonElement>('[data-draft-select="0"]')!);
+    await pressTick(root(el).querySelector<HTMLButtonElement>('[data-draft-select="1"]')!);
     await chooseMove(el, "new");
     expect(draft.lines.map((line) => line.place)).toEqual([
       { kind: "new", slot: 5 },
@@ -307,7 +308,7 @@ describe("New order: stored placement and selection", () => {
     oldChoice.click();
     await el.updateComplete;
     expect(draft.lines[0]!.place).toBeUndefined();
-    expect(root(el).querySelector<WtDialog>("[data-draft-move-dialog]")!.open).toBe(false);
+    expect(root(el).querySelector<WtStepSheet>("[data-draft-move-sheet]")!.open).toBe(false);
   });
 
   it("keeps the origin label on joins whose permanent number collides after tables join", async () => {
@@ -399,7 +400,7 @@ describe("New order: stored placement and selection", () => {
     await el.updateComplete;
     expect(draft.lines[0]!.place).toBeUndefined();
     expect(other.lines[0]!.place).toBeUndefined();
-    expect(root(el).querySelector<WtDialog>("[data-draft-move-dialog]")!.open).toBe(false);
+    expect(root(el).querySelector<WtStepSheet>("[data-draft-move-sheet]")!.open).toBe(false);
 
     el.draftStore = draft;
     await el.updateComplete;
@@ -440,7 +441,7 @@ describe("New order: stored placement and selection", () => {
     await el.updateComplete;
     draft.sending = false;
     await el.updateComplete;
-    expect(root(el).querySelector<WtDialog>("[data-draft-move-dialog]")!.open).toBe(false);
+    expect(root(el).querySelector<WtStepSheet>("[data-draft-move-sheet]")!.open).toBe(false);
     expect(draft.lines[0]!.place).toBeUndefined();
     expect(ticked(el, "fire")).toEqual(["true"]);
   });
@@ -550,7 +551,8 @@ describe("New order: compact rows", () => {
     store(el).addProduct(beer, "1");
     await rowOf(el, 0);
     const select = root(el).querySelector<HTMLButtonElement>('[data-draft-select="0"]')!;
-    expect(select.slot).toBe("lead-0");
+    expect(select.slot).toBe("grip-0");
+    await focusTick(select);
     expect(select.classList.contains("draft-row-select")).toBe(true);
     expect(select.getAttribute("aria-label")).toBe("Select · Beer ×1");
     expect(select.textContent!.trim()).toBe("");
@@ -571,7 +573,7 @@ describe("New order: compact rows", () => {
     expect(box.hasAttribute("data-ticked")).toBe(false);
     expect(box.querySelector('wt-icon[name="check"]')).toBeNull();
 
-    await userEvent.click(select);
+    await pressTick(select);
     await el.updateComplete;
     expect(select.getAttribute("aria-checked")).toBe("true");
     const ticked = select.querySelector<HTMLElement>(".draft-select-box")!;
@@ -703,7 +705,7 @@ describe("New order: compact rows", () => {
     root(el).querySelector<WtButton>("[data-draft-remove]");
   async function selectRow(el: TillTableOrderScreen, index: number) {
     await rowOf(el, index);
-    await userEvent.click(root(el).querySelector<HTMLElement>(`[data-draft-select="${index}"]`)!);
+    await pressTick(root(el).querySelector<HTMLElement>(`[data-draft-select="${index}"]`)!);
     await el.updateComplete;
   }
 
@@ -1021,20 +1023,20 @@ describe("New order: course headings", () => {
     draft.setLinePlaces([2], { kind: "new", slot: 2 });
     await el.updateComplete;
     await showView(el, "order", { ifShown: true, scripted: true });
-    await userEvent.click(root(el).querySelector<HTMLButtonElement>('[data-draft-select="0"]')!);
+    await pressTick(root(el).querySelector<HTMLButtonElement>('[data-draft-select="0"]')!);
     await userEvent.click(move(el)!);
     await el.updateComplete;
 
     expect(
       [...root(el).querySelectorAll("[data-draft-move-to]")].map((choice) => [
         choice.getAttribute("data-draft-move-to"),
-        choice.textContent!.trim(),
+        moveChoiceText(choice),
       ]),
     ).toEqual([
       ["fire", "Mains · 1 · sends now"],
       ["new:1", "Mains · 2 · held · fire later"],
       ["new:2", "Mains · 3 · held · fire later"],
-      ["new", "+ New course"],
+      ["new", "New course"],
     ]);
   });
 
@@ -1056,7 +1058,7 @@ describe("New order: course headings", () => {
       submissions.push((event as CustomEvent<SubmitDraftDetail>).detail),
     );
     await el.updateComplete;
-    await userEvent.click(root(el).querySelector<HTMLButtonElement>('[data-draft-select="0"]')!);
+    await pressTick(root(el).querySelector<HTMLButtonElement>('[data-draft-select="0"]')!);
     await chooseMove(el, "new");
 
     expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 3 });

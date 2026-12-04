@@ -5,7 +5,7 @@ import { page, userEvent } from "vitest/browser";
 import type { AllergySendTarget, PartyAllergyRead } from "@waitron/module";
 import type { TillApi } from "./api/client.js";
 import type { PrintProblem } from "./api/kitchen-api.js";
-import { cleanupWidgets } from "./widgets/test-helpers.js";
+import { cleanupWidgets, pressTick } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import { DRAFT_SAVE_DELAY_MS } from "./state/draft-sync.js";
 import { leaveMenuSheet } from "./screens/till-table-order-screen.test-helpers.js";
@@ -1183,10 +1183,10 @@ describe("A669 table orchestration", () => {
       await addDish(el);
       draft(el).setLinePlaces([0], { kind: "new", slot: 1 });
       const screen = tableOrder(el)!;
+      // Moving the line redraws its row, so a box found before then is gone by the key press.
+      await screen.updateComplete;
       if (action === "fire-selected")
-        await userEvent.click(
-          screen.shadowRoot!.querySelector<HTMLElement>("[data-draft-select]")!,
-        );
+        await pressTick(screen.shadowRoot!.querySelector<HTMLElement>("[data-draft-select]")!);
       await userEvent.click(
         screen.shadowRoot!.querySelector<HTMLElement>(`[data-draft-action="${action}"]`)!,
       );

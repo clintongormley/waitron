@@ -1,4 +1,5 @@
-import { type ReactiveControllerHost, type TemplateResult, html } from "lit";
+import { type ReactiveControllerHost, type TemplateResult, css, html, nothing } from "lit";
+import { styleMap } from "lit/directives/style-map.js";
 import type { TillApi } from "../api/client.js";
 import type { OrderGroup } from "../api/kitchen-api.js";
 import { t } from "../i18n/t.js";
@@ -7,8 +8,12 @@ import type { LayoutGroup } from "../state/draft-layout.js";
 import type { Place } from "../state/draft-place.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { groupNumberText } from "../widgets/group-name.js";
+import "@waitron/ui/src/components/wt-menu-row.js";
+import "@waitron/ui/src/components/wt-step-sheet.js";
 import { trackDialog } from "../widgets/track-dialog.js";
+import { checkColumnRowStyles } from "./check-column-rows.js";
 import { placeInGap } from "./draft-drag.js";
+import { type OrderSheetInsets, orderSheetPlacement } from "./table-action-panel-placement.js";
 
 /** What the Move window reads from the order screen. */
 export interface DraftMoveScreen {
@@ -25,6 +30,9 @@ export interface DraftMoveScreen {
   heldGroupIds(): ReadonlySet<string> | undefined;
   heldInOrder(): readonly OrderGroup[];
   endSelecting(): void;
+  sheetInsets(): OrderSheetInsets;
+  /** The selection foot's Move, which the sheet is placed beside when it is drawn as a panel. */
+  moveButton(): Element | null;
 }
 
 interface Opening {
@@ -35,7 +43,7 @@ interface Opening {
   selected: readonly OrderLine[];
 }
 
-/** The draft's "Move to…" window: where the ticked new dishes go. */
+/** The draft's "Move to" sheet: where the ticked new dishes go. */
 export class DraftMove {
   #store: WorkingOrderStore | null = null;
   #opening?: Opening;
@@ -127,52 +135,77 @@ export class DraftMove {
     const opening = this.#opening;
     const layout = this.screen.layout(store);
     const names = this.screen.names(store, layout);
-    const named = (key: string, fallback: string) => {
+    const holding = layout.filter((group) =>
+      group.sections.some((section) =>
+        section.indexes.some((index) => this.selected.has(store.lines[index]!)),
+      ),
+    );
+    const current = holding.length === 1 ? holding[0]!.key : undefined;
+    const option = (key: string, fallback: string, place: Place | "new") => {
       const name = names.get(key);
-      return name === undefined ? fallback : `${name.name} · ${name.markLabel}`;
-    };
-    const option = (key: string, label: string, place: Place | "new") =>
-      html`<wt-button
-        variant="secondary"
+      return html`<button
+        type="button"
+        data-row-choice
         data-draft-move-to=${key}
+        aria-current=${key === current ? "true" : nothing}
         @click=${() => this.#move(store, place, opening)}
-        >${label}</wt-button
-      >`;
-    return html`<wt-dialog
+      >
+        ${
+          place === "new"
+            ? html`<wt-icon name="plus" size="lg" aria-hidden="true"></wt-icon>`
+            : html`<wt-icon data-row-check name="check" size="lg" aria-hidden="true"></wt-icon>`
+        }
+        <wt-menu-row label=${name?.name ?? fallback} value=${name?.markLabel ?? ""}></wt-menu-row>
+      </button>`;
+    };
+    const open = this.#store === store && !store.editsLocked && !store.sending;
+    // Measuring the order column lays the page out, so only an open sheet does it.
+    const insets = open ? this.screen.sheetInsets() : { start: 0, end: 0 };
+    return html`<wt-step-sheet
       ${trackDialog()}
-      data-draft-move-dialog
-      .heading=${t("table.move_line")}
-      .open=${this.#store === store && !store.editsLocked && !store.sending}
-      @wt-close=${(event: Event) => {
+      data-draft-move-sheet
+      heading=${t("table.move_to")}
+      ?open=${open}
+      .anchor=${open ? this.screen.moveButton() : null}
+      style=${styleMap(orderSheetPlacement(insets))}
+      @wt-step-sheet-dismiss=${(event: Event) => {
         event.stopPropagation();
-        if (event.target === event.currentTarget) this.close();
+        this.close();
       }}
     >
-      <div class="action-options">
-        ${option("fire", named("fire", t("table.destination_fire_now")), { kind: "fire" })}
-        ${layout
-          .filter((group) => group.kind === "new")
-          .map((group) => {
-            const place = store.lines[group.sections[0]!.indexes[0]!]!.place!;
-            return option(group.key, named(group.key, ""), place);
-          })}
-        ${this.screen
-          .heldInOrder()
-          .map((group) =>
-            option(
-              `join:${group.id}`,
-              named(
-                `join:${group.id}`,
-                t("table.draft_joins_group").replace("{n}", groupNumberText(group)),
-              ),
-              { kind: "join", groupId: group.id },
-            ),
-          )}
-        ${option("new", `+ ${t("table.new_course")}`, "new")}
-      </div>
-      <wt-button slot="footer" variant="secondary" @click=${() => this.close()}
-        >${t("action.back")}</wt-button
-      >
-    </wt-dialog>`;
+      ${option("fire", t("table.destination_fire_now"), { kind: "fire" })}
+      ${layout
+        .filter((group) => group.kind === "new")
+        .map((group) => {
+          const place = store.lines[group.sections[0]!.indexes[0]!]!.place!;
+          return option(group.key, "", place);
+        })}
+      ${this.screen
+        .heldInOrder()
+        .map((group) =>
+          option(
+            `join:${group.id}`,
+            t("table.draft_joins_group").replace("{n}", groupNumberText(group)),
+            { kind: "join", groupId: group.id },
+          ),
+        )}
+      ${option("new", t("table.new_course"), "new")}
+    </wt-step-sheet>`;
   }
 }
+
+/** The Move to sheet's rows, as the bills sheet's: a teal check before the course the ticked dishes
+ * are in, and New course teal, its plus in the same column. */
+export const draftMoveStyles = css`
+  ${checkColumnRowStyles(css`[data-row-choice][data-draft-move-to]`)}
+  [data-row-choice][data-draft-move-to]:not([aria-current]) > [data-row-check] {
+    visibility: hidden;
+  }
+  [data-row-choice][data-draft-move-to] > wt-menu-row {
+    grid-column: 2;
+    color: inherit;
+  }
+  [data-row-choice][data-draft-move-to="new"] {
+    color: var(--wt-color-primary-text);
+  }
+`;

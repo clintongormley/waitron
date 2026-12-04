@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { WtDialog, WtSelectingHeader } from "@waitron/ui";
+import type { WtSelectingHeader, WtStepSheet } from "@waitron/ui";
 import type { PartyAllergyRead } from "@waitron/module";
 import type { TableParty } from "../api/floor-api.js";
 import type { TillBasket } from "../widgets/basket.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, pressTick } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import {
   baskets,
@@ -15,8 +15,17 @@ import {
   pointer,
   q,
 } from "./till-table-order-screen.drag.test-helpers.js";
-import { beer, flan, mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
+import {
+  beer,
+  flan,
+  leaveMenuSheet,
+  mount,
+  resized,
+  showView,
+} from "./till-table-order-screen.test-helpers.js";
+import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { scrollAreaOf } from "../widgets/row-text.js";
+import { moveSheetPanel, moveSheetShown } from "./draft-move.test-helpers.js";
 import {
   footerBalance,
   footerBill,
@@ -179,7 +188,7 @@ it("the order's head gives way to the header, and the allergy heading and bill-g
 
 it("a hold while selecting adds its row to the ones already ticked", async () => {
   const { el } = await open();
-  await userEvent.click(box(el, 1));
+  await pressTick(box(el, 1));
   await holdRow(el, 0);
   expect(ticked(el)).toEqual([0, 1]);
   expect(status(el)).toBe("3 selected");
@@ -189,7 +198,7 @@ it("at rest there is no selection foot, and ticking a box starts selecting with 
   const { el } = await open();
   expect(header(el).open).toBe(false);
   expect(el.shadowRoot!.querySelector("[data-selection-foot]")).toBeNull();
-  await userEvent.click(box(el, 1));
+  await pressTick(box(el, 1));
   await el.updateComplete;
   await baskets(el);
   expect(header(el).open).toBe(true);
@@ -199,7 +208,7 @@ it("at rest there is no selection foot, and ticking a box starts selecting with 
   expect(
     q(el, '[data-selection-foot] [data-draft-action="fire-selected"]').textContent!.trim(),
   ).toBe("Send 1 now");
-  await userEvent.click(box(el, 1));
+  await pressTick(box(el, 1));
   await el.updateComplete;
   expect(header(el).open).toBe(false);
   expect(ticked(el)).toEqual([]);
@@ -316,10 +325,12 @@ it.each([390, 1280])(
       title.getBoundingClientRect().left -
       courseHeading.parentElement!.getBoundingClientRect().left;
     const before = titleFromHeader();
-    const selectedInset = ["--wt-tap-min", "--wt-space-4", "--wt-space-1"].reduce(
+    // The grip's column, then the heading's own inset.
+    const restingFromHeader = ["--wt-space-6", "--wt-space-1", "--wt-space-4"].reduce(
       (total, token) => total + parseFloat(getComputedStyle(courseHeading).getPropertyValue(token)),
       0,
     );
+    expect.soft(before).toBe(restingFromHeader);
     expect.soft(gripVisible()).toBe(true);
     expect.soft(titleInset()).toBe(restingInset);
 
@@ -333,7 +344,7 @@ it.each([390, 1280])(
     expect
       .soft(courseMark.getBoundingClientRect().left)
       .toBe(dishMark.getBoundingClientRect().left);
-    expect.soft(titleFromHeader()).toBe(selectedInset);
+    expect.soft(titleFromHeader()).toBe(before);
 
     await userEvent.click(header(el).shadowRoot!.querySelector("wt-button")!);
     await el.updateComplete;
@@ -684,25 +695,27 @@ it("Move moves every ticked dish, keeping the same line objects, and ends select
   const { el, draft } = await open();
   const before = [...draft.lines];
   await selectTwo(el);
-  const dialog = q(el, "[data-draft-move-dialog]") as WtDialog;
+  const dialog = q(el, "[data-draft-move-sheet]") as WtStepSheet;
   await userEvent.click(move(el));
   await el.updateComplete;
   await dialog.updateComplete;
-  await expect.poll(() => dialog.shadowRoot!.querySelector("dialog")!.open).toBe(true);
+  await moveSheetShown(el.shadowRoot!);
   expect(dialog.open).toBe(true);
   const closed = new Promise<void>((resolve) =>
-    dialog.addEventListener("wt-close", () => resolve(), { once: true }),
+    dialog.addEventListener("wt-step-sheet-dismiss", () => resolve(), { once: true }),
   );
   await userEvent.keyboard("{Escape}");
   await closed;
   await el.updateComplete;
   expect(dialog.open).toBe(false);
+  await moveSheetShown(el.shadowRoot!, false);
+  expect(move(el).shadowRoot!.activeElement).toBe(move(el).shadowRoot!.querySelector("button"));
   expect(header(el).open).toBe(true);
   expect(ticked(el)).toEqual([1, 2]);
   await userEvent.click(move(el));
   await el.updateComplete;
   await dialog.updateComplete;
-  await expect.poll(() => dialog.shadowRoot!.querySelector("dialog")!.open).toBe(true);
+  await moveSheetShown(el.shadowRoot!);
   await userEvent.click(q(el, '[data-draft-move-to="fire"]'));
   await el.updateComplete;
   await baskets(el);
@@ -715,6 +728,178 @@ it("Move moves every ticked dish, keeping the same line objects, and ends select
   ]);
   expect(header(el).open).toBe(false);
   expect(ticked(el)).toEqual([]);
+});
+
+it.each([
+  [1280, 800, true],
+  [390, 844, false],
+] as const)(
+  "at %i × %i the Move to sheet is a panel over the order column above Move when the window is over 480 px wide, else a bottom sheet across the window",
+  async (width, height, panel) => {
+    await page.viewport(width, height);
+    const { el } = await open(width < 720 ? `${width}px` : undefined);
+    if (width < 720) await showView(el, "order", { ifShown: true });
+    await baskets(el);
+    await selectTwo(el);
+    await userEvent.click(move(el));
+    await el.updateComplete;
+    const sheet = q(el, "[data-draft-move-sheet]");
+    await moveSheetShown(el.shadowRoot!);
+    expect(sheet.hasAttribute("data-sheet-panel")).toBe(panel);
+    const drawn = moveSheetPanel(el.shadowRoot!).querySelector(".sheet")!.getBoundingClientRect();
+    if (panel) {
+      const column = q(el, "[data-draft-pane]").getBoundingClientRect();
+      expect(drawn.left).toBeGreaterThanOrEqual(column.left - 1);
+      expect(drawn.right).toBeLessThanOrEqual(column.right + 1);
+      expect(drawn.bottom).toBeLessThanOrEqual(move(el).getBoundingClientRect().top + 1);
+    } else {
+      expect(drawn.left).toBeLessThanOrEqual(1);
+      expect(drawn.right).toBeGreaterThanOrEqual(width - 1);
+      // The sheet rises into place as it opens.
+      await expect
+        .poll(
+          () =>
+            moveSheetPanel(el.shadowRoot!).querySelector(".sheet")!.getBoundingClientRect().bottom,
+        )
+        .toBeCloseTo(height, 0);
+    }
+  },
+);
+
+it("Move opens a sheet headed Move to: one row per course, its pill word at the right, and a tap moves", async () => {
+  const { el, draft } = await open();
+  await selectTwo(el);
+  await userEvent.click(move(el));
+  await el.updateComplete;
+  const sheet = q(el, "[data-draft-move-sheet]");
+  await moveSheetShown(el.shadowRoot!);
+  expect(el.shadowRoot!.querySelector("wt-dialog[data-draft-move-sheet]")).toBeNull();
+  expect(sheet.localName).toBe("wt-step-sheet");
+  expect(sheet.shadowRoot!.querySelector("h2")!.textContent).toBe("Move to");
+  const choices = [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-move-to]")];
+  expect(choices.map((choice) => choice.localName)).toEqual(choices.map(() => "button"));
+  expect(choices.every((choice) => choice.hasAttribute("data-row-choice"))).toBe(true);
+  const rows = choices.map((choice) => {
+    const rowsIn = choice.querySelectorAll("wt-menu-row");
+    expect(rowsIn).toHaveLength(1);
+    return [choice.dataset.draftMoveTo, rowsIn[0]!.label, String(rowsIn[0]!.value)];
+  });
+  expect(rows).toEqual([
+    ["fire", "No course · 1", "sends now"],
+    ["new:1", "No course · 2", "held · fire later"],
+    ["new:2", "No course · 3", "held · fire later"],
+    ["join:g3", "No course · Joins Group 3", "held · fire later"],
+    ["join:g4", "Joins Group 4", ""],
+    ["new", "New course", ""],
+  ]);
+  await userEvent.click(q(el, '[data-draft-move-to="new:2"]'));
+  await el.updateComplete;
+  await baskets(el);
+  expect(places(draft)).toEqual([
+    { kind: "fire" },
+    { kind: "new", slot: 2 },
+    { kind: "new", slot: 2 },
+    { kind: "join", groupId: "g3" },
+  ]);
+  await moveSheetShown(el.shadowRoot!, false);
+  expect(header(el).open).toBe(false);
+});
+
+it("Move to's New course row is teal with the plus icon before its words, as the bills sheet's New bill is; a course row is not", async () => {
+  const { el } = await open();
+  await selectTwo(el);
+  await userEvent.click(move(el));
+  await el.updateComplete;
+  await moveSheetShown(el.shadowRoot!);
+  const choice = q(el, '[data-draft-move-to="new"]');
+  const label = (of: HTMLElement) =>
+    getComputedStyle(of.querySelector("wt-menu-row")!.shadowRoot!.querySelector(".label")!);
+  expect(choice.querySelector("wt-menu-row")!.label).toBe("New course");
+  expect(label(choice).color).toBe(colourOf(el, "--wt-color-primary-text"));
+  const icon = choice.querySelector<HTMLElement>(":scope > wt-icon")!;
+  expect(icon.getAttribute("name")).toBe("plus");
+  expect(icon.getAttribute("aria-hidden")).toBe("true");
+  expect(getComputedStyle(icon).color).toBe(colourOf(el, "--wt-color-primary"));
+  expect(icon.getBoundingClientRect().right).toBeLessThanOrEqual(
+    choice
+      .querySelector("wt-menu-row")!
+      .shadowRoot!.querySelector(".label")!
+      .getBoundingClientRect().left,
+  );
+  const course = q(el, '[data-draft-move-to="fire"]');
+  expect(label(course).color).toBe(colourOf(el, "--wt-color-text"));
+});
+
+it("Move to marks the course the ticked dishes are all in with a teal check, and none when they are in two", async () => {
+  const { el } = await open();
+  await holdRow(el, 1);
+  expect(ticked(el)).toEqual([1]);
+  await userEvent.click(move(el));
+  await el.updateComplete;
+  await moveSheetShown(el.shadowRoot!);
+  const marked = () =>
+    [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-move-to]")]
+      .filter((choice) => {
+        const check = choice.querySelector(":scope > [data-row-check]");
+        return check !== null && check.checkVisibility({ visibilityProperty: true });
+      })
+      .map((choice) => choice.dataset.draftMoveTo);
+  expect(marked()).toEqual(["new:1"]);
+  const current = q(el, '[data-draft-move-to="new:1"]');
+  expect(current.getAttribute("aria-current")).toBe("true");
+  const check = current.querySelector<HTMLElement>(":scope > [data-row-check]")!;
+  expect(getComputedStyle(check).color).toBe(colourOf(el, "--wt-color-primary"));
+  // Every row's words start in one column, the New course row's included.
+  const starts = [...el.shadowRoot!.querySelectorAll("[data-draft-move-to] > wt-menu-row")].map(
+    (row) => Math.round(row.shadowRoot!.querySelector(".label")!.getBoundingClientRect().left),
+  );
+  expect(new Set(starts).size).toBe(1);
+  await userEvent.keyboard("{Escape}");
+  await moveSheetShown(el.shadowRoot!, false);
+  await userEvent.click(rowButton(el, 2));
+  await el.updateComplete;
+  await baskets(el);
+  await userEvent.click(move(el));
+  await el.updateComplete;
+  await moveSheetShown(el.shadowRoot!);
+  expect(marked()).toEqual([]);
+  expect(el.shadowRoot!.querySelector("[data-draft-move-to][aria-current]")).toBeNull();
+});
+
+it("Move to's rows put their icon and words where the bills sheet puts New bill's", async () => {
+  /** Where a row's icon starts in it, and how far after the icon its words start. */
+  const spacing = (choice: Element) => {
+    const row = choice.getBoundingClientRect();
+    const icon = choice.querySelector(":scope > wt-icon")!.getBoundingClientRect();
+    const words = choice
+      .querySelector("wt-menu-row")!
+      .shadowRoot!.querySelector(".label")!
+      .getBoundingClientRect();
+    return { icon: icon.left - row.left, words: words.left - icon.right };
+  };
+  const bills = await mount({
+    orderId: "wo-1",
+    party: switcherParty,
+    bills: [partyBill("wo-1", 1, "38.50")],
+  });
+  await leaveMenuSheet(bills.el);
+  const switcher = q(bills.el, "[data-bill-switcher]");
+  await userEvent.click(switcher.shadowRoot!.querySelector("button")!);
+  const newBill = spacing(switcher.querySelector("[data-new-bill]")!);
+  expect(newBill.icon).toBeGreaterThan(0);
+  expect(newBill.words).toBeGreaterThan(0);
+  cleanupWidgets();
+
+  const { el } = await open();
+  await holdRow(el, 1);
+  await userEvent.click(move(el));
+  await el.updateComplete;
+  await moveSheetShown(el.shadowRoot!);
+  for (const key of ["new:1", "new"]) {
+    const drawn = spacing(q(el, `[data-draft-move-to="${key}"]`));
+    expect(drawn.icon, key).toBeCloseTo(newBill.icon, 0);
+    expect(drawn.words, key).toBeCloseTo(newBill.words, 0);
+  }
 });
 
 it("a bill print in progress greys the foot and keeps the ticks", async () => {

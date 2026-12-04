@@ -133,7 +133,8 @@ import { OpenDraftRow, draftSlotStyles } from "../widgets/draft-row-open.js";
 import { scrollAreaOf } from "../widgets/row-text.js";
 import { DraftDrag } from "./draft-drag.js";
 import { DraftSelecting, draftSelectingStyles } from "./draft-selecting.js";
-import { DraftMove } from "./draft-move.js";
+import { DraftMove, draftMoveStyles } from "./draft-move.js";
+import { draftTitle } from "./draft-title.js";
 import { renderSelectionFoot } from "../widgets/selection-foot.js";
 import { OrderSelection } from "../state/order-selection.js";
 import "@waitron/ui/src/components/wt-selecting-header.js";
@@ -708,6 +709,7 @@ export class TillTableOrderScreen extends LitElement {
     floorChipStyles,
     draftSlotStyles,
     draftNewCourseStyles,
+    draftMoveStyles,
     draftCourseHeadingStyles,
     tableOrderDetailStyles,
     baseStyles,
@@ -1529,6 +1531,8 @@ export class TillTableOrderScreen extends LitElement {
       endSelecting: () => {
         if (this.#selecting.active) this.#selecting.end();
       },
+      sheetInsets: this.#readOrderSheetInsets,
+      moveButton: () => this.renderRoot.querySelector("[data-selection-foot] [data-draft-move]"),
     },
     this.#selected,
   );
@@ -2520,16 +2524,13 @@ export class TillTableOrderScreen extends LitElement {
         ${this.#setMenuViewSwitch()} ${keyed(this.#showingSetMenuBill, this.#setMenuRows(draft))}
         <div class="set-menu-courses" ?hidden=${this.#showingSetMenuBill}>
           ${this.#sentOrders()}
-          <div class="draft-head">
-            <h2
-              class="draft-title"
-              id="draft-title"
-              tabindex="-1"
-              ?data-pay-first=${this.tablePayFirst}
-            >
-              ${t(this.tablePayFirst ? "table.draft_not_sent" : "table.draft_title")}
-            </h2>
-          </div>
+          ${
+            !this.tablePayFirst && (draft?.lineCount ?? 0) > 0
+              ? nothing
+              : html`<div class="draft-head" ?data-names-only=${!this.tablePayFirst}>
+                  ${draftTitle(this.tablePayFirst)}
+                </div>`
+          }
           ${this.#roundControl(draft)} ${this.#otherDraftPanels(draft)}
           ${this.#retainedDraftPanel()}
         </div>
@@ -3854,7 +3855,8 @@ export class TillTableOrderScreen extends LitElement {
   #draftSections(store: WorkingOrderStore): TemplateResult {
     const layout = this.#draftLayout(store);
     const names = draftNames(store, layout, this.groups);
-    return html`<div class="draft-sections" data-draft-sections>
+    return html`<div class="draft-sections" data-draft-sections ?data-ruled=${this.tablePayFirst}>
+      ${this.tablePayFirst ? nothing : draftTitle(false)}
       ${repeat(
         layout,
         (group) => group.key,
@@ -3906,6 +3908,8 @@ export class TillTableOrderScreen extends LitElement {
                       .openedLine=${this.#openRow.line(store)}
                       .draggedLines=${this.#drag.dragging ? this.#drag.press?.chosen : undefined}
                       .selectingLines=${this.#selecting.active ? this.#selected.ticked(store.lines) : undefined}
+                      .gripBoxes=${true}
+                      ?data-wide-tap=${this.tablePayFirst}
                       stacked
                       .store=${store}
                       .revealAdded=${this.wide || this.view === "order"}
@@ -3967,9 +3971,11 @@ export class TillTableOrderScreen extends LitElement {
       )}
       ${this.tablePayFirst || selecting ? nothing : draftGrip(index)}
       <button
-        slot=${`${selecting ? "grip" : "lead"}-${index}`}
+        slot=${`grip-${index}`}
         type="button"
         class="draft-row-select"
+        ?data-until-focused=${!selecting && !this.tablePayFirst}
+        ?data-wide-tap=${!selecting && this.tablePayFirst}
         data-draft-select=${index}
         role="checkbox"
         aria-label=${draftSelectLabel(line, guest)}
@@ -4179,8 +4185,8 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #sendHelp(): TemplateResult {
-    return helpBadge("help.order.send", t("table.draft_actions"), {
-      guide: "kitchen-service.after-period",
+    return helpBadge("help.order.send", t("action.send"), {
+      guide: "table-service.phone-order",
     });
   }
 

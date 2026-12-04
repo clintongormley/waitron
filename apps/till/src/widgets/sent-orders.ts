@@ -289,7 +289,10 @@ export class TillSentOrders extends LitElement {
     const open = rows.find((row) => this.#open.is(opening, row.id));
     if (open !== undefined && unfolds(open) && open.id !== unfolded?.id) this.#open.close();
   }
+  /** Whether the last render drew anything; `data-empty` says so to the screen's layout. */
+  #drawn = false;
   protected override updated(): void {
+    this.toggleAttribute("data-empty", !this.#drawn);
     this.#holdFocus();
     clearTimeout(this.#reminderTimer);
     clearTimeout(this.#ageTimer);
@@ -961,7 +964,8 @@ export class TillSentOrders extends LitElement {
   protected override render(): TemplateResult | typeof nothing {
     const live = this.#model();
     const model = live === null ? null : (this.#pressedModel ?? live);
-    if (!model || model.sections.length === 0) return nothing;
+    this.#drawn = model !== null && model.sections.length !== 0;
+    if (!model || !this.#drawn) return nothing;
     const expected = this.#heldOrder()!;
     const now = this.#displayNow();
     const saved =

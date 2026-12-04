@@ -3,7 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { DraftStore } from "../state/draft-sync.js";
 import type { TillBasket } from "../widgets/basket.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
-import { cleanupWidgets, touchContextMenu } from "../widgets/test-helpers.js";
+import { cleanupWidgets, touchContextMenu, pressTick } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { current, groups } from "./till-table-order-screen.current-orders.test-helpers.js";
 import {
@@ -22,6 +22,7 @@ import {
   showView,
 } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+import { moveSheetShown } from "./draft-move.test-helpers.js";
 import { switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 
 beforeEach(async () => {
@@ -34,7 +35,7 @@ afterEach(() => {
   setLocale("en");
 });
 
-const lead = (el: TillTableOrderScreen, index: number) => q(el, `[data-draft-select="${index}"]`);
+const box = (el: TillTableOrderScreen, index: number) => q(el, `[data-draft-select="${index}"]`);
 const grip = (el: TillTableOrderScreen, index: number) => q(el, `[data-draft-grip="${index}"]`);
 async function drop(el: TillTableOrderScreen, target: HTMLElement, destination: HTMLElement) {
   pointer(target, "pointerdown", point(target));
@@ -48,7 +49,7 @@ async function drop(el: TillTableOrderScreen, target: HTMLElement, destination: 
 it("Move puts a new group at the end of firing order after the last unanchored slot", async () => {
   const { el, draft } = await open();
   const before = [...draft.lines];
-  await userEvent.click(lead(el, 3));
+  await pressTick(box(el, 3));
   await el.updateComplete;
   await userEvent.click(q(el, "[data-draft-move]"));
   await el.updateComplete;
@@ -77,9 +78,9 @@ it.each(['[data-draft-select="0"]', '[data-draft-grip="0"]', '[data-draft-course
   },
 );
 
-it("a held tick box lifts nothing; a grip moved past 8 px shows its row is being dragged", async () => {
+it("a hold on a row's hidden box lifts nothing; a grip moved past 8 px shows its row is being dragged", async () => {
   const { el } = await open();
-  const start = await hold(lead(el, 0));
+  const start = await hold(box(el, 0));
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("[data-draft-lift]")).toBeNull();
   pointer(window, "pointerup", start);
@@ -104,10 +105,11 @@ it("a held tick box lifts nothing; a grip moved past 8 px shows its row is being
 });
 
 async function openMoveTo(el: TillTableOrderScreen, ...rows: number[]) {
-  for (const row of rows) await userEvent.click(lead(el, row));
+  for (const row of rows) await pressTick(box(el, row));
   await el.updateComplete;
   await userEvent.click(q(el, "[data-draft-move]"));
   await el.updateComplete;
+  await moveSheetShown(el.shadowRoot!);
   return q(el, '[data-draft-move-to="new"]');
 }
 
@@ -117,8 +119,7 @@ it("Move to + New course by keyboard moves an entire group to the end with no ch
   await el.updateComplete;
   const choice = await openMoveTo(el, 0, 1);
   expect(choice).not.toBeNull();
-  await (choice as HTMLElementTagNameMap["wt-button"]).updateComplete;
-  choice.shadowRoot!.querySelector<HTMLButtonElement>("button")!.focus();
+  choice.focus();
   await userEvent.keyboard("{Enter}");
   expect(places(draft)).toEqual([
     { kind: "new", slot: 3 },
@@ -192,7 +193,7 @@ function shortOrderScroller(el: TillTableOrderScreen): HTMLElement {
 it("a short swipe scrolls the nearest draft ancestor without selecting, opening or moving", async () => {
   const { el, draft } = await open();
   const scroller = shortOrderScroller(el);
-  const target = lead(el, 0);
+  const target = box(el, 0);
   const at = point(target);
   pointer(target, "pointerdown", at);
   pointer(window, "pointermove", { x: at.x, y: at.y - 60 });
@@ -202,8 +203,8 @@ it("a short swipe scrolls the nearest draft ancestor without selecting, opening 
   target.click();
   await el.updateComplete;
   expect(target.getAttribute("aria-checked")).toBe("false");
-  await userEvent.click(lead(el, 1));
-  expect(lead(el, 1).getAttribute("aria-checked")).toBe("true");
+  await pressTick(box(el, 1));
+  expect(box(el, 1).getAttribute("aria-checked")).toBe("true");
 });
 
 it.each(["busy", "sending", "locked"] as const)(
@@ -211,7 +212,7 @@ it.each(["busy", "sending", "locked"] as const)(
   async (blocked) => {
     const { el, draft } = await open();
     const scroller = shortOrderScroller(el);
-    const control = lead(el, 0);
+    const control = box(el, 0);
     const at = point(control);
     if (blocked === "busy") el.busy = true;
     if (blocked === "sending") draft.sending = true;
@@ -239,8 +240,8 @@ it("a grip drag into another new group changes only that row's saved place", asy
 it("Move moves all ticked rows and keeps their identities", async () => {
   const { el, draft } = await open();
   const originals = [...draft.lines];
-  await userEvent.click(lead(el, 0));
-  await userEvent.click(lead(el, 1));
+  await pressTick(box(el, 0));
+  await pressTick(box(el, 1));
   await userEvent.click(q(el, "[data-selection-foot] [data-draft-move]"));
   await el.updateComplete;
   await userEvent.click(q(el, '[data-draft-move-to="join:g3"]'));
@@ -256,7 +257,7 @@ it("Move moves all ticked rows and keeps their identities", async () => {
 
 it("a tick starts selecting, which draws no grip; after Cancel a grip drag leaves the untouched row where it was", async () => {
   const { el, draft } = await open();
-  await userEvent.click(lead(el, 1));
+  await pressTick(box(el, 1));
   expect(el.shadowRoot!.querySelector('[data-draft-grip="0"]')).toBeNull();
   await cancelSelecting(el);
   await drop(el, grip(el, 0), q(el, '[data-draft-group="join:g3"] [data-draft-group-name]'));
@@ -268,11 +269,11 @@ it("while selecting, dragging row 0 from its start or its middle moves nothing a
   const { el, draft } = await open();
   const originals = [...draft.lines];
   const before = places(draft);
-  await userEvent.click(lead(el, 1));
+  await pressTick(box(el, 1));
   const ticked = () =>
     [
       ...el.shadowRoot!.querySelectorAll<HTMLElement>('[data-draft-select][aria-checked="true"]'),
-    ].map((box) => Number(box.dataset.draftSelect));
+    ].map((tick) => Number(tick.dataset.draftSelect));
   expect(ticked()).toEqual([1]);
   const target = q(el, '[data-draft-group="join:g3"] [data-draft-group-name]');
   // Where the grip sits at rest, the row's start; then the row itself.
@@ -327,8 +328,8 @@ it("a row dropped directly on a sent held group joins it without sending the dra
 
 it("a short native tap still selects once and never moves or opens details", async () => {
   const { el, draft } = await open();
-  await userEvent.click(lead(el, 0));
-  expect(lead(el, 0).getAttribute("aria-checked")).toBe("true");
+  await pressTick(box(el, 0));
+  expect(box(el, 0).getAttribute("aria-checked")).toBe("true");
   expect(draft.lines[0]!.place).toEqual({ kind: "fire" });
   for (const basket of el.shadowRoot!.querySelectorAll<TillBasket>("till-basket"))
     expect(basket.shadowRoot!.querySelector("till-modifier-picker")).toBeNull();
@@ -344,7 +345,7 @@ it.each(["cancel", "second-pointer", "escape", "outside", "short-pan"] as const)
     pointer(grip(el, 0), "pointerdown", start);
     pointer(window, "pointermove", { x: start.x + 8, y: start.y });
     if (end === "cancel") pointer(window, "pointercancel", start);
-    if (end === "second-pointer") pointer(lead(el, 0), "pointerdown", start, 72);
+    if (end === "second-pointer") pointer(box(el, 0), "pointerdown", start, 72);
     if (end === "escape")
       el.dispatchEvent(
         new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }),
@@ -355,7 +356,7 @@ it.each(["cancel", "second-pointer", "escape", "outside", "short-pan"] as const)
         : point(q(el, '[data-draft-group="new:2"] [data-draft-group-name]'));
     if (end === "short-pan") {
       pointer(window, "pointercancel", start);
-      pointer(lead(el, 0), "pointerdown", start);
+      pointer(box(el, 0), "pointerdown", start);
     }
     pointer(window, "pointermove", at);
     pointer(window, "pointerup", at);

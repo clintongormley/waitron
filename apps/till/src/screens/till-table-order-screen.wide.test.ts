@@ -15,7 +15,7 @@ import type { TillModifierPicker } from "../widgets/modifier-picker.js";
 import "../widgets/notice-strip.js";
 import type { TillNoticeStrip } from "../widgets/notice-strip.js";
 import type { TillTenderPay } from "../widgets/tender-pay.js";
-import { cleanupWidgets, mountWidget, staffNoticeIn } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, staffNoticeIn, pressTick } from "../widgets/test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { OPENING_LIMIT_MS } from "./order-columns.js";
 import {
@@ -716,11 +716,11 @@ describe.each(shortKinds)("in a window under 500 px tall, on %s", (_, kind) => {
     );
   });
 
-  /** The picture harness's long order at 844 × 390: ten dishes sent and twelve new, with 40 dishes
-   * on the menu. */
-  async function longOrder(over: (typeof shortKinds)[number][1]) {
+  /** The picture harness's long order at 844 × 390: `sentCount` dishes sent (the harness's ten by
+   * default) and twelve new, with 40 dishes on the menu. */
+  async function longOrder(over: (typeof shortKinds)[number][1], sentCount = 10) {
     const many = dishesOf(40);
-    const sent = Array.from({ length: 10 }, (_, n) => ({
+    const sent = Array.from({ length: sentCount }, (_, n) => ({
       ...storedServed,
       id: `sent-${n}`,
       lineNo: n + 1,
@@ -772,7 +772,7 @@ describe.each(shortKinds)("in a window under 500 px tall, on %s", (_, kind) => {
   ])(
     "at 844 × 390, on a long order shown from its top, a dish added from the menu is shown whole above the dock without moving the menu%s",
     async (_, grows) => {
-      const { el, many } = await longOrder(kind);
+      const { el, many } = await longOrder(kind, 12);
       const menu = wideMenuBody(el)!;
       const fresh = many[20]!.name;
       const tile = [
@@ -1295,7 +1295,7 @@ describe.each(kinds)("the side-by-side order's selection foot and opening on %s"
       await scrollSettled(pane(el));
       const area = pane(el);
       expect(area.scrollTop).toBeGreaterThan(0);
-      const heading = root(el).querySelector(".draft-head")!.getBoundingClientRect();
+      const heading = root(el).querySelector("#draft-title")!.getBoundingClientRect();
       const headingOffset = heading.top - area.getBoundingClientRect().top;
       expect(headingOffset).toBeGreaterThanOrEqual(-1);
       if (headingOffset > 1) {
@@ -1436,13 +1436,53 @@ describe.each(kinds)("the side-by-side order's selection foot and opening on %s"
       const area = pane(el).getBoundingClientRect();
       expect(entry().bottom - area.bottom).toBeCloseTo(4, 0);
       expect(tickBox.getBoundingClientRect().bottom).toBeLessThanOrEqual(area.bottom);
-      await userEvent.click(tickBox);
+      await pressTick(tickBox);
       await drawn(el);
       await scrollSettled(pane(el));
       const shown = bar(el)!;
       expect(shown).not.toBeNull();
       expect(entry().top).toBeGreaterThanOrEqual(pane(el).getBoundingClientRect().top - 0.5);
       expectRestsAboveFoot(el, shown, entry(), rests);
+    },
+  );
+
+  it.each(["the bill's lines", "the kitchen's current orders"] as const)(
+    "at 1280 × 800, when the pane reaches its end before the first new course reaches its top, it opens with the sent course it would cut shown from its heading, a row's height or less of the new rows going under the dock (drawn from %s)",
+    async (source) => {
+      const rows = Array.from({ length: 2 }, (_, n) =>
+        row(`l-${n}`, `Sent dish ${n}`, "1.000", { lineNo: n + 1 }),
+      );
+      const { el } = await inWideShell(1280, 800, {
+        ...order(2, 7),
+        ...(source === "the bill's lines"
+          ? {}
+          : { currentOrders: current({ groups: [], ungrouped: rows }) }),
+      });
+      await drawn(el);
+      await scrollSettled(pane(el));
+      const area = pane(el);
+      expect(area.scrollHeight).toBeGreaterThan(area.clientHeight);
+      const top = area.getBoundingClientRect().top;
+      const title = root(el).querySelector("#draft-title")!.getBoundingClientRect().top - top;
+      expect(title).toBeGreaterThan(0);
+      const courses = [
+        ...root(el).querySelectorAll("[data-sent-fallback]"),
+        ...root(el)
+          .querySelector("till-sent-orders")!
+          .shadowRoot!.querySelectorAll("section.group"),
+      ];
+      expect(courses.length).toBeGreaterThan(0);
+      for (const course of courses) {
+        const box = course.getBoundingClientRect();
+        if (box.bottom > top + 0.5) expect(box.top).toBeGreaterThanOrEqual(top - 0.5);
+      }
+      const first = root(el)
+        .querySelector<TillBasket>("[data-draft-pane] till-basket")!
+        .shadowRoot!.querySelector('[part~="entry"]')!
+        .getBoundingClientRect();
+      expect(first.bottom).toBeLessThanOrEqual(dock(el).getBoundingClientRect().top);
+      const under = newest(el).bottom - dock(el).getBoundingClientRect().top;
+      expect(under).toBeLessThanOrEqual(token(el, "--wt-tap-min") + token(el, "--wt-space-2"));
     },
   );
 
@@ -1456,41 +1496,60 @@ describe.each(kinds)("the side-by-side order's selection foot and opening on %s"
     expect(pane(el).scrollTop).toBe(0);
   });
 
-  it("at 1280 × 800, on an order starting with only sent dishes, a newly added dish stays whole above the dock when the bill gains set menus after scrolling settles", async () => {
-    const plain = partyBill("wo-4", 1, "47.00");
-    const priced = partyBill("wo-4", 1, "47.00", { setMenus: setMenuState });
-    const fresh = dishesOf(2);
-    const { el } = await inWideShell(1280, 800, {
-      ...order(9, 0),
-      products: fresh,
-      menus: menuOf(fresh),
-      bills: [plain],
-      draftStore: new DraftStore(),
-    });
-    await drawn(el);
-    await scrollSettled(pane(el));
-    const views = () => root(el).querySelector("[data-draft-pane] > .set-menu-views");
-    for (const dish of fresh) {
-      el.bills = [plain];
-      await tap(el, dish.name);
+  it.each([
+    {
+      sent: 9,
+      pane: "fitting when the first is added",
+      before: (area: HTMLElement, first: boolean) => {
+        // Whether the pane scrolls by the second addition depends on the font's row height.
+        if (first) expect(area.scrollHeight).toBeLessThanOrEqual(area.clientHeight);
+      },
+    },
+    {
+      sent: 12,
+      pane: "scrolled",
+      before: (area: HTMLElement) => expect(area.scrollTop).toBeGreaterThan(0),
+    },
+  ])(
+    "at 1280 × 800, on an order starting with $sent sent dishes, a newly added dish stays whole above the dock when the bill gains set menus after scrolling settles with the pane $pane",
+    async ({ sent, before }) => {
+      const plain = partyBill("wo-4", 1, "47.00");
+      const priced = partyBill("wo-4", 1, "47.00", { setMenus: setMenuState });
+      const fresh = dishesOf(2);
+      const { el } = await inWideShell(1280, 800, {
+        ...order(sent, 0),
+        products: fresh,
+        menus: menuOf(fresh),
+        bills: [plain],
+        draftStore: new DraftStore(),
+      });
       await drawn(el);
       await scrollSettled(pane(el));
-      expect(views()).toBeNull();
-      el.bills = [priced];
-      await drawn(el);
-      expect(views()?.checkVisibility()).toBe(true);
-      await scrollSettled(pane(el));
-      const added = [...root(el).querySelectorAll<TillBasket>("till-basket")]
-        .flatMap((basket) => [...basket.shadowRoot!.querySelectorAll('[part~="entry"]')])
-        .find((entry) => entry.textContent!.includes(dish.name))!
-        .getBoundingClientRect();
-      expect(added.top).toBeGreaterThanOrEqual(pane(el).getBoundingClientRect().top - 0.5);
-      expect(dock(el).getBoundingClientRect().top - added.bottom).toBeCloseTo(
-        token(el, "--wt-space-2"),
-        0,
-      );
-    }
-  });
+      const views = () => root(el).querySelector("[data-draft-pane] > .set-menu-views");
+      for (const dish of fresh) {
+        el.bills = [plain];
+        await tap(el, dish.name);
+        await drawn(el);
+        await scrollSettled(pane(el));
+        expect(views()).toBeNull();
+        before(pane(el), dish === fresh[0]);
+        el.bills = [priced];
+        await drawn(el);
+        expect(views()?.checkVisibility()).toBe(true);
+        expect(pane(el).scrollHeight).toBeGreaterThan(pane(el).clientHeight);
+        await scrollSettled(pane(el));
+        const added = [...root(el).querySelectorAll<TillBasket>("till-basket")]
+          .flatMap((basket) => [...basket.shadowRoot!.querySelectorAll('[part~="entry"]')])
+          .find((entry) => entry.textContent!.includes(dish.name))!
+          .getBoundingClientRect();
+        expect(added.top).toBeGreaterThanOrEqual(pane(el).getBoundingClientRect().top - 0.5);
+        expect(dock(el).getBoundingClientRect().top - added.bottom).toBeCloseTo(
+          token(el, "--wt-space-2"),
+          0,
+        );
+      }
+    },
+  );
 });
 
 /* The opening waits for the fonts before it places the order, so these cases hold that wait open

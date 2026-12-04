@@ -4,7 +4,7 @@ import type { BillEditExpected } from "../api/order-types.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillBasket } from "../widgets/basket.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, pressTick } from "../widgets/test-helpers.js";
 import { current, groups, now } from "./till-table-order-screen.current-orders.test-helpers.js";
 import { beer, flan, mount, resized } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
@@ -83,7 +83,7 @@ async function prepare(el: TillTableOrderScreen, kind: "drag" | "move") {
     pointer(window, "pointermove", target);
     return () => pointer(window, "pointerup", target);
   }
-  await userEvent.click(q(el, '[data-draft-select="0"]'));
+  await pressTick(q(el, '[data-draft-select="0"]'));
   await el.updateComplete;
   await userEvent.click(q(el, "[data-draft-move]"));
   await el.updateComplete;
@@ -99,7 +99,7 @@ it.each(["busy", "unread", "ordering"] as const)(
   "Move to is quiet and disabled while %s prevents opening it",
   async (change) => {
     const { el, draft } = await open();
-    await userEvent.click(q(el, '[data-draft-select="0"]'));
+    await pressTick(q(el, '[data-draft-select="0"]'));
     if (change === "busy") el.busy = true;
     if (change === "unread") el.currentOrdersUnread = true;
     if (change === "ordering") el.orderingAllowed = false;
@@ -112,7 +112,7 @@ it.each(["busy", "unread", "ordering"] as const)(
     expect(control.variant).toBe("secondary");
     const before = snapshot(draft);
     control.click();
-    expect(q(el, "[data-draft-move-dialog]").hasAttribute("open")).toBe(false);
+    expect(q(el, "[data-draft-move-sheet]").hasAttribute("open")).toBe(false);
     expect(draft.lines).toEqual(before);
   },
 );
@@ -209,7 +209,7 @@ it("a new ownership observation closes the old Move to window after rendering", 
   const before = snapshot(draft);
   el.billEdit = { ...observation, editorVersion: 4 };
   await el.updateComplete;
-  expect(q(el, "[data-draft-move-dialog]").hasAttribute("open")).toBe(false);
+  expect(q(el, "[data-draft-move-sheet]").hasAttribute("open")).toBe(false);
   activate();
   expect(draft.lines).toEqual(before);
 });
@@ -242,7 +242,7 @@ it("an identical service and editor read leaves an open Move to choice usable", 
   el.groups = structuredClone(groups);
   el.billEdit = { ...observation };
   await el.updateComplete;
-  expect(q(el, "[data-draft-move-dialog]").hasAttribute("open")).toBe(true);
+  expect(q(el, "[data-draft-move-sheet]").hasAttribute("open")).toBe(true);
   activate();
   expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 2 });
 });

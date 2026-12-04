@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { page } from "vitest/browser";
 import type { PendingDiscountView } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
 import type { DraftPreview } from "../api/drafts-api.js";
 import { DraftStore, DraftSync } from "../state/draft-sync.js";
 import type { TillBasket } from "../widgets/basket.js";
-import { cleanupWidgets, draftServer, partyBillOf } from "../widgets/test-helpers.js";
+import { cleanupWidgets, draftServer, partyBillOf, pressTick } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { UNDO_SHOWN_MS } from "./draft-undo.js";
 import { switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
@@ -80,9 +80,7 @@ const payAmount = (el: TillTableOrderScreen) =>
 
 /** Removes line `index`; the till app then routes no revision, as the removal is unsaved. */
 async function removeLine(el: TillTableOrderScreen, index: number, beforeRemove = () => {}) {
-  await userEvent.click(
-    el.shadowRoot!.querySelector<HTMLElement>(`[data-draft-select="${index}"]`)!,
-  );
+  await pressTick(el.shadowRoot!.querySelector<HTMLElement>(`[data-draft-select="${index}"]`)!);
   await settled(el);
   beforeRemove();
   el.shadowRoot!.querySelector<HTMLElement>("[data-draft-remove]")!.click();

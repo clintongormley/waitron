@@ -53,7 +53,7 @@ const send = (el: TillTableOrderScreen) =>
   el.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!;
 const badge = (el: TillTableOrderScreen) =>
   el.shadowRoot!.querySelector<WtHelpTooltip>(
-    `wt-help-tooltip[aria-label="${helpBadgeLabel(t("table.draft_actions"))}"]`,
+    `wt-help-tooltip[aria-label="${helpBadgeLabel(t("action.send"))}"]`,
   );
 const isOpen = (tip: WtHelpTooltip) =>
   tip.shadowRoot!.querySelector<HTMLElement>("[popover]")!.matches(":popover-open");
@@ -109,7 +109,7 @@ describe("Order's help badge on the foot's Send", () => {
     ["en", helpEn],
     ["es", helpEs],
   ] as const)(
-    "its box links to the guide's section on a dish sent after its period (%s)",
+    "its box links to the guide's section on taking an order on a phone (%s)",
     async (lang, text) => {
       setLocale(lang);
       const { el } = await mountWithLines();
@@ -117,8 +117,43 @@ describe("Order's help badge on the foot's Send", () => {
       await userEvent.click(tip.shadowRoot!.querySelector("button")!);
       expect(isOpen(tip)).toBe(true);
       const link = tip.shadowRoot!.querySelector<HTMLAnchorElement>('[part="guide"]')!;
-      expect(link.getAttribute("href")).toBe(`/help/${lang}/kitchen-service#after-period`);
+      expect(link.getAttribute("href")).toBe(`/help/${lang}/table-service#phone-order`);
       expect(link.textContent).toBe(text["help.guide_link"]);
+    },
+  );
+
+  it.each([
+    [
+      "en",
+      "Help: Send",
+      "Hold a dish to choose some, then send just those now, move them or remove them.",
+    ],
+    // Spanish words are read from the string tables (the English-only rule).
+    ["es", "", ""],
+  ] as const)(
+    "its box, named for Send, says a hold chooses some dishes (%s)",
+    async (lang, english, englishHold) => {
+      setLocale(lang);
+      const name = lang === "en" ? english : helpBadgeLabel(t("action.send"));
+      const hold = lang === "en" ? englishHold : helpEs["help.order.send"].split(". ").at(-1)!;
+      if (lang === "es") {
+        expect(name).not.toBe(english);
+        expect(hold).not.toContain("Hold");
+        expect(helpEs["help.order.send"].split(". ")).toHaveLength(2);
+      }
+      const { el } = await mountWithLines();
+      setHelpMode(true);
+      const tips = el.shadowRoot!.querySelectorAll<WtHelpTooltip>(
+        "[data-order-foot-bar] wt-help-tooltip",
+      );
+      expect(tips).toHaveLength(1);
+      const tip = tips[0]!;
+      await tip.updateComplete;
+      expect(tip.getAttribute("aria-label")).toBe(name);
+      expect(tip.mode).toBe("help-mode");
+      expect(tip.textContent!.endsWith(` ${hold}`)).toBe(true);
+      await userEvent.click(tip.shadowRoot!.querySelector("button")!);
+      expect(isOpen(tip)).toBe(true);
     },
   );
 
@@ -174,7 +209,7 @@ describe("Order's help badge on the foot's Send", () => {
     setHelpMode(true);
     const badges = () =>
       el.shadowRoot!.querySelectorAll(
-        `wt-help-tooltip[aria-label="${helpBadgeLabel(t("table.draft_actions"))}"]`,
+        `wt-help-tooltip[aria-label="${helpBadgeLabel(t("action.send"))}"]`,
       );
     expect(badges()).toHaveLength(1);
     await tickToSelect(el);
