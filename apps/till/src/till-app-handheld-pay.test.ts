@@ -9096,7 +9096,11 @@ describe("a parked counter bill from Find a bill", () => {
     expect(api.takeBillPayment).toHaveBeenCalledOnce();
   });
 
-  it("Escape from a refund acknowledgment returns to separate Counter Pay", async () => {
+  const acknowledgment = (el: TillApp) =>
+    el.shadowRoot!.querySelector("till-refund-acknowledgment");
+  const refundLink = '[data-payment-refund-ack="counter-refund"]';
+
+  async function openPartPaidWithRefund() {
     const refund: BillRefundView = {
       id: "counter-refund",
       paymentId: "pay-1",
@@ -9123,35 +9127,85 @@ describe("a parked counter bill from Find a bill", () => {
       paymentOf({ applied: "6.00", tendered: "6.00", refunds: [refund] }),
     ]);
     await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("4.90");
+    return el;
+  }
+
+  it("Back and Escape from a refund acknowledgment return to separate Counter Pay", async () => {
+    const el = await openPartPaidWithRefund();
     await type(el, "amount", "3.50");
     const payPath = location.pathname;
     expect(payPath).toMatch(/^\/pos\/.*\/payment\/pay$/);
     const push = vi.spyOn(history, "pushState");
     onTestFinished(() => push.mockRestore());
-    const acknowledgment = () => el.shadowRoot!.querySelector("till-refund-acknowledgment");
-    const link = '[data-payment-refund-ack="counter-refund"]';
+    const acknowledgmentPath = payPath.replace(/pay$/, "refund-acknowledgment");
 
-    await press(el, link);
-    await expect.poll(acknowledgment).not.toBeNull();
+    await press(el, refundLink);
+    await expect.poll(() => acknowledgment(el)).not.toBeNull();
     expect(push).toHaveBeenCalledOnce();
-    expect(location.pathname).toBe(payPath.replace(/pay$/, "refund-acknowledgment"));
+    expect(location.pathname).toBe(acknowledgmentPath);
     await userEvent.keyboard("{Escape}");
-    await expect.poll(acknowledgment).toBeNull();
+    await expect.poll(() => acknowledgment(el)).toBeNull();
     expect(location.pathname).toBe(payPath);
     expect(inDialog(el, '[name="amount"]')).toHaveProperty("value", "3.50");
 
+    vi.mocked(api.previewBillPayment).mockResolvedValueOnce(cash("3.50", "0.00"));
     await choosePayMethod(el, "cash");
     await type(el, "tendered", "3.50");
     await press(el, "[data-pay-continue]");
     await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
-    push.mockClear();
-    await press(el, link);
-    await expect.poll(acknowledgment).not.toBeNull();
+
+    const backWays = [
+      () => history.back(),
+      () => userEvent.keyboard("{Escape}"),
+      () =>
+        userEvent.click(acknowledgment(el)!.shadowRoot!.querySelector("[data-back-to-find-bill]")!),
+    ];
+    for (const back of backWays) {
+      push.mockClear();
+      await press(el, refundLink);
+      await expect.poll(() => acknowledgment(el)).not.toBeNull();
+      expect(push).toHaveBeenCalledOnce();
+      expect(location.pathname).toBe(acknowledgmentPath);
+      await back();
+      await expect.poll(() => acknowledgment(el)).toBeNull();
+      expect(location.pathname).toBe(payPath);
+      expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+      expect(text(inDialog(el, "[data-pay-applied] dd"))).toBe(money("3.50"));
+      await expect
+        .poll(() => dialog(el)?.shadowRoot?.activeElement?.getAttribute("data-payment-refund-ack"))
+        .toBe("counter-refund");
+    }
+  });
+
+  it("a refund acknowledgment over a locked Counter confirmation closes in place", async () => {
+    const el = await openPartPaidWithRefund();
+    const payPath = location.pathname;
+    await type(el, "amount", "4.90");
+    await choosePayMethod(el, "cash");
+    await type(el, "tendered", "4.90");
+    await press(el, "[data-pay-continue]");
+    await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+    vi.mocked(api.takeBillPayment).mockRejectedValue(new TypeError("Failed to fetch"));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      inDialog(el, "[data-pay-confirm]")!.click();
+      await vi.advanceTimersByTimeAsync(SUBMIT_RETRY_PAUSE_MS * 3);
+    } finally {
+      vi.useRealTimers();
+    }
+    await expect.poll(() => text(inDialog(el, "[data-pay-confirm]"))).toBe(t("bill_pay.recheck"));
+
+    const push = vi.spyOn(history, "pushState");
+    onTestFinished(() => push.mockRestore());
+    await press(el, refundLink);
+    await expect.poll(() => acknowledgment(el)).not.toBeNull();
     expect(push).not.toHaveBeenCalled();
-    acknowledgment()!.shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!.click();
-    await expect.poll(acknowledgment).toBeNull();
-    expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+    await userEvent.click(
+      acknowledgment(el)!.shadowRoot!.querySelector("[data-back-to-find-bill]")!,
+    );
+    await expect.poll(() => acknowledgment(el)).toBeNull();
     expect(location.pathname).toBe(payPath);
+    expect(text(inDialog(el, "[data-pay-confirm]"))).toBe(t("bill_pay.recheck"));
   });
 
   it("scanning from the full Pay form retires the camera before the equipment pick", async () => {
