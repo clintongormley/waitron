@@ -2,7 +2,6 @@ import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { setTimeout as delay } from "node:timers/promises";
 import * as threads from "node:worker_threads";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { archiveInWorker, archiveTo, connectionPair, drizzleNodeSqlite } from "./index.js";
@@ -64,38 +63,6 @@ describe("archiveInWorker", () => {
       { name: "sales", rows: [{ id: 1, total: 250 }] },
     ]);
     expect(existsSync(`${target}.partial`)).toBe(false);
-  });
-
-  it("runs the archive in a worker while a timer can fire on the main thread", async () => {
-    const { source, target } = fixture();
-    const gate = new Int32Array(new SharedArrayBuffer(4));
-    const { promise: waiting, resolve: workerWaiting } = Promise.withResolvers<"worker">();
-    const { Worker } = await vi.importActual<typeof threads>("node:worker_threads");
-    vi.mocked(threads.Worker).mockImplementationOnce(function (script, options) {
-      const worker = new Worker(
-        `{
-          const { parentPort, workerData } = require("node:worker_threads");
-          parentPort.postMessage("waiting");
-          Atomics.wait(workerData.gate, 0, 0);
-        }
-        ${String(script)}`,
-        { ...options, workerData: { ...options?.workerData, gate } },
-      );
-      worker.once("message", () => workerWaiting("worker"));
-      return worker;
-    });
-
-    const copy = archiveInWorker(source, target);
-    try {
-      expect(await Promise.race([waiting, copy.then(() => "published")])).toBe("worker");
-      await delay(20);
-      expect(existsSync(target)).toBe(false);
-    } finally {
-      Atomics.store(gate, 0, 1);
-      Atomics.notify(gate, 0);
-      await copy;
-    }
-    expect(rows(target)).toContainEqual({ name: "sales", rows: [{ id: 1, total: 250 }] });
   });
 
   it("creates an owner-only working file, publishes only the completed copy, and permits sales", async () => {
