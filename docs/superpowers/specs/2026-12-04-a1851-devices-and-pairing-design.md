@@ -99,6 +99,9 @@ Each question as the owner saw it, then the answer, verbatim.
     **"yes as drawn. don't decide on whether to show card reader or printer profiles based on
     whether it is a pos or kitchen screen profile, but rather what that profile supports. so if it
     is a pos but has no printers then don't show the printers"**.
+11. After the spec was written, in the session's closing note: "One thing for later: the Printers
+    page still says "Let in" for print agents. You weren't asked about it, so the spec leaves it
+    alone. Tell me if it should say "pair" too." — **"pair too"**. See Part 6.
 
 ## The words
 
@@ -114,7 +117,7 @@ One verb for the act, in every string on both screens and in every language (F3)
   step's title.
 - Spanish keeps the existing "Emparejar" family (`devices.pair` is already "Emparejar"), and
   "Rechazar" for Deny. Every other locale the apps ship follows the same verb.
-- The Printers page keeps its "Let in" wording; the owner was not asked about it.
+- Print agents use the same verb (decision 11, Part 6).
 
 ## Part 1 — asking before the dashboard is ready (decision 3, frame d2)
 
@@ -221,6 +224,27 @@ sections "Add a device", "If none of the numbers match", "A device that was dele
 device's profile decides", and help bubbles in the dashboard's help mode on Add a device and on the
 number step, linked as Printers' are in `apps/dashboard/src/help-guide.ts`.
 
+## Part 6 — print agents say "pair" too (decision 11)
+
+The Printers page and the print agent's own setup page take the same words. Their flow is
+unchanged: an agent already keeps asking until **Add an agent** is open
+(`apps/print-agent/src/setup-page.ts`), which is what Part 1 gives devices.
+
+- Dashboard (`apps/dashboard/src/i18n/strings.ts`, every locale): `printers.join_review` "Let in"
+  becomes **Pair**; `printers.join_dialog_title` becomes "Pair this print agent";
+  `printers.join_waiting_title` "Print agents asking to pair"; `printers.join_none` "Nothing asking
+  to pair"; `printers.pairing_hint` "New print agents can ask to pair while this dialog is open."
+  **Deny**, "Previously denied" and **Add an agent** stay. Spanish "Dar de alta" becomes the
+  "Emparejar" family, as for devices.
+- Print agent setup page: "Waiting for approval" becomes "Waiting to be paired"; "Match this number
+  in the dashboard to accept the agent." becomes "In the dashboard, press Pair next to this agent,
+  then tap this number."; "This agent no longer has approval… approve the new join in the
+  dashboard" says it is no longer paired and to pair it again. "Join a new network" is about Wi-Fi
+  and stays.
+- Guide (`apps/server/src/guide/en/printers.md` and `es/`): "Let in", "approve" and "approving"
+  become the pair words.
+- Any test that pins these strings changes with them; nothing else about print agents changes.
+
 ## Findings map
 
 F1 Part 4 · F2 Part 4 · F3 The words · F4 Part 5 · F5 Part 3 · F6 Part 1 · F7 Part 2 · F8 Part 2 ·
@@ -232,7 +256,7 @@ two join hints) go with the new wording; check them in the screenshots.
 ## Order and dependencies
 
 - Part 1 first, on its own PR: server and till, full review path.
-- Parts 2 and 3 can share a PR; Part 4 follows A1849's regrouping of what a profile supports (it
+- Parts 2, 3 and 6 can share a PR; Part 4 follows A1849's regrouping of what a profile supports (it
   reads those settings) and A1848 (no sign-in on kitchen screens); Part 5 last.
 - Every PR shows screenshots of the changed frames, light and dark, at the frame's width, set
   beside the approved frame with the differences listed.
