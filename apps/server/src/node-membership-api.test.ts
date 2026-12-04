@@ -143,7 +143,7 @@ describe("POST /api/node/membership", () => {
       throw new Error("stepdown interrupted");
     });
     await expect(apply()).rejects.toThrow("stepdown interrupted");
-    await apply();
+    await expect(apply()).resolves.toBe(true);
     expect(stepDown.mock.calls[1]).toEqual([
       { kind: "superseded", successorNodeId: peer, membershipTerm: 5 },
     ]);
@@ -178,7 +178,7 @@ describe("POST /api/node/membership", () => {
       Buffer.from(currentChart.padEnd(32769)).toString("base64url"),
       Buffer.from(currentChart).toString("base64url") + "=",
     ]) {
-      await applyCloudEmergencyChart(deps, encoded, () => {});
+      await expect(applyCloudEmergencyChart(deps, encoded, () => {})).resolves.toBe(false);
       expect(await readNodeMembership(db)).toEqual(held);
     }
     expect(stepDown).not.toHaveBeenCalled();

@@ -108,7 +108,9 @@ it("settles production revocation without applying any chart", async () => {
         throw new Error("production must not apply the chart");
       },
     });
-    expect((await client.refresh()).installation?.state).toBe("revoked");
+    const status = (await client.refresh()).installation;
+    expect(status?.state).toBe("revoked");
+    expect(status?.emergencyChartUnconfirmed).toBeUndefined();
   } finally {
     await f.close();
   }
