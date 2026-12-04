@@ -123,7 +123,8 @@ export interface CounterPaidCard {
   number: number;
   sourceNumber: number | undefined;
   collected: boolean;
-  refuseHandOver: boolean;
+  waitingForHandOver: boolean;
+  handOverError?: string;
   handOver?: () => void;
 }
 
@@ -138,16 +139,19 @@ export function counterItemsPaid(
     counter.sourceNumber === undefined || counter.sourceNumber === counter.number
       ? ""
       : ` ${fill(t("order.was_numbers"), { numbers: String(counter.sourceNumber) })}`;
-  const handOver = html`<div data-paid-hand-over ?data-collected=${counter.collected}>
-    ${
-      counter.collected
-        ? html`<wt-icon name="check" aria-hidden="true"></wt-icon>${t("waiting.hand_over")}`
-        : html`<span role=${counter.refuseHandOver ? "alert" : nothing}>
-              ${t(counter.refuseHandOver ? "waiting.hand_over_error" : "paid.not_handed_over")}
-            </span>
-            ${counter.handOver === undefined ? nothing : counterHandOverButton(order, "secondary", counter.handOver)}`
-    }
-  </div>`;
+  const handOver =
+    counter.collected || counter.waitingForHandOver || counter.handOverError !== undefined
+      ? html`<div data-paid-hand-over ?data-collected=${counter.collected}>
+          ${
+            counter.collected
+              ? html`<wt-icon name="check" aria-hidden="true"></wt-icon>${t("waiting.hand_over")}`
+              : html`<span role=${counter.handOverError === undefined ? nothing : "alert"}>
+                    ${counter.handOverError ?? t("paid.not_handed_over")}
+                  </span>
+                  ${counter.handOver === undefined ? nothing : counterHandOverButton(order, "secondary", counter.handOver)}`
+          }
+        </div>`
+      : undefined;
   return html`
     ${paidCard(fill(t("paid.counter_paid_order"), { order: order + former }), items, handOver)}
     ${

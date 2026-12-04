@@ -1393,132 +1393,198 @@ it("Items shows no receipt warning on a sent Counter order with no receipt", asy
   expect(inDialog(el, "[data-pay-own-bill]")).toBeNull();
 });
 
-it.each(["cash", "late card"])("Counter Items Paid after %s", async (method) => {
-  const late = method === "late card";
-  if (late) {
-    const { innerWidth, innerHeight } = window;
-    onTestFinished(() => page.viewport(innerWidth, innerHeight));
-    await page.viewport(390, 844);
-  }
-  let paid: "no" | "pending" | "items" = "no";
-  const paidBill = { workingOrderId: "wo-paid", total: "30.00", outstanding: "0.00" };
-  const left = { workingOrderId: "placed-order", total: "5.00", outstanding: "5.00" };
-  const taken = takenOf({ applied: "30.00", tendered: "50.00", change: "20.00" }, paidBill);
-  const confirmed = { ...taken.payment, method: "card", entry: "reader", change: null } as const;
-  const zones = deviceZonesFixture(late ? ["terrace", "bar-de-abajo"] : undefined, ["z1"]);
-  if (late) zones.startingZoneId = "z1";
-  const ticket = { ...invoiceOf("30.00"), orderNumber: 8 };
-  const fixtures = {
-    getFiledTicket: vi.fn().mockResolvedValue(ticket),
-    getTill: vi.fn().mockResolvedValue({
-      ...till,
-      cardProvider: late ? "sumup_cloud" : "none",
-      activeReaders: [{ id: "r2", name: "Reader 2", provider: "sumup_cloud" }],
-      defaultReaderId: "r2",
-      capabilities: [...till.capabilities, "integrated-card-payment"],
-    }),
-    getDeviceEquipment: vi.fn().mockResolvedValue({
-      roles: [
-        ...equipmentWith(SECOND_READER).roles,
-        roleOf("payment_slip", BAR_PRINTER, [BAR_PRINTER]),
-      ],
-    }),
-    printPaymentSlip: vi.fn().mockResolvedValue(undefined),
-    getDeviceZones: vi.fn().mockResolvedValue(zones),
-    listZoneOffers: vi.fn(async (zoneId: string) => ({
-      ...offers,
-      context: { ...offers.context, zoneId },
-    })),
-    previewItemPayment: vi
-      .fn()
-      .mockResolvedValue({ ...cash("30.00", "20.00"), total: "30.00", charged: "30.00" }),
-    payForItems: vi.fn(async () => {
-      paid = late ? "pending" : "items";
-      return {
-        billId: "wo-paid",
-        sourceBalance: balanceOf({ ...left, status: "placed" }),
-        payment: late
-          ? { ...taken, outcome: "timeout", payment: { ...confirmed, state: "pending" } }
-          : { ...taken, invoice: ticket },
-      };
-    }),
-  };
-  const { el, api } = await sentWaitingOrder(
-    () => paid,
-    fixtures,
-    late ? "waiting" : undefined,
-    late,
-  );
-  expect(waitingShown(el)).toEqual([[7, "placed", "35.00"]]);
-  await choosePayWay(el, "items");
-  await pressPayDish(el, 1);
-  if (late) {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-    onTestFinished(() => {
-      vi.useRealTimers();
-    });
-    await takeBillPaymentFromDialog(el);
-    await expect.poll(() => inDialog(el, "[data-pay-uncertain]")).not.toBeNull();
-    await expect.poll(() => waitingShown(el).find(([number]) => number === 8)?.[1]).toBe("placed");
-    paid = "items";
-    vi.mocked(api.getBillBalance).mockImplementation(async (id) =>
-      id === "wo-paid"
-        ? balanceOf({ ...paidBill, status: "settled", received: "30.00", payments: [confirmed] })
-        : balanceOf({ ...left, status: "placed" }),
+it.each(["cash", "late card", "find a bill", "no kitchen ticket"])(
+  "Counter Items Paid after %s",
+  async (method) => {
+    const late = method === "late card";
+    const noTicket = method === "no kitchen ticket";
+    const findBill = method === "find a bill";
+    if (late) {
+      const { innerWidth, innerHeight } = window;
+      onTestFinished(() => page.viewport(innerWidth, innerHeight));
+      await page.viewport(390, 844);
+    }
+    let paid: "no" | "pending" | "items" | "whole" = "no";
+    const paidBill = { workingOrderId: "wo-paid", total: "30.00", outstanding: "0.00" };
+    const left = { workingOrderId: "placed-order", total: "5.00", outstanding: "5.00" };
+    const taken = takenOf({ applied: "30.00", tendered: "50.00", change: "20.00" }, paidBill);
+    const confirmed = { ...taken.payment, method: "card", entry: "reader", change: null } as const;
+    const zones = deviceZonesFixture(late ? ["terrace", "bar-de-abajo"] : undefined, ["z1"]);
+    if (late) zones.startingZoneId = "z1";
+    const ticket = { ...invoiceOf("30.00"), orderNumber: 8 };
+    const fixtures = {
+      markCollected: vi.fn().mockRejectedValue({ code: "storage.disk_full" }),
+      previewBillPayment: vi.fn().mockResolvedValue(cash("5.00", "0.00")),
+      takeBillPayment: vi.fn(async () => {
+        paid = "whole";
+        return takenOf(
+          { applied: "5.00", tendered: "5.00", change: "0.00" },
+          { ...left, status: "settled", received: "5.00", outstanding: "0.00" },
+          { ...invoiceOf("5.00"), orderNumber: 7 },
+        );
+      }),
+      getFiledTicket: vi.fn().mockResolvedValue(ticket),
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        cardProvider: late ? "sumup_cloud" : "none",
+        activeReaders: [{ id: "r2", name: "Reader 2", provider: "sumup_cloud" }],
+        defaultReaderId: "r2",
+        capabilities: [...till.capabilities, "integrated-card-payment"],
+      }),
+      getDeviceEquipment: vi.fn().mockResolvedValue({
+        roles: [
+          ...equipmentWith(SECOND_READER).roles,
+          roleOf("payment_slip", BAR_PRINTER, [BAR_PRINTER]),
+        ],
+      }),
+      printPaymentSlip: vi.fn().mockResolvedValue(undefined),
+      getDeviceZones: vi.fn().mockResolvedValue(zones),
+      listZoneOffers: vi.fn(async (zoneId: string) => ({
+        ...offers,
+        context: { ...offers.context, zoneId },
+      })),
+      previewItemPayment: vi
+        .fn()
+        .mockResolvedValue({ ...cash("30.00", "20.00"), total: "30.00", charged: "30.00" }),
+      payForItems: vi.fn(async () => {
+        paid = late ? "pending" : "items";
+        return {
+          billId: "wo-paid",
+          sourceBalance: balanceOf({ ...left, status: "placed" }),
+          payment: late
+            ? { ...taken, outcome: "timeout", payment: { ...confirmed, state: "pending" } }
+            : { ...taken, invoice: ticket },
+        };
+      }),
+    };
+    const { el, api } = await sentWaitingOrder(
+      () => paid,
+      fixtures,
+      late ? "waiting" : undefined,
+      late,
     );
-    await vi.advanceTimersByTimeAsync(5_000);
+    expect(waitingShown(el)).toEqual([[7, "placed", "35.00"]]);
+    const waiting = vi.mocked(api.listCounterWaiting).getMockImplementation()!;
+    if (noTicket) {
+      vi.mocked(api.listCounterWaiting).mockImplementation(async (options) =>
+        (await waiting(options)).filter(({ id }) => id !== "wo-paid"),
+      );
+    } else if (method === "cash") {
+      vi.mocked(api.listCounterWaiting).mockImplementation(async (options) =>
+        (await waiting(options)).map((row) =>
+          row.id === "wo-paid" ? { ...row, canHandOver: true } : row,
+        ),
+      );
+    }
+    await choosePayWay(el, "items");
+    await pressPayDish(el, 1);
+    if (late) {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      await takeBillPaymentFromDialog(el);
+      await expect.poll(() => inDialog(el, "[data-pay-uncertain]")).not.toBeNull();
+      await expect
+        .poll(() => waitingShown(el).find(([number]) => number === 8)?.[1])
+        .toBe("placed");
+      paid = "items";
+      vi.mocked(api.getBillBalance).mockImplementation(async (id) =>
+        id === "wo-paid"
+          ? balanceOf({ ...paidBill, status: "settled", received: "30.00", payments: [confirmed] })
+          : balanceOf({ ...left, status: "placed" }),
+      );
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-paid", { ifOwed: true });
+    } else {
+      await enterCash(el, "50");
+      await press(el, "[data-pay-continue]");
+      await press(el, "[data-pay-confirm]");
+    }
+    await flush(el, 8);
+    expect(api.payForItems).toHaveBeenCalledOnce();
+    const paidScreen = () => counterPaidScreen(el);
+    await expect.poll(() => paidScreen()?.heading).toBe("Paid");
+    expect(dialog(el)).toBeNull();
+    expect(paidScreen()?.backLabel).toBe("Counter");
+    if (late) {
+      const panel = paidScreen()!.shadowRoot!.querySelector("wt-full-screen-panel")!;
+      await expect.poll(() => panel.getBoundingClientRect().bottom).toBe(window.innerHeight);
+      expect(panel.getBoundingClientRect().top).toBe(0);
+    }
+    expect(paidScreen()?.subtitle).toBe(`No. 7 · ${money("5.00")} left`);
+    expect(paidScreen()?.sentence).toBe(
+      late ? `${money("30.00")} by card` : `${money("30.00")} in cash`,
+    );
+    expect(paidScreen()?.querySelector("[data-items-paid-bill]")?.textContent).toContain(
+      "No. 8 (was 7) · paid",
+    );
+    expect(paidScreen()?.querySelector("[data-items-paid-bill] p")?.textContent).toContain(
+      "1 Lunch",
+    );
+    if (!late) {
+      expect(text(paidScreen()?.querySelector("[data-paid-cash-change]"))).toContain(
+        `Took ${money("50.00")}`,
+      );
+      expect(paidScreen()?.extraLine).toBeNull();
+    }
+    const remaining = [...paidScreen()!.querySelectorAll("wt-dish-pick-row")];
+    expect(remaining.map(({ label, quantity, amount }) => [label, quantity, amount])).toEqual([
+      ["Beer", "1", money("5.00")],
+    ]);
+    if (noTicket) {
+      expect(waitingShown(el)).toEqual([[7, "placed", "5.00"]]);
+      expect(paidScreen()?.querySelector("[data-paid-hand-over]")).toBeNull();
+      return;
+    }
+    expect(waitingShown(el)).toEqual([
+      [7, "placed", "5.00"],
+      [8, "settled", "30.00"],
+    ]);
     expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-paid", { ifOwed: true });
-  } else {
-    await enterCash(el, "50");
-    await press(el, "[data-pay-continue]");
-    await press(el, "[data-pay-confirm]");
-  }
-  await flush(el, 8);
-  expect(api.payForItems).toHaveBeenCalledOnce();
-  const paidScreen = () => counterPaidScreen(el);
-  await expect.poll(() => paidScreen()?.heading).toBe("Paid");
-  expect(dialog(el)).toBeNull();
-  expect(paidScreen()?.backLabel).toBe("Counter");
-  if (late) {
-    const panel = paidScreen()!.shadowRoot!.querySelector("wt-full-screen-panel")!;
-    await expect.poll(() => panel.getBoundingClientRect().bottom).toBe(window.innerHeight);
-    expect(panel.getBoundingClientRect().top).toBe(0);
-  }
-  expect(paidScreen()?.subtitle).toBe(`No. 7 · ${money("5.00")} left`);
-  expect(paidScreen()?.sentence).toBe(
-    late ? `${money("30.00")} by card` : `${money("30.00")} in cash`,
-  );
-  expect(paidScreen()?.querySelector("[data-items-paid-bill]")?.textContent).toContain(
-    "No. 8 (was 7) · paid",
-  );
-  expect(paidScreen()?.querySelector("[data-items-paid-bill] p")?.textContent).toContain("1 Lunch");
-  if (!late)
-    expect(text(paidScreen()?.querySelector("[data-paid-cash-change]"))).toContain(
-      `Took ${money("50.00")}`,
-    );
-  const remaining = [...paidScreen()!.querySelectorAll("wt-dish-pick-row")];
-  expect(remaining.map(({ label, quantity, amount }) => [label, quantity, amount])).toEqual([
-    ["Beer", "1", money("5.00")],
-  ]);
-  expect(waitingShown(el)).toEqual([
-    [7, "placed", "5.00"],
-    [8, "settled", "30.00"],
-  ]);
-  expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-paid", { ifOwed: true });
-  if (late) {
-    await userEvent.click(
-      paidScreen()!.shadowRoot!.querySelector<HTMLElement>("[data-print-payment-slip]")!,
-    );
-    expect(api.printPaymentSlip).toHaveBeenCalledExactlyOnceWith("wo-paid", confirmed.id);
-    await expect
-      .poll(() => paidScreen()?.shadowRoot?.querySelector("[data-paid-slip-printed]"))
-      .not.toBeNull();
-  }
-  const next = late ? "[data-pay-next]" : "[data-pay-rest]";
-  await userEvent.click(paidScreen()!.shadowRoot!.querySelector<HTMLElement>(next)!);
-  await expect.poll(() => dialog(el)?.way).toBe(late ? "items" : "whole");
-  expect(paidScreen()).toBeUndefined();
-});
+    if (findBill) {
+      emit(shell(el), "find-bill");
+      await expect.poll(() => location.pathname).toContain("find-bill");
+      expect(paidScreen()).toBeUndefined();
+      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-paid", { ifOwed: true });
+      return;
+    }
+    if (!late) {
+      await userEvent.click(
+        paidScreen()!.querySelector<HTMLElement>("[data-paid-hand-over] wt-button")!,
+      );
+      await expect
+        .poll(() => text(paidScreen()?.querySelector("[data-paid-hand-over] [role=alert]")))
+        .toContain("out of disk space");
+    }
+    if (late) {
+      await userEvent.click(
+        paidScreen()!.shadowRoot!.querySelector<HTMLElement>("[data-print-payment-slip]")!,
+      );
+      expect(api.printPaymentSlip).toHaveBeenCalledExactlyOnceWith("wo-paid", confirmed.id);
+      await expect
+        .poll(() => paidScreen()?.shadowRoot?.querySelector("[data-paid-slip-printed]"))
+        .not.toBeNull();
+    }
+    const next = late ? "[data-pay-next]" : "[data-pay-rest]";
+    await userEvent.click(paidScreen()!.shadowRoot!.querySelector<HTMLElement>(next)!);
+    await expect.poll(() => dialog(el)?.way).toBe(late ? "items" : "whole");
+    expect(paidScreen()).toBeUndefined();
+    expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-paid", { ifOwed: true });
+    if (!late) {
+      await enterCash(el, "5");
+      await press(el, "[data-pay-continue]");
+      await expect.poll(() => paidScreen()?.subtitle).toBe("No. 7 · all paid");
+      expect(api.takeBillPayment).toHaveBeenCalledOnce();
+      await userEvent.click(
+        paidScreen()!.shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!,
+      );
+      await expect.poll(() => paidScreen()).toBeUndefined();
+      expect(location.pathname).not.toContain("/collect/");
+      expect(api.printReceipt).toHaveBeenNthCalledWith(2, "placed-order", { ifOwed: true });
+    }
+  },
+);
 
 it.each(["Cash Back", "Escape"])("%s returns to the Counter Pay entry", async (leave) => {
   const { el } = await sentWaitingOrder(() => "no");
@@ -1691,7 +1757,7 @@ it.each(["browser Back", "Counter header", "Back to order"])(
             .shadowRoot!.querySelector("till-counter-screen")
             ?.shadowRoot?.querySelector("[data-counter-split-note]"),
         ),
-      ).toContain("1 Lunch was paid as No. 8.");
+      ).toContain("Paid as No. 8: 1 Lunch.");
   },
 );
 

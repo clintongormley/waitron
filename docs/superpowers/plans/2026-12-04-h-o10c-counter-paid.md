@@ -31,10 +31,11 @@ paid dishes and order number during this visit.
    requested way and reuse the Counter list route for header back. Reuse `#onHandOverOrder` and
    `markCollected`. Share its Waiting button. Keep a refusal in the card row, and show Handed over
    on success or an already-collected response. Use a current Waiting row's eligibility and the
-   source's known collected state. Initially missing rows can be zone-filtered. A successful
-   same-scope refresh can confirm a previously seen settled Waiting row left after hand-over.
+   source's known collected state. The watcher’s 12:30 review decision moved confirmation of
+   hand-over elsewhere to O10d because Waiting omits both collected and unticketed settled orders.
 4. Reuse `widgets/settlement-document-dialog.ts` and its `till-paid-screen` in a named Counter
-   order-pane slot in `screens/till-counter-screen.ts`. The modal wrapper blocks outside clicks.
+   order-pane slot in `screens/till-counter-screen.ts`. The watcher’s 12:30 review decision keeps
+   the till bar available and closes Paid before Find a bill, a zone change or a tab change.
    Replace the basket, total and payment cells while Paid is shown. Focus the Paid header on entry
    and wire Counter Back through its normal navigation and Escape handling. Reuse `paidCard` and
    `remainingDishes` in `widgets/items-paid.ts` with Counter order labels and a source-read retry.

@@ -8436,7 +8436,8 @@ Counter order, the shared **Paid** screen occupies the order column on a till an
 a phone. It names the paid order and the original, shows cash change and the cash received when
 change is due, and offers **Handed over** when the waiting order can be handed over. **Next guest:
 choose dishes** opens Items. **Pay the rest** opens Whole bill. The foot returns to the original
-order. **Counter** in the header returns to the list. Receipt and invoice email open in dialogs
+order while it has a balance, or to Counter after the rest is paid. **Counter** in the header
+returns to the list. Receipt and invoice email open in dialogs
 from Paid. The compact Customer document dialog opens after a settling edit
 or a settlement with no confirmed payment. It follows the issued document, and a full invoice
 keeps its recorded recipient.

@@ -21,11 +21,10 @@ export interface CounterPaidView extends CounterPaidCard {
 interface CounterPaidActions {
   document(): SettlementDocument | null;
   waiting(): CounterWaitingOrder[];
-  scope(): unknown;
   refreshWaiting(): Promise<void>;
   readSource(id: string): Promise<Remaining>;
   live(): TillLiveConnection | undefined;
-  handOver(id: string): Promise<boolean | undefined>;
+  handOver(id: string): Promise<true | string | undefined>;
 }
 
 interface Visit {
@@ -34,9 +33,7 @@ interface Visit {
   number: number;
   sourceNumber?: number;
   collected: boolean;
-  sawWaiting: boolean;
-  scope?: unknown;
-  refusing: boolean;
+  handOverError?: string;
   read: number;
   remaining?: Remaining;
 }
@@ -71,8 +68,6 @@ export class CounterPaidSettlement implements ReactiveController {
       id,
       number,
       read: 0,
-      refusing: false,
-      sawWaiting: false,
       sourceNumber: source?.orderNumber,
       collected: source?.collectedAt != null,
     };
@@ -99,8 +94,6 @@ export class CounterPaidSettlement implements ReactiveController {
   async #refresh(visit: Visit): Promise<void> {
     const read = ++visit.read;
     const source = visit.document.returnTo;
-    const previous = this.actions.waiting();
-    const scope = this.actions.scope();
     const [remaining] = await Promise.all([
       source === undefined ? { due: null, lines: [] } : this.actions.readSource(source),
       this.actions.refreshWaiting(),
@@ -111,15 +104,7 @@ export class CounterPaidSettlement implements ReactiveController {
     const waiting = this.actions.waiting();
     visit.sourceNumber ??= waiting.find((row) => row.id === source)?.orderNumber;
     const paid = waiting.find((row) => row.id === visit.id);
-    visit.collected ||=
-      paid?.collectedAt != null ||
-      (paid === undefined &&
-        visit.sawWaiting &&
-        scope === visit.scope &&
-        scope === this.actions.scope() &&
-        waiting !== previous);
-    visit.sawWaiting = paid?.status === "settled";
-    visit.scope = scope;
+    visit.collected ||= paid?.collectedAt != null;
     this.host.requestUpdate();
   }
 
@@ -131,8 +116,8 @@ export class CounterPaidSettlement implements ReactiveController {
       visit.document !== this.actions.document()
     )
       return;
-    visit.collected ||= collected;
-    visit.refusing = !visit.collected;
+    visit.collected ||= collected === true;
+    visit.handOverError = typeof collected === "string" ? collected : undefined;
     this.host.requestUpdate();
   }
 
@@ -147,7 +132,8 @@ export class CounterPaidSettlement implements ReactiveController {
       number: visit.number,
       sourceNumber: visit.sourceNumber,
       collected: visit.collected,
-      refuseHandOver: visit.refusing,
+      handOverError: visit.handOverError,
+      waitingForHandOver: waiting !== undefined,
       handOver: waiting?.canHandOver === true ? () => void this.#handOver(visit) : undefined,
       remaining: visit.remaining,
       retry: () => void this.#refresh(visit),

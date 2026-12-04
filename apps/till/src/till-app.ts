@@ -2710,7 +2710,6 @@ export class TillApp extends LitElement {
   readonly #counterPaid = new CounterPaidSettlement(this, {
     document: () => this.settlementDocument,
     waiting: () => this.counterWaiting,
-    scope: () => this.deviceZoneSelection,
     refreshWaiting: () => this.#counterListRefresh.refreshAfterWrite("waiting", "refresh.waiting"),
     readSource: (id) => readItemsSource(this.api, id),
     live: () => this.#live,
@@ -4217,6 +4216,7 @@ export class TillApp extends LitElement {
         !this.#canOpenCounterZone(zoneId)
       )
         return;
+      if (!fromHistory) this.#leaveCounterPaid();
       this.#loadCounterOffers(zoneOffers);
       this.#polledDefaults.delete(context.zoneId);
       this.#polledOccurrences.delete(context.zoneId);
@@ -9658,6 +9658,7 @@ export class TillApp extends LitElement {
     const tab = this.#resolveScreen(key);
     if (tab === undefined) return;
     key = tab;
+    if (!fromHistory) this.#leaveCounterPaid();
     this.showCounterFloor = key === "counter" && counterFloor && this.#canOpenCounterFloor();
     this.#stationChoices.dismiss();
     const wasShowingOrder = this.#tableMenuActive();
@@ -20253,6 +20254,10 @@ export class TillApp extends LitElement {
     void this.#counterListRefresh.refreshList("held", "refresh.held", TABLE_REQUEST_LIMIT_MS);
   };
 
+  #leaveCounterPaid(): void {
+    if (this.#counterPaid.view() !== undefined) this.#navigation.closePayReceipt(null, true);
+  }
+
   #renderSettlementDocument(counterPaid?: ReturnType<CounterPaidSettlement["view"]>) {
     const document = this.settlementDocument;
     if (document === null) return nothing;
@@ -21127,6 +21132,7 @@ export class TillApp extends LitElement {
         @open-drawer=${() => void this.#manualDrawer.open()}
         @find-bill=${() =>
           this.#requestLeave(() => {
+            this.#leaveCounterPaid();
             this.#cancelFindBillRead();
             this.findBillError = undefined;
             this.historicalReceipt = null;
