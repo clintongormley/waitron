@@ -137,6 +137,66 @@ describe("server health recovery", () => {
     },
   );
 
+  it.each([
+    ["13 runners already busy", {}, {}, true],
+    ["older publisher with 13 runners busy", {}, { serverOccupancyObservedAt: undefined }, true],
+    ["13 running jobs on 12 distinct runners", { runner_id: 211 }, {}, false],
+    ["one job completed before its read", { status: "completed" }, {}, false],
+    [
+      "one job starts in the scan's first second",
+      { started_at: "2026-12-04T11:42:17Z" },
+      {},
+      false,
+    ],
+    [
+      "a newer controller reading still shows room",
+      {},
+      { serverOccupancyObservedAt: Date.parse("2026-12-04T11:42:18Z") },
+      false,
+    ],
+  ])("checks the queue with %s", async (_case, lastJob, capacity, full) => {
+    const f = fixture();
+    f.options.now = Date.parse("2026-12-04T11:42:17.325Z");
+    f.job.started_at = "2026-12-04T11:36:36Z";
+    const earlierRun = { ...f.run, id: 13, event: "pull_request" };
+    const runningJobs = Array.from({ length: 13 }, (_, index) => ({
+      ...f.job,
+      id: 200 + index,
+      run_id: earlierRun.id,
+      labels: ["self-hosted", `dt-42-13-1-server-${index + 1}`],
+      status: "in_progress",
+      runner_id: 200 + index,
+      started_at: index < 11 ? "2026-12-04T11:40:00Z" : "2026-12-04T11:41:53Z",
+      ...(index === 12 ? lastJob : {}),
+    }));
+    f.options.request = (path, options) => {
+      if (path.includes("status=in_progress"))
+        return { total_count: 2, workflow_runs: [earlierRun, f.run] };
+      if (path.includes("/runs/13/attempts/1/jobs?"))
+        return { total_count: runningJobs.length, jobs: runningJobs };
+      return f.request(path, options);
+    };
+    const reports = [];
+    const check = health.healthCommand("check", f.options, {
+      report: (line) => reports.push(line),
+      refreshCapacity: async () => ({
+        observedAt: Date.parse("2026-12-04T11:40:44.497Z"),
+        slots: 13,
+        serverRunning: 11,
+        serverWaiting: 26,
+        serverOccupied: 11,
+        serverPromised: 0,
+        serverOccupancyObservedAt: Date.parse("2026-12-04T11:41:14.348Z"),
+        ...capacity,
+      }),
+    });
+    if (full) {
+      await check;
+      expect(reports.join("\n")).toMatch(/pool is full.*13.*11:42:17.*12.*waiting/i);
+    } else await expect(check).rejects.toThrow(/SERVER STUCK: runs 12 have jobs waiting/);
+    expect(f.calls.every(([, options]) => !options.method)).toBe(true);
+  });
+
   const breakout = {
     serverOccupied: 9,
     serverPromised: 2,

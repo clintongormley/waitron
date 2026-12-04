@@ -175,6 +175,8 @@ function plannerSkip(options, run, jobs, reason) {
 }
 const assigned = (job) =>
   job.status !== "completed" && (job.status === "in_progress" || job.runner_id > 0);
+const busyBeforeScan = (job, firstScanSecond) =>
+  job.status === "in_progress" && job.runner_id > 0 && Date.parse(job.started_at) < firstScanSecond;
 const waitingForRunner = (job) =>
   ["queued", "pending", "waiting", "requested"].includes(job.status);
 const hostedJob = (job) => job.labels.length > 0 && !job.labels.includes("self-hosted");
@@ -193,6 +195,9 @@ async function readInventory(read, unavailable) {
 
 export async function serverHealth(options, unavailable, staleQueuedCount, plannerShortfall) {
   const { repository, repositoryId, now = Date.now(), prefix = "dt" } = options;
+  // GitHub timestamps can round a start during the scan down to its first second.
+  const firstScanSecond = Math.floor(now / 1000) * 1000;
+  const busyRunnerIds = new Set();
   assert.match(repository, /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/);
   const runs = new Map();
   for (const status of ["queued", "in_progress"]) {
@@ -286,6 +291,8 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
       );
     }
     running += jobs.filter(assigned).length;
+    for (const job of jobs)
+      if (busyBeforeScan(job, firstScanSecond)) busyRunnerIds.add(job.runner_id);
     queued += jobs.filter((job) => waitingForRunner(job) && !assigned(job)).length;
     progressing ||= jobs.some(
       (job) =>
@@ -325,6 +332,8 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
     waitingRuns,
     waitingWithRecentPickup,
     running,
+    runnersBusyAtScanStart: busyRunnerIds.size,
+    scanStartedAt: now,
     queued,
     hosted,
     recent,
@@ -817,8 +826,20 @@ export async function healthCommand(command, requestOptions, { report, output, r
       const { observation, current: capacity } = waitingRunIds
         ? currentServerCapacity({ ...options, capacity: readCapacity, report }, true)
         : {};
+      const controllerReadAt = capacity?.serverOccupancyObservedAt ?? capacity?.observedAt;
       if (capacity && capacity.serverRunning >= capacity.slots) {
         report(`Server runner pool is full. Runs ${waitingRunIds} are still waiting.`);
+      } else if (
+        capacity &&
+        Number.isSafeInteger(controllerReadAt) &&
+        controllerReadAt >= 0 &&
+        controllerReadAt < state.scanStartedAt &&
+        state.runnersBusyAtScanStart >= capacity.slots
+      ) {
+        const scanTime = new Date(state.scanStartedAt).toISOString();
+        report(
+          `Server runner pool is full based on ${state.runnersBusyAtScanStart} busy runners at scan start ${scanTime}. Runs ${waitingRunIds} are still waiting.`,
+        );
       } else {
         const { waitingWithRecentPickup } = state;
         if (waitingWithRecentPickup.size)

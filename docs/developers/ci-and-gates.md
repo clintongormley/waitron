@@ -467,8 +467,12 @@ owned unavailable-label PR drill; rerunning an unrelated failing job is not that
 
 The following `check` command reads the queue without changing runs. A server job waiting five
 minutes without a runner raises `SERVER STUCK` unless a capacity observation less than five minutes
-old shows a full pool or the same run started a server job within the last five minutes. The check
-reports waiting runs with recent pickups separately from the runs named in the alarm.
+old establishes a full pool or the same run started a server job within the last five minutes.
+When that controller count predates the scan, GitHub can establish a full pool by showing a distinct
+runner for every reported slot, each still running a job that started before the scan's first second.
+A controller count taken at or after scan start takes precedence, since a lost runner's job can
+still appear active in GitHub. The check reports waiting runs with recent pickups separately from
+the runs named in the alarm.
 When `check` finds a waiting job old enough to raise the alarm, it reads the current capacity
 variable with the same dedicated read credential as planner recovery. It falls back to the
 workflow snapshot if that read is unavailable. On an alarm, the job log and step summary include the
