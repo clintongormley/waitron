@@ -165,3 +165,29 @@ it.each([true, false])(
     else expect(errors).toMatchObject([{ error: { code: "cloud.unavailable" }, level: "info" }]);
   },
 );
+
+it.each([true, false])(
+  "moves a planned Cloud connection before refresh only on the primary (%s)",
+  async (primary) => {
+    const f = await installationFixture();
+    onTestFinished(() => f.close());
+    const seen: string[] = [];
+    const controller = new AbortController();
+    await runCloudConnectionForTest({
+      connection: {
+        ...f.client,
+        refresh: async (signal, onError) => {
+          seen.push("refresh");
+          return f.client.refresh(signal, onError);
+        },
+      },
+      signal: controller.signal,
+      isPrimary: () => primary,
+      plannedHandover: async () => {
+        seen.push("move");
+      },
+      sleep: async () => controller.abort(),
+    });
+    expect(seen).toEqual(primary ? ["move", "refresh"] : []);
+  },
+);

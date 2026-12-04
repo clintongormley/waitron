@@ -5,6 +5,7 @@ import type { JobDefinition } from "./job-runner.js";
 export function cloudConnectionJob(options: {
   connection: CloudConnection;
   isPrimary: () => boolean;
+  plannedHandover?: ((signal: AbortSignal) => Promise<void>) | undefined;
   onError?: (error: unknown) => void;
   onEmergencyError?: (error: unknown, level: "info" | "warn") => void;
   managementOrigin?: string;
@@ -19,6 +20,8 @@ export function cloudConnectionJob(options: {
     async pass({ signal }) {
       try {
         if (options.isPrimary()) {
+          await options.plannedHandover?.(signal);
+          if (signal.aborted || !options.isPrimary()) return { nextDueAt: null };
           const status = await options.connection
             .refresh(signal, (error) => options.onError?.(error))
             .catch((error: unknown) => {

@@ -1,3 +1,4 @@
+import { cloudHandoverConnection } from "./cloud-handover-connection.js";
 import {
   CLOUD_SIGN_IN_CALLBACK,
   readCloudSignInAttempt,
@@ -526,6 +527,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         sign: (bytes: Uint8Array) => signCloudPayload(bytes, state.privateKey),
       };
     },
+    ...cloudHandoverConnection({ options, readState, run, save }),
     prepareHandoverTunnel(signal: AbortSignal) {
       const { tunnelDir, environment } = options;
       if (environment !== "test" || !tunnelDir) return Promise.resolve(undefined);
