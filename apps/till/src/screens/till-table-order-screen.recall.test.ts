@@ -832,3 +832,101 @@ it("moves focus to the dish's opened row in New order once it is back there", as
     .poll(() => deepActive())
     .toBe(basket.shadowRoot!.querySelector('[data-draft-row="0"]'));
 });
+
+const cannotGoBack: RecallResult = {
+  refused: "management.request_invalid",
+  text: "Flan's choices are no longer on the menu. Use Cancel… and order it again.",
+  cancelOnly: true,
+};
+
+/** Takes the dish back by keyboard from `control`, the app marking its command busy as it takes
+ * the event and answering `result` before the screen learns the command has ended. */
+async function refusedByKeyboard(
+  opened: Awaited<ReturnType<typeof openFlan>>,
+  control: HTMLElement,
+  result: RecallResult,
+) {
+  const { el, panel, recalls } = opened;
+  el.addEventListener("recall-line", () => (el.groupCommandBusy = true));
+  control.focus();
+  await userEvent.keyboard("{Enter}");
+  await el.updateComplete;
+  await panel.updateComplete;
+  recalls[0]!.settled(result);
+  await el.updateComplete;
+  await panel.updateComplete;
+  el.groupCommandBusy = false;
+  await el.updateComplete;
+  await panel.updateComplete;
+}
+
+it("moves focus to the held dish's first action once the box says it cannot go back", async () => {
+  const opened = await openFlan();
+  const { panel } = opened;
+  await refusedByKeyboard(
+    opened,
+    inSheet<HTMLButtonElement>(panel, "[data-sent-line-change]")!,
+    cannotGoBack,
+  );
+  expect(inSheet(panel, "[data-sent-line-change]")).toBeNull();
+  const first = inSheet(panel, "[data-sent-action]:not([disabled])");
+  expect(first).not.toBeNull();
+  await expect.poll(() => deepActive()).toBe(first);
+});
+
+it("moves focus to Cancel… on the question step once the box says the fired dish cannot go back", async () => {
+  const opened = await openFlan(firedFlan());
+  const { el, panel } = opened;
+  await tap(el, panel, "[data-sent-line-change]");
+  const notStarted = inSheet<WtAnswerRow>(panel, '[data-sent-change-answer="not-started"]')!;
+  await refusedByKeyboard(opened, notStarted, cannotGoBack);
+  expect(inSheet(panel, "[data-sent-change-answer]")).toBeNull();
+  await expect.poll(() => deepActive()).toBe(inSheet(panel, "[data-sent-line-void]"));
+});
+
+it("leaves focus where it was when a refusal keeps the dish's rows", async () => {
+  const opened = await openFlan();
+  const { panel } = opened;
+  const change = inSheet<HTMLButtonElement>(panel, "[data-sent-line-change]")!;
+  await refusedByKeyboard(opened, change, {
+    refused: "bill.payments_received",
+    text: "This bill has taken a payment.",
+  });
+  expect(inSheet(panel, '[role="alert"]')).not.toBeNull();
+  expect(deepActive()).toBe(change);
+});
+
+/** Where the words in `element` start and end on screen, top to bottom. */
+function wordsBox(element: Element): DOMRect {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  return range.getBoundingClientRect();
+}
+
+it("leaves the same room under a refusal above the question as above the dish's first action", async () => {
+  const previous = [innerWidth, innerHeight] as const;
+  try {
+    const { panel: asked } = await refusedOnTheQuestion(390, 844, changedElsewhere);
+    const overQuestion =
+      wordsBox(inSheet(asked, "[data-sent-change-question]")!).top -
+      wordsBox(inSheet(asked, '[role="alert"]')!).bottom;
+    cleanupWidgets();
+    const opened = await openFlan();
+    await refusedByKeyboard(
+      opened,
+      inSheet<HTMLButtonElement>(opened.panel, "[data-sent-line-change]")!,
+      changedElsewhere,
+    );
+    const row = inSheet<WtMenuRow>(opened.panel, "[data-sent-action] wt-menu-row")!;
+    await row.updateComplete;
+    const overRow =
+      wordsBox(row.shadowRoot!.querySelector(".label")!).top -
+      wordsBox(inSheet(opened.panel, '[role="alert"]')!).bottom;
+    expect(
+      Math.abs(overQuestion - overRow),
+      `${overQuestion} against ${overRow}`,
+    ).toBeLessThanOrEqual(1);
+  } finally {
+    await page.viewport(...previous);
+  }
+});

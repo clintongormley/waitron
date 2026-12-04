@@ -67,6 +67,8 @@ export class SentChangeFlow<Pending> {
   /** The dish a recall took back to New order, opened there once the app's command has finished
    * and New order holds it, while the screen still shows the bill and New order it went back to. */
   #recalled?: { id: string; where: SentChangeWhere };
+  /** A refusal that took away the control pressed, whose sheet's focus moves once its rows take it. */
+  #refocus?: SentChangeState<Pending>;
 
   constructor(
     private readonly host: ReactiveControllerHost,
@@ -150,18 +152,30 @@ export class SentChangeFlow<Pending> {
           screen.letGo(pending, lineId);
           this.#recalled = { id: result.recalledLineId, where };
         } else if (!screen.sheetOpen(lineId)) screen.letGo(pending, lineId);
-        else if (result?.refused !== "ticket.already_started")
-          this.#set({
+        else if (result?.refused !== "ticket.already_started") {
+          const refused: SentChangeState<Pending> = {
             pending,
             ask,
             busy: false,
             refusal: result?.text,
             cancelOnly: result?.cancelOnly === true,
-          });
-        else if (pending === screen.pending()) screen.started(pending, lineId);
+          };
+          this.#set(refused);
+          if (refused.cancelOnly) this.#refocus = refused;
+        } else if (pending === screen.pending()) screen.started(pending, lineId);
       },
     };
     screen.dispatch(detail);
+  }
+
+  /** Once the screen takes taps again, moves focus that a "can't go back" refusal took out of the
+   * sheet to its first action, as a step sheet does when its focused row is removed; `lost` says
+   * whether focus is still where the dish was being taken back from. */
+  refocus(lost: () => boolean): void {
+    const refused = this.#refocus;
+    if (refused === undefined || this.screen.blocked()) return;
+    this.#refocus = undefined;
+    if (this.#state === refused && lost()) this.screen.focus("[data-sent-action]:not([disabled])");
   }
 
   /** What the status under New order says while it saves: that a dish is on its way back, while

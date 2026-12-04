@@ -7893,8 +7893,10 @@ started yet and Started as `wt-answer-row`s under a Back named Change… (`sentC
 `apps/till/src/widgets/sent-change-step.ts`); on a started dish, and after Started, it opens a
 window holding only the dish's Change dish fields. The dish's words, the question, a refusal and the answers share
 the rows' `--wt-menu-row-padding-start` edge. A refusal is the sheet's danger message line under
-the dish's words; once the box says the dish cannot go back, Cancel… takes the answers' place and
-Change… is no longer offered. While Change… or Move to station… waits, that row stays busy at full
+the dish's words, and a question under it starts `--wt-space-4` below it, about where a row's label
+would; once the box says the dish cannot go back, Cancel… takes the answers' place and Change… is no
+longer offered, and focus that was on the control taken away moves to the sheet's first action
+once the rows take taps again. While Change… or Move to station… waits, that row stays busy at full
 strength and keeps focus; the other rows are disabled.
 Move to station… opens a `wt-step-sheet` anchored to the dish's More (`moveStationSheet`,
 `apps/till/src/widgets/move-station-sheet.ts`): the stations as `wt-answer-row`s across the same sheet surface, the one making

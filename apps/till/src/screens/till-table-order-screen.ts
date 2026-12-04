@@ -1910,6 +1910,7 @@ export class TillTableOrderScreen extends LitElement {
     this.#change.openRecalled(this.groupCommandBusy, (store, line) =>
       this.#openRow.open(store, line, () => focusWithSent(this.renderRoot)),
     );
+    this.#change.refocus(() => focusWithSent(this.renderRoot));
   }
 
   /** Once the which-part step's action may no longer take either part, goes back to the dish's

@@ -427,6 +427,10 @@ export const sentOpenStyles = css`
   .sent-part-back > wt-icon {
     ${menuSheetBackIconStyles}
   }
+  /* A question under a refusal starts about as far below it as a row's label would. */
+  [data-sheet-message] + [data-sheet-question] {
+    padding-block-start: var(--wt-space-4);
+  }
   /* This tree's own strong rule would otherwise win over the facts' slotted weight. */
   [data-sent-facts] strong {
     font-weight: var(--wt-font-weight-medium);
