@@ -132,10 +132,6 @@ export class WtPriceInput extends WtInput {
         pointer-events: none;
       }
 
-      :host([locale-currency-spacing]) .currency {
-        white-space: pre;
-      }
-
       /* A resting label sits on the amount's line, where the sign and a fixed unit are drawn. */
       .field[data-label="rest"]:not([data-compact]):not(:focus-within):not(:has(:autofill))
         :is(.currency, span.unit) {

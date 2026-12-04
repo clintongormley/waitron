@@ -6434,7 +6434,7 @@ describe("till-app: the owner's split after a contribution", () => {
 describe("till-app: a venue that takes no tips", () => {
   const noTips = { getTill: vi.fn().mockResolvedValue({ ...till, tipsEnabled: false }) };
 
-  it("asks for no tip on a card, and shows under the amount the most a card can be charged", async () => {
+  it("asks for no tip on a card and shows the most the other card machine can charge", async () => {
     const previewBillPayment = vi
       .fn()
       .mockRejectedValue({ code: "bill.tip_not_allowed", status: 422, chargeable: "30.00" });
@@ -6442,9 +6442,10 @@ describe("till-app: a venue that takes no tips", () => {
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "150");
+    await reviewAmount(el);
+    expect(inDialog(el, "[data-quiet-pay-tip]")).toBeNull();
     await choosePayMethod(el, "manual");
-
-    expect(inDialog(el, 'wt-price-input[name="cardTip"]')).toBeNull();
+    expect(inDialog(el, '[name="cardTip"]')).toBeNull();
     await press(el, "[data-pay-continue]");
 
     expect(previewBillPayment).toHaveBeenCalledWith(
@@ -6457,10 +6458,10 @@ describe("till-app: a venue that takes no tips", () => {
       },
       { signal: expect.any(AbortSignal) },
     );
-    expect(inDialog(el, 'wt-price-input[name="amount"]')!.error).toBe(
+    expect(inDialog(el, "wt-form-actions")!.error).toBe(
       t("bill_pay.chargeable").replace("{amount}", money("30.00")),
     );
-    expect(paymentStart(el)!.disabled).toBe(false);
+    expect(inDialog(el, "[data-pay-continue]")!.disabled).toBe(false);
   });
 
   it("gives cash change back with no offer to leave it as a tip", async () => {

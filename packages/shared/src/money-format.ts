@@ -47,7 +47,7 @@ export function currencySymbol(locale: string, withSpacing = false): CurrencySym
   const integer = parts.findIndex((part) => part.type === "integer");
   const sign = parts[currency]!.value;
   const side = currency < integer ? "before" : "after";
-  const adjacent = parts[currency + (side === "before" ? 1 : -1)];
+  const adjacent = side === "before" ? parts.slice(currency).at(1) : parts.slice(0, currency).pop();
   const spacing = withSpacing && adjacent?.type === "literal" ? adjacent.value : "";
-  return { symbol: side === "before" ? sign + spacing : spacing + sign, side };
+  return { symbol: side === "before" ? `${sign}${spacing}` : `${spacing}${sign}`, side };
 }
