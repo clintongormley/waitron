@@ -1,6 +1,7 @@
 import type { Hono } from "hono";
 import { sql } from "drizzle-orm";
 import { readVenueClock, withTransaction, type Transaction } from "@waitron/db";
+import { profileAllows } from "@waitron/layouts";
 import { AppError, isUuid } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { readDeferredCloseFacts } from "./deferred-close.js";
@@ -54,7 +55,11 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
         return {
           ...bill,
           edit: await readBillEditState(tx, id),
-          close: await readDeferredCloseFacts(tx, id),
+          close:
+            bill.collectionStatus === "left_without_paying" &&
+            profileAllows(session.device, "close-deferred")
+              ? await readDeferredCloseFacts(tx, id)
+              : null,
         };
       });
       return c.json(result);
