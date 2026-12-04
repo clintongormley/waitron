@@ -111,6 +111,7 @@ export function firstReadNotice(
   copy: { waiting: string; retry: string; unreachable?: string; connectionHint?: string },
   retry?: () => void,
   inline = false,
+  retrying = false,
 ) {
   const stage = typeof view === "object" ? "failed" : view;
   const waiting = stage === "waiting";
@@ -154,7 +155,12 @@ export function firstReadNotice(
     </div>
     ${
       failed && retry !== undefined
-        ? html`<wt-button variant="secondary" data-floor-retry data-first-read-retry @click=${retry}
+        ? html`<wt-button
+            variant="secondary"
+            data-floor-retry
+            data-first-read-retry
+            ?loading=${retrying}
+            @click=${retry}
             >${copy.retry}</wt-button
           >`
         : nothing

@@ -28,6 +28,13 @@ it.each(["light", "dark"] as const)(
     expect(view.querySelector("[role=alert] wt-button")).toBeNull();
     await expectNoA11yViolations(host);
 
+    render(
+      firstReadNotice({ failed: "Could not load plans." }, copy, () => {}, true, true),
+      view,
+    );
+    expect(view.querySelector("[data-first-read-retry]")?.hasAttribute("loading")).toBe(true);
+    await expectNoA11yViolations(host);
+
     render(emptyReadMessage("No plans yet."), view);
     expect(view.querySelector("[role=status]")?.textContent).toBe("No plans yet.");
     await expectNoA11yViolations(host);
