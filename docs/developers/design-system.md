@@ -7655,7 +7655,9 @@ While selecting, the box is drawn in the grip's column, `--wt-space-2` in (ticke
 with a white `check`). A pay-first table, which draws no grip, draws the box at rest in the grip's
 column, `--wt-space-2` in, with the same `--wt-color-border` edge; its tap area reaches back over the
 row's side margin to `--wt-tap-min` wide (under 315px, where rows reach the window's edge, over the
-dish's start instead), and in an opened row the box sits `--wt-space-1` further in, clear of the edge.
+dish's start instead). Opened, such a row's box starts `--wt-space-1` in from the row rather than
+`--wt-space-2`, so the tick, moved by the box's border alone as the quantity is, stays `--wt-space-1`
+clear of both (`--draft-open-margin-start`, set on the screen's `till-basket[data-wide-tap]`).
 On the Counter the row is `plain`: it draws neither the grip nor the selection box and keeps no room
 for them. The quantity starts `--wt-space-3` in, aligned with the receipt-printer status when it
 appears, and a vertical swipe over the row scrolls the order. The Counter also draws

@@ -3909,6 +3909,7 @@ export class TillTableOrderScreen extends LitElement {
                       .draggedLines=${this.#drag.dragging ? this.#drag.press?.chosen : undefined}
                       .selectingLines=${this.#selecting.active ? this.#selected.ticked(store.lines) : undefined}
                       .gripBoxes=${true}
+                      ?data-wide-tap=${this.tablePayFirst}
                       stacked
                       .store=${store}
                       .revealAdded=${this.wide || this.view === "order"}

@@ -244,6 +244,9 @@ export function draftRow(view: DraftRowView): TemplateResult {
 }
 
 const LEAD_WIDTH = css`var(--wt-tap-min)`;
+/** How far an opened row's box sits in from the row's start: `--draft-open-margin-start`, which the
+ * screen sets where the tick box stands in the grip's column at rest, else the box's usual margin. */
+const OPEN_MARGIN_START = css`var(--draft-open-margin-start, ${OPEN_MARGIN})`;
 export const DRAFT_GRIP_MIN_WIDTH = css`315px`;
 
 /** Last in the basket's styles; each rule matches the specificity of the line-details grid it overrides. */
@@ -321,7 +324,8 @@ export const draftRowStyles = css`
     ${openRowBox}
   }
   :host .order-lines > .entry.draft-row[data-grip-box][data-open] {
-    grid-template-columns: calc(${GRIP_WIDTH} - ${OPEN_MARGIN}) minmax(0, 1fr) auto;
+    grid-template-columns: calc(${GRIP_WIDTH} - ${OPEN_MARGIN_START}) minmax(0, 1fr) auto;
+    margin-inline-start: ${OPEN_MARGIN_START};
   }
   /* The box's border replaces a period-ended row's amber edge and its padding; the stripe is drawn
      inside the box instead, so the tick keeps every opened row's inset. */
@@ -386,8 +390,7 @@ export const draftRowStyles = css`
   /* The grip reaches out over the box's margin, so the grip and selection box move only by the
      box's border. */
   :host .draft-row[data-open] > .draft-row-grip {
-    margin-inline-start: calc(-1 * ${OPEN_MARGIN});
-    --draft-open-nudge: var(--wt-space-1);
+    margin-inline-start: calc(-1 * ${OPEN_MARGIN_START});
   }
   :host .draft-row > .draft-row-end {
     display: grid;
@@ -537,8 +540,10 @@ export const draftRowSlotStyles = css`
     width: var(--wt-tap-min);
     padding-inline-start: calc(var(--wt-tap-min) - ${GRIP_WIDTH} + var(--wt-space-2));
   }
-  .draft-row-select[data-wide-tap] .draft-select-box {
-    translate: var(--draft-open-nudge, 0) 0;
+  /* Opened, the row's box comes in only --wt-space-1 at its start, so the tick, moved by the box's
+     border alone as the quantity is, stays --wt-space-1 clear of both. */
+  till-basket[data-wide-tap] {
+    --draft-open-margin-start: var(--wt-space-1);
   }
   /* Rows reach the window's edge here, so the tap area reaches over the dish's start instead. */
   @container (width < ${DRAFT_GRIP_MIN_WIDTH}) {

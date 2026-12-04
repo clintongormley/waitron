@@ -845,12 +845,26 @@ it("on a pay-first table on a phone, an opened new row draws its tick box inside
     expect(area.width).toBeGreaterThanOrEqual(tap - 0.5);
     expect(area.width).toBeLessThanOrEqual(tap + 0.5);
     expect(area.left).toBeCloseTo(select(1).getBoundingClientRect().left + entry.clientLeft, 1);
-    expect(square(0).left - area.left).toBeCloseTo(inArea + nudge, 0);
+    expect(square(0).left - area.left).toBeCloseTo(inArea, 0);
   });
   expect(square(1).left).toBe(closedSquare);
 });
 
-it("on a pay-first table on a phone under 315px wide, an opened new row's tick box reaches over the box's margin and its square is nudged clear of the border", async () => {
+/** How far a row's tick box stands clear of its quantity. */
+const boxToQuantity = (el: TillTableOrderScreen, index: number, square: DOMRect) =>
+  row(el, index).querySelector(".row-qty")!.getBoundingClientRect().left - square.right;
+
+it("on a pay-first table on a phone, an opened row's tick box stands as clear of the box's edge and of its quantity as a closed row's stands of its quantity", async () => {
+  const { el, square } = await phoneOrder(true);
+  const closedGap = boxToQuantity(el, 1, square(1));
+  expect(closedGap).toBeGreaterThan(0);
+  await openFirstRow(el, (entry) => {
+    expect(square(0).left - innerLeft(entry)).toBeGreaterThanOrEqual(closedGap - 0.5);
+    expect(boxToQuantity(el, 0, square(0))).toBeGreaterThanOrEqual(closedGap - 0.5);
+  });
+});
+
+it("on a pay-first table on a phone under 315px wide, an opened new row's tick box reaches over the box's margin and its square stays clear of the border", async () => {
   await page.viewport(314, 800);
   const draft = new DraftStore();
   draft.loadFrom("draft", [
@@ -884,6 +898,8 @@ it("on a pay-first table on a phone under 315px wide, an opened new row's tick b
     0,
   );
   const inArea = square(1).left - select(1).getBoundingClientRect().left;
+  const closedGap = boxToQuantity(el, 1, square(1));
+  expect(closedGap).toBeGreaterThan(0);
 
   await tapRow(el, 0);
   const entry = row(el, 0).closest(".entry")!;
@@ -892,7 +908,11 @@ it("on a pay-first table on a phone under 315px wide, an opened new row's tick b
   const area = select(0).getBoundingClientRect();
   expect(area.width).toBeGreaterThanOrEqual(tap - 0.5);
   expect(area.width).toBeLessThanOrEqual(tap + 0.5);
-  expect(area.left).toBeCloseTo(inner - margin, 1);
-  expect(square(0).left - area.left).toBeCloseTo(inArea + nudge, 0);
+  const reach = Number.parseFloat(getComputedStyle(entry).marginInlineStart);
+  expect(reach).toBeGreaterThan(0);
+  expect(area.left).toBeCloseTo(inner - reach, 1);
+  expect(square(0).left - area.left).toBeCloseTo(inArea, 0);
   expect(square(0).left - inner).toBeGreaterThanOrEqual(nudge);
+  expect(square(0).left - inner).toBeGreaterThanOrEqual(closedGap - 0.5);
+  expect(boxToQuantity(el, 0, square(0))).toBeGreaterThanOrEqual(closedGap - 0.5);
 });
