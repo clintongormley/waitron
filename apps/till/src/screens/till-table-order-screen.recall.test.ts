@@ -1,6 +1,6 @@
 // Layer: the table screen's side of Change… taking a sent dish back to New order, before the app.
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { WtDialog, WtMenuRow, WtRowActions } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CurrentOrders, TabLine } from "../api/kitchen-api.js";
@@ -11,7 +11,7 @@ import type { TillBasket } from "../widgets/basket.js";
 import type { TillModifierPicker } from "../widgets/modifier-picker.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
-import { flan, mount, resized } from "./till-table-order-screen.test-helpers.js";
+import { flan, mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import {
   current,
   currentGroup,
@@ -353,6 +353,70 @@ it("says in the sheet why the dish did not go back, and offers it again", async 
   expect(notStarted.hasAttribute("disabled")).toBe(false);
   expect(windowOpen(el)).toBe(false);
 });
+
+/** Where the text in `element` starts and ends on screen. */
+function textEdges(element: Element): { left: number; right: number } {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  const { left, right } = range.getBoundingClientRect();
+  return { left, right };
+}
+
+it.each([
+  [390, 844],
+  [1280, 800],
+])(
+  "starts the question and the refusal where the dish's facts start, and ends them inside the facts' end (%i px)",
+  async (width, height) => {
+    const previous = [innerWidth, innerHeight] as const;
+    try {
+      await page.viewport(width, height);
+      const { el } = await mount({
+        currentOrders: current(),
+        groups,
+        now,
+        bills: [bill],
+        lines: [flanLine(), cream],
+        ...firedFlan(),
+      });
+      el.style.width = "100%";
+      await resized(el);
+      await showView(el, "order", { ifShown: true });
+      const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
+      await panel.updateComplete;
+      await openSentDetails(panel, "l-flan");
+      const recalls: RecallLineDetail[] = [];
+      el.addEventListener("recall-line", (event) =>
+        recalls.push((event as CustomEvent<RecallLineDetail>).detail),
+      );
+      await tap(el, panel, "[data-sent-line-change]");
+      await tap(el, panel, '[data-sent-change-answer="not-started"]');
+      await answer(el, panel, recalls[0]!, {
+        refused: "bill.payments_received",
+        text: "This bill has taken a payment, so the dish stays with the kitchen as it was sent.",
+      });
+      const facts = inSheet(panel, "[data-sent-facts]")!;
+      const title = textEdges(facts.shadowRoot!.querySelector('[part="title"]')!);
+      const factsEnd = facts.shadowRoot!.querySelector(".facts")!;
+      const factsBox = factsEnd.getBoundingClientRect();
+      const factsPaddingEnd = parseFloat(getComputedStyle(factsEnd).paddingInlineEnd);
+      for (const selector of ["[data-sent-change-question]", '[role="alert"]']) {
+        const line = inSheet(panel, selector)!;
+        expect(line, `${selector} is drawn`).not.toBeNull();
+        const text = textEdges(line);
+        expect(text.left - title.left, `${selector}'s start against the facts'`).toBeCloseTo(0, 0);
+        const lineBox = line.getBoundingClientRect();
+        const linePaddingEnd = parseFloat(getComputedStyle(line).paddingInlineEnd);
+        expect(
+          lineBox.right - linePaddingEnd,
+          `${selector}'s wrapping edge against the facts'`,
+        ).toBeCloseTo(factsBox.right - factsPaddingEnd, 0);
+      }
+    } finally {
+      await page.viewport(...previous);
+    }
+  },
+);
 
 it("opens the Change dish window when the kitchen started the dish while it was on its way back", async () => {
   const { el, panel, recalls } = await openFlan(firedFlan());

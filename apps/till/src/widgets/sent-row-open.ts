@@ -430,17 +430,19 @@ export const sentOpenStyles = css`
   .sent-part-back > wt-icon {
     ${menuSheetBackIconStyles}
   }
-  [data-sent-facts] {
-    padding-inline: var(--wt-space-3);
-  }
   .sent-change-question,
   .sent-change-refusal {
-    margin: 0;
+    margin-block: 0;
     padding: var(--wt-space-1) var(--wt-menu-row-padding-start) var(--wt-space-2);
     font-size: var(--wt-font-size-md);
   }
   .sent-change-refusal {
     color: var(--wt-color-danger);
+  }
+  [data-sent-facts],
+  .sent-change-question,
+  .sent-change-refusal {
+    margin-inline: var(--wt-space-3);
   }
   /* This tree's own strong rule would otherwise win over the facts' slotted weight. */
   [data-sent-facts] strong {
