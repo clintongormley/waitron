@@ -12,6 +12,7 @@ pilot, placement and assigned name again.
 1. **Request and renew.** In `cloud-tunnel.ts`, extract `remoteCertificateHostnameFrom` from
    `staffHostnameFrom`. The new reader uses `remoteAccessListed` and existing hostname validation
    on `remote_access.configuration.staffHostname`. Keep the test-only check in the staff wrapper.
+   Use the same reader in `customerMenuAdmitted` to match the loaded guest certificate.
    In `cloud-client-services.ts`, use the new reader for `staffCertificate` before lease preparation
    and for the registration and name recheck. In `cloud-staff-certificate.ts`, use it for the
    exchange and drop the duplicate test-only restriction. Reuse the saved key, signed discovery,
@@ -32,6 +33,12 @@ pilot, placement and assigned name again.
    and verify it is absent after the trusted guest HTTPS fetch. Observe the new production
    issuance and boot expectations fail first. Run both files and `cloud-tunnel.test.ts` and
    `cloud-client.test.ts`.
+
+The watcher cleared the plan with the shared reader and this staff check on 4 December at 00:01.
+Keep the existing `cloud-client.test.ts:63` assertion that `staffAdmitted()` is false in production
+with Remote access on and an assigned name. In a disposable checkout, removing the wrapper's
+test-only check must fail that assertion. Moving it to the shared reader must fail the same case
+at the public menu readiness assertion.
 
 Paths above are under `apps/server/src/`. One PR, about 25–45 added product lines and 35–65 added
 test lines. Use two Claude run-it reads for the production listener boundary. In
