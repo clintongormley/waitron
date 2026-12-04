@@ -588,3 +588,15 @@ forms receive field messages from their parent screen.
   authenticator ceremony; live SMTP through `startServer`; whether an
   intermediary cache honours `Vary: Accept-Language`. #328's overlapping-dialog state was reached
   from code only; nobody has shown a real pointer can get there.
+
+## A1437. Dashboard sign-in and SMS through Cloud — email/browser checks, enrolment and SMS
+
+**A1437. Dashboard sign-in and SMS through Cloud — email/browser checks, enrolment and SMS.**
+Backups, recovery material, exports, people, your own sign-in, connections, handover and fiscal/box
+changes use the fifteen-minute session window. Handover requires a confirmation without a recovery
+code and an account with a password for the spare’s sign-in. The [ask-again plan](https://github.com/clintongormley/waitron/blob/465e5915389b464a5d6f34937b02f777a0305ec0/docs/superpowers/plans/2026-11-09-a1437-1-dashboard-reproof.md)
+retains current authenticator codes for own-account changes. The spare’s handover signs in with
+credentials sent in the request. Approving a box join needs a signed-in session with `node.manage`
+and a fresh sign-in. A Google-only account needs a password from password reset
+to open the window. Google proof and the later sign-in steps remain in the
+[design](../superpowers/specs/2026-11-09-a1437-dashboard-sign-in-rules-design.md).

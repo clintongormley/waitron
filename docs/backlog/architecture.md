@@ -619,6 +619,8 @@ also qualifies the historical operation-description references in this section.
   labels are read from its strings table, and the files that still need non-English text are held
   at their counts in `KEEPS_NON_ENGLISH`, each with its reason; staffing is next.
 
+The detail also lists private staff, dish and record names still to check. The shared party venue uses Administrator for its staff display sample and station authorizer readbacks. The shared bill and order venues use Anna, Administrator and Sophia for staff samples. Local receipt-language, receipt-guests, till-receipt, promotion-endpoint and till-reroute fixtures use English staff display names. Remaining local venue seeds, including email and the other sale suites, and the boot helper's raw location names should use `Main room`, as `setupVenue` does. The till-sale suite uses Main room, Administrator, Food and Drinks for its local staff samples; its product and fiscal text remain. Current-order, order-group, order-draft, served, certificate, backup-settings and backup-room fixture names use it. Local published-menu, menu-patch, current-order, integrated-sale, delivery, pay-and-dispatch and stuck-payment fixtures use Administrator, Main room and Drinks where present. PartyVenue uses Red wine bottle and Water as staff keys, with customer Rioja crianza / Agua mineral and kitchen TINTO / AGUA unchanged. Shared dish samples remain in their helpers and consumers, including party bill-action, bill-move, arriving-dish and receipt-guest suites. Till-API bill-move/groups/fiscal-sale and order-portion filing suites still use Spanish display samples; fiscal-sale test descriptions, other shared-helper names and their consumers' dish selectors and screen expectations remain. Triage receipt-document fixture text there while preserving Spanish receipt output and locale checks.
+
 ## A1308. Rationalise the tables, background jobs, environment variables and files
 
 The 25 November table audit found 174 tables. The schema had 144 of the 145 names in the
@@ -851,3 +853,32 @@ lives in `packages/store/src/index.test.ts`, not beside the file it reverts
 (`packages/store/src/node-sqlite-adapter.ts`).
 
 - **One rule for the old table permission questions (owner, 2026-11-06).** The A805 audit left one "decide this table's restriction" question per table. For non-tax tables, no new database refusal is added unless someone shows how a wrong delete or update could really happen. That closed the questions for: `bookings`, `card_readers`, `menus`, `change_log`, `convenio_config`, `departments`, `devices`, `employments`, `floor_zones`, `incidents`, `join_requests`, `kitchen_stations`, `management_sessions`, `menu_items`, `node_membership`, `persons`, `print_agents`, `print_jobs`, `printers`, `products`, `scheduled_runs`, `sessions`, `ticket_items`. The tax and card tables' refusals go into A1308.
+
+## Cloud's shared UI release still needs dependency updates and portal qualification
+
+**Cloud's shared UI release still needs dependency updates and portal qualification.**
+Waitron's [release workflow](../../.github/workflows/publish-ui.yml) checks and publishes
+the private package on main pushes changing `packages/ui-core`. Its
+[first publication](https://github.com/clintongormley/waitron/actions/runs/42376444927)
+released `@waitron-io/ui-core@0.2.1` from `47dda656b641794051c64d3752937ea7f2929f51`.
+The downloaded registry tarball records that source commit and carries both licence files;
+package metadata still reports private visibility and the Cloud repository association. The
+[release guide](../developers/shared-ui-preparation.md) explains local inspection.
+Cloud's D579 owns dependency updates, the seven-day lag check and portal/image
+qualification under the [approved simple release plan](https://github.com/waitron-io/waitron-cloud/blob/main/docs/superpowers/plans/2026-11-06-simple-private-ui-release.md).
+
+## Guard asynchronous work sharing one transaction
+
+**Guard asynchronous work sharing one transaction.** Await helpers in turn; the adapter warns
+that overlapping asynchronous nested transactions can release savepoints out of order
+(`packages/store/src/node-sqlite-adapter.ts`). The enforcement gap remains open.
+A per-connection runtime guard with async-context and open-parent tracking was tried on
+`fix/f-async-tx-guard` (`9c934f305c`), then parked by the watcher, 2026-11-17 00:14; it is not shipped.
+Run-it probes found a late child restoring a finished ancestor and refusing later writes
+(`~/waitron-campaign-f/receipts/async-tx-guard-20261116/run-it-b.md`); after that correction,
+catching the sibling refusal could still commit a child's late write outside the transaction,
+and legitimate callbacks were wrongly refused (`settlement-a.md`, `settlement-b.md` in that folder).
+The simpler proposed next step is a source-reading test flagging `Promise.all` over a
+`Transaction` inside `withTransaction` bodies — weaker than its name: source matching would not
+prove that aliases or indirect helper calls are sequential. Do not build it yet (watcher).
+See `docs/developers/conventions-data.md`, "Multi-table writes share ONE transaction".

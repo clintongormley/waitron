@@ -355,6 +355,8 @@ Sale lines, reprints and real-box qualification remain outside this cut. Reset-t
 with A947 3b-6. The return compares stored row shapes without negotiating software versions;
 complete the return before upgrading either box to a different table layout.
 
+Reports show a general notice, without identifying affected invoices or periods. Automatic duplicate identification needs a matching rule before it can be planned; acknowledgement, responsibility and resolution remain unplanned. A filing result held only by the old box is not applied to a record already on the new main; a late payment on an older box's sale whose invoice record the new main already holds is not included in this return. After an emergency switch, a bill the new main's copy still holds open may already have been sold by the old box. Staff are asked "Has this table paid?" first, and the box refuses Pay, Pay for items, Print bill, Left unpaid, Close as paid later, Reopen bill, cancelling and moving dishes onto or off such a bill until they answer (A1660 piece 2); the old box's returned sale is still not linked to the bill automatically (A1660 piece 3, [design](../superpowers/specs/2026-11-30-a1660-bills-after-emergency-switch-design.md)). An A802 correction's row and refund links do not travel (`invoice_corrections` and `invoice_correction_refunds` are not in the return), so cash an unfinished correction gave back arrives as ordinary refunds, and no correction on the new main can cover it.
+
 ## A box the chart no longer names main keeps filing its earlier records
 
 Enrollment prerequisite (2026-11-09): new enrollment retains this box’s signed spare endorsement in
@@ -479,6 +481,8 @@ Part 3's locked start runs on a copy this check refuses, so it must choose its m
 The watcher resumed the card on 2026-11-15 at 05:46, requiring a post-agreement plan read
 before build. Cloud hosting, endpoint and authenticated-route qualification remain open:
 [A1188 design](../superpowers/specs/2026-10-29-a1188-cloud-emergency-start-design.md).
+
+Design approved 2026-10-29. The hosted start still waits for Cloud's launcher, part 4's declaration and activation, and year-sized timing qualification. Local selected-backup placement groundwork keeps the spare's own identity; since A947 3b-F (#3172) a spare of a Veri*Factu venue can join as well: [A1188 design](../superpowers/specs/2026-10-29-a1188-cloud-emergency-start-design.md). The emergency-card adapter is built; its facts need Cloud’s display endpoint. [Part 1 plan](https://github.com/clintongormley/waitron/blob/0baa2c3869d2a4b5e4f7e632c081ad0b8da7a2ec/docs/superpowers/plans/2026-11-14-a1188-part1-emergency-card.md). [Part 2 plan](https://github.com/clintongormley/waitron/blob/0baa2c3869d2a4b5e4f7e632c081ad0b8da7a2ec/docs/superpowers/plans/2026-11-15-a1188-part2-till-facts.md) covers saved facts and the till entrance; Cloud agreed the [part 3 proposal](../superpowers/plans/2026-11-15-a1188-part3-locked-start.md) on 15 November and its purpose-key input on 17 November (Cloud #1276). Part 3a provides a separate locked HTTPS process with read-only sign-in and memory-only sessions; its [developer API](../developers/cloud-connection.md#locked-emergency-copy-api) reuses A1425 placement. Part 3b adds the separate English/Spanish sign-in and actor/expiry page. Cloud launcher, declaration/activation (part 4) and production qualification remain open. The watcher cleared this API cut on 17 November; no owner approval of the key amendment is claimed. Lane G agreed the [part 4 confirmation request and replies](../superpowers/plans/2026-11-17-a1188-part4-declaration-contract.md). The [Waitron plan](../superpowers/plans/2026-11-18-a1188-part4-waitron.md) leaves live use of the locked page's status read waiting for Cloud D115/P6 and year-sized qualification. Live activation waits for Cloud to prove that the old box's remote access and backup writes are refused before it replies confirmed. Qualify with a current-baseline year copy before go-live.
 
 ## The membership route ignores a different chart at the term this box holds.
 
@@ -984,6 +988,8 @@ with `ignoreHTTPSErrors: false`; it did not install an authority in the operatin
   ownership stays in the Cloud backlog; this repository owns its adapter, screen and node-side
   behavior. Public hosting, ingress controls and Cloud audit/retention remain deployment work.
 
+A1818 still needs the paired Test Cloud rehearsal before enabling automatic guest-menu and staff address moves after a planned local handover. Repeat the timed return of the old box from the shipped image through a completed spare join, the expired-confirmation refusal, and the late-commit check. The automatic emergency move (A1847) still needs the paired Test Cloud check (D685).
+
 ## Loose ends left by the SQLite failover-loop prototype gate
 
 Receipts in
@@ -1020,3 +1026,71 @@ A947 slice 3a moved five tables into `node.db` with no change-log triggers: `nod
 or `change_log` itself, decides again how the drain crosses the two files: SQLite refuses a trigger
 body that writes another attached database, so either `change_log` is reclassified to the file its
 writers live on, or the triggers stop writing it directly and something above them does (P3).
+
+## A1438. Code Waitron and Cloud share, published like ui-core (owner, 2026-11-08)
+
+**A1438. Code Waitron and Cloud share, published like ui-core (owner, 2026-11-08).** The
+box builds pairing and machine requests through the database-free workspace package `@waitron/contract`,
+which also supplies the access-lease format. The box still reads leases through its own saved-state adapter.
+The UI publisher now checks and uploads both packages, including `@waitron-io/contract`.
+The v4 signing format is published in `@waitron-io/contract@0.2.37`. The contract also provides
+a separate v5 encoder and verifier for early setup sign-in. The installed test-box
+[sign-in integration](../superpowers/plans/2026-11-20-setup-cloud-sign-in.md) passed a joint test
+on 20 November using Waitron [#3893](https://github.com/clintongormley/waitron/pull/3893)
+and Cloud [#1343](https://github.com/waitron-io/waitron-cloud/pull/1343).
+Configured test boxes also offer sign-in in fresh Prepare and development Live,
+then file the saved venue after restart. Prepare on configured test boxes also offers
+staff email through Cloud and lets you leave the venue mail server blank.
+The administrator form comes before Cloud sign-in in Prepare and when starting empty in
+development Live. The hosted test release and live Google qualification remain open. The address
+picker requires one Spanish business with no tax number or venues. Adding a venue to an
+existing Cloud business still needs manual address entry and wider Cloud support.
+Cloud installs the private package with its workflow token. Remaining: the sign-in
+rules (with A1437 and Cloud's D608), then the message list and texts (with Cloud's D610 and the
+email relay). Roles, storage, sessions and
+screens stay apart. [Plan](../superpowers/plans/2026-11-09-a1438-code-shared-with-cloud.md).
+
+## A1418. A box records how it stopped, and a replaced box stays stopped (owner, 2026-11-07)
+
+**A1418. A box records how it stopped, and a replaced box stays stopped (owner, 2026-11-07).** One
+admin action takes a box out of service with a full, checked backup; a shutdown waits for an admin
+at the next start, a power cut waits a minute, a restart does not wait.
+[A1418 design](../superpowers/specs/2026-11-07-a1418-box-stop-intent-design.md), approved 2026-11-07.
+A restored box now takes a term above the pointer and the generations it can read in its backup
+bucket. A solo box that verifies the replacement’s newer copy stops selling and filing.
+After an unexpected stop, a main box without a peer to wait for checks its configured bucket for
+up to a minute and emails managers if it starts without confirmation. The
+till shows when the box is checking its backup. The
+[remaining slices](../superpowers/plans/2026-11-26-h-a1418-box-stop-intent.md) cover more
+shutdown choices and checking for replacement through Cloud. Other evidence that a box was replaced
+still needs a decision.
+A1557 (2026-11-20) added [the shared backup operation](../../apps/server/src/backup-supervisor.ts)
+for scheduled and manual backups. A standalone main box with Cloud off can save
+and check a final copy at every saved backup destination before it records the next-start hold.
+With no saved destination and a numbered backup key, an administrator can download the checked
+final copy and confirm saving it before the box records the next-start hold.
+If that backup check fails, an administrator can retry, cancel or explicitly shut down with
+an unchecked copy. If a saved S3 backup upload times out, the administrator can keep waiting
+with the same staged backup. A standalone main box that streams to a bucket confirms the bucket
+has its final update before recording the next-start hold. The administrator can retry the bucket
+check with the same checked backup. The remaining shutdown work covers Cloud backups, shutdown
+of a spare. On a paired main box, Box status offers checked shutdown or opens
+Servers for a controlled handover. Checked shutdown confirms the upload to the spare's store
+before recording the administrator hold. Decide separately whether a spare's answer can ever
+clear that hold when it might have missed an off-box restore. Box status names the failed
+destination when a saved copy fails to upload or read back. If several uploads fail, it names
+the first failing destination in the Backups list.
+
+## A1425. Every restore takes its own identity (owner, 2026-11-07)
+
+**A1425. Every restore takes its own identity (owner, 2026-11-07).** A restored box still
+keeps the old box's identity. Part 3, cut to Cloud's emergency copy (Cloud agreed on 15 November),
+gives a copy Cloud placed a machine identity of its own, in three pull requests
+([plan](https://github.com/clintongormley/waitron/blob/28f9998ef84db3fb671b1e59a7a5916b0d317da4/docs/superpowers/plans/2026-11-17-a1425-3-fresh-identity-restore.md)), all three built: the
+read-only checks of the placed file and the placement that gives the copy its own `node.db`,
+signing key and `trading.env`, which nothing calls until A1188 part 3's locked start; and an
+ordinary start's refusal of a placed copy not yet activated, or started under another id
+(`node.emergency_copy_unactivated`), before it changes `venue.db` or `node.db`. The rest of part 3
+waits for a later part that covers every restore. Part 2, a staff
+route that cancels a sale, is built only if a venue needs one before go-live.
+[Design](../superpowers/specs/2026-11-07-restore-takes-new-identity-design.md), approved 2026-11-07.

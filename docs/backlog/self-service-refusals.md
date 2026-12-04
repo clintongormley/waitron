@@ -718,6 +718,8 @@ public fiscal record refuses the summary and Start again setup.not_ready, and no
 written", ported in A1131bc slice 4). The owner asked for a safe self-service way out of
 damaged evidence, planned first (2026-10-25); intact files are not answered.
 
+A1159 and A1161 list what still refuses. Start again (former A1158) and Recover from backup still have no warned way out when a damaged setup retains its installed box row, even without sales or fiscal records. A refusal at Provision still leaves the setup page stuck, because the recovery pack's grant is used up before the module's checks run (`packages/provisioning/src/first-setup-activation.ts:116-120`); since SETUP-STALE-CLOCK a clock refusal there needs a reboot, a server restart or a clock step after the series step, or a time service that does not answer.
+
 ### setup-reset
 
 **An incomplete-join reset needs an outcome after a failed restart.** Add a supported way to retry or restart if the half-join remains.
@@ -896,9 +898,13 @@ predecessor-check issues have no section (watcher, 2026-11-14 03:20); their aler
 without a support referral. A persistent repair or decision route remains open and needs its own
 owner decision.
 
+Local validation warnings (`fiscal.record_flagged`, `fiscal.record_totals_disagree`) are on **Reporting → Fiscal filing** under **Warnings** (W41s-9, 2026-11-14): the invoice, when exactly one record of the sale was made in the warning's second, and its fields and check codes; the bell's alerts open the page. `chain.verification_failed` has no section (watcher, 2026-11-14 03:20); its alert was reworded to say what happened and that sales and filing carry on, without "Contact support". `fiscal.fingerprint_mismatch` adds nothing to the page (no record, no params) and keeps its alert. What remains is a persistent repair or decision route, which needs its own owner decision, and whole-chain auditing. The [proposal](../superpowers/specs/2026-10-29-a1089-fiscal-integrity-recovery-design.md) retains the source audit. Inspection does not establish AEAT acceptance.
+
 ### fiscal-cases
 
 **Fiscal filing-case alerts need a real decision route.** The evidence page exists: **Reporting → Fiscal filing** (W41s-9 slice 1, 2026-11-10), which the bell's filing alerts open. Its two decisions: for a sale AEAT refused with code 1100 whose message names the operation description, an administrator may send a correction record with a new description; for an invoice AEAT refused for a future date (code 1112), an administrator may issue a replacement corrective invoice carrying the day the sale really happened (Q37-FIX; a full invoice since A1407's switch, 2026-12-01; the credit that cancelled a receipt made a full invoice only once AEAT holds that receipt and that full invoice, plan PR 6b). Every other case still waits for the page to offer W41s-8's other remedies; until then keep the missing workflow explicit. Rejections, cancellations, duplicate conflicts and repeated refusals cannot be fixed by an invented retry screen.
+
+A corrective refused for a future date (`1112`) has no fix on the page, and a refusal about the customer block (AEAT `1193`, `2001`) has no writer at all.
 
 ### fiscal-reply
 
@@ -942,6 +948,8 @@ warning from freshly read submission state; it cannot reconstruct replies that w
 A malformed reply does not establish a Waitron bug or authorise a reset, altered chain, new invoice
 number, reordered batch or manual retry. W41s-8/W41s-9 retain their separate authority and gates.
 
+The [inspection design](../superpowers/specs/2026-10-28-a1089-fiscal-reply-recovery-design.md) and [implementation plan](../superpowers/plans/2026-10-29-a1089-fiscal-reply-evidence.md) keep the source audit. The evidence is on **Reporting → Fiscal filing** under **Warnings** (W41s-9, 2026-11-14): the records sent, their state now and AEAT's lines; the bell's alert opens the page and no longer says "Contact support". The lines shown are the first kept while the alert is open, not necessarily the latest reply. What remains is a persistent repair or decision route, which needs its own owner decision.
+
 ### fiscal-environment
 
 **Fiscal environment refusals need safe configuration or recovery guidance.** Separate a wrong host environment from missing immutable metadata. Never relabel records, promote test data or reset invoice numbering.
@@ -983,6 +991,8 @@ failed-start and persistent repair open, or design the complete authenticated co
 failed-start remedy before a build. Both messages were reworded without a support referral on 2026-11-14; a real configuration or recovery action is still missing.
 Unknown or contradictory metadata must not be guessed, rewritten, promoted or treated as proof of
 a Waitron bug. Acknowledging the alert does not resolve its cause.
+
+The owner retired this item's separate evidence screen on 2026-11-10. W41s-9's evidence step (2026-11-14) added nothing for these two alerts on the watcher's choice (a) of 2026-11-14 03:20, and reworded both so neither says "Contact support". The trace behind that choice, traced, not run: a record's environment is the process's own (`apps/server/src/boot.ts:3240`) and the drain compares it with the same value (`boot.ts:4260`, `drain.ts:698-711`); a start whose environment differs from the database's stamp is refused (`apps/server/src/deployment-guard.ts:27-31`, called at `boot.ts:1319`); and every path that creates a venue database stamps it before its first record: first setup (`packages/provisioning/src/first-setup-command-deployment.ts:286`), provisioning (`apps/server/src/provision.ts:144`) and adoption (`apps/server/src/adopt.ts:233`), while a restore of a backup from the other environment is refused (`apps/server/src/restore-gate.ts:20`; since A1323 PR 4e-3, 2026-12-03, setup's restores take the copy's own environment instead). So a mismatch is unreachable only while every setup path stamps first; the start check over an unstamped database does not cover the rest (a reviewer's throwaway test started a test box over unstamped production records). `fiscal.environment_unknown` needs a record with no environment, which only test fixtures write. The [implementation plan](../superpowers/plans/2026-10-29-a1089-fiscal-environment-evidence.md) keeps the source audit. Persistent repair from the running dashboard remains open; the startup database guard also applies. A1501 supplies the wrong-environment failed-start Move/Stop route; it never relabels the retained database.
 
 ### fiscal-reconcile
 
@@ -1064,6 +1074,8 @@ The [concrete inspection and caller-scope proposal](../superpowers/specs/2026-10
 asks whether to plan inspection of already-recorded evidence first, keeping a live fiscal caller
 and persistent recovery OPEN, or design an active operator audit and complete decision route first.
 Both choices concern planning only. Neither support referral is fixed by this documentation.
+
+A module-owned startup/daily caller (W41s-10a, #2449) runs scoped to node, taxpayer and environment, separately from payment reconciliation. The older caller audits are historical. Inspect retained findings before offering decisions for persistent mismatches; a local queue-reset marker does not prove another submission occurred. The [inspection and caller-scope proposal](../superpowers/specs/2026-10-29-a1089-fiscal-reconcile-recovery-design.md) and [implementation plan](../superpowers/plans/2026-10-29-a1089-fiscal-reconcile-evidence.md) follow the owner's 29 October evidence-first decision. The owner retired its separate evidence branch on 2026-11-10; its evidence belongs on Reporting → Fiscal filing. W41s-9 (2026-11-14) reworded both alerts without a support referral; their evidence is not yet on Fiscal filing. A local queue-reset marker does not prove a repeat submission; persistent recovery remains open.
 
 ### certificate
 

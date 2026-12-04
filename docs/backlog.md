@@ -168,70 +168,24 @@ that bundle's heading in the area's file: take a bundle as one pull request.
 
 - **A1089: reconciliation alerts need an evidence/decision route.** A module-owned startup/daily
   caller (W41s-10a, #2449) runs scoped to node, taxpayer and environment, separately from payment
-  reconciliation. The older caller audits are historical. Inspect retained findings before
-  offering decisions for persistent mismatches; a local queue-reset marker does not prove another
-  submission occurred. [Audit and remaining work](backlog/self-service-refusals.md#fiscal-reconcile).
-
-  The [inspection and caller-scope proposal](superpowers/specs/2026-10-29-a1089-fiscal-reconcile-recovery-design.md)
-  and [implementation plan](superpowers/plans/2026-10-29-a1089-fiscal-reconcile-evidence.md)
-  follow the owner's 29 October evidence-first decision. The owner retired its separate evidence
-  branch on 2026-11-10; its evidence belongs on Reporting → Fiscal filing. W41s-9 (2026-11-14)
-  reworded both alerts without a support referral; their evidence is not yet on Fiscal filing. A
-  local queue-reset marker does not prove a repeat submission; persistent recovery remains open.
+  reconciliation. [Audit and remaining work](backlog/self-service-refusals.md#fiscal-reconcile).
 
 - **A1089: fiscal environment refusals need safe configuration or recovery guidance.** Separate a wrong host environment from missing immutable metadata. Never relabel records, promote test data or reset invoice numbering.
   [Audit](backlog/self-service-refusals.md#fiscal-environment).
-  The owner retired this item's separate evidence screen on 2026-11-10. W41s-9's evidence step
-  (2026-11-14) added nothing for these two alerts on the watcher's choice (a) of 2026-11-14 03:20,
-  and reworded both so neither says "Contact support". The trace behind that choice, traced, not
-  run: a record's environment is the process's own (`apps/server/src/boot.ts:3240`) and the drain
-  compares it with the same value (`boot.ts:4260`, `drain.ts:698-711`); a start whose environment
-  differs from the database's stamp is refused (`apps/server/src/deployment-guard.ts:27-31`, called at
-  `boot.ts:1319`); and every path that creates a venue database stamps it before its first record:
-  first setup (`packages/provisioning/src/first-setup-command-deployment.ts:286`), provisioning
-  (`apps/server/src/provision.ts:144`) and adoption (`apps/server/src/adopt.ts:233`), while a
-  restore of a backup from the other environment is refused (`apps/server/src/restore-gate.ts:20`;
-  since A1323 PR 4e-3, 2026-12-03, setup's restores take the copy's own environment instead).
-  So a mismatch is unreachable only while every setup path stamps first; the start check over an
-  unstamped database does not cover the rest (a reviewer's throwaway test started a test box over
-  unstamped production records). `fiscal.environment_unknown` needs a record with no environment,
-  which only test fixtures write. The
-  [implementation plan](superpowers/plans/2026-10-29-a1089-fiscal-environment-evidence.md) keeps the
-  source audit. Persistent repair from the running dashboard remains open; the startup database
-  guard also applies. A1501 supplies the wrong-environment failed-start Move/Stop route; it never
-  relabels the retained database.
 
 - **A1089: a fiscal reply-line mismatch needs accurate retry and evidence choices.** Describe only the drain behavior actually exercised, then offer evidence inspection and a decision path for persistent malformed replies, with any required sign-in there.
   [Audit](backlog/self-service-refusals.md#fiscal-reply).
-  The [inspection design](superpowers/specs/2026-10-28-a1089-fiscal-reply-recovery-design.md) and
-  [implementation plan](superpowers/plans/2026-10-29-a1089-fiscal-reply-evidence.md) keep the source
-  audit. The evidence is on **Reporting → Fiscal filing** under **Warnings** (W41s-9, 2026-11-14):
-  the records sent, their state now and AEAT's lines; the bell's alert opens the page and no longer
-  says "Contact support". The lines shown are the first kept while the alert is open, not
-  necessarily the latest reply. What remains is a persistent repair or decision route, which needs
-  its own owner decision.
 
-- **A1089: fiscal filing-case alerts need a real decision route.** The evidence page exists: **Reporting → Fiscal filing** (W41s-9 slice 1, 2026-11-10), which the bell's filing alerts open. Its two decisions: for a sale AEAT refused with code 1100 whose message names the operation description, an administrator may send a correction record with a new description; for an invoice AEAT refused for a future date (code 1112), an administrator may issue a replacement corrective invoice carrying the day the sale really happened (Q37-FIX; a full invoice since A1407's switch, 2026-12-01; the credit that cancelled a receipt made a full invoice only once AEAT holds that receipt and that full invoice, plan PR 6b). Every other case still waits for the page to offer W41s-8's other remedies; until then keep the missing workflow explicit. A corrective refused for a future date (`1112`) has no fix on the page, and a refusal about the customer block (AEAT `1193`, `2001`) has no writer at all. Rejections, cancellations, duplicate conflicts and repeated refusals cannot be fixed by an invented retry screen.
+- **A1089: fiscal filing-case alerts need a real decision route.** The evidence page exists: **Reporting → Fiscal filing** (W41s-9 slice 1, 2026-11-10), which the bell's filing alerts open.
   [Audit](backlog/self-service-refusals.md#fiscal-cases).
 
 - **A1089: fiscal integrity and validation alerts need evidence-preserving next steps.** Replace support-only guidance without editing records or treating every warning as a proven Waitron bug. A substantial missing recovery workflow requires an owner decision.
   [Audit](backlog/self-service-refusals.md#fiscal-integrity).
-  Local validation warnings (`fiscal.record_flagged`, `fiscal.record_totals_disagree`) are on
-  **Reporting → Fiscal filing** under **Warnings** (W41s-9, 2026-11-14): the invoice, when exactly
-  one record of the sale was made in the warning's second, and its fields and check codes; the
-  bell's alerts open the page. `chain.verification_failed` has no section (watcher, 2026-11-14 03:20); its
-  alert was reworded to say what happened and that sales and filing carry on, without "Contact
-  support". `fiscal.fingerprint_mismatch` adds nothing to the page (no record, no params) and keeps
-  its alert. What remains is a persistent repair or decision route, which needs its own owner
-  decision, and whole-chain auditing. The
-  [proposal](superpowers/specs/2026-10-29-a1089-fiscal-integrity-recovery-design.md) retains the
-  source audit. Inspection does not establish AEAT acceptance.
 
 _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's fiscal items; part of A9._ Detail: [backlog/fiscal.md](backlog/fiscal.md).
 
 - **A940. Waitron's declaración responsable — design approved 2026-10-22; slice 1 landed 2026-10-23 (#2000).**
-  Task 8 landed: the producer's name, tax number and postal address are three public settings each official image carries from repository secrets, never committed; a production start refuses without them. The three secrets hold placeholder values for now (owner, 2026-11-08); replace them (`gh secret set --env-file ~/waitron-campaign-shared/private/producer-identity.env --app actions --repo clintongormley/waitron`) before any box starts in production, because a later change opens a new fiscal installation on each production box ([runbook](operations/release.md#when-the-producer-or-the-system-code-changes)); every full run's publish job fails while any is missing; once an image carrying a placeholder is published, the publish job also refuses the real tax number unless the repository variable `WAITRON_PRODUCER_CHANGE_ALLOWED` holds it; watch the first nightly or manual publish (its load-then-push build had not run on GitHub before). The real-fork test (the plan's 8g Step 5) is still to do. Slice 2 landed (#2820, #2827 and #2836): the text, its renderer, the A4 PDF's renderer, the package's `declaration` command, and `pnpm release prepare` and `pnpm release tag` with their [runbook](operations/release.md). Both release commands run since the template's release-blocker line was deleted on 22 November; version 0.1.0's item d) is Q53's draft (owner: "Just put in whatever we have for now, we can update it later"). Slice 3 landed (#2861, #2874, #2916, #2974; [plan](https://github.com/clintongormley/waitron/blob/465e5915389b464a5d6f34937b02f777a0305ec0/docs/superpowers/plans/2026-11-11-a940-3-in-app-declaration.md)): every box, in every state and on every listener, answers `/legal/declaration` (and `.pdf`, `.txt`) and `/legal/about`, and says it has no declaration when its image carries none; every terminal opens it: the dashboard's account menu and sign-in screen open About Waitron; on the till, More holds About Waitron just above Log out, and a kitchen screen's corner, the till's sign-in and join screens and the setup wizard have an ⓘ that opens it; the guide's About Waitron page says where to find it. Slice 4 landed (#2987, #3001, #3014; [plan](https://github.com/clintongormley/waitron/blob/465e5915389b464a5d6f34937b02f777a0305ec0/docs/superpowers/plans/2026-11-12-a940-4-release-image.md)): a `v1.2.3` tag on `main` publishes an image whose records say `1.2.3` and which carries that version's declaration; CI refuses a tag off `main`, a bad version, a missing, blocked or disagreeing declaration, or a version already published; the GitHub Release gets the declaration's PDF and text from the published image; `waitron.sh install v1.2.3` pulls it; a production start on a bundle that is not a release refuses `server.unreleased_build`; a root guard fails when a released declaration changes or its tag is missing. So an official image refuses a production start unless it was built from a release tag (a start from source is not refused). Slice 5 landed (#3051; [plan](https://github.com/clintongormley/waitron/blob/0baa2c3869d2a4b5e4f7e632c081ad0b8da7a2ec/docs/superpowers/plans/2026-11-13-a940-5-kept-declarations.md)): a box that starts selling keeps its release's declaration in the venue database, and the declaration page lists each earlier version kept under «Versiones anteriores». Slice 6's library half landed (waitron-io/verifactu#152; [plan](superpowers/plans/2026-11-14-a940-6-library-declaration.md)): from 0.3.0 each `@waitron/verifactu` release carries its own declaration on its GitHub Release and inside the npm package, and AEAT's demand service is removed. Still open: releasing 0.3.0 (which also carries the test fake's fix to judge a future invoice date by Madrid's date, as AEAT does: A1270, waitron-io/verifactu#157), which waits for the asesor's Q53 answer and for the owner to set `WAITRON_PRODUCER_NAME`, `WAITRON_PRODUCER_TAX_ID`, `WAITRON_PRODUCER_ADDRESS` (secrets) and `DECLARATION_PLACE` (variable) on waitron-io/verifactu; then Waitron moves to `^0.3.0`, item d) says again that the library has its own declaration, and `pnpm release prepare` refuses a library with no declaration.
-  Still needed from outside, for the next version's declaration: the asesor's answer to Q53, now question 9 of the [19 November adviser sheet](compliance/2026-11-19-adviser-meeting.md); the owner's answers of 18 November leave items d) and f) to be confirmed. The owner's publishable address is settled (supplied 2026-11-04; it travels with the other two).
+  The real-fork test (the plan's 8g Step 5) is still to do. Still needed from outside, for the next version's declaration: the asesor's answer to Q53, now question 9 of the [19 November adviser sheet](compliance/2026-11-19-adviser-meeting.md); the owner's answers of 18 November leave items d) and f) to be confirmed.
   [Detail](backlog/fiscal.md#a940-waitrons-declaración-responsable--design-approved-2026-10-22-slice-1-landed-2026-10-23-2000).
 
 - **A1571. What AEAT's answers to real certificates change** (left open by A888's session, 2026-11-25; important, size M, fiscal). A slow box may not open a sound certificate file in time.
@@ -240,10 +194,10 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 - **Structured B2B invoices before the applicable 2027 or 2028 date.** Establish the issuer's threshold and recipient scope, then build structured exchange and required reporting. Current paper/email qualification stays separate.
   [Detail](backlog/fiscal.md#structured-b2b-invoices-before-the-applicable-2027-or-2028-date).
 
-- **A446. Build the pre-bill: each printed pre-bill is stored as printed and linked to the invoice that follows — NOT SCHEDULED: it stays on the backlog for the foreseeable future (owner, 2026-11-17: "the printed pre-bill, leave it on the backlog for the foreseeable future").** A table's ticket is issued when staff print the bill instead (decision D1). The design stays A803 §3.9, kept as written. The owner's answer (owner, 2026-11-18, question 2 of the [19 November sheet](compliance/2026-11-19-adviser-meeting.md)): no pre-bill is needed, and a bill changed after it is issued takes a corrective or a cancellation; the adviser is still to confirm the details.
+- **A446. Build the pre-bill: each printed pre-bill is stored as printed and linked to the invoice that follows — NOT SCHEDULED: it stays on the backlog for the foreseeable future (owner, 2026-11-17).** A table's ticket is issued when staff print the bill instead (decision D1).
   [Detail](backlog/fiscal.md#a446-build-the-pre-bill-each-printed-pre-bill-is-stored-as-printed-and-linked-to-the-invoice-that-follows).
 
-- **A447. A part payment whose payer wants a receipt is an advance.** Owner, 2026-11-19 (decision D1 and the 20:30 answers): a part payment during the meal is an advance, with its own invoice and VAT, only when its payer wants their own receipt, and the final ticket takes it off; the adviser is still to confirm the details. The till's advance ticket is built, and since TILL-REDESIGN-FISCAL PR 7b its ticket can be made a full invoice in Find a bill until the table's bill takes it off; left are an advance issued as a full invoice when it is paid and an advance paid before the day. Fiscal: the owner lands it.
+- **A447. A part payment whose payer wants a receipt is an advance.** Fiscal: the owner lands it.
   [Detail](backlog/fiscal.md#a447-a-part-payment-whose-payer-wants-a-receipt-is-an-advance).
 
 - **A448. Whether a customer's email address alone satisfies TRLGDCU art. 63.3 for an emailed full invoice.**
@@ -260,8 +214,7 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
   An unusable `TiempoEsperaEnvio` is not recorded anywhere (the raw value is dropped).
   [Detail](backlog/fiscal.md#loose-ends-left-by-a230-waitronverifactu-021-1099)
 
-- **Owner decision 2026-09-24: a void counts on the day it is made, not the day of the sale** —
-  The _modelo 303_ file counts a void made by the last day of its sale's period in that period; a void made later leaves that period's file as it was and goes on the corrections workbook of the period it is made in, listed against the sale's period. That settles Q25 (which VAT period a later annulment lands in) by owner decision D12, which the owner's answer of 18 November keeps (owner, 2026-11-18, question 8 of the [19 November sheet](compliance/2026-11-19-adviser-meeting.md)); the adviser is still to confirm the details.
+- **Owner decision 2026-09-24: a void counts on the day it is made, not the day of the sale**
   [Detail](backlog/fiscal.md#owner-decision-2026-09-24-a-void-counts-on-the-day-it-is-made-not-the-day-of-the-sale)
 
 - **One authorised edit of a protected test, plus its neighbours** (bundle of 4, size S, needs the owner). [Detail](backlog/fiscal.md#bundle-one-authorised-edit-of-a-protected-test-plus-its-neighbours)
@@ -272,29 +225,12 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 - **Reporting — the fiscal remainder (parked)** — left open by the modelo 303 work (#76, #91, #98, #1106).
   [Detail](backlog/fiscal.md#reporting--the-fiscal-remainder-parked)
 
-- **A231/A948. Full invoices at the till** — table bill payments, per-bill unpaid departures and, since #2725, Counter bills paid through the shared Pay window issue F1. A payment that carries the Counter basket and closing a counter bill by transfer still refuse it. The till offers no full invoice on a Counter bill that comes to €0.00 (A1697).
+- **A231/A948. Full invoices at the till** — table bill payments, per-bill unpaid departures and, since #2725, Counter bills paid through the shared Pay window issue F1. A payment that carries the Counter basket and closing a counter bill by transfer still refuse it.
   **Open, for the owner:** a Counter bill closed at €0.00 without its basket issues a saved F1, although A555's note says zero-total counter bills refuse it.
-  **Next action:** complete physical paper/QR qualification, the asesor's manual-remedy confirmation and current business-invoice delivery qualification as separate work. The owner removed these as switch prerequisites on 2026-10-27.
-  An unpaid departure, Print the bill or the close of the business day that issues the invoice of a presented bill loses the table name on it: `issueUnpaidInvoice` saves it only on an open bill (`apps/server/src/working-order-invoice.ts`), and neither `settleIssuedOwingNothing` nor the later collection sets it. A deferred-payment close (`closeBillDeferredTx`, `apps/server/src/deferred-close.ts`) now passes it to `settleIssuedOrder` (A275); a bill that leaves owing needs a decision on when to save it.
   [Issuance and remaining limits](backlog/fiscal.md#a231-full-invoices-at-the-till)
 
-- **W41s. Fiscal prevention and offline recovery.**
-  Importing, matching or reconciling recovered history, and any missing-history remedy, stay out:
-  the owner's answer to Q41 (owner, 2026-11-18, question 10 of the [19 November sheet](compliance/2026-11-19-adviser-meeting.md)) is to
-  record what happened rather than rebuild lost invoices (the incident record below); the adviser is still to confirm the details. Signed witnesses and fencing (W41s-10b)
-  were retired on 9 November 2026: A1342 (#2654) stops a returning old main box once a spare it
-  vouched for has taken over. A1418 stops a solo main box after it verifies a newer copy in its
-  bucket signed with its own key. A box that cannot verify a replacement can still trade.
-  Qualify live AEAT
-  reconciliation, production TLS and a till payment through a booted restored server. Of Task 8's
-  disputed production remedies, the corrective invoice (the replacement) is built to file as an R5
-  "S" (owner's answers A–E, 2026-11-14), and for a full invoice as an R4 "S" (A1407, switched on 2026-12-01), and offered on the case dialog for a simplified or full invoice refused for a future date, and a receipt's credit only once AEAT holds its receipt and its full invoice (plan PR 6b); the others stay disabled
-  pending Q35/Q38/Q40 or a case-specific owner decision. Once its original's
-  correction is accepted, on any issuing chain, an administrator may release a held cancellation
-  through a remedy, which only a test policy enables today (production's `ENABLED_REMEDIES` holds
-  only `record-correction`, `replacement-invoice` and `full-invoice-replacement`, for rejected
-  records, and adds the accepted-with-errors correction only for a former main box's records (the
-  returned-record allowance); `packages/fiscal-verifactu/src/record-remedy-routes.ts`).
+- **W41s. Fiscal prevention and offline recovery.** Qualify live AEAT
+  reconciliation, production TLS and a till payment through a booted restored server.
   [Detail](backlog/fiscal.md#w41s-fiscal-prevention-and-offline-recovery--design-and-revised-plan-approved-2026-10-04).
 
 - **An incident record the venue can show the tax office: hardware faults, a break-in, lost data.** Owner, 2026-11-18 (question 10 of the
@@ -341,17 +277,8 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
   §3.8, owner Q43 e).
   [Detail](backlog/fiscal.md#correcting-a-paid-invoice-what-a802-left-open)
 
-- **Probe a replacement R5 "S" for a refused receipt, with the real day as its date of operation and after the refused original's date has passed, on AEAT's test service (go-live; watcher, 2026-11-14 18:22).** Run
-  before the first real R5 'S': a simplified invoice refused for a future date (`1112`), then a
-  replacement R5 "S" naming it with rectified amounts 0.00 / 0.00, sent with the real day as its date
-  of operation, and sent once the original's date has passed. It needs a `live-aeat` mode in the `verifactu` repo, which needs the owner's approval, by
-  A985's precedent. Left open by Q37-FIX. The other cases this probe listed have run, each answered
-  `Correcto`: run 46070947073 (A1619 PR 2, 2026-11-28) sent the R5 "S", with no date of operation,
-  while the receipt's date was still in the future, alone and after a refund; run 46607297856
-  (A1715, 2026-12-01, mode `refused-reissue-repair`) sent an R4 "S" replacing a refused full invoice,
-  naming the same customer, and an R5 "S" replacing a refused credit (not a receipt), both while the
-  refused records' date was still in the future, in two cases, the second with the real day
-  (yesterday) as their date of operation ([recorded](superpowers/plans/2026-11-28-full-invoice-for-a-receipt.md)).
+- **Probe a replacement R5 "S" for a refused receipt, with the real day as its date of operation and after the refused original's date has passed, on AEAT's test service (go-live; watcher, 2026-11-14 18:22).** It needs a `live-aeat` mode in the `verifactu` repo, which needs the owner's approval, by
+  A985's precedent. Left open by Q37-FIX. [Detail](backlog/fiscal.md#probe-a-replacement-r5-s-for-a-refused-receipt-with-the-real-day-as-its-date-of-operation-and-after-the-refused-originals-date-has-passed-on-aeats-test-service-go-live-watcher-2026-11-14-1822)
 
 - **"No tax (0%)" is an open fiscal question, and it must be answered before the first live filing.**
   The advisor is asked only to confirm (review item [R3](compliance/asesor-questions.md#the-shortened-list-2026-10-09)).
@@ -370,11 +297,6 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 - **Staff-owned Android phones.** The owner still has to decide whether staff may use their own Android phones. The Pixel Tablet trust check passed. iOS remains untested. [Phone checks](backlog/setup.md#androidios-on-device-install-and-trust-rows)
 - **Qualify year-sized Cloud backups and revisit incremental copies with venue measurements.**
   Pair the box and Cloud release candidates on a year-sized backup and near-cap publication.
-  In the paired rehearsal, verify a fresh signed upload after the storage primary stops.
-  Measure the deployed verifier's resource use on the representative capture.
-  Revisit continuous Cloud copies, content-named pieces and a read-only archive database after
-  real venue measurements. The [time-ordered ID plan](superpowers/plans/2026-11-24-time-ordered-row-ids.md)
-  covers the synthetic trading-day comparison.
   [Detail](backlog/setup.md#qualify-year-sized-cloud-backups-and-revisit-incremental-copies-with-venue-measurements).
 
 - **A1186. The setup tour offers Waitron Cloud's level-2 trial (owner, 2026-10-29).**
@@ -388,8 +310,7 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 - **A1089: an incomplete-join reset needs an outcome after a failed restart.** Add a supported way to retry or restart if the half-join remains.
   [Audit](backlog/self-service-refusals.md#setup-reset).
 
-- **A1089: setup state refusals need a usable resume or recovery route.** Read A1042's S7l change first. Handle retained-operation mismatch and damaged setup without directing the owner to support; keep operation ownership and fiscal evidence. A1159 and A1161 list what still refuses. Start again (former A1158) and Recover from backup still have no warned way out when a damaged setup retains its installed box row, even without sales or fiscal records.
-  A refusal at Provision still leaves the setup page stuck, because the recovery pack's grant is used up before the module's checks run (`packages/provisioning/src/first-setup-activation.ts:116-120`); since SETUP-STALE-CLOCK a clock refusal there needs a reboot, a server restart or a clock step after the series step, or a time service that does not answer.
+- **A1089: setup state refusals need a usable resume or recovery route.** Read A1042's S7l change first. A1159 and A1161 list what still refuses.
   [Audit](backlog/self-service-refusals.md#setup-state).
 
 - **A1159: some setup databases the box cannot read still refuse Start again.** A damaged one is
@@ -438,14 +359,8 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   The [cleared new-selection plan](https://github.com/clintongormley/waitron/blob/465e5915389b464a5d6f34937b02f777a0305ec0/docs/superpowers/plans/2026-11-12-a1517-2-allergen-choices.md) leaves option-list labels unfiltered because they carry no allergen data.
   [Proposal](superpowers/specs/2026-11-11-a1517-allergen-proposal.md) · [Detail](backlog/menu.md#a1517-allergen-points-to-revisit-before-go-live)
 
-- **The customer menu, online and printed (owner, 2026-11-24).** The Customer menu tab prints a published menu in One column, Two columns, Side panel, Card or Price list, with section selection, order and page breaks. Outside sections controls loose dishes and set menus.
-  Paper previews the sheets in the style window. A set menu’s Customer menu tab prints it on its own.
-  Delivery 6 still needs Cloud's live test gateway pairing and messaging preview qualification.
-  Production sharing needs the D112-S paired check of automatic certificate renewal and the public gateway and DNS check.
-  Revisit the production Remote access default when Cloud opens production beyond the pilot venue.
-  Browser Back from an open set menu still leaves the menu page. [Production box setup](developers/cloud-connection.md#enable-the-production-guest-menu-certificate)
-  Hosted copies can show stale prices, allergens and diet labels until Cloud removes them in
-  piece 6. [Design](superpowers/specs/2026-11-24-customer-menu-design.md)
+- **The customer menu, online and printed (owner, 2026-11-24).** Delivery 6 still needs Cloud's live test gateway pairing and messaging preview qualification.
+  Production sharing needs the D112-S paired check of automatic certificate renewal and the public gateway and DNS check. [Detail](backlog/menu.md#the-customer-menu-online-and-printed-owner-2026-11-24)
 
 - **Smaller things #379 surfaced and did not take.** Separating product and modifier rules.
   [Detail](backlog/menu.md#smaller-things-379-surfaced-and-did-not-take)
@@ -565,98 +480,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [Spec](superpowers/specs/2026-12-04-a1849-device-profiles-redesign-design.md#a1848--kitchen-screens-nobody-signs-in).
 
 - **Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment
-  (TILL-REDESIGN-1).** Design decided with the owner on 26 November 2026, one picture at a time; pass
-  1's write-up approved the same day and built by lanes F, D and I. Pass 2 (the evening of 26
-  November) designs the floor (no tabs: a bar at the bottom with a zone dropdown for table and counter
-  zones, the map showing each table's job, a list of jobs, seating with bookings, joining and moving
-  tables on the floor, ☰, the kitchen screens) and changes parts of pass 1 (§3, §4, §6, §7, §8 say
-  "(pass 2)"). Phone first, layout by screen width, one order screen
-  for counter and tables, full-screen panels instead of dialogs, a guest-facing bill with a tip
-  question. The bill picker shows the current bill’s position beside its amount and uses the
-  shared sheet on narrow screens. Floor has the zone chooser, Map/List and ☰ at the bottom at
-  every width. Counter has the same zone chooser and ☰ there.
-  The zone and More sheets dock against that bar on a phone. On a wider window they open as
-  panels by their buttons. Pending work appears first in More. Bills and cash, Your time and This
-  phone open a second layer when they hold several actions. The zone chooser opens today's layout
-  actions for the selected room.
-  While you're working, More shows when your shift started, with the clock actions below your name.
-  The table order has its own Floor button and shows the table name above the guests and party
-  name. The table name opens the shared action sheet with Finish table at the end.
-  The order shows the allergy warning only for recorded allergies. Select unsent dishes individually
-  or by course to remove them.
-  Hold a table in Map or List and release to see its summary and jobs, open its order or seat a
-  party.
-  The ⋮ beside the bill picker opens the current bill's actions. Merge bills and Move this bill
-  open with Back above the list of choices.
-  Table Pay uses the
-  [shared panels and payment controls](developers/design-system.md#full-screen-panels-and-payment-controls).
-  After Charge, Table and Counter Pay and Pay for a presented bill show the sent amount, reader
-  and elapsed time. Use **Cancel payment** from that screen on SumUp and Stripe Terminal readers.
-  After a confirmed payment settles the bill, **Paid** shows that payment and the document’s
-  delivery. From there you can open delivery controls, pay the named next bill or return to the
-  table. After **An amount** on a table bill, **Paid** shows what was taken and the bill's remaining
-  balance. **Pay the rest** opens **Whole bill** for that bill. Paid after choosing dishes, and a
-  dedicated **Another amount** action, are still open.
-  Find a bill and the other signed-in Till drill screens use the same two-layer **More** as
-  Floor and Counter. On a handheld, the table shortcuts sit beside More in Find a bill.
-  The Floor zone chooser opens selected Counter zones on tills and handhelds, and opens the
-  device's kitchen boards. Counter shows the zone’s ready, sent and parked orders beside
-  **New order**. On a till that starts on the Floor, **New sale** on Paid returns to that Counter's
-  overview. A handheld keeps the shared zone chooser and urgent cue on Counter.
-  Counter orders use the table ticket's dish rows and action bar. Their ⋮ offers **Full invoice**,
-  also available from **Pay**. The Counter shows receipt-printer status when it is unknown,
-  unconfigured or unavailable.
-  Demo bar seats have their own table zone and the dashboard offers floor plans for table zones.
-  In a table zone set to pay first, **Pay and send** saves the round and sends it to the kitchen
-  when it is paid. **+ New bill** starts another round at the same seat.
-  On the narrow Floor, List groups the room's collection jobs by station, names dishes and offers
-  Collected for all fully ready dishes at the table, with Undo. All zones brings those jobs from
-  the device’s table zones into one list. A single room shows the most urgent job elsewhere.
-  A narrow till with Counter can open a queue from its ready count.
-  Receiving desks can open incoming transfers from Floor and the Counter queue. **More → Transfers**
-  handles sending, outgoing history and withdrawal. The transfer's table picker stays
-  ([decision](backlog/till.md#decisions-and-deliberate-limits), owner, 2026-12-01).
-  The table order marks dishes whose kitchen ticket has yet to print. When it has a time, the Fire
-  reminder sits above its held course.
-  New dishes on the table order sit under headings named after their course, each with a pill
-  saying whether Send sends it now or holds it. Courses set to Hold wait for earlier dishes to be
-  served in every round. Courses set to **Fire now, any time**, such as Drinks in the Spanish demo,
-  go straight to their station and do not delay held courses or their reminders. Tap a new course’s
-  pill to choose when it sends, or drag its heading to change the order for firing the held courses.
-  **Move** offers **+ New course**. A new dish is
-  dragged to another course by its grip, or onto the Remove area that replaces the foot while
-  dragging. The order scrolls near the visible edges, and **+ New course** appears at the end of
-  the list during the drag. The dragged dish stays inside the order list’s sides. A held sent group’s
-  title follows the drag and a dashed line shows where the group will land. Removing a new dish
-  offers Undo for 5 seconds. Holding a new dish
-  selects it: the header reads "N selected" with Cancel, and the foot offers Remove, Move and
-  Send these now.
-  The Floor map fills its space, fits the whole room, and pages between table zones with a swipe
-  or Left and Right. On a wide screen, All zones opens the room maps beside jobs grouped by room.
-  **List** shows those jobs across the full width.
-  Counter To do, order, menu, table-move and bill action panels, and
-  Send and move allergy prompts remain.
-  The presented whole payment follows Table Pay.
-  Table and Counter Pay show the
-  checked amount and receipt questions, start the reader from **Charge**, record a separate-machine
-  payment from **Card** when that is the only card option, and open cash entry from **Cash**, which
-  is filled when cash is the only permitted tender.
-  Refund on a phone separates the details from the choice of payment. The result shows what went
-  back and returns to the receipt or Find a bill. Find a bill’s waiting strip still needs card
-  refunds that have no open correction (PAY-3).
-  The seating screen opens the menu after you choose a walk-in party's size and optional name.
+  (TILL-REDESIGN-1).** Paid after choosing dishes, and a dedicated **Another amount** action, are still open.
   The booking card and seating a booking from the till in §9.7 remain open.
-  [Spec](superpowers/specs/2026-11-26-till-handheld-redesign-design.md)
-  · [Build plan](superpowers/plans/2026-11-26-till-handheld-redesign-pass-1.md).
-  Pass 3's third part (27 November; §7.14): the working-time record stores daily approvals and
-  the Hours reads carry the status for each finished day. The till's **To approve** list shows both
-  versions of a disputed day. In the dashboard's **To approve** list,
-  managers can approve the displayed finished days together, edit a whole day for the worker to
-  review, and settle a dispute in favour of the worker's time or send another edit. On the till,
-  workers send their requests to managers. Managers can open **To approve** from **More** on
-  their own till to review requests and disputes, send a whole-day edit to the worker or approve
-  the displayed finished days. Staff can close the drawer in two steps and open the clock-out
-  confirmation from the saved close.
+  [Spec](superpowers/specs/2026-11-26-till-handheld-redesign-design.md) · [Detail](backlog/till.md#till-and-handheld-redesign-passes-1-and-2-the-floor-the-order-the-menu-and-payment-till-redesign-1)
 
 - **A1761. Point of Sale screens that follow the available width.** In slice 3, adapt the remaining
   screens to the device's available width, update the Point of Sale wording and retire the handheld
@@ -681,51 +507,11 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 - **Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane F).** Owner, 24
   November 2026: "i can wait until the review, but i don't want this task to be forgotten. after the
   redesign we should reach a happy state with small files, so anything left that is big should be
-  refactored". The trial was #4261 (95 of `till-app.ts`'s about 26,000 lines in about 81 minutes).
-  On 2 December the watcher asked to move one whole screen flow at a time, keeping its data, actions
-  and display together and leaving space under the file-size caps. The Waiting list kitchen note
-  was the last timing trial. Size each subsequent move to open within three hours.
-  [Waiting list extraction plan](superpowers/plans/2026-12-03-f-split-till-waiting-note.md),
-  [station choices extraction plan](superpowers/plans/2026-12-03-f-split-till-station-choices.md),
-  [table allergy extraction plan](superpowers/plans/2026-12-03-f-split-till-table-allergy.md),
-  [held-order move extraction plan](superpowers/plans/2026-12-03-f-split-till-held-order-move.md),
-  [staff-time extraction plan](superpowers/plans/2026-12-03-f-split-till-own-time.md),
-  [document delivery extraction plan](superpowers/plans/2026-12-03-f-split-till-document-delivery.md),
-  [device dialogs, drawer opening and table note extraction plan](superpowers/plans/2026-12-03-f-split-till-device-settings.md),
-  [Table Order styles extraction plan](superpowers/plans/2026-12-04-f-split-till-table-order-styles.md),
-  [Counter kitchen-note extraction plan](superpowers/plans/2026-12-04-f-split-till-counter-kitchen-note.md),
-  [Floor and Till shell styles extraction plan](superpowers/plans/2026-12-04-f-split-till-floor-shell-styles.md),
-  [Kitchen Station board extraction plan](superpowers/plans/2026-12-04-f-split-till-station-board.md),
-  [working-order extraction plan](superpowers/plans/2026-12-04-f-split-till-working-order.md),
-  [draft-sync extraction plan](superpowers/plans/2026-12-04-f-split-till-draft-sync.md),
-  [Counter list refresh extraction plan](superpowers/plans/2026-12-04-f-split-till-counter-list-refresh.md),
-  [equipment and NFC extraction plan](superpowers/plans/2026-12-04-f-split-till-device-equipment.md),
-  [Counter and Table menu refresh extraction plan](superpowers/plans/2026-12-04-f-split-till-menu-offers.md) and
-  [joined-table split extraction plan](superpowers/plans/2026-12-04-f-split-till-table-split.md).
+  refactored". Size each subsequent move to open within three hours. [Detail](backlog/till.md#small-files-in-the-till-after-the-device-screens-redesign-split-till-app-rest-lane-f)
 
 - **Check the till above a tablet's own keyboard again (left open by A1563, typing on the till
   with a keyboard, #3986).** On 21 November the owner's Oppo phone passed, and so did the Pixel
-  tablet in portrait. In landscape the tablet kept the page full height under its keyboard, so a
-  window's buttons sat under it. Windows now fit in the part of the page left visible (#3986), and
-  on 22 November the tablet showed it for the station note and the table name. Find a bill's
-  search was left at or under the keyboard's edge; a field on a page now moves to the top of the
-  visible part, with room below the page to scroll into. That was checked only by setting the
-  keyboard's measurements by hand in a desktop browser, which draws no keyboard. The owner opens the
-  bill name window and Find a bill's search on the tablet in landscape, and a search on a table's
-  order or the Counter at till width (till redesign 12c holds the Counter as 12b holds a table's
-  order, and while less than 480 px shows and no staff notice is drawn above it, the Counter covers
-  the venue's logo, never the mode line above it), where the dish added shows
-  above Pay and Send (where too little room is left, a table's bill controls, or the Counter's
-  ticket bar and total, scroll up with the rows)
-  and the menu goes back when the keyboard closes, even if they scrolled it, unless another menu,
-  section or set menu is open by then (till redesign 12b holds the two columns to the part the
-  keyboard leaves). Safari is untested: there is
-  no Apple device. In the same landscape check, with no keyboard, the owner looks at whether the
-  Counter's order still shows only a sliver one line high, as on 21 November (A1565), and on a
-  till at 1024 × 768 with text at 130%. In headless Chromium with 12 dishes the Counter shows 7
-  whole rows at 1280 × 640 and 9 at 1024 × 768 with text at 130% since 12c, but showed 6 and 8
-  before it (2026-12-02, the 12c review's probe, on a till), so that fixture does not reproduce
-  what the owner saw.
+  tablet in portrait. Safari is untested: there is no Apple device. [Detail](backlog/till.md#check-the-till-above-a-tablets-own-keyboard-again-left-open-by-a1563-typing-on-the-till-with-a-keyboard-3986)
 
 - **A1569. Dish information and sold-out wording on the till.** Nothing on an available dish's tile
   shows that holding it opens the window. Staff see **Sold out** on the till and **Unavailable** on
@@ -913,20 +699,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 - **Stripe adapter upkeep** (bundle of 6, size S). [Detail](backlog/payments.md#bundle-stripe-adapter-upkeep)
 
 - **The SumUp Solo experiments.** Physical decline behavior, the statement/fee check and remaining
-  connection probes are open. The reported decimal-`0.40` probe refunded the full payment, but its
-  request bytes were not saved and the cause is unknown.
-  [Sandbox checks and the owner’s 15-minute settlement script](research/2026-11-15-a949-sandbox-and-settlement-check.md)
-  record the successful €10 Virtual A control, two virtual decline scenarios and a separate
-  successful €10 Virtual B payment on 16 November. The €11 late result needed manager confirmation;
-  €42.51 used generic decline wording. The daily SumUp audit matched the owner's 17 November
-  €1.40 paired-Solo charge. The 19 November chip-and-PIN check matched by reference and amount.
-  A replay of the saved standalone Solo sample matched the €1.50 pair with the 30-minute
-  window and kept the separate €1.40 entry unmatched. The owner closed these hands-on checks on
-  20 November. Signature was not tested because no card was available.
-  Idle SumUp battery refresh timing is unqualified. Check missing battery percentages on the
-  reader itself. An idle Solo may read `OFFLINE`: the owner's unused Solo did (slice 10 plan P11), and
-  SumUp's client maps anything but `ONLINE` to offline, so the bell could carry a standing
-  `reader.offline` warning; a lane checks it at the next reader session. No further paid request unattended.
+  connection probes are open. No further paid request unattended.
   [Detail](backlog/payments.md#the-sumup-solo-experiments)
 
 - **The deli's outage card machine.** Buy the standalone machine and
@@ -936,13 +709,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 - **What #329 left open:** adding or adopting a reader does not shut out a provider disconnect at the
   same moment (an accepted race).
 
-- **The SumUp reconciler** — other-provider and cash-only qualification. The November
-  results now include cross-account affiliate acceptance, pending/paid references, REFUNDED events
-  and unpaid cancellation. The first recovery slice supplies Waitron's partner key and records
-  identified refunds.
-  Backup payment entry now records optional source, machine and operation details, including
-  Other card machine on a counter with a configured reader. The day report and accountant workbook
-  carry those details, current payment state and successful-refund totals.
+- **The SumUp reconciler** — other-provider and cash-only qualification.
   [Detail](backlog/payments.md#the-sumup-reconciler)
 
 - **A SumUp API drift-detection suite** on a Virtual Solo in a sandbox merchant account — would have
@@ -973,14 +740,8 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   takes text only.
 
 - **A1437. Dashboard sign-in and SMS through Cloud — email/browser checks, enrolment and SMS.**
-  Backups, recovery material, exports, people, your own sign-in, connections, handover and fiscal/box
-  changes use the fifteen-minute session window. Handover requires a confirmation without a recovery
-  code and an account with a password for the spare’s sign-in. The [ask-again plan](https://github.com/clintongormley/waitron/blob/465e5915389b464a5d6f34937b02f777a0305ec0/docs/superpowers/plans/2026-11-09-a1437-1-dashboard-reproof.md)
-  retains current authenticator codes for own-account changes. The spare’s handover signs in with
-  credentials sent in the request. Approving a box join needs a signed-in session with `node.manage`
-  and a fresh sign-in. A Google-only account needs a password from password reset
-  to open the window. Google proof and the later sign-in steps remain in the
-  [design](superpowers/specs/2026-11-09-a1437-dashboard-sign-in-rules-design.md).
+  Google proof and the later sign-in steps remain in the
+  [design](superpowers/specs/2026-11-09-a1437-dashboard-sign-in-rules-design.md). [Detail](backlog/dashboard.md#a1437-dashboard-sign-in-and-sms-through-cloud--emailbrowser-checks-enrolment-and-sms)
 
 - **A1844. Every item the dashboard opens is a real link** (owner, 2026-12-04, "i agree"). Ctrl-,
   Cmd- or middle-click, or the right-click link menu, opens the item in a new tab: the list with
@@ -1019,12 +780,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
 - **Native speaker review** (bundle of 3, size S, needs a third party). [Detail](backlog/languages.md#bundle-native-speaker-review)
 
 - **Regional languages** (bundle of 3, size L, needs the owner). C125, the staff screens in every
-  official language, is off hold (owner, 2026-11-08). Stage 4 fills the staff catalogues and extends
-  the kitchen notice display contract for regional labels with its first reader,
-  `apps/till/src/widgets/kitchen-allergy-block.ts`. The [Catalan and Valencian rollout plan](superpowers/plans/2026-12-01-c125-4a-regional-staff.md) stages copy and guide checks before the language choices appear. Continue the dashboard with Servers and Backups. Before release, check that Users sorts access roles and statuses by their regional labels and that built-in and custom roles with the same name can be told apart wherever shown. When staging Servers, match its page, status and actions to the setup instructions listed in the rollout plan. Check the setup problem report’s recorded language with the staff report and export work. Before release, the emergency-switch declaration also needs to record the language of the statements the administrator confirms. [Detail](backlog/languages.md#bundle-regional-languages)
-  The [C125 spec](superpowers/specs/2026-11-30-c125-regional-languages.md) records the owner’s
-  release order and the receipt wording evidence. Enable the staged print-agent address labels
-  when Catalan and Valencian go live.
+  official language, is off hold (owner, 2026-11-08). [Detail](backlog/languages.md#bundle-regional-languages)
 
 
 ### Alerts, logging and diagnostics
@@ -1082,11 +838,9 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
 The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-backup-read-limits) to reduce bucket requests.
 
 - **A1612. Redesign the restore page's review step ("Recovery allocation") so a person can understand it** (owner, 2026-11-26: "that screen is terrible, very hard to understand"). Needs a design session with the owner, pictures first. [Detail](backlog/box.md#a1612-redesign-the-restore-pages-review-step-recovery-allocation-so-a-person-can-understand-it)
-- **A1323. One master key for the venue (owner, 2026-11-04; designed with the owner 2026-11-21 and 2026-11-23; every setup kind now makes the master key, records it in venue.db's `master_keys` table and shows it at setup's last step and on the first page of the recovery pack, and the Backups card can make a new one; restore and the invoice identity conflict switch are authorised by it; since PR 4a backups are encrypted with numbered backup keys worked out from it, since PR 4b a backup file is restored with the master key, since PR 4b-2 the recovery pack has no archives page, since PR 4e-1 the restore pages pick the backup file from the box's USB drives, since PR 4e-3 the restore pages have no environment field and the box takes the copy's own, shown on the review step, since PR 4f a new master key takes over only once its pack reaches the browser, since PR 5 restoring the bucket copy uses its storage credentials and master key, since PR 6a the box's sealed row in the bucket copy opens only with the master key, since PR 6b Cloud checks backup data without opening the venue's credentials, and since PR 6c archive recovery files open only with the venue master key).**
-  The owner keeps one key, printed in the recovery pack, in place of the backup key, the server key, the Cloud emergency code and the disk key; the box keeps a check value and numbered backup keys calculated from it. An installed box also keeps the disk root. The emergency start in Cloud needs the master key typed in, and the pack no longer holds the storage password.
-  Backups can check the newest scheduled archive in a configured folder or archive bucket with that archive's master key and displays the date and key from the latest successful check.
+- **A1323. One master key for the venue (owner, 2026-11-04).**
   Build it beside A1187 and A1188, which change the same restore steps. It changes the fiscal authority check, so the owner lands it.
-  The main box can use the venue master key on its own screen when its security chip refuses. On an earlier installation, a manager can print the recovery pack with the current master key to add or verify its disk slot. While the chip keeps refusing, enter the key at each restart. A main box that holds the current disk root sends it to its spare over HTTPS. The installed spare verifies its own slot before retiring an older one. The security-chip enrolment trial and physical-box release checks remain open. Installer slot removal depends on the trial.
+  The security-chip enrolment trial and physical-box release checks remain open.
   [Detail](backlog/box.md#a1323-one-master-key-for-the-venue)
 
 
@@ -1143,19 +897,8 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
   [Detail](backlog/box.md#a1483-native-arm-image-and-installer-before-go-live)
 
 - **B3. The bootable USB installer** — Box status scans, joins and confirms forgetting saved Wi-Fi; release gates remain; design approved with changes; [six-slice plan](superpowers/plans/2026-10-26-b3-usb-installer.md).
-  The owner authorised the build on 2026-11-01, one pull request at a time; [PR 1](https://github.com/clintongormley/waitron/blob/9faf8661ebd08545d96518b1d7d09305dcdd654c/docs/superpowers/plans/2026-11-01-b3-1-encrypted-disk.md) (#2370) adds three host libraries under `scripts/box/`, none called yet. PR 2 (#2423, [plan](superpowers/plans/2026-11-03-b3-2-preboot-logic.md)) adds the preboot unlock gate with the proposed 2/4/8/16/32/60-second wait, the locked-mode redirect decision and the Wi-Fi record reader under `scripts/box/`, none called yet. PR 3 (#2426, [plan](superpowers/plans/2026-11-03-b3-3-installer-policy.md)) adds the installer's decisions and its network fallback decisions under `scripts/box/`, none called yet; the signed release list waits for A940's release slices and a chosen signature format. PR 4 (#2430, [plan](superpowers/plans/2026-11-03-b3-4-name-tag-wifi-copy.md)) defines the name tag (a LUKS2 token of Waitron's own type), its decoder, the finder and a write plan, and the Wi-Fi boot copy's writer and its write-or-why-not decision, under `scripts/box/`, none called yet. PR 5 (#2432, [plan](superpowers/plans/2026-11-03-b3-5-wifi-publication.md)) adds the Wi-Fi boot copy's publisher under `scripts/box/`, none called yet: it writes the copy through a flushed staging file, removes it on every "no copy" answer, refuses an unverified boot mount or an unsafe folder or file name with no write, and reports the copy's state. PR 6 (#2433, [plan](superpowers/plans/2026-11-03-b3-6-disk-key-letters.md)) adds the disk recovery key's conversion between 32 bytes and systemd's 64 letters, and reading a typed key back, under `scripts/box/`, none called yet. PR 7 (#2474, [plan](superpowers/plans/2026-11-05-b3-7-host-protocol.md)) adds the box host protocol under `scripts/box/`, whose request writer and reply reader PR 8's client calls (its answer function is called by nothing yet): seven of B3's requests as checked one-line requests with an ids-only actor, their checked replies, and an answer function that calls injected adapters and never puts a Wi-Fi password in a reply, a log entry or another adapter's argument; the clock requests stay on slice 9b's shell handler. PR 8 (#2495, [plan](superpowers/plans/2026-11-06-b3-8-host-client.md)) adds the server's client for those seven requests in `apps/server/src/box-host-client.ts`, called by nothing until PR 9: typed answers, never a throw, and a box with only the clock handler read as not taking them. PR 9 ([plan](superpowers/plans/2026-11-06-b3-9-host-routes.md)) builds it in `boot.ts` and answers six of those requests through routes behind `system.manage`, with the signed-in person as the actor; the development name-tag duty is now bound.
-  The [host network read](https://github.com/clintongormley/waitron/blob/465e5915389b464a5d6f34937b02f777a0305ec0/docs/superpowers/plans/2026-11-12-b3-19-network-status.md) connects the protected API to the installed NetworkManager. Installed host scan/join and restart-persistent boot-copy publication are implemented by [Wi-Fi host slice 1](https://github.com/clintongormley/waitron/blob/0baa2c3869d2a4b5e4f7e632c081ad0b8da7a2ec/docs/superpowers/plans/2026-11-14-b3-wifi-host.md). [Wi-Fi host slice 2a](https://github.com/clintongormley/waitron/blob/0baa2c3869d2a4b5e4f7e632c081ad0b8da7a2ec/docs/superpowers/plans/2026-11-14-b3-wifi-host-reconcile.md) adds forget and reconciles the boot copy at startup and after operations. [Wi-Fi host slice 2b](https://github.com/clintongormley/waitron/blob/0baa2c3869d2a4b5e4f7e632c081ad0b8da7a2ec/docs/superpowers/plans/2026-11-15-b3-wifi-host-monitor.md) observes outside NetworkManager changes through the existing worker. [Box status controls](https://github.com/clintongormley/waitron/blob/0baa2c3869d2a4b5e4f7e632c081ad0b8da7a2ec/docs/superpowers/plans/2026-11-15-b3-wifi-controls.md) scan, join and confirm Forget through that API. Real adapter/restart/power-cut qualification remains open.
-  The [development recipe](../bench/box-installer/README.md) installs LUKS2 with five btrfs areas,
-  retains its recovery key and seals to a virtual TPM. Its first disk boot requests a restart with Docker stopped;
-  two subsequent chip-unlocked boots must remove the empty password and reach setup. The rig independently
-  tests the retained key. Setup offers Prepare/Live/existing and refuses Demo.
-  The development console shows Spanish and English together, names the checked venue and warns when its tag marks it Live; missing or unusable tags leave Live status unknown. It returns through the firmware's one-time boot choice after 15 seconds; keys pause it until 120 seconds without typing. `existing-stick` completes Prepare, waits for the server's startup counter to clear, then requires a continuous USB-to-disk return, unchanged target hash before installed startup, unchanged chip seal and `/health`. [Return cut](https://github.com/clintongormley/waitron/blob/465e5915389b464a5d6f34937b02f777a0305ec0/docs/superpowers/plans/2026-11-11-b3-18b-firmware-return.md). The graphical warning, reinstall controls and physical qualification remain open.
   Signed boot/Secure Boot, other-stick and missing-container checks, failure/recovery screens, key sheets,
-  update resealing and physical-device qualification remain release gates. This development cut claims no theft protection.
-  No setup codes: the owner closed W60's first-claim concern. Remaining mode work: no same-box re-setup of Live/restored production venues, and
-  installed-box choices bound to deployment state. Explicit production setup now refuses Demo/Prepare at the route.
-  Every sheet repeats the disk key. Owner ~13:45/~14:00 answers settle locked redirects and the minimal unencrypted normal Wi-Fi copy, with theft/password-change guidance and cable/local fallback; no recovery SSID/hotspot.
-Android Chrome controls are UNVERIFIED / NOT RUN; historical constraint failure holds the affected trust design/release for requalification. Build/API and hardware gates remain. [Detail](backlog/box.md#b3-the-bootable-usb-installer)
+  update resealing and physical-device qualification remain release gates. [Detail](backlog/box.md#b3-the-bootable-usb-installer)
 
 - **The box image carries the WireGuard link.** [Detail](backlog/box.md#box-image-constraints-b3)
 
@@ -1181,33 +924,10 @@ Android Chrome controls are UNVERIFIED / NOT RUN; historical constraint failure 
   monitor calls it every minute (design section 5). It must exercise the server, not only its
   front door, and must not write fiscal records. Defined jointly with Waitron Cloud.
 
-- **Automatic upgrades with rollback until a clean, running restart (A950).** The checked manual
-  path retains a stopped copy, requires a successful disposable-copy sale
-  with the copy told its time is synchronised, and offers Restore/Keep (Restore only when the
-  release changes the producer).
-  The release job signs and attaches the release file. The retained
-  installer checks it before downloading a numbered release. A checked numbered upgrade
-  refreshes the keys and verifier. The [offer publisher](operations/release.md#offer-a-release-to-a-group)
-  signs and reads back the staged offer. A prerelease such as `1.3.0-rc.1` has its own declaration
-  and can be published for checked manual installation. Older lines have
-  [release tooling for maintenance branches](operations/release.md#cut-a-release-on-an-older-line).
-  Automatic offers take stable releases. You can
-  [check the signed offer](../deploy/README.md#checking-the-signed-upgrade-offer) on a numbered box
-  and enable overnight checks by hand for rehearsal. The supervised install command applies an
-  offer during the quiet window and rolls back a failed candidate. Box status shows the latest
-  completed offered install or rollback. Administrators can save, pause or clear the installation
-  window in Box status. The [preproduction rehearsal](superpowers/plans/2026-12-01-a950-branch-prerelease-rehearsal.md#1-december-2026-two-commit-rehearsal)
-  exercised checked install and Restore between commit builds. A signed numbered release-to-release
+- **Automatic upgrades with rollback until a clean, running restart (A950).** A signed numbered release-to-release
   upgrade on a physical box, the first signed publication and live offer, automatic timer activation
   and paired upgrades are still open.
-  Paired upgrades also bring two-box venues the change of software producer (A993), which is built for single boxes first (owner, 2026-11-22).
-  The password-checked go-back must refuse an upgrade that changed the software producer once its new fiscal installation has opened (A993 plan, decision 2): the old version would write that installation's first record under the old producer.
-  Before enabling scheduled installs, measure the timer, download and trial and use the measured preparation time to set the minimum window.
-  After the first venue come the Cloud release check, password-checked go-back, proof-of-close and
-  backup-stream handoff. Historical release migrations still need qualification. The
-  [two-group plan](superpowers/plans/2026-11-09-a950-shorter-upgrades.md)
-  records the owner's 9 November decision; the [area detail](backlog/box.md#automatic-upgrades-that-can-be-undone-until-the-first-order)
-  retains earlier designs, decisions and library limits.
+  [Detail](backlog/box.md#automatic-upgrades-that-can-be-undone-until-the-first-order)
 
 - **Finish the clock work: a check at every start and every change** (1 entry, size L, waits for another entry). Holds A798. [Detail](backlog/box.md#bundle-finish-the-clock-work-a-check-at-every-start-and-every-change)
 
@@ -1215,31 +935,16 @@ Android Chrome controls are UNVERIFIED / NOT RUN; historical constraint failure 
 
 - **Qualify clock confirmation through remote access** (bundle of 1, size M). [Detail](backlog/box.md#bundle-qualify-clock-confirmation-through-remote-access)
 
-- **A1407. A full invoice AEAT refused for a future date is put right by a replacement R4, built 2026-11-15 and switched on 2026-12-01.** The writer and the case dialog's **Send the replacement** (under its **Fix** heading) file an R4 "S" naming the same customer and the day the sale really happened (`FULL_INVOICE_REPLACEMENT_ON` in `packages/fiscal-verifactu/src/put-right.ts`, switched on by the owner, 2026-12-01: "Switch on + ask adviser (Recommended)"). AEAT's test service accepted such an R4 "S" in verifactu run 46607297856 (A1715). Find a bill names it a replacement corrective invoice, and the case dialog's Spanish button reads **Enviar la factura rectificativa**. Since A1770 (owner, 2026-12-01: "Email it like a full invoice") the replacement is delivered like any corrective full invoice from Find a bill (office printer, email, delivery tracking and alerts), and since A1770 PR 2 **Send the replacement** emails it by itself when the box can send email and the refused invoice went by email — or, if a corrective invoice was filed against it, the newest one did — to that same address, and its message says whether it is being emailed. Whether the R4 "S" and R5 "S" replacements are the right documents is question 17 of the [19 November sheet](compliance/2026-11-19-adviser-meeting.md), added 2026-12-01. `computeVatReturn` counts a refused full invoice in its issue date's period unless it is replaced before that period ends. Since A1619 PR 2 the writer also takes the R4 of a full invoice that already holds a corrective by differences (an R1), at the invoice's whole amount, the R1 still counting. A simplified invoice refused for a future date is put right from the case dialog with a replacement R5 (Q37-FIX); the credit that cancelled a receipt made a full invoice only once AEAT holds that receipt and that full invoice (plan PR 6b). Since A1420 PR 2, refusals for a future date (`1112`) no longer hold the rest of a chain; a record refused for a future date should get its corrective at once, naming the refused invoice, which AEAT's developer FAQ §17 says resolves it (case 2.a) and AEAT's test service accepted for an R1 (verifactu run 37286368370). Clocks running behind are not listed for the owner. The invoices to correct are those AEAT refuses as dated in the future (`1112`); a wrong date AEAT accepts is not corrected (owner, 2026-11-10; A1420 D8; kept by the owner on 2026-11-18 over the date-corrective plan of question 8 of the [19 November sheet](compliance/2026-11-19-adviser-meeting.md)). Such a corrective goes in a corrective series apart from the tickets (owner, 2026-11-18), and when it moves VAT into or out of a period that has ended, that goes on the corrections workbook of the period it is made in (the VAT return screen's **Download corrections (XLSX)**). An enabled remedy takes the start gate first (A1420 R7). AEAT's `TimestampPresentacion` is read but not stored: kept with each record, it would prove the real time of most sales, and that part needs a column, so it waits for the A1308 table hold to lift. Read, not run. [Findings](compliance/research/2026-11-06-adviser-clock.md)
+- **A1407. A full invoice AEAT refused for a future date is put right by a replacement R4, built 2026-11-15 and switched on 2026-12-01.** Whether the R4 "S" and R5 "S" replacements are the right documents is question 17 of the [19 November sheet](compliance/2026-11-19-adviser-meeting.md), added 2026-12-01. [Detail](backlog/fiscal.md#a1407-a-full-invoice-aeat-refused-for-a-future-date-is-put-right-by-a-replacement-r4-built-2026-11-15-and-switched-on-2026-12-01)
 
 - **The recovery page's secret bound is a convention, not a guard.** #310 masks URL credentials on every log line — the connection-string shape and nothing else. [Detail](backlog/box.md#the-recovery-pages-secret-bound-is-a-convention-not-a-guard)
 
 - **Resetting a box without a terminal** — open for the recovery page and boxes that joined another box. [Detail](backlog/box.md#resetting-a-box-without-a-terminal)
 
-- **A venue preparing to go live sends real email through SMTP (A987) — BUILD.** Prepare can
-  use a mail server or test Cloud for staff email. An owner can approve Cloud staff email
-  from System → Email on a paired Prepare test box after setup. Settings lets admins save and
-  remove the mail server, with manager reads and actionable SMTP tests. Users and Account settings
-  distinguish queued, captured and unconfigured account mail, and an immediate invitation
-  retry says when nothing changed. Ordinary SMTP and Settings tests use the venue sender name.
-  A saved server takes priority for invitations, password resets and email-change codes. Demo
-  outside development uses test Cloud for those messages when enabled and the practice inbox otherwise.
-  A fresh Prepare box that opts into Cloud email and leaves its mail server blank can also
-  send the old-address warning, security notices, role changes and selected box alerts through
-  test Cloud. A box configured for test filings can send certificate reminders through the same
-  relay. The two new notice classes need the compatible Cloud release, and box alerts have a
-  joint inbox check pending.
+- **A venue preparing to go live sends real email through SMTP (A987) — BUILD.**
   Left: qualify invitations, resets and email-change codes against the live test Cloud
   (BOX-EMAIL-RELAY), including an invitation after approving from System → Email. The paid Cloud
-  plan and the remaining free notice work are also open. To take with a later email
-  pass, the account-security emails still undecided: notify the old address on an own-account email
-  change; notices and wording for other administrator-made security changes (administrator email edits
-  already notify the old address) and break-glass changes; grouping a burst.
+  plan and the remaining free notice work are also open.
   [Detail](backlog/box.md#a-venue-preparing-to-go-live-sends-real-email-through-smtp-owner-2026-10-03--open)
 
 - **A1679. Qualify paid venue email with the matching Cloud release and finish the remaining alerts.**
@@ -1258,26 +963,9 @@ Android Chrome controls are UNVERIFIED / NOT RUN; historical constraint failure 
 
 ### Replication, failover and the cloud
 
-- **A1438. Code Waitron and Cloud share, published like ui-core (owner, 2026-11-08).** The
-  box builds pairing and machine requests through the database-free workspace package `@waitron/contract`,
-  which also supplies the access-lease format. The box still reads leases through its own saved-state adapter.
-  The UI publisher now checks and uploads both packages, including `@waitron-io/contract`.
-  The v4 signing format is published in `@waitron-io/contract@0.2.37`. The contract also provides
-  a separate v5 encoder and verifier for early setup sign-in. The installed test-box
-  [sign-in integration](superpowers/plans/2026-11-20-setup-cloud-sign-in.md) passed a joint test
-  on 20 November using Waitron [#3893](https://github.com/clintongormley/waitron/pull/3893)
-  and Cloud [#1343](https://github.com/waitron-io/waitron-cloud/pull/1343).
-  Configured test boxes also offer sign-in in fresh Prepare and development Live,
-  then file the saved venue after restart. Prepare on configured test boxes also offers
-  staff email through Cloud and lets you leave the venue mail server blank.
-  The administrator form comes before Cloud sign-in in Prepare and when starting empty in
-  development Live. The hosted test release and live Google qualification remain open. The address
-  picker requires one Spanish business with no tax number or venues. Adding a venue to an
-  existing Cloud business still needs manual address entry and wider Cloud support.
-  Cloud installs the private package with its workflow token. Remaining: the sign-in
+- **A1438. Code Waitron and Cloud share, published like ui-core (owner, 2026-11-08).** Remaining: the sign-in
   rules (with A1437 and Cloud's D608), then the message list and texts (with Cloud's D610 and the
-  email relay). Roles, storage, sessions and
-  screens stay apart. [Plan](superpowers/plans/2026-11-09-a1438-code-shared-with-cloud.md).
+  email relay). [Detail](backlog/replication-cloud.md#a1438-code-waitron-and-cloud-share-published-like-ui-core-owner-2026-11-08)
 
 - **Everything needing a third box or a Cloud peer** (bundle of 8, 1 important, size L, waits for another entry). Holds A1205, A1275, A1276. [Detail](backlog/replication-cloud.md#bundle-everything-needing-a-third-box-or-a-cloud-peer)
 
@@ -1311,20 +999,6 @@ Not in any track until the standalone primary is done.
 
 - **A1342: remaining returned-record facts and qualification.** Payment-clash acceptance is an
   internal API without a screen. Sale lines, reprints and real-box qualification remain open.
-  A1342’s marker is now stored and returned invoices are listed. Reports show a general notice,
-  without identifying affected invoices or periods. Automatic duplicate identification needs a
-  matching rule before it can be planned; acknowledgement, responsibility and resolution remain
-  unplanned. A filing result held only by the old box is not applied to a record
-  already on the new main; a late payment on an older box's sale whose invoice record the new main already holds is not
-  included in this return. After an emergency switch, a bill the new main's copy still holds open may
-  already have been sold by the old box. Staff are asked "Has this table paid?" first, and the box
-  refuses Pay, Pay for items, Print bill, Left unpaid, Close as paid later, Reopen bill, cancelling
-  and moving dishes onto or off such a bill until they answer (A1660 piece 2); the old box's
-  returned sale is still not linked to the bill automatically (A1660 piece 3,
-  [design](superpowers/specs/2026-11-30-a1660-bills-after-emergency-switch-design.md)).
-  An A802 correction's row and refund links do not travel (`invoice_corrections` and
-  `invoice_correction_refunds` are not in the return), so cash an unfinished correction gave back
-  arrives as ordinary refunds, and no correction on the new main can cover it.
   [Detail](backlog/replication-cloud.md#a1342-return-a-stopped-boxs-records-before-reset)
 
 - **A third box's chart can leave another box serving-secondary and filing.** The remaining
@@ -1343,57 +1017,17 @@ Not in any track until the standalone primary is done.
 - **A1185: a venue not yet connected sees no prices.** Left open by A1185.
   [Detail](backlog/replication-cloud.md#a1185-a-venue-not-yet-connected-sees-no-prices)
 
-- **A1418. A box records how it stopped, and a replaced box stays stopped (owner, 2026-11-07).** One
-  admin action takes a box out of service with a full, checked backup; a shutdown waits for an admin
-  at the next start, a power cut waits a minute, a restart does not wait.
-  [A1418 design](superpowers/specs/2026-11-07-a1418-box-stop-intent-design.md), approved 2026-11-07.
-  A restored box now takes a term above the pointer and the generations it can read in its backup
-  bucket. A solo box that verifies the replacement’s newer copy stops selling and filing.
-  After an unexpected stop, a main box without a peer to wait for checks its configured bucket for
-  up to a minute and emails managers if it starts without confirmation. The
-  till shows when the box is checking its backup. The
+- **A1418. A box records how it stopped, and a replaced box stays stopped (owner, 2026-11-07).** The
   [remaining slices](superpowers/plans/2026-11-26-h-a1418-box-stop-intent.md) cover more
   shutdown choices and checking for replacement through Cloud. Other evidence that a box was replaced
-  still needs a decision.
-  A1557 (2026-11-20) added [the shared backup operation](../apps/server/src/backup-supervisor.ts)
-  for scheduled and manual backups. A standalone main box with Cloud off can save
-  and check a final copy at every saved backup destination before it records the next-start hold.
-  With no saved destination and a numbered backup key, an administrator can download the checked
-  final copy and confirm saving it before the box records the next-start hold.
-  If that backup check fails, an administrator can retry, cancel or explicitly shut down with
-  an unchecked copy. If a saved S3 backup upload times out, the administrator can keep waiting
-  with the same staged backup. A standalone main box that streams to a bucket confirms the bucket
-  has its final update before recording the next-start hold. The administrator can retry the bucket
-  check with the same checked backup. The remaining shutdown work covers Cloud backups, shutdown
-  of a spare. On a paired main box, Box status offers checked shutdown or opens
-  Servers for a controlled handover. Checked shutdown confirms the upload to the spare's store
-  before recording the administrator hold. Decide separately whether a spare's answer can ever
-  clear that hold when it might have missed an off-box restore. Box status names the failed
-  destination when a saved copy fails to upload or read back. If several uploads fail, it names
-  the first failing destination in the Backups list.
+  still needs a decision. [Detail](backlog/replication-cloud.md#a1418-a-box-records-how-it-stopped-and-a-replaced-box-stays-stopped-owner-2026-11-07)
 
 - **A1425. Every restore takes its own identity (owner, 2026-11-07).** A restored box still
-  keeps the old box's identity. Part 3, cut to Cloud's emergency copy (Cloud agreed on 15 November),
-  gives a copy Cloud placed a machine identity of its own, in three pull requests
-  ([plan](https://github.com/clintongormley/waitron/blob/28f9998ef84db3fb671b1e59a7a5916b0d317da4/docs/superpowers/plans/2026-11-17-a1425-3-fresh-identity-restore.md)), all three built: the
-  read-only checks of the placed file and the placement that gives the copy its own `node.db`,
-  signing key and `trading.env`, which nothing calls until A1188 part 3's locked start; and an
-  ordinary start's refusal of a placed copy not yet activated, or started under another id
-  (`node.emergency_copy_unactivated`), before it changes `venue.db` or `node.db`. The rest of part 3
-  waits for a later part that covers every restore. Part 2, a staff
-  route that cancels a sale, is built only if a venue needs one before go-live.
-  [Design](superpowers/specs/2026-11-07-restore-takes-new-identity-design.md), approved 2026-11-07.
+  keeps the old box's identity. The rest of part 3
+  waits for a later part that covers every restore. [Detail](backlog/replication-cloud.md#a1425-every-restore-takes-its-own-identity-owner-2026-11-07)
 
 - **A1188. Someone at the venue can start the venue in the cloud when the box has died (owner,
-  2026-10-29).** Part of A1018 and Cloud's P6. Design approved 2026-10-29. The hosted start still waits for Cloud's launcher, part 4's declaration and activation, and year-sized timing qualification. Local selected-backup placement groundwork keeps the spare's own
-  identity; since A947 3b-F (#3172) a spare of a Veri*Factu venue can join as well:
-  [A1188 design](superpowers/specs/2026-10-29-a1188-cloud-emergency-start-design.md).
-  The emergency-card adapter is built; its facts need Cloud’s display endpoint. The card lists permission/authenticator readiness. The till entrance is built, including the entrance without a spare. There is no emergency code: while emergency start is open, the recovery pack's first page carries a QR code for the venue's Cloud address, and the Cloud card links to Backups' Print the recovery pack. The hosted runtime remains open.
-  [Part 1 plan](https://github.com/clintongormley/waitron/blob/0baa2c3869d2a4b5e4f7e632c081ad0b8da7a2ec/docs/superpowers/plans/2026-11-14-a1188-part1-emergency-card.md).
-  [Part 2 plan](https://github.com/clintongormley/waitron/blob/0baa2c3869d2a4b5e4f7e632c081ad0b8da7a2ec/docs/superpowers/plans/2026-11-15-a1188-part2-till-facts.md) covers saved facts and the till entrance; Claude reviewed it and the watcher cleared slice 2a on 15 November.
-  Cloud agreed the [part 3 proposal](superpowers/plans/2026-11-15-a1188-part3-locked-start.md) on 15 November and its purpose-key input on 17 November (Cloud #1276). Part 3a provides a separate locked HTTPS process with read-only sign-in and memory-only sessions; its [developer API](developers/cloud-connection.md#locked-emergency-copy-api) reuses A1425 placement. Part 3b adds the separate English/Spanish sign-in and actor/expiry page. Cloud launcher, declaration/activation (part 4) and production qualification remain open. The watcher cleared this API cut on 17 November; no owner approval of the key amendment is claimed.
-  Lane G agreed the [part 4 confirmation request and replies](superpowers/plans/2026-11-17-a1188-part4-declaration-contract.md). The [Waitron plan](superpowers/plans/2026-11-18-a1188-part4-waitron.md) leaves live use of the locked page's status read waiting for Cloud D115/P6 and year-sized qualification. Live activation waits for Cloud to prove that the old box's remote access and backup writes are refused before it replies confirmed.
-  Qualify with a current-baseline year copy before go-live.
+  2026-10-29).** Part of A1018 and Cloud's P6. The hosted start still waits for Cloud's launcher, part 4's declaration and activation, and year-sized timing qualification.
   [Detail](backlog/replication-cloud.md#a1188-someone-at-the-venue-can-start-the-venue-in-the-cloud-when-the-box-has-died-owner-2026-10-29)
 
 - **Remaining setup and failover gaps** (bundle of 4, size M). Membership trust still needs a
@@ -1450,12 +1084,7 @@ The membership, promotion and rejoin arc remains in the tree. What remains, larg
 **Cloud integration and SQLite work.**
 
 - **Loose ends left by the Cloud connection integration.** Customer remote setup UI and production
-  deployment remain open. Continuous complete-server recovery, planned final-write handover and
-  production recovery remain open. A1818 still needs the paired Test Cloud rehearsal before
-  enabling automatic guest-menu and staff address moves after a planned local handover.
-  Repeat the timed return of the old box from the shipped image through a completed spare join,
-  the expired-confirmation refusal, and the late-commit check.
-  The automatic emergency move (A1847) still needs the paired Test Cloud check (D685).
+  deployment remain open.
   [Detail](backlog/replication-cloud.md#loose-ends-left-by-the-cloud-connection-integration)
 
 
@@ -1477,7 +1106,7 @@ The membership, promotion and rejoin arc remains in the tree. What remains, larg
 
 - **CI incidents to watch.** The table groups retained CI sightings with their evidence and what to retain on recurrence, including the pauses during pnpm archive downloads and the first-hour PDF assertion in fiscal shard 2. [Detail](backlog/ci.md#ci-incidents-to-watch)
 
-- **Finish qualifying CI's server routing and action setup** (bundle of 2, size M). Checked real-run records cover tools/history/API, PR planner pickup, scheduled rescue and idle pickup, one no-op overflow, natural blind fallback and fresh-capacity route choices before later idle alarms, including an idle-server choice followed by successful server jobs and natural agreeing-row stale-count acceptance followed by a successful hosted run. The browser workload passed on disposable runners, and an earlier run supplied venue-service failure diagnostics. A passing full run confirmed the CI-only per-job split and hosted coverage merges. A1424/A1440 still need an image guest, remaining-workflow evidence and the full-day queue measurement. The historical planner cause remains unproved. First-batch routing with a stalled job, incomplete inventory, or saturated GitHub and spare server slots still needs natural-run evidence. Planner recovery from short workflow lists and the current-capacity recovery check still need natural-run evidence. Standalone `check` tolerates short queued lists with an explicit partial observation. [Its full-pool check](developers/ci-and-gates.md#disposable-server-test-runners) can also account for runner pickups since the last controller count. A935 waits for a natural setup-download stall before its [experiment proposal](superpowers/plans/2026-11-16-a935-action-download-experiment-proposal.md) is revisited; build no new guest capability now, and the job limit remains unqualified. The bundle remains open. [Detail](backlog/ci.md#bundle-qualify-cis-server-routing-and-action-setup)
+- **Finish qualifying CI's server routing and action setup** (bundle of 2, size M). A1424/A1440 still need an image guest, remaining-workflow evidence and the full-day queue measurement. The bundle remains open. [Detail](backlog/ci.md#bundle-qualify-cis-server-routing-and-action-setup)
 
 - **Get ready for A1308's history rewrite (A1306 and CI's concurrency groups)** (bundle of 2, 1 important, size M, waits for another entry). Holds A1306. [Detail](backlog/ci.md#bundle-get-ready-for-a1308s-history-rewrite-a1306-and-cis-concurrency-groups)
 
@@ -1638,15 +1267,8 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   [Table restrictions after the grants audit](backlog/architecture.md#remaining-table-restrictions-after-the-grants-record-audit)
 
 - **Cloud's shared UI release still needs dependency updates and portal qualification.**
-  Waitron's [release workflow](../.github/workflows/publish-ui.yml) checks and publishes
-  the private package on main pushes changing `packages/ui-core`. Its
-  [first publication](https://github.com/clintongormley/waitron/actions/runs/42376444927)
-  released `@waitron-io/ui-core@0.2.1` from `47dda656b641794051c64d3752937ea7f2929f51`.
-  The downloaded registry tarball records that source commit and carries both licence files;
-  package metadata still reports private visibility and the Cloud repository association. The
-  [release guide](developers/shared-ui-preparation.md) explains local inspection.
   Cloud's D579 owns dependency updates, the seven-day lag check and portal/image
-  qualification under the [approved simple release plan](https://github.com/waitron-io/waitron-cloud/blob/main/docs/superpowers/plans/2026-11-06-simple-private-ui-release.md).
+  qualification under the [approved simple release plan](https://github.com/waitron-io/waitron-cloud/blob/main/docs/superpowers/plans/2026-11-06-simple-private-ui-release.md). [Detail](backlog/architecture.md#clouds-shared-ui-release-still-needs-dependency-updates-and-portal-qualification)
 
 - **Loose ends left by the tenant-column removal (#378, 2026-09-16).** Index and key names that
   still read `tenant`.
@@ -1666,93 +1288,8 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   [Detail](backlog/architecture.md#a974-review-assertion-gaps).
 
 - **A976. Finish the server's English test-venue defaults.**
-  The detail also lists private staff, dish and record names still to check.
-  The issue-rate, line-transfer and move/merge filing suites use Administrator for their staff sample; their location and dish samples remain.
-  Local invoice-correction and fiscal-sale route staff samples use Martha, Administrator, Cashier and Supervisor.
-  Local workforce-export staff use Martha Canary, Colleague Green, Anna Admin and Lewis Manager;
-  the adjustment-approval and box-email incident samples use Paul and Anna.
-  Local session-person and recovery-page route fixtures use Anna for their staff display sample.
-  The shared party venue uses Administrator for its staff display sample and station authorizer readbacks.
-  The invoice-PDF download suite uses Martha for its manager sample and audit readback.
-  The recovery-pack status suite uses Martha Green for its staff sample and name readback.
-  The single- and multi-bill editor suites use Anna and Lewis as local staff samples.
-  The `floor-today-*` route suites use Anna as their staff sample.
-  Local course-retention, status, kitchen-note, allergy, today-join, course and party route fixtures use Anna for staff.
-  The provision, setup-api.throwaway, break-glass-command and
-  backup-api.settings-evidence suites use Administrator for their local administrator display-name samples.
-  The setup-api and setup-api.throwaway suites use Anna Mary and Smith Green for their administrator real-name samples.
-  The backup-api.route and mirror-bundle-api suites use English staff display-name samples.
-  The unpaid-departure suite uses Sophia for its local supervisor sample.
-  The device-equipment and device-levers suites use English staff display-name samples.
-  Local floor-signal, pairing and till clock-state staff samples use Lucy, Anna and Lewis.
-  The attendance-discovery, attendance-obligations, boot.mirror, boot.clock-watch and standalone tab-person suites use Anna and Martha for their main staff sample.
-  Account-invitation and box-alert-email duty staff samples use Anna; so do the two-role invitation
-  and personal-data README literal-replacement examples.
-  Local till table, zone-layout, zone-required, split-bill, floor-catch-up and today-names suites use Anna for their staff-role person.
-  The device-join suite uses Server and Manager for its local staff-role display samples.
-  The main till API and profile-zone suites use Anna, Martha and Beatrice where present; local
-  delivery, published-menu sale and unroutable-dish staff samples use Cashier.
-  Local box-host, box-health, disk-stop and clock set/confirm route fixtures use Martha, Anna
-  and Simon for their manager, administrator and supervisor samples; the clock suites' administrators remain Mario and Berta.
-  Local alert, box-host call, attendance-fact, bill-editor transition, deferred-close and orders
-  route fixtures use English staff display-name samples.
-  Local portion-sale projection, station-queue and station-move staff samples use Anna and Lewis.
-  Local adjustment-report staff use Lucy, Paul and Rose; `till-session.person` and box-alert-email samples use Anna.
-  The own personal-data download (`personal-data-export-api.own`) and box-health samples use Martha and Rose; stream-route and cross-person profile administrators use Administrator.
-  Local personal-data export, staff-export and working-time record suites use Martha Lewis; the staff-export suite's administrator sample uses Anna Admin.
-  The adjustment-download worked example uses Martha Lewis, Lewis Green, Paul Gray and Anna Smith;
-  local reprint and restore-archive staff samples use Anna.
-  The shared clock venue uses Anna for its staff sample and matching attendance, approver and profile-export checks.
-  The shared signed-in-till venue uses Anna and Administrator for its staff display samples.
-  The shared adjustment venue uses Anna and Martha for its staff and manager samples.
-  The shared bill and order venues use Anna, Administrator and Sophia for staff samples.
-  Local receipt-language, receipt-guests, till-receipt, promotion-endpoint and till-reroute
-  fixtures use English staff display names.
-  Local `issuance-pass.test.ts`, `till-sale-tender-block.test.ts`, `sale-till-source.receipt.test.ts`,
-  `served.test.ts`, `report-api.categories-reconcile.test.ts` and `demo-seed.db.test.ts` use English staff display names.
-  The recovery-page personal-data suite uses Martha Lewis and George Hill as staff samples. Its Spanish venue legal-name, location and table-name samples remain.
-  The shared boot provision-body and stream-pause fixtures use Administrator for their staff display sample.
-  The menu include-folder, menu-patch and menu-schedule route suites use English staff display names.
-  Local former-number station and today-name counter-group samples use English; accented group names (García birthday) and the Ana party name remain.
-  Other local and shared staff-name samples still need triage; preserve deliberate name and locale cases.
-  Logger personal-name samples use English names, except the deliberate accented `Àngel` cases
-  and short-email `ana@bo.es` sample;
-  made-here and till-table supervisor display samples use English names.
-  Location and dish samples remain in the issuance-pass and list-unit-price fiscal-identity,
-  served-at-fiscal-hash, split-bill fiscal and tabs filing suites.
-  Remaining local venue seeds, including email and the other sale suites, and the boot helper's raw
-  location names should use `Main room`, as `setupVenue` does. The till-sale suite uses Main room,
-  Administrator, Food and Drinks for its local staff samples; its product and fiscal text remain. Current-order, order-group,
-  order-draft, served, certificate, backup-settings and backup-room fixture names use it. The shared
-  `setupVenue` uses Administrator, Drinks, Coffee and Water.
-  Local published-menu, menu-patch, current-order, integrated-sale, delivery, pay-and-dispatch
-  and stuck-payment fixtures use Administrator, Main room and Drinks where present.
-  Other display samples in those files remain.
-  PartyVenue uses Red wine bottle and Water as staff keys,
-  with customer Rioja crianza / Agua mineral and kitchen TINTO / AGUA unchanged.
-  The main till API and table-route fixtures use Daily menu and Drinks for menu/category labels;
-  their Spanish product samples (Agua mineral in both, Cerveza in the till API) remain.
-  Local draft, party-seating, zone-refusal, tab, split-bill and move/merge fixtures use Daily menu
-  for menus and Drinks or Dishes for renamed categories; the tab suite's category stays ES drinks.
-  Other display samples in those files remain.
-  The published-menu sale fixture uses Dishes for its staff category and Desserts/House desserts
-  for its staff section; its Spanish customer section name and product/modifier text stay.
-  The till API modifier fixture uses Cheese, Preparation, Cold and Hot for distinct staff
-  names; the till-sale size option uses Size and Large. Their customer and kitchen wording stays.
-  Local party-suite table, party, course and printer samples use English. Shared dish samples
-  remain in their helpers and consumers, including party bill-action, bill-move, arriving-dish
-  and receipt-guest suites. Till-API bill-move/groups/fiscal-sale and order-portion filing
-  suites still use Spanish display samples; fiscal-sale test descriptions,
-  other shared-helper names and their consumers' dish selectors and screen expectations remain.
-  Triage receipt-document fixture text there while preserving Spanish receipt output and locale checks.
-  Low priority.
+  The detail also lists private staff, dish and record names still to check. Low priority.
   [Detail](backlog/architecture.md#a976-finish-the-servers-english-test-venue-defaults).
-  BillVenue's receipt printer, card readers and cash till use English display names.
-  Local device-equipment and office-printer route fixtures use English printer and reader names;
-  their shared BillVenue device names and venue/operation samples remain.
-  Venue-service's test files are off the list: ordinary samples are English, fixed Spanish screen
-  labels are read from its strings table, and the files that still need non-English text are held
-  at their counts in `KEEPS_NON_ENGLISH`, each with its reason; staffing is next.
 
 
 - **Country-pack follow-ons:** the authenticated address relay and its first provider adapter; phone
@@ -1767,17 +1304,7 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
 
 - **Guard asynchronous work sharing one transaction.** Await helpers in turn; the adapter warns
   that overlapping asynchronous nested transactions can release savepoints out of order
-  (`packages/store/src/node-sqlite-adapter.ts`). The enforcement gap remains open.
-  A per-connection runtime guard with async-context and open-parent tracking was tried on
-  `fix/f-async-tx-guard` (`9c934f305c`), then parked by the watcher, 2026-11-17 00:14; it is not shipped.
-  Run-it probes found a late child restoring a finished ancestor and refusing later writes
-  (`~/waitron-campaign-f/receipts/async-tx-guard-20261116/run-it-b.md`); after that correction,
-  catching the sibling refusal could still commit a child's late write outside the transaction,
-  and legitimate callbacks were wrongly refused (`settlement-a.md`, `settlement-b.md` in that folder).
-  The simpler proposed next step is a source-reading test flagging `Promise.all` over a
-  `Transaction` inside `withTransaction` bodies — weaker than its name: source matching would not
-  prove that aliases or indirect helper calls are sequential. Do not build it yet (watcher).
-  See `docs/developers/conventions-data.md`, "Multi-table writes share ONE transaction".
+  (`packages/store/src/node-sqlite-adapter.ts`). The enforcement gap remains open. [Detail](backlog/architecture.md#guard-asynchronous-work-sharing-one-transaction)
 
 - **SP-4 — the module UI surface on the TILL** (card-registry inversion, self-sourcing cards); the
   dashboard half is done. Migrate the remaining core dashboard screens onto the module UI seat.
@@ -1787,7 +1314,7 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
 _Formerly entries spread across the old sections._
 
 
-- **A1405. Erasing a person's data blocks it first, inside the database (owner, 2026-11-06).** The AEPD says erasure means blocking, then destroying (Informe 0148/2019; LOPDGDD art. 32). The owner chose real blocking over the sealed file of art. 32.4, which is allowed only where the system cannot block. An erased value leaves every screen, report, search and export, stays usable only for a claim, the authorities or the person's own request, and is destroyed when the period ends, three years where no other period applies. A980's S9 and S11 and A664's removal need this, and a restore must not make blocked values readable again. The shape the owner found reasonable, for the plan to test: one restricted table of blocked values, so that no ordinary read has to remember to skip anything. The original row stays with its field blanked. Each blocked row names its source table, row and field, the value, an erasure group, the date, the reason and the destroy date. The source is a plain table name and id, not a foreign key, and a blocked row outlives a source row that routine clean-up removes. Lookup starts from the record (Show blocked details) or from the person (a restricted search by name, phone or email, then the erasure group). One separate permission, and each look records a reason in the activity record. A restore re-applies erasures made since its backup. It adds a table, so it waits for the A1308 table hold to lift. [Findings](compliance/research/2026-11-06-adviser-privacy.md)
+- **A1405. Erasing a person's data blocks it first, inside the database (owner, 2026-11-06).** The AEPD says erasure means blocking, then destroying (Informe 0148/2019; LOPDGDD art. 32). It adds a table, so it waits for the A1308 table hold to lift. [Detail](backlog/data-protection.md#a1405-erasing-a-persons-data-blocks-it-first-inside-the-database-owner-2026-11-06)
 
 
 - **A1077. The core table `order_group_hold_stations` has no retention row** (added by A756 PR 6;

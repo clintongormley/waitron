@@ -388,6 +388,8 @@ The bundle still needs a full-day queue measurement. Keep the corrected v41 cont
 
 - **A935: setup action-download bound.** One separately cleared, selectively stalled action-transfer run on a single owned runner must retain the successful-download control, actual version/action/source/job limit, listener cancellation and worker-exit logs, with an independent safety stop and cleanup. Keep control traffic reachable. Fast refusal or manual cancellation does not qualify the job limit. The [experiment proposal](../superpowers/plans/2026-11-16-a935-action-download-experiment-proposal.md) is parked until a natural setup-download stall is captured (watcher, 16 November 14:56); build no guest setup hook or two-job lease reuse merely to stage it. [Source trace and limits](#the-runners-action-repository-download-at-job-setup-remains-unqualified-a935).
 
+**Finish qualifying CI's server routing and action setup** (bundle of 2, size M). Checked real-run records cover tools/history/API, PR planner pickup, scheduled rescue and idle pickup, one no-op overflow, natural blind fallback and fresh-capacity route choices before later idle alarms, including an idle-server choice followed by successful server jobs and natural agreeing-row stale-count acceptance followed by a successful hosted run. The browser workload passed on disposable runners, and an earlier run supplied venue-service failure diagnostics. A passing full run confirmed the CI-only per-job split and hosted coverage merges. A1424/A1440 still need an image guest, remaining-workflow evidence and the full-day queue measurement. The historical planner cause remains unproved. First-batch routing with a stalled job, incomplete inventory, or saturated GitHub and spare server slots still needs natural-run evidence. Planner recovery from short workflow lists and the current-capacity recovery check still need natural-run evidence. Standalone `check` tolerates short queued lists with an explicit partial observation. [Its full-pool check](../developers/ci-and-gates.md#disposable-server-test-runners) can also account for runner pickups since the last controller count. A935 waits for a natural setup-download stall before its [experiment proposal](../superpowers/plans/2026-11-16-a935-action-download-experiment-proposal.md) is revisited; build no new guest capability now, and the job limit remains unqualified. The bundle remains open.
+
 ## Bundle: Vitest settings: remaining measurements
 
 2 entries, size M. The remaining work is:
@@ -1247,4 +1249,3 @@ screen’s content-language selection.
 Keep the IPP clock-driver limit explicit when
 changing the polling continuation, and check that a failed fixture’s print call settles after
 teardown.
-

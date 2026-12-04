@@ -2065,3 +2065,152 @@ Owner question 2, #2360).** As built, the ⋮ offers Full invoice only for a bil
 not yet invoiced; for a paid bill it needs an invoice that replaces the paid ticket, which
 Refund (A802) does not issue. Since TILL-REDESIGN-FISCAL PR 6 (2026-11-30), **Make it a full invoice** on a past receipt in Find a bill issues one (a credit for the receipt and a full invoice); offer the same flow from the ⋮ for a paid bill. If the owner instead picks "show it
 quiet and explain on tap", that needs a new sentence in English and Spanish first.
+
+## Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment (TILL-REDESIGN-1)
+
+**Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment
+(TILL-REDESIGN-1).** Design decided with the owner on 26 November 2026, one picture at a time; pass
+1's write-up approved the same day and built by lanes F, D and I. Pass 2 (the evening of 26
+November) designs the floor (no tabs: a bar at the bottom with a zone dropdown for table and counter
+zones, the map showing each table's job, a list of jobs, seating with bookings, joining and moving
+tables on the floor, ☰, the kitchen screens) and changes parts of pass 1 (§3, §4, §6, §7, §8 say
+"(pass 2)"). Phone first, layout by screen width, one order screen
+for counter and tables, full-screen panels instead of dialogs, a guest-facing bill with a tip
+question. The bill picker shows the current bill’s position beside its amount and uses the
+shared sheet on narrow screens. Floor has the zone chooser, Map/List and ☰ at the bottom at
+every width. Counter has the same zone chooser and ☰ there.
+The zone and More sheets dock against that bar on a phone. On a wider window they open as
+panels by their buttons. Pending work appears first in More. Bills and cash, Your time and This
+phone open a second layer when they hold several actions. The zone chooser opens today's layout
+actions for the selected room.
+While you're working, More shows when your shift started, with the clock actions below your name.
+The table order has its own Floor button and shows the table name above the guests and party
+name. The table name opens the shared action sheet with Finish table at the end.
+The order shows the allergy warning only for recorded allergies. Select unsent dishes individually
+or by course to remove them.
+Hold a table in Map or List and release to see its summary and jobs, open its order or seat a
+party.
+The ⋮ beside the bill picker opens the current bill's actions. Merge bills and Move this bill
+open with Back above the list of choices.
+Table Pay uses the
+[shared panels and payment controls](../developers/design-system.md#full-screen-panels-and-payment-controls).
+After Charge, Table and Counter Pay and Pay for a presented bill show the sent amount, reader
+and elapsed time. Use **Cancel payment** from that screen on SumUp and Stripe Terminal readers.
+After a confirmed payment settles the bill, **Paid** shows that payment and the document’s
+delivery. From there you can open delivery controls, pay the named next bill or return to the
+table. After **An amount** on a table bill, **Paid** shows what was taken and the bill's remaining
+balance. **Pay the rest** opens **Whole bill** for that bill. Paid after choosing dishes, and a
+dedicated **Another amount** action, are still open.
+Find a bill and the other signed-in Till drill screens use the same two-layer **More** as
+Floor and Counter. On a handheld, the table shortcuts sit beside More in Find a bill.
+The Floor zone chooser opens selected Counter zones on tills and handhelds, and opens the
+device's kitchen boards. Counter shows the zone’s ready, sent and parked orders beside
+**New order**. On a till that starts on the Floor, **New sale** on Paid returns to that Counter's
+overview. A handheld keeps the shared zone chooser and urgent cue on Counter.
+Counter orders use the table ticket's dish rows and action bar. Their ⋮ offers **Full invoice**,
+also available from **Pay**. The Counter shows receipt-printer status when it is unknown,
+unconfigured or unavailable.
+Demo bar seats have their own table zone and the dashboard offers floor plans for table zones.
+In a table zone set to pay first, **Pay and send** saves the round and sends it to the kitchen
+when it is paid. **+ New bill** starts another round at the same seat.
+On the narrow Floor, List groups the room's collection jobs by station, names dishes and offers
+Collected for all fully ready dishes at the table, with Undo. All zones brings those jobs from
+the device’s table zones into one list. A single room shows the most urgent job elsewhere.
+A narrow till with Counter can open a queue from its ready count.
+Receiving desks can open incoming transfers from Floor and the Counter queue. **More → Transfers**
+handles sending, outgoing history and withdrawal. The transfer's table picker stays
+([decision](#decisions-and-deliberate-limits), owner, 2026-12-01).
+The table order marks dishes whose kitchen ticket has yet to print. When it has a time, the Fire
+reminder sits above its held course.
+New dishes on the table order sit under headings named after their course, each with a pill
+saying whether Send sends it now or holds it. Courses set to Hold wait for earlier dishes to be
+served in every round. Courses set to **Fire now, any time**, such as Drinks in the Spanish demo,
+go straight to their station and do not delay held courses or their reminders. Tap a new course’s
+pill to choose when it sends, or drag its heading to change the order for firing the held courses.
+**Move** offers **+ New course**. A new dish is
+dragged to another course by its grip, or onto the Remove area that replaces the foot while
+dragging. The order scrolls near the visible edges, and **+ New course** appears at the end of
+the list during the drag. The dragged dish stays inside the order list’s sides. A held sent group’s
+title follows the drag and a dashed line shows where the group will land. Removing a new dish
+offers Undo for 5 seconds. Holding a new dish
+selects it: the header reads "N selected" with Cancel, and the foot offers Remove, Move and
+Send these now.
+The Floor map fills its space, fits the whole room, and pages between table zones with a swipe
+or Left and Right. On a wide screen, All zones opens the room maps beside jobs grouped by room.
+**List** shows those jobs across the full width.
+Counter To do, order, menu, table-move and bill action panels, and
+Send and move allergy prompts remain.
+The presented whole payment follows Table Pay.
+Table and Counter Pay show the
+checked amount and receipt questions, start the reader from **Charge**, record a separate-machine
+payment from **Card** when that is the only card option, and open cash entry from **Cash**, which
+is filled when cash is the only permitted tender.
+Refund on a phone separates the details from the choice of payment. The result shows what went
+back and returns to the receipt or Find a bill. Find a bill’s waiting strip still needs card
+refunds that have no open correction (PAY-3).
+The seating screen opens the menu after you choose a walk-in party's size and optional name.
+The booking card and seating a booking from the till in §9.7 remain open.
+[Spec](../superpowers/specs/2026-11-26-till-handheld-redesign-design.md)
+· [Build plan](../superpowers/plans/2026-11-26-till-handheld-redesign-pass-1.md).
+Pass 3's third part (27 November; §7.14): the working-time record stores daily approvals and
+the Hours reads carry the status for each finished day. The till's **To approve** list shows both
+versions of a disputed day. In the dashboard's **To approve** list,
+managers can approve the displayed finished days together, edit a whole day for the worker to
+review, and settle a dispute in favour of the worker's time or send another edit. On the till,
+workers send their requests to managers. Managers can open **To approve** from **More** on
+their own till to review requests and disputes, send a whole-day edit to the worker or approve
+the displayed finished days. Staff can close the drawer in two steps and open the clock-out
+confirmation from the saved close.
+
+## Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane F)
+
+**Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane F).** Owner, 24
+November 2026: "i can wait until the review, but i don't want this task to be forgotten. after the
+redesign we should reach a happy state with small files, so anything left that is big should be
+refactored". The trial was #4261 (95 of `till-app.ts`'s about 26,000 lines in about 81 minutes).
+On 2 December the watcher asked to move one whole screen flow at a time, keeping its data, actions
+and display together and leaving space under the file-size caps. The Waiting list kitchen note
+was the last timing trial. Size each subsequent move to open within three hours.
+[Waiting list extraction plan](../superpowers/plans/2026-12-03-f-split-till-waiting-note.md),
+[station choices extraction plan](../superpowers/plans/2026-12-03-f-split-till-station-choices.md),
+[table allergy extraction plan](../superpowers/plans/2026-12-03-f-split-till-table-allergy.md),
+[held-order move extraction plan](../superpowers/plans/2026-12-03-f-split-till-held-order-move.md),
+[staff-time extraction plan](../superpowers/plans/2026-12-03-f-split-till-own-time.md),
+[document delivery extraction plan](../superpowers/plans/2026-12-03-f-split-till-document-delivery.md),
+[device dialogs, drawer opening and table note extraction plan](../superpowers/plans/2026-12-03-f-split-till-device-settings.md),
+[Table Order styles extraction plan](../superpowers/plans/2026-12-04-f-split-till-table-order-styles.md),
+[Counter kitchen-note extraction plan](../superpowers/plans/2026-12-04-f-split-till-counter-kitchen-note.md),
+[Floor and Till shell styles extraction plan](../superpowers/plans/2026-12-04-f-split-till-floor-shell-styles.md),
+[Kitchen Station board extraction plan](../superpowers/plans/2026-12-04-f-split-till-station-board.md),
+[working-order extraction plan](../superpowers/plans/2026-12-04-f-split-till-working-order.md),
+[draft-sync extraction plan](../superpowers/plans/2026-12-04-f-split-till-draft-sync.md),
+[Counter list refresh extraction plan](../superpowers/plans/2026-12-04-f-split-till-counter-list-refresh.md),
+[equipment and NFC extraction plan](../superpowers/plans/2026-12-04-f-split-till-device-equipment.md),
+[Counter and Table menu refresh extraction plan](../superpowers/plans/2026-12-04-f-split-till-menu-offers.md) and
+[joined-table split extraction plan](../superpowers/plans/2026-12-04-f-split-till-table-split.md).
+
+## Check the till above a tablet's own keyboard again (left open by A1563, typing on the till with a keyboard, #3986)
+
+**Check the till above a tablet's own keyboard again (left open by A1563, typing on the till
+with a keyboard, #3986).** On 21 November the owner's Oppo phone passed, and so did the Pixel
+tablet in portrait. In landscape the tablet kept the page full height under its keyboard, so a
+window's buttons sat under it. Windows now fit in the part of the page left visible (#3986), and
+on 22 November the tablet showed it for the station note and the table name. Find a bill's
+search was left at or under the keyboard's edge; a field on a page now moves to the top of the
+visible part, with room below the page to scroll into. That was checked only by setting the
+keyboard's measurements by hand in a desktop browser, which draws no keyboard. The owner opens the
+bill name window and Find a bill's search on the tablet in landscape, and a search on a table's
+order or the Counter at till width (till redesign 12c holds the Counter as 12b holds a table's
+order, and while less than 480 px shows and no staff notice is drawn above it, the Counter covers
+the venue's logo, never the mode line above it), where the dish added shows
+above Pay and Send (where too little room is left, a table's bill controls, or the Counter's
+ticket bar and total, scroll up with the rows)
+and the menu goes back when the keyboard closes, even if they scrolled it, unless another menu,
+section or set menu is open by then (till redesign 12b holds the two columns to the part the
+keyboard leaves). Safari is untested: there is
+no Apple device. In the same landscape check, with no keyboard, the owner looks at whether the
+Counter's order still shows only a sliver one line high, as on 21 November (A1565), and on a
+till at 1024 × 768 with text at 130%. In headless Chromium with 12 dishes the Counter shows 7
+whole rows at 1280 × 640 and 9 at 1024 × 768 with text at 130% since 12c, but showed 6 and 8
+before it (2026-12-02, the 12c review's probe, on a till), so that fixture does not reproduce
+what the owner saw.

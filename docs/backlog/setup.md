@@ -330,6 +330,8 @@ This inventory comes from following source reads, not large-file runtime qualifi
 remaining paths. Next: exercise each operation above its current buffer budget before replacing
 that operation's reader. Do not remove exact-content checks to make a large file fit.
 
+Pair the box and Cloud release candidates on a year-sized backup and near-cap publication. In the paired rehearsal, verify a fresh signed upload after the storage primary stops. Measure the deployed verifier's resource use on the representative capture. Revisit continuous Cloud copies, content-named pieces and a read-only archive database after real venue measurements. The [time-ordered ID plan](../superpowers/plans/2026-11-24-time-ordered-row-ids.md) covers the synthetic trading-day comparison.
+
 ## Starter courses for Italy
 
 When Italy's country pack is built, seed Antipasti, Primi piatti, Secondi piatti and Dolci.

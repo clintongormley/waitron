@@ -68,6 +68,8 @@ Physical declined-card behavior, the statement/fee check and the SIM-only and of
 remain open. No further paid request is authorised unattended, and a distinct authorisation void
 has not been measured.
 
+Physical decline behavior, the statement/fee check and remaining connection probes are open. The reported decimal-`0.40` probe refunded the full payment, but its request bytes were not saved and the cause is unknown. [Sandbox checks and the owner’s 15-minute settlement script](../research/2026-11-15-a949-sandbox-and-settlement-check.md) record the successful €10 Virtual A control, two virtual decline scenarios and a separate successful €10 Virtual B payment on 16 November. The €11 late result needed manager confirmation; €42.51 used generic decline wording. The daily SumUp audit matched the owner's 17 November €1.40 paired-Solo charge. The 19 November chip-and-PIN check matched by reference and amount. A replay of the saved standalone Solo sample matched the €1.50 pair with the 30-minute window and kept the separate €1.40 entry unmatched. The owner closed these hands-on checks on 20 November. Idle SumUp battery refresh timing is unqualified. Check missing battery percentages on the reader itself. An idle Solo may read `OFFLINE`: the owner's unused Solo did (slice 10 plan P11), and SumUp's client maps anything but `ONLINE` to offline, so the bell could carry a standing `reader.offline` warning; a lane checks it at the next reader session. No further paid request unattended.
+
 ## The deli's outage card machine
 
 (the deli hardware design §5). Buy the standalone machine and replace estimated prices with real
@@ -127,6 +129,8 @@ The daily gross-charge audit and read-only refund comparison do not establish ba
 The original transaction can stay
 `SUCCESSFUL` while identified `REFUND` events in `events` and `transaction_events` show money
 returned; its status alone cannot establish what remains collected.
+
+— other-provider and cash-only qualification. The November results now include cross-account affiliate acceptance, pending/paid references, REFUNDED events and unpaid cancellation. The first recovery slice supplies Waitron's partner key and records identified refunds. Backup payment entry now records optional source, machine and operation details, including Other card machine on a counter with a configured reader. The day report and accountant workbook carry those details, current payment state and successful-refund totals.
 
 ## What M7b2 left open (a manager clearing a stuck card payment, #702)
 
