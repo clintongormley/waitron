@@ -499,8 +499,6 @@ describe("GET /api/staff (pre-login roster) + GET /api/till (public boot info)",
 
 it.each([
   { formFactor: "pos", stored: 42, sent: 42 },
-  { formFactor: "pos", stored: 42, sent: 42 },
-  { formFactor: "pos", stored: 42, sent: 42 },
   { formFactor: "kds", stored: null, sent: null },
   { formFactor: "kds", stored: 1_800, sent: null },
 ] as const)(
