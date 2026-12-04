@@ -102,8 +102,9 @@ the design system. Follow the controls and behaviour at the new base when matchi
   one of `print_job.could_not_connect`, `print_job.connection_refused`,
   `print_job.stopped_answering` or `print_job.delivery_failed` in `error`, with optional bounded
   diagnostic text. Classify from the TCP connect or flush stage and socket error. Use the catch-all
-  for opaque USB or Bluetooth failures. Agent status also needs safe text because
-  `apps/print-agent/src/setup-page.ts` renders it.
+  for opaque USB or Bluetooth failures. The TCP transport throws a failure carrying a reason code.
+  Export the shared classifier from `@waitron/print-agent` and promote that package from a dev
+  dependency to a runtime dependency of `@waitron/printing`.
 - In `apps/server/src/{print-agent-routes,invoice-print,invoice-delivery}.ts` and
   `packages/printing/src/{runtime,errors}.ts`, allowlist the four transport codes. Map unknown
   reports to the catch-all and send available diagnostics through the server logger. A failed
@@ -124,15 +125,14 @@ the design system. Follow the controls and behaviour at the new base when matchi
   on an invoice claim describes that claim's one send. Its stored terminal cap is a queue rule.
   Keep the landed dates, distinct held, uncertain and server-ended messages, the thermal QR and
   out-of-date preview, and the A4 raster preview via `print-job-a4.ts`.
-- **Red then green.** `transport.test.ts`, `agent.test.ts` and `client.test.ts` pin refusal, connect
-  failure, post-connect timeout and the result body. `runtime.retry.test.ts`, server
-  `print-api.test.ts` and `invoice-print-api.test.ts` pin unknown-report catch-all storage, log-only
-  detail, claim authentication, a classified invoice job failure with its delivery code intact,
-  idempotent reports and retry and drawer rules. In `printers-screen.test.ts` and
-  `print-job-preview.test.ts`, assert
-  safe status text, including hold and uncertainty, and the printer and attempt count in the queue.
-  Keep the server preview cases for paper content. Run `scripts/alert-codes.test.ts` and
-  `scripts/errors-reachable.test.ts` for the registry change.
+- **Red then green.** The agent transport suite tests the four reasons. The agent and client
+  checks preserve the result request, including the code and bounded diagnostic. The server result
+  test checks that an unknown report stores the catch-all and puts its diagnostic in the log only.
+  The invoice test checks the typed job reason and the invoice’s `transport_failed` delivery code.
+  Existing claim, retry, duplicate-report and drawer tests continue to check their own behaviour.
+  The dashboard tests check the wording of the queue and preview, including named outcomes and
+  the printer and actual attempts in the queue. Run `scripts/alert-codes.test.ts` and
+  `scripts/errors-reachable.test.ts`.
 - **Finish.** Staff can read why a send failed in the queue and preview. Compare p4's failure
   wording and status treatment. Patch `print-queue` in both guides.
 
