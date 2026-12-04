@@ -270,6 +270,28 @@ it("shows a waiting-return refusal naming the open takeover without reading stat
   await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(2));
   expect(start.mock.calls[1]![0].operationId).not.toBe(start.mock.calls[0]![0].operationId);
 });
+it.each([
+  ["ca-ES", "Esborra i treu del local"],
+  ["ca-ES-valencia", "Esborra i trau del local"],
+] as const)(
+  "names both Servers row actions when an earlier handover is still waiting in %s",
+  async (locale, wipe) => {
+    setLocale(locale);
+    const { el, start } = await mount();
+    start.mockRejectedValue({
+      code: "handover.return_outstanding",
+      status: 409,
+      params: { operationId: "33333333-3333-4333-8333-333333333333" },
+    });
+    await open(el);
+    q(el, "[data-test=confirm-handover]").click();
+    const actions = q(el, "[data-test=handover-actions]") as HTMLElement & { error: string };
+    await vi.waitFor(() => expect(actions.error).not.toBe(""));
+    expect(actions.error).toContain("«No tornarà»");
+    expect(actions.error).toContain(`«${wipe}»`);
+  },
+);
+
 it.each(["handover.operation_in_progress", "handover.return_outstanding"])(
   "reads its own operation's status after %s naming that operation",
   async (code) => {

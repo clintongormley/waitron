@@ -1201,6 +1201,20 @@ describe("a lost answer", () => {
 });
 
 describe("a refusal", () => {
+  it.each([
+    ["ca-ES", "Imprimeix el paquet de recuperació"],
+    ["ca-ES-valencia", "Imprimix el paquet de recuperació"],
+  ] as const)("explains a refused recovery pack origin in %s", async (locale, instruction) => {
+    setLocale(locale);
+    const api = stubApi();
+    api.makeRecoveryPack.mockRejectedValue({ code: "recovery.pack_origin_refused", status: 403 });
+    const { el } = await open({ api, kind: "master-key" });
+    button(el, "make-pack")!.click();
+    await expect.poll(() => bottom(el)).not.toBe("");
+    expect(bottom(el)).toContain(instruction);
+    expect(bottom(el)).toContain("des de la pàgina del tauler");
+  });
+
   it("shows a server refusal and keeps Print the recovery pack working", async () => {
     const api = stubApi();
     api.makeRecoveryPack.mockRejectedValue({ code: "password.throttled", status: 429 });

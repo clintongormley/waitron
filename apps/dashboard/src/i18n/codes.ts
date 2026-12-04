@@ -1591,7 +1591,7 @@ export const CODE_MESSAGES: Readonly<
     en: "This venue has a spare box, listed on the Servers page, that receives the venue's copy or is about to, and a venue copies its data to one place at a time. Nothing was saved. To save your backup location here, choose Remove from venue on its row on the Servers page, then save again.",
     es: "Este local tiene un servidor de reserva, en la lista de Servidores, que recibe la copia del local o la recibirá pronto, y un local copia sus datos en un solo sitio a la vez. No se ha guardado nada. Para guardar aquí la ubicación de la copia de seguridad, elige Retirar del local en su fila de Servidores y vuelve a guardar.",
     "ca-ES":
-      "Aquest local té un servidor de reserva a la llista de «Servidors». Ja rep la còpia del local o està a punt de rebre-la. El local només envia les dades a un lloc alhora. No s’ha guardat res. Tria «Treu del local» a la fila del servidor de reserva i torna a desar la ubicació de la còpia de seguretat.",
+      "Aquest local té un servidor de reserva a la llista de «Servidors». Ja rep la còpia del local o està a punt de rebre-la. El local només envia les dades a un lloc alhora. No s’ha desat res. Tria «Treu del local» a la fila del servidor de reserva i torna a desar la ubicació de la còpia de seguretat.",
     "ca-ES-valencia":
       "Este local té un servidor de reserva en la llista de «Servidors». Ja rep la còpia del local o està a punt de rebre-la. El local només envia les dades a un lloc alhora. No s’ha guardat res. Tria «Trau del local» en la fila del servidor de reserva i torna a guardar la ubicació de la còpia de seguretat.",
   },
@@ -1673,6 +1673,8 @@ export const CODE_MESSAGES: Readonly<
     es: "Un nombre de archivo o de carpeta en el destino de las copias no es uno que el servidor pueda usar con seguridad.",
     "ca-ES":
       "El servidor no pot fer servir amb seguretat un nom de fitxer o de carpeta a la destinació de les còpies.",
+    "ca-ES-valencia":
+      "El servidor no pot fer servir amb seguretat un nom de fitxer o de carpeta en la destinació de les còpies.",
   },
   "backup.destination_object_too_large": {
     en: "A file sent to or read from the backup destination was larger than the box allows.",
@@ -1727,6 +1729,8 @@ export const CODE_MESSAGES: Readonly<
   "recovery.pack_invalid": {
     en: "The box could not read the request for a recovery pack. This is a fault in Waitron. Reload the page and try again.",
     es: "El servidor no pudo leer la solicitud de un paquete de recuperación. Es un fallo de Waitron. Recarga la página y vuelve a intentarlo.",
+    "ca-ES":
+      "El servidor no ha pogut llegir la sol·licitud d’un paquet de recuperació. És un error de Waitron. Torna a carregar la pàgina i prova-ho de nou.",
   },
   "management.origin_refused": {
     en: "The box did not make this change because this page's address is not one it trusts. Open the dashboard at the box's own address and make the change again.",
@@ -1735,6 +1739,10 @@ export const CODE_MESSAGES: Readonly<
   "recovery.pack_origin_refused": {
     en: "Print the recovery pack or make a new master key from the dashboard's own page, not from another site.",
     es: "Imprime el paquete de recuperación o crea una clave maestra nueva desde la propia página del panel, no desde otro sitio.",
+    "ca-ES":
+      "Imprimeix el paquet de recuperació o crea una clau mestra nova des de la pàgina del tauler del servidor.",
+    "ca-ES-valencia":
+      "Imprimix el paquet de recuperació o crea una clau mestra nova des de la pàgina del tauler del servidor.",
   },
   "backup.stream_settings_unreadable": {
     en: "The saved settings for the continuous copy can't be read.",
@@ -2091,6 +2099,8 @@ export const CODE_MESSAGES: Readonly<
     es: "No se ha podido leer la solicitud del servidor nuevo, así que no se ha enviado nada. Elige Empezar de nuevo en el servidor nuevo.",
     "ca-ES":
       "No s’ha pogut llegir la sol·licitud del servidor nou i no s’ha enviat res. Al servidor nou, tria «Torna a començar».",
+    "ca-ES-valencia":
+      "No s’ha pogut llegir la sol·licitud del servidor nou i no s’ha enviat res. En el servidor nou, tria «Torna a començar».",
   },
   // Setting up a venue (`apps/server/src/provision.ts`) and joining as a spare
   // (`apps/server/src/adopt.ts`) both record whether it is a preparation or the real venue; the
@@ -2115,54 +2125,104 @@ export const CODE_MESSAGES: Readonly<
   "handover.request_invalid": {
     en: "The request to hand the work over to another box was not valid, so nothing was changed. Start the handover again.",
     es: "La solicitud para pasar el trabajo a otro servidor no era válida, así que no se ha cambiado nada. Vuelve a empezar el traspaso.",
+    "ca-ES":
+      "La sol·licitud de traspàs a un altre servidor no era vàlida i no s’ha canviat res. Torna a iniciar el traspàs.",
   },
   "handover.step_out_of_order": {
     en: "The handover is at a different stage, so this step cannot be taken now. Refresh the page to see where it stands.",
     es: "El traspaso está en otra fase, así que este paso no se puede dar ahora. Actualiza la página para ver en qué punto está.",
+    "ca-ES":
+      "El traspàs és en una altra fase i ara no es pot fer aquest pas. Actualitza la pàgina per veure en quin punt es troba.",
+    "ca-ES-valencia":
+      "El traspàs està en una altra fase i ara no es pot fer este pas. Actualitza la pàgina per a vore en quin punt es troba.",
   },
   "handover.operation_conflict": {
     en: "This handover was already started with different details, so nothing was changed. Start a new handover.",
     es: "Este traspaso ya se empezó con otros datos, así que no se ha cambiado nada. Empieza un traspaso nuevo.",
+    "ca-ES":
+      "Aquest traspàs ja s’havia iniciat amb altres dades i no s’ha canviat res. Inicia un traspàs nou.",
+    "ca-ES-valencia":
+      "Este traspàs ja s’havia iniciat amb altres dades i no s’ha canviat res. Inicia un traspàs nou.",
   },
   "handover.operation_in_progress": {
     en: "A handover is already in progress. Keep both boxes connected, and wait for it to finish before starting another handover or removing a box.",
     es: "Ya hay un traspaso en curso. Mantén los dos servidores conectados y espera a que termine antes de iniciar otro traspaso o retirar un servidor.",
+    "ca-ES":
+      "Ja hi ha un traspàs en curs. Mantén els dos servidors connectats i espera que acabi abans d’iniciar-ne un altre o treure un servidor del local.",
+    "ca-ES-valencia":
+      "Ja hi ha un traspàs en curs. Mantín els dos servidors connectats i espera que acabe abans d’iniciar-ne un altre o traure un servidor del local.",
   },
   "handover.return_outstanding": {
     en: "The last handover is still waiting for the old main box to return its invoice records and working hours. Switch it on, or choose Will not return for it on the Servers page. Will not return stops the wait; invoice records and working hours the old main box recorded after the copy this main box started from stay only on it. Or choose Wipe and remove on its row to wipe it once it is on, accepting that what it has not returned stays set aside on it.",
     es: "El último traspaso sigue esperando a que el servidor principal anterior devuelva sus registros de facturación y horas trabajadas. Enciéndelo, o elige No volverá en su fila de Servidores. No volverá deja de esperar; los registros de facturación y horas trabajadas que el servidor principal anterior hizo después de la copia con la que empezó este servidor principal se quedan solo en él. O elige Borrar y retirar en su fila para borrarlo cuando esté encendido, aceptando que lo que no ha devuelto se quede apartado en él.",
+    "ca-ES":
+      "L’últim traspàs encara espera que el servidor principal anterior retorni els registres de facturació i les hores treballades. Encén-lo o tria «No tornarà» a la seva fila de «Servidors». «No tornarà» posa fi a l’espera. Els registres i les hores que el servidor anterior va registrar després de la còpia amb què es va iniciar aquest servidor principal només queden al servidor anterior. També pots triar «Esborra i treu del local» a la seva fila per esborrar-lo quan estigui encès. Si ho fas, acceptes que les dades que encara no ha retornat quedin apartades al servidor anterior.",
+    "ca-ES-valencia":
+      "L’últim traspàs encara espera que el servidor principal anterior retorne els registres de facturació i les hores treballades. Encén-lo o tria «No tornarà» en la seua fila de «Servidors». «No tornarà» posa fi a l’espera. Els registres i les hores que el servidor anterior va registrar després de la còpia amb què es va iniciar este servidor principal només queden en el servidor anterior. També pots triar «Esborra i trau del local» en la seua fila per a esborrar-lo quan estiga encés. Si ho fas, acceptes que les dades que encara no ha retornat queden apartades en el servidor anterior.",
   },
   "handover.reset_loss_unaccepted": {
     en: "The old main box has not returned all its invoice records and working hours, so it was not asked to wipe itself. Keep it switched on and connected while it returns them, then choose Wipe and remove again. Or choose Wipe and remove now and tick that you accept that what it has not returned stays set aside on it.",
     es: "El servidor principal anterior no ha devuelto todos sus registros de facturación y horas trabajadas, así que no se le ha pedido que se borre. Mantenlo encendido y conectado mientras los devuelve y luego vuelve a elegir Borrar y retirar. O elige ahora Borrar y retirar y marca que aceptas que lo que no ha devuelto se quede apartado en él.",
+    "ca-ES":
+      "El servidor principal anterior encara no ha retornat tots els registres de facturació i totes les hores treballades, i no se li ha demanat que s’esborri. Mantén-lo encès i connectat fins que els retorni i torna a triar «Esborra i treu del local». També pots triar «Esborra i treu del local» ara i marcar que acceptes deixar apartades al servidor anterior les dades que encara no ha retornat.",
+    "ca-ES-valencia":
+      "El servidor principal anterior encara no ha retornat tots els registres de facturació i totes les hores treballades, i no se li ha demanat que s’esborre. Mantín-lo encés i connectat fins que els retorne i torna a triar «Esborra i trau del local». També pots triar «Esborra i trau del local» ara i marcar que acceptes deixar apartades en el servidor anterior les dades que encara no ha retornat.",
   },
   "handover.reset_not_previous_main": {
     en: "This main box did not take over directly from that old main box, so it cannot send it the wipe, and it was not asked to wipe itself. Choose Remove from venue on its row, then wipe that box from a terminal.",
     es: "Este servidor principal no sustituyó directamente a ese servidor principal anterior, así que no puede enviarle el borrado y no se le ha pedido que se borre. Elige Retirar del local en su fila y luego borra ese servidor desde un terminal.",
+    "ca-ES":
+      "Aquest servidor principal no va substituir directament el servidor principal anterior, així que no li pot enviar l’ordre i no se li ha demanat que s’esborri. Tria «Treu del local» a la fila del servidor anterior i després esborra’l des d’un terminal.",
+    "ca-ES-valencia":
+      "Este servidor principal no va substituir directament el servidor principal anterior, així que no li pot enviar l’orde i no se li ha demanat que s’esborre. Tria «Trau del local» en la fila del servidor anterior i després esborra’l des d’un terminal.",
   },
   "handover.old_box_data_unavailable": {
     en: "That box is not listed as the old main box any more, so nothing was downloaded. Refresh the list to see where it stands.",
     es: "Ese servidor ya no figura como el servidor principal anterior, así que no se ha descargado nada. Actualiza la lista para ver en qué punto está.",
+    "ca-ES":
+      "Aquest servidor ja no figura com a servidor principal anterior i no s’ha descarregat res. Actualitza la llista per veure en quin estat es troba.",
+    "ca-ES-valencia":
+      "Este servidor ja no figura com a servidor principal anterior i no s’ha descarregat res. Actualitza la llista per a vore en quin estat es troba.",
   },
   "handover.old_box_data_wipe_ordered": {
     en: "The old main box has already been asked to wipe itself, so its data can no longer be downloaded from here.",
     es: "Ya se ha pedido al servidor principal anterior que se borre, así que sus datos ya no se pueden descargar desde aquí.",
+    "ca-ES":
+      "Ja s’ha demanat al servidor principal anterior que s’esborri. Les seves dades ja no es poden descarregar des d’aquí.",
+    "ca-ES-valencia":
+      "Ja s’ha demanat al servidor principal anterior que s’esborre. Les seues dades ja no es poden descarregar des d’ací.",
   },
   "handover.old_box_unreachable": {
     en: "This box could not reach the old main box, so nothing was downloaded. Download the data from the old main box's own page, at the address above, or switch it on, connect it to the venue's network and try again.",
     es: "Este servidor no ha podido comunicarse con el servidor principal anterior, así que no se ha descargado nada. Descarga los datos desde la propia página del servidor principal anterior, en la dirección de arriba, o enciéndelo, conéctalo a la red del local y vuelve a intentarlo.",
+    "ca-ES":
+      "Aquest servidor no s’ha pogut comunicar amb el servidor principal anterior i no s’ha descarregat res. Descarrega les dades des de la pàgina del servidor anterior, a l’adreça de dalt, o encén-lo, connecta’l a la xarxa del local i torna-ho a provar.",
+    "ca-ES-valencia":
+      "Este servidor no s’ha pogut comunicar amb el servidor principal anterior i no s’ha descarregat res. Descarrega les dades des de la pàgina del servidor anterior, en l’adreça de dalt, o encén-lo, connecta’l a la xarxa del local i torna-ho a provar.",
   },
   "handover.old_box_data_refused": {
     en: "The old main box did not send a file this box could check, so nothing was downloaded. Try again in a minute, or download the data from the old main box's own page, at the address above.",
     es: "El servidor principal anterior no ha enviado un archivo que este servidor pueda comprobar, así que no se ha descargado nada. Vuelve a intentarlo dentro de un minuto o descarga los datos desde la propia página del servidor principal anterior, en la dirección de arriba.",
+    "ca-ES":
+      "El servidor principal anterior no ha enviat cap fitxer que aquest servidor pugui comprovar i no s’ha descarregat res. Torna-ho a provar d’aquí a un minut o descarrega les dades des de la pàgina del servidor anterior, a l’adreça de dalt.",
+    "ca-ES-valencia":
+      "El servidor principal anterior no ha enviat cap fitxer que este servidor puga comprovar i no s’ha descarregat res. Torna-ho a provar d’ací a un minut o descarrega les dades des de la pàgina del servidor anterior, en l’adreça de dalt.",
   },
   "handover.old_box_data_busy": {
     en: "Another download of the old main box's data is running, so nothing was downloaded this time. Try again in a minute.",
     es: "Ya hay otra descarga de los datos del servidor principal anterior en curso, así que esta vez no se ha descargado nada. Vuelve a intentarlo dentro de un minuto.",
+    "ca-ES":
+      "Ja hi ha una altra descàrrega de les dades del servidor principal anterior en curs. Aquesta vegada no s’ha descarregat res. Torna-ho a provar d’aquí a un minut.",
+    "ca-ES-valencia":
+      "Ja hi ha una altra descàrrega de les dades del servidor principal anterior en curs. Esta vegada no s’ha descarregat res. Torna-ho a provar d’ací a un minut.",
   },
   "handover.old_box_data_too_large": {
     en: "The old main box's file is too large to pass on through this box, so nothing was downloaded. Download it from the old main box's own page, at the address above.",
     es: "El archivo del servidor principal anterior es demasiado grande para pasarlo por este servidor, así que no se ha descargado nada. Descárgalo desde la propia página del servidor principal anterior, en la dirección de arriba.",
+    "ca-ES":
+      "El fitxer del servidor principal anterior és massa gran per enviar-lo a través d’aquest servidor i no s’ha descarregat res. Descarrega’l des de la pàgina del servidor anterior, a l’adreça de dalt.",
+    "ca-ES-valencia":
+      "El fitxer del servidor principal anterior és massa gran per a enviar-lo a través d’este servidor i no s’ha descarregat res. Descarrega’l des de la pàgina del servidor anterior, en l’adreça de dalt.",
   },
   "membership.node_not_replaced": {
     en: "That box is not listed as a replaced main box any more, so it was not asked to wipe itself. Refresh the list to see where it stands.",
@@ -2175,12 +2235,20 @@ export const CODE_MESSAGES: Readonly<
   "handover.return_not_outstanding": {
     en: "No handover here is waiting for that box to return its invoice records and working hours, so nothing was changed. Refresh the list.",
     es: "Ningún traspaso de este servidor está esperando a que ese servidor devuelva sus registros de facturación y horas trabajadas, así que no se ha cambiado nada. Actualiza la lista.",
+    "ca-ES":
+      "Cap traspàs d’aquest servidor espera que aquell servidor retorni els registres de facturació i les hores treballades. No s’ha canviat res. Actualitza la llista.",
+    "ca-ES-valencia":
+      "Cap traspàs d’este servidor espera que aquell servidor retorne els registres de facturació i les hores treballades. No s’ha canviat res. Actualitza la llista.",
   },
   // A fault in Waitron: a box records one restriction, a repeat carries the same values, and nothing
   // rewrites one.
   "handover.restriction_conflict": {
     en: "This box has already recorded that it handed over its work, with different details, so the record was not changed. This is a fault in Waitron.",
     es: "Este servidor ya registró que pasó su trabajo a otro, con otros datos, así que el registro no se ha cambiado. Es un fallo de Waitron.",
+    "ca-ES":
+      "Aquest servidor ja ha registrat que ha traspassat el local, però amb altres dades. No s’ha modificat el registre. És un error de Waitron.",
+    "ca-ES-valencia":
+      "Este servidor ja ha registrat que ha traspassat el local, però amb altres dades. No s’ha modificat el registre. És un error de Waitron.",
   },
   "provisioning.database_ahead": {
     en: "The database contains changes this version of Waitron does not recognise. Install the same or a newer version of Waitron before trying again.",
@@ -2213,10 +2281,18 @@ export const CODE_MESSAGES: Readonly<
   "handover.known_handover": {
     en: "This box has already handed over the venue. Open the current main box’s address to continue.",
     es: "Este servidor ya ha traspasado el local. Abre la dirección del servidor principal actual para continuar.",
+    "ca-ES":
+      "Aquest servidor ja ha traspassat el local. Obre l’adreça del servidor principal actual per continuar.",
+    "ca-ES-valencia":
+      "Este servidor ja ha traspassat el local. Obri l’adreça del servidor principal actual per a continuar.",
   },
   "handover.peer_unknown": {
     en: "The sending box is not trusted for this request. Check the list of boxes on the current main box before trying again.",
     es: "El servidor que envía la solicitud no está autorizado para hacerla. Revisa la lista de servidores en el servidor principal actual antes de volver a intentarlo.",
+    "ca-ES":
+      "El servidor que ha enviat la sol·licitud no està autoritzat a fer-la. Revisa la llista de servidors al servidor principal actual abans de tornar-ho a provar.",
+    "ca-ES-valencia":
+      "El servidor que ha enviat la sol·licitud no està autoritzat a fer-la. Revisa la llista de servidors en el servidor principal actual abans de tornar-ho a provar.",
   },
   "handover.not_stepped_down": {
     en: "The old box has not confirmed that it stopped for this handover. Keep both boxes connected and check the handover’s progress on the old box.",
@@ -2225,6 +2301,10 @@ export const CODE_MESSAGES: Readonly<
   "handover.operation_unknown": {
     en: "That box has no record of this handover. Open the Servers page on the current main box to check the current handover.",
     es: "Ese servidor no tiene constancia de este traspaso. Abre la página Servidores en el servidor principal actual para consultar el traspaso actual.",
+    "ca-ES":
+      "Aquest servidor no té constància del traspàs. Obre «Servidors» al servidor principal actual per consultar el traspàs en curs.",
+    "ca-ES-valencia":
+      "Este servidor no té constància del traspàs. Obri «Servidors» en el servidor principal actual per a consultar el traspàs en curs.",
   },
   "handover.final_copy_changed": {
     en: "The old box’s venue data changed after its final copy was made. Keep both boxes connected while the copy is requested again.",
@@ -2237,78 +2317,154 @@ export const CODE_MESSAGES: Readonly<
   "handover.not_a_spare": {
     en: "This box is not a spare and cannot accept this handover. Open the Servers page on the main box and choose a joined spare.",
     es: "Este servidor no es de reserva y no puede aceptar este traspaso. Abre la página Servidores en el servidor principal y elige un servidor de reserva que ya se haya unido.",
+    "ca-ES":
+      "Aquest servidor no és de reserva i no pot acceptar el traspàs. Obre «Servidors» al servidor principal i tria un servidor de reserva que ja s’hagi incorporat.",
+    "ca-ES-valencia":
+      "Este servidor no és de reserva i no pot acceptar el traspàs. Obri «Servidors» en el servidor principal i tria un servidor de reserva que ja s’haja incorporat.",
   },
   "handover.promotion_running": {
     en: "This box is being made the main box right now, so it did not accept this handover. Nothing was changed. If that does not finish, start the handover again.",
     es: "Este servidor está pasando a ser el servidor principal en este momento, así que no ha aceptado el traspaso. No se ha cambiado nada. Si eso no termina, vuelve a empezar el traspaso.",
+    "ca-ES":
+      "Aquest servidor està passant a ser el servidor principal i no ha acceptat el traspàs. No s’ha canviat res. Si el canvi no acaba, torna a iniciar el traspàs.",
+    "ca-ES-valencia":
+      "Este servidor està passant a ser el servidor principal i no ha acceptat el traspàs. No s’ha canviat res. Si el canvi no acaba, torna a iniciar el traspàs.",
   },
   "handover.membership_mismatch": {
     en: "The boxes disagree about the venue or its list of boxes, or the sender is not listed as main. Check the Servers page on the current main box before trying again.",
     es: "Los servidores no coinciden en el local o en su lista de servidores, o el remitente no figura como principal. Revisa la página Servidores en el servidor principal actual antes de volver a intentarlo.",
+    "ca-ES":
+      "Els servidors no coincideixen sobre quin és el local o quins servidors hi ha a la llista, o bé el servidor que ha enviat la sol·licitud no hi figura com a principal. Revisa «Servidors» al servidor principal actual abans de tornar-ho a provar.",
+    "ca-ES-valencia":
+      "Els servidors no coincidixen sobre quin és el local o quins servidors hi ha en la llista, o bé el servidor que ha enviat la sol·licitud no hi figura com a principal. Revisa «Servidors» en el servidor principal actual abans de tornar-ho a provar.",
   },
   "handover.not_main_box": {
     en: "This box is not the main box. Open the Servers page at the main box’s address to start a handover.",
     es: "Este servidor no es el principal. Abre la página Servidores en la dirección del servidor principal para iniciar un traspaso.",
+    "ca-ES":
+      "Aquest servidor no és el principal. Per iniciar un traspàs, obre «Servidors» a l’adreça del servidor principal.",
+    "ca-ES-valencia":
+      "Este servidor no és el principal. Per a iniciar un traspàs, obri «Servidors» en l’adreça del servidor principal.",
   },
   "handover.venue_not_supported": {
     en: "This venue’s way of filing invoices does not support handover yet. Choose Stop and keep using the main box.",
     es: "La forma de presentar facturas de este local aún no admite el traspaso. Elige Parar y sigue usando el servidor principal.",
+    "ca-ES":
+      "La manera com aquest local presenta les factures encara no admet el traspàs. Tria «Atura» i continua fent servir el servidor principal.",
+    "ca-ES-valencia":
+      "La manera com este local presenta les factures encara no admet el traspàs. Tria «Para» i continua fent servir el servidor principal.",
   },
   "handover.destination_not_spare": {
     en: "That box is not listed as a spare. Choose Stop and check the list on the Servers page before choosing a spare.",
     es: "Ese servidor no figura como reserva. Elige Parar y revisa la lista actual de Servidores antes de elegir un servidor de reserva.",
+    "ca-ES":
+      "El servidor triat no figura com a servidor de reserva. Tria «Atura» i revisa la llista de «Servidors» abans de triar-ne un.",
+    "ca-ES-valencia":
+      "El servidor triat no figura com a servidor de reserva. Tria «Para» i revisa la llista de «Servidors» abans de triar-ne un.",
   },
   "handover.destination_not_joined": {
     en: "That spare has not finished joining this venue. Choose Stop and finish joining it before handing over.",
     es: "Ese servidor de reserva no ha terminado de unirse a este local. Elige Parar y termina de incorporarlo antes de traspasar el local.",
+    "ca-ES":
+      "Aquest servidor de reserva encara no s’ha acabat d’incorporar al local. Tria «Atura» i acaba d’incorporar-lo abans de fer el traspàs.",
+    "ca-ES-valencia":
+      "Este servidor de reserva encara no s’ha acabat d’incorporar al local. Tria «Para» i acaba d’incorporar-lo abans de fer el traspàs.",
   },
   "handover.destination_unaddressable": {
     en: "The spare has no separate address on this box’s list. Choose Stop and finish the spare’s network setup before handing over.",
     es: "El servidor de reserva no tiene una dirección propia en la lista de este servidor. Elige Parar y termina de configurar su red antes de traspasar el local.",
+    "ca-ES":
+      "El servidor de reserva no té cap adreça pròpia a la llista d’aquest servidor. Tria «Atura» i acaba de configurar la xarxa del servidor de reserva abans de fer el traspàs.",
+    "ca-ES-valencia":
+      "El servidor de reserva no té cap adreça pròpia en la llista d’este servidor. Tria «Para» i acaba de configurar la xarxa del servidor de reserva abans de fer el traspàs.",
   },
   "handover.destination_unreachable": {
     en: "The spare did not give a verifiable answer. Check its power and network connection, then try the handover again.",
     es: "El servidor de reserva no ha dado una respuesta verificable. Comprueba su alimentación y su conexión de red y vuelve a intentar el traspaso.",
+    "ca-ES":
+      "El servidor de reserva no ha donat cap resposta que es pugui verificar. Comprova que estigui encès i connectat a la xarxa i torna a provar el traspàs.",
+    "ca-ES-valencia":
+      "El servidor de reserva no ha donat cap resposta que es puga verificar. Comprova que estiga encés i connectat a la xarxa i torna a provar el traspàs.",
   },
   "handover.restarted_before_stepdown": {
     en: "This handover was cancelled before this box handed over. Check the list on the Servers page, then start a new handover if the spare is still listed.",
     es: "Este traspaso se canceló antes de que este servidor cediera el local. Revisa la lista actual de Servidores e inicia otro traspaso si el servidor de reserva sigue en ella.",
+    "ca-ES":
+      "El traspàs s’ha cancel·lat abans que aquest servidor traspassés el local. Revisa la llista de «Servidors» i inicia un altre traspàs si el servidor de reserva encara hi és.",
+    "ca-ES-valencia":
+      "El traspàs s’ha cancel·lat abans que este servidor traspassara el local. Revisa la llista de «Servidors» i inicia un altre traspàs si el servidor de reserva encara hi està.",
   },
   "handover.superseded_during_start": {
     en: "Another box took over or the venue’s list of boxes changed. Open the current main box’s address to continue.",
     es: "Otro servidor ha pasado a llevar el local o ha cambiado la lista de servidores. Abre la dirección del servidor principal actual para continuar.",
+    "ca-ES":
+      "Un altre servidor ha pres el relleu o la llista de servidors ha canviat. Obre l’adreça del servidor principal actual per continuar.",
+    "ca-ES-valencia":
+      "Un altre servidor ha pres el relleu o la llista de servidors ha canviat. Obri l’adreça del servidor principal actual per a continuar.",
   },
   "handover.membership_changed": {
     en: "The venue’s details or its list of boxes changed during this handover. Check the Servers page on the current main box before starting a new handover.",
     es: "Los datos del local o su lista de servidores han cambiado durante el traspaso. Revisa la página Servidores en el servidor principal actual antes de iniciar otro.",
+    "ca-ES":
+      "Durant el traspàs han canviat les dades del local o la llista de servidors. Revisa «Servidors» al servidor principal actual abans d’iniciar un altre traspàs.",
+    "ca-ES-valencia":
+      "Durant el traspàs han canviat les dades del local o la llista de servidors. Revisa «Servidors» en el servidor principal actual abans d’iniciar un altre traspàs.",
   },
   "handover.backup_settings_differ": {
     en: "The spare does not hold this box's backup settings, so it did not accept the handover. This box keeps selling, and sends the spare its settings by itself. Try again in a minute.",
     es: "El servidor de reserva no tiene los ajustes de copia de seguridad de este servidor, así que no ha aceptado el traspaso. Este servidor sigue vendiendo y le envía sus ajustes solo. Vuelve a intentarlo dentro de un minuto.",
+    "ca-ES":
+      "El servidor de reserva no té els ajustos de les còpies de seguretat d’aquest servidor i no ha acceptat el traspàs. Aquest servidor continua fent vendes i li envia els ajustos automàticament. Torna-ho a provar d’aquí a un minut.",
+    "ca-ES-valencia":
+      "El servidor de reserva no té els ajustos de les còpies de seguretat d’este servidor i no ha acceptat el traspàs. Este servidor continua fent vendes i li envia els ajustos automàticament. Torna-ho a provar d’ací a un minut.",
   },
   "handover.modules_differ": {
     en: "The two boxes have different software or enabled modules. Choose Stop and bring both boxes to the same software and module selection before handing over.",
     es: "Los dos servidores tienen programas o módulos activados distintos. Elige Parar y pon en ambos los mismos programas y módulos antes de traspasar el local.",
+    "ca-ES":
+      "Els dos servidors tenen programari o mòduls activats diferents. Tria «Atura» i configura el mateix programari i els mateixos mòduls als dos servidors abans de traspassar el local.",
+    "ca-ES-valencia":
+      "Els dos servidors tenen programari o mòduls activats diferents. Tria «Para» i configura el mateix programari i els mateixos mòduls als dos servidors abans de traspassar el local.",
   },
   "handover.key_ring_mismatch": {
     en: "The spare has a missing or different encryption key needed for this venue. Choose Stop and join the spare again before handing over.",
     es: "Al servidor de reserva le falta una clave de cifrado necesaria para este local o tiene una distinta. Elige Parar y vuelve a unirlo al local antes de traspasarlo.",
+    "ca-ES":
+      "Al servidor de reserva li falta una clau de xifratge necessària per a aquest local o en té una de diferent. Tria «Atura» i torna a incorporar el servidor de reserva abans de traspassar el local.",
+    "ca-ES-valencia":
+      "Al servidor de reserva li falta una clau de xifratge necessària per a este local o en té una de diferent. Tria «Para» i torna a incorporar el servidor de reserva abans de traspassar el local.",
   },
   "handover.source_check_failed": {
     en: "This box could not verify the venue data for handover. You can keep selling here. Choose Stop and follow the handover guide before trying again.",
     es: "Este servidor no ha podido verificar los datos del local para el traspaso. Puedes seguir vendiendo aquí. Elige Parar y sigue la guía de traspaso antes de volver a intentarlo.",
+    "ca-ES":
+      "Aquest servidor no ha pogut verificar les dades del local per al traspàs. Pots continuar fent vendes aquí. Tria «Atura» i segueix la guia del traspàs abans de tornar-ho a provar.",
+    "ca-ES-valencia":
+      "Este servidor no ha pogut verificar les dades del local per al traspàs. Pots continuar fent vendes ací. Tria «Para» i seguix la guia del traspàs abans de tornar-ho a provar.",
   },
   "handover.settings_unreadable": {
     en: "This box could not read the settings needed for handover. Choose Stop, restart this box and check its start page before trying again.",
     es: "Este servidor no ha podido leer los ajustes necesarios para el traspaso. Elige Parar, reinícialo y revisa su página de inicio antes de volver a intentarlo.",
+    "ca-ES":
+      "Aquest servidor no ha pogut llegir els ajustos necessaris per al traspàs. Tria «Atura», reinicia el servidor i consulta’n la pàgina d’inici abans de tornar-ho a provar.",
+    "ca-ES-valencia":
+      "Este servidor no ha pogut llegir els ajustos necessaris per al traspàs. Tria «Para», reinicia el servidor i consulta’n la pàgina d’inici abans de tornar-ho a provar.",
   },
   "handover.destination_settings_unreadable": {
     en: "The spare could not read the settings needed for handover. Choose Stop, restart the spare and check its start page before trying again.",
     es: "El servidor de reserva no ha podido leer los ajustes necesarios para el traspaso. Elige Parar, reinícialo y revisa su página de inicio antes de volver a intentarlo.",
+    "ca-ES":
+      "El servidor de reserva no ha pogut llegir els ajustos necessaris per al traspàs. Tria «Atura», reinicia el servidor de reserva i consulta’n la pàgina d’inici abans de tornar-ho a provar.",
+    "ca-ES-valencia":
+      "El servidor de reserva no ha pogut llegir els ajustos necessaris per al traspàs. Tria «Para», reinicia el servidor de reserva i consulta’n la pàgina d’inici abans de tornar-ho a provar.",
   },
   "handover.settings_changed": {
     en: "This box’s settings changed during the handover. Check the Servers page on the current main box before starting a new handover.",
     es: "Los ajustes de este servidor han cambiado durante el traspaso. Revisa la página Servidores en el servidor principal actual antes de iniciar otro.",
+    "ca-ES":
+      "Els ajustos d’aquest servidor han canviat durant el traspàs. Consulta la pàgina «Servidors» al servidor principal actual abans d’iniciar un altre traspàs.",
+    "ca-ES-valencia":
+      "Els ajustos d’este servidor han canviat durant el traspàs. Consulta la pàgina «Servidors» al servidor principal actual abans d’iniciar un altre traspàs.",
   },
   "handover.indicator_untrusted": {
     en: "The final copy’s description could not be verified as coming from the old box. Check the list of boxes on the current main box before trying again.",
@@ -2361,6 +2517,10 @@ export const CODE_MESSAGES: Readonly<
   "handover.no_room_at_offer": {
     en: "The spare could not confirm room for two whole copies of the venue plus space kept free so the box can start. This attempt has ended while the main box keeps selling. Choose Stop, make room on the spare, then hand over again.",
     es: "El servidor de reserva no ha podido confirmar sitio para dos copias enteras del local y el espacio que se mantiene libre para que el servidor pueda arrancar. Este intento ha terminado y el servidor principal sigue vendiendo. Elige Parar, haz sitio en el servidor de reserva y vuelve a traspasar el local.",
+    "ca-ES":
+      "El servidor de reserva no ha pogut confirmar que hi caben dues còpies senceres del local, a més de l’espai que ha de quedar lliure perquè pugui arrencar. Aquest intent s’ha acabat i el servidor principal continua fent vendes. Tria «Atura», fes lloc al servidor de reserva i torna a traspassar el local.",
+    "ca-ES-valencia":
+      "El servidor de reserva no ha pogut confirmar que hi caben dues còpies senceres del local, a més de l’espai que ha de quedar lliure perquè puga arrancar. Este intent s’ha acabat i el servidor principal continua fent vendes. Tria «Para», fes lloc al servidor de reserva i torna a traspassar el local.",
   },
   "handover.no_room_to_place": {
     en: "This box's disk has no room to put the accepted copy of the venue in place. It asks the old box to give up filing once there is room. The old box stays stopped.",

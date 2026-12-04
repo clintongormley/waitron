@@ -48,14 +48,14 @@ it.each([
 );
 
 it.each([
-  ["ca-ES", "Treu del local"],
-  ["ca-ES-valencia", "Trau del local"],
+  ["ca-ES", "Treu del local", "No s’ha desat res."],
+  ["ca-ES-valencia", "Trau del local", "No s’ha guardat res."],
 ] as const)(
   "names the server action when the backup location cannot be saved in %s",
-  (locale, remove) => {
+  (locale, remove, noSave) => {
     const message = codeMessage("backup.spare_stream_active", locale);
     expect(message).toContain(remove);
-    expect(message).toContain("No s’ha guardat res.");
+    expect(message).toContain(noSave);
   },
 );
 

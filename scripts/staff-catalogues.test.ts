@@ -81,6 +81,11 @@ it.each([
     };
     expect(dashboard["servers.remove"]).toBe(remove);
     expect(dashboard["servers.clear"]).toBe(clear);
+    expect(dashboard["nav.servers"]).toBe(dashboard["servers.title"]);
+    expect(setup["reset.remove_plain"]).toContain(
+      `${dashboard["nav.group.configuration"]} → ${dashboard["nav.servers"]}`,
+    );
+    expect(setup["reset.remove_plain"]).toContain(`«${dashboard["servers.standing.removed"]}»`);
     expect(setup["handover.emergency.done_action"]).toBe(dashboard["servers.reset_spare"]);
     expect(setup["reset.submit"]).toBe(dashboard["servers.self_reset"]);
     expect(setup["connect.waiting.confirmed"]).toContain(dashboard["servers.join_add"]);
@@ -233,10 +238,54 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
 ];
 
 function dashboardBoxCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
-  const sections = /^(membership|mirror|backup)\./;
+  const sections = /^(membership|mirror|backup)\.|^recovery\.pack_/;
+  const serversHandoverCodes = new Set([
+    "handover.request_invalid",
+    "handover.step_out_of_order",
+    "handover.operation_conflict",
+    "handover.operation_in_progress",
+    "handover.return_outstanding",
+    "handover.reset_loss_unaccepted",
+    "handover.reset_not_previous_main",
+    "handover.old_box_data_unavailable",
+    "handover.old_box_data_wipe_ordered",
+    "handover.old_box_unreachable",
+    "handover.old_box_data_refused",
+    "handover.old_box_data_busy",
+    "handover.old_box_data_too_large",
+    "handover.return_not_outstanding",
+    "handover.restriction_conflict",
+    "handover.stepping_down",
+    "handover.known_handover",
+    "handover.peer_unknown",
+    "handover.operation_unknown",
+    "handover.not_a_spare",
+    "handover.promotion_running",
+    "handover.membership_mismatch",
+    "handover.not_main_box",
+    "handover.venue_not_supported",
+    "handover.destination_not_spare",
+    "handover.destination_not_joined",
+    "handover.destination_unaddressable",
+    "handover.destination_unreachable",
+    "handover.restarted_before_stepdown",
+    "handover.superseded_during_start",
+    "handover.membership_changed",
+    "handover.backup_settings_differ",
+    "handover.modules_differ",
+    "handover.key_ring_mismatch",
+    "handover.source_check_failed",
+    "handover.settings_unreadable",
+    "handover.destination_settings_unreadable",
+    "handover.settings_changed",
+    "handover.no_room_at_offer",
+  ]);
   return Object.fromEntries(
     Object.entries(dashboardCodes)
-      .filter(([code, words]) => sections.test(code) && words[locale] !== undefined)
+      .filter(
+        ([code, words]) =>
+          (sections.test(code) || serversHandoverCodes.has(code)) && words[locale] !== undefined,
+      )
       .map(([code, words]) => [code, words[locale]!]),
   );
 }
