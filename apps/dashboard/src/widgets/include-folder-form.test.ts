@@ -81,6 +81,12 @@ it.each([
     });
     const chooser = colourChooser(el);
     expect(chooser).not.toBeNull();
+    expect(chooser!.choices[0]).toMatchObject({
+      value: "follow",
+      inherited: true,
+      selectedLabel: "Blue · inherited",
+      fill: "var(--wt-color-palette-blue)",
+    });
     chooser!.show();
     expect(
       [...chooser!.shadowRoot!.querySelectorAll<HTMLButtonElement>('[role="radio"]')]
@@ -92,17 +98,6 @@ it.each([
     expect(submitted(el)).toEqual({ showAsFolder: true, overrides });
   },
 );
-
-it("lines up the follow and No colour labels in the open chooser", async () => {
-  const el = await includeForm();
-  const chooser = colourChooser(el)!;
-  chooser.show();
-  const label = (value: string) =>
-    chooser
-      .shadowRoot!.querySelector(`[data-value="${value}"] .colour-name`)!
-      .getBoundingClientRect().left;
-  expect(label("follow")).toBeCloseTo(label(""), 0);
-});
 
 it("puts a menu name holding a replacement pattern into its heading as written", async () => {
   const el = await includeForm({ menuName: "Menu $&" });

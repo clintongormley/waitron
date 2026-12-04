@@ -181,6 +181,9 @@ describe("the field", () => {
     await openByClick(el);
     expect(tile("follow").querySelector('wt-icon[name="inherit"]')).not.toBeNull();
     expect(tile("follow").getAttribute("aria-checked")).toBe("true");
+    const labelLeft = (value: string) =>
+      tile(value).querySelector(".colour-name")!.getBoundingClientRect().left;
+    expect(labelLeft("follow")).toBeCloseTo(labelLeft(""), 0);
     const noColour = tile("").querySelector('[part="swatch"]')!;
     expect(getComputedStyle(noColour).backgroundColor).toBe("rgba(0, 0, 0, 0)");
     expect(tile("").getAttribute("aria-label")).toBe("No colour");
