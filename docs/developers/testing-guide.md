@@ -4243,14 +4243,15 @@ The [protection list](#the-protection-list) still runs before and after every sl
 - **Where:** a rented Amazon machine, through [the command below](#running-it-on-amazon), started
   from the Debian 13 test box (192.168.10.10) with the `waitron-bench` profile (owner, 2 December
   2026, retiring the old server: "perhaps we should do the other tests on amazon"; the machine
-  type, region and test box are the watcher's choice of the same day, not approved by the owner
-  separately). Every run uses the same machine type, a c7i.xlarge in Stockholm (eu-north-1), and
-  the same Debian image, so that `bench compare`'s machine check can match; whether two rentals record
-  the same machine has not been measured yet. The first run there only records a starting result
-  (step 2 of [How a run uses it](#how-a-run-uses-it), with `--measures 2`): there is nothing to
-  compare it with yet. Its build and measure times go here once measured. Paris is refused for
-  this account by its organisation's policy ("with an explicit deny in a service control policy",
-  seen by the owner on 3 December 2026), which nothing in the account can override.
+  type and test box are the watcher's choice of the same day, and Stockholm its choice of 3
+  December, none approved by the owner separately). Every run uses the same machine type, a
+  c7i.xlarge in Stockholm (eu-north-1), and the same Debian image, so that `bench compare`'s
+  machine check can match; whether two rentals record the same machine has not been measured yet.
+  The first 30-day run there only records a starting result (step 2 of
+  [How a run uses it](#how-a-run-uses-it), with `--measures 2`): there is nothing to compare it
+  with yet. Its build and measure times go here once measured. Paris is refused for this account
+  by its organisation's policy ("with an explicit deny in a service control policy", seen by the
+  owner on 3 December 2026).
 - **The result:** the lane that ran it writes the compare table, with both commits, into the A1308
   entry in `docs/backlog/architecture.md`, and names any case marked `slower` with the flagged
   slices that could explain it. Every run also writes there its commit, date,
@@ -4332,20 +4333,22 @@ The script reads the pnpm version from the checked-out commit's root `package.js
 machine. Run on 2 December 2026 in Paris, the region then used, with lane G's `d618` profile,
 which may not read machines there, it stopped at step 1 with Amazon's `UnauthorizedOperation`
 message, exit status 1, and created no result folder. Run on 4 December 2026 in Stockholm with the
-`waitron-bench` role, it created the security group, imported and deleted its key pair, and added
-and removed its SSH rule, then Amazon refused `ec2:RunInstances` on the Debian image, because the
-role's image rule required the owner to be Debian's account number: Amazon's permission check
-gives images from Amazon and its verified partners, Debian's among them, the owner `amazon` (its
-EC2 policy examples: "tests whether ec2:Owner is amazon"; `describe-images` shows Debian's
-`ImageOwnerAlias` as `amazon`). The rule then named `amazon`, and the next run, the same day at
-commit `b29e14dc70` with `--days 2 --bills-per-day 30 --seed 1 --max-hours 1.5 --measures 2`,
-went through every step: it built and measured twice (all 13 cases `same` in its compare table),
-copied the results back, deleted the machine and exited 0. Amazon records the machine starting at
-19:34:18 UTC and its deletion at 20:27:32 UTC, 53 minutes, about US$0.17 at the c7i.xlarge's
-US$0.1911 an hour, plus its disk and public address for that time. Afterwards no machine tagged
-`waitron.bench` remained, the run's key pair was gone and the security group held no rule. A
-run's failure and interruption paths (`NOT DELETED:`, giving way, Ctrl-C) have run only against
-stand-in `aws`, `ssh` and `scp` commands.
+`waitron-bench` role, it created the security group, imported its key pair and added its SSH rule;
+Amazon then refused `ec2:RunInstances` on the Debian image, and the script deleted the key pair,
+removed the rule and rented nothing. The role's image rule required the owner to be Debian's
+account number, but Amazon's permission check gives images from Amazon and its verified partners,
+Debian's among them, the owner `amazon` (its EC2 policy examples: the policy "allows users to
+launch instances from all AMIs owned by Amazon, or certain trusted and verified partners";
+`describe-images` shows Debian's `ImageOwnerAlias` as `amazon`). The rule then named `amazon`, and
+the next run, the same day at commit `b29e14dc70` with
+`--days 2 --bills-per-day 30 --seed 1 --max-hours 1.5 --measures 2`, went through every step: it
+built once and measured twice (all 13 cases `same` in its compare table), copied the results back,
+deleted the machine and exited 0. Amazon records the machine starting at 19:34:18 UTC and its
+deletion at 20:27:32 UTC, 53 minutes, about US$0.17 at the c7i.xlarge's US$0.1911 an hour
+(Amazon's on-demand price in eu-north-1, read 4 December 2026), plus its disk and public address
+for that time. Afterwards no machine tagged `waitron.bench` remained, the run's key pair was gone
+and the security group held no rule. The `NOT DELETED:`, giving-way and Ctrl-C paths have run only
+against stand-in `aws`, `ssh` and `scp` commands.
 
 **The one-time owner step**, about 10 minutes in the Waitron Dev account's console. Only an
 administrator of the account can create a role; lane G's login cannot. Roles and users (IAM) are
@@ -4363,21 +4366,20 @@ stops with an instruction to create one if it finds none.
    JSON**: paste `apps/server/scripts/bench/aws/user-policy.json`, name it `waitron-bench` and
    create it.
 
-The account number in the files is not a secret. **What the role can and cannot do.** In
-Stockholm only, it can start c7i.xlarge machines from images published by Amazon or a partner
-it has verified (Debian's among them; the script itself uses only the one Debian image it names), with gp3 disks of at most 100 GiB each
-at the speed included in the disk's price, tagged `waitron.bench`, using only a security group and
-key pair carrying that tag, and change or delete only things carrying that tag. It can read a tagged
-machine's console output (the messages it prints while starting), which the script never does, so
-that a person can see why a machine never answered over SSH. It cannot create logins or roles,
-reach any other Amazon service, or touch lane G's machines. Amazon's permission rules cannot cap
-how many machines run at once, nor how many disks one machine is started with: the script refuses
-a second run and, if two start at the same moment, gives way after launching; someone using the
-role directly, outside the script, could start several, and each would still switch itself off only
-if started the script's way. Nothing else, including the budget action that
+The account number in the files is not a secret. **What the role can and cannot do.** In Stockholm
+only, it can start c7i.xlarge machines from images published by Amazon or a partner it has verified
+(Debian's among them; the script itself uses only the one Debian image it names), with gp3 disks of
+at most 100 GiB each at the speed included in the disk's price, tagged `waitron.bench`, using only a
+security group and key pair carrying that tag, and change or delete only things carrying that tag.
+It can read a tagged machine's console output (the messages it prints while starting), which the
+script never does, so that a person can see why a machine never answered over SSH. It cannot create
+logins or roles, reach any other Amazon service, or touch lane G's machines. Amazon's permission
+rules cannot cap how many machines run at once, nor how many disks one machine is started with: the
+script refuses a second run and, if two start at the same moment, gives way after launching; someone
+using the role directly, outside the script, could start several, and each would still switch itself
+off only if started the script's way. Nothing else, including the budget action that
 `waitron-cloud/docs/d618-account-setup.md` describes (it covers lane G's launcher only), limits what
-this role spends. The policy allowed every call of the 4 December run that finished; the calls
-only a failed or interrupted run makes have not been tried against Amazon.
+this role spends. The policy allowed every call of the 4 December run that finished.
 
 Once the owner has done that, the lane, not the owner, adds this profile to the test box's
 `~/.aws/config`; no secret moves, because it uses the key the `d618-owner` profile already holds:
