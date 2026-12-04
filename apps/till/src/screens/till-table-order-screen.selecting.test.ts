@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { WtDialog, WtSelectingHeader } from "@waitron/ui";
+import type { WtSelectingHeader } from "@waitron/ui";
+import type { TillDraftMoveSheet } from "../widgets/draft-move-sheet.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import type { TableParty } from "../api/floor-api.js";
 import type { TillBasket } from "../widgets/basket.js";
@@ -17,6 +18,7 @@ import {
 } from "./till-table-order-screen.drag.test-helpers.js";
 import { beer, flan, mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import { scrollAreaOf } from "../widgets/row-text.js";
+import { moveSheetShown } from "./draft-move.test-helpers.js";
 import {
   footerBalance,
   footerBill,
@@ -684,11 +686,11 @@ it("Move moves every ticked dish, keeping the same line objects, and ends select
   const { el, draft } = await open();
   const before = [...draft.lines];
   await selectTwo(el);
-  const dialog = q(el, "[data-draft-move-dialog]") as WtDialog;
+  const dialog = q(el, "[data-draft-move-dialog]") as TillDraftMoveSheet;
   await userEvent.click(move(el));
   await el.updateComplete;
   await dialog.updateComplete;
-  await expect.poll(() => dialog.shadowRoot!.querySelector("dialog")!.open).toBe(true);
+  await moveSheetShown(el.shadowRoot!);
   expect(dialog.open).toBe(true);
   const closed = new Promise<void>((resolve) =>
     dialog.addEventListener("wt-close", () => resolve(), { once: true }),
@@ -702,7 +704,7 @@ it("Move moves every ticked dish, keeping the same line objects, and ends select
   await userEvent.click(move(el));
   await el.updateComplete;
   await dialog.updateComplete;
-  await expect.poll(() => dialog.shadowRoot!.querySelector("dialog")!.open).toBe(true);
+  await moveSheetShown(el.shadowRoot!);
   await userEvent.click(q(el, '[data-draft-move-to="fire"]'));
   await el.updateComplete;
   await baskets(el);
@@ -715,6 +717,46 @@ it("Move moves every ticked dish, keeping the same line objects, and ends select
   ]);
   expect(header(el).open).toBe(false);
   expect(ticked(el)).toEqual([]);
+});
+
+it("Move opens a sheet headed Move to: one row per course, its pill word at the right, and a tap moves", async () => {
+  const { el, draft } = await open();
+  await selectTwo(el);
+  await userEvent.click(move(el));
+  await el.updateComplete;
+  const sheet = q(el, "[data-draft-move-dialog]");
+  const actions = sheet.shadowRoot!.querySelector("wt-row-actions")!;
+  const steps = actions.shadowRoot!.querySelector("wt-step-sheet")!;
+  await moveSheetShown(el.shadowRoot!);
+  expect(el.shadowRoot!.querySelector("wt-dialog[data-draft-move-dialog]")).toBeNull();
+  expect(steps.shadowRoot!.querySelector("h2")!.textContent).toBe("Move to");
+  const choices = [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-move-to]")];
+  expect(choices.map((choice) => choice.localName)).toEqual(choices.map(() => "button"));
+  expect(choices.every((choice) => choice.hasAttribute("data-row-choice"))).toBe(true);
+  const rows = choices.map((choice) => {
+    const rowsIn = choice.querySelectorAll("wt-menu-row");
+    expect(rowsIn).toHaveLength(1);
+    return [choice.dataset.draftMoveTo, rowsIn[0]!.label, String(rowsIn[0]!.value)];
+  });
+  expect(rows).toEqual([
+    ["fire", "No course · 1", "sends now"],
+    ["new:1", "No course · 2", "held · fire later"],
+    ["new:2", "No course · 3", "held · fire later"],
+    ["join:g3", "No course · Joins Group 3", "held · fire later"],
+    ["join:g4", "Joins Group 4", ""],
+    ["new", "+ New course", ""],
+  ]);
+  await userEvent.click(q(el, '[data-draft-move-to="new:2"]'));
+  await el.updateComplete;
+  await baskets(el);
+  expect(places(draft)).toEqual([
+    { kind: "fire" },
+    { kind: "new", slot: 2 },
+    { kind: "new", slot: 2 },
+    { kind: "join", groupId: "g3" },
+  ]);
+  await moveSheetShown(el.shadowRoot!, false);
+  expect(header(el).open).toBe(false);
 });
 
 it("a bill print in progress greys the foot and keeps the ticks", async () => {

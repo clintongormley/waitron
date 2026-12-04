@@ -4181,7 +4181,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #sendHelp(): TemplateResult {
-    return helpBadge("help.order.send", t("table.draft_actions"), {
+    return helpBadge("help.order.send", t("action.send"), {
       guide: "kitchen-service.after-period",
     });
   }

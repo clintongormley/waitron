@@ -22,6 +22,7 @@ import {
   showView,
 } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+import { moveSheetShown } from "./draft-move.test-helpers.js";
 import { switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 
 beforeEach(async () => {
@@ -108,6 +109,7 @@ async function openMoveTo(el: TillTableOrderScreen, ...rows: number[]) {
   await el.updateComplete;
   await userEvent.click(q(el, "[data-draft-move]"));
   await el.updateComplete;
+  await moveSheetShown(el.shadowRoot!);
   return q(el, '[data-draft-move-to="new"]');
 }
 
@@ -117,8 +119,7 @@ it("Move to + New course by keyboard moves an entire group to the end with no ch
   await el.updateComplete;
   const choice = await openMoveTo(el, 0, 1);
   expect(choice).not.toBeNull();
-  await (choice as HTMLElementTagNameMap["wt-button"]).updateComplete;
-  choice.shadowRoot!.querySelector<HTMLButtonElement>("button")!.focus();
+  choice.focus();
   await userEvent.keyboard("{Enter}");
   expect(places(draft)).toEqual([
     { kind: "new", slot: 3 },

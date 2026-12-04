@@ -16,6 +16,7 @@ import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { openSentDish, sentPanelFor } from "./till-table-order-screen.sent.test-helpers.js";
 import { sentFacts } from "../../test/open-sent-row.js";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
+import { moveChoiceText, moveSheetShown } from "./draft-move.test-helpers.js";
 import {
   decimal,
   divideDecimal,
@@ -1348,12 +1349,14 @@ describe("till-table-order-screen", () => {
           "[data-draft-move-dialog]",
         )!;
         expect(dialog.open).toBe(true);
+        await moveSheetShown(el.shadowRoot!);
         const closed = new Promise((resolve) =>
           dialog.addEventListener("wt-close", resolve, { once: true }),
         );
-        await userEvent.click(dialog.querySelector<HTMLElement>('[slot="footer"]')!);
+        await userEvent.keyboard("{Escape}");
         await closed;
         expect(dialog.open).toBe(false);
+        await moveSheetShown(el.shadowRoot!, false);
         expect(sent).toBe(false);
         expect(grid(el).store.lines.map((line) => line.place)).toEqual(places);
       });
@@ -1417,7 +1420,7 @@ describe("till-table-order-screen", () => {
         [...moveDialog(el).querySelectorAll<HTMLElement>('[data-draft-move-to^="join:"]')].map(
           (option) => ({
             id: option.getAttribute("data-draft-move-to"),
-            text: option.textContent!.replace(/\s+/g, " ").trim(),
+            text: moveChoiceText(option),
           }),
         );
       async function openMove(el: TillTableOrderScreen, name: string): Promise<void> {
@@ -1532,17 +1535,28 @@ describe("till-table-order-screen", () => {
       });
 
       it("keeps all Move to targets and actions inside a phone-width screen", async () => {
-        const { el, host } = await mount({ courses: serviceCourses, products: menu, groups: held });
-        host.style.width = "390px";
-        await ring(el, [croquettes, "1"]);
-        await showView(el, "order", { scripted: true });
-        await openMove(el, "Croquetas");
-        const edge = el.getBoundingClientRect().right;
-        const controls = [...moveDialog(el).querySelectorAll("[data-draft-move-to]")];
-        expect(controls.length).toBe(4);
-        expect(
-          controls.filter((control) => control.getBoundingClientRect().right > edge + 0.5),
-        ).toEqual([]);
+        const before = { width: window.innerWidth, height: window.innerHeight };
+        await page.viewport(390, 844);
+        try {
+          const { el, host } = await mount({
+            courses: serviceCourses,
+            products: menu,
+            groups: held,
+          });
+          host.style.width = "390px";
+          await ring(el, [croquettes, "1"]);
+          await showView(el, "order", { scripted: true });
+          await openMove(el, "Croquetas");
+          await moveSheetShown(el.shadowRoot!);
+          const edge = el.getBoundingClientRect().right;
+          const controls = [...moveDialog(el).querySelectorAll("[data-draft-move-to]")];
+          expect(controls.length).toBe(4);
+          expect(
+            controls.filter((control) => control.getBoundingClientRect().right > edge + 0.5),
+          ).toEqual([]);
+        } finally {
+          await page.viewport(before.width, before.height);
+        }
       });
 
       it("gives draft rows' boxes, Send, the selection foot's bin, Move and Send these, destinations and Back 44 px tap targets", async () => {
@@ -1580,8 +1594,9 @@ describe("till-table-order-screen", () => {
           }),
         ).toEqual([]);
         await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-draft-move]")!);
-        const options = moveDialog(el).querySelectorAll('[data-draft-move-to], [slot="footer"]');
-        expect(options.length).toBe(5);
+        await moveSheetShown(el.shadowRoot!);
+        const options = moveDialog(el).querySelectorAll("[data-draft-move-to]");
+        expect(options.length).toBe(4);
         expect(underTapSize(options)).toEqual([]);
       });
 
@@ -1997,9 +2012,9 @@ describe("till-table-order-screen", () => {
         "join:g5",
         "new",
       ]);
-      expect(text(targets[1]!)).toBe("Joins Group 3");
-      expect(text(targets[3]!)).toBe("Joins Group 5");
-      expect(text(targets[4]!)).toBe(`+ ${t("table.new_course")}`);
+      expect(moveChoiceText(targets[1]!)).toBe("Joins Group 3");
+      expect(moveChoiceText(targets[3]!)).toBe("Joins Group 5");
+      expect(moveChoiceText(targets[4]!)).toBe(`+ ${t("table.new_course")}`);
       await userEvent.click(targets[3]!);
       await el.updateComplete;
       expect(dialog.open).toBe(false);
@@ -2022,7 +2037,7 @@ describe("till-table-order-screen", () => {
       });
       await openFreshMove(el);
       expect(draftRowLabel(draftRow(el, 0)!)).toBe(`${odd} ×2`);
-      expect(text(control(el, '[data-draft-move-to="join:g5"]')!)).toBe("Joins Group 5");
+      expect(moveChoiceText(control(el, '[data-draft-move-to="join:g5"]')!)).toBe("Joins Group 5");
     });
 
     it("dismisses New order Move without changing fresh saved rows or placement", async () => {
@@ -2030,9 +2045,11 @@ describe("till-table-order-screen", () => {
       const moves = capture(el, "move-group-line");
       const before = structuredClone(draft.lines);
       await openFreshMove(el);
-      await userEvent.click(freshMoveDialog(el).querySelector<HTMLElement>('[slot="footer"]')!);
+      await moveSheetShown(el.shadowRoot!);
+      await userEvent.keyboard("{Escape}");
       await el.updateComplete;
       expect(freshMoveDialog(el).open).toBe(false);
+      await moveSheetShown(el.shadowRoot!, false);
       expect(moves).toEqual([]);
       expect(draft.lines).toEqual(before);
     });

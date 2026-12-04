@@ -13,6 +13,7 @@ import {
 } from "../widgets/test-helpers.js";
 import { beer, flan, menuOf, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+import { moveSheetPanel, moveSheetShown } from "./draft-move.test-helpers.js";
 
 afterEach(async () => {
   cleanupWidgets();
@@ -108,19 +109,21 @@ describe.each(["en", "es"] as const)("New order %s", (locale) => {
       await el.updateComplete;
       await userEvent.click(el.shadowRoot!.querySelector<WtButton>("[data-draft-move]")!);
       await el.updateComplete;
-      const dialog = el.shadowRoot!.querySelector<HTMLElement>("[data-draft-move-dialog]")!;
-      expect(dialog.checkVisibility()).toBe(true);
+      await moveSheetShown(el.shadowRoot!);
+      const sheet = moveSheetPanel(el.shadowRoot!);
+      expect(sheet.checkVisibility()).toBe(true);
       expect(el.shadowRoot!.querySelectorAll("[data-draft-move-to]")).toHaveLength(4);
-      for (const choice of el.shadowRoot!.querySelectorAll<WtButton>("[data-draft-move-to]")) {
-        await choice.updateComplete;
-        const button = choice.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
+      for (const button of el.shadowRoot!.querySelectorAll<HTMLButtonElement>(
+        "[data-draft-move-to]",
+      )) {
+        expect(button.checkVisibility()).toBe(true);
         expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
         expect(button.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
         expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(width);
       }
       await expectNoA11yViolations(host);
       await page.screenshot({
-        element: dialog.shadowRoot!.querySelector("dialog")!,
+        element: sheet,
         path: `__screenshots__/a773-new-order-${locale}-${theme}-${width}-move-qualified.png`,
       });
     });

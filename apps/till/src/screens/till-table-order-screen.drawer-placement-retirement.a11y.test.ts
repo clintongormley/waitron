@@ -25,6 +25,7 @@ import {
   openPartyMenu,
 } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { openSentDetails } from "../../test/open-sent-row.js";
+import { moveSheetPanel, moveSheetShown } from "./draft-move.test-helpers.js";
 
 afterEach(async () => {
   cleanupWidgets();
@@ -112,12 +113,13 @@ describe.each(["en", "es"] as const)("retired held placement %s", (locale) => {
       await el.updateComplete;
       const move = q("[data-draft-move-dialog]");
       expect(move.hasAttribute("open")).toBe(true);
+      await moveSheetShown(el.shadowRoot!);
       expect(q('[data-draft-move-to="join:held"]').checkVisibility()).toBe(true);
       expect(q('[data-draft-move-to="new"]').checkVisibility()).toBe(true);
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
       await expectNoA11yViolations(host);
       await page.screenshot({
-        element: move.shadowRoot!.querySelector("dialog")!,
+        element: moveSheetPanel(el.shadowRoot!),
         path: `__screenshots__/a773-recalled-placement-${locale}-${theme}-${width}.png`,
       });
     });

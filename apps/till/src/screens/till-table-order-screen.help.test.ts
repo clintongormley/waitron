@@ -53,7 +53,7 @@ const send = (el: TillTableOrderScreen) =>
   el.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!;
 const badge = (el: TillTableOrderScreen) =>
   el.shadowRoot!.querySelector<WtHelpTooltip>(
-    `wt-help-tooltip[aria-label="${helpBadgeLabel(t("table.draft_actions"))}"]`,
+    `wt-help-tooltip[aria-label="${helpBadgeLabel(t("action.send"))}"]`,
   );
 const isOpen = (tip: WtHelpTooltip) =>
   tip.shadowRoot!.querySelector<HTMLElement>("[popover]")!.matches(":popover-open");
@@ -122,6 +122,33 @@ describe("Order's help badge on the foot's Send", () => {
     },
   );
 
+  it.each([
+    ["en", "Help: Send", "Hold a dish to choose some, then send just those now, move them or remove them."],
+    [
+      "es",
+      "Ayuda: Enviar",
+      "Mantén pulsado un plato para elegir algunos y luego envía solo esos ya, muévelos o quítalos.",
+    ],
+  ] as const)(
+    "its box, named for Send, says a hold chooses some dishes (%s)",
+    async (lang, name, hold) => {
+      setLocale(lang);
+      const { el } = await mountWithLines();
+      setHelpMode(true);
+      const tips = el.shadowRoot!.querySelectorAll<WtHelpTooltip>(
+        "[data-order-foot-bar] wt-help-tooltip",
+      );
+      expect(tips).toHaveLength(1);
+      const tip = tips[0]!;
+      await tip.updateComplete;
+      expect(tip.getAttribute("aria-label")).toBe(name);
+      expect(tip.mode).toBe("help-mode");
+      expect(tip.textContent!.endsWith(` ${hold}`)).toBe(true);
+      await userEvent.click(tip.shadowRoot!.querySelector("button")!);
+      expect(isOpen(tip)).toBe(true);
+    },
+  );
+
   it("the foot's Send still sends with help on", async () => {
     const { el } = await mountWithLines();
     await helpOn(el);
@@ -174,7 +201,7 @@ describe("Order's help badge on the foot's Send", () => {
     setHelpMode(true);
     const badges = () =>
       el.shadowRoot!.querySelectorAll(
-        `wt-help-tooltip[aria-label="${helpBadgeLabel(t("table.draft_actions"))}"]`,
+        `wt-help-tooltip[aria-label="${helpBadgeLabel(t("action.send"))}"]`,
       );
     expect(badges()).toHaveLength(1);
     await tickToSelect(el);

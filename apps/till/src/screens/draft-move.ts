@@ -7,6 +7,8 @@ import type { LayoutGroup } from "../state/draft-layout.js";
 import type { Place } from "../state/draft-place.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { groupNumberText } from "../widgets/group-name.js";
+import "@waitron/ui/src/components/wt-menu-row.js";
+import "../widgets/draft-move-sheet.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import { placeInGap } from "./draft-drag.js";
 
@@ -35,7 +37,7 @@ interface Opening {
   selected: readonly OrderLine[];
 }
 
-/** The draft's "Move to…" window: where the ticked new dishes go. */
+/** The draft's "Move to" sheet: where the ticked new dishes go. */
 export class DraftMove {
   #store: WorkingOrderStore | null = null;
   #opening?: Opening;
@@ -127,52 +129,47 @@ export class DraftMove {
     const opening = this.#opening;
     const layout = this.screen.layout(store);
     const names = this.screen.names(store, layout);
-    const named = (key: string, fallback: string) => {
+    const option = (key: string, fallback: string, place: Place | "new") => {
       const name = names.get(key);
-      return name === undefined ? fallback : `${name.name} · ${name.markLabel}`;
-    };
-    const option = (key: string, label: string, place: Place | "new") =>
-      html`<wt-button
-        variant="secondary"
+      return html`<button
+        type="button"
+        data-row-choice
         data-draft-move-to=${key}
         @click=${() => this.#move(store, place, opening)}
-        >${label}</wt-button
-      >`;
-    return html`<wt-dialog
+      >
+        <wt-menu-row
+          label=${name?.name ?? fallback}
+          value=${name?.markLabel ?? ""}
+        ></wt-menu-row>
+      </button>`;
+    };
+    return html`<till-draft-move-sheet
       ${trackDialog()}
       data-draft-move-dialog
-      .heading=${t("table.move_line")}
+      heading=${t("table.move_to")}
       .open=${this.#store === store && !store.editsLocked && !store.sending}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
         if (event.target === event.currentTarget) this.close();
       }}
     >
-      <div class="action-options">
-        ${option("fire", named("fire", t("table.destination_fire_now")), { kind: "fire" })}
-        ${layout
-          .filter((group) => group.kind === "new")
-          .map((group) => {
-            const place = store.lines[group.sections[0]!.indexes[0]!]!.place!;
-            return option(group.key, named(group.key, ""), place);
-          })}
-        ${this.screen
-          .heldInOrder()
-          .map((group) =>
-            option(
-              `join:${group.id}`,
-              named(
-                `join:${group.id}`,
-                t("table.draft_joins_group").replace("{n}", groupNumberText(group)),
-              ),
-              { kind: "join", groupId: group.id },
-            ),
-          )}
-        ${option("new", `+ ${t("table.new_course")}`, "new")}
-      </div>
-      <wt-button slot="footer" variant="secondary" @click=${() => this.close()}
-        >${t("action.back")}</wt-button
-      >
-    </wt-dialog>`;
+      ${option("fire", t("table.destination_fire_now"), { kind: "fire" })}
+      ${layout
+        .filter((group) => group.kind === "new")
+        .map((group) => {
+          const place = store.lines[group.sections[0]!.indexes[0]!]!.place!;
+          return option(group.key, "", place);
+        })}
+      ${this.screen
+        .heldInOrder()
+        .map((group) =>
+          option(
+            `join:${group.id}`,
+            t("table.draft_joins_group").replace("{n}", groupNumberText(group)),
+            { kind: "join", groupId: group.id },
+          ),
+        )}
+      ${option("new", `+ ${t("table.new_course")}`, "new")}
+    </till-draft-move-sheet>`;
   }
 }

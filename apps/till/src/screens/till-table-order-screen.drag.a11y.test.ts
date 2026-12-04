@@ -11,6 +11,7 @@ import {
 } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { point, pointer } from "./till-table-order-screen.drag.test-helpers.js";
+import { moveChoiceText, moveSheetShown } from "./draft-move.test-helpers.js";
 import { beer, draftRow, flan, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import { TillTableOrderScreen } from "./till-table-order-screen.js";
 import "../till-app.js";
@@ -131,13 +132,13 @@ describe.each(["en", "es"] as const)("unsent gestures %s", (locale) => {
         move.shadowRoot!.querySelector<HTMLButtonElement>("button")!.focus();
         await userEvent.keyboard("{Enter}");
         await el.updateComplete;
-        const action = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        await moveSheetShown(el.shadowRoot!);
+        const action = el.shadowRoot!.querySelector<HTMLButtonElement>(
           '[data-draft-move-to="new"]',
         )!;
-        expect(action.textContent!.trim()).toBe(
+        expect(moveChoiceText(action)).toBe(
           locale === "en" ? "+ New course" : "+ Nuevo orden del plato",
         );
-        await action.updateComplete;
         expect(action.checkVisibility()).toBe(true);
         for (const control of [action]) {
           const rect = control.getBoundingClientRect();
@@ -150,7 +151,7 @@ describe.each(["en", "es"] as const)("unsent gestures %s", (locale) => {
         await page.screenshot({
           path: `__screenshots__/a773-unsent-drag-${locale}-${theme}-${width}.png`,
         });
-        action.shadowRoot!.querySelector<HTMLButtonElement>("button")!.focus();
+        action.focus();
         await userEvent.keyboard("{Enter}");
         expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 3 });
         expect(draft.lines[1]!.place).toEqual({ kind: "new", slot: 3 });

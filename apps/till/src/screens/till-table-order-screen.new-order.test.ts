@@ -17,6 +17,7 @@ import {
   tap,
 } from "./till-table-order-screen.test-helpers.js";
 import { point, pointer } from "./till-table-order-screen.drag.test-helpers.js";
+import { moveChoiceText } from "./draft-move.test-helpers.js";
 import type { SubmitDraftDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
 
 const held = (id: string, position: number, displayNumber: number): OrderGroup => ({
@@ -224,10 +225,10 @@ describe("New order: stored placement and selection", () => {
         choice.getAttribute("data-draft-move-to"),
       ),
     ).toEqual(["fire", "new:2", "join:first", "join:later", "new"]);
-    expect(root(el).querySelector('[data-draft-move-to="join:first"]')!.textContent).toContain(
+    expect(moveChoiceText(root(el).querySelector('[data-draft-move-to="join:first"]')!)).toContain(
       "Joins Group 7",
     );
-    expect(root(el).querySelector('[data-draft-move-to="new"]')!.textContent!.trim()).toBe(
+    expect(moveChoiceText(root(el).querySelector('[data-draft-move-to="new"]')!)).toBe(
       "+ New course",
     );
   });
@@ -1029,7 +1030,7 @@ describe("New order: course headings", () => {
     expect(
       [...root(el).querySelectorAll("[data-draft-move-to]")].map((choice) => [
         choice.getAttribute("data-draft-move-to"),
-        choice.textContent!.trim(),
+        moveChoiceText(choice),
       ]),
     ).toEqual([
       ["fire", "Mains · 1 · sends now"],

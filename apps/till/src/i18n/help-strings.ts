@@ -29,7 +29,7 @@ export const helpEn = {
   "help.menu.dishes":
     "Tap a dish to add it. Hold it down, or press Shift+F10 on it, to see its allergens and diet labels first. A search also lists matches on the other menus you can order from.",
   "help.order.send":
-    "Send, at the foot, sends every line that can go: dishes under a course that sends now are made at once, and those under a held course reach the station held until it is fired.",
+    "Send sends every new dish that can go; a held course waits at the station until it is fired. Hold a dish to choose some, then send just those now, move them or remove them.",
   "help.more.profile":
     "Switches this device to another profile it is approved for. Park or clear the order in progress first.",
   "help.more.settings":
@@ -86,7 +86,7 @@ export const helpEs: Record<HelpKey, string> = {
   "help.menu.dishes":
     "Toca un plato para añadirlo. Mantenlo pulsado, o pulsa Mayús+F10 sobre él, para ver antes sus alérgenos y etiquetas de dieta. Una búsqueda también muestra coincidencias en las otras cartas de las que puedes pedir.",
   "help.order.send":
-    "Enviar, abajo, envía todas las líneas que pueden salir: las de un orden del plato que sale ya se hacen enseguida, y las de uno en espera llegan a la estación en espera hasta que se marcha.",
+    "Enviar envía todos los platos nuevos que pueden salir; los de un orden del plato en espera quedan en la estación hasta que se marcha. Mantén pulsado un plato para elegir algunos y luego envía solo esos ya, muévelos o quítalos.",
   "help.more.profile":
     "Cambia este dispositivo a otro perfil para el que está aprobado. Antes, aparca o vacía el pedido en curso.",
   "help.more.settings":

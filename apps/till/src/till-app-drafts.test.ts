@@ -7,6 +7,7 @@ import {
   orderGroup,
 } from "./screens/till-table-order-screen.current-orders.test-helpers.js";
 import { switchToBill } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
+import { moveSheetShown } from "./screens/draft-move.test-helpers.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
@@ -5853,7 +5854,8 @@ describe("till-app: a menu published while a table's draft is open (D9)", () => 
     const closed = new Promise((resolve) =>
       dialog.addEventListener("wt-close", resolve, { once: true }),
     );
-    await userEvent.click(dialog.querySelector<HTMLElement>('[slot="footer"]')!);
+    await moveSheetShown(screen);
+    await userEvent.keyboard("{Escape}");
     await closed;
     await flush(el);
     await poll(el);
