@@ -335,7 +335,7 @@ import {
   renderInvoiceDetails,
 } from "./screens/invoice-details-view.js";
 import { FullInvoiceReissueFlow } from "./full-invoice-reissue-flow.js";
-import { payInvoiceFlows } from "./screens/pay-items-invoice.js";
+import { payInvoiceFlows } from "./screens/pay-invoice.js";
 import "./widgets/make-now.js";
 import "./widgets/dead-ends-dialog.js";
 import type { DeadEndsDecision } from "./widgets/dead-ends-dialog.js";

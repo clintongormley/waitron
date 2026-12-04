@@ -20,7 +20,7 @@ import type { InvoiceRecipientDetail } from "../widgets/invoice-details-screen.j
 
 type InvoiceRecipient = InvoiceRecipientDetail["recipient"];
 
-export interface PayItemsInvoiceDeps {
+export interface PayInvoiceDeps {
   host: ReactiveControllerHost;
   paying(): BillPaying | null;
   setPaying(open: BillPaying): void;
@@ -39,7 +39,7 @@ export interface PayItemsInvoiceDeps {
 }
 
 /** What the till hands Pay's two invoice flows. */
-export interface PayInvoiceSources extends Omit<PayItemsInvoiceDeps, "readOptions" | "billName"> {
+export interface PayInvoiceSources extends Omit<PayInvoiceDeps, "readOptions" | "billName"> {
   api(): TillApi;
   /** The Counter's bill name on its Pay panel. */
   counterName(): string;
@@ -52,7 +52,7 @@ export function payInvoiceFlows(sources: PayInvoiceSources): {
   items: PayInvoiceFlow;
   own: PayInvoiceFlow;
 } {
-  const deps: PayItemsInvoiceDeps = {
+  const deps: PayInvoiceDeps = {
     ...sources,
     readOptions: (orderId) => readInvoiceDeliveryOptions(sources.api(), orderId),
     billName: (open) => payBillName(open, sources.bills(), sources.counterName),
@@ -96,13 +96,13 @@ interface FlowMode {
   kept(open: BillPaying, chosen: ItemsInvoice): ItemsInvoice | undefined;
 }
 
-function tableBill(deps: PayItemsInvoiceDeps, open: BillPaying): PartyBill | undefined {
+function tableBill(deps: PayInvoiceDeps, open: BillPaying): PartyBill | undefined {
   if (open.surface !== "table") return undefined;
   return deps.bills().find((row) => row.workingOrderId === open.billId);
 }
 
 /** Pay for items': the box starts the items as the table's bill's full invoice. */
-function itemsMode(deps: PayItemsInvoiceDeps): FlowMode {
+function itemsMode(deps: PayInvoiceDeps): FlowMode {
   return {
     field: "itemsInvoice",
     start: (open) => {
@@ -133,13 +133,13 @@ function payerMode(payer: (open: BillPaying) => HeldInvoice | null): FlowMode {
  * with the payment.
  */
 export class PayInvoiceFlow {
-  readonly #deps: PayItemsInvoiceDeps;
+  readonly #deps: PayInvoiceDeps;
   readonly #mode: FlowMode;
   #open: Open | null = null;
   /** The latest Change's options read, while its answer may still open the screen. */
   #asking: Asked | null = null;
 
-  constructor(deps: PayItemsInvoiceDeps, mode: FlowMode) {
+  constructor(deps: PayInvoiceDeps, mode: FlowMode) {
     this.#deps = deps;
     this.#mode = mode;
   }
