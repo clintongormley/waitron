@@ -325,8 +325,8 @@ amount, on the whole bill, a dish or a set menu, and comes off with a notice whe
 breaks up or its dish's price changes ([plan](../plans/2026-11-24-a1515-3-set-menus-server.md),
 D45)._
 
-_2026-12-04: replaced by docs/superpowers/specs/2026-11-27-discounts-as-bill-lines-design.md (A1621);
-the freeze and the endings are removed._
+_2026-12-04: replaced by the [discounts as bill lines design](2026-11-27-discounts-as-bill-lines-design.md)
+(A1621); the endings and the freeze of a row priced below its list price are removed._
 
 - **On a single dish:** the dish leaves the grouping and is charged à la carte, less its discount
   (**owner**: "An individual dish with a discount gets treated as a la carte"). The rest of the bill

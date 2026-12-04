@@ -58,7 +58,7 @@ async function setPrice(
 
 /** What {@link reprice} wrote. */
 export interface Repriced {
-  /** Each row it split off, with the row it came from, a carved dish before its extras. */
+  /** Each row it split off, with the row it came from. */
   splits: AdjustmentSplit[];
   /** The line number of each row it split off, by its id. */
   lineNoOf: Map<string, number>;

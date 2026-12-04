@@ -158,7 +158,7 @@ async function readPicks(
     return { id: row.id, lineNo: row.lineNo, part: quantity };
   });
   const ids = new Set(picked.map((line) => line.id));
-  // As the move works them out (`resolveMoveLines`, `moveOrderLines`) (D50, D51).
+  // As the move works them out (`resolveMoveLines`, `moveOrderLines`) (D51).
   const wholePickIds = picked.flatMap((line) => (line.part === undefined ? [line.id] : []));
   for (const id of await setMenusHeldWhole(tx, billId, wholePickIds)) ids.add(id);
   await refuseMovingFrozenDishes(
