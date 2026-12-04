@@ -40,6 +40,15 @@ it("keeps the Valencian wording for a handover after settings changed", () => {
   );
 });
 
+it.each([
+  ["devices.returning_hint_profile_deleted", "per a tornar-lo a afegir"],
+  ["devices.delete_join_request", "per a tornar-hi"],
+  ["devices.err_equipment_held", "{device} l’està usant"],
+  ["device_profiles.capability.close-deferred", "per a cobrar-los més avant"],
+] as const)("keeps the Valencian wording for %s", (key, wording) => {
+  expect(t(key, "ca-ES-valencia")).toContain(wording);
+});
+
 it.each(["ca-ES", "ca-ES-valencia"])(
   "explains that a refused pairing needs a new request in %s",
   (locale) => {
