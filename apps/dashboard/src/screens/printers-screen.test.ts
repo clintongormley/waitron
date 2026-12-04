@@ -13759,6 +13759,7 @@ describe("one table for every printer", () => {
   it("puts printers needing attention first and can show only those rows", async () => {
     const { el } = await mountTable({
       listPrinters: vi.fn().mockResolvedValue([
+        { ...printers[0]!, id: "second", name: "Beta", lastPrintAt: "2026-11-25T18:00:00Z" },
         { ...printers[0]!, id: "working", name: "Alpha", lastPrintAt: "2026-11-25T18:00:00Z" },
         {
           ...printers[0]!,
@@ -13775,7 +13776,10 @@ describe("one table for every printer", () => {
       [...table(el).shadowRoot!.querySelectorAll('[data-test^="printer-row-"]')].map((row) =>
         row.textContent!.trim(),
       );
-    expect(shown()).toEqual(["Zulu", "Alpha"]);
+    expect(shown()).toEqual(["Zulu", "Alpha", "Beta"]);
+    const nameHeading = table(el).shadowRoot!.querySelector('[part="column-name"]')!;
+    expect(nameHeading.getAttribute("aria-sort")).toBeNull();
+    expect(nameHeading.textContent).not.toMatch(/[▲▼]/);
     const banner = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
       "[data-test=printer-attention]",
     )!;
@@ -13805,6 +13809,14 @@ describe("one table for every printer", () => {
       const name = row.querySelector('[part="printer-name"]')!;
       const status = row.querySelector('[part~="job-status"]')!;
       const detail = status.nextElementSibling!;
+      const paper = row.querySelector('[data-test="printer-paper-p1"]')!.closest("td")!;
+      const tableRoot = table(el).shadowRoot!;
+      const filter = tableRoot.querySelector(".filters-trigger")!.getBoundingClientRect();
+      const search = tableRoot.querySelector('wt-input[name="search"]')!.getBoundingClientRect();
+      expect(search.top).toBeLessThan(filter.bottom);
+      expect(paper.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+        menu.getBoundingClientRect().left - 1,
+      );
       expect(status.textContent).toBe(t("printers.list_failed"));
       expect(detail.textContent).toContain("12");
       expect(menu.getBoundingClientRect().right).toBeLessThanOrEqual(innerWidth);
@@ -13954,10 +13966,10 @@ describe("one table for every printer", () => {
     ]);
     liveData.invalidate([{ type: "print_jobs", id: "a4-job" }]);
     await vi.waitFor(() => expect(pending()).toBe("0"));
-    expect(printed()).toContain("18:15");
+    expect(printed()).toMatch(/25 .+18:15$/i);
     const status = rowOf(el, "pp1").querySelector('[part~="printer-list-status"]')!;
     expect(status.textContent).toBe(t("printers.list_failed"));
-    expect(status.nextElementSibling?.textContent).toContain(
+    expect(status.nextElementSibling?.textContent?.trim()).toBe(
       fill("printers.list_last_failed", { time: "18:17" }),
     );
     expect(api.listPagePrinters).toHaveBeenCalledTimes(reads);

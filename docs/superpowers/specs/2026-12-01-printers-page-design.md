@@ -84,9 +84,9 @@ The printers, tickets and agents in the frames are invented to show every state.
    - "Last seen by" is gone. Today it names the agent that delivered the last job
      (`lastPrintAgentId`), which is what **Reached through** now says.
 7. **Status is a word with a coloured dot, and a short second line when there is something to say.**
-   - The dot uses the job list's pattern: the `job-status` parts in `printers-screen.ts:531-556`,
-     painted with `--wt-color-success`, `--wt-color-warning`, `--wt-color-danger` and
-     `--wt-color-text-muted`.
+   - The dot uses the job list's shape. The printer list takes its amber (`#c98a00`) and green
+     (`#2d934b`) from frame `p1` in light mode. Dark mode uses the warning and success tokens.
+     Red uses the danger token and grey uses the muted text token.
    - The states, from worst to best:
      - **Can't be reached** (red): the printer can't be reached now; see decision 8.
      - **Out of paper**, **Paper jam**, **Cover open** and the other hold reasons (amber): a waiting
@@ -306,8 +306,7 @@ The printers, tickets and agents in the frames are invented to show every state.
 
 ## 2. How it looks
 
-Colours, spacing and type come from the `--wt-*` tokens; no new token is needed. Light and dark
-follow `p1` and `p2`.
+Colours, spacing and type come from the `--wt-*` tokens. Light and dark follow `p1` and `p2`.
 
 - **Page head:**
   - The title (the dashboard's page-title size) sits on the left, with **Add a printer**

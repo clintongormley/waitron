@@ -93,6 +93,8 @@ import { formatIsoMinute, formatRecentMinute } from "../date-utils.js";
 import {
   printerAttentionStatuses,
   printerAttentionGroup,
+  printerLastPrinted,
+  printerListName,
   printerListRows,
   renderPrinterAttention,
   printerListStyles,
@@ -4055,7 +4057,6 @@ export class PrintersScreen extends LitElement {
 
   #buildPrinterColumns(agentOptions: PrinterFilterOptions): DataTableColumn<PrinterTableRow>[] {
     const idOf = printerRowId;
-    const nameOf = (r: PrinterTableRow) => (r.kind === "receipt" ? r.printer.name : r.row.name);
     const paperOf = (r: PrinterTableRow) =>
       r.kind === "receipt" ? r.printer.paperWidth : r.row.media;
     const agentNameOf = (r: PrinterTableRow) => this.#printerAgentOf(r).name;
@@ -4063,10 +4064,10 @@ export class PrintersScreen extends LitElement {
       {
         key: "name",
         label: t("printers.name"),
-        sortValue: nameOf,
-        searchValue: nameOf,
+        sortValue: printerListName,
+        searchValue: printerListName,
         cell: (r) =>
-          html`<span data-test=${`printer-row-${idOf(r)}`}>${nameOf(r)}</span
+          html`<span part="printer-name" data-test=${`printer-row-${idOf(r)}`}>${printerListName(r)}</span
             >${r.kind === "a4" ? this.#testPages.noteFor(r.row) : r.printer.active ? nothing : html`<div part="printer-meta printer-add-again" data-test=${`printer-add-again-${r.printer.id}`}>${t("printers.add_again_hint")}</div>`}`,
       },
       printerStatusColumn(),
@@ -4148,10 +4149,15 @@ export class PrintersScreen extends LitElement {
             ? r.printer.lastPrintAt
             : (this.pagePrinterSummaries.get(r.row.id)?.lastPrintAt ?? null),
         cell: (r) => {
-          if (r.kind === "receipt") return this.#timestamp(r.printer.lastPrintAt);
+          if (r.kind === "receipt")
+            return html`<span part="printer-last-printed"
+              >${printerLastPrinted(r.printer.lastPrintAt)}</span
+            >`;
           const summary = this.pagePrinterSummaries.get(r.row.id);
-          return html`<span data-test=${`page-printer-last-print-${r.row.id}`}
-            >${summary === undefined ? "—" : this.#timestamp(summary.lastPrintAt)}</span
+          return html`<span
+            part="printer-last-printed"
+            data-test=${`page-printer-last-print-${r.row.id}`}
+            >${summary === undefined ? "—" : printerLastPrinted(summary.lastPrintAt)}</span
           >`;
         },
       },
@@ -4195,7 +4201,8 @@ export class PrintersScreen extends LitElement {
             filterNoResultsLabel=${t("categories.combobox_no_results")}
             id="printers-table"
             data-test="printers-table"
-            sortKey="name"
+            dense-rows
+            wrap-to-fit
             .rowGroup=${printerAttentionGroup}
             searchable
             searchLabel=${t("printers.search")}

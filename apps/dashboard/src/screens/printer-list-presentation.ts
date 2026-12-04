@@ -1,5 +1,5 @@
 import type { DataTableColumn } from "@waitron/ui";
-import { formatClockTime } from "@waitron/shared";
+import { createLabelComparator, formatClockTime } from "@waitron/shared";
 import { css, html, nothing } from "lit";
 import type {
   DiscoveredPrinter,
@@ -8,7 +8,8 @@ import type {
   Printer,
 } from "../api/printing-api.js";
 import type { StringKey } from "../i18n/strings.js";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import { formatRecentMinute } from "../date-utils.js";
 
 export const printerListStyles = css`
   wt-data-table::part(printer-meta) {
@@ -16,9 +17,17 @@ export const printerListStyles = css`
     font-size: var(--wt-font-size-sm);
   }
   wt-data-table::part(printer-name) {
-    text-align: start;
     overflow-wrap: anywhere;
+    --wt-action-text-align: start;
+    --wt-button-justify: start;
+    --wt-button-padding-inline: 0px;
     --wt-color-text: var(--wt-color-primary-text);
+  }
+  #printers-table::part(printer-working)::before {
+    background: var(--wt-color-printer-working-dot);
+  }
+  #printers-table::part(printer-warning)::before {
+    background: var(--wt-color-printer-warning-dot);
   }
   .page-heading,
   .agent-actions {
@@ -51,6 +60,17 @@ export const printerListStyles = css`
   }
   .printer-attention wt-icon {
     color: var(--wt-color-danger);
+    flex: none;
+    width: var(--wt-space-5);
+    height: var(--wt-space-5);
+  }
+  .printer-attention::part(bar) {
+    gap: 0 var(--wt-space-3);
+    padding-block: var(--wt-space-1);
+  }
+  .printer-attention::part(action) {
+    --wt-tap-min: var(--wt-space-6);
+    --wt-action-padding: 0px;
   }
   .printer-attention strong {
     color: var(--wt-color-text);
@@ -58,6 +78,13 @@ export const printerListStyles = css`
   #printers-table::part(printer-meta) {
     max-inline-size: calc(var(--wt-space-6) * 7);
     white-space: normal;
+  }
+  #printers-table::part(printer-status-detail) {
+    margin-block-start: calc(var(--wt-space-1) / 2);
+    font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
+  }
+  #printers-table::part(printer-last-printed) {
+    white-space: nowrap;
   }
   #printers-table::part(printer-name) {
     max-inline-size: calc(var(--wt-space-6) * 6);
@@ -69,22 +96,47 @@ export const printerListStyles = css`
   @container (inline-size < 440px) {
     #printers-table {
       --wt-table-cell-padding-inline: var(--wt-space-2);
+      --printer-columns-width: calc(100cqi - var(--wt-tap-min) - 6 * var(--wt-space-2));
+      --printer-name-width: calc(var(--printer-columns-width) * 0.43);
+      --printer-status-width: calc(var(--printer-columns-width) - var(--printer-name-width));
+    }
+    #printers-table::part(toolbar-search) {
+      flex-basis: 0;
+    }
+    #printers-table::part(column-name) {
+      min-inline-size: calc(var(--printer-name-width) + 2 * var(--wt-space-2));
+    }
+    #printers-table::part(column-printerStatus) {
+      min-inline-size: calc(var(--printer-status-width) + 2 * var(--wt-space-2));
+    }
+    #printers-table::part(column-agent) {
+      min-inline-size: calc(var(--wt-space-6) * 7);
+    }
+    #printers-table::part(column-paper) {
+      min-inline-size: calc(var(--wt-space-6) * 3);
     }
     #printers-table::part(printer-name),
     #printers-table::part(printer-meta),
     #printers-table::part(printer-list-status) {
-      max-inline-size: min(
-        calc(var(--wt-space-6) * 4),
-        calc((100cqi - var(--wt-tap-min) - var(--wt-space-6) * 2) / 2)
-      );
       white-space: normal;
       overflow-wrap: anywhere;
     }
-    #printers-table::part(printer-name) {
-      --wt-button-padding-inline: var(--wt-space-1);
+    #printers-table::part(printer-name),
+    #printers-table::part(printer-name-detail) {
+      max-inline-size: var(--printer-name-width);
+    }
+    #printers-table::part(printer-list-status),
+    #printers-table::part(printer-status-detail) {
+      max-inline-size: var(--printer-status-width);
     }
     #printers-table::part(printer-list-status) {
       display: inline-block;
+    }
+    .printer-attention::part(content) {
+      flex-basis: 100%;
+    }
+    .printer-attention::part(action) {
+      margin-inline-start: var(--wt-space-6);
     }
   }
 `;
@@ -150,7 +202,7 @@ function renderPrinterListStatus(
   failureAt: string | null,
   carrier?: string,
 ) {
-  const waiting = pending === null ? "" : fill("printers.list_waiting", { count: String(pending) });
+  const waiting = pending ? fill("printers.list_waiting", { count: String(pending) }) : "";
   const attempt =
     failureAt === null
       ? ""
@@ -159,15 +211,13 @@ function renderPrinterListStatus(
     status === "unreachable"
       ? "job-failed"
       : status === "working"
-        ? "job-done"
+        ? "printer-working"
         : printerAttentionStatuses.includes(status)
-          ? "job-held"
+          ? "job-held printer-warning"
           : "";
   let detail = "";
   if (status === "unreachable")
-    detail = [attempt || t("printers.list_no_agent_sees"), pending ? waiting : ""]
-      .filter(Boolean)
-      .join(" · ");
+    detail = [attempt || t("printers.list_no_agent_sees"), waiting].filter(Boolean).join(" · ");
   if (isHold(status) || status === "failed") {
     const reason = isHold(status) ? t(HOLD_STATUS[status][1]) : attempt;
     detail = [reason, waiting].filter(Boolean).join(" · ");
@@ -176,12 +226,10 @@ function renderPrinterListStatus(
     detail =
       status === "working" && carrier
         ? fill("printers.list_carried_by", { name: carrier })
-        : pending
-          ? waiting
-          : "";
+        : waiting;
   return html`<span part=${`printer-list-status job-status ${part}`}
       >${printerStatusLabel(status)}</span
-    >${detail ? html`<div part="printer-meta">${detail}</div>` : nothing}`;
+    >${detail ? html`<div part="printer-meta printer-status-detail">${detail}</div>` : nothing}`;
 }
 
 export type PrinterTableRow = (
@@ -191,6 +239,14 @@ export type PrinterTableRow = (
   pending: number | null;
   failureAt: string | null;
 };
+
+export function printerListName(row: PrinterTableRow): string {
+  return row.kind === "receipt" ? row.printer.name : row.row.name;
+}
+
+export function printerLastPrinted(at: string | null): string {
+  return at === null ? t("printers.last_seen_never") : formatRecentMinute(at);
+}
 
 export function printerListRows(
   printers: Printer[],
@@ -202,7 +258,7 @@ export function printerListRows(
   const seen = new Set(
     devices.filter((report) => report.seenNow).map((report) => report.printerId),
   );
-  return [
+  const rows: PrinterTableRow[] = [
     ...printers.map((printer) => {
       const facts = { ...printer, seenNow: discoveryKnown ? seen.has(printer.id) : undefined };
       return {
@@ -224,6 +280,8 @@ export function printerListRows(
       };
     }),
   ];
+  const compare = createLabelComparator(currentLocale());
+  return rows.sort((a, b) => compare(printerListName(a), printerListName(b)));
 }
 
 export function printerStatusColumn(): DataTableColumn<PrinterTableRow> {
