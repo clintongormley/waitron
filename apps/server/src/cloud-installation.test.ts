@@ -71,6 +71,7 @@ it("drops the retired lease and replays the signed request after a failed chart 
     onEmergencyChart: async (chart: unknown) => {
       applied.push(chart);
       if (applied.length === 1) throw new Error("could not write chart");
+      return true;
     },
   };
   try {
@@ -84,7 +85,9 @@ it("drops the retired lease and replays the signed request after a failed chart 
     const saved = JSON.parse(await readFile(join(f.stateDir, "cloud/connection.json"), "utf8"));
     expect(saved.lifecycle.lease).toBeUndefined();
     const restarted = createCloudConnection(options);
-    expect((await restarted.refresh()).installation?.state).toBe("revoked");
+    const status = (await restarted.refresh()).installation;
+    expect(status?.state).toBe("revoked");
+    expect(status?.emergencyChartUnconfirmed).toBeUndefined();
     expect(f.requests.at(-1)![4]).toBe(first[4]);
     expect(applied).toEqual([emergencyChart, emergencyChart]);
     const count = f.requests.length;

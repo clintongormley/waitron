@@ -184,12 +184,21 @@ describe("POST /api/node/membership", () => {
     expect(stepDown).not.toHaveBeenCalled();
   });
 
-  it("allows reconnecting after Cloud revokes an installation with an older chart", async () => {
+  it.each(["not_newer", "bad_signature"])("warns and allows reconnect after %s", async (reason) => {
     const { db, deps, self, peer, peerSigner, held, stepDown } = await boxes();
-    const older = chart(3, peerSigner, [
-      [self, "sell-only"],
-      [peer, "serving-primary"],
-    ]);
+    const received = chart(
+      reason === "not_newer" ? 3 : 5,
+      reason === "not_newer"
+        ? peerSigner
+        : {
+            ...peerSigner,
+            privateKey: generateNodeKeyPair().privateKey,
+          },
+      [
+        [self, "sell-only"],
+        [peer, "serving-primary"],
+      ],
+    );
     const cloud = await installationFixture();
     const log = vi.fn();
     try {
@@ -197,15 +206,21 @@ describe("POST /api/node/membership", () => {
         ...cloud.options,
         onEmergencyChart: (encoded: unknown) => applyCloudEmergencyChart(deps, encoded, log),
       };
-      cloud.revoke(Buffer.from(JSON.stringify(older)).toString("base64url"));
+      cloud.revoke(Buffer.from(JSON.stringify(received)).toString("base64url"));
       const client = createCloudConnection(options);
       expect((await client.revoke(async () => {})).installation?.state).toBe("revoked");
       expect(log).toHaveBeenCalledWith("warn", "cloud.emergency_chart_refused", {
-        reason: "not_newer",
+        reason,
+      });
+      const restarted = createCloudConnection(options);
+      expect((await restarted.status()).installation).toMatchObject({
+        state: "revoked",
+        emergencyChartUnconfirmed: true,
       });
       cloud.forgetPairings();
-      const restarted = createCloudConnection(options);
-      expect((await restarted.start(false, async () => {})).state).toBe("awaiting_cloud");
+      const reconnected = await restarted.start(false, async () => {});
+      expect(reconnected.state).toBe("awaiting_cloud");
+      expect(reconnected.installation).toBeUndefined();
       expect(await readNodeMembership(db)).toEqual(held);
       expect(stepDown).not.toHaveBeenCalled();
     } finally {

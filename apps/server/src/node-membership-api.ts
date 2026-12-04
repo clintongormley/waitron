@@ -110,8 +110,11 @@ export async function applyCloudEmergencyChart(
   deps: NodeMembershipApiDeps,
   encoded: unknown,
   log: Logger,
-): Promise<void> {
-  const refuse = (reason: string) => log("warn", "cloud.emergency_chart_refused", { reason });
+): Promise<boolean> {
+  const refuse = (reason: string) => {
+    log("warn", "cloud.emergency_chart_refused", { reason });
+    return false;
+  };
   const chart = readEmergencyChart(encoded);
   if (!chart) return refuse("malformed");
   const { nodes } = chart.body;
@@ -126,6 +129,7 @@ export async function applyCloudEmergencyChart(
   if (!verdict.accepted && (verdict.reason !== "not_newer" || !matchesHeld(chart, held)))
     return refuse(verdict.reason === "invalid" ? verdict.failure : verdict.reason);
   await stepDownIfFenced(deps, chart);
+  return true;
 }
 
 /**

@@ -116,6 +116,7 @@ it.each(["refresh", "service"] as const)(
       ...cloud.options,
       onEmergencyChart: async (received: unknown) => {
         charts.push(received);
+        return true;
       },
     });
     try {

@@ -1109,6 +1109,28 @@ it("says Cloud access has ended and connects again from the start on the primary
   ]);
   expect(el.shadowRoot!.textContent).not.toContain("has ended");
 });
+it.each([
+  ["en", "Cloud says another box took over; this box could not confirm it."],
+  ["es", "Cloud indica que otro servidor tomó el control; este servidor no pudo confirmarlo."],
+])("shows the unconfirmed Cloud takeover in %s", async (locale, message) => {
+  const previous = currentLocale();
+  onTestFinished(() => setLocale(previous));
+  setLocale(locale);
+  const api = new DashboardApi("", async () =>
+    Response.json({
+      state: "complete",
+      configured: true,
+      isPrimary: true,
+      code: "",
+      installation: { state: "revoked", emergencyChartUnconfirmed: true, services: [] },
+    }),
+  );
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  await expect
+    .poll(() => el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim())
+    .toBe(message);
+  expect(el.shadowRoot!.querySelector("#connect-again")).not.toBeNull();
+});
 it("says Cloud access has ended without offering to connect again on a box that is not the primary", async () => {
   setLocale("en");
   const api = new DashboardApi("", async () =>

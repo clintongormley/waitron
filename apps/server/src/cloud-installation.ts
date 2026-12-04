@@ -43,6 +43,7 @@ interface View extends CloudRegistration {
   services: ServiceView[];
 }
 export interface CloudInstallationState {
+  emergencyChartUnconfirmed?: true;
   tunnelConflict?: true;
   tunnelPlanRequired?: true;
   view?: View;
@@ -53,6 +54,7 @@ export interface CloudInstallationState {
 }
 export interface CloudInstallationStatus {
   state: "pending" | "active" | "unavailable" | "revoked";
+  emergencyChartUnconfirmed?: true;
   revision: number;
   lastContactAt: string | null;
   leaseExpiresAt: string | null;
@@ -186,6 +188,8 @@ export function readCloudInstallation(
   )
     unavailable();
   const result: CloudInstallationState = { unavailable: value.unavailable, revoked: value.revoked };
+  if (result.revoked && value.emergencyChartUnconfirmed === true)
+    result.emergencyChartUnconfirmed = true;
   if (value.tunnelConflict !== undefined) {
     if (value.tunnelConflict !== true) unavailable();
     result.tunnelConflict = true;
@@ -230,6 +234,7 @@ export function projectCloudInstallation(
           : leaseExpiry(c?.lease) <= Date.now()
             ? "unavailable"
             : "active",
+    ...(c?.revoked && c.emergencyChartUnconfirmed ? { emergencyChartUnconfirmed: true } : {}),
     revision: v?.revision ?? 0,
     lastContactAt: v?.lastContactAt ?? null,
     leaseExpiresAt: v?.leaseExpiresAt ?? null,
@@ -383,7 +388,7 @@ export function installationClient<T extends CloudInstallationCredentials>(
           if (state.environment === "test" && onEmergencyChart && "emergencyChart" in value) {
             // The retired lease is unusable while a failed local write awaits a retry.
             delete c.lease;
-            await onEmergencyChart(value.emergencyChart);
+            if (!(await onEmergencyChart(value.emergencyChart))) c.emergencyChartUnconfirmed = true;
           }
           markRevoked(c);
           await save(state);

@@ -497,7 +497,7 @@ Desactivarlo no pide una nueva confirmación de identidad.
 
 Si restauras una copia hecha antes de conectarlo con Cloud, abre **Servicios Cloud** en **Sistema** y elige **Conectar con Cloud** de nuevo.
 
-Si el acceso a Cloud ha terminado, porque alguien eligió **Detener el acceso a Cloud** en el servidor o eliminó el local en Waitron Cloud, **Servicios Cloud** lo indica. En el servidor principal, elige **Volver a conectar** para añadir el local a Waitron Cloud como un local nuevo.
+Si el acceso a Cloud ha terminado, **Servicios Cloud** lo indica. Si Cloud indica que otro servidor tomó el control y este no pudo confirmarlo, comprueba qué servidor está prestando servicio antes de volver a conectar. En el servidor principal, elige **Volver a conectar** para añadir el local a Waitron Cloud como un local nuevo.
 
 Para impedir que el personal abra el panel desde fuera del local, abre **Servicios Cloud** en **Sistema**
 en el servidor principal y elige **Desactivar el acceso remoto**. Si usas la dirección del personal,
