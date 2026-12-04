@@ -39,7 +39,10 @@ describe.each(["light", "dark"] as const)("date range in %s", (theme) => {
       await userEvent.click(opener);
       await userEvent.click(page.getByRole("menuitemradio", { name: "From / To" }));
       await filter.updateComplete;
-      const input = filter.shadowRoot!.querySelector('wt-input[name="from"]')!;
+      const input =
+        filter.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+          'wt-input[name="from"]',
+        )!;
       await input.updateComplete;
       expect(input.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
       await expectNoA11yViolations(host);
