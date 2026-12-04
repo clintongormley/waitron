@@ -9,7 +9,6 @@ import {
   refusalOn,
   saleLines,
   saleReissues,
-  saleSettlements,
   saleVoids,
   sales,
   tenders,
@@ -36,8 +35,7 @@ export type ReissueRefusal =
   | "nothing_left"
   | "correction_open"
   | "refund_pending"
-  | "advance_taken_off"
-  | "unpaid";
+  | "advance_taken_off";
 
 export interface RecordReissueInput {
   origin: SaleOrigin;
@@ -280,16 +278,6 @@ async function admitReissue(
     .from(saleLines)
     .where(inArray(saleLines.deductsSaleId, either));
   if (takenOff !== undefined) throw refuse("advance_taken_off");
-
-  const [settled] = await tx
-    .select({ id: saleSettlements.id })
-    .from(saleSettlements)
-    .where(eq(saleSettlements.saleId, receiptId));
-  const [deferred] = await tx
-    .select({ id: tenders.id })
-    .from(tenders)
-    .where(and(eq(tenders.saleId, receiptId), eq(tenders.method, "deferred")));
-  if (settled === undefined || deferred !== undefined) throw refuse("unpaid");
 
   if (backend.creditAdmissionFor === undefined || backend.recordCredit === undefined) {
     throw refuse("unsupported");

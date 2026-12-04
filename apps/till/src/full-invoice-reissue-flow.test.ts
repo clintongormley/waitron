@@ -255,7 +255,7 @@ describe("Make it a full invoice refused or not answered", () => {
   });
 
   for (const [code, reason] of [
-    ["sale.reissue_not_admitted", "unpaid"],
+    ["sale.reissue_not_admitted", "nothing_left"],
     ["fiscal.credit_not_admitted", "unsupported"],
   ] as const) {
     it(`keeps the details and says why for ${code} ${reason}`, async () => {

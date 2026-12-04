@@ -113,7 +113,10 @@ Since TILL-REDESIGN-FISCAL PR 7b, an advance's ticket that no table's invoice ha
 made a full invoice with **Make it a full invoice** in Find a bill (`admitReissue`,
 `packages/core/src/record-reissue.ts`). Since TILL-REDESIGN-FISCAL PR 8, so can the table's ticket that took an advance
 off: its full invoice repeats the payment-on-account line, and wherever staff see which document
-took the advance off they see that full invoice (`advancesTakenOff`).
+took the advance off they see that full invoice (`advancesTakenOff`). Since TILL-REDESIGN-FISCAL PR 9,
+so can a receipt still unpaid or closed as a deferred payment: what is owed stays on the receipt,
+a later payment settles the receipt, and the accountant's deferred sheet names the full invoice
+beside the receipt.
 
 To build: an advance issued as a full invoice when it is paid (the advances plan's piece 1b), and an advance paid before the
 day, such as a company's €1,000 for its staff dinner, where staff record the transfer against the

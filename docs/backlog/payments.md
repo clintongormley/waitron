@@ -278,8 +278,9 @@ Remaining Stripe qualification and maintenance.
 
 - **A deferred-payment invoice tells the customer how to pay by bank transfer; no other invoice
   does** (owner, 2026-11-22, approving the design; on the change email: "with the email"). The A4 page and the till
-  receipt print the IBAN and bank from the Business card's bank account, only when the bill, or the
-  sale it replaces, was closed as a deferred payment, never on a paid invoice or one that merely
+  receipt print the IBAN and bank from the Business card's bank account, only when the bill, the
+  sale it replaces, or the receipt a full invoice was made from, was closed as a deferred payment
+  (the last since TILL-REDESIGN-FISCAL PR 9), never on a paid invoice or one that merely
   shows an amount owed. Changing or clearing the account needs a fresh sign-in and emails the venue's
   administrators through the venue's own mail server (Waitron Cloud does not relay it yet). [Design](../superpowers/specs/2026-11-22-a4-invoice-layout-design.md#bank-transfer-instructions).
 

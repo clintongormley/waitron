@@ -10701,6 +10701,13 @@ describe("till-app: Refund on a payment that has its own ticket", () => {
     expect(dialog(el)).toBeNull();
     expect(el.shadowRoot!.querySelector("till-bill-refund-dialog")).toBeNull();
     expect(api.refundBillPayment).not.toHaveBeenCalled();
+    const ticket = () => el.shadowRoot!.querySelector("till-ticket-view");
+    const back = ticket()!.shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!;
+    expect(text(back)).toBe(t("action.back"));
+    back.click();
+    await vi.waitFor(() => expect(ticket()).toBeNull());
+    expect(el.shadowRoot!.querySelector("till-find-bill-screen:not([hidden])")).toBeNull();
+    expect(tableOrder(el)).not.toBeNull();
   });
 
   it("opens Give money back on that ticket, and no bill refund, once the table's receipt took it off", async () => {

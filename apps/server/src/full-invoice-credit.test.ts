@@ -32,9 +32,14 @@ import {
 import { departments } from "@waitron/venue-service";
 import { readBillEditState } from "./bill-editing.js";
 import { creditWholeInvoice, readOrderInvoice } from "./cancel-credit.js";
+import { readPartyBills } from "./parties.js";
 import { reserveInvoiceDelivery } from "./invoice-delivery.js";
 import { correctCustomer } from "./testing/customer-fix.js";
-import { chooseFullInvoice, CUSTOMER_TAX_ID } from "./testing/full-invoice-give-back.js";
+import {
+  chooseFullInvoice,
+  CUSTOMER_TAX_ID,
+  makeFullInvoice,
+} from "./testing/full-invoice-give-back.js";
 import { inTx, seatedWith, send, statusOf, type Answer } from "./testing/bill-venue.js";
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import * as fixture from "./testing/split-after-print-fixture.js";
@@ -212,6 +217,51 @@ describe("Nothing was served on a printed full invoice", () => {
       { medium: "receipt", recipient: null, printerId: null },
     ]);
     expect(printedOn(corrective!.id)).toEqual([{ printerId: venue.printerId }]);
+  });
+
+  it("on a receipt made a full invoice before payment, files one R1 on the full invoice and never annuls the receipt", async () => {
+    const party = await printedUnserved(false, "Tarta");
+    const receipt = await saleOf(party.tabId);
+    const swap = await makeFullInvoice(venue.app, venue.cookie, receipt.id);
+    const bills = await inTx(venue, (tx) => readPartyBills(tx, party.partyId));
+    expect(bills.find((bill) => bill.workingOrderId === party.tabId)?.reissuedTo).toBe("Acme SL");
+
+    expect(await cancel(party.tabId)).toEqual({ status: 200, json: { filed: "corrective" } });
+
+    expect(correctiveRecordsOf(venue.db, swap.invoiceSaleId)).toEqual([
+      {
+        type: "R1",
+        by: "differences",
+        purpose: "full_corrective",
+        customer: CUSTOMER_TAX_ID,
+        total: -1800,
+      },
+    ]);
+    expect(
+      venue.db
+        .all(sql`select (select count(*) from sale_voids where sale_id = ${receipt.id}) as voids,
+        (select count(*) from verifactu_records where sale_id = ${receipt.id}) as records,
+        (select count(*) from sale_settlements where sale_id = ${receipt.id}) as settled`),
+    ).toEqual([{ voids: 0, records: 1, settled: 1 }]);
+  });
+
+  it("on a receipt corrected and then made a full invoice before payment, files an R1 for what the full invoice stands at", async () => {
+    const party = await printedUnserved(false, "Tarta", "House salad");
+    const receipt = await saleOf(party.tabId);
+    await creditLine(receipt.id, 2);
+    const swap = await makeFullInvoice(venue.app, venue.cookie, receipt.id);
+
+    expect(await cancel(party.tabId)).toEqual({ status: 200, json: { filed: "corrective" } });
+
+    expect(correctiveRecordsOf(venue.db, swap.invoiceSaleId)).toEqual([
+      {
+        type: "R1",
+        by: "differences",
+        purpose: "full_corrective",
+        customer: CUSTOMER_TAX_ID,
+        total: -1800,
+      },
+    ]);
   });
 
   // Which way the give-back form would default to is tested way by way in

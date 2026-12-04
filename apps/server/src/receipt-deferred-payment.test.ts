@@ -5,14 +5,17 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { sales } from "@waitron/db";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { readBankAccount, saveBankAccount } from "@waitron/provisioning";
-import { ibanGroups } from "@waitron/shared";
+import { ibanGroups, saleId as brandSaleId } from "@waitron/shared";
 import { cashPayment, inTx } from "./testing/bill-venue.js";
 import { deferredCloseVenue, type DeferredCloseKit } from "./testing/deferred-close-fixture.js";
 import { insertCorrective } from "./testing/replacement-fixture.js";
+import { reissue } from "./testing/reissued-receipt.js";
 import { FULL_INVOICE_FIXTURE } from "./testing/full-invoice-fixture.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { deferredTenderQuery, readDeferredPayment } from "./receipt-deferred-payment.js";
 import { readReceiptEmailDocument } from "./invoice-document.js";
+import { readCorrectableNow } from "./invoice-corrections.js";
+import { correctionSaleOf } from "./sale-payments.js";
 import { layoutA4Invoice } from "./invoice-layout.js";
 import { layOutSaleReceipt } from "./receipt-print.js";
 import { formatReceipt } from "./receipt-ticket.js";
@@ -114,6 +117,54 @@ describe("readDeferredPayment", () => {
     }
   });
 
+  it("follows a full invoice, and its replacement, back to the receipt it was made from, never its credit", async () => {
+    const swap = await reissue(t.venue, brandSaleId((await deferredSale()).id));
+    const replacement = await inTx(t.venue, (tx) =>
+      insertCorrective(tx, swap.invoiceSaleId, { replaces: true }),
+    );
+    expect(await inTx(t.venue, (tx) => readDeferredPayment(tx, swap.invoiceSaleId))).toBeDefined();
+    expect(await inTx(t.venue, (tx) => readDeferredPayment(tx, replacement))).toBeDefined();
+    expect(await inTx(t.venue, (tx) => readDeferredPayment(tx, swap.creditSaleId))).toBeUndefined();
+
+    const cashBill = await t.counterOrder("placed", true);
+    const paid = await cashPayment(t.venue, t.venue.cookie, cashBill, "20.00");
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const cash = await reissue(t.venue, brandSaleId((await saleOf(cashBill)).id));
+    expect(
+      await inTx(t.venue, (tx) => readDeferredPayment(tx, cash.invoiceSaleId)),
+    ).toBeUndefined();
+  });
+
+  it("follows a restatement of a full invoice back to the receipt it was made from", async () => {
+    const swap = await reissue(t.venue, brandSaleId((await deferredSale()).id));
+    const restated = await inTx(t.venue, (tx) =>
+      insertCorrective(tx, swap.invoiceSaleId, {
+        total: "-2.00",
+        restates: swap.invoiceSaleId,
+        restatedTotal: "16.00",
+      }),
+    );
+    expect(await inTx(t.venue, (tx) => readDeferredPayment(tx, restated))).toBeDefined();
+  });
+
+  it("leaves Correct invoice nothing to give back on a deferred receipt made a full invoice, from either document", async () => {
+    const receipt = brandSaleId((await deferredSale()).id);
+    const swap = await reissue(t.venue, receipt);
+    for (const id of [receipt, swap.invoiceSaleId]) {
+      const read = await inTx(t.venue, async (tx) =>
+        readCorrectableNow(
+          tx,
+          t.venue.backend,
+          t.venue.cfg,
+          t.venue.clock.now(),
+          await correctionSaleOf(tx, id),
+          () => false,
+        ),
+      );
+      expect(read.amounts.correctable).toBe(0);
+    }
+  });
+
   it("finds tenders through their sale's index, never by reading the whole table", async () => {
     // A box gathers no planner statistics, so the plan is what this engine picks without them.
     const plan = await inTx(t.venue, async (tx) =>
@@ -122,6 +173,10 @@ describe("readDeferredPayment", () => {
     const steps = plan.rows.map((row) => String(row.detail));
     expect(steps).toContainEqual(expect.stringMatching(/^SEARCH t USING INDEX tenders_sale_idx/u));
     expect(steps.filter((step) => /^SCAN t\b/u.test(step))).toEqual([]);
+    expect(steps).toContainEqual(
+      expect.stringMatching(/^SEARCH x USING (COVERING )?INDEX sale_reissues_invoice_key/u),
+    );
+    expect(steps.filter((step) => /^SCAN x\b/u.test(step))).toEqual([]);
   });
 
   it("answers no account once the setting is cleared", async () => {
@@ -218,6 +273,22 @@ describe("deferred-payment instructions on the documents", () => {
     expect(roll).toContain(`${labels.iban}: ${grouped}`);
     expect(roll).not.toContain(labels.paid);
     expect(roll).not.toContain(labels.owed);
+  });
+
+  it("gives a deferred receipt's full invoice the instructions under its own number on the roll, and its credit no payment", async () => {
+    await setAccount(IBAN, BANK);
+    const swap = await reissue(t.venue, brandSaleId((await deferredSale()).id));
+    const invoice = await receiptLines(swap.invoiceSaleId, "58mm");
+    const iban = invoice.indexOf(`${labels.iban}:`);
+    expect(flat(invoice)).toContain(instruction(await numberOf(swap.invoiceSaleId)));
+    expect(invoice.slice(iban, iban + 2)).toEqual([`${labels.iban}:`, grouped]);
+    expect(flat(invoice)).not.toContain(labels.paid);
+    expect(flat(invoice)).not.toContain(labels.owed);
+    const credit = flat(await receiptLines(swap.creditSaleId, "58mm"));
+    expect(credit).not.toContain(labels.paymentMethodHeading);
+    expect(credit).not.toContain(labels.iban);
+    expect(credit).not.toContain(labels.paid);
+    expect(credit).not.toContain(labels.owed);
   });
 
   it("shows the same lines in the till's on-screen receipt", async () => {

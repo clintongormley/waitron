@@ -51,7 +51,8 @@ export async function readOrderInvoice(
 /**
  * What a cancel files for the bill's invoice, by the permission it needs: a cancellation
  * (`sale.void`) when the bill never held a payment (one given back counts), the invoice has no
- * corrective or replacement and names no customer; otherwise a corrective (`sale.rectify`).
+ * corrective or replacement, and neither it nor a full invoice made from it names a customer;
+ * otherwise a corrective (`sale.rectify`).
  */
 export async function cancelPermission(
   tx: Transaction,
@@ -59,11 +60,7 @@ export async function cancelPermission(
   invoice: IssuedInvoice,
 ): Promise<"sale.void" | "sale.rectify"> {
   if (await holdsPayment(tx, workingOrderId)) return "sale.rectify";
-  const [sale] = await tx
-    .select({ counterpartyTaxId: sales.counterpartyTaxId })
-    .from(sales)
-    .where(eq(sales.id, invoice.id));
-  if (sale!.counterpartyTaxId !== null) return "sale.rectify";
+  if (await correctionTargetNamesACustomer(tx, invoice.id)) return "sale.rectify";
   const [corrective] = await tx
     .select({ id: sales.id })
     .from(sales)
@@ -113,7 +110,7 @@ export async function creditWholeInvoice(
     await readLiveSeriesIdTx(tx, cfg.nodeId, fullInvoice ? "full_corrective" : "corrective"),
   );
   const { total, lines } =
-    (await earlierCorrectionsOf(tx, target)).corrections.length > 0
+    target !== invoice.id || (await earlierCorrectionsOf(tx, target)).corrections.length > 0
       ? await standingCredit(tx, target)
       : {
           total: centsToDecimal(-invoice.total),

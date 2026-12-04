@@ -68,6 +68,9 @@ export interface BillLookupRow {
   departedAt: string | null;
   status: "waiting_for_payment" | "left_without_paying";
   stillOwed: string;
+  /** The bill's receipt, set only while staff may make it a full invoice: full invoices are on and
+   * the receipt has not been made one. */
+  receiptSaleId?: string | undefined;
 }
 
 export class FindBillApi extends DrawerApi {

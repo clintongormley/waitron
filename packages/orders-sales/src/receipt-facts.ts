@@ -88,7 +88,8 @@ export interface ReceiptDocumentInput {
    * mark where there is one, and the printer's own line ends the page.
    */
   testPage?: { printer: string };
-  /** Set when the sale, or one it replaces, was closed as a deferred payment. */
+  /** Set when the sale, one it replaces, or the receipt a full invoice was made from, was closed as
+   * a deferred payment. */
   deferredPayment?: { account: BankAccount | null };
 }
 

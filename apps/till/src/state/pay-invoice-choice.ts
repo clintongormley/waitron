@@ -116,17 +116,23 @@ export interface PayInvoiceFacts {
   printsReceipts: boolean;
 }
 
-/** A saved invoice keeps its Receipt instead action on a zero-total Counter bill. */
+/** A saved invoice keeps its Receipt instead action on a zero-total Counter bill. On a printed
+ * receipt it names the receipt's sale, which staff then make a full invoice, until they have. */
 export function payInvoiceChoiceFor(
   open: PayingOrder & { balance: BillBalance | null },
   facts: PayInvoiceFacts,
-): { offered: boolean; invoice: PayInvoice | null } {
+): { offered: boolean; invoice: PayInvoice | null; receiptSaleId?: string } {
   const id = open.billId;
+  if (open.printed === true) {
+    const saleId = open.balance?.reissued ? undefined : open.balance?.saleId;
+    return facts.fullInvoices && saleId !== undefined && payHeldInvoice(open, facts) === null
+      ? { offered: true, invoice: null, receiptSaleId: saleId }
+      : { offered: false, invoice: null };
+  }
   const bill =
     open.surface === "table" ? facts.bills.find((row) => row.workingOrderId === id) : undefined;
   const offered =
     facts.fullInvoices &&
-    open.printed !== true &&
     (bill === undefined
       ? open.counterPayPanel === true && id === facts.counterOrderId
       : facts.partyOpen);

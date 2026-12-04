@@ -25,6 +25,7 @@ class CollectionLeaveApp extends LitElement {
   bill = debt;
   takesCash = true;
   closes = 0;
+  closedWith: unknown[] = [];
   selections = 0;
   submitted: FindBillPayDetail[] = [];
   override render() {
@@ -32,7 +33,10 @@ class CollectionLeaveApp extends LitElement {
         .bill=${this.bill}
         .takesCash=${this.takesCash}
         .takesManualCard=${true}
-        @find-bill-close=${() => this.closes++}
+        @find-bill-close=${(event: CustomEvent) => {
+          this.closedWith.push(event.detail);
+          this.closes++;
+        }}
         @find-bill-selection=${() => this.selections++}
         @find-bill-pay=${(event: CustomEvent<FindBillPayDetail>) => this.submitted.push(event.detail)}
       ></till-find-bill-dialog
@@ -99,6 +103,19 @@ for (const route of ["Back", "Escape"]) {
     expect(unload()).toBe(false);
   });
 }
+it("a Full invoice instead the unsaved question kept leaves a later Escape opening no receipt", async () => {
+  const { app, form } = await mount({ bill: { ...debt, receiptSaleId: "s-9" } });
+  await fill(form, "cash-received", "40.00");
+  click(form, "[data-full-invoice-instead]");
+  const q = await question(app);
+  q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+  await expect.poll(() => q.open).toBe(false);
+  await userEvent.keyboard("{Escape}");
+  await question(app);
+  q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+  await expect.poll(() => app.closes).toBe(1);
+  expect(app.closedWith).toEqual([null]);
+});
 it("collection defaults and reverted normalized cash are clean but invalid cash is dirty", async () => {
   const { app, form } = await mount();
   expect(unload()).toBe(false);

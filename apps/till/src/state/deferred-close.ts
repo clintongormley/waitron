@@ -1,6 +1,6 @@
 import { compareDecimal, decimal, addDecimal, subtractDecimal, sumDecimals } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
-import type { BillPaymentView } from "../api/payments-api.js";
+import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import type { CurrentOrderRow } from "../api/kitchen-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { CloseDeferredRequest } from "../api/deferred-close-types.js";
@@ -88,6 +88,32 @@ export function deferredOffered(input: DeferredOfferInput): DeferredOffer {
   return { state: "offered" };
 }
 
+/** A Counter bill, offered from the balance its Pay window read: no served check, and only a
+ * simplified invoice, as the server issues no full invoice for a bill with no party. */
+export function counterDeferredOffered(input: {
+  capabilities: readonly CapabilityFlag[];
+  billId: string;
+  balance: Pick<BillBalance, "workingOrderId" | "status" | "outstanding" | "payments"> | null;
+  paymentUnconfirmed: boolean;
+  fullInvoice: boolean;
+}): DeferredOffer {
+  const { balance, billId } = input;
+  if (balance === null || balance.workingOrderId !== billId) return { state: "hidden" };
+  return deferredOffered({
+    capabilities: input.capabilities,
+    bill: {
+      workingOrderId: billId,
+      status: balance.status,
+      outstanding: balance.outstanding,
+      ...(paymentsHoldMoney(balance.payments) ? { holdsMoney: true as const } : {}),
+    },
+    paymentUnconfirmed: input.paymentUnconfirmed,
+    currentOrders: null,
+    currentOrdersUnread: false,
+    counter: { fullInvoice: input.fullInvoice },
+  });
+}
+
 /**
  * Why `bill` can no longer be closed as a deferred payment, as a `deferred_close.ineligible` reason
  * the till words (`codeMessage`); undefined when none of them fits.
@@ -169,6 +195,20 @@ export interface DeferredClosing {
   reread: boolean;
   /** Every submission id this window has sent. */
   sent: string[];
+}
+
+/** A deferred close window just opened on `bill`: idle, with nothing sent. */
+export function openedDeferred(
+  open: Pick<DeferredClosing, "id" | "from" | "counterPayPanel" | "visit" | "label" | "bill">,
+): DeferredClosing {
+  return {
+    ...open,
+    billId: open.bill.workingOrderId,
+    busy: false,
+    refusal: "",
+    reread: false,
+    sent: [],
+  };
 }
 
 /** A deferred close's refusal: its code, the server's reason, and the sentence for both. */

@@ -2869,7 +2869,7 @@ describe("Make it a full invoice on a past receipt", () => {
         const refused = await mountPhone({
           previewFullInvoice: vi
             .fn()
-            .mockRejectedValue({ code: "sale.reissue_not_admitted", reason: "unpaid" }),
+            .mockRejectedValue({ code: "sale.reissue_not_admitted", reason: "nothing_left" }),
         });
         await vi.waitFor(() =>
           expect(

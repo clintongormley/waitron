@@ -30,7 +30,12 @@ import {
 } from "./ticket-delivery.js";
 
 export type HistoricalReceipt =
-  | { kind: "invoice"; saleId: string; workingOrderId: string | null; returnTo: "find-bill" }
+  | {
+      kind: "invoice";
+      saleId: string;
+      workingOrderId: string | null;
+      returnTo: "find-bill" | "origin";
+    }
   | {
       kind: "refund";
       refundId: string;

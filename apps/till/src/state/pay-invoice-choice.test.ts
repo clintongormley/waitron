@@ -286,3 +286,49 @@ describe("Pay's Full invoice instead on the Counter", () => {
       });
   });
 });
+
+describe("Pay's Full invoice instead on a printed bill", () => {
+  const facts = {
+    fullInvoices: true,
+    printsReceipts: true,
+    bills: [],
+    partyOpen: false,
+    counterOrderId: "wo-other",
+    chosen: undefined,
+    stored: undefined,
+    equipment: null,
+    limit: null,
+  };
+  const printed = (surface: "table" | "counter", saleId?: string) => ({
+    surface,
+    billId: "wo-1",
+    visit: 1,
+    printed: true,
+    balance: balanceOf({ workingOrderId: "wo-1", ...(saleId === undefined ? {} : { saleId }) }),
+  });
+
+  it("opens the receipt of a found bill left unpaid", () => {
+    const found = { ...printed("counter", "s-1"), found: { expectedEdit: null } };
+    expect(payInvoiceChoiceFor(found, facts).receiptSaleId).toBe("s-1");
+  });
+
+  it("is not offered while the balance names no sale, once its receipt was made a full invoice, nor on a printed full invoice", () => {
+    expect(payInvoiceChoiceFor(printed("table"), facts).offered).toBe(false);
+    const swapped = {
+      ...printed("table", "s-1"),
+      balance: balanceOf({ saleId: "s-1", reissued: true }),
+    };
+    expect(payInvoiceChoiceFor(swapped, facts).offered).toBe(false);
+    const invoice = {
+      invoiceType: "F1" as const,
+      recipient: {
+        taxId: "12345678Z",
+        legalName: "Acme SL",
+        address: "1 Main Street",
+        countryCode: "ES",
+      },
+    };
+    const found = { ...printed("counter", "s-1"), found: { expectedEdit: null, invoice } };
+    expect(payInvoiceChoiceFor(found, facts).offered).toBe(false);
+  });
+});

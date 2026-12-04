@@ -1888,11 +1888,6 @@ const REGIME_REFUSALS = [
   ],
 ] as const;
 
-const NOT_YET = {
-  en: "Receipts like this cannot be made a full invoice yet.",
-  es: "Los tickets así aún no se pueden convertir en factura completa.",
-};
-
 it.each([
   ...REGIME_REFUSALS,
   [
@@ -1924,11 +1919,6 @@ it.each([
     "advance_taken_off",
     "This payment on account was already taken off the table's bill, so it cannot become a full invoice. Give the customer the receipt as it is.",
     "Este pago a cuenta ya se descontó en la cuenta de la mesa, así que no se puede convertir en factura completa. Entrega al cliente el ticket tal como está.",
-  ],
-  [
-    "unpaid",
-    `This receipt is not fully paid, or its payment was deferred. ${NOT_YET.en} Give the customer the receipt as it is.`,
-    `Este ticket no está pagado del todo, o su pago se aplazó. ${NOT_YET.es} Entrega al cliente el ticket tal como está.`,
   ],
 ] as const)("words sale.reissue_not_admitted for %s in English and Spanish", (reason, en, es) => {
   const params = { saleId: "s1", reason };
@@ -1976,7 +1966,6 @@ it("does not send staff to somebody else from a full invoice refusal", () => {
     "correction_open",
     "refund_pending",
     "advance_taken_off",
-    "unpaid",
   ];
   for (const reason of reasons) {
     expect(codeMessage("sale.reissue_not_admitted", "en", { reason })).not.toMatch(

@@ -75,7 +75,7 @@ export interface OrderInvoice {
   rungBy: string | null;
 }
 
-/** The swap that made a paid receipt a full invoice: the full invoice and the receipt's credit,
+/** The swap that made a receipt a full invoice: the full invoice and the receipt's credit,
  * with the number of the credit's replacement when it has one. */
 export interface OrderReissue {
   invoice: { number: string; customer: string };

@@ -193,7 +193,8 @@ export class TillFindBillDialog extends LitElement {
     this.active = false;
     this.#scope?.dispose();
     this.#scope = undefined;
-    this.#emit("find-bill-close");
+    const saleId = this.#fullInvoice;
+    this.#emit("find-bill-close", saleId === undefined ? undefined : { saleId });
   }
 
   closeSaved(): void {
@@ -203,9 +204,17 @@ export class TillFindBillDialog extends LitElement {
     this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.closeAfter("saved");
   }
 
-  #back(): void {
+  /** Set by Full invoice instead: the receipt the close asks the till to open. */
+  #fullInvoice: string | undefined;
+
+  #back(fullInvoice?: string): void {
     if (!this.isConnected || !this.active || this.busy || this.unconfirmed) return;
-    void this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.requestClose("navigation");
+    this.#fullInvoice = fullInvoice;
+    void this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!
+      .requestClose("navigation")
+      .then((closed) => {
+        if (!closed) this.#fullInvoice = undefined;
+      });
   }
 
   #emit(type: string, detail?: unknown): void {
@@ -296,6 +305,18 @@ export class TillFindBillDialog extends LitElement {
           ><span>${bill.tables.join(", ")} ${bill.partyName ?? ""}</span
           ><strong>${t("find_bill.owes").replace("{amount}", amount)}</strong>
         </div>
+        ${
+          bill.receiptSaleId === undefined
+            ? nothing
+            : html`<wt-button
+                data-full-invoice-instead
+                variant="ghost"
+                align="start"
+                .disabled=${this.busy || this.unconfirmed}
+                @click=${() => this.#back(bill.receiptSaleId)}
+                >${t("invoice.full_instead")}</wt-button
+              >`
+        }
         ${methods.length === 0 ? nothing : this.#methodFields(methods, amount)}
         <wt-form-actions
           .error=${methods.length === 0 ? codeMessage("device.forbidden_action") : this.#errorText(bill)}
@@ -304,7 +325,7 @@ export class TillFindBillDialog extends LitElement {
             slot="cancel"
             variant="secondary"
             .disabled=${this.busy || this.unconfirmed}
-            @click=${this.#back}
+            @click=${() => this.#back()}
           >
             ${t("find_bill.back")}</wt-button
           >

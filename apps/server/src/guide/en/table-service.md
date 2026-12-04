@@ -208,6 +208,10 @@ to send it under **Send the invoice**, and choose **Make it a full invoice** aga
 a credit for the receipt, then the full invoice in its place, and opens the full invoice. A refund
 made afterwards goes on the full invoice.
 
+A printed bill not yet paid, or one whose guests left without paying, can be made a full invoice
+too: choose **Full invoice instead** on **Pay**, or in the window **Find a bill** opens for that
+bill, then **Make it a full invoice**. The bill is then paid as usual.
+
 Saved a full invoice by mistake? Open **Full invoice** again and choose **Receipt
 instead**, or choose **Receipt instead** under the customer's name on **Pay**. Once the bill is printed, it stays a full invoice
 unless it is reopened with **Reopen bill**; a bill holding a payment stays one too, though a part
@@ -930,6 +934,8 @@ table is printed on its own, so another bill's guests can carry on eating.
 
 Choose **Full invoice** before printing: once the bill is printed, its invoice type cannot change
 until it is reopened with **Reopen bill**, and a full invoice holding a payment stays one even then.
+While it is not yet paid, **Full invoice instead** on **Pay** opens its receipt, where **Make it a full
+invoice** makes it one.
 
 Send or take off any dishes not yet sent first. If dishes on the bill are not marked served,
 the till opens a panel listing them under **Not served yet**. Choose **Back** to return to the bill
@@ -1463,7 +1469,9 @@ profile, under **Device profiles** on the dashboard.
 
 The receipt and the invoice ask the customer to pay by bank transfer, quoting the invoice
 number, and print your bank account. Without a bank account in **Venue settings → Business**
-([how to set it](table-service.md#business-details)), they say only **Deferred payment**.
+([how to set it](table-service.md#business-details)), they say only **Deferred payment**. If
+the customer later asks for a full invoice, make the receipt a full invoice from **Find a bill**:
+it asks for the transfer quoting the full invoice's number.
 
 In **Sales & takings** on the dashboard, select the trading days you want and choose **Download
 for accountant (XLSX)**. The deferred payments sheet lists the bills closed on those days.

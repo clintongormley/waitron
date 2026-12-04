@@ -60,6 +60,8 @@ import { insertCorrective } from "./testing/replacement-fixture.js";
 import { listOrders } from "./orders-list.js";
 import type { GiveBackPlan, GiveBackRequest } from "./give-back-plan.js";
 import * as splitFixture from "./testing/split-after-print-fixture.js";
+import { REISSUE_CUSTOMER, reissue } from "./testing/reissued-receipt.js";
+import { correctCustomer } from "./testing/customer-fix.js";
 
 const store = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 let venue: OrderVenue;
@@ -711,6 +713,55 @@ describe("Find Bills SQL paging", () => {
         expect.objectContaining({ workingOrderId: first.tabId, stillOwed: "3.00" }),
       ]),
     );
+  });
+
+  it("finds a bill whose receipt was made a full invoice by that invoice's number and customer", async () => {
+    const id = await placedIssuedBill(venue, "Small beer");
+    const receipt = (await inTx(venue, (tx) => readIssuedSales(tx, [id]))).get(id)!.saleId;
+    const swap = await reissue(venue, receipt);
+    const [number] = store.db.all<{ number: string }>(sql`select sr.code || '/' || s.invoice_number
+      as number from sales s join invoice_series sr on sr.id = s.series_id where s.id = ${swap.invoiceSaleId}`);
+
+    for (const q of [number!.number, "Acme"])
+      expect((await list({ q })).rows.map((r) => [r.workingOrderId, r.saleId, r.reissued])).toEqual(
+        [[id, receipt, true]],
+      );
+  });
+
+  it("finds a reissued bill by its full invoice's replacement number", async () => {
+    const id = await placedIssuedBill(venue, "Small beer");
+    const receipt = (await inTx(venue, (tx) => readIssuedSales(tx, [id]))).get(id)!.saleId;
+    const swap = await reissue(venue, receipt);
+    const replacement = await inTx(venue, (tx) =>
+      insertCorrective(tx, swap.invoiceSaleId, { replaces: true }),
+    );
+    const numbers = store.db.all<{ number: string }>(sql`select sr.code || '/' || s.invoice_number
+      as number from sales s join invoice_series sr on sr.id = s.series_id
+      where s.id in (${swap.invoiceSaleId}, ${replacement})`);
+
+    for (const q of numbers.map((row) => row.number))
+      expect(
+        (await list({ q })).rows.map((r) => r.workingOrderId),
+        q,
+      ).toEqual([id]);
+  });
+
+  it("finds a reissued bill by its full invoice's corrected customer name", async () => {
+    const id = await placedIssuedBill(venue, "Small beer");
+    const receipt = (await inTx(venue, (tx) => readIssuedSales(tx, [id]))).get(id)!.saleId;
+    const swap = await reissue(venue, receipt);
+    await correctCustomer(
+      venue,
+      swap.invoiceSaleId,
+      { taxId: REISSUE_CUSTOMER.taxId, legalName: "Harbour Foods", countryCode: "ES" },
+      REISSUE_CUSTOMER.address,
+    );
+
+    for (const q of ["Acme", "Harbour"])
+      expect(
+        (await list({ q })).rows.map((r) => r.workingOrderId),
+        q,
+      ).toEqual([id]);
   });
 
   it("reads issued debt and fresh selection independently of filters", async () => {

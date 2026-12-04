@@ -113,6 +113,18 @@ async function confirm(el: TillApp): Promise<void> {
   await flush(el, 8);
 }
 
+/** Cancel reaches the app on the dialog's close report, a task after the click, which a fixed number
+ * of flushes can run ahead of. */
+async function cancel(el: TillApp): Promise<void> {
+  const window = closing(el)!;
+  const cancelled = new Promise((done) =>
+    window.addEventListener("deferred-close-cancel", done, { once: true }),
+  );
+  window.shadowRoot!.querySelector<HTMLElement>("[data-deferred-close-cancel]")!.click();
+  await cancelled;
+  await flush(el, 8);
+}
+
 const documents = (el: TillApp) => el.shadowRoot!.querySelector("till-settlement-document-dialog");
 
 const unedited = { billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null };
@@ -165,6 +177,52 @@ it("closes the bill and opens the documents window for its receipt", async () =>
   expect(closing(el)).toBeNull();
   expect(documents(el)).not.toBeNull();
 });
+
+it.each([
+  ["finished", "closed", floor],
+  ["left open", "open", tableOrder],
+] as const)(
+  "opens the full invoice the receipt was made, on a party the close %s, and Back returns there",
+  async (_, party, returned) => {
+    const api = deferredApi({
+      closeDeferred: vi.fn().mockResolvedValue(closedAs(party)),
+      getFiledTicket: vi.fn().mockResolvedValue({
+        ...invoiceOf("120.00"),
+        reissuedAs: { saleId: "s-ff", number: "F/15" },
+      }),
+      getTransactionReceipt: vi
+        .fn()
+        .mockResolvedValue({ ...invoiceOf("120.00"), invoiceType: "F1", invoiceNumber: "F/15" }),
+      getRefundableTenders: vi.fn().mockResolvedValue([
+        {
+          tenderId: "11111111-1111-4111-8111-111111111111",
+          method: "cash",
+          last4: null,
+          appliedRemaining: "30.00",
+          tipRemaining: "0.00",
+          pendingRefundId: null,
+          manual: false,
+        },
+      ]),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await openClosing(el);
+    await confirm(el);
+
+    const ticket = () => el.shadowRoot!.querySelector("till-ticket-view");
+    await vi.waitFor(() => expect(ticket()?.saleId).toBe("s-ff"));
+    await flush(el, 8);
+    expect(ticket()?.saleId).toBe("s-ff");
+    expect(documents(el)).toBeNull();
+    expect(api.getRefundableTenders).toHaveBeenCalledWith("s-ff", expect.anything());
+    expect(el.shadowRoot!.querySelector("till-give-back-dialog")).toBeNull();
+    const back = ticket()!.shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!;
+    expect(text(back)).toBe(t("action.back"));
+    back.click();
+    await vi.waitFor(() => expect(returned(el)).not.toBeNull());
+    expect(el.shadowRoot!.querySelector("till-find-bill-screen:not([hidden])")).toBeNull();
+  },
+);
 
 it("refuses unsent dishes before sending anything", async () => {
   const api = deferredApi();
@@ -614,8 +672,7 @@ it("Cancel closes the window and returns to Pay", async () => {
   const api = deferredApi();
   const { el } = await mountWidget<TillApp>("till-app", { api });
   await openClosing(el);
-  closing(el)!.shadowRoot!.querySelector<HTMLElement>("[data-deferred-close-cancel]")!.click();
-  await flush(el, 8);
+  await cancel(el);
   expect(closing(el)).toBeNull();
   expect(payDialog(el)).not.toBeNull();
   expect(api.closeDeferred).not.toHaveBeenCalled();
@@ -624,8 +681,7 @@ it("Cancel closes the window and returns to Pay", async () => {
 it("Cancel after a lost answer reads the bill again instead of returning to Pay", async () => {
   const { api, el } = await afterLostAnswer({}, closedBill());
   const reads = vi.mocked(api.getPartyBills).mock.calls.length;
-  closing(el)!.shadowRoot!.querySelector<HTMLElement>("[data-deferred-close-cancel]")!.click();
-  await flush(el, 8);
+  await cancel(el);
   expect(closing(el)).toBeNull();
   expect(payDialog(el)).toBeNull();
   expect(vi.mocked(api.getPartyBills).mock.calls.length).toBeGreaterThan(reads);
@@ -698,6 +754,7 @@ it("passes the wide order edge to presented Pay and its deferred close", async (
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
   const order = await openTable(el);
+  await vi.waitFor(() => expect(order.wide).toBe(true));
   order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
   await flush(el);
   const edge = order.shadowRoot!.querySelector("[data-draft-pane]")!.getBoundingClientRect().left;
@@ -730,8 +787,7 @@ it("Cancel on a presented bill's close returns to the presented bill's Pay windo
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
   await openPresentedClosing(el);
-  closing(el)!.shadowRoot!.querySelector<HTMLElement>("[data-deferred-close-cancel]")!.click();
-  await flush(el, 8);
+  await cancel(el);
   expect(closing(el)).toBeNull();
   expect(presentedPay(el)).not.toBeNull();
   expect(payDialog(el)).toBeNull();
@@ -751,8 +807,7 @@ it("Cancel on a presented bill's close shows that payments are paused, not the P
     getDeviceEquipment.mockResolvedValue({ roles: [], notices: [CLOCK_WAITING] });
     vi.advanceTimersByTime(15_000);
     await flush(el, 8);
-    closing(el)!.shadowRoot!.querySelector<HTMLElement>("[data-deferred-close-cancel]")!.click();
-    await flush(el, 8);
+    await cancel(el);
     expect(closing(el)).toBeNull();
     expect(presentedPay(el)).toBeNull();
     expect(payDialog(el)).toBeNull();
@@ -1129,8 +1184,7 @@ it("Cancel on a Counter close returns to the Counter's Pay window", async () => 
   const { api, el } = await counterPay();
   deferredButton(el)!.click();
   await flush(el);
-  closing(el)!.shadowRoot!.querySelector<HTMLElement>("[data-deferred-close-cancel]")!.click();
-  await flush(el, 8);
+  await cancel(el);
   expect(closing(el)).toBeNull();
   expect(deferredButton(el)).not.toBeNull();
   expect(payDialog(el)!.shadowRoot!.querySelector("[data-quiet-pay]")).not.toBeNull();
@@ -1145,8 +1199,7 @@ it("Cancel after a Counter close with no answer reads the order again instead of
   await flush(el);
   await confirm(el);
   const reads = vi.mocked(api.retrieveWorkingOrder).mock.calls.length;
-  closing(el)!.shadowRoot!.querySelector<HTMLElement>("[data-deferred-close-cancel]")!.click();
-  await flush(el, 8);
+  await cancel(el);
   expect(closing(el)).toBeNull();
   expect(payDialog(el)).toBeNull();
   expect(vi.mocked(api.retrieveWorkingOrder).mock.calls.length).toBeGreaterThan(reads);
@@ -1168,10 +1221,6 @@ const counterClosure = (submissionId: string) =>
       total: "30.00",
     },
   }));
-const cancel = async (el: TillApp) => {
-  closing(el)!.shadowRoot!.querySelector<HTMLElement>("[data-deferred-close-cancel]")!.click();
-  await flush(el, 8);
-};
 
 it("a refused Counter close of an order another till closed lets the order go and reads the held list again", async () => {
   const { api, el, id } = await counterPay({

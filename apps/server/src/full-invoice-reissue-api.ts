@@ -15,6 +15,7 @@ import { prepareIssueClock } from "@waitron/fiscal";
 import { createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
 import { saleId as brandSaleId, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
 import { asObject } from "./bill-payments-api.js";
+import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
 import { readInvoicePrinterChoices } from "./document-printer-offers.js";
 import { checkedInvoiceChoiceDelivery } from "./invoice-choice-delivery.js";
@@ -74,6 +75,7 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
     await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
     const current = await recheckFireSession(tx, session);
     const { workingOrderIds } = await resolveTransactionScope(tx, id);
+    await refuseUnansweredCopiedBill(tx, workingOrderIds);
     await checkZones(
       tx,
       current,

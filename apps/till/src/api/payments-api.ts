@@ -209,6 +209,8 @@ export interface TillSaleResult extends ReceiptPresentation {
   slipPrintFailed?: true;
   receiptPreview?: readonly ReceiptElement[];
   simulatedCardPayment?: boolean;
+  /** The full invoice the receipt was made into; absent while it was not. */
+  reissuedAs?: { saleId: string; number: string };
   invoiceEvidence?: InvoiceEvidence;
   issuedOffsetMinutes?: number;
   invoiceType?: "F1" | "F2" | "R1" | "R4" | "R5";
@@ -400,6 +402,10 @@ export interface CaptureWarning {
 export interface BillBalance {
   captureWarning?: CaptureWarning;
   workingOrderId: string;
+  /** The sale the bill issued; absent while it has none. */
+  saleId?: string;
+  /** That sale was made a full invoice. */
+  reissued?: true;
   dayClosed?: true;
   status: "open" | "placed" | "settled" | "abandoned";
   total: string;

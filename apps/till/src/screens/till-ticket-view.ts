@@ -57,6 +57,7 @@ export class TillTicketView extends LitElement {
   @property({ type: Boolean }) simulatedCardPayment = false;
   @property({ type: Boolean, reflect: true }) historical = false;
   @property({ type: Boolean }) historicalDelivery = false;
+  @property({ attribute: false }) backKey: "find_bill.back" | "action.back" = "find_bill.back";
   @property({ type: Boolean, attribute: "auto-refresh-bill-delivery", reflect: true })
   autoRefreshBillDelivery = false;
   @property({ type: Boolean }) useDeviceInvoicePrinter = false;
@@ -81,7 +82,6 @@ export class TillTicketView extends LitElement {
   /** A full invoice's delivery status; undefined until read. */
   @property({ attribute: false }) deliveries?: InvoiceDeliveryStatus | null;
   @property({ type: Boolean }) deliveriesReadFailed = false;
-  /** True while a delivery request is out. */
   @property({ type: Boolean }) deliveryBusy = false;
   /** Why the last delivery request failed: its code, if it answered one. */
   @property({ attribute: false }) deliveryRefusal?: { code?: string };
@@ -966,7 +966,7 @@ export class TillTicketView extends LitElement {
               variant="secondary"
               data-back-to-find-bill
               @click=${() => this.dispatchEvent(new CustomEvent("back-to-find-bill", { bubbles: true, composed: true }))}
-              >${t("find_bill.back")}</wt-button
+              >${t(this.backKey)}</wt-button
             >`
           : html`<wt-button
               class="new-sale"

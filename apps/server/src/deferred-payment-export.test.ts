@@ -7,6 +7,9 @@ import { describe, expect, it } from "vitest";
 import { withTransaction } from "@waitron/db";
 import { hashPin, startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { receiptLabelsFor } from "@waitron/country-packs";
+import { saveBankAccount } from "@waitron/provisioning";
+import { saleId as brandSaleId } from "@waitron/shared";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { readOrderRevision } from "./working-order-context.js";
@@ -22,9 +25,13 @@ import {
 import { insertCorrective } from "./testing/replacement-fixture.js";
 import { mountReportApi } from "./report-api.js";
 import { DEFERRED_PAYMENT_EXPORT_WORDS } from "./i18n/deferred-payment-export.js";
-import { listDeferredPaymentInvoices } from "./deferred-payment-export.js";
+import { deferredPaymentsSheet, listDeferredPaymentInvoices } from "./deferred-payment-export.js";
+import { reissue } from "./testing/reissued-receipt.js";
+import { printedLines } from "./testing/decode-ticket.js";
+import { layOutSaleReceipt } from "./receipt-print.js";
 import "./errors.js";
 
+const labels = receiptLabelsFor("es-ES");
 let t: DeferredCloseKit;
 let managerCookie = "";
 
@@ -55,6 +62,13 @@ let laterBill = "";
 
 function list(from: string, to: string) {
   return inTx(t.venue, (tx) => listDeferredPaymentInvoices(tx, { from, to }));
+}
+
+function numberOf(id: string): string {
+  return t.venue.db.all<{ number: string }>(
+    sql`select sr.code || '/' || s.invoice_number as number from sales s
+      join invoice_series sr on sr.id = s.series_id where s.id = ${id}`,
+  )[0]!.number;
 }
 
 function closedDay(billId: string): string {
@@ -93,6 +107,7 @@ describe("listDeferredPaymentInvoices", () => {
         correctedBy: [],
         correctionsTotal: "0.00",
         replacedBy: null,
+        reissuedAs: null,
       },
     ]);
     expect(await list(days.issued, days.issued)).toEqual([]);
@@ -168,11 +183,6 @@ describe("listDeferredPaymentInvoices", () => {
   it("names a replaced invoice's replacement apart, and totals only the corrections of the two", async () => {
     const bill = await t.counterOrder("placed", true);
     await t.close(await t.requestFor(bill, "18.00", null));
-    const numberOf = (id: string) =>
-      t.venue.db.all<{ number: string }>(
-        sql`select sr.code || '/' || s.invoice_number as number from sales s
-          join invoice_series sr on sr.id = s.series_id where s.id = ${id}`,
-      )[0]!.number;
     const [sale] = t.venue.db.all<{ id: string }>(
       sql`select id from sales where working_order_id = ${bill}`,
     );
@@ -194,7 +204,87 @@ describe("listDeferredPaymentInvoices", () => {
     });
     const sheet = await deferredSheet(await accountantDownload(day));
     const original = worksheetRows(sheet).find(([number]) => number === numberOf(sale!.id));
-    expect(original?.slice(9)).toEqual([numberOf(refund), "-1.21", numberOf(replacement)]);
+    expect(original?.slice(9)).toEqual([numberOf(refund), "-1.21", numberOf(replacement), ""]);
+  });
+
+  it("keeps a receipt made a full invoice as it was, naming the full invoice and then its replacement", async () => {
+    const bill = await t.counterOrder("placed", true);
+    await t.close(await t.requestFor(bill, "18.00", null));
+    const [sale] = t.venue.db.all<{ id: string }>(
+      sql`select id from sales where working_order_id = ${bill}`,
+    );
+    const swap = await reissue(t.venue, brandSaleId(sale!.id));
+    const day = closedDay(bill);
+    const receiptRow = async () =>
+      (await list(day, day)).find((row) => row.invoiceNumber === numberOf(sale!.id));
+
+    const [issued] = t.venue.db.all<{ at: string; offset: number }>(
+      sql`select issued_at as at, issued_offset_minutes as offset from sales where id = ${sale!.id}`,
+    );
+    expect(await receiptRow()).toEqual({
+      invoiceNumber: numberOf(sale!.id),
+      invoiceType: "F2",
+      issueDate: new Date(Date.parse(issued!.at) + issued!.offset * 60_000)
+        .toISOString()
+        .slice(0, 10),
+      closedOn: day,
+      recipientName: null,
+      recipientTaxId: null,
+      base: "16.36",
+      vat: "1.64",
+      total: "18.00",
+      correctedBy: [],
+      correctionsTotal: "0.00",
+      replacedBy: null,
+      reissuedAs: numberOf(swap.invoiceSaleId),
+    });
+    const numbers = (await list(day, day)).map((row) => row.invoiceNumber);
+    expect(numbers).not.toContain(numberOf(swap.creditSaleId));
+    expect(numbers).not.toContain(numberOf(swap.invoiceSaleId));
+    const sheet = await deferredSheet(await accountantDownload(day));
+    const { replacedBy, reissuedAs } = DEFERRED_PAYMENT_EXPORT_WORDS.es;
+    expect(row(sheet, 2).slice(11)).toEqual([replacedBy, reissuedAs]);
+    expect(deferredPaymentsSheet([], "en").rows[1]!.slice(11)).toEqual([
+      "Replaced by",
+      "Made full invoice",
+    ]);
+    expect(
+      worksheetRows(sheet)
+        .find(([number]) => number === numberOf(sale!.id))
+        ?.slice(11),
+    ).toEqual(["", numberOf(swap.invoiceSaleId)]);
+
+    const replacement = await inTx(t.venue, (tx) =>
+      insertCorrective(tx, swap.invoiceSaleId, { replaces: true }),
+    );
+    await inTx(t.venue, (tx) =>
+      saveBankAccount(tx, {
+        expected: { iban: "", bankName: "" },
+        iban: "ES9121000418450200051332",
+        bankName: "",
+        personId: t.venue.operatorId,
+      }),
+    );
+    expect((await receiptRow())?.reissuedAs).toBe(numberOf(replacement));
+    const roll = await inTx(t.venue, async (tx) =>
+      printedLines(
+        await layOutSaleReceipt(
+          t.venue.backend,
+          tx,
+          t.venue.cfg,
+          replacement,
+          false,
+          {
+            paperWidth: "80mm",
+            resolution: "180dpi",
+          },
+          null,
+        ),
+      ),
+    );
+    expect(roll.join(" ").replace(/\s+/g, " ")).toContain(
+      labels.transferInstruction.replace("{number}", numberOf(replacement)),
+    );
   });
 });
 
@@ -250,6 +340,7 @@ it("includes signed credit amounts as numbers in the accountant attachment", asy
     "18.00",
     "R/1",
     "-1.10",
+    "",
     "",
   ]);
   expect(sheet).toContain('<c r="K3" t="n" s="1"><v>-1.10</v></c>');

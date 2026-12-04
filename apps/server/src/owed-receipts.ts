@@ -22,6 +22,7 @@ import {
   isReceiptPrinter,
   printers,
   printJobs,
+  saleReissues,
   sales,
   saleVoids,
   unpaidDepartures,
@@ -81,6 +82,13 @@ function stillOwed(q: Transaction, saleId: SQLiteColumn): SQL {
             eq(unpaidDepartures.saleId, saleId),
           ),
         ),
+    ),
+    // A receipt made a full invoice is credited: the customer gets the full invoice instead.
+    notExists(
+      q
+        .select({ one: sql`1` })
+        .from(saleReissues)
+        .where(eq(saleReissues.originalSaleId, saleId)),
     ),
     notExists(
       q

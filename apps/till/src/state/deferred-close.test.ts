@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { billOf, paymentOf } from "../../test/bill-pay-app.js";
+import { balanceOf, billOf, paymentOf } from "../../test/bill-pay-app.js";
 import type { BillRefundView } from "../api/payments-api.js";
 import {
   type DeferredDishRow,
   type DeferredOfferInput,
+  counterDeferredOffered,
   deferredCloseRequest,
   deferredGoneReason,
   deferredOffered,
+  openedDeferred,
   paymentsHoldMoney,
 } from "./deferred-close.js";
 
@@ -277,5 +279,63 @@ describe("paymentsHoldMoney", () => {
     ];
     for (const [name, payments, expected] of cases)
       expect([name, paymentsHoldMoney(payments)]).toEqual([name, expected]);
+  });
+});
+
+describe("counterDeferredOffered", () => {
+  it("reads the Counter bill from the balance the Pay window read", () => {
+    const counter = (over: Partial<Parameters<typeof counterDeferredOffered>[0]> = {}) =>
+      counterDeferredOffered({
+        capabilities: ["close-deferred"],
+        billId: "wo-4",
+        balance: balanceOf(),
+        paymentUnconfirmed: false,
+        fullInvoice: false,
+        ...over,
+      });
+    const cases: [string, ReturnType<typeof counterDeferredOffered>, unknown][] = [
+      ["every condition holds", counter(), { state: "offered" }],
+      ["no balance read yet", counter({ balance: null }), { state: "hidden" }],
+      ["another bill's balance", counter({ billId: "wo-5" }), { state: "hidden" }],
+      [
+        "a payment holding money",
+        counter({ balance: balanceOf({ payments: [paymentOf({ state: "pending" })] }) }),
+        { state: "hidden" },
+      ],
+      [
+        "a settled bill",
+        counter({ balance: balanceOf({ status: "settled" }) }),
+        { state: "hidden" },
+      ],
+      [
+        "a payment unconfirmed",
+        counter({ paymentUnconfirmed: true }),
+        { state: "off", reason: "deferred_close.payment_unconfirmed" },
+      ],
+      [
+        "a full invoice chosen",
+        counter({ fullInvoice: true }),
+        { state: "off", reason: "deferred_close.counter_full_invoice" },
+      ],
+    ];
+    for (const [name, actual, expected] of cases) expect([name, actual]).toEqual([name, expected]);
+  });
+});
+
+describe("openedDeferred", () => {
+  it("opens the window idle on its bill, with nothing sent", () => {
+    const bill = { workingOrderId: "wo-4" } as Parameters<typeof openedDeferred>[0]["bill"];
+    expect(openedDeferred({ id: 3, from: "bill", visit: 7, label: "Bill 1", bill })).toEqual({
+      id: 3,
+      from: "bill",
+      billId: "wo-4",
+      visit: 7,
+      label: "Bill 1",
+      bill,
+      busy: false,
+      refusal: "",
+      reread: false,
+      sent: [],
+    });
   });
 });

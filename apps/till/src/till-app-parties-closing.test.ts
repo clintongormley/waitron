@@ -146,6 +146,16 @@ describe("till-app: cancelling an invoiced bill", () => {
     await flush(el, 6);
   }
 
+  it("uses the full invoice's words, naming its customer, once the bill's receipt was made one", async () => {
+    const swapped = { ...invoiced, reissuedTo: "Acme SL" };
+    const { el } = await openCancel({
+      getPartyBills: vi.fn().mockResolvedValue([tabBill, swapped]),
+    });
+
+    expect(dialog(el)!.customer).toBe("Acme SL");
+    expect(dialog(el)!.shadowRoot!.textContent).toContain("Acme SL");
+  });
+
   it("opens over the table naming the bill's invoice, and sends nothing yet", async () => {
     const { el } = await openCancel();
 
