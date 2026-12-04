@@ -39,6 +39,7 @@ export type Screen = "lock" | "counter" | "floor" | "station";
 export type SettlementDocument = {
   surface: "counter" | "table";
   cashChange: string | null;
+  cashTendered?: string;
   paid?: PaidPayment | null;
   slipPaymentId?: string;
   /** Set when the document is a bill of items paid from a table bill: the bill shown at close. */

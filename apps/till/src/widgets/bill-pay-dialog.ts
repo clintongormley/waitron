@@ -15,7 +15,6 @@ import type { TablePayQuote, TablePayQuoteRequest } from "../state/table-pay-quo
 import type { PaymentSlipAction } from "./pay-equipment.js";
 import { paidContribution, partPaidScreen, partPaidStyles } from "./part-paid.js";
 import {
-  itemsPaidStyles,
   nextPaymentActions,
   paymentTaken,
   refundNotice,
@@ -185,7 +184,6 @@ export class TillBillPayDialog extends LitElement {
     choiceRowStyles,
     quietPayStyles,
     itemsPayStyles,
-    itemsPaidStyles,
     outsideCardStyles,
     helpAnchorStyles,
     payNoticeStyles,
@@ -1803,8 +1801,6 @@ export class TillBillPayDialog extends LitElement {
       this.handheld,
       this.showsTaken ? this.paymentSlip : undefined,
       this.#takenForItems && this.balance?.beingPaidOn !== undefined,
-      this.counterPay && this.showsTaken ? this.balance : null,
-      this.lines,
     );
     const body = html`${billPayBalance(this.balance)}
     ${payCaptureWarning(this.balance?.captureWarning)} ${taken} ${refundNotice(this.refunded)}

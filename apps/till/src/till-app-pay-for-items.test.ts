@@ -1690,6 +1690,11 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         await closeBillPay(el);
       }
       await vi.advanceTimersByTimeAsync(5_000);
+      if (view === "left Pay") {
+        await expect
+          .poll(() => vi.mocked(api.printReceipt).mock.calls)
+          .toEqual([["wo-9", { ifOwed: true }]]);
+      }
       expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-9", { ifOwed: true });
       return;
     }

@@ -30,7 +30,6 @@ import {
   counterError,
   discardError,
   draftRefusalError,
-  HAND_OVER_REFUSALS,
   isGroupGone,
   isPartyOutOfDate,
   lineWriteError,
@@ -273,6 +272,9 @@ import type { TillClockAction } from "./state/clocking.js";
 import type { SignInClockAction } from "./state/clock-sign-in.js";
 import "./screens/till-counter-screen.js";
 import "./screens/till-ticket-view.js";
+import { settlementDocumentView } from "./screens/settlement-document-view.js";
+import { CounterHandOver } from "./state/counter-hand-over.js";
+import { CounterPaidSettlement } from "./state/counter-paid-settlement.js";
 import type { SettlementDocumentClose } from "./widgets/settlement-document-dialog.js";
 import "./widgets/settlement-document-dialog.js";
 import { paidPayment } from "./state/paid-payment.js";
@@ -2305,7 +2307,13 @@ export class TillApp extends LitElement {
     | { unsentBill: BillUnsent }
     | { clockUnusable: { clockAt: string; offsetMinutes: number } };
   /** The waiting orders whose hand over is out, each pressed once until it answers. */
-  #handingOver = new Set<string>();
+  readonly #handOver = new CounterHandOver({
+    api: () => this.api,
+    session: () => this.#operatorSession,
+    resend: (write, signal, live) => this.#resend(write, signal, live),
+    setError: (error) => (this.errorKey = error),
+    refresh: (key) => this.#refreshAfterWrite("waiting", key),
+  });
   /** Each Pay pressed on a waiting order; only the latest one's answer may load the basket. */
   #payWaitingRequest = 0;
   #payWaitingLoading?: { id: string; request: number; unlock: () => void };
@@ -2699,6 +2707,15 @@ export class TillApp extends LitElement {
   @state() private deferredClosing: DeferredClosing | null = null;
   #deferredCloses = 0;
   @state() private settlementDocument: SettlementDocument | null = null;
+  readonly #counterPaid = new CounterPaidSettlement(this, {
+    document: () => this.settlementDocument,
+    waiting: () => this.counterWaiting,
+    scope: () => this.deviceZoneSelection,
+    refreshWaiting: () => this.#counterListRefresh.refreshAfterWrite("waiting", "refresh.waiting"),
+    readSource: (id) => readItemsSource(this.api, id),
+    live: () => this.#live,
+    handOver: (id) => this.#handOver.order(id, true),
+  });
   readonly #settlement = settlementFlow(this, {
     shown: () => this.settlementDocument,
     ticketId: () => this.ticketWorkingOrderId,
@@ -2728,6 +2745,13 @@ export class TillApp extends LitElement {
       this.#documentDelivery.clearTicket();
     },
     newSale: () => this.#onNewSale(),
+    payCounter: (id, way) =>
+      this.#openBillPaying(way, this.#counterPayLines(), undefined, {
+        surface: "counter",
+        billId: id,
+        visit: this.#operatorSession,
+        counterPayPanel: true,
+      }),
     replaceBasket: (proceed) => this.#replaceBasket(proceed),
   });
   @state() private slipRequest?: {
@@ -6962,41 +6986,6 @@ export class TillApp extends LitElement {
     }
     if (!collected || !current()) return;
     void this.#refreshListsAfterWrite(session, [["waiting", "refresh.waiting_after_sale"]]);
-  }
-
-  /**
-   * One submission id per press, sent again only when a send got no answer, so a lost reply is
-   * answered as the first was rather than refused as a second hand over.
-   */
-  async #onHandOverOrder(event: Event): Promise<void> {
-    const { id } = (event as CustomEvent<{ id: string }>).detail;
-    if (this.#handingOver.has(id)) return;
-    this.#handingOver.add(id);
-    this.errorKey = undefined;
-    const submissionId = crypto.randomUUID();
-    const session = this.#operatorSession;
-    const live = () => session === this.#operatorSession;
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    let handedOver = false;
-    try {
-      await this.#resend(
-        (signal) => this.api.markCollected(id, submissionId, { signal }),
-        limit.signal,
-        live,
-      );
-      handedOver = true;
-    } catch (error) {
-      if (!live()) return;
-      const code = (error as { code?: string } | undefined)?.code;
-      this.errorKey =
-        code !== undefined && HAND_OVER_REFUSALS.has(code) ? { code } : "waiting.hand_over_error";
-    } finally {
-      limit.done();
-      this.#handingOver.delete(id);
-    }
-    if (!live()) return;
-    if (!handedOver) return this.#refreshAfterWrite("waiting", "refresh.waiting");
-    await this.#refreshAfterWrite("waiting", "refresh.waiting_after_hand_over");
   }
 
   /**
@@ -18793,7 +18782,13 @@ export class TillApp extends LitElement {
     const before = own();
     const paidOn = reread.billId;
     const settled = payment.state === "received" && balance.status === "settled";
-    if (settled && before !== null && (paidOn === undefined || before.surface === "table")) {
+    if (
+      settled &&
+      before !== null &&
+      (paidOn === undefined ||
+        before.surface === "table" ||
+        this.#showCounterPaid(before, paidOn !== undefined))
+    ) {
       const ticket = await readPendingTicket(this.api, paidOn ?? before.billId);
       if (ticket === null && paidOn === undefined) return false;
       const now = own();
@@ -19367,8 +19362,12 @@ export class TillApp extends LitElement {
     this.shadowRoot!.querySelector<TillBillPayDialog>("till-bill-pay-dialog")?.paymentAccepted();
     const taken = paymentTaken(result.payment, result.paidOn, readerName, readerMakesSlip, dishes);
     if (result.invoice !== undefined) this.captureWarning = result.balance.captureWarning ?? null;
-    // At the Counter the new bill's receipt window would start a new sale and drop the order.
-    if (result.invoice !== undefined && (own !== undefined || open.surface === "table")) {
+    if (
+      result.invoice !== undefined &&
+      (own !== undefined ||
+        open.surface === "table" ||
+        this.#showCounterPaid(open, result.paidOn !== undefined))
+    ) {
       await this.#showPaidTicket(open, result.invoice, result.payment, {
         slipPaymentId: taken.slipPaymentId,
         paidOn: result.paidOn,
@@ -19441,22 +19440,48 @@ export class TillApp extends LitElement {
       this.billPaying = { ...now, credited: this.billGone };
   }
 
+  #showCounterPaid(open: BillPaying, split: boolean): boolean {
+    return (
+      open.surface === "counter" &&
+      open.found === undefined &&
+      this.#store.id === open.billId &&
+      this.stage === "collect" &&
+      (split ||
+        open.asked?.choice.kind === "items" ||
+        this.#counterPaid.follows(open.billId, open.visit))
+    );
+  }
+
   async #showPaidTicket(
     open: BillPaying,
     invoice: TillSaleResult,
     payment: BillPaymentView,
     { slipPaymentId, paidOn, returnTo = open.billId, reader, items }: PaidTicketContext,
   ): Promise<void> {
+    const atCounter = this.#showCounterPaid(open, paidOn !== undefined);
+    const split = atCounter && paidOn !== undefined;
     this.#closeBillPaying();
     this.#releaseFoundCounterBill(open);
     this.result = invoice;
-    this.#showTicket(paidOn ?? open.billId, open.printed !== true, {
+    const id = paidOn ?? open.billId;
+    const document: SettlementDocument = {
       surface: open.surface,
       cashChange: payment.change,
       paid: paidOn === undefined || items !== undefined ? paidPayment(payment, reader) : undefined,
       slipPaymentId,
       ...(paidOn === undefined ? {} : { returnTo, items }),
-    });
+      ...(atCounter
+        ? {
+            cashTendered: payment.tendered ?? undefined,
+            items: items ?? { amount: payment.applied, tip: payment.tip, dishes: open.lines },
+            ...(split ? { keepsBasket: true } : {}),
+          }
+        : {}),
+    };
+    if (split) void this.#printOwedReceipt(id);
+    this.#showTicket(id, open.printed !== true, document);
+    if (atCounter) this.#counterPaid.open(document, id, invoice.orderNumber, open.visit);
+    if (split) await this.#rereadPayingOrder(open);
     if (open.surface === "counter")
       await this.#refreshAfterWrite("held", "refresh.held_after_sale");
     this.#rereadWaitingFor(open);
@@ -20228,13 +20253,47 @@ export class TillApp extends LitElement {
     void this.#counterListRefresh.refreshList("held", "refresh.held", TABLE_REQUEST_LIMIT_MS);
   };
 
+  #renderSettlementDocument(counterPaid?: ReturnType<CounterPaidSettlement["view"]>) {
+    const document = this.settlementDocument;
+    if (document === null) return nothing;
+    return settlementDocumentView({
+      document,
+      result: this.result!,
+      paidTable: this.#settlement.view(),
+      counterPaid,
+      panelInset: this.#payOrderPanePlacement({
+        surface: document.surface,
+        billId: this.activeTabId ?? this.ticketWorkingOrderId ?? "",
+      }).start,
+      paymentSlip: this.#paymentSlip(this.ticketWorkingOrderId, document.slipPaymentId),
+      canOpenDrawer: this.#mayOpenDrawer,
+      canPrintReceipt: this.#mayPrintReceipt,
+      simulated: this.onboardingIntent === "prepare" || this.onboardingIntent === "demo",
+      invoiceLocale: this.invoiceLocale,
+      invoicePrintersEnabled: this.deviceId !== undefined,
+      documentDelivery: this.#documentDelivery,
+      close: (detail: SettlementDocumentClose) => {
+        if (typeof detail === "string" || (detail != null && "way" in detail))
+          return this.#navigation.closePayReceipt(detail);
+        this.#navigation.closePayReceipt(null, detail !== null);
+        if (detail !== null && "counter" in detail && document.keepsBasket)
+          this.#onNewSale(() =>
+            this.renderRoot.querySelector("till-counter-screen")?.returnToOverview(),
+          );
+      },
+    });
+  }
+
   #tabBody(tab: BuiltInScreen): TemplateResult | typeof nothing {
     const transfers =
       this.transferSnapshot?.receivingAllowed === true ? this.transferSnapshot.incoming : undefined;
     if (tab === "counter") {
       const bill = this.#currentCounterSetMenuBill;
       const copies = this.#counterOffers.ordering(bill);
+      const counterPaid = this.#counterPaid.view();
       return html`<till-counter-screen
+        .paidPane=${counterPaid !== undefined}
+        .paidSplit=${this.#counterPaid.split(this.#store.id, this.#operatorSession)}
         .sumUpConnected=${this.sumUpConnected}
         .setMenuBill=${bill?.setMenus}
         .setMenuCopies=${copies}
@@ -20299,7 +20358,8 @@ export class TillApp extends LitElement {
         .takeawayVatRates=${this.takeawayVatRates}
         .orderInFlight=${this.#counterOrderInFlight()}
         .discounts=${this.#counterDiscounts(this.#billDiscounts.counterFor(this.#store.id), this.counterLines?.lines, this.#billDiscounts.removing, true)}
-      ></till-counter-screen>`;
+        >${counterPaid === undefined ? nothing : this.#renderSettlementDocument(counterPaid)}</till-counter-screen
+      >`;
     }
     if (tab === "floor") {
       const navigation = this.#deviceNavigation();
@@ -21033,7 +21093,7 @@ export class TillApp extends LitElement {
         @check-before-tender=${(event: Event) => this.#onCheckBeforeTender(event)}
         @place-order=${() => void this.#onPlaceOrder()}
         @collect-order=${(event: Event) => void this.#onCollectOrder(event)}
-        @hand-over-order=${(event: Event) => void this.#onHandOverOrder(event)}
+        @hand-over-order=${({ detail }: CustomEvent<{ id: string }>) => void this.#handOver.order(detail.id)}
         @edit-waiting-kitchen-note=${(event: CustomEvent<{ id: string }>) => void this.#waitingKitchenNote.openWaitingKitchenNote(event)}
         @pay-waiting-order=${(event: CustomEvent<PayWaitingOrderDetail>) => {
           if (!this.#paymentSent(event.detail.id) && this.#paymentsPaused()) return;
@@ -21418,50 +21478,7 @@ export class TillApp extends LitElement {
         ${this.#renderBillPaying()} ${this.#renderDeferredClosing()}
         ${this.#renderPresentedPaying()} ${this.#renderDeparting()} ${this.#renderGiveBack()}
         ${this.#renderCancelCrediting()}
-        ${
-          this.settlementDocument === null
-            ? nothing
-            : html`<till-settlement-document-dialog
-                .simulated=${this.onboardingIntent === "prepare" || this.onboardingIntent === "demo"}
-                .simulatedCardPayment=${this.result?.simulatedCardPayment === true}
-                .result=${this.result!}
-                .cashChange=${this.settlementDocument.cashChange}
-                .paid=${this.settlementDocument.paid ?? null}
-                .paidTable=${this.#settlement.view()}
-                .panelInset=${this.#payOrderPanePlacement({ surface: this.settlementDocument.surface, billId: this.activeTabId ?? this.ticketWorkingOrderId ?? "" }).start}
-                .newSale=${this.settlementDocument.surface === "counter" && !this.settlementDocument.keepsBasket}
-                .paymentSlip=${this.#paymentSlip(this.ticketWorkingOrderId, this.settlementDocument.slipPaymentId)}
-                .canOpenDrawer=${this.#mayOpenDrawer}
-                .invoiceLocale=${this.invoiceLocale}
-                .originalReceiptAvailable=${delivery.originalReceiptAvailable}
-                .originalReceiptPrint=${delivery.originalReceiptPrint}
-                .originalReceiptBusy=${delivery.originalReceiptBusy}
-                .originalReceiptReadFailed=${delivery.originalReceiptReadFailed}
-                .deliveries=${delivery.invoiceDeliveries}
-                .deliveriesReadFailed=${delivery.invoiceDeliveriesReadFailed}
-                .invoicePrintersEnabled=${this.deviceId !== undefined}
-                .useDeviceInvoicePrinter=${delivery.useDeviceInvoicePrinter}
-                .invoiceEquipment=${delivery.invoiceEquipment}
-                .receiptEquipment=${delivery.receiptEquipment}
-                .invoicePrinterValue=${delivery.invoicePrinterValue}
-                .invoicePrinterLoading=${delivery.invoicePrinterLoading}
-                .invoicePrinterReadFailed=${delivery.invoicePrinterReadFailed}
-                .invoicePrinterBlocked=${delivery.invoicePrinterBlocked}
-                .invoicePrinterError=${delivery.invoicePrinterError}
-                .deliveryBusy=${delivery.invoiceDeliveryBusy}
-                .deliveryRefusal=${delivery.invoiceDeliveryRefusal}
-                .emailOpen=${delivery.invoiceEmailOpen}
-                .emailRefusal=${delivery.invoiceEmailRefusal}
-                .canPrintReceipt=${this.#mayPrintReceipt}
-                @invoice-printer-open=${(event: CustomEvent<{ role: "receipt" | "invoice" }>) => void this.#documentDelivery.readInvoicePrinters(event.detail.role)}
-                @equipment-change=${(event: CustomEvent<EquipmentChange>) => this.#documentDelivery.onInvoiceEquipmentChange(event)}
-                @invoice-printer-retry=${() => this.#documentDelivery.onInvoicePrinterRetry()}
-                @settlement-close=${({ detail }: CustomEvent<SettlementDocumentClose>) =>
-                  typeof detail === "string" || (detail != null && "way" in detail)
-                    ? this.#navigation.closePayReceipt(detail)
-                    : this.#navigation.closePayReceipt(null, detail?.done)}
-              ></till-settlement-document-dialog>`
-        }
+        ${this.#counterPaid.view() === undefined ? this.#renderSettlementDocument() : nothing}
         ${this.#stationChoices.renderMoveStation()} ${this.#stationChoices.renderMakeAt()}
         ${this.#renderEditDeadEnds()} ${this.#renderDifferentPeopleConfirmation()}
         ${this.#rates.render()} ${this.#renderMergeInvoiceQuestion()}

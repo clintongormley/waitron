@@ -1420,8 +1420,10 @@ los platos que elegiste siguen seleccionados. Si eliges todos los platos, se cob
 la cuenta. Cuando se confirma un cobro por artículos en una mesa, **Pagado** muestra
 los platos del comensal y lo que queda. Pulsa **Siguiente comensal: elegir platos** para elegir
 los platos del siguiente comensal, **Pagar el resto** para cobrar lo pendiente o **Volver a Mesa**
-para volver al pedido. En Mostrador, comprueba **Platos pagados** y **Queda en este pedido** en
-**Cobrar**.
+para volver al pedido. Tras cobrar artículos de un pedido de mostrador ya enviado, **Pagado**
+muestra el número del pedido pagado y los platos pendientes en el original. Pulsa **Entregado**
+cuando entregues el pedido pagado. Elige **Siguiente comensal: elegir platos**, **Cobrar el resto**
+o el botón para volver al pedido original. Pulsa **Mostrador** arriba para volver a la lista.
 
 Si la tarjeta se rechaza o pulsas **Cancelar cobro**, usa **Atrás** para salir de **Cobrar**.
 Comprueba si los platos están en la cuenta antes de volver a cobrar. Si están en otra cuenta,

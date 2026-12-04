@@ -6,24 +6,20 @@ in PR #5090. The owner's 4 December choice, recorded in lane H `questions.md` at
 table's Paid screen in Counter words, plus a Handed over button on the paid card”. The frames are
 s1–s4b in `~/waitron-campaign-shared/mockups/2026-12-04-counter-part-payment/NOTES.md`.
 
-**Decision needed before the build.** s4a and s4b assume staff can add dishes to a Counter order
-that is already sent. Pay for items restores its source to `placed` (`apps/server/src/sent-order-open.ts:56`).
-The Counter locks its menu in collect (`apps/till/src/screens/till-counter-screen.ts:277`), and the
-server's “freezes composition” test in `working-order.pay-and-dispatch.test.ts` asserts
-`working_order.not_open` when saving changed lines. A new menu click handler alone cannot deliver
-s4a or cause a change that s4b can read. Recommend keeping the current write rule in #5090 and
-getting a separate decision on adding dishes to sent orders. The build below depends on that cut
-being cleared. The source order stays available for its existing actions, with the note naming the
-last split's paid dishes and order number during this visit, without an amount.
+The watcher cleared this Paid slice on 4 December at 11:46, after the owner chose
+“Allow it” for adding dishes to a sent Counter order. Frames s4a and s4b belong to O10d, its
+own PR and plan. Here the source order retains its existing actions and shows the last split's
+paid dishes and order number during this visit.
 
 0. Rebase the conflicting branch on main and install from the lockfile. Check the `till-app.ts`
    and `bill-pay-dialog.ts` caps on that tip before editing.
-1. Start red in `apps/till/src/till-app-counter-payment-window.test.ts`. Replace the old summary
-   assertions. Pin immediate cash and later card Paid, the actual paid order and slip IDs, an
-   inherited hand-over, and a refusal on the card followed by success. Keep decline and receipt
-   assertions. Assert that the header returns to the Counter list, the foot opens the source order
-   or its Pay in Items or Whole bill, and final Paid returns to Counter. Check that the wide Paid
-   pane fits the existing split layout and leaves the menu outside its bounds.
+1. Start red in `till-app-counter-payment-window.test.ts` for immediate cash and later card Paid,
+   the receipt and slip IDs, header Back to Counter, and the Items, Whole bill and source-order
+   routes. Keep the existing decline and receipt assertions. Check at till width that Paid fits
+   the order column. In `widgets/items-paid.test.ts`, check Counter wording, the remaining rows,
+   and hand-over available, completed and refused. Keep the table Back assertion in
+   `widgets/paid-screen.test.ts`.
+
 2. In `till-app.ts`, send confirmed Counter Items through the immediate `#onBillPaid` and later
    `#onPendingEnded` gates to `#showPaidTicket`. Pass `keepsBasket` through `PaidTicketContext`.
    Use the filed ticket's order number, the Counter source's number, lines and balance, and the
@@ -42,7 +38,11 @@ last split's paid dishes and order number during this visit, without an amount.
    Replace the basket, total and payment cells while Paid is shown. Focus the Paid header on entry
    and wire Counter Back through its normal navigation and Escape handling. Reuse `paidCard` and
    `remainingDishes` in `widgets/items-paid.ts` with Counter order labels and a source-read retry.
-   Keep the other Paid callers' back behavior. Remove the old summary and labels from
+   Keep the other Paid callers' back behavior. Share the existing Cash panel in
+   `widgets/cash-pay.ts`, adding tendered cash to its Paid use from the confirmed payment
+   (main has the original Cash panel and no shared version). Receipt-delivery and invoice-email
+   controls still use their existing pop-ups. Keep new wiring in small files outside
+   `till-app.ts` and `bill-pay-dialog.ts`. Remove the old summary and labels from
    `payment-taken.ts`, `bill-pay-dialog.ts`, `items-paid.ts` and both locales. Update both guides,
    the design system and the O10c backlog note.
 

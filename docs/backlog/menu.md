@@ -726,7 +726,7 @@ _2026-11-26: Every discount is an amount, on the whole bill, one dish or one set
 
 A1515-4 builds on [Items Paid](../superpowers/plans/2026-12-03-h-o10c-items-paid.md). Staff can
 check the box’s price for selected dishes before payment and see which dishes were paid for and
-what remains after confirmation at a table or at the Counter.
+what remains after confirmation at a table or on a sent Counter order.
 [Plan](../superpowers/plans/2026-11-27-a1515-4-till-set-menus.md).
 
 The old set-lunch build has been removed. The owner replaced it on 17 November 2026 with

@@ -1,7 +1,7 @@
 import { html, nothing, render } from "lit";
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { billOf, line, money } from "../../test/bill-pay-app.js";
-import { itemsPaid } from "./items-paid.js";
+import { counterItemsPaid, itemsPaid } from "./items-paid.js";
 
 it("groups matching paid and remaining portions, with the combined price of those left", () => {
   const host = document.createElement("div");
@@ -35,3 +35,54 @@ it("groups matching paid and remaining portions, with the combined price of thos
     ["Lunch", "1", money("0.10")],
   ]);
 });
+
+it.each(["available", "handed over", "refused"] as const)(
+  "shows the Counter's paid dishes and a %s hand-over row",
+  (state) => {
+    const host = document.createElement("div");
+    onTestFinished(() => {
+      render(nothing, host);
+    });
+    const paid = {
+      amount: "30.00",
+      dishes: [{ name: "Lunch", quantity: "1", lineNo: 1 }],
+      tip: "0.00",
+    };
+    const beer = {
+      lineId: "beer",
+      lineNo: 2,
+      name: "Beer",
+      quantity: "1",
+      total: "5.00",
+      unitTotal: null,
+    };
+    const handOver = vi.fn();
+    const card = counterItemsPaid(paid, "5.00", [beer], {
+      number: 8,
+      sourceNumber: 7,
+      collected: state === "handed over",
+      refuseHandOver: state === "refused",
+      handOver,
+    });
+    render(html`${card}`, host);
+    expect(host.querySelector("[data-items-paid-bill]")?.textContent).toContain(
+      "No. 8 (was 7) · paid",
+    );
+    expect(host.querySelector("h2")?.textContent).toContain("Still on No. 7");
+    expect(host.querySelector("wt-dish-pick-row")?.label).toBe("Beer");
+    const row = host.querySelector("[data-paid-hand-over]");
+    expect(row?.textContent).toContain(
+      state === "handed over"
+        ? "Handed over"
+        : state === "refused"
+          ? "Could not hand the order over"
+          : "Not handed over",
+    );
+    const button = row?.querySelector("wt-button");
+    if (state === "handed over") expect(button).toBeNull();
+    else {
+      button?.click();
+      expect(handOver).toHaveBeenCalledOnce();
+    }
+  },
+);

@@ -5,7 +5,7 @@ import type { PayLine, PayRequest, PayTaken } from "../widgets/bill-pay-dialog.j
 import { moneyPlus } from "./bill-payment.js";
 import { portionGroups } from "./portion-groups.js";
 
-export type PaidDishes = ReturnType<typeof paidDishes>;
+export type PaidDishes = Pick<PayLine, "name" | "quantity" | "lineNo" | "portionKey">[];
 export type PaidItems = { amount: string; dishes: PaidDishes; tip: string };
 
 export function payPortionGroups<T extends Pick<PayLine, "portionKey" | "lineNo">>(
@@ -43,7 +43,7 @@ export function paymentTaken(
       };
 }
 
-export function paidDishes(asked: PayRequest, lines: readonly PayLine[]) {
+export function paidDishes(asked: PayRequest, lines: readonly PayLine[]): PaidDishes {
   if (asked.choice.kind !== "items") return [];
   return asked.choice.picks.flatMap(({ lineId, units }) => {
     const line = lines.find((line) => line.lineId === lineId);

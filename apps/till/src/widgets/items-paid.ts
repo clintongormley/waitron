@@ -1,12 +1,14 @@
-import { css, html, nothing } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import { decimal, formatMoney, sumDecimals } from "@waitron/shared";
 import { formatDecimalInput } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dish-pick-row.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { billLabel } from "../state/bill-state.js";
 import { payLines } from "../state/bill-payment.js";
-import { payPortionGroups, type PaidItems } from "../state/items-paid.js";
+import { payPortionGroups, type PaidDishes, type PaidItems } from "../state/items-paid.js";
 import type { PayLine } from "./bill-pay-dialog.js";
+import { orderLabelFor } from "../state/counter-paid-settlement.js";
+import { counterHandOverButton } from "./counter-waiting.js";
 import type { PaidTable } from "../state/paid-settlement.js";
 
 export const itemsPaidStyles = css`
@@ -17,6 +19,35 @@ export const itemsPaidStyles = css`
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-md);
     background: var(--wt-color-surface);
+  }
+  .items-paid-card[data-counter-paid-card] {
+    padding: 0;
+  }
+  .items-paid-card[data-counter-paid-card] > :is(div, p) {
+    padding-inline: calc(var(--wt-space-3) + var(--wt-space-1) / 2);
+  }
+  .items-paid-card[data-counter-paid-card] > div:first-child {
+    padding-block-start: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+  }
+  .items-paid-card[data-counter-paid-card] > p {
+    padding-block-end: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+  }
+  .items-paid-card [data-paid-hand-over] {
+    align-items: center;
+    min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
+    margin: 0;
+    padding-inline-end: var(--wt-space-1);
+    border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
+    font-size: var(--wt-font-size-md);
+    font-weight: var(--wt-font-weight-regular);
+    color: var(--wt-color-text-muted);
+  }
+  .items-paid-card [data-paid-hand-over][data-collected] {
+    justify-content: flex-start;
+    min-block-size: var(--wt-tap-min);
+  }
+  [data-paid-hand-over] wt-icon {
+    color: var(--wt-color-success);
   }
   .items-paid-card > div {
     display: flex;
@@ -49,16 +80,26 @@ export const itemsPaidStyles = css`
 
 const money = (amount: Parameters<typeof formatMoney>[0]) => formatMoney(amount, currentLocale());
 
-function paidCard(label: string, { amount, dishes, tip }: PaidItems) {
-  const names = payPortionGroups(dishes).map((group) => {
-    const { name, quantity } = group[0]!;
-    return `${formatDecimalInput(group.length > 1 ? String(group.length) : quantity, currentLocale())} ${name}`;
-  });
-  return html`<section class="items-paid-card" data-items-paid-bill>
+export function paidDishNames(dishes: PaidDishes): string {
+  return payPortionGroups(dishes)
+    .map((group) => {
+      const { name, quantity } = group[0]!;
+      return `${formatDecimalInput(group.length > 1 ? String(group.length) : quantity, currentLocale())} ${name}`;
+    })
+    .join(", ");
+}
+
+function paidCard(label: string, { amount, dishes, tip }: PaidItems, handOver?: TemplateResult) {
+  return html`<section
+    class="items-paid-card"
+    data-items-paid-bill
+    ?data-counter-paid-card=${handOver !== undefined}
+  >
     <div><span>${label}</span><span>${money(amount)}</span></div>
     <p>
-      ${names.join(", ")}${tip === "0.00" ? nothing : ` · ${fill(t("paid.items_tip"), { amount: money(tip) })}`}
+      ${paidDishNames(dishes)}${tip === "0.00" ? nothing : ` · ${fill(t("paid.items_tip"), { amount: money(tip) })}`}
     </p>
+    ${handOver}
   </section>`;
 }
 
@@ -78,11 +119,49 @@ function remainingDishes(label: string, lines: readonly PayLine[]) {
   </section>`;
 }
 
-export function counterItemsPaid(items: PaidItems, due: string, lines: readonly PayLine[]) {
-  return html`<div data-counter-items-paid>
-    ${paidCard(t("paid.items_counter_paid"), items)}
-    ${remainingDishes(fill(t("paid.items_counter_left"), { amount: money(due) }), lines)}
+export interface CounterPaidCard {
+  number: number;
+  sourceNumber: number | undefined;
+  collected: boolean;
+  refuseHandOver: boolean;
+  handOver?: () => void;
+}
+
+export function counterItemsPaid(
+  items: PaidItems,
+  due: string | null,
+  lines: readonly PayLine[],
+  counter: CounterPaidCard,
+) {
+  const order = orderLabelFor(counter.number);
+  const former =
+    counter.sourceNumber === undefined || counter.sourceNumber === counter.number
+      ? ""
+      : ` ${fill(t("order.was_numbers"), { numbers: String(counter.sourceNumber) })}`;
+  const handOver = html`<div data-paid-hand-over ?data-collected=${counter.collected}>
+    ${
+      counter.collected
+        ? html`<wt-icon name="check" aria-hidden="true"></wt-icon>${t("waiting.hand_over")}`
+        : html`<span role=${counter.refuseHandOver ? "alert" : nothing}>
+              ${t(counter.refuseHandOver ? "waiting.hand_over_error" : "paid.not_handed_over")}
+            </span>
+            ${counter.handOver === undefined ? nothing : counterHandOverButton(order, "secondary", counter.handOver)}`
+    }
   </div>`;
+  return html`
+    ${paidCard(fill(t("paid.counter_paid_order"), { order: order + former }), items, handOver)}
+    ${
+      due === null
+        ? nothing
+        : remainingDishes(
+            fill(t("paid.items_still_on"), {
+              bill: orderLabelFor(counter.sourceNumber ?? counter.number),
+              amount: money(due),
+            }),
+            lines,
+          )
+    }
+  `;
 }
 
 export function itemsPaid(items: NonNullable<PaidTable["items"]>, bill: string) {

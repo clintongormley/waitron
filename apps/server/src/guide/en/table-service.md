@@ -1328,7 +1328,10 @@ Use it again to see all the payment choices. Your picks stay selected if you ret
 Choosing every dish pays the whole bill. After an Items payment at a table confirms,
 **Paid** shows the guest's dishes and what remains. Choose **Next guest: choose dishes** to pick
 the next guest's dishes, **Pay the rest** to take the remaining balance, or **Back to Table** to
-return to the order. At the Counter, check **Dishes paid** and **Still on this order** in **Pay**.
+return to the order. After charging for dishes on a sent Counter order, **Paid** shows the paid
+order number and the dishes left on the original. Press **Handed over** when you hand over the
+paid order. Choose **Next guest: choose dishes**, **Pay the rest**, or the button that takes
+you back to the original order. Press **Counter** at the top to return to the Counter list.
 
 If the card is declined or you choose **Cancel payment**, use **Back** to leave **Pay**. Check the bill
 for the dishes before trying again. If they are on a separate bill, pay that bill from the table's

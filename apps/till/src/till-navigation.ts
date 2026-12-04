@@ -568,7 +568,9 @@ export class TillNavigation {
     ) {
       const collect = this.#counterCollect();
       const parent =
-        collect?.billId === pay.counterBill && collect?.index === pay.parent
+        receipt?.keepsBasket !== true &&
+        collect?.billId === pay.counterBill &&
+        collect?.index === pay.parent
           ? this.#steps.get(collect.index)?.parent
           : undefined;
       this.#writePay("receipt", parent ?? pay.parent, true, pay.counterBill);

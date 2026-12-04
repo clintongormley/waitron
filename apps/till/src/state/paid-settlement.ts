@@ -47,6 +47,7 @@ interface SettlementActions {
   clearDocument(): void;
   clearTicket(): void;
   newSale(): void;
+  payCounter(id: string, way: "items" | "whole"): Promise<unknown>;
   replaceBasket(proceed: () => void): void;
 }
 
@@ -201,7 +202,8 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
       if (document === null) return;
       const close = () => {
         if (actions.shown() !== document) return;
-        actions.askForOwedReceipt();
+        if (document.surface !== "counter" || !document.keepsBasket || document.items === undefined)
+          actions.askForOwedReceipt();
         if (document.surface === "table" && next === null) void backToTable(document);
         else {
           actions.clearDocument();
@@ -209,8 +211,10 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
         }
         actions.clearTicket();
         if (typeof next === "string") void payNext(next);
-        else if (next !== null && document.returnTo !== undefined)
-          void payNext(document.returnTo, { way: next.way, document });
+        else if (next !== null && document.returnTo !== undefined) {
+          if (document.surface === "counter") void actions.payCounter(document.returnTo, next.way);
+          else void payNext(document.returnTo, { way: next.way, document });
+        }
       };
       if (document.surface === "table" || document.keepsBasket) close();
       else actions.replaceBasket(close);
