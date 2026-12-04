@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
+import type { LitElement } from "lit";
 import { formatMoney } from "@waitron/shared";
 import {
   cleanupWidgets,
@@ -291,7 +292,7 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
 
   for (const locale of ["en", "es"]) {
     for (const width of [390, 1280]) {
-      it(`has no violations asking for the payer's own receipt, then answered, in ${locale} at ${width}px`, async () => {
+      it(`has no violations asking for the payer's own receipt, then answered, then Full invoice chosen with the payer's line, in ${locale} at ${width}px`, async () => {
         setLocale(locale);
         await page.viewport(width, 900);
         try {
@@ -331,6 +332,34 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
           await expectNoA11yViolations(host);
           await page.screenshot({
             path: `__screenshots__/own-receipt-yes-${locale}-${theme}-${width}.png`,
+          });
+          el.ownInvoice = {
+            line: {
+              name: "Acme SL",
+              delivery: { by: "email", address: "acme@example.com" },
+              receiptAllowed: true,
+            },
+            invoice: {
+              invoiceType: "F1",
+              recipient: {
+                taxId: "12345678Z",
+                legalName: "Acme SL",
+                address: "2 Main Street, 08001 Barcelona, Barcelona",
+                countryCode: "ES",
+              },
+              delivery: { medium: "email", recipient: "acme@example.com" },
+            },
+          };
+          await el.updateComplete;
+          const chosen = el.shadowRoot!.querySelector(
+            "[data-pay-own-invoice] till-pay-invoice-line",
+          );
+          await (chosen as LitElement | null)?.updateComplete;
+          if (!chosen?.shadowRoot?.textContent?.includes("acme@example.com"))
+            throw new Error("the payer's line does not show the chosen full invoice");
+          await expectNoA11yViolations(host);
+          await page.screenshot({
+            path: `__screenshots__/own-receipt-full-${locale}-${theme}-${width}.png`,
           });
         } finally {
           setLocale("es-ES");

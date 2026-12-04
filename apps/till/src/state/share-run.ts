@@ -23,7 +23,7 @@ export interface PaidShare {
   /** The device's receipt printer when the payment was received, or for a card still at the
    * reader when it was answered; unset if its equipment was not read then. */
   readonly printer?: PayPrinter;
-  /** The bill's saved full invoice, read when {@link printer} is; unset for a receipt. */
+  /** The full invoice sent with the payer's own receipt; unset for a receipt. */
   readonly invoice?: PayInvoice;
 }
 
@@ -42,6 +42,7 @@ export class ShareRun {
     method: "card" | "cash";
     tip: string;
     ownReceipt: boolean;
+    invoice: PayInvoice | null;
   } | null = null;
 
   get of(): number | null {
@@ -70,26 +71,27 @@ export class ShareRun {
     return this.#cards.has(taken);
   }
 
-  /** The payment about to be sent: a share split among `shareOf`, or null for any other. A null
-   * `ownReceipt` is the same request sent again, which keeps what it first asked. */
+  /** The payment about to be sent: a share split among `shareOf`, or null for any other, with the
+   * full invoice its own receipt asks for. A null `ownReceipt` is the same request sent again,
+   * which keeps what it first asked. */
   sending(
     shareOf: number | null,
     applied: string,
     method: "card" | "cash",
     tip: string,
     ownReceipt: boolean | null,
+    invoice: PayInvoice | null = null,
   ): void {
     const own = ownReceipt ?? this.#sending?.ownReceipt ?? false;
+    const sent = ownReceipt === null ? (this.#sending?.invoice ?? null) : invoice;
     this.#sending =
-      shareOf === null ? null : { of: shareOf, applied, method, tip, ownReceipt: own };
+      shareOf === null
+        ? null
+        : { of: shareOf, applied, method, tip, ownReceipt: own, invoice: own ? sent : null };
   }
 
   /** Only the payment answered after `sending` counts, so an earlier answer counts nothing. */
-  taken(
-    taken: ShareTaken,
-    printer: PayPrinter | null = null,
-    invoice: PayInvoice | null = null,
-  ): void {
+  taken(taken: ShareTaken, printer: PayPrinter | null = null): void {
     const sent = this.#sending;
     this.#sending = null;
     if (taken.settled === true) return;
@@ -106,7 +108,7 @@ export class ShareRun {
       ...(taken.paymentId === undefined ? {} : { paymentId: taken.paymentId }),
       ...(sent.ownReceipt ? { ownReceipt: true as const } : {}),
       ...(printer === null ? {} : { printer }),
-      ...(invoice === null ? {} : { invoice }),
+      ...(sent.invoice === null ? {} : { invoice: sent.invoice }),
     };
     this.#paid.push(entry);
     if (taken.pending !== undefined) this.#cards.set(taken, entry);
@@ -114,14 +116,12 @@ export class ShareRun {
 
   /** A card the run counted while in progress was charged. `printer` is the device's receipt printer
    * when the till learns of it, as the box chooses the printer only once the card goes through. */
-  received(taken: ShareTaken, printer: PayPrinter | null, invoice: PayInvoice | null = null): void {
+  received(taken: ShareTaken, printer: PayPrinter | null): void {
     const entry = this.#cards.get(taken);
     if (entry === undefined) return;
     entry.state = "received";
     if (printer === null) delete entry.printer;
     else entry.printer = printer;
-    if (invoice === null) delete entry.invoice;
-    else entry.invoice = invoice;
     this.#cards.delete(taken);
   }
 

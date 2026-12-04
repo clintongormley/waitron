@@ -309,6 +309,8 @@ export class TillBillPayDialog extends LitElement {
   #paidStep = false;
   #receiptPrinterForTaken?: PayPrinter;
   #invoiceForTaken?: PayInvoice;
+  /** The full invoice sent with the last own receipt, null for a receipt; unset when none was sent. */
+  #sentOwnInvoice?: PayInvoice | null;
 
   #leave?: LeaveCoordinator;
   #entry?: DraftScope<PaymentDraft>;
@@ -552,12 +554,13 @@ export class TillBillPayDialog extends LitElement {
         this.#endRun();
     }
     if (changed.has("taken") && this.taken?.settled === true)
-      this.#run.received(changed.get("taken") as PayTaken, this.#printer(), this.savedInvoice);
+      this.#run.received(changed.get("taken") as PayTaken, this.#printer());
     if (changed.has("taken") && this.taken !== null) {
       const asked = (changed.has("asked") ? changed.get("asked") : this.asked) as PayRequest | null;
       this.#takenForItems = asked?.choice.kind === "items";
       this.#receiptPrinterForTaken = this.#printer() ?? undefined;
-      this.#invoiceForTaken = this.savedInvoice ?? undefined;
+      const sent = this.#sentOwnInvoice;
+      this.#invoiceForTaken = (sent === undefined ? this.savedInvoice : sent) ?? undefined;
       this.#accept(this.taken);
     }
     if (changed.has("preview") && this.preview === null) {
@@ -614,7 +617,7 @@ export class TillBillPayDialog extends LitElement {
   cardEnded(taken: PayTaken, charged: boolean): void {
     if (!this.#run.counts(taken)) return;
     this.requestUpdate();
-    if (charged) return this.#run.received(taken, this.#printer(), this.savedInvoice);
+    if (charged) return this.#run.received(taken, this.#printer());
     this.#shareLost();
   }
 
@@ -659,7 +662,7 @@ export class TillBillPayDialog extends LitElement {
    * holds one fewer, and the next guest is offered while money is owing (on a till, only while the
    * split has guests left). A card in progress that is then received was counted already. */
   #offerNext(taken: PayTaken): void {
-    this.#run.taken(taken, this.#printer(), this.savedInvoice);
+    this.#run.taken(taken, this.#printer());
     if (!this.handheld && !(this.#owing() && this.#run.left > 0)) return this.#run.end();
     const left = this.#sharesLeft();
     if (left > 0) this.people = String(left);
@@ -2301,12 +2304,15 @@ export class TillBillPayDialog extends LitElement {
       this.#namesShownReader && onReader && !this.confirmationLocked ? this.#readyReader() : null;
     this.#sent = reader === null ? null : sentCard(reader, preview.charged!);
     const ownReceipt = this.#ownReceiptAsked(preview) && this.ownReceipt === true;
+    const ownLine = this.ownInvoice === null ? this.savedInvoice : this.ownInvoice.line;
+    if (!this.confirmationLocked) this.#sentOwnInvoice = ownReceipt ? ownLine : undefined;
     this.#run.sending(
       asked.choice.kind === "share" ? asked.choice.shareOf : null,
       preview.applied,
       asked.pay.method,
       preview.tip,
       this.confirmationLocked ? null : ownReceipt,
+      ownReceipt ? ownLine : null,
     );
     this.#emit("bill-pay-confirm", {
       ...(quote === undefined ? {} : { quote }),
