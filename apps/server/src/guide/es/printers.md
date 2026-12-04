@@ -106,11 +106,12 @@ el mismo motivo.
 
 Si la impresora tarda varios segundos en empezar a imprimir por Bluetooth, apágala y vuelve a encenderla.
 
-Elige **Ver impresión** para consultar el trabajo y su estado. Comprueba la hora debajo del
-nombre de la impresora para confirmar que abriste la impresión correcta. Usa las flechas de abajo o las
-teclas de flecha izquierda y derecha para recorrer las impresiones de esa página de la cola. En una
-pantalla pequeña, desplázate de lado para ver una página ancha. Elige **Reimprimir** desde la
-vista previa o la cola cuando esté disponible.
+Busca el trabajo por su nombre en **Documento impreso**. Si un pedido ha cambiado de mesa,
+busca su comanda de cocina por la mesa actual. Elige **Ver impresión** para comprobar el
+documento, la impresora, la hora y el estado. La vista previa muestra la mesa impresa en la comanda.
+Usa las flechas de abajo o las teclas de flecha izquierda y derecha para recorrer las impresiones
+de esa página de la cola. En una pantalla pequeña, desplázate de lado para ver una página ancha.
+Elige **Reimprimir** desde la vista previa o la cola cuando esté disponible.
 
 Si la cola indica que se imprimió una factura en A4, **Reimprimir** envía un duplicado a
 cualquier impresora de tickets o A4 activa. Si la impresión falló o la cola indica **Puede haberse

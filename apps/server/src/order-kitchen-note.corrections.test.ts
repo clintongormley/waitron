@@ -84,6 +84,7 @@ it("A1378 prints and acknowledges one party note change across two bills", async
     await v.db.select().from(printJobs).where(eq(printJobs.printerId, output))
   ).filter((job) => !before.has(job.id));
   expect(papers).toHaveLength(1);
+  expect(papers[0]!.printoutKind).toBe("kitchen_notice");
   expect(printedLines(papers[0]!.payload)[3]).toBe(
     `${kitchenTicketWords("es").orders} ${numbers.join(", ")} · Ana`,
   );

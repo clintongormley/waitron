@@ -500,7 +500,7 @@ describe("page-printer management routes", () => {
         host: "10.61.7.5",
         port: 9100,
       });
-      await enqueuePrintJob(tx, receipt.id, new Uint8Array([7]));
+      await enqueuePrintJob(tx, receipt.id, new Uint8Array([7]), null);
       const summaries = await readPrinterJobSummaries(tx, "a4");
       expect([...summaries.keys()]).toEqual([id]);
     });

@@ -56,7 +56,8 @@ async function printer(
 async function job(printerId: string, kind: "document" | "drawer" = "document"): Promise<string> {
   return withTransaction(
     suite.db,
-    async (tx) => (await enqueuePrintJob(tx, printerId, new Uint8Array([0x41]), kind)).jobId,
+    async (tx) =>
+      (await enqueuePrintJob(tx, printerId, new Uint8Array([0x41]), null, { kind: kind })).jobId,
   );
 }
 

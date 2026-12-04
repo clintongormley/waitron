@@ -84,7 +84,7 @@ import {
   jobWaitMessage,
 } from "../widgets/printer-job-status.js";
 import { formatIsoMinute, formatRecentMinute } from "../date-utils.js";
-import { renderQueueJobStatus } from "./printer-queue-view.js";
+import { printoutColumn, renderQueueJobStatus } from "./printer-queue-view.js";
 import { settingsCardStyles, settingsRows, type SettingsRow } from "../widgets/settings-card.js";
 import {
   printerEditForm,
@@ -4345,6 +4345,7 @@ export class PrintersScreen extends LitElement {
     printerOptions: { value: string; label: string }[],
   ): DataTableColumn<PrintJobRow>[] {
     return [
+      printoutColumn(),
       {
         key: "printer",
         label: t("printers.job_printer"),
@@ -4361,31 +4362,19 @@ export class PrintersScreen extends LitElement {
         cell: (j) => {
           const printer = this.#jobPrinter(j);
           return html`<span data-test=${`job-row-${j.id}`}
-              >${
-                printer
-                  ? html`<wt-button
-                      variant="ghost"
-                      part="printer-name"
-                      data-test=${`job-printer-${j.id}`}
-                      @click=${(event: Event) =>
-                        this.#showPrinterStatus(printer.id, event.currentTarget as HTMLElement)}
-                      >${printer.name}</wt-button
-                    >`
-                  : html`<span data-test=${`job-printer-${j.id}`}>${j.printerName}</span>`
-              }</span
             >${
-              j.kind !== "a4"
-                ? nothing
-                : html`<p part="job-reason">
-                    ${t(
-                      j.pageDocument === "invoice"
-                        ? "printers.job_a4_invoice"
-                        : j.pageDocument === "receipt"
-                          ? "printers.job_a4_receipt"
-                          : "printers.job_a4_page",
-                    )}
-                  </p>`
-            }`;
+              printer
+                ? html`<wt-button
+                    variant="ghost"
+                    part="printer-name"
+                    data-test=${`job-printer-${j.id}`}
+                    @click=${(event: Event) =>
+                      this.#showPrinterStatus(printer.id, event.currentTarget as HTMLElement)}
+                    >${printer.name}</wt-button
+                  >`
+                : html`<span data-test=${`job-printer-${j.id}`}>${j.printerName}</span>`
+            }</span
+          >`;
         },
       },
       {

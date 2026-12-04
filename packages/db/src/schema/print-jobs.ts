@@ -32,6 +32,17 @@ export const printHoldCodes = [
   "stopped",
 ] as const;
 export const printJobStatus = enumType(["queued", "printing", "done", "failed"]);
+const printoutKind = enumType([
+  "width_test",
+  "test_page",
+  "sample_receipt",
+  "equipment_label",
+  "drawer_close",
+  "report",
+  "collection_ticket",
+  "payment_slip",
+  "kitchen_notice",
+]);
 
 /**
  * The print outbox: `enqueuePrintJob` writes a row and opens no socket, so a printer never blocks a
@@ -81,6 +92,7 @@ export const printJobs = table(
     // resend copies it.
     saleId: id("sale_id").references(() => sales.id),
     tenderRefundId: id("tender_refund_id").references(() => refunds.id),
+    printoutKind: printoutKind("printout_kind"),
   },
   (t) => [
     index("print_jobs_pull_idx").on(t.printerId, t.status),
@@ -89,6 +101,7 @@ export const printJobs = table(
     index("print_jobs_sale_id_idx").on(t.saleId),
     check("print_jobs_kind_ck", sql`${t.kind} in ('document', 'drawer', 'a4')`),
     check("print_jobs_status_ck", enumCheck(t.status)),
+    check("print_jobs_printout_kind_ck", enumCheck(t.printoutKind)),
     check("print_jobs_payload_ck", sql`(${t.kind} = 'a4') = (${t.payload} is null)`),
     check("print_jobs_a4_sale_ck", sql`${t.kind} <> 'a4' or ${t.saleId} is not null`),
     check("print_jobs_page_document_ck", enumCheck(t.pageDocument)),

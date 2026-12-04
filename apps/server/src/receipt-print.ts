@@ -396,7 +396,7 @@ export async function enqueueCollectionTicket(
   if (printer === undefined) return;
   const language = await readKitchenLanguage(tx);
   const bytes = formatOrderNumberSlip({ orderNumber, language }, printer);
-  await enqueuePrintJob(tx, printer.id, bytes, "document");
+  await enqueuePrintJob(tx, printer.id, bytes, "collection_ticket");
 }
 
 export async function enqueueReceiptReprint(
@@ -424,7 +424,7 @@ export async function enqueueReceiptCopy(
 ): Promise<{ jobId: string } | undefined> {
   const bytes = await buildReceiptBytes(tx, cfg, ticket, saleId, true, printer, language);
   if (bytes === undefined) return undefined;
-  const job = await enqueuePrintJob(tx, printer.id, bytes, "document", {
+  const job = await enqueuePrintJob(tx, printer.id, bytes, null, {
     saleId,
     receiptCopy: true,
     pageLanguage: language ?? null,
@@ -502,7 +502,7 @@ export async function enqueueInvoiceReceipt(
     pageLanguage = null,
   }: { requestKey?: string; personId: string; pageLanguage?: string | null },
 ): Promise<InvoiceDelivery> {
-  const job = await enqueuePrintJob(tx, printerId, bytes, "document", {
+  const job = await enqueuePrintJob(tx, printerId, bytes, null, {
     saleId,
     receiptCopy: designation === "duplicate",
     pageLanguage,
@@ -559,7 +559,7 @@ export async function enqueueManualDrawerOpen(
     authorizedBy,
     viaOverride,
   });
-  await enqueuePrintJob(tx, printerId, DRAWER_KICK, "drawer");
+  await enqueuePrintJob(tx, printerId, DRAWER_KICK, null, { kind: "drawer" });
 }
 
 /** The receipt printer the issuing device chose for a full invoice, gone, and the one it went to. */
@@ -813,7 +813,7 @@ export async function enqueueOriginalReceipt(
     language,
   );
   if (resolved === undefined) return "not_queued";
-  const job = await enqueuePrintJob(tx, resolved.printer.id, resolved.receiptBytes, "document", {
+  const job = await enqueuePrintJob(tx, resolved.printer.id, resolved.receiptBytes, null, {
     saleId,
     receiptCopy: duplicate,
     pageLanguage: language ?? null,
@@ -842,7 +842,7 @@ async function enqueueBillDrawer(
     reason,
     billPaymentId,
   });
-  await enqueuePrintJob(tx, printer.id, DRAWER_KICK, "drawer");
+  await enqueuePrintJob(tx, printer.id, DRAWER_KICK, null, { kind: "drawer" });
 }
 
 /**
@@ -912,5 +912,5 @@ export async function enqueueRefundDrawer(
       : { billPaymentId: refund.billPaymentId, reason: "bill_refund" as const }),
     ...authorization,
   });
-  await enqueuePrintJob(tx, printer.id, DRAWER_KICK, "drawer");
+  await enqueuePrintJob(tx, printer.id, DRAWER_KICK, null, { kind: "drawer" });
 }

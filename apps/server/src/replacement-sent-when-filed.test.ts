@@ -253,7 +253,7 @@ describe("a full invoice's replacement sent by Fix's Send the replacement", () =
       .from(devices)
       .where(eq(devices.id, venue.deviceId));
     const job = await inTx(venue, (tx) =>
-      enqueuePrintJob(tx, device!.printerId!, new Uint8Array([27, 64]), "document", {
+      enqueuePrintJob(tx, device!.printerId!, new Uint8Array([27, 64]), null, {
         saleId,
         receiptCopy: false,
       }),

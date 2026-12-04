@@ -101,6 +101,7 @@ beforeEach(() => {
   localStorage.removeItem("waitron.printers.agents.table:columns");
   localStorage.removeItem("waitron.printers.table:columns");
   localStorage.removeItem("waitron.printers.jobs.table:columns");
+  localStorage.removeItem("waitron.printers.jobs.table:column-order");
   sessionStorage.removeItem("waitron.printers.agents.table");
   sessionStorage.removeItem("waitron.printers.table");
   sessionStorage.removeItem("waitron.printers.jobs.table");
@@ -4307,6 +4308,7 @@ it("steps through the sorted and filtered queue, skipping jobs without a printou
     id: "invoice",
     kind: "a4",
     pageDocument: "invoice",
+    printout: { kind: "full_invoice" as const, detail: "F/1" },
     createdAt: "2026-08-25T15:00:00Z",
   };
   const api = stubApi({
@@ -4346,7 +4348,8 @@ it("steps through the sorted and filtered queue, skipping jobs without a printou
   await userEvent.keyboard("{ArrowRight}");
   await flush(el);
   expect(next.disabled).toBe(true);
-  expect(text(el, "[data-test=preview-printer]")).toContain(t("printers.job_a4_invoice"));
+  expect(text(el, "[data-test=preview-printout]")).toBe(`${t("printers.job_full_invoice")} · F/1`);
+  expect(text(el, "[data-test=preview-printer]")).not.toContain("F/1");
   await userEvent.keyboard("{ArrowRight}{ArrowLeft}");
   await flush(el);
   expect(vi.mocked(api.getPrintJobPreview).mock.calls).toEqual([
@@ -7500,13 +7503,17 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     });
     await flush(el);
     const table = q(el, "[data-test=jobs-table]")!;
+    const printerNames = () =>
+      Array.from(table.shadowRoot!.querySelectorAll('tbody [data-test^="job-printer-"]'), (cell) =>
+        cell.textContent!.trim(),
+      );
 
     await sortBy(el, table, "attempts");
-    expect(bodyRowTexts(table)).toEqual(["Remote", "Bar USB", "Kitchen"]);
+    expect(printerNames()).toEqual(["Remote", "Bar USB", "Kitchen"]);
     await sortBy(el, table, "queued");
-    expect(bodyRowTexts(table)).toEqual(["Kitchen", "Bar USB", "Remote"]);
+    expect(printerNames()).toEqual(["Kitchen", "Bar USB", "Remote"]);
     await sortBy(el, table, "delivered");
-    expect(bodyRowTexts(table)).toEqual(["Kitchen", "Remote", "Bar USB"]);
+    expect(printerNames()).toEqual(["Kitchen", "Remote", "Bar USB"]);
   });
 });
 
@@ -15307,11 +15314,78 @@ describe("searching and filtering the printer tables", () => {
     },
   );
 
+  it.each([false, true])(
+    "shows the Printout column first and searches its label (saved view: %s)",
+    async (saved) => {
+      if (saved) {
+        localStorage.setItem(
+          "waitron.printers.jobs.table:column-order",
+          JSON.stringify(["status", "queued"]),
+        );
+      }
+      const before = currentLocale();
+      setLocale("en-GB");
+      try {
+        const el = await mountTables({
+          listRecentJobs: vi
+            .fn()
+            .mockResolvedValue([
+              { ...jobs[0], printout: { kind: "kitchen_ticket", detail: "Table 12" } },
+              barJob,
+            ]),
+        });
+        await selectTab(el, "queue");
+        const queue = tableOf(el, "jobs-table").shadowRoot!;
+        expect(
+          Array.from(queue.querySelectorAll("th"))
+            .slice(0, 2)
+            .map((th) => th.textContent?.trim()),
+        ).toEqual(["Printout", "Printer"]);
+        const firstCell = (id: string) =>
+          q(el, `[data-test=job-row-${id}]`)?.closest("tr")?.cells[0]?.textContent?.trim();
+        expect(firstCell("j1")).toBe("Kitchen ticket · Table 12");
+        expect(firstCell(barJob.id)).toBe("Printout");
+        await searchTable(el, "jobs-table", "Table 12");
+        expect(rowKeys(el, "jobs-table")).toEqual(["j1"]);
+      } finally {
+        setLocale(before);
+      }
+    },
+  );
+
   it("narrows the print queue to the jobs whose printer matches the search", async () => {
     const el = await mountTables();
     await selectTab(el, "queue");
     await searchTable(el, "jobs-table", "bar");
     expect(rowKeys(el, "jobs-table")).toEqual(["j3"]);
+  });
+
+  it("shows a renamed table on the open Print Queue's next timed read", async () => {
+    const withPlace = (detail: string) => ({
+      ...jobs[0]!,
+      printout: { kind: "kitchen_ticket" as const, detail },
+    });
+    const api = Object.assign(
+      stubApi({ listRecentJobs: vi.fn().mockResolvedValue([withPlace("Window")]) }),
+      { liveData: new LiveData() },
+    );
+    api.liveData.setConnected(true);
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+      await flush(el);
+      await selectTab(el, "queue");
+      const printout = () => q(el, "[data-test=job-row-j1]")?.closest("tr")?.cells[0]?.textContent;
+      vi.mocked(api.listRecentJobs).mockResolvedValue([withPlace("Terrace")]);
+      api.liveData.invalidate([{ type: "dining_tables.today" }]);
+      await flush(el);
+      expect(printout()).toContain("Window");
+      await vi.advanceTimersByTimeAsync(15_000);
+      await vi.waitFor(() => expect(printout()).toContain("Terrace"));
+    } finally {
+      cleanupWidgets();
+      vi.useRealTimers();
+    }
   });
 
   // The tables keep each row's search text while their rows and column lists stay the same, and
@@ -15585,7 +15659,8 @@ describe("stable printer column inputs", () => {
       await flush(el);
       expect(found.columns[0]!.label).toBe("Nombre");
       expect(tableOf(el, "agents-table").columns[0]!.label).toBe("Nombre");
-      expect(jobs.columns[0]!.label).toBe(es["printers.job_printer"]);
+      expect(jobs.columns[0]!.label).toBe("Documento impreso");
+      expect(jobs.columns[1]!.label).toBe(es["printers.job_printer"]);
     } finally {
       setLocale(before);
     }

@@ -174,7 +174,7 @@ async function setup(bluetooth = false, log: Logger = () => {}) {
     ),
   );
   const job = await withTransaction(suite.db, (tx) =>
-    enqueuePrintJob(tx, printer.id, new Uint8Array([27, 64]), "document", {
+    enqueuePrintJob(tx, printer.id, new Uint8Array([27, 64]), null, {
       saleId: sale.saleId,
       receiptCopy: false,
     }),
@@ -291,7 +291,7 @@ describe("invoice receipt API attempt boundary", () => {
       .set({ createdAt: new Date(ctx.now().getTime() + 60000).toISOString() })
       .where(eq(printJobs.id, ctx.job.jobId));
     const ordinary = await withTransaction(suite.db, (tx) =>
-      enqueuePrintJob(tx, ctx.printer.id, new Uint8Array([1]), "drawer"),
+      enqueuePrintJob(tx, ctx.printer.id, new Uint8Array([1]), null, { kind: "drawer" }),
     );
     expect((await ctx.pull()).map((j) => j.id)).toEqual([ordinary.jobId]);
     expect(await ctx.jobRow()).toMatchObject({ status: "queued", claimedBy: null });
@@ -354,7 +354,11 @@ describe("invoice receipt API attempt boundary", () => {
     const listing = await command("/management-api/print-jobs", undefined, "GET");
     expect(listing.status).toBe(200);
     expect(await listing.json()).toContainEqual(
-      expect.objectContaining({ id: ctx.job.jobId, attempts: 1 }),
+      expect.objectContaining({
+        id: ctx.job.jobId,
+        attempts: 1,
+        printout: { kind: "full_invoice", detail: "F/1" },
+      }),
     );
   });
   it("blocks a generic result from completing a correlated receipt", async () => {
@@ -432,7 +436,7 @@ describe("invoice receipt API attempt boundary", () => {
       const claim = { ...original };
       if (wrong === "token") claim.token = randomUUID();
       const other = await withTransaction(suite.db, (tx) =>
-        enqueuePrintJob(tx, ctx.printer.id, new Uint8Array([2])),
+        enqueuePrintJob(tx, ctx.printer.id, new Uint8Array([2]), null),
       );
       await withTransaction(suite.db, (tx) => claimPrintJobs(tx, ctx.agentId, { visibleKeys: [] }));
       expect(
@@ -592,7 +596,7 @@ describe("invoice receipt API attempt boundary", () => {
   it("reports an ordinary drawer without an invoice token and does not retry it", async () => {
     const ctx = await setup();
     const ordinary = await withTransaction(suite.db, (tx) =>
-      enqueuePrintJob(tx, ctx.printer.id, new Uint8Array([1]), "drawer"),
+      enqueuePrintJob(tx, ctx.printer.id, new Uint8Array([1]), null, { kind: "drawer" }),
     );
     const first = await ctx.pull();
     expect(first.map((job) => job.id)).toEqual([ctx.job.jobId]);
@@ -619,7 +623,7 @@ describe("invoice receipt API attempt boundary", () => {
   it("retries and completes an ordinary document without an invoice token", async () => {
     const ctx = await setup();
     const ordinary = await withTransaction(suite.db, (tx) =>
-      enqueuePrintJob(tx, ctx.printer.id, new Uint8Array([3]), "document"),
+      enqueuePrintJob(tx, ctx.printer.id, new Uint8Array([3]), null),
     );
     expect((await ctx.pull()).map((job) => job.id)).toEqual([ctx.job.jobId]);
     const pulled = await ctx.pull();
@@ -752,15 +756,27 @@ describe("management A4 invoice reprints", () => {
     return { ctx, office, otherOffice, jobId, saleId, list, resend, command };
   }
 
+  it("names a receipt page from its print page kind", async () => {
+    const { jobId, list } = await officeJob("sent");
+    await suite.db
+      .update(printJobs)
+      .set({ pageDocument: "receipt", pageDesignation: "original", pageLanguage: "es-ES" })
+      .where(eq(printJobs.id, jobId));
+    expect(await list()).toMatchObject({ printout: { kind: "a4_receipt" } });
+  });
+
   it.each(["own", "other office", "receipt"] as const)(
     "offers and queues a marked copy on the %s printer",
     async (kind) => {
       const { ctx, office, otherOffice, jobId, saleId, list, resend } = await officeJob("sent");
-      expect(await list()).toMatchObject({
+      const listedJob = await list();
+      expect(listedJob).toMatchObject({
         canResend: true,
+        printout: { kind: "full_invoice", detail: "F/1" },
         reprintRule: "any",
         reprintPrinterIds: expect.arrayContaining([ctx.printer.id, otherOffice]),
       });
+      expect(JSON.stringify(listedJob)).not.toMatch(/Saved customer|Saved address|12345678Z/);
       const target = kind === "own" ? undefined : kind === "receipt" ? ctx.printer.id : otherOffice;
       const response = await resend(target);
       expect(response.status).toBe(202);
@@ -822,7 +838,7 @@ describe("management invoice receipt resends", () => {
   it("retains pending invoice bytes while releasing an audited finished copy", async () => {
     const ctx = await setup();
     const copy = await withTransaction(suite.db, (tx) =>
-      enqueuePrintJob(tx, ctx.printer.id, new Uint8Array([27, 64]), "document", {
+      enqueuePrintJob(tx, ctx.printer.id, new Uint8Array([27, 64]), null, {
         saleId: ctx.sale.saleId,
         receiptCopy: true,
       }),
@@ -919,13 +935,10 @@ describe("management invoice receipt resends", () => {
     const original = await held(ctx);
     await ctx.result({ status: "done", invoiceClaim: original });
     const copy = await withTransaction(suite.db, async (tx) => {
-      const job = await enqueuePrintJob(
-        tx,
-        ctx.printer.id,
-        new Uint8Array([68, 85, 80]),
-        "document",
-        { saleId: ctx.sale.saleId, receiptCopy: true },
-      );
+      const job = await enqueuePrintJob(tx, ctx.printer.id, new Uint8Array([68, 85, 80]), null, {
+        saleId: ctx.sale.saleId,
+        receiptCopy: true,
+      });
       await tx.update(printJobs).set({ status: "done" }).where(eq(printJobs.id, job.jobId));
       return job;
     });
@@ -1252,7 +1265,7 @@ describe("invoice receipt terminal Bluetooth endings", () => {
         transport: "usb",
         localKey: "other-usb",
       });
-      const job = await enqueuePrintJob(tx, usb.id, new Uint8Array([27, 64]), "document", {
+      const job = await enqueuePrintJob(tx, usb.id, new Uint8Array([27, 64]), null, {
         saleId: otherSale.saleId,
         receiptCopy: false,
       });
@@ -1514,13 +1527,10 @@ describe("completed receipt original management actions", () => {
       const command = await manager(ctx);
       const sale = await issue(false);
       const original = await withTransaction(suite.db, async (tx) => {
-        const job = await enqueuePrintJob(
-          tx,
-          ctx.printer.id,
-          new Uint8Array([27, 64]),
-          "document",
-          { saleId: sale.saleId, receiptCopy: false },
-        );
+        const job = await enqueuePrintJob(tx, ctx.printer.id, new Uint8Array([27, 64]), null, {
+          saleId: sale.saleId,
+          receiptCopy: false,
+        });
         await tx
           .update(printJobs)
           .set({ status: "failed", attempts: 5 })

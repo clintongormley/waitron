@@ -550,10 +550,14 @@ it("prints one non-fiscal numbered collection ticket when a pay-on-collection or
   const jobs = (await printJobsFor()).filter((job) => job.printerId === printerId);
   expect(jobs).toHaveLength(1);
   const [job] = await suite.db
-    .select({ kind: printJobs.kind, saleId: printJobs.saleId })
+    .select({
+      kind: printJobs.kind,
+      saleId: printJobs.saleId,
+      printoutKind: printJobs.printoutKind,
+    })
     .from(printJobs)
     .where(eq(printJobs.printerId, printerId));
-  expect(job).toEqual({ kind: "document", saleId: null });
+  expect(job).toEqual({ kind: "document", saleId: null, printoutKind: "collection_ticket" });
   const ticket = decodeTicket(new Uint8Array(jobs[0]!.payload));
   expect(ticket).toContain("Pedido");
   expect(ticket).toContain(String(orderNumber));

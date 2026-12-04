@@ -419,7 +419,7 @@ export function mountTransactionReceiptApi(
             printer,
             language ?? null,
           );
-          const job = await enqueuePrintJob(tx, printer.id, bytes, "document", {
+          const job = await enqueuePrintJob(tx, printer.id, bytes, null, {
             saleId: id,
             receiptCopy: duplicate,
             pageLanguage: language ?? null,

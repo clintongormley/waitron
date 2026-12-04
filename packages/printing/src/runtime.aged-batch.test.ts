@@ -28,11 +28,13 @@ async function fixture(kind: "document" | "drawer", separatePrinter = false) {
       transport: "network_tcp",
       host: "10.0.0.9",
     });
-    const first = await enqueuePrintJob(tx, printer.id, new Uint8Array([1]));
+    const first = await enqueuePrintJob(tx, printer.id, new Uint8Array([1]), null);
     const tailPrinter = separatePrinter
       ? await createPrinter(tx, { name: "Other", transport: "network_tcp", host: "10.0.0.10" })
       : printer;
-    const tail = await enqueuePrintJob(tx, tailPrinter.id, new Uint8Array([2]), kind);
+    const tail = await enqueuePrintJob(tx, tailPrinter.id, new Uint8Array([2]), null, {
+      kind: kind,
+    });
     await tx
       .update(printJobs)
       .set({ createdAt: new Date(Date.now() - 2_000).toISOString() })
@@ -298,7 +300,7 @@ describe("drawer delivery time limits", () => {
   it("ends a disabled printer's drawer before it is enabled again without ending its document", async () => {
     const ctx = await drawer();
     const document = await withTransaction(suite.db, (tx) =>
-      enqueuePrintJob(tx, ctx.printerId, new Uint8Array([3])),
+      enqueuePrintJob(tx, ctx.printerId, new Uint8Array([3]), null),
     );
     await suite.db.update(printers).set({ active: false }).where(eq(printers.id, ctx.printerId));
     vi.setSystemTime(new Date("2026-11-08T12:00:30.000Z"));
@@ -359,7 +361,7 @@ describe("drawer delivery time limits", () => {
     const documents: string[] = [];
     for (let index = 0; index < 3; index++) {
       const job = await withTransaction(suite.db, (tx) =>
-        enqueuePrintJob(tx, ctx.printerId, new Uint8Array([index])),
+        enqueuePrintJob(tx, ctx.printerId, new Uint8Array([index]), null),
       );
       documents.push(job.jobId);
       await suite.db

@@ -36,7 +36,7 @@ afterEach(() => vi.useRealTimers());
 
 const queue = (kind: "document" | "drawer" = "document", target = printerId) =>
   withTransaction(suite.db, async (tx) => {
-    const job = await enqueuePrintJob(tx, target, new Uint8Array([1]), kind);
+    const job = await enqueuePrintJob(tx, target, new Uint8Array([1]), null, { kind: kind });
     return job.jobId;
   });
 

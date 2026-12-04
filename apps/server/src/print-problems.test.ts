@@ -721,7 +721,7 @@ describe("a printing problem on the table and the station (Review Focus 6)", () 
     const v = await setupVenue();
     const table4 = await firedTable(v, "Table 4");
     const { jobId } = await inTx((tx) =>
-      enqueuePrintJob(tx, v.receiptPrinter, Uint8Array.from([1])),
+      enqueuePrintJob(tx, v.receiptPrinter, Uint8Array.from([1]), null),
     );
     await setJob(jobId, { ...exhausted, createdAt: "2026-01-01T00:00:00.000Z" });
 
@@ -896,7 +896,7 @@ describe("the printer's alert after the till's Reprint (A167)", () => {
     const v = await setupVenue();
     await firedTable(v, "Table 4");
     const { jobId } = await inTx((tx) =>
-      enqueuePrintJob(tx, v.kitchenPrinterId, Uint8Array.from([1])),
+      enqueuePrintJob(tx, v.kitchenPrinterId, Uint8Array.from([1]), null),
     );
     await setJob(jobId, exhausted);
 
@@ -989,7 +989,7 @@ describe("the printer's alert counts what the table counts", () => {
     const minsAgo = (mins: number) => new Date(now.getTime() - mins * 60_000).toISOString();
     const enqueued = async (createdAt: string, values: Parameters<typeof setJob>[1]) => {
       const { jobId } = await inTx((tx) =>
-        enqueuePrintJob(tx, v.kitchenPrinterId, Uint8Array.from([1])),
+        enqueuePrintJob(tx, v.kitchenPrinterId, Uint8Array.from([1]), null),
       );
       await setJob(jobId, { createdAt, ...values });
     };
@@ -1024,7 +1024,7 @@ describe("the printer's alert counts what the table counts", () => {
     const now = new Date();
     const minsAgo = (mins: number) => new Date(now.getTime() - mins * 60_000).toISOString();
     const { jobId } = await inTx((tx) =>
-      enqueuePrintJob(tx, v.kitchenPrinterId, Uint8Array.from([1])),
+      enqueuePrintJob(tx, v.kitchenPrinterId, Uint8Array.from([1]), null),
     );
     await setJob(jobId, { createdAt: minsAgo(30), status: "queued" });
     const table4 = await firedTable(v, "Table 4");

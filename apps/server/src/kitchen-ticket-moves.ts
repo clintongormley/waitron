@@ -337,7 +337,7 @@ async function printMovedSlips(
         timeZone,
       );
       for (const printer of group) {
-        await enqueuePrintJob(tx, printer.printerId, bytes, "document");
+        await enqueuePrintJob(tx, printer.printerId, bytes, "kitchen_notice");
       }
     }
   }

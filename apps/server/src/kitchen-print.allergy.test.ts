@@ -347,6 +347,11 @@ describe("A1517-3 a dish's own allergens on English station paper", () => {
     expect(moved).toHaveLength(1);
     expect(moved[0]![0]).toBe("*** MOVED ***");
     expect(moved[0]).toContain("Contains: Milk");
+    const jobs = await suite.db
+      .select()
+      .from(printJobs)
+      .where(eq(printJobs.printerId, s.printers.grill));
+    expect(jobs.slice(before).map((job) => job.printoutKind)).toEqual(["kitchen_notice"]);
   });
 });
 
@@ -432,6 +437,7 @@ describe("A1517-3 a dish's own allergens on Spanish paper beside a guest block",
       (job) => !before.some((old) => old.id === job.id),
     );
     expect(slips).toHaveLength(1);
+    expect(slips[0]!.printoutKind).toBe("kitchen_notice");
     const lines = printedLines(slips[0]!.payload).map((line) => line.trim());
     expect(lines.join("\n")).toContain(KITCHEN_ALLERGY_WORDS.es.changed);
     expect(lines).toContain(contiene(glutenWheat));

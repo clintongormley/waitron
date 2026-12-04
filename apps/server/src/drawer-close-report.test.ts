@@ -230,7 +230,11 @@ it("queues only a document on the selected active receipt printer for a deleted 
   expect(response.status).toBe(202);
   const { jobId } = await response.json();
   const [job] = await store.db.select().from(printJobs).where(eq(printJobs.id, jobId));
-  expect(job).toMatchObject({ printerId: sparePrinter, kind: "document" });
+  expect(job).toMatchObject({
+    printerId: sparePrinter,
+    kind: "document",
+    printoutKind: "drawer_close",
+  });
   expect(opensDrawer(job!.payload!)).toBe(false);
   const lines = printedLines(job!.payload!).map((line) => line.trim().replace(/ +/g, " "));
   expect(lines).toEqual(

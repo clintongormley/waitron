@@ -122,7 +122,7 @@ async function replacedByR4(saleId: string): Promise<string> {
 /** The original printed on this till's receipt printer, with no delivery row tracking it. */
 async function printedOriginal(saleId: string) {
   const job = await inTx(venue, (tx) =>
-    enqueuePrintJob(tx, receiptPrinterId(), new Uint8Array([27, 64]), "document", {
+    enqueuePrintJob(tx, receiptPrinterId(), new Uint8Array([27, 64]), null, {
       saleId,
       receiptCopy: false,
     }),
@@ -136,13 +136,10 @@ async function printedOriginal(saleId: string) {
 /** A copy of the already delivered original, printed on this till's receipt printer. */
 async function printedCopy(saleId: string) {
   const row = await inTx(venue, async (tx) => {
-    const job = await enqueuePrintJob(
-      tx,
-      receiptPrinterId(),
-      new Uint8Array([27, 64]),
-      "document",
-      { saleId, receiptCopy: true },
-    );
+    const job = await enqueuePrintJob(tx, receiptPrinterId(), new Uint8Array([27, 64]), null, {
+      saleId,
+      receiptCopy: true,
+    });
     return reserveInvoiceDelivery(tx, saleId, {
       requestKey: randomUUID(),
       personId: venue.adminId,

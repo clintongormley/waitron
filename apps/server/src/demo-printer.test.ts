@@ -97,12 +97,14 @@ describe("the Demo printer", () => {
         tx,
         demo!.printerId,
         esc({ paperWidth: "80mm", resolution: "180dpi" }).line("Receipt").bytes(),
+        null,
       );
-      await enqueuePrintJob(tx, demo!.printerId, esc().kick().bytes(), "drawer");
+      await enqueuePrintJob(tx, demo!.printerId, esc().kick().bytes(), null, { kind: "drawer" });
       await enqueuePrintJob(
         tx,
         other!.id,
         esc({ paperWidth: "80mm", resolution: "180dpi" }).line("Other").bytes(),
+        null,
       );
       return other!.id;
     });
@@ -141,6 +143,7 @@ describe("the Demo printer", () => {
         tx,
         demo!.printerId,
         esc({ paperWidth: "80mm", resolution: "180dpi" }).line("Old").bytes(),
+        null,
       ),
     );
 
@@ -556,7 +559,7 @@ describe("the Demo printer", () => {
       await venue();
       const demo = await configureDemoPrinter(suite.db, true);
       const job = await withTransaction(suite.db, (tx) =>
-        enqueuePrintJob(tx, demo!.printerId, esc().kick().bytes(), "drawer"),
+        enqueuePrintJob(tx, demo!.printerId, esc().kick().bytes(), null, { kind: "drawer" }),
       );
       start(demo!);
       await runner.stopJobs();
@@ -570,7 +573,7 @@ describe("the Demo printer", () => {
       const pass = start(demo!);
       await vi.waitFor(() => expect(runner.views()["demo.printer"]?.state).toBe("waiting"));
       const first = await withTransaction(suite.db, (tx) =>
-        enqueuePrintJob(tx, demo!.printerId, esc().kick().bytes(), "drawer"),
+        enqueuePrintJob(tx, demo!.printerId, esc().kick().bytes(), null, { kind: "drawer" }),
       );
       emit({ resources: [{ type: "print_jobs" }] });
       await vi.advanceTimersByTimeAsync(499 - (Date.now() - began));
@@ -582,7 +585,7 @@ describe("the Demo printer", () => {
       expect(pass).toHaveBeenCalledTimes(2);
       await runner.stopJobs();
       const second = await withTransaction(suite.db, (tx) =>
-        enqueuePrintJob(tx, demo!.printerId, esc().kick().bytes(), "drawer"),
+        enqueuePrintJob(tx, demo!.printerId, esc().kick().bytes(), null, { kind: "drawer" }),
       );
       emit({ resources: [{ type: "print_jobs" }] });
       await vi.advanceTimersByTimeAsync(60_000);
@@ -598,7 +601,11 @@ describe("the Demo printer", () => {
         const ids: string[] = [];
         for (let i = 0; i < 4; i++)
           ids.push(
-            (await enqueuePrintJob(tx, demo!.printerId, esc().kick().bytes(), "drawer")).jobId,
+            (
+              await enqueuePrintJob(tx, demo!.printerId, esc().kick().bytes(), null, {
+                kind: "drawer",
+              })
+            ).jobId,
           );
         return ids;
       });

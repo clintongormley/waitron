@@ -1,5 +1,7 @@
 import { html, nothing } from "lit";
+import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
 import type { PrintJobRow } from "../api/printing-api.js";
+import { printJobLabel } from "../widgets/print-job-label.js";
 import { jobStatusName } from "../i18n/domain.js";
 import { fill, t } from "../i18n/t.js";
 import {
@@ -8,6 +10,15 @@ import {
   jobStatus,
   jobWaitMessage,
 } from "../widgets/printer-job-status.js";
+
+export function printoutColumn(): DataTableColumn<PrintJobRow> {
+  return {
+    key: "printout",
+    label: t("printers.job_printout"),
+    searchValue: printJobLabel,
+    cell: printJobLabel,
+  };
+}
 
 export function renderQueueJobStatus(job: PrintJobRow) {
   const status = jobStatus(job);

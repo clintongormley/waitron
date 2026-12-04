@@ -44,8 +44,13 @@ describe("claim eligibility — derived from transport and visible keys", () => 
         transport: "usb",
         localKey: "DEMO-OTHER",
       });
-      const selectedJob = await enqueuePrintJob(tx, selected.id, esc(SETTING).line("one").bytes());
-      const otherJob = await enqueuePrintJob(tx, other.id, esc(SETTING).line("two").bytes());
+      const selectedJob = await enqueuePrintJob(
+        tx,
+        selected.id,
+        esc(SETTING).line("one").bytes(),
+        null,
+      );
+      const otherJob = await enqueuePrintJob(tx, other.id, esc(SETTING).line("two").bytes(), null);
 
       const claimed = await claimPrintJobs(tx, agentId, {
         visibleKeys: ["DEMO-SELECTED", "DEMO-OTHER"],
@@ -71,7 +76,7 @@ describe("claim eligibility — derived from transport and visible keys", () => 
         transport: "network_tcp",
         host: "10.0.0.5",
       });
-      await enqueuePrintJob(tx, p.id, esc(SETTING).line("x").bytes());
+      await enqueuePrintJob(tx, p.id, esc(SETTING).line("x").bytes(), null);
       const office = await insertA4Printer(tx);
       await tx.insert(printJobs).values({ printerId: office, payload: new Uint8Array([1]) });
       const claimed = await claimPrintJobs(tx, otherAgentId, { visibleKeys: [] });
@@ -90,7 +95,7 @@ describe("claim eligibility — derived from transport and visible keys", () => 
     const agentId = await seedAgent("Kitchen");
     await withTransaction(suite.db, async (tx: Transaction) => {
       const p = await createPrinter(tx, { name: "USB", transport: "usb", localKey: "SN-9" });
-      const { jobId } = await enqueuePrintJob(tx, p.id, esc(SETTING).line("x").bytes());
+      const { jobId } = await enqueuePrintJob(tx, p.id, esc(SETTING).line("x").bytes(), null);
       // An agent that does NOT see SN-9 must claim it 0 times AND leave it `queued` for another box
       // that CAN see the device.
       expect(await claimPrintJobs(tx, agentId, { visibleKeys: [] })).toHaveLength(0);
@@ -116,7 +121,7 @@ describe("claim eligibility — derived from transport and visible keys", () => 
         transport: "bluetooth",
         localKey: "AA:BB:CC",
       });
-      await enqueuePrintJob(tx, p.id, esc(SETTING).line("x").bytes());
+      await enqueuePrintJob(tx, p.id, esc(SETTING).line("x").bytes(), null);
       expect(await claimPrintJobs(tx, agentId, { visibleKeys: [] })).toHaveLength(0);
       const claimed = await claimPrintJobs(tx, agentId, {
         visibleKeys: ["AA:BB:CC"],
@@ -136,7 +141,7 @@ describe("claim eligibility — derived from transport and visible keys", () => 
         transport: "network_tcp",
         host: "10.0.0.5",
       });
-      const { jobId } = await enqueuePrintJob(tx, p.id, esc(SETTING).line("x").bytes());
+      const { jobId } = await enqueuePrintJob(tx, p.id, esc(SETTING).line("x").bytes(), null);
       await claimPrintJobs(tx, agentId, { visibleKeys: [] });
       expect(
         (
@@ -158,8 +163,8 @@ describe("claim eligibility — derived from transport and visible keys", () => 
     const agentId = await seedAgent("Bar");
     await withTransaction(suite.db, async (tx: Transaction) => {
       const p = await createPrinter(tx, { name: "USB", transport: "usb", localKey: "SER-BACK" });
-      const moved = await enqueuePrintJob(tx, p.id, esc(SETTING).line("moved").bytes());
-      const waiting = await enqueuePrintJob(tx, p.id, esc(SETTING).line("waiting").bytes());
+      const moved = await enqueuePrintJob(tx, p.id, esc(SETTING).line("moved").bytes(), null);
+      const waiting = await enqueuePrintJob(tx, p.id, esc(SETTING).line("waiting").bytes(), null);
       expect(await endMovedPrintJob(tx, moved.jobId)).toBe(true);
 
       // The agent sees the printer again and collects until nothing is left.

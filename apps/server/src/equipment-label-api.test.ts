@@ -99,6 +99,7 @@ it.each(["printer", "reader"] as const)(
       kind: "document",
       saleId: null,
       receiptCopy: null,
+      printoutKind: "equipment_label",
     });
     expect(opensDrawer(job!.payload)).toBe(false);
     const previewResponse = await app.request(`/management-api/print-jobs/${jobId}/preview`, {

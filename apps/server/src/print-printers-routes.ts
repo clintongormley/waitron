@@ -339,7 +339,9 @@ export function mountPrintPrintersRoutes(
           managementSessionId: sessionId,
           permission: "cash.drawer",
         });
-        const queued = await enqueuePrintJob(tx, id, esc().kick().bytes(), "drawer");
+        const queued = await enqueuePrintJob(tx, id, esc().kick().bytes(), null, {
+          kind: "drawer",
+        });
         await tx.insert(drawerOpens).values({
           printerId: id,
           personId: authorizedBy,
@@ -381,7 +383,7 @@ export function mountPrintPrintersRoutes(
           tx,
           printerId,
           formatEquipmentLabel(target, { kind, id, name: label.name }),
-          "document",
+          "equipment_label",
         );
       });
       return c.json(result, 202);
@@ -399,7 +401,7 @@ export function mountPrintPrintersRoutes(
           c.req.header("Accept-Language"),
           deps.venueLocale,
         );
-        return enqueuePrintJob(tx, id, formatTestPage({ locale }));
+        return enqueuePrintJob(tx, id, formatTestPage({ locale }), "width_test");
       });
       return c.json(result, 202);
     }),
@@ -425,7 +427,7 @@ export function mountPrintPrintersRoutes(
           now: (deps.now ?? (() => new Date()))(),
           qrText: deps.receiptQrText,
         });
-        return enqueuePrintJob(tx, id, payload);
+        return enqueuePrintJob(tx, id, payload, "test_page");
       });
       return c.json(result, 202);
     }),
@@ -444,7 +446,7 @@ export function mountPrintPrintersRoutes(
       const result = await gated(sessionId, async (tx) => {
         const { locale } = await readReceiptLanguage(tx);
         const payload = formatSampleReceipt(printer, deps.receiptQrText, locale);
-        return enqueuePrintJob(tx, id, payload);
+        return enqueuePrintJob(tx, id, payload, "sample_receipt");
       });
       return c.json(result, 202);
     }),

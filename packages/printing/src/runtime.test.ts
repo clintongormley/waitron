@@ -93,6 +93,7 @@ describe("runAgentOnce (pull → push → report)", () => {
         tx,
         printerId,
         esc(SETTING).line("Table 4").cut().bytes(),
+        null,
       );
 
       const sink = new FakeSink();
@@ -127,8 +128,8 @@ describe("runAgentOnce (pull → push → report)", () => {
         transport: "network_tcp",
         host: "10.0.0.2",
       });
-      const { jobId: downJob } = await enqueuePrintJob(tx, down.id, new Uint8Array([1]));
-      const { jobId: upJob } = await enqueuePrintJob(tx, up.id, new Uint8Array([2]));
+      const { jobId: downJob } = await enqueuePrintJob(tx, down.id, new Uint8Array([1]), null);
+      const { jobId: upJob } = await enqueuePrintJob(tx, up.id, new Uint8Array([2]), null);
 
       const sink = new FlakySink(down.id);
       const runs = [];
@@ -171,7 +172,7 @@ describe("runAgentOnce (pull → push → report)", () => {
     const agentId = await seedAgent();
     await withTransaction(suite.db, async (tx) => {
       const printerId = await seedPrinter(tx);
-      const { jobId } = await enqueuePrintJob(tx, printerId, new Uint8Array([1]));
+      const { jobId } = await enqueuePrintJob(tx, printerId, new Uint8Array([1]), null);
       const rejecting: Transport = { send: () => Promise.reject("drawer jammed") };
       const result = await runAgentOnce({
         tx,
@@ -194,7 +195,7 @@ describe("runAgentOnce (pull → push → report)", () => {
     try {
       await withTransaction(suite.db, async (tx) => {
         const printerId = await seedPrinter(tx);
-        const { jobId } = await enqueuePrintJob(tx, printerId, new Uint8Array([7]));
+        const { jobId } = await enqueuePrintJob(tx, printerId, new Uint8Array([7]), null);
 
         const sink = new FakeSink();
         await expect(
@@ -229,7 +230,7 @@ describe("runAgentOnce (pull → push → report)", () => {
     });
     await withTransaction(suite.db, async (tx) => {
       const printerId = await seedPrinter(tx);
-      const { jobId } = await enqueuePrintJob(tx, printerId, new Uint8Array([7]));
+      const { jobId } = await enqueuePrintJob(tx, printerId, new Uint8Array([7]), null);
 
       await runAgentOnce({
         tx,
@@ -260,8 +261,8 @@ describe("runAgentOnce (pull → push → report)", () => {
     const deadAgentId = await seedAgent("Crashed agent");
     await withTransaction(suite.db, async (tx) => {
       const printerId = await seedPrinter(tx);
-      const { jobId: live } = await enqueuePrintJob(tx, printerId, new Uint8Array([1]));
-      const { jobId: stale } = await enqueuePrintJob(tx, printerId, new Uint8Array([2]));
+      const { jobId: live } = await enqueuePrintJob(tx, printerId, new Uint8Array([1]), null);
+      const { jobId: stale } = await enqueuePrintJob(tx, printerId, new Uint8Array([2]), null);
       // Both rows sit in `printing`, claimed by ANOTHER agent. One second either side of the lease,
       // so the two cases differ only in which side of the cutoff they fall.
       const claimedAgo = (ms: number) => new Date(Date.now() - ms).toISOString();
@@ -300,7 +301,7 @@ describe("runAgentOnce (pull → push → report)", () => {
     const agentId = await seedAgent();
     await withTransaction(suite.db, async (tx) => {
       const printerId = await seedPrinter(tx);
-      const { jobId } = await enqueuePrintJob(tx, printerId, new Uint8Array([3]));
+      const { jobId } = await enqueuePrintJob(tx, printerId, new Uint8Array([3]), null);
 
       // Claim WITHOUT reporting — the job is left `printing`, holding the stamp the claim wrote.
       const claimed = await claimPrintJobs(tx, agentId, {
@@ -326,7 +327,7 @@ describe("runAgentOnce (pull → push → report)", () => {
     const agentId = await seedAgent();
     await withTransaction(suite.db, async (tx) => {
       const printerId = await seedPrinter(tx);
-      const { jobId } = await enqueuePrintJob(tx, printerId, new Uint8Array([9]));
+      const { jobId } = await enqueuePrintJob(tx, printerId, new Uint8Array([9]), null);
       await tx
         .update(printJobs)
         .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS })

@@ -309,7 +309,7 @@ export function mountDrawerApi(app: Hono, deps: TillApiDeps, log: Logger, run: R
             tx,
             printer.id,
             formatDrawerCloseTicket(close, printer, locale, timeZone),
-            "document",
+            "drawer_close",
           );
           slip = "queued";
         },

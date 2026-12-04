@@ -242,7 +242,7 @@ async function enqueueCompletedReceiptCopy(
     .where(and(eq(sales.id, saleId), deliversAsFullInvoiceSql()));
   let jobId: string;
   if (full === undefined) {
-    ({ jobId } = await enqueuePrintJob(tx, printer.id, bytes, "document", {
+    ({ jobId } = await enqueuePrintJob(tx, printer.id, bytes, null, {
       saleId,
       receiptCopy: true,
       pageLanguage,

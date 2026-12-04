@@ -95,10 +95,12 @@ the printer and the number of failed attempts below it. The preview shows the sa
 
 If prints take several seconds to start over Bluetooth, switch the printer off and on again.
 
-Choose **View printout** to see the job and its status. Check the time under the printer name
-to confirm you opened the right printout. Use the arrows at the bottom or the Left
-and Right keys to move through the printouts on that queue page. On a small screen, scroll sideways
-across a wide printout. Choose **Reprint** from the preview or the queue when it is offered.
+Find the job by its name in **Printout**. If an order has moved, look for its kitchen ticket
+under its current table. Choose **View printout** to check the document, printer, time and status.
+The preview shows the table printed on the kitchen ticket.
+Use the arrows at the bottom or the Left and Right keys to move through the printouts on that queue
+page. On a small screen, scroll sideways across a wide printout. Choose **Reprint** from the preview
+or the queue when it is offered.
 
 If the queue shows an A4 invoice printed, **Reprint** sends a marked copy to any active receipt
 or A4 printer. If printing failed or the queue says **May have printed**, check the printer and use

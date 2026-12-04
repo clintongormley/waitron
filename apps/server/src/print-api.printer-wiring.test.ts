@@ -192,7 +192,7 @@ async function createUsbPrinter(app: Hono, localKey: string, name: string): Prom
 
 async function enqueue(printerId: string, payload: Uint8Array): Promise<string> {
   return withTransaction(suite.db, async (tx) => {
-    const { jobId } = await enqueuePrintJob(tx, printerId, payload);
+    const { jobId } = await enqueuePrintJob(tx, printerId, payload, null);
     return jobId;
   });
 }
@@ -948,8 +948,8 @@ describe("print job resend", () => {
     expect(
       ((await afterDrawer.json()) as { id: string; canResend: boolean }[]).find(
         (job) => job.id === originalId,
-      )?.canResend,
-    ).toBe(false);
+      ),
+    ).toMatchObject({ canResend: false, printout: { kind: "cash_drawer" } });
     expect(
       (
         await send(app, "POST", `/management-api/print-jobs/${randomUUID()}/resend`, {

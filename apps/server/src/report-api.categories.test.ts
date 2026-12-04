@@ -319,6 +319,7 @@ async function jobsOn(printerId: string) {
       id: printJobs.id,
       kind: printJobs.kind,
       payload: printJobs.payload,
+      printoutKind: printJobs.printoutKind,
     })
     .from(printJobs)
     .where(eq(printJobs.printerId, printerId));
@@ -461,6 +462,7 @@ describe("POST /management-api/reports/categories/print", () => {
     const jobs = await jobsOn(barPrinter);
     expect(jobs).toHaveLength(before + 1);
     const job = jobs.find((j) => j.id === body.jobId)!;
+    expect(job.printoutKind).toBe("report");
     expect(job.kind).toBe("document");
     // CLAUDE.md §5: a document job never carries a drawer pulse.
     expect(opensDrawer(new Uint8Array(job.payload!))).toBe(false);

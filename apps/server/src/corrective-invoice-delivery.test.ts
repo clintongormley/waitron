@@ -25,6 +25,7 @@ import { readUndeliveredInvoices } from "./alert-sources.js";
 import { reserveInvoiceDelivery } from "./invoice-delivery.js";
 import { readInvoiceDocument } from "./invoice-document.js";
 import { resendInvoicePrintJob } from "./invoice-print.js";
+import { readPrintJobLabels } from "./print-job-labels.js";
 import { reprintJobOn } from "./print-job-reprint.js";
 import { deletePrinter } from "./printer-delete.js";
 import {
@@ -187,6 +188,20 @@ async function tillReprint(saleId: string, body: { language?: string } = {}) {
 }
 
 describe("a corrective full invoice (R1) and a replacement (R4) are delivered as full invoices", () => {
+  it.each([
+    ["R1", filedR1],
+    ["R4", filedR4],
+  ] as const)("names the %s printout with its printed invoice number", async (_type, file) => {
+    const saleId = await file();
+    const jobId = await printedOriginal(saleId);
+    await inTx(venue, async (tx) => {
+      const [job] = await tx.select().from(printJobs).where(eq(printJobs.id, jobId));
+      const label = await readPrintJobLabels(tx, [job!]);
+      const { result } = await readInvoiceDocument(venue.backend, tx, venue.cfg, saleId);
+      expect(label(job!)).toEqual({ kind: "corrective_invoice", detail: result.invoiceNumber });
+    });
+  });
+
   it("lays out an R1's A4 document", async () => {
     const r1 = await filedR1();
     await expect(

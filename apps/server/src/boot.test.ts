@@ -604,7 +604,7 @@ describe("startServer, against a migrated venue directory", () => {
         .where(eq(printers.localKey, "WAITRON-DEMO-PRINTER"));
       expect(printer?.active).toBe(true);
       const { jobId } = await liveFixture(httpPort(), (tx) =>
-        enqueuePrintJob(tx, printer!.id, esc().kick().bytes(), "drawer"),
+        enqueuePrintJob(tx, printer!.id, esc().kick().bytes(), null, { kind: "drawer" }),
       );
       await vi.waitFor(async () => {
         const [job] = await sharedDb

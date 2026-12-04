@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { CORE_MIGRATIONS } from "../migrations.js";
 import { seedCashSale, seedCompletedCashRefund, seedPerson, seedVenue } from "../testing/seed.js";
@@ -25,4 +27,28 @@ it("refuses a print job linked to a refund that does not exist", async () => {
   await expect(insert("absent-refund")).rejects.toThrow("FOREIGN KEY constraint failed");
   expect(await insert(refundId)).toMatchObject([{ tenderRefundId: refundId }]);
   expect(await insert(null)).toMatchObject([{ tenderRefundId: null }]);
+});
+
+it("refuses an unknown printout kind while allowing named and linked printouts", async () => {
+  const db = suite.db;
+  await seedVenue(db);
+  const [printer] = await db
+    .insert(printers)
+    .values({
+      name: "Receipts",
+      transport: "network_tcp",
+      host: "printer.test",
+    })
+    .returning();
+  const columns = await db.execute<{ name: string }>(sql`pragma table_info(print_jobs)`);
+  expect(columns.rows.map(({ name }) => name)).toContain("printout_kind");
+  const insert = (kind: string | null) =>
+    db.execute(sql`
+    insert into print_jobs (id, printer_id, payload, created_at, printout_kind)
+    values (${randomUUID()}, ${printer!.id}, x'01', '2026-12-01T12:00:00.000Z', ${kind})
+  `);
+
+  expect(() => insert("unknown_kind")).toThrow("print_jobs_printout_kind_ck");
+  await insert("sample_receipt");
+  await insert(null);
 });

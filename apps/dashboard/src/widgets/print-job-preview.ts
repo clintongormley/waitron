@@ -10,6 +10,7 @@ import type { A4PrintJobPreview, PrintJobPreview, PrintJobRow } from "../api/pri
 import { formatRecentMinute } from "../date-utils.js";
 import { codeMessage } from "../i18n/codes.js";
 import { jobStatusName } from "../i18n/domain.js";
+import { printJobLabel } from "./print-job-label.js";
 import { jobErrorMessage, jobStatus, jobWaitMessage } from "./printer-job-status.js";
 import { fill, t } from "../i18n/t.js";
 import { PrintPaper, paperStyles } from "./print-paper.js";
@@ -37,8 +38,11 @@ export class PrintJobPreviewDialog extends LitElement {
       .summary p {
         margin: 0;
       }
-      .printer-name {
+      .printout-name {
         font-weight: var(--wt-font-weight-bold);
+      }
+      .printout-name,
+      .printer-name {
         overflow-wrap: anywhere;
       }
       .job-meta,
@@ -181,9 +185,8 @@ export class PrintJobPreviewDialog extends LitElement {
     const status = jobStatus(job);
     const time = job.deliveredAt ?? job.createdAt;
     return html`<div class="summary" aria-live="polite">
-      <p class="printer-name" data-test="preview-printer">
-        ${this.printerName}${job.kind === "a4" ? html` · ${t("printers.job_a4_invoice")}` : nothing}
-      </p>
+      <p class="printout-name" data-test="preview-printout">${printJobLabel(job)}</p>
+      <p class="printer-name" data-test="preview-printer">${this.printerName}</p>
       <p class="job-meta">
         <span class="job-status" data-test="preview-status" data-status=${status}
           >${jobStatusName(status)}</span

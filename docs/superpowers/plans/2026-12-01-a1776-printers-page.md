@@ -141,38 +141,63 @@ the design system. Follow the controls and behaviour at the new base when matchi
 
 ## PR 1b · Name each printout in the queue
 
-**Decision 14. About 160 product lines and 115 test lines, including Madrid, plus the generated
-baseline.**
+**Decision 14. About 190 product lines and 150 test lines, plus the generated baseline.**
 
-- In `packages/db/src/schema/print-jobs.ts` and `packages/printing/src/outbox.ts`, add nullable enum
-  `printoutKind` (`printout_kind`, `TEXT`), bind it with `enumCheck` in
-  `print_jobs_printout_kind_ck` and copy it on `resendPrintJob`. Stamp unlinked jobs at
-  their enqueue calls in `payment-slip-print.ts`, `receipt-print.ts` (collection),
-  `print-printers-routes.ts` (tests and equipment labels), `report-api.ts`, `drawer-api.ts` and
-  `kitchen-ticket-{corrections,moves}.ts` (unlinked notices). Derive other labels from drawer
-  `kind`, A4 `pageDocument`, `saleId`, `tenderRefundId` and `kitchen_print_jobs` on
-  `coalesce(resendOf, id)`.
-- Store only kinds the enqueue call can name directly. Use `payment_slip` (Payment slip / Resguardo
-  de pago), `collection_receipt` (Collection receipt / Recibo de recogida), `width_test` (Width test /
-  Prueba de ancho), `test_page` (Test page / Página de prueba), `sample_receipt` (Sample receipt /
-  Recibo de muestra), `equipment_label` (QR label / Etiqueta QR), `report` (Report / Informe),
-  `drawer_close` (Drawer close / Cierre de caja) and `kitchen_notice` (Kitchen notice / Aviso de
-  cocina). Use the existing drawer kind for Cash drawer / Cajón de efectivo.
-- In `apps/server/src/print-jobs-routes.ts` and a focused `print-job-labels.ts`, batch label facts
-  from linked orders and the sale’s saved label. Use `deliversAsFullInvoice` with
-  `counterpartyTaxId` and the `formatInvoiceNumber` call in `invoice-document.ts`. Keep one row per
-  job, the short payload header and pagination. Carry label facts through `api/printing-api.ts`.
-  Use a generic Printout label when no facts identify it. Add the localized names in `printer-queue-view.ts`,
-  `widgets/print-job-preview.ts` and `i18n/strings.ts`. Carry PR1a's status wording through.
-- **Red then green.** Exercise real enqueue labels, copied labels and one-row kitchen resend in
-  `print-api.test.ts` and `print-job-reprint.test.ts`. Pin invoice numbers on roll and A4. In
-  `printers-screen.test.ts` and `print-job-preview.test.ts`, assert names for linked, unlinked and
-  unidentified printouts alongside the existing status. Run the Madrid comparison for
-  `printout_kind` and verify the enum CHECK rejects an unknown kind in `schema-constraints`.
-- **Finish.** Staff can identify which printout a queue row describes. Compare p4's Printout cell
-  and patch `print-queue` in both guides. Keep the re-layout backlog open. The enum identifies the
-  kind, and re-layout still needs the versioned source document and builders described in
-  `docs/backlog/printers.md`. Preserve print layout, sale, payment and drawer rules.
+The watcher accepted the measured diff on 4 December at 19:56: product +281/−60 and tests +482/−172.
+
+The owner’s “go” on 1 December, recorded in the A1776 queue entry, put the design into the queue.
+The watcher’s 4 December 04:09 note cleared this plan with the required argument and first-column
+changes below. The 04:47 note cleared building on #5127 at `fc60faf98e`. Rebase onto main once
+#5127 lands. Both notes are recorded in Lane E’s `questions.md`.
+
+- **Kitchen.** In `print-jobs-routes.ts` and `print-job-labels.ts`, batch `kitchen_print_jobs` links
+  by `resendOf ?? id`. Use `readPlacedOrders` once for distinct orders. Group the labels by first
+  job and format distinct table names with `partyTablesName` in stable order. Where a table is
+  gone, use the linked `workingOrders.label` if saved, then the order number. This describes the
+  linked order, so a table still held can show its current name. Use Kitchen ticket / Comanda de
+  cocina for ticket links and Kitchen notice / Aviso de cocina for `correctionSlip`. Retain one row
+  per job, pagination and the ten-byte payload read. Keep `linkedKitchenPrintoutSql` for resend
+  eligibility as it stands.
+- **Sale documents.** Batch only the needed columns. Follow `saleId` to `sales.workingOrderId`
+  and use the `workingOrders.label` saved at issuance for Receipt / Ticket and A4 receipt / Ticket
+  en A4. On A4, `pageDocument: "receipt"` takes precedence. Use `invoiceTypeSql` to read the
+  document type. Label F1 Full invoice / Factura completa, R1/R4 Corrective invoice / Factura
+  rectificativa and R5 Corrective receipt / Ticket rectificativo. Append the printed number using
+  `formatInvoiceNumber` with the series code and sale counter as in `invoice-document.ts`. Use
+  `tenderRefundId` for Refund receipt / Justificante de devolución and `drawer` for Cash drawer /
+  Cajón portamonedas. Send only the display kind and available label or number.
+- **Unlinked jobs.** Require `printoutKind` in `enqueuePrintJob` in `packages/printing/src/outbox.ts`.
+  Linked callers pass `null`. Copy the kind on `resendPrintJob`. Store nullable `TEXT` with
+  `enumCheck` and `print_jobs_printout_kind_ck` in `packages/db/src/schema/print-jobs.ts`. Stamp
+  these existing enqueue paths.
+  - `print-printers-routes.ts` maps `test-print` to `width_test` (Width test / Prueba de ancho),
+    `print-test-page` to `test_page` (Test page / Página de prueba), `sample-receipt` to
+    `sample_receipt` (Sample receipt / Recibo de muestra) and `equipment-label` to `equipment_label`
+    (QR label / Etiqueta QR). Office calibration uses `PageTestPages` outside this queue.
+  - Both drawer-close print paths in `report-api.ts` and `drawer-api.ts` use `drawer_close`
+    (Drawer close / Cierre de caja). The category report in `report-api.ts` uses `report` (Report / Informe).
+  - `receipt-print.ts` uses `collection_ticket` (Collection ticket / Número de recogida), and
+    `payment-slip-print.ts` uses `payment_slip` (Payment slip / Justificante de pago).
+    `kitchen-ticket-{corrections,moves}.ts` stamp `kitchen_notice` only where there is no kitchen
+    link, including the allergy branch. These notices show the kind alone.
+- **Dashboard.** Carry facts on `api/printing-api.ts`'s `PrintJobRow`, shared by the queue and
+  preview. Put the plain-text Printout column first, before Printer, searchable and visible by
+  default with the existing column chooser. Share localized formatting in `printer-queue-view.ts` and
+  `widgets/print-job-preview.ts`, with Printout / Documento impreso as fallback. Move the A4
+  mentions out of the Printer cell and preview's printer line. Reuse that space so the
+  5,750-line `printers-screen.ts` at `fc60faf98e` stays within its cap. Keep the Printer link and
+  filter, preview endpoint, A4 actions and 1a's status.
+- **Red then green.** `print-job-reprint.test.ts` owns queue labels for a saved receipt after rename,
+  a kitchen ticket after table release, a counter order number, a multi-link resend, a refund and
+  a correction limited to its own printer. `invoice-print-api.test.ts` checks corrective kinds and
+  printed numbers on roll and A4, with customer details absent. Extend the existing checks at the enqueue paths, including
+  `today-names.test.ts`, `kitchen-print.allergy.test.ts` and `order-kitchen-note.moves.test.ts`.
+  `outbox.test.ts` checks opaque-job resend copies the kind. `print-jobs.test.ts` rejects an unknown
+  kind. Run the core rebuild, schema guards and Madrid comparison above. The dashboard queue and
+  preview tests check EN/ES names, fallback and the new column appearing in a saved view.
+- **Finish.** Compare p4's Printout cell and update both guides' `print-queue` section. The kind
+  column holds a label category. The [re-layout work](../../backlog/printers.md#reprint-kitchen-tickets-and-other-printouts-laid-out-again-for-any-printer)
+  still needs a versioned printer-independent source and its builders.
 
 ## PR 2 · Show which printers need attention
 

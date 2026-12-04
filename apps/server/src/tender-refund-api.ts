@@ -215,7 +215,7 @@ export function mountTenderRefundApi(
           language ?? locale,
           printer,
         );
-        const job = await enqueuePrintJob(tx, printer.id, payload, "document", {
+        const job = await enqueuePrintJob(tx, printer.id, payload, null, {
           tenderRefundId: id,
         });
         if (acknowledgment.parent === "sale")
