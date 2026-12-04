@@ -638,24 +638,6 @@ describe("planBillGrouping", () => {
     });
   });
 
-  it("keeps a set menu and its dishes when one of them is stamped above its price (D30)", () => {
-    const lines = [
-      placed(dish("soup", 1, "soup", { listUnitPriceGross: 600 }), "menu-a", 0),
-      placed(dish("hake", 2, "hake"), "menu-a", 1),
-      menuRow("menu-a", 3),
-    ];
-    const frozen = frozenLinesOf(lines, { reduced: none, held: none });
-    const { plan, input } = planWithInput(lines, frozen, [daily], ids());
-    expect(input.dishes).toEqual([]);
-    expect(plan).toEqual({
-      exact: true,
-      inserts: [],
-      dishUpdates: [],
-      menuUpdates: [],
-      deletes: [],
-    });
-  });
-
   it("passes a dish with no course or no menu item as not eligible, and charges it a la carte (D12)", () => {
     const lines = [
       placed(dish("soup", 1, "soup"), "menu-a", 0),
@@ -822,28 +804,7 @@ describe("frozenLinesOf", () => {
     );
   });
 
-  it("freezes nothing when nothing is named or priced below its list price", () => {
+  it("freezes nothing when nothing is named", () => {
     expect(frozenLinesOf(lines, { reduced: none, held: none })).toEqual(none);
-  });
-
-  it("treats a row priced below its stamped list price as reduced (D30)", () => {
-    const stamped = lines.map((line) =>
-      line.id === "hake" ? { ...line, listUnitPriceGross: 1200 } : line,
-    );
-    expect(frozenLinesOf(stamped, { reduced: none, held: none })).toEqual(
-      new Set(["hake", "menu-a", "soup"]),
-    );
-  });
-
-  it("treats an extra priced below its stamped list price as reduced, leaving its dish (D34)", () => {
-    const stamped = lines.map((line) =>
-      line.id === "croutons" ? { ...line, listUnitPriceGross: 200 } : line,
-    );
-    expect(frozenLinesOf(stamped, { reduced: none, held: none })).toEqual(new Set(["croutons"]));
-  });
-
-  it("freezes nothing for a stamp equal to the price, on a dish, a set menu or an extra (D30)", () => {
-    const stamped = lines.map((line) => ({ ...line, listUnitPriceGross: line.unitPriceGross }));
-    expect(frozenLinesOf(stamped, { reduced: none, held: none })).toEqual(none);
   });
 });

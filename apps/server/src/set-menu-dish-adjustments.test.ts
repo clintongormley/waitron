@@ -1,6 +1,6 @@
 import { readBillBalance } from "./bill-balance.js";
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createAdjustmentReason } from "@waitron/adjustments";
 import { adjustments, persons, sales, workingOrderLines, workingOrders } from "@waitron/db";
@@ -451,18 +451,6 @@ it("takes only the last of a row of two Hakes, the one left carrying no list pri
   expect(await idsOf(tabId, "Hake")).toEqual(hakes);
   expect(await total(tabId)).toBe(2000);
   expect(await recorded(tabId)).toEqual([{ before: 1600, after: 0, reduction: 1600 }]);
-
-  await send(bill, ["Hake"]);
-  expect((await shape(tabId)).filter(({ what }) => what === "Soup")).toEqual([
-    { what: "Soup", price: 0, list: null, in: 0 },
-    { what: "Soup", price: 0, list: null, in: 1 },
-  ]);
-  expect((await shape(tabId)).filter(({ what }) => what === "Hake")).toEqual([
-    { what: "Hake", price: 0, list: null, in: 0 },
-    { what: "Hake", price: 0, list: 1600, in: null },
-    { what: "Hake", price: 0, list: null, in: 1 },
-  ]);
-  expect(await total(tabId)).toBe(2800);
 });
 
 it("takes out only the Hake of a row of two that a one-cent discount reaches", async () => {
@@ -480,35 +468,20 @@ it("takes out only the Hake of a row of two that a one-cent discount reaches", a
   expect(await recorded(tabId)).toEqual([{ before: 1600, after: 1599, reduction: 1 }]);
 });
 
-it.each(["first", "second"] as const)(
-  "takes nothing off a row of two Hakes whose %s is in a comped Daily",
-  async (which) => {
-    const { tabId } = await billOf(["Soup", "Soup", "Hake", "Hake"]);
-    const hakes = await linesOf(tabId, "Hake");
-    const comped = hakes[which === "first" ? 0 : 1]!.setMenuLineId!;
-    expect(hakes[0]!.setMenuLineId).not.toBe(hakes[1]!.setMenuLineId);
-    await adjust(tabId, comped, FREE);
-    await crystallised(venue, tabId);
-    expect(await total(tabId)).toBe(1400);
-
-    const lineIds = hakes.map(({ id }) => id);
-    await expectNoReduction(tabId, lineIds[0]!, percent(1000), { lineIds });
-  },
-);
-
 it("reads none of a row a la carte when one of its dishes is held, though all have one price", async () => {
-  const { tabId } = await billOf(["Soup", "Soup", "Hake", "Hake"]);
+  const { tabId } = await billOf(["Soup", "Soup", "Hake", "Hake"], "fire");
   const hakes = await linesOf(tabId, "Hake");
-  await adjust(tabId, hakes[1]!.setMenuLineId!, FREE);
-  await crystallised(venue, tabId);
+  const soup = (await linesOf(tabId, "Soup")).find(
+    ({ setMenuLineId }) => setMenuLineId === hakes[1]!.setMenuLineId,
+  )!;
+  await cancelSpecLineKeepingCharge(spec, tabId, soup.id);
   const lineIds = hakes.map(({ id }) => id);
   const released = await inTx(venue, async (tx) => {
-    await tx
-      .update(workingOrderLines)
-      .set({ unitPriceGross: 1600, lineTotal: 1600 })
-      .where(inArray(workingOrderLines.id, lineIds));
     const ask = { orderId: tabId, lineId: lineIds[0]!, action: "comp" as const };
     const rowsNow = await readRows(tx, tabId);
+    expect(
+      new Set(rowsNow.filter(({ id }) => lineIds.includes(id)).map(({ unit }) => unit)).size,
+    ).toBe(1);
     return {
       alone: (await atReleasedPrices(tx, ask, rowsNow)).released,
       asRow: (await atReleasedPrices(tx, { ...ask, lineIds }, rowsNow)).released,
@@ -713,24 +686,6 @@ it("takes a dish out of its Daily at its a la carte price though it carries an o
     { what: "Hake", price: 0, list: 1600, in: null },
   ]);
   expect(await recorded(tabId)).toEqual([{ before: 1600, after: 0, reduction: 1600 }]);
-});
-
-it("still takes nothing off a dish of a comped Daily", async () => {
-  const { tabId } = await billOf(["Soup", "Hake"]);
-  const [daily] = await menuIds(tabId);
-  await adjust(tabId, daily!, FREE);
-  await crystallised(venue, tabId);
-  const [hake] = await idsOf(tabId, "Hake");
-  await expectNoReduction(tabId, hake!);
-});
-
-it("still takes nothing off a dish of a Daily on a bill discounted as a whole", async () => {
-  const { tabId } = await billOf(["Soup", "Hake"]);
-  await adjust(tabId, null, percent(1000));
-  await crystallised(venue, tabId);
-  expect(await total(tabId)).toBe(1260);
-  const [hake] = await idsOf(tabId, "Hake");
-  await expectNoReduction(tabId, hake!);
 });
 
 it("still takes nothing off a dish whose set menu holds a cancel that kept its charge", async () => {

@@ -79,17 +79,13 @@ export interface FrozenLineSources {
 
 /** D2/D15: a dish is frozen by one of its extras being held, a set-menu row by one of its dishes,
  *  and every dish of a frozen set-menu row with it. An extra's comp or discount leaves its dish
- *  free (D34). A row priced below its list price counts as reduced. */
+ *  free (D34). */
 export function frozenLinesOf(
-  lines: readonly Pick<
-    GroupingLine,
-    "id" | "parentLineId" | "setMenuLineId" | "listUnitPriceGross" | "unitPriceGross"
-  >[],
+  lines: readonly Pick<GroupingLine, "id" | "parentLineId" | "setMenuLineId">[],
   { reduced, held }: FrozenLineSources,
 ): Set<string> {
   const frozen = new Set([...reduced, ...held]);
   for (const line of lines) {
-    if (belowListPrice(line)) frozen.add(line.id);
     if (line.parentLineId !== null && held.has(line.id)) frozen.add(line.parentLineId);
   }
   for (const line of lines) {
@@ -99,13 +95,6 @@ export function frozenLinesOf(
     if (line.setMenuLineId !== null && frozen.has(line.setMenuLineId)) frozen.add(line.id);
   }
   return frozen;
-}
-
-function belowListPrice({
-  listUnitPriceGross,
-  unitPriceGross,
-}: Pick<GroupingLine, "listUnitPriceGross" | "unitPriceGross">): boolean {
-  return listUnitPriceGross !== null && unitPriceGross < listUnitPriceGross;
 }
 
 function isGroupingDish(line: GroupingLine, frozen: ReadonlySet<string>): boolean {

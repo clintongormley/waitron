@@ -571,7 +571,6 @@ it("leaves no stamp on the dishes a part of a row's comp did not take (D30)", as
   const sirloins = (await shape(bill.tabId)).filter(({ what }) => what === "Sirloin").map(idOf);
   await adjust(bill.tabId, sirloins[0]!, { action: "comp" }, { lineIds: sirloins, quantity: "1" });
   await crystallised(venue, bill.tabId);
-  await regroup(bill.tabId);
   const after = new Map((await rows(bill.tabId)).map((row) => [row.id, row]));
   expect(
     sirloins.map((id) => ({
@@ -683,19 +682,6 @@ it("leaves a set menu whose dish carries a service cancellation, as a reopened b
   );
   expect(aLaCarte.mock.calls[0]![0].dishes).toEqual([]);
   expect(await rows(bill.tabId)).toEqual(before);
-});
-
-it("leaves a dish stamped above its price, with no adjustment naming it, as it is (D30)", async () => {
-  const { bill, daily, soup, hake } = await groupedSoupAndHake();
-  await stamp(soup.id, 600);
-  await cancelById(bill.tabId, hake.id);
-  const after = await shape(bill.tabId);
-  expect(after.map(({ id, price }) => ({ id, price }))).toEqual([
-    { id: soup.id, price: 0 },
-    { id: daily.id, price: 1400 },
-  ]);
-  expect(after[0]).toMatchObject({ role: "dish", setMenuLineId: daily.id, place: 0 });
-  expect((await rows(bill.tabId))[0]!.listUnitPriceGross).toBe(600);
 });
 
 it("works out again a dish stamped at its price, and clears the stamp (D30)", async () => {

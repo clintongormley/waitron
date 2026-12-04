@@ -27,13 +27,7 @@ export async function atReleasedPrices(
   const placed = dishes.filter(({ setMenuLineId }) => setMenuLineId !== null);
   if (placed.length === 0) return unchanged;
   const frozen = frozenLinesOf(
-    rows.map(({ id, parentLineId, setMenuLineId, list, unit }) => ({
-      id,
-      parentLineId,
-      setMenuLineId,
-      listUnitPriceGross: list,
-      unitPriceGross: unit,
-    })),
+    rows,
     await frozenLineIdSources(
       tx,
       rows.map(({ id }) => id),

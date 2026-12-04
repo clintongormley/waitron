@@ -120,6 +120,15 @@ const SIRLOIN_DAILY = {
   total: 1900,
 };
 
+/** A Soup and Hake Daily, the second on its bill, at 14.00. */
+const SOUP_AND_HAKE_DAILY = {
+  rows: [
+    { what: "Soup", price: 0, in: "Daily menu 2" },
+    { what: "Hake", price: 0, in: "Daily menu 2" },
+    { what: "Daily menu 2", price: 1400 },
+  ],
+};
+
 /** The Soup and Sirloin Daily still holding its 10%. */
 const DISCOUNTED_DAILY = {
   rows: [
@@ -200,10 +209,13 @@ it.each<{ name: string; moving: (daily: Awaited<ReturnType<typeof tenPercentDail
     { id: daily.ten, setMenuLineId: await specLineId(spec, target.tabId, "Daily menu") },
   ]);
   expect(await shown(target.tabId)).toBe("17.10");
-  await crystallised(venue, target.tabId);
-  expect(await specGrouping(spec, target.tabId)).toEqual(DISCOUNTED_DAILY);
   await send(target, ["Soup", "Hake"]);
-  expect(await total(target.tabId)).toBe(1710 + 1400);
+  expect(await shown(target.tabId)).toBe("31.10");
+  await crystallised(venue, target.tabId);
+  expect(await specGrouping(spec, target.tabId)).toEqual({
+    rows: [...DISCOUNTED_DAILY.rows, ...SOUP_AND_HAKE_DAILY.rows],
+    total: 1710 + 1400,
+  });
 });
 
 it("prints a 10% Daily moved whole as one Discount 10% under the Daily on its new bill", async () => {
@@ -306,10 +318,13 @@ it("merges a bill holding a 10% Daily into another, the Daily keeping its 10% (D
     { id: ten, setMenuLineId: await specLineId(spec, into.tabId, "Daily menu") },
   ]);
   expect(await shown(into.tabId)).toBe("17.10");
-  await crystallised(venue, into.tabId);
-  expect(await specGrouping(spec, into.tabId)).toEqual(DISCOUNTED_DAILY);
   await send(into, ["Soup", "Hake"]);
-  expect(await total(into.tabId)).toBe(1710 + 1400);
+  expect(await shown(into.tabId)).toBe("31.10");
+  await crystallised(venue, into.tabId);
+  expect(await specGrouping(spec, into.tabId)).toEqual({
+    rows: [...DISCOUNTED_DAILY.rows, ...SOUP_AND_HAKE_DAILY.rows],
+    total: 1710 + 1400,
+  });
 });
 
 function payDeps() {

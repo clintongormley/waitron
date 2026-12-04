@@ -277,8 +277,6 @@ export async function takesEveryDish(
       parentLineId: workingOrderLines.parentLineId,
       setMenuRole: workingOrderLines.setMenuRole,
       setMenuLineId: workingOrderLines.setMenuLineId,
-      listUnitPriceGross: workingOrderLines.listUnitPriceGross,
-      unitPriceGross: workingOrderLines.unitPriceGross,
     })
     .from(workingOrderLines)
     .where(eq(workingOrderLines.workingOrderId, billId));

@@ -40,7 +40,6 @@ import {
   type SpecDish,
   type SpecVenue,
 } from "./testing/set-menu-spec-fixture.js";
-import { freezeBillLine } from "./testing/set-menu-bill-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
 
 let spec: SpecVenue;
@@ -431,10 +430,9 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     ]);
   });
 
-  it("takes a dish reduced inside its set menu, chosen with it, at what they come to", async () => {
+  it("takes a Daily chosen with its Sirloin at what they come to", async () => {
     const bill = await seatedBill("Soup", "Sirloin");
     const sirloin = await specLineId(spec, bill.tabId, "Sirloin");
-    await inTx(venue, (tx) => freezeBillLine(tx, sirloin));
     await sendWater(bill);
     const picks = [
       { lineId: await specLineId(spec, bill.tabId, "Daily menu") },
@@ -448,10 +446,9 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     expect(await totalOf(bill.tabId)).toBe("2.00");
   });
 
-  it("takes every dish of a Daily holding a discount of its own, one reduced inside it, as the move takes them", async () => {
+  it("takes every dish of a Daily holding a discount of its own, as the move takes them", async () => {
     const bill = await seatedBill("Soup", "Sirloin");
     const sirloin = await specLineId(spec, bill.tabId, "Sirloin");
-    await inTx(venue, (tx) => freezeBillLine(tx, sirloin));
     const complaint = await inTx(venue, (tx) => reasonIdOf(tx, COMP_BILL_REASON));
     const daily = await specLineId(spec, bill.tabId, "Daily menu");
     await inTx(venue, (tx) =>

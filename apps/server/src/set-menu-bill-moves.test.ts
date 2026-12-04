@@ -34,7 +34,6 @@ import { offerProducts } from "./testing/zone-offers.js";
 import { addPortionRound } from "./testing/portion-bill.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import {
-  freezeBillLine,
   priceSetMenuDish,
   seedBillSetMenu,
   setMenuOnFullMenu,
@@ -109,15 +108,11 @@ function copies(billId: string) {
 it("moves a menu and its dishes together, with their original places, prices and recorded copy", async () => {
   const source = await bills();
   const { venue, copy } = fixture;
-  const stayingId = await inTx(venue, async (tx) => {
-    const id = await seedBillSetMenu(tx, source.billId, special, 3, 2100);
-    await freezeBillLine(tx, id);
-    return id;
-  });
+  const specialId = await inTx(venue, (tx) => seedBillSetMenu(tx, source.billId, special, 3, 2100));
   const before = await lines(source.billId);
   await move(source, source.menuLineId, source.dishId);
-  expect(await lines(source.billId)).toEqual(before.filter(({ id }) => id === stayingId));
-  expect(await lines(source.target)).toEqual(before.filter(({ id }) => id !== stayingId));
+  expect(await lines(source.billId)).toEqual([]);
+  expect(await lines(source.target)).toEqual(before.filter(({ id }) => id !== specialId));
   expect(new Set(await copies(source.billId))).toEqual(
     new Set([
       { menuId: copy.menuId, versionId: copy.versionId },
@@ -193,19 +188,14 @@ it("records both versions of Daily on a target that recorded another one (D26)",
   });
 });
 
-it("merges both menus with their places and brings across missing recorded copies", async () => {
+it("merges a menu with its places and brings across missing recorded copies", async () => {
   const source = await bills();
   const { venue, copy } = fixture;
-  const otherMenu = await inTx(venue, async (tx) => {
-    const id = await seedBillSetMenu(tx, source.target, special, 1, 2100);
-    await freezeBillLine(tx, id);
-    return id;
-  });
+  await inTx(venue, (tx) => seedBillSetMenu(tx, source.target, special, 1, 2100));
   const command = await commandFor(venue, source.partyId);
   await inTx(venue, (tx) => mergeBills(tx, venue.cfg, source.target, source.billId, command));
   expect(await lines(source.billId)).toEqual([]);
   expect(await lines(source.target)).toMatchObject([
-    { id: otherMenu, lineTotal: 2100 },
     { id: source.menuLineId, lineTotal: 1400 },
     { id: source.dishId, setMenuLineId: source.menuLineId, place: 0, lineTotal: 0 },
   ]);

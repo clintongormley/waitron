@@ -33,7 +33,6 @@ import {
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { sessionCookieForTest } from "./testing/session-device.js";
 import {
-  freezeBillLine,
   saveSetMenuDraft,
   seedBillSetMenu,
   setMenuOnFullMenu,
@@ -180,13 +179,6 @@ const coursesOf = (tabId: string) =>
       courseId: workingOrderLines.courseId,
       countsAsCourseId: workingOrderLines.countsAsCourseId,
     })
-    .from(workingOrderLines)
-    .where(eq(workingOrderLines.workingOrderId, tabId))
-    .orderBy(workingOrderLines.lineNo);
-
-const rowsWithIds = (tabId: string) =>
-  venue.db
-    .select({ id: workingOrderLines.id })
     .from(workingOrderLines)
     .where(eq(workingOrderLines.workingOrderId, tabId))
     .orderBy(workingOrderLines.lineNo);
@@ -417,15 +409,12 @@ it("keeps the a la carte price on a set-menu dish moved to another bill", async 
   const to = await tableBill();
   await send(await saveSetMenuDraft(venue, from, inMenu(supplement)));
   await groupInto(from.tabId, supplement, 250);
-  // Special (21.00 + 2.50) never beats Flan a la carte (8.00), so the target keeps it only frozen.
-  const [dish] = await rowsWithIds(from.tabId);
-  await inTx(venue, (tx) => freezeBillLine(tx, dish!.id));
   await inTx(venue, async (tx) => {
     await moveOrderLines(tx, venue.cfg, from.tabId, to.tabId, [1, 2]);
   });
-  expect(await rowsOf(to.tabId)).toMatchObject([
-    { setMenuRole: "dish", unitPriceGross: 250, aLaCarteUnitPrice: 800 },
-    { setMenuRole: "set_menu", aLaCarteUnitPrice: null },
+  // Special (21.00 + 2.50) never beats Flan a la carte (8.00): the target charges it a la carte.
+  expect(await rowsOf(to.tabId)).toEqual([
+    expect.objectContaining({ setMenuRole: null, unitPriceGross: 800, aLaCarteUnitPrice: 800 }),
   ]);
 });
 
