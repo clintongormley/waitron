@@ -143,10 +143,10 @@ the design system. Follow the controls and behaviour at the new base when matchi
 
 **Decision 14. About 190 product lines and 150 test lines, plus the generated baseline.**
 
-`fc60faf98e` is the PR 1a candidate used to trace these paths. Build on main after 1a lands and
-this plan receives watcher clearance. The watcher’s 03:31 note says “Carry on planning cut 1b
-(printout names) meanwhile.” The owner’s “go” on 1 December, recorded in the A1776 queue entry,
-puts the design into the queue.
+The owner’s “go” on 1 December, recorded in the A1776 queue entry, put the design into the queue.
+The watcher’s 4 December 04:09 note cleared this plan with the required argument and first-column
+changes below. The 04:47 note cleared building on #5127 at `fc60faf98e`. Rebase onto main once
+#5127 lands. Both notes are recorded in Lane E’s `questions.md`.
 
 - **Kitchen.** In `print-jobs-routes.ts` and `print-job-labels.ts`, batch `kitchen_print_jobs` links
   by `resendOf ?? id`. Use `readPlacedOrders` once for distinct orders. Group the labels by first
@@ -164,9 +164,10 @@ puts the design into the queue.
   `formatInvoiceNumber` with the series code and sale counter as in `invoice-document.ts`. Use
   `tenderRefundId` for Refund receipt / Justificante de devolución and `drawer` for Cash drawer /
   Cajón portamonedas. Send only the display kind and available label or number.
-- **Unlinked jobs.** Add optional `printoutKind` to `packages/printing/src/outbox.ts` and copy it on
-  `resendPrintJob`. Store nullable `TEXT` with `enumCheck` and `print_jobs_printout_kind_ck` in
-  `packages/db/src/schema/print-jobs.ts`. Stamp these existing enqueue paths.
+- **Unlinked jobs.** Require `printoutKind` in `enqueuePrintJob` in `packages/printing/src/outbox.ts`.
+  Linked callers pass `null`. Copy the kind on `resendPrintJob`. Store nullable `TEXT` with
+  `enumCheck` and `print_jobs_printout_kind_ck` in `packages/db/src/schema/print-jobs.ts`. Stamp
+  these existing enqueue paths.
   - `print-printers-routes.ts` maps `test-print` to `width_test` (Width test / Prueba de ancho),
     `print-test-page` to `test_page` (Test page / Página de prueba), `sample-receipt` to
     `sample_receipt` (Sample receipt / Recibo de muestra) and `equipment-label` to `equipment_label`
@@ -178,8 +179,8 @@ puts the design into the queue.
     `kitchen-ticket-{corrections,moves}.ts` stamp `kitchen_notice` only where there is no kitchen
     link, including the allergy branch. These notices show the kind alone.
 - **Dashboard.** Carry facts on `api/printing-api.ts`'s `PrintJobRow`, shared by the queue and
-  preview. Put the plain-text Printout column after Printer, searchable and visible by default
-  with the existing column chooser. Share localized formatting in `printer-queue-view.ts` and
+  preview. Put the plain-text Printout column first, before Printer, searchable and visible by
+  default with the existing column chooser. Share localized formatting in `printer-queue-view.ts` and
   `widgets/print-job-preview.ts`, with Printout / Documento impreso as fallback. Move the A4
   mentions out of the Printer cell and preview's printer line. Reuse that space so the
   5,750-line `printers-screen.ts` at `fc60faf98e` stays within its cap. Keep the Printer link and
