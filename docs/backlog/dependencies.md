@@ -99,14 +99,18 @@ brotli@2.2.0, dfa@2.0.0` (run 46716389202, job test-server (12)). `.github/depen
 `pdfkit` `>=0.21.0` until fontkit 3 is taken. GitHub's Dependabot options reference marks `ignore`
 as applying to security updates too, so no security-update pull request offers those versions either.
 
-### @napi-rs/canvas stays on 1.1.x, 2 December 2026
+### @napi-rs/canvas comes alone, and pdf.js's copy moves with it, 4 December 2026
 
-#4861's move of @napi-rs/canvas from 1.1.1 to 1.2.1 failed 9 cases of `packages/recovery-pack/src/render-pack.test.ts`
-in run 46716389202, job test-light-b, with `Failed to execute 'fill' on 'CanvasRenderingContext2D':
-The provided value '[object Path2D]' is not a valid enum value of type CanvasFillRule`; it is that
-test's PDF rasteriser, a devDependency, not the product's PDF writing. Only the lockfile holds it:
-the manifests keep `^1.1.1`. `.github/dependabot.yml` leaves it out of the weekly grouped pull
-request, so it arrives alone; take it once `render-pack.test.ts` passes on the new version.
+Dependabot's canvas pull requests move the three manifests that name it but leave `pdfjs-dist`'s
+own optional copy on the old version, so the lockfile holds two. pdf.js sets `globalThis.Path2D`
+from its copy, the tests draw on canvases from ours, and the newer canvas refuses the other copy's
+shape: `Failed to execute 'fill' on 'CanvasRenderingContext2D': The provided value '[object Path2D]'
+is not a valid enum value of type CanvasFillRule`. That failed #4861 and #4961 (run 47364226489:
+`render-pack.test.ts`, the server's invoice and recovery-pack PDF tests). The repair, on the
+Dependabot branch: point `pdfjs-dist`'s `'@napi-rs/canvas'` entry in `pnpm-lock.yaml` at the new
+version, then `pnpm install --fix-lockfile`; `render-pack.test.ts` went from 9 failed to 55 passed
+on #4961. `.github/dependabot.yml` keeps it out of the weekly group so this repair touches one
+pull request.
 
 ### Hono router security qualification, 1 November 2026
 
