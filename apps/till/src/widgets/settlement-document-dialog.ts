@@ -386,7 +386,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     const place = counter !== undefined ? order : table;
     const back =
       place !== ""
-        ? fill(t("paid.back_to"), { place })
+        ? fill(t(counter === undefined ? "paid.back_to" : "paid.counter_back_order"), { place })
         : t(this.newSale ? "action.new_sale" : "action.back");
     const backToCounter = () => this.#close({ counter: true });
     const close = () => (counter === undefined ? this.#close() : this.#close({ done: true }));
@@ -406,6 +406,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
           </div>`;
     const paidBy = t(payment.method === "cash" ? "tender.cash" : "tender.card");
     const screen = html`<till-paid-screen
+      ?data-counter-paid=${counter !== undefined}
       ?data-items-paid=${itemView !== undefined}
       .heading=${heading}
       .subtitle=${itemView?.subtitle ?? bill}

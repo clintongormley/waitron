@@ -73,6 +73,14 @@ export class TillPaidScreen extends LitElement {
         }
       }
 
+      :host([data-counter-paid]) .tick {
+        margin-block-start: var(--wt-space-4);
+      }
+
+      :host([data-counter-paid]) slot:not(.given) + wt-amount-block {
+        padding-block-start: var(--wt-space-2);
+      }
+
       slot[name="result"]::slotted(*) {
         margin: var(--wt-space-4) var(--wt-space-3) 0;
       }
