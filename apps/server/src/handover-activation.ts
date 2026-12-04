@@ -305,8 +305,8 @@ async function sendChartToSource(deps: ChartPostDeps, stopping: AbortSignal): Pr
 /**
  * Hands the old box this box's chart, as a till would (`POST /api/node/membership`): one attempt per
  * start, on a box that is not a mirror and holds an open destination operation at `activated` or
- * later. Nothing waits for it, and a failure is only logged, so an old box that is switched off or
- * stalled costs this start nothing.
+ * later. Startup proceeds while the post runs. The Cloud move waits for it to settle so the old
+ * box has a chance to see the promoted box's chart before answering its confirmation request.
  *
  */
 export function postChartToSource(deps: ChartPostDeps): ChartPost {
