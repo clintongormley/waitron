@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { commands, page } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -101,7 +101,8 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
 
   it("has no violations on the Cash screen with a short amount marked", async () => {
     const { el, host } = await mount();
-    await pressed(el, 'input[name="method"][value="cash"]');
+    await userEvent.click(el.shadowRoot!.querySelector('input[name="method"][value="cash"]')!);
+    await el.updateComplete;
     const pad = el.shadowRoot!.querySelector("[data-cash-pay] till-numeric-pad")!;
     for (const key of ["5", "0"]) {
       pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();

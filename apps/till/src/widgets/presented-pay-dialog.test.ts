@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { es } from "../i18n/strings.js";
@@ -48,6 +48,8 @@ const row = (el: TillPresentedPayDialog) =>
   root(el).querySelector<HTMLElement & { open: boolean; updateComplete: Promise<unknown> }>(
     "till-pay-equipment",
   );
+const radio = (el: TillPresentedPayDialog, method: string) =>
+  root(el).querySelector<HTMLInputElement>(`input[name="method"][value="${method}"]`)!;
 const methods = (el: TillPresentedPayDialog) =>
   [...root(el).querySelectorAll<HTMLInputElement>('input[name="method"]')].map(
     (radio) => radio.value,
@@ -60,8 +62,9 @@ async function type(el: TillPresentedPayDialog, name: string, value: string): Pr
   await el.updateComplete;
 }
 
+/** A pointer tap on the method: a script's `click()` on Cash only selects it, as an arrow key does. */
 async function pick(el: TillPresentedPayDialog, method: string): Promise<void> {
-  root(el).querySelector<HTMLInputElement>(`input[name="method"][value="${method}"]`)!.click();
+  await userEvent.click(radio(el, method));
   await el.updateComplete;
 }
 
@@ -423,6 +426,23 @@ describe("till-presented-pay-dialog: in cash and on another machine", () => {
       .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }));
     await el.updateComplete;
     expect(paid).toEqual([{ method: "cash", tendered: "70" }]);
+  });
+
+  it("Enter on the Cash screen's keypad sends nothing while the cash is short or empty", async () => {
+    const el = await mount({ takesReaderCard: false });
+    const paid = capture<PresentedPayDetail>(el, "presented-pay");
+    await take(el);
+    const enter = async () => {
+      (document.activeElement as HTMLElement | null)?.blur();
+      await userEvent.keyboard("{Enter}");
+      await el.updateComplete;
+    };
+    await enter();
+    expect(paid).toEqual([]);
+    await type(el, "tendered", "50");
+    await enter();
+    expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_short"));
+    expect(paid).toEqual([]);
   });
 
   it("with no amount yet, cash checks only the cash handed over", async () => {
@@ -1109,6 +1129,93 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
     foot(el).click();
     await el.updateComplete;
     expect(paid).toEqual([{ method: "cash", tendered: "80.52" }]);
+  });
+
+  it("the arrow keys move through the methods like any radios, and open no Cash screen", async () => {
+    const el = await mount();
+    await pick(el, "card");
+    await userEvent.keyboard("{ArrowRight}");
+    await el.updateComplete;
+    expect(cashPay(el)).toBeNull();
+    expect(radio(el, "cash").checked).toBe(true);
+
+    await userEvent.keyboard("{ArrowDown}");
+    await el.updateComplete;
+    expect(cashPay(el)).toBeNull();
+    expect(radio(el, "manual").checked).toBe(true);
+    expect(field(el, "externalRef")).not.toBeNull();
+  });
+
+  it("Take payment on Cash chosen with the arrow keys opens the Cash screen", async () => {
+    const el = await mount();
+    await pick(el, "card");
+    await userEvent.keyboard("{ArrowRight}");
+    await el.updateComplete;
+    await take(el);
+    expect(cashPay(el)).not.toBeNull();
+  });
+
+  it("after a declined card, Cash chosen with the arrow keys leaves Take payment working", async () => {
+    const el = await mount();
+    await take(el);
+    el.busy = true;
+    await el.updateComplete;
+    el.busy = false;
+    el.refusal = { code: "declined" };
+    await el.updateComplete;
+    radio(el, "card").focus();
+    await userEvent.keyboard("{ArrowRight}");
+    await el.updateComplete;
+
+    expect(radio(el, "cash").checked).toBe(true);
+    expect(charge(el).disabled).toBe(false);
+    expect(actions(el).error).not.toContain(t("form.fix_fields"));
+  });
+
+  it("a tap on Cash already chosen opens the Cash screen", async () => {
+    const el = await mount({ takesReaderCard: false });
+    expect(radio(el, "cash").checked).toBe(true);
+    await pick(el, "cash");
+    expect(cashPay(el)).not.toBeNull();
+  });
+
+  it("a tap on the word Cash opens the Cash screen", async () => {
+    const el = await mount();
+    await userEvent.click(radio(el, "cash").nextElementSibling!);
+    await el.updateComplete;
+    expect(cashPay(el)).not.toBeNull();
+  });
+
+  it("closes when the profile stops taking cash and nothing else is offered", async () => {
+    const el = await mount({ takesReaderCard: false, takesManualCard: false });
+    await take(el);
+    await type(el, "tendered", "90");
+    el.takesCash = false;
+    await el.updateComplete;
+
+    expect(cashPay(el)).toBeNull();
+    expect(text(root(el).querySelector("[data-pay-no-method]"))).toBe(t("bill_pay.no_method"));
+    expect(charge(el).disabled).toBe(true);
+  });
+
+  it("stays while a cash payment is out, even if the profile stops taking cash", async () => {
+    const el = await mount();
+    const paid = capture<PresentedPayDetail>(el, "presented-pay");
+    await pick(el, "cash");
+    await type(el, "tendered", "90");
+    await pressFoot(el);
+    expect(paid).toEqual([{ method: "cash", tendered: "90" }]);
+    el.busy = true;
+    await el.updateComplete;
+    el.takesCash = false;
+    await el.updateComplete;
+    expect(cashPay(el)).not.toBeNull();
+    expect(foot(el).loading).toBe(true);
+
+    el.busy = false;
+    await el.updateComplete;
+    expect(cashPay(el)).toBeNull();
+    expect(radio(el, "card").checked).toBe(true);
   });
 
   it("Back returns to the sheet on the method chosen before Cash", async () => {

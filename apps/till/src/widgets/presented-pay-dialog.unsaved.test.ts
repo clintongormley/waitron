@@ -173,6 +173,33 @@ it("a payment being sent drops a pending question and blocks closing; a refusal 
   expect(unload()).toBe(true);
 });
 
+it("after a refusal on Cash, Back and Discard leave a sheet whose Take payment works", async () => {
+  const { app, form } = await mount();
+  form.takesManualCard = false;
+  await form.updateComplete;
+  await openCash(form);
+  await fill(form, "tendered", "90");
+  click(form, "[data-cash-pay] [data-pay-continue]");
+  expect(app.paid).toEqual([{ method: "cash", tendered: "90" }]);
+  form.busy = true;
+  await form.updateComplete;
+  form.busy = false;
+  form.refusal = { code: "management.request_invalid" };
+  await form.updateComplete;
+
+  back(form);
+  await answer(app, "discard");
+  await expect.poll(() => onCash(form)).toBe(false);
+  await form.updateComplete;
+  const take = form.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
+    "[data-presented-pay-take]",
+  )!;
+  expect(take.disabled).toBe(false);
+  expect(
+    form.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error,
+  ).not.toContain(t("form.fix_fields"));
+});
+
 it("closing from outside and reopening starts a clean sheet", async () => {
   const { form } = await mount();
   await openCash(form);

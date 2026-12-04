@@ -1613,7 +1613,7 @@ describe("a presented bill on a handheld", () => {
 
   it("the Cash screen's tile is collected with the same body as before", async () => {
     const { el } = await openPresented();
-    inPresented(el, 'input[name="method"][value="cash"]')!.click();
+    await userEvent.click(inPresented(el, 'input[name="method"][value="cash"]')!);
     await presented(el)!.updateComplete;
     [
       ...presented(el)!.shadowRoot!.querySelectorAll<HTMLElement & { label: string }>(
@@ -1635,7 +1635,7 @@ describe("a presented bill on a handheld", () => {
   it("a till, not a phone, opens the same Cash screen at the bill's amount", async () => {
     const { el } = await openPresented({ smallScreen: false });
     expect((el as unknown as { handheldMode: boolean }).handheldMode).toBe(false);
-    inPresented(el, 'input[name="method"][value="cash"]')!.click();
+    await userEvent.click(inPresented(el, 'input[name="method"][value="cash"]')!);
     await presented(el)!.updateComplete;
 
     expect(text(inPresented(el, "[data-cash-pay] [data-quiet-pay-amount]"))).toBe(money("120.00"));
