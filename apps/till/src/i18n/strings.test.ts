@@ -75,6 +75,7 @@ describe("the Spanish strings call a restaurant menu a carta", () => {
       "adjust.replaces_percent",
       "bill_discount.set_menu",
       "bill_pay.items_set_menu_dish",
+      "bill_pay.zero_menu_amount",
       "discount_check.cut_set_menu",
       "discount_check.gone_other",
       "discount_check.gone_set_menu",
