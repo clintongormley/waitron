@@ -11,6 +11,8 @@ const locale = currentLocale();
 beforeEach(() => setLocale("en-GB"));
 afterEach(() => {
   cleanupWidgets();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   setLocale(locale);
 });
 
@@ -57,4 +59,64 @@ it("leaves a refused reset in the dialog with the reason and lets the operator t
     expect(message?.textContent).toContain("Remove the other boxes");
     expect(confirm.disabled).toBe(false);
   });
+});
+
+it("offers a manual setup link when the restarted box still has not opened setup", async () => {
+  const setupUrl = "/setup";
+  const send = vi.fn<DashboardApi["resetThisBox"]>().mockResolvedValue({ setupUrl });
+  const { el, root, field, confirm } = await mount(send);
+  await page.elementLocator(field.shadowRoot!.querySelector("input")!).fill("reset");
+  const statusRead = vi
+    .spyOn(window, "fetch")
+    .mockRejectedValue(new TypeError("Box is restarting"))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }));
+  vi.useFakeTimers({ toFake: ["performance", "setTimeout", "clearTimeout"] });
+  confirm.click();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(root.querySelector("[role=status]")?.textContent).toContain("restarting");
+  expect(root.querySelector("a")).toBeNull();
+
+  await vi.advanceTimersByTimeAsync(60_000);
+  await el.updateComplete;
+  expect(statusRead.mock.calls.length).toBeGreaterThan(1);
+  expect(statusRead).toHaveBeenLastCalledWith(
+    "/setup-api/status",
+    expect.objectContaining({ cache: "no-store" }),
+  );
+  expect(root.querySelector("a")?.getAttribute("href")).toBe(setupUrl);
+  expect(root.querySelector("wt-input")).toBeNull();
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+it.each(["membership.self_reset_unavailable", "membership.self_reset_failed"])(
+  "shows the retry message for a refused reset with code %s",
+  async (code) => {
+    const send = vi.fn<DashboardApi["resetThisBox"]>().mockRejectedValue({ code });
+    const { root, field, confirm } = await mount(send);
+    await page.elementLocator(field.shadowRoot!.querySelector("input")!).fill("reset");
+    await userEvent.click(confirm);
+    const message = () => formMessageOf(root.querySelector("wt-form-actions")!);
+    await expect
+      .poll(async () => (await message())?.textContent)
+      .toContain("The box couldn’t start the reset. Try again.");
+    expect(confirm.disabled).toBe(false);
+  },
+);
+
+it("opens Setup when the restarting box reports that it is ready", async () => {
+  const setupUrl = "#setup-is-ready";
+  const originalUrl = location.href;
+  const send = vi.fn<DashboardApi["resetThisBox"]>().mockResolvedValue({ setupUrl });
+  const { field, confirm } = await mount(send);
+  await page.elementLocator(field.shadowRoot!.querySelector("input")!).fill("reset");
+  const statusRead = vi
+    .spyOn(window, "fetch")
+    .mockResolvedValue(Response.json({ provisioned: false }));
+  try {
+    await userEvent.click(confirm);
+    await expect.poll(() => location.hash).toBe(setupUrl);
+    expect(statusRead).toHaveBeenCalledTimes(1);
+  } finally {
+    history.replaceState(history.state, "", originalUrl);
+  }
 });

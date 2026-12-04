@@ -273,6 +273,19 @@ it("shows any other refusal at the bottom only, and Save stays enabled", async (
   expect(saveButton(el).disabled).toBe(false);
 });
 
+it("Cancel returns to the saved rate when the panel has no leave prompt", async () => {
+  setLocale("en-GB");
+  const { api } = rig();
+  const el = await mount(api);
+  await edit(el);
+  await pick(el, "defaultTakeawayVatRate", "4.00");
+  (q(el, "[data-test=cancel]") as HTMLElement).click();
+  await el.updateComplete;
+  expect(q(el, "form")).toBeNull();
+  expect(savedRate(el)).toBe("10%");
+  expect(api.putVenueDefaults).not.toHaveBeenCalled();
+});
+
 it("a clean draft adopts a live change and a dirty one keeps its value", async () => {
   setLocale("en-GB");
   const r = rig(TAKEAWAY);

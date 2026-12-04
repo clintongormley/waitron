@@ -88,3 +88,37 @@ it("keeps changed ticks after a refusal and protects them until a retry succeeds
   expect(canLeave()).toBe(true);
   expect(el.save.mock.calls).toEqual([[["till"]], [["till"]]]);
 });
+
+it("saves only the profiles left ticked for a new receipt printer", async () => {
+  const save = vi.fn().mockResolvedValue(undefined);
+  const { el } = await mountWidget<HTMLElementTagNameMap["dashboard-equipment-profile-picker"]>(
+    "dashboard-equipment-profile-picker",
+    {
+      assignment: {
+        kind: "receipt",
+        name: "Bar printer",
+        selectEligible: true,
+        load: async () => [
+          { id: "bar", name: "Bar", eligible: true },
+          { id: "counter", name: "Counter", eligible: true },
+          { id: "expo", name: "Expediter", eligible: false },
+        ],
+        save,
+      },
+    },
+  );
+  const root = el.shadowRoot!;
+  const tick = (id: string) => root.querySelector<HTMLInputElement>(`#equipment-profile-${id}`)!;
+  await expect.poll(() => tick("counter")?.checked).toBe(true);
+  expect(tick("bar").checked).toBe(true);
+  expect(tick("expo").checked).toBe(false);
+  expect(tick("expo").disabled).toBe(true);
+  await userEvent.click(tick("counter"));
+  expect(tick("counter").checked).toBe(false);
+  const closed = new Promise((resolve) =>
+    el.addEventListener("equipment-profiles-closed", resolve, { once: true }),
+  );
+  await userEvent.click(root.querySelector("[data-test=save-equipment-profiles]")!);
+  await closed;
+  expect(save).toHaveBeenCalledExactlyOnceWith(["bar"]);
+});

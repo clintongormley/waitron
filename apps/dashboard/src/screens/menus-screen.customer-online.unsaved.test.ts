@@ -222,6 +222,57 @@ function canvasColor(root: ShadowRoot) {
   return canvas && getComputedStyle(canvas).backgroundColor;
 }
 
+it.each([false, true])(
+  "commits a print-section drag only when the order changes (returned: %s)",
+  async (returned) => {
+    const starters = "00000000-0000-4000-8000-000000000001";
+    const drinks = "00000000-0000-4000-8000-000000000002";
+    const { saveCombined } = await open(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      true,
+      undefined,
+      [
+        { kind: "section", printSectionId: starters, name: "Starters", members: [] },
+        { kind: "section", printSectionId: drinks, name: "Drinks", members: [] },
+      ],
+    );
+    await page.getByRole("radio", { name: "Print", exact: true }).click();
+    const grip = page.getByRole("button", { name: "Reorder: Starters" });
+    const target = page.getByRole("checkbox", { name: "Drinks", exact: true });
+    await expect.element(grip).toBeVisible();
+    const pointer = { bubbles: true, pointerId: 1 };
+    const center = (control: Element) => {
+      const bounds = control.closest("tr")!.getBoundingClientRect();
+      return bounds.top + bounds.height / 2;
+    };
+    const move = (clientY: number) => {
+      document.dispatchEvent(new PointerEvent("pointermove", { ...pointer, clientY }));
+    };
+    const sections = grip.element().closest("table")!;
+    const firstSection = () => sections.querySelector("tbody tr")?.textContent;
+    const start = center(grip.element());
+    grip.element().dispatchEvent(new PointerEvent("pointerdown", pointer));
+    move(center(target.element()));
+    await expect.poll(firstSection).toContain("Drinks");
+    if (returned) move(start);
+    await expect.element(saveButton()).toBeDisabled();
+    document.dispatchEvent(new PointerEvent("pointerup", pointer));
+    if (returned) {
+      await expect.poll(firstSection).toContain("Starters");
+      await expect.element(saveButton()).toBeDisabled();
+      expect(saveCombined).not.toHaveBeenCalled();
+      return;
+    }
+    await expect.element(saveButton()).toBeEnabled();
+    await saveButton().click();
+    await expect.element(saveButton()).toBeDisabled();
+    expect(saveCombined.mock.calls[0]?.[1].print.sections).toEqual([drinks, starters]);
+  },
+);
+
 it("saves the new print order and keeps the unticked section and its page break after reopening", async () => {
   const starters = "00000000-0000-4000-8000-000000000001";
   const drinks = "00000000-0000-4000-8000-000000000002";
@@ -531,6 +582,8 @@ it("fits a whole printed sheet above Save and turns pages from the desk", async 
     expect(visible.bottom).toBeLessThan(saveButton().element().getBoundingClientRect().top);
   });
   (desk.element() as HTMLElement).focus();
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect.element(position).toBeVisible();
   await userEvent.keyboard("{ArrowRight}");
   await expect.element(page.getByText(`Page 2 of ${sheets.length}`, { exact: true })).toBeVisible();
   const second = sheets[1]!;
