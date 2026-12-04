@@ -111,6 +111,33 @@ describe("TickingClock", () => {
     expect(host.updates).toBe(1);
   });
 
+  it("runs a callback instead of redrawing, only at scheduled ticks while connected", () => {
+    const host = new StubHost();
+    const onTick = vi.fn();
+    let redraw = false;
+    const clock = new TickingClock(host as never, 1000, () => redraw, { onTick });
+
+    clock.hostConnected();
+    const startedAt = clock.now;
+    vi.advanceTimersByTime(999);
+    expect(onTick).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(onTick).toHaveBeenCalledTimes(1);
+    expect(clock.now).toBe(startedAt + 1000);
+
+    clock.hostDisconnected();
+    vi.advanceTimersByTime(1000);
+    expect(onTick).toHaveBeenCalledTimes(1);
+
+    redraw = true;
+    clock.hostConnected();
+    vi.advanceTimersByTime(999);
+    expect(onTick).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1);
+    expect(onTick).toHaveBeenCalledTimes(2);
+    expect(host.updates).toBe(0);
+  });
+
   it("advances a real host's rendering from the moment that host connects", async () => {
     const widget = new TickingWidget();
     const startedAt = Date.now();
