@@ -39,3 +39,6 @@ count before opening the PR if #5044 is still open, and stop for the watcher if 
   `pnpm --filter @waitron/till typecheck`, changed-file Prettier and `git diff --check`. Confirm
   the formatted sync is at most 1,000 lines. Link this plan from `docs/backlog.md`. Use the normal
   `finish-branch` review for the mechanical move, then land on green current-head CI.
+
+Claude reviewed the plan. The watcher cleared this revision on 4 December 2026 at 09:21,
+recorded in Lane F’s `questions.md`, including the overlap checks and one run-it review.
