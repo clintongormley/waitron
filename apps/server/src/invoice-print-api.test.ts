@@ -756,6 +756,15 @@ describe("management A4 invoice reprints", () => {
     return { ctx, office, otherOffice, jobId, saleId, list, resend, command };
   }
 
+  it("names a receipt page from its print page kind", async () => {
+    const { jobId, list } = await officeJob("sent");
+    await suite.db
+      .update(printJobs)
+      .set({ pageDocument: "receipt", pageDesignation: "original", pageLanguage: "es-ES" })
+      .where(eq(printJobs.id, jobId));
+    expect(await list()).toMatchObject({ printout: { kind: "a4_receipt" } });
+  });
+
   it.each(["own", "other office", "receipt"] as const)(
     "offers and queues a marked copy on the %s printer",
     async (kind) => {

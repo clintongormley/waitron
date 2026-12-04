@@ -15360,6 +15360,25 @@ describe("searching and filtering the printer tables", () => {
     expect(rowKeys(el, "jobs-table")).toEqual(["j3"]);
   });
 
+  it("refreshes the open Print Queue when a linked table is renamed", async () => {
+    const withPlace = (detail: string) => ({
+      ...jobs[0]!,
+      printout: { kind: "kitchen_ticket" as const, detail },
+    });
+    const api = Object.assign(
+      stubApi({ listRecentJobs: vi.fn().mockResolvedValue([withPlace("Window")]) }),
+      { liveData: new LiveData() },
+    );
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    await selectTab(el, "queue");
+    const printout = () => q(el, "[data-test=job-row-j1]")?.closest("tr")?.cells[0]?.textContent;
+    expect(printout()).toContain("Window");
+    vi.mocked(api.listRecentJobs).mockResolvedValue([withPlace("Terrace")]);
+    api.liveData.invalidate([{ type: "dining_tables.today" }]);
+    await vi.waitFor(() => expect(printout()).toContain("Terrace"));
+  });
+
   // The tables keep each row's search text while their rows and column lists stay the same, and
   // these searches read a name from outside the row.
   it("finds a job by its printer's new name when only the printers are read again", async () => {

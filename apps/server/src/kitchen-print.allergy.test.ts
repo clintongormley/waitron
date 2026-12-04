@@ -437,6 +437,7 @@ describe("A1517-3 a dish's own allergens on Spanish paper beside a guest block",
       (job) => !before.some((old) => old.id === job.id),
     );
     expect(slips).toHaveLength(1);
+    expect(slips[0]!.printoutKind).toBe("kitchen_notice");
     const lines = printedLines(slips[0]!.payload).map((line) => line.trim());
     expect(lines.join("\n")).toContain(KITCHEN_ALLERGY_WORDS.es.changed);
     expect(lines).toContain(contiene(glutenWheat));

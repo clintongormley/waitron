@@ -948,8 +948,8 @@ describe("print job resend", () => {
     expect(
       ((await afterDrawer.json()) as { id: string; canResend: boolean }[]).find(
         (job) => job.id === originalId,
-      )?.canResend,
-    ).toBe(false);
+      ),
+    ).toMatchObject({ canResend: false, printout: { kind: "cash_drawer" } });
     expect(
       (
         await send(app, "POST", `/management-api/print-jobs/${randomUUID()}/resend`, {

@@ -57,6 +57,7 @@ import { cancelLine } from "./testing/cancel-line.js";
 import {
   billlessSale,
   collect,
+  credit,
   placedIssuedBill,
   provisionOrderVenue,
   type OrderVenue,
@@ -205,7 +206,7 @@ async function paidSale(setting: EscSetting) {
           ),
         ),
     );
-    return { saleId: sale!.id, original: original! };
+    return { billId, saleId: sale!.id, original: original! };
   } finally {
     await inTx(venue, (tx) =>
       tx.update(printers).set(at80).where(eq(printers.id, venue.printerId)),
@@ -646,7 +647,7 @@ describe("the print queue's resend to another printer", () => {
     const rows = (await response.json()) as { id: string }[];
     for (const jobId of [id, copy.jobId]) {
       expect(rows.find((row) => row.id === jobId)).toMatchObject({
-        printout: { kind: "kitchen_ticket", detail: `Table 12, ${counterNumber}` },
+        printout: { kind: "kitchen_ticket", detail: `Table 12, #${counterNumber}` },
       });
     }
   });
@@ -684,6 +685,33 @@ describe("the print queue's resend to another printer", () => {
       expect.objectContaining({
         id: receipt!.id,
         printout: { kind: "receipt", detail: place!.label },
+      }),
+    );
+  });
+
+  it("names the corrective receipt and shows its printed number", async () => {
+    const { billId, saleId } = await paidSale(at80);
+    await credit(venue, billId, "10.00", "11.00");
+    const [corrective] = await venue.db
+      .select({ id: sales.id, number: sales.invoiceNumber })
+      .from(sales)
+      .where(eq(sales.correctsSaleId, saleId));
+    const jobId = await inTx(venue, async (tx) => {
+      const ticket = await readTransactionReceipt(venue.backend, tx, venue.cfg, corrective!.id);
+      await enqueueOriginalReceipt(tx, venue.cfg, ticket, corrective!.id);
+      const [job] = await tx
+        .select({ id: printJobs.id })
+        .from(printJobs)
+        .where(eq(printJobs.saleId, corrective!.id));
+      return job!.id;
+    });
+    const response = await printApi().request("/management-api/print-jobs", {
+      headers: { cookie: venue.adminDashboard },
+    });
+    expect(await response.json()).toContainEqual(
+      expect.objectContaining({
+        id: jobId,
+        printout: { kind: "corrective_receipt", detail: `R/${corrective!.number}` },
       }),
     );
   });

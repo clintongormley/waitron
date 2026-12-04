@@ -101,6 +101,7 @@ it.each(["en", "es"] as const)(
     expect(out.map((job) => job.printerId).sort()).toEqual([narrow, wide].sort());
     const words = kitchenTicketWords(language);
     for (const job of out) {
+      expect(job.printoutKind).toBe("kitchen_notice");
       const lines = printedLines(job.payload);
       expect(lines).toEqual([
         `*** ${words.nameChanged} ***`,

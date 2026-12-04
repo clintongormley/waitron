@@ -48,7 +48,7 @@ async function kitchenLabels(tx: Transaction, jobIds: readonly string[]) {
     const place = placed.get(link.orderId)!.places;
     for (const name of place.names.length > 0
       ? place.names
-      : [link.savedLabel ?? String(place.orderNumber)]) {
+      : [link.savedLabel ?? `#${place.orderNumber}`]) {
       label.names.add(name);
     }
     grouped.set(link.jobId, label);
