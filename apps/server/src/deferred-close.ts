@@ -469,12 +469,20 @@ function requestedChoice(request: CloseDeferredRequest): string {
   });
 }
 
-/** The bill's staged invoice choice, or what its issued invoice froze. */
 async function stagedChoice(
   tx: Transaction,
   order: typeof workingOrders.$inferSelect,
   issued: typeof sales.$inferSelect | undefined,
 ): Promise<string> {
+  return canonicalJson(await deferredCloseChoice(tx, order, issued));
+}
+
+/** The bill's staged invoice choice, or what its issued invoice froze. */
+async function deferredCloseChoice(
+  tx: Transaction,
+  order: typeof workingOrders.$inferSelect,
+  issued: typeof sales.$inferSelect | undefined,
+) {
   const recipient =
     issued !== undefined
       ? issued.counterpartyTaxId === null
@@ -509,14 +517,44 @@ async function stagedChoice(
         workingOrderId: order.id,
       })
     ).locale;
-  return canonicalJson({
+  return {
     invoiceType: order.invoiceType,
     recipient,
     language,
     delivery: normalisedDelivery(
       order.invoiceDelivery === null ? null : billInvoiceDelivery(order.invoiceDelivery),
     ),
-  });
+  };
+}
+
+type DeferredCloseChoice = Awaited<ReturnType<typeof deferredCloseChoice>>;
+
+export interface DeferredCloseFacts {
+  revision: number;
+  total: string;
+  invoiceType: "F1" | "F2";
+  recipient: DeferredCloseChoice["recipient"];
+  receiptLanguage: string;
+  invoiceDelivery?: BillInvoiceDelivery;
+}
+
+/** What a close of this issued bill repeats, in its request's form; null while it has no invoice. */
+export async function readDeferredCloseFacts(
+  tx: Transaction,
+  workingOrderId: string,
+): Promise<DeferredCloseFacts | null> {
+  const [issued] = await tx.select().from(sales).where(eq(sales.workingOrderId, workingOrderId));
+  if (issued === undefined) return null;
+  const [order] = await tx.select().from(workingOrders).where(eq(workingOrders.id, workingOrderId));
+  const choice = await deferredCloseChoice(tx, order!, issued);
+  return {
+    revision: order!.revision,
+    total: centsToDecimal(issued.total),
+    invoiceType: choice.invoiceType,
+    recipient: choice.recipient,
+    receiptLanguage: choice.language,
+    ...(choice.delivery === null ? {} : { invoiceDelivery: choice.delivery }),
+  };
 }
 
 /** The request's SHA-256, bound to who sent it from where. */

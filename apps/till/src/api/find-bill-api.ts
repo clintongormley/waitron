@@ -21,6 +21,7 @@ import type {
   InvoiceCorrectionView,
   InvoiceCorrectionFileRequest,
 } from "./invoice-correction-types.js";
+import type { PartyBill } from "./floor-api.js";
 import type { BillEditState } from "./order-types.js";
 import type {
   RefundableTender,
@@ -29,6 +30,12 @@ import type {
   TenderRefundAcknowledgment,
 } from "./tender-refund-types.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
+
+/** What a close as a deferred payment repeats of an issued bill; null while it has no invoice. */
+export type FoundBillClose = Pick<
+  PartyBill,
+  "revision" | "total" | "invoiceType" | "recipient" | "invoiceDelivery"
+> & { receiptLanguage: string };
 
 function findBillParams(query: BillsQuery | TransactionsQuery): string {
   const params = new URLSearchParams({ q: query.q, page: String(query.page) });
@@ -101,7 +108,7 @@ export class FindBillApi extends DrawerApi {
   getFindBill(
     workingOrderId: string,
     options: ReadOptions = {},
-  ): Promise<BillRow & { edit: BillEditState | null }> {
+  ): Promise<BillRow & { edit: BillEditState | null; close: FoundBillClose | null }> {
     return this.#request(
       `/api/bills/${encodeURIComponent(workingOrderId)}`,
       "GET",

@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { readVenueClock, withTransaction, type Transaction } from "@waitron/db";
 import { AppError, isUuid } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
+import { readDeferredCloseFacts } from "./deferred-close.js";
 import { readFindBill, readFindBills } from "./find-bill-bills.js";
 import { findTransactionsRelation, readFindTransactions } from "./find-bill-transactions.js";
 import { parseBillsQuery, parseTransactionsQuery } from "./find-bill-query.js";
@@ -50,7 +51,11 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
           id,
           await orderZoneCondition(tx, session.device.deviceProfileId),
         );
-        return { ...bill, edit: await readBillEditState(tx, id) };
+        return {
+          ...bill,
+          edit: await readBillEditState(tx, id),
+          close: await readDeferredCloseFacts(tx, id),
+        };
       });
       return c.json(result);
     }),
