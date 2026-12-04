@@ -1436,9 +1436,9 @@ was taken before trying again. If the card was charged, the till shows the payme
 or a till, **Paid** shows who has paid and who is next. Press **Next** for the next guest, or
 **Change the number of guests** if your group changes. After taking **An amount** on a table bill,
 check **Still to pay** on **Paid**. Choose **Pay the rest** to open **Whole bill**, then choose how to
-pay. The **Pay** button at the top of **Paid**, your browser's Back and Escape also take you to
-**Pay** for what's left. Use **Back to Table 4**, for example, to leave Pay with the bill open.
-For a second part payment, choose **Another amount**. After a part payment at the Counter,
+pay. Your browser's Back and Escape also take you to **Pay** for what's left. On **Paid**, choose
+**Another amount** to take another part payment. To leave Pay with the bill open, choose the table
+name at the top or use **Back to Table 4**, for example. After a part payment at the Counter,
 check **Still to pay**. On a phone, press **Take the next** to continue. If your group changes,
 change how many people are still to pay.
 After the final payment, choose the

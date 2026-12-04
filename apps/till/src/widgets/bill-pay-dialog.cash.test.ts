@@ -185,9 +185,10 @@ it.each([false, true])(
   },
 );
 
-it("keeps the Table amount above the balance and hides the receipt switch without shifting the keypad", async () => {
-  const el = await mount({ ownReceiptOffered: true });
+it("keeps the Table amount above the balance and drops the ineligible receipt without shifting the keypad", async () => {
+  const el = await mount({ ownReceiptOffered: true, tipsEnabled: true });
   const seen = reads(el);
+  const taken = confirms(el);
   await openAmount(el);
   await pressKeys(el, ["9"]);
   const switchForReceipt = () =>
@@ -205,6 +206,13 @@ it("keeps the Table amount above the balance and hides the receipt switch withou
   await expect
     .poll(() => seen.at(-1)?.asked.choice)
     .toEqual({ kind: "contribution", amount: "90" });
+  await openCash(el, seen, "9.48");
+  await pressKeys(el, ["9", "0"]);
+  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "90" });
+  await answer(el, seen.at(-1)!, { preview: cashFigure("80.52", "9.48") });
+  foot(el).click();
+  await el.updateComplete;
+  expect(taken).toEqual([{ quote: el.checkedQuote }]);
 });
 
 it("keeps the card from charging a Table amount until the added tip is checked", async () => {

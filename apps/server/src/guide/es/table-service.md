@@ -1539,10 +1539,10 @@ como realizado.
 mesa, en un teléfono o en una caja, **Pagado** muestra quién ha pagado y quién va después. Pulsa
 **Siguiente** para el siguiente comensal, o **Cambiar el número de comensales** si cambia el grupo.
 Tras cobrar **Una cantidad** en una cuenta de mesa, comprueba **Queda por pagar** en **Pagado**.
-Pulsa **Cobrar el resto** para abrir **Toda la cuenta** y luego elige cómo cobrar. El botón
-**Cobrar** arriba en **Pagado**, Atrás en el navegador y Escape también te llevan a **Cobrar**
-lo pendiente. Pulsa, por ejemplo, **Volver a Mesa 4** para salir de Cobrar y dejar la cuenta
-abierta. Para otro pago parcial, elige **Otra cantidad**. Después de un pago parcial en
+Pulsa **Cobrar el resto** para abrir **Toda la cuenta** y luego elige cómo cobrar. Atrás en el
+navegador y Escape también te llevan a **Cobrar** lo pendiente. En **Pagado**, para cobrar otro
+pago parcial, elige **Otra cantidad**. Para salir de Cobrar y dejar la cuenta abierta, pulsa
+el nombre de la mesa arriba o, por ejemplo, **Volver a Mesa 4**. Después de un pago parcial en
 Mostrador, comprueba **Queda por pagar**. En un teléfono, pulsa **Cobrar al siguiente** para
 continuar. Si cambia el grupo, cambia cuántas personas quedan por pagar. Tras el
 último pago, elige el [documento para el cliente](table-service.md#settlement-document). Cerrar la mesa es una acción
