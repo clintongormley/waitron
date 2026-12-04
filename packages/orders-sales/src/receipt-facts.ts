@@ -30,6 +30,7 @@ import {
   type GroupDiscount,
 } from "./receipt-figures.js";
 import { receiptDayNumeric } from "./receipt-dates.js";
+import { formatVatRate } from "./receipt-money.js";
 import { printsAsFullInvoice, type DatedInvoice } from "./invoice-typing.js";
 import {
   groupByParent,
@@ -146,7 +147,7 @@ export type FigureSection =
   | { kind: "filed"; rows: FiledFigureRow[] }
   | { kind: "withVat"; group: WithVatFigures }
   /** Whole-bill adjustments and a restatement's reductions on a receipt with no filed table. */
-  | { kind: "takenOff"; rows: { item: string; amount: Decimal; rateLetter?: string }[] };
+  | { kind: "takenOff"; rows: { item: string; amount: Decimal; rateLetter: string }[] };
 
 export interface ReceiptFigures {
   simplified: boolean;
@@ -509,8 +510,12 @@ export function receiptFigures({
   }
   const reductions = result.reductions ?? [];
   if (anyFiled) {
+    // With no table printed yet, the reductions open one, which an advance after them joins.
+    const endRows = lastRows ?? tableRows;
     for (const reduction of reductions) {
-      lastRows?.push({
+      // A rate's VAT can move by a rounding cent while its base does not.
+      if (isZeroDecimal(decimal(reduction.base))) continue;
+      endRows.push({
         kind: "discount",
         units: "",
         item: label.reduction,
@@ -521,21 +526,29 @@ export function receiptFigures({
       });
     }
   } else if (billAdjustments.length > 0 || reductions.length > 0) {
+    const onlyRate = result.vatBreakdown.length === 1 ? result.vatBreakdown[0]!.rate : undefined;
     sections.push({
       kind: "takenOff",
       rows: [
         ...billAdjustments.map((adjustment) => ({
           item: adjustmentLabel(adjustment, locale, label),
           amount: negateDecimal(decimal(adjustment.amount)),
+          rateLetter: "",
         })),
         // A rate's base can move by a rounding cent while what it charged does not.
         ...reductions
           .filter((reduction) => !isZeroDecimal(decimal(reduction.gross)))
-          .map((reduction) => ({
-            item: label.reduction,
-            amount: negateDecimal(decimal(reduction.gross)),
-            rateLetter: rateLetter(reduction.rate) ?? "",
-          })),
+          .map((reduction) => {
+            const amount = negateDecimal(decimal(reduction.gross));
+            const letter = rateLetter(reduction.rate);
+            if (letter !== undefined) return { item: label.reduction, amount, rateLetter: letter };
+            // Without a letter, a row names its rate unless that is the bill's one VAT row.
+            const named =
+              onlyRate !== undefined && sameRate(onlyRate, reduction.rate)
+                ? label.reduction
+                : `${label.reduction} ${formatVatRate(reduction.rate, locale)}`;
+            return { item: named, amount, rateLetter: "" };
+          }),
       ],
     });
   }

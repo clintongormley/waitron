@@ -447,7 +447,10 @@ function tableRows(facts: ReceiptFacts): TableRow[] {
       }
     } else {
       for (const row of section.rows) {
-        rows.push({ ...withVat(row.item, "", "", money(row.amount), 0), muted: true });
+        rows.push({
+          ...withVat(row.item, "", "", lettered(row.amount, row.rateLetter), 0),
+          muted: true,
+        });
       }
     }
   };

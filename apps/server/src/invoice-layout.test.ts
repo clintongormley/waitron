@@ -889,6 +889,18 @@ describe("layoutA4Invoice", () => {
     expect(lettered).toContain(`${money("10.00")} A`);
   });
 
+  it("letters a simplified page's reduction by its rate and names a rate its summary no longer holds", () => {
+    const input = receiptCases.simplifiedDishDiscountOverExtraAtAnotherRate();
+    input.result.reductions = [
+      { rate: "10.00", gross: "1.00", base: "0.91", tax: "0.09" },
+      { rate: "4.00", gross: "1.04", base: "1.00", tax: "0.04" },
+    ];
+    const words = texts(allElements(layoutA4Invoice(input))).map((text) => text.text);
+    expect(words).toContain(`${money("-1.00")} A`);
+    expect(words).toContain(`${labels.reduction} 4%`);
+    expect(words).toContain(money("-1.04"));
+  });
+
   it("lists a full invoice's set menu and surcharge, leaves a covered dish off or without figures, and still adds up to TOTAL", () => {
     const input = fixture();
     const net = (base: string, tax: string) => ({

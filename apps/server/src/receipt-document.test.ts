@@ -1699,7 +1699,12 @@ describe("the corrective invoice (R5)", () => {
   // A replacement (TipoRectificativa "S") carries the original's full lines and totals.
   const REPLACEMENT: ReceiptDocumentInput["result"] = {
     ...CORRECTIVE,
-    corrects: { ...CORRECTIVE.corrects!, inFull: true },
+    corrects: {
+      ...CORRECTIVE.corrects!,
+      inFull: true,
+      rectificationAmount: "0.00",
+      replacement: true,
+    },
     total: "6.00",
     vatBreakdown: [{ rate: "21.00", base: "4.96", tax: "1.04" }],
     lines: [{ ...CORRECTIVE.lines[0]!, quantity: "1", gross: "6.00" }],
@@ -1802,8 +1807,18 @@ describe("the corrective invoice (R5)", () => {
       issuedAt: FULL.issuedAt,
       issuedOffsetMinutes: 120,
       inFull: true,
+      rectificationAmount: "0.00",
+      replacement: true,
     },
   };
+  // A restatement of FF/1 names the version it replaces in full, with its change; no `replacement`.
+  const restatingFull = (rectificationAmount: string) => ({
+    invoiceNumber: FULL.invoiceNumber,
+    issuedAt: FULL.issuedAt,
+    issuedOffsetMinutes: 120,
+    inFull: true as const,
+    rectificationAmount,
+  });
 
   it.each([
     ["58mm", "es-ES"],
@@ -1973,7 +1988,7 @@ describe("the corrective invoice (R5)", () => {
   // FF/1 restated: 1.10 of goodwill at 10%, its 8.00 base and 0.80 VAT less 1.00 and 0.10.
   const FULL_RESTATEMENT: ReceiptDocumentInput["result"] = {
     ...FULL_REPLACEMENT,
-    corrects: { ...FULL_REPLACEMENT.corrects!, rectificationAmount: "-1.10" },
+    corrects: restatingFull("-1.10"),
     total: "18.59",
     vatBreakdown: [
       { rate: "21", base: "9.00", tax: "1.89" },
@@ -2016,23 +2031,114 @@ describe("the corrective invoice (R5)", () => {
     },
   );
 
-  it.each(["58mm", "80mm"] as const)(
-    "prints a Q37 replacement's zero rectification on %s",
-    (paperWidth) => {
-      const label = receiptLabelsFor("es-ES");
-      const replacement = {
-        ...REPLACEMENT,
-        corrects: {
-          ...REPLACEMENT.corrects!,
-          rectificationAmount: "0.00",
-          replacement: true as const,
-        },
-      };
-      expect(joined(printed(replacement, paperWidth, "es-ES"))).toContain(
-        `${label.rectificationAmount} ${formatMoney("0.00", "es-ES")}`,
+  // A/41 with bread 1.04 at 4% beside it, restated: 1.00 back at 10% and the caña's 3.63 back at
+  // 21%, both naming no dish, so the VAT table holds 10% and 4% and nothing at 21%.
+  const RESTATED_AWAY: ReceiptDocumentInput["result"] = {
+    ...RESTATEMENT,
+    corrects: { ...RESTATEMENT.corrects!, rectificationAmount: "-4.63" },
+    total: "6.04",
+    vatBreakdown: [
+      { rate: "10.00", base: "4.55", tax: "0.45" },
+      { rate: "4.00", base: "1.00", tax: "0.04" },
+    ],
+    lines: [
+      RESTATEMENT.lines[0]!,
+      {
+        descriptions: { "es-ES": "Pan", "en-GB": "Bread" },
+        quantity: "1",
+        vatRate: "4.00",
+        gross: "1.04",
+      },
+      { ...RESTATEMENT.lines[1]!, gross: "3.63", listGross: undefined, adjustments: undefined },
+    ],
+    reductions: [
+      { rate: "10.00", gross: "1.00", base: "0.91", tax: "0.09" },
+      { rate: "21.00", gross: "3.63", base: "3.00", tax: "0.63" },
+    ],
+  };
+
+  it.each([
+    ["58mm", "es-ES"],
+    ["80mm", "es-ES"],
+    ["58mm", "en-GB"],
+    ["80mm", "en-GB"],
+  ] as const)(
+    "names the rate of a reduction the VAT table no longer holds, and letters the other, on %s in %s",
+    (paperWidth, locale) => {
+      const label = receiptLabelsFor(locale);
+      const lines = printed(RESTATED_AWAY, paperWidth, locale);
+      const reductions = lines.filter((line) => line.startsWith(label.reduction));
+      expect(reductions, lines.join("\n")).toEqual([
+        `${label.reduction} -${formatAmount("1.00", locale)} A`,
+        `${label.reduction} 21% -${formatAmount("3.63", locale)}`,
+      ]);
+      const vatRows = lines.slice(lines.indexOf(`${label.total} ${formatMoney("6.04", locale)}`));
+      expect(vatRows).toContain(
+        `B 4% ${formatAmount("1.00", locale)} ${formatAmount("0.04", locale)} ${formatAmount("1.04", locale)}`,
       );
+      expect(vatRows.join("\n")).not.toContain("21%");
     },
   );
+
+  // FF/1 restated: its 10.89 at 21% given back naming no dish, so the VAT table holds only 10%.
+  const FULL_RESTATED_AWAY: ReceiptDocumentInput["result"] = {
+    ...FULL_REPLACEMENT,
+    corrects: restatingFull("-10.89"),
+    total: "8.80",
+    vatBreakdown: [{ rate: "10", base: "8.00", tax: "0.80" }],
+    reductions: [{ rate: "21.00", gross: "10.89", base: "9.00", tax: "1.89" }],
+  };
+
+  it.each([
+    ["58mm", "es-ES"],
+    ["80mm", "es-ES"],
+    ["58mm", "en-GB"],
+    ["80mm", "en-GB"],
+  ] as const)(
+    "states the rate of a full invoice's reduction the VAT table no longer holds, on %s in %s",
+    (paperWidth, locale) => {
+      const label = receiptLabelsFor(locale);
+      const text = joined(printed(FULL_RESTATED_AWAY, paperWidth, locale));
+      expect(text).not.toContain(`${label.taxableBase} 21%`);
+      const table = buildReceiptDocument({
+        result: FULL_RESTATED_AWAY,
+        issuer: { venueName: "Charcutería La Buena", nif: "B12345678" },
+        receipt: {},
+        invoiceLocale: locale,
+        paperWidth,
+      }).elements.find((e) => e.kind === "table");
+      const rows = table?.kind === "table" ? table.table.rows : [];
+      expect(rows.at(-1)).toEqual({
+        units: "",
+        item: label.reduction,
+        price: "",
+        amount: `-${formatAmount("9.00", locale)}`,
+        rate: "21%",
+      });
+    },
+  );
+
+  it("prints no reduction on a full invoice for one that moved VAT but not a base", () => {
+    const label = receiptLabelsFor("es-ES");
+    const result = {
+      ...FULL_RESTATEMENT,
+      reductions: [
+        ...FULL_RESTATEMENT.reductions!,
+        { rate: "21.00", gross: "0.01", base: "0.00", tax: "0.01" },
+      ],
+    };
+    const lines = printed(result, "80mm", "es-ES");
+    expect(lines.join("\n")).not.toContain(`-${formatAmount("0.00", "es-ES")}`);
+    const table = buildReceiptDocument({
+      result,
+      issuer: { venueName: "Charcutería La Buena", nif: "B12345678" },
+      receipt: {},
+      invoiceLocale: "es-ES",
+      paperWidth: "80mm",
+    }).elements.find((e) => e.kind === "table");
+    const rows = table?.kind === "table" ? table.table.rows : [];
+    expect(rows.filter((row) => row.item === label.reduction)).toHaveLength(1);
+  });
 
   it.each(["es-ES", "en-GB"])(
     "prints a by-differences corrective without the replacement's words in %s",

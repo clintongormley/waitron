@@ -110,7 +110,7 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
   const lettered = (letter: string): string => (letter === "" ? "" : ` ${letter}`);
   const off = (amount: Decimal, format: (value: string) => string): string =>
     compareDecimal(amount, ZERO) > 0 ? format(amount) : `-${format(negateDecimal(amount))}`;
-  const takenOff = (item: string, amount: Decimal, indent: number, letter = ""): void => {
+  const takenOff = (item: string, amount: Decimal, indent: number, letter: string): void => {
     const included = simplified ? "" : ` (${label.vatIncluded})`;
     const name = `${" ".repeat(indent)}${item}${included}`;
     row(name, `${off(amount, itemAmount)}${lettered(letter)}`, indent);
