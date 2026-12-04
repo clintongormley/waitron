@@ -71,18 +71,21 @@ export const tillShellStyles = css`
     gap: var(--wt-space-2);
   }
 
-  .head:has(.till-strip) .operator {
+  .head:has(.till-strip) .operator,
+  [data-counter-controls] .floor-bar .operator {
     max-width: calc(var(--wt-tap-min) * 6);
   }
   .head.phone:has(.till-strip) .operator {
     max-width: calc(var(--wt-tap-min) * 3);
   }
-  .head:has(.till-strip) .operator-label {
+  .head:has(.till-strip) .operator-label,
+  [data-counter-controls] .floor-bar .operator-label {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .head:has(.till-strip) .clock-dot {
+  .head:has(.till-strip) .clock-dot,
+  [data-counter-controls] .floor-bar .clock-dot {
     flex: none;
   }
   [data-testing]::part(section) {

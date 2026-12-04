@@ -29,7 +29,7 @@ import type { BillComposition, Sent } from "./bill-windows.js";
 import type { CounterError } from "./counter-error.js";
 import type { PaidPayment } from "./paid-payment.js";
 import type { DraftSync } from "./draft-sync.js";
-import type { paidDishes } from "./items-paid.js";
+import type { PaidDishes, PaidItems } from "./items-paid.js";
 import type { PayingOrder } from "./table-pay-quote.js";
 import type { AllergyPatch, PartyAllergyRead } from "@waitron/module";
 import type { Dining } from "@waitron/shared";
@@ -39,11 +39,12 @@ export type Screen = "lock" | "counter" | "floor" | "station";
 export type SettlementDocument = {
   surface: "counter" | "table";
   cashChange: string | null;
+  cashTendered?: string;
   paid?: PaidPayment | null;
   slipPaymentId?: string;
   /** Set when the document is a bill of items paid from a table bill: the bill shown at close. */
   returnTo?: string;
-  items?: { amount: string; dishes: ReturnType<typeof paidDishes> };
+  items?: PaidItems;
   /** Set when the document is not the basket's order, so closing it leaves the basket. */
   keepsBasket?: true;
 };
@@ -192,6 +193,7 @@ export interface PendingBillPayment extends Submission<
   pendingRefusal?: PayRefusal;
   readerName?: string;
   readerMakesSlip: boolean;
+  dishes: PaidDishes;
   shown: {
     asked: PayRequest;
     preview: AllocationPreview;

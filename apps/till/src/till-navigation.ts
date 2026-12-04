@@ -93,6 +93,7 @@ interface TillNavigationScreen {
   releaseCounterOrder(billId: string): void;
   closePay(surface: "table" | "counter"): void;
   closePayReceipt(next: SettlementNext): void;
+  counterPaidOpen(): boolean;
 }
 
 export class TillNavigation {
@@ -153,6 +154,7 @@ export class TillNavigation {
     const screen = this.screen;
     const from = screen.activeTab();
     const activeTab = screen.resolveScreen(key ?? null);
+    if (!retainDestination) this.#leaveCounterPaid();
     screen.setActiveTab(activeTab);
     const handheld = screen.handheld();
     if (from === "floor" && activeTab === "counter" && !retainDestination) {
@@ -568,7 +570,9 @@ export class TillNavigation {
     ) {
       const collect = this.#counterCollect();
       const parent =
-        collect?.billId === pay.counterBill && collect?.index === pay.parent
+        receipt?.keepsBasket !== true &&
+        collect?.billId === pay.counterBill &&
+        collect?.index === pay.parent
           ? this.#steps.get(collect.index)?.parent
           : undefined;
       this.#writePay("receipt", parent ?? pay.parent, true, pay.counterBill);
@@ -813,10 +817,17 @@ export class TillNavigation {
     if (key !== undefined) this.screen.restoreTab(key, key === "counter");
   }
 
+  #leaveCounterPaid(): void {
+    if (this.screen.counterPaidOpen()) this.closePayReceipt(null, true);
+  }
+
   pushDrill(drill: Drill, replace = false): void {
-    if (isTillDestination(drill.kind)) {
-      if (!this.screen.allowsDestination(drill.kind)) return;
-      this.#writeStep({ "till-view": drill.kind, "till-station": null, ...noOrder }, replace);
+    const { kind } = drill;
+    const destination = isTillDestination(kind);
+    if (destination && !this.screen.allowsDestination(kind)) return;
+    this.#leaveCounterPaid();
+    if (destination) {
+      this.#writeStep({ "till-view": kind, "till-station": null, ...noOrder }, replace);
     }
     this.screen.dismissStationChoices();
     diag.record("info", "nav", { screen: drill.kind });

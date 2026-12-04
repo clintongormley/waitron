@@ -1,3 +1,5 @@
+import { orderLabelFor, type CounterPaidSettlement } from "../state/counter-paid-settlement.js";
+import { paidDishNames } from "../widgets/items-paid.js";
 import { receiptStatus, serviceStatus } from "../widgets/service-period.js";
 import type { BillDiscountsView } from "../widgets/bill-discount-row.js";
 import type { MenuState } from "../api/client.js";
@@ -9,7 +11,7 @@ import { savedOrderTotal } from "../state/bill-total.js";
 import { LitElement, type TemplateResult, type PropertyValues, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { menuGrid } from "@waitron/ui";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { StoreChangeController } from "../state/store-controller.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -176,6 +178,8 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) tables: TableState[] = [];
   @property({ attribute: false }) zones: FloorZone[] = [];
   @property() orderFlow: OrderFlow = "prepay";
+  @property({ type: Boolean }) paidPane = false;
+  @property({ attribute: false }) paidSplit?: ReturnType<CounterPaidSettlement["split"]>;
   @property() stage: "order" | "collect" = "order";
   /** The stored order's pending discounts, drawn in the basket. */
   @property({ attribute: false }) discounts: BillDiscountsView | null = null;
@@ -658,29 +662,37 @@ export class TillCounterScreen extends LitElement {
       ${showTotal ? html`<till-total .store=${this.store} .previewTotal=${total}></till-total>` : nothing}
       ${notCheapest === undefined ? nothing : html`<p class="not-cheapest" data-not-cheapest>${notCheapest}</p>`}
     </div>`;
+    const menu = html`<div class="menu-cell" data-menu-scroll>
+      ${tableMenuSheet({
+        wide: !narrow,
+        hidden: narrow && !menuUp,
+        embedded: false,
+        header: nothing,
+        body: html`${this.service === null || menusOn ? nothing : menuSwitcher(this.menus, "", this.service, false)}
+        ${
+          lastOrdersEnded
+            ? html`<p role="status" data-last-orders-ended>${t("menu.last_orders_ended")}</p>
+                ${this.service?.zoneOpen && this.#takesCustomItems() ? menuGrid(customItemTile(this)) : nothing}`
+            : nothing
+        }
+        ${this.#menu()}`,
+        footer: narrow
+          ? html`${this.#lastAdded()}
+            ${menuSheetFoot(draftItems, menuAmount, () => void this.#showMenu(false))}`
+          : nothing,
+        footerHidden: this.weighing,
+      })}
+    </div>`;
+    if (this.paidPane)
+      return html`<div class="body grid-body">
+        <div class="sale-grid">
+          ${menu}
+          <div class="basket-cell" data-counter-paid-pane><slot name="counter-paid"></slot></div>
+        </div>
+      </div>`;
     return html`<div class="body grid-body">
       <div class="sale-grid">
-        <div class="menu-cell" data-menu-scroll>
-          ${tableMenuSheet({
-            wide: !narrow,
-            hidden: narrow && !menuUp,
-            embedded: false,
-            header: nothing,
-            body: html`${this.service === null || menusOn ? nothing : menuSwitcher(this.menus, "", this.service, false)}
-            ${
-              lastOrdersEnded
-                ? html`<p role="status" data-last-orders-ended>${t("menu.last_orders_ended")}</p>
-                    ${this.service?.zoneOpen && this.#takesCustomItems() ? menuGrid(customItemTile(this)) : nothing}`
-                : nothing
-            }
-            ${this.#menu()}`,
-            footer: narrow
-              ? html`${this.#lastAdded()}
-                ${menuSheetFoot(draftItems, menuAmount, () => void this.#showMenu(false))}`
-              : nothing,
-            footerHidden: this.weighing,
-          })}
-        </div>
+        ${menu}
         <div class="basket-cell" ?inert=${menuUp} ?data-head-scrolls=${headScrolls}>
           <till-basket
             stacked
@@ -730,6 +742,16 @@ export class TillCounterScreen extends LitElement {
         </div>
         ${headScrolls ? nothing : totalCell}
         <div class="payment-cell" ?inert=${menuUp}>
+          ${
+            this.paidSplit === undefined
+              ? nothing
+              : html`<p data-counter-split-note>
+                  ${fill(t("paid.counter_split_note"), {
+                    dishes: paidDishNames(this.paidSplit.dishes),
+                    order: orderLabelFor(this.paidSplit.number),
+                  })}
+                </p>`
+          }
           ${
             overpaid !== null
               ? overpaidNotice({
@@ -797,6 +819,7 @@ export class TillCounterScreen extends LitElement {
 
   #screen() {
     if (
+      !this.paidPane &&
       this.counterFloor &&
       !this.floorBasket &&
       !this.orderInFlight &&

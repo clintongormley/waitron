@@ -1,0 +1,81 @@
+import { html, nothing } from "lit";
+import type { TillSaleResult } from "../api/payments-api.js";
+import type { EquipmentChange } from "../api/device-session-api.js";
+import type { PaymentSlipAction } from "../widgets/pay-equipment.js";
+import type { SettlementDocumentClose } from "../widgets/settlement-document-dialog.js";
+import type { CounterPaidView } from "../state/counter-paid-settlement.js";
+import type { PaidTable } from "../state/paid-settlement.js";
+import type { SettlementDocument } from "../state/till-app-types.js";
+import type { TillDocumentDelivery } from "./till-document-delivery.js";
+
+export function settlementDocumentView({
+  document,
+  result,
+  paidTable,
+  counterPaid,
+  panelInset,
+  paymentSlip,
+  canOpenDrawer,
+  canPrintReceipt,
+  simulated,
+  invoiceLocale,
+  invoicePrintersEnabled,
+  documentDelivery,
+  close,
+}: {
+  document: SettlementDocument;
+  result: TillSaleResult;
+  paidTable: PaidTable;
+  counterPaid: CounterPaidView | undefined;
+  panelInset: number | undefined;
+  paymentSlip: PaymentSlipAction | undefined;
+  canOpenDrawer: boolean;
+  canPrintReceipt: boolean;
+  simulated: boolean;
+  invoiceLocale: string | undefined;
+  invoicePrintersEnabled: boolean;
+  documentDelivery: TillDocumentDelivery;
+  close(detail: SettlementDocumentClose): void;
+}) {
+  const delivery = documentDelivery.view;
+  return html`<till-settlement-document-dialog
+    slot=${counterPaid === undefined ? nothing : "counter-paid"}
+    .counterPaid=${counterPaid}
+    .paidTendered=${document.cashTendered}
+    .simulated=${simulated}
+    .simulatedCardPayment=${result.simulatedCardPayment === true}
+    .result=${result}
+    .cashChange=${document.cashChange}
+    .paid=${document.paid ?? null}
+    .paidTable=${paidTable}
+    .panelInset=${panelInset}
+    .newSale=${document.surface === "counter" && !document.keepsBasket}
+    .paymentSlip=${paymentSlip}
+    .canOpenDrawer=${canOpenDrawer}
+    .invoiceLocale=${invoiceLocale}
+    .originalReceiptAvailable=${delivery.originalReceiptAvailable}
+    .originalReceiptPrint=${delivery.originalReceiptPrint}
+    .originalReceiptBusy=${delivery.originalReceiptBusy}
+    .originalReceiptReadFailed=${delivery.originalReceiptReadFailed}
+    .deliveries=${delivery.invoiceDeliveries}
+    .deliveriesReadFailed=${delivery.invoiceDeliveriesReadFailed}
+    .invoicePrintersEnabled=${invoicePrintersEnabled}
+    .useDeviceInvoicePrinter=${delivery.useDeviceInvoicePrinter}
+    .invoiceEquipment=${delivery.invoiceEquipment}
+    .receiptEquipment=${delivery.receiptEquipment}
+    .invoicePrinterValue=${delivery.invoicePrinterValue}
+    .invoicePrinterLoading=${delivery.invoicePrinterLoading}
+    .invoicePrinterReadFailed=${delivery.invoicePrinterReadFailed}
+    .invoicePrinterBlocked=${delivery.invoicePrinterBlocked}
+    .invoicePrinterError=${delivery.invoicePrinterError}
+    .deliveryBusy=${delivery.invoiceDeliveryBusy}
+    .deliveryRefusal=${delivery.invoiceDeliveryRefusal}
+    .emailOpen=${delivery.invoiceEmailOpen}
+    .emailRefusal=${delivery.invoiceEmailRefusal}
+    .canPrintReceipt=${canPrintReceipt}
+    @invoice-printer-open=${(event: CustomEvent<{ role: "receipt" | "invoice" }>) => void documentDelivery.readInvoicePrinters(event.detail.role)}
+    @equipment-change=${(event: CustomEvent<EquipmentChange>) => documentDelivery.onInvoiceEquipmentChange(event)}
+    @invoice-printer-retry=${() => documentDelivery.onInvoicePrinterRetry()}
+    @settlement-close=${({ detail }: CustomEvent<SettlementDocumentClose>) => close(detail)}
+  ></till-settlement-document-dialog>`;
+}

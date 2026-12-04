@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import type { PaidItems } from "../state/items-paid.js";
 import type { StringKey } from "../i18n/strings.js";
 import { paymentSlipButton, type PaymentSlipAction, type SheetView } from "./pay-equipment.js";
 
@@ -25,6 +26,7 @@ export interface PayTaken {
   slipPaymentId?: string;
   /** The bill holding `slipPaymentId` when it is not the dialog's: Pay for items' new bill. */
   slipBillId?: string;
+  items?: PaidItems;
   pending?: string;
   settled?: true;
   reader?: string;

@@ -19,6 +19,21 @@ export interface PayWaitingOrderDetail {
   serviceMode: CounterWaitingOrder["serviceMode"];
 }
 
+export function counterHandOverButton(
+  scope: string,
+  variant: "primary" | "secondary",
+  activate: () => void,
+) {
+  const label = t("waiting.hand_over");
+  return html`<wt-button
+    data-waiting-hand-over
+    variant=${variant}
+    aria-label=${`${label} ${scope}`}
+    @click=${activate}
+    >${label}</wt-button
+  >`;
+}
+
 export function waitingScope(order: CounterWaitingOrder): string {
   const label = orderLabel(order);
   return `#${order.orderNumber}${label ? ` ${label}` : ""}`;
@@ -136,14 +151,9 @@ export class TillCounterWaiting extends LitElement {
       order.readyAt === null
         ? null
         : Math.max(0, Math.floor((this.now - Date.parse(order.readyAt)) / 60_000));
-    const handOverText = t("waiting.hand_over");
-    const handOver = html`<wt-button
-      data-waiting-hand-over
-      variant=${this.ready || pay ? "secondary" : "primary"}
-      aria-label=${`${handOverText} ${scope}`}
-      @click=${() => this.#emit("hand-over-order", { id: order.id })}
-      >${handOverText}</wt-button
-    >`;
+    const handOver = counterHandOverButton(scope, this.ready || pay ? "secondary" : "primary", () =>
+      this.#emit("hand-over-order", { id: order.id }),
+    );
     const actions = html`<div class="controls">
       ${
         this.canEditKitchenNote && order.collectedAt === null

@@ -1425,10 +1425,13 @@ cambiar la cantidad. Un plato vendido al peso se cobra entero. Pulsa **Pagar …
 el importe y comprueba los platos antes de cobrar. Pulsa **Atrás** para cambiar la selección en
 **Artículos**. Vuelve a pulsarlo para ver todas las opciones de cobro. Si vuelves a **Artículos**,
 los platos que elegiste siguen seleccionados. Si eliges todos los platos, se cobra toda
-la cuenta. Cuando un cobro por artículos en una mesa se confirma al momento, **Pagado** muestra
+la cuenta. Cuando se confirma un cobro por artículos en una mesa, **Pagado** muestra
 los platos del comensal y lo que queda. Pulsa **Siguiente comensal: elegir platos** para elegir
 los platos del siguiente comensal, **Pagar el resto** para cobrar lo pendiente o **Volver a Mesa**
-para volver al pedido.
+para volver al pedido. Tras cobrar artículos de un pedido de mostrador ya enviado, **Pagado**
+muestra el número del pedido pagado y los platos pendientes en el original. Pulsa **Entregado**
+cuando entregues el pedido pagado. Elige **Siguiente comensal: elegir platos**, **Cobrar el resto**
+o el botón para volver al pedido original. Pulsa **Mostrador** arriba para volver a la lista.
 
 Si la tarjeta se rechaza o pulsas **Cancelar cobro**, usa **Atrás** para salir de **Cobrar**.
 Comprueba si los platos están en la cuenta antes de volver a cobrar. Si están en otra cuenta,
@@ -1510,11 +1513,10 @@ Tras cobrar **Una cantidad** en una cuenta de mesa, comprueba **Queda por pagar*
 Pulsa **Cobrar el resto** para abrir **Toda la cuenta** y luego elige cómo cobrar. El botón
 **Cobrar** arriba en **Pagado**, Atrás en el navegador y Escape también te llevan a **Cobrar**
 lo pendiente. Pulsa, por ejemplo, **Volver a Mesa 4** para salir de Cobrar y dejar la cuenta
-abierta. Para otro pago parcial, elige de nuevo **Una cantidad**. Después de cobrar **Artículos**
-en una mesa o un pago parcial en Mostrador, comprueba **Queda por pagar**. En un teléfono, pulsa
-**Cobrar al siguiente** para continuar. En Mostrador, si cambia el grupo, cambia cuántas
-personas quedan por pagar. Tras el último pago, elige el
-[documento para el cliente](table-service.md#settlement-document). Cerrar la mesa es una acción
+abierta. Para otro pago parcial, elige de nuevo **Una cantidad**. Después de un pago parcial en
+Mostrador, comprueba **Queda por pagar**. En un teléfono, pulsa **Cobrar al siguiente** para
+continuar. Si cambia el grupo, cambia cuántas personas quedan por pagar. Tras el
+último pago, elige el [documento para el cliente](table-service.md#settlement-document). Cerrar la mesa es una acción
 aparte, después del cobro.
 
 **Otro teléfono está cobrando.** **Pago con tarjeta en curso** es dinero reservado para esa

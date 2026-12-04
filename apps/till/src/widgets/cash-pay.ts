@@ -1,3 +1,4 @@
+import { cashChangePanel, cashChangePanelStyles } from "./cash-change-panel.js";
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import {
   compareDecimal,
@@ -132,6 +133,7 @@ export function cashTipChoice({
 }
 
 export const cashPayStyles = css`
+  ${cashChangePanelStyles}
   /* Frame ah 3's column: three 118 px keys and their two gaps, with the page margin either side. */
   .cash-pay,
   .cash-pay-footer {
@@ -175,28 +177,6 @@ export const cashPayStyles = css`
     margin: 0 var(--wt-space-3);
     color: var(--wt-color-danger);
     font-size: var(--wt-font-size-sm);
-  }
-
-  .cash-change {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin: calc(var(--wt-space-2) - var(--wt-space-1) / 2) var(--wt-space-3);
-    padding: var(--wt-space-3) var(--wt-space-4);
-    border-radius: calc(var(--wt-radius-md) + var(--wt-space-1) / 2);
-    background: var(--wt-color-surface-lifted);
-    font-size: var(--wt-text-control-font-size);
-    line-height: 1.35;
-  }
-
-  .cash-change strong {
-    font-size: calc(var(--wt-font-size-xl) + var(--wt-space-1));
-    font-weight: bolder;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .cash-change strong.unknown {
-    color: var(--wt-color-text-muted);
   }
 
   /* In the cash column, as the short-cash message is; an empty set takes no room. */
@@ -375,14 +355,7 @@ export function cashPay(screen: CashScreen): TemplateResult {
           )}
         </div>
         ${hasTileError ? html`<p class="cash-error" id="cash-error">${error}</p>` : nothing}
-        <div class="cash-change" data-cash-change>
-          <span>${t("bill_pay.change")}</span>
-          ${
-            screen.change === null
-              ? html`<strong class="unknown">–</strong>`
-              : html`<strong>${money(screen.change)}</strong>`
-          }
-        </div>
+        ${cashChangePanel(screen.change)}
         <div class="cash-notices">${screen.notices}</div>
       </div>
       <div class="cash-entry">${entry.field} ${entry.pad}</div>

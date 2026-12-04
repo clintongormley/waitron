@@ -1330,10 +1330,13 @@ In **Items**, tap a row to choose all its portions. Use **−** and **+** below 
 count. A dish sold by weight is paid whole. Tap **Pay for …** when it shows the price, then check
 the dishes before taking payment. Use **Back** from the review to change your picks in **Items**.
 Use it again to see all the payment choices. Your picks stay selected if you return to **Items**.
-Choosing every dish pays the whole bill. When an Items payment at a table confirms straight away,
+Choosing every dish pays the whole bill. After an Items payment at a table confirms,
 **Paid** shows the guest's dishes and what remains. Choose **Next guest: choose dishes** to pick
 the next guest's dishes, **Pay the rest** to take the remaining balance, or **Back to Table** to
-return to the order.
+return to the order. After charging for dishes on a sent Counter order, **Paid** shows the paid
+order number and the dishes left on the original. Press **Handed over** when you hand over the
+paid order. Choose **Next guest: choose dishes**, **Pay the rest**, or the button that takes
+you back to the original order. Press **Counter** at the top to return to the Counter list.
 
 If the card is declined or you choose **Cancel payment**, use **Back** to leave **Pay**. Check the bill
 for the dishes before trying again. If they are on a separate bill, pay that bill from the table's
@@ -1410,9 +1413,9 @@ or a till, **Paid** shows who has paid and who is next. Press **Next** for the n
 check **Still to pay** on **Paid**. Choose **Pay the rest** to open **Whole bill**, then choose how to
 pay. The **Pay** button at the top of **Paid**, your browser's Back and Escape also take you to
 **Pay** for what's left. Use **Back to Table 4**, for example, to leave Pay with the bill open.
-For a second part payment, choose **An amount** again. After paying for **Items** at a table or
-taking a part payment at the Counter, check **Still to pay**. On a phone, press **Take the next**
-to continue. At the Counter, if your group changes, change how many people are still to pay.
+For a second part payment, choose **An amount** again. After a part payment at the Counter,
+check **Still to pay**. On a phone, press **Take the next** to continue. If your group changes,
+change how many people are still to pay.
 After the final payment, choose the
 [document to give the guest](table-service.md#settlement-document). Finishing a table is a
 separate action after payment.
