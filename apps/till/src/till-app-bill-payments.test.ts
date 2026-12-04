@@ -8397,6 +8397,42 @@ describe("till-app: giving back a bill payment", () => {
     expect(getTenderRefundAcknowledgment).toHaveBeenCalledTimes(3);
   });
 
+  it("Back from a refund acknowledgment returns to the same guest's share", async () => {
+    const refund = refundOf({ appliedAmount: "20.00" });
+    const el = await askRefund(
+      {
+        refundBillPayment: vi.fn().mockResolvedValue({
+          refund,
+          balance: balanceOf({
+            received: "30.00",
+            outstanding: "90.00",
+            payments: [{ ...cashPaid, refunds: [refund] }],
+          }),
+        }),
+        getTenderRefundAcknowledgment: vi.fn().mockResolvedValue(acknowledgmentOf(refund)),
+      },
+      cashPaid,
+    );
+    await splitAmong(el, 3);
+    const sharePath = location.pathname;
+    const guest = () =>
+      dialog(el)
+        ?.shadowRoot?.querySelector("wt-share-list")
+        ?.shares.find((share) => share.state === "current")?.name;
+    expect(sharePath).toMatch(/\/payment\/share$/);
+    expect(guest()).toBe("Guest 1");
+
+    await press(el, '[data-payment-refund-ack="r-1"]');
+    const receipt = () => el.shadowRoot!.querySelector("till-refund-acknowledgment");
+    await expect.poll(receipt).not.toBeNull();
+    expect(location.pathname).toBe(sharePath.replace(/share$/, "refund-acknowledgment"));
+
+    history.back();
+    await expect.poll(receipt).toBeNull();
+    expect(location.pathname).toBe(sharePath);
+    expect(guest()).toBe("Guest 1");
+  });
+
   it("refuses a refund acknowledgment that answers for another bill and says it could not be opened", async () => {
     const refund = refundOf();
     const getTenderRefundAcknowledgment = vi

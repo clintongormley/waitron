@@ -442,8 +442,8 @@ Si el proveedor de pagos aún no puede hacer la devolución, este intento no ha 
 Puedes cerrar la ventana e iniciar una nueva devolución más tarde.
 
 Cuando termine la devolución, elige **Ver justificante** junto a ella en los pagos de la cuenta.
-Desde el formulario de pago o la parte de un comensal, usa **Atrás**, el botón Atrás del navegador o
-Esc para volver al formulario y conservar tus opciones.
+En una mesa, si abres el justificante mientras eliges cómo pagar la cuenta o la parte de un
+comensal, usa **Atrás**, el botón Atrás del navegador o Esc para volver a esas opciones.
 Después de facturar, puedes abrir la devolución en **Buscar cuenta**.
 Elige **Imprimir** para la primera copia. Puedes reimprimirla desde la **Cola de impresión** del panel durante siete días.
 
