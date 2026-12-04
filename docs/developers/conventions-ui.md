@@ -104,6 +104,8 @@ safes and disabled incomplete forms without saying what was missing (`ui-login`,
 A short field explanation is the field's hint; one too long for a hint, or on a field that starts
 filled in, uses `wt-help-tooltip`, whose button closes on outside click or Escape (owner,
 2026-10-03).
+For a number field whose explanation would be cut short in the box, use the [visible field help](design-system.md#hints)
+under it, as in Estimated margin (A1856, 2026-12-04).
 In Venue settings' Venue card, a Help badge beside the read-only Province label explains its
 lock (owner, 2026-11-30, A1666).
 

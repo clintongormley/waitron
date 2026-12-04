@@ -56,9 +56,10 @@ are relative to this file.
   `saveActionState` and a save-handler early return (owner, 2026-10-07, A331). Other actions stay quiet while awaiting a choice,
   selection or load, or barred by row state; use their own colour when actionable or sending (owner,
   2026-10-08, A416/A427). Exceptions are in the Forms contract; nothing guards these across screens.
-  Short hints go in the placeholder (owner, 2026-10-03, A237, unguarded). Use visible help text when
-  a number field's explanation would be cut short in the box (A1856). Inputs have
-  semantic `name`s, never widget ids. Other dated decisions and the sign-in exception:
+  Short explanations fit in the placeholder without a “?” button (owner, 2026-10-03, A237,
+  unguarded). A1856 uses visible help below the number field when its explanation would be cut
+  short in the box. Inputs have semantic `name`s, never widget ids. Other dated decisions and the
+  sign-in exception:
   [conventions-ui.md](../../docs/developers/conventions-ui.md).
 - **A screen uses the shared piece for anything in the [shared UI catalogue](../../docs/developers/shared-pieces.md).
   A new shared piece lands with its first users.** Guard: `scripts/shared-ui-users.test.ts`, weaker
