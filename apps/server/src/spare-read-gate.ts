@@ -12,7 +12,7 @@ import { SAFE_METHODS } from "./read-only-gate.js";
 import { SPARE_WORDS } from "./i18n/spare.js";
 import { BOX_HOSTNAME } from "./box-name.js";
 import { escapeHtml, httpsLinkLine } from "./html-page.js";
-import { boxPageAnswer, renderLogoBoxPage } from "./guide-pages.js";
+import { boxPageAnswer, renderBoxPage, renderLogoBoxPage } from "./guide-pages.js";
 import type { MainSilenceState } from "./main-silence-watch.js";
 import type { Logger } from "./logger.js";
 import "./errors.js";
@@ -50,13 +50,11 @@ ${httpsLinkLine(mainUrl, words.openMain)}`,
  */
 export function renderMainBackPage(locale: SupportedLocale): string {
   const words = SPARE_WORDS[locale];
-  return `<!doctype html>
-<html lang="${locale}"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="5">
-<title>Waitron</title>
-<style>:root { color-scheme: light dark; } p { overflow-wrap: anywhere; }</style>
-</head><body><main><p>${escapeHtml(words.mainBack)}</p></main></body></html>`;
+  return renderBoxPage(locale, "Waitron", `<p>${escapeHtml(words.mainBack)}</p>`, "", {
+    documentTitle: "Waitron",
+    head: '<meta http-equiv="refresh" content="5">',
+    savedTheme: false,
+  });
 }
 
 /** Mounted on a mirror boot only; promotion must not reopen reads before the restart. */

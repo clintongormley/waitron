@@ -211,6 +211,7 @@ it.each(["en-GB", "es-ES"] as const)(
       const body = await response.text();
       expect(body).toContain(`<html lang="${locale}">`);
       expect(body).toContain(SPARE_WORDS[locale].mainBack);
+      expect(body).toMatch(/<main>\s*<header class="box-page-header">.*aria-label="Waitron"/);
       expect(body).toContain('<meta http-equiv="refresh" content="5">');
       expect(body).not.toContain(SPARE_WORDS[locale].title);
       expect(body).not.toContain("box-aaaa");

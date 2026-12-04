@@ -4,6 +4,13 @@ import { CLOUD_SIGN_IN_CALLBACK } from "./cloud-sign-in.js";
 import { resolveLoginLocale } from "./login-locale.js";
 import { cloudSignInCallbackCopy } from "./i18n/cloud-sign-in-callback.js";
 import { isRemoteStaffRequest } from "./request-from-box.js";
+import { BOX_PAGE_STYLE, renderBoxPage } from "./guide-pages.js";
+import { escapeHtml } from "./html-page.js";
+import { TRUST_PAGE_LOGO_STYLE } from "./trust-page-logo.js";
+
+const hashSource = (value: string) =>
+  `'sha256-${createHash("sha256").update(value).digest("base64")}'`;
+const styleSources = [BOX_PAGE_STYLE, TRUST_PAGE_LOGO_STYLE].map(hashSource).join(" ");
 
 function callbackScript(setup: boolean) {
   const tabKey = setup ? "waitron-setup-cloud-tab" : "waitron-cloud-sign-in-tab";
@@ -45,21 +52,25 @@ export function mountCloudSignInCallback(
   setup = false,
 ) {
   const script = callbackScript(setup);
-  const scriptHash = createHash("sha256").update(script).digest("base64");
+  const scriptSource = hashSource(script);
   app.get(CLOUD_SIGN_IN_CALLBACK, (c) => {
     c.header("Cache-Control", "no-store");
     c.header("Referrer-Policy", "no-referrer");
     c.header(
       "Content-Security-Policy",
-      `default-src 'none'; script-src 'sha256-${scriptHash}'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'`,
+      `default-src 'none'; script-src ${scriptSource}; style-src ${styleSources}; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'`,
     );
     if (isRemoteStaffRequest(c) || !isAvailable(c)) return c.notFound();
     const lang = resolveLoginLocale(c.req.header("accept-language"), "en-GB").startsWith("es")
       ? "es"
       : "en";
     const message = cloudSignInCallbackCopy[lang][setup ? "setup" : "installed"];
-    return c.html(`<!doctype html><html lang="${lang}"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark">
-<title>${message}</title><p>${message}</p><script>${script}</script></html>`);
+    return c.html(
+      renderBoxPage(lang, message, `<p>${escapeHtml(message)}</p>`, "", {
+        documentTitle: message,
+        savedTheme: false,
+        bodyEnd: `<script>${script}</script>`,
+      }),
+    );
   });
 }

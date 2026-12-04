@@ -55,7 +55,7 @@ function tokenDeclarations(): string {
     .join("\n");
 }
 
-const STYLE = `:root {
+export const BOX_PAGE_STYLE = `:root {
 color-scheme: light dark;
 ${tokenDeclarations()}
 }
@@ -240,27 +240,33 @@ color: var(--wt-color-text);
 
 /** The standalone box page; `head` (escaped HTML) goes in `<head>`. */
 export function renderBoxPage(
-  lang: GuideLanguage | SupportedLocale,
+  lang: string,
   title: string,
   body: string,
   extraStyle = "",
-  { head = "", documentTitle = `${title} · Waitron`, header = "" } = {},
+  {
+    head = "",
+    documentTitle = `${title} · Waitron`,
+    header = "",
+    bodyAttributes = "",
+    bodyEnd = "",
+    savedTheme = true,
+  } = {},
 ): string {
   return `<!doctype html>
-<html lang="${lang}">
+<html lang="${escapeHtml(lang)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 ${head}<title>${escapeHtml(documentTitle)}</title>
-<style>${STYLE}${extraStyle}</style>
-<script>${THEME_SCRIPT}</script>
-</head>
-<body>
+<style>${BOX_PAGE_STYLE}${extraStyle}</style>
+${savedTheme ? `<script>${THEME_SCRIPT}</script>\n` : ""}</head>
+<body${bodyAttributes}>
 <main>
 <header class="box-page-header"><div class="logo">${TRUST_PAGE_LOGO_SVG}</div>${header}</header>
 ${body}
-</main>
+</main>${bodyEnd}
 </body>
 </html>`;
 }

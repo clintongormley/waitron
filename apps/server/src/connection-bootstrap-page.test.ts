@@ -98,6 +98,26 @@ it.each(["en", "es"] as const)(
   },
 );
 
+it("fits the language links inside the shared card header on a phone", async () => {
+  const page = await browser!.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await open(page, retained, undefined, { locale: "es" });
+    const header = page.locator("main > header.box-page-header");
+    expect(await header.getByRole("img", { name: "Waitron" }).count()).toBe(1);
+    expect(await header.getByRole("link", { name: "English" }).getAttribute("href")).toBe(
+      "?lang=en",
+    );
+    expect(await header.getByRole("link", { name: "Español" }).getAttribute("aria-current")).toBe(
+      "page",
+    );
+    expect(await page.locator("main").evaluate((card) => card.getBoundingClientRect().width)).toBe(
+      374,
+    );
+  } finally {
+    await page.close();
+  }
+});
+
 it("repairs by a credential-free empty request and keeps the retained certificate instructions", async () => {
   const page = await browser!.newPage();
   try {
@@ -394,6 +414,11 @@ it.each(["en", "es"] as const)(
           .locator("#connection-status")
           .evaluate((node) => node === document.activeElement),
       ).toBe(true);
+      const outline = await page.locator("#connection-status").evaluate((node) => {
+        const style = getComputedStyle(node);
+        return [style.outlineWidth, style.outlineStyle];
+      });
+      expect(outline).toEqual(["2px", "solid"]);
       expect(writes).toBe(1);
       const rechecks: import("playwright").Request[] = [];
       await page.unroute("http://waitron.local:8080/**");
@@ -740,14 +765,22 @@ it.each(["missing", "invalid", "blocked"])(
   },
 );
 
-it("without JavaScript certificate help keeps readable device inks", async () => {
-  const context = await browser!.newContext({ colorScheme: "dark", javaScriptEnabled: false });
+it("without JavaScript certificate help keeps readable device inks and instructions", async () => {
+  const context = await browser!.newContext({
+    colorScheme: "dark",
+    javaScriptEnabled: false,
+    viewport: { width: 390, height: 844 },
+  });
   try {
     const page = await context.newPage();
     await open(page, retained, undefined, { connection: undefined });
     expect(await page.getByRole("link", { name: "Download the certificate" }).isVisible()).toBe(
       true,
     );
+    const instructions = page.getByText("Your browser may ask you to confirm the download", {
+      exact: false,
+    });
+    expect(await instructions.evaluate((node) => getComputedStyle(node).fontSize)).toBe("14px");
     expect(await page.locator(".wt-logo-ink").evaluate((word) => getComputedStyle(word).fill)).toBe(
       "rgb(236, 238, 242)",
     );

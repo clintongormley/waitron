@@ -663,6 +663,7 @@ it("lists every published menu on the front page, and finds nothing for an unkno
   expect(front.headers.get("cache-control")).toBe("public, max-age=60");
   const html = await front.text();
   expect(html).toContain('<html lang="en">');
+  expect(html).toMatch(/<main>\s*<header class="box-page-header">.*aria-label="Waitron"/);
   expect(html).toContain(
     '<ul><li><a href="/dinner/en">Dinner &amp; &lt;late&gt;</a></li><li><a href="/lunch/en">Lunch</a></li></ul>',
   );

@@ -15,6 +15,7 @@ import { setupJoinConnectionAllowed } from "./setup-join-routes.js";
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
 import "./errors.js";
 import type { SetupDeps } from "./setup-api-deps.js";
+import { renderBoxPage } from "./guide-pages.js";
 import { directError } from "./setup-api-errors.js";
 import { parseVenue, parseSetupAdmin } from "./setup-provision-input.js";
 import { mountSetupOperationRoutes } from "./setup-operation-routes.js";
@@ -27,21 +28,14 @@ import {
  * Served when no built wizard is configured, so a browser pointed at an unprovisioned box gets a
  * clear "needs setup" page rather than a blank 404.
  */
-export const SETUP_PLACEHOLDER_HTML = `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Waitron — setup needed</title>
-  </head>
-  <body>
-    <main>
-      <h1>This Waitron box needs setup</h1>
-      <p>No venue is bound to this box yet. Finish setup to start trading.</p>
-    </main>
-  </body>
-</html>
-`;
+export const SETUP_PLACEHOLDER_HTML = renderBoxPage(
+  "en",
+  "Waitron — setup needed",
+  `<h1>This Waitron box needs setup</h1>
+<p>No venue is bound to this box yet. Finish setup to start trading.</p>`,
+  "",
+  { documentTitle: "Waitron — setup needed" },
+);
 
 /** The placeholder's meaning changes the moment the box is provisioned (the setup routes stop being
  * mounted), so it must be revalidated, never pinned. */
