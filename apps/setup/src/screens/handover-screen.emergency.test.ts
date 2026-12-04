@@ -2992,7 +2992,7 @@ it.each(["en-GB", "es-ES"])(
   },
 );
 
-it("starts no countdown until the spare reports how long the main box has been silent", async () => {
+it("starts no countdown while the spare's silence report is pending", async () => {
   const intervals = vi.spyOn(globalThis, "setInterval");
   let answer!: (response: Response) => void;
   const reply = new Promise<Response>((resolve) => {
