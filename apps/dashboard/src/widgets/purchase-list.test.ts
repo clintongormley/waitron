@@ -66,6 +66,18 @@ describe("purchase-list", () => {
     expect(text).not.toContain("equivalence_surcharge");
   });
 
+  it("draws the regime as a grey status badge", async () => {
+    const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
+      invoices: [invoice({ regime: "equivalence_surcharge" })],
+    });
+    const regime = el.shadowRoot!.querySelector("[data-test=regime]")!;
+    expect([regime.localName, regime.getAttribute("tone"), regime.textContent?.trim()]).toEqual([
+      "wt-lozenge",
+      "neutral",
+      regimeName("equivalence_surcharge", "es-ES"),
+    ]);
+  });
+
   it("emits edit-purchase with the invoice id when a row's Edit control is clicked", async () => {
     const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
       invoices: [invoice({ id: "pi-42" })],
