@@ -5890,7 +5890,7 @@ describe("mountMenuApi — sections", () => {
     const root = await menuRootVia(app, menuId);
     const { id } = await json<{ id: string }>(
       await send(app, "POST", `/management-api/sections/${root}/sections`, {
-        body: { internalName: ` ${name} `, names: { es: "ES drinks" }, color: "#aabbcc" },
+        body: { internalName: ` ${name} `, names: { es: "ES drinks" }, color: "teal" },
       }),
       201,
     );
@@ -5903,7 +5903,7 @@ describe("mountMenuApi — sections", () => {
       internalName: name,
       names: { es: "ES drinks" },
       image: null,
-      color: "#aabbcc",
+      color: "teal",
       members: [],
     });
     const path = `/management-api/sections/${created.id}`;
@@ -6681,7 +6681,7 @@ describe("owned section routes", () => {
   it("creates an owned section in a list and carries menu presentation", async () => {
     const app = mountApp("en");
     const created = await send(app, "POST", "/management-api/menus", {
-      body: { name: "Internal menu", names: { en: "Guests menu" }, color: "#123456" },
+      body: { name: "Internal menu", names: { en: "Guests menu" }, color: "blue" },
     });
     expect(created.status).toBe(201);
     const { id } = (await created.json()) as { id: string };
@@ -6697,7 +6697,7 @@ describe("owned section routes", () => {
       names: { en: "Guest child" },
     });
     expect(await (await send(app, "GET", `/management-api/sections/${root}`)).json()).toMatchObject(
-      { names: { en: "Guests menu" }, color: "#123456" },
+      { names: { en: "Guests menu" }, color: "blue" },
     );
     expect(
       (

@@ -399,8 +399,8 @@ dirección para volver a abrirla.
 Al nombrar una carta o sección, deja vacío el nombre para el cliente si quieres usar el que
 aparece junto a la flecha. Escribe el nombre para fijarlo en ese idioma.
 
-Al editar una carta o sección, abre **Color** para ver la paleta con sus nombres y dónde se usa
-cada color. Elige **Sin color** para dejar la muestra en blanco. Si una carta incluida se muestra
+Al editar una carta o sección, abre **Color** para ver la paleta con sus nombres y qué secciones
+de la carta usan cada color. Elige **Sin color** para dejar la muestra en blanco. Si una carta incluida se muestra
 como carpeta, elige **Usar el color de la carta incluida** para seguirla, o fija un color para esa
 carpeta.
 

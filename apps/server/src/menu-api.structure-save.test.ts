@@ -134,7 +134,7 @@ it("saves a complete draft through the HTTP request", async () => {
     internalName: "Mains",
     names: { en: "Main courses" },
     image,
-    color: "#334455",
+    color: "teal",
   };
   const response = await f.send("PUT", f.lunch.id, {
     rootMembers: [

@@ -1,14 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { codeMessage, setLocale } from "@waitron/dashboard-kit";
 import { droppedNotice } from "./painter-parts.js";
-import {
-  colourName,
-  countWords,
-  holderNames,
-  peopleNeeded,
-  STAFFING_STRINGS,
-  tf,
-} from "./strings.js";
+import { countWords, holderNames, peopleNeeded, STAFFING_STRINGS, tf } from "./strings.js";
 
 afterEach(() => setLocale("en"));
 
@@ -68,28 +61,6 @@ describe("staffing strings", () => {
     expect(droppedNotice(["Barra", "Cocina"], ["jue 24 dic", "vie 25 dic"])).toBe(
       "Barra y Cocina se eliminaron; sus cambios se descartaron. jue 24 dic y vie 25 dic se quitaron de este día especial; sus cambios se descartaron.",
     );
-  });
-
-  it.each([
-    ["red", "Red", "Rojo"],
-    ["orange", "Orange", "Naranja"],
-    ["amber", "Amber", "Ámbar"],
-    ["yellow", "Yellow", "Amarillo"],
-    ["lime", "Lime", "Lima"],
-    ["green", "Green", "Verde"],
-    ["teal", "Teal", "Turquesa"],
-    ["cyan", "Cyan", "Cian"],
-    ["sky", "Sky", "Celeste"],
-    ["blue", "Blue", "Azul"],
-    ["indigo", "Indigo", "Índigo"],
-    ["purple", "Purple", "Morado"],
-    ["magenta", "Magenta", "Magenta"],
-    ["pink", "Pink", "Rosa"],
-    ["brown", "Brown", "Marrón"],
-    ["grey", "Grey", "Gris"],
-  ] as const)("names the calendar colour %s in both languages", (colour, en, es) => {
-    expect(colourName(colour, "en")).toBe(en);
-    expect(colourName(colour, "es")).toBe(es);
   });
 
   it("names a season's week 'semana estándar' in Spanish", () => {

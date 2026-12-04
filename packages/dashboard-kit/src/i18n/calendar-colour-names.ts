@@ -1,5 +1,5 @@
 import type { CalendarColour } from "@waitron/shared";
-import { resolveNameTable, type NameTable } from "./i18n.js";
+import { resolveNameTable, type NameTable } from "../i18n.js";
 
 const COLOUR_NAMES: Record<CalendarColour, NameTable[string]> = {
   red: { en: "Red", es: "Rojo" },

@@ -17,11 +17,13 @@ import "./wt-icon.js";
 export interface ColourChoice {
   /** What `value` matches and `wt-change` carries, e.g. "red". */
   value: string;
-  /** The colour's name, in the screen's language. */
+  /** The row's name in the screen's language. */
   label: string;
-  /** A CSS colour for its square: a token read such as `var(--wt-color-palette-red)`, so a theme repaints it. */
+  /** A theme colour for the square. Omit it for an empty square. */
   fill?: string;
+  /** Draw the muted arrow for a choice that follows another value. */
   inherited?: true;
+  /** Name the followed value in the closed field when it differs from the choice's label. */
   selectedLabel?: string;
   /** The names of the other things that use this colour, in the order to show them. */
   usedBy?: readonly string[];
@@ -167,6 +169,11 @@ export class WtColourChooser extends LitElement {
         margin-inline-end: auto;
         max-inline-size: 50%;
         overflow-wrap: anywhere;
+      }
+
+      .colour-name wt-icon {
+        margin-inline-start: var(--wt-space-1);
+        vertical-align: middle;
       }
 
       .used-by {
@@ -481,9 +488,9 @@ export class WtColourChooser extends LitElement {
       aria-label=${usedBy ? this.usedByLabel(choice.label, usedBy) : choice.label}
       @click=${(event: MouseEvent) => this.onTileClick(choice, event)}
     >
-      ${this.renderSwatch(choice.fill)} ${choice.inherited ? this.renderInheritedIcon() : nothing}
+      ${this.renderSwatch(choice.fill)}
       <span class=${choice.inherited ? "colour-name inherited" : "colour-name"} aria-hidden="true"
-        >${choice.label}</span
+        >${choice.label}${choice.inherited ? this.renderInheritedIcon() : nothing}</span
       >
       ${usedBy ? html`<span class="used-by" aria-hidden="true">${usedBy}</span>` : nothing}
       ${

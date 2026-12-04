@@ -93,6 +93,17 @@ it.each([
   },
 );
 
+it("lines up the follow and No colour labels in the open chooser", async () => {
+  const el = await includeForm();
+  const chooser = colourChooser(el)!;
+  chooser.show();
+  const label = (value: string) =>
+    chooser
+      .shadowRoot!.querySelector(`[data-value="${value}"] .colour-name`)!
+      .getBoundingClientRect().left;
+  expect(label("follow")).toBeCloseTo(label(""), 0);
+});
+
 it("puts a menu name holding a replacement pattern into its heading as written", async () => {
   const el = await includeForm({ menuName: "Menu $&" });
   expect(el.shadowRoot!.querySelector("wt-modal")!.heading).toBe(
@@ -206,9 +217,6 @@ it("switches fixed no colour to following even when the included menu has no col
   chooseMenuColour(el, "follow");
   await el.updateComplete;
   expect(chooser.value).toBe("follow");
-  expect(
-    chooser.shadowRoot!.querySelector('button.trigger wt-icon[name="inherit"]'),
-  ).not.toBeNull();
   expect(submitted(el)).toEqual({ showAsFolder: true, overrides: {} });
 });
 

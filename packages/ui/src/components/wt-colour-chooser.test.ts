@@ -158,6 +158,34 @@ describe("the field", () => {
     expect(named.element()).toBe(trigger);
   });
 
+  test("shows the followed colour and offers an empty square for No colour", async () => {
+    const { el, trigger, tile } = await mountChooser('label="Colour" value="follow"');
+    el.style.setProperty("--wt-color-palette-teal", "rgb(3, 92, 83)");
+    el.choices = [
+      {
+        value: "follow",
+        label: "Follow",
+        selectedLabel: "Teal inherited",
+        inherited: true,
+        fill: "var(--wt-color-palette-teal)",
+      },
+      { value: "", label: "No colour" },
+    ];
+    await el.updateComplete;
+    expect(trigger.querySelector(".value")!.textContent).toBe("Teal inherited");
+    expect(trigger.querySelector('wt-icon[name="inherit"]')).not.toBeNull();
+    expect(getComputedStyle(trigger.querySelector('[part="swatch"]')!).backgroundColor).toBe(
+      "rgb(3, 92, 83)",
+    );
+
+    await openByClick(el);
+    expect(tile("follow").querySelector('wt-icon[name="inherit"]')).not.toBeNull();
+    expect(tile("follow").getAttribute("aria-checked")).toBe("true");
+    const noColour = tile("").querySelector('[part="swatch"]')!;
+    expect(getComputedStyle(noColour).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(tile("").getAttribute("aria-label")).toBe("No colour");
+  });
+
   test("a named chooser uses its name as the trigger's id; an unnamed one gets a generated id", async () => {
     const named = await mountChooser('name="colour" label="Colour" value="blue"');
     expect(named.trigger.id).toBe("colour");
