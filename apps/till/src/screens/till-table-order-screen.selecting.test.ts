@@ -317,10 +317,12 @@ it.each([390, 1280])(
       title.getBoundingClientRect().left -
       courseHeading.parentElement!.getBoundingClientRect().left;
     const before = titleFromHeader();
-    const selectedInset = ["--wt-tap-min", "--wt-space-4", "--wt-space-1"].reduce(
+    // The grip's column, then the heading's own inset.
+    const restingFromHeader = ["--wt-space-6", "--wt-space-1", "--wt-space-4"].reduce(
       (total, token) => total + parseFloat(getComputedStyle(courseHeading).getPropertyValue(token)),
       0,
     );
+    expect.soft(before).toBe(restingFromHeader);
     expect.soft(gripVisible()).toBe(true);
     expect.soft(titleInset()).toBe(restingInset);
 
@@ -334,7 +336,7 @@ it.each([390, 1280])(
     expect
       .soft(courseMark.getBoundingClientRect().left)
       .toBe(dishMark.getBoundingClientRect().left);
-    expect.soft(titleFromHeader()).toBe(selectedInset);
+    expect.soft(titleFromHeader()).toBe(before);
 
     await userEvent.click(header(el).shadowRoot!.querySelector("wt-button")!);
     await el.updateComplete;

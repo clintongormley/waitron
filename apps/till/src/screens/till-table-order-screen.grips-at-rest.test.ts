@@ -177,3 +177,32 @@ it.each([390, 1280])(
     );
   },
 );
+
+/** Where a new course's heading words start, from its header's left edge. */
+function headingStart(el: TillTableOrderScreen, group: string): number {
+  const header = q(el, `[data-draft-group="${group}"] .draft-course-header`);
+  const words = header
+    .querySelector("wt-course-heading")!
+    .shadowRoot!.querySelector("#course")!
+    .getBoundingClientRect();
+  return words.left - header.getBoundingClientRect().left;
+}
+
+it("a course heading with no grip starts its words 16 px in, as frame af 1 does; one with a grip, 52", async () => {
+  const { el } = await open();
+  expect(q(el, '[data-draft-group="join:g3"] [data-draft-course-grip]')).toBeNull();
+  expect(headingStart(el, "join:g3")).toBeCloseTo(16, 0);
+  expect(q(el, '[data-draft-group="new:1"] [data-draft-course-grip]')).not.toBeNull();
+  expect(headingStart(el, "new:1")).toBeCloseTo(52, 0);
+});
+
+it("a gripped course heading's words stay put when selecting starts", async () => {
+  const { el } = await open();
+  const atRest = headingStart(el, "new:1");
+  box(el, 1).click();
+  await el.updateComplete;
+  await baskets(el);
+  expect(header(el).open).toBe(true);
+  expect(courseBox(el, "new:1")).not.toBeNull();
+  expect(headingStart(el, "new:1")).toBeCloseTo(atRest, 0);
+});
