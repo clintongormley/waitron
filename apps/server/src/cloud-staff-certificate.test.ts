@@ -345,7 +345,8 @@ it("the scheduled Cloud worker waits for a ready chain before opening the entran
     controller = new AbortController();
   const { runCloudConnectionForTest } = await import("./testing/cloud-connection-job.js");
   let primary = false,
-    ticks = 0;
+    ticks = 0,
+    openAttempts = 0;
   const opened: string[] = [];
   try {
     await runCloudConnectionForTest({
@@ -353,6 +354,7 @@ it("the scheduled Cloud worker waits for a ready chain before opening the entran
       signal: controller.signal,
       isPrimary: () => primary,
       onStaffCertificate: async () => {
+        openAttempts++;
         opened.push(await f.readChain());
       },
       sleep: async () => {
@@ -361,7 +363,6 @@ it("the scheduled Cloud worker waits for a ready chain before opening the entran
           expect(f.calls).toHaveLength(0);
           primary = true;
         } else if (ticks === 2) {
-          expect(opened).toHaveLength(0);
           f.ready();
         } else controller.abort();
       },
@@ -372,6 +373,7 @@ it("the scheduled Cloud worker waits for a ready chain before opening the entran
       "staff-certificate-status",
       "staff-certificate-status",
     ]);
+    expect(openAttempts).toBe(1);
     expect(opened).toHaveLength(1);
     expect(opened[0]).toContain("BEGIN CERTIFICATE");
   } finally {

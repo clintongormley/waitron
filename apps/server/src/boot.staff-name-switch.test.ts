@@ -138,8 +138,11 @@ it("starts on the first installed Cloud chain, follows a rename across restart, 
 
 const deployments = ["production", "preproduction"] as const;
 it.each(deployments)("serves the %s guest menu over HTTPS", expectGuestBoot, 60_000);
+it("skips certificate work in production without a guest socket", async () => {
+  await expectGuestBoot("production", false);
+}, 60_000);
 
-async function expectGuestBoot(environment: (typeof deployments)[number]) {
+async function expectGuestBoot(environment: (typeof deployments)[number], guestConfigured = true) {
   const production = environment === "production";
   const hostname = "staff.waitron.local";
   let state: "ready" | "unconfigured" = "ready";
@@ -155,10 +158,10 @@ async function expectGuestBoot(environment: (typeof deployments)[number]) {
   const guest = join(control, "customer-menu.sock");
   const staff = join(control, "staff.sock");
   const origin = vi.spyOn(cloudClient, "loadCloudOrigin").mockReturnValue(f.options.origin);
-  let onCertificate: Parameters<typeof jobs.cloudConnectionJob>[0]["onStaffCertificate"];
+  let worker: Parameters<typeof jobs.cloudConnectionJob>[0] | undefined;
   const realJob = jobs.cloudConnectionJob;
   const job = vi.spyOn(jobs, "cloudConnectionJob").mockImplementation((options) => {
-    onCertificate = options.onStaffCertificate;
+    worker = options;
     return { ...realJob(options), applies: () => false };
   });
   let running: StartedServer | undefined;
@@ -205,10 +208,16 @@ async function expectGuestBoot(environment: (typeof deployments)[number]) {
       WAITRON_MANAGEMENT_RP_ID: "box.example.test",
       WAITRON_MANAGEMENT_ORIGIN: "https://box.example.test",
       WAITRON_CUSTOMER_MENU_APP_DIR: root,
-      WAITRON_CUSTOMER_MENU_SOCKET: guest,
+      WAITRON_CUSTOMER_MENU_SOCKET: guestConfigured ? guest : "",
       WAITRON_STAFF_SOCKET: staff,
     };
     running = await startServer(env, env);
+    expect(worker).toBeDefined();
+    const onCertificate = worker?.onStaffCertificate;
+    if (!guestConfigured) {
+      expect(onCertificate).toBeUndefined();
+      return;
+    }
     if (production) {
       await expect(stat(guest)).rejects.toMatchObject({ code: "ENOENT" });
       await expect(stat(staff)).rejects.toMatchObject({ code: "ENOENT" });
