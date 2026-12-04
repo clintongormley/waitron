@@ -130,7 +130,6 @@ export function createCloudHandoverSender({
         }).toString("base64url");
         if (confirmation.payload !== expected) throw new Error();
         attempt.confirmation = confirmation;
-        await save();
       } catch {
         await stop(reason);
         return;
@@ -146,6 +145,8 @@ export function createCloudHandoverSender({
       if (firstSubmit) await stop("authority_changed");
       return;
     }
+    // Save the proof only when a submit may reach Cloud and need readback.
+    if (firstSubmit && now() < submitBefore) await save();
     if (now() >= submitBefore) {
       await stop("submit_deadline");
       return;

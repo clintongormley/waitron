@@ -1,7 +1,7 @@
 import { generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { encodePlannedHandoverConfirmation, verifyMachine } from "@waitron/contract";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { keepCloudHandoverKeys } from "./cloud-handover-keys.js";
@@ -59,9 +59,10 @@ async function setup() {
   const target = { path, venueId, operationId, successorNodeId, keys, confirm };
   const adopt = vi.fn(async () => true);
   const log = vi.fn();
+  const readTarget = vi.fn(async () => (eligible ? target : undefined));
   const dependencies = {
     origin,
-    readTarget: async () => (eligible ? target : undefined),
+    readTarget,
     tunnelKey: async () => liveKey,
     adopt,
     log,
@@ -94,6 +95,7 @@ async function setup() {
   return {
     path,
     readAttempt,
+    readTarget,
     request,
     pass: () => pass(signal),
     makeSender: () => {
@@ -203,6 +205,20 @@ it("does not submit later when authority is lost before the first submit", async
   expect((await f.readAttempt()).confirmation).toBeUndefined();
 });
 
+it("does not mistake an interrupted authority check for an attempted submit after restart", async () => {
+  const f = await setup();
+  f.confirm.mockImplementationOnce(async () => {
+    f.readTarget.mockRejectedValueOnce(new Error("interrupted before submit"));
+    return f.confirmation;
+  });
+  await expect(f.pass()).rejects.toThrow("interrupted before submit");
+  const restarted = f.makeSender();
+  f.advance(60_000);
+  await restarted();
+  expect(f.posts).toHaveLength(1);
+  expect(f.adopt).not.toHaveBeenCalled();
+});
+
 it("reports a refused adoption and keeps the confirmation for a later renewal", async () => {
   const f = await setup();
   f.adopt.mockResolvedValueOnce(false);
@@ -217,21 +233,17 @@ it("reports a refused adoption and keeps the confirmation for a later renewal", 
 
 it("reports that a saved connection's staged key could not be removed", async () => {
   const f = await setup();
-  const directory = dirname(f.path);
   f.adopt.mockImplementationOnce(async () => {
-    await chmod(directory, 0o500);
+    await rm(f.path);
+    await mkdir(f.path);
     return true;
   });
-  try {
-    await f.pass();
-    expect(f.log).toHaveBeenCalledWith(
-      "warn",
-      "cloud.planned_handover_failed",
-      expect.objectContaining({ reason: "staged_key_cleanup_failed" }),
-    );
-  } finally {
-    await chmod(directory, 0o700);
-  }
+  await f.pass();
+  expect(f.log).toHaveBeenCalledWith(
+    "warn",
+    "cloud.planned_handover_failed",
+    expect.objectContaining({ reason: "staged_key_cleanup_failed" }),
+  );
 });
 
 it("does not submit again after Cloud definitively refuses the move", async () => {
