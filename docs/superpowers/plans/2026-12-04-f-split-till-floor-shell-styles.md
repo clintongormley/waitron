@@ -4,6 +4,9 @@ PR 12 of [SPLIT-TILL-APP-REST](2026-12-02-f-split-till-app-rest.md) gives each c
 its own file. Move the CSS as written, with the same rule order and theme and width settings.
 The screen markup, wording and actions stay in their components.
 
+Claude reviewed the plan. The watcher cleared it without changes on 4 December 2026 at 04:54,
+with one review of the built move. The clearance is recorded in Lane F’s questions.
+
 At `c55ca6a02f`, Floor has 2,732 lines against its 2,750 cap, and Shell has 1,737 against 1,750.
 The inline templates run 270 and 253 lines, including their delimiters. Expect about +540/−540
 product lines, zero test or support lines and one hour from build start to an open PR.
