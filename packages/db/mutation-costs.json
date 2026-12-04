@@ -40,7 +40,6 @@
   "src/recovery-pack-record.ts": 16.1,
   "src/reserved-identity.ts": 6.5,
   "src/schema/activity-log.ts": 61.8,
-  "src/schema/adjustments/adjustment-endings.ts": 88.5,
   "src/schema/adjustments/adjustment-lines.ts": 37.2,
   "src/schema/adjustments/adjustments.ts": 117.9,
   "src/schema/adjustments/bill-discounts.ts": 255,

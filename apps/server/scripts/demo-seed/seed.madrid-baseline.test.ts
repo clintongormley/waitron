@@ -458,8 +458,6 @@ const ADDED_TABLES = [
   "returned_invoice_records",
   "outgoing_mail",
   "adjustment_lines",
-  "adjustment_endings",
-  "adjustment_ending_lines",
   "bill_discounts",
   "device_invoice_save_operations",
   "document_delivery_requests",

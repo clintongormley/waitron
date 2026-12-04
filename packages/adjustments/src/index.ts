@@ -1,16 +1,13 @@
 import "./errors.js";
 
 export {
-  adjustmentEndingLines,
-  adjustmentEndings,
-  adjustmentEndingWhy,
   adjustmentLines,
   adjustmentReasons,
   adjustmentRefunds,
   adjustments,
   adjustmentStage,
 } from "@waitron/db";
-export type { AdjustmentEndingWhy, AdjustmentSplit, AdjustmentStage } from "@waitron/db";
+export type { AdjustmentSplit, AdjustmentStage } from "@waitron/db";
 export * from "./policy.js";
 export {
   REASON_KINDS,
