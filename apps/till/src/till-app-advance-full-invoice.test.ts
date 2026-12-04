@@ -19,6 +19,8 @@ import {
   line,
   lock,
   partPaid,
+  paidScreen,
+  paymentOf,
   press,
   resetBillPayDrafts,
   stubApi,
@@ -282,6 +284,83 @@ describe("till-app: a part payer's own full invoice", () => {
     await flush(el);
     expect(sent()).toHaveLength(2);
     expect(sent()[1]).toMatchObject({ ownReceipt: true, invoice: guestInvoice });
+  });
+
+  const cardOwn = paymentOf({
+    method: "card",
+    entry: "reader",
+    applied: "30.00",
+    tendered: null,
+    change: null,
+    hasTicket: true,
+  });
+
+  /** Pay on table 4 for a card part payment of 30.00 on the reader, on `bill`, its payer answered
+   * Yes; every send gets no answer until `chargeUnansweredThenAgain` lets the next one through. */
+  async function cardAskedYes(bill: Partial<PartyBill> = {}): Promise<TillApp> {
+    const reader = { id: "5b1c3a52-0000-4000-8000-000000000001", name: "Barra reader" };
+    const el = await mountApp({
+      ...partPaid(bill),
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        fullInvoices: true,
+        cardProvider: "stripe_terminal",
+        capabilities: ["print-receipt", "integrated-card-payment"],
+        activeReaders: [{ ...reader, provider: "stripe_terminal" }],
+        defaultReaderId: reader.id,
+      }),
+      getDeviceEquipment: vi
+        .fn()
+        .mockResolvedValue(
+          equipmentWith(equipmentItem(reader.id, reader.name, { provider: "stripe" })),
+        ),
+      previewBillPayment: vi
+        .fn()
+        .mockResolvedValue({ kind: "allocated", applied: "30.00", tip: "0.00", change: null }),
+      takeBillPayment: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+    });
+    await openTable(el);
+    await openDialog(el, "contribution");
+    await type(el, "amount", "30");
+    await choosePayMethod(el, "card");
+    await answerOwnReceipt(el, "yes");
+    return el;
+  }
+
+  /** Charges, waits for the till to say the payment could not be confirmed, then presses again on
+   * the same Pay window and waits for its Paid screen. */
+  async function chargeUnansweredThenAgain(el: TillApp): Promise<void> {
+    await userEvent.click(await readyBillCharge(el));
+    await flush(el);
+    await expect
+      .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
+      .toBe(t("bill_pay.unconfirmed"));
+    const first = structuredClone(sent()[0]);
+    const before = sent().length;
+    vi.mocked(api.takeBillPayment).mockResolvedValueOnce(
+      takenOf(cardOwn, { received: "30.00", outstanding: "90.00", payments: [cardOwn] }),
+    );
+    await press(el, "[data-pay-confirm]");
+    expect(sent()).toHaveLength(before + 1);
+    expect(sent().at(-1)).toEqual(first);
+    await vi.waitFor(() => expect(paidScreen(el)).not.toBeNull());
+  }
+
+  it("a card payment with the payer's own full invoice that got no answer names that invoice on Paid once pressed again", async () => {
+    const el = await cardAskedYes();
+    await chooseGuest(el, "[data-full-invoice-instead]");
+    await chargeUnansweredThenAgain(el);
+    expect(sent()[0]).toMatchObject({ ownReceipt: true, invoice: guestInvoice });
+    expect(paidScreen(el)!.receiptLine).toBe("Own invoice sent to Barra");
+  });
+
+  it("Receipt instead on a bill set for a full invoice, its card payment unanswered, says Own receipt on Paid once pressed again", async () => {
+    const el = await cardAskedYes(fullInvoiceBill);
+    await pressOnLine(el, "[data-receipt-instead]");
+    await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeNull());
+    await chargeUnansweredThenAgain(el);
+    expect(sent()[0]).toMatchObject({ ownReceipt: true, invoice: { invoiceType: "F2" } });
+    expect(paidScreen(el)!.receiptLine).toBe("Own receipt sent to Barra");
   });
 
   it("offers Receipt instead, on the payer's line and on its screen, only while the payment is within the simplified-invoice limit", async () => {
