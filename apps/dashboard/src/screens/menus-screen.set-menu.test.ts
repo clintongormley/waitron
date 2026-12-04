@@ -305,7 +305,7 @@ it("takes the root media and links removed set menus that remain available", asy
   const structure = await client.getMenuStructure("lunch");
   client.getMenuStructure.mockResolvedValue({
     ...structure,
-    root: { ...structure.root, color: "#225588" },
+    root: { ...structure.root, color: "blue" },
   });
   client.getMenuPreview.mockResolvedValue({
     ...preview,
@@ -337,7 +337,9 @@ it("takes the root media and links removed set menus that remain available", asy
     const media = rows?.querySelector<HTMLElement>(
       'tr[data-row-key="root"] [data-test="thumb-placeholder"]',
     );
-    expect(media?.style.getPropertyValue("--product-media-color")).toBe("#225588");
+    expect(media?.style.getPropertyValue("--product-media-color")).toBe(
+      "var(--wt-color-palette-blue)",
+    );
   });
 });
 

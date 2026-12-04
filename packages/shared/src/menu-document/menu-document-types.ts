@@ -9,6 +9,7 @@ import type {
   OfferedOptionsList,
 } from "./menu-types.js";
 import type { OptionLabel } from "./modifier-list-types.js";
+import type { CalendarColour } from "../calendar-colours.js";
 import type { IncludeFolderOverrides } from "./section-types.js";
 
 /**
@@ -64,7 +65,7 @@ export type DocumentMember =
       internalName: string;
       names: Record<string, string>;
       image: string | null;
-      color: string | null;
+      color: CalendarColour | null;
       members: DocumentMember[];
     };
 
@@ -105,7 +106,7 @@ type MenuPriceOrigin =
   { kind: "product" } | { kind: "this_menu" } | { kind: "included_menu"; id: string; name: string };
 
 export interface MenuDocument {
-  format: 7;
+  format: 8;
   /** Direct active inclusions' working hashes. */
   includedMenuHashes?: Record<string, string>;
   menuId: string;

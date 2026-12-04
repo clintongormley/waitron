@@ -3,6 +3,7 @@ import {
   type ContentLanguages,
   stringToBasisPoints,
   colorOrNull,
+  isCalendarColour,
   HOME_ORDERS,
   CUSTOMER_MENU_PHOTO_SIZES,
   CUSTOMER_MENU_FONT_HASH,
@@ -358,7 +359,9 @@ export function validateMenuConfiguration(
         if (row[column] != null)
           throw new AppError("setup.request_invalid", { field: `products.${column}` });
   checkColors(tables.categories, "categories");
-  checkColors(tables.sections, "sections");
+  for (const { color } of tables.sections ?? [])
+    if (color !== undefined && color !== null && !isCalendarColour(color))
+      throw new AppError("setup.request_invalid", { field: "sections.color" });
   checkSectionMemberRows(tables.section_members, tables.sections, tables.menus);
   checkMenuShells(tables);
   const parentOf = new Map((tables.categories ?? []).map((row) => [row.id, row.parent_id ?? null]));

@@ -4,6 +4,7 @@ import { SECTION_NAME } from "./sections.js";
 import { menus, sectionMembers, sections, type Transaction } from "@waitron/db";
 import { FOLLOWING_FOLDER } from "./include-folder-presentation.js";
 import type {
+  CalendarColour,
   IncludeFolder,
   MemberRef,
   MenuKind,
@@ -18,7 +19,7 @@ export interface SectionRow {
   internalName?: string;
   names?: Record<string, string>;
   image?: string | null;
-  color?: string | null;
+  color?: CalendarColour | null;
   ownerMenuId: string;
 }
 
@@ -33,7 +34,7 @@ export interface MemberRow {
   folderNames?: Record<string, string> | null;
   folderImage?: string | null;
   folderImageFixed?: boolean;
-  folderColor?: string | null;
+  folderColor?: CalendarColour | null;
   folderColorFixed?: boolean;
 }
 

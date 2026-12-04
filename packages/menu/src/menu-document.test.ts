@@ -301,7 +301,7 @@ describe("buildMenuDocument", () => {
     const lager = await app((tx) => offerOf(tx, f.lunch, f.lager));
     const soup = await app((tx) => offerOf(tx, f.lunch, f.soup));
     expect(document).toMatchObject({
-      format: 7,
+      format: 8,
       menuNames: {},
       menuId: f.lunch,
       menuName: "Lunch Menu",
@@ -525,11 +525,11 @@ describe("each offer's colour", () => {
   it("keeps a section's colour on the section only", async () => {
     const f = await menusFixture(fx.db);
     await app(async (tx) => {
-      await updateMenuDetails(tx, f.drinksMenu, { color: "#b12525" });
+      await updateMenuDetails(tx, f.drinksMenu, { color: "red" });
       await updateProduct(tx, f.lemonade, { color: "#25b125" });
     });
     const document = await build(f.lunch);
-    expect(document.root.members[0]).toMatchObject({ sectionId: f.drinks, color: "#b12525" });
+    expect(document.root.members[0]).toMatchObject({ sectionId: f.drinks, color: "red" });
     expect(offersOf(document, f.lemonade)).toMatchObject([{ color: "#25b125" }]);
     expect(offersOf(document, f.lager)).toMatchObject([{ color: null }]);
   });
@@ -1234,7 +1234,7 @@ describe("diffMenuDocuments", () => {
     const f = await menusFixture(fx.db);
     const live = await build(f.lunch);
     await app(async (tx) => {
-      await updateMenuDetails(tx, f.drinksMenu, { name: "Soft drinks", color: "#112233" });
+      await updateMenuDetails(tx, f.drinksMenu, { name: "Soft drinks", color: "blue" });
       await tx
         .update(sections)
         .set({ image: libraryImageName("drinks.jpg") })
@@ -2051,7 +2051,7 @@ describe("an include shown as a folder or directly", () => {
   const fixBar = (f: Awaited<ReturnType<typeof menusFixture>>, memberId: string) =>
     setFolder(f.lunchRoot, memberId, {
       showAsFolder: true,
-      overrides: { names: { en: "Bar" }, color: "#112233" },
+      overrides: { names: { en: "Bar" }, color: "blue" },
     });
 
   it("a folder include is unchanged, and so is the hash of a menu with no direct include", async () => {
@@ -2181,9 +2181,9 @@ describe("an include shown as a folder or directly", () => {
       writeContentLanguages(tx, { defaultLanguage: "en", languages: ["en", "es", "fr"] }),
     );
     await fixBar(f, await includeIn(f.lunch, f.lunchRoot, f.drinks));
-    const fixed = { names: { en: "Bar" }, color: "#112233" };
+    const fixed = { names: { en: "Bar" }, color: "blue" };
     const node = sectionAt((await build(f.lunch)).root.members, f.drinks);
-    expect(node).toMatchObject({ names: { en: "Bar" }, color: "#112233", image: null, fixed });
+    expect(node).toMatchObject({ names: { en: "Bar" }, color: "blue", image: null, fixed });
     expect(node).not.toHaveProperty("direct");
     await app(async (tx) => {
       await updateMenuDetails(tx, f.drinksMenu, {
@@ -2197,7 +2197,7 @@ describe("an include shown as a folder or directly", () => {
     expect(sectionAt((await build(f.lunch)).root.members, f.drinks)).toMatchObject({
       names: { en: "Bar", es: "Bebidas" },
       image: libraryImageName("drinks.jpg"),
-      color: "#112233",
+      color: "blue",
       fixed,
     });
     expect(sectionAt((await build(f.dinner)).root.members, f.drinks)).toMatchObject({
@@ -2255,8 +2255,8 @@ describe("an include shown as a folder or directly", () => {
     await setFolder(f.lunchRoot, memberId, { showAsFolder: true });
     expect(sectionAt((await build(f.lunch)).root.members, f.drinks)).toMatchObject({
       names: { en: "Bar" },
-      color: "#112233",
-      fixed: { names: { en: "Bar" }, color: "#112233" },
+      color: "blue",
+      fixed: { names: { en: "Bar" }, color: "blue" },
     });
   });
 
@@ -2347,7 +2347,7 @@ describe("an include shown as a folder or directly", () => {
       ]);
       await setFolder(f.lunchRoot, memberId, {
         showAsFolder: true,
-        overrides: { names: { en: "Bar" }, color: "#112233" },
+        overrides: { names: { en: "Bar" }, color: "blue" },
       });
       await app((tx) =>
         tx

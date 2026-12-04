@@ -18,6 +18,10 @@ export const CALENDAR_COLOURS = [
 ] as const;
 export type CalendarColour = (typeof CALENDAR_COLOURS)[number];
 
+export function isCalendarColour(value: unknown): value is CalendarColour {
+  return (CALENDAR_COLOURS as readonly unknown[]).includes(value);
+}
+
 const AUTOMATIC_COLOUR_ORDER: readonly CalendarColour[] = [
   "blue",
   "green",

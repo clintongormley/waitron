@@ -840,6 +840,8 @@ const EXPECTED_CHECK_CONSTRAINTS = [
   "section_members_folder_names_ck",
   "section_members_folder_image_ck",
   "section_members_folder_color_ck",
+  "section_members_folder_palette_ck",
+  "sections_color_ck",
   "sections_role_ck",
   "sections_root_name_ck",
   "service_commands_scope_kind_ck",

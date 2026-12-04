@@ -1,3 +1,4 @@
+import { chooseMenuColour } from "./test-helpers.js";
 import { t } from "../i18n/t.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -18,7 +19,7 @@ type Form = HTMLElementTagNameMap["dashboard-include-folder-form"];
 const own: Presentation = {
   names: { en: "Drinks", es: "ES drinks" },
   image: "own-photo",
-  color: "#112233",
+  color: "teal",
 };
 const stored: IncludeFolder = {
   showAsFolder: true,
@@ -41,8 +42,9 @@ const switchOf = (el: Form) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-switch"]>(
     'wt-switch[name="show-as-folder"]',
   )!;
-const colorInput = (el: Form) =>
-  el.shadowRoot!.querySelector<HTMLInputElement>('input[name="include-color"]');
+const colourChooser = (el: Form) =>
+  el.shadowRoot!.querySelector('wt-colour-chooser[name="include-color"]') as
+    HTMLElementTagNameMap["wt-colour-chooser"] | null;
 const uploadOf = (el: Form) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["dashboard-image-upload"]>(
     "dashboard-image-upload",
@@ -65,6 +67,31 @@ function submitted(el: Form) {
   expect(listener).toHaveBeenCalledOnce();
   return (listener.mock.calls[0]![0] as CustomEvent).detail as unknown;
 }
+
+it.each([
+  ["follow", {}],
+  ["", { color: null }],
+  ["blue", { color: "blue" }],
+])(
+  "saves the chosen folder colour state (%s), even when it matches the menu",
+  async (choice, overrides) => {
+    const el = await includeForm({
+      own: { ...own, color: "blue" },
+      value: { showAsFolder: true, overrides: { color: "teal" } },
+    });
+    const chooser = colourChooser(el);
+    expect(chooser).not.toBeNull();
+    chooser!.show();
+    expect(
+      [...chooser!.shadowRoot!.querySelectorAll<HTMLButtonElement>('[role="radio"]')]
+        .slice(0, 2)
+        .map((row) => row.dataset.value),
+    ).toEqual(["follow", ""]);
+    chooser!.shadowRoot!.querySelector<HTMLButtonElement>(`[data-value="${choice}"]`)!.click();
+    await el.updateComplete;
+    expect(submitted(el)).toEqual({ showAsFolder: true, overrides });
+  },
+);
 
 it("puts a menu name holding a replacement pattern into its heading as written", async () => {
   const el = await includeForm({ menuName: "Menu $&" });
@@ -89,7 +116,7 @@ it("opens with the switch on and every field filled with the folder's current va
   expect(switchOf(el).description).toBe(t("menus.include_direct_hint"));
   expect(field(el, "names-en")!.value).toBe("Bar");
   expect(field(el, "names-es")!.value).toBe("ES drinks");
-  expect(colorInput(el)!.value).toBe("#112233");
+  expect(colourChooser(el)!.value).toBe("follow");
   expect(uploadOf(el)!.image).toBe("folder-photo");
 });
 it("opens with the switch off for an include shown directly, and follows the included menu while it has no setting", async () => {
@@ -108,12 +135,12 @@ it("switching off hides the names, colour and photo, and switching on shows the 
   await toggle(el, false);
   expect(field(el, "names-en")).toBeNull();
   expect(field(el, "names-es")).toBeNull();
-  expect(colorInput(el)).toBeNull();
+  expect(colourChooser(el)).toBeNull();
   expect(uploadOf(el)).toBeNull();
   await toggle(el, true);
   expect(field(el, "names-en")!.value).toBe("Bar");
   expect(field(el, "names-es")!.value).toBe("Barra");
-  expect(colorInput(el)!.value).toBe("#112233");
+  expect(colourChooser(el)!.value).toBe("follow");
   expect(uploadOf(el)!.image).toBe("folder-photo");
 });
 it("submits only the switch when it is off", async () => {
@@ -134,21 +161,18 @@ it("submits a different folder value and drops it when set back to the menu valu
   await type(el, "names-en", "Drinks");
   expect(submitted(el)).toEqual({ showAsFolder: true, overrides: { names: { es: "Barra" } } });
   emit(uploadOf(el)!, "image-changed", { image: null });
-  el.shadowRoot!.querySelector<HTMLElement>("[data-color='#256bb1']")!.click();
+  chooseMenuColour(el, "blue");
   await el.updateComplete;
   expect(submitted(el)).toEqual({
     showAsFolder: true,
-    overrides: { names: { es: "Barra" }, image: null, color: "#256bb1" },
+    overrides: { names: { es: "Barra" }, image: null, color: "blue" },
   });
 });
-it.each([
-  ["colour", { names: { en: "Bar", es: "Barra" }, image: "own-photo" }],
-  ["photo", { names: { en: "Bar", es: "Barra" }, color: "#112233" }],
-] as const)("releases a matching fixed %s when Save is pressed", async (fieldName, overrides) => {
+it("releases a matching fixed photo when Save is pressed", async () => {
   const el = await includeForm({
     value: {
       showAsFolder: true,
-      overrides: { names: { en: "Bar" }, image: "own-photo", color: "#112233" },
+      overrides: { names: { en: "Bar" }, image: "own-photo", color: "teal" },
     },
   });
   await type(el, "names-es", "Barra");
@@ -157,7 +181,7 @@ it.each([
     .toBeEnabled();
   const submittedBeforeSave = vi.fn();
   el.addEventListener("wt-submit", submittedBeforeSave, { once: true });
-  const reset = page.getByRole("button", { name: `Use included menu ${fieldName}`, exact: true });
+  const reset = page.getByRole("button", { name: "Use included menu photo", exact: true });
   await expect.element(reset, { timeout: 600 }).toBeEnabled();
   (reset.element() as HTMLElement).focus();
   await userEvent.keyboard("{Enter}");
@@ -166,36 +190,25 @@ it.each([
   await expect.poll(() => el.shadowRoot!.activeElement, { timeout: 600 }).toBe(save);
   expect(save.shadowRoot!.activeElement).toBe(save.shadowRoot!.querySelector("button"));
   expect(submittedBeforeSave).not.toHaveBeenCalled();
-  expect(submitted(el)).toEqual({ showAsFolder: true, overrides });
+  expect(submitted(el)).toEqual({
+    showAsFolder: true,
+    overrides: { names: { en: "Bar", es: "Barra" }, color: "teal" },
+  });
 });
 
-it.each([null, "#112233"])("releases fixed no colour over %s", async (menuColor) => {
+it("switches fixed no colour to following even when the included menu has no colour", async () => {
   const el = await includeForm({
-    own: { ...own, color: menuColor },
+    own: { ...own, color: null },
     value: { showAsFolder: true, overrides: { color: null } },
   });
-  const none = el.shadowRoot!.querySelector("[data-color='']")!;
-  expect(none.getAttribute("aria-checked")).toBe("true");
-  const reset = page.getByRole("button", { name: "Use included menu colour", exact: true });
-  await expect.element(reset, { timeout: 600 }).toBeEnabled();
-  await reset.click();
-  expect(none.getAttribute("aria-checked")).toBe(menuColor === null ? "true" : "false");
-  if (menuColor !== null) expect(colorInput(el)!.value).toBe("#112233");
-  expect(submitted(el)).toEqual({ showAsFolder: true, overrides: {} });
-});
-
-it("keeps following when a released colour is changed away and back to the menu colour", async () => {
-  const el = await includeForm({
-    own: { ...own, color: "#256bb1" },
-    value: { showAsFolder: true, overrides: { color: "#256bb1" } },
-  });
-  const reset = page.getByRole("button", { name: "Use included menu colour", exact: true });
-  await expect.element(reset, { timeout: 600 }).toBeEnabled();
-  await reset.click();
-  el.shadowRoot!.querySelector<HTMLElement>("[data-color='']")!.click();
-  await expect.element(reset, { timeout: 600 }).toBeEnabled();
-  el.shadowRoot!.querySelector<HTMLElement>("[data-color='#256bb1']")!.click();
-  await expect.element(reset).not.toBeInTheDocument();
+  const chooser = colourChooser(el)!;
+  expect(chooser.value).toBe("");
+  chooseMenuColour(el, "follow");
+  await el.updateComplete;
+  expect(chooser.value).toBe("follow");
+  expect(
+    chooser.shadowRoot!.querySelector('button.trigger wt-icon[name="inherit"]'),
+  ).not.toBeNull();
   expect(submitted(el)).toEqual({ showAsFolder: true, overrides: {} });
 });
 
@@ -230,11 +243,11 @@ it("keeps a fixed name in a language the form does not show", async () => {
   const el = await includeForm({
     value: { showAsFolder: true, overrides: { names: { en: "Bar", fr: "Boissons" } } },
   });
-  el.shadowRoot!.querySelector<HTMLElement>("[data-color='#256bb1']")!.click();
+  chooseMenuColour(el, "blue");
   await el.updateComplete;
   expect(submitted(el)).toEqual({
     showAsFolder: true,
-    overrides: { names: { en: "Bar", fr: "Boissons" }, color: "#256bb1" },
+    overrides: { names: { en: "Bar", fr: "Boissons" }, color: "blue" },
   });
 });
 it("hints a blank name with the default language's name, then the included menu's name", async () => {
@@ -305,10 +318,13 @@ const errorText = (el: Form, id: string) =>
 /** What each refusable field shows beside itself: its message, and whether it is marked invalid. */
 const besideField: Record<string, (el: Form) => [string, boolean]> = {
   "names-en": (el) => [field(el, "names-en")!.error, field(el, "names-en")!.invalid],
-  color: (el) => [
-    errorText(el, "include-color-error"),
-    colorInput(el)!.getAttribute("aria-invalid") === "true",
-  ],
+  color: (el) => {
+    const field = colourChooser(el)!;
+    return [
+      field.error,
+      field.shadowRoot!.querySelector("button.trigger")!.getAttribute("aria-invalid") === "true",
+    ];
+  },
   image: (el) => [errorText(el, "include-image-error"), uploadOf(el)!.invalid],
 };
 it.each(Object.keys(besideField))(
@@ -336,9 +352,9 @@ it("decides what follows the included menu against its values as the dialog load
   };
   await el.updateComplete;
   expect(field(el, "names-en")!.value).toBe("Drinks");
-  el.shadowRoot!.querySelector<HTMLElement>("[data-color='#256bb1']")!.click();
+  chooseMenuColour(el, "blue");
   await el.updateComplete;
-  expect(submitted(el)).toEqual({ showAsFolder: true, overrides: { color: "#256bb1" } });
+  expect(submitted(el)).toEqual({ showAsFolder: true, overrides: { color: "blue" } });
 });
 it("clears a field's refusal when that field changes, and every refusal on the next submission", async () => {
   const el = await includeForm();
@@ -346,9 +362,7 @@ it("clears a field's refusal when that field changes, and every refusal on the n
   await el.updateComplete;
   await type(el, "names-en", "Bar counter");
   expect(field(el, "names-en")!.error).toBe("");
-  expect(el.shadowRoot!.querySelector("#include-color-error")!.textContent!.trim()).toBe(
-    "Choose another colour.",
-  );
+  expect(colourChooser(el)!.error).toBe("Choose another colour.");
   submitted(el);
   await el.updateComplete;
   expect(await bottomOf(el)).toBe("");
@@ -369,7 +383,7 @@ it("every input has a semantic name", async () => {
   expect(switchOf(el)).not.toBeNull();
   expect(field(el, "names-en")).not.toBeNull();
   expect(field(el, "names-es")).not.toBeNull();
-  expect(colorInput(el)).not.toBeNull();
+  expect(colourChooser(el)).not.toBeNull();
   expect(uploadOf(el)!.getAttribute("name")).toBe("include-image");
   const names = [...el.shadowRoot!.querySelectorAll("[name]")].map((node) =>
     node.getAttribute("name"),

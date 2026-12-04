@@ -19,6 +19,7 @@ import { readMenuDefaultColor } from "./settings.js";
 import { directMenuChildren } from "./menu-inclusion.js";
 import { clashesOf } from "./menu-combine.js";
 import type {
+  CalendarColour,
   CombinedOffer,
   MenuClash,
   ValueSource,
@@ -98,7 +99,7 @@ export type {
   MenuState,
 } from "@waitron/shared";
 
-export const MENU_DOCUMENT_FORMAT = 7;
+export const MENU_DOCUMENT_FORMAT = 8;
 
 export interface OmittedShortcut {
   ref: TileRef;
@@ -175,7 +176,7 @@ interface SectionRow {
   internalName: string;
   names: Record<string, string>;
   image: string | null;
-  color: string | null;
+  color: CalendarColour | null;
 }
 
 function groupBy<T>(values: readonly T[], keyOf: (value: T) => string | null): Map<string, T[]> {

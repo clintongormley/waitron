@@ -1,8 +1,11 @@
+import { calendarColourName } from "@waitron/dashboard-kit";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
+  CALENDAR_COLOUR_TOKENS,
+  type ColourUser,
   draftScopeFor,
   focusFirstInvalid,
   FormFeedback,
@@ -11,13 +14,14 @@ import {
 } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import type {
+  CalendarColour,
   ContentLanguages,
   IncludeFolder,
   IncludeFolderInput,
   IncludeFolderOverrides,
   Presentation,
 } from "@waitron/shared";
-import { resolveMenuText } from "@waitron/shared";
+import { isCalendarColour, resolveMenuText } from "@waitron/shared";
 import {
   FOLLOWING_FOLDER,
   folderOverridesFrom,
@@ -29,13 +33,13 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "./image-upload.js";
 import { sameValue } from "./product-editor-model.js";
-import { colorField, colorFieldStyles } from "./color-field.js";
+import "@waitron/ui/src/components/wt-colour-chooser.js";
+import { menuColourChoices } from "./menu-colour-choices.js";
 import { optionalTextFields } from "./form-fields.js";
 import type { ImageUploader } from "./image-upload.js";
 import { fill, t } from "../i18n/t.js";
 
-const APPEARANCE_FIELDS = ["color", "image"] as const;
-type AppearanceField = (typeof APPEARANCE_FIELDS)[number];
+const FOLLOW_MENU_COLOUR = "follow";
 
 /** How one include shows the menu it includes: as a folder, with the names, colour and photo it
  * fixes, or with the included menu's sections directly in its place. */
@@ -48,7 +52,6 @@ export class IncludeFolderForm extends LitElement {
 
   static override styles = [
     baseStyles,
-    colorFieldStyles,
     css`
       .fields {
         display: grid;
@@ -105,14 +108,15 @@ export class IncludeFolderForm extends LitElement {
   @property() menuName = "";
   /** The included menu's own customer-facing presentation. */
   @property({ attribute: false }) own: Presentation = { names: {}, image: null, color: null };
+  @property({ attribute: false }) colourUsers: readonly ColourUser[] = [];
   @property({ attribute: false }) value: IncludeFolder | null = null;
   @property({ attribute: false }) fieldErrors: Record<string, string> = {};
   @property({ attribute: false }) draftParent?: object;
   @state() private showAsFolder = true;
   @state() private names: Record<string, string> = {};
   @state() private image: string | null = null;
-  @state() private color: string | null = null;
-  @state() private released = new Set<AppearanceField>();
+  @state() private color: CalendarColour | null | undefined;
+  @state() private imageReleased = false;
   readonly #feedback = new FormFeedback(this);
   @state() private pickerOpen = false;
   #scope?: DraftScope<IncludeFolderInput>;
@@ -148,13 +152,9 @@ export class IncludeFolderForm extends LitElement {
     this.names = { ...shown.names };
     for (const locale of this.languages.languages) this.names[locale] ??= "";
     this.image = shown.image;
-    this.color = shown.color;
-    this.released = new Set(
-      APPEARANCE_FIELDS.filter(
-        (field) =>
-          overrides[field] === undefined && this.#loaded.stored.overrides[field] !== undefined,
-      ),
-    );
+    this.color = overrides.color;
+    this.imageReleased =
+      overrides.image === undefined && this.#loaded.stored.overrides.image !== undefined;
   }
 
   protected override willUpdate(changes: PropertyValues<this>): void {
@@ -244,7 +244,7 @@ export class IncludeFolderForm extends LitElement {
   }
   #overrides(): IncludeFolderOverrides {
     const stored = { ...this.#loaded.stored.overrides };
-    for (const field of this.released) delete stored[field];
+    if (this.imageReleased) delete stored.image;
     return folderOverridesFrom(
       this.#loaded.own,
       { names: this.names, image: this.image, color: this.color },
@@ -271,15 +271,15 @@ export class IncludeFolderForm extends LitElement {
     if (this.#leave) void this.shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
     else this.#emit(event, "wt-cancel", {});
   }
-  #changeAppearance(field: AppearanceField, value: string | null): void {
-    this[field] = value;
+  #changeImage(value: string | null): void {
+    this.image = value;
     this.#scope?.changed();
-    this.#feedback.dismiss(field);
+    this.#feedback.dismiss("image");
   }
-  async #followMenu(field: AppearanceField, event: Event): Promise<void> {
+  async #followMenuImage(event: Event): Promise<void> {
     const focused = this.shadowRoot!.activeElement === event.currentTarget;
-    this.released = new Set([...this.released, field]);
-    this.#changeAppearance(field, this.#loaded.own[field]);
+    this.imageReleased = true;
+    this.#changeImage(this.#loaded.own.image);
     if (!focused) return;
     await this.updateComplete;
     const target = saveActionState(this.#scope).unchanged ? "cancel" : "save";
@@ -289,15 +289,29 @@ export class IncludeFolderForm extends LitElement {
     await button?.updateComplete;
     if (this.open) button?.focus();
   }
-  #followButton(field: AppearanceField, overrides: IncludeFolderOverrides) {
-    if (overrides[field] === undefined) return nothing;
+  #followImageButton(overrides: IncludeFolderOverrides) {
+    if (overrides.image === undefined) return nothing;
     return html`<wt-button
       variant="link"
       size="sm"
       .disabled=${this.busy}
-      @click=${(event: Event) => void this.#followMenu(field, event)}
-      >${t(field === "color" ? "menus.include_use_color" : "menus.include_use_image")}</wt-button
+      @click=${(event: Event) => void this.#followMenuImage(event)}
+      >${t("menus.include_use_image")}</wt-button
     >`;
+  }
+  #colourChoices() {
+    const colour = this.#loaded.own.color;
+    return [
+      {
+        value: FOLLOW_MENU_COLOUR,
+        label: t("menus.include_use_color"),
+        inherited: true as const,
+        selectedLabel:
+          colour === null ? undefined : `${calendarColourName(colour)} · ${t("inherit.suffix")}`,
+        fill: colour === null ? undefined : CALENDAR_COLOUR_TOKENS[colour].fill,
+      },
+      ...menuColourChoices(this.colourUsers),
+    ];
   }
   #folderFields(errors: Record<string, string>) {
     const overrides = this.#overrides();
@@ -327,17 +341,22 @@ export class IncludeFolderForm extends LitElement {
         )}
         <span class="field-error">${errors.names ?? nothing}</span>
       </fieldset>
-      <div class="appearance">
-        ${colorField({
-          color: this.color,
-          busy: this.busy,
-          error: errors.color ?? "",
-          name: "include-color",
-          errorId: "include-color-error",
-          change: (color) => this.#changeAppearance("color", color),
-        })}
-        ${this.#followButton("color", overrides)}
-      </div>
+      <wt-colour-chooser
+        name="include-color"
+        label=${t("editor.color")}
+        .value=${this.color === undefined ? FOLLOW_MENU_COLOUR : (this.color ?? "")}
+        .choices=${this.#colourChoices()}
+        .disabled=${this.busy}
+        .error=${errors.color ?? ""}
+        @wt-change=${(event: CustomEvent<{ value: string }>) => {
+          event.stopPropagation();
+          const { value } = event.detail;
+          this.color =
+            value === FOLLOW_MENU_COLOUR ? undefined : isCalendarColour(value) ? value : null;
+          this.#scope?.changed();
+          this.#feedback.dismiss("color");
+        }}
+      ></wt-colour-chooser>
       <div class="appearance">
         <dashboard-image-upload
           name="include-image"
@@ -352,11 +371,11 @@ export class IncludeFolderForm extends LitElement {
           }}
           @image-changed=${(event: CustomEvent<{ image: string | null }>) => {
             event.stopPropagation();
-            this.#changeAppearance("image", event.detail.image);
+            this.#changeImage(event.detail.image);
           }}
         ></dashboard-image-upload>
         <span class="field-error" id="include-image-error">${errors.image ?? nothing}</span>
-        ${this.#followButton("image", overrides)}
+        ${this.#followImageButton(overrides)}
       </div>`;
   }
   override render() {

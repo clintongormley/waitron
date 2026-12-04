@@ -34,7 +34,7 @@ const section = (
   internalName,
   ownerMenuId: includedMenuId ?? "menu-lunch",
   ...(includedMenuId
-    ? { includedMenuId, folder: { showAsFolder: true, overrides: { color: "#c0a000" } } }
+    ? { includedMenuId, folder: { showAsFolder: true, overrides: { color: "amber" } } }
     : {}),
   children,
 });
@@ -274,8 +274,8 @@ describe.each(["light", "dark"] as const)("menu structure table (%s)", (theme) =
       { ...product("p-burger", "Burger", "burger.webp"), color: "#b12525", categoryId: null },
       { ...product("p-rioja", "Rioja"), color: null, categoryId: null },
     ] as Product[];
-    const paintedNodes = nodes.map((node) =>
-      node.memberId === "m-drinks" ? { ...node, color: "#aa3300" } : node,
+    const paintedNodes = nodes.map<MenuStructureNode>((node) =>
+      node.memberId === "m-drinks" ? { ...node, color: "orange" } : node,
     );
     const before = { width: window.innerWidth, height: window.innerHeight };
     // At 440px or less the tree hides every swatch, so the link could not take focus.

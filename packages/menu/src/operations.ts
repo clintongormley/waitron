@@ -1,3 +1,4 @@
+import type { CalendarColour } from "@waitron/shared";
 import { productDeclarationValues } from "./declaration-values.js";
 import { nameOf } from "./section-members.js";
 import { combineOffer } from "./menu-combine.js";
@@ -351,7 +352,7 @@ export async function createMenu(
     name: string;
     names?: Record<string, string>;
     image?: string | null;
-    color?: string | null;
+    color?: CalendarColour | null;
     kind?: MenuKind;
     setPrice?: string | null;
   },
@@ -868,7 +869,7 @@ export async function updateMenuDetails(
     name?: string;
     names?: Record<string, string>;
     image?: string | null;
-    color?: string | null;
+    color?: CalendarColour | null;
     setPrice?: string | null;
   },
   fallbackLanguage?: string,

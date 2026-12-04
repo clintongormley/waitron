@@ -28,7 +28,7 @@ const SHORTCUTS: DocumentTile[] = [
 function lunch(): MenuDocument {
   const drinks = {
     ...documentSection("s-drinks", "Drinks", [documentProduct("mi-beer", "p-beer")]),
-    color: "#1f3a5f",
+    color: "blue",
   } as const;
   const document = menuDocument(
     [

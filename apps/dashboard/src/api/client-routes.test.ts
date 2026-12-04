@@ -1349,8 +1349,8 @@ describe("DashboardApi routes", () => {
     const details = {
       names: { en: "Lunch", es: "Almuerzo" },
       image: "lunch.png",
-      color: "#aa3300",
-    };
+      color: "orange",
+    } as const;
     await expect(api.createMenu("Lunch", details)).resolves.toEqual(saved);
     await expect(
       api.updateMenuDetails("c1", { internalName: "Weekday lunch", ...details }),
@@ -1397,7 +1397,7 @@ describe("DashboardApi routes", () => {
     await expect(
       api.createSectionIn("root", { internalName: "Drinks", names: {} }),
     ).resolves.toEqual(section);
-    await expect(api.updateSection("s1", { color: "#aabbcc" })).resolves.toEqual(section);
+    await expect(api.updateSection("s1", { color: "teal" })).resolves.toEqual(section);
     await expect(api.deleteSection("s1")).resolves.toBeUndefined();
     await expect(api.listSectionMembers("s1")).resolves.toEqual([member]);
     await expect(api.addSectionMember("s1", ref)).resolves.toEqual(member);
@@ -1406,7 +1406,7 @@ describe("DashboardApi routes", () => {
     await expect(api.moveSectionMember("s1", "m1", 2)).resolves.toEqual([member]);
     expect(callsOf(fetchImpl)).toEqual([
       ["/management-api/sections/root/sections", "POST", { internalName: "Drinks", names: {} }],
-      ["/management-api/sections/s1", "PATCH", { color: "#aabbcc" }],
+      ["/management-api/sections/s1", "PATCH", { color: "teal" }],
       ["/management-api/sections/s1", "DELETE", undefined],
       ["/management-api/sections/s1/members", "GET", undefined],
       ["/management-api/sections/s1/members", "POST", { ref }],
@@ -1443,7 +1443,10 @@ describe("DashboardApi routes", () => {
   });
 
   it("sets how one include shows its menu and returns the answer", async () => {
-    const folder = { showAsFolder: true, overrides: { names: { es: "Copas" }, color: "#aabbcc" } };
+    const folder = {
+      showAsFolder: true,
+      overrides: { names: { es: "Copas" }, color: "teal" },
+    } as const;
     const fetchImpl = vi.fn().mockResolvedValueOnce(jsonResponse(folder));
     const api = new DashboardApi("", fetchImpl);
     await expect(api.setIncludeFolder("s1", "m1", folder)).resolves.toEqual(folder);

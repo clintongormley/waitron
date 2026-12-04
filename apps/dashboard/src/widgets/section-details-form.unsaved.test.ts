@@ -1,3 +1,5 @@
+import type { CalendarColour } from "@waitron/shared";
+import { chooseMenuColour } from "./test-helpers.js";
 import { mediaTestReference, useMediaPresentations } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { LitElement, html } from "lit";
@@ -29,7 +31,7 @@ class SectionLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
   open = true;
   value: SectionDetails | null = section;
-  startColor: string | null = null;
+  startColor: CalendarColour | null = null;
   cancelled = 0;
   submissions: SectionInput[] = [];
   override render() {
@@ -54,7 +56,10 @@ afterEach(() => {
   cleanupWidgets();
   setLocale("en-GB");
 });
-async function mount(value: SectionDetails | null = section, startColor: string | null = null) {
+async function mount(
+  value: SectionDetails | null = section,
+  startColor: CalendarColour | null = null,
+) {
   const { el: app } = await mountWidget<SectionLeaveApp>("section-leave-test-app", {
     value,
     startColor,
@@ -146,11 +151,8 @@ it("Section Add starts clean and a refused save retains the authored draft", asy
   expect(app.cancelled).toBe(0);
 });
 it("Section Add opened on a start colour and left untouched closes without asking", async () => {
-  const { app, form } = await mount(null, "#ededab");
-  expect(
-    form.shadowRoot!.querySelector<HTMLElement>('button[role="radio"][aria-checked="true"]')!
-      .dataset.color,
-  ).toBe("#ededab");
+  const { app, form } = await mount(null, "blue");
+  expect(form.shadowRoot!.querySelector("wt-colour-chooser")!.value).toBe("blue");
   expect(app.leave.coordinator.isDirty()).toBe(false);
   expect(unload()).toBe(false);
   cancel(form);
@@ -175,10 +177,10 @@ it("a replacement Section invalidates its pending answer and uses the new baseli
 });
 it("Section color and image changes participate in the same draft and revert cleanly", async () => {
   const { app, form } = await mount();
-  form.shadowRoot!.querySelector<HTMLElement>("[data-color='#256bb1']")!.click();
+  chooseMenuColour(form, "blue");
   await form.updateComplete;
   expect(app.leave.coordinator.isDirty()).toBe(true);
-  form.shadowRoot!.querySelector<HTMLElement>("[data-color='']")!.click();
+  chooseMenuColour(form, "");
   await form.updateComplete;
   expect(app.leave.coordinator.isDirty()).toBe(false);
   const upload = form.shadowRoot!.querySelector("dashboard-image-upload")!;

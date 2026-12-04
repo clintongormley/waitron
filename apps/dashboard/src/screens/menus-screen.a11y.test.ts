@@ -1,3 +1,4 @@
+import { chooseMenuColour } from "../widgets/test-helpers.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -90,7 +91,7 @@ const wines: MenuStructureNode = {
   internalName: "Wines",
   names: { es: "Carta de vinos" },
   image: null,
-  color: "#112233",
+  color: "teal",
   includedMenuId: "wine",
   ownerMenuId: "wine",
   folder: { showAsFolder: true, overrides: { names: { es: "Nuestros vinos" } } },
@@ -479,7 +480,7 @@ describe.each(["light", "dark"] as const)("menus screen (%s)", (theme) => {
         code: "menu_section.translation_required",
         params: { field: "rootMembers.1.folder.names", language: "es" },
       });
-      form.shadowRoot!.querySelector<HTMLElement>("[data-color='#256bb1']")!.click();
+      chooseMenuColour(form, "blue");
       await (form as HTMLElementTagNameMap["dashboard-include-folder-form"]).updateComplete;
       form.shadowRoot!.querySelector<HTMLElement>('[data-test="save"]')!.click();
       await vi.waitFor(() => expect(form.shadowRoot!.querySelector("wt-modal")!.open).toBe(false));

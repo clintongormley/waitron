@@ -1,4 +1,5 @@
 export * from "./i18n.js";
+export { calendarColourName } from "./calendar-colour-names.js";
 export * from "./codes.js";
 export * from "./alert-messages.js";
 export * from "./request.js";

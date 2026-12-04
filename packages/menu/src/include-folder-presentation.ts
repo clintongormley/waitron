@@ -26,7 +26,7 @@ export function folderPresentation(own: Presentation, folder: IncludeFolder): Pr
  * The editor shows only `languages`, so keep fixed names outside that list too. */
 export function folderOverridesFrom(
   own: Presentation,
-  shown: Presentation,
+  shown: Omit<Presentation, "color"> & Pick<IncludeFolderOverrides, "color">,
   languages: readonly string[],
   stored: IncludeFolderOverrides,
 ): IncludeFolderOverrides {
@@ -41,7 +41,7 @@ export function folderOverridesFrom(
   return {
     ...(Object.keys(names).length > 0 ? { names } : {}),
     ...(shown.image !== own.image || shown.image === stored.image ? { image: shown.image } : {}),
-    ...(shown.color !== own.color || shown.color === stored.color ? { color: shown.color } : {}),
+    ...(shown.color === undefined ? {} : { color: shown.color }),
   };
 }
 

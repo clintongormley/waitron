@@ -808,7 +808,7 @@ async function liveAsCopy(
 }
 
 describe("a live version from before the shared Home page order", () => {
-  it.each([4, 5])("refuses format %i with the venue-reset code", async (format) => {
+  it.each([4, 5, 7])("refuses format %i with the venue-reset code", async (format) => {
     const f = await menusFixture(fx.db);
     const versionId = await liveAsCopy(
       f.lunch,
@@ -1270,7 +1270,10 @@ describe("menuStatus", () => {
       expect(await drinksChange()).toEqual([switched]);
       await app((tx) => setIncludeFolder(tx, dinnerRoot, dinnerInclude, { showAsFolder: false }));
       expect(await drinksChange()).toEqual([switched]);
-      const bar = { showAsFolder: true, overrides: { names: { en: "Bar" }, color: "#112233" } };
+      const bar = {
+        showAsFolder: true,
+        overrides: { names: { en: "Bar" }, color: "blue" },
+      } as const;
       await app(async (tx) => {
         await setIncludeFolder(tx, f.lunchRoot, lunchInclude, bar);
         await setIncludeFolder(tx, dinnerRoot, dinnerInclude, bar);

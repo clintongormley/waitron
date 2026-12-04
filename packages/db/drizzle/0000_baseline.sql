@@ -2283,6 +2283,7 @@ CREATE TABLE `section_members` (
 	FOREIGN KEY (`child_section_id`) REFERENCES `sections`(`id`) ON UPDATE no action ON DELETE cascade,
 	CONSTRAINT "section_members_one_ref_ck" CHECK(("section_members"."product_id" is null or "section_members"."child_section_id" is null) and (("section_members"."product_id" is null and "section_members"."child_section_id" is null) = ("section_members"."missing_name" is not null))),
 	CONSTRAINT "section_members_folder_names_ck" CHECK(json_valid("section_members"."folder_names") and json_type("section_members"."folder_names") = 'object'),
+	CONSTRAINT "section_members_folder_palette_ck" CHECK("section_members"."folder_color" in ('red', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'purple', 'magenta', 'pink', 'brown', 'grey')),
 	CONSTRAINT "section_members_folder_image_ck" CHECK("section_members"."folder_image" is null or "section_members"."folder_image_fixed" = 1),
 	CONSTRAINT "section_members_folder_color_ck" CHECK("section_members"."folder_color" is null or "section_members"."folder_color_fixed" = 1)
 );
@@ -2303,6 +2304,7 @@ CREATE TABLE `sections` (
 	`color` text,
 	FOREIGN KEY (`owner_menu_id`) REFERENCES `menus`(`id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "sections_role_ck" CHECK("sections"."role" in ('section', 'menu_root', 'home_layout')),
+	CONSTRAINT "sections_color_ck" CHECK("sections"."color" in ('red', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'purple', 'magenta', 'pink', 'brown', 'grey')),
 	CONSTRAINT "sections_root_name_ck" CHECK(("sections"."role" = 'menu_root') = ("sections"."internal_name" is null))
 );
 --> statement-breakpoint

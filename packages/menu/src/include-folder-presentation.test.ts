@@ -9,7 +9,7 @@ import type { Presentation } from "@waitron/shared";
 const own: Presentation = {
   names: { en: "Drinks", es: "Bebidas" },
   image: "drinks.jpg",
-  color: "#445566",
+  color: "teal",
 };
 
 describe("folderPresentation", () => {
@@ -22,7 +22,7 @@ describe("folderPresentation", () => {
     expect(
       folderPresentation(own, {
         showAsFolder: false,
-        overrides: { names: { en: "Bar" }, color: "#112233" },
+        overrides: { names: { en: "Bar" }, color: "blue" },
       }),
     ).toEqual(own);
   });
@@ -53,38 +53,39 @@ describe("folderPresentation", () => {
     expect(
       folderPresentation(own, {
         showAsFolder: true,
-        overrides: { image: "bar.jpg", color: "#112233" },
+        overrides: { image: "bar.jpg", color: "blue" },
       }),
-    ).toEqual({ ...own, image: "bar.jpg", color: "#112233" });
+    ).toEqual({ ...own, image: "bar.jpg", color: "blue" });
   });
 });
 
 describe("folderOverridesFrom", () => {
   const languages = ["en", "es"];
 
-  it("fixes differing fields and clears a different override set back to the menu value", () => {
-    expect(folderOverridesFrom(own, own, languages, {})).toEqual({});
+  it("fixes differing names and photos and carries an explicit colour", () => {
+    const { color: _ownColour, ...following } = own;
+    expect(folderOverridesFrom(own, following, languages, {})).toEqual({});
     expect(
       folderOverridesFrom(
         own,
-        { names: { en: " Bar ", es: "Bebidas" }, image: null, color: "#445566" },
+        { names: { en: " Bar ", es: "Bebidas" }, image: null },
         languages,
         {},
       ),
     ).toEqual({ names: { en: "Bar" }, image: null });
     expect(
-      folderOverridesFrom(own, { ...own, color: "#112233" }, languages, {
+      folderOverridesFrom(own, { ...own, color: "blue" }, languages, {
         names: { en: "Old" },
         image: "old.jpg",
       }),
-    ).toEqual({ color: "#112233" });
+    ).toEqual({ color: "blue" });
   });
 
   it("keeps a matching fixed name, photo and empty colour when another name changes", () => {
     expect(
       folderOverridesFrom(
         { ...own, color: null },
-        { ...own, names: { en: " Drinks ", es: "Barra" }, color: null },
+        { image: own.image, names: { en: " Drinks ", es: "Barra" }, color: null },
         languages,
         { names: { en: "Drinks" }, image: "drinks.jpg", color: null },
       ),
@@ -95,11 +96,11 @@ describe("folderOverridesFrom", () => {
     expect(
       folderOverridesFrom(
         { ...own, image: null },
-        { ...own, names: { en: "Drinks", es: "Barra" }, image: null },
+        { names: { en: "Drinks", es: "Barra" }, image: null, color: "teal" },
         languages,
-        { image: null, color: "#445566" },
+        { image: null },
       ),
-    ).toEqual({ names: { es: "Barra" }, image: null, color: "#445566" });
+    ).toEqual({ names: { es: "Barra" }, image: null, color: "teal" });
   });
 
   it("keeps following a menu with no photo or colour when another name changes", () => {
@@ -107,7 +108,7 @@ describe("folderOverridesFrom", () => {
     expect(
       folderOverridesFrom(
         menuWithoutPhotoOrColour,
-        { ...menuWithoutPhotoOrColour, names: { en: "Drinks", es: "Barra" } },
+        { image: null, names: { en: "Drinks", es: "Barra" } },
         languages,
         {},
       ),
@@ -115,11 +116,13 @@ describe("folderOverridesFrom", () => {
   });
 
   it("a language neither side names follows, and one only the dialog names is fixed", () => {
-    expect(folderOverridesFrom(own, own, ["en", "es", "fr"], {})).toEqual({});
+    expect(
+      folderOverridesFrom(own, { image: own.image, names: own.names }, ["en", "es", "fr"], {}),
+    ).toEqual({});
     expect(
       folderOverridesFrom(
         own,
-        { ...own, names: { ...own.names, fr: "Boissons" } },
+        { image: own.image, names: { ...own.names, fr: "Boissons" } },
         ["en", "es", "fr"],
         {},
       ),
@@ -128,23 +131,38 @@ describe("folderOverridesFrom", () => {
 
   it("a language set back to the included menu's text follows again", () => {
     expect(
-      folderOverridesFrom(own, { ...own, names: { en: "Drinks ", es: "Barra" } }, languages, {
-        names: { en: "Bar", es: "Barra" },
-      }),
+      folderOverridesFrom(
+        own,
+        { image: own.image, names: { en: "Drinks ", es: "Barra" } },
+        languages,
+        {
+          names: { en: "Bar", es: "Barra" },
+        },
+      ),
     ).toEqual({ names: { es: "Barra" } });
   });
 
   it("a language emptied where the included menu has text is fixed blank", () => {
     expect(
-      folderOverridesFrom(own, { ...own, names: { en: "Drinks", es: " " } }, languages, {}),
+      folderOverridesFrom(
+        own,
+        { image: own.image, names: { en: "Drinks", es: " " } },
+        languages,
+        {},
+      ),
     ).toEqual({ names: { es: "" } });
   });
 
   it("keeps a stored fixed language the dialog does not show", () => {
     expect(
-      folderOverridesFrom(own, { ...own, names: { en: "Bar", es: "Bebidas" } }, languages, {
-        names: { fr: "Boissons", es: "Barra" },
-      }),
+      folderOverridesFrom(
+        own,
+        { image: own.image, names: { en: "Bar", es: "Bebidas" } },
+        languages,
+        {
+          names: { fr: "Boissons", es: "Barra" },
+        },
+      ),
     ).toEqual({ names: { fr: "Boissons", en: "Bar" } });
   });
 
@@ -152,7 +170,7 @@ describe("folderOverridesFrom", () => {
     expect(
       folderOverridesFrom(
         { ...own, names: { en: "Drinks" } },
-        { ...own, names: { en: "Drinks" } },
+        { image: own.image, names: { en: "Drinks" } },
         ["en"],
         { names: { en: "Old" } },
       ),

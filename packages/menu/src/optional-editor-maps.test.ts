@@ -120,7 +120,7 @@ async function makeTarget(tx: Transaction, kind: string, names: Names): Promise<
       tx,
       root,
       member.id,
-      { showAsFolder: false, overrides: { names: names ?? {}, image: null, color: "#112233" } },
+      { showAsFolder: false, overrides: { names: names ?? {}, image: null, color: "blue" } },
       "es",
     );
     return {
@@ -140,7 +140,7 @@ async function makeTarget(tx: Transaction, kind: string, names: Names): Promise<
             showAsFolder: false,
             ...(names === undefined
               ? {}
-              : { overrides: { names: names ?? {}, image: null, color: "#112233" } }),
+              : { overrides: { names: names ?? {}, image: null, color: "blue" } }),
           },
           "es",
         );
@@ -148,7 +148,7 @@ async function makeTarget(tx: Transaction, kind: string, names: Names): Promise<
       async plant(tx, names) {
         return tx
           .update(sectionMembers)
-          .set({ ...columnsFromOverrides({ names, image: null, color: "#112233" }) })
+          .set({ ...columnsFromOverrides({ names, image: null, color: "blue" }) })
           .where(eq(sectionMembers.id, member.id));
       },
     };
@@ -256,13 +256,13 @@ describe.each(["option list", "option label", "extras list", "menu", "section", 
 it("clears include names to inheritance while retaining image, colour and folder switch", async () => {
   const target = await run((tx) => makeTarget(tx, "included menu", { es: "Otra" }));
   const result = await run((tx) => target.save(tx, {}));
-  expect(result).toEqual({ showAsFolder: false, overrides: { image: null, color: "#112233" } });
+  expect(result).toEqual({ showAsFolder: false, overrides: { image: null, color: "blue" } });
   expect(
     folderPresentation(
-      { names: { es: "Para beber", en: "Drinks" }, image: "root.jpg", color: "#445566" },
+      { names: { es: "Para beber", en: "Drinks" }, image: "root.jpg", color: "teal" },
       { ...(result as Parameters<typeof folderPresentation>[1]), showAsFolder: true },
     ),
-  ).toEqual({ names: { es: "Para beber", en: "Drinks" }, image: null, color: "#112233" });
+  ).toEqual({ names: { es: "Para beber", en: "Drinks" }, image: null, color: "blue" });
 });
 
 it.each(["option list", "option label", "extras list"])(

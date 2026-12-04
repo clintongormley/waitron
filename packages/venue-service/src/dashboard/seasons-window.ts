@@ -1,3 +1,4 @@
+import { calendarColourName } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -338,7 +339,7 @@ export class SeasonsWindow extends LitElement {
     let choices = this.colourChoices.get(key);
     if (!choices) {
       choices = rememberedColourChoices(
-        (colour) => t(`hours.colour.${colour}`),
+        calendarColourName,
         (colour) => SEASON_TINT_TOKENS[colour].line,
       );
       this.colourChoices.set(key, choices);

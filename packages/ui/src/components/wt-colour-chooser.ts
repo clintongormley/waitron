@@ -20,7 +20,9 @@ export interface ColourChoice {
   /** The colour's name, in the screen's language. */
   label: string;
   /** A CSS colour for its square: a token read such as `var(--wt-color-palette-red)`, so a theme repaints it. */
-  fill: string;
+  fill?: string;
+  inherited?: true;
+  selectedLabel?: string;
   /** The names of the other things that use this colour, in the order to show them. */
   usedBy?: readonly string[];
 }
@@ -65,6 +67,10 @@ export class WtColourChooser extends LitElement {
         text-wrap: nowrap;
       }
 
+      .inherited {
+        color: var(--wt-color-text-muted);
+      }
+
       .chevron {
         flex: none;
         width: var(--wt-font-size-lg);
@@ -77,7 +83,7 @@ export class WtColourChooser extends LitElement {
         block-size: calc(var(--wt-space-4) + var(--wt-space-1));
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-sm);
-        background: var(--swatch-fill);
+        background: var(--swatch-fill, transparent);
       }
 
       .trigger[aria-expanded="true"] .chevron {
@@ -450,12 +456,16 @@ export class WtColourChooser extends LitElement {
     this.closeAndReturnFocus();
   }
 
-  private renderSwatch(fill: string) {
+  private renderSwatch(fill: string | undefined) {
     return html`<span
       class="swatch"
       part="swatch"
       style=${styleMap({ "--swatch-fill": fill })}
     ></span>`;
+  }
+
+  private renderInheritedIcon() {
+    return html`<wt-icon class="inherited" name="inherit" size="sm" aria-hidden="true"></wt-icon>`;
   }
 
   private renderTile(choice: ColourChoice, tabStop: boolean) {
@@ -471,8 +481,10 @@ export class WtColourChooser extends LitElement {
       aria-label=${usedBy ? this.usedByLabel(choice.label, usedBy) : choice.label}
       @click=${(event: MouseEvent) => this.onTileClick(choice, event)}
     >
-      ${this.renderSwatch(choice.fill)}
-      <span class="colour-name" aria-hidden="true">${choice.label}</span>
+      ${this.renderSwatch(choice.fill)} ${choice.inherited ? this.renderInheritedIcon() : nothing}
+      <span class=${choice.inherited ? "colour-name inherited" : "colour-name"} aria-hidden="true"
+        >${choice.label}</span
+      >
       ${usedBy ? html`<span class="used-by" aria-hidden="true">${usedBy}</span>` : nothing}
       ${
         checked
@@ -484,6 +496,7 @@ export class WtColourChooser extends LitElement {
 
   override render() {
     const chosen = this.chosen;
+    const selectedLabel = chosen?.selectedLabel ?? chosen?.label ?? "";
     const hasError = this.error !== "";
     const stopIndex = chosen ? this.choices.indexOf(chosen) : 0;
     const triggerId = this.name || this.generatedTriggerId;
@@ -491,7 +504,7 @@ export class WtColourChooser extends LitElement {
       <div
         class="field"
         part="field"
-        data-label=${fieldLabelState({ value: chosen?.label ?? "", hint: "", placeholder: "" })}
+        data-label=${fieldLabelState({ value: selectedLabel, hint: "", placeholder: "" })}
         ?data-invalid=${hasError}
         ?data-disabled=${this.disabled}
         ?data-expanded=${this.expanded}
@@ -525,7 +538,10 @@ export class WtColourChooser extends LitElement {
           @keydown=${this.onTriggerKeydown}
         >
           ${chosen ? this.renderSwatch(chosen.fill) : nothing}
-          <span id=${this.valueId} class="value">${chosen?.label ?? ""}</span>
+          ${chosen?.inherited ? this.renderInheritedIcon() : nothing}
+          <span id=${this.valueId} class=${chosen?.inherited ? "value inherited" : "value"}
+            >${selectedLabel}</span
+          >
           <wt-icon class="chevron" name="chevron-down"></wt-icon>
         </button>
       </div>

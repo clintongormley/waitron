@@ -136,7 +136,7 @@ it.each(cases.flatMap((size) => [100, 130].map((scale) => ({ ...size, scale })))
               internalName: "section-internal",
               names: { es: "Bebidas y refrescos de la casa" },
               image: null,
-              color: "#b12525",
+              color: "red",
               members,
             },
             ...members,

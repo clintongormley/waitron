@@ -68,7 +68,7 @@ const red: DocumentMember = {
   internalName: "red-internal",
   names: { en: "Red (EN)", es: "Rojo" },
   image: null,
-  color: "#b12525",
+  color: "red",
   members: [member("cafe")],
 };
 

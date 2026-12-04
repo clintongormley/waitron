@@ -8,15 +8,17 @@ import {
   FormFeedback,
   saveActionState,
   submitOnEnter,
+  type ColourUser,
 } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import { sameValue } from "./product-editor-model.js";
-import type { ContentLanguages } from "@waitron/shared";
+import { isCalendarColour, type CalendarColour, type ContentLanguages } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "./image-upload.js";
-import { colorField, colorFieldStyles } from "./color-field.js";
+import "@waitron/ui/src/components/wt-colour-chooser.js";
+import { menuColourChoices } from "./menu-colour-choices.js";
 import { textField, optionalTextFields } from "./form-fields.js";
 import type { ImageUploader } from "./image-upload.js";
 import type { SectionDetails, SectionInput } from "../api/client.js";
@@ -31,7 +33,6 @@ export class SectionDetailsForm extends LitElement {
 
   static override styles = [
     baseStyles,
-    colorFieldStyles,
     css`
       .fields {
         display: grid;
@@ -72,7 +73,8 @@ export class SectionDetailsForm extends LitElement {
   };
   @property({ attribute: false }) value: SectionDetails | null = null;
   /** The colour a create opens on; never applied to a stored section. */
-  @property({ attribute: false }) startColor: string | null = null;
+  @property({ attribute: false }) startColor: CalendarColour | null = null;
+  @property({ attribute: false }) colourUsers: readonly ColourUser[] = [];
   @property({ attribute: false }) draftParent?: object;
   @property() heading = "";
   @property() nameLabel = "";
@@ -84,7 +86,7 @@ export class SectionDetailsForm extends LitElement {
   @state() private names: Record<string, string> = {};
   @state() private internalName = "";
   @state() private image: string | null = null;
-  @state() private color: string | null = null;
+  @state() private color: CalendarColour | null = null;
   readonly #feedback = new FormFeedback(this);
   @state() private pickerOpen = false;
   #scope?: DraftScope<SectionInput>;
@@ -292,18 +294,21 @@ export class SectionDetailsForm extends LitElement {
           )}
           <span class="field-error">${errors.names ?? nothing}</span>
         </fieldset>
-        ${colorField({
-          color: this.color,
-          busy: this.busy,
-          error: errors.color ?? "",
-          name: "section-color",
-          errorId: "section-color-error",
-          change: (color) => {
-            this.color = color;
+        <wt-colour-chooser
+          name="section-color"
+          label=${t("editor.color")}
+          .value=${this.color ?? ""}
+          .choices=${menuColourChoices(this.colourUsers)}
+          .disabled=${this.busy}
+          .error=${errors.color ?? ""}
+          @wt-change=${(event: CustomEvent<{ value: string }>) => {
+            event.stopPropagation();
+            const { value } = event.detail;
+            this.color = isCalendarColour(value) ? value : null;
             this.#scope?.changed();
             this.#feedback.dismiss("color");
-          },
-        })}
+          }}
+        ></wt-colour-chooser>
         <dashboard-image-upload
           .draftParent=${this}
           .api=${this.api}

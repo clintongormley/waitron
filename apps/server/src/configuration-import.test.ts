@@ -48,7 +48,7 @@ afterEach(async () => {
 });
 
 const bundle: ConfigurationBundle = {
-  version: 69,
+  version: 70,
   contentLanguages: null,
   holidayArea: null,
   settings: {},
@@ -208,6 +208,7 @@ describe("staged configuration import", () => {
     ["export before other card machines", { version: 61 }],
     ["export before Customer menu Online settings", { version: 62 }],
     ["export with service-step settings", { version: 67 }],
+    ["export with hex section colours", { version: 69 }],
     ["future version", { version: bundle.version + 1 }],
     ["format-9 export", { version: 9, venue: bundle.venue }],
   ])("refuses %s through setup before replacing staged files", async (_label, change) => {

@@ -100,7 +100,7 @@ async function fixture() {
         showAsFolder: false,
         ...columnsFromOverrides({
           names: { en: "CLIENT override" },
-          color: "preserved-colour",
+          color: "teal",
           image: null,
         }),
       })
@@ -343,7 +343,7 @@ describe("atomic multilingual cell saves", () => {
         .where(eq(sectionMembers.id, ids.included_menu));
       expect(row).toMatchObject({
         folderNames: null,
-        folderColor: "preserved-colour",
+        folderColor: "teal",
         folderColorFixed: true,
         folderImage: null,
         folderImageFixed: true,

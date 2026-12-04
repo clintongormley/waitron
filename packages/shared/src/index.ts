@@ -351,6 +351,7 @@ export { compareStationNames } from "./station-names.js";
 
 export {
   CALENDAR_COLOURS,
+  isCalendarColour,
   firstUnusedCalendarColour,
   type CalendarColour,
 } from "./calendar-colours.js";

@@ -96,12 +96,12 @@ async function fixture(tx: Transaction) {
     tx,
     root,
     member.id,
-    { showAsFolder: false, overrides: { names: { en: "" }, color: "#123456" } },
+    { showAsFolder: false, overrides: { names: { en: "" }, color: "teal" } },
     "es",
   );
   await tx
     .update(sectionMembers)
-    .set({ ...columnsFromOverrides({ names: { en: "" }, color: "#123456" }) })
+    .set({ ...columnsFromOverrides({ names: { en: "" }, color: "teal" }) })
     .where(eq(sectionMembers.id, member.id));
   const [unit] = await tx
     .insert(units)

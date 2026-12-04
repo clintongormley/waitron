@@ -2,7 +2,13 @@ import { assertMenuWritable } from "./delete.js";
 import { columnsFromOverrides } from "./include-folder.js";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { menus, sectionMembers, sections, type Transaction } from "@waitron/db";
-import { AppError, contentLanguageCode, FALLBACK_LOCALE, colorOrNull } from "@waitron/shared";
+import {
+  AppError,
+  contentLanguageCode,
+  FALLBACK_LOCALE,
+  isCalendarColour,
+  type CalendarColour,
+} from "@waitron/shared";
 import { batches } from "./batches.js";
 import { allTopLevelProducts } from "./categories.js";
 import { readContentLanguages } from "./content-languages.js";
@@ -81,10 +87,9 @@ export async function mediaImageExists(tx: Transaction, filename: string): Promi
   return image.rows.length > 0;
 }
 
-export function sectionColorOf(value: unknown): string | null {
-  return colorOrNull(value, () => {
-    throw new AppError("menu_section.invalid", { field: "color" });
-  });
+export function sectionColorOf(value: unknown): CalendarColour | null {
+  if (value === null || isCalendarColour(value)) return value;
+  throw new AppError("menu_section.invalid", { field: "color" });
 }
 
 export async function sectionImageOf(tx: Transaction, value: unknown): Promise<string | null> {

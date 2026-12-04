@@ -224,7 +224,7 @@ describe("creating a menu", () => {
       createMenu(tx, {
         name: "Lunch menu",
         names: { en: "Lunch", es: "Almuerzo" },
-        color: "#aa3300",
+        color: "orange",
       }),
     );
     const before = await app((tx) => readMenuStructure(tx, menu.id));
@@ -232,7 +232,7 @@ describe("creating a menu", () => {
       internalName: "Lunch menu",
       names: { en: "Lunch", es: "Almuerzo" },
       image: null,
-      color: "#aa3300",
+      color: "orange",
     });
     await app((tx) =>
       updateMenuDetails(tx, menu.id, {
