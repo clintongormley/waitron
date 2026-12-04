@@ -141,8 +141,9 @@ the reader empty; a printer that has gone never holds up a payment.
   card-reader role, or for a printer for either the receipt or the payment-slip role
   (`:2591-2597`), and sends `PUT /api/device/equipment` with the sticker's kind and `via: "scan"`,
   through the one-at-a-time equipment queue (`#equipmentQueue`, `:2564`, `:8164-8165`).
-  On 4 December 2026 the app’s NFC lifecycle and equipment queue moved to
-  [`till-device-equipment.ts`](../../../apps/till/src/screens/till-device-equipment.ts).
+  On 4 December 2026 the app’s equipment reads, choice queue and NFC lifecycle moved to
+  [`till-device-equipment.ts`](../../../apps/till/src/screens/till-device-equipment.ts). That file
+  is the current location for the equipment read and choice methods referenced below.
 - **What the server does with a sticker.** A reader's sticker makes it the card reader. A printer's
   sticker is set for each of the printer's **pick-up roles** (`selectDeviceEquipment`,
   `apps/server/src/device-equipment.ts:343-387`), which are receipts and payment slips unless a
