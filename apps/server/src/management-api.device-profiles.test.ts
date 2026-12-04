@@ -5,7 +5,14 @@ import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import { deviceProfiles, floorZones, devices, printers, withTransaction } from "@waitron/db";
+import {
+  deviceProfileAdmissionRoles,
+  deviceProfiles,
+  floorZones,
+  devices,
+  printers,
+  withTransaction,
+} from "@waitron/db";
 import { createMenu } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -2624,6 +2631,12 @@ describe("Management API — who and where a device profile serves (W97)", () =>
     expect((await read(tillId)).admittedStaffRoleIds).toEqual([waiter]);
     expect((await send("PUT", { ...kitchen, name }, tillId)).status).toBe(200);
     expect((await read(tillId)).admittedStaffRoleIds).toEqual([]);
+    expect(
+      await suite.db
+        .select()
+        .from(deviceProfileAdmissionRoles)
+        .where(eq(deviceProfileAdmissionRoles.deviceProfileId, tillId)),
+    ).toEqual([]);
 
     const source = await send(
       "POST",
