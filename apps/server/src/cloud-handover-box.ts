@@ -41,7 +41,6 @@ export function cloudMove(
     adopt: cloud.adoptPlannedHandover,
     log,
     async readTarget(): Promise<PlannedCloudTarget | undefined> {
-      if (!isPrimary()) return;
       const venueId = await cloud.plannedHandoverVenue();
       if (!venueId) return;
       const operation = await readOpenHandoverOperation(node, nodeId);

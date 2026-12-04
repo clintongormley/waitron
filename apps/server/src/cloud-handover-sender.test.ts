@@ -1,7 +1,7 @@
 import { generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { encodePlannedHandoverConfirmation, verifyMachine } from "@waitron/contract";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { keepCloudHandoverKeys } from "./cloud-handover-keys.js";
@@ -188,6 +188,66 @@ it.each(["lost challenge", "source refusal", "wrong confirmation", "late confirm
   },
 );
 
+it("does not submit later when authority is lost before the first submit", async () => {
+  const f = await setup();
+  f.confirm.mockImplementationOnce(async () => {
+    f.stop();
+    return f.confirmation;
+  });
+  await f.pass();
+  f.resume();
+  f.advance(60_000);
+  await f.pass();
+  expect(f.posts).toHaveLength(1);
+  expect(f.adopt).not.toHaveBeenCalled();
+  expect((await f.readAttempt()).confirmation).toBeUndefined();
+});
+
+it("reports a refused adoption and keeps the confirmation for a later renewal", async () => {
+  const f = await setup();
+  f.adopt.mockResolvedValueOnce(false);
+  await f.pass();
+  expect(f.log).toHaveBeenCalledWith(
+    "warn",
+    "cloud.planned_handover_failed",
+    expect.objectContaining({ reason: "adoption_refused" }),
+  );
+  expect((await f.readAttempt()).confirmation).toEqual(f.confirmation);
+});
+
+it("reports that a saved connection's staged key could not be removed", async () => {
+  const f = await setup();
+  const directory = dirname(f.path);
+  f.adopt.mockImplementationOnce(async () => {
+    await chmod(directory, 0o500);
+    return true;
+  });
+  try {
+    await f.pass();
+    expect(f.log).toHaveBeenCalledWith(
+      "warn",
+      "cloud.planned_handover_failed",
+      expect.objectContaining({ reason: "staged_key_cleanup_failed" }),
+    );
+  } finally {
+    await chmod(directory, 0o700);
+  }
+});
+
+it("does not submit again after Cloud definitively refuses the move", async () => {
+  const f = await setup();
+  const respond = f.request.getMockImplementation()!;
+  f.request.mockImplementation(async (url, init) =>
+    url === f.movePath ? new Response(null, { status: 409 }) : respond(url, init),
+  );
+  await f.pass();
+  f.advance(60_000);
+  await f.pass();
+  expect(f.request).toHaveBeenCalledTimes(2);
+  expect(f.adopt).not.toHaveBeenCalled();
+  expect((await f.readAttempt()).confirmation).toBeUndefined();
+});
+
 it("replays the exact confirmation after restart, expiry and Retry-After with new outer request IDs", async () => {
   const f = await setup();
   const handle = f.request.getMockImplementation()!;
@@ -243,7 +303,10 @@ it("resends after failed renewal and stops before submit once the box has anothe
   expect(f.adopt).toHaveBeenCalledTimes(2);
 });
 
-it("rejects placement for a different tunnel key without adopting it", async () => {
+it.each([
+  ["a different tunnel key", { peerPublicKey: randomBytes(32).toString("base64") }, {}],
+  ["a different venue", {}, { venueId: randomUUID() }],
+])("rejects a move reply for %s without adopting it", async (_reason, placement, reply) => {
   const f = await setup();
   const handle = f.request.getMockImplementation()!;
   f.request.mockImplementation(async (url, init) => {
@@ -252,7 +315,8 @@ it("rejects placement for a different tunnel key without adopting it", async () 
       ? Response.json({
           installationId: f.installationId,
           venueId: f.venueId,
-          placement: { ...f.placement, peerPublicKey: randomBytes(32).toString("base64") },
+          placement: { ...f.placement, ...placement },
+          ...reply,
         })
       : response;
   });

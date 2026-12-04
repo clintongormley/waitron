@@ -426,30 +426,41 @@ it("replays configuration after first-refresh renewal succeeds but configuration
 it("keeps the existing local connection when successor renewal refuses or returns a different binding", async () => {
   const f = await installationFixture();
   const file = join(f.stateDir, "cloud/connection.json");
-  const existing = await readFile(file, "utf8");
-  const { registration } = JSON.parse(existing).view;
   try {
-    const { renewCloudHandover } = await import("./cloud-installation.js");
+    await f.client.refresh();
+    const existing = await readFile(file, "utf8");
     const keys = JSON.parse(existing);
+    const { registration } = keys.view;
+    const renewed = f.replies.get(
+      String(f.requests.find((claim) => claim[2] === "renew")?.[4]),
+    ) as Record<string, unknown> & { leaseExpiresAt: string };
     const credentials = {
       origin: f.options.origin,
       privateKey: keys.privateKey,
       publicKey: keys.publicKey,
     };
+    const { renewCloudHandover } = await import("./cloud-installation.js");
     const request = vi.spyOn(globalThis, "fetch");
+    const renew = () => renewCloudHandover(credentials, registration, new AbortController().signal);
+    request.mockResolvedValueOnce(Response.json(renewed));
+    await expect(renew()).resolves.toMatchObject({ registration });
     for (const reply of [
       new Response("{}", { status: 503 }),
-      Response.json({ ...registration, installationId: randomUUID() }),
-      Response.json({ ...registration, organisationId: "invalid" }),
+      Response.json({ ...renewed, installationId: randomUUID() }),
+      Response.json({ ...renewed, venueId: randomUUID() }),
+      Response.json({ ...renewed, organisationId: "invalid" }),
+      Response.json({ ...renewed, revokedAt: new Date().toISOString() }),
     ]) {
       request.mockResolvedValueOnce(reply);
-      await expect(
-        renewCloudHandover(credentials, registration, new AbortController().signal),
-      ).rejects.toMatchObject({ code: "cloud.unavailable" });
+      await expect(renew()).rejects.toMatchObject({ code: "cloud.unavailable" });
       expect(await readFile(file, "utf8")).toBe(existing);
     }
-    expect(request).toHaveBeenCalledTimes(3);
+    vi.setSystemTime(new Date(renewed.leaseExpiresAt));
+    request.mockResolvedValueOnce(Response.json(renewed));
+    await expect(renew()).rejects.toMatchObject({ code: "cloud.unavailable" });
+    expect(await readFile(file, "utf8")).toBe(existing);
   } finally {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     await f.close();
   }

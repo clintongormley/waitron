@@ -632,23 +632,48 @@ it("saves a renewed planned successor so reload can configure its tunnel, withou
   const renewed = f.replies.get(String(f.requests.find((claim) => claim[2] === "renew")?.[4])) as {
     services: { service: string }[];
   };
-  const request = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+  const renewal = (configuration: object, state = "provisioning") =>
     Response.json({
       ...renewed,
       services: renewed.services
         .filter(({ service }) => service !== "content_translation")
         .map((service) =>
-          service.service === "remote_access"
-            ? { ...service, state: "provisioning", configuration: f.placement }
-            : service,
+          service.service === "remote_access" ? { ...service, state, configuration } : service,
         ),
-    }),
-  );
+    });
+  const request = vi.spyOn(globalThis, "fetch");
   expect(await f.client.adoptPlannedHandover(successor, allowed, signal)).toBe(false);
   expect(request).not.toHaveBeenCalled();
   await rm(file);
+
+  request.mockResolvedValueOnce(
+    renewal({
+      ...f.placement,
+      peerPublicKey: randomBytes(32).toString("base64"),
+    }),
+  );
+  expect(await f.client.adoptPlannedHandover(successor, allowed, signal)).toBe(false);
+  await expect(readFile(file)).rejects.toMatchObject({ code: "ENOENT" });
+
+  request.mockResolvedValueOnce(renewal(f.placement, "failed"));
+  expect(await f.client.adoptPlannedHandover(successor, allowed, signal)).toBe(false);
+  await expect(readFile(file)).rejects.toMatchObject({ code: "ENOENT" });
+
+  request.mockResolvedValueOnce(renewal(f.placement));
+  expect(await f.client.adoptPlannedHandover(successor, async () => false, signal)).toBe(false);
+  await expect(readFile(file)).rejects.toMatchObject({ code: "ENOENT" });
+
+  request.mockImplementationOnce(async () => {
+    await writeFile(file, JSON.stringify(saved), { mode: 0o600 });
+    return renewal(f.placement);
+  });
+  expect(await f.client.adoptPlannedHandover(successor, allowed, signal)).toBe(false);
+  expect(await f.saved()).toEqual(saved);
+  await rm(file);
+
+  request.mockResolvedValueOnce(renewal(f.placement));
   expect(await f.client.adoptPlannedHandover(successor, allowed, signal)).toBe(true);
-  expect(request).toHaveBeenCalledOnce();
+  expect(request).toHaveBeenCalledTimes(5);
   const restarted = createCloudConnection(f.options);
   expect(await restarted.status()).toMatchObject({
     state: "complete",

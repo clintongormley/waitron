@@ -2,7 +2,8 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createServer } from "node:https";
+import { createServer as createHttpServer } from "node:http";
+import { createServer as createHttpsServer } from "node:https";
 import { getRequestListener } from "@hono/node-server";
 import { verifyMachine } from "@waitron/contract";
 import { loadKeyRing, nodeSigningPublicKey } from "@waitron/credentials";
@@ -17,11 +18,16 @@ import {
   type HandoverBinding,
 } from "@waitron/handover";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
-import { signDocumentBody, type MembershipDocumentBody } from "@waitron/membership";
+import {
+  generateNodeKeyPair,
+  signDocumentBody,
+  type MembershipDocumentBody,
+} from "@waitron/membership";
 import {
   appendHandoverEventTx,
   beginHandoverOperationTx,
   NODE_MIGRATIONS,
+  type HandoverOperationState,
   writeMirrorLink,
 } from "@waitron/node-db";
 import { HANDOVER_DIR } from "@waitron/store";
@@ -43,14 +49,32 @@ const origin = "https://cloud.example.test";
 
 async function setup({
   staleChart = false,
+  sourceSignedChart = false,
   operationScenario = "controlled",
+  operationState = "activated",
+  wrongDestination = false,
   activation = "controlled",
+  wrongActivationSource = false,
+  wrongActivationDestination = false,
   accepted = true,
+  wrongAcceptance = false,
+  environment = "preproduction",
+  chartPost = Promise.resolve(),
+  onEligibility = () => {},
 }: {
   staleChart?: boolean;
+  sourceSignedChart?: boolean;
   operationScenario?: HandoverBinding["scenario"];
+  operationState?: HandoverOperationState;
+  wrongDestination?: boolean;
   activation?: HandoverBinding["scenario"] | null;
+  wrongActivationSource?: boolean;
+  wrongActivationDestination?: boolean;
   accepted?: boolean;
+  wrongAcceptance?: boolean;
+  environment?: "preproduction" | "production";
+  chartPost?: Promise<void>;
+  onEligibility?: () => void;
 } = {}) {
   const stateDir = await mkdtemp(join(tmpdir(), "waitron-box-move-"));
   onTestFinished(async () => {
@@ -87,7 +111,7 @@ async function setup({
   const acceptance = signEnvelope(
     "acceptance",
     {
-      binding,
+      binding: wrongAcceptance ? { ...binding, operationId: randomUUID() } : binding,
       indicatorDigest: "b".repeat(64),
       acceptedAtMs: Date.now(),
       cloudKeys: { ...cloudKeys },
@@ -101,10 +125,10 @@ async function setup({
       role: "destination",
       scenario: operationScenario,
       sourceNodeId,
-      destinationNodeId: nodeId,
+      destinationNodeId: wrongDestination ? sourceNodeId : nodeId,
       binding: { ...binding },
       fingerprint: bindingFingerprint(binding),
-      state: "activated",
+      state: operationState,
       waitingReason: null,
     });
     if (accepted)
@@ -121,8 +145,8 @@ async function setup({
     await db.insert(handoverActivations).values({
       operationId,
       scenario: activation,
-      sourceNodeId,
-      destinationNodeId: nodeId,
+      sourceNodeId: wrongActivationSource ? await seedNode(db) : sourceNodeId,
+      destinationNodeId: wrongActivationDestination ? sourceNodeId : nodeId,
       evidence: signEnvelope("relinquishment", { binding }, signer),
       personId: person!.id,
       activatedAt: new Date().toISOString(),
@@ -146,8 +170,11 @@ async function setup({
     };
     await writeNodeMembership(db, {
       body,
-      signerNodeId: nodeId,
-      signature: signDocumentBody(body, privateKey),
+      signerNodeId: sourceSignedChart ? sourceNodeId : nodeId,
+      signature: signDocumentBody(
+        body,
+        sourceSignedChart ? generateNodeKeyPair().privateKey : privateKey,
+      ),
       endorsements: [],
     });
   }
@@ -182,14 +209,20 @@ async function setup({
   const pass = cloudMove(
     { db, node, nodeId, ring },
     {
-      config: { stateDir, tunnelControlDir: tunnelDir, environment: "preproduction" },
-      chartPost: { settled: Promise.resolve() },
+      config: { stateDir, tunnelControlDir: tunnelDir, environment },
+      chartPost: { settled: chartPost },
       log: () => {},
-      cloudConnection: cloud,
+      cloudConnection: {
+        ...cloud,
+        plannedHandoverVenue() {
+          onEligibility();
+          return cloud.plannedHandoverVenue();
+        },
+      },
       cloudPrimary: () => true,
     },
-  )!;
-  async function openSource(pinned: boolean) {
+  );
+  async function openSource(pinned: boolean, protocol: "https" | "http") {
     const mint = () =>
       mintSelfSignedServerCert({
         hostnames: ["localhost"],
@@ -205,13 +238,14 @@ async function setup({
       );
       return c.body(null, 403);
     });
-    const server = createServer(
-      { key: tls.serverKeyPem, cert: tls.serverCertPem },
-      getRequestListener(app.fetch),
-    );
+    const handle = getRequestListener(app.fetch);
+    const server =
+      protocol === "https"
+        ? createHttpsServer({ key: tls.serverKeyPem, cert: tls.serverCertPem }, handle)
+        : createHttpServer(handle);
     const listener = await retainHttpListener("127.0.0.1", server);
     onTestFinished(() => listener.close());
-    const contactUrl = `https://127.0.0.1:${listener.port}`;
+    const contactUrl = `${protocol}://127.0.0.1:${listener.port}`;
     await writeMirrorLink(node, nodeId, {
       originNodeId: sourceNodeId,
       originUrl: contactUrl,
@@ -223,7 +257,7 @@ async function setup({
     return queries;
   }
   return {
-    run: () => pass(new AbortController().signal),
+    run: async () => pass?.(new AbortController().signal),
     requests,
     openSource,
     expectedQuery: {
@@ -243,10 +277,17 @@ async function setup({
 
 it.each([
   ["a chart still naming the former primary", { staleChart: true }],
+  ["a chart the promoted box did not sign", { sourceSignedChart: true }],
+  ["an operation still waiting for activation", { operationState: "filing_assumed" }],
+  ["an operation naming another destination", { wrongDestination: true }],
   ["a committed emergency activation", { activation: "emergency" }],
   ["an emergency operation", { operationScenario: "emergency" }],
   ["an operation without a committed promotion", { activation: null }],
+  ["an activation naming another source", { wrongActivationSource: true }],
+  ["an activation naming another destination", { wrongActivationDestination: true }],
   ["an operation without a saved acceptance", { accepted: false }],
+  ["a saved acceptance for a different operation", { wrongAcceptance: true }],
+  ["a production box", { environment: "production" }],
 ] as const)("leaves Cloud untouched for %s", async (_reason, options) => {
   const box = await setup(options);
   await box.run();
@@ -254,12 +295,39 @@ it.each([
   expect((await box.readAttempt()).attempted).toBeUndefined();
 });
 
-it.each([true, false])("asks only the old box under the pinned authority (%s)", async (pinned) => {
-  const box = await setup();
-  const queries = await box.openSource(pinned);
-  await box.run();
+it.each([
+  ["https", true, true],
+  ["https", false, false],
+  ["http", true, false],
+] as const)(
+  "asks the former box over %s with the expected authority (%s)",
+  async (protocol, pinned, reachesPeer) => {
+    const box = await setup();
+    const queries = await box.openSource(pinned, protocol);
+    await box.run();
+    expect(box.requests).toEqual([box.expectedChallenge]);
+    expect((await box.readAttempt()).attempted).toBe(true);
+    if (reachesPeer) expect(queries).toMatchObject([box.expectedQuery]);
+    else expect(queries).toEqual([]);
+  },
+);
+
+it("waits for the membership chart post before checking whether it can send a move", async () => {
+  const events: string[] = [];
+  let release = () => {};
+  const chartPost = new Promise<void>((resolve) => {
+    release = () => {
+      events.push("chart post settled");
+      resolve();
+    };
+  });
+  const box = await setup({
+    chartPost,
+    onEligibility: () => events.push("read eligibility"),
+  });
+  const pass = box.run();
+  release();
+  await pass;
+  expect(events[0]).toBe("chart post settled");
   expect(box.requests).toEqual([box.expectedChallenge]);
-  expect((await box.readAttempt()).attempted).toBe(true);
-  if (pinned) expect(queries).toMatchObject([box.expectedQuery]);
-  else expect(queries).toEqual([]);
 });

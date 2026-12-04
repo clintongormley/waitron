@@ -61,7 +61,6 @@ export function createCloudHandoverSender({
       !signal.aborted &&
       (await readTarget())?.path === path &&
       (await tunnelKey()) === keys.successorTunnelPublicKey;
-    if ((await tunnelKey()) !== keys.successorTunnelPublicKey) return;
     let attempt: Attempt;
     try {
       attempt = JSON.parse(await readFile(path, "utf8")) as Attempt;
@@ -101,8 +100,9 @@ export function createCloudHandoverSender({
       report(reason);
     };
 
+    const firstSubmit = !attempt.attempted;
     let submitBefore = Infinity;
-    if (!attempt.attempted) {
+    if (firstSubmit) {
       if (!(await eligible())) return;
       attempt.attempted = true;
       await save();
@@ -141,7 +141,11 @@ export function createCloudHandoverSender({
     )
       return;
 
-    if (!attempt.confirmation || !(await eligible())) return;
+    if (!attempt.confirmation) return;
+    if (!(await eligible())) {
+      if (firstSubmit) await stop("authority_changed");
+      return;
+    }
     if (now() >= submitBefore) {
       await stop("submit_deadline");
       return;
@@ -179,21 +183,23 @@ export function createCloudHandoverSender({
         await stop("placement_mismatch");
         return;
       }
-      if (
-        await adopt(
-          {
-            venueId,
-            installationId,
-            operationId,
-            privateKey: attempt.cloudPrivateKey,
-            publicKey: keys.successorCloudPublicKey,
-            tunnelPublicKey: keys.successorTunnelPublicKey,
-          },
-          eligible,
-          signal,
-        )
-      )
-        await unlink(path);
+      const adopted = await adopt(
+        {
+          venueId,
+          installationId,
+          operationId,
+          privateKey: attempt.cloudPrivateKey,
+          publicKey: keys.successorCloudPublicKey,
+          tunnelPublicKey: keys.successorTunnelPublicKey,
+        },
+        eligible,
+        signal,
+      );
+      if (!adopted) {
+        report("adoption_refused");
+        return;
+      }
+      await unlink(path).catch(() => report("staged_key_cleanup_failed"));
     } catch {
       report("submit_or_renewal_unconfirmed");
     }
