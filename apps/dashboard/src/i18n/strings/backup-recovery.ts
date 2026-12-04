@@ -1,6 +1,28 @@
 import type { StringKey } from "../strings.js";
 
 export const catalanBackupRecovery = {
+  "action.decrease": "Redueix {label}",
+  "action.increase": "Augmenta {label}",
+  "problem_report.title": "Informa d’un problema",
+  "master_key_dialog.heading": "Vols crear una clau mestra nova?",
+  "master_key_dialog.text":
+    "Fes-ho només si has perdut la clau mestra o si algú que no l’hauria de tenir l’ha pogut veure. Les còpies anteriors encara necessiten la clau antiga. Guarda el paquet antic i tots els anteriors mentre conservis alguna còpia de seguretat que pugui necessitar alguna d’aquestes claus. La clau nova es mostra una sola vegada, en un paquet de recuperació nou.",
+  "master_key_dialog.make": "Crea una clau mestra nova",
+  "master_key_dialog.stop": "Atura",
+  "master_key_shown.heading": "Paquet de recuperació",
+  "master_key_shown.lead":
+    "Descarrega o imprimeix el paquet de recuperació i guarda’l en un lloc segur, lluny d’aquest servidor.",
+  "master_key_shown.warning": "La clau mestra només es mostra ara.",
+  "master_key_shown.backup_key_unchanged":
+    "El servidor ha adoptat la clau mestra nova, però les còpies encara fan servir la clau de les còpies antiga. Quan acabis aquí, tria «Canvia la clau de les còpies» a la targeta «Paquet de recuperació» i escriu la clau mestra nova.",
+  "master_key_shown.key_name": "Clau mestra · {name}",
+  "master_key_shown.download": "Descarrega",
+  "master_key_shown.print": "Imprimeix",
+  "master_key_shown.copy": "Copia",
+  "master_key_shown.copied": "S’ha copiat.",
+  "master_key_shown.copy_failed": "No s’ha pogut copiar. Tria «Descarrega» o «Imprimeix».",
+  "master_key_shown.print_failed": "El navegador ha blocat la impressió. Tria «Descarrega».",
+  "master_key_shown.continue": "Continua",
   "backup_check.heading": "Comprova una còpia de seguretat",
   "backup_check.intro":
     "Escriu la clau mestra per comprovar la còpia més recent. No es restaura res.",
@@ -136,6 +158,16 @@ export const catalanBackupRecovery = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianBackupRecovery = {
+  "action.decrease": "Reduïx {label}",
+  "master_key_dialog.text":
+    "Fes-ho només si has perdut la clau mestra o si algú que no l’hauria de tindre l’ha pogut vore. Les còpies anteriors encara necessiten la clau antiga. Guarda el paquet antic i tots els anteriors mentres conserves alguna còpia de seguretat que puga necessitar alguna d’estes claus. La clau nova es mostra una sola vegada, en un paquet de recuperació nou.",
+  "master_key_dialog.stop": "Para",
+  "master_key_shown.lead":
+    "Descarrega o imprimix el paquet de recuperació i guarda’l en un lloc segur, lluny d’este servidor.",
+  "master_key_shown.backup_key_unchanged":
+    "El servidor ha adoptat la clau mestra nova, però les còpies encara fan servir la clau de les còpies antiga. Quan acabes ací, tria «Canvia la clau de les còpies» en la targeta «Paquet de recuperació» i escriu la clau mestra nova.",
+  "master_key_shown.print": "Imprimix",
+  "master_key_shown.copy_failed": "No s’ha pogut copiar. Tria «Descarrega» o «Imprimix».",
   "backup_check.intro":
     "Escriu la clau mestra per a comprovar la còpia més recent. No es restaura res.",
   "backup_check.older_key":

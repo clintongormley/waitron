@@ -214,10 +214,11 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
   {
     name: "Catalan and Valencian dashboard backup recovery dialogs",
     english: Object.fromEntries(
-      Object.entries(dashboardEnglish).filter(([key]) =>
-        /^(backup_check|backup_evidence|backup_key_dialog|master_key_refusal|recovery_pack_dialog)\./.test(
-          key,
-        ),
+      Object.entries(dashboardEnglish).filter(
+        ([key]) =>
+          /^(backup_check|backup_evidence|backup_key_dialog|master_key_dialog|master_key_refusal|master_key_shown|recovery_pack_dialog)\./.test(
+            key,
+          ) || ["action.decrease", "action.increase", "problem_report.title"].includes(key),
       ),
     ),
     base: catalanBackupRecovery,

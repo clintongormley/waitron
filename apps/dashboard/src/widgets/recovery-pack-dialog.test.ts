@@ -77,6 +77,18 @@ async function open(
   return { el, api, dialog };
 }
 
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "warns that older backups still need the old master key in %s",
+  async (locale) => {
+    setLocale(locale);
+    const { el, dialog } = await open({ kind: "master-key" });
+    expect(dialog.heading).toBe("Vols crear una clau mestra nova?");
+    expect(el.shadowRoot?.textContent).toContain(
+      "Les còpies anteriors encara necessiten la clau antiga.",
+    );
+  },
+);
+
 /** A part of the dialog's master key box: its key, name, buttons and what they say. */
 function inBox(el: RecoveryPackDialog, name: string) {
   return (
