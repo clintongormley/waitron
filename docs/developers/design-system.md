@@ -5812,7 +5812,7 @@ Delete or Calibrate; Print test page and Edit sit in its footer only when the sc
 is set. Its Edit form holds the name alone.
 A disabled Bluetooth printer that no agent reports paired offers Pair again in its row's actions
 and under Connection in its details; it opens a compact window that looks for the printer, then
-opens the Pair dialog, or switches the printer back on when its agent already reports it paired. The Print Queue's Reprint opens `apps/dashboard/src/widgets/print-job-reprint-dialog.ts`,
+opens the Pair dialog, or switches the printer back on when its agent already reports it paired. The Print queue's Reprint opens `apps/dashboard/src/widgets/print-job-reprint-dialog.ts`,
 which holds a choice, not staged input, so it takes no draft scope and has no `*.unsaved.test.ts`.
 
 **A screen that isn't itself a navigable destination is the whole page in a modal, not just its
@@ -8553,7 +8553,7 @@ own row when the zone offers sending before payment.
 printer. An earlier payer uses the Pay confirmation, or the Paid screen's link after a guest's equal share,
 and the last payer uses Customer document.
 Readers configured to print their own slips handle their own card payments. The till disables the
-action while sending. The server queues one original for the payment. Use Print Queue for copies.
+action while sending. The server queues one original for the payment. Use Print queue for copies.
 
 Table bills open a full-screen Pay panel from the foot. To pay leads with the amount, with the bill
 and tip shown separately. Whole bill starts selected. Split equally, Items and An amount are
