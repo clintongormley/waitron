@@ -216,13 +216,12 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
   }
   const waitingRuns = [],
     deferredPlanners = [],
-    assignedServerStarts = [];
+    waitingWithRecentPickup = new Set();
   let running = 0,
     queued = 0,
     hosted = 0,
     progressing = false,
-    recent = false,
-    oldestWaitingAt = Infinity;
+    recent = false;
   for (const run of runs.values()) {
     if (options.plannersOnly && run.event !== "pull_request") continue;
     const excluded =
@@ -286,11 +285,7 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
         serverLabel(job, repositoryId, prefix || "dt", run.id, run.run_attempt),
       );
     }
-    const assignedJobs = jobs.filter(assigned);
-    running += assignedJobs.length;
-    for (const job of assignedJobs) {
-      if (job.runner_id > 0) assignedServerStarts.push(Date.parse(job.started_at));
-    }
+    running += jobs.filter(assigned).length;
     queued += jobs.filter((job) => waitingForRunner(job) && !assigned(job)).length;
     progressing ||= jobs.some(
       (job) =>
@@ -316,15 +311,20 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
     );
     if (waiting.length) {
       waitingRuns.push(options.plannersOnly ? { ...run, plannerJobs: waiting } : run);
-      for (const job of waiting) oldestWaitingAt = Math.min(oldestWaitingAt, waitingSince(job));
+      if (
+        jobs.some((job) => {
+          const age = now - Date.parse(job.started_at);
+          return job.runner_id > 0 && age >= 0 && age < 300_000;
+        })
+      )
+        waitingWithRecentPickup.add(run.id);
     }
   }
   return {
     stuck: !options.plannersOnly && (running || progressing) ? [] : waitingRuns,
     waitingRuns,
-    oldestWaitingAt,
+    waitingWithRecentPickup,
     running,
-    assignedServerStarts,
     queued,
     hosted,
     recent,
@@ -817,30 +817,29 @@ export async function healthCommand(command, requestOptions, { report, output, r
       const { observation, current: capacity } = waitingRunIds
         ? currentServerCapacity({ ...options, capacity: readCapacity, report }, true)
         : {};
-      let waitReason;
-      if (capacity) {
-        const { slots, serverRunning, observedAt } = capacity;
-        if (serverRunning >= slots) waitReason = "Server runner pool is full";
-        else {
-          const now = options.now ?? Date.now();
-          const newAssignments = state.assignedServerStarts.filter(
-            (startedAt) => startedAt > observedAt && startedAt <= now,
-          ).length;
-          if (newAssignments >= slots - serverRunning && now - state.oldestWaitingAt < 600_000)
-            waitReason = `Server runner capacity may have changed (server jobs started after the observation: ${newAssignments})`;
+      if (capacity && capacity.serverRunning >= capacity.slots) {
+        report(`Server runner pool is full. Runs ${waitingRunIds} are still waiting.`);
+      } else {
+        const { waitingWithRecentPickup } = state;
+        if (waitingWithRecentPickup.size)
+          report(
+            `Recent server pickup in waiting runs ${[...waitingWithRecentPickup].join(", ")}.`,
+          );
+        const stalledRunIds = state.waitingRuns
+          .filter((run) => !waitingWithRecentPickup.has(run.id))
+          .map((run) => run.id)
+          .join(", ");
+        if (stalledRunIds) {
+          const occupancy = controllerOccupancy(observation);
+          const partial = unreadableRuns.length
+            ? ` Unreadable job inventory for run IDs ${unreadableRuns.join(", ")}.`
+            : "";
+          report(occupancy);
+          assert.fail(
+            `SERVER STUCK: runs ${stalledRunIds} have jobs waiting at least five minutes for a server runner. ${occupancy}${partial}`,
+          );
         }
       }
-      if (waitingRunIds && !waitReason) {
-        const occupancy = controllerOccupancy(observation);
-        const partial = unreadableRuns.length
-          ? ` Unreadable job inventory for run IDs ${unreadableRuns.join(", ")}.`
-          : "";
-        report(occupancy);
-        assert.fail(
-          `SERVER STUCK: runs ${waitingRunIds} have jobs waiting at least five minutes for a server runner. ${occupancy}${partial}`,
-        );
-      }
-      if (waitReason) report(`${waitReason}. Runs ${waitingRunIds} are still waiting.`);
       if (short)
         report("Queued workflow inventory was short; unread runs may contain waiting work.");
       else if (!waitingRunIds && !unreadableRuns.length)
