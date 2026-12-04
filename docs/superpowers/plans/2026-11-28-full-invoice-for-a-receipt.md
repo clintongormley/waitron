@@ -2446,6 +2446,33 @@ lines fewer.
   "turning the offer off or dropping the receipt it names still fails a test (the till-level table
   case, and the found-bill row)".
 
+#### PR 9b as built (2026-12-05)
+
+Question 2's missing till entry, built as its own change.
+
+- **What staff can do.** In **Find a bill**, the collection window of a bill whose guests left
+  without paying offers **Close as deferred payment** beside **Full invoice instead**. It is offered
+  on a device allowed to close bills that way, while money is still owed, while no whole payment on
+  the bill is unanswered, and, for a table's bill, when the read carried its edit state. It opens
+  the existing pay-later window; confirming closes the bill as a deferred payment and opens the
+  documents window on it. Cancel goes back to the collection window; after a send with no answer it first reads
+  whether that send closed the bill.
+- **Server.** `readDeferredCloseFacts` (`apps/server/src/deferred-close.ts`) adds a `close` block to
+  Find a bill's single bill read (`GET /api/bills/:workingOrderId`): the bill's revision, the issued
+  sale's total, and the invoice type, recipient, receipt language and delivery in the form the close
+  compares them; null for a bill with no sale. The close's own comparison is unchanged.
+  `find-bill-deferred-close.test.ts` closes a bill from exactly those values after the venue's
+  receipt language changed.
+- **Till.** `foundDeferredOffer` (`apps/till/src/state/deferred-close.ts`) builds the offer from the
+  read. The controller `FoundDeferredClose` (`apps/till/src/state/found-deferred-close.ts`) opens the
+  window, opens the documents window once the bill is closed, and handles Cancel. `till-app.ts`
+  holds only the branch points.
+- **DEVIATION, size.** Counted with `git diff --numstat 68e9f55943..HEAD`, `.test.` and `testing/`
+  files as tests, Markdown apart: product +247/−34 (server +47/−4, till +200/−30) against the
+  cleared ~+100; tests +416/−1 against ~+150; Markdown +32/−1. The largest product parts are the
+  controller (+66), `till-app.ts` (+52/−16, 19,970 lines against its cap of 19,986) and the server
+  read (+47/−4).
+
 ---
 
 ## Seams with plans 1 and 2

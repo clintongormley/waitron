@@ -1460,6 +1460,8 @@ Use this when the customer will pay the whole bill later, outside Waitron. Open 
 and choose **Close as deferred payment** (where **Whole bill** is offered, choose it first).
 Check the bill, the invoice and the total, then confirm. Waitron issues the invoice if it has not been issued yet and closes the bill for good. It
 records no payment for the bill, now or later, and the bill shows **Deferred payment** from then on.
+For a bill whose guests left without paying, open it in **Find a bill** and choose **Close as
+deferred payment** there.
 
 The button is there only on a bill with nothing paid yet. On a table's bill, every dish must be
 served or cancelled first; at the Counter, the bill must have a simplified invoice. A manager
