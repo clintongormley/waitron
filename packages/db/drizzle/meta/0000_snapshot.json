@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "b93c7417-1cf0-4bb7-986d-2fa4d7f66041",
+  "id": "de190159-4b1e-43c0-8123-d47653091f77",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -6288,6 +6288,20 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "last_delivery_failure": {
+          "name": "last_delivery_failure",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_delivery_failure_at": {
+          "name": "last_delivery_failure_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -6416,6 +6430,14 @@
         "print_jobs_printout_kind_ck": {
           "name": "print_jobs_printout_kind_ck",
           "value": "\"print_jobs\".\"printout_kind\" in ('width_test', 'test_page', 'sample_receipt', 'equipment_label', 'drawer_close', 'report', 'collection_ticket', 'payment_slip', 'kitchen_notice')"
+        },
+        "print_jobs_delivery_failure_ck": {
+          "name": "print_jobs_delivery_failure_ck",
+          "value": "\"print_jobs\".\"last_delivery_failure\" in ('print_job.could_not_connect', 'print_job.connection_refused', 'print_job.stopped_answering', 'print_job.delivery_failed')"
+        },
+        "print_jobs_delivery_failure_pair_ck": {
+          "name": "print_jobs_delivery_failure_pair_ck",
+          "value": "(\"print_jobs\".\"last_delivery_failure\" is null) = (\"print_jobs\".\"last_delivery_failure_at\" is null)"
         },
         "print_jobs_payload_ck": {
           "name": "print_jobs_payload_ck",

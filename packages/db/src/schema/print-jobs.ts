@@ -31,6 +31,12 @@ export const printHoldCodes = [
   "paused",
   "stopped",
 ] as const;
+const deliveryFailure = enumType([
+  "print_job.could_not_connect",
+  "print_job.connection_refused",
+  "print_job.stopped_answering",
+  "print_job.delivery_failed",
+]);
 export const printJobStatus = enumType(["queued", "printing", "done", "failed"]);
 const printoutKind = enumType([
   "width_test",
@@ -93,6 +99,9 @@ export const printJobs = table(
     saleId: id("sale_id").references(() => sales.id),
     tenderRefundId: id("tender_refund_id").references(() => refunds.id),
     printoutKind: printoutKind("printout_kind"),
+    // Queue actions can replace lastError without changing the last delivery attempt.
+    lastDeliveryFailure: deliveryFailure("last_delivery_failure"),
+    lastDeliveryFailureAt: tsString("last_delivery_failure_at"),
   },
   (t) => [
     index("print_jobs_pull_idx").on(t.printerId, t.status),
@@ -102,6 +111,11 @@ export const printJobs = table(
     check("print_jobs_kind_ck", sql`${t.kind} in ('document', 'drawer', 'a4')`),
     check("print_jobs_status_ck", enumCheck(t.status)),
     check("print_jobs_printout_kind_ck", enumCheck(t.printoutKind)),
+    check("print_jobs_delivery_failure_ck", enumCheck(t.lastDeliveryFailure)),
+    check(
+      "print_jobs_delivery_failure_pair_ck",
+      sql`(${t.lastDeliveryFailure} is null) = (${t.lastDeliveryFailureAt} is null)`,
+    ),
     check("print_jobs_payload_ck", sql`(${t.kind} = 'a4') = (${t.payload} is null)`),
     check("print_jobs_a4_sale_ck", sql`${t.kind} <> 'a4' or ${t.saleId} is not null`),
     check("print_jobs_page_document_ck", enumCheck(t.pageDocument)),

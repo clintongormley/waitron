@@ -1,10 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Transaction } from "../client.js";
 import { CORE_MIGRATIONS } from "../migrations.js";
 import { CHECK_VIOLATION, NOT_NULL_VIOLATION, UNIQUE_VIOLATION } from "../sql-state.js";
 import { isRefusal } from "../unique-violation.js";
-import { captureError } from "../testing/errors.js";
+import { captureError, engineErrorMessage } from "../testing/errors.js";
 import { seedVenue } from "../testing/seed.js";
 import { useVenueDb } from "../testing/venue-db.js";
 import { withTransaction } from "../tenancy.js";
@@ -182,6 +183,29 @@ describe("printing schema (print_agents/printers/print_jobs — columns, CHECKs,
     // `instanceof Uint8Array` would hold either way.
     expect(Buffer.isBuffer(row!.payload)).toBe(false);
     expect(new TextDecoder().decode(row!.payload!)).toBe("Hello");
+  });
+
+  it("print_jobs: refuses incomplete attempts and unclassified failure codes", async () => {
+    const time = "2026-12-01T10:00:00.000Z";
+    const printerId = await seedPrinter("Delivery attempts");
+    const insert = (failure: string | null, at: string | null) =>
+      inTx((tx) =>
+        tx.execute(sql`
+        insert into print_jobs (
+          id, printer_id, payload, created_at, last_delivery_failure, last_delivery_failure_at
+        ) values (${randomUUID()}, ${printerId}, x'01', ${time}, ${failure}, ${at})
+      `),
+      );
+    await insert("print_job.delivery_failed", time);
+    for (const [failure, at, constraint] of [
+      [null, time, "print_jobs_delivery_failure_pair_ck"],
+      ["print_job.could_not_connect", null, "print_jobs_delivery_failure_pair_ck"],
+      ["transport diagnostic", time, "print_jobs_delivery_failure_ck"],
+    ] as const) {
+      expect(engineErrorMessage(await captureError(() => insert(failure, at)))).toBe(
+        `CHECK constraint failed: ${constraint}`,
+      );
+    }
   });
 
   it("print_jobs: stores a drawer command kind", async () => {

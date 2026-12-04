@@ -18,6 +18,7 @@ const device: DiscoveredPrinter = {
   localKey: address,
   name: "Kitchen printer",
   printerLike: true,
+  seenNow: true,
   alreadyRegistered: false,
   printerId: null,
   lastSeenAt: "2026-10-06T00:00:00.000Z",
@@ -423,6 +424,8 @@ describe("Pair again", () => {
     holder: null,
     pendingJobs: 0,
     lastPrintAt: null,
+    lastDeliveryFailure: null,
+    lastDeliveryFailureAt: null,
     lastPrintAgentId: null,
     active: false,
   } satisfies Printer;

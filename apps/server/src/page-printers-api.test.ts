@@ -510,9 +510,25 @@ describe("page-printer management routes", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ id, pendingJobs: 1, lastPrintAt: latest }),
-        expect.objectContaining({ id: idle, pendingJobs: 0, lastPrintAt: null }),
+        expect.objectContaining({
+          id,
+          pendingJobs: 1,
+          lastPrintAt: latest,
+          printerHold: "paper_out",
+        }),
+        expect.objectContaining({ id: idle, pendingJobs: 0, lastPrintAt: null, printerHold: null }),
       ]),
+    );
+    await suite.db
+      .update(printJobs)
+      .set({ status: "failed" })
+      .where(eq(printJobs.status, "printing"));
+    const ended = await send(app, "GET", "/management-api/page-printers?jobSummary=1", {
+      cookie: managerCookie,
+    });
+    expect(ended.status).toBe(200);
+    expect(await ended.json()).toContainEqual(
+      expect.objectContaining({ id, pendingJobs: 0, printerHold: null }),
     );
   });
 

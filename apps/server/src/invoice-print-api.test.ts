@@ -349,6 +349,8 @@ describe("invoice receipt API attempt boundary", () => {
       status: "failed",
       attempts: MAX_DELIVERY_ATTEMPTS,
       lastError: "print_job.connection_refused",
+      lastDeliveryFailure: "print_job.connection_refused",
+      lastDeliveryFailureAt: ctx.now().toISOString(),
     });
     const command = await manager(ctx);
     const listing = await command("/management-api/print-jobs", undefined, "GET");

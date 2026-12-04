@@ -31,6 +31,7 @@ import {
   type PagePrinterDiscovery,
 } from "./page-printers.js";
 import type { PageTestPages } from "./page-test-pages.js";
+import { pagePrinterHold, readSendingPagePrinters } from "./invoice-delivery-status.js";
 import { readPrinterJobSummaries } from "./printer-job-summaries.js";
 
 /** The IPP queue a discovery entry's office report names, as reported by one agent. */
@@ -95,6 +96,9 @@ export function mountPagePrintersApi(app: Hono, deps: PagePrintersApiDeps, log: 
         const printers = await listPagePrinters(tx);
         const summaries =
           jobSummary && printers.length > 0 ? await readPrinterJobSummaries(tx, "a4") : undefined;
+        const holds =
+          summaries &&
+          new Map((await readSendingPagePrinters(tx)).map((row) => [row.printerId, row.hold]));
         return printers.map((row) => {
           const summary = summaries?.get(row.id);
           return {
@@ -110,10 +114,11 @@ export function mountPagePrintersApi(app: Hono, deps: PagePrintersApiDeps, log: 
             active: row.active,
             agentId: row.agentId,
             agentName: row.agentName,
-            ...(jobSummary
+            ...(holds
               ? {
                   pendingJobs: summary?.pendingJobs ?? 0,
                   lastPrintAt: summary?.lastPrintAt ?? null,
+                  printerHold: pagePrinterHold(row.id, holds, deps.testPages),
                 }
               : {}),
           };

@@ -3929,12 +3929,14 @@ describe("agent inventory screening and the discovered-printer list", () => {
         alreadyRegistered: false,
         printerId: null,
         lastSeenAt: undefined,
+        seenNow: true,
       },
       {
         agentId,
         agentName: "Screening agent",
         transport: "network_tcp",
         host: "10.9.253.1",
+        seenNow: false,
         alreadyRegistered: false,
         printerId: null,
         lastSeenAt: undefined,
@@ -5085,6 +5087,7 @@ describe("Bluetooth Pair and Delete commands", () => {
         localKey: mac,
         name: "Pocket",
         paired: true,
+        seenNow: false,
         alreadyRegistered: true,
         printerId,
       },
@@ -6183,6 +6186,7 @@ describe("office printers in discovery and the receipt-printer create route", ()
       alreadyRegistered: false,
       printerId: null,
       lastSeenAt: expect.any(String),
+      seenNow: false,
     });
     expect(at(ippOnly)).toMatchObject({
       port: 631,

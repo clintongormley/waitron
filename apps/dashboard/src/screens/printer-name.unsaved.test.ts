@@ -19,6 +19,7 @@ const device: DiscoveredPrinter = {
   name: "Kitchen printer",
   make: "Epson",
   model: "TM-T20",
+  seenNow: true,
   alreadyRegistered: false,
   printerId: null,
   lastSeenAt: "2026-10-06T00:00:00.000Z",

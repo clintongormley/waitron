@@ -2472,7 +2472,7 @@ it("reads, registers and changes office printers on the page-printer routes, and
     agentId: "a1",
     agentName: "Office agent",
   };
-  const summary = { ...row, pendingJobs: 1, lastPrintAt: null };
+  const summary = { ...row, pendingJobs: 1, lastPrintAt: null, printerHold: "paper_out" };
   const fetchImpl = vi
     .fn()
     .mockResolvedValueOnce(jsonResponse([row]))

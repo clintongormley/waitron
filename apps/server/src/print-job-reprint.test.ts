@@ -796,7 +796,11 @@ describe("the print queue's resend to another printer", () => {
         ).id,
     );
     const offUnseen = await refundReceipt(ticketAt(at58));
-    await setJob(offUnseen, { printerId: unseen, status: "queued" });
+    const failure = {
+      lastDeliveryFailure: "print_job.delivery_failed",
+      lastDeliveryFailureAt: "2026-12-01T10:00:00.000Z",
+    } as const;
+    await setJob(offUnseen, { printerId: unseen, status: "queued", ...failure });
     const waiting = await refundReceipt(ticketAt(at58));
     await setJob(waiting, { status: "queued" });
     await printerAt(at80);
@@ -812,7 +816,7 @@ describe("the print queue's resend to another printer", () => {
 
     const moved = await resend(offUnseen, await printerAt(at80));
     expect(moved.status).toBe(202);
-    expect((await jobRow(offUnseen)).lastError).toBe("print_job.moved");
+    expect(await jobRow(offUnseen)).toMatchObject({ lastError: "print_job.moved", ...failure });
   });
 });
 
