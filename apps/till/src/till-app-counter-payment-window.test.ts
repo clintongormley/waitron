@@ -15,6 +15,7 @@ import {
   choosePayWay,
   money,
   payDishCheckbox,
+  paymentOf,
   text,
   cash,
   dialog,
@@ -1649,7 +1650,20 @@ it("docked Counter Pay keeps only its existing Cash history step", async () => {
   const { innerWidth, innerHeight } = window;
   onTestFinished(() => page.viewport(innerWidth, innerHeight));
   await page.viewport(1440, 900);
-  const { el } = await sentWaitingOrder(() => "no");
+  const { el } = await sentWaitingOrder(() => "no", {
+    getBillBalance: vi.fn().mockResolvedValue(
+      balanceOf({
+        workingOrderId: "placed-order",
+        status: "placed",
+        total: "35.00",
+        reserved: "10.00",
+        outstanding: "25.00",
+        payments: [
+          paymentOf({ method: "card", entry: "reader", applied: "10.00", state: "pending" }),
+        ],
+      }),
+    ),
+  });
   const form = dialog(el)!;
   await expect.poll(() => form.panelInset).toBeGreaterThan(0);
   const payPath = location.pathname;
@@ -1657,7 +1671,23 @@ it("docked Counter Pay keeps only its existing Cash history step", async () => {
   onTestFinished(() => push.mockRestore());
   await expect.poll(() => inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(false);
   await press(el, "[data-quiet-pay-manual]");
+  const question = () => inDialog(el, "[data-pay-card-ask]");
   await press(el, "[data-pay-continue]");
+  await expect.poll(question).not.toBeNull();
+  expect(location.pathname).toBe(payPath);
+
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => inDialog(el, "[data-quiet-pay-manual]")).not.toBeNull();
+  expect(question()).toBeNull();
+  await press(el, "[data-quiet-pay-manual]");
+  await press(el, "[data-pay-continue]");
+  await expect.poll(question).not.toBeNull();
+  await press(el, "[data-pay-card-ask-back]");
+  await expect.poll(question).toBeNull();
+  expect(inDialog(el, 'wt-input[name="externalRef"]')).not.toBeNull();
+
+  await press(el, "[data-pay-continue]");
+  await press(el, "[data-pay-card-ask-take]");
   await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
   expect(location.pathname).toBe(payPath);
   expect(push).not.toHaveBeenCalled();

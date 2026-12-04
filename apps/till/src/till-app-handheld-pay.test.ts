@@ -4097,6 +4097,17 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(amount);
     expect(inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);
     expect(sent()).toHaveLength(1);
+
+    await userEvent.click(await readyBillCharge(el));
+    await expect.poll(() => inDialog(el, "[data-pay-card-ask]")).not.toBeNull();
+    await choosePayMethod(el, "cash");
+    await expect.poll(() => inDialog(el, "[data-pay-card-ask]")).toBeNull();
+    expect(location.pathname).toBe(sharePath);
+
+    history.back();
+    await expect.poll(() => inDialog(el, "till-split-equally")).not.toBeNull();
+    expect(location.pathname).toBe(sharePath.replace(/share$/, "split"));
+    expect(sent()).toHaveLength(1);
   });
 
   it("Other card machine keeps its operation number when the second-card question closes", async () => {
