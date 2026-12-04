@@ -190,10 +190,8 @@ case passed 3 of 3 runs, and the rerun of the failed job passed. The job log is 
 `~/waitron-campaign-c/receipts/a1858-stream-supervisor-flake-20261204/`. A second CI sighting
 makes it a root-cause item.
 
-**Three row-opening cases that #5094 added or changed on 2026-12-04 failed on CI that day. Two
-have since recurred.** Each clicks a row, or presses Space on its button, and finds the row had not
-opened its product or editor yet. The first failures were on PR #5034, which changed none of the
-three screens' product files.
+**Two row-opening cases from #5094 still need investigation.** Both first failed on PR #5034,
+which changed neither screen's product files.
 
 - Payments readers table, "hands focus back to the clicked row's button when the dialog closes, in
   a browser that does not focus a clicked button" (`apps/dashboard/src/screens/payments-screen.test.ts`):
@@ -201,16 +199,6 @@ three screens' product files.
   `test-dashboard (4)`, job `145017033783`, head `7d10144c03`, `expected null not to be null` at
   line 2366 after the row click and one `flush`. Locally the case's group of four passed in each of
   three runs on the same head. Log: `~/waitron-campaign-c/receipts/a1802-1-ci-payments-row-click-20261204/`.
-- Options, "opens an option from the rest of its row, including " (the Space key)
-  (`apps/dashboard/src/widgets/option-list-form.test.ts`): run
-  [47339329954](https://github.com/clintongormley/waitron/actions/runs/47339329954),
-  `test-dashboard (2)`, job `145063174961`, head `c13157fc6c`, `expected false to be true` at line
-  820 after Space on the row's button and one `updateComplete`. That PR adds one test to this file,
-  after this case. Locally the file passed 116 of 116 in each of three runs on the same head. Log:
-  `~/waitron-campaign-c/receipts/a1802-1-ci-option-row-space-20261204/`.
-  The same assertion failed on PR #5178, [run 47444857799, job 145433488021](https://github.com/clintongormley/waitron/actions/runs/47444857799/job/145433488021),
-  head `4ef64fe8a4`. The test file matched the previous green head byte for byte. Log:
-  `~/waitron-campaign-h/receipts/a1809-menu-colour-names/1bii-47444857799-dashboard-2.log`.
 - Units' in-use list, "still opens a product from its row while selecting products"
   (`apps/dashboard/src/screens/units-screen.test.ts`): run
   [47350848223](https://github.com/clintongormley/waitron/actions/runs/47350848223),

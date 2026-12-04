@@ -829,7 +829,8 @@ it("on a 1280 × 800 till with the dish just below centre, its ⋮ sheet is firs
       {},
       1,
       (screen) => {
-        screen.style.cssText = "display: block; width: 1280px; height: 719px; margin-top: 81px";
+        screen.style.cssText =
+          "position: fixed; top: 0; display: block; width: 1280px; height: 719px; margin-top: 81px";
       },
       note,
     );
@@ -848,6 +849,7 @@ it("on a 1280 × 800 till with the dish just below centre, its ⋮ sheet is firs
     const { top: initialTop, bottom: initialBottom } = trigger.getBoundingClientRect();
     const shift = 420 - (initialTop + initialBottom) / 2;
     el.style.marginTop = `${parseFloat(el.style.marginTop) + shift}px`;
+    await frames(2);
     const opening = recordFrames(() => sheet);
     await userEvent.click(trigger);
     await expect.poll(() => more.querySelectorAll("[data-sent-action]").length).toBeGreaterThan(0);
