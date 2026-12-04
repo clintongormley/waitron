@@ -854,7 +854,7 @@ export class ProductList extends LitElement {
           const category = variant ? undefined : inlineCategory?.categoryName(row);
           const inlineName = category && !this.#table()?.isColumnShown("category") ? category : "";
           const label = unavailableLabel((variant ?? product).available);
-          const name = html`<span
+          const name = html`<span part="name-and-status"
             ><strong part="product-name">${product.name}</strong>${
               this.phone ? nothing : label
             }</span
@@ -878,9 +878,8 @@ export class ProductList extends LitElement {
                       this.#send("edit-product", { productId: variant.id, field: "image" }),
                   })}</span
                 ><span part="variant-name"
-                  ><span>${variant.name}${this.phone ? nothing : label}</span>${
-                    this.phone ? label : nothing
-                  }</span
+                  ><span part="name-and-status">${variant.name}${this.phone ? nothing : label}</span
+                  >${this.phone ? label : nothing}</span
                 ></span
               >`
             : html`<span part=${ancestorOnly ? "product-cell context" : "product-cell"}>

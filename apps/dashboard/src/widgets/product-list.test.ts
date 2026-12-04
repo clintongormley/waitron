@@ -1120,6 +1120,64 @@ describe("product-list", () => {
     }
   });
 
+  it("starts a wrapped Unavailable badge flush under a long name in a narrow desktop column, clear of it", async () => {
+    await page.viewport(1440, 844);
+    const { el, root, table } = await mountTree({
+      view: "tree",
+      categories: [],
+      products: [
+        product({
+          id: "stew",
+          name: "Lentils stewed slowly with chorizo, black pudding and smoked paprika",
+          primaryCategoryId: null,
+          available: false,
+          variants: [
+            {
+              ...bunVariant,
+              id: "bowl",
+              name: "Large bowl with extra bread and a side of pickled guindilla peppers",
+              available: false,
+            },
+          ],
+        }),
+      ],
+    });
+    el.parentElement!.style.width = "441px";
+    await vi.waitFor(() => expect(table.hasAttribute("narrow")).toBe(true));
+    expect(table.hasAttribute("data-phone")).toBe(false);
+    root.querySelector<HTMLElement>('tr[data-row-key="stew"] .tree-toggle')!.click();
+    await table.updateComplete;
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    const badgeIn = (key: string) =>
+      root
+        .querySelector(`tr[data-row-key="${key}"] [data-test="availability-badge"]`)!
+        .getBoundingClientRect();
+    const productName = root
+      .querySelector('tr[data-row-key="stew"] [part~="product-name"]')!
+      .getBoundingClientRect();
+    const productBadge = badgeIn("stew");
+    expect(Math.abs(productBadge.left - productName.left)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(productBadge.top - productName.bottom - 8)).toBeLessThanOrEqual(0.5);
+
+    const variantWords = document.createRange();
+    variantWords.selectNodeContents(
+      [...root.querySelector('tr[data-row-key="stew:bowl"] [part~="variant-name"]')!.childNodes]
+        .flatMap((node) => [node, ...node.childNodes])
+        .find((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.includes("bowl"))!,
+    );
+    const variantLines = [...variantWords.getClientRects()];
+    const variantBadge = badgeIn("stew:bowl");
+    expect(variantLines.length).toBeGreaterThan(1);
+    expect(
+      Math.abs(variantBadge.left - Math.min(...variantLines.map(({ left }) => left))),
+    ).toBeLessThanOrEqual(0.5);
+    expect(variantBadge.top).toBeGreaterThanOrEqual(
+      Math.max(...variantLines.map(({ bottom }) => bottom)),
+    );
+  });
+
   it("hides deleted parents and variants and reads each listed variant's own Availability", async () => {
     const removed = { ...bunVariant, id: "large", name: "Large", active: false };
     const soldOut = { ...bunVariant, id: "medium", name: "Medium", available: false };

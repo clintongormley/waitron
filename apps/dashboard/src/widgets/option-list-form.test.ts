@@ -1920,6 +1920,61 @@ it.each([
   },
 );
 
+it("puts an option's Unavailable badge 8 px after its name, or flush under a wrapping name, without making the name's line taller", async () => {
+  const width = window.innerWidth,
+    height = window.innerHeight;
+  await page.viewport(1280, 844);
+  try {
+    const { el, host } = await mount({
+      value: {
+        ...cooked,
+        labels: [
+          cooked.labels[0]!,
+          { ...cooked.labels[1]!, available: false },
+          {
+            ...wellDone,
+            name: "Well done, seared hard on the outside and cooked right through to the middle, ".repeat(
+              3,
+            ),
+            available: false,
+          },
+        ],
+      },
+    });
+    host.style.width = "600px";
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    const box = (testId: string) =>
+      el.shadowRoot!.querySelector(`[data-test="${testId}"]`)!.getBoundingClientRect();
+    const lineOf = (testId: string) =>
+      el.shadowRoot!.querySelector(`[data-test="${testId}"]`)!.closest(".option-name")!;
+
+    const short = box("label-1-name");
+    const shortBadge = box("label-1-unavailable");
+    expect(Math.abs(shortBadge.left - short.right - 8)).toBeLessThanOrEqual(0.5);
+    expect(
+      Math.abs(
+        lineOf("label-1-name").getBoundingClientRect().height -
+          lineOf("label-0-name").getBoundingClientRect().height,
+      ),
+    ).toBeLessThanOrEqual(0.5);
+
+    const long = el.shadowRoot!.querySelector('[data-test="label-2-name"]')!;
+    const lines = [...textLines(long)];
+    expect(lines.length, "the long name wraps").toBeGreaterThan(1);
+    const longName = long.getBoundingClientRect();
+    const longBadge = box("label-2-unavailable");
+    expect(
+      Math.abs(longName.left - Math.min(...lines.map(({ left }) => left))),
+    ).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(longBadge.left - longName.left)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(longBadge.top - longName.bottom - 8)).toBeLessThanOrEqual(0.5);
+  } finally {
+    await page.viewport(width, height);
+  }
+});
+
 it.each([
   { locale: "en", font: "default" },
   { locale: "es", font: "default" },

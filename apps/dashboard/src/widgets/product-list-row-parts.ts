@@ -41,8 +41,15 @@ export const productRowStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
+  wt-data-table:not([data-phone])::part(name-and-status) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--wt-space-2);
+    /* Adds back the badge's negative block margin, so a wrapped badge sits a full gap below. */
+    row-gap: calc(var(--wt-space-2) + var(--wt-space-1));
+  }
   wt-data-table:not([data-phone])::part(unavailable-label) {
-    margin-inline-start: var(--wt-space-2);
     /* Cancels the badge's block padding so it does not make the name's line taller. */
     margin-block: calc(-1 * var(--wt-space-1));
   }
@@ -71,7 +78,6 @@ export const productRowStyles = css`
   }
   wt-data-table[data-phone]::part(unavailable-label) {
     --wt-lozenge-plain: true;
-    margin-inline-start: 0;
     max-inline-size: 100%;
   }
   wt-data-table::part(phone-row-labels) {

@@ -382,6 +382,57 @@ describe("the reasons list", () => {
     const name = cell.querySelector("strong")!.getBoundingClientRect();
     const badge = cell.querySelector("wt-lozenge")!.getBoundingClientRect();
     expect(Math.abs(badge.left - name.right - 8)).toBeLessThanOrEqual(0.5);
+    expect((cell as HTMLElement).innerText.trim()).toMatch(/^Other\s+Note required$/);
+  });
+
+  it("keeps a discount row with the Note required badge as tall as one without, its name as high", async () => {
+    const discount = (fields: Pick<AdjustmentReason, "id" | "name" | "noteRequired">) =>
+      reason({ kind: "comp", actions: ["comp"], maxAmount: "30.00", ...fields });
+    const el = await mount(
+      fakeApi({
+        listReasons: vi
+          .fn()
+          .mockResolvedValue([
+            discount({ id: "c", name: "Complaint", noteRequired: true }),
+            discount({ id: "s", name: "Staff meal", noteRequired: false }),
+          ]),
+      }),
+    );
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    const row = (key: string) => table(el, "comp").querySelector(`tr[data-reason="${key}"]`)!;
+    expect(row("c").querySelector("wt-lozenge")).not.toBeNull();
+    const offset = (key: string) =>
+      row(key).querySelector("strong")!.getBoundingClientRect().top -
+      row(key).getBoundingClientRect().top;
+    expect(Math.abs(offset("c") - offset("s"))).toBeLessThanOrEqual(0.5);
+    expect(
+      Math.abs(row("c").getBoundingClientRect().height - row("s").getBoundingClientRect().height),
+    ).toBeLessThanOrEqual(0.5);
+  });
+
+  it("starts a Note required badge that wraps on a narrow screen flush under the name, clear of it", async () => {
+    const el = await mount(
+      fakeApi({
+        listReasons: vi
+          .fn()
+          .mockResolvedValue([
+            reason({ id: "r", name: "Returned food after ordering", noteRequired: true }),
+          ]),
+      }),
+    );
+    el.parentElement!.style.width = "390px";
+    await settle(el);
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    const cell = table(el).querySelector('tr[data-reason="r"] td.name-cell')!;
+    const name = cell.querySelector("strong")!.getBoundingClientRect();
+    const badge = cell.querySelector("wt-lozenge")!.getBoundingClientRect();
+    expect(badge.top).toBeGreaterThan(name.top);
+    expect(Math.abs(badge.left - name.left)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(badge.top - name.bottom - 8)).toBeLessThanOrEqual(0.5);
   });
 
   it("shows each discount limit on its own line, and labels a zero limit as Always", async () => {

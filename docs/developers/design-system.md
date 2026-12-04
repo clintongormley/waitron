@@ -3353,6 +3353,10 @@ corners as round as a one-line badge's (Find a bill sets it on a document's kind
 Pick the tone from what the badge says, never from the screen it sits on, so the same words take the
 same colour everywhere. The words carry the meaning; the colour only repeats it.
 
+A badge after a name (Products on a wider screen, Options, and Cancel and discount reasons) sits
+`--wt-space-2` after it on the same line when it fits, starts its own line flush with the name when
+it wraps, and does not make the name's line taller.
+
 A badge may draw as plain text where a tight phone row needs it (Products on a phone): an ancestor,
 or a `::part` rule on the badge, sets `--wt-lozenge-plain: true`, which drops the ground, padding and
 rounding and keeps the tone's text colour, in browsers that support style container queries.
