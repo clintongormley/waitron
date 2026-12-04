@@ -42,7 +42,7 @@ export class DraftLift {
   #aboveBin = 0;
   #headingGap = 0;
   #at = { x: 0, y: 0 };
-  #bin?: Element;
+  #bin: Element | null = null;
   #target?: Element;
 
   show(parent: Node, row: Element, at: { x: number; y: number }): void {
@@ -101,17 +101,17 @@ export class DraftLift {
     this.#place();
   }
 
-  over(bin: Element | undefined, target: Element | undefined): void {
+  over(bin: Element | null, target: Element | undefined, removing: boolean): void {
     this.#bin = bin;
     this.#target = target;
-    this.#element?.toggleAttribute("over", bin !== undefined);
+    this.#element?.toggleAttribute("over", removing);
     this.#place();
   }
 
   hide(): void {
     this.#element?.remove();
     this.#element = undefined;
-    this.#bin = undefined;
+    this.#bin = null;
     this.#target = undefined;
   }
 
@@ -121,14 +121,12 @@ export class DraftLift {
     const bin = this.#bin?.getBoundingClientRect();
     const box = this.#target?.getBoundingClientRect();
     const overHeading = box !== undefined && this.#at.y >= box.top && this.#at.y <= box.bottom;
-    const top =
-      bin === undefined
-        ? Math.max(
-            this.#at.y + this.#below,
-            overHeading ? box.bottom - this.#copyInset + this.#headingGap : 0,
-          )
-        : bin.top - this.#aboveBin - element.offsetHeight;
-    element.style.top = `${top}px`;
+    const top = Math.max(
+      this.#at.y + this.#below,
+      overHeading ? box.bottom - this.#copyInset + this.#headingGap : 0,
+    );
+    const above = bin ? bin.top - this.#aboveBin - element.offsetHeight : Infinity;
+    element.style.top = `${element.hasAttribute("over") ? above : Math.min(top, above)}px`;
   }
 }
 

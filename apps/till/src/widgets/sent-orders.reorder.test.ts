@@ -38,12 +38,12 @@ function data(): CurrentOrders {
   ];
   return orders;
 }
-async function mount() {
+async function mount(orders = data()) {
   const mounted = await mountWidget<TillSentOrders>("till-sent-orders", {
     scope: "visit",
     billId: "wo-4",
     now,
-    snapshot: { scope: "visit", billId: "wo-4", current: data() },
+    snapshot: { scope: "visit", billId: "wo-4", current: orders },
   });
   return mounted.el;
 }
@@ -249,10 +249,18 @@ it("a 500ms hold and drag moves a held heading after its target without renumber
   expect(copy.textContent).toBe(source.querySelector("[data-section-title]")!.textContent!.trim());
   expect(copy.querySelector("wt-icon, button")).toBeNull();
   expect(copy.inert).toBe(true);
-  expect(copy.getBoundingClientRect().top).toBeGreaterThan(end.y);
+  const titleStyle = getComputedStyle(source.querySelector("[data-section-title]")!);
+  const copyStyle = getComputedStyle(copy);
+  expect(copyStyle.textTransform).toBe("uppercase");
+  expect(copyStyle.letterSpacing).toBe(titleStyle.letterSpacing);
+  expect(copyStyle.fontWeight).toBe(titleStyle.fontWeight);
+  expect(copy.getBoundingClientRect().width).toBeGreaterThan(source.clientWidth * 0.8);
+  expect(copy.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    destination.querySelector("ul")!.getBoundingClientRect().top,
+  );
   const sourceHeading = source.querySelector("wt-course-heading")!;
   expect(getComputedStyle(sourceHeading).visibility).toBe("hidden");
-  expect(sourceHeading.getBoundingClientRect().height).toBeGreaterThan(0);
+  expect(copy.offsetHeight).toBeCloseTo(sourceHeading.clientHeight, 0);
   const gap = getComputedStyle(sourceHeading, "::before");
   expect(gap.content).toBe('""');
   expect(gap.display).not.toBe("none");
@@ -266,6 +274,8 @@ it("a 500ms hold and drag moves a held heading after its target without renumber
   expect(line.display).not.toBe("none");
   expect(line.borderTopStyle).toBe("dashed");
   expect(line.bottom).toBe("0px");
+  const inset = Number.parseFloat(getComputedStyle(destination).getPropertyValue("--wt-space-2"));
+  expect(Number.parseFloat(line.width)).toBeCloseTo(destination.clientWidth - 2 * inset, 0);
   const bounds = el.getBoundingClientRect();
   for (const x of [bounds.left + 1, bounds.right - 1]) {
     pointer(window, "pointermove", x, end.y);
@@ -283,20 +293,25 @@ it("a 500ms hold and drag moves a held heading after its target without renumber
 });
 
 it("a held heading drops before another heading after an unchanged passive read", async () => {
-  const el = await mount();
+  const orders = { ...data(), reminder: { groupId: "g3", dueAt: new Date(now).toISOString() } };
+  const el = await mount(orders);
   const events = collect(el);
   await hold(el, "g4");
-  el.snapshot = { scope: "visit", billId: "wo-4", current: data() };
+  el.snapshot = { scope: "visit", billId: "wo-4", current: structuredClone(orders) };
   await el.updateComplete;
   const rect = q(el, '[data-group-drag="g3"]').getBoundingClientRect();
   pointer(window, "pointermove", rect.x + rect.width / 2, rect.top + 1);
   const destination = q(el, '[data-held-group="g3"]');
-  const line = getComputedStyle(destination, "::after");
+  const reminder = q(el, "[data-group-reminder]");
+  expect(q(el, "[data-drop-position]")).toBe(reminder);
+  expect(reminder.nextElementSibling).toBe(destination);
+  const line = getComputedStyle(reminder, "::after");
   expect(line.content).toBe('""');
   expect(line.display).not.toBe("none");
   expect(line.borderTopStyle).toBe("dashed");
   expect(line.top).toBe("0px");
-  expect(Number.parseFloat(line.width)).toBeGreaterThan(0);
+  const inset = Number.parseFloat(getComputedStyle(destination).getPropertyValue("--wt-space-2"));
+  expect(Number.parseFloat(line.width)).toBeCloseTo(destination.clientWidth - 2 * inset, 0);
   pointer(window, "pointerup", rect.x + rect.width / 2, rect.top + 1);
   expect(events.map((event) => event.detail.heldGroupIds)).toEqual([["g4", "g3", "other-bill"]]);
 });

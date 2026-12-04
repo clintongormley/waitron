@@ -44,6 +44,7 @@ export const sentOrdersStyles = [
       --drag-copy-pointer-gap: var(--wt-space-6);
     }
     .group,
+    .reminder,
     .group[data-dragging] > wt-course-heading {
       position: relative;
     }
@@ -54,17 +55,17 @@ export const sentOrdersStyles = [
       ${dragGapStyles}
       visibility: visible;
     }
-    .group[data-drop-position]::after {
+    [data-drop-position]::after {
       content: "";
       position: absolute;
-      inset-inline: var(--wt-space-2);
+      inset-inline: calc(var(--wt-space-2) + var(--sent-reminder-bleed, 0px));
       border-block-start: ${dragTargetBorder};
       pointer-events: none;
     }
-    .group[data-drop-position="before"]::after {
+    [data-drop-position="before"]::after {
       top: 0;
     }
-    .group[data-drop-position="after"]::after {
+    [data-drop-position="after"]::after {
       bottom: 0;
     }
     .section-title[data-group-drag] {

@@ -6,6 +6,7 @@ import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { keyed } from "lit/directives/keyed.js";
 import { Gestures, preventTouchContextMenu, type WtRowActions } from "@waitron/ui";
+import { scrollAncestors } from "@waitron/ui/src/reorder-table.js";
 import { decimal, formatMoney, type BillSetMenuState } from "@waitron/shared";
 import type {
   CurrentOrderRow,
@@ -51,12 +52,7 @@ import { sentPortions, unfolds } from "../state/sent-portions.js";
 import { boxState, portionsBelow, unfoldArrow } from "./sent-row-unfold.js";
 import { revealOpenBox, scrollAreaOf } from "./row-text.js";
 import { sentOrderReminder } from "./sent-order-reminder.js";
-import {
-  HeldHeadingDrag,
-  type HeldOrder,
-  sameHeldOrder,
-  scrollHeldHeading,
-} from "./sent-heading-drag.js";
+import { HeldHeadingDrag } from "./sent-heading-drag.js";
 import { sentOrdersStyles } from "./sent-orders-styles.js";
 import { sentPortionPrices, sentRowPrice } from "./sent-row-prices.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -77,6 +73,12 @@ export interface SentLineInfo {
   lineIds?: string[];
   /** Present when the row joins served portions to what is left: the served ones, by line number. */
   servedLineIds?: string[];
+}
+interface HeldOrder {
+  scope: string;
+  billId: string;
+  revision: number;
+  ids: string[];
 }
 export interface SentReorderDetail {
   expected: HeldOrder;
@@ -230,7 +232,7 @@ export class TillSentOrders extends LitElement {
         this.#releaseHeading();
       },
       pan: ({ dy }) => {
-        if (this.#headingPress) scrollHeldHeading(this, dy);
+        if (this.#headingPress) this.#scrollHeading(dy);
         this.#suppressClick = true;
         this.#releasePointer();
       },
@@ -399,7 +401,16 @@ export class TillSentOrders extends LitElement {
     };
   }
   #canReorder(expected: HeldOrder): boolean {
-    return this.isConnected && !this.busy && sameHeldOrder(this.#heldOrder(), expected);
+    if (!this.isConnected || this.busy) return false;
+    const current = this.#heldOrder();
+    return !(
+      current === undefined ||
+      current.scope !== expected.scope ||
+      current.billId !== expected.billId ||
+      current.revision !== expected.revision ||
+      current.ids.length !== expected.ids.length ||
+      current.ids.some((id, index) => id !== expected.ids[index])
+    );
   }
   #reorder(expected: HeldOrder, groupId: string, to: number): void {
     if (!this.#canReorder(expected)) return;
@@ -417,6 +428,20 @@ export class TillSentOrders extends LitElement {
     this.#releaseHeading();
     if (expected !== undefined && target !== undefined)
       this.#headingPress = { id, heading: event.currentTarget as HTMLElement, target, expected };
+  }
+  #scrollHeading(dy: number): void {
+    const parents = scrollAncestors(this).slice(1);
+    for (const target of [...parents, document.scrollingElement]) {
+      if (!(target instanceof HTMLElement)) continue;
+      if (
+        target !== document.scrollingElement &&
+        !/auto|scroll/.test(getComputedStyle(target).overflowY)
+      )
+        continue;
+      const before = target.scrollTop;
+      target.scrollTop -= dy;
+      if (target.scrollTop !== before) return;
+    }
   }
   #releaseHeading(): void {
     this.#headingDrag.clear();

@@ -302,7 +302,11 @@ export class DraftDrag implements ReactiveController {
             : target?.kind === "held" || (target?.kind === "group" && !target.group.invalidTarget)
               ? target.heading
               : undefined;
-    this.#lift.over(target?.kind === "bin" ? target.bin : undefined, lit ?? undefined);
+    this.#lift.over(
+      this.#host.renderRoot.querySelector("[data-draft-bin]"),
+      lit,
+      target?.kind === "bin",
+    );
     if (lit === this.#dropping && target?.kind !== "course") return;
     this.#dropping?.removeAttribute("data-draft-course-drop");
     this.#dropping?.removeAttribute("dropping");

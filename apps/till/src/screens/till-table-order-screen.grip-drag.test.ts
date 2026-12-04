@@ -660,7 +660,10 @@ it("over the Remove area the lifted copy hangs whole just above it, and back ove
   const { el } = await open("");
   await showView(el, "order", { ifShown: true });
   await baskets(el);
-  const away = point(q(el, '[data-draft-select="2"]'));
+  const target = heading(el, "new:2");
+  target.scrollIntoView({ block: "center" });
+  const spot = point(target);
+  const away = { x: spot.x, y: spot.y + 6 };
   await take(el, 0, away);
   const bin = q(el, "[data-order-dock] till-drag-bin");
   const lift = q(el, "[data-draft-lift]");
@@ -679,6 +682,9 @@ it("over the Remove area the lifted copy hangs whole just above it, and back ove
   ).toBe(resolved(el, "background-color", "var(--wt-color-surface)"));
   pointer(window, "pointermove", { x: at.x - 20, y: at.y + 4 });
   expect(lift.getBoundingClientRect().bottom).toBeCloseTo(box.top - gap, 0);
+  pointer(window, "pointermove", { x: at.x, y: box.top - 2 });
+  expect(lift.hasAttribute("over")).toBe(false);
+  expect(copy().bottom).toBeLessThanOrEqual(box.top);
   pointer(window, "pointermove", away);
   expect(lift.hasAttribute("over")).toBe(false);
   expect(lift.getBoundingClientRect().top).toBeCloseTo(away.y + below, 0);
