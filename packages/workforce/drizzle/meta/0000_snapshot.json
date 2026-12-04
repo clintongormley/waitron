@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "5e1ef5b5-fc69-4f8b-ad57-51af469f74b1",
+  "id": "2553b0a8-bf6f-4f0a-88d8-c2953cecc992",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "absences": {
@@ -2014,7 +2014,7 @@
         },
         "time_entries_captured_by_source_ck": {
           "name": "time_entries_captured_by_source_ck",
-          "value": "\"time_entries\".\"captured_by_source\" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')"
+          "value": "\"time_entries\".\"captured_by_source\" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'handover_return')"
         },
         "time_entries_captured_by_source_device_ck": {
           "name": "time_entries_captured_by_source_device_ck",

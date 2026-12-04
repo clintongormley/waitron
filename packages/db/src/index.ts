@@ -213,6 +213,7 @@ export {
 } from "./schema/bill-payments.js";
 export { billAdvances } from "./schema/bill-advances.js";
 export { copiedBillAnswer, copiedBillAnswers } from "./schema/copied-bill-answers.js";
+export { returnedSaleBills } from "./schema/returned-sale-bills.js";
 export { CORE_ALERTS } from "./alerts.js";
 export { CORE_CLASSIFICATION } from "./classification.js";
 export { CORE_CONFIGURATION_TRANSFER } from "./configuration-transfer.js";

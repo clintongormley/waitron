@@ -247,7 +247,7 @@ CREATE TABLE `working_orders` (
 	CONSTRAINT "working_orders_service_mode_ck" CHECK("working_orders"."service_mode" is null or "working_orders"."service_mode" in ('table_tab','prepay','ticket_then_pay')),
 	CONSTRAINT "working_orders_service_context_ck" CHECK(("working_orders"."zone_id" is null and "working_orders"."department_id" is null and "working_orders"."service_mode" is null)
         or ("working_orders"."zone_id" is not null and "working_orders"."department_id" is not null and "working_orders"."service_mode" is not null)),
-	CONSTRAINT "working_orders_source_ck" CHECK("working_orders"."source" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')),
+	CONSTRAINT "working_orders_source_ck" CHECK("working_orders"."source" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'handover_return')),
 	CONSTRAINT "working_orders_source_device_ck" CHECK(("working_orders"."source" = 'device') = ("working_orders"."device_id" is not null)),
 	CONSTRAINT "working_orders_settled_at_ck" CHECK(("working_orders"."status" = 'settled') = ("working_orders"."settled_at" is not null))
 );
@@ -292,7 +292,7 @@ CREATE TABLE `order_amendments` (
 	FOREIGN KEY (`actor_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "order_amendments_sequence_no_ck" CHECK("order_amendments"."sequence_no" > 0),
 	CONSTRAINT "order_amendments_kind_ck" CHECK("order_amendments"."kind" in ('order_placed', 'order_cancelled')),
-	CONSTRAINT "order_amendments_captured_by_source_ck" CHECK("order_amendments"."captured_by_source" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')),
+	CONSTRAINT "order_amendments_captured_by_source_ck" CHECK("order_amendments"."captured_by_source" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'handover_return')),
 	CONSTRAINT "order_amendments_captured_by_source_device_ck" CHECK(("order_amendments"."captured_by_source" = 'device') = ("order_amendments"."captured_by_device_id" is not null)),
 	CONSTRAINT "order_amendments_entry_hash_ck" CHECK(length("order_amendments"."entry_hash") = 64 and "order_amendments"."entry_hash" not glob '*[^0-9A-F]*'),
 	CONSTRAINT "order_amendments_event_offset_ck" CHECK("order_amendments"."event_offset_minutes" between -840 and 840),
@@ -1450,16 +1450,24 @@ CREATE TABLE `copied_bill_answers` (
 	`answer` text NOT NULL,
 	`old_invoice_number` text,
 	`sale_id` text,
-	`person_id` text NOT NULL,
+	`person_id` text,
 	`answered_at` text NOT NULL,
 	FOREIGN KEY (`working_order_id`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
-	CONSTRAINT "copied_bill_answers_answer_ck" CHECK("copied_bill_answers"."answer" in ('normal', 'paid_on_old_box')),
-	CONSTRAINT "copied_bill_answers_old_invoice_ck" CHECK("copied_bill_answers"."answer" = 'paid_on_old_box' or ("copied_bill_answers"."old_invoice_number" is null and "copied_bill_answers"."sale_id" is null))
+	CONSTRAINT "copied_bill_answers_answer_ck" CHECK("copied_bill_answers"."answer" in ('normal', 'paid_on_old_box', 'sold_on_old_box')),
+	CONSTRAINT "copied_bill_answers_old_invoice_ck" CHECK(case "copied_bill_answers"."answer" when 'normal' then "copied_bill_answers"."old_invoice_number" is null and "copied_bill_answers"."sale_id" is null and "copied_bill_answers"."person_id" is not null when 'paid_on_old_box' then "copied_bill_answers"."person_id" is not null when 'sold_on_old_box' then "copied_bill_answers"."old_invoice_number" is null and "copied_bill_answers"."sale_id" is not null and "copied_bill_answers"."person_id" is null else 0 end)
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `copied_bill_answers_bill_revision_key` ON `copied_bill_answers` (`working_order_id`,`bill_revision`);--> statement-breakpoint
+CREATE TABLE `returned_sale_bills` (
+	`sale_id` text PRIMARY KEY NOT NULL,
+	`working_order_id` text NOT NULL,
+	FOREIGN KEY (`sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`working_order_id`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE restrict
+);
+--> statement-breakpoint
+CREATE INDEX `returned_sale_bills_working_order_idx` ON `returned_sale_bills` (`working_order_id`);--> statement-breakpoint
 CREATE TABLE `sale_lines` (
 	`id` text PRIMARY KEY NOT NULL,
 	`sale_id` text NOT NULL,
@@ -1668,7 +1676,7 @@ CREATE TABLE `unpaid_departures` (
 	FOREIGN KEY (`recorded_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`authorized_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "unpaid_departures_amount_ck" CHECK("unpaid_departures"."amount" > 0),
-	CONSTRAINT "unpaid_departures_source_ck" CHECK("unpaid_departures"."source" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')),
+	CONSTRAINT "unpaid_departures_source_ck" CHECK("unpaid_departures"."source" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'handover_return')),
 	CONSTRAINT "unpaid_departures_source_device_ck" CHECK(("unpaid_departures"."source" = 'device') = ("unpaid_departures"."device_id" is not null))
 );
 --> statement-breakpoint
@@ -1691,7 +1699,7 @@ CREATE TABLE `deferred_closures` (
 	FOREIGN KEY (`sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`node_id`) REFERENCES `nodes`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "deferred_closures_business_day_ck" CHECK(length("deferred_closures"."business_day") = 10 and "deferred_closures"."business_day" glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
-	CONSTRAINT "deferred_closures_source_ck" CHECK("deferred_closures"."source" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')),
+	CONSTRAINT "deferred_closures_source_ck" CHECK("deferred_closures"."source" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'handover_return')),
 	CONSTRAINT "deferred_closures_source_device_ck" CHECK(("deferred_closures"."source" = 'device') = ("deferred_closures"."device_id" is not null))
 );
 --> statement-breakpoint
@@ -1716,7 +1724,7 @@ CREATE TABLE `incidents` (
 	FOREIGN KEY (`acknowledged_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "incidents_severity_ck" CHECK("incidents"."severity" in ('warning', 'error')),
 	CONSTRAINT "incidents_code_ck" CHECK("incidents"."code" <> ''),
-	CONSTRAINT "incidents_source_ck" CHECK("incidents"."source" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'backup')),
+	CONSTRAINT "incidents_source_ck" CHECK("incidents"."source" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'handover_return', 'backup')),
 	CONSTRAINT "incidents_source_device_ck" CHECK(("incidents"."source" = 'device') = ("incidents"."device_id" is not null))
 );
 --> statement-breakpoint

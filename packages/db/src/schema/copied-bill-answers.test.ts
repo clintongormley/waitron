@@ -5,7 +5,7 @@ import { checkFailed, refusalOn, triggerRaised } from "../constraint-target.js";
 import { CORE_MIGRATIONS } from "../migrations.js";
 import { UNIQUE_VIOLATION } from "../sql-state.js";
 import { captureError } from "../testing/errors.js";
-import { seedPerson, seedWorkingOrder } from "../testing/seed.js";
+import { seedCashSale, seedPerson, seedWorkingOrder } from "../testing/seed.js";
 import { useVenueDb } from "../testing/venue-db.js";
 import { copiedBillAnswers } from "./copied-bill-answers.js";
 import { workingOrders } from "./orders.js";
@@ -151,5 +151,62 @@ describe("copied_bill_answers and clearing a printed bill's mark", () => {
     const error = await captureError(() => answer({ oldInvoiceNumber: "T1-1" }));
     expect(checkFailed(error, "copied_bill_answers_old_invoice_ck")).toBe(true);
     expect(await db.select().from(copiedBillAnswers)).toEqual([]);
+  });
+  describe("a sold-on-old-box answer", () => {
+    const CK = "copied_bill_answers_old_invoice_ck";
+    let saleId: string;
+
+    beforeEach(async () => {
+      ({ saleId } = await seedCashSale(db));
+    });
+
+    it("a sold-on-old-box answer has no person, names a sale and no number", async () => {
+      await answer({ answer: "sold_on_old_box", personId: null, saleId });
+      expect(await db.select().from(copiedBillAnswers)).toEqual([
+        expect.objectContaining({
+          workingOrderId: billId,
+          answer: "sold_on_old_box",
+          personId: null,
+          saleId,
+          oldInvoiceNumber: null,
+        }),
+      ]);
+    });
+
+    it("a sold-on-old-box answer with a person is refused", async () => {
+      const error = await captureError(() => answer({ answer: "sold_on_old_box", saleId }));
+      expect(checkFailed(error, CK)).toBe(true);
+      expect(await db.select().from(copiedBillAnswers)).toEqual([]);
+    });
+
+    it("a sold-on-old-box answer with no sale is refused", async () => {
+      const error = await captureError(() => answer({ answer: "sold_on_old_box", personId: null }));
+      expect(checkFailed(error, CK)).toBe(true);
+      expect(await db.select().from(copiedBillAnswers)).toEqual([]);
+    });
+
+    it("a sold-on-old-box answer with a typed number is refused", async () => {
+      const error = await captureError(() =>
+        answer({ answer: "sold_on_old_box", personId: null, saleId, oldInvoiceNumber: "T1-1" }),
+      );
+      expect(checkFailed(error, CK)).toBe(true);
+      expect(await db.select().from(copiedBillAnswers)).toEqual([]);
+    });
+
+    it("a normal answer naming a sale is refused", async () => {
+      const error = await captureError(() => answer({ saleId }));
+      expect(checkFailed(error, CK)).toBe(true);
+      expect(await db.select().from(copiedBillAnswers)).toEqual([]);
+    });
+
+    it("a normal or paid-on-old-box answer with no person is refused", async () => {
+      const normal = await captureError(() => answer({ personId: null }));
+      expect(checkFailed(normal, CK)).toBe(true);
+      const paid = await captureError(() =>
+        answer({ answer: "paid_on_old_box", personId: null, oldInvoiceNumber: "T1-1" }),
+      );
+      expect(checkFailed(paid, CK)).toBe(true);
+      expect(await db.select().from(copiedBillAnswers)).toEqual([]);
+    });
   });
 });

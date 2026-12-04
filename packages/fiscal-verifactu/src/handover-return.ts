@@ -8,6 +8,7 @@ import {
   liveBackupQuery,
   POST_SETTLEMENT_REFUSAL,
   refusalOn,
+  returnedSaleBills,
   saleReissues,
   triggerRaised,
   UNIQUE_VIOLATION,
@@ -136,7 +137,22 @@ export async function readReturnedOriginals(
   const read = tx.all<ReturnRow>(sql`
     select * from verifactu_records where ${chosen.where} order by ${chosen.order}`);
   const records = typeof select === "string" ? read : correctionsAfterTargets(read);
-  const sales = tx.all<ReturnRow>(sql`select * from sales where id in ${saleIds} order by id`);
+  // A sale received from another box is stored without its bill; returned_sale_bills names that
+  // bill when this box held it, and the next box needs it to link the sale to its own copy.
+  const bills = new Map(
+    tx
+      .all<ReturnRow>(
+        sql`select sale_id, working_order_id from returned_sale_bills
+          where sale_id in ${saleIds}`,
+      )
+      .map((row) => [row.sale_id, row.working_order_id]),
+  );
+  const sales = tx
+    .all<ReturnRow>(sql`select * from sales where id in ${saleIds} order by id`)
+    .map((sale) => ({
+      ...sale,
+      working_order_id: sale.working_order_id ?? bills.get(sale.id) ?? null,
+    }));
   const devices = tx.all<ReturnRow>(sql`select * from devices where id in (
     select device_id from verifactu_records where ${chosen.where}
     union select device_id from sales where id in ${saleIds}
@@ -459,6 +475,11 @@ export async function receiveReturnedOriginals(
         });
       }
       await insertRow(tx, "sales", { ...sale, working_order_id: null });
+      const billId = kept(tx, "working_orders", sale.working_order_id);
+      if (billId !== null)
+        await tx
+          .insert(returnedSaleBills)
+          .values({ saleId: String(sale.id), workingOrderId: String(billId) });
     }
     if (acceptedSales.has(String(sale.id))) continue;
     const incomingRefunds = returned.refunds.filter((row) => row.sale_id === sale.id);

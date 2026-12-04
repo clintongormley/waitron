@@ -5,7 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq, sql } from "drizzle-orm";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   insertInChunks,
   billPayments,
@@ -19,6 +19,8 @@ import {
   saleVoids,
   tenders,
   refunds,
+  copiedBillAnswers,
+  returnedSaleBills,
   withTransaction,
 } from "@waitron/db";
 import { saleId } from "@waitron/shared";
@@ -628,7 +630,11 @@ it("reads a whole earlier chain with its corrective's parent sale and payments",
 });
 
 async function copyBase() {
-  await withTransaction(receiver.db, async (tx) => {
+  await copyBaseTo(receiver.db);
+}
+
+async function copyBaseTo(target: Database) {
+  await withTransaction(target, async (tx) => {
     for (const table of [
       "taxpayer",
       "settings",
@@ -2402,4 +2408,199 @@ it("refuses records that correct each other rather than looping", async () => {
     params: { reason: "correction cycle" },
   });
   expect(heldRecordIds()).toEqual([]);
+});
+
+async function returnedLinks() {
+  return receiver.db.select().from(returnedSaleBills);
+}
+
+async function originalOnBill() {
+  const node = await seedNode(suite.db, "Source");
+  await copyBase();
+  const bill = await seedWorkingOrder(suite.db, { nodeId: node.nodeId, status: "placed" });
+  const receipt = await seedSale(suite.db, node, 1, { workingOrderId: bill.id });
+  const source = await appendOriginal(node, "Source", 1, receipt);
+  const returned = await withTransaction(suite.db, (tx) =>
+    readReturnedOriginals(tx, source.nodeId),
+  );
+  return { source, returned, billId: bill.id };
+}
+
+it("links a returned sale to the bill it was sold on", async () => {
+  const { source, returned, billId } = await originalOnBill();
+  const bill = await seedWorkingOrder(receiver.db, {
+    id: billId,
+    nodeId: source.nodeId,
+    status: "placed",
+    beforeRestore: true,
+  });
+
+  expect(
+    await withTransaction(receiver.db, (tx) =>
+      receiveReturnedOriginals(tx, source.nodeId, returned, returnedAt),
+    ),
+  ).toEqual({ complete: true });
+
+  expect(await returnedLinks()).toEqual([{ saleId: source.saleId, workingOrderId: bill.id }]);
+  expect(
+    receiver.db.all<ReturnRow>(sql`select working_order_id from sales where id = ${source.saleId}`),
+  ).toEqual([{ working_order_id: null }]);
+});
+
+it("writes no link for a bill this box never held", async () => {
+  const { source, returned } = await originalOnBill();
+
+  expect(
+    await withTransaction(receiver.db, (tx) =>
+      receiveReturnedOriginals(tx, source.nodeId, returned, returnedAt),
+    ),
+  ).toEqual({ complete: true });
+
+  expect(await returnedLinks()).toEqual([]);
+  expect(receiver.db.all<{ n: number }>(sql`select count(*) n from sales`)).toEqual([{ n: 1 }]);
+});
+
+it("links a sale to a bill staff already closed as paid on the old box", async () => {
+  const { source, returned, billId } = await originalOnBill();
+  await seedRefundActors(receiver.db);
+  const bill = await seedWorkingOrder(receiver.db, {
+    id: billId,
+    nodeId: source.nodeId,
+    status: "abandoned",
+    beforeRestore: true,
+  });
+  await receiver.db.insert(copiedBillAnswers).values({
+    workingOrderId: bill.id,
+    billRevision: 0,
+    answer: "paid_on_old_box",
+    oldInvoiceNumber: "Source/1",
+    personId: "manager",
+    answeredAt: "2026-07-20T17:21:30.000Z",
+  });
+
+  expect(
+    await withTransaction(receiver.db, (tx) =>
+      receiveReturnedOriginals(tx, source.nodeId, returned, returnedAt),
+    ),
+  ).toEqual({ complete: true });
+
+  expect(await returnedLinks()).toEqual([{ saleId: source.saleId, workingOrderId: bill.id }]);
+});
+
+it("adds the old box's payment to a receipt this box already held, on a placed marked bill", async () => {
+  const node = await seedNode(suite.db, "Source");
+  await copyBase();
+  const bill = await seedWorkingOrder(suite.db, { nodeId: node.nodeId, status: "placed" });
+  const receipt = await seedSale(suite.db, node, 1, { workingOrderId: bill.id });
+  const source = await appendOriginal(node, "Source", 1, receipt);
+  await seedWorkingOrder(receiver.db, {
+    id: bill.id,
+    nodeId: node.nodeId,
+    status: "placed",
+    beforeRestore: true,
+  });
+  await withTransaction(receiver.db, async (tx) => {
+    const [row] = suite.db.all<ReturnRow>(sql`select * from sales where id = ${receipt}`);
+    const entries = Object.entries(row!);
+    await tx.execute(sql`insert into sales
+      (${sql.join(
+        entries.map(([key]) => sql.identifier(key)),
+        sql`, `,
+      )})
+      values (${sql.join(
+        entries.map(([, value]) => sql`${value}`),
+        sql`, `,
+      )})`);
+  });
+  await suite.db.insert(tenders).values({
+    id: "old-box-tender",
+    saleId: receipt,
+    method: "cash",
+    amount: 200,
+    tipAmount: 200,
+    settledAt: "2026-07-20T17:21:00.000Z",
+  });
+  await suite.db.insert(saleSettlements).values({
+    id: "old-box-settlement",
+    saleId: receipt,
+    settledAt: "2026-07-20T17:21:00.000Z",
+  });
+  const returned = await withTransaction(suite.db, (tx) =>
+    readReturnedOriginals(tx, source.nodeId),
+  );
+
+  expect(
+    await withTransaction(receiver.db, (tx) =>
+      receiveReturnedOriginals(tx, source.nodeId, returned, returnedAt),
+    ),
+  ).toEqual({ complete: true });
+
+  expect(
+    receiver.db.all<ReturnRow>(sql`select id from tenders where sale_id = ${receipt}`),
+  ).toEqual([{ id: "old-box-tender" }]);
+  expect(
+    receiver.db.all<ReturnRow>(sql`select id from sale_settlements where sale_id = ${receipt}`),
+  ).toEqual([{ id: "old-box-settlement" }]);
+  expect(await returnedLinks()).toEqual([]);
+});
+
+it("a resent batch writes no second link", async () => {
+  const { source, returned, billId } = await originalOnBill();
+  const bill = await seedWorkingOrder(receiver.db, {
+    id: billId,
+    nodeId: source.nodeId,
+    status: "placed",
+    beforeRestore: true,
+  });
+  for (let sent = 0; sent < 2; sent++)
+    expect(
+      await withTransaction(receiver.db, (tx) =>
+        receiveReturnedOriginals(tx, source.nodeId, returned, returnedAt),
+      ),
+    ).toEqual({ complete: true });
+
+  expect(await returnedLinks()).toEqual([{ saleId: source.saleId, workingOrderId: bill.id }]);
+});
+
+describe("a sale handed on by a box that received it from an earlier box", () => {
+  const finalBox = useVenueDb({ migrations: TEST_MIGRATIONS });
+
+  it("keeps its bill, so the final box links it too", async () => {
+    const { main, sender, earlier } = await boxesWithAnEarlierOne();
+    await copyBaseTo(finalBox.db);
+    const bill = await seedWorkingOrder(suite.db, { nodeId: earlier.nodeId, status: "placed" });
+    const receipt = await seedSale(suite.db, earlier, 1, { workingOrderId: bill.id });
+    await appendOriginal(earlier, "Earlier", 1, receipt);
+    for (const db of [receiver.db, finalBox.db])
+      await seedWorkingOrder(db, {
+        id: bill.id,
+        nodeId: earlier.nodeId,
+        status: "placed",
+        beforeRestore: true,
+      });
+    await receiveOwn(earlier);
+    expect(await returnedLinks()).toEqual([{ saleId: receipt, workingOrderId: bill.id }]);
+
+    const handedOn = makeReturnedBatches(
+      await withTransaction(receiver.db, (tx) =>
+        readReturnedOriginals(tx, [{ nodeId: earlier.nodeId, sifId: earlier.sifId, after: 0 }]),
+      ),
+    );
+    for (const batch of handedOn)
+      expect(
+        await withTransaction(finalBox.db, (tx) =>
+          receiveReturnedOriginals(
+            tx,
+            sender.nodeId,
+            readReturnedBatch(JSON.parse(JSON.stringify(batch)) as CanonicalValue),
+            returnedAt,
+            { others: { destinationNodeId: main.nodeId } },
+          ),
+        ),
+      ).toEqual({ complete: true });
+
+    expect(await finalBox.db.select().from(returnedSaleBills)).toEqual([
+      { saleId: receipt, workingOrderId: bill.id },
+    ]);
+  });
 });

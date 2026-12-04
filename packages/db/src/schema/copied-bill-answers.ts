@@ -5,7 +5,7 @@ import { persons } from "./identity/persons.js";
 import { workingOrders } from "./orders.js";
 import { sales } from "./sales.js";
 
-export const copiedBillAnswer = enumType(["normal", "paid_on_old_box"]);
+export const copiedBillAnswer = enumType(["normal", "paid_on_old_box", "sold_on_old_box"]);
 
 /** A copied bill's answer to "Has this table paid?". */
 export const copiedBillAnswers = table(
@@ -17,7 +17,7 @@ export const copiedBillAnswers = table(
     answer: copiedBillAnswer("answer").notNull(),
     oldInvoiceNumber: label("old_invoice_number"),
     saleId: id("sale_id"),
-    personId: id("person_id").notNull(),
+    personId: id("person_id"),
     answeredAt: tsString("answered_at").notNull(),
   },
   (t) => [
@@ -40,7 +40,7 @@ export const copiedBillAnswers = table(
     check("copied_bill_answers_answer_ck", enumCheck(t.answer)),
     check(
       "copied_bill_answers_old_invoice_ck",
-      sql`${t.answer} = 'paid_on_old_box' or (${t.oldInvoiceNumber} is null and ${t.saleId} is null)`,
+      sql`case ${t.answer} when 'normal' then ${t.oldInvoiceNumber} is null and ${t.saleId} is null and ${t.personId} is not null when 'paid_on_old_box' then ${t.personId} is not null when 'sold_on_old_box' then ${t.oldInvoiceNumber} is null and ${t.saleId} is not null and ${t.personId} is null else 0 end`,
     ),
   ],
 );

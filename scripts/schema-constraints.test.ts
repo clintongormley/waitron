@@ -293,6 +293,8 @@ const EXPECTED_FOREIGN_KEYS = [
   ["copied_bill_answers", ["working_order_id"], "working_orders"],
   ["copied_bill_answers", ["sale_id"], "sales"],
   ["copied_bill_answers", ["person_id"], "persons"],
+  ["returned_sale_bills", ["sale_id"], "sales"],
+  ["returned_sale_bills", ["working_order_id"], "working_orders"],
   ["sale_line_dishes", ["sale_line_id"], "sale_lines"],
   ["sale_line_dishes", ["dish_line_id"], "working_order_lines"],
   ["webauthn_credentials", ["person_id"], "persons"],

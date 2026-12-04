@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "de1f7015-ac4c-4863-8f8a-bcc9a7e56066",
+  "id": "7ec88bb8-8266-43f5-95c8-57ec177a3da1",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -1681,7 +1681,7 @@
         },
         "working_orders_source_ck": {
           "name": "working_orders_source_ck",
-          "value": "\"working_orders\".\"source\" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')"
+          "value": "\"working_orders\".\"source\" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'handover_return')"
         },
         "working_orders_source_device_ck": {
           "name": "working_orders_source_device_ck",
@@ -1959,7 +1959,7 @@
         },
         "order_amendments_captured_by_source_ck": {
           "name": "order_amendments_captured_by_source_ck",
-          "value": "\"order_amendments\".\"captured_by_source\" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')"
+          "value": "\"order_amendments\".\"captured_by_source\" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'handover_return')"
         },
         "order_amendments_captured_by_source_device_ck": {
           "name": "order_amendments_captured_by_source_device_ck",
@@ -9520,7 +9520,7 @@
           "name": "person_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "answered_at": {
@@ -9587,13 +9587,72 @@
       "checkConstraints": {
         "copied_bill_answers_answer_ck": {
           "name": "copied_bill_answers_answer_ck",
-          "value": "\"copied_bill_answers\".\"answer\" in ('normal', 'paid_on_old_box')"
+          "value": "\"copied_bill_answers\".\"answer\" in ('normal', 'paid_on_old_box', 'sold_on_old_box')"
         },
         "copied_bill_answers_old_invoice_ck": {
           "name": "copied_bill_answers_old_invoice_ck",
-          "value": "\"copied_bill_answers\".\"answer\" = 'paid_on_old_box' or (\"copied_bill_answers\".\"old_invoice_number\" is null and \"copied_bill_answers\".\"sale_id\" is null)"
+          "value": "case \"copied_bill_answers\".\"answer\" when 'normal' then \"copied_bill_answers\".\"old_invoice_number\" is null and \"copied_bill_answers\".\"sale_id\" is null and \"copied_bill_answers\".\"person_id\" is not null when 'paid_on_old_box' then \"copied_bill_answers\".\"person_id\" is not null when 'sold_on_old_box' then \"copied_bill_answers\".\"old_invoice_number\" is null and \"copied_bill_answers\".\"sale_id\" is not null and \"copied_bill_answers\".\"person_id\" is null else 0 end"
         }
       }
+    },
+    "returned_sale_bills": {
+      "name": "returned_sale_bills",
+      "columns": {
+        "sale_id": {
+          "name": "sale_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "working_order_id": {
+          "name": "working_order_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "returned_sale_bills_working_order_idx": {
+          "name": "returned_sale_bills_working_order_idx",
+          "columns": [
+            "working_order_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "returned_sale_bills_sale_fk": {
+          "name": "returned_sale_bills_sale_fk",
+          "tableFrom": "returned_sale_bills",
+          "tableTo": "sales",
+          "columnsFrom": [
+            "sale_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "returned_sale_bills_working_order_fk": {
+          "name": "returned_sale_bills_working_order_fk",
+          "tableFrom": "returned_sale_bills",
+          "tableTo": "working_orders",
+          "columnsFrom": [
+            "working_order_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
     },
     "sale_lines": {
       "name": "sale_lines",
@@ -11036,7 +11095,7 @@
         },
         "unpaid_departures_source_ck": {
           "name": "unpaid_departures_source_ck",
-          "value": "\"unpaid_departures\".\"source\" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')"
+          "value": "\"unpaid_departures\".\"source\" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'handover_return')"
         },
         "unpaid_departures_source_device_ck": {
           "name": "unpaid_departures_source_device_ck",
@@ -11227,7 +11286,7 @@
         },
         "deferred_closures_source_ck": {
           "name": "deferred_closures_source_ck",
-          "value": "\"deferred_closures\".\"source\" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')"
+          "value": "\"deferred_closures\".\"source\" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'handover_return')"
         },
         "deferred_closures_source_device_ck": {
           "name": "deferred_closures_source_device_ck",
@@ -11415,7 +11474,7 @@
         },
         "incidents_source_ck": {
           "name": "incidents_source_ck",
-          "value": "\"incidents\".\"source\" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'backup')"
+          "value": "\"incidents\".\"source\" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'handover_return', 'backup')"
         },
         "incidents_source_device_ck": {
           "name": "incidents_source_device_ck",
