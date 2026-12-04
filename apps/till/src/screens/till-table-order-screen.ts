@@ -2543,7 +2543,7 @@ export class TillTableOrderScreen extends LitElement {
 
   #orderSummary(draft: WorkingOrderStore | null): TemplateResult {
     const docked = draft !== null || this.#footPays();
-    const totals = this.#billTotals();
+    const totals = this.#billTotals(draft);
     const actions =
       this.#payOffered() && !this.#selecting.active
         ? this.#paySection(docked, totals !== nothing)
@@ -2707,6 +2707,7 @@ export class TillTableOrderScreen extends LitElement {
     totalsShown: boolean,
   ): TemplateResult | typeof nothing {
     if (this.canSettle || !this.#chargeable() || this.#overpaidHere() !== null) return nothing;
+    if (totalsShown && this.#billHasUnsent()) return nothing;
     const pay = this.#payAmount(draft);
     const outstanding = totalsShown ? this.#balanceShown()?.outstanding : undefined;
     if (
@@ -4274,15 +4275,26 @@ export class TillTableOrderScreen extends LitElement {
     return overpaidOf(this.#balanceShown() ?? this.#shownBill ?? null);
   }
 
-  #billTotals(): TemplateResult | typeof nothing {
+  #billTotals(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
     const balance = this.#balanceShown();
     if (balance === null && this.#overpaidHere() !== null) {
       return this.billBalanceFailed
         ? retryBillBalance(() => this.#dispatch("bill-balance-retry", {}))
         : html`<div class="bill-order-totals"><p>${t("bill_pay.reading")}</p></div>`;
     }
+    const unsent = this.#billDraftLines(draft);
+    const draftTotal =
+      balance !== null && unsent.length > 0
+        ? addDecimal(
+            decimal(balance.total),
+            decimal(
+              unsentAdds(this.#shownBill, this.#payStore!.total, unsent, this.#quotedBill?.total),
+            ),
+          )
+        : undefined;
     return billOrderTotals({
       balance,
+      draftTotal,
       // The server's keep-as-tip route needs `payment.take` (bill-payments-api.ts).
       tipsEnabled: this.tipsEnabled && this.takesPayment,
       busy: this.overpaidBusy,
@@ -5865,14 +5877,17 @@ export class TillTableOrderScreen extends LitElement {
 
   #billControls(): TemplateResult | typeof nothing {
     if (this.party === null) return nothing;
-    const owes = this.#payEstimate(this.#draftStore);
+    const draft = this.#draftStore;
+    const hideAmount =
+      this.#payQuoteOut(draft) ||
+      (this.#billHasUnsent() && overpaidOf(this.#shownBill ?? null) !== null);
     return html`<div class="head-bill-controls">
       ${billSwitcher({
         party: this.party,
         bills: this.bills,
         billId: this.orderId,
         personId: this.personId,
-        shownOwes: this.#payQuoteOut(this.#draftStore) ? null : owes,
+        shownOwes: hideAmount ? null : this.#payEstimate(draft),
         newBillBusy: this.newBillBusy,
         place: () => this.#placeOrderPanels(),
         onSwitch: (workingOrderId) =>

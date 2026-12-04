@@ -48,10 +48,10 @@ elige **Pedir aprobación** y pide a alguien con **Aprobar descuentos** que intr
 Pulsa **Cobrar** para cobrar toda o parte de una cuenta del mostrador. Empiezas con **Toda la cuenta**
 seleccionada. Puedes indicar una cantidad, dividir a partes iguales o elegir artículos. Comprueba
 **A pagar** y responde a las preguntas sobre el ticket. Pulsa **Cobrar** para iniciar el pago en el
-lector conectado o **Efectivo** para indicar cuánto te han entregado. En un pedido guardado,
-consulta **Pagado** y **Queda por pagar** debajo del pedido antes de volver a cobrar. Si ves
-**Pagado de más**, elige **Devolver** para devolver lo que sobra o **Dejar de propina** si aparece.
-Si has cambiado el pedido, elige **Aparcar** y vuelve a abrir el pedido guardado.
+lector conectado o **Efectivo** para indicar cuánto te han entregado. Consulta **Pagado** y
+**Queda por pagar** debajo del pedido antes de volver a cobrar. El total incluye lo que añadas.
+Si has cambiado el pedido y quieres devolver lo pagado de más o dejarlo de propina, elige
+**Aparcar** y vuelve a abrirlo.
 
 Para cerrar un menú del mostrador de 0,00 €, pulsa **Cobrar** y luego **Confirmar cobro**.
 
@@ -933,8 +933,8 @@ importe en lugar de **Cobrar**. Cuando más de una cuenta de la mesa debe dinero
 platos sin enviar de cualquiera de sus cuentas. Abre **Cobrar** para elegir el idioma del ticket
 o una factura completa. Para introducir los datos antes de cobrar, elige **Factura completa** en
 **⋮** junto a la cuenta. Si ya has cobrado algo, consulta **Pagado** y **Queda por pagar** debajo
-del pedido. Si ves **Pagado de más**, elige **Devolver** para devolver lo que sobra o
-**Dejar de propina** si aparece. El pie no tiene **Aparcar**: la
+del pedido. El total incluye los platos de **Nuevo pedido**. Envíalos o quítalos antes de elegir
+**Devolver** o **Dejar de propina** en una cuenta pagada de más. El pie no tiene **Aparcar**: la
 cuenta ya espera en su mesa. En un terminal de camarero, si se cobra una cuenta con factura simplificada y quedan otras,
 **Volver a la mesa** abre la primera cuenta pendiente.
 

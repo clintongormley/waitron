@@ -1,6 +1,12 @@
 import { type TemplateResult, css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-button.js";
-import { compareDecimal, decimal, formatMoney, isZeroDecimal } from "@waitron/shared";
+import {
+  compareDecimal,
+  decimal,
+  formatMoney,
+  isZeroDecimal,
+  subtractDecimal,
+} from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -18,8 +24,7 @@ export function beingPaidNotice(balance: BillBalance | null): TemplateResult | t
 
 interface BillOrderTotals {
   balance: BillBalance | null;
-  totalLabel?: string;
-  settlementHeld?: boolean;
+  draftTotal?: string;
   tipsEnabled: boolean;
   busy: boolean;
   onGiveBack: (excess: string) => void;
@@ -32,30 +37,41 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
   const pending = !isZeroDecimal(decimal(balance.reserved));
   const paid = !isZeroDecimal(decimal(balance.received));
   if (!paid && !pending) return nothing;
-  const excess = pending ? null : overpaidOf(balance);
-  const owes = compareDecimal(decimal(balance.outstanding), decimal("0")) > 0;
+  const { draftTotal } = notice;
+  const total = draftTotal ?? balance.total;
+  const outstanding =
+    draftTotal === undefined
+      ? decimal(balance.outstanding)
+      : subtractDecimal(
+          subtractDecimal(decimal(total), decimal(balance.received)),
+          decimal(balance.reserved),
+        );
+  const difference = compareDecimal(outstanding, decimal("0"));
+  const excess = pending
+    ? null
+    : draftTotal === undefined
+      ? overpaidOf(balance)
+      : difference < 0
+        ? subtractDecimal(decimal("0"), outstanding)
+        : null;
   return html`<div class="bill-order-totals" ?data-overpaid=${excess !== null}>
     <dl data-bill-totals>
-      <div>${billTotalPair(notice.totalLabel ?? t("bill_pay.total"), balance.total)}</div>
+      <div>${billTotalPair(t("bill_pay.total"), total)}</div>
       ${paid ? html`<div data-bill-received>${billTotalPair(t("paid.title"), balance.received)}</div>` : nothing}
       ${pending ? html`<div>${billTotalPair(t("bill_pay.reserved"), balance.reserved)}</div>` : nothing}
       ${
         excess !== null
           ? html`<div data-last>${billTotalPair(t("bill_pay.overpaid"), excess)}</div>`
-          : owes
-            ? html`<div data-last>
-                ${billTotalPair(t("bill_pay.outstanding"), balance.outstanding)}
-              </div>`
+          : difference > 0
+            ? html`<div data-last>${billTotalPair(t("bill_pay.outstanding"), outstanding)}</div>`
             : nothing
       }
     </dl>
     ${
-      excess === null
+      excess === null || draftTotal !== undefined
         ? nothing
-        : html`<p>
-              ${t(notice.settlementHeld ? "bill_pay.park_before_settlement" : "table.overpaid_counts")}
-            </p>
-            ${overpaidActions(notice, excess, balance.total)}`
+        : html`<p>${t("table.overpaid_counts")}</p>
+            ${overpaidActions(notice, excess, total)}`
     }
   </div>`;
 }
@@ -76,7 +92,7 @@ function overpaidActions(notice: BillOrderTotals, excess: string, total: string)
       variant="secondary"
       size="md"
       data-give-back
-      ?disabled=${notice.busy || notice.settlementHeld === true}
+      ?disabled=${notice.busy}
       @click=${() => notice.onGiveBack(excess)}
       >${fill(t("table.give_back"), { amount })}</wt-button
     >
@@ -86,7 +102,7 @@ function overpaidActions(notice: BillOrderTotals, excess: string, total: string)
             variant="secondary"
             size="md"
             data-keep-as-tip
-            ?disabled=${notice.busy || notice.settlementHeld === true}
+            ?disabled=${notice.busy}
             @click=${() => notice.onKeepAsTip(excess)}
             >${fill(t("table.keep_as_tip"), { amount })}</wt-button
           >`

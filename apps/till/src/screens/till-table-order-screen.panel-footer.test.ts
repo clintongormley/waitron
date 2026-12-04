@@ -177,7 +177,7 @@ describe("the bill actions below Sent and New order", () => {
     expect(q(el, "[data-order-amount]")!.textContent!.trim()).toBe("€16.00");
   });
 
-  it("keeps the amount including unsent dishes beside the saved balance on a device that cannot settle", async () => {
+  it("shows one amount including unsent dishes when this device cannot settle", async () => {
     const draft = new DraftStore();
     draft.appendLines([{ product: beer, quantity: "2" }]);
     const { el } = await mountFooter({
@@ -187,8 +187,8 @@ describe("the bill actions below Sent and New order", () => {
       billBalance: footerBalance,
     });
     await resized(el);
-    expect(q(el, "[data-bill-totals] [data-last] dd")!.textContent).toBe("€8.00");
-    expect(q(el, "[data-order-amount]")!.textContent!.trim()).toBe("€14.00");
+    expect(q(el, "[data-bill-totals] [data-last] dd")!.textContent).toBe("€14.00");
+    expect(q(el, "[data-order-amount]")).toBeNull();
   });
 
   it.each(["settled", "abandoned"] as const)(

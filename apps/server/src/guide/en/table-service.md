@@ -46,9 +46,9 @@ At a new venue, **Complaint**, **On the house** and **General discount** start o
 Choose **Pay** to take all or part of a Counter bill. **Whole bill** starts selected;
 you can enter an amount, split equally or choose items. Check **To pay** and answer any receipt
 questions. Choose **Charge** to start the connected reader or **Cash** to enter what the guest
-handed over. On a saved order, check **Paid** and **Still to pay** below the order before taking
-the next payment. If you see **Overpaid**, choose **Refund** to return the extra or **Keep as tip**
-when offered. If you have changed the order, choose **Park** and reopen the saved order first.
+handed over. Check **Paid** and **Still to pay** below the order before taking the next payment.
+The total includes anything you add. To refund or keep an overpayment as a tip after editing the
+order, choose **Park** and reopen it first.
 
 To finish a €0.00 Counter set menu, choose **Pay**, then **Confirm payment**.
 
@@ -869,8 +869,9 @@ amount instead of **Pay**. When more than one of the table's bills owes money, *
 this table** above the foot shows what the whole table owes, dishes not yet sent on any of its
 bills included. Open **Pay** to choose a receipt language or a full invoice. To enter invoice
 details before paying, choose **Full invoice** from the bill's **⋮**. On a bill that has taken a
-payment, check **Paid** and **Still to pay** below the order. If you see **Overpaid**, choose
-**Refund** to return the extra or **Keep as tip** when offered. The foot has no **Park**: a table's bill already waits at its table. On a
+payment, check **Paid** and **Still to pay** below the order. The total includes dishes in
+**New order**. Send or remove those dishes before choosing **Refund** or **Keep as tip** on an
+overpaid bill. The foot has no **Park**: a table's bill already waits at its table. On a
 handheld, when a bill is paid with a simplified invoice and others are not, **Back to the table**
 opens the first unpaid bill.
 

@@ -129,7 +129,7 @@ it("keeps Pay available while a partly paid order's balance loads", async () => 
   expect(el.shadowRoot!.querySelector("[data-counter-bill-payments]")).toBeNull();
 });
 
-it("holds Counter settlement through an unsaved edit and its next balance read", async () => {
+it("shows one live Counter balance while hiding settlement through the next balance read", async () => {
   const store = new WorkingOrderStore();
   store.addProduct(dish, "1");
   store.markPersisted();
@@ -152,14 +152,22 @@ it("holds Counter settlement through an unsaved edit and its next balance read",
 
   el.store.addProduct(dish, "1");
   await el.updateComplete;
-  const total = el.shadowRoot!.querySelector("till-total");
-  expect(total).not.toBeNull();
-  await total!.updateComplete;
-  expect(total!.shadowRoot!.textContent).toContain("15,60");
-  expect(el.shadowRoot!.querySelector("[data-bill-totals] dt")!.textContent).toBe("Total guardado");
-  await expect.element(refund).toBeDisabled();
-  await expect.element(tip).toBeDisabled();
-  await expect.element(visible.getByText(/Aparca primero/)).toBeVisible();
+  const root = el.shadowRoot!;
+  const amounts = () =>
+    [...root.querySelectorAll("[data-bill-totals] dd")].map((amount) => amount.textContent);
+  const localMoney = (amount: string) => formatMoney(amount, currentLocale());
+  expect(amounts()).toEqual(["15.60", "18.60", "3.00"].map(localMoney));
+  expect(root.querySelector("[data-overpaid]")).not.toBeNull();
+  expect(root.querySelector("till-total, [data-give-back], [data-keep-as-tip]")).toBeNull();
+  expect(root.querySelector(".bill-order-totals p")).toBeNull();
+
+  const extra = { ...dish, id: "extra" };
+  el.store.addProduct(extra, "1");
+  await el.updateComplete;
+  expect(amounts()).toEqual(["23.40", "18.60", "4.80"].map(localMoney));
+  expect(root.querySelector("[data-overpaid]")).toBeNull();
+  expect(root.querySelector("till-total, [data-give-back], [data-keep-as-tip]")).toBeNull();
+  el.store.removeLine(1);
 
   el.store.markPersisted();
   el.overpaidBalance = undefined;
@@ -187,7 +195,11 @@ it("offers Retry and keeps Pay hidden when a known overpaid order's balance fail
 });
 
 it("offers Pay when the current balance supersedes a held list that said the order was overpaid", async () => {
+  const store = new WorkingOrderStore();
+  store.addProduct({ ...dish, unitPrice: "90.00" }, "1");
+  store.markPersisted();
   const { el } = await mount({
+    store,
     payRest: "-5.00",
     overpaidBalance: balanceOf({ total: "90.00", received: "90.00", outstanding: "0.00" }),
   });

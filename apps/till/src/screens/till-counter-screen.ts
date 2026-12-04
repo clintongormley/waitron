@@ -637,15 +637,9 @@ export class TillCounterScreen extends LitElement {
         ? !heldOverpaid && (balance === null || this.payRest !== null)
         : overpaidOf(balance) === null;
     const paymentTotal = total ?? this.store.total;
-    const showsEditedTotal =
-      !payOffered &&
-      balance != null &&
-      this.store.dirty &&
-      compareDecimal(paymentTotal, decimal(balance.total)) !== 0;
     const totals = billOrderTotals({
       balance: balance ?? null,
-      totalLabel: showsEditedTotal ? t("bill_pay.saved_total") : undefined,
-      settlementHeld: this.store.dirty,
+      draftTotal: this.store.dirty ? paymentTotal : undefined,
       tipsEnabled: this.keepsTips,
       busy: this.overpaidBusy,
       onGiveBack: (excess) => this.#emit("counter-give-back", { excess }),
@@ -683,9 +677,7 @@ export class TillCounterScreen extends LitElement {
           )
         : null;
     const showTotal =
-      (totals === nothing || showsEditedTotal) &&
-      this.store.lineCount !== 0 &&
-      !(payOffered && hasPayWindow);
+      totals === nothing && this.store.lineCount !== 0 && !(payOffered && hasPayWindow);
     const menusOn = this.#menusOn();
     const lastOrdersEnded = this.service?.open === true && !menusOn;
     const headScrolls = this.wide && this.#band.headScrolls;

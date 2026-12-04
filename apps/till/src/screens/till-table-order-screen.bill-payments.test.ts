@@ -13,7 +13,8 @@ import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { CurrentOrders, OrderGroup, TabLine } from "../api/kitchen-api.js";
 import { currentGroup, row } from "./till-table-order-screen.current-orders.test-helpers.js";
-import { resized, showView } from "./till-table-order-screen.test-helpers.js";
+import { beer as draftBeer, resized, showView } from "./till-table-order-screen.test-helpers.js";
+import { DraftStore } from "../state/draft-sync.js";
 
 const money = (amount: string) => formatMoney(decimal(amount), currentLocale());
 const text = (node: Element | null) => (node?.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -498,6 +499,35 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
     expect(el.shadowRoot!.querySelector("till-tender-pay")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-bill-actions] .pay")).toBeNull();
   });
+
+  it.each([
+    ["3.00", "48.00", "Overpaid", "2.00"],
+    ["9.00", "54.00", "Still to pay", "4.00"],
+  ])(
+    "counts a new €%s dish in the one bill total and hides settlement",
+    async (price, total, label, remainder) => {
+      const draftStore = new DraftStore();
+      draftStore.addProduct({ ...draftBeer, unitPrice: price }, "1");
+      const el = await mountScreen({
+        bills: [{ ...overpaidBill, total: "45.00" }],
+        billBalance: balance({ received: "50.00", outstanding: "-5.00", overpaid: "5.00" }),
+        draftStore,
+        tipsEnabled: true,
+      });
+
+      expect(totalsOf(el)).toEqual([
+        "Total",
+        money(total),
+        "Paid",
+        money("50.00"),
+        label,
+        money(remainder),
+      ]);
+      expect(el.shadowRoot!.querySelector("[data-give-back], [data-keep-as-tip]")).toBeNull();
+      expect(el.shadowRoot!.querySelector(".bill-order-totals p")).toBeNull();
+      expect(el.shadowRoot!.querySelector(".bill-switcher-amount")).toBeNull();
+    },
+  );
 
   it("with tips off only Give back is offered", async () => {
     const el = await mountScreen({ bills: [overpaidBill], billBalance: overpaidBalance });

@@ -1,5 +1,6 @@
 import type { HeldOrderSummary } from "../api/orders-api.js";
 import type { BillBalance } from "../api/payments-api.js";
+import { paidInPart } from "./bill-state.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-sync.js";
 
 /** A held-list refresh can reflect new payments, so each row gets its own balance read. */
@@ -7,10 +8,28 @@ export class CounterBillBalanceRead {
   #request: { row: HeldOrderSummary } | undefined;
   #balance: BillBalance | null | undefined = null;
 
+  #paidOrder?: {
+    orders: readonly HeldOrderSummary[];
+    id: string | undefined;
+    row: HeldOrderSummary | undefined;
+  };
+
   constructor(
     private readonly read: (billId: string, signal: AbortSignal) => Promise<BillBalance>,
     private readonly answered: () => void,
   ) {}
+
+  paidOrder(
+    orders: readonly HeldOrderSummary[],
+    id: string | undefined,
+  ): HeldOrderSummary | undefined {
+    const known = this.#paidOrder;
+    if (known?.orders === orders && known.id === id) return known.row;
+    const row =
+      id === undefined ? undefined : orders.find((order) => order.id === id && paidInPart(order));
+    this.#paidOrder = { orders, id, row };
+    return row;
+  }
 
   /** Null with no retrieved order or after a failure, undefined while waiting for the read. */
   balanceFor(row: HeldOrderSummary | undefined): BillBalance | null | undefined {

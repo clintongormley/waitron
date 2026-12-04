@@ -4687,24 +4687,11 @@ export class TillApp extends LitElement {
     () => this.requestUpdate(),
   );
 
-  #basketPaidInPartFor?: {
-    orders: HeldOrderSummary[];
-    id: string | undefined;
-    held: HeldOrderSummary | undefined;
-  };
-
-  /** The retrieved order in the basket, when the held list says a payment is on it. Worked out
-   * again only when the held list or the basket's order changes. */
   #basketPaidInPart(): HeldOrderSummary | undefined {
-    const id = this.#store.persisted ? this.#store.id : undefined;
-    const known = this.#basketPaidInPartFor;
-    if (known?.orders === this.heldOrders && known.id === id) return known.held;
-    const held =
-      id === undefined
-        ? undefined
-        : this.heldOrders.find((order) => order.id === id && paidInPart(order));
-    this.#basketPaidInPartFor = { orders: this.heldOrders, id, held };
-    return held;
+    return this.#counterBillBalance.paidOrder(
+      this.heldOrders,
+      this.#store.persisted ? this.#store.id : undefined,
+    );
   }
 
   /** The single payment refuses a bill with a payment on it, so the till says to take the rest as a

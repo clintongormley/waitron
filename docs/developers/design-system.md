@@ -2000,14 +2000,13 @@ The bill picker and its actions sit together before the Eat here / Take away con
   bill's answer, either a `role="status"` "Bill issued" line, followed, when the full invoice went
   to another receipt printer, by its own `role="status"` line "{chosen} was not available, so the
   invoice went to {printer}.", or the not-served list (`role="alert"`, with Mark served where it applies, Cancel and Print anyway, brought into view
-  the same way); `screens/bill-money-notice.ts`'s `role="status"` notices: "Being paid on Bill 3"
-  while the bill's chosen items wait for their card on a bill of their own, and, for a bill paid over
-  its total, "Paid €5.00 more than this bill comes to" with Refund €5.00 and, where the venue takes
-  tips, the person takes payments and the bill comes to more than nothing, Keep €5.00 as tip;
-  on a device that cannot take payment, the To pay row with Pay's amount;
-  "Still to pay at this table", what the table's bills still owe (another bill counted with its
-  saved unsent dishes), only with a party and while a second bill owes. A part-paid bill also shows
-  what it has received and still owes. Pay sits in the order foot and opens the
+  the same way); **Being paid on Bill 3** while the bill's chosen items wait for their card on a
+  bill of their own; **Still to pay at this table** when a second bill owes money, counting every
+  bill's unsent dishes. On a device that cannot take payment, **To pay** shows Pay's amount when
+  there is no **Still to pay** amount in the bill totals. After a payment, the bill shows **Total**
+  and **Paid**, followed by **Still to pay** or **Overpaid**. The totals include the New order.
+  **Refund** and **Keep as tip**, where offered, appear once there are no unsent dishes.
+  Pay sits in the order foot and opens the
   [shared bill payment window](#shared-bill-payment-window) for payment amounts, Full invoice (with
   a saved customer's name and delivery below it), and receipt language when several are offered.
   The bill’s ⋮ also offers Full invoice. Retained whole-payment confirmations and zero-total
@@ -8405,8 +8404,8 @@ heading and says there is nothing to pay for the set menu. **Confirm payment** f
 and opens Customer document. Other zero-total Counter orders and issued-invoice collection use the
 whole-order controls.
 A retrieved Counter order with payments shows **Total** and **Paid** below the order, followed by
-**Still to pay** if it owes money or **Overpaid** if it has an excess. For an overpaid order the
-totals offer **Refund**, and **Keep as tip** where that action is available. The Pay button is hidden.
+**Still to pay** if it owes money or **Overpaid** if it has an excess. The totals include edits
+to the basket. **Refund** and **Keep as tip**, where offered, appear once the order is saved.
 While taking a Counter order with a positive total, the ticket's ⋮ offers Full invoice when full
 invoices are enabled. Pay also offers Full invoice instead. In practice, Approve, Decline and No answer
 are offered before Card; No answer leaves recovery to a manager. Practice phones use the simulator
