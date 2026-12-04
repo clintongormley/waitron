@@ -1,5 +1,4 @@
-import { en, es, type StringKey } from "./strings.js";
-import { regionalDashboardCatalogues } from "./strings/sign-in-shell.js";
+import { en, es, regionalDashboardCatalogues, type StringKey } from "./strings.js";
 import { makeT, registerCatalogue } from "@waitron/dashboard-kit";
 
 // Registers the dashboard's base catalogue at load, before any t() runs.

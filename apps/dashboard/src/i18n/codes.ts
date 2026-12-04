@@ -88,6 +88,10 @@ export const CODE_MESSAGES: Readonly<
   "person.job_roles_changed": {
     en: "Someone changed this person's job roles while you were editing. Reload to see them; your changes are kept until you do.",
     es: "Alguien cambió los puestos de esta persona mientras editabas. Recarga para verlos; tus cambios se conservan hasta entonces.",
+    "ca-ES":
+      "Algú ha canviat els rols de feina d’aquesta persona mentre els editaves. Torna a carregar per veure’ls. Els teus canvis es conservaran fins aleshores.",
+    "ca-ES-valencia":
+      "Algú ha canviat els rols de feina d’esta persona mentre els editaves. Torna a carregar per a vore’ls. Els teus canvis es conservaran fins aleshores.",
   },
   "management_session.proof_required": {
     en: "Confirm it is you to continue. The action has not been carried out.",
@@ -641,6 +645,10 @@ export const CODE_MESSAGES: Readonly<
   "person.self_deactivation": {
     en: "You cannot disable the account you are signed in with. To disable it, sign out, then sign in with another account that can manage it.",
     es: "No puedes deshabilitar la cuenta con la que has iniciado sesión. Para deshabilitarla, cierra la sesión e inicia sesión con otra cuenta que pueda gestionarla.",
+    "ca-ES":
+      "No pots desactivar el compte amb què has iniciat la sessió. Per desactivar-lo, tanca la sessió i inicia-la amb un altre compte que el pugui gestionar.",
+    "ca-ES-valencia":
+      "No pots desactivar el compte amb què has iniciat la sessió. Per a desactivar-lo, tanca la sessió i inicia-la amb un altre compte que el puga gestionar.",
   },
   "person.suspended": {
     en: "The account you were signed in with is disabled. Log in with another account. An account that can manage it can enable it again under Users and send it a new invitation.",
@@ -653,6 +661,8 @@ export const CODE_MESSAGES: Readonly<
   "person.not_found": {
     en: "That person could not be found",
     es: "No se ha encontrado a esa persona",
+    "ca-ES": "No s’ha trobat aquesta persona",
+    "ca-ES-valencia": "No s’ha trobat esta persona",
   },
   "menu.deleted": {
     en: "This menu was deleted. Reload the menu list and choose another menu.",
@@ -735,62 +745,106 @@ export const CODE_MESSAGES: Readonly<
   "person.email_taken": {
     en: "That email is already in use",
     es: "Ese correo ya está en uso",
+    "ca-ES": "Aquesta adreça electrònica ja es fa servir",
+    "ca-ES-valencia": "Esta adreça electrònica ja s’usa",
   },
   "person.email_missing": {
     en: "This user has no email address, so no invitation can be sent and nothing was changed. Choose Cancel, add their email address, and their first and last names if missing, with Edit…, then try again.",
     es: "Este usuario no tiene correo electrónico, así que no se le puede enviar una invitación y no se ha cambiado nada. Elige Cancelar, añade su correo, y su nombre y apellidos si faltan, con Editar… y vuelve a intentarlo.",
+    "ca-ES":
+      "Aquest usuari no té adreça electrònica. No s’ha enviat cap invitació ni s’ha canviat res. Tria Cancel·la. Amb Edita…, afegeix-hi el correu i, si hi falten, el nom i els cognoms. Després prova-ho de nou.",
+    "ca-ES-valencia":
+      "Este usuari no té adreça electrònica. No s’ha enviat cap invitació ni s’ha canviat res. Tria Cancel·la. Amb Edita…, afig el correu i, si falten, el nom i els cognoms. Després prova-ho de nou.",
   },
   "person.telephone_invalid": {
     en: "Enter a valid telephone number or leave it blank. Start foreign numbers with + and the country code.",
     es: "Introduce un teléfono válido o déjalo en blanco. Empieza los números extranjeros con + y el prefijo del país.",
+    "ca-ES":
+      "Introdueix un telèfon vàlid o deixa el camp en blanc. Per als números estrangers, comença amb + i el prefix del país.",
+    "ca-ES-valencia":
+      "Introduïx un telèfon vàlid o deixa el camp en blanc. Per als números estrangers, comença amb + i el prefix del país.",
   },
   "person.display_name_taken": {
     en: "That display name is already in use. Add a surname or nickname.",
     es: "Ese nombre visible ya está en uso. Añade un apellido o apodo.",
+    "ca-ES": "Aquest nom visible ja es fa servir. Afegeix-hi un cognom o un sobrenom.",
+    "ca-ES-valencia": "Este nom visible ja s’usa. Afig un cognom o un malnom.",
   },
   "role.name_required": {
     en: "Enter a name for this access role.",
     es: "Introduce un nombre para este rol de acceso.",
+    "ca-ES": "Introdueix un nom per a aquest rol d’accés.",
+    "ca-ES-valencia": "Introduïx un nom per a este rol d’accés.",
   },
   "role.name_taken": {
     en: "That access role name is already in use. Choose another name.",
     es: "Ese nombre de rol de acceso ya está en uso. Elige otro nombre.",
+    "ca-ES": "Aquest nom de rol d’accés ja es fa servir. Tria’n un altre.",
+    "ca-ES-valencia": "Este nom de rol d’accés ja s’usa. Tria’n un altre.",
   },
   "role.permission_unknown": {
     en: "This permission is no longer available. Reload to see the current permissions.",
     es: "Este permiso ya no está disponible. Recarga para ver los permisos actuales.",
+    "ca-ES":
+      "Aquest permís ja no està disponible. Torna a carregar per veure els permisos actuals.",
+    "ca-ES-valencia":
+      "Este permís ja no està disponible. Torna a carregar per a veure els permisos actuals.",
   },
   "role.changed": {
     en: "Someone changed this access role while you were editing. Reload to see the current role.",
     es: "Alguien cambió este rol de acceso mientras editabas. Recarga para ver el rol actual.",
+    "ca-ES":
+      "Algú ha canviat aquest rol d’accés mentre l’editaves. Torna a carregar per veure el rol actual.",
+    "ca-ES-valencia":
+      "Algú ha canviat este rol d’accés mentre l’editaves. Torna a carregar per a vore el rol actual.",
   },
   "role.built_in": {
     en: "Built-in role names cannot change and built-in roles cannot be deleted. Admin's permissions are fixed.",
     es: "Los roles integrados no se pueden renombrar ni eliminar. Los permisos de Admin son fijos.",
+    "ca-ES":
+      "Els rols integrats no es poden reanomenar ni eliminar. Els permisos del rol Administrador són fixos.",
   },
   "role.not_found": {
     en: "This access role is no longer available. Reload to choose from the current roles.",
     es: "Este rol de acceso ya no está disponible. Recarga para elegir entre los roles actuales.",
+    "ca-ES":
+      "Aquest rol d’accés ja no està disponible. Torna a carregar per triar entre els rols actuals.",
+    "ca-ES-valencia":
+      "Este rol d’accés ja no està disponible. Torna a carregar per a triar entre els rols actuals.",
   },
   "role.not_permitted": {
     en: "You can only create, change, give or take away a role if you hold all of its permissions.",
     es: "Solo puedes crear, cambiar, dar o quitar un rol si tienes todos sus permisos.",
+    "ca-ES": "Només pots crear, canviar, assignar o retirar un rol si tens tots els seus permisos.",
   },
   "person.roles_changed": {
     en: "Someone changed this person's access roles while you were editing. Reload to see them; your changes are kept until you do.",
     es: "Alguien cambió los roles de acceso de esta persona mientras editabas. Recarga para verlos; tus cambios se conservan hasta entonces.",
+    "ca-ES":
+      "Algú ha canviat els rols d’accés d’aquesta persona mentre els editaves. Torna a carregar per veure’ls. Els teus canvis es conservaran fins aleshores.",
+    "ca-ES-valencia":
+      "Algú ha canviat els rols d’accés d’esta persona mentre els editaves. Torna a carregar per a vore’ls. Els teus canvis es conservaran fins aleshores.",
   },
   "person.holds_more": {
     en: "This person can do things you can't, so only someone who can do everything they can may change their sign-in.",
     es: "Esta persona puede hacer cosas que tú no, así que solo alguien que pueda hacer todo lo que ella hace puede cambiar su acceso.",
+    "ca-ES":
+      "Aquesta persona té permisos que tu no tens. Només algú amb tots els seus permisos pot canviar-li l’accés.",
+    "ca-ES-valencia":
+      "Esta persona té permisos que tu no tens. Només algú amb tots els seus permisos pot canviar-li l’accés.",
   },
   "person.last_admin": {
     en: "Keep at least one active Admin who can sign in to the dashboard.",
     es: "Mantén al menos un administrador activo que pueda entrar al panel.",
+    "ca-ES": "Mantén com a mínim un administrador actiu que pugui iniciar la sessió al tauler.",
+    "ca-ES-valencia":
+      "Mantín com a mínim un administrador actiu que puga iniciar la sessió al tauler.",
   },
   "person.transition_invalid": {
     en: "Use the account action provided for that status change.",
     es: "Usa la acción de cuenta indicada para ese cambio de estado.",
+    "ca-ES": "Fes servir l’acció del compte que correspon a aquest canvi d’estat.",
+    "ca-ES-valencia": "Usa l’acció del compte que correspon a este canvi d’estat.",
   },
   "password.too_short": {
     en: "The password is too short",

@@ -1,4 +1,8 @@
-import { regionalDashboardCatalogues } from "./strings/sign-in-shell.js";
+import { catalanSignInAndShell, valencianSignInAndShell } from "./strings/sign-in-shell.js";
+import {
+  catalanUsersAndAccessRoles,
+  valencianUsersAndAccessRoles,
+} from "./strings/users-and-access-roles.js";
 import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
 import { NO_ACCESS_ROLE_NAMES } from "@waitron/shared";
 export const en = {
@@ -10575,6 +10579,11 @@ export const es: Record<StringKey, string> = {
   "box_status.read_error": "No se ha podido leer el estado del servidor.",
   "box_status.alerts_unavailable":
     "No se han podido leer los avisos, así que puede parecer que una parte está bien cuando no lo está.",
+};
+
+export const regionalDashboardCatalogues = {
+  "ca-ES": { ...catalanSignInAndShell, ...catalanUsersAndAccessRoles },
+  "ca-ES-valencia": { ...valencianSignInAndShell, ...valencianUsersAndAccessRoles },
 };
 
 export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {

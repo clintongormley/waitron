@@ -1,5 +1,10 @@
 import { expect, it } from "vitest";
 import { CODE_MESSAGES as dashboardCodes } from "../apps/dashboard/src/i18n/codes.js";
+import { TABLE_CUSTOMISATION_STRINGS } from "../packages/dashboard-kit/src/strings.js";
+import {
+  catalanUsersAndAccessRoles,
+  valencianUsersAndAccessRoles,
+} from "../apps/dashboard/src/i18n/strings/users-and-access-roles.js";
 import { en as dashboardEnglish } from "../apps/dashboard/src/i18n/strings.js";
 import {
   catalanSignInAndShell,
@@ -125,7 +130,57 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     base: dashboardSignInCodeText("ca-ES"),
     overrides: dashboardSignInCodeText("ca-ES-valencia"),
   },
+  {
+    name: "Catalan and Valencian dashboard Users and Access roles",
+    english: dashboardUsersAndAccessRoles(dashboardEnglish),
+    base: catalanUsersAndAccessRoles,
+    overrides: valencianUsersAndAccessRoles,
+  },
+  {
+    name: "Catalan and Valencian dashboard Users and Access roles messages",
+    english: dashboardUserCodeText("en"),
+    base: dashboardUserCodeText("ca-ES"),
+    overrides: dashboardUserCodeText("ca-ES-valencia"),
+  },
+  {
+    name: "Catalan dashboard table customisation",
+    english: TABLE_CUSTOMISATION_STRINGS.en,
+    base: TABLE_CUSTOMISATION_STRINGS["ca-ES"],
+  },
 ];
+
+function dashboardUsersAndAccessRoles(strings: Strings): Strings {
+  const sections = /^(staff|person|access_roles|permission)\./;
+  const alreadyStaged = new Set(["staff.add_passkey", "staff.sign_in_as_admin", "person.email"]);
+  const sharedKeys = new Set([
+    "action.delete",
+    "action.delete_dialog",
+    "action.edit_dialog",
+    "action.remove",
+    "action.save",
+    "categories.combobox_search",
+    "categories.combobox_no_results",
+    "form.first_names_required",
+    "form.last_names_required",
+    "form.display_name_required",
+    "table.previous_page",
+    "table.next_page",
+    "table.page_range",
+  ]);
+  return Object.fromEntries(
+    Object.entries(strings).filter(
+      ([key]) => (sections.test(key) && !alreadyStaged.has(key)) || sharedKeys.has(key),
+    ),
+  );
+}
+
+function dashboardUserCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+  return Object.fromEntries(
+    Object.entries(dashboardCodes)
+      .filter(([code, words]) => /^(person|role)\./.test(code) && words[locale] !== undefined)
+      .map(([code, words]) => [code, words[locale]!]),
+  );
+}
 
 function dashboardSignInCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
   const sections = /^(account_action|connection|google|management_session|passkey|password|totp)\./;

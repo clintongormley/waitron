@@ -122,8 +122,21 @@ const PRINT_JOB_STATUS_NAMES: NameTable = {
   unknown: { en: "May have printed", es: "Puede haberse impreso" },
 };
 
+const DASHBOARD_ACCESS_ROLE_NAMES = {
+  staff: { ...BUILT_IN_ROLE_NAMES.staff, "ca-ES": "Personal" },
+  supervisor: { ...BUILT_IN_ROLE_NAMES.supervisor, "ca-ES": "Supervisor" },
+  manager: { ...BUILT_IN_ROLE_NAMES.manager, "ca-ES": "Responsable" },
+  admin: { ...BUILT_IN_ROLE_NAMES.admin, "ca-ES": "Administrador" },
+} satisfies Record<keyof typeof BUILT_IN_ROLE_NAMES, NameTable[string]>;
+
+const DASHBOARD_PERSON_STATUS_NAMES = {
+  pending: { ...PERSON_STATUS_NAMES.pending, "ca-ES": "Pendent" },
+  active: { ...PERSON_STATUS_NAMES.active, "ca-ES": "Actiu" },
+  suspended: { ...PERSON_STATUS_NAMES.suspended, "ca-ES": "Desactivat" },
+} satisfies Record<keyof typeof PERSON_STATUS_NAMES, NameTable[string]>;
+
 export function roleName(value: string, locale: string = currentLocale()): string {
-  return resolveNameTable(BUILT_IN_ROLE_NAMES, value, locale);
+  return resolveNameTable(DASHBOARD_ACCESS_ROLE_NAMES, value, locale);
 }
 
 export function accessRoleName(
@@ -169,7 +182,7 @@ export function swapDirectionName(direction: string, locale: string = currentLoc
 }
 
 export function statusName(value: string, locale: string = currentLocale()): string {
-  return resolveNameTable(PERSON_STATUS_NAMES, value, locale);
+  return resolveNameTable(DASHBOARD_PERSON_STATUS_NAMES, value, locale);
 }
 
 /** A rate ("7.50") as the person's locale writes a number, "7.5" or "7,5". */

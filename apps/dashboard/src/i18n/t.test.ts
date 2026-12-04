@@ -43,6 +43,40 @@ it.each(["ca-ES", "ca-ES-valencia"])(
   },
 );
 
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "names the email page in permission help and invitation recovery in %s",
+  (locale) => {
+    const emailPage = t("nav.email", locale);
+    expect(t("permission.node.manage.help", locale)).toContain(emailPage);
+    expect(t("staff.invitation_unconfigured", locale)).toContain(emailPage);
+    expect(t("staff.invitation_reset_throttled", locale)).toContain(emailPage);
+  },
+);
+
+it("uses Valencian reset wording after a throttled invitation", () => {
+  expect(t("staff.invitation_reset_throttled", "ca-ES-valencia")).toContain(
+    "S’ha restablit l’accés",
+  );
+});
+
+it.each([
+  ["person.reset_pin", "Restablix el PIN"],
+  ["person.reset_login", "Restablix l’accés"],
+  ["person.set_password", "Definix la contrasenya"],
+  ["permission.fiscal.remedy", "Corregix els enviaments fiscals"],
+] as const)("keeps the Valencian wording for %s", (key, label) => {
+  expect(t(key, "ca-ES-valencia")).toBe(label);
+});
+
+it.each([
+  ["ca-ES", "només veuràs"],
+  ["ca-ES-valencia", "només voràs"],
+])("describes the limited invoice-only view in %s", (locale, restriction) => {
+  expect(t("permission.invoice.inspect.help", locale)).toContain(
+    `${restriction} ${t("nav.invoices", locale)}`,
+  );
+});
+
 it("defaults to the module locale when none is passed", () => {
   expect(t("action.save")).toBe("Guardar");
   setLocale("en");

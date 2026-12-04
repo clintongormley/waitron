@@ -7,6 +7,11 @@ import type { AccessRole } from "../api/staff-api.js";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
+import { CODE_MESSAGES } from "../i18n/codes.js";
+import {
+  catalanUsersAndAccessRoles,
+  valencianUsersAndAccessRoles,
+} from "../i18n/strings/users-and-access-roles.js";
 import { PERMISSION_TEXT } from "../i18n/permissions.js";
 import { accessRoleName } from "../i18n/domain.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -156,6 +161,33 @@ async function edit(el: AccessRolesScreen, id: string) {
   );
   await el.updateComplete;
 }
+it.each([
+  ["ca-ES", catalanUsersAndAccessRoles["access_roles.add"]],
+  ["ca-ES-valencia", valencianUsersAndAccessRoles["access_roles.add"]],
+] as const)(
+  "shows access role permissions and an unavailable permission in %s",
+  async (locale, add) => {
+    const { el } = await mount(
+      { createAccessRole: vi.fn().mockRejectedValue({ code: "role.permission_unknown" }) },
+      grants,
+      locale,
+    );
+    expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe(
+      catalanUsersAndAccessRoles["access_roles.title"],
+    );
+    await page.getByRole("button", { name: add }).click();
+    expect(q(el, "permission-payment.take").getAttribute("label")).toBe(
+      catalanUsersAndAccessRoles["permission.payment.take"],
+    );
+    change(el, "role-name", "Accounts");
+    await el.updateComplete;
+    q(el, "save").click();
+    await expect
+      .element(page.getByText(CODE_MESSAGES["role.permission_unknown"]![locale]!))
+      .toBeVisible();
+  },
+);
+
 it("creates a role with the selected permissions, then closes before a failed refresh", async () => {
   const create = vi.fn().mockResolvedValue({ id: "new" });
   const list = vi

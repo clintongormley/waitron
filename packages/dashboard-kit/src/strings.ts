@@ -11,6 +11,8 @@ export const GENERIC_ALERT = {
 export const TABLE_NO_MATCHES = {
   en: "Nothing matches your search or filters.",
   es: "Nada coincide con tu búsqueda ni con tus filtros.",
+  "ca-ES": "Cap resultat coincideix amb la cerca o els filtres.",
+  "ca-ES-valencia": "Cap resultat coincidix amb la busca o els filtres.",
 };
 
 export const TABLE_CUSTOMISATION_STRINGS = {
@@ -44,6 +46,22 @@ export const TABLE_CUSTOMISATION_STRINGS = {
     "table.hide_column": "Ocultar",
     "table.column_always_shown": "Siempre visible",
     "table.column_last_shown": "Deja al menos una visible",
+    "table.column_position": "{position} de {total}",
+  },
+  "ca-ES": {
+    "table.filters": "Filtres",
+    "table.filtered_column": "Filtrada",
+    "table.filters_clear_all": "Esborra tots els filtres",
+    "table.filters_close": "Tanca els filtres",
+    "table.customise_columns": "Personalitza les columnes",
+    "table.customise": "Personalitza",
+    "table.restore_columns": "Restaura les columnes inicials",
+    "table.done": "Fet",
+    "table.move_column": "Mou",
+    "table.show_column": "Mostra",
+    "table.hide_column": "Amaga",
+    "table.column_always_shown": "Sempre visible",
+    "table.column_last_shown": "Deixa com a mínim una columna visible",
     "table.column_position": "{position} de {total}",
   },
 } as const;
