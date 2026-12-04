@@ -63,3 +63,48 @@ export async function seedReturnedCardSale(
     ${args.deviceId}, ${args.nodeId}, 'card', 'recorded-provider', ${ref}, 'pending', ${at})`);
   return saleId;
 }
+
+/**
+ * What an old box returning its records brings for a bill it sold: its sale, on a series of its own
+ * with no `working_order_id`, copying `templateSaleId`'s figures with `total` in place of the
+ * template's when given; the sale's bill recorded in `returned_sale_bills` unless `linked` is
+ * false; and a cash tender and the sale's settlement unless `settled` is false. Returns the sale's
+ * id.
+ */
+export async function seedReturnedSale(
+  tx: Transaction,
+  args: {
+    billId: string;
+    nodeId: string;
+    templateSaleId: string;
+    total?: number;
+    settled?: boolean;
+    linked?: boolean;
+  },
+): Promise<string> {
+  const at = "2026-10-16T12:00:00.000Z";
+  const [template] = await tx.select().from(sales).where(eq(sales.id, args.templateSaleId));
+  const [series] = await tx
+    .insert(invoiceSeries)
+    .values({ nodeId: args.nodeId, code: `OLD-${randomUUID()}` })
+    .returning({ id: invoiceSeries.id });
+  const saleId = randomUUID();
+  const total = args.total ?? template!.total;
+  await tx.insert(sales).values({
+    ...template!,
+    id: saleId,
+    seriesId: series!.id,
+    nodeId: args.nodeId,
+    invoiceNumber: 1,
+    workingOrderId: null,
+    total,
+  });
+  if (args.linked !== false)
+    await tx.insert(returnedSaleBills).values({ saleId, workingOrderId: args.billId });
+  if (args.settled !== false) {
+    await tx.execute(sql`insert into tenders (id, sale_id, method, amount, settled_at)
+      values (${randomUUID()}, ${saleId}, 'cash', ${total}, ${at})`);
+    await tx.insert(saleSettlements).values({ saleId, settledAt: at });
+  }
+  return saleId;
+}

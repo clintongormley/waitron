@@ -1,0 +1,496 @@
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { createAdjustmentReason } from "@waitron/adjustments";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { seedNode } from "@waitron/db/testing/seed.js";
+import { copiedBillAnswers, saleSettlements, sales, workingOrders } from "@waitron/db";
+import { jobOrigin } from "@waitron/shared";
+import { readBillEditState } from "./bill-editing.js";
+import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
+import { answerCopiedBill } from "./copied-bill-answer.js";
+import { billsSoldOnOldBox, closeBillsSoldOnOldBox } from "./copied-bill-return.js";
+import type { Logger } from "./logger.js";
+import { saveDraft } from "./order-drafts.js";
+import { parkOrder } from "./working-order-open.js";
+import { REASONS } from "./testing/adjustment-venue.js";
+import { holdTenPercent } from "./testing/bill-discounts.js";
+import {
+  cashPayment,
+  inTx,
+  partyRevisionOf,
+  provisionBillVenue,
+  send,
+  strandedPending,
+  tabWith,
+  type BillVenue,
+} from "./testing/bill-venue.js";
+import { issueOrderInvoice, printOrderForTest } from "./testing/issue-order.js";
+import { placeOrder } from "./testing/order-writer-fixture.js";
+import { seedReturnedSale } from "./testing/returned-sale.js";
+import { tableSnapshot } from "./testing/table-snapshot.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import "./errors.js";
+
+let venue: BillVenue;
+let complaint: string;
+
+useVenueDb({
+  resetPerTest: false,
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+  setup: async (db) => {
+    venue = await provisionBillVenue(db);
+    complaint = await inTx(
+      venue,
+      async (tx) => (await createAdjustmentReason(tx, REASONS.complaint)).id,
+    );
+  },
+});
+
+function deps() {
+  return {
+    admission: testTradingAdmission(),
+    db: venue.db,
+    backend: venue.backend,
+    clock: venue.clock,
+  };
+}
+
+const returnCfg = () => ({ ...venue.cfg, origin: jobOrigin("handover_return") });
+
+/** A party bill of `dishes` (Seafood rice by default), printed when `printed`, and marked as every
+ * open and placed bill is after a switch unless `marked` is false; `beforeMark` runs on it first. */
+async function copiedBill(
+  opts: {
+    printed?: boolean;
+    marked?: boolean;
+    dishes?: string[];
+    beforeMark?: (billId: string) => Promise<void>;
+  } = {},
+) {
+  const billId = await tabWith(venue, ...(opts.dishes ?? ["Seafood rice"]));
+  if (opts.printed === true) await printOrderForTest(deps(), venue.cfg, billId, venue.operatorId);
+  await opts.beforeMark?.(billId);
+  if (opts.marked !== false) await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx));
+  return billId;
+}
+
+/** The sale of a second bill of `dishes`, printed: the figures the old box's sale copies. */
+async function templateSale(
+  dishes: string[] = ["Seafood rice"],
+  beforePrint?: (billId: string) => Promise<void>,
+) {
+  const billId = await tabWith(venue, ...dishes);
+  await beforePrint?.(billId);
+  await printOrderForTest(deps(), venue.cfg, billId, venue.operatorId);
+  const [sale] = await salesOf(billId);
+  return sale!.id;
+}
+
+/** The old box's settled sale for `billId`, linked to it, copying a template of `dishes`. */
+async function soldOnOldBox(
+  billId: string,
+  opts: { dishes?: string[]; total?: number; settled?: boolean; templateSaleId?: string } = {},
+) {
+  const templateSaleId = opts.templateSaleId ?? (await templateSale(opts.dishes));
+  return inTx(venue, async (tx) =>
+    seedReturnedSale(tx, {
+      billId,
+      nodeId: await seedNode(tx),
+      templateSaleId,
+      ...(opts.total === undefined ? {} : { total: opts.total }),
+      ...(opts.settled === undefined ? {} : { settled: opts.settled }),
+    }),
+  );
+}
+
+async function totalOf(saleId: string) {
+  const [row] = await inTx(venue, (tx) =>
+    tx.select({ total: sales.total }).from(sales).where(eq(sales.id, saleId)),
+  );
+  return row!.total;
+}
+
+function found() {
+  return billsSoldOnOldBox(venue.db);
+}
+
+function capturing() {
+  const entries: { level: string; event: string; fields?: Record<string, unknown> }[] = [];
+  const log: Logger = (level, event, fields) => entries.push({ level, event, fields });
+  return { entries, log };
+}
+
+function close(billIds: readonly string[], log: Logger = capturing().log) {
+  return inTx(venue, (tx) => closeBillsSoldOnOldBox(tx, returnCfg(), billIds, log));
+}
+
+/** Closes every bill {@link billsSoldOnOldBox} finds, as the hand-back does. */
+async function closeFound(log?: Logger) {
+  return close(await found(), log);
+}
+
+async function bill(billId: string) {
+  const [row] = await inTx(venue, (tx) =>
+    tx.select().from(workingOrders).where(eq(workingOrders.id, billId)),
+  );
+  return row!;
+}
+
+function answerRows(billId: string) {
+  return inTx(venue, (tx) =>
+    tx.select().from(copiedBillAnswers).where(eq(copiedBillAnswers.workingOrderId, billId)),
+  );
+}
+
+function salesOf(billId: string) {
+  return inTx(venue, (tx) => tx.select().from(sales).where(eq(sales.workingOrderId, billId)));
+}
+
+function counts() {
+  const [row] = venue.db.all<{ sales: number; records: number; series: number }>(sql`select
+    (select count(*) from sales) as sales,
+    (select count(*) from verifactu_records) as records,
+    (select count(*) from invoice_series) as series`);
+  return row!;
+}
+
+async function partyRevision(partyId: string) {
+  const [row] = venue.db.all<{ revision: number }>(
+    sql`select revision from parties where id = ${partyId}`,
+  );
+  return row!.revision;
+}
+
+/** Sends one `dish` to the party's bill `billId` through the till's route. */
+async function sendDish(billId: string, partyId: string, dish = "Tarta") {
+  return send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/groups`, {
+    expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+    submissionId: randomUUID(),
+    expectedPartyRevision: await partyRevision(partyId),
+    groups: [
+      {
+        billId,
+        lines: [{ menuItemId: venue.offerFor(dish), quantity: "1" }],
+        release: "fire",
+      },
+    ],
+  });
+}
+
+async function staffAnswer(
+  billId: string,
+  choice: { answer: "normal" } | { answer: "paid_on_old_box"; oldInvoiceNumber: string | null },
+) {
+  const { revision } = await bill(billId);
+  await inTx(venue, async (tx) =>
+    answerCopiedBill(
+      tx,
+      deps(),
+      venue.cfg,
+      billId,
+      { expectedRevision: revision, expectedEdit: await readBillEditState(tx, billId), ...choice },
+      venue.operatorId,
+    ),
+  );
+}
+
+/** Asserts `billId` is not found, and that closing it anyway closes nothing and writes nothing. */
+async function leftAsking(billId: string) {
+  expect(await found()).not.toContain(billId);
+  await stillAsks(billId);
+}
+
+/** Asserts closing `billId` closes nothing and writes nothing. */
+async function stillAsks(billId: string) {
+  const before = await tableSnapshot(venue.db);
+  expect(await close([billId])).toEqual([]);
+  expect(await tableSnapshot(venue.db)).toEqual(before);
+}
+
+describe("closeBillsSoldOnOldBox", () => {
+  it("finds and closes a table bill the old box sold, with no person and no new invoice", async () => {
+    const billId = await copiedBill();
+    const saleId = await soldOnOldBox(billId);
+    const before = await bill(billId);
+    const partyBefore = await partyRevisionOf(venue, billId);
+    const countsBefore = counts();
+
+    expect(await found()).toContain(billId);
+    const closed = await closeFound();
+
+    expect(closed).toContain(billId);
+    expect(await answerRows(billId)).toMatchObject([
+      { answer: "sold_on_old_box", personId: null, saleId, oldInvoiceNumber: null },
+    ]);
+    const after = await bill(billId);
+    expect(after.status).toBe("abandoned");
+    expect(after.revision).toBe(before.revision + 1);
+    expect(await partyRevisionOf(venue, billId)).toBe(partyBefore + 1);
+    expect(counts()).toEqual(countsBefore);
+  });
+
+  it("closes a printed bill whose receipt the old box then took payment for", async () => {
+    const billId = await copiedBill({ printed: true });
+    const [s1] = await salesOf(billId);
+    await inTx(venue, async (tx) => {
+      await tx.execute(sql`insert into tenders (id, sale_id, method, amount, settled_at)
+        values (${randomUUID()}, ${s1!.id}, 'cash', ${s1!.total}, ${s1!.issuedAt})`);
+      await tx.insert(saleSettlements).values({ saleId: s1!.id, settledAt: s1!.issuedAt });
+    });
+
+    expect(await close(await found())).toContain(billId);
+
+    expect((await bill(billId)).status).toBe("abandoned");
+    expect(await answerRows(billId)).toMatchObject([
+      { answer: "sold_on_old_box", personId: null, saleId: s1!.id },
+    ]);
+  });
+
+  it("matches the amount on a bill of several dishes with a percentage discount", async () => {
+    const dishes = ["Seafood rice", "Steak", "Small beer"];
+    const discounted = (billId: string) =>
+      holdTenPercent(venue, complaint, billId).then(() => undefined);
+    const billId = await copiedBill({ dishes, beforeMark: discounted });
+    const templateSaleId = await templateSale(dishes, discounted);
+    const saleId = await soldOnOldBox(billId, { templateSaleId });
+    expect(await totalOf(saleId)).toBe(5670);
+
+    expect(await close(await found())).toContain(billId);
+
+    expect((await bill(billId)).status).toBe("abandoned");
+    expect(await answerRows(billId)).toMatchObject([{ answer: "sold_on_old_box", saleId }]);
+  });
+
+  it("gives the party a fresh bill when it was the party's only one", async () => {
+    const billId = await copiedBill();
+    await soldOnOldBox(billId);
+    const { partyId } = await bill(billId);
+
+    expect(await close(await found())).toContain(billId);
+
+    const open = await inTx(venue, (tx) =>
+      tx.select().from(workingOrders).where(eq(workingOrders.partyId, partyId!)),
+    );
+    const fresh = open.filter((row) => row.status === "open");
+    expect(fresh).toHaveLength(1);
+    expect(fresh[0]).toMatchObject({ source: "handover_return", deviceId: null });
+    expect(fresh[0]!.id).not.toBe(billId);
+    const sent = await sendDish(fresh[0]!.id, partyId!);
+    expect(sent.status, JSON.stringify(sent.json)).toBe(200);
+  });
+
+  describe("leaves the bill asking, writing nothing", () => {
+    it("a Counter order the old box sold", async () => {
+      const lines = [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }];
+      const template = randomUUID();
+      await parkOrder(deps(), venue.cfg, {
+        id: template,
+        lines,
+        zoneId: venue.zoneId,
+        operatorId: venue.operatorId,
+      });
+      await issueOrderInvoice(deps(), venue.cfg, template, venue.operatorId);
+      const [templateRow] = await salesOf(template);
+      const billId = randomUUID();
+      await parkOrder(deps(), venue.cfg, {
+        id: billId,
+        lines,
+        zoneId: venue.zoneId,
+        operatorId: venue.operatorId,
+      });
+      await placeOrder(deps(), venue.cfg, billId, venue.operatorId);
+      await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx));
+      await soldOnOldBox(billId, { templateSaleId: templateRow!.id });
+      expect(await bill(billId)).toMatchObject({ partyId: null, beforeRestore: true });
+
+      await leftAsking(billId);
+    });
+
+    it("a receipt the old box did not take payment for", async () => {
+      const billId = await copiedBill();
+      await soldOnOldBox(billId, { settled: false });
+
+      await leftAsking(billId);
+    });
+
+    it("an old invoice for a different total", async () => {
+      const billId = await copiedBill();
+      const templateSaleId = await templateSale();
+      await soldOnOldBox(billId, { templateSaleId, total: (await totalOf(templateSaleId)) + 1 });
+
+      await leftAsking(billId);
+    });
+
+    it("a dish added here after the copy", async () => {
+      const billId = await copiedBill();
+      const { partyId } = await bill(billId);
+      const sent = await sendDish(billId, partyId!);
+      expect(sent.status, JSON.stringify(sent.json)).toBe(200);
+      await soldOnOldBox(billId);
+
+      await leftAsking(billId);
+    });
+
+    it("an unsent dish", async () => {
+      const billId = await copiedBill();
+      const { partyId } = await bill(billId);
+      await inTx(venue, async (tx) =>
+        saveDraft(tx, partyId!, venue.operatorId, {
+          billId,
+          expectedEdit: await readBillEditState(tx, billId),
+          draftId: null,
+          revision: 0,
+          lines: [{ menuItemId: venue.offerFor("Seafood rice"), quantity: "1" }],
+        }),
+      );
+      await soldOnOldBox(billId);
+
+      await stillAsks(billId);
+    });
+
+    it("a bill split before the switch and finished on the old box", async () => {
+      const billId = await copiedBill({
+        beforeMark: async (id) => {
+          const paid = await send(
+            venue.app,
+            venue.cookie,
+            "POST",
+            `/api/working-orders/${id}/payments`,
+            {
+              submissionId: randomUUID(),
+              kind: "contribution",
+              amount: "5.00",
+              method: "cash",
+              tendered: "5.00",
+              applied: "5.00",
+              tip: "0.00",
+            },
+          );
+          expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+        },
+      });
+      await soldOnOldBox(billId);
+
+      await stillAsks(billId);
+    });
+
+    it("a card payment waiting for a manager", async () => {
+      const billId = await copiedBill();
+      await strandedPending(venue, billId, 500);
+      await soldOnOldBox(billId);
+
+      await stillAsks(billId);
+    });
+
+    it("a bill staff answered Not paid", async () => {
+      const billId = await copiedBill();
+      await staffAnswer(billId, { answer: "normal" });
+      await soldOnOldBox(billId);
+
+      await leftAsking(billId);
+      expect(await answerRows(billId)).toHaveLength(1);
+    });
+
+    it("a bill staff closed as paid on the old box", async () => {
+      const billId = await copiedBill();
+      await staffAnswer(billId, { answer: "paid_on_old_box", oldInvoiceNumber: null });
+      await soldOnOldBox(billId);
+
+      await leftAsking(billId);
+      expect(await answerRows(billId)).toMatchObject([{ answer: "paid_on_old_box" }]);
+    });
+
+    it("a bill that was never copied", async () => {
+      const billId = await copiedBill({ marked: false });
+      await soldOnOldBox(billId);
+
+      await leftAsking(billId);
+    });
+
+    it("a bill the hand-back copied in only to carry a pending card refund", async () => {
+      // As receiveReturnedOriginals stores a card charge's bill it does not hold: the old box's
+      // row spread whole, mark included; the receiver accepts only a settled one.
+      const party = await copiedBill();
+      const { partyId } = await bill(party);
+      const billId = randomUUID();
+      await inTx(venue, async (tx) => {
+        const [row] = await tx.select().from(workingOrders).where(eq(workingOrders.id, party));
+        const [{ next }] = venue.db.all<{ next: number }>(
+          sql`select max(order_number) + 1 as next from working_orders`,
+        );
+        await tx.insert(workingOrders).values({
+          ...row!,
+          id: billId,
+          orderNumber: next,
+          billNumber: row!.billNumber! + 1,
+          partyId,
+          status: "settled",
+          settledAt: "2026-10-16T12:00:00.000Z",
+          beforeRestore: true,
+          kitchenTicketed: false,
+          reopenedFrom: null,
+        });
+      });
+      await soldOnOldBox(billId);
+
+      await leftAsking(billId);
+    });
+  });
+
+  it("one bill that cannot end does not stop the others", async () => {
+    const first = await copiedBill();
+    const second = await copiedBill();
+    await soldOnOldBox(first);
+    await soldOnOldBox(second);
+    const { entries, log } = capturing();
+    venue.db.run(
+      sql.raw(`create trigger refuse_first_bill before update of status
+      on working_orders when old.id = '${first}' begin select raise(abort, 'refused'); end`),
+    );
+    let closed: string[];
+    try {
+      closed = await close([first, second], log);
+    } finally {
+      venue.db.run(sql`drop trigger refuse_first_bill`);
+    }
+
+    expect(closed).toEqual([second]);
+    expect((await bill(second)).status).toBe("abandoned");
+    expect(await bill(first)).toMatchObject({ status: "open", beforeRestore: true });
+    expect(await answerRows(first)).toEqual([]);
+    expect(entries).toMatchObject([
+      {
+        level: "error",
+        event: "copied_bill.return_close_failed",
+        fields: { billId: first, reason: expect.stringContaining("refused") },
+      },
+    ]);
+  });
+
+  it("closes nothing the second time", async () => {
+    const billId = await copiedBill();
+    await soldOnOldBox(billId);
+
+    expect(await close(await found())).toContain(billId);
+    expect(await found()).not.toContain(billId);
+    expect(await close([billId])).toEqual([]);
+
+    expect(await answerRows(billId)).toHaveLength(1);
+  });
+
+  it("a payment sent after the close is refused with nothing written", async () => {
+    const billId = await copiedBill();
+    await soldOnOldBox(billId);
+    expect(await close(await found())).toContain(billId);
+    const before = await tableSnapshot(venue.db);
+
+    const paid = await cashPayment(venue, venue.cookie, billId, "35.00");
+
+    expect(paid).toMatchObject({ status: 409, json: { code: "working_order.not_open" } });
+    expect(await salesOf(billId)).toEqual([]);
+    expect(await tableSnapshot(venue.db)).toEqual(before);
+  });
+});
