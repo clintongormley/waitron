@@ -1395,6 +1395,11 @@ it("Items shows no receipt warning on a sent Counter order with no receipt", asy
 
 it.each(["cash", "late card"])("Counter Items Paid after %s", async (method) => {
   const late = method === "late card";
+  if (late) {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(390, 844);
+  }
   let paid: "no" | "pending" | "items" = "no";
   const paidBill = { workingOrderId: "wo-paid", total: "30.00", outstanding: "0.00" };
   const left = { workingOrderId: "placed-order", total: "5.00", outstanding: "5.00" };
@@ -1474,6 +1479,11 @@ it.each(["cash", "late card"])("Counter Items Paid after %s", async (method) => 
   await expect.poll(() => paidScreen()?.heading).toBe("Paid");
   expect(dialog(el)).toBeNull();
   expect(paidScreen()?.backLabel).toBe("Counter");
+  if (late) {
+    const panel = paidScreen()!.shadowRoot!.querySelector("wt-full-screen-panel")!;
+    await expect.poll(() => panel.getBoundingClientRect().bottom).toBe(window.innerHeight);
+    expect(panel.getBoundingClientRect().top).toBe(0);
+  }
   expect(paidScreen()?.subtitle).toBe(`No. 7 · ${money("5.00")} left`);
   expect(paidScreen()?.sentence).toBe(
     late ? `${money("30.00")} by card` : `${money("30.00")} in cash`,

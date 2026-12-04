@@ -20263,7 +20263,9 @@ export class TillApp extends LitElement {
       counterPaid,
       panelInset: this.#payOrderPanePlacement({
         surface: document.surface,
-        billId: this.activeTabId ?? this.ticketWorkingOrderId ?? "",
+        billId: counterPaid
+          ? this.#store.id
+          : (this.activeTabId ?? this.ticketWorkingOrderId ?? ""),
       }).start,
       paymentSlip: this.#paymentSlip(this.ticketWorkingOrderId, document.slipPaymentId),
       canOpenDrawer: this.#mayOpenDrawer,
@@ -21157,6 +21159,7 @@ export class TillApp extends LitElement {
             this.#tableAllergy.editing ||
             this.#wholeBillComp() ||
             this.#paySheetOpen() ||
+            this.settlementDocument?.surface === "counter" ||
             this.deferredClosing
           )
             this.requestUpdate();

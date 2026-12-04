@@ -349,7 +349,8 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     const money = (amount: string) => formatMoney(amount, currentLocale());
     const heading = t("paid.title");
     const counter = this.counterPaid;
-    if (this.paidDelivery && counter === undefined) return this.#deliveryScreen(heading);
+    const inline = counter !== undefined && (this.panelInset ?? 0) > 0;
+    if (this.paidDelivery && !inline) return this.#deliveryScreen(heading);
     const { table = "", bill = "", next, checking, retry, items } = this.paidTable ?? {};
     const order =
       counter === undefined ? "" : orderLabelFor(counter.sourceNumber ?? counter.number);
@@ -420,7 +421,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       @paid-rest=${() => this.#close({ way: "whole" })}
       @paid-back=${close}
       @keydown=${(event: KeyboardEvent) => {
-        if (counter === undefined || event.key !== "Escape" || event.defaultPrevented) return;
+        if (!inline || event.key !== "Escape" || event.defaultPrevented) return;
         event.preventDefault();
         event.stopPropagation();
         backToCounter();
@@ -488,8 +489,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
               </div>`
       }
     </till-paid-screen>`;
-    if (counter !== undefined)
-      return this.paidDelivery ? html`${screen}${this.#deliveryScreen(heading)}` : screen;
+    if (inline) return this.paidDelivery ? html`${screen}${this.#deliveryScreen(heading)}` : screen;
     return html`<wt-dialog
       ${trackDialog()}
       open
@@ -498,7 +498,8 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       aria-label=${heading}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
-        this.#close();
+        if (counter === undefined) this.#close();
+        else backToCounter();
       }}
     >
       ${screen}
