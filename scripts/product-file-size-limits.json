@@ -31,7 +31,7 @@
   "apps/setup/src/setup-app.ts": 3500,
   "apps/till/src/screens/till-floor-screen.ts": 2750,
   "apps/till/src/screens/till-station-screen.ts": 1250,
-  "apps/till/src/screens/till-table-order-screen.ts": 7024,
+  "apps/till/src/screens/till-table-order-screen.ts": 6527,
   "apps/till/src/state/draft-sync.ts": 1250,
   "apps/till/src/state/working-order.ts": 1234,
   "apps/till/src/till-app.ts": 22090,
