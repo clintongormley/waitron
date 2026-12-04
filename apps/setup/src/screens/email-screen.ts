@@ -1,3 +1,4 @@
+import { guidePageHref } from "@waitron/ui/src/guide-page-href.js";
 import { LitElement, html, css, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -377,7 +378,7 @@ export class SetupEmailScreen extends LitElement {
       ${this.#mailServerTestAccepted() ? html`<p class="success" role="status">${t("email.accepted")}</p>` : nothing}
       <p>
         <a
-          href=${`/help/${currentLocale().startsWith("es") ? "es" : "en"}/email#test-results`}
+          href=${guidePageHref({ page: "email", section: "test-results" }, currentLocale())}
           target="_blank"
           rel="noopener"
           >${t("email.test_help")}</a

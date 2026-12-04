@@ -78,6 +78,16 @@ class FailingFileReader {
 afterEach(cleanupWidgets);
 
 describe("setup-cert-screen", () => {
+  it.each([
+    [false, "/help/en/aeat-certificate#refusals"],
+    [true, "/help/en/aeat-certificate#venue-details"],
+  ])("links to the certificate guide for inspection mode %s", async (inspects, href) => {
+    const { el } = await mountWidget<SetupCertScreen>("setup-cert-screen", {
+      inspect: inspects ? async () => true : undefined,
+    });
+    expect(q(el, "[data-test=certificate-guide]")!.getAttribute("href")).toBe(href);
+  });
+
   it("explains the passphrase with a hint in the empty field and no ?", async () => {
     const { el } = await mountWidget<SetupCertScreen>("setup-cert-screen", {});
     const passphrase = q(el, "[data-test=passphrase]")!;

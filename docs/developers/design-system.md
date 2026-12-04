@@ -3634,8 +3634,8 @@ help text does not join its name.
 
 **Read more in the guide.** A badge whose part the user guide explains further than the badge's own
 text can link to that guide's section: the screen sets `guide-href` to the address
-`guideHref(key)` builds (`apps/dashboard/src/help-guide.ts`, or the till's
-`apps/till/src/help-guide.ts`) and `guide-label` to its own words for
+`guidePageHref` builds from a page, optional section and locale. Use the screen's
+`guideHref(key)` wrapper where it has a keyed list. Set `guide-label` to the screen's words for
 the link ("Read more in the guide", "Más información en la guía", `help.guide_link`), because a
 primitive shows no fixed words. The link sits after the text in the open box. Tab goes from the
 badge to the link and the box stays open; Tab past the link closes the box, Escape on it closes the

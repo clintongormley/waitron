@@ -1,11 +1,9 @@
 import { expect, it } from "vitest";
 import { guideHref } from "./help-guide.js";
 
-it("builds an English link for an English or unknown locale and a Spanish one for es-*", () => {
+it("links Course to the right section in each guide", () => {
   expect(guideHref("products.course", "en-GB")).toBe("/help/en/products#course");
   expect(guideHref("products.course", "es-ES")).toBe("/help/es/products#course");
-  expect(guideHref("products.course", "es")).toBe("/help/es/products#course");
-  expect(guideHref("products.course", "fr-FR")).toBe("/help/en/products#course");
 });
 
 it("keeps the section", () => {

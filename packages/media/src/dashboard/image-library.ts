@@ -1,3 +1,4 @@
+import { guidePageHref } from "@waitron/ui/src/guide-page-href.js";
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import { liveMediaImage } from "@waitron/ui/src/live-media-image.js";
 import { LitElement, html, nothing } from "lit";
@@ -1316,7 +1317,7 @@ export class ImageLibrary extends LitElement {
             <wt-help-tooltip
               mode="help-mode"
               aria-label=${t("image.upload_many")}
-              guide-href=${`/help/${currentLocale().split("-")[0] === "es" ? "es" : "en"}/content-and-images#upload`}
+              guide-href=${guidePageHref({ page: "content-and-images", section: "upload" }, currentLocale())}
               >${t("image.upload_help")}</wt-help-tooltip
             >
           </div>
@@ -1364,7 +1365,7 @@ export class ImageLibrary extends LitElement {
                         slot="help"
                         mode="help-mode"
                         aria-label=${t("image.show_help_label")}
-                        guide-href=${`/help/${currentLocale().split("-")[0] === "es" ? "es" : "en"}/content-and-images#find`}
+                        guide-href=${guidePageHref({ page: "content-and-images", section: "find" }, currentLocale())}
                         >${t("image.show_help")}</wt-help-tooltip
                       ></wt-combobox
                     >`

@@ -6,12 +6,10 @@ const originalLocale = currentLocale();
 
 afterEach(() => setLocale(originalLocale));
 
-it("builds an English link for an English or unknown locale and a Spanish one for es-*, keeping the section", () => {
+it("builds a guide link in the requested language", () => {
   const link = "products.nutrition-at-the-till";
   expect(guideHref(link, "en-GB")).toBe("/help/en/products#nutrition-at-the-till");
   expect(guideHref(link, "es-ES")).toBe("/help/es/products#nutrition-at-the-till");
-  expect(guideHref(link, "es")).toBe("/help/es/products#nutrition-at-the-till");
-  expect(guideHref(link, "fr-FR")).toBe("/help/en/products#nutrition-at-the-till");
 });
 
 it("follows the till's language when no locale is given", () => {

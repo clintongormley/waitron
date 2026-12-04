@@ -76,6 +76,15 @@ beforeEach(() => {
   setContentLanguages({ defaultLanguage: "es", languages: ["es", "fr"] });
 });
 
+it("links upload and the Show filter to their sections of the image guide", async () => {
+  setLocale("es-ES");
+  await mount();
+  const upload = el.shadowRoot!.querySelector(".upload-actions wt-help-tooltip")!;
+  const show = el.shadowRoot!.querySelector('[name="image-show"] wt-help-tooltip')!;
+  expect(upload.getAttribute("guide-href")).toBe("/help/es/content-and-images#upload");
+  expect(show.getAttribute("guide-href")).toBe("/help/es/content-and-images#find");
+});
+
 it("gives each thumbnail the photo's name in the viewer's language as its alt text", async () => {
   setContentLanguages({ defaultLanguage: "es", languages: ["es", "en"] });
   await mount();

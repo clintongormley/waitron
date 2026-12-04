@@ -1,3 +1,4 @@
+import { guidePageHref } from "@waitron/ui/src/guide-page-href.js";
 import { currentLocale } from "@waitron/dashboard-kit";
 
 export const GUIDE_LINKS = {
@@ -9,7 +10,5 @@ export const GUIDE_LINKS = {
 } as const;
 
 export function guideHref(link: keyof typeof GUIDE_LINKS): string {
-  const { page, section } = GUIDE_LINKS[link];
-  const language = currentLocale().split("-")[0] === "es" ? "es" : "en";
-  return `/help/${language}/${page}#${section}`;
+  return guidePageHref(GUIDE_LINKS[link], currentLocale());
 }
