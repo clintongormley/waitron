@@ -638,7 +638,7 @@ the day figures from recorded transactions. No removal was missed. `convenio_con
 - Bench runs on Amazon (testing guide, "When the bench runs"). 4 December 2026, commit
   `b29e14dc704ffec4db7e23591784cb74dcbdd6c6`, `--days 2 --bills-per-day 30 --seed 1 --measures 2`:
   the starting result for those settings, all 13 cases `same`; on the test box in
-  `~/bench-results/20261204T193406-b29e14dc70-2d`.
+  `/home/clinton/bench-results/20261204T193406-b29e14dc70-2d`.
 
 
 ## Decisions and deliberate limits
