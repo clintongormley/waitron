@@ -32,6 +32,21 @@ describe.each(["light", "dark"] as const)("wt-step-sheet a11y (%s theme)", (them
     await expectNoA11yViolations(host);
   });
 
+  test("open with a refusal in the danger tone", async () => {
+    await openThemed('message="The box refused." message-tone="danger"', theme);
+    await expectNoA11yViolations(host);
+  });
+
+  test("open with a danger-toned message among its rows", async () => {
+    const el = (await mountThemed(
+      `<wt-step-sheet heading="Why?"><p data-sheet-message data-tone="danger" role="alert">The box refused.</p><button>Entry error</button></wt-step-sheet>`,
+      theme,
+    )) as WtStepSheet;
+    el.open = true;
+    await el.updateComplete;
+    await expectNoA11yViolations(host);
+  });
+
   test("busy", async () => {
     await openThemed("busy", theme);
     await expectNoA11yViolations(host);

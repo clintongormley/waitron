@@ -19,6 +19,7 @@ import {
   menuSheetForcedEdgeStyles,
   menuSheetHandleStyles,
   menuSheetHeadingStyles,
+  menuSheetMessageStyles,
   menuSheetRowsStyles,
   sheetEnterStyles,
   sheetLayerOpenStyles,
@@ -156,11 +157,13 @@ export class WtStepSheet extends LitElement {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
       }
-      .message {
-        margin: 0;
-        padding: var(--wt-space-1) var(--wt-menu-row-padding-start) var(--wt-space-2);
-        color: var(--wt-color-text);
-        font-size: var(--wt-font-size-md);
+      .message,
+      .rows ::slotted([data-sheet-message]) {
+        ${menuSheetMessageStyles}
+      }
+      :host([message-tone="danger"]) .message,
+      .rows ::slotted([data-sheet-message][data-tone="danger"]) {
+        color: var(--wt-color-danger);
       }
       .rows {
         ${menuSheetRowsStyles}
@@ -206,6 +209,8 @@ export class WtStepSheet extends LitElement {
   /** While set, no row takes a tap or a key. */
   @property({ type: Boolean, reflect: true }) busy = false;
   @property() message = "";
+  /** `danger` draws `message` in the danger colour, as a refusal. */
+  @property({ attribute: "message-tone", reflect: true }) messageTone: "" | "danger" = "";
   /** The control whose menu sheet this step continues. Above the menu panel breakpoint the step is
    * then drawn as that menu's panel, beside it or centred if it is not drawn, placed when the step
    * opens and when the window resizes; without one the step rises from the bottom at every width.

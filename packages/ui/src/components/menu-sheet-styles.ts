@@ -83,6 +83,15 @@ export const menuSheetHeadingStyles = css`
   text-transform: uppercase;
 `;
 
+/** A line a sheet says above its rows, such as why the box refused; lined up with the row labels. */
+export const menuSheetMessageStyles = css`
+  margin: 0;
+  padding: var(--wt-space-1) var(--wt-menu-row-padding-start) var(--wt-space-2);
+  color: var(--wt-color-text);
+  font-size: var(--wt-font-size-md);
+  font-weight: var(--wt-font-weight-normal);
+`;
+
 /** A step's Back button: a chevron, then what the step is about. */
 export const menuSheetBackStyles = css`
   display: flex;

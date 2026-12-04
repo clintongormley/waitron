@@ -320,6 +320,57 @@ describe("message", () => {
     await el.updateComplete;
     expect(page.getByRole("alert").query()).toBeNull();
   });
+
+  it("draws a refusal in the danger colour with message-tone, the text colour without", async () => {
+    const el = await openSheet('message="The kitchen did not answer."');
+    const probe = document.createElement("span");
+    host.append(probe);
+    const read = (token: string) => {
+      probe.style.color = `var(${token})`;
+      return getComputedStyle(probe).color;
+    };
+    const message = () => sheet(el).querySelector('[part="message"]')!;
+    expect(getComputedStyle(message()).color).toBe(read("--wt-color-text"));
+    el.setAttribute("message-tone", "danger");
+    await el.updateComplete;
+    expect(getComputedStyle(message()).color).toBe(read("--wt-color-danger"));
+    expect(read("--wt-color-danger")).not.toBe(read("--wt-color-text"));
+  });
+
+  it("draws a data-sheet-message line among a menu sheet's rows as its own message, toned by data-tone", async () => {
+    const menu = (await mount(
+      `<wt-row-actions label="Dish" bottom-sheet>
+        <p data-sheet-message role="alert">Choose again.</p>
+        <p data-sheet-message data-tone="danger" role="alert">The box refused.</p>
+        <button>Edit</button>
+      </wt-row-actions>`,
+    )) as WtRowActions;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    const own = (
+      await openSheet('message="Try again." message-tone="danger"')
+    ).shadowRoot!.querySelector('[part="message"]')!;
+    const [plain, refusal] = [...menu.querySelectorAll("p")];
+    const look = (line: Element) => {
+      const drawn = getComputedStyle(line);
+      return [
+        drawn.marginTop,
+        drawn.marginBottom,
+        drawn.paddingTop,
+        drawn.paddingBottom,
+        drawn.paddingLeft,
+        drawn.paddingRight,
+        drawn.fontSize,
+        drawn.fontWeight,
+        drawn.color,
+      ];
+    };
+    expect(look(refusal!)).toEqual(look(own));
+    const probe = document.createElement("span");
+    host.append(probe);
+    probe.style.color = "var(--wt-color-text)";
+    expect(getComputedStyle(plain!).color).toBe(getComputedStyle(probe).color);
+    expect(look(plain!).slice(0, 8)).toEqual(look(own).slice(0, 8));
+  });
 });
 
 test("takes the order screen's placement: the inline inset and the bottom bar's offset", async () => {
