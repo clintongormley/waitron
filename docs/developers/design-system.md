@@ -7197,7 +7197,12 @@ From a Pay form or guest's share with its own address, **View acknowledgment** a
 `/payment/refund-acknowledgment` once the box has sent the completed refund's acknowledgment.
 Browser Back, Escape and the acknowledgment's Back return you to the same form with its choices
 intact. Your focus returns to **View acknowledgment**.
-After payment, the receipt takes the current payment entry and Back
+After a part payment in Pay with its own address, **Paid** and **Take the next** add
+`/payment/paid`. Browser Back, Escape and the **Pay** button in Paid's top bar return to Pay
+for what is still due. After an equal share, the next guest's share opens. **Next** and
+**Pay the rest** remove the Paid step as they open the next form. **Back to Table** and
+**Close** leave Pay.
+After the final payment, the receipt takes the current payment entry and Back
 skips the payment screens. Reloading a table payment address opens the bill.
 At the Counter, sending an order or opening one from Waiting adds a collect step. A separate Pay
 window adds the next step. Back returns to the order, then to the Counter you came from. The sent
@@ -8289,8 +8294,9 @@ controls sit side by side. Pay's back, labelled Split equally, reopens the panel
 while who has paid and the amount left are unchanged; Back again shows the way tiles with Split
 equally chosen. A Counter order keeps the typed people-still-to-pay field.
 
-A payment's Paid screen is `till-paid-screen`, a full-screen panel: a top bar whose back names the
-table, with the title the host gives ("Paid", or "Split equally" while a card is at the reader) over
+A payment's Paid screen is `till-paid-screen`, a full-screen panel: a top bar whose back names its
+destination (**Pay** after part payment in a Pay window with its own address), with the title the host
+gives ("Paid", or "Split equally" while a card is at the reader) over
 the bill's name and what is left; a 56 px success circle holding the check icon, hidden from screen
 readers, 18 px above the label; and a `wt-amount-block` with who paid as its label, what was taken
 ("€24.43 by card") at 30 px, and under it any change to give, in the text colour, and where the

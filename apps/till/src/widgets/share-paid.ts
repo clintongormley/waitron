@@ -11,6 +11,8 @@ import type { BillBalance } from "../api/payments-api.js";
 import { moneyPlus } from "../state/bill-payment.js";
 import type { PaidShare, ShareRun } from "../state/share-run.js";
 import { guest, holdsOtherPayments, shareList } from "./share-pay.js";
+import { recoveryLink } from "./recovery-refusal.js";
+import type { PayRefusal } from "./pay-refusal.js";
 
 const money = (amount: string): string => formatMoney(decimal(amount), currentLocale());
 
@@ -21,8 +23,8 @@ export const focusOnArrival = (element?: Element) =>
 export interface PaidContinuation {
   readonly balance: BillBalance;
   readonly billName: string;
-  /** The place Pay was opened from, which the top bar's back and Back to it name. */
   readonly place: string;
+  readonly back?: () => void;
   readonly slip: PaymentSlipAction | null;
   readonly fullInvoice: boolean;
   /** Above the list: warnings and notices that stay whatever the screen. */
@@ -42,6 +44,21 @@ export interface SharePaid extends PaidContinuation {
   /** The bill's payments, shown only while the bill holds one that is not the split's. */
   readonly payments: TemplateResult | typeof nothing;
   readonly changeCount: () => void;
+}
+
+export function paidFeedback(
+  slip: PaymentSlipAction | undefined,
+  refusal: PayRefusal | null,
+  bottomMessage: () => string,
+): Pick<PaidContinuation, "slip" | "refusal"> {
+  // The slip link itself shows a print failure.
+  if (slip !== undefined && refusal?.code === "payment_slip.capture_failed")
+    return { slip: { ...slip, state: slip.state ?? "failed" }, refusal: nothing };
+  const message = bottomMessage();
+  return {
+    slip: slip ?? null,
+    refusal: message === "" ? nothing : html`${message} ${recoveryLink(refusal)}`,
+  };
 }
 
 /** Only what the till knows: the server issues an own receipt once the card is received, and
@@ -69,7 +86,8 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
   const atReader = paid.result !== nothing;
   return html`<till-paid-screen
     ${ref(focusOnArrival)}
-    .backLabel=${paid.place}
+    .backLabel=${paid.back ? t("action.pay") : paid.place}
+    .back=${paid.back}
     .heading=${t(atReader ? "bill_pay.way_share" : "paid.title")}
     .subtitle=${fill(t("split_equally.subtitle_left"), {
       bill: paid.billName,

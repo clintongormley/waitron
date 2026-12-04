@@ -3859,6 +3859,119 @@ describe("till-app: a sticker's notice inside the sheet", () => {
 describe("till-app: the next guest on a handheld", () => {
   const share: AllocationPreview = { ...wholeCard, applied: "40.00", charged: "40.00" };
 
+  async function firstCashPayment(way: "share" | "contribution") {
+    const paid = paymentOf({
+      id: "first-cash",
+      method: "cash",
+      applied: "40.00",
+      tendered: "40.00",
+      change: "0.00",
+      kind: way,
+      shareOf: way === "share" ? 3 : null,
+    });
+    const balance = balanceOf({
+      received: "40.00",
+      outstanding: "80.00",
+      payments: [paid],
+    });
+    const getBillBalance = vi.fn().mockResolvedValue(balanceOf());
+    const { el } = await mountApp(
+      onPhone({
+        getBillBalance,
+        previewBillPayment: vi.fn().mockResolvedValue(cash("40.00", "0.00")),
+        takeBillPayment: vi.fn().mockResolvedValue({ ...takenOf(paid, balance), balance }),
+      }),
+    );
+    const order = await openPhoneTable(el);
+    const billPath = location.pathname;
+    await pressPaySheet(el, order);
+    await choosePayWay(el, way);
+    if (way === "share") await splitAmong(el, 3);
+    else await type(el, "amount", "40");
+    await choosePayMethod(el, "cash");
+    const push = vi.spyOn(history, "pushState");
+    onTestFinished(() => push.mockRestore());
+    getBillBalance.mockResolvedValue(balance);
+    await takeCash(el, { tendered: "40" });
+    await expect.poll(() => paidScreen(el)?.heading).toBe(t("paid.title"));
+    expect(
+      push.mock.calls
+        .map(([, , url]) => new URL(String(url), location.origin).pathname)
+        .filter((path) => path.endsWith("/paid")),
+    ).toEqual([`${billPath}/payment/paid`]);
+    expect(location.pathname).toBe(`${billPath}/payment/paid`);
+    return { el, billPath };
+  }
+
+  it.each(["Browser Back", "Top Back", "Next"] as const)(
+    "%s from Paid opens the next guest's share and leaves the cash payment recorded",
+    async (back) => {
+      const { el, billPath } = await firstCashPayment("share");
+      if (back === "Browser Back") history.back();
+      else if (back === "Top Back") {
+        expect(paidScreen(el)?.backLabel).toBe(t("action.pay"));
+        emit(paidScreen(el)!.shadowRoot!.querySelector("wt-top-bar")!, "wt-back");
+      } else await press(el, "[data-pay-next]");
+      const sharePath = `${billPath}/payment/share`;
+      await expect.poll(() => location.pathname).toBe(sharePath);
+      await expect
+        .poll(
+          () =>
+            dialog(el)?.shadowRoot?.querySelector<WtTopBar>("[data-quiet-pay] wt-top-bar")?.heading,
+        )
+        .toBe("Guest 2 of 3");
+      expect(dialog(el)?.balance?.outstanding).toBe("80.00");
+      expect(dialog(el)?.balance?.payments.map(({ id }) => id)).toEqual(["first-cash"]);
+      expect(api.takeBillPayment).toHaveBeenCalledOnce();
+
+      if (back === "Browser Back") {
+        const replace = vi.spyOn(history, "replaceState");
+        onTestFinished(() => replace.mockRestore());
+        history.forward();
+        await expect.poll(() => replace.mock.calls.length).toBe(1);
+        expect(location.pathname).toBe(sharePath);
+        expect(paidScreen(el)).toBeNull();
+      }
+      history.back();
+      await expect.poll(() => location.pathname).toBe(`${billPath}/payment/split`);
+      expect(inDialog(el, "till-split-equally")).not.toBeNull();
+    },
+  );
+
+  it("Back to Table leaves Pay from Paid", async () => {
+    const { el, billPath } = await firstCashPayment("share");
+    await userEvent.click(paidScreen(el)!.shadowRoot!.querySelector("[data-pay-close]")!);
+    await expect.poll(() => dialog(el)).toBeNull();
+    expect(location.pathname).toBe(billPath);
+  });
+
+  it("changing the guest count from Paid leaves Pay directly under Split", async () => {
+    const { el, billPath } = await firstCashPayment("share");
+    const go = vi.spyOn(history, "go");
+    onTestFinished(() => go.mockRestore());
+    await press(el, "[data-paid-change-count]");
+    await expect.poll(() => location.pathname).toBe(`${billPath}/payment/split`);
+    expect(go).not.toHaveBeenCalled();
+    history.back();
+    await expect.poll(() => location.pathname).toBe(`${billPath}/payment/pay`);
+    expect(inDialog(el, "till-split-equally")).toBeNull();
+    expect(paidScreen(el)).toBeNull();
+  });
+
+  it.each(["Escape", "Pay the rest"] as const)(
+    "%s from a paid contribution opens Whole bill for the remainder",
+    async (exit) => {
+      const { el, billPath } = await firstCashPayment("contribution");
+      if (exit === "Escape") await userEvent.keyboard("{Escape}");
+      else await press(el, "[data-pay-next]");
+      await expect.poll(() => location.pathname).toBe(`${billPath}/payment/pay`);
+      await expect.poll(() => paidScreen(el)).toBeNull();
+      expect(inDialog(el, '[data-quiet-pay-way="whole"]')).toHaveProperty("selected", true);
+      expect(dialog(el)?.balance?.outstanding).toBe("80.00");
+      expect(api.takeBillPayment).toHaveBeenCalledOnce();
+    },
+  );
+
   it("says on the next guest's step when the share just paid could not print its slip", async () => {
     const { el } = await mountApp(
       onPhone({
@@ -4500,10 +4613,13 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     async (state) => {
       const getBillBalance = vi.fn(async () => ownIs("pending"));
       const { el, reads } = await pendingShare(getBillBalance);
+      const paidPath = location.pathname;
+      expect(paidPath).toMatch(/^\/pos\/.*\/payment\/paid$/);
       getBillBalance.mockResolvedValue(ownIs(state));
 
       await tick(el);
 
+      expect(location.pathname).toBe(paidPath.replace(/paid$/, "share"));
       expect(inDialog(el, "[data-pay-uncertain]")).toBeNull();
       expect(inDialog(el, "[data-pay-next]")).toBeNull();
       expect(inDialog(el, "wt-form-actions")!.error).toBe(
@@ -5618,7 +5734,7 @@ describe("the document choice on a handheld", () => {
         expect(vi.mocked(api.getPartyBills).mock.calls.length).toBe(reads + 1);
         expect(push).not.toHaveBeenCalled();
         expect(replace).not.toHaveBeenCalled();
-        expect(go).toHaveBeenCalledExactlyOnceWith(back === "button" ? -3 : -2);
+        expect(go).toHaveBeenCalledExactlyOnceWith(back === "button" ? -5 : -4);
         expect(vi.mocked(api.finishTable)).not.toHaveBeenCalled();
       } finally {
         push.mockRestore();
@@ -8942,6 +9058,42 @@ describe("a parked counter bill from Find a bill", () => {
     await type(el, "amount", "3.50");
 
     await checkQrReturnToPay(el);
+  });
+
+  it("Escape from Take the next returns to separate phone Counter Pay", async () => {
+    const el = await openRow(partPaid, onPhone());
+    const payPath = location.pathname;
+    expect(payPath).toMatch(/^\/pos\/.*\/payment\/pay$/);
+    const paid = paymentOf({
+      id: "counter-cash",
+      method: "cash",
+      kind: "contribution",
+      applied: "2.00",
+      tendered: "2.00",
+      change: "0.00",
+    });
+    const balance = balanceOf({
+      workingOrderId: "wo-parked",
+      total: "9.90",
+      received: "7.00",
+      outstanding: "2.90",
+      payments: [paid],
+    });
+    vi.mocked(api.previewBillPayment).mockResolvedValue(cash("2.00", "0.00"));
+    vi.mocked(api.takeBillPayment).mockResolvedValue({ ...takenOf(paid, balance), balance });
+    await choosePayWay(el, "contribution");
+    await type(el, "amount", "2");
+    await choosePayMethod(el, "cash");
+    vi.mocked(api.getBillBalance).mockResolvedValue(balance);
+    await takeCash(el, { tendered: "2" });
+    await expect.poll(() => inDialog(el, "[data-pay-next]")).not.toBeNull();
+    expect(location.pathname).toBe(payPath.replace(/pay$/, "paid"));
+
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => location.pathname).toBe(payPath);
+    expect(inDialog(el, "[data-pay-next]")).toBeNull();
+    expect(dialog(el)?.balance?.outstanding).toBe("2.90");
+    expect(api.takeBillPayment).toHaveBeenCalledOnce();
   });
 
   it("Escape from a refund acknowledgment returns to separate Counter Pay", async () => {

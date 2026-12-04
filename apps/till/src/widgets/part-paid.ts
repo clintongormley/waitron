@@ -2,12 +2,13 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { ref } from "lit/directives/ref.js";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { formMessage } from "@waitron/ui";
-import type { BillPaymentView } from "../api/payments-api.js";
+import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { refundableOf } from "../state/bill-payment.js";
 import { paidPayment } from "../state/paid-payment.js";
 import type { PayPrinter } from "../state/pay-equipment.js";
 import { focusOnArrival, receiptLine, type PaidContinuation } from "./share-paid.js";
+import type { PayTaken } from "./payment-taken.js";
 
 interface PartPaid extends PaidContinuation {
   readonly payment: BillPaymentView;
@@ -17,13 +18,27 @@ interface PartPaid extends PaidContinuation {
 
 const money = (amount: string) => formatMoney(amount, currentLocale());
 
+export function paidContribution(balance: BillBalance | null, taken: PayTaken | null) {
+  if (
+    taken?.paymentId === undefined ||
+    taken.pending !== undefined ||
+    taken.slipBillId !== undefined
+  )
+    return undefined;
+  return balance?.payments.find(
+    ({ id, kind, state }) =>
+      id === taken.paymentId && kind === "contribution" && state === "received",
+  );
+}
+
 export function partPaidScreen(paid: PartPaid): TemplateResult | null {
   const payment = paidPayment(paid.payment, paid.reader);
   if (payment === null) return null;
   const amount = money(paid.balance.outstanding);
   return html`<till-paid-screen
     ${ref(focusOnArrival)}
-    .backLabel=${paid.place}
+    .backLabel=${paid.back ? t("action.pay") : paid.place}
+    .back=${paid.back}
     .heading=${t("paid.title")}
     .subtitle=${fill(t("split_equally.subtitle_left"), { bill: paid.billName, amount })}
     .sentence=${fill(

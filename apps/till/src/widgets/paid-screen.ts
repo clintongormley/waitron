@@ -151,6 +151,7 @@ export class TillPaidScreen extends LitElement {
   ];
 
   @property() backLabel = "";
+  @property({ attribute: false }) back?: () => void;
   /** Not `title`, which every element already has and a browser shows as a tooltip. */
   @property() heading = "";
   @property() subtitle = "";
@@ -188,7 +189,8 @@ export class TillPaidScreen extends LitElement {
         .backLabel=${this.backLabel}
         @wt-back=${(event: Event) => {
           event.stopPropagation();
-          this.#send("paid-back");
+          if (this.back) this.back();
+          else this.#send("paid-back");
         }}
       ></wt-top-bar>
       <div class="paid">

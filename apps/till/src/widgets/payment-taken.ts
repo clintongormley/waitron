@@ -2,7 +2,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import { paymentSlipButton, type PaymentSlipAction } from "./pay-equipment.js";
+import { paymentSlipButton, type PaymentSlipAction, type SheetView } from "./pay-equipment.js";
 
 /** What a refund just did: the amount given back, how, and whether it was keyed on a separate card
  * terminal; a card refund may still be waiting for its provider, or have failed. */
@@ -32,6 +32,35 @@ export interface PayTaken {
 }
 
 const money = (amount: string) => formatMoney(decimal(amount), currentLocale());
+
+export function nextPaymentActions(next: {
+  body: TemplateResult | typeof nothing;
+  label: string | TemplateResult;
+  error: string;
+  recovery: TemplateResult | typeof nothing;
+  busy: boolean;
+  close: () => void;
+  proceed: () => void;
+}): SheetView {
+  return {
+    body: next.body,
+    actions: html`<wt-form-actions slot="footer" .error=${next.error}
+      >${next.recovery}
+      <wt-button
+        slot="cancel"
+        variant="secondary"
+        data-pay-close
+        .disabled=${next.busy}
+        @click=${next.close}
+      >
+        ${t("bill_pay.close")}
+      </wt-button>
+      <wt-button variant="primary" data-pay-next .disabled=${next.busy} @click=${next.proceed}>
+        ${next.label}
+      </wt-button>
+    </wt-form-actions>`,
+  };
+}
 
 /** On a handheld, a payment taken shows as a block, naming the reader a card was charged on. */
 export function paymentTaken(
