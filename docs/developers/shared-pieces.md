@@ -110,6 +110,7 @@ see [Primitives](design-system.md#primitives).
   Use `preventTouchContextMenu` when a touch hold has its own action. The Till dish tile cancels the
   native menu for every input directly.
   [Source](../../packages/ui/src/gestures.ts)
+- `rowActivate` and `rowActivateStyles` make a row of a plain table open from a click anywhere on it, keeping the row's own controls; `clickRowFromCell` does the same for the blank space of a cell layered above the row's button. [Source](../../packages/ui/src/row-activate.ts)
 - `popupPlacement` calculates where to put an anchored pop-up and how much height it can use. Open **Team actions**.
 - `TickingClock` refreshes a view that displays changing times. It starts when the view connects
   and stops when it disconnects. Use `{ startOnConnect: false }` with `start()` and `stop()` when

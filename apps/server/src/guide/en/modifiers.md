@@ -34,7 +34,7 @@ names and nothing else: no price, no tax treatment and no allergens. Each option
 option when you open a list that has none).
 
 To add an option, type its name in **New option** and press Enter or select **Add**. To change its
-names or availability, select its name or choose **Edit** from its menu. Select **Done** to apply
+names or availability, select its row or choose **Edit** from its menu. Select **Done** to apply
 the change to your draft, then **Save** on the list to store it. Use the handle to move an option,
 or select **Delete** in its menu to remove it.
 

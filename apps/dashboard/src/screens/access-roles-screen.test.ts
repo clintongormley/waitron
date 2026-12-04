@@ -150,7 +150,10 @@ async function mount(
 }
 async function edit(el: AccessRolesScreen, id: string) {
   const table = el.shadowRoot!.querySelector("wt-data-table")!;
-  table.rowClick!(roles.find((r) => r.id === id)!);
+  table.rowClick!(
+    roles.find((r) => r.id === id)!,
+    table.shadowRoot!.querySelector<HTMLElement>(`tr[data-row-key="${id}"] .row-activate`)!,
+  );
   await el.updateComplete;
 }
 it("creates a role with the selected permissions, then closes before a failed refresh", async () => {
@@ -435,7 +438,12 @@ it("uses the singular delete wording for one holder", async () => {
     listAccessRoles: async () => roles.map((r) => ({ ...r, holderCount: 1 })),
   });
   const table = el.shadowRoot!.querySelector("wt-data-table")!;
-  table.rowClick!({ ...roles[2]!, holderCount: 1 });
+  table.rowClick!(
+    { ...roles[2]!, holderCount: 1 },
+    table.shadowRoot!.querySelector<HTMLElement>(
+      `tr[data-row-key="${roles[2]!.id}"] .row-activate`,
+    )!,
+  );
   await el.updateComplete;
   q(el, "delete").click();
   await el.updateComplete;

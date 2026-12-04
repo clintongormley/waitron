@@ -13,6 +13,7 @@ import { en, es } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale } from "../i18n/t.js";
 import { clockTime } from "../tax-office-download.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import type { TaxOfficeScreen } from "./tax-office-screen.js";
 import "./tax-office-screen.js";
 
@@ -398,6 +399,38 @@ it("Open asks the PDF route for the invoice and opens the PDF in a new tab", asy
   await vi.waitFor(() => expect(open).toHaveBeenCalledWith("blob:the-pdf", "_blank"));
   expect(downloadTaxOfficeInvoicePdf).toHaveBeenCalledWith("sale-2");
   expect(table(el).shadowRoot!.querySelectorAll("[data-test=open]")).toHaveLength(1);
+});
+
+it("opens the invoice once from a click on a later cell's blank space, and once from its number", async () => {
+  const downloadTaxOfficeInvoicePdf = vi.fn().mockResolvedValue(new Blob(["%PDF"]));
+  const open = vi.spyOn(window, "open").mockReturnValue({} as Window);
+  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:the-pdf");
+  const el = await mount({
+    listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([twoRates])),
+    downloadTaxOfficeInvoicePdf,
+  });
+  await vi.waitFor(() => expect(table(el).rows).toHaveLength(1));
+  await table(el).updateComplete;
+  const found = table(el);
+  const row = found.shadowRoot!.querySelector<HTMLElement>('tbody tr[data-row-key="sale-2"]')!;
+  const { button: opener, click } = await rowBlankSpot(row.querySelector("td:nth-child(3)")!);
+  expect(opener.getAttribute("aria-label")).toBe(
+    en["tax_office.open_label"].replace("{number}", "B/7"),
+  );
+  const target = found as unknown as { rowClick: (...args: unknown[]) => void };
+  const opens = vi.fn(target.rowClick);
+  target.rowClick = opens;
+  await click();
+  await vi.waitFor(() => expect(open).toHaveBeenCalledOnce());
+  expect(opens).toHaveBeenCalledOnce();
+  expect(downloadTaxOfficeInvoicePdf).toHaveBeenCalledExactlyOnceWith("sale-2");
+
+  opens.mockClear();
+  await vi.waitFor(() => expect(row.querySelector("[aria-busy]")).toBeNull());
+  await userEvent.click(found.shadowRoot!.querySelector<HTMLElement>("[data-test=open]")!);
+  await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(2));
+  expect(opens).not.toHaveBeenCalled();
+  expect(downloadTaxOfficeInvoicePdf).toHaveBeenCalledTimes(2);
 });
 
 it("lets the opened PDF go a minute after opening it, not before", async () => {

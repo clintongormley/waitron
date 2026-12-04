@@ -8,6 +8,7 @@ import { codeMessage } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PaymentProviderRow, ReaderRow, ReaderStatusView } from "../api/payments-api.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import {
   chooseOptions,
   expectRowMenusOnScreen,
@@ -2292,5 +2293,82 @@ describe("searching and filtering the card readers", () => {
     expect(
       table(el).shadowRoot!.querySelector(".filters-trigger")!.getAttribute("aria-label"),
     ).toBe(t("table.filters"));
+  });
+});
+
+describe("the readers table's row click", () => {
+  async function rowParts(el: PaymentsScreen) {
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    const cell = table.shadowRoot!.querySelector<HTMLElement>(
+      'tbody tr[data-row-key="r-1"] td:nth-child(2)',
+    )!;
+    const spot = await rowBlankSpot(cell, (box) => ({ x: box.width - 6, y: 2 }));
+    return { table, ...spot };
+  }
+
+  it("opens the reader's Edit dialog from a click on a later cell's blank space", async () => {
+    const { el } = await mount();
+    const { button, click } = await rowParts(el);
+    expect(button.getAttribute("aria-label")).toBe(`${t("action.edit")}: Front counter`);
+    await click();
+    await flush(el);
+    const dialogs = el.shadowRoot!.querySelectorAll("[data-test=reader-editor]");
+    expect(dialogs).toHaveLength(1);
+    expect(q(el, "[data-test=edit-reader-name]")).not.toBeNull();
+  });
+
+  it("leaves the row menu's Details to open only the details", async () => {
+    const { el } = await mount();
+    await rowParts(el);
+    qCell(el, "wt-row-actions")!.shadowRoot!.querySelector("button")!.click();
+    await flush(el);
+    qCell(el, "[data-test=details-r-1]")!.click();
+    await flush(el);
+    expect(el.shadowRoot!.querySelectorAll("[data-test=reader-editor]")).toHaveLength(1);
+    expect(q(el, "[data-test=edit-reader-name]")).toBeNull();
+  });
+
+  it("does nothing while a save is still finishing", async () => {
+    let release!: (rows: ReaderRow[]) => void;
+    const refresh = new Promise<ReaderRow[]>((resolve) => {
+      release = resolve;
+    });
+    const listReaders = vi.fn().mockResolvedValueOnce(READERS).mockReturnValueOnce(refresh);
+    const { el } = await mount(stubApi({ listReaders }));
+    qCell(el, "[data-test=edit-r-1]")!.click();
+    await el.updateComplete;
+    changeName(el, "[data-test=edit-reader-name]", "Garden");
+    await el.updateComplete;
+    q(el, "[data-test=save-reader]")!.click();
+    await vi.waitFor(() => expect(q(el, "[data-test=reader-editor]")).toBeNull());
+    await vi.waitFor(() => expect(listReaders).toHaveBeenCalledTimes(2));
+    expect(qCell(el, "[data-test=edit-r-1]")!.hasAttribute("disabled")).toBe(true);
+    const { click } = await rowParts(el);
+
+    await click();
+    await flush(el);
+
+    expect(q(el, "[data-test=reader-editor]")).toBeNull();
+    release(READERS);
+    await flush(el);
+  });
+
+  it("hands focus back to the clicked row's button when the dialog closes, in a browser that does not focus a clicked button", async () => {
+    const { el } = await mount();
+    const { table, button, click } = await rowParts(el);
+    // Stands in for a browser that does not focus a clicked button: the dialog then has nothing of its own to return to.
+    table.shadowRoot!.addEventListener("mousedown", (event) => event.preventDefault(), {
+      capture: true,
+    });
+    await click();
+    await flush(el);
+    expect(q(el, "[data-test=reader-editor]")).not.toBeNull();
+    expect(table.shadowRoot!.activeElement).not.toBe(button);
+
+    q(el, "[data-test=close-reader-editor]")!.click();
+    await vi.waitFor(() => expect(q(el, "[data-test=reader-editor]")).toBeNull());
+    await flush(el);
+    expect(table.shadowRoot!.activeElement).toBe(button);
   });
 });

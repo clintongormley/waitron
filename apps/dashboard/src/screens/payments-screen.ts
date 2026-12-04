@@ -180,6 +180,15 @@ function releaseLocalStatusSlot(): void {
   else statusSlotsFree++;
 }
 
+/** The row menu's own button, for an item of that menu: focus goes back to it. */
+function rowMenuTrigger(event: Event): HTMLElement | undefined {
+  return (
+    (event.currentTarget as HTMLElement)
+      .closest("wt-row-actions")
+      ?.shadowRoot?.querySelector<HTMLButtonElement>("button") ?? undefined
+  );
+}
+
 // Each lock is one place. A document that closes releases its held Web Lock even if its read hangs.
 async function takeStatusSlot(): Promise<() => void> {
   await takeLocalStatusSlot();
@@ -947,12 +956,8 @@ export class PaymentsScreen extends LitElement {
     }
   }
 
-  #openEditor(reader: ReaderRow, mode: "edit" | "details" | "unpair", event?: Event): void {
-    const menu = (event?.currentTarget as HTMLElement | undefined)?.closest("wt-row-actions");
-    this.#opener =
-      menu?.shadowRoot?.querySelector<HTMLButtonElement>("button") ??
-      this.renderRoot.querySelector<HTMLElement>("h1") ??
-      undefined;
+  #openEditor(reader: ReaderRow, mode: "edit" | "details" | "unpair", opener?: HTMLElement): void {
+    this.#opener = opener ?? this.renderRoot.querySelector<HTMLElement>("h1") ?? undefined;
     this.#editScope?.dispose();
     this.#editScope = undefined;
     this.#readerOperation = undefined;
@@ -1042,12 +1047,7 @@ export class PaymentsScreen extends LitElement {
   // ── Delete ───────────────────────────────────────────────────────────────────────────────────────
 
   #openDelete(reader: ReaderRow, event: Event): void {
-    const menu = (event.currentTarget as HTMLElement).closest("wt-row-actions")!;
-    this.#deleteDialog.open(
-      reader.id,
-      menu.shadowRoot!.querySelector<HTMLButtonElement>("button"),
-      "getReaderDeleteImpact",
-    );
+    this.#deleteDialog.open(reader.id, rowMenuTrigger(event) ?? null, "getReaderDeleteImpact");
   }
 
   /**
@@ -2205,7 +2205,7 @@ export class PaymentsScreen extends LitElement {
               icon="menu-edit"
               data-test=${`edit-${reader.id}`}
               ?disabled=${this.busy}
-              @click=${(event: Event) => this.#openEditor(reader, "edit", event)}
+              @click=${(event: Event) => this.#openEditor(reader, "edit", rowMenuTrigger(event))}
               >${t("action.edit_dialog")}</wt-button
             >
             ${equipmentLabelItems(reader.id, (window, opener) => {
@@ -2217,7 +2217,7 @@ export class PaymentsScreen extends LitElement {
               icon="menu-details"
               data-test=${`details-${reader.id}`}
               ?disabled=${this.busy}
-              @click=${(event: Event) => this.#openEditor(reader, "details", event)}
+              @click=${(event: Event) => this.#openEditor(reader, "details", rowMenuTrigger(event))}
               >${t("payments.details")}</wt-button
             >
             ${rowActionTail(true, [
@@ -2228,7 +2228,7 @@ export class PaymentsScreen extends LitElement {
                     variant="danger"
                     data-test=${`unpair-${reader.id}`}
                     ?disabled=${this.busy}
-                    @click=${(event: Event) => this.#openEditor(reader, "unpair", event)}
+                    @click=${(event: Event) => this.#openEditor(reader, "unpair", rowMenuTrigger(event))}
                   >
                     ${fill("payments.unpair_dialog", { provider: this.#providerName(reader.provider) })}</wt-button
                   >`
@@ -2586,6 +2586,10 @@ export class PaymentsScreen extends LitElement {
                 .rows=${this.readers ?? []}
                 .columns=${this.#readerColumns()}
                 .rowKey=${(reader: ReaderRow) => reader.id}
+                .rowClick=${(reader: ReaderRow, opener: HTMLElement) => {
+                  if (!this.busy) this.#openEditor(reader, "edit", opener);
+                }}
+                .rowClickLabel=${(reader: ReaderRow) => `${t("action.edit")}: ${reader.name}`}
                 .emptyMessage=${this.readers?.length ? tableNoMatches() : t("payments.readers_empty")}
               ></wt-data-table>`
         }

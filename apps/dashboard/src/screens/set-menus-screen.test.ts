@@ -4,6 +4,7 @@ import { page } from "vitest/browser";
 import type { DashboardApi, DashboardMenuSummary } from "../api/client.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import { SetMenusScreen } from "./set-menus-screen.js";
 
 useLocale("en-GB");
@@ -168,3 +169,37 @@ it("opens the set menu at list heading height with Back beside its name", async 
   expect(back.bottom).toBeGreaterThan(title.top);
   expect(root.querySelector(".heading")!.getBoundingClientRect().height).toBeCloseTo(listHeight, 0);
 });
+
+it.each([
+  ["wide Offered on", [1280, 900], 2],
+  ["phone-width Name", [390, 844], 0],
+] as const)(
+  "opens the set menu once from a click on the %s cell's blank space beside its offering link",
+  async (_, [width, height], column) => {
+    const frame = { width: window.innerWidth, height: window.innerHeight };
+    onTestFinished(() => page.viewport(frame.width, frame.height));
+    await page.viewport(width, height);
+    const { table } = await mount([{ ...daily, heldBy: [{ id: "lunch", name: "Lunch menus" }] }]);
+    const root = table.shadowRoot!;
+    const row = root.querySelector<HTMLTableRowElement>('tr[data-row-key="daily"]')!;
+    const anchor = await vi.waitFor(() => {
+      const found = row.querySelector<HTMLAnchorElement>('a[part="holder-link"]');
+      expect(found?.closest("td")).toBe(row.querySelectorAll("td")[column]);
+      return found!;
+    });
+    const cell = anchor.closest("td")!;
+    const box = cell.getBoundingClientRect();
+    const link = anchor.getBoundingClientRect();
+    expect(link.right).toBeLessThan(box.right - 4);
+    const position = {
+      x: (link.right + box.right) / 2 - box.x,
+      y: link.top + link.height / 2 - box.y,
+    };
+    const { click } = await rowBlankSpot(cell, position);
+    const route = vi.spyOn(history, "pushState");
+    onTestFinished(() => route.mockRestore());
+    await click();
+    await expect.element(page.getByRole("heading", { level: 1, name: "Daily menu" })).toBeVisible();
+    expect(route).toHaveBeenCalledOnce();
+  },
+);

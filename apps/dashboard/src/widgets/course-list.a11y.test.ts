@@ -110,7 +110,7 @@ describe.each(["light", "dark"] as const)("course list (%s)", (theme) => {
     }
 
     if (state === "renaming, refused blank") {
-      q('[data-test="name-c1"]').click();
+      q('[data-test="open-c1"]').click();
       await settle(el);
       const input = q('wt-input[name="course-name"]').shadowRoot!.querySelector("input")!;
       input.value = "";

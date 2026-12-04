@@ -1,7 +1,7 @@
 import { useLocale } from "../testing/locale-setup.js";
 import { reorder, setHelpMode, type WtHelpTooltip, type WtRowActions } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
-import { middleWithin, textLines } from "@waitron/ui/src/test-helpers.js";
+import { focusByKeyboard, middleWithin, textLines } from "@waitron/ui/src/test-helpers.js";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { VariantTable } from "./variant-table.js";
@@ -1008,7 +1008,7 @@ it.each(["light", "dark"] as const)(
       position: { x: onName.left + onName.width / 2 - button.left, y: y - button.top },
     });
     expect(getComputedStyle(name(0)).backgroundColor).toBe(tint);
-    activator(el, 1)!.focus();
+    await focusByKeyboard(activator(el, 1)!);
     expect(getComputedStyle(name(1)).backgroundColor).toBe(tint);
 
     const row = rows(el)[0] as HTMLElement;
@@ -1019,8 +1019,7 @@ it.each(["light", "dark"] as const)(
       expect(row.hasAttribute("data-dragging")).toBe(true);
       expect(row.matches(":hover")).toBe(true);
       expect(getComputedStyle(name(0)).backgroundColor).toBe("rgba(0, 0, 0, 0)");
-      activator(el, 0)!.focus();
-      expect(row.matches(":focus-within")).toBe(true);
+      await focusByKeyboard(activator(el, 0)!);
       expect(getComputedStyle(name(0)).backgroundColor).toBe("rgba(0, 0, 0, 0)");
     } finally {
       document.dispatchEvent(

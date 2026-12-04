@@ -3,7 +3,7 @@ import { useLocale } from "../testing/locale-setup.js";
 import { page } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { expectRowMenusOnScreen } from "@waitron/ui/src/test-helpers.js";
+import { expectRowMenusOnScreen, rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import { roleName, statusName } from "../i18n/domain.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { PersonSummary } from "../api/staff-api.js";
@@ -172,6 +172,28 @@ describe("staff-list", () => {
     );
     (await editButton(el, "p1")).click();
     expect((await detail).personId).toBe("p1");
+  });
+
+  it("emits edit-person once, with the row's button as opener, from a click on a later cell's blank space", async () => {
+    const { el } = await mountWidget<StaffList>("dashboard-staff-list", {
+      accessRoles: accessRoleChoices,
+      canAdminister: true,
+      people,
+    });
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    const seen: { personId: string; opener?: HTMLElement }[] = [];
+    el.addEventListener("edit-person", (e) => seen.push((e as CustomEvent).detail));
+    const { button, click } = await rowBlankSpot(
+      table.shadowRoot!.querySelector('tbody tr[data-row-key="p2"] td:nth-child(2)')!,
+    );
+    expect(button.getAttribute("aria-label")).toBe(`${t("action.edit")}: Bea`);
+    await click();
+    expect(seen).toEqual([{ personId: "p2", opener: button }]);
+
+    seen.length = 0;
+    (await editButton(el, "p1")).click();
+    expect(seen).toEqual([{ personId: "p1" }]);
   });
 
   it("emits edit-person as a bubbling, composed event", async () => {

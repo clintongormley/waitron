@@ -5,7 +5,12 @@ import { LiveData, tableNoMatches } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget as mountBaseWidget } from "../widgets/test-helpers.js";
-import { chooseOption, chooseOptions, formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import {
+  chooseOption,
+  chooseOptions,
+  clickRowBlank,
+  formMessageOf,
+} from "@waitron/ui/src/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { roleName, rolesByName, statusName } from "../i18n/domain.js";
@@ -929,6 +934,36 @@ describe("staff-screen — row edit", () => {
     await openEdit(el, "p1");
     expect(editForm(el).open).toBe(true);
     expect(editForm(el).person).toEqual(people[0]);
+  });
+
+  it("hands focus back to the clicked row's button when the edit dialog closes, in a browser that does not focus a clicked button", async () => {
+    const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
+      canAdminister: true,
+      api: stubApi(),
+    });
+    await flush(el);
+    await list(el).updateComplete;
+    const table = list(el).shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    // Stands in for a browser that does not focus a clicked button: the dialog then has nothing of its own to return to.
+    table.shadowRoot!.addEventListener("mousedown", (event) => event.preventDefault(), {
+      capture: true,
+    });
+    const { button } = await clickRowBlank(
+      table.shadowRoot!.querySelector('tbody tr[data-row-key="p2"] td:nth-child(2)')!,
+    );
+    await el.updateComplete;
+    expect(editForm(el).open).toBe(true);
+    expect(editForm(el).person).toEqual(people[1]);
+    expect(table.shadowRoot!.activeElement).not.toBe(button);
+
+    await editForm(el).updateComplete;
+    editForm(el).shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
+    await vi.waitFor(() => expect(editForm(el).open).toBe(false));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await el.updateComplete;
+    expect(table.shadowRoot!.activeElement).toBe(button);
   });
 
   it("ignores an edit-person for an unknown id (no dialog opens)", async () => {

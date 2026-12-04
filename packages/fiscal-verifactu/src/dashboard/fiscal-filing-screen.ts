@@ -690,6 +690,7 @@ export class FiscalFilingScreen extends LitElement {
   @state() private exporting = false;
   @state() private page = 0;
   @state() private viewing: FilingCaseView | null = null;
+  @state() private opener: HTMLElement | null = null;
   @state() private description = "";
   @state() private operationDate = "";
   @state() private attempted = false;
@@ -731,8 +732,9 @@ export class FiscalFilingScreen extends LitElement {
     super.disconnectedCallback();
   }
 
-  #open(row: FilingCaseView): void {
+  #open(row: FilingCaseView, opener: HTMLElement | null = null): void {
     this.#forget();
+    this.opener = opener;
     this.caseChanged = false;
     this.replacementIssued = null;
     this.viewing = row;
@@ -1236,6 +1238,9 @@ export class FiscalFilingScreen extends LitElement {
         .columns=${this.#columns()}
         .rows=${cases.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)}
         .rowKey=${(row: FilingCaseView) => row.registroId}
+        .rowClick=${(row: FilingCaseView, opener: HTMLElement) => this.#open(row, opener)}
+        .rowClickLabel=${(row: FilingCaseView) =>
+          `${t("fiscal_filing.view")}: ${row.record.numSerieFactura}`}
         .serverPaging=${
           cases.length > PAGE_SIZE ? { page, pageSize: PAGE_SIZE, total: cases.length } : undefined
         }
@@ -1257,6 +1262,7 @@ export class FiscalFilingScreen extends LitElement {
       size="compact"
       data-test="case-details"
       .open=${found !== null}
+      .opener=${this.opener}
       heading=${found === null ? "" : t(`fiscal_filing.cause.${found.cause}`)}
       .beforeClose=${this.#scope ? this.#beforeClose : undefined}
       @wt-close=${(event: Event) => {

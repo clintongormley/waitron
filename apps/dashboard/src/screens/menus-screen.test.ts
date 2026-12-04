@@ -22,6 +22,7 @@ import {
 } from "../widgets/test-helpers.js";
 import {
   chooseOption,
+  clickRowBlank,
   expectRowMenusOnScreen,
   formMessageOf,
   tableSearchInput,
@@ -1287,19 +1288,13 @@ describe("a menus list row", () => {
     return row(el, "menu-dinner");
   }
 
-  it("opens nothing from a click on its Status cell, which can hold the changes link, while its name still opens it", async () => {
+  it("opens its menu once from a click on its Status cell, which can hold the changes link", async () => {
     await at([1280, 900], "en-GB", async () => {
       const opens = countOpens();
       const el = await mount();
       const live = await liveRow(el);
       expect(live.querySelectorAll("td")).toHaveLength(3);
-      const state = live.querySelector<HTMLElement>('[data-test="status-menu-dinner"]')!;
-      expect(state.closest("td")!.dataset.rowActivate).toBe("false");
-      await userEvent.click(state, { position: { x: 2, y: 2 } });
-      await el.updateComplete;
-      expect(location.pathname).toBe("/menus");
-      expect(opens()).toHaveLength(0);
-      await userEvent.click(live.querySelector<HTMLElement>('[data-test="open-menu-dinner"]')!);
+      await clickRowBlank(live.querySelector('[data-test="status-menu-dinner"]')!);
       await vi.waitFor(() =>
         expect(location.pathname).toBe("/menus/menu/menu-dinner/view/structure"),
       );
@@ -2277,36 +2272,35 @@ describe("the menus list's Status column and its changes link", () => {
     ["Status", [700, 900], 1],
     ["phone-width Name", [390, 844], 0],
   ] as const)(
-    "opens nothing from a click on the %s cell's blank space beside its link",
+    "opens the menu once from a click on the %s cell's blank space beside its link",
     async (_, size, column) => {
       await at([...size], "en-GB", async () => {
         const opens = opened();
         const el = await listed(mixed());
-        if (column === 1) await threeColumns(el);
-        else await vi.waitFor(() => expect(heads(el)).not.toContain(t("menus.status")));
-        const cell = row(el, "menu-lunch").querySelectorAll("td")[column]!;
-        const box = cell.getBoundingClientRect();
-        const anchor = link(el, "menu-lunch")!;
-        expect(anchor.closest("td")).toBe(cell);
-        const at = anchor.getBoundingClientRect();
-        expect(at.right).toBeLessThan(box.right - 4);
+        const structure = "/menus/menu/menu-lunch/view/structure";
         // The cell's padding corner, and the padding past the link's end on its line.
-        const points = [
-          { x: 2, y: 2 },
-          { x: (at.right + box.right) / 2 - box.x, y: at.top + at.height / 2 - box.y },
-        ];
-        for (const position of points) {
-          const label = JSON.stringify(position);
-          const hit = table(el).shadowRoot.elementFromPoint(box.x + position.x, box.y + position.y);
-          expect(cell.contains(hit), label).toBe(true);
-          expect(anchor.contains(hit), label).toBe(false);
-          expect(hit?.closest("wt-button"), label).toBeNull();
-          // Forced, so a row activator lying over the point takes the click rather than stalling it.
-          await userEvent.click(cell, { position, force: true });
-          await el.updateComplete;
-          expect(location.pathname, label).toBe("/menus");
+        for (const point of ["corner", "past the link"] as const) {
+          if (point !== "corner") {
+            history.replaceState(null, "", "/menus");
+            window.dispatchEvent(new PopStateEvent("popstate"));
+            await vi.waitFor(() => expect(link(el, "menu-lunch")).not.toBeNull());
+          }
+          if (column === 1) await threeColumns(el);
+          else await vi.waitFor(() => expect(heads(el)).not.toContain(t("menus.status")));
+          const cell = row(el, "menu-lunch").querySelectorAll("td")[column]!;
+          const box = cell.getBoundingClientRect();
+          const anchor = link(el, "menu-lunch")!;
+          expect(anchor.closest("td")).toBe(cell);
+          const at = anchor.getBoundingClientRect();
+          expect(at.right).toBeLessThan(box.right - 4);
+          const position =
+            point === "corner"
+              ? { x: 2, y: 2 }
+              : { x: (at.right + box.right) / 2 - box.x, y: at.top + at.height / 2 - box.y };
+          await clickRowBlank(cell, position);
+          await vi.waitFor(() => expect(location.pathname, point).toBe(structure));
         }
-        expect(opens()).toEqual([]);
+        expect(opens()).toEqual([structure, structure]);
       });
     },
   );
@@ -2324,7 +2318,7 @@ describe("the menus list's Status column and its changes link", () => {
       await vi.waitFor(() => expect(heads(el)).not.toContain(t("menus.status")));
       await table(el).updateComplete;
       const after = row(el, "menu-lunch").querySelector<HTMLButtonElement>(".row-activate")!;
-      expect(after).not.toBe(before);
+      expect(after.closest("td")).toBe(row(el, "menu-lunch").querySelectorAll("td")[0]);
       expect(table(el).shadowRoot.activeElement).toBe(after);
       await userEvent.keyboard("{Enter}");
       const structure = "/menus/menu/menu-lunch/view/structure";
@@ -2339,7 +2333,7 @@ describe("the menus list's Status column and its changes link", () => {
       const el = await listed(mixed());
       await vi.waitFor(() => expect(heads(el)).not.toContain(t("menus.status")));
       const cell = row(el, "menu-lunch").querySelector<HTMLElement>("td[data-pinned]")!;
-      const activator = cell.querySelector<HTMLButtonElement>(".row-activate")!;
+      const activator = row(el, "menu-lunch").querySelector<HTMLButtonElement>(".row-activate")!;
       expect(activator.getAttribute("aria-label")).toContain("Lunch Menu");
       const box = cell.getBoundingClientRect();
       const menu = cell
@@ -2349,8 +2343,9 @@ describe("the menus list's Status column and its changes link", () => {
       // Below the row menu's button, in the cell's bottom padding.
       const position = { x: box.width / 2, y: box.height - 3 };
       expect(box.y + position.y).toBeGreaterThan(menu.bottom + 4);
+      // The pinned cell lies over the row's button and opens the row from its own blank space.
       expect(table(el).shadowRoot.elementFromPoint(box.x + position.x, box.y + position.y)).toBe(
-        activator,
+        cell,
       );
       await userEvent.click(cell, { position });
       const structure = "/menus/menu/menu-lunch/view/structure";

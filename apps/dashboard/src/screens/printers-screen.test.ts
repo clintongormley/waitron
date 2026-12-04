@@ -26,6 +26,7 @@ import {
   chooseOptions,
   expectRowMenusOnScreen,
   formMessageOf,
+  rowBlankSpot,
   tableSearchInput,
 } from "@waitron/ui/src/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -15992,5 +15993,110 @@ describe("Putting a printer on every station", () => {
     expect(dialogOf(el).open).toBe(true);
     expect(await dialogMessageOf(dialogOf(el))).toBe("");
     expect(noticeOf(el)).toBeNull();
+  });
+});
+
+describe("the printers and print agents tables' row click", () => {
+  const viewport: [number, number] = [window.innerWidth, window.innerHeight];
+  beforeEach(async () => {
+    await page.viewport(1280, 800);
+  });
+  afterEach(async () => {
+    await page.viewport(...viewport);
+  });
+  async function mountOn(tab: "printers" | "agents", api = stubApi()) {
+    history.replaceState(null, "", `/printers/view/${tab}`);
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    const table = q(el, `[data-test=${tab}-table]`)!;
+    return { el, table, api };
+  }
+  function rowParts(table: HTMLElement, key: string) {
+    const cell = table.shadowRoot!.querySelector<HTMLElement>(
+      `tbody tr[data-row-key="${key}"] td:nth-child(2)`,
+    )!;
+    return rowBlankSpot(cell, (box) => ({ x: box.width - 6, y: 2 }));
+  }
+  function keepFocusOnClick(table: HTMLElement) {
+    // Stands in for a browser that does not focus a clicked button: the dialog then has nothing of its own to return to.
+    table.shadowRoot!.addEventListener("mousedown", (event) => event.preventDefault(), {
+      capture: true,
+    });
+  }
+  async function openRowMenuItem(el: PrintersScreen, item: string) {
+    const action = q(el, `[data-test=${item}]`)!;
+    action.closest("dashboard-row-actions")!.shadowRoot!.querySelector("button")!.click();
+    await flush(el);
+    action.click();
+    await flush(el);
+  }
+
+  it("opens a printer's details from a later cell's blank space", async () => {
+    const { el, table } = await mountOn("printers");
+    const { button, click } = await rowParts(table, "receipt:p1");
+    expect(button.getAttribute("aria-label")).toBe(`${t("printers.open")}: Kitchen`);
+    const write = vi.spyOn(history, "pushState");
+    onTestFinished(() => write.mockRestore());
+    await click();
+    await flush(el);
+    expect(detailsOpen(el)).toBe(true);
+    expect(location.pathname).toBe("/printers/view/printers/printer/p1");
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a printer's Print test page to print only", async () => {
+    const { el, table, api } = await mountOn(
+      "printers",
+      stubApi({ printTestPage: vi.fn().mockResolvedValue({ jobId: "j9" }) }),
+    );
+    await rowParts(table, "receipt:p1");
+    await openRowMenuItem(el, "print-test-page-p1");
+    await vi.waitFor(() => expect(api.printTestPage).toHaveBeenCalledTimes(1));
+    expect(detailsOpen(el)).toBe(false);
+    expect(location.pathname).toBe("/printers/view/printers");
+  });
+
+  it("hands focus back to the clicked printer row's button when the details close, in a browser that does not focus a clicked button", async () => {
+    const { el, table } = await mountOn("printers");
+    const { button, click } = await rowParts(table, "receipt:p1");
+    keepFocusOnClick(table);
+    await click();
+    await flush(el);
+    expect(detailsOpen(el)).toBe(true);
+    expect(table.shadowRoot!.activeElement).not.toBe(button);
+    await closeDetails(el);
+    expect(table.shadowRoot!.activeElement).toBe(button);
+  });
+
+  it("opens a print agent's Edit dialog from a later cell's blank space", async () => {
+    const { el, table } = await mountOn("agents");
+    const { button, click } = await rowParts(table, "a1");
+    expect(button.getAttribute("aria-label")).toBe(`${t("action.edit")}: Kitchen agent`);
+    await click();
+    await flush(el);
+    expect(el.shadowRoot!.querySelectorAll("[data-test=edit-agent-modal]")).toHaveLength(1);
+    expect(q(el, "[data-test=delete-agent-modal]")).toBeNull();
+  });
+
+  it("leaves a print agent's Delete to open only the delete question", async () => {
+    const { el, table } = await mountOn("agents");
+    await rowParts(table, "a1");
+    await openRowMenuItem(el, "revoke-agent-a1");
+    expect(q(el, "[data-test=delete-agent-modal]")).not.toBeNull();
+    expect(q(el, "[data-test=edit-agent-modal]")).toBeNull();
+  });
+
+  it("hands focus back to the clicked agent row's button when Edit closes, in a browser that does not focus a clicked button", async () => {
+    const { el, table } = await mountOn("agents");
+    const { button, click } = await rowParts(table, "a1");
+    keepFocusOnClick(table);
+    await click();
+    await flush(el);
+    expect(q(el, "[data-test=edit-agent-modal]")).not.toBeNull();
+    expect(table.shadowRoot!.activeElement).not.toBe(button);
+    await clickAndAwaitClose(el, "edit-agent-modal", "cancel-edit-agent");
+    await vi.waitFor(() => expect(q(el, "[data-test=edit-agent-modal]")).toBeNull());
+    await flush(el);
+    expect(table.shadowRoot!.activeElement).toBe(button);
   });
 });

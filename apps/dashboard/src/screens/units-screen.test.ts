@@ -7,6 +7,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { WtCombobox } from "@waitron/ui";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import {
   chooseOption,
   chooseOptions,
@@ -828,6 +829,56 @@ describe("units-screen", () => {
       .click();
     const event = await edited;
     expect(event.detail).toEqual({ productId: "p1", unitId: "u1" });
+  });
+
+  function recordEdits(el: UnitsScreen): CustomEvent[] {
+    const edits: CustomEvent[] = [];
+    el.addEventListener("wt-edit-product", (event) => edits.push(event as CustomEvent));
+    return edits;
+  }
+
+  async function inUseRow(dialog: HTMLElement, key: string) {
+    const table = dialog.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    const row = table.shadowRoot!.querySelector<HTMLElement>(`tbody tr[data-row-key="${key}"]`)!;
+    const cells = row.querySelectorAll<HTMLElement>("td");
+    const spot = await rowBlankSpot(cells[cells.length - 2]!, (box) => ({
+      x: box.width - 6,
+      y: 2,
+    }));
+    return { row, ...spot };
+  }
+
+  it("opens a product's editor from a click on the blank space of its Status cell", async () => {
+    const el = await mount(inUseApi());
+    const dialog = await openInUseModal(el);
+    const edits = recordEdits(el);
+    const { button, click } = await inUseRow(dialog, "p2");
+    expect(button.getAttribute("aria-label")).toBe(`${t("action.edit")}: Tea`);
+    await click();
+    expect(edits.map((event) => event.detail)).toEqual([{ productId: "p2", unitId: "u1" }]);
+  });
+
+  it("still opens a product from its row while selecting products", async () => {
+    const el = await mount(inUseApi());
+    const dialog = await openInUseModal(el);
+    await enableProductSelection(el, dialog);
+    const edits = recordEdits(el);
+    const { click } = await inUseRow(dialog, "p1");
+    await click();
+    expect(edits.map((event) => event.detail)).toEqual([{ productId: "p1", unitId: "u1" }]);
+  });
+
+  it("ticks a product's selection box without opening the product", async () => {
+    const el = await mount(inUseApi());
+    const dialog = await openInUseModal(el);
+    await enableProductSelection(el, dialog);
+    const edits = recordEdits(el);
+    const { row } = await inUseRow(dialog, "p1");
+    await userEvent.click(row.querySelector<HTMLInputElement>("input[type=checkbox]")!);
+    await el.updateComplete;
+    expect(row.querySelector<HTMLInputElement>("input[type=checkbox]")!.checked).toBe(true);
+    expect(edits).toEqual([]);
   });
 
   it("shows an empty state and refreshes counts after the last product is reassigned", async () => {

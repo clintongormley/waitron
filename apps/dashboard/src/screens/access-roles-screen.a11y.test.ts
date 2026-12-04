@@ -42,7 +42,11 @@ describe.each(["light", "dark"] as const)("Access roles accessibility (%s)", (th
     await expect.poll(() => el.shadowRoot!.querySelector("wt-data-table")?.rows.length).toBe(3);
     await expectNoA11yViolations(host);
     const open = async (id: string) => {
-      el.shadowRoot!.querySelector("wt-data-table")!.rowClick!(roles.find((r) => r.id === id)!);
+      const table = el.shadowRoot!.querySelector("wt-data-table")!;
+      table.rowClick!(
+        roles.find((r) => r.id === id)!,
+        table.shadowRoot!.querySelector<HTMLElement>(`tr[data-row-key="${id}"] .row-activate`)!,
+      );
       await el.updateComplete;
     };
     await open("accounts");
@@ -84,7 +88,13 @@ it.each(["en-GB", "es-ES"] as const)(
         viewerPermissions: permissions,
       });
       await expect.poll(() => el.shadowRoot!.querySelector("wt-data-table")?.rows.length).toBe(3);
-      el.shadowRoot!.querySelector("wt-data-table")!.rowClick!(roles[2]);
+      const table = el.shadowRoot!.querySelector("wt-data-table")!;
+      table.rowClick!(
+        roles[2],
+        table.shadowRoot!.querySelector<HTMLElement>(
+          `tr[data-row-key="${roles[2]!.id}"] .row-activate`,
+        )!,
+      );
       await el.updateComplete;
       expect(el.shadowRoot!.querySelectorAll("wt-switch")).toHaveLength(permissions.length);
       expect(el.scrollWidth).toBeLessThanOrEqual(390);

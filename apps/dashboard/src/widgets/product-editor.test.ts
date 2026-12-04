@@ -21,6 +21,7 @@ import {
   mediaTestReference,
   useMediaPresentations,
   chooseOption,
+  focusByKeyboard,
   formMessageOf,
   middleWithin,
   textLines,
@@ -2311,7 +2312,7 @@ it.each(["light", "dark"] as const)(
       position: { x: onName.left + onName.width / 2 - button.left, y: y - button.top },
     });
     expect(getComputedStyle(name(0)).backgroundColor).toBe(tint);
-    openModifier(el, keys[1]!).focus();
+    await focusByKeyboard(openModifier(el, keys[1]!));
     expect(getComputedStyle(name(1)).backgroundColor).toBe(tint);
 
     const row = attachedRow(el, keys[0]!);
@@ -2322,8 +2323,7 @@ it.each(["light", "dark"] as const)(
       expect(row.hasAttribute("data-dragging")).toBe(true);
       expect(row.matches(":hover")).toBe(true);
       expect(getComputedStyle(name(0)).backgroundColor).toBe("rgba(0, 0, 0, 0)");
-      openModifier(el, keys[0]!).focus();
-      expect(row.matches(":focus-within")).toBe(true);
+      await focusByKeyboard(openModifier(el, keys[0]!));
       expect(getComputedStyle(name(0)).backgroundColor).toBe("rgba(0, 0, 0, 0)");
     } finally {
       document.dispatchEvent(

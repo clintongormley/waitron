@@ -1,10 +1,10 @@
-import { tableSearchInput } from "@waitron/ui/src/test-helpers.js";
+import { rowBlankSpot, tableSearchInput } from "@waitron/ui/src/test-helpers.js";
 import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
 import { page, userEvent } from "vitest/browser";
 import { html } from "lit";
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
-import type { CardProviderPanel } from "@waitron/dashboard-kit";
-import { NavigationGuard, registerIcons, type NavigationLeave } from "@waitron/ui";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { t as text, type CardProviderPanel } from "@waitron/dashboard-kit";
+import { NavigationGuard, registerIcons, type NavigationLeave, type WtDialog } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -517,4 +517,73 @@ it("stays on Modules after a provider connects when nothing sent the person here
   await vi.waitFor(() =>
     expect(vi.mocked(api.listModules).mock.calls.length).toBeGreaterThan(reads),
   );
+});
+
+describe("a provider row's row click", () => {
+  async function mountWithPanel() {
+    const { el } = await mountWidget<ModulesScreen>("dashboard-modules-screen", {
+      api: modulesClient(),
+      panels: [FAKE_SUMUP],
+    });
+    await vi.waitFor(() => expect(rows(el)).toHaveLength(3));
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    return { el, table };
+  }
+  function rowOf(table: HTMLElement, key: string) {
+    return table.shadowRoot!.querySelector<HTMLElement>(`tbody tr[data-row-key="${key}"]`)!;
+  }
+  function laterCellSpot(table: HTMLElement) {
+    const cell = rowOf(table, "card-provider:sumup").querySelector<HTMLElement>("td:nth-child(2)")!;
+    return rowBlankSpot(cell, (box) => ({ x: box.width - 6, y: 2 }));
+  }
+
+  it("opens Configure from a later cell's blank space", async () => {
+    const { el, table } = await mountWithPanel();
+    const { button, click } = await laterCellSpot(table);
+    expect(button.getAttribute("aria-label")).toBe(
+      `${text("modules.configure")}: ${text("modules.providers")}`,
+    );
+    await click();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll("wt-dialog")).toHaveLength(1);
+    expect(el.shadowRoot!.querySelector("wt-dialog [data-test=fake-connect]")).not.toBeNull();
+  });
+
+  it("draws no row button on a module row or a provider row without settings", async () => {
+    const { table } = await mountWithPanel();
+    expect(rowOf(table, "module:payments").querySelector(".row-activate")).toBeNull();
+    expect(rowOf(table, "card-provider:stripe").querySelector(".row-activate")).toBeNull();
+    expect(rowOf(table, "card-provider:sumup").querySelector(".row-activate")).not.toBeNull();
+  });
+
+  it("leaves Disconnect to do only its own action", async () => {
+    const { el, table } = await mountWithPanel();
+    await laterCellSpot(table);
+    const actions = rowOf(table, "card-provider:sumup").querySelector("wt-row-actions")!;
+    actions.shadowRoot!.querySelector<HTMLButtonElement>("button")!.click();
+    await el.updateComplete;
+    const disconnect = table.shadowRoot!.querySelector<HTMLElement>(
+      "[data-test=disconnect-sumup]",
+    )!;
+    disconnect.click();
+    await el.updateComplete;
+    expect(disconnect.getAttribute("data-armed")).toBe("true");
+    expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();
+  });
+
+  it("hands focus back to the clicked row's button when Configure closes, in a browser that does not focus a clicked button", async () => {
+    const { el, table } = await mountWithPanel();
+    const { button, click } = await laterCellSpot(table);
+    // Stands in for a browser that does not focus a clicked button: the dialog then has nothing of its own to return to.
+    table.shadowRoot!.addEventListener("mousedown", (event) => event.preventDefault(), {
+      capture: true,
+    });
+    await click();
+    await el.updateComplete;
+    expect(table.shadowRoot!.activeElement).not.toBe(button);
+    await el.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.requestClose("cancel");
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull());
+    expect(table.shadowRoot!.activeElement).toBe(button);
+  });
 });

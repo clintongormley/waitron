@@ -497,6 +497,15 @@ export class ThemesCard extends LitElement {
         .rows=${rowsOf(this.list)}
         .columns=${this.#columns()}
         .rowKey=${(row: Row) => row.key}
+        .rowClick=${
+          this.canEdit
+            ? (row: Row) => {
+                if (row.view !== null) this.#edit({ id: row.view.id });
+              }
+            : undefined
+        }
+        .rowActivation=${(row: Row) => (row.view === null ? "none" : "click")}
+        .rowClickLabel=${(row: Row) => `${t("action.edit")}: ${row.name}`}
       >
         ${
           this.canEdit

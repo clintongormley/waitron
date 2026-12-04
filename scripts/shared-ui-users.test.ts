@@ -17,6 +17,7 @@ const HELPERS = {
   ProblemReportController: "problem-report",
   reachedDragThreshold: "gestures",
   requestPasskeyAssertion: "passkey-sign-in",
+  rowActivate: "row-activate",
   saveFile: "save-file",
   saveFileUrl: "save-file",
   startHoldTimer: "gestures",

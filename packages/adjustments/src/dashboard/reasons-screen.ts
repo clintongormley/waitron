@@ -24,6 +24,7 @@ import {
   FormFeedback,
   bottomMessage,
   draftScopeFor,
+  rowActivateStyles,
   saveActionState,
   type DraftScope,
   type LeaveCoordinator,
@@ -165,6 +166,7 @@ export class AdjustmentReasonsScreen extends LitElement {
     pageTitleStyles,
     ReorderController.styles,
     ReorderController.tableStyles,
+    rowActivateStyles,
     reasonTableStyles,
     css`
       :host {
@@ -1460,6 +1462,8 @@ export class AdjustmentReasonsScreen extends LitElement {
                 reorder: this.#reorder[kind],
                 add: this.#renderAdd(kind),
                 menu: (reason) => this.#rowMenu(reason),
+                open: (reason, opener) => this.#open({ reason }, opener),
+                busy: this.busy,
               }),
             )
           : nothing

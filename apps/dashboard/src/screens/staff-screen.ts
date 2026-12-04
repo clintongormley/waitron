@@ -14,6 +14,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { accessRoleName, statusName } from "../i18n/domain.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import "../widgets/staff-list.js";
+import type { EditPersonDetail } from "../widgets/staff-list.js";
 import "../widgets/person-form.js";
 import "../widgets/person-edit.js";
 import type { DashboardApi } from "../api/client.js";
@@ -118,6 +119,7 @@ export class StaffScreen extends LitElement {
   );
   @state() private formOpen = false;
   @state() private editingPerson: PersonSummary | null = null;
+  @state() private editOpener: HTMLElement | null = null;
   @state() private editOpen = false;
   // List refreshes do not advance the form’s committed locale.
   #localeBaseline: string | null = null;
@@ -355,7 +357,7 @@ export class StaffScreen extends LitElement {
     this.#localeBaseline = null;
   }
 
-  #onEditPerson(event: CustomEvent<{ personId: string }>): void {
+  #onEditPerson(event: CustomEvent<EditPersonDetail>): void {
     event.stopPropagation();
     const person = this.people.find((p) => p.personId === event.detail.personId);
     if (person === undefined) return;
@@ -364,6 +366,7 @@ export class StaffScreen extends LitElement {
     this.invitationStatus = null;
     this.formOpen = false;
     this.editingPerson = person;
+    this.editOpener = event.detail.opener ?? null;
     this.#localeBaseline = person.locale ?? null;
     this.editOpen = true;
   }
@@ -565,7 +568,7 @@ export class StaffScreen extends LitElement {
         @download-person-data=${(event: CustomEvent<{ personId: string }>) =>
           void this.#onDownloadPersonData(event)}
         @person-action=${(event: CustomEvent<{ personId: string; action: string }>) => this.#onRowAction(event)}
-        @edit-person=${(e: CustomEvent<{ personId: string }>) => this.#onEditPerson(e)}
+        @edit-person=${(e: CustomEvent<EditPersonDetail>) => this.#onEditPerson(e)}
       >
         <wt-input
           slot="toolbar-search"
@@ -774,6 +777,7 @@ export class StaffScreen extends LitElement {
         .canManageSchedule=${this.canManageSchedule}
         .busy=${this.#editing}
         .person=${this.editingPerson}
+        .opener=${this.editOpener}
         .currentPersonId=${this.currentPersonId}
         .canAdminister=${this.canAdminister}
         .open=${this.editOpen}

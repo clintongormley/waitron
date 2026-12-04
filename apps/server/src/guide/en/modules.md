@@ -4,7 +4,7 @@
 
 Open **Modules** in System to configure a card provider.
 
-Choose **Configure** in the provider's row menu, enter its credentials and choose **Save**.
+Select the provider's row, or choose **Configure** in its menu. Enter its credentials and choose **Save**.
 Use **Cancel** to discard your changes. A configured provider can still refuse a payment;
 check reader status on **Card readers**. For unfinished payments, open **Check card payments**
 in **Sales and tax**.

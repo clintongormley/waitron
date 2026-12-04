@@ -744,6 +744,9 @@ export class TaxOfficeScreen extends LitElement {
         .rows=${this.invoices}
         .columns=${this.#columns()}
         .rowKey=${(invoice: TaxOfficeInvoiceDto) => invoice.id}
+        .rowClick=${(invoice: TaxOfficeInvoiceDto) => void this.#open(invoice)}
+        .rowClickLabel=${(invoice: TaxOfficeInvoiceDto) =>
+          fill("tax_office.open_label", { number: invoice.number })}
         .loading=${this.loading}
         .loadingMessage=${t("tax_office.loading")}
         .emptyMessage=${tableNoMatches()}

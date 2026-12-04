@@ -2,7 +2,7 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { formatMoney } from "@waitron/shared";
-import type { ReorderController } from "@waitron/ui";
+import { clickRowFromCell, rowActivate, type ReorderController } from "@waitron/ui";
 import type { AdjustmentReason, ReasonKind } from "./client.js";
 import { perLocale } from "./per-locale.js";
 import { t, tf } from "./strings.js";
@@ -123,6 +123,8 @@ export function reasonTable({
   reorder,
   add,
   menu,
+  open,
+  busy,
 }: {
   kind: ReasonKind;
   rows: readonly AdjustmentReason[];
@@ -130,6 +132,8 @@ export function reasonTable({
   reorder: ReorderController;
   add: TemplateResult;
   menu: (reason: AdjustmentReason) => TemplateResult;
+  open: (reason: AdjustmentReason, opener: HTMLElement) => void;
+  busy: boolean;
 }) {
   const heading = t(`adjustments.list.${kind}`);
   const discount = kind === "comp";
@@ -138,6 +142,12 @@ export function reasonTable({
     return html`<tr data-reason=${reason.id}>
       <td class="handle-cell">${reorder.handle(reason.id)}</td>
       <td class="name-cell">
+        ${rowActivate({
+          label: `${t("adjustments.edit")}: ${reason.name}`,
+          onClick: (opener) => open(reason, opener),
+          disabled: busy,
+          test: `open-${reason.id}`,
+        })}
         <strong>${reason.name}</strong>
         ${reason.noteRequired ? html`<wt-lozenge>${t("adjustments.note_required")}</wt-lozenge>` : nothing}
         ${
@@ -148,7 +158,7 @@ export function reasonTable({
         }
       </td>
       ${discount ? html`<td class="approval-column">${limits.map((limit) => html`<div>${limit}</div>`)}</td>` : nothing}
-      <td class="actions-cell">${menu(reason)}</td>
+      <td class="actions-cell" @click=${clickRowFromCell}>${menu(reason)}</td>
     </tr>`;
   };
   return html`<section class="reason-list" data-kind=${kind}>

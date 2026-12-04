@@ -12,7 +12,7 @@ La búsqueda y la ordenación por columnas abarcan a todas las personas que coin
 
 ## Nombres y datos de contacto {#staff-details}
 
-Como encargado, abre el menú de una persona y elige **Editar** para cambiar sus nombres y teléfono.
+Como encargado, selecciona la fila de una persona, o elige **Editar** en su menú, para cambiar sus nombres y teléfono.
 Su correo es su dirección de acceso. Cambiar el de otra persona requiere un permiso adicional, que solo tiene Admin de forma predeterminada.
 
 Si el teléfono es extranjero, empieza con `+` y el prefijo del país, por ejemplo `+44 7700 900123`.

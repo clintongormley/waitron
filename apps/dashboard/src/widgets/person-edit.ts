@@ -71,6 +71,7 @@ export class PersonEdit extends LitElement {
 
   @property({ attribute: false }) venueCountry?: string;
   @property({ attribute: false }) person: PersonSummary | null = null;
+  @property({ attribute: false }) opener: HTMLElement | null = null;
   @property({ attribute: false }) currentPersonId: string | null = null;
   @property({ type: Boolean }) canAdminister = false;
   @property({ attribute: false }) viewerPermissions: string[] = [];
@@ -645,6 +646,7 @@ export class PersonEdit extends LitElement {
         size="standard"
         heading=${person ? `${t("action.edit")} ${person.displayName}` : t("person.edit")}
         .open=${this.open}
+        .opener=${this.opener}
         .dismissible=${!this.busy && !this.jobRolesBusy && !this.accessRolesBusy}
         .beforeClose=${this.#leave ? this.#beforeClose : undefined}
         @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]"))}

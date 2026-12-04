@@ -38,7 +38,7 @@ solo lleva nombres: no tiene precio, ni IVA, ni alérgenos. Cada opción tiene s
 una lista que no tiene ninguna).
 
 Para añadir una opción, escribe su nombre en **Nueva opción** y pulsa Intro o selecciona **Añadir**.
-Para cambiar sus nombres o su disponibilidad, selecciona su nombre o elige **Editar** en el menú.
+Para cambiar sus nombres o su disponibilidad, selecciona su fila o elige **Editar** en el menú.
 Selecciona **Listo** para aplicar el cambio al borrador y después **Guardar** en la lista para
 conservarlo. Usa el asa para mover una opción o selecciona **Eliminar** en su menú para quitarla.
 

@@ -404,8 +404,8 @@ de texto de un tema se leen mal, por ejemplo «2 se leen mal». El tema de Waitr
 **Integrado**.
 
 Un **Encargado** o un **Administrador** puede pulsar **Añadir tema** encima de la tabla para
-partir de las elecciones de Waitron. Abre el menú de acciones de una fila para trabajar con un
-tema de la lista.
+partir de las elecciones de Waitron. Selecciona un tema que hayas añadido para editarlo, o abre el
+menú de acciones de una fila para trabajar con un tema de la lista.
 
 - **Editar** abre ese tema en el editor de la tarjeta Aspecto. Un tema que no está en uso se abre
   con la línea «No está en uso. Al guardar no cambia ninguna pantalla hasta que lo uses.»

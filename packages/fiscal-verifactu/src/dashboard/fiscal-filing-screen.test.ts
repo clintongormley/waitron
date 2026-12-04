@@ -2,6 +2,7 @@ import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "lit";
 import { applyTokens } from "@waitron/ui";
+import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import { userEvent } from "vitest/browser";
 import {
   codeMessage,
@@ -653,6 +654,40 @@ describe("vf-fiscal-filing-screen", () => {
     expect(details).toContain(PREVIOUS);
     expect(details).toContain(THEIRS);
     expect(details).toContain("Registro de facturación duplicado.");
+  });
+
+  it("opens a case once from a click on a later cell's blank space, and hands focus back to that row's button on close", async () => {
+    const { screen } = await mount(vi.fn(async () => overview()));
+    const table = screen.shadowRoot!.querySelector("wt-data-table[data-test=case-table]")!;
+    await vi.waitFor(() => expect(table.shadowRoot?.querySelector("tbody tr")).not.toBeNull());
+    // Stands in for a browser that does not focus a clicked button: the dialog then has nothing of its own to return to.
+    table.shadowRoot!.addEventListener("mousedown", (event) => event.preventDefault(), {
+      capture: true,
+    });
+    const { button: opener, click } = await rowBlankSpot(
+      table.shadowRoot!.querySelector('tbody tr[data-row-key="rec-1"] td:nth-child(3)')!,
+    );
+    expect(opener.getAttribute("aria-label")).toBe(`${t("fiscal_filing.view")}: T1/41`);
+    const target = table as unknown as { rowClick: (...args: unknown[]) => void };
+    const opens = vi.fn(target.rowClick);
+    target.rowClick = opens;
+    await click();
+    expect(opens).toHaveBeenCalledOnce();
+    const details = screen.shadowRoot!.querySelector("wt-modal[data-test=case-details]")!;
+    await vi.waitFor(() => expect(details).toHaveProperty("open", true));
+    expect(text(screen, "wt-modal[data-test=case-details]")).toContain(OURS);
+    expect(table.shadowRoot!.activeElement).not.toBe(opener);
+
+    const closed = new Promise((resolve) =>
+      details.addEventListener("wt-close", resolve, { once: true }),
+    );
+    await (details as unknown as { requestClose(reason: string): Promise<boolean> }).requestClose(
+      "cancel",
+    );
+    await closed;
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await screen.updateComplete;
+    expect(table.shadowRoot!.activeElement).toBe(opener);
   });
 
   it("explains a case in plain words and folds the raw evidence under Technical details", async () => {

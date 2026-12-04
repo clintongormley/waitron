@@ -21,6 +21,7 @@ import {
   dialogMessageOf,
   mountWidget,
 } from "../widgets/test-helpers.js";
+import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import type { ThemeSwitchDialog } from "../widgets/theme-switch-dialog.js";
 import type { ThemesChanged } from "./themes-card.js";
 import "./themes-card.js";
@@ -249,6 +250,43 @@ describe("dashboard-themes-card actions", () => {
     expect(createTheme).not.toHaveBeenCalled();
     expect(renameTheme).not.toHaveBeenCalled();
     expect(getVenueTheme).not.toHaveBeenCalled();
+  });
+
+  it("a venue theme's row opens the editor once from a later cell's blank space", async () => {
+    const { el, edits } = await mount(four);
+    const found = table(el);
+    const { button: opener, click } = await rowBlankSpot(
+      found.shadowRoot!.querySelector('tr[data-row-key="t-xmas"] td:nth-child(2)')!,
+      (box) => ({ x: box.width - 2, y: 2 }),
+    );
+    expect(opener.getAttribute("aria-label")).toBe("Edit: Christmas");
+    await click();
+    expect(edits).toEqual([{ id: "t-xmas" }]);
+  });
+
+  it("Waitron's built-in row draws no row button", async () => {
+    const { el } = await mount(four);
+    await vi.waitFor(() =>
+      expect(
+        table(el).shadowRoot!.querySelector('tr[data-row-key="t-xmas"] .row-activate'),
+      ).not.toBeNull(),
+    );
+    expect(
+      table(el).shadowRoot!.querySelector('tr[data-row-key="waitron"] .row-activate'),
+    ).toBeNull();
+  });
+
+  it("without the right to edit, no row draws a row button", async () => {
+    const { el } = await mount(four, { canEdit: false });
+    expect(table(el).shadowRoot!.querySelectorAll("tbody tr")).toHaveLength(4);
+    expect(table(el).shadowRoot!.querySelector(".row-activate")).toBeNull();
+  });
+
+  it("a row menu item does only its own action, without opening the editor", async () => {
+    const { el, edits } = await mount(four);
+    await choose(el, "t-xmas", "rename");
+    await nameDialog(el);
+    expect(edits).toEqual([]);
   });
 
   it("Make a copy names Christmas and stores a copy not in use", async () => {
