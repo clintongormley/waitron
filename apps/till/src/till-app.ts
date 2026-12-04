@@ -441,6 +441,8 @@ import {
   withoutItemsInvoice,
 } from "./state/pay-for-items.js";
 import {
+  counterZeroPay,
+  counterZeroTender,
   readCashQuote,
   readTablePayQuote,
   unreadQuote,
@@ -7553,6 +7555,21 @@ export class TillApp extends LitElement {
         .checkedQuote=${open.quote ?? null}
         .refusal=${open.refusal}
         .taken=${open.taken}
+        .zeroClose=${counterZeroPay(
+          open,
+          () => this.#canPayFromFloor() && !this.submitting && !this.#paymentSent(open.billId),
+          () => (this.#store.id === open.billId ? this.#billPayingNow(open.id) : null),
+          (pay) => (this.billPaying = pay),
+          () =>
+            this.api.closeZeroBill(open.billId, {
+              ...counterZeroTender(this.#takesCash(), this.capabilities),
+              expectedEdit: this.#counterExpectedEdit(open.billId) ?? null,
+              dining: this.#store.dining,
+              shownInvoice: payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), open.billId),
+              receiptLanguage: this.#chosenReceiptLanguage(open.billId),
+            }),
+          (receipt) => this.#showPaidTicket(open, receipt, null, {}),
+        )}
         .paymentSlip=${this.#paymentSlip(open.taken?.slipBillId ?? open.billId, open.taken?.pending === undefined ? open.taken?.slipPaymentId : undefined)}
         .refunded=${open.refunded}
         .showsRefundAcknowledgment=${this.billRefundAcknowledgment !== null}
@@ -7585,7 +7602,7 @@ export class TillApp extends LitElement {
         .capabilities=${this.capabilities}
         .takesReaderCard=${this.capabilities.includes("integrated-card-payment")}
         .takesManualCard=${this.capabilities.includes("hand-keyed-card-payment")}
-        .tableName=${this.#payingTableName(open)}
+        .tableName=${open.surface === "table" ? this.#activeTableTitle() : ""}
         .equipment=${this.deviceEquipment}
         .canScan=${canFilm()}
         .fixedReader=${this.#fixedPayReader()}
@@ -8434,10 +8451,6 @@ export class TillApp extends LitElement {
     if (this.billPaying !== null) return `bill:${this.billPaying.id}`;
     const presented = this.#presentedNow();
     return presented === null ? undefined : `presented:${presented.id}`;
-  }
-
-  #payingTableName(open: BillPaying): string {
-    return open.surface === "table" ? this.#activeTableTitle() : "";
   }
 
   #activeTableTitle(): string {
@@ -17611,8 +17624,6 @@ export class TillApp extends LitElement {
     this.#rereadWaitingFor(open);
   }
 
-  /** Waiting lists Counter orders sent or paid: one it lists is read again after a payment. A
-   * counter order's `visit` is the operator session. */
   #rereadWaitingFor(open: PayingOrder): void {
     if (open.surface === "counter" && this.counterWaiting.some((row) => row.id === open.billId))
       void this.#refreshListsAfterWrite(open.visit, [["waiting", "refresh.waiting_after_sale"]]);
@@ -17672,19 +17683,20 @@ export class TillApp extends LitElement {
   async #showPaidTicket(
     open: BillPaying,
     invoice: TillSaleResult,
-    payment: BillPaymentView,
+    payment: BillPaymentView | null,
     { slipPaymentId, paidOn, returnTo = open.billId, reader, items }: PaidTicketContext,
   ): Promise<void> {
-    const atCounter = this.#showCounterPaid(open, paidOn !== undefined);
+    const atCounter = payment !== null && this.#showCounterPaid(open, paidOn !== undefined);
     const split = atCounter && paidOn !== undefined;
     this.#closeBillPaying();
     this.#releaseFoundCounterBill(open);
     this.result = invoice;
+    const paid = payment === null ? undefined : paidPayment(payment, reader);
     const id = paidOn ?? open.billId;
     const document: SettlementDocument = {
       surface: open.surface,
-      cashChange: payment.change,
-      paid: paidOn === undefined || items !== undefined ? paidPayment(payment, reader) : undefined,
+      cashChange: payment?.change ?? null,
+      paid: paidOn === undefined || items !== undefined ? paid : undefined,
       slipPaymentId,
       ...(paidOn === undefined ? {} : { returnTo, items }),
       ...(atCounter

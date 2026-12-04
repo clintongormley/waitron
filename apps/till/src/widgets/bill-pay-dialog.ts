@@ -38,6 +38,7 @@ import {
   quietTenderActions,
   quietTipBreakdown,
   quietWays,
+  quietZeroPay,
 } from "./quiet-pay.js";
 import { payDeviceSheet, showPayDeviceSheet } from "./pay-device-sheet.js";
 import type { SheetInvoicePrinter } from "./device-sheet.js";
@@ -267,9 +268,9 @@ export class TillBillPayDialog extends LitElement {
   /** On a handheld, the table the title names. */
   @property() tableName = "";
   @property({ attribute: false }) openingBack = "";
+  @property({ attribute: false }) zeroClose?: () => Promise<void>;
   @property({ type: Boolean }) quiet = false;
   @property() billName = "";
-  /** The inputs of the device sheet, or of a handheld's reader and printer row. */
   @property({ attribute: false }) equipment: DeviceEquipment | null = null;
   @property({ attribute: false }) equipmentSaving: { role: EquipmentRole; id: string } | null =
     null;
@@ -828,7 +829,6 @@ export class TillBillPayDialog extends LitElement {
     return this.takesManualCard || (!this.handheld && this.cardReader === "none");
   }
 
-  /** The methods a handheld offers, in the order shown. */
   #methods(): Method[] {
     return [
       ...(this.takesReaderCard ? (["card"] as const) : []),
@@ -939,8 +939,6 @@ export class TillBillPayDialog extends LitElement {
     return errors;
   }
 
-  /** The one message above the action: the generic one while a field is marked, then a refusal
-   * that names no field, in its own words, or on the Cash screen (`onCash`) in that screen's. */
   #bottomMessage(fieldErrors: ReadonlyMap<Field, string>, onCash = false): string {
     const refusal = this.#shownRefusal;
     return bottomMessage(
@@ -1175,6 +1173,8 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #quietPay(): TemplateResult {
+    if (this.zeroClose)
+      return quietZeroPay(this, this.zeroClose, this.#money("0.00"), () => this.#requestClose());
     if (this.#cashScreen) return this.#cashPay();
     const request = this.quietEntry ? null : this.#quoteRequest();
     const quote = this.#openingQuote(request);

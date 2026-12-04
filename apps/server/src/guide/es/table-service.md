@@ -51,6 +51,8 @@ seleccionada. Puedes indicar una cantidad, dividir a partes iguales o elegir art
 lector conectado o **Efectivo** para indicar cuánto te han entregado. Después de un pago parcial,
 comprueba **Queda por pagar** antes de cobrar el siguiente.
 
+Para cerrar un menú del mostrador de 0,00 €, pulsa **Cobrar** y luego **Confirmar cobro**.
+
 Añade un artículo antes de cobrar o enviar un pedido.
 
 Si **Enviar** desaparece tras un cambio en los ajustes de cobro de tu zona de

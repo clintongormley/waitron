@@ -10,6 +10,8 @@ import type { StringKey } from "../i18n/strings.js";
 import { BILL_PAY_WAYS, type PayChoice } from "../state/bill-payment.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { helpBadge } from "./help-badge.js";
+import { refusalText, type PayRefusal } from "./pay-refusal.js";
+import { recoveryLink } from "./recovery-refusal.js";
 
 registerIcons({
   "pay-card": "M2 3h12v10H2V3zm1.5 1.5v2h9v-2h-9zm0 3.5v3.5h9V8h-9z",
@@ -214,6 +216,44 @@ export function quietPay(panel: {
     </div>
     <div class="quiet-pay-footer" slot="footer">${panel.actions}</div>
   </wt-full-screen-panel>`;
+}
+
+export function quietZeroPay(
+  view: {
+    billName: string;
+    openingBack: string;
+    busy: boolean;
+    refusal: PayRefusal | null;
+    checkTimeOffered: boolean;
+  },
+  confirm: () => Promise<void>,
+  amount: string,
+  close: () => void,
+): TemplateResult {
+  const { billName, openingBack, busy, refusal, checkTimeOffered } = view;
+  return quietPay({
+    title: t("action.pay"),
+    subtitle: billName,
+    back: openingBack || t("action.back"),
+    wrapBack: true,
+    close,
+    amount,
+    body: html``,
+    actions: html`<wt-form-actions
+        .error=${refusal === null ? "" : refusalText(refusal, { checkTime: checkTimeOffered, billPayment: true })}
+      >
+        ${recoveryLink(refusal)}
+      </wt-form-actions>
+      <wt-foot-button-bar>
+        <wt-button
+          variant="primary"
+          .loading=${busy}
+          .disabled=${busy}
+          @click=${() => void confirm()}
+          >${t("action.confirm_payment")}</wt-button
+        >
+      </wt-foot-button-bar>`,
+  });
 }
 
 interface QuietTenderAction {

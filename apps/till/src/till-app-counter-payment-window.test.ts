@@ -4,7 +4,12 @@ import { page, userEvent } from "vitest/browser";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { TillApp } from "./till-app.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
-import { cleanupWidgets, mountWidget, servedMenus } from "./widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  servedMenus,
+  startCounterBasket,
+} from "./widgets/test-helpers.js";
 import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import type { TillProduct, ZoneOffers } from "./api/menu-api.js";
 import { quantityLabel } from "./state/order-line.js";
@@ -73,6 +78,112 @@ function counterPaidScreen(el: TillApp) {
     .shadowRoot!.querySelector("till-settlement-document-dialog")
     ?.shadowRoot?.querySelector("till-paid-screen");
 }
+
+async function openSetMenuPay({
+  method = "cash",
+  balance = {},
+  refusal,
+}: {
+  method?: "cash" | "manual" | "reader";
+  balance?: Parameters<typeof balanceOf>[0];
+  refusal?: string;
+} = {}) {
+  const dish = { ...product, unitPrice: "0.00" };
+  const id = "free-menu";
+  const receipt = { ...invoiceOf("0.00"), tender: { method: "unpaid" }, payments: [] };
+  const closeZeroBill = vi.fn().mockResolvedValue(receipt);
+  if (refusal !== undefined) closeZeroBill.mockRejectedValue({ code: refusal });
+  const api = stubApi({
+    closeZeroBill,
+    getTill: vi.fn().mockResolvedValue({
+      ...till,
+      capabilities: [
+        ...(method === "cash" ? till.capabilities : []),
+        ...(method === "reader" ? [] : ["hand-keyed-card-payment"]),
+        "integrated-card-payment",
+      ],
+    }),
+    retrieveWorkingOrder: vi.fn(async () => ({
+      zoneId: null,
+      id,
+      orderNumber: 7,
+      revision: 0,
+      label: null,
+      expectedEdit: null,
+      dining: "takeaway",
+      kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+      lines: [
+        {
+          workingOrderLineId: "dish-1",
+          menuItemId: dish.menuItemId,
+          quantity: "1.000",
+          product: dish,
+          setMenuId: "daily",
+        },
+      ],
+    })),
+    getTabLines: vi.fn().mockResolvedValue({
+      revision: 0,
+      lines: [line({ id: "dish-1", name: dish.name, unitPriceGross: "0.00" })],
+    }),
+    getBillBalance: vi.fn(async () =>
+      balanceOf({ workingOrderId: id, total: "0.00", outstanding: "0.00", ...balance }),
+    ),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await flush(el);
+  emit(lock(el), "logged-in", {
+    personId: "p1",
+    displayName: "Alex",
+    permissions: ["payment.take"],
+  });
+  await flush(el);
+  const counter = () => el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+  await startCounterBasket(el);
+  emit(counter(), "retrieve-order", { id });
+  await expect.poll(() => counter().store.id).toBe(id);
+  await flush(el);
+  const tender = counter().shadowRoot!.querySelector("till-tender-pay")!;
+  await userEvent.click(tender.shadowRoot!.querySelector("[data-counter-pay]")!);
+  await expect.poll(() => dialog(el)?.balance?.workingOrderId).toBe(id);
+  const confirm = page.getByRole("button", { name: t("action.confirm_payment"), exact: true });
+  return { el, confirm, id, closeZeroBill, receipt };
+}
+
+it.each(["cash", "manual", "reader"] as const)(
+  "finishes a free Counter set menu on a %s till",
+  async (method) => {
+    const { el, confirm, id, closeZeroBill, receipt } = await openSetMenuPay({ method });
+    await expect.element(confirm, { timeout: 1000 }).toBeEnabled();
+    expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("0.00"));
+    await confirm.click();
+    const document = () => el.shadowRoot!.querySelector("till-settlement-document-dialog");
+    await expect.poll(() => document()?.result).toEqual(receipt);
+    expect(closeZeroBill).toHaveBeenCalledExactlyOnceWith(
+      id,
+      expect.objectContaining(
+        method === "cash" ? { method: "cash" } : { method: "card", entry: method },
+      ),
+    );
+    expect(dialog(el)).toBeNull();
+  },
+);
+
+it("offers no zero close for a Counter set menu with payment history", async () => {
+  const { el, confirm } = await openSetMenuPay({
+    balance: { payments: [paymentOf({ state: "declined", receivedAt: null })] },
+  });
+  await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(true);
+  expect(confirm.query()).toBeNull();
+});
+
+it("keeps a refused zero close on the same Counter bill", async () => {
+  const { el, confirm, id } = await openSetMenuPay({ refusal: "clock.unconfirmed" });
+  await confirm.click();
+  await expect.element(page.getByText(t("sale.clock_unconfirmed"), { exact: true })).toBeVisible();
+  expect(dialog(el)?.balance?.workingOrderId).toBe(id);
+  await expect.element(confirm).toBeEnabled();
+});
 
 it("persists the first Counter payment before opening the window, then offers the remaining tender", async () => {
   let finishSave!: () => void;

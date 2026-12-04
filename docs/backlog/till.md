@@ -564,16 +564,6 @@ other full-disk words (`storage.disk_full` in `codes.ts`, the `sale.disk_full` g
 sentences that take a manager's PIN or choice on the spot; labels such as `approval.title_manager`;
 and the joining steps `device.join_name_hint` and `device.join_approval_guide`, which are no refusal.
 
-## A Counter set menu that comes to €0.00 cannot be paid
-
-Left open by A1697. A Counter basket holding a set menu always pays through Pay (`opensCounterPay`,
-`apps/till/src/widgets/tender-pay.ts`). When the set menu is priced at €0.00, Pay opens with nothing
-owed and its Cash is disabled, because a whole payment with nothing owing is refused
-(`#canAsk`, `apps/till/src/widgets/bill-pay-dialog.ts`). A run-it reviewer reached this with a real Pay
-tap on 2026-12-01 and saw the same with the base's files restored. The box closes a €0.00 Counter bill
-through its saved-bill close route (`closeZeroBill`, a `kind: "contribution"` payment of 0.00), so the
-fix is in the till: let Pay finish an open €0.00 Counter bill with no payments, and send that close.
-
 ## Bundle: Printer identity at enrolment
 
 Printer identity is separate from the till route inventory.

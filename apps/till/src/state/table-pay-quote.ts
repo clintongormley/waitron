@@ -49,6 +49,46 @@ export function quietPayOf(open: BillPaying): boolean {
   return open.surface === "table" || open.counterPayPanel === true;
 }
 
+type ZeroTender = Pick<Parameters<TillApi["closeZeroBill"]>[1], "method" | "entry">;
+
+export function counterZeroTender(cash: boolean, capabilities: readonly string[]): ZeroTender {
+  if (cash) return { method: "cash" };
+  return {
+    method: "card",
+    entry: capabilities.includes("hand-keyed-card-payment") ? "manual" : "reader",
+  };
+}
+
+export function counterZeroPay(
+  open: BillPaying,
+  available: () => boolean,
+  current: () => BillPaying | null,
+  show: (pay: BillPaying) => void,
+  send: () => ReturnType<TillApi["closeZeroBill"]>,
+  paid: (receipt: Awaited<ReturnType<TillApi["closeZeroBill"]>>) => Promise<void>,
+): (() => Promise<void>) | undefined {
+  const eligible = ({ counterPayPanel, printed, balance }: BillPaying) =>
+    counterPayPanel === true &&
+    printed !== true &&
+    balance?.status === "open" &&
+    Number(balance.total) === 0 &&
+    balance.payments.length === 0 &&
+    available();
+  if (!eligible(open)) return;
+  return async () => {
+    const now = current();
+    if (now === null || now.busy || !eligible(now)) return;
+    show({ ...now, busy: true, refusal: null });
+    try {
+      const receipt = await send();
+      if (current() !== null) await paid(receipt);
+    } catch (error) {
+      const left = current();
+      if (left !== null) show({ ...left, busy: false, refusal: refusalOf(error) });
+    }
+  };
+}
+
 export interface TablePayQuoteRequest {
   context: string;
   asked: PayDialog.PayRequest;

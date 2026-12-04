@@ -646,10 +646,6 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   enrolled device also reads the device and the till's setup.
   [Detail](backlog/till.md#the-tills-home-page-task-9-729)
 
-- **A Counter set menu that comes to €0.00 cannot be paid.** Its basket pays only through Pay, and Pay
-  offers no payment when nothing is owed (left open by A1697).
-  [Detail](backlog/till.md#a-counter-set-menu-that-comes-to-000-cannot-be-paid)
-
 ### Printers, the print agent and receipts
 
 

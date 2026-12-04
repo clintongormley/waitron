@@ -340,10 +340,20 @@ export class TillApi extends FindBillApi {
     id: string,
     bill: Pick<WholeBillTender, "expectedEdit" | "dining" | "shownInvoice">,
   ): Promise<TillSaleResult> {
+    return this.closeZeroBill(id, { ...bill, method: "card", entry: "reader" });
+  }
+
+  async closeZeroBill(
+    id: string,
+    bill: Pick<
+      WholeBillTender,
+      "method" | "entry" | "expectedEdit" | "dining" | "shownInvoice" | "receiptLanguage"
+    >,
+  ): Promise<TillSaleResult> {
     const result = await this.#payWholeBill(
       id,
       "open",
-      { ...bill, method: "card", entry: "reader" },
+      { ...bill, ...(bill.method === "cash" ? { tendered: "0.00" } : {}) },
       "0.00",
       undefined,
       { closeZero: true },
@@ -597,6 +607,7 @@ export class TillApi extends FindBillApi {
       tender.receiptLanguage,
       tender.shownInvoice,
       basket === undefined ? null : basketFields,
+      options.closeZero,
     ]);
     const pending = this.#unansweredWholeBills.get(id);
     const matched =
@@ -636,6 +647,7 @@ export class TillApi extends FindBillApi {
       if (balance.payments.some((payment) => payment.state === "pending"))
         throw { code: "order.payment_in_flight", workingOrderId: id };
       if (
+        !options.closeZero &&
         tender.tendered !== undefined &&
         compareDecimal(decimal(tender.tendered), decimal(balance.outstanding)) < 0
       )
