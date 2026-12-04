@@ -111,7 +111,9 @@ see [Primitives](design-system.md#primitives).
   native menu for every input directly.
   [Source](../../packages/ui/src/gestures.ts)
 - `popupPlacement` calculates where to put an anchored pop-up and how much height it can use. Open **Team actions**.
-- `TickingClock` refreshes a view that displays changing times on a timer. [Source](../../packages/ui/src/ticking-clock.ts)
+- `TickingClock` refreshes a view that displays changing times. It starts when the view connects
+  and stops when it disconnects. Use `{ startOnConnect: false }` with `start()` and `stop()` when
+  a connected view controls when it needs ticks. [Source](../../packages/ui/src/ticking-clock.ts)
 - `subscribeLocalDay` updates relative date labels at local midnight and catches up when a tab becomes visible. [Source](../../packages/shared/src/date-time.ts)
 - `watchFirstRead` stages loading feedback and `firstReadNotice` displays it. The till and the dashboard's hours day supply the wording. [Timer](../../packages/ui/src/first-read.ts), [notice](../../packages/ui/src/first-read-notice.ts)
 

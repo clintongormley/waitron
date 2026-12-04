@@ -28,6 +28,7 @@ import {
   formMessage,
   submitOnEnter,
   formMessageStyles,
+  TickingClock,
   visuallyHiddenStyles,
   type MasterKeyChangeDetail,
 } from "@waitron/ui";
@@ -317,7 +318,9 @@ export class SetupHandoverScreen extends LitElement {
   #mainCheckController?: AbortController;
   /** How long the spare had found the main box silent, and when this page read it. */
   #silentFor?: { ms: number; readAtMs: number };
-  #silentTicker?: ReturnType<typeof setInterval>;
+  readonly #silentTicker = new TickingClock(this, 1000, () => this.#explaining, {
+    startOnConnect: false,
+  });
   #pendingDeclaration?: Omit<EmergencyHandoverDeclaration, "signIn">;
   get #isEmergency(): boolean {
     return this.emergency || this.status?.scenario === "emergency";
@@ -442,6 +445,7 @@ export class SetupHandoverScreen extends LitElement {
     else this.requestUpdate();
   };
   protected override updated(): void {
+    if (!this.#explaining) this.#silentTicker.stop();
     if (
       this.#emailStepDrawn &&
       this.isConnected &&
@@ -517,7 +521,7 @@ export class SetupHandoverScreen extends LitElement {
     clearTimeout(this.#timer);
     this.#mainCheckController?.abort();
     this.#mainCheckController = undefined;
-    this.#stopSilentTicker();
+    this.#silentTicker.stop();
     this.#resetSelection();
     this.password = this.code = "";
     this.#assertion = undefined;
@@ -562,25 +566,12 @@ export class SetupHandoverScreen extends LitElement {
     this.mainCheck = "checking";
     this.switchStarted = false;
     void this.#checkMain().then((silent) => {
-      if (silent && this.#explaining && this.#silentFor && this.isConnected)
-        this.#startSilentTicker();
+      if (silent && this.#explaining && this.#silentFor) this.#silentTicker.start();
     });
-  }
-  /** Redraws the count of the main box's silence once a second while the explanation shows. */
-  #startSilentTicker(): void {
-    this.#stopSilentTicker();
-    this.#silentTicker = setInterval(() => {
-      if (this.#explaining) this.requestUpdate();
-      else this.#stopSilentTicker();
-    }, 1000);
-  }
-  #stopSilentTicker(): void {
-    clearInterval(this.#silentTicker);
-    this.#silentTicker = undefined;
   }
   async #startSwitching(): Promise<void> {
     this.switchStarted = true;
-    this.#stopSilentTicker();
+    this.#silentTicker.stop();
     await this.#focusHeading();
   }
   /**

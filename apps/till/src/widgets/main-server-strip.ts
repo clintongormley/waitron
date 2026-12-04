@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, TickingClock } from "@waitron/ui";
 import { countText, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { trackDialog } from "./track-dialog.js";
@@ -10,6 +10,7 @@ export class TillMainServerStrip extends LitElement {
   constructor() {
     super();
     new LocaleChangeController(this);
+    new TickingClock(this, 1000, () => this.silentSince !== null);
   }
 
   static override styles = [
@@ -119,35 +120,13 @@ export class TillMainServerStrip extends LitElement {
   @property({ type: Boolean, reflect: true }) panel = false;
   @property({ type: Boolean }) modal = false;
 
-  #tick: ReturnType<typeof setInterval> | undefined;
-
-  override connectedCallback(): void {
-    super.connectedCallback();
-    this.#syncTick();
-  }
-
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this.#syncTick();
-  }
-
   override updated(): void {
-    this.#syncTick();
     this.#showModal();
   }
 
   #showModal(): void {
     const dialog = this.renderRoot.querySelector("dialog");
     if (dialog?.isConnected && !dialog.open) dialog.showModal();
-  }
-
-  #syncTick(): void {
-    if (this.isConnected && this.silentSince !== null) {
-      this.#tick ??= setInterval(() => this.requestUpdate(), 1_000);
-    } else {
-      clearInterval(this.#tick);
-      this.#tick = undefined;
-    }
   }
 
   #lastContact(): string {

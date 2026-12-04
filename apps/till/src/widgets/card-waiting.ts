@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles, registerIcons } from "@waitron/ui";
+import { baseStyles, registerIcons, TickingClock } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-spinner.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
@@ -284,17 +284,9 @@ export class TillCardWaiting extends LitElement {
   @property({ type: Number }) since = 0;
   @property({ type: Boolean }) promptForCard = true;
 
-  #clock?: ReturnType<typeof setInterval>;
-
-  override connectedCallback(): void {
-    super.connectedCallback();
-    this.#clock = setInterval(() => this.requestUpdate(), 1000);
-  }
-
-  override disconnectedCallback(): void {
-    clearInterval(this.#clock);
-    this.#clock = undefined;
-    super.disconnectedCallback();
+  constructor() {
+    super();
+    new TickingClock(this, 1000);
   }
 
   override render() {

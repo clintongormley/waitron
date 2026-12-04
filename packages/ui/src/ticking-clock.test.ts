@@ -57,6 +57,57 @@ describe("TickingClock", () => {
     expect(host.updates).toBe(3);
   });
 
+  it("waits for an explicit start after connecting in manual mode", () => {
+    const host = new StubHost();
+    const clock = new TickingClock(host as never, 1000, undefined, { startOnConnect: false });
+    clock.hostConnected();
+    vi.advanceTimersByTime(2000);
+    expect(host.updates).toBe(0);
+  });
+
+  it("starts only while connected and keeps the first deadline across repeated starts", () => {
+    const host = new StubHost();
+    const clock = new TickingClock(host as never, 1000, undefined, { startOnConnect: false });
+    expect(clock.start).toBeTypeOf("function");
+    clock.start();
+    vi.advanceTimersByTime(1000);
+    expect(host.updates).toBe(0);
+
+    clock.hostConnected();
+    clock.start();
+    vi.advanceTimersByTime(500);
+    clock.start();
+    vi.advanceTimersByTime(499);
+    expect(host.updates).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(host.updates).toBe(1);
+    vi.advanceTimersByTime(1000);
+    expect(host.updates).toBe(2);
+  });
+
+  it("respects the redraw condition and stops a manual clock on request and on disconnect", () => {
+    const host = new StubHost();
+    let redraw = false;
+    const clock = new TickingClock(host as never, 1000, () => redraw, { startOnConnect: false });
+    expect(clock.stop).toBeTypeOf("function");
+    clock.hostConnected();
+    clock.start();
+    vi.advanceTimersByTime(1000);
+    expect(host.updates).toBe(0);
+    redraw = true;
+    vi.advanceTimersByTime(1000);
+    expect(host.updates).toBe(1);
+
+    clock.stop();
+    vi.advanceTimersByTime(1000);
+    expect(host.updates).toBe(1);
+    clock.start();
+    clock.hostDisconnected();
+    clock.hostConnected();
+    vi.advanceTimersByTime(1000);
+    expect(host.updates).toBe(1);
+  });
+
   it("advances a real host's rendering from the moment that host connects", async () => {
     const widget = new TickingWidget();
     const startedAt = Date.now();
