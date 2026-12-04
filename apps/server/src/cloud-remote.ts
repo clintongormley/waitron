@@ -75,6 +75,8 @@ async function readStaffKey(stateDir: string): Promise<string> {
   return readFile(path, "utf8");
 }
 
+const COMMON_NAME_MAX = 64;
+
 /** Keep the staff key separate from venue.db and the recovery-file allowlist. Only the CSR leaves it. */
 export async function createStaffCsr(stateDir: string, hostname: string): Promise<string> {
   if (!validStaffHostname(hostname))
@@ -113,7 +115,9 @@ export async function createStaffCsr(stateDir: string, hostname: string): Promis
   const key = forge.pki.privateKeyFromPem(await readStaffKey(stateDir));
   const request = forge.pki.createCertificationRequest();
   request.publicKey = forge.pki.setRsaPublicKey(key.n, key.e);
-  request.setSubject([{ name: "commonName", value: hostname }]);
+  request.setSubject(
+    hostname.length <= COMMON_NAME_MAX ? [{ name: "commonName", value: hostname }] : [],
+  );
   request.setAttributes([
     {
       name: "extensionRequest",
