@@ -12,23 +12,30 @@ keyboard move, timing and drop paths.
 - [ ] In `apps/till/src/screens/till-table-order-screen.new-order.test.ts`, extend the whole split-course
       move with a title-only copy, dashed heading gap, visible source dishes and a dashed line before
       the target. Check cleanup on release alongside the existing order and timing assertions. At phone
-      width, check the copy fits the list and clears the target dishes. In a separate cancellation case,
-      check that returning to the source clears the line. Drag below a valid group again and press
+      width, check the copy fits the list and clears the dishes when you hover their heading. Over the
+      last dish of a long course, check the copy stays within its own height plus the pointer gap of
+      the finger and clears the line below. In a separate cancellation case, check that returning to
+      the source clears the line. Drag below a valid group again and press
       Escape while the line is visible. Assert the copy, gap and line clear and the order stays put.
 - [ ] Run `pnpm --filter @waitron/till exec vitest run src/screens/till-table-order-screen.new-order.test.ts`.
       The title-copy assertion should fail on current main.
 - [ ] Extract the copy and styling from `apps/till/src/widgets/sent-heading-drag.ts` and
       `sent-orders-styles.ts` into `apps/till/src/widgets/course-heading-drag-paint.ts`. Both callers
-      pass the heading, title span, group bounds and target dishes' top. The shared paint owns the
+      pass the heading, title span, group bounds and optional lower edge. The shared paint owns the
       title's computed lettering, the inset and tilt, the clearance above dishes, and copy and gap
       cleanup. Reuse the CSS from `wt-drag-copy.ts` for copy, gap and line. Keep the sent reminder as
       its before marker when present.
 - [ ] In `apps/till/src/screens/draft-course-heading.ts`, wrap the existing title in a span so the
-      copy can read its computed style. Put the gap on `wt-course-heading`. The grip and any selection
-      checkbox stay visible beside it. In `draft-drag.ts`, use the shared paint in the screen's render
-      root and clear it in `end()`. Use the existing `#courseTarget` for both feedback and release, and
-      point its line at the next group's top edge or the last group's bottom edge. Keep the line clear
-      of the grip. The shared copy and marks let pointer hits through and add no focus stops.
+      copy can read its computed style. Mark the gap on `wt-course-heading` with `data-course-drag-source`. The grip and any selection
+      checkbox stay visible beside it. Include the shared styles in `draftCourseHeadingStyles`. Use
+      `data-drop-position` for the dashed line and remove the old solid shadow rules. Position the
+      draft section so the line can sit on its edge above the grip. The paint lets pointer hits through
+      and adds no focus stops.
+- [ ] In `draft-drag.ts`, update the copy in the screen's render root through `#light` on pointer
+      moves, edge scrolling and render. Clear it in `end()`. Use `#courseTarget` for the same drop and
+      preview. Draw the line at the next group's top edge or the last group's bottom edge. Keep the
+      copy clear of the hovered group's dishes while the pointer is over its heading. Over its dishes,
+      keep the copy by the pointer and raise it just enough to expose the line if the copy covers it.
 - [ ] Rerun the same browser file, `till-table-order-screen.drag.test.ts`, `.drag.a11y.test.ts`,
       `.grip-drag.test.ts`, `sent-orders.reorder.test.ts` and `.reorder.a11y.test.ts`, then typecheck
       Till. Update `docs/developers/design-system.md` and `shared-pieces.md`. Tell staff to let go at
