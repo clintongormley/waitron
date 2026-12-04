@@ -22,7 +22,7 @@ To reuse your setup for a new venue, enter and confirm an export passphrase of a
 
 ## Scheduled backups {#archives}
 
-For a **folder on this box**, enter a full path. The example `/var/lib/waitron/backups` is the box's own backup folder. If its disk fails, a copy there goes with it. Choose off-box storage or Waitron Cloud to keep a copy off the box.
+If you choose **A folder on this box**, enter a full path. The example `/var/lib/waitron/backups` is the box's own backup folder. If its disk fails, a copy there goes with it. Choose off-box storage or Waitron Cloud to keep a copy off the box.
 
 For **S3-compatible storage**, enter the bucket name, region, access key ID and secret access key from your storage provider. Enter an **Endpoint** or a **Folder (optional)** if needed. You can choose the storage on its own or keep the folder and the storage together.
 

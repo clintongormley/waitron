@@ -113,14 +113,14 @@ open the spare’s HTTPS address with `/handover/emergency` at the end, for exam
 `https://spare.example/handover/emergency`, or scan the spare's [QR code](servers.md#switch-label).
 
 The page first checks whether the main box answers your device. If it does, the page says **The
-main box is answering**: choose **Go back to the till** (**Go back** when you did not come from a
+main box is answering**: choose **Go back to Point of Sale** (**Go back** when you did not come from a
 till) and carry on. If you still need to move the venue, select the heading **I still need to move the venue
 to this box** for the link to the main box's Servers page and [hand over](servers.md#hand-over)
 from there; if the main box is broken, switch it off and choose **Check again**.
 
 If the main box is silent, the page says what switching does and, when the spare knows, for how
 long. Check that the main box is plugged in and its network cable is connected; if it starts
-working again, keep using it. Until you choose **Switch to this box**, **Go back to the till** (**Go back** when you did
+working again, keep using it. Until you choose **Switch to this box**, **Go back to Point of Sale** (**Go back** when you did
 not come from a till) leaves without switching.
 
 Choose **Start switching**, enter an administrator’s email and choose **Continue**, or pick a

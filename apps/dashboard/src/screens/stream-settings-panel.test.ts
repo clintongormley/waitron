@@ -1252,7 +1252,7 @@ describe("stream-settings-panel: Start the copy again", () => {
     }
   });
 
-  it("is not offered while the Change bucket form is open", async () => {
+  it("is not offered while the Change backup location form is open", async () => {
     const { el } = await mount(stubApi({}, STOPPED));
     expect(q(el, "[data-test=restart]")).not.toBeNull();
     await press(el, "change");

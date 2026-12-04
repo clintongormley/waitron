@@ -2699,7 +2699,7 @@ it.each([
   });
 });
 
-it("opened with no till to go back to, the done page's Open the till opens this box's own till", async () => {
+it("opened with no till to go back to, the done page's Open Point of Sale opens this box's own till", async () => {
   expect(await stopAndContinueLinks("https://box-b.waitron.local/handover/emergency")).toEqual({
     stop: "/",
     proceed: "https://box-b.waitron.local/pos/",

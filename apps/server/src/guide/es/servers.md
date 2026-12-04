@@ -127,7 +127,7 @@ servidor de reserva y añade `/handover/emergency`, por ejemplo
 `https://spare.example/handover/emergency`, o escanea el [código QR](servers.md#switch-label) del servidor de reserva.
 
 La página comprueba primero si el servidor principal responde a tu dispositivo. Si responde, la
-página dice **El servidor principal responde**: elige **Volver a la caja** (**Volver** si no
+página dice **El servidor principal responde**: elige **Volver a Punto de venta** (**Volver** si no
 llegaste desde una caja) y sigue trabajando. Si aun así necesitas pasar el local, selecciona el encabezado **Aun así
 necesito pasar el local a este servidor** para ver el enlace a la página Servidores del servidor
 principal y [haz el traspaso](servers.md#hand-over) desde allí; si el servidor principal está
@@ -136,7 +136,7 @@ averiado, apágalo y elige **Comprobar otra vez**.
 Si el servidor principal no responde, la página dice qué hace el cambio y, cuando el servidor de
 reserva lo sabe, desde hace cuánto. Comprueba que el servidor principal está enchufado y que su
 cable de red está conectado; si vuelve a funcionar, sigue usándolo. Hasta que elijas **Cambiar a este servidor**, **Volver
-a la caja** (**Volver** si no llegaste desde una caja) sale sin cambiar.
+a Punto de venta** (**Volver** si no llegaste desde una caja) sale sin cambiar.
 
 Elige **Empezar el cambio**, escribe el correo de un administrador y elige **Continuar**, o elige
 una passkey guardada que te ofrezca el campo del correo. Si escribiste el correo, elige **Usar tu passkey**, o

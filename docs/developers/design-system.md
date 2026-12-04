@@ -8128,7 +8128,7 @@ alert list.
   Acceptance closes the confirmation before refreshing, using the same separate running
   and boot-copy outcomes as Join.
 
-- **Rows.** One card per part, in order: Sales, Tax agency, Bucket copy, Spare box (only while
+- **Rows.** One card per part, in order: Sales, Tax agency, Continuous copy, Spare box (only while
   this box copies to a paired spare), Printers, Card readers (left out when the payments module is
   off), Clock and Disk space. Last offered upgrade appears below them after a recorded offered
   install or rollback. It shows the result and time, with no status dot. Each live row has a dot,
