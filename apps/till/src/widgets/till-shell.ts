@@ -1107,7 +1107,7 @@ export class TillShell extends LitElement {
     </wt-row-actions>`;
   }
 
-  #floorMenu(): TemplateResult {
+  #floorMenu(helpInBar = false): TemplateResult {
     const items = this.#items(true);
     return floorMoreSheet(
       this.transferCount,
@@ -1124,7 +1124,7 @@ export class TillShell extends LitElement {
         time: [this.#operatorHours(true), items.schedule],
         settings: html`${this.#chooser("segmented")}${this.#themeChoices(true)}${items.equipment}${items.profile}`,
         information: html`${this.#reportOption(true)}${this.#aboutOption(true)}`,
-        help: this.#helpSwitch(),
+        help: helpInBar ? nothing : this.#helpSwitch(),
         logout: floorMoreRow(t("shell.logout"), () => this.#emit("logout"), {
           className: "logout",
         }),
@@ -1373,6 +1373,7 @@ export class TillShell extends LitElement {
           )
         : [];
     const till = this.formFactor === "till";
+    const counterSession = counterFooter && till && !this.phone && this.operatorName !== "";
     const findBillShortcuts =
       !till &&
       this.barTables.length > 0 &&
@@ -1452,7 +1453,8 @@ export class TillShell extends LitElement {
             ? floorControls(
                 this,
                 bottomFloor ?? undefined,
-                this.#floorMenu(),
+                html`${counterSession ? html`${this.#operatorName()}${this.#helpSwitch()}` : nothing}
+                ${this.#floorMenu(counterSession)}`,
                 this.#clock.now,
                 (event, detail) => this.#emit(event, detail),
               )

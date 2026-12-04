@@ -77,6 +77,27 @@ export class TillPaidScreen extends LitElement {
         margin-block-start: var(--wt-space-4);
       }
 
+      :host([data-counter-paid]) .tick wt-icon {
+        inline-size: calc(var(--wt-space-6) - var(--wt-space-1) / 2);
+        block-size: calc(var(--wt-space-6) - var(--wt-space-1) / 2);
+        stroke: currentColor;
+        stroke-width: calc(var(--wt-field-line-width) / 2);
+        stroke-linejoin: round;
+      }
+
+      :host([data-counter-paid]) wt-top-bar::part(back-label) {
+        font-size: calc(var(--wt-font-size-md) + var(--wt-field-line-width));
+      }
+
+      :host([data-counter-paid]) wt-foot-button-bar {
+        --wt-foot-action-font-size: 1rem;
+        --wt-foot-padding-bottom: calc(var(--wt-space-4) + var(--wt-space-1));
+      }
+
+      :host([data-counter-paid]) [data-print-payment-slip] {
+        --wt-action-border-color: transparent;
+      }
+
       :host([data-counter-paid]) slot:not(.given) + wt-amount-block {
         padding-block-start: var(--wt-space-2);
       }
@@ -103,6 +124,14 @@ export class TillPaidScreen extends LitElement {
 
       slot:not([name])::slotted(*) {
         margin-block: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+      }
+
+      :host([data-counter-paid]) slot:not([name])::slotted(.items-paid-card) {
+        margin-block-end: 0;
+      }
+
+      :host([data-counter-paid]) slot:not([name])::slotted(.items-paid-remaining) {
+        margin-block-start: calc(var(--wt-space-1) / 2);
       }
 
       .slip {

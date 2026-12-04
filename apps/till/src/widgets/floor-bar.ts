@@ -148,6 +148,14 @@ export const floorBarStyles = css`
       inline-size: calc(7 * var(--wt-tap-min) + var(--wt-space-6));
       max-inline-size: 100%;
     }
+
+    [data-counter-controls] .floor-bar [data-floor-zone-chooser] {
+      inline-size: calc(6 * var(--wt-tap-min) - var(--wt-space-1));
+    }
+
+    [data-counter-controls] .floor-bar .operator {
+      align-self: center;
+    }
   }
   .floor-bar::after {
     content: "";

@@ -86,6 +86,8 @@ it.each([
   [320, 844, "es-ES"],
   [390, 844, "en-GB"],
   [700, 390, "es-ES"],
+  [1024, 768, "en-GB"],
+  [1440, 900, "es-ES"],
 ] as const)(
   "keeps the zone chooser and More usable on Counter at %i × %i",
   async (width, height, locale) => {
@@ -123,12 +125,24 @@ it.each([
         expect(zone.width).toBeGreaterThanOrEqual(150);
         expect(zone.right).toBeLessThanOrEqual(innerWidth);
         const bar = el.shadowRoot!.querySelector("[data-floor-bar]")!;
+        if (width >= 1024) {
+          expect(bar.querySelector(".operator-label")?.textContent).toBe("Alex Morgan Smith Jones");
+          expect(bar.querySelector(":scope > wt-help-switch")).not.toBeNull();
+          expect(zone.width).toBe(260);
+        }
         const right =
           bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight);
         expect(button.right).toBeCloseTo(right, 0);
       });
       await userEvent.click(zoneTrigger);
       expect(zones.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
+      if (width >= 1024) {
+        el.operatorName = "Alexandria".repeat(16);
+        await el.updateComplete;
+        expect(
+          more.shadowRoot!.querySelector("button")!.getBoundingClientRect().right,
+        ).toBeLessThanOrEqual(innerWidth);
+      }
     } finally {
       setLocale(before.locale);
       await page.viewport(before.width, before.height);

@@ -67,6 +67,10 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         font-size: var(--wt-font-size-sm);
       }
 
+      [data-paid-cash-change] {
+        margin-block-start: var(--wt-space-2);
+      }
+
       .paid-receipt[data-delivery-failed] .receipt-status {
         color: var(--wt-color-danger);
         --wt-action-text: var(--wt-color-danger);

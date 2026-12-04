@@ -27,6 +27,7 @@ export const itemsPaidStyles = css`
   }
   .items-paid-card[data-counter-paid-card] > :is(div, p) {
     padding-inline: calc(var(--wt-space-3) + var(--wt-space-1) / 2);
+    line-height: 1.4;
   }
   .items-paid-card[data-counter-paid-card] > div:first-child {
     padding-block-start: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
@@ -47,6 +48,9 @@ export const itemsPaidStyles = css`
   .items-paid-card [data-paid-hand-over][data-collected] {
     justify-content: flex-start;
     min-block-size: var(--wt-tap-min);
+  }
+  [data-paid-hand-over] wt-button {
+    --wt-action-font-size: calc(var(--wt-font-size-md) + var(--wt-field-line-width));
   }
   [data-paid-hand-over] wt-icon {
     color: var(--wt-color-success);

@@ -8,7 +8,8 @@ import { cleanupWidgets, mountWidget, servedMenus } from "./widgets/test-helpers
 import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import type { TillProduct, ZoneOffers } from "./api/menu-api.js";
 import { quantityLabel } from "./state/order-line.js";
-import { setLocale, t } from "./i18n/t.js";
+import { codeMessage } from "./i18n/codes.js";
+import { fill, setLocale, t } from "./i18n/t.js";
 import {
   answerOwnReceipt,
   BAR_PRINTER,
@@ -1567,9 +1568,12 @@ it.each(["cash", "late card", "find a bill", "schedule", "floor", "no kitchen ti
         .poll(() => text(paidScreen()?.querySelector("[data-paid-hand-over] [role=alert]")))
         .toContain("out of disk space");
       setLocale("es-ES");
-      await expect.poll(() => paidScreen()?.backToTable).toBe("Volver al N.º 7");
-      expect(text(paidScreen()?.querySelector("[data-paid-hand-over] [role=alert]"))).toContain(
-        "no tiene espacio en disco",
+      const place = fill(t("find_page.order_number", "es-ES"), { number: "7" });
+      await expect
+        .poll(() => paidScreen()?.backToTable)
+        .toBe(fill(t("paid.counter_back_order", "es-ES"), { place }));
+      expect(text(paidScreen()?.querySelector("[data-paid-hand-over] [role=alert]"))).toBe(
+        codeMessage("storage.disk_full", "es-ES"),
       );
       setLocale("en");
       await flush(el);

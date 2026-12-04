@@ -235,7 +235,7 @@ export function floorMoreLayers(options: {
   time: readonly [hours: Row, schedule: Row];
   settings: TemplateResult;
   information: TemplateResult;
-  help: TemplateResult;
+  help: Row;
   logout: TemplateResult;
   poweredBy: Row;
   approvals: number | undefined;
