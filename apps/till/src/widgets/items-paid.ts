@@ -42,7 +42,7 @@ export const itemsPaidStyles = css`
     padding-inline-end: var(--wt-space-1);
     border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
     font-size: var(--wt-font-size-md);
-    font-weight: var(--wt-font-weight-regular);
+    font-weight: var(--wt-font-weight-normal);
     color: var(--wt-color-text-muted);
   }
   .items-paid-card [data-paid-hand-over][data-collected] {

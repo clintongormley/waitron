@@ -40,7 +40,7 @@ export function cashChangePanel(change: string | null, tendered?: string) {
     ?data-paid-cash-change=${tendered !== undefined}
   >
     <span>
-      ${t(tendered === undefined ? "bill_pay.change" : "paid.cash_give_back")}
+      ${t("bill_pay.change")}
       ${tendered === undefined ? nothing : html`<small>${fill(t("paid.cash_took"), { amount: money(tendered) })}</small>`}
     </span>
     ${change === null ? html`<strong class="unknown">–</strong>` : html`<strong>${money(change)}</strong>`}

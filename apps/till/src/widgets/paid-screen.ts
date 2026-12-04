@@ -90,7 +90,7 @@ export class TillPaidScreen extends LitElement {
       }
 
       :host([data-counter-paid]) wt-foot-button-bar {
-        --wt-foot-action-font-size: 1rem;
+        --wt-foot-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
         --wt-foot-padding-bottom: calc(var(--wt-space-4) + var(--wt-space-1));
       }
 
