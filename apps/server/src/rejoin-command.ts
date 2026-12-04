@@ -1,4 +1,5 @@
-import { venueDirOf } from "@waitron/store";
+import { join } from "node:path";
+import { SETUP_OPERATION_FILE, venueDirOf } from "@waitron/store";
 import { readRestoreFlowPhase } from "@waitron/provisioning";
 import {
   lockVenueDatabase,
@@ -17,6 +18,7 @@ import { deploymentEnvironment, resolveConfigDir } from "./config.js";
 import { deleteBackupRoomNote } from "./backup-room-note.js";
 import { wipeVenueDatabases } from "./db-wipe.js";
 import { isUnset } from "./env-value.js";
+import { removeFileDurable } from "./fs-atomic.js";
 import { createLogger } from "./logger.js";
 import { rejoinAsSecondary, type RejoinDeps, type RejoinResult } from "./rejoin.js";
 import { endRestoreFlow } from "./restore-flow.js";
@@ -152,6 +154,7 @@ export async function runRejoin(deps: {
         const migrate = deps.migrate ?? prepareMigrate(deps.env);
         await removeReplacedResetMarker(stateDir);
         await deleteBackupRoomNote(stateDir);
+        await removeFileDurable(join(stateDir, SETUP_OPERATION_FILE));
         const phase = await readRestoreFlowPhase(stateDir);
         if (phase === "first-start" || phase === "unreadable") await endRestoreFlow(stateDir);
         await wipeVenueDatabases(venueDir, stateDir);

@@ -1406,8 +1406,8 @@ The membership, promotion and rejoin arc remains in the tree. What remains, larg
   deployment remain open. Continuous complete-server recovery, planned final-write handover and
   production recovery remain open. A1818 still needs the paired Test Cloud rehearsal before
   enabling automatic guest-menu and staff address moves after a planned local handover.
-  Repeat the timed return of the old box from the shipped image, the expired-confirmation refusal,
-  and the late-commit check.
+  Repeat the timed return of the old box from the shipped image through a completed spare join,
+  the expired-confirmation refusal, and the late-commit check.
   [Detail](backlog/replication-cloud.md#loose-ends-left-by-the-cloud-connection-integration)
 
 

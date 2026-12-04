@@ -19,7 +19,7 @@ import { OPTIONAL_BACKUP_STATE } from "./backup-optional-state.js";
 import { PREVIOUS_SECRET_SUFFIX, STAGED_SECRET_SUFFIX } from "./restore-secrets.js";
 import { clearRestorePlacement, restorePreviousIdentity } from "./restore-request.js";
 import { endRestoreFlow, restoreAdminVerifiers } from "./restore-flow.js";
-import { syncFolderHolding, stagedPath } from "./fs-atomic.js";
+import { removeFileDurable, syncFolderHolding, stagedPath } from "./fs-atomic.js";
 import {
   cleared,
   readRecoveryState,
@@ -62,14 +62,6 @@ export async function renderRestoreDiscard(
   });
 }
 
-async function removeFile(path: string): Promise<void> {
-  await rm(path, { force: true });
-  try {
-    await syncFolderHolding(path);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-  }
-}
 async function discard(deps: RestoreRecoveryDeps): Promise<void> {
   const { stateDir } = deps.roots;
   const phase = await readRestoreFlowPhase(stateDir);
@@ -103,16 +95,16 @@ async function discard(deps: RestoreRecoveryDeps): Promise<void> {
   ]);
   for (const name of names) {
     const path = join(stateDir, name);
-    if (phase !== "staged" && !name.startsWith("tls/")) await removeFile(path);
+    if (phase !== "staged" && !name.startsWith("tls/")) await removeFileDurable(path);
     for (const suffix of [
       STAGED_SECRET_SUFFIX,
       stagedPath(STAGED_SECRET_SUFFIX),
       PREVIOUS_SECRET_SUFFIX,
     ])
-      await removeFile(`${path}${suffix}`);
+      await removeFileDurable(`${path}${suffix}`);
   }
-  await removeFile(join(stateDir, SETUP_OPERATION_FILE));
-  await removeFile(join(stateDir, CLOUD_RECOVERY_FILE));
+  await removeFileDurable(join(stateDir, SETUP_OPERATION_FILE));
+  await removeFileDurable(join(stateDir, CLOUD_RECOVERY_FILE));
   await rm(join(stateDir, SCRATCH_DIR), { recursive: true, force: true });
   await syncFolderHolding(join(stateDir, SCRATCH_DIR));
   await endRestoreFlow(stateDir);
