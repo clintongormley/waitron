@@ -2229,6 +2229,7 @@ describe("login-screen: password reset by email", () => {
     expect(el.shadowRoot!.querySelector("[data-test=reset-sent]")!.textContent).toContain(
       "bea@x.com",
     );
+    // The second address expires between ticks unless the clock restarts.
     await vi.advanceTimersByTimeAsync(500);
     click(el, "change-account");
     await openPassword(el, "other@x.com");
