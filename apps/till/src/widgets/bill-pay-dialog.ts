@@ -185,7 +185,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) savedInvoice: PayInvoice | null = null;
   /** Pay for items' choice where the box says the items start as a full invoice; null elsewhere. */
   @property({ attribute: false }) itemsInvoice: PayItemsInvoice | null = null;
-  /** A part payer's own receipt: the bill's choice until they choose otherwise. */
+  /** A part payer's own receipt, the bill's until they choose otherwise; null leaves it the bill's. */
   @property({ attribute: false }) ownInvoice: PayItemsInvoice | null = null;
   @property({ attribute: false }) simplifiedLimit: string | null = null;
   /** The customer a printed bill's full invoice names; null for a receipt or a bill not printed. */
@@ -1308,7 +1308,7 @@ export class TillBillPayDialog extends LitElement {
                   )
             }
             ${reviewItems ? this.#wayFields(errors, itemsUnpriced, true) : nothing}
-            ${sharePay || (ownReceipt && this.ownReceipt && !reviewingAmount) ? nothing : this.#invoiceLine(partItems ? receipt : null)}
+            ${sharePay || (ownReceipt && this.ownReceipt && this.ownInvoice && !reviewingAmount) ? nothing : this.#invoiceLine(partItems ? receipt : null)}
             ${reviewItems || reviewingAmount ? nothing : this.#wayFields(errors, itemsUnpriced)}
             ${receipt === null || partItems ? nothing : itemsReceiptWarning(receipt, this)}
             ${ownReceipt && !reviewingAmount ? this.#ownReceiptChoice(receipt.applied, this.receiptLanguage) : nothing}

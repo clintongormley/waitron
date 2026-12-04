@@ -44,6 +44,7 @@ import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillApi } from "./api/client.js";
 import type { PartyBill } from "./api/floor-api.js";
 import type { BillPaymentRequest } from "./api/payments-api.js";
+import type { CapabilityFlag } from "./layout.js";
 
 beforeEach(() => {
   setLocale("en");
@@ -61,9 +62,16 @@ const customer = {
 };
 const fullInvoiceBill: Partial<PartyBill> = { invoiceType: "F1", recipient: customer };
 
+/** The box accepts a payer's own invoice only from a device whose profile takes orders. */
+const takesOrders = (capabilities: CapabilityFlag[]): CapabilityFlag[] => [
+  ...capabilities,
+  "take-orders",
+];
+const ordering = { ...till, fullInvoices: true, capabilities: takesOrders(till.capabilities) };
+
 async function mountApp(overrides: Record<string, unknown> = {}): Promise<TillApp> {
   api = stubApi({
-    getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: true }),
+    getTill: vi.fn().mockResolvedValue(ordering),
     setOrderInvoiceChoice: vi.fn().mockResolvedValue({ revision: 2 }),
     ...overrides,
   });
@@ -208,6 +216,23 @@ describe("till-app: a part payer's own full invoice", () => {
     expect(sent()[0]).not.toHaveProperty("invoice");
   });
 
+  it("on a device that takes no orders, Yes keeps the bill's choice: no payer's line, and the payment sends no invoice", async () => {
+    const el = await askedYes(
+      {},
+      { getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: true }) },
+    );
+    const yes = dialog(el)!.shadowRoot!.querySelector<HTMLInputElement>(
+      'input[name="ownReceipt"][value="yes"]',
+    )!;
+    expect(yes.checked).toBe(true);
+    expect(ownLine(el)).toBeNull();
+    await press(el, "[data-pay-confirm]");
+    await vi.waitFor(() => expect(inDialog(el, "[data-pay-taken]")).not.toBeNull());
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]).toMatchObject({ ownReceipt: true });
+    expect(sent()[0]).not.toHaveProperty("invoice");
+  });
+
   it("No forgets the payer's choice: Yes again starts from the bill's", async () => {
     const el = await askedYes(fullInvoiceBill);
     await chooseGuest(el, "[data-change-invoice]");
@@ -243,10 +268,9 @@ describe("till-app: a part payer's own full invoice", () => {
     const el = await mountApp({
       ...partPaid(),
       getTill: vi.fn().mockResolvedValue({
-        ...till,
-        fullInvoices: true,
+        ...ordering,
         cardProvider: "stripe_terminal",
-        capabilities: ["print-receipt", "integrated-card-payment"],
+        capabilities: takesOrders(["print-receipt", "integrated-card-payment"]),
         activeReaders: [{ ...reader, provider: "stripe_terminal" }],
         defaultReaderId: reader.id,
       }),
@@ -302,10 +326,9 @@ describe("till-app: a part payer's own full invoice", () => {
     const el = await mountApp({
       ...partPaid(bill),
       getTill: vi.fn().mockResolvedValue({
-        ...till,
-        fullInvoices: true,
+        ...ordering,
         cardProvider: "stripe_terminal",
-        capabilities: ["print-receipt", "integrated-card-payment"],
+        capabilities: takesOrders(["print-receipt", "integrated-card-payment"]),
         activeReaders: [{ ...reader, provider: "stripe_terminal" }],
         defaultReaderId: reader.id,
       }),
@@ -369,9 +392,7 @@ describe("till-app: a part payer's own full invoice", () => {
       ["3500", false],
     ] as const) {
       const el = await mountApp({
-        getTill: vi
-          .fn()
-          .mockResolvedValue({ ...till, fullInvoices: true, simplifiedInvoiceLimit: "3000.00" }),
+        getTill: vi.fn().mockResolvedValue({ ...ordering, simplifiedInvoiceLimit: "3000.00" }),
         getPartyBills: vi.fn(async () => [
           billOf({ ...fullInvoiceBill, total: "5000.00", outstanding: "5000.00" }),
         ]),

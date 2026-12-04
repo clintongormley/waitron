@@ -438,6 +438,23 @@ describe("A part payer's own receipt", () => {
     expect(ownLine(el)).toBeNull();
   });
 
+  it("with no payer's line, as on a device that takes no orders, Yes keeps the bill's line and sends no invoice", async () => {
+    const usual = await paying({ ownInvoice: null });
+    await answer(usual, "yes");
+    expect(ownLine(usual)).toBeNull();
+    expect(onlyLine(usual)).toBe(choice(usual));
+    cleanupWidgets();
+
+    const el = await confirming({ ownInvoice: null });
+    const seen = confirmed(el);
+    await answer(el, "yes");
+    expect(ownLine(el)).toBeNull();
+    const legend = el.shadowRoot!.querySelector("[data-pay-own-receipt] legend")!;
+    expect(legend.textContent).toContain(t("bill_pay.own_receipt"));
+    await confirm(el);
+    expect(seen).toEqual([{ ownReceipt: true }]);
+  });
+
   it("draws the payer's line inside the question, which names its group", async () => {
     const el = await paying();
     await answer(el, "yes");
@@ -469,7 +486,7 @@ describe("A part payer's own receipt", () => {
   });
 
   it("after Yes on a bill set for a receipt shows Full invoice instead; No shows nothing more", async () => {
-    const el = await confirming();
+    const el = await confirming({ ownInvoice: { line: null } });
     expect(ownLine(el)).toBeNull();
     await answer(el, "yes");
     const line = ownLine(el)!;

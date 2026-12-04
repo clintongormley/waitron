@@ -4062,6 +4062,7 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
       try {
         const el = await confirming({ kind: "contribution", amount: "30.00" }, "30.00", {
           invoiceChoiceOffered: true,
+          ownInvoice: { line: null },
         });
 
         expect(text(question(el)!.querySelector("legend"))).toBe(`${legend}\u2060*`);

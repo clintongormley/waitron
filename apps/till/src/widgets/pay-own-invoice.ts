@@ -47,7 +47,7 @@ export function renderOwnReceiptChoice(
   const allowed = receiptAllowed(view, asked);
   const own = view.ownInvoice?.line ?? null;
   const line = own === null || allowed ? own : { ...own, receiptAllowed: false };
-  const offered = view.invoiceChoiceOffered || line !== null;
+  const offered = view.ownInvoice !== null && (view.invoiceChoiceOffered || line !== null);
   // Yes may lead to either; both answers name the final document the bill is set for.
   const asks =
     offered || view.savedInvoice !== null ? "bill_pay.own_invoice" : "bill_pay.own_receipt";
@@ -68,7 +68,7 @@ export function renderOwnReceiptChoice(
       )}
     </div>
     ${
-      asked.answer === true
+      asked.answer === true && view.ownInvoice !== null
         ? ownChoiceLine(
             "own",
             (name) => raise(name, allowed),

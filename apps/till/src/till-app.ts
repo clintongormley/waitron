@@ -7464,7 +7464,7 @@ export class TillApp extends LitElement {
         .printedCustomer=${this.#payItems.printedCustomer(open)}
         @pay-items-choose-invoice=${() => void this.#payItems.change(open)}
         @pay-items-receipt-instead=${() => this.#payItems.receiptInstead(open)}
-        .ownInvoice=${this.#payOwn.lineFor(open)}
+        .ownInvoice=${this.capabilities.includes("take-orders") ? this.#payOwn.lineFor(open) : null}
         .simplifiedLimit=${this.#simplifiedInvoiceLimit}
         @pay-own-choose-invoice=${(event: CustomEvent<{ receiptAllowed: boolean }>) => void this.#payOwn.change(open, event.detail.receiptAllowed)}
         @pay-own-receipt-instead=${() => this.#payOwn.receiptInstead(open)}
