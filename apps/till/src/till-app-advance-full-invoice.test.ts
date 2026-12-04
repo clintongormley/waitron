@@ -273,7 +273,10 @@ describe("till-app: a part payer's own full invoice", () => {
       expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.card_declined")),
     );
 
-    expect(inDialog(el, 'input[name="ownReceipt"][value="yes"]')!.checked).toBe(true);
+    const yes = dialog(el)!.shadowRoot!.querySelector<HTMLInputElement>(
+      'input[name="ownReceipt"][value="yes"]',
+    )!;
+    expect(yes.checked).toBe(true);
     expect(lineText(el)).toMatch(/^Full invoice · Example Guest/);
     await userEvent.click(await readyBillCharge(el));
     await flush(el);

@@ -15,6 +15,7 @@ import { ownInvoicePrinter, savedElsewhere } from "./invoice-printer-here.js";
 import { fill, t } from "../i18n/t.js";
 import { moneyPlus, type RefundAsk } from "./bill-payment.js";
 import { paymentsHoldMoney } from "./deferred-close.js";
+import type { BillPaying } from "./table-pay-quote.js";
 
 /** What an open or placed bill was paid over its total, or null when nothing is over. */
 export function overpaidOf(balance: Pick<BillBalance, "overpaid"> | null): string | null {
@@ -240,6 +241,19 @@ export function billLabel(bill: Pick<PartyBill, "billNumber" | "billName">): str
 
 /** A bill's label as a menu that writes it lowercase inside a sentence reads it: Spanish's
  * "la cuenta 2". */
+/** The bill's name as Pay shows it: the Counter's name on its Pay panel, none off a table, and
+ * null for a table's bill no longer in its list. */
+export function payBillName(
+  open: Pick<BillPaying, "counterPayPanel" | "surface" | "billId">,
+  bills: readonly PartyBill[],
+  counterName: () => string,
+): string | null {
+  if (open.counterPayPanel) return counterName();
+  if (open.surface !== "table") return "";
+  const bill = bills.find((row) => row.workingOrderId === open.billId);
+  return bill === undefined ? null : billLabel(bill);
+}
+
 export function billLabelInText(label: string): string {
   return label.charAt(0).toLocaleLowerCase() + label.slice(1);
 }

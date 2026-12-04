@@ -335,7 +335,7 @@ import {
   renderInvoiceDetails,
 } from "./screens/invoice-details-view.js";
 import { FullInvoiceReissueFlow } from "./full-invoice-reissue-flow.js";
-import { PayInvoiceFlow, type PayItemsInvoiceDeps } from "./screens/pay-items-invoice.js";
+import { payInvoiceFlows } from "./screens/pay-items-invoice.js";
 import "./widgets/make-now.js";
 import "./widgets/dead-ends-dialog.js";
 import type { DeadEndsDecision } from "./widgets/dead-ends-dialog.js";
@@ -747,25 +747,24 @@ export class TillApp extends LitElement {
     }),
   });
 
-  readonly #payInvoiceDeps: PayItemsInvoiceDeps = {
+  readonly #payInvoices = payInvoiceFlows({
     host: this,
     paying: () => this.billPaying,
     setPaying: (open) => (this.billPaying = open),
     bills: () => this.partyBills,
     equipment: () => this.deviceEquipment,
     printsReceipts: () => this.#mayPrintReceipt,
-    readOptions: (orderId) => readInvoiceDeliveryOptions(this.api, orderId),
+    api: () => this.api,
     lookupAddress: this.#lookupInvoiceAddress,
     handheld: () => this.handheldMode,
     deviceId: () => this.deviceId,
     panelInset: (open) => this.#payOrderPanePlacement(open).start,
-    billName: (open) => this.#payBillName(open),
+    counterName: () => this.#counterBillName() ?? this.#store.label ?? "",
     focusPay: () => this.#focusPay(),
-  };
-  readonly #payItems = new PayInvoiceFlow(this.#payInvoiceDeps);
-  readonly #payOwn = new PayInvoiceFlow(this.#payInvoiceDeps, (open) =>
-    payInvoice.payHeldInvoice(open, this.#payInvoiceFacts()),
-  );
+    payerStart: (open) => payInvoice.payHeldInvoice(open, this.#payInvoiceFacts()),
+  });
+  readonly #payItems = this.#payInvoices.items;
+  readonly #payOwn = this.#payInvoices.own;
 
   @property({ attribute: false }) router?: ServerRouter;
 
@@ -7415,7 +7414,7 @@ export class TillApp extends LitElement {
         .counterPay=${open.surface === "counter"}
         .panelInset=${this.#payOrderPanePlacement(open).start}
         .quiet=${quiet}
-        .billName=${this.#payBillName(open) ?? ""}
+        .billName=${this.#payItems.billName(open) ?? ""}
         .openingBack=${open.counterPayPanel ? [t("tab.counter"), counterZone].filter(Boolean).join(" · ") : ""}
         .counterZoneName=${counterZone ?? ""}
         .sumUpConnected=${this.sumUpConnected}
@@ -7548,14 +7547,6 @@ export class TillApp extends LitElement {
         }
       </till-bill-pay-dialog>
       ${this.#renderBillRefunding()}`;
-  }
-
-  /** Null for a table's bill no longer in its list. */
-  #payBillName(open: BillPaying): string | null {
-    if (open.counterPayPanel) return this.#counterBillName() ?? this.#store.label ?? "";
-    if (open.surface !== "table") return "";
-    const bill = this.partyBills.find((row) => row.workingOrderId === open.billId);
-    return bill === undefined ? null : billLabel(bill);
   }
 
   /** Before its balance is read, a Counter bill in the collect stage is taken as placed. */

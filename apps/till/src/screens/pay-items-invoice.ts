@@ -14,7 +14,8 @@ import {
 import type { HeldInvoice } from "../state/held-invoice.js";
 import type { BillPaying } from "../state/table-pay-quote.js";
 import { t } from "../i18n/t.js";
-import { renderInvoiceDetails } from "./invoice-details-view.js";
+import { payBillName } from "../state/bill-state.js";
+import { readInvoiceDeliveryOptions, renderInvoiceDetails } from "./invoice-details-view.js";
 import type { InvoiceRecipientDetail } from "../widgets/invoice-details-screen.js";
 
 type InvoiceRecipient = InvoiceRecipientDetail["recipient"];
@@ -37,6 +38,31 @@ export interface PayItemsInvoiceDeps {
   focusPay(): void;
 }
 
+/** What the till hands Pay's two invoice flows. */
+export interface PayInvoiceSources extends Omit<PayItemsInvoiceDeps, "readOptions" | "billName"> {
+  api(): TillApi;
+  /** The Counter's bill name on its Pay panel. */
+  counterName(): string;
+  /** The bill's choice a part payer's own receipt starts from, null for a receipt. */
+  payerStart(open: BillPaying): HeldInvoice | null;
+}
+
+/** Pay for items' invoice flow and a part payer's own receipt's, sharing one set of sources. */
+export function payInvoiceFlows(sources: PayInvoiceSources): {
+  items: PayInvoiceFlow;
+  own: PayInvoiceFlow;
+} {
+  const deps: PayItemsInvoiceDeps = {
+    ...sources,
+    readOptions: (orderId) => readInvoiceDeliveryOptions(sources.api(), orderId),
+    billName: (open) => payBillName(open, sources.bills(), sources.counterName),
+  };
+  return {
+    items: new PayInvoiceFlow(deps, itemsMode(deps)),
+    own: new PayInvoiceFlow(deps, payerMode(sources.payerStart)),
+  };
+}
+
 /** Find bill's rows carry a customer without an address (`find-bill-types.ts`). */
 function withAddress(recipient: HeldInvoice["recipient"]): recipient is InvoiceRecipient {
   return "address" in recipient && "countryCode" in recipient;
@@ -55,54 +81,88 @@ interface Open extends Asked {
   options: InvoiceDeliveryOptions | null;
 }
 
+/** Which payment's invoice a flow chooses: the field on the Pay window that carries it, and the
+ * bill's choice it starts from (null for a receipt). */
+interface FlowMode {
+  field: "itemsInvoice" | "ownInvoice";
+  start(open: BillPaying): HeldInvoice | null;
+  line(
+    open: BillPaying,
+    chosen: ItemsInvoice | undefined,
+    equipment: DeviceEquipment | null,
+    printsReceipts: boolean,
+  ): PayItemsInvoice | null;
+  /** `chosen`, or undefined when the box would copy it from the bill anyway. */
+  kept(open: BillPaying, chosen: ItemsInvoice): ItemsInvoice | undefined;
+}
+
+function tableBill(deps: PayItemsInvoiceDeps, open: BillPaying): PartyBill | undefined {
+  if (open.surface !== "table") return undefined;
+  return deps.bills().find((row) => row.workingOrderId === open.billId);
+}
+
+/** Pay for items': the box starts the items as the table's bill's full invoice. */
+function itemsMode(deps: PayItemsInvoiceDeps): FlowMode {
+  return {
+    field: "itemsInvoice",
+    start: (open) => {
+      const bill = tableBill(deps, open);
+      return bill?.recipient == null
+        ? null
+        : { recipient: bill.recipient, delivery: bill.invoiceDelivery };
+    },
+    line: (open, ...rest) => payItemsInvoiceOf(tableBill(deps, open), ...rest),
+    kept: (open, chosen) => itemsInvoiceChosen(tableBill(deps, open), chosen),
+  };
+}
+
+/** A part payer's own receipt, which starts from the bill's choice `payer` reads. */
+function payerMode(payer: (open: BillPaying) => HeldInvoice | null): FlowMode {
+  return {
+    field: "ownInvoice",
+    start: payer,
+    line: (open, ...rest) => payerInvoiceOf(payer(open), ...rest),
+    kept: (open, chosen) => payerInvoiceChosen(payer(open), chosen),
+  };
+}
+
 /**
- * One payment's own invoice, chosen on the Pay window: Pay for items' where the box starts the items
- * as the bill's full invoice, or, given `payer`, a part payer's own receipt, which starts from the
- * bill's choice `payer` reads. Change opens the full invoice's screen for this payment only, and
+ * One payment's own invoice, chosen on the Pay window: Pay for items' or a part payer's own
+ * receipt's, as its mode says. Change opens the full invoice's screen for this payment only, and
  * neither it nor Receipt instead writes to the bill; the choice rides on the Pay window and goes
  * with the payment.
  */
 export class PayInvoiceFlow {
   readonly #deps: PayItemsInvoiceDeps;
-  readonly #payer: ((open: BillPaying) => HeldInvoice | null) | undefined;
+  readonly #mode: FlowMode;
   #open: Open | null = null;
   /** The latest Change's options read, while its answer may still open the screen. */
   #asking: Asked | null = null;
 
-  constructor(deps: PayItemsInvoiceDeps, payer?: (open: BillPaying) => HeldInvoice | null) {
+  constructor(deps: PayItemsInvoiceDeps, mode: FlowMode) {
     this.#deps = deps;
-    this.#payer = payer;
+    this.#mode = mode;
   }
 
-  #chosen(open: BillPaying) {
-    return this.#payer === undefined ? open.itemsInvoice : open.ownInvoice;
-  }
-
-  #bill(open: BillPaying): PartyBill | undefined {
-    if (open.surface !== "table") return undefined;
-    return this.#deps.bills().find((row) => row.workingOrderId === open.billId);
-  }
-
-  /** The customer the table's bill names, as Pay for items' screen starts from. */
-  #billInvoice(open: BillPaying): HeldInvoice | null {
-    const bill = this.#bill(open);
-    return bill?.recipient == null
-      ? null
-      : { recipient: bill.recipient, delivery: bill.invoiceDelivery };
+  #chosen(open: BillPaying): ItemsInvoice | undefined {
+    return open[this.#mode.field];
   }
 
   /** The customer the printed bill's full invoice names, as Pay for items' warning words it. */
   printedCustomer(open: BillPaying): string | null {
-    const bill = this.#bill(open);
+    const bill = tableBill(this.#deps, open);
     if (bill?.status !== "placed" || bill.invoiceType !== "F1") return null;
     return bill.recipient?.legalName ?? null;
   }
 
+  /** The bill's name as Pay shows it; null once the bill is gone. */
+  billName(open: BillPaying): string | null {
+    return this.#deps.billName(open);
+  }
+
   lineFor(open: BillPaying): PayItemsInvoice | null {
-    const facts = [this.#deps.equipment(), this.#deps.printsReceipts()] as const;
-    const chosen = this.#chosen(open);
-    if (this.#payer === undefined) return payItemsInvoiceOf(this.#bill(open), chosen, ...facts);
-    return payerInvoiceOf(this.#payer(open), chosen, ...facts);
+    const { equipment, printsReceipts } = this.#deps;
+    return this.#mode.line(open, this.#chosen(open), equipment(), printsReceipts());
   }
 
   /** The Pay window now, while it is still the one `asked` names and on the same bill. */
@@ -114,12 +174,9 @@ export class PayInvoiceFlow {
   #choose(asked: Asked, chosen: ItemsInvoice): void {
     const now = this.#still(asked);
     if (now === null) return;
-    const field = this.#payer === undefined ? "itemsInvoice" : "ownInvoice";
+    const { field } = this.#mode;
     const next = { ...now };
-    const kept =
-      this.#payer === undefined
-        ? itemsInvoiceChosen(this.#bill(now), chosen)
-        : payerInvoiceChosen(this.#payer(now), chosen);
+    const kept = this.#mode.kept(now, chosen);
     if (kept === undefined) delete next[field];
     else next[field] = kept;
     this.#deps.setPaying(next);
@@ -130,7 +187,7 @@ export class PayInvoiceFlow {
     const open = this.#deps.paying();
     if (open === null || this.#chosen(open) === undefined) return;
     const next = { ...open };
-    delete next[this.#payer === undefined ? "itemsInvoice" : "ownInvoice"];
+    delete next[this.#mode.field];
     this.#deps.setPaying(next);
   }
 
@@ -173,11 +230,7 @@ export class PayInvoiceFlow {
     const paying = open === null ? null : this.#still(open);
     if (open === null || paying === null) return nothing;
     const chosen = this.#chosen(paying);
-    const full =
-      chosen?.invoiceType === "F1"
-        ? chosen
-        : ((this.#payer === undefined ? this.#billInvoice(paying) : this.#payer(paying)) ??
-          undefined);
+    const full = chosen?.invoiceType === "F1" ? chosen : (this.#mode.start(paying) ?? undefined);
     const receipt = chosen?.invoiceType === "F2";
     return renderInvoiceDetails({
       backLabel: t("bill_pay.title"),
