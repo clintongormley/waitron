@@ -11,6 +11,17 @@ import { createCloudConnection, loadCloudOrigin, loadCloudSignInCallback } from 
 import { createCloudArchiveTarget } from "./cloud-archive-target.js";
 vi.mock("node:fs/promises", { spy: true });
 
+it("shows a disconnected guest menu before Cloud pairing completes", async () => {
+  const f = await fixture();
+  try {
+    const client = createCloudConnection(f.options);
+    await client.start();
+    expect(await client.customerMenuStatus()).toEqual({ status: "disconnected" });
+  } finally {
+    await f.close();
+  }
+});
+
 it("withholds a public customer menu until Cloud assigns a ready public hostname", async () => {
   let remote: { state: ServiceState; configuration: object } = {
     state: "provisioning",
@@ -556,6 +567,47 @@ it("starts again only after Cloud refuses the old request, retaining the install
     expect(next.requestId).not.toBe(first.requestId);
     expect(f.requests[0]![4]).toBe(f.requests.at(-1)![4]);
     expect(next.code).toMatch(/^\d{8}$/);
+  } finally {
+    await f.close();
+  }
+});
+
+it("keeps the existing Cloud pairing when Start again follows a lost completion reply", async () => {
+  const f = await fixture();
+  try {
+    const client = createCloudConnection(f.options);
+    await client.start();
+    f.approve();
+    const { requestId } = await client.check();
+    f.loseCompletion();
+    await expect(
+      client.complete(
+        {
+          requestId: requestId!,
+          organisationId: f.organisationId,
+          legalBusinessId: f.legalBusinessId,
+        },
+        async () => {},
+      ),
+    ).rejects.toMatchObject({ code: "cloud.unavailable" });
+
+    expect(await client.start(true)).toMatchObject({
+      state: "complete",
+      requestId,
+      registration: { installationId: f.installationId },
+    });
+    expect(await createCloudConnection(f.options).status()).toMatchObject({
+      state: "complete",
+      requestId,
+      registration: { installationId: f.installationId },
+    });
+    expect(f.requests.map((request) => request[2])).toEqual([
+      "start",
+      "status",
+      "status",
+      "complete",
+      "status",
+    ]);
   } finally {
     await f.close();
   }

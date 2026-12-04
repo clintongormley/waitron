@@ -516,6 +516,7 @@ it("reports that the plan excludes remote access and retries after the venue sta
       installation: { state: "active" },
       remoteAccessPlanRequired: true,
     });
+    expect(await restarted.customerMenuStatus()).toEqual({ status: "plan_required" });
     expect(await restarted.setRemoteAccess(false, async () => {})).not.toHaveProperty(
       "remoteAccessPlanRequired",
     );

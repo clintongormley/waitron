@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -35,7 +35,7 @@ import { Hono } from "hono";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createCloudConnection } from "./cloud-client.js";
 import { cloudMove } from "./cloud-handover-box.js";
-import { keepCloudHandoverKeys } from "./cloud-handover-keys.js";
+import { keepCloudHandoverKeys, type CloudHandoverKeys } from "./cloud-handover-keys.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
 import { mintSelfSignedServerCert } from "./self-signed-cert.js";
 import { retainHttpListener } from "./testing/retained-http-listener.js";
@@ -58,6 +58,7 @@ async function setup({
   wrongActivationDestination = false,
   accepted = true,
   wrongAcceptance = false,
+  replaceKeys = (keys) => ({ ...keys }),
   environment = "preproduction",
   chartPost = Promise.resolve(),
   onEligibility = () => {},
@@ -72,6 +73,7 @@ async function setup({
   wrongActivationDestination?: boolean;
   accepted?: boolean;
   wrongAcceptance?: boolean;
+  replaceKeys?: (keys: CloudHandoverKeys) => Record<string, string> | null;
   environment?: "preproduction" | "production";
   chartPost?: Promise<void>;
   onEligibility?: () => void;
@@ -114,7 +116,7 @@ async function setup({
       binding: wrongAcceptance ? { ...binding, operationId: randomUUID() } : binding,
       indicatorDigest: "b".repeat(64),
       acceptedAtMs: Date.now(),
-      cloudKeys: { ...cloudKeys },
+      cloudKeys: replaceKeys(cloudKeys),
     },
     signer,
   );
@@ -287,6 +289,35 @@ it.each([
   ["an activation naming another destination", { wrongActivationDestination: true }],
   ["an operation without a saved acceptance", { accepted: false }],
   ["a saved acceptance for a different operation", { wrongAcceptance: true }],
+  ["a saved acceptance without Cloud keys", { replaceKeys: () => null }],
+  [
+    "a saved acceptance missing the signing key",
+    {
+      replaceKeys: ({ successorTunnelPublicKey }: CloudHandoverKeys) => ({
+        successorTunnelPublicKey,
+      }),
+    },
+  ],
+  [
+    "a saved acceptance with an unreadable signing key",
+    {
+      replaceKeys: (keys: CloudHandoverKeys) => ({
+        ...keys,
+        successorCloudPublicKey: "unreadable",
+      }),
+    },
+  ],
+  [
+    "a saved acceptance with a non-signing key",
+    {
+      replaceKeys: (keys: CloudHandoverKeys) => ({
+        ...keys,
+        successorCloudPublicKey: generateKeyPairSync("x25519")
+          .publicKey.export({ format: "der", type: "spki" })
+          .toString("base64url"),
+      }),
+    },
+  ],
   ["a production box", { environment: "production" }],
 ] as const)("leaves Cloud untouched for %s", async (_reason, options) => {
   const box = await setup(options);

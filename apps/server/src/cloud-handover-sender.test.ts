@@ -147,6 +147,57 @@ it.each(["inactive", "changed key"])("sends no challenge for %s", async (reason)
   expect(f.request).not.toHaveBeenCalled();
 });
 
+it("leaves a corrupt staging file untouched and starts no Cloud move", async () => {
+  const f = await setup();
+  const torn = '{"sourceInstallationId":';
+  await writeFile(f.path, torn);
+
+  await f.pass();
+
+  expect(f.request).not.toHaveBeenCalled();
+  expect(await readFile(f.path, "utf8")).toBe(torn);
+});
+
+it("starts no Cloud move from a staging file for a different tunnel key", async () => {
+  const f = await setup();
+  const staged = {
+    ...(await f.readAttempt()),
+    successorTunnelPublicKey: randomBytes(32).toString("base64"),
+  };
+  await writeFile(f.path, JSON.stringify(staged));
+
+  await f.pass();
+
+  expect(f.request).not.toHaveBeenCalled();
+  expect(await f.readAttempt()).toEqual(staged);
+});
+
+it("replays the saved confirmation after a temporary HTTP failure", async () => {
+  const f = await setup();
+  const handle = f.request.getMockImplementation()!;
+  let unavailable = true;
+  f.request.mockImplementation(async (url, init) => {
+    const response = await handle(url, init);
+    if (url !== f.movePath || !unavailable) return response;
+    unavailable = false;
+    return new Response(null, { status: 503 });
+  });
+
+  await f.pass();
+  expect((await f.readAttempt()).confirmation).toEqual(f.confirmation);
+  expect(f.adopt).not.toHaveBeenCalled();
+
+  f.advance(15_000);
+  await f.pass();
+  expect(f.posts.map(({ body }) => body)).toEqual([
+    ["planned-handover-challenge", f.keys.successorCloudPublicKey],
+    ["planned-handover-submit", f.confirmation],
+    ["planned-handover-submit", f.confirmation],
+  ]);
+  expect(f.adopt).toHaveBeenCalledOnce();
+  await expect(readFile(f.path)).rejects.toMatchObject({ code: "ENOENT" });
+});
+
 it("stops at the Cloud challenge when the staged signing key no longer matches", async () => {
   const f = await setup();
   const state = await f.readAttempt();
@@ -189,6 +240,15 @@ it.each(["lost challenge", "source refusal", "wrong confirmation", "late confirm
     expect(f.log).toHaveBeenCalled();
   },
 );
+
+it("does not ask the former box to confirm without a Cloud challenge", async () => {
+  const f = await setup();
+  f.request.mockResolvedValueOnce(Response.json({}));
+  await f.pass();
+  expect(f.confirm).not.toHaveBeenCalled();
+  expect(f.request).toHaveBeenCalledOnce();
+  expect((await f.readAttempt()).confirmation).toBeUndefined();
+});
 
 it("does not submit later when authority is lost before the first submit", async () => {
   const f = await setup();
