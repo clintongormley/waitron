@@ -92,12 +92,14 @@ The printers, tickets and agents in the frames are invented to show every state.
      - **Out of paper**, **Paper jam**, **Cover open** and the other hold reasons (amber): a waiting
        job holds this printer for that reason (`printHoldCodes`). The second line is the action, for
        example "Add paper and it will print", plus the waiting count.
-     - **Turned off** (grey): the printer is disabled.
+     - **Turned off** (grey): the printer is disabled. A receipt printer's second line says
+       “Add this printer again to use it.”
      - **Not used yet** (grey): it has never printed and nothing has failed.
      - **Working** (green): its latest attempt printed. The second line, when present, gives the
        waiting count ("2 waiting") or, for a portable printer, who carries it ("Carried by Lucía",
        the existing holder).
-   - Printers in red or amber come first, then the rest by name.
+   - Red printers come first, followed by amber printers and then the rest. The default order
+     within each group is by name.
 8. **"Can't be reached" has two sources, and the wording is the same for both.**
    - **A USB or Bluetooth printer:** no agent reports seeing it now. This is the server's existing
      `seen` (`print-api.ts:108`). The second line reads "No print agent can see it".
@@ -111,7 +113,8 @@ The printers, tickets and agents in the frames are invented to show every state.
 9. **"N printers need attention. Shown first."** sits above the table, with a **Show only these**
    link.
    - It appears only when at least one printer is red or amber.
-   - The link sets the table's Status filter to the red and amber states.
+   - The link sets the table's Status filter to the red and amber states. The banner shows the count
+     alone while Status is filtered to printers that need attention.
    - The table gains a Status filter in its Filters panel.
 10. **Prints** lists what the printer is for, one line per kind of printout:
     - "Receipts: Counter, Handheld".
@@ -128,6 +131,8 @@ The printers, tickets and agents in the frames are invented to show every state.
     - When no agent applies, the cell shows "—".
 12. **On a phone**, Name and Status are the first two columns, so they show without scrolling the
     table sideways (`p3`).
+    When the desktop Filters panel is open, Name and Status keep room for their text and the
+    remaining columns can scroll sideways.
 
 ### The print queue (`p4`)
 

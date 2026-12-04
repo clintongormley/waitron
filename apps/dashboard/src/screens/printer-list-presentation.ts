@@ -17,7 +17,6 @@ export const printerListStyles = css`
     font-size: var(--wt-font-size-sm);
   }
   wt-data-table::part(printer-name) {
-    overflow-wrap: anywhere;
     --wt-action-text-align: start;
     --wt-button-justify: start;
     --wt-button-padding-inline: 0px;
@@ -28,6 +27,12 @@ export const printerListStyles = css`
   }
   #printers-table::part(printer-warning)::before {
     background: var(--wt-color-printer-warning-dot);
+  }
+  #printers-table::part(column-name) {
+    min-inline-size: calc(var(--wt-space-6) * 5);
+  }
+  #printers-table::part(column-printerStatus) {
+    min-inline-size: calc(var(--wt-space-6) * 6);
   }
   .page-heading,
   .agent-actions {
@@ -121,8 +126,7 @@ export const printerListStyles = css`
       white-space: normal;
       overflow-wrap: anywhere;
     }
-    #printers-table::part(printer-name),
-    #printers-table::part(printer-name-detail) {
+    #printers-table::part(printer-name) {
       max-inline-size: var(--printer-name-width);
     }
     #printers-table::part(printer-list-status),
@@ -196,12 +200,11 @@ function printerStatusLabel(status: PrinterListStatus): string {
   return t(isHold(status) ? HOLD_STATUS[status][0] : LIST_STATUS[status]);
 }
 
-function renderPrinterListStatus(
-  status: PrinterListStatus,
-  pending: number | null,
-  failureAt: string | null,
-  carrier?: string,
-) {
+function renderPrinterListStatus(row: PrinterTableRow) {
+  const { status, pending, failureAt } = row;
+  const printer = row.kind === "receipt" ? row.printer : undefined;
+  const carrier = printer?.holder?.personName ?? printer?.holder?.deviceName;
+  const canAddAgain = printer !== undefined && status === "off";
   const waiting = pending ? fill("printers.list_waiting", { count: String(pending) }) : "";
   const attempt =
     failureAt === null
@@ -217,11 +220,14 @@ function renderPrinterListStatus(
           : "";
   let detail = "";
   if (status === "unreachable")
-    detail = [attempt || t("printers.list_no_agent_sees"), waiting].filter(Boolean).join(" · ");
+    detail = [attempt || t("printers.list_no_agent_sees"), waiting]
+      .filter(Boolean)
+      .join("\u00a0· ");
   if (isHold(status) || status === "failed") {
     const reason = isHold(status) ? t(HOLD_STATUS[status][1]) : attempt;
-    detail = [reason, waiting].filter(Boolean).join(" · ");
+    detail = [reason, waiting].filter(Boolean).join("\u00a0· ");
   }
+  if (canAddAgain) detail = t("printers.add_again_hint");
   if (status === "working" || status === "unused")
     detail =
       status === "working" && carrier
@@ -229,7 +235,16 @@ function renderPrinterListStatus(
         : waiting;
   return html`<span part=${`printer-list-status job-status ${part}`}
       >${printerStatusLabel(status)}</span
-    >${detail ? html`<div part="printer-meta printer-status-detail">${detail}</div>` : nothing}`;
+    >${
+      detail
+        ? html`<div
+            part="printer-meta printer-status-detail"
+            data-test=${canAddAgain ? `printer-add-again-${printer.id}` : nothing}
+          >
+            ${detail}
+          </div>`
+        : nothing
+    }`;
 }
 
 export type PrinterTableRow = (
@@ -296,24 +311,17 @@ export function printerStatusColumn(): DataTableColumn<PrinterTableRow> {
       value: (r) => r.status,
       options: statuses.map((value) => ({ value, label: printerStatusLabel(value) })),
     },
-    cell: (r) => {
-      const holder = r.kind === "receipt" ? r.printer.holder : null;
-      return renderPrinterListStatus(
-        r.status,
-        r.pending,
-        r.failureAt,
-        holder?.personName ?? holder?.deviceName,
-      );
-    },
+    cell: renderPrinterListStatus,
   };
 }
 
 export function printerAttentionGroup(row: PrinterTableRow): number {
-  return printerAttentionStatuses.includes(row.status) ? 0 : 1;
+  if (row.status === "unreachable") return 0;
+  return printerAttentionStatuses.includes(row.status) ? 1 : 2;
 }
 
-export function renderPrinterAttention(rows: PrinterTableRow[], showOnly: () => void) {
-  const count = rows.filter((row) => printerAttentionGroup(row) === 0).length;
+export function renderPrinterAttention(rows: PrinterTableRow[], showOnly?: () => void) {
+  const count = rows.filter((row) => printerAttentionStatuses.includes(row.status)).length;
   if (count === 0) return nothing;
   const label =
     count === 1
@@ -322,11 +330,17 @@ export function renderPrinterAttention(rows: PrinterTableRow[], showOnly: () => 
   return html`<wt-banner
     class="printer-attention"
     data-test="printer-attention"
-    action-label=${t("printers.list_show_attention")}
+    action-label=${showOnly ? t("printers.list_show_attention") : ""}
     action-variant="link"
     @wt-banner-action=${showOnly}
   >
     <wt-icon slot="icon" name="error" aria-hidden="true"></wt-icon>
-    <span slot="message"><strong>${label}</strong> ${t("printers.list_shown_first")}</span>
+    <span slot="message"
+      ><strong>${label}</strong>${
+        showOnly
+          ? ` ${t(count === 1 ? "printers.list_shown_first_one" : "printers.list_shown_first")}`
+          : nothing
+      }</span
+    >
   </wt-banner>`;
 }

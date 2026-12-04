@@ -3995,7 +3995,7 @@ export class PrintersScreen extends LitElement {
   ): TemplateResult | typeof nothing {
     if (device === undefined || device.agentName === null) return nothing;
     return html`<div data-test=${`printer-last-seen-${printerId}`} part="printer-meta">
-      ${fill("printers.seen_at", { agent: device.agentName, time: formatIsoMinute(device.lastSeenAt) })}
+      ${fill("printers.seen_at", { agent: device.agentName, time: formatRecentMinute(device.lastSeenAt) })}
     </div>`;
   }
 
@@ -4068,8 +4068,9 @@ export class PrintersScreen extends LitElement {
         sortValue: printerListName,
         searchValue: printerListName,
         cell: (r) =>
-          html`<span part="printer-name" data-test=${`printer-row-${idOf(r)}`}>${printerListName(r)}</span
-            >${r.kind === "a4" ? this.#testPages.noteFor(r.row) : r.printer.active ? nothing : html`<div part="printer-meta printer-add-again" data-test=${`printer-add-again-${r.printer.id}`}>${t("printers.add_again_hint")}</div>`}`,
+          html`<span part="printer-name" data-test=${`printer-row-${idOf(r)}`}
+              >${printerListName(r)}</span
+            >${r.kind === "a4" ? this.#testPages.noteFor(r.row) : nothing}`,
       },
       printerStatusColumn(),
       {
@@ -4188,11 +4189,19 @@ export class PrintersScreen extends LitElement {
     const ordered = rows.toSorted((a, b) => compare(printerListName(a), printerListName(b)));
     this.#seenPrinters = new Map(this.printers.map((p) => [p.id, this.#printerObservation(p)]));
     const pages = this.#testPages;
+    const table = () => this.renderRoot.querySelector<WtDataTable>("#printers-table");
+    const selected = table()?.filterValues("printerStatus") ?? [];
+    const attentionOnly =
+      selected.length > 0 &&
+      selected.every((status) =>
+        printerAttentionStatuses.some((attention) => attention === status),
+      );
     return html`<section class="printer-list">
-      ${renderPrinterAttention(rows, () =>
-        this.renderRoot
-          .querySelector<WtDataTable>("#printers-table")
-          ?.chooseFilter("printerStatus", printerAttentionStatuses),
+      ${renderPrinterAttention(
+        rows,
+        attentionOnly
+          ? undefined
+          : () => table()?.chooseFilter("printerStatus", printerAttentionStatuses),
       )}
       ${this.#unreadTable(
         rows.length === 0 &&
@@ -4207,6 +4216,7 @@ export class PrintersScreen extends LitElement {
             dense-rows
             wrap-to-fit
             .rowGroup=${printerAttentionGroup}
+            @wt-filter-change=${() => this.requestUpdate()}
             searchable
             searchLabel=${t("printers.search")}
             viewKey="waitron.printers.table"
