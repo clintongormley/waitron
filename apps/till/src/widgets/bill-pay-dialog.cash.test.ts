@@ -167,7 +167,7 @@ it.each([false, true])(
     expect(text(find(el, "[data-quiet-pay-tip]"))).toBe("Add a tip");
     find(el, "[data-quiet-pay-tip]")!.click();
     await el.updateComplete;
-    const tip = find(el, 'wt-input[name="cardTip"]')!.shadowRoot!.querySelector("input")!;
+    const tip = find(el, 'wt-price-input[name="cardTip"]')!.shadowRoot!.querySelector("input")!;
     tip.value = "5";
     tip.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "card", addedTip: "5" });
@@ -228,7 +228,7 @@ it("keeps the card from charging a Table amount until the added tip is checked",
   await answer(el, seen.at(-1)!, { preview: cardFigure("20.00") });
   find(el, "[data-quiet-pay-tip]")!.click();
   await el.updateComplete;
-  const tip = find(el, 'wt-input[name="cardTip"]')!.shadowRoot!.querySelector("input")!;
+  const tip = find(el, 'wt-price-input[name="cardTip"]')!.shadowRoot!.querySelector("input")!;
   tip.value = "5";
   tip.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   await el.updateComplete;
