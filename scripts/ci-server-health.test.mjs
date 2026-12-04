@@ -187,25 +187,26 @@ describe("server health recovery", () => {
     expect(f.calls.every(([, options]) => !options.method)).toBe(true);
   });
 
-  it.each(["no pickup", "pickup five minutes ago", "recent completion of an older pickup"])(
-    "alarms when the pool has room and the waiting run has %s",
-    async (activity) => {
-      const f = fixture();
-      f.options.capacity = { observedAt: now, slots: 12, serverRunning: 10 };
-      if (activity === "pickup five minutes ago")
-        sibling(f, { status: "in_progress", runner_id: 8, started_at: date(5) });
-      if (activity === "recent completion of an older pickup")
-        sibling(f, {
-          status: "completed",
-          runner_id: 8,
-          started_at: date(6),
-          completed_at: date(1),
-        });
-      await expect(health.healthCommand("check", f.options, { report: () => {} })).rejects.toThrow(
-        /SERVER STUCK: runs 12 have jobs waiting/,
-      );
-    },
-  );
+  it.each([
+    ["no pickup", undefined],
+    ["pickup five minutes ago", { status: "in_progress", runner_id: 8, started_at: date(5) }],
+    [
+      "recent completion of an older pickup",
+      { status: "completed", runner_id: 8, started_at: date(6), completed_at: date(1) },
+    ],
+    ["a freshly queued sibling without a runner", { started_at: date(1) }],
+    [
+      "a sibling start in the future",
+      { status: "in_progress", runner_id: 8, started_at: date(-1) },
+    ],
+  ])("alarms when the pool has room and the waiting run has %s", async (_activity, fields) => {
+    const f = fixture();
+    f.options.capacity = { observedAt: now, slots: 12, serverRunning: 10 };
+    if (fields) sibling(f, fields);
+    await expect(health.healthCommand("check", f.options, { report: () => {} })).rejects.toThrow(
+      /SERVER STUCK: runs 12 have jobs waiting/,
+    );
+  });
 
   it("clears the queue alarm when the waiting job itself has an assigned runner", async () => {
     const f = fixture(),
