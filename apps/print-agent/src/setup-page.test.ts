@@ -185,6 +185,7 @@ describe("createSetupApp — rendering", () => {
       await request(createSetupApp(deps()), "/", undefined, "192.168.20.5")
     ).text();
     expect(html).toContain('name="serverUrl"');
+    expect(html).not.toMatch(/<input id="serverUrl"[^>]* aria-invalid="true"/);
     expect(html).toContain('name="name"');
     expect(html).toContain('value="kitchen-pi"');
   });
@@ -492,6 +493,9 @@ describe("createSetupApp — mutations", () => {
     );
     expect(response.status).toBe(400);
     const html = await response.text();
+    expect(html).toMatch(
+      /<input id="serverUrl"[^>]* aria-invalid="true" aria-describedby="([^"]+)"[^>]*>\s*<p id="\1"[^>]*>That is not a valid http\(s\) address: ftp:\/\/box\.test<\/p>/,
+    );
     const sentence =
       "Bluetooth printers can't be found: this agent can see no Bluetooth adapter. Check that this computer has one.";
     expect(html).toContain(sentence);

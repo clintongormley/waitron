@@ -102,6 +102,7 @@ color-scheme: light dark;
 --wt-focus-offset: 2px;
 --wt-tap-min: 44px;
 --wt-field-line-width: 1px;
+--wt-field-line-width-active: 2px;
 --wt-form-max-width: 576px;
 --wt-font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 --wt-font-size-sm: 12px;
@@ -141,7 +142,7 @@ h2 { font-size: var(--wt-font-size-lg); margin: 0 0 var(--wt-space-2); }
 p, dd { overflow-wrap: anywhere; }
 .agent-section { margin-block-start: var(--wt-space-5); }
 .muted { color: var(--wt-color-text-muted); }
-.error { color: var(--wt-color-danger); }
+#serverUrl-error { color: var(--wt-color-danger); font-size: var(--wt-font-size-sm); margin: var(--wt-space-1) 0 0; }
 dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--wt-space-2) var(--wt-space-4); margin: 0; }
 dt { color: var(--wt-color-text-muted); }
 dd { margin: 0; }
@@ -154,12 +155,16 @@ dd:not(:last-child) { margin-block-end: var(--wt-space-2); }
 form { max-inline-size: var(--wt-form-max-width); }
 label { display: block; margin: var(--wt-space-4) 0 var(--wt-space-1); font-size: var(--wt-font-size-sm); color: var(--wt-color-text-muted); }
 input { box-sizing: border-box; inline-size: 100%; min-height: var(--wt-tap-min); padding: var(--wt-space-2) var(--wt-space-3); border: 0; border-radius: var(--wt-radius-md) var(--wt-radius-md) 0 0; background: var(--wt-color-field-fill); color: var(--wt-color-field-value); box-shadow: inset 0 calc(-1 * var(--wt-field-line-width)) 0 var(--wt-color-field-underline); font: inherit; font-size: var(--wt-text-control-font-size); }
+input::placeholder { color: var(--wt-color-text-muted); opacity: 1; }
+label:has(+ input[aria-invalid="true"]) { color: var(--wt-color-danger); }
+input[aria-invalid="true"] { box-shadow: inset 0 calc(-1 * var(--wt-field-line-width-active)) 0 var(--wt-color-danger); }
 @media (pointer: fine) { input { font-size: var(--wt-field-text-font-size-fine); } }
 input:focus-visible, button:focus-visible { outline: var(--wt-focus-ring); outline-offset: var(--wt-focus-offset); }
 button { min-width: var(--wt-tap-min); min-height: var(--wt-tap-min); margin-block-start: var(--wt-space-4); padding: var(--wt-space-2) var(--wt-space-4); border: 0; border-radius: var(--wt-radius-md); background: var(--wt-color-primary); color: var(--wt-color-on-primary); font: inherit; font-weight: var(--wt-font-weight-bold); cursor: pointer; }
 button:hover { background: var(--wt-color-primary-hover); }
 @media (forced-colors: active) {
 input { border-bottom: var(--wt-field-line-width) solid CanvasText; }
+input[aria-invalid="true"] { border-bottom-width: var(--wt-field-line-width-active); }
 button { border: var(--wt-field-line-width) solid ButtonText; }
 }`;
 
@@ -191,10 +196,10 @@ function formCard(deps: SetupDeps, savedUrl: string, language: string, error?: s
 <dl><dt lang="${language}">${label}</dt><dd>${escapeHtml(savedUrl)}</dd></dl>`;
   }
   return `<p>Enter the address of the venue's box to connect this print agent.</p>
-${error ? `<p class="error">${escapeHtml(error)}</p>` : ""}
 <form method="post" action="/setup">
   <label for="serverUrl" lang="${language}">${label}</label>
-  <input id="serverUrl" name="serverUrl" type="url" placeholder="https://box.local" value="${escapeHtml(savedUrl)}" required>
+  <input id="serverUrl" name="serverUrl" type="url" placeholder="https://box.local" value="${escapeHtml(savedUrl)}" required${error ? ' aria-invalid="true" aria-describedby="serverUrl-error"' : ""}>
+  ${error ? `<p id="serverUrl-error">${escapeHtml(error)}</p>` : ""}
   <label for="name">Name</label>
   <input id="name" name="name" type="text" value="${name}">
   <button type="submit">Save</button>
