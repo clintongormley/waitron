@@ -3,7 +3,8 @@ import { eq, inArray } from "drizzle-orm";
 import { workingOrders, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { refusePendingItemsPayment } from "./working-order-edit-state.js";
-import { INVOICE_CHOICE_SELECT } from "./working-order-invoice.js";
+import { ORDER_INVOICE_CHOICE } from "./invoice-selection.js";
+import type { InvoiceChoiceColumns } from "./working-order-invoice.js";
 
 /** A full-invoice customer as the till names one: legal name and address are not compared. */
 export interface InvoiceIdentity {
@@ -21,17 +22,14 @@ export interface MergeInvoiceChoice {
   from: InvoiceIdentity;
 }
 
-// Built per query, not at load: an import cycle can load this file before working-order-invoice.ts.
-function invoiceColumns() {
-  return {
-    id: workingOrders.id,
-    ...INVOICE_CHOICE_SELECT,
-    receiptLocale: workingOrders.receiptLocale,
-  };
-}
+const INVOICE_COLUMNS = {
+  id: workingOrders.id,
+  ...ORDER_INVOICE_CHOICE,
+  invoiceDelivery: workingOrders.invoiceDelivery,
+} satisfies Record<keyof InvoiceChoiceColumns | "id" | "receiptLocale", unknown>;
 
 type BillInvoice = {
-  [K in keyof ReturnType<typeof invoiceColumns>]: (typeof workingOrders.$inferSelect)[K];
+  [K in keyof typeof INVOICE_COLUMNS]: (typeof workingOrders.$inferSelect)[K];
 };
 
 /** Both bills' invoices as the merge read them, and whether the merged-away bill's is kept. */
@@ -113,7 +111,7 @@ export async function refuseChangedInvoice(
 ): Promise<void> {
   if (shown === undefined) return;
   const [bill] = await tx
-    .select(invoiceColumns())
+    .select(INVOICE_COLUMNS)
     .from(workingOrders)
     .where(eq(workingOrders.id, billId));
   if (bill !== undefined && !sameIdentity(identityOf(bill), shown))
@@ -126,7 +124,7 @@ async function readMergeInvoices(
   fromBillId: string,
 ): Promise<{ into: BillInvoice; from: BillInvoice }> {
   const rows = await tx
-    .select(invoiceColumns())
+    .select(INVOICE_COLUMNS)
     .from(workingOrders)
     .where(inArray(workingOrders.id, [intoBillId, fromBillId]));
   return {
