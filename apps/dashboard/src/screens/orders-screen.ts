@@ -338,12 +338,14 @@ export class OrdersScreen extends LitElement {
       {
         key: "total",
         label: t("orders.col.total"),
+        numeric: true,
         sortValue: (row) => row.total,
         cell: (row) => money(row.total),
       },
       {
         key: "owed",
         label: t("orders.col.owed"),
+        numeric: true,
         choosable: "shown",
         cell: (row) =>
           row.stillOwed === null ? "" : html`<span part="owed">${money(row.stillOwed)}</span>`,
