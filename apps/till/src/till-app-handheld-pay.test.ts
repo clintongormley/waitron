@@ -598,6 +598,7 @@ describe("till-app: paying a table from a handheld", () => {
       .poll(() => dialog(el)?.shadowRoot?.activeElement?.getAttribute("name"))
       .toBe("tendered");
     history.back();
+    await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(true);
     await discardUnsavedLeave(el);
     await expect.poll(() => location.pathname).toBe(confirmPath.replace(/confirm$/, "share"));
     expect(inDialog(el, "[data-quiet-pay-cash]")).not.toBeNull();
