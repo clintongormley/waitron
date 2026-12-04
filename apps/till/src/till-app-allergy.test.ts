@@ -1184,9 +1184,8 @@ describe("A669 table orchestration", () => {
       draft(el).setLinePlaces([0], { kind: "new", slot: 1 });
       const screen = tableOrder(el)!;
       if (action === "fire-selected")
-        await userEvent.click(
-          screen.shadowRoot!.querySelector<HTMLElement>("[data-draft-select]")!,
-        );
+        screen.shadowRoot!.querySelector<HTMLElement>("[data-draft-select]")!.click();
+      await screen.updateComplete;
       await userEvent.click(
         screen.shadowRoot!.querySelector<HTMLElement>(`[data-draft-action="${action}"]`)!,
       );

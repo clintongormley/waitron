@@ -15,7 +15,7 @@ import type { TillModifierPicker } from "../widgets/modifier-picker.js";
 import "../widgets/notice-strip.js";
 import type { TillNoticeStrip } from "../widgets/notice-strip.js";
 import type { TillTenderPay } from "../widgets/tender-pay.js";
-import { cleanupWidgets, mountWidget, staffNoticeIn } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, staffNoticeIn, pressTick } from "../widgets/test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { OPENING_LIMIT_MS } from "./order-columns.js";
 import {
@@ -1436,7 +1436,7 @@ describe.each(kinds)("the side-by-side order's selection foot and opening on %s"
       const area = pane(el).getBoundingClientRect();
       expect(entry().bottom - area.bottom).toBeCloseTo(4, 0);
       expect(tickBox.getBoundingClientRect().bottom).toBeLessThanOrEqual(area.bottom);
-      await userEvent.click(tickBox);
+      await pressTick(tickBox);
       await drawn(el);
       await scrollSettled(pane(el));
       const shown = bar(el)!;

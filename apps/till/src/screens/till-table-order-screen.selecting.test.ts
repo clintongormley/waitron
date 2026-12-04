@@ -4,7 +4,7 @@ import type { WtDialog, WtSelectingHeader } from "@waitron/ui";
 import type { PartyAllergyRead } from "@waitron/module";
 import type { TableParty } from "../api/floor-api.js";
 import type { TillBasket } from "../widgets/basket.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, pressTick } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import {
   baskets,
@@ -179,7 +179,7 @@ it("the order's head gives way to the header, and the allergy heading and bill-g
 
 it("a hold while selecting adds its row to the ones already ticked", async () => {
   const { el } = await open();
-  await userEvent.click(box(el, 1));
+  await pressTick(box(el, 1));
   await holdRow(el, 0);
   expect(ticked(el)).toEqual([0, 1]);
   expect(status(el)).toBe("3 selected");
@@ -189,7 +189,7 @@ it("at rest there is no selection foot, and ticking a box starts selecting with 
   const { el } = await open();
   expect(header(el).open).toBe(false);
   expect(el.shadowRoot!.querySelector("[data-selection-foot]")).toBeNull();
-  await userEvent.click(box(el, 1));
+  await pressTick(box(el, 1));
   await el.updateComplete;
   await baskets(el);
   expect(header(el).open).toBe(true);
@@ -199,7 +199,7 @@ it("at rest there is no selection foot, and ticking a box starts selecting with 
   expect(
     q(el, '[data-selection-foot] [data-draft-action="fire-selected"]').textContent!.trim(),
   ).toBe("Send 1 now");
-  await userEvent.click(box(el, 1));
+  await pressTick(box(el, 1));
   await el.updateComplete;
   expect(header(el).open).toBe(false);
   expect(ticked(el)).toEqual([]);

@@ -1280,3 +1280,17 @@ export function expectButtonsNamed(row: Element, names: readonly string[]): void
       names.filter((each) => each === name).length,
     );
 }
+
+/** Ticks a new row's selection box as a keyboard does, focus then Space: at rest the box is hidden
+ * until it has keyboard focus, so a pointer cannot reach it. */
+export async function pressTick(tick: HTMLElement): Promise<void> {
+  tick.focus();
+  await userEvent.keyboard(" ");
+}
+
+/** Gives a new row's selection box keyboard focus, as Tab does, so it is drawn. */
+export async function focusTick(tick: HTMLElement): Promise<void> {
+  tick.focus();
+  await userEvent.keyboard("{Shift>}{Tab}{/Shift}{Tab}");
+  expect(tick.matches(":focus-visible")).toBe(true);
+}

@@ -5,6 +5,7 @@ import {
   currentContentLanguages,
   preventTouchContextMenu,
   registerIcons,
+  visuallyHiddenStyles,
 } from "@waitron/ui";
 import { dragGapBorder } from "@waitron/ui/src/components/wt-drag-copy.js";
 import { type TemplateResult, css, html, nothing } from "lit";
@@ -109,6 +110,9 @@ export interface DraftRowView {
   dragging: boolean;
   /** While selecting, the box takes the grip's column and a ticked row is lifted. */
   selecting?: boolean;
+  /** The screen puts the selection box in `grip-<n>` at rest too, hidden until focused, so the
+   * row keeps no lead column. */
+  gripBox?: boolean;
   ticked?: boolean;
   /** For a screen that fills neither `grip-<n>` nor `lead-<n>` and drags no row: the row keeps no
    * room for them, and a swipe over it scrolls the order. */
@@ -196,6 +200,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
       ?data-open=${view.opened}
       ?data-draft-dragging=${view.dragging}
       ?data-selecting=${view.selecting}
+      ?data-grip-box=${view.selecting === true || view.gripBox === true}
       ?data-ticked=${view.ticked}
       ?data-plain=${view.plain === true}
     >
@@ -284,23 +289,23 @@ export const draftRowStyles = css`
   :host .order-lines > .entry.draft-row[data-last-added] {
     background: var(--wt-color-surface-lifted);
   }
-  /* Selecting: the box in the grip's column, no lead column. */
-  :host .order-lines > .entry.draft-row[data-selecting] {
+  /* The box in the grip's column, no lead column. */
+  :host .order-lines > .entry.draft-row[data-grip-box] {
     grid-template-columns: ${GRIP_WIDTH} minmax(0, 1fr) var(--wt-tap-min);
   }
   :host .order-lines > .entry.draft-row[data-ticked] {
     background: var(--wt-color-surface-lifted);
   }
-  :host .draft-row[data-selecting] > .draft-row-grip {
+  :host .draft-row[data-grip-box] > .draft-row-grip {
     display: grid;
   }
-  :host .draft-row[data-selecting] > .draft-row-lead {
+  :host .draft-row[data-grip-box] > .draft-row-lead {
     display: none;
   }
-  :host .draft-row[data-selecting] > .draft-row-open {
+  :host .draft-row[data-grip-box] > .draft-row-open {
     grid-column: 2;
   }
-  :host .draft-row[data-selecting] > .draft-row-end {
+  :host .draft-row[data-grip-box] > .draft-row-end {
     grid-column: 3;
   }
   /* --wt-color-success text is under 4.5:1 on the lifted surface in light; the border keeps the green. */
@@ -314,6 +319,9 @@ export const draftRowStyles = css`
     grid-template-columns: calc(${GRIP_WIDTH} - ${OPEN_MARGIN}) ${LEAD_WIDTH} minmax(0, 1fr) auto;
     grid-template-rows: minmax(calc(var(--wt-tap-min) + var(--wt-space-2)), auto) auto;
     ${openRowBox}
+  }
+  :host .order-lines > .entry.draft-row[data-grip-box][data-open] {
+    grid-template-columns: calc(${GRIP_WIDTH} - ${OPEN_MARGIN}) minmax(0, 1fr) auto;
   }
   /* The box's border replaces a period-ended row's amber edge and its padding; the stripe is drawn
      inside the box instead, so the tick keeps every opened row's inset. */
@@ -334,6 +342,7 @@ export const draftRowStyles = css`
     visibility: hidden;
   }
   :host .draft-row > .draft-row-grip {
+    position: relative;
     display: grid;
     grid-column: 1;
     place-items: center;
@@ -525,6 +534,34 @@ export const draftRowSlotStyles = css`
   }
   .draft-row-split {
     width: var(--wt-tap-min);
+  }
+  /* At rest the box is the keyboard's way in: hidden until it has keyboard focus, then drawn
+     over the grip. */
+  .draft-row-select[data-until-focused]:not(:focus-visible) {
+    ${visuallyHiddenStyles}
+  }
+  .draft-row-select[data-until-focused]:focus-visible {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: var(--wt-tap-min);
+    z-index: 1;
+    justify-items: center;
+    padding-inline-start: 0;
+    outline: none;
+  }
+  .draft-row-select[data-until-focused]:focus-visible .draft-select-box {
+    outline: var(--wt-focus-ring);
+    outline-offset: var(--wt-focus-offset);
+  }
+  .draft-grip:has(~ .draft-row-select[data-until-focused]:focus-visible) {
+    visibility: hidden;
+  }
+  /* The column stays for the box; the grip is not drawn, as the row's own styles say. */
+  @container (width < ${DRAFT_GRIP_MIN_WIDTH}) {
+    .draft-grip {
+      display: none;
+    }
   }
   .draft-row-select:disabled,
   .draft-row-split:disabled {

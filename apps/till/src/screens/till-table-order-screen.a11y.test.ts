@@ -25,6 +25,7 @@ import {
   mountWidget,
   servedMenus,
   quantityButton,
+  pressTick,
 } from "../widgets/test-helpers.js";
 import "./till-table-order-screen.js";
 import type { SubmitDraftDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
@@ -606,7 +607,7 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
       el.draftStore = draft;
       el.style.width = "1280px";
       await resized(el);
-      await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!);
+      await pressTick(el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!);
       await el.updateComplete;
       await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-draft-move]")!);
       await el.updateComplete;

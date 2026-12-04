@@ -3,7 +3,12 @@ import { commands, page, userEvent } from "vitest/browser";
 import type { TouchGesture } from "@waitron/ui/src/vitest-pointer-gestures.js";
 import { DraftStore } from "../state/draft-sync.js";
 import type { TillBasket } from "../widgets/basket.js";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  expectNoA11yViolations,
+  mountWidget,
+  focusTick,
+} from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { point, pointer } from "./till-table-order-screen.drag.test-helpers.js";
 import { beer, draftRow, flan, resized, showView } from "./till-table-order-screen.test-helpers.js";
@@ -82,8 +87,10 @@ describe.each(["en", "es"] as const)("unsent gestures %s", (locale) => {
           await basket.updateComplete;
           expect(basket.shadowRoot!.querySelector("till-modifier-picker")).toBeNull();
         }
-        // At rest the box is a whole tap target; ticking it starts selecting.
+        // At rest the box is hidden until it has keyboard focus; focused, it is a whole tap target,
+        // and ticking it starts selecting.
         const box = el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!;
+        await focusTick(box);
         const atRest = box.getBoundingClientRect();
         expect(atRest.width).toBeGreaterThanOrEqual(44);
         expect(atRest.height).toBeGreaterThanOrEqual(44);

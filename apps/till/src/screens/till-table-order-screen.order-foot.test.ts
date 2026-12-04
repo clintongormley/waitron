@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { decimal, formatMoney } from "@waitron/shared";
 import { footPayAmount } from "../state/foot-amounts.js";
-import { cleanupWidgets, loadPhoneFont, PHONE_FONT } from "../widgets/test-helpers.js";
+import { cleanupWidgets, loadPhoneFont, PHONE_FONT, pressTick } from "../widgets/test-helpers.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { setLocale, t } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
@@ -100,7 +100,7 @@ describe("the order foot's Send", () => {
     const root = el.shadowRoot!;
     expect.soft(root.querySelector("[data-discard-draft]")).toBeNull();
     expect.soft(root.querySelector("[data-selection-foot]")).toBeNull();
-    await userEvent.click(root.querySelector<HTMLElement>('[data-draft-select="0"]')!);
+    await pressTick(root.querySelector<HTMLElement>('[data-draft-select="0"]')!);
     expect.soft(words(root.querySelector("[data-draft-move]")!)).toBe("Move");
     await userEvent.click(root.querySelector<HTMLElement>("[data-draft-remove]")!);
     expect(el.draftStore!.lines.map(({ product }) => product.id)).toEqual([flan.id]);

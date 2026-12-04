@@ -3,7 +3,12 @@ import { page, userEvent } from "vitest/browser";
 import type { WtRowActions } from "@waitron/ui";
 import { setLocale } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  expectNoA11yViolations,
+  mountWidget,
+  pressTick,
+} from "../widgets/test-helpers.js";
 import {
   current,
   currentGroup,
@@ -101,7 +106,7 @@ describe.each(["en", "es"] as const)("retired held placement %s", (locale) => {
       more.hide();
       await new Promise((resolve) => setTimeout(resolve));
       await el.updateComplete;
-      await userEvent.click(q('[data-draft-select="0"]'));
+      await pressTick(q('[data-draft-select="0"]'));
       await el.updateComplete;
       await userEvent.click(q("[data-draft-move]"));
       await el.updateComplete;

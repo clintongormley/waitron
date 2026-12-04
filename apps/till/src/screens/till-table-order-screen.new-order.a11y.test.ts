@@ -4,7 +4,13 @@ import type { WtButton } from "@waitron/ui";
 import type { OrderGroup } from "../api/kitchen-api.js";
 import { setLocale } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  expectNoA11yViolations,
+  mountWidget,
+  pressTick,
+  focusTick,
+} from "../widgets/test-helpers.js";
 import { beer, flan, menuOf, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
@@ -86,8 +92,10 @@ describe.each(["en", "es"] as const)("New order %s", (locale) => {
       const ticks = pane.querySelectorAll<HTMLElement>("[data-draft-select]");
       expect(ticks).toHaveLength(4);
       for (const tick of ticks) {
+        await focusTick(tick);
         expect(tick.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
         expect(tick.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+        tick.blur();
       }
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
       await expectNoA11yViolations(host);
@@ -96,9 +104,7 @@ describe.each(["en", "es"] as const)("New order %s", (locale) => {
         path: `__screenshots__/a773-new-order-${locale}-${theme}-${width}-groups-qualified.png`,
       });
 
-      await userEvent.click(
-        el.shadowRoot!.querySelector<HTMLButtonElement>('[data-draft-select="0"]')!,
-      );
+      await pressTick(el.shadowRoot!.querySelector<HTMLButtonElement>('[data-draft-select="0"]')!);
       await el.updateComplete;
       await userEvent.click(el.shadowRoot!.querySelector<WtButton>("[data-draft-move]")!);
       await el.updateComplete;

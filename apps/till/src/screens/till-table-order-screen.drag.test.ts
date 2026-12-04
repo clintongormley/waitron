@@ -3,7 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { DraftStore } from "../state/draft-sync.js";
 import type { TillBasket } from "../widgets/basket.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
-import { cleanupWidgets, touchContextMenu } from "../widgets/test-helpers.js";
+import { cleanupWidgets, touchContextMenu, pressTick } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { current, groups } from "./till-table-order-screen.current-orders.test-helpers.js";
 import {
@@ -48,7 +48,7 @@ async function drop(el: TillTableOrderScreen, target: HTMLElement, destination: 
 it("Move puts a new group at the end of firing order after the last unanchored slot", async () => {
   const { el, draft } = await open();
   const before = [...draft.lines];
-  await userEvent.click(lead(el, 3));
+  await pressTick(lead(el, 3));
   await el.updateComplete;
   await userEvent.click(q(el, "[data-draft-move]"));
   await el.updateComplete;
@@ -104,7 +104,7 @@ it("a held tick box lifts nothing; a grip moved past 8 px shows its row is being
 });
 
 async function openMoveTo(el: TillTableOrderScreen, ...rows: number[]) {
-  for (const row of rows) await userEvent.click(lead(el, row));
+  for (const row of rows) await pressTick(lead(el, row));
   await el.updateComplete;
   await userEvent.click(q(el, "[data-draft-move]"));
   await el.updateComplete;
@@ -202,7 +202,7 @@ it("a short swipe scrolls the nearest draft ancestor without selecting, opening 
   target.click();
   await el.updateComplete;
   expect(target.getAttribute("aria-checked")).toBe("false");
-  await userEvent.click(lead(el, 1));
+  await pressTick(lead(el, 1));
   expect(lead(el, 1).getAttribute("aria-checked")).toBe("true");
 });
 
@@ -239,8 +239,8 @@ it("a grip drag into another new group changes only that row's saved place", asy
 it("Move moves all ticked rows and keeps their identities", async () => {
   const { el, draft } = await open();
   const originals = [...draft.lines];
-  await userEvent.click(lead(el, 0));
-  await userEvent.click(lead(el, 1));
+  await pressTick(lead(el, 0));
+  await pressTick(lead(el, 1));
   await userEvent.click(q(el, "[data-selection-foot] [data-draft-move]"));
   await el.updateComplete;
   await userEvent.click(q(el, '[data-draft-move-to="join:g3"]'));
@@ -256,7 +256,7 @@ it("Move moves all ticked rows and keeps their identities", async () => {
 
 it("a tick starts selecting, which draws no grip; after Cancel a grip drag leaves the untouched row where it was", async () => {
   const { el, draft } = await open();
-  await userEvent.click(lead(el, 1));
+  await pressTick(lead(el, 1));
   expect(el.shadowRoot!.querySelector('[data-draft-grip="0"]')).toBeNull();
   await cancelSelecting(el);
   await drop(el, grip(el, 0), q(el, '[data-draft-group="join:g3"] [data-draft-group-name]'));
@@ -268,7 +268,7 @@ it("while selecting, dragging row 0 from its start or its middle moves nothing a
   const { el, draft } = await open();
   const originals = [...draft.lines];
   const before = places(draft);
-  await userEvent.click(lead(el, 1));
+  await pressTick(lead(el, 1));
   const ticked = () =>
     [
       ...el.shadowRoot!.querySelectorAll<HTMLElement>('[data-draft-select][aria-checked="true"]'),
@@ -327,7 +327,7 @@ it("a row dropped directly on a sent held group joins it without sending the dra
 
 it("a short native tap still selects once and never moves or opens details", async () => {
   const { el, draft } = await open();
-  await userEvent.click(lead(el, 0));
+  await pressTick(lead(el, 0));
   expect(lead(el, 0).getAttribute("aria-checked")).toBe("true");
   expect(draft.lines[0]!.place).toEqual({ kind: "fire" });
   for (const basket of el.shadowRoot!.querySelectorAll<TillBasket>("till-basket"))

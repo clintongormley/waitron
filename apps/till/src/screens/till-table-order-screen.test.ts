@@ -36,6 +36,8 @@ import {
   resetPage,
   servedMenus,
   tokenColour,
+  pressTick,
+  focusTick,
 } from "../widgets/test-helpers.js";
 import {
   orderBackButton,
@@ -1549,7 +1551,13 @@ describe("till-table-order-screen", () => {
         await showView(el, "order", { scripted: true });
         const atRest = el.shadowRoot!.querySelectorAll("[data-draft-select], [data-draft-action]");
         expect(atRest.length).toBe(3);
-        expect(underTapSize(atRest)).toEqual([]);
+        const undersized: string[] = [];
+        for (const control of atRest as NodeListOf<HTMLElement>) {
+          if (control.hasAttribute("data-draft-select")) await focusTick(control);
+          undersized.push(...underTapSize([control]));
+          control.blur();
+        }
+        expect(undersized).toEqual([]);
         await toggle(el, "Croquetas");
         const controls = el.shadowRoot!.querySelectorAll(
           "[data-selection-foot] [data-draft-remove], [data-draft-move], [data-draft-action]",
@@ -1758,7 +1766,7 @@ describe("till-table-order-screen", () => {
       )) {
         await userEvent.click(selected);
       }
-      await userEvent.click(control(el, `[data-draft-select="${index}"]`)!);
+      await pressTick(control(el, `[data-draft-select="${index}"]`)!);
       await el.updateComplete;
       await userEvent.click(control(el, "[data-draft-move]")!);
       await el.updateComplete;

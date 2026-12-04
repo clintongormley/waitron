@@ -3,7 +3,12 @@ import { page, userEvent } from "vitest/browser";
 import type { WtButton } from "@waitron/ui";
 import { setLocale } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  expectNoA11yViolations,
+  mountWidget,
+  pressTick,
+} from "../widgets/test-helpers.js";
 import { beer, flan, menuOf, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import type { SubmitDraftDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
 
@@ -39,9 +44,7 @@ describe.each(["en", "es"] as const)("direct actions %s", (locale) => {
         expect(box.right).toBeLessThanOrEqual(width);
       };
       const ticked = async () => {
-        await userEvent.click(
-          el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="1"]')!,
-        );
+        await pressTick(el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="1"]')!);
         await el.updateComplete;
       };
       // The first ticked row starts selecting: the selection foot takes the foot's place.

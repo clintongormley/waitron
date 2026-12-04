@@ -1,0 +1,97 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import type { WtSelectingHeader } from "@waitron/ui";
+import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { setLocale } from "../i18n/t.js";
+import { baskets, open, q } from "./till-table-order-screen.drag.test-helpers.js";
+import type { TillBasket } from "../widgets/basket.js";
+import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+
+beforeEach(async () => {
+  setLocale("en");
+  await page.viewport(1280, 1800);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  cleanupWidgets();
+  setLocale("en");
+});
+
+const header = (el: TillTableOrderScreen) => q(el, "wt-selecting-header") as WtSelectingHeader;
+const box = (el: TillTableOrderScreen, index: number) => q(el, `[data-draft-select="${index}"]`);
+const grip = (el: TillTableOrderScreen, index: number) => q(el, `[data-draft-grip="${index}"]`);
+const drawnBox = (el: TillTableOrderScreen, index: number) =>
+  box(el, index).querySelector<HTMLElement>(".draft-select-box")!;
+const courseBox = (el: TillTableOrderScreen, group: string) =>
+  el.shadowRoot!.querySelector<HTMLElement>(`[data-draft-group="${group}"] .draft-course-select`);
+const rowOpen = (el: TillTableOrderScreen, index: number) =>
+  [...el.shadowRoot!.querySelectorAll<TillBasket>("till-basket")]
+    .find((basket) => basket.lineIndexes?.includes(index))!
+    .shadowRoot!.querySelector<HTMLElement>(`[data-draft-row="${index}"]`)!;
+
+/** Seen: some part of it is painted inside the window, not clipped to a pixel. */
+function seen(element: Element): boolean {
+  const rect = element.getBoundingClientRect();
+  return rect.width > 2 && rect.height > 2 && getComputedStyle(element).visibility !== "hidden";
+}
+
+/** Tabs from the row's own button backwards to the control just before it. */
+async function tabTo(el: TillTableOrderScreen, index: number) {
+  rowOpen(el, index).focus();
+  await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+  await el.updateComplete;
+}
+
+it("at rest a new row shows its grip and no box, and its course heading no box", async () => {
+  const { el } = await open();
+  expect(seen(grip(el, 1))).toBe(true);
+  expect(seen(box(el, 1))).toBe(false);
+  // Nothing is drawn over the grip: a press at its middle lands on the grip.
+  const at = grip(el, 1).getBoundingClientRect();
+  const hit = el.shadowRoot!.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2)!;
+  expect(grip(el, 1).contains(hit)).toBe(true);
+  expect(courseBox(el, "new:1")).toBeNull();
+  // The box takes the grip's column: the row keeps no empty column for it.
+  const gripRight = grip(el, 1).getBoundingClientRect().right;
+  expect(rowOpen(el, 1).getBoundingClientRect().left).toBeCloseTo(gripRight, 0);
+});
+
+it("Tab reaches a row's checkbox, drawn 24 px over the grip; Space ticks it and starts selecting", async () => {
+  const { el } = await open();
+  await tabTo(el, 1);
+  expect(el.shadowRoot!.activeElement).toBe(box(el, 1));
+  expect(box(el, 1).getAttribute("role")).toBe("checkbox");
+  expect(box(el, 1).getAttribute("aria-label")).toMatch(/^Select · Flan/);
+  const drawn = drawnBox(el, 1).getBoundingClientRect();
+  expect([drawn.width, drawn.height]).toEqual([24, 24]);
+  const gripRect = grip(el, 1).getBoundingClientRect();
+  expect(drawn.left).toBeGreaterThanOrEqual(gripRect.left - 8);
+  expect(drawn.right).toBeLessThanOrEqual(gripRect.right + 8);
+  expect(seen(grip(el, 1))).toBe(false);
+
+  await userEvent.keyboard(" ");
+  await el.updateComplete;
+  await baskets(el);
+  expect(header(el).open).toBe(true);
+  expect(box(el, 1).getAttribute("aria-checked")).toBe("true");
+  expect(el.shadowRoot!.activeElement).toBe(box(el, 1));
+});
+
+it("a click from assistive technology on the hidden box ticks it and starts selecting", async () => {
+  const { el } = await open();
+  box(el, 2).click();
+  await el.updateComplete;
+  await baskets(el);
+  expect(header(el).open).toBe(true);
+  expect(box(el, 2).getAttribute("aria-checked")).toBe("true");
+  expect(seen(drawnBox(el, 2))).toBe(true);
+});
+
+it("a course heading's box shows once selecting starts", async () => {
+  const { el } = await open();
+  box(el, 1).click();
+  await el.updateComplete;
+  await baskets(el);
+  const course = courseBox(el, "new:1")!;
+  expect(seen(course.querySelector(".draft-select-box")!)).toBe(true);
+});

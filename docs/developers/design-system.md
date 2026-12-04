@@ -7635,13 +7635,20 @@ drawn by `till-basket` with `compactRows`, which the table order screen and the 
 left (`column-grip`, `lg`, in `--wt-color-text-muted`, in a column `--wt-space-6` + `--wt-space-1` wide,
 hidden from assistive technology and not focusable; none while the order is locked, and not drawn
 while the basket is under 315px wide, as on a phone that narrow (a 320px phone keeps its grip, and so does
-the order column beside the menu, 400–420px wide); a row moves there through **Move**), then a selection box
-in a `--wt-tap-min` square (drawn 24 square, radius 6, a 2px `--wt-color-text-muted`
-border; ticked, the brand colour with a white `check`), then one button holding the quantity (`lg`,
+the order column beside the menu, 400–420px wide); a row moves there through **Move**), then one button
+holding the quantity (`lg`,
 bold), the name (`lg`, medium), a muted `sm` second line of extras, each option's answer without its
 question (“Medium”), and the note, and the price (`md`) at the right, then the split control as a
 muted `chevron-down` on a row of more than one. On the second line an extra's own allergen and diet
 labels follow the extra, and a line the second line wraps onto starts where its first line does.
+At rest a row shows only its grip, as frame `af` 1 draws it: its selection box is a checkbox in the
+grip's column, named "Select · <dish> ×<quantity> · …", hidden until it has keyboard focus. Tab
+reaches it; focused, it is drawn over the grip in a `--wt-tap-min` square (24 square, radius 6, a
+2px `--wt-color-border` edge, with the focus ring), and Space ticks it and starts selecting. The row
+keeps no column of its own for the box, and under 315px the grip's column stays, empty, for it.
+While selecting, the box is drawn in the grip's column, `--wt-space-2` in (ticked, the brand colour
+with a white `check`). A pay-first table, which draws no grip, keeps the box drawn at rest in its own
+`--wt-tap-min` square after the grip's column (a 2px `--wt-color-text-muted` border).
 On the Counter the row is `plain`: it draws neither the grip nor the selection box and keeps no room
 for them. The quantity starts `--wt-space-3` in, aligned with the receipt-printer status when it
 appears, and a vertical swipe over the row scrolls the order. The Counter also draws

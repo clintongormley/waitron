@@ -26,6 +26,7 @@ import {
   partyBillOf,
   pickerCancel,
   type DraftServer,
+  pressTick,
 } from "./widgets/test-helpers.js";
 import { SUBMIT_RETRY_PAUSE_MS, TillApp } from "./till-app.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
@@ -4565,7 +4566,7 @@ describe("till-app: an order that moves to a party whose groups answer late", ()
         action.getAttribute("data-draft-action"),
       );
     expect(actions()).toEqual(["send-all"]);
-    await userEvent.click(root.querySelector<HTMLElement>('[data-draft-select="0"]')!);
+    await pressTick(root.querySelector<HTMLElement>('[data-draft-select="0"]')!);
     expect(actions()).toEqual(["fire-selected"]);
     expect(
       tableOrder(el)!
@@ -7336,7 +7337,7 @@ describe("fresh draft commands", () => {
     }));
 
     const root = order.shadowRoot!;
-    await userEvent.click(root.querySelector<HTMLElement>('[data-draft-select="0"]')!);
+    await pressTick(root.querySelector<HTMLElement>('[data-draft-select="0"]')!);
     await userEvent.click(root.querySelector<HTMLElement>("[data-draft-remove]")!);
 
     expect(rows(el)).toEqual([]);
@@ -8967,7 +8968,7 @@ describe("direct New order actions", () => {
         const root = order.shadowRoot!;
         await showView(order, "order");
         if (kind === "fire-selected")
-          await userEvent.click(
+          await pressTick(
             [...root.querySelectorAll<HTMLElement>("[data-draft-select]")].find((row) =>
               row.getAttribute("aria-label")!.includes("Steak"),
             )!,
@@ -9048,7 +9049,7 @@ describe("direct New order actions", () => {
     const screen = tableOrder(el)!.shadowRoot!;
     await showView(tableOrder(el)!, "order");
     const tick = screen.querySelector<HTMLElement>("[data-draft-select]")!;
-    await userEvent.click(tick);
+    await pressTick(tick);
     expect(tick.getAttribute("aria-checked")).toBe("true");
     await userEvent.click(screen.querySelector<HTMLElement>("[data-draft-move]")!);
     const move = screen.querySelector<HTMLElement & { open: boolean }>("[data-draft-move-dialog]")!;
@@ -9345,7 +9346,7 @@ describe("native app phone order view with mixed dish families", () => {
               expect.objectContaining({ productId: "sauce", quantity: 3 }),
             ]);
             expect(order.lines).toEqual([source, extra]);
-            await userEvent.click(q('[data-draft-select="0"]'));
+            await pressTick(q('[data-draft-select="0"]'));
             await flush(el);
             const reads = api.listDrafts!.mock.calls.length;
             window.dispatchEvent(new Event("focus"));

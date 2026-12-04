@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { setLocale } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, pressTick } from "../widgets/test-helpers.js";
 import { beer, flan, ham, mount, showView, store } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
@@ -277,7 +277,7 @@ it("on a pay-first table, where a tick does not start selecting, clears a partia
   const { el, draft } = await expandedUnits();
   el.tablePayFirst = true;
   await el.updateComplete;
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="2"]')!);
+  await pressTick(el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="2"]')!);
   await el.updateComplete;
   expect(fold(el)).not.toBeNull();
   await userEvent.click(fold(el)!);
@@ -311,7 +311,7 @@ it("at an ordinary table, where a tick starts selecting, tapping the dish's own 
     [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-select]")].map((tick) =>
       tick.getAttribute("aria-checked"),
     );
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="2"]')!);
+  await pressTick(el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="2"]')!);
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("[data-selection-foot]")).not.toBeNull();
   expect(checked()).toEqual(["false", "false", "true"]);

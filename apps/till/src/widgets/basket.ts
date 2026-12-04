@@ -114,6 +114,8 @@ export class TillBasket extends LitElement {
   @property({ attribute: false }) openedLine?: OrderLine;
   /** The ticked lines while the screen is selecting; unset otherwise. */
   @property({ attribute: false }) selectingLines?: readonly OrderLine[];
+  /** The screen puts each new row's selection box in its grip's column at rest too. */
+  @property({ type: Boolean }) gripBoxes = false;
   @property({ type: Boolean }) readOnly = false;
   @property({ type: Boolean }) allowPickRemoval = false;
   @property({ attribute: false }) draftParent?: object;
@@ -658,6 +660,7 @@ export class TillBasket extends LitElement {
               opened: this.openedLine === line,
               dragging: this.draggedLines?.includes(line) ?? false,
               selecting: this.selectingLines !== undefined,
+              gripBox: this.gripBoxes,
               ticked: this.selectingLines?.includes(line) ?? false,
               plain: this.counterTicket,
               disabled: this.#rowBlocked(),

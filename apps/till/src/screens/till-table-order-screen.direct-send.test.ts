@@ -4,7 +4,7 @@ import type { DeadEndAnswer } from "../api/drafts-api.js";
 import type { OrderGroup } from "../api/kitchen-api.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { setLocale } from "../i18n/t.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, pressTick } from "../widgets/test-helpers.js";
 import type { SubmitDraftDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
 import {
   beer,
@@ -88,8 +88,8 @@ it("Send these sends only ticked dishes immediately; Cancel brings back the foot
   // Side by side Send these comes in with the first ticked row, in the foot's place.
   expect(el.wide).toBe(true);
   expect(action(el, "fire-selected")).toBeNull();
-  await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-select="1"]')!);
-  await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-select="2"]')!);
+  await pressTick(root(el).querySelector<HTMLElement>('[data-draft-select="1"]')!);
+  await pressTick(root(el).querySelector<HTMLElement>('[data-draft-select="2"]')!);
   expect(action(el, "fire-selected").disabled).toBe(false);
   expect(action(el, "fire-selected").variant).toBe("primary");
   expect(action(el, "send-all")).toBeNull();
@@ -141,9 +141,9 @@ it.each(["send-all", "fire-selected"])(
     el.answerDeadEnds(checks[0]!.sent, answer, checks[0]!.checkId);
     vi.useRealTimers();
     await el.updateComplete;
-    await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-select="0"]')!);
-    await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-select="1"]')!);
-    await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-select="2"]')!);
+    await pressTick(root(el).querySelector<HTMLElement>('[data-draft-select="0"]')!);
+    await pressTick(root(el).querySelector<HTMLElement>('[data-draft-select="1"]')!);
+    await pressTick(root(el).querySelector<HTMLElement>('[data-draft-select="2"]')!);
     if (kind === "send-all") await cancelSelecting(el);
     await userEvent.click(action(el, kind));
     expect(submissions).toHaveLength(1);
@@ -187,7 +187,7 @@ it("keeps the same direct actions when an outbox starts after earlier food was s
   expect(root(el).querySelectorAll("[data-draft-action]")).toHaveLength(1);
   expect(action(el, "fire-selected")).toBeNull();
   const tick = root(el).querySelector<HTMLElement>('[data-draft-select="0"]')!;
-  await userEvent.click(tick);
+  await pressTick(tick);
   expect(root(el).querySelectorAll("[data-draft-action]")).toHaveLength(1);
   expect(action(el, "send-all")).toBeNull();
   expect(action(el, "fire-selected")).not.toBeNull();
@@ -204,7 +204,7 @@ it("keeps the same direct actions when an outbox starts after earlier food was s
 
 it("after a tick, Cancel brings back the foot's Send, which sends every eligible row", async () => {
   const { el, draft, submissions } = await arranged();
-  await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-select="1"]')!);
+  await pressTick(root(el).querySelector<HTMLElement>('[data-draft-select="1"]')!);
   expect(action(el, "send-all")).toBeNull();
   await cancelSelecting(el);
   await userEvent.click(action(el, "send-all"));
@@ -216,7 +216,7 @@ it("after a tick, Cancel brings back the foot's Send, which sends every eligible
 it("does not submit even a forged click when every row is blocked", async () => {
   const { el, draft, submissions } = await arranged();
   for (const index of [0, 1, 2])
-    await userEvent.click(root(el).querySelector<HTMLElement>(`[data-draft-select="${index}"]`)!);
+    await pressTick(root(el).querySelector<HTMLElement>(`[data-draft-select="${index}"]`)!);
   draft.setBlocked(["unavailable", "period_ended", "unavailable"]);
   await el.updateComplete;
   for (const kind of ["fire-selected", "send-all"]) {
@@ -247,8 +247,8 @@ it.each(["send-all", "fire-selected"])(
         row.getAttribute("data-draft-select"),
       ),
     ).toEqual(["1", "0"]);
-    await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-select="0"]')!);
-    await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-select="1"]')!);
+    await pressTick(root(el).querySelector<HTMLElement>('[data-draft-select="0"]')!);
+    await pressTick(root(el).querySelector<HTMLElement>('[data-draft-select="1"]')!);
     if (kind === "send-all") await cancelSelecting(el);
     await userEvent.click(action(el, kind));
     expect(submissions).toHaveLength(1);

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { setLocale } from "../i18n/t.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, pressTick } from "../widgets/test-helpers.js";
 import type { TillBasket } from "../widgets/basket.js";
 import type { SubmitDraftDetail } from "./till-table-order-screen.js";
 import {
@@ -59,9 +59,7 @@ describe("New order quantities keep display separate from submission", () => {
             expect(el.shadowRoot!.querySelector("[data-draft-select]")).toBeNull();
             expect(submits).toEqual([]);
           } else {
-            await userEvent.click(
-              el.shadowRoot!.querySelector<HTMLElement>("[data-draft-select]")!,
-            );
+            await pressTick(el.shadowRoot!.querySelector<HTMLElement>("[data-draft-select]")!);
             await el.updateComplete;
             await userEvent.click(
               el.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="fire-selected"]')!,
