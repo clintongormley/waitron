@@ -160,6 +160,18 @@ describe("Find a bill", () => {
     await vi.waitFor(() => expect(closed).toEqual([{ deferred: true }]));
   });
 
+  it("hides Close as deferred payment while a payment of the bill is unanswered", async () => {
+    const deferred = {
+      bill: { workingOrderId: "wo-1", revision: 8, total: "30.00" },
+      expectedEdit: null,
+    } as BillLookupRow["deferred"];
+    const el = await mount({ ...debt, deferred });
+    expect(el.shadowRoot!.querySelector("[data-close-deferred]")).not.toBeNull();
+    Object.assign(el, { unconfirmed: true, error: "sale.unconfirmed" });
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-close-deferred]")).toBeNull();
+  });
+
   it.each([
     [
       "en",
@@ -372,4 +384,21 @@ describe("only the methods the device takes", () => {
       );
     },
   );
+
+  it("a device that takes neither but closes as deferred offers that, with no refusal", async () => {
+    const deferred = {
+      bill: { workingOrderId: "wo-1", revision: 8, total: "30.00" },
+      expectedEdit: null,
+    } as BillLookupRow["deferred"];
+    const { el } = await mountWidget<TillFindBillDialog>("till-find-bill-dialog", {
+      bill: { ...debt, deferred },
+      takesCash: false,
+      takesManualCard: false,
+    });
+    expect(shown(el, "[data-close-deferred]")).toBe(true);
+    expect(shown(el, "[data-collect]")).toBe(false);
+    const actions = el.shadowRoot!.querySelector("wt-form-actions")!;
+    await actions.updateComplete;
+    expect(actions.shadowRoot!.textContent).not.toContain(codeMessage("device.forbidden_action"));
+  });
 });

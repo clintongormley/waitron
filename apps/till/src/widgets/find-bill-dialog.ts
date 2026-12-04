@@ -299,6 +299,7 @@ export class TillFindBillDialog extends LitElement {
     const amount = formatMoney(bill.stillOwed, currentLocale());
     const methods = this.#methods();
     const saleId = bill.receiptSaleId;
+    const deferred = bill.deferred !== undefined && !this.unconfirmed;
     return html`<wt-dialog
       ${trackDialog()}
       .open=${this.active}
@@ -326,20 +327,20 @@ export class TillFindBillDialog extends LitElement {
               >`
         }
         ${
-          bill.deferred === undefined
+          !deferred
             ? nothing
             : html`<wt-button
                 data-close-deferred
                 variant="ghost"
                 align="start"
-                .disabled=${this.busy || this.unconfirmed}
+                .disabled=${this.busy}
                 @click=${() => this.#back({ deferred: true })}
                 >${t("deferred_close.title")}</wt-button
               >`
         }
         ${methods.length === 0 ? nothing : this.#methodFields(methods, amount)}
         <wt-form-actions
-          .error=${methods.length === 0 ? codeMessage("device.forbidden_action") : this.#errorText(bill)}
+          .error=${methods.length === 0 && !deferred ? codeMessage("device.forbidden_action") : this.#errorText(bill)}
         >
           <wt-button
             slot="cancel"
