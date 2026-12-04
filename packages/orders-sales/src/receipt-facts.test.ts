@@ -1324,6 +1324,35 @@ describe("a restatement's reductions", () => {
     expect(withVatRows(receiptFigures(input)).map((group) => group.rateLetter)).toEqual([""]);
   });
 
+  it("keeps a water at a rate with no VAT row apart from one at the bill's one rate, and names its rate", () => {
+    const input = restatedReceipt();
+    const water = (vatRate: string): TillSaleLine => ({
+      descriptions: { "es-ES": "Agua" },
+      quantity: "1",
+      vatRate,
+      gross: "2.00",
+    });
+    input.result.lines = [water("10.00"), water("21.00")];
+    input.result.vatBreakdown = [{ rate: "10.00", base: "1.82", tax: "0.18" }];
+    input.result.reductions = [{ rate: "21.00", gross: "2.00", base: "1.65", tax: "0.35" }];
+    input.result.total = "2.00";
+    const figures = receiptFigures(input);
+    expect(
+      withVatRows(figures).map(({ item, quantity, amount, rateLetter }) => [
+        item,
+        quantity,
+        amount,
+        rateLetter,
+      ]),
+    ).toEqual([
+      ["Agua", "1", decimal("2.00"), ""],
+      ["Agua", "1", decimal("2.00"), "21%"],
+    ]);
+    expect(takenOff(figures)).toEqual([
+      { item: label.reduction, amount: decimal("-2.00"), rateLetter: "21%" },
+    ]);
+  });
+
   it("leaves off a receipt a reduction that charged nothing", () => {
     const input = restatedReceipt();
     input.result.reductions!.push({ rate: "4.00", gross: "0.00", base: "0.01", tax: "-0.01" });

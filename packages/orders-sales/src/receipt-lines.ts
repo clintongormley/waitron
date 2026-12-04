@@ -422,7 +422,15 @@ function sameNames(a: Record<string, string>, b: Record<string, string>): boolea
 }
 
 function sameRate(a: TillSaleLine, b: TillSaleLine, oneRate: boolean): boolean {
-  if (a.net === undefined && b.net === undefined) return oneRate;
+  // On a one-rate bill a row's rate can still differ: one a restatement took to zero.
+  if (a.net === undefined && b.net === undefined) {
+    return (
+      oneRate &&
+      (a.vatRate === undefined ||
+        b.vatRate === undefined ||
+        compareDecimal(decimal(a.vatRate), decimal(b.vatRate)) === 0)
+    );
+  }
   return (
     a.net !== undefined &&
     b.net !== undefined &&

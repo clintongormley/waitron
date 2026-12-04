@@ -292,6 +292,22 @@ describe("mergeIdenticalGroups", () => {
     ]);
   });
 
+  it("keeps apart two unfiled rows on a one-rate bill whose rates differ, and merges those with no rate", () => {
+    expect(
+      printed([
+        row("Agua", "1", "2.00", { vatRate: "10.00" }),
+        row("Agua", "1", "2.00", { vatRate: "21.00" }),
+        row("Agua", "1", "2.00", { vatRate: "10" }),
+        row("Pan", "1", "1.00"),
+        row("Pan", "1", "1.00"),
+      ]),
+    ).toEqual([
+      ["Agua", "2", "4.00"],
+      ["Agua", "1", "2.00"],
+      ["Pan", "2", "2.00"],
+    ]);
+  });
+
   it("keeps the recorded price each on merged rows only when every row was sold at it", () => {
     const merged = (prices: (string | undefined)[]) =>
       mergeIdenticalGroups(

@@ -2087,6 +2087,39 @@ describe("the corrective invoice (R5)", () => {
     },
   );
 
+  it.each([
+    ["58mm", "es-ES"],
+    ["80mm", "es-ES"],
+    ["58mm", "en-GB"],
+    ["80mm", "en-GB"],
+  ] as const)(
+    "keeps a water at a rate with no VAT row apart from one at the bill's one rate, on %s in %s",
+    (paperWidth, locale) => {
+      const label = receiptLabelsFor(locale);
+      const water = (vatRate: string) => ({
+        descriptions: { "es-ES": "Agua", "en-GB": "Water" },
+        quantity: "1",
+        vatRate,
+        gross: "2.00",
+      });
+      const lines = printed(
+        {
+          ...RESTATEMENT,
+          total: "2.00",
+          vatBreakdown: [{ rate: "10.00", base: "1.82", tax: "0.18" }],
+          lines: [water("10.00"), water("21.00")],
+          reductions: [{ rate: "21.00", gross: "2.00", base: "1.65", tax: "0.35" }],
+        },
+        paperWidth,
+        locale,
+      );
+      const name = water("10.00").descriptions[locale];
+      expect(lines, lines.join("\n")).toContain(`1 ${name} ${formatAmount("2.00", locale)}`);
+      expect(lines).toContain(`1 ${name} ${formatAmount("2.00", locale)} 21%`);
+      expect(lines).toContain(`${label.reduction} -${formatAmount("2.00", locale)} 21%`);
+    },
+  );
+
   // FF/1 restated: its 10.89 at 21% given back naming no dish, so the VAT table holds only 10%.
   const FULL_RESTATED_AWAY: ReceiptDocumentInput["result"] = {
     ...FULL_REPLACEMENT,
