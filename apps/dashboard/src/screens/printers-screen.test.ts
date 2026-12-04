@@ -15360,7 +15360,7 @@ describe("searching and filtering the printer tables", () => {
     expect(rowKeys(el, "jobs-table")).toEqual(["j3"]);
   });
 
-  it("refreshes the open Print Queue when a linked table is renamed", async () => {
+  it("refreshes the open Print Queue after a table rename and a seating change", async () => {
     const withPlace = (detail: string) => ({
       ...jobs[0]!,
       printout: { kind: "kitchen_ticket" as const, detail },
@@ -15377,6 +15377,9 @@ describe("searching and filtering the printer tables", () => {
     vi.mocked(api.listRecentJobs).mockResolvedValue([withPlace("Terrace")]);
     api.liveData.invalidate([{ type: "dining_tables.today" }]);
     await vi.waitFor(() => expect(printout()).toContain("Terrace"));
+    vi.mocked(api.listRecentJobs).mockResolvedValue([withPlace("Garden")]);
+    api.liveData.invalidate([{ type: "party_tables" }]);
+    await vi.waitFor(() => expect(printout()).toContain("Garden"));
   });
 
   // The tables keep each row's search text while their rows and column lists stay the same, and
