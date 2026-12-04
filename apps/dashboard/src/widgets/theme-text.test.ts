@@ -180,6 +180,9 @@ describe("the Text rows", () => {
       "Use worked-out size: Small text",
     );
     expect(status(el, "size.md")).toBe("Worked out");
+    const tag = q(el, '[data-test="text-status-size.sm"]')!;
+    expect([tag.localName, tag.getAttribute("tone")]).toEqual(["wt-lozenge", "current"]);
+    expect(q(el, '[data-test="text-status-size.md"]')!.localName).toBe("span");
   });
 
   it("a typed size that is not valid shows as typed and counts as set by hand", async () => {

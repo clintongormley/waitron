@@ -102,40 +102,24 @@ describe("dashboard-themes-card", () => {
     expect(summer.warnings).toHaveLength(1);
     expect(summer.warnings[0]!.mode).toBe("dark");
     expect(text(warning)).toBe("1 hard to read");
-    expect(warning!.querySelector("wt-icon")!.getAttribute("name")).toBe("warning");
   });
 
-  for (const scheme of ["light", "dark"] as const) {
-    it("the In use tag paints with the text and surface colours", async () => {
-      const el = await mount(four, true, scheme);
-      const tag = row(el, "t-lucia")!.querySelector<HTMLElement>("[data-test=tag-in-use]")!;
-      const probe = document.createElement("span");
-      probe.style.backgroundColor = "var(--wt-color-text)";
-      probe.style.color = "var(--wt-color-surface)";
-      tag.after(probe);
-      expect([getComputedStyle(tag).backgroundColor, getComputedStyle(tag).color]).toEqual([
-        getComputedStyle(probe).backgroundColor,
-        getComputedStyle(probe).color,
-      ]);
-      probe.remove();
-    });
-
-    it(`the built in tag has a visible outline without a fill (${scheme})`, async () => {
-      const el = await mount(four, true, scheme);
-      const tag = row(el, "waitron")!.querySelector<HTMLElement>("[data-test=tag-built-in]")!;
-      const pill = getComputedStyle(tag);
-      const probe = document.createElement("span");
-      probe.style.borderColor = "var(--wt-color-border)";
-      probe.style.color = "var(--wt-color-text-muted)";
-      tag.after(probe);
-      expect(pill.backgroundColor).toBe("rgba(0, 0, 0, 0)");
-      expect(pill.borderTopStyle).toBe("solid");
-      expect(pill.borderTopWidth).toBe("1px");
-      expect(pill.borderTopColor).toBe(getComputedStyle(probe).borderTopColor);
-      expect(pill.color).toBe(getComputedStyle(probe).color);
-      probe.remove();
-    });
-  }
+  it("draws Built in, In use and Hard to read as status badges in their tones", async () => {
+    const el = await mount(four, true);
+    const badge = (key: string, test: string) =>
+      row(el, key)!.querySelector(`[data-test=${test}]`)!;
+    expect(
+      [
+        badge("waitron", "tag-built-in"),
+        badge("t-lucia", "tag-in-use"),
+        badge("t-summer", "tag-hard-to-read"),
+      ].map((each) => [each.localName, each.getAttribute("tone"), each.querySelector("wt-icon")]),
+    ).toEqual([
+      ["wt-lozenge", "neutral", null],
+      ["wt-lozenge", "current", null],
+      ["wt-lozenge", "warning", null],
+    ]);
+  });
 
   it("counts two warnings, and words the count in Spanish", async () => {
     const doubled: ThemeView = { ...summer, warnings: [...summer.warnings, ...summer.warnings] };

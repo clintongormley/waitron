@@ -5,6 +5,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-lozenge.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import { BUILT_IN_THEME_NAME, WAITRON_CHOICES } from "@waitron/ui-core/theme";
 import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
@@ -122,16 +123,6 @@ export class ThemesCard extends LitElement {
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-full);
       }
-      wt-data-table::part(tag) {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--wt-space-1);
-        padding: 0 var(--wt-space-2);
-        border: 1px solid transparent;
-        border-radius: var(--wt-radius-full);
-        font-size: var(--wt-font-size-sm);
-        white-space: nowrap;
-      }
       wt-data-table::part(name-cell) {
         display: inline-flex;
         flex-wrap: wrap;
@@ -148,19 +139,6 @@ export class ThemesCard extends LitElement {
         display: inline-flex;
         flex-wrap: wrap;
         gap: var(--wt-space-1);
-      }
-      wt-data-table::part(tag built-in) {
-        border-color: var(--wt-color-border);
-        color: var(--wt-color-text-muted);
-      }
-      wt-data-table::part(tag in-use) {
-        background: var(--wt-color-text);
-        color: var(--wt-color-surface);
-        font-weight: var(--wt-font-weight-bold);
-      }
-      wt-data-table::part(tag hard-to-read) {
-        border-color: var(--wt-color-warning);
-        color: var(--wt-color-warning);
       }
     `,
   ];
@@ -225,8 +203,8 @@ export class ThemesCard extends LitElement {
           html`<span part="name-cell"
             ><span part="name" data-test=${`theme-row-${row.key}`}>${row.name}</span>${
               row.builtIn
-                ? html`<span part="tag built-in" data-test="tag-built-in"
-                    >${t("appearance.built_in")}</span
+                ? html`<wt-lozenge part="tag built-in" tone="neutral" data-test="tag-built-in"
+                    >${t("appearance.built_in")}</wt-lozenge
                   >`
                 : nothing
             }${statusColumn ? nothing : this.#status(row)}</span
@@ -457,16 +435,15 @@ export class ThemesCard extends LitElement {
     const tags: TemplateResult[] = [];
     if (row.inUse) {
       tags.push(
-        html`<span part="tag in-use" data-test="tag-in-use">${t("appearance.in_use")}</span>`,
+        html`<wt-lozenge part="tag in-use" tone="current" data-test="tag-in-use"
+          >${t("appearance.in_use")}</wt-lozenge
+        >`,
       );
     }
     if (row.warnings > 0) {
       tags.push(
-        html`<span part="tag hard-to-read" data-test="tag-hard-to-read"
-          ><wt-icon name="warning"></wt-icon>${countOf(
-            "appearance.hard_to_read_count",
-            row.warnings,
-          )}</span
+        html`<wt-lozenge part="tag hard-to-read" tone="warning" data-test="tag-hard-to-read"
+          >${countOf("appearance.hard_to_read_count", row.warnings)}</wt-lozenge
         >`,
       );
     }
