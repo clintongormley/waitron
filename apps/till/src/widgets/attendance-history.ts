@@ -7,11 +7,7 @@ import type { StringKey } from "../i18n/strings.js";
 
 import { attendanceStatusKey } from "@waitron/workforce/hours-strings";
 import { storedAttendanceTime } from "@waitron/workforce/hours-time";
-export {
-  attendanceDuration,
-  shortAttendanceTime,
-  storedAttendanceTime,
-} from "@waitron/workforce/hours-time";
+export { attendanceDuration, storedAttendanceTime } from "@waitron/workforce/hours-time";
 
 type AttendanceEntry = AttendancePrompt["history"][number];
 

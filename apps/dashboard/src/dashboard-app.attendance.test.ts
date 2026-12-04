@@ -179,9 +179,11 @@ it("Back from My hours protects a dirty own request and returns to My schedule o
     .toBeTruthy();
   const record = panel.shadowRoot!.querySelector("workforce-hours-view")!;
   await userEvent.click(record.shadowRoot!.querySelector('[data-fix="2026-01-05"]')!);
-  await expect.poll(() => panel.shadowRoot!.querySelector("[data-retime]")).toBeTruthy();
-  await userEvent.click(panel.shadowRoot!.querySelector("[data-retime]")!);
-  const editor = panel.shadowRoot!.querySelector("dashboard-attendance-proposal-dialog")!;
+  const day = panel.shadowRoot!.querySelector("workforce-hours-day-dialog")!;
+  const fix = page.elementLocator(day).getByRole("button", { name: "Fix my hours" });
+  await expect.element(fix, { timeout: 2000 }).toBeVisible();
+  await fix.click();
+  const editor = panel.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!;
   await editor.updateComplete;
   const field = editor.shadowRoot!.querySelector("wt-textarea")!;
   await field.updateComplete;

@@ -23,7 +23,6 @@ import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { attendanceHistory } from "./attendance-history.js";
-import "./attendance-proposal-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
 @customElement("dashboard-my-hours-panel")
 export class MyHoursPanel extends LitElement {
@@ -58,9 +57,6 @@ export class MyHoursPanel extends LitElement {
       }
       .heading {
         justify-content: space-between;
-      }
-      [slot="fix-actions"] {
-        margin-block-start: var(--wt-space-3);
       }
       p,
       h1,
@@ -109,7 +105,7 @@ export class MyHoursPanel extends LitElement {
   @state() private retry = false;
   @state() private editorOpen = false;
   @state() private editorChanges: AttendanceChange[] = [];
-  @state() private reasonOnly = false;
+  @state() private editorDay?: AttendanceDayView;
   @state() private exportOptions: AttendanceExportOptions | null = null;
   @state() private exportOpen = false;
   @state() private exportError = "";
@@ -240,6 +236,7 @@ export class MyHoursPanel extends LitElement {
     this.reading = false;
     this.editorOpen = false;
     this.editorChanges = [];
+    this.editorDay = undefined;
     this.#pending = null;
     this.busy = false;
     this.uncertain = false;
@@ -371,11 +368,11 @@ export class MyHoursPanel extends LitElement {
     }
   }
   #edit(changes: AttendanceChange[], question: string | null = null, item: string | null = null) {
-    if (!this.day || this.#blocked || !this.active || !this.isConnected) return;
+    if (!this.day || this.#blocked || this.editorOpen || !this.active || !this.isConnected) return;
+    this.editorDay = this.day;
     this.#editorRevision = question || item ? this.inbox!.revision : this.day.revision;
     this.#editorQuestion = question;
     this.#editorItem = item;
-    this.reasonOnly = item !== null;
     this.editorChanges = structuredClone(changes);
     this.actionError = "";
     this.reasonRefusal = "";
@@ -589,45 +586,10 @@ export class MyHoursPanel extends LitElement {
         event.stopPropagation();
         void this.#loadChosenDay();
       }}
+      .blocked=${disabled}
+      @fix-entry=${() => this.#edit([])}
       @attendance-day-close=${this.#closeDay}
-    >
-      ${this.day?.record.entries
-        .filter(({ effective }) => effective)
-        .map(
-          ({ entry }) =>
-            html` <wt-button
-              slot=${entry.entryId}
-              data-retime
-              variant="secondary"
-              .disabled=${disabled}
-              @click=${() => this.#edit([{ target: { entryId: entry.entryId }, at: entry.eventAt, offsetMinutes: entry.offsetMinutes }])}
-              >${t("attendance.fix_hours")}</wt-button
-            >`,
-        )}
-      <div class="actions" slot="fix-actions">
-        ${(["in", "out", "break_start", "break_end"] as const).map(
-          (kind) =>
-            html`<wt-button
-              data-add-kind=${kind}
-              variant="secondary"
-              .disabled=${disabled}
-              @click=${() => this.#edit([{ target: { missingKind: kind }, at: "", offsetMinutes: 0 }])}
-              >${t("attendance.add_missing")} · ${t(`clock.${kind}`)}</wt-button
-            >`,
-        )}
-        <wt-button
-          data-add-shift
-          variant="secondary"
-          .disabled=${disabled}
-          @click=${() =>
-            this.#edit([
-              { target: { missingKind: "in" }, at: "", offsetMinutes: 0 },
-              { target: { missingKind: "out" }, at: "", offsetMinutes: 0 },
-            ])}
-          >${t("attendance.add_shift")}</wt-button
-        >
-      </div>
-    </workforce-hours-day-dialog>`;
+    ></workforce-hours-day-dialog>`;
   }
   override render() {
     if (!this.active) return nothing;
@@ -724,25 +686,26 @@ export class MyHoursPanel extends LitElement {
           this.exportOpen = false;
         }}
       ></dashboard-attendance-export-dialog>
-      <dashboard-attendance-proposal-dialog
-        purpose="request"
-        .view=${this.day}
+      <workforce-attendance-correction-dialog
+        dashboard
+        .locale=${currentLocale()}
+        .workerDay=${this.editorDay}
         .open=${this.editorOpen}
         .initialChanges=${this.editorChanges}
-        .timeZone=${this.day?.timeZone ?? "UTC"}
-        .reasonOnly=${this.reasonOnly}
+        .timeZone=${this.editorDay?.timeZone ?? "UTC"}
+        .reasonOnly=${this.#editorItem !== null}
         .busy=${this.busy}
         .blocked=${this.#pending !== null || this.#stale}
         .recovery=${this.uncertain ? "uncertain" : this.retry ? "retry" : null}
         .reasonRefusal=${this.reasonRefusal}
         .error=${this.actionError || (this.#stale ? t("attendance.stale") : "")}
-        @proposal-save=${this.#save}
-        @proposal-cancel=${() => {
+        @correction-save=${this.#save}
+        @correction-cancel=${() => {
           this.editorOpen = false;
         }}
         @retry-attendance=${() => void this.#retryRead()}
         @retry-attendance-command=${() => this.#retryCommand()}
-      ></dashboard-attendance-proposal-dialog>
+      ></workforce-attendance-correction-dialog>
     </div>`;
   }
 }

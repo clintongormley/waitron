@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { LiveData, type DashboardRequest } from "@waitron/dashboard-kit";
 import type { AttendanceDayView, OwnAttendanceCommand } from "@waitron/dashboard-modules";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -96,9 +97,15 @@ async function openDay(el: MyHoursPanel) {
     .poll(() => el.shadowRoot!.querySelector("workforce-hours-day-dialog")?.view?.date)
     .toBe("2026-01-05");
 }
+async function openCorrection(el: MyHoursPanel) {
+  const dayDialog = el.shadowRoot!.querySelector("workforce-hours-day-dialog")!;
+  const fix = page.elementLocator(dayDialog).getByRole("button", { name: "Fix my hours" });
+  await expect.element(fix, { timeout: 2000 }).toBeVisible();
+  await fix.click();
+}
 function save(el: MyHoursPanel) {
-  el.shadowRoot!.querySelector("dashboard-attendance-proposal-dialog")!.dispatchEvent(
-    new CustomEvent("proposal-save", {
+  el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!.dispatchEvent(
+    new CustomEvent("correction-save", {
       detail: {
         changes: [
           {
@@ -257,7 +264,7 @@ it("shows both clock stamps in a personal Hours question", async () => {
 it("reads the current own day before fixing and sends a reasoned request without person or manager authority", async () => {
   const { el, sent, paths } = await mount();
   await openDay(el);
-  await click(el, "[data-retime]");
+  await openCorrection(el);
   save(el);
   await vi.waitFor(() => expect(sent).toHaveLength(1));
   expect(paths).toContain("/management-api/me/attendance/day?date=2026-01-05");
@@ -272,20 +279,71 @@ it("reads the current own day before fixing and sends a reasoned request without
     reason: "Finished stock count",
   });
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("dashboard-attendance-proposal-dialog")!.open).toBe(false),
+    expect(el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!.open).toBe(
+      false,
+    ),
   );
   expect(el.shadowRoot!.querySelector("[data-approve]")).toBeNull();
+});
+it("keeps the typed correction when a live update replaces the selected day's revision", async () => {
+  let current = day();
+  const { el, liveData, sent } = await mount({
+    live: true,
+    fetch: async (url) =>
+      url.endsWith("/inbox")
+        ? inbox()
+        : url.includes("/day?")
+          ? current
+          : hoursView({ selection: { kind: "week" } }),
+  });
+  await openDay(el);
+  const dayDialog = el.shadowRoot!.querySelector("workforce-hours-day-dialog")!;
+  await openCorrection(el);
+  const sharedDialog = el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!;
+  await sharedDialog.updateComplete;
+  const editor = page.elementLocator(sharedDialog);
+  const reasonField = sharedDialog.shadowRoot!.querySelector("wt-textarea")!;
+  expect(reasonField.label).toBe("Why");
+  const reason = page.elementLocator(reasonField.shadowRoot!.querySelector("textarea")!);
+  await reason.fill("Finished stock count");
+  const time = sharedDialog
+    .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="attendanceTime0"]')!
+    .shadowRoot!.querySelector("input")!;
+  await page.elementLocator(time).fill("19:00");
+  const send = editor.getByRole("button", { name: "Ask a manager" });
+  await expect.element(send, { timeout: 2000 }).toBeEnabled();
+  current = day();
+  current.revision = "changed-by-a-manager";
+  current.record.entries.find(({ entry }) => entry.entryId === "automatic-out")!.entry.eventAt =
+    "2026-01-05T19:00:00.000Z";
+  liveData!.invalidate([{ type: "time_entries" }]);
+  await expect.poll(() => dayDialog.view?.revision).toBe("changed-by-a-manager");
+  await expect.element(send, { timeout: 2000 }).toBeDisabled();
+  await expect
+    .element(editor.getByText("The attendance record changed", { exact: false }))
+    .toBeVisible();
+  expect(time.value).toBe("19:00");
+  await expect.element(reason).toHaveValue("Finished stock count");
+  expect(
+    sharedDialog.shadowRoot!.querySelector("wt-combobox")!.options.map(({ label }) => label),
+  ).toContain("Clocked out · 18:00");
+  save(el);
+  expect(sent).toEqual([]);
 });
 it("offers a blank missing shift through the reused worker request form", async () => {
   const { el } = await mount();
   await openDay(el);
-  await click(el, "[data-add-shift]");
-  const editor = el.shadowRoot!.querySelector("dashboard-attendance-proposal-dialog")!;
-  expect(editor.purpose).toBe("request");
-  expect(editor.initialChanges).toEqual([
-    { target: { missingKind: "in" }, at: "", offsetMinutes: 0 },
-    { target: { missingKind: "out" }, at: "", offsetMinutes: 0 },
-  ]);
+  await openCorrection(el);
+  const editor = el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!;
+  await editor.updateComplete;
+  const chooser = editor.shadowRoot!.querySelector("wt-combobox")!;
+  const shift = chooser.options.find(({ label }) => label === "Add missing clock-in and clock-out");
+  expect(shift).toBeDefined();
+  await chooseOption(chooser, shift!.value);
+  await editor.updateComplete;
+  const times =
+    editor.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-input"]>('wt-input[type="time"]');
+  expect([...times].map(({ value }) => value)).toEqual(["", ""]);
 });
 it("does not authorise a forged summary target and uses only the current inbox revision for confirmation", async () => {
   const { el, sent } = await mount();
@@ -343,7 +401,7 @@ it.each([
   });
   await ready(el);
   await click(el, '[data-prompt-action="edit"]');
-  const editor = el.shadowRoot!.querySelector("dashboard-attendance-proposal-dialog")!;
+  const editor = el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!;
   await expect.poll(() => editor.open).toBe(true);
   expect(editor.initialChanges).toEqual(changes);
   if (automatic) {
@@ -440,7 +498,7 @@ it("retains an action refusal and edited form when read refresh recovers", async
     },
   });
   await openDay(el);
-  await click(el, "[data-retime]");
+  await openCorrection(el);
   save(el);
   await vi.waitFor(() => expect(sent).toHaveLength(1));
   await vi.waitFor(() =>
@@ -449,7 +507,7 @@ it("retains an action refusal and edited form when read refresh recovers", async
   liveData!.invalidate([{ type: "time_entries" }]);
   await new Promise((r) => requestAnimationFrame(r));
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("dashboard-attendance-proposal-dialog")!.open).toBe(true);
+  expect(el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!.open).toBe(true);
   expect(el.shadowRoot!.querySelector("[data-action-error]")).not.toBeNull();
 });
 it("recovers a lost POST by receipt, closes the editor before a failed refresh and keeps it a read error", async () => {
@@ -471,11 +529,13 @@ it("recovers a lost POST by receipt, closes the editor before a failed refresh a
     },
   });
   await openDay(el);
-  await click(el, "[data-retime]");
+  await openCorrection(el);
   save(el);
   await vi.waitFor(() => expect(sent).toHaveLength(1));
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("dashboard-attendance-proposal-dialog")!.open).toBe(false),
+    expect(el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!.open).toBe(
+      false,
+    ),
   );
   expect(el.shadowRoot!.querySelector("[data-read-error]")).not.toBeNull();
   expect(el.shadowRoot!.querySelector("[data-action-error]")).toBeNull();
@@ -502,7 +562,7 @@ it("keeps the exact UUID/payload/revision after a known absent receipt", async (
     },
   });
   await openDay(el);
-  await click(el, "[data-retime]");
+  await openCorrection(el);
   save(el);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-retry-command]")).not.toBeNull(),
@@ -511,7 +571,7 @@ it("keeps the exact UUID/payload/revision after a known absent receipt", async (
   expect(sent).toHaveLength(1);
   await userEvent.click(
     el
-      .shadowRoot!.querySelector("dashboard-attendance-proposal-dialog")!
+      .shadowRoot!.querySelector("workforce-attendance-correction-dialog")!
       .shadowRoot!.querySelector("[data-retry-command]")!,
   );
   await vi.waitFor(() => expect(sent).toHaveLength(2));
@@ -641,9 +701,9 @@ it("uses only a current proposal for acceptance or reasoned disagreement", async
   await ready(el);
   await click(el, '[data-prompt-action="disagree"]');
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("dashboard-attendance-proposal-dialog")!.open).toBe(true),
+    expect(el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!.open).toBe(true),
   );
-  expect(el.shadowRoot!.querySelector("dashboard-attendance-proposal-dialog")!.reasonOnly).toBe(
+  expect(el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!.reasonOnly).toBe(
     true,
   );
   save(el);
@@ -656,7 +716,9 @@ it("uses only a current proposal for acceptance or reasoned disagreement", async
     reason: "Finished stock count",
   });
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("dashboard-attendance-proposal-dialog")!.open).toBe(false),
+    expect(el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!.open).toBe(
+      false,
+    ),
   );
   await click(el, '[data-prompt-action="accept"]');
   await vi.waitFor(() => expect(sent).toHaveLength(2));
@@ -684,9 +746,9 @@ it("owns one recovery read at a time while an unknown receipt is being checked",
     },
   });
   await openDay(el);
-  await click(el, "[data-retime]");
+  await openCorrection(el);
   save(el);
-  const editor = el.shadowRoot!.querySelector("dashboard-attendance-proposal-dialog")!;
+  const editor = el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!;
   await vi.waitFor(() => expect(editor.recovery).toBe("uncertain"));
   await vi.waitFor(() => expect(editor.busy).toBe(false));
   await userEvent.click(editor.shadowRoot!.querySelector("[data-retry-read]")!);
@@ -747,7 +809,7 @@ it("does not attach a refreshed inbox revision to a prompt removed while its day
   held.resolve(day());
   await new Promise((r) => requestAnimationFrame(r));
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("dashboard-attendance-proposal-dialog")!.open).toBe(false);
+  expect(el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!.open).toBe(false);
 });
 it("a successful summary read does not clear an inbox read failure", async () => {
   let failInbox = false;

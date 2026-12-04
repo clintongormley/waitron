@@ -73,9 +73,12 @@ async function mount(failedRefresh = false) {
       composed: true,
     }),
   );
-  await vi.waitFor(() => expect(panel.shadowRoot!.querySelector("[data-retime]")).not.toBeNull());
-  await userEvent.click(panel.shadowRoot!.querySelector("[data-retime]")!);
-  const editor = panel.shadowRoot!.querySelector("dashboard-attendance-proposal-dialog")!;
+  await panel.updateComplete;
+  const day = panel.shadowRoot!.querySelector("workforce-hours-day-dialog")!;
+  const fix = page.elementLocator(day).getByRole("button", { name: "Fix my hours" });
+  await expect.element(fix, { timeout: 2000 }).toBeVisible();
+  await fix.click();
+  const editor = panel.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!;
   await editor.updateComplete;
   const reason = editor.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-textarea"]>(
     '[name="attendanceReason"]',
@@ -115,6 +118,10 @@ it("native Escape keeps the worker request draft, then discards it through the e
 });
 it("closes a successfully saved dirty request before a refresh refusal and leaves no unsaved warning", async () => {
   const { app, panel, editor } = await mount(true);
+  const time = editor
+    .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="attendanceTime0"]')!
+    .shadowRoot!.querySelector("input")!;
+  await page.elementLocator(time).fill("19:00");
   await userEvent.click(editor.shadowRoot!.querySelector("[data-save]")!);
   await vi.waitFor(() => expect(editor.open).toBe(false));
   await vi.waitFor(() =>
@@ -124,12 +131,11 @@ it("closes a successfully saved dirty request before a refresh refusal and leave
   expect(panel.shadowRoot!.querySelector("[data-action-error]")).toBeNull();
 });
 it("a locale switch retains the exact worker draft and its dirty scope", async () => {
-  const { app, editor, native } = await mount();
+  const { app, panel, editor, native } = await mount();
   setLocale("es-ES");
+  await panel.updateComplete;
   await editor.updateComplete;
-  expect(editor.shadowRoot!.querySelector("wt-dialog")!.heading).toBe(
-    "Solicitar un cambio de horas",
-  );
+  expect(editor.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Corregir mis horas");
   expect(native.value).toBe("Finished stock count");
   expect(app.leave.coordinator.isDirty()).toBe(true);
 });

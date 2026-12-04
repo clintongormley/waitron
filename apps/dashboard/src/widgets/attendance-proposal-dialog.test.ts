@@ -310,17 +310,6 @@ describe("attendance correction time and reason", () => {
     expect((field(el, "attendanceReason") as unknown as { error: string }).error).toBe("");
     expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
   });
-
-  it("a reason-only disagreement requires text and emits no invented time changes", async () => {
-    const { el } = await mount({ reasonOnly: true, initialChanges: [] });
-    const sent = watch(el);
-    expect(el.shadowRoot!.querySelector("[name=attendanceDate0]")).toBeNull();
-    await fill(el, "attendanceReason", "I finished at the original time");
-    await userEvent.click(save(el));
-    expect(sent.map((e) => e.detail)).toEqual([
-      { changes: [], reason: "I finished at the original time" },
-    ]);
-  });
 });
 
 it("uses the selected day view's zone when constructing a missing-time proposal", async () => {
@@ -396,14 +385,7 @@ it("an unchanged disabled host click leaves a pristine form unsubmitted", async 
   expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
 });
 
-it("uses request wording for workers while retaining disagreement and default proposal headings", async () => {
-  const { el } = await mount({ purpose: "request" });
-  expect(el.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Request a time change");
-  el.reasonOnly = true;
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Disagree with this change");
-  el.reasonOnly = false;
-  el.purpose = "propose";
-  await el.updateComplete;
+it("names the manager proposal dialog", async () => {
+  const { el } = await mount();
   expect(el.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Propose a time change");
 });
