@@ -15360,7 +15360,7 @@ describe("searching and filtering the printer tables", () => {
     expect(rowKeys(el, "jobs-table")).toEqual(["j3"]);
   });
 
-  it("refreshes the open Print Queue after a table rename and a seating change", async () => {
+  it("shows a renamed table on the open Print Queue's next timed read", async () => {
     const withPlace = (detail: string) => ({
       ...jobs[0]!,
       printout: { kind: "kitchen_ticket" as const, detail },
@@ -15369,17 +15369,23 @@ describe("searching and filtering the printer tables", () => {
       stubApi({ listRecentJobs: vi.fn().mockResolvedValue([withPlace("Window")]) }),
       { liveData: new LiveData() },
     );
-    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
-    await flush(el);
-    await selectTab(el, "queue");
-    const printout = () => q(el, "[data-test=job-row-j1]")?.closest("tr")?.cells[0]?.textContent;
-    expect(printout()).toContain("Window");
-    vi.mocked(api.listRecentJobs).mockResolvedValue([withPlace("Terrace")]);
-    api.liveData.invalidate([{ type: "dining_tables.today" }]);
-    await vi.waitFor(() => expect(printout()).toContain("Terrace"));
-    vi.mocked(api.listRecentJobs).mockResolvedValue([withPlace("Garden")]);
-    api.liveData.invalidate([{ type: "party_tables" }]);
-    await vi.waitFor(() => expect(printout()).toContain("Garden"));
+    api.liveData.setConnected(true);
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+      await flush(el);
+      await selectTab(el, "queue");
+      const printout = () => q(el, "[data-test=job-row-j1]")?.closest("tr")?.cells[0]?.textContent;
+      vi.mocked(api.listRecentJobs).mockResolvedValue([withPlace("Terrace")]);
+      api.liveData.invalidate([{ type: "dining_tables.today" }]);
+      await flush(el);
+      expect(printout()).toContain("Window");
+      await vi.advanceTimersByTimeAsync(15_000);
+      await vi.waitFor(() => expect(printout()).toContain("Terrace"));
+    } finally {
+      cleanupWidgets();
+      vi.useRealTimers();
+    }
   });
 
   // The tables keep each row's search text while their rows and column lists stay the same, and
