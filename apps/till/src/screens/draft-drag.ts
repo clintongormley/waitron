@@ -15,6 +15,7 @@ import {
 } from "../state/draft-layout.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import type { TillBasket } from "../widgets/basket.js";
+import { CourseHeadingDragPaint } from "../widgets/course-heading-drag-paint.js";
 import { scrollAreaOf } from "../widgets/row-text.js";
 import { DraftLift } from "./draft-lift.js";
 
@@ -49,7 +50,7 @@ export interface DraftPress {
 }
 
 type DropTarget =
-  | { kind: "course"; next: number; edge: "before" | "after"; marker: Element | null }
+  | { kind: "course"; next: number; edge: "before" | "after"; marker: Element; dishesTop?: number }
   | { kind: "end"; box: Element }
   | { kind: "bin"; bin: Element }
   | { kind: "group"; group: LayoutGroup; heading: Element | null }
@@ -62,6 +63,7 @@ export class DraftDrag implements ReactiveController {
   readonly #host: LitElement;
   readonly #screen: DraftDragScreen;
   readonly #lift = new DraftLift();
+  readonly #coursePaint = new CourseHeadingDragPaint();
   readonly #edge = new DragEdgeScroll();
   #gestures?: Gestures;
   #dragging = false;
@@ -102,7 +104,7 @@ export class DraftDrag implements ReactiveController {
   }
 
   hostUpdated(): void {
-    if (this.dragging) this.#light(this.#target(this.#at));
+    if (this.#dragging) this.#light(this.#target(this.#at));
   }
 
   hostDisconnected(): void {
@@ -244,6 +246,7 @@ export class DraftDrag implements ReactiveController {
     this.#press = undefined;
     this.#edge.stop();
     this.#lift.hide();
+    this.#coursePaint.clear();
     this.#light(undefined);
     if (this.#cursorHeld) releasePageCursor();
     this.#cursorHeld = false;
@@ -290,8 +293,24 @@ export class DraftDrag implements ReactiveController {
     this.#light(this.#target(at));
   }
 
-  /** Lights the course the row would join, + New course or the Remove area, not where it cannot go. */
   #light(target: DropTarget | undefined): void {
+    const press = this.#press;
+    if (press?.course !== undefined) {
+      const group = press.control.closest("[data-draft-group]")!;
+      const heading = group.querySelector("wt-course-heading")!;
+      this.#coursePaint.move(
+        this.#host.renderRoot as ShadowRoot,
+        heading,
+        heading.querySelector("span")!,
+        group,
+        this.#at.y,
+      );
+      if (target?.kind === "course") {
+        const line = target.marker.getBoundingClientRect();
+        if (target.dishesTop !== undefined) this.#coursePaint.keepAbove(target.dishesTop);
+        this.#coursePaint.keepAbove(target.edge === "before" ? line.top : line.bottom, true);
+      }
+    }
     const lit =
       target?.kind === "course"
         ? target.marker
@@ -308,12 +327,11 @@ export class DraftDrag implements ReactiveController {
       target?.kind === "bin",
     );
     if (lit === this.#dropping && target?.kind !== "course") return;
-    this.#dropping?.removeAttribute("data-draft-course-drop");
+    this.#dropping?.removeAttribute("data-drop-position");
     this.#dropping?.removeAttribute("dropping");
     this.#dropping?.removeAttribute("hot");
     this.#dropping = lit ?? undefined;
-    if (target?.kind === "course")
-      this.#dropping?.setAttribute("data-draft-course-drop", target.edge);
+    if (target?.kind === "course") this.#dropping?.setAttribute("data-drop-position", target.edge);
     else this.#dropping?.setAttribute(target?.kind === "bin" ? "hot" : "dropping", "");
   }
 
@@ -357,14 +375,19 @@ export class DraftDrag implements ReactiveController {
         ? layout.length
         : layout.findIndex(({ key }) => key === target.group.key) + (before ? 0 : 1);
     if (!canMoveToGap(layout, from, next)) return;
+    if (target.kind === "end") return { kind: "course", next, edge: "before", marker: target.box };
+    const group = target.heading?.closest("[data-draft-group]");
+    if (!group || !box) return;
+    const following = before ? group : group.nextElementSibling;
     return {
       kind: "course",
       next,
-      edge: before || target.kind === "end" ? "before" : "after",
-      marker:
-        target.kind === "end"
-          ? target.box
-          : (target.heading?.closest("[data-draft-group]") ?? null),
+      edge: following ? "before" : "after",
+      marker: following ?? group,
+      dishesTop:
+        y >= box.top && y < box.bottom
+          ? group.querySelector(".draft-group-rows")!.getBoundingClientRect().top
+          : undefined,
     };
   }
 

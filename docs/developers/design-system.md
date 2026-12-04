@@ -7721,9 +7721,9 @@ In New order, a course you can move has a `column-grip` in the dish grips’ lea
 The touch area is at least `--wt-tap-min` in both directions. A fixed heading leaves the column
 empty, so the titles and timing pills line up. The grip is named “Reorder {name}” in English and
 “Cambiar el orden de {name}” in Spanish. Up and Down move the course and keep focus on its grip.
-During a course drag, a `--wt-color-primary` insertion line twice `--wt-field-line-width-active`
-marks the gap. A drop moves the heading and its dishes together, with the timing pill keeping its
-current value. Sent course headings keep their own Fire action.
+During a course drag, a tilted copy of the title follows the pointer. The heading leaves a dashed
+box and its dishes stay visible. A dashed blue line marks the landing gap. Release to move the
+course and its dishes together with their current timing, or press Escape to cancel.
 
 **Selecting new rows** (`apps/till/src/screens/draft-selecting.ts`, the ticks in
 `apps/till/src/state/order-selection.ts`). On a table's order, Space on a new row's focused box, or a

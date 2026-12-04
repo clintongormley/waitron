@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { OrderGroup } from "../api/kitchen-api.js";
 import type { WtButton, WtStepSheet } from "@waitron/ui";
@@ -904,9 +904,19 @@ describe("New order: course headings", () => {
     const at = { x: first.x + first.width / 2, y: first.y + 2 };
     pointer(grip!, "pointerdown", point(grip!));
     pointer(window, "pointermove", at);
-    expect(group(el, "fire")!.dataset.draftCourseDrop).toBe("before");
+    expect(root(el).querySelector(".drag-copy")?.textContent).toBe("Mains");
+    const source = heading(el, "new:1");
+    expect(source.hasAttribute("data-course-drag-source")).toBe(true);
+    expect(getComputedStyle(source, "::before").borderTopStyle).toBe("dashed");
+    expect(getComputedStyle(rowTicks(el, "new:1")[0]!).visibility).toBe("visible");
+    const target = group(el, "fire")!;
+    expect(target.dataset.dropPosition).toBe("before");
+    expect(getComputedStyle(target, "::after").borderTopStyle).toBe("dashed");
     pointer(window, "pointerup", at);
     await el.updateComplete;
+    expect(
+      root(el).querySelector(".drag-copy, [data-course-drag-source], [data-drop-position]"),
+    ).toBeNull();
     expect(rowTicks(el, "new:1").map((row) => row.dataset.draftSelect)).toEqual(["1", "3"]);
     expect(pills(el).map(([, mark]) => mark)).toEqual(["now", "held", "now"]);
 
@@ -923,6 +933,56 @@ describe("New order: course headings", () => {
       { release: "fire", lineIndexes: [0, 1, 2] },
       { release: "hold", lineIndexes: [3] },
     ]);
+  });
+
+  it("keeps the course copy near a long course's last dish and clears the preview on Escape", async () => {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(390, 1050);
+    const { el } = await mount({ courses });
+    const draft = store(el);
+    for (let index = 0; index < 8; index++) draft.addProduct(dish(`Dish ${index}`, "mains"), "1");
+    draft.setLinePlaces([6], { kind: "new", slot: 1 });
+    draft.setLinePlaces([7], { kind: "new", slot: 2 });
+    await el.updateComplete;
+    await resized(el);
+    await showView(el, "order", { ifShown: true, scripted: true });
+
+    const before = [...draft.lines];
+    const grip = group(el, "new:2")!.querySelector<HTMLButtonElement>("[data-draft-course-grip]")!;
+    const start = point(grip);
+    const first = heading(el, "fire");
+    pointer(grip, "pointerdown", start);
+    pointer(window, "pointermove", point(first));
+    const copy = root(el).querySelector<HTMLElement>(".drag-copy");
+    expect(copy).not.toBeNull();
+    const list = root(el).querySelector("[data-draft-sections]")!.getBoundingClientRect();
+    const dishes = group(el, "fire")!.querySelector(".draft-group-rows")!.getBoundingClientRect();
+    expect(copy!.getBoundingClientRect().left).toBeGreaterThanOrEqual(list.left);
+    expect(copy!.getBoundingClientRect().right).toBeLessThanOrEqual(list.right);
+    expect(copy!.getBoundingClientRect().bottom).toBeLessThanOrEqual(dishes.top + 1);
+
+    const at = point(rowTicks(el, "fire").at(-1)!);
+    const next = group(el, "new:1")!;
+    pointer(window, "pointermove", at);
+    expect(next.dataset.dropPosition).toBe("before");
+    const box = copy!.getBoundingClientRect();
+    expect(Math.abs(box.top - at.y)).toBeLessThanOrEqual(box.height + 24);
+    expect(box.bottom).toBeLessThanOrEqual(next.getBoundingClientRect().top);
+
+    pointer(window, "pointermove", start);
+    expect(root(el).querySelector("[data-drop-position]")).toBeNull();
+    pointer(window, "pointermove", at);
+    expect(next.dataset.dropPosition).toBe("before");
+    grip.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }),
+    );
+    pointer(window, "pointerup", at);
+    await el.updateComplete;
+    expect(
+      root(el).querySelector(".drag-copy, [data-course-drag-source], [data-drop-position]"),
+    ).toBeNull();
+    expect(draft.lines).toEqual(before);
   });
 
   it.each(["new", "join"] as const)(
