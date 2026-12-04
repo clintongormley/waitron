@@ -162,9 +162,8 @@ describe.each(["en", "es"] as const)("leading-zero amounts in %s", (locale) => {
     await click(el, "[data-pay-confirm]");
     expect(confirmed).toEqual([]);
     expect(
-      el.shadowRoot!.querySelector<HTMLElement & { error: string }>(
-        'wt-price-input[name="tipAmount"]',
-      )!.error,
+      el.shadowRoot!.querySelector<HTMLElement & { error: string }>('wt-input[name="tipAmount"]')!
+        .error,
     ).toBe(t("bill_pay.tip_amount_invalid").replace("{amount}", formatMoney("15.00", locale)));
     expect(
       el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-pay-confirm]")!
