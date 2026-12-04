@@ -85,7 +85,7 @@ The printers, tickets and agents in the frames are invented to show every state.
      (`lastPrintAgentId`), which is what **Reached through** now says.
 7. **Status is a word with a coloured dot, and a short second line when there is something to say.**
    - The dot uses the job list's shape. The printer list takes its amber (`#c98a00`) and green
-     (`#2d934b`) from frame `p1` in light mode. Dark mode uses the warning and success tokens.
+     (`#2d934b`) from frame `p1` in light mode. In dark mode amber is `#f2b24c` and green is `#4ac08d`.
      Red uses the danger token and grey uses the muted text token.
    - The states, from worst to best:
      - **Can't be reached** (red): the printer can't be reached now; see decision 8.

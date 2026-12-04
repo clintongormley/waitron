@@ -2,6 +2,7 @@ import { subscribeLocalDay } from "@waitron/shared";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
+import { createLabelComparator } from "@waitron/shared";
 import { ifDefined } from "lit/directives/if-defined.js";
 import {
   ChangeObserver,
@@ -4183,6 +4184,8 @@ export class PrintersScreen extends LitElement {
       this.discovered,
       !this.loading && !this.#queries.failing("listDiscoveredPrinters"),
     );
+    const compare = createLabelComparator(currentLocale());
+    const ordered = rows.toSorted((a, b) => compare(printerListName(a), printerListName(b)));
     this.#seenPrinters = new Map(this.printers.map((p) => [p.id, this.#printerObservation(p)]));
     const pages = this.#testPages;
     return html`<section class="printer-list">
@@ -4222,7 +4225,7 @@ export class PrintersScreen extends LitElement {
             filtersClearAllLabel=${t("table.filters_clear_all")}
             filtersCloseLabel=${t("table.filters_close")}
             aria-label=${t("printers.list_title")}
-            .rows=${rows}
+            .rows=${ordered}
             .columns=${this.#printerColumns(rows)}
             .rowKey=${(r: PrinterTableRow) => `${r.kind}:${printerRowId(r)}`}
             .rowHref=${(r: PrinterTableRow) =>

@@ -1737,7 +1737,9 @@ describe("printers-screen", () => {
     expect(
       row.querySelector('[data-column="pending"]')?.textContent?.trim() ?? row.textContent,
     ).toContain("7");
-    expect(row.textContent).toContain("2026");
+    expect(row.querySelector('[part="printer-last-printed"]')?.textContent?.trim()).toBe(
+      formatRecentMinute("2026-09-11T12:34:00.000Z"),
+    );
     await selectTab(el, "queue");
     expect(q(el, "[data-test=job-row-j1]")).toBeNull();
   });

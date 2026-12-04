@@ -1,5 +1,5 @@
 import type { DataTableColumn } from "@waitron/ui";
-import { createLabelComparator, formatClockTime } from "@waitron/shared";
+import { formatClockTime } from "@waitron/shared";
 import { css, html, nothing } from "lit";
 import type {
   DiscoveredPrinter,
@@ -8,7 +8,7 @@ import type {
   Printer,
 } from "../api/printing-api.js";
 import type { StringKey } from "../i18n/strings.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 import { formatRecentMinute } from "../date-utils.js";
 
 export const printerListStyles = css`
@@ -258,7 +258,7 @@ export function printerListRows(
   const seen = new Set(
     devices.filter((report) => report.seenNow).map((report) => report.printerId),
   );
-  const rows: PrinterTableRow[] = [
+  return [
     ...printers.map((printer) => {
       const facts = { ...printer, seenNow: discoveryKnown ? seen.has(printer.id) : undefined };
       return {
@@ -280,8 +280,6 @@ export function printerListRows(
       };
     }),
   ];
-  const compare = createLabelComparator(currentLocale());
-  return rows.sort((a, b) => compare(printerListName(a), printerListName(b)));
 }
 
 export function printerStatusColumn(): DataTableColumn<PrinterTableRow> {
