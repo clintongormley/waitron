@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi, type Mock } from "vitest";
 import { cleanup, mount } from "./test-helpers.js";
 import {
   DOUBLE_TAP_MS,
@@ -118,20 +118,28 @@ it("starts a drag at the inclusive diagonal distance", () => {
 });
 
 it("cancels a hold repeatedly and fires an uncancelled hold only once", () => {
+  const clear = vi.spyOn(window, "clearTimeout");
   const hold = vi.fn();
-  const cancel = startHoldTimer(hold, 100);
-  cancel();
-  cancel();
-  vi.advanceTimersByTime(100);
-  expect(hold).not.toHaveBeenCalled();
+  try {
+    const cancel = startHoldTimer(hold, 100);
+    cancel();
+    cancel();
+    vi.advanceTimersByTime(100);
+    expect(hold).not.toHaveBeenCalled();
+    expect(clear.mock.calls.filter(([id]) => id !== undefined)).toHaveLength(1);
 
-  const cancelAfterHold = startHoldTimer(hold, 100);
-  vi.advanceTimersByTime(99);
-  expect(hold).not.toHaveBeenCalled();
-  vi.advanceTimersByTime(1);
-  cancelAfterHold();
-  vi.advanceTimersByTime(100);
-  expect(hold).toHaveBeenCalledTimes(1);
+    clear.mockClear();
+    const cancelAfterHold = startHoldTimer(hold, 100);
+    vi.advanceTimersByTime(99);
+    expect(hold).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    cancelAfterHold();
+    vi.advanceTimersByTime(100);
+    expect(hold).toHaveBeenCalledTimes(1);
+    expect(clear.mock.calls.filter(([id]) => id !== undefined)).toEqual([]);
+  } finally {
+    clear.mockRestore();
+  }
 });
 
 describe("HorizontalSwipe", () => {
@@ -166,6 +174,18 @@ describe("HorizontalSwipe", () => {
     expect(steps).toEqual([]);
   });
 
+  it("steps on pen release", () => {
+    start(1, "pen");
+    up(1, 60, 0, { pointerType: "pen" });
+    expect(steps).toEqual([-1]);
+  });
+
+  it("a cancelled swipe never steps", () => {
+    start();
+    dispatch(window, "pointercancel", 1, 60, 0);
+    expect(steps).toEqual([]);
+  });
+
   it("waits for all contacts to end after a second contact", () => {
     start();
     start(2);
@@ -180,8 +200,12 @@ describe("HorizontalSwipe", () => {
   });
 
   it("discards a stopped swipe and accepts a new one", () => {
+    const remove = vi.spyOn(window, "removeEventListener");
+    onTestFinished(() => remove.mockRestore());
     start();
     swipe.stop();
+    expect(remove).toHaveBeenCalledWith("pointerup", expect.any(Function));
+    expect(remove).toHaveBeenCalledWith("pointercancel", expect.any(Function));
     up(1, 60, 0);
     expect(steps).toEqual([]);
     start(2);
