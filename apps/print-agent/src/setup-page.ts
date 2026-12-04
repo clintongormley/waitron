@@ -149,6 +149,7 @@ dd { margin: 0; }
 @media (max-width: 480px) {
 body { padding: var(--wt-space-2); }
 main { padding: var(--wt-space-4); border-radius: var(--wt-radius-md); }
+main > form:last-child, .agent-section:last-child > form:last-child { margin-block-end: var(--wt-space-5); }
 dl { grid-template-columns: minmax(0, 1fr); }
 dd:not(:last-child) { margin-block-end: var(--wt-space-2); }
 }

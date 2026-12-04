@@ -100,9 +100,9 @@ it.each(standalonePages)("$file keeps the card and tokens in step", ({ css, file
     expect(declared(css, name), name).toEqual(expected);
   }
   if (file === printAgent) {
-    expect(declared(block(css, "input::placeholder"), "color")).toEqual([
-      "var(--wt-color-text-muted)",
-    ]);
+    const placeholder = block(css, "input::placeholder");
+    expect(declared(placeholder, "color")).toEqual(["var(--wt-color-text-muted)"]);
+    expect(declared(placeholder, "opacity")).toEqual(["1"]);
   }
 });
 
