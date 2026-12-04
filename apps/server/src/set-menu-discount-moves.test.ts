@@ -139,7 +139,7 @@ const DISCOUNTED_DAILY = {
   total: 1710,
 };
 
-it("moves the Sirloin of a 10% Daily alone, the 10% staying on its bill, taking nothing and asked about: the Soup 6.00, the Sirloin a Daily of its own (D50)", async () => {
+it("moves the Sirloin of a 10% Daily alone, the 10% staying on its bill, taking nothing and asked about: the Soup 6.00, the Sirloin a Daily of its own", async () => {
   const { bill, sirloin, ten } = await tenPercentDaily();
   const target = await otherBill(bill);
 
@@ -164,7 +164,7 @@ it("offers the Sirloin of a 10% Daily, whose supplement the 10% took, as a dish 
   expect(dishes.find(({ lineId }) => lineId === sirloin)).toMatchObject({ movable: true });
 });
 
-it("splits a table with the Sirloin of a 10% Daily as a loose dish, the 10% staying on its bill and asked about (D50)", async () => {
+it("splits a table with the Sirloin of a 10% Daily as a loose dish, the 10% staying on its bill and asked about", async () => {
   const { bill, sirloin, ten } = await tenPercentDaily();
   const leaving = await venue.table(randomUUID());
   await join(venue, bill.partyId, leaving);
@@ -365,7 +365,7 @@ async function payFor(bill: Bill, lineIds: string[], applied: string, by: "cash"
   return paid.billId;
 }
 
-it("prices the Sirloin of a 10% Daily paid alone at 19.00, the 10% staying on its bill and asked about once paid (D50)", async () => {
+it("prices the Sirloin of a 10% Daily paid alone at 19.00, the 10% staying on its bill and asked about once paid", async () => {
   const { bill, sirloin, ten } = await tenPercentDaily();
   expect(await preview(bill, [sirloin])).toBe("19.00");
 
@@ -405,7 +405,7 @@ it("works out what the Sirloin of a 10% Daily paid alone leaves as the Soup's 6.
   });
 });
 
-it("keeps the 10% on its bill, asked about, once a declined card brings back the Sirloin of its Daily paid alone (D50)", async () => {
+it("keeps the 10% on its bill, asked about, once a declined card brings back the Sirloin of its Daily paid alone", async () => {
   const { bill, sirloin, ten } = await tenPercentDaily();
 
   await payFor(bill, [sirloin], "19.00", "declined");
@@ -494,7 +494,7 @@ it("still refuses moving a dish of a Daily held by a kept-charge cancel, alone o
   expect(await specRows(spec, bill.tabId)).toEqual(before);
 });
 
-it("moves a free Daily's dish alone as any 10% one, the Free staying on its bill and asked about (D50)", async () => {
+it("moves a free Daily's dish alone as any 10% one, the Free staying on its bill and asked about", async () => {
   const bill: Bill = await seatWithNoAllergies(venue, await venue.table(randomUUID()));
   await send(bill, ["Soup", "Hake"]);
   await compSpecLine(spec, bill.tabId, await specLineId(spec, bill.tabId, "Daily menu"));
