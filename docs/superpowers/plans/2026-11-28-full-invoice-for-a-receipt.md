@@ -2467,7 +2467,7 @@ Question 2's missing till entry, built as its own change.
   read. The controller `FoundDeferredClose` (`apps/till/src/state/found-deferred-close.ts`) opens the
   window, opens the documents window once the bill is closed, and handles Cancel. `till-app.ts`
   holds only the branch points.
-- **DEVIATION, size.** Counted with `git diff --numstat 68e9f55943..HEAD`, `.test.` and `testing/`
+- **DEVIATION, size.** Counted with `git diff --numstat $(git merge-base origin/main HEAD)..HEAD`, `.test.` and `testing/`
   files as tests, Markdown apart: product +247/−34 (server +47/−4, till +200/−30) against the
   cleared ~+100; tests +416/−1 against ~+150; Markdown +32/−1. The largest product parts are the
   controller (+66), `till-app.ts` (+52/−16, 19,970 lines against its cap of 19,986) and the server

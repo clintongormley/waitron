@@ -7349,7 +7349,7 @@ After the final payment, the receipt takes the current payment entry and Back
 skips the payment screens. Reloading a table payment address opens the bill.
 At the Counter, sending an order or opening one from Waiting adds a collect step. A separate Pay
 window adds the next step. Back returns to the order, then to the Counter you came from. The sent
-order stays in Waiting. Closing the collection window in Find a bill returns to the search.
+order stays in Waiting. Closing the collection window in Find a bill returns to the search; Full invoice instead opens the receipt, and Close as deferred payment opens the pay-later window.
 The [till navigation design](../superpowers/specs/2026-12-01-till-browser-back-design.md) also
 covers dialogs. Draft edits leave the address alone. Menu choices belong to the
 device and zone within one service-period occurrence. For example, choosing Drinks during Lunch
@@ -8548,12 +8548,13 @@ retained confirmation.
 
 On an open table bill, a printed bill and a Counter bill, Whole bill also offers Close as deferred
 payment as a secondary action; the Pay window of a presented bill with no ticket offers it under
-its whole-amount line. It is
+its whole-amount line, and Find a bill's collection window offers it beside Full invoice instead
+for a bill whose guests left without paying. It is
 hidden when the device profile lacks the action, the bill still holds money (a payment pending, or
 received and not all given back) or owes nothing, and
 disabled with its reason shown until it can be used. It opens a confirmation window
 (`till-deferred-close-dialog`) listing the bill, the invoice and the total above the final-close
-sentence, with Cancel, which returns to the Pay window it came from (after a send that got no
+sentence, with Cancel, which returns to the window it came from (after a send that got no
 answer, or while the bill is blocked or could not be read again, it reads the bill again instead),
 and a primary Issue invoice and close (Close bill when the invoice is already issued).
 

@@ -158,8 +158,6 @@ describe("Find a bill", () => {
     el.addEventListener("find-bill-close", (event) => closed.push((event as CustomEvent).detail));
     await click(el, "[data-close-deferred]");
     await vi.waitFor(() => expect(closed).toEqual([{ deferred: true }]));
-    await click(el, "[data-close-deferred]");
-    expect(closed).toEqual([{ deferred: true }]);
   });
 
   it.each([

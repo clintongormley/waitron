@@ -8016,13 +8016,13 @@ export class TillApp extends LitElement {
 
   /**
    * Closes the bill as a deferred payment. Every confirm builds a new request from the bill the
-   * window shows. After a send that got no answer, the bill is read first: closed as a deferred
-   * payment, it is not sent again ({@link #onDeferredFound}). Once a request is sent, its answer
-   * settles the window even when the till has since left the bill; a refusal is then shown without
-   * reading the bill again. A confirm from a window whose bill the till has left sends nothing and
-   * closes it. Only a confirm refused at once for unsent dishes, before the window goes busy, cancels
-   * `event`, so the window takes the next one; any later answer re-arms it through `busy` or
-   * `refusal`.
+   * window shows. After a send that got no answer, a table or presented bill is read first: closed
+   * as a deferred payment, it is not sent again ({@link #onDeferredFound}). Once a request is sent,
+   * its answer settles the window even when the till has since left the bill; a refusal is then
+   * shown without reading the bill again. A confirm from a window whose bill the till has left
+   * sends nothing and closes it. Only a confirm refused at once for unsent dishes, before the window
+   * goes busy, cancels `event`, so the window takes the next one; any later answer re-arms it
+   * through `busy` or `refusal`.
    */
   async #onDeferredConfirm(event: Event): Promise<void> {
     const asked = this.deferredClosing;
@@ -8269,9 +8269,11 @@ export class TillApp extends LitElement {
     return said?.text ?? codeMessage("draft.out_of_date");
   }
 
-  /** A coded refusal: the bill is read again. The window stays open, showing why, while the bill
-   * can still be closed this way, is blocked only for now, or could not be read; closed as a
-   * deferred payment, the closure is read; otherwise the window closes and the screen says why. */
+  /** A coded refusal. A Counter or Find a bill window closes and the screen says why, the
+   * Counter's order then read again. Otherwise the bill is read again: the window stays open,
+   * showing why, while the bill can still be closed this way, is blocked only for now, or could not
+   * be read; closed as a deferred payment, the closure is read; otherwise the window closes and the
+   * screen says why. */
   async #onDeferredRefused(id: number, error: unknown, send: DeferredSend): Promise<void> {
     const { code, words, said } = deferredRefusal(error);
     const open = this.#deferredNow(id);
