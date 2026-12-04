@@ -4680,11 +4680,25 @@ describe("till-app: service cancellation consent", () => {
         expect(vi.mocked(api.listApprovers)).not.toHaveBeenCalled();
         expect(api.listRefundAuthorizers).toHaveBeenCalledOnce();
         expect(Object.keys(localStorage).some((key) => key.includes('"give-back"'))).toBe(true);
-        for (const storage of [localStorage, sessionStorage])
+        const pin = "7777";
+        for (const storage of [localStorage, sessionStorage]) {
           for (const key of Object.keys(storage)) {
-            expect(key).not.toContain("7777");
-            expect(storage.getItem(key)).not.toContain("7777");
+            const raw = storage.getItem(key)!;
+            expect(key).not.toBe(pin);
+            expect(key).not.toContain(JSON.stringify(pin));
+            expect(raw).not.toBe(pin);
+            let containsPin = false;
+            try {
+              JSON.parse(raw, (name, value: unknown) => {
+                if (name === pin || value === pin || value === Number(pin)) containsPin = true;
+                return value;
+              });
+            } catch (error) {
+              if (!(error instanceof SyntaxError)) throw error;
+            }
+            expect(containsPin, key).toBe(false);
           }
+        }
         answer(completedFor(gaveBack()[0]!));
         await expect.poll(() => inForm(el, "[data-outcome]")).not.toBeNull();
         expect(giveBack).toHaveBeenCalledOnce();

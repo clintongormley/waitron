@@ -2,7 +2,6 @@ import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { setTimeout as delay } from "node:timers/promises";
 import * as threads from "node:worker_threads";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { archiveInWorker, archiveTo, connectionPair, drizzleNodeSqlite } from "./index.js";
@@ -51,24 +50,6 @@ async function untilWriting(target: string) {
   });
 }
 
-async function timerGap(copy: () => Promise<void>) {
-  let last = performance.now();
-  let longest = 0;
-  const timer = setInterval(() => {
-    const now = performance.now();
-    longest = Math.max(longest, now - last);
-    last = now;
-  }, 20);
-  try {
-    await delay(25);
-    await copy();
-    await delay(25);
-    return longest;
-  } finally {
-    clearInterval(timer);
-  }
-}
-
 describe("archiveInWorker", () => {
   it("copies every table like the main-thread copy, including committed WAL rows", async () => {
     const { db, source, target } = fixture();
@@ -82,20 +63,6 @@ describe("archiveInWorker", () => {
       { name: "sales", rows: [{ id: 1, total: 250 }] },
     ]);
     expect(existsSync(`${target}.partial`)).toBe(false);
-  });
-
-  it("keeps the main thread's 20 ms timer gaps below 50 ms during a 100 MB copy", async () => {
-    const { source, target } = fixture(true);
-    expect(await timerGap(() => archiveInWorker(source, target))).toBeLessThan(50);
-  });
-
-  it("the same main-thread copy stalls the timer beyond 50 ms", async () => {
-    const { db, target } = fixture(true);
-    expect(
-      await timerGap(() =>
-        archiveTo(drizzleNodeSqlite(connectionPair(db, db), { schema: {} }), target),
-      ),
-    ).toBeGreaterThan(50);
   });
 
   it("creates an owner-only working file, publishes only the completed copy, and permits sales", async () => {

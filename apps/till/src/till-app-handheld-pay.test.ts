@@ -6138,10 +6138,8 @@ describe("the document choice on a handheld", () => {
       await firstDrawn(el);
 
       documentsBack(el).click();
-      await flush(el);
-
-      expect(documentChoice(el)).toBeNull();
-      expect(tableOrder(el).orderId).toBe("wo-5");
+      await expect.poll(() => documentChoice(el)).toBeNull();
+      await expect.poll(() => tableOrder(el).orderId).toBe("wo-5");
       expect(vi.mocked(api.getTabLines).mock.lastCall?.[0]).toBe("wo-5");
       expect(tableOrder(el).checkVisibility()).toBe(true);
     });
@@ -6152,9 +6150,7 @@ describe("the document choice on a handheld", () => {
       await firstDrawn(el);
 
       documentsBack(el).click();
-      await flush(el);
-
-      expect(tableOrder(el).orderId).toBe("wo-5");
+      await expect.poll(() => tableOrder(el).orderId).toBe("wo-5");
     });
 
     it("Back reads the next bill's lines once", async () => {
@@ -6162,9 +6158,7 @@ describe("the document choice on a handheld", () => {
       await firstDrawn(el);
 
       documentsBack(el).click();
-      await flush(el);
-
-      expect(tableOrder(el).orderId).toBe("wo-5");
+      await expect.poll(() => tableOrder(el).orderId).toBe("wo-5");
       expect(vi.mocked(api.getTabLines).mock.calls.filter(([id]) => id === "wo-5")).toHaveLength(1);
     });
 
@@ -6184,16 +6178,15 @@ describe("the document choice on a handheld", () => {
       );
 
       documentsBack(el).click();
-      await flush(el);
-
-      expect(tableOrder(el).orderId).toBe("wo-5");
-      expect(tableOrder(el).lines).toEqual(nextLines);
+      await expect.poll(() => tableOrder(el).orderId).toBe("wo-5");
+      await expect.poll(() => tableOrder(el).lines).toEqual(nextLines);
 
       answerFloor([heldTable({ billCount: 3, outstanding: "50.00" })]);
-      await flush(el);
+      await expect
+        .poll(() => text(inOrder(tableOrder(el), "[data-party-outstanding]")))
+        .toBe(money("50.00"));
 
       expect(tableOrder(el).lines).toEqual(nextLines);
-      expect(text(inOrder(tableOrder(el), "[data-party-outstanding]"))).toBe(money("50.00"));
       expect(vi.mocked(api.getTabLines).mock.calls.filter(([id]) => id === "wo-5")).toHaveLength(1);
     });
 
@@ -6205,9 +6198,10 @@ describe("the document choice on a handheld", () => {
       ]);
 
       documentsBack(el).click();
-      await flush(el);
-
-      expect(text(inOrder(tableOrder(el), "[data-party-outstanding]"))).toBe(money("50.00"));
+      await expect.poll(() => documentChoice(el)).toBeNull();
+      await expect
+        .poll(() => text(inOrder(tableOrder(el), "[data-party-outstanding]")))
+        .toBe(money("50.00"));
     });
 
     it("a floor read failing at Back says the table could not be read again", async () => {
@@ -6216,12 +6210,8 @@ describe("the document choice on a handheld", () => {
       vi.mocked(api.getTablesState).mockRejectedValue(new TypeError("Failed to fetch"));
 
       documentsBack(el).click();
-      await flush(el);
-
-      expect(tableOrder(el).orderId).toBe("wo-5");
-      expect(text(el.shadowRoot!.querySelector('p.error[role="alert"]'))).toBe(
-        t("table.reread_failed"),
-      );
+      await expect.poll(() => tableOrder(el).orderId).toBe("wo-5");
+      await expect.poll(() => text(alert(el))).toBe(t("table.reread_failed"));
     });
 
     describe("Finish table refused after Back", () => {
@@ -6344,8 +6334,9 @@ describe("the document choice on a handheld", () => {
       });
       tableOrder(el).draftStore!.appendLines([{ product: beer, quantity: "1" }]);
 
+      const savesBeforeBack = saving.mock.calls.length;
       documentsBack(el).click();
-      await flush(el);
+      await expect.poll(() => saving.mock.calls.length).toBeGreaterThan(savesBeforeBack);
       expect(tableOrder(el).orderId).toBe("wo-4");
       answer();
       await vi.waitFor(() => expect(tableOrder(el).orderId).toBe("wo-5"));
@@ -6625,9 +6616,8 @@ describe("the document choice on a handheld", () => {
       vi.mocked(api.getTablesState).mockRejectedValue(new TypeError("Failed to fetch"));
 
       documentsBack(el).click();
-      await flush(el);
-      expect(documentChoice(el)).toBeNull();
-      expect(text(alert(el))).toBe(t("table.reread_failed"));
+      await expect.poll(() => documentChoice(el)).toBeNull();
+      await expect.poll(() => text(alert(el))).toBe(t("table.reread_failed"));
 
       read.answer(billOnePaid);
       await flush(el);
@@ -6693,7 +6683,7 @@ describe("the document choice on a handheld", () => {
         heldTable({ billCount: 1, outstanding: "0.00" }),
       ]);
       documentsBack(el).click();
-      await flush(el);
+      await expect.poll(() => documentChoice(el)).toBeNull();
 
       expect(tableOrder(el).orderId).toBe("wo-4");
       // One bill: no table still-to-pay ("Back shows the next bill's Still to pay…" checks the refresh).
@@ -6707,14 +6697,10 @@ describe("the document choice on a handheld", () => {
       tableOrder(el).draftStore!.appendLines([{ product: beer, quantity: "1" }]);
 
       documentsBack(el).click();
-      await flush(el);
-
+      await expect.poll(() => text(alert(el))).toContain(t("table.draft_save_failed"));
       expect(api.saveDraft).toHaveBeenCalled();
       expect(documentChoice(el)).toBeNull();
       expect(tableOrder(el).orderId).toBe("wo-4");
-      expect(text(el.shadowRoot!.querySelector('p.error[role="alert"]'))).toContain(
-        t("table.draft_save_failed"),
-      );
     });
   });
 });
