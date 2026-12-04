@@ -54,9 +54,30 @@ this). The rest of A1849 is lane D's and is out of scope here.
    (`device-profile.ts:43-44`). This plan follows that: a non-null `inactivityTimeoutSeconds` or a
    non-empty `admittedStaffRoleIds` on a `kds` profile is refused; null, `[]` or leaving them out
    stores none.
+
+   **Reads follow the printer-list precedent too:** a kitchen profile's wait is read as null
+   (`toSettings`, `packages/layouts/src/device-profile-store.ts:71-80`, beside the printer mask at
+   :90) and its job roles as none (`withProfileAccess`,
+   `apps/server/src/management-device-profiles-routes.ts:153-171`; and `profilesLeftEmptyBy`,
+   `packages/staffing/src/staff-roles.ts:161-178`, never names a kitchen profile). So a value that
+   reached the table without passing the write checks — a development database written before this
+   change, a direct seed, or a configuration import (`packages/identity/src/configuration-transfer.ts:30`
+   copies `device_profile_admission_roles` rows as they are, and `device_profiles` rows travel with
+   their stored wait) — never reaches `GET /api/till`, the dashboard or the job-role delete warning.
+   This is the same read-side rule the store already applies to a kitchen profile's printers, not
+   data-migration code.
+
+   **Where the job-role rule lives:** in `setProfileAdmission`
+   (`packages/identity/src/profile-admission.ts:103-130`), which reads the profile's stored form
+   factor inside the same transaction, after the route's create or update has written it — the
+   shape the service-scope rule already has (`setProfileServiceScope` reads `liveFormFactor` at
+   `profile-access.ts:199-200` and refuses or clears from it). That covers every caller of
+   `setProfileAdmission` (the device-profile routes and `apps/server/src/upgrade-sale.ts:90`), not
+   only the routes. The route keeps one kitchen-specific line: the copy route does not copy a
+   source's roles onto a new kitchen profile (`management-device-profiles-routes.ts:302-305`).
 2. **No database constraint is re-added, so no starting-migration rebuild and no venue reset.**
    #4106 removed `device_profiles_kds_timeout_ck`. Every write path now refuses the value
-   (Task 3), the till never runs an idle timer on a kitchen screen whatever its setup says (Task 5),
+   (Tasks 3a and 3b), reads treat a stored value on a kitchen profile as absent (decision 1), the till never runs an idle timer on a kitchen screen whatever its setup says (Task 5),
    and no backwards-compatibility code is written for rows left in development databases
    (CLAUDE.md §3). The PR's first line therefore says no reset is needed. (Question for the
    watcher below if they would rather have the constraint back.)
@@ -74,6 +95,10 @@ this). The rest of A1849 is lane D's and is out of scope here.
    `apps/server/src/device-api.ts:663-665`; till side `apps/till/src/api/client.ts:707-714`,
    `apps/till/src/api/kitchen-api.ts:201`) is removed on both sides.
 6. **Kept on purpose (defence in depth, not A436 features):**
+   - `GET /api/device/me` (`apps/server/src/device-api.ts:295`) still reads a session on a kitchen
+     screen, but only to filter the device's approved profile list, which feeds the profile
+     switcher; switching needs a till session (`device-api.ts:426-428`), which a kitchen screen never
+     has (`till-session.ts:172`). A leftover session there can only shorten that list. Harmless.
    - `readSessionRow` refusing any session on a kitchen device (`apps/server/src/till-session.ts:172`),
      so a leftover session there authorizes no till action. Only its comment at :171 goes (it
      describes kitchen attribution reading sessions, which stops being true).
@@ -83,7 +108,14 @@ this). The rest of A1849 is lane D's and is out of scope here.
      board read fails (`apps/till/src/screens/till-lock-screen.ts:587-593`, `kitchenUnavailable`):
      it is what stops a kitchen screen falling back to the full roster and PIN pad.
 7. **Demo data follows the rule:** the demo seed stops giving the kitchen profile the Kitchen job
-   (`apps/server/scripts/demo-seed/seed-staff.ts:60-67`).
+   (`apps/server/scripts/demo-seed/seed-staff.ts:60-67`; it skips the insert for a `kds` profile
+   rather than inserting an empty list). **Consequence, accepted by the controller (2026-12-04):**
+   the demo cooks Diego Molina and Sofía Navarro, who hold only the Kitchen job
+   (`packages/country-es/src/demo/staff.ts:24-36` and the other Casa Delgado data sets), can then
+   sign in on no device. That matches how the demo worked before A436 in practice; the kitchen
+   profile's Kitchen-job row came from #3021 (A1002 PR7, `f46da9fc0e`). The Kitchen job is **not**
+   added to the Counter profile instead, because that would let cooks do on a till whatever their
+   permissions allow. The PR states this.
 
 ## Security-relevant invariants this plan keeps (full review ceremony: sign-in and permissions)
 
@@ -126,7 +158,7 @@ this). The rest of A1849 is lane D's and is out of scope here.
    Expected: the copy succeeds; the dashboard sends no roles and a null wait. Owned by Task 6.
 4. **Changing an existing till profile to a kitchen profile in the editor after typing a wait and
    ticking jobs.** Expected: saves with a null wait and no roles; the server clears the stored
-   rows. Owned by Tasks 3 (server PUT) and 6 (dashboard).
+   rows. Owned by Tasks 3a and 3b (server PUT) and 6 (dashboard).
 5. **A kitchen screen whose board read fails while staff exist.** Expected: the full lock screen shows
    "Could not load the kitchen screen." and Retry, no roster, no PIN pad; the server roster is empty
    anyway. Owned by Task 1 (roster) and the existing till test kept in Task 4
@@ -142,10 +174,11 @@ this). The rest of A1849 is lane D's and is out of scope here.
 | `apps/server/src/device-kitchen-screen.ts` | kitchen device never reads a session | 2 |
 | `apps/server/src/device-api.ts` | drop `personNotSignedIn` and `PERSON_HEADER` import | 2 |
 | `apps/server/src/till-session.ts`, `apps/server/src/device.ts` | comments only | 2 |
-| `packages/layouts/src/device-profile.ts`, `errors.ts`, `device-profile-store.ts` | refuse a kitchen wait; seed no roles on a kitchen profile | 3 |
-| `packages/identity/src/errors.ts` | `admission_invalid` gains `shared_display` | 3 |
-| `apps/server/src/management-device-profiles-routes.ts` | refuse/clear kitchen roles; copy none | 3 |
-| `apps/server/scripts/demo-seed/seed-staff.ts` | kitchen profile admits nobody | 3 |
+| `packages/layouts/src/device-profile.ts`, `errors.ts`, `device-profile-store.ts` | refuse a kitchen wait and read a stored one as none (3a); seed no roles on a kitchen profile (3b) | 3a, 3b |
+| `packages/identity/src/profile-admission.ts`, `errors.ts` | refuse/clear a kitchen profile's roles; `admission_invalid` gains `shared_display` | 3b |
+| `packages/staffing/src/staff-roles.ts` | `profilesLeftEmptyBy` skips kitchen profiles | 3b |
+| `apps/server/src/management-device-profiles-routes.ts` | read a kitchen profile's roles as none; copy none onto one | 3b |
+| `apps/server/scripts/demo-seed/seed-staff.ts` | kitchen profile admits nobody | 3b |
 | `apps/till/src/screens/till-lock-screen.ts` | remove compact mode | 4 |
 | `apps/till/src/till-app.ts`, `till-app-layout-styles.ts` | remove kitchen sign-in state and panel | 4, 5 |
 | `apps/till/src/api/client.ts`, `api/kitchen-api.ts` | drop the marker | 4 |
@@ -226,17 +259,22 @@ this). The rest of A1849 is lane D's and is out of scope here.
 
 ### Task 2: A dish moved from a kitchen screen is recorded against the device
 
-**Estimate:** product +3 / −8; tests +45 / −55.
+**Estimate:** product +5 / −14; tests +45 / −55.
 
 **Files:**
-- Modify: `apps/server/src/device-kitchen-screen.ts:35-51`, `apps/server/src/device-api.ts:7` and `:660-666`,
+- Modify: `apps/server/src/device-kitchen-screen.ts:17-51`, `apps/server/src/device-api.ts:7`, `:510`, `:526` and `:649-666`,
   `apps/server/src/till-session.ts:171`, `apps/server/src/device.ts:236-239`
 - Test: `apps/server/src/device-api.station-move.test.ts:237-291`, `apps/server/src/till-api.session-person.test.ts:79-100`
 
 **Interfaces:**
 - Consumes: Task 1's sign-in refusal on a kitchen device (the new test asserts it).
-- Produces: `kitchenScreenOf(...)` still returns `{ screen, personId: string | null }`; for a device
-  whose `formFactor === "kds"` `personId` is always `null` and no session is read.
+- Produces: `kitchenScreenOf(tx, c, device, kind): Promise<ResolvedKitchenScreen>` — the screen
+  alone. For a `kds` device it reads no session; for any other device it still refuses a request
+  with nobody signed in (`session.required`) or naming the wrong person, as today
+  (`device-kitchen-screen.ts:48-49`), and discards the person. Its only reader of the person was the
+  move route (`device-api.ts:649`), which serves kitchen devices only (`requireKitchenDisplay`,
+  `apps/server/src/device-levers.ts:29-37`), so the person it read there was always a kitchen
+  screen's. `stationScreenOf` keeps its signature and returns `kitchenScreenOf(…, "station")`.
   `POST /api/device/working-orders/:id/lines/move-station` answers the plain `StationMoveResult`
   (`revision`, `stationId`, `moved`) and nothing else.
 
@@ -263,8 +301,10 @@ this). The rest of A1849 is lane D's and is out of scope here.
 
 - [ ] **Step 3: Implement**
 
-  In `kitchenScreenOf`, return `{ screen, personId: null }` for a `kds` device before calling
-  `signedInPersonOn`. In the move route return `moved` directly and drop the `PERSON_HEADER` import
+  Change `kitchenScreenOf` as above: a `kds` device returns the screen before `signedInPersonOn`
+  is called. Its callers at `device-api.ts:510` and `:526` take the screen directly; the move route
+  (`:649`) passes `{ deviceId: device.deviceId, personId: null, kind: "kitchen" }` to
+  `moveDishesToStation`, and returns `moved` directly and drop the `PERSON_HEADER` import
   from `device-api.ts:7` if nothing else uses it (today only `:663` does). Delete the comment at
   `till-session.ts:171` (keep the check at :172). Reword `endSessionsNotAdmitted`'s doc comment
   (`device.ts:236-239`) to drop "Kitchen and till sessions have different authority"; say every
@@ -281,19 +321,15 @@ this). The rest of A1849 is lane D's and is out of scope here.
 
 ---
 
-### Task 3: A kitchen profile has no job roles and no auto-logout wait
+### Task 3a: A kitchen profile has no auto-logout wait
 
-**Estimate:** product +25 / −6; tests +80 / −40.
+**Estimate:** product +10 / −3; tests +45 / −25.
 
 **Files:**
 - Modify: `packages/layouts/src/device-profile.ts:76-87`, `packages/layouts/src/errors.ts:7-14`,
-  `packages/layouts/src/device-profile-store.ts:170-174`, `:191-198`, `:230-232`,
-  `packages/identity/src/errors.ts:54-58`,
-  `apps/server/src/management-device-profiles-routes.ts:149-151`, `:266-310`, `:314-352`,
-  `apps/server/scripts/demo-seed/seed-staff.ts:60-67`
+  `packages/layouts/src/device-profile-store.ts:71-80` (`toSettings`), `:170-174`, `:230-232`
 - Test: `packages/layouts/src/device-profile.test.ts:157-193`, `packages/layouts/src/device-profile-store.db.test.ts:296-322`,
-  `apps/server/src/management-api.device-profiles.test.ts:300`, `:452-466`, and a new case beside
-  `:2547-2558`; `apps/server/src/till-api.bootstrap.test.ts:505`
+  `apps/server/src/management-api.device-profiles.test.ts:452-466`, `apps/server/src/till-api.bootstrap.test.ts:500-538`
 
 **Interfaces:**
 - Produces:
@@ -301,13 +337,9 @@ this). The rest of A1849 is lane D's and is out of scope here.
     throws `device_profile.invalid` `{ reason: "shared_display_timeout" }` for a non-null value on
     `kds`; otherwise as today.
   - `"device_profile.invalid"` reason union gains `"shared_display_timeout"`.
-  - `"device_profile.admission_invalid"` becomes
-    `{ field: "admittedStaffRoleIds"; reason: "not_found"; staffRoleId: string } | { field: "admittedStaffRoleIds"; reason: "shared_display" }`.
-  - `function kitchenAdmission(formFactor: FormFactor, admission: Partial<ProfileAdmission>): Partial<ProfileAdmission>`
-    (module-private in `management-device-profiles-routes.ts`): for `kds`, throws
-    `device_profile.admission_invalid` `{ field: "admittedStaffRoleIds", reason: "shared_display" }`
-    when the list is non-empty, else returns `{ admittedStaffRoleIds: [] }`; any other form factor
-    returns `admission` unchanged.
+  - `getDeviceProfile`, `getDeviceProfileWithPrinters` and `listDeviceProfiles` read a `kds`
+    profile's `inactivityTimeoutSeconds` as `null` whatever is stored (in `toSettings`, beside the
+    printer mask in `toRow`).
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -321,55 +353,169 @@ this). The rest of A1849 is lane D's and is out of scope here.
      with 300 seconds; make it `"pos"`. Replace the kitchen half: `createDeviceProfile` with
      `formFactor: "kds"`, `inactivityTimeoutSeconds: 1_800` rejects with code
      `device_profile.invalid` and params `{ reason: "shared_display_timeout" }`, and no row named
-     "Kitchen" exists afterwards. Add "a new kitchen profile admits no job": with a visible staff
-     role present, `createDeviceProfile` for `kds` leaves no `device_profile_admission_roles` row for
-     it, while a `pos` profile created beside it gets one per visible role.
+     "Kitchen" exists afterwards. Add "reads a kitchen profile's stored wait as never": seed a `kds`
+     row with `inactivityTimeoutSeconds: 1_800` directly (`seedDeviceProfiles`, which bypasses the
+     store's checks — `packages/db/src/schema/device-profiles.scope.test.ts:58` shows the column
+     takes it); `getDeviceProfile`, `getDeviceProfileWithPrinters` and `listDeviceProfiles` all read
+     `null` for it, and a `pos` row seeded with 300 beside it reads 300.
   3. `management-api.device-profiles.test.ts:452` — replace "creates a kitchen profile with an idle
      sign-out" with "refuses an auto-logout wait on a kitchen profile, on create and on update, and
      stores none": POST `kds` with 1_800 → 400 `device_profile.invalid` `{ reason: "shared_display_timeout" }`;
      POST `kds` with `null` → 201 and `inactivityTimeoutSeconds: null`; PUT that profile with 300 →
      400, and a GET still reads `null`.
-  4. New, beside `:2547`: "refuses job roles on a kitchen profile and clears them when it becomes
-     one": POST `kds` with `admittedStaffRoleIds: [waiter]` → 400
-     `{ code: "device_profile.admission_invalid", params: { field: "admittedStaffRoleIds", reason: "shared_display" } }`;
-     POST `kds` with `[]` and with the field left out → 201 and `admittedStaffRoleIds: []` on read;
-     a `pos` profile created with `[waiter]` then PUT as `kds` without the field → 200 and
-     `admittedStaffRoleIds: []`; the copy route from a `pos` source holding `[waiter]` to a `kds`
-     body without the field → 201 and `[]`.
-  5. `management-api.device-profiles.test.ts:300` — the CRUD test's PUT to `kds` now reads
-     `admittedStaffRoleIds: []` instead of `await visibleJobs()`.
-  6. `till-api.bootstrap.test.ts:505` — delete the `{ formFactor: "kds", inactivityTimeoutSeconds: 1_800 }`
-     row added by #4106; restore the test name to "GET /api/till returns the enrolled $formFactor form
-     factor without canvas data" (the till ignores a kitchen wait, Task 5).
+  4. `till-api.bootstrap.test.ts:500-538` — the `it.each` rows become `{ formFactor, stored, sent }`:
+     the three `pos` rows `42 → 42`, `{ kds, null → null }`, and the `kds` row #4106 added becomes
+     `{ kds, 1_800 → null }` (a kitchen device's `GET /api/till` carries no wait, whatever the row
+     holds). Assert `toHaveProperty("inactivityTimeoutSeconds", sent)`. Rename it "GET /api/till
+     returns the enrolled $formFactor form factor, its readable wait and no canvas data".
 
 - [ ] **Step 2: Run them and watch them fail**
 
   Run: `pnpm --filter @waitron/layouts exec vitest run src/device-profile.test.ts src/device-profile-store.db.test.ts`
-  then `pnpm --filter @waitron/server exec vitest run src/management-api.device-profiles.test.ts`
-  Expected: FAIL — the wait is stored, roles are stored, the kitchen profile is seeded with every job.
+  then `pnpm --filter @waitron/server exec vitest run src/management-api.device-profiles.test.ts src/till-api.bootstrap.test.ts`
+  Expected: FAIL — the wait is stored and read back on a kitchen profile; the bootstrap `kds 1_800`
+  row receives 1_800.
 
 - [ ] **Step 3: Implement**
 
-  Add the reason and union above. Give `validateInactivityTimeout` the form factor and pass
-  `input.formFactor` from both store call sites. In `createDeviceProfile` skip the all-roles insert
-  (`device-profile-store.ts:191-198`) when `input.formFactor === "kds"`. In the route, apply
-  `kitchenAdmission(formFactor, parseProfileAdmission(body))` in both create and update, before the
-  transaction; the copy branch at `:302-305` then never copies a source's roles onto a kitchen
-  profile because the list is already `[]`. Update the PUT comment at `:314-316`: job-role ticks stay
-  as they were when omitted, except on a kitchen profile, which keeps none. In the demo seed give a
-  `kds` profile no admission rows.
+  Add the reason. Give `validateInactivityTimeout` the form factor and pass `input.formFactor` from
+  both store call sites. In `toSettings` read `inactivityTimeoutSeconds` as `null` when
+  `isSharedDisplay(row.formFactor)`.
 
-- [ ] **Step 4: Run the tests and the guards that read error declarations**
-
-  Run: `pnpm --filter @waitron/layouts exec vitest run src/device-profile.test.ts src/device-profile-store.db.test.ts`
-  Run: `pnpm --filter @waitron/server exec vitest run src/management-api.device-profiles.test.ts src/till-api.bootstrap.test.ts`
-  Run: `pnpm --filter @waitron/identity exec vitest run src/profile-admission.test.ts`
-  Run (root): `pnpm exec vitest run scripts/errors-reachable.test.ts scripts/english-only.test.ts`
-  Run: `pnpm --filter @waitron/server --filter @waitron/layouts --filter @waitron/identity --filter @waitron/provisioning typecheck`
-  (provisioning calls `createDeviceProfile`).
+- [ ] **Step 4: Run** — the two commands above, then
+  `pnpm --filter @waitron/provisioning exec vitest run` (provisioning creates the starter profiles
+  through `createDeviceProfile`), `pnpm exec vitest run scripts/errors-reachable.test.ts scripts/english-only.test.ts`
+  (root) and `pnpm --filter @waitron/server --filter @waitron/layouts --filter @waitron/provisioning typecheck`.
   Expected: all PASS.
 
-- [ ] **Step 5: Commit** — `git commit -s -m "Refuse job roles and an auto-logout wait on kitchen profiles (A1848)"`
+- [ ] **Step 5: Commit** — `git commit -s -m "Refuse an auto-logout wait on kitchen profiles (A1848)"`
+
+---
+
+### Task 3b: A kitchen profile has no job roles
+
+**Estimate:** product +25 / −5; tests +95 / −35.
+
+**Files:**
+- Modify: `packages/identity/src/profile-admission.ts:103-130` (`setProfileAdmission`),
+  `packages/identity/src/errors.ts:54-58`, `packages/layouts/src/device-profile-store.ts:191-198`,
+  `packages/staffing/src/staff-roles.ts:161-178` (`profilesLeftEmptyBy`),
+  `apps/server/src/management-device-profiles-routes.ts:153-171` (`withProfileAccess`), `:302-305`
+  (copy), `:314-316` (comment), `apps/server/scripts/demo-seed/seed-staff.ts:60-67`
+- Test: `packages/identity/src/profile-admission.test.ts`, `packages/layouts/src/device-profile-store.db.test.ts`,
+  `packages/staffing/src/staff-roles*.test.ts` (the `profilesLeftEmptyBy` cases),
+  `apps/server/src/management-api.device-profiles.test.ts:300` and beside `:2547-2558`,
+  `packages/provisioning/src/venue-apply.test.ts:1326-1328`,
+  `apps/server/src/configuration-transfer.test.ts:5814-5823`,
+  `apps/server/scripts/demo-seed/seed.madrid-baseline.test.ts:682-689` and `:2768-2789`,
+  `apps/server/scripts/demo-seed/seed-staff.test.ts:52`
+
+**Why the rule sits in `setProfileAdmission`:** it reads the profile's form factor as stored in the
+same transaction, after create or update has written it, as `setProfileServiceScope` does for the
+department and zones (`packages/venue-service/src/profile-access.ts:199-217`). That covers every
+caller (both routes and `apps/server/src/upgrade-sale.ts:90`), not only the request the route
+parsed. Identity already owns `device_profile_admission_roles`, whose rows reference
+`device_profiles`; venue-service reads `deviceProfiles.formFactor` the same way
+(`profile-access.ts:324-331`).
+
+**Interfaces:**
+- Consumes: Task 3a (nothing by name; both edit `device-profile-store.ts`, different lines).
+- Produces:
+  - `"device_profile.admission_invalid"` becomes
+    `{ field: "admittedStaffRoleIds"; reason: "not_found"; staffRoleId: string } | { field: "admittedStaffRoleIds"; reason: "shared_display" }`.
+  - `setProfileAdmission(tx, profileId, input)` (same signature): reads the live profile's
+    `formFactor`; for `"kds"` it throws `device_profile.admission_invalid`
+    `{ field: "admittedStaffRoleIds", reason: "shared_display" }` when `input.admittedStaffRoleIds`
+    is non-empty, and otherwise deletes every admission row for the profile, **including when the
+    field is absent**; any other form factor behaves exactly as today.
+  - `createDeviceProfile` inserts no admission rows for a `kds` profile.
+  - The device-profile read routes answer `admittedStaffRoleIds: []` for a `kds` profile whatever
+    rows exist; `profilesLeftEmptyBy` never lists a `kds` profile.
+
+- [ ] **Step 1: Write the failing tests**
+
+  1. `profile-admission.test.ts`, new "a kitchen profile admits no job": seed a `kds` profile with a
+     job row directly; `setProfileAdmission(tx, id, { admittedStaffRoleIds: [job] })` rejects with
+     the code and params above and leaves the row; `setProfileAdmission(tx, id, {})` and
+     `(tx, id, { admittedStaffRoleIds: [] })` each leave no row; on a `pos` profile `{}` leaves its
+     rows as they were and `[job]` stores one.
+  2. `device-profile-store.db.test.ts`, new "a new kitchen profile admits no job": with a visible
+     staff role present, `createDeviceProfile` for `kds` leaves no `device_profile_admission_roles`
+     row for it, while a `pos` profile created beside it gets one per visible role.
+  3. `management-api.device-profiles.test.ts`, new beside `:2547`: "refuses job roles on a kitchen
+     profile and clears them when it becomes one": POST `kds` with `admittedStaffRoleIds: [waiter]` →
+     400 `{ code: "device_profile.admission_invalid", params: { field: "admittedStaffRoleIds", reason: "shared_display" } }`
+     and no profile of that name; POST `kds` with `[]` and with the field left out → 201 and
+     `admittedStaffRoleIds: []` on read; a `pos` profile created with `[waiter]` then PUT as `kds`
+     without the field → 200 and `[]`; the copy route from a `pos` source holding `[waiter]` to a
+     `kds` body without the field → 201 and `[]`; a `kds` row given a job row directly reads `[]`
+     from both GET routes.
+  4. `management-api.device-profiles.test.ts:300` — the CRUD test's PUT to `kds` now reads
+     `admittedStaffRoleIds: []` instead of `await visibleJobs()`.
+  5. `profilesLeftEmptyBy`'s test file: a `kds` profile whose only row is the job being deleted is
+     not listed; a `pos` profile in the same state is.
+  6. Tests this task changes because the starter kitchen profile and the demo kitchen profile now
+     admit nobody (each verified in a throwaway checkout with the store and seed changes applied:
+     all four files failed first, then passed with the edits below; `Tests 190 passed (190)` for
+     the three server files and `63 passed (63)` for `venue-apply.test.ts`; with the same two product edits and these test edits,
+     `packages/layouts`, `packages/identity` and `packages/staffing` passed whole — 441, 875 and
+     1,344 (+20 skipped) — and provisioning's three profile-touching files passed 124; provisioning's
+     whole suite and the rest of `apps/server` were not run there):
+     - `packages/provisioning/src/venue-apply.test.ts:1326-1328` "setup's admin holds the starter job
+       role in en/es" — **before:** `canUseDeviceProfile(…)` is `true` for every profile (failed on
+       "Kitchen" and "Cocina"). **After:** `.toBe(profile.formFactor !== "kds")`, with the comment
+       "nobody signs in on a kitchen profile".
+     - `apps/server/src/configuration-transfer.test.ts:5814-5823` "transfers job-role admission, …" —
+       **before:** four admission rows including `{ profile: STARTER_PROFILE_NAMES.Kitchen.es, job: Team }`,
+       and every profile usable by the admin. **After:** the Kitchen row is gone (three rows) and the
+       loop expects `profile.formFactor !== "kds"`, same comment.
+     - `apps/server/scripts/demo-seed/seed.madrid-baseline.test.ts:682-689` — **before:**
+       `admitted.size` 6 and every person admitted somewhere. **After:** 4, and the people admitted
+       nowhere are exactly `["Diego Molina", "Sofía Navarro"]` (sorted display names) — decision 7.
+       This assertion fails first, before the one the review named.
+     - `seed.madrid-baseline.test.ts:2768-2789` — **before:** a kitchen profile ticks `team` plus the
+       Kitchen job when seeded, `team` alone otherwise; counts 8 seeded / 3 unseeded. **After:** a
+       `kds` profile ticks nothing (`profile.form_factor === "kds" ? [] : [team, …]`); counts 6 / 2
+       (three starter profiles: Counter and Waiter keep three rows each when seeded and one each
+       otherwise; Kitchen none).
+     - `apps/server/scripts/demo-seed/seed-staff.test.ts:52` — **before:** `admitted.size` 6.
+       **After:** 4 (the provisioning admin and the three Waiter-job people; Diego and Sofía hold only
+       Kitchen, `packages/country-es/src/demo/staff.ts:24-36`).
+
+- [ ] **Step 2: Run them and watch them fail**
+
+  Run: `pnpm --filter @waitron/identity exec vitest run src/profile-admission.test.ts`,
+  `pnpm --filter @waitron/layouts exec vitest run src/device-profile-store.db.test.ts`,
+  `pnpm --filter @waitron/staffing exec vitest run src/staff-roles` and
+  `pnpm --filter @waitron/server exec vitest run src/management-api.device-profiles.test.ts`.
+  Expected: the new cases FAIL (roles stored and read on a kitchen profile; the kitchen profile
+  seeded with every job; the kitchen profile listed as left empty). The six changed tests in item 6
+  FAIL on their new expectations until Step 3.
+
+- [ ] **Step 3: Implement**
+
+  Add the union variant. In `setProfileAdmission` read the live profile's form factor first (a
+  `select formFactor from device_profiles where id = ? and retired_at is null`, as
+  `liveFormFactor` does), then apply the rule above before the existing early return. In
+  `createDeviceProfile` skip the all-roles insert when `input.formFactor === "kds"`. In the copy
+  route copy the source's roles only when the new profile is not `kds`. In `withProfileAccess`
+  report `admittedStaffRoleIds: []` for a `kds` row. In `profilesLeftEmptyBy` add
+  `ne(deviceProfiles.formFactor, "kds")` to the `where`. Update the PUT comment at `:314-316`:
+  job-role ticks stay as they were when omitted, except on a kitchen profile, which keeps none. In
+  the demo seed `continue` past a `kds` profile before the insert (an empty list would reach
+  `.values([])`).
+
+- [ ] **Step 4: Run the tests, the suites that read admission, and the guards**
+
+  Run: the four commands from Step 2, then
+  `pnpm --filter @waitron/provisioning exec vitest run`,
+  `pnpm --filter @waitron/identity exec vitest run`,
+  `pnpm --filter @waitron/server exec vitest run src/configuration-transfer.test.ts src/join-e2e.test.ts src/till-api.sign-in.test.ts scripts/demo-seed/seed-staff.test.ts scripts/demo-seed/seed.madrid-baseline.test.ts`,
+  root `pnpm exec vitest run scripts/errors-reachable.test.ts scripts/english-only.test.ts`, and
+  `pnpm --filter @waitron/server --filter @waitron/layouts --filter @waitron/identity --filter @waitron/staffing --filter @waitron/provisioning typecheck`.
+  Expected: all PASS with `Tests` counts.
+
+- [ ] **Step 5: Commit** — `git commit -s -m "Admit no job roles on kitchen profiles (A1848)"`
 
 ---
 
@@ -450,7 +596,7 @@ this). The rest of A1849 is lane D's and is out of scope here.
 
 ### Task 5: A kitchen screen never signs anyone out on a timer
 
-**Estimate:** product +2 / −12; tests +40 / −90.
+**Estimate:** product +2 / −12; tests +20 / −110.
 
 **Files:**
 - Modify: `apps/till/src/session-activity.ts:115-117`, `apps/till/src/till-app.ts:7228-7237`
@@ -466,18 +612,24 @@ this). The rest of A1849 is lane D's and is out of scope here.
      `{ loggedIn: true, kind: "kds_station", timeoutSeconds: 300, onIdle }` with a `setTimer` spy;
      after `start()` and `noteInteraction()`, `setTimer` was never called and `onIdle` never ran;
      the wake lock was requested once.
-  2. `till-app-setup-refresh.test.ts:1296` — replace the `it.each([null, 1_800])` case with "a
-     kitchen screen arms no idle timer whatever wait its setup carries": `openKitchen(1_800, activity)`
-     with the same fake timers; `due` is `undefined` after mount, after a poll whose setup moves to
-     revision `s2` with 1_800, and after a pointer-down on the board; `api.logout` not called;
-     `wake.release` not called; the board element is the same one.
+  2. `till-app-setup-refresh.test.ts:1296-1378` — **delete** the `it.each([null, 1_800])` case "a
+     kitchen display signs out with the board open" and add nothing in its place. Chosen over a
+     replacement because, once Task 4 lands, nobody is ever signed in on a kitchen screen
+     (`loggedIn` is `this.operatorName !== ""`, and a kitchen screen shows no PIN pad), so a
+     till-level "no timer armed" test would pass with or without this task's change: it could not
+     fail. The rule is pinned where it can fail: case 1 above passes `loggedIn: true` straight to
+     `SessionActivity`.
+     **Deliberate-break control:** after Step 3, delete `this.#config.kind !== "kds_station" &&`
+     from `#shouldRunIdleTimer`, run case 1, and confirm it FAILS with `setTimer` called once;
+     restore it. Record the failing line in the task report. Removing the `#followSetup` kitchen
+     branch (Step 3) is dead-code removal with no observable effect once that check exists; no test
+     pins it. `openKitchen`'s `inactivityTimeoutSeconds` parameter stays only if another case still
+     passes one; otherwise remove it.
 
 - [ ] **Step 2: Run and watch them fail**
 
-  Run: `pnpm --filter @waitron/till exec vitest run src/session-activity.test.ts src/till-app-setup-refresh.test.ts`
-  Expected: the session-activity case FAILS (`setTimer` called). The setup-refresh case may already
-  pass after Task 4 (nobody is signed in on a kitchen screen); it pins the poll branch's removal
-  against a future sign-in.
+  Run: `pnpm --filter @waitron/till exec vitest run src/session-activity.test.ts`
+  Expected: the new kitchen case FAILS (`setTimer` called).
 
 - [ ] **Step 3: Implement**
 
@@ -485,8 +637,9 @@ this). The rest of A1849 is lane D's and is out of scope here.
   (the pre-#4106 form). In `#followSetup` remove the `else if (till.formFactor === "kds")` branch,
   leaving `if (!this.deviceMode) this.#queueProfileSetup(till, asked);`.
 
-- [ ] **Step 4: Run** — the same command; then `pnpm --filter @waitron/till typecheck`.
-  Expected: PASS.
+- [ ] **Step 4: Run, then the control** — `pnpm --filter @waitron/till exec vitest run src/session-activity.test.ts src/till-app-setup-refresh.test.ts`,
+  then the deliberate-break control from Step 1 item 2, then `pnpm --filter @waitron/till typecheck`.
+  Expected: PASS; the control FAILS as described and passes again once restored.
 
 - [ ] **Step 5: Commit** — `git commit -s -m "Never sign anyone out on a kitchen screen (A1848)"`
 
@@ -494,7 +647,7 @@ this). The rest of A1849 is lane D's and is out of scope here.
 
 ### Task 6: The dashboard drops Who can sign in and Auto-logout on kitchen profiles
 
-**Estimate:** product +8 / −30; tests +50 / −90.
+**Estimate:** product +8 / −30; tests +65 / −90.
 
 **Files:**
 - Modify: `apps/dashboard/src/screens/device-profiles-screen.ts` (`:402-406`, `:433`, `:814`,
@@ -505,7 +658,7 @@ this). The rest of A1849 is lane D's and is out of scope here.
   `:2077-2097`, `:2483-2492`, `:2549`, `:2878-2887`), `apps/dashboard/src/device-profile-setting-search.test.ts:50-54`
 
 **Interfaces:**
-- Consumes: Task 3's server contract (a kitchen profile accepts only a null wait and no roles). The
+- Consumes: Tasks 3a and 3b's server contract (a kitchen profile accepts only a null wait and no roles). The
   dashboard sends neither for a kitchen profile.
 
 - [ ] **Step 1: Write the failing tests**
@@ -523,9 +676,15 @@ this). The rest of A1849 is lane D's and is out of scope here.
        300 seconds and `admittedStaffRoleIds: ["job-waiter"]`; type 10 in Auto-logout, select `kds`,
        save; the fifth argument is `null` and the call has no extras argument naming
        `admittedStaffRoleIds`.
+     - Its counterpart, "a till profile switched to kitchen and back before saving still sends its
+       wait and ticked roles": the same start, type 10, tick Chef, select `kds`, select `pos`, save;
+       the fifth argument is `600` and the extras `toEqual({ admittedStaffRoleIds: ["job-chef", "job-waiter"] })`.
+       A mask applied by form factor at the wrong moment (on switch rather than at save) fails it.
   3. Delete "saves the roles allowed to sign in on a kitchen display" (`:2483`); at `:2549` expect
      `q(el, "profile-roles")` to be `null`.
-  4. Duplicate of a kitchen profile (`:2077-2097` and `:2878-2887`): the extras no longer name
+  4. Duplicate of a kitchen profile (`:2077-2097` and `:2878-2887`) — counterpart kept unchanged:
+     "copies where a profile serves, who signs in and its starting screen when it is duplicated"
+     (`:2889`) still sends a till profile's roles on a copy. For the kitchen copies, the extras no longer name
      `admittedStaffRoleIds` (`toEqual({ kitchenScreens: … })` at `:2089`); for `:2878` use a kitchen
      fixture holding `admittedStaffRoleIds: ["job-chef"]` and `inactivityTimeoutSeconds: 1_800` and
      assert `copyDeviceProfile`'s fifth argument is `null` and its seventh is `undefined`.
