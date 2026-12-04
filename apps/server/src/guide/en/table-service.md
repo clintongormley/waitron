@@ -1373,7 +1373,8 @@ nothing; check them and press again. From the confirmation, use **Back** to retu
 guest's share, wherever you chose the method. If you edited the payment details, choose
 **Discard changes** to go back and keep the choices you made before choosing the method. On a bill
 already presented, **Cash** opens the same screen for the whole bill, and its one press takes the
-payment with no tip from the change.
+payment with no tip from the change. **Back** there returns to the previous screen at once and
+takes nothing.
 
 **Card and reader.** The contactless icon at the top of Pay opens **Equipment**. Scan the Waitron
 labels of the reader and printers you are using with the camera, one after another, or choose them

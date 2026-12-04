@@ -82,25 +82,24 @@ function unload() {
 }
 
 for (const route of ["Back", "Escape"] as const) {
-  it(`${route} from Cash with typed cash asks first, and leaves Cash only on Discard`, async () => {
+  it(`${route} from Cash with typed cash returns to the sheet at once and takes nothing`, async () => {
     const { app, form } = await mount();
     await openCash(form);
-    const input = await fill(form, "tendered", "40.00");
+    await fill(form, "tendered", "40.00");
     if (route === "Back") back(form);
     else await userEvent.keyboard("{Escape}");
-    expect((await question(app)).open).toBe(true);
-    expect(onCash(form)).toBe(true);
-    await answer(app, "keep");
-    expect(input.value).toBe("40.00");
-    expect(unload()).toBe(true);
-
-    if (route === "Back") back(form);
-    else await userEvent.keyboard("{Escape}");
-    await answer(app, "discard");
     await expect.poll(() => onCash(form)).toBe(false);
+    expect((await question(app)).open).toBe(false);
     expect(app.closes).toBe(0);
     expect(unload()).toBe(false);
     expect(app.paid).toEqual([]);
+
+    await openCash(form);
+    expect(
+      form.shadowRoot!.querySelector<HTMLInputElement & { value: string }>(
+        "[data-cash-pay] [name=tendered]",
+      )!.value,
+    ).toBe("");
   });
 }
 
@@ -156,7 +155,7 @@ it("a payment being sent drops a pending question and blocks closing; a refusal 
   const { app, form } = await mount();
   await openCash(form);
   await fill(form, "tendered", "40.00");
-  back(form);
+  void form.shadowRoot!.querySelector("wt-dialog")!.requestClose("navigation");
   const q = await question(app);
   expect(q.open).toBe(true);
   const old = q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!;
@@ -173,7 +172,7 @@ it("a payment being sent drops a pending question and blocks closing; a refusal 
   expect(unload()).toBe(true);
 });
 
-it("after a refusal on Cash, Back and Discard leave a sheet whose Take payment works", async () => {
+it("after a refusal on Cash, Back leaves a sheet whose Take payment works", async () => {
   const { app, form } = await mount();
   form.takesManualCard = false;
   await form.updateComplete;
@@ -188,7 +187,6 @@ it("after a refusal on Cash, Back and Discard leave a sheet whose Take payment w
   await form.updateComplete;
 
   back(form);
-  await answer(app, "discard");
   await expect.poll(() => onCash(form)).toBe(false);
   await form.updateComplete;
   const take = form.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(

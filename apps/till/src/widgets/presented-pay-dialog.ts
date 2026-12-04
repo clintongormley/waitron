@@ -8,7 +8,6 @@ import type { OutsideCardDetails } from "../api/payments-api.js";
 import { choiceRowStyles } from "./choice-styles.js";
 import { recoveryLink } from "./recovery-refusal.js";
 import { cashDraft, cashPay, cashPayStyles } from "./cash-pay.js";
-import { leavePaymentDraft } from "./bill-pay-draft.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
@@ -275,10 +274,8 @@ export class TillPresentedPayDialog extends LitElement {
 
   #backFromCash(): void {
     if (this.busy) return;
-    void leavePaymentDraft(this.#leave, this.#cash, () => {
-      this.#leaveCash();
-      this.method = this.#methodBeforeCash;
-    });
+    this.#leaveCash();
+    this.method = this.#methodBeforeCash;
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
