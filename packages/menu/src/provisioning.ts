@@ -57,8 +57,7 @@ export const STARTER_UNITS = [
 
 export const FIRST_MENU_NAME = "Menu";
 
-// The pale blue swatch of CATEGORY_PALETTE (packages/ui/src/category-color.ts).
-const NEW_VENUE_DEFAULT_COLOR = "#abcced";
+const NEW_VENUE_DEFAULT_COLOR = "cyan" as const;
 
 export const MENU_PROVISIONING: ModuleProvisioning = {
   seed: {

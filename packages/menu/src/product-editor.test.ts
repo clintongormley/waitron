@@ -823,14 +823,14 @@ describe("a product's and a variant's takeaway VAT rate", () => {
 
 it("saves a product's own colour, lists it, and clears it", async () => {
   const saved = await withTransaction(fx.db, (tx) =>
-    saveProductEditor(tx, null, { ...input, color: "#256bb1" }, "en"),
+    saveProductEditor(tx, null, { ...input, color: "blue" }, "en"),
   );
-  expect(saved.color).toBe("#256bb1");
+  expect(saved.color).toBe("blue");
   expect(await withTransaction(fx.db, (tx) => readProductEditor(tx, saved.id))).toMatchObject({
-    color: "#256bb1",
+    color: "blue",
   });
   const [listed] = await withTransaction(fx.db, (tx) => listProducts(tx, new Date()));
-  expect(listed).toMatchObject({ id: saved.id, color: "#256bb1" });
+  expect(listed).toMatchObject({ id: saved.id, color: "blue" });
   const cleared = await withTransaction(fx.db, (tx) =>
     saveProductEditor(tx, saved.id, { ...saved, color: null }, "en"),
   );
@@ -1429,7 +1429,7 @@ describe("a variant's own page", () => {
 
   describe("holding a colour of its own, which no save writes", () => {
     beforeEach(() =>
-      fx.db.update(products).set({ color: "#b12525" }).where(eq(products.id, variantId)),
+      fx.db.update(products).set({ color: "red" }).where(eq(products.id, variantId)),
     );
     const storedColor = async () =>
       (
@@ -1440,7 +1440,7 @@ describe("a variant's own page", () => {
       )[0]!.color;
 
     it("reads no colour of its own", async () => {
-      expect(await storedColor()).toBe("#b12525");
+      expect(await storedColor()).toBe("red");
       expect((await read(variantId)).color).toBeNull();
     });
 

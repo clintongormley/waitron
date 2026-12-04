@@ -6161,10 +6161,7 @@ describe("menuOfferToTillProduct", () => {
       offeredModifiers: [],
       variants: [],
     };
-    expect(menuOfferToTillProduct({ ...offer, color: "#256bb1" })).toHaveProperty(
-      "color",
-      "#256bb1",
-    );
+    expect(menuOfferToTillProduct({ ...offer, color: "blue" })).toHaveProperty("color", "blue");
     expect(menuOfferToTillProduct({ ...offer, color: null })).toHaveProperty("color", null);
     expect(menuOfferToTillProduct(offer)).not.toHaveProperty("color");
   });

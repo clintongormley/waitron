@@ -1,3 +1,4 @@
+import type { CalendarColour } from "../calendar-colours.js";
 import type { PricingUnit } from "./pricing-unit.js";
 import type { ProductAllergens } from "./allergens.js";
 import type { DietOverride, DietProfile } from "./dietary.js";
@@ -138,7 +139,7 @@ export interface Product {
 
   image: string | null;
   /** Its own tile colour, or null when it takes its category's. */
-  color: string | null;
+  color: CalendarColour | null;
   /** Every variant, Inactive ones included, in variant order. */
   variants: ListedVariant[];
   courseId: string | null;
@@ -184,7 +185,7 @@ export interface ProductEditorInput {
   primaryCategoryId: string | null;
   /** Its own tile colour; null takes its category's, and is the only value a variant's body may
    * hold. */
-  color: string | null;
+  color: CalendarColour | null;
   /** The ordered extras and options lists to attach, replacing whatever the product carries today.
    * Empty on a variant, which offers its parent's. */
   modifiers: ProductModifierRef[];

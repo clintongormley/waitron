@@ -4,7 +4,7 @@ import { customElement, property } from "lit/decorators.js";
 import {
   baseStyles,
   disabledStyles,
-  isHexColor,
+  CALENDAR_COLOUR_TOKENS,
   popupSurfaceStyles,
   visuallyHiddenStyles,
   uniqueId,
@@ -17,6 +17,7 @@ import {
 import { tabbables } from "@waitron/ui/src/tabbable.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import { t } from "../i18n/t.js";
+import { isCalendarColour, type CalendarColour } from "@waitron/shared";
 
 @customElement("dashboard-product-appearance")
 export class ProductAppearance extends LitElement {
@@ -37,7 +38,7 @@ export class ProductAppearance extends LitElement {
         padding: 0;
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface);
+        background: var(--product-appearance-colour, var(--wt-color-surface));
         cursor: pointer;
       }
       .thumb:disabled {
@@ -89,7 +90,7 @@ export class ProductAppearance extends LitElement {
   ];
   @property() image: string | null = null;
   @property() inheritedImage: string | null = null;
-  @property() color: string | null = null;
+  @property() color: CalendarColour | null = null;
   @property({ type: Boolean }) disabled = false;
   @property({ type: Boolean }) invalid = false;
   @property() error = "";
@@ -165,15 +166,18 @@ export class ProductAppearance extends LitElement {
   async focusColor(): Promise<void> {
     await this.updateComplete;
     this.openPanel();
-    this.querySelector<HTMLInputElement>('[name="product-color"]')?.focus();
+    const chooser = this.querySelector("wt-colour-chooser");
+    await chooser?.updateComplete;
+    chooser?.focus();
   }
 
   override render() {
     const shown = this.image ?? this.inheritedImage;
+    const paint = isCalendarColour(this.color) ? CALENDAR_COLOUR_TOKENS[this.color].fill : null;
     return html`<button
         type="button"
         class="thumb"
-        style=${isHexColor(this.color ?? "") ? `background:${this.color}` : nothing}
+        style=${paint ? `--product-appearance-colour:${paint}` : nothing}
         aria-label=${`${t("image.label")} · ${t("editor.color")}`}
         aria-describedby=${!this.error && !this.image && this.inheritedImage ? this.#captionId : nothing}
         aria-invalid=${this.invalid ? "true" : nothing}

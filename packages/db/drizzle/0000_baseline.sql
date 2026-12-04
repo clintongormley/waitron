@@ -1234,7 +1234,8 @@ CREATE TABLE `categories` (
 	`updated_at` text NOT NULL,
 	`parent_id` text,
 	`color` text,
-	FOREIGN KEY (`parent_id`) REFERENCES `categories`(`id`) ON UPDATE no action ON DELETE restrict
+	FOREIGN KEY (`parent_id`) REFERENCES `categories`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "categories_color_ck" CHECK("categories"."color" in ('red', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'purple', 'magenta', 'pink', 'brown', 'grey'))
 );
 --> statement-breakpoint
 CREATE INDEX `categories_parent_idx` ON `categories` (`parent_id`);--> statement-breakpoint
@@ -1295,6 +1296,7 @@ CREATE TABLE `products` (
 	FOREIGN KEY (`unit_id`) REFERENCES `units`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`parent_id`) REFERENCES `products`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "products_ordering_ck" CHECK("products"."ordering" in ('public', 'staff_only', 'not_sold_separately')),
+	CONSTRAINT "products_color_ck" CHECK("products"."color" in ('red', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'purple', 'magenta', 'pink', 'brown', 'grey')),
 	CONSTRAINT "products_unit_price_ck" CHECK("products"."unit_price" is null or "products"."unit_price" >= 0),
 	CONSTRAINT "products_name_ck" CHECK(trim("products"."name") <> ''),
 	CONSTRAINT "products_top_level_owns_ck" CHECK("products"."parent_id" is not null or ("products"."unit_price" is not null and "products"."dietary_declarations" is not null))

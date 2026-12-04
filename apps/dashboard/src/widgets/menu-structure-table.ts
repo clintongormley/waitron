@@ -1,3 +1,4 @@
+import type { CalendarColour } from "@waitron/shared";
 import { DragEdgeScroll } from "@waitron/ui/src/drag-edge-scroll.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -261,7 +262,7 @@ export class MenuStructureTable extends LitElement {
   @property({ attribute: false }) menus: MenuSummary[] = [];
   @property({ attribute: false }) placeableSetMenus: readonly { id: string }[] = [];
   @property({ attribute: false }) categories: CategorySummary[] = [];
-  @property({ attribute: false }) defaultColor: string | null = null;
+  @property({ attribute: false }) defaultColor: CalendarColour | null = null;
   @property({ attribute: false }) pricing?: StructurePricing;
   @property({ attribute: false }) rowErrors: ReadonlyMap<string, string> = new Map();
   @property({ attribute: false }) menuImage: string | null = null;

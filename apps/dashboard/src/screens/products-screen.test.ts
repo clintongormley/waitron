@@ -25,6 +25,7 @@ import type { ProductEditor } from "../widgets/product-editor.js";
 import type { ProductBrowser } from "../widgets/product-browser.js";
 import {
   cleanupWidgets,
+  paletteFill,
   closeReportsDelivered,
   dialogClosed,
   mountWidget,
@@ -4723,7 +4724,7 @@ it("paints All products' square, an uncategorised product and a new product's in
   };
   const api = Object.assign(
     stubApi({
-      getMenuSettings: vi.fn().mockResolvedValue({ defaultColor: "#b12525" }),
+      getMenuSettings: vi.fn().mockResolvedValue({ defaultColor: "red" }),
       listProducts: vi.fn().mockResolvedValue([...products, loose]),
     }),
     { liveData },
@@ -4739,28 +4740,29 @@ it("paints All products' square, an uncategorised product and a new product's in
       fill('[data-test="color-p2"] [data-test="thumb-placeholder"]'),
     ];
   };
-  await expect.poll(fills).toEqual(["rgb(177, 37, 37)", "rgb(177, 37, 37)"]);
+  await expect.poll(fills).toEqual(Array(2).fill(paletteFill(el.shadowRoot!, "red")));
   emit(list(el), "add-product", { categoryId: null });
   await el.updateComplete;
   await editor(el).updateComplete;
   const inherited = () =>
-    getComputedStyle(
-      editor(el).shadowRoot!.querySelector<HTMLElement>('fieldset.color [data-color=""] .chip')!,
-    ).backgroundColor;
-  expect(inherited()).toBe("rgb(177, 37, 37)");
+    editor(el)
+      .shadowRoot!.querySelector("wt-colour-chooser")!
+      .shadowRoot!.querySelector(".trigger .swatch")!
+      .getAttribute("style");
+  expect(inherited()).toContain("--wt-color-palette-red");
 
   vi.mocked(api.getMenuSettings).mockResolvedValue({
     defaultTakeawayVatRate: "10.00",
-    defaultColor: "#256bb1",
+    defaultColor: "blue",
     takeawayVat: false,
     vatRates: ["0.00", "4.00", "10.00", "21.00"],
     dineInVatRate: "10.00",
     takeawayVatToday: null,
   });
   liveData.refresh();
-  await expect.poll(fills).toEqual(["rgb(37, 107, 177)", "rgb(37, 107, 177)"]);
+  await expect.poll(fills).toEqual(Array(2).fill(paletteFill(el.shadowRoot!, "blue")));
   await editor(el).updateComplete;
-  expect(inherited()).toBe("rgb(37, 107, 177)");
+  expect(inherited()).toContain("--wt-color-palette-blue");
 });
 
 it("reads the venue's default into a new editor without replacing an open draft", async () => {
@@ -4932,7 +4934,7 @@ it("retries creating a coloured category from product search without reading cou
     id: "hot",
     name: "Hot dishes",
     parentId: "c1",
-    color: "#a53024",
+    color: "red",
   };
   const liveData = new LiveData();
   const api = Object.assign(stubApi({ createCategory: vi.fn().mockResolvedValue(saved) }), {
@@ -4959,9 +4961,9 @@ it("retries creating a coloured category from product search without reading cou
   const inside = root.querySelector("wt-combobox")!;
   expect(categoryName.value).toBe("Hot dishes");
   expect(inside.value).toBe("c1");
-  const color = root.querySelector<HTMLInputElement>('input[type="color"]')!;
-  color.value = "#a53024";
-  color.dispatchEvent(new Event("input", { bubbles: true }));
+  const colour = root.querySelector("wt-colour-chooser")!;
+  colour.show();
+  colour.shadowRoot!.querySelector<HTMLElement>('[data-value="red"]')!.click();
   const courses = vi.mocked(api.listCourses).mock.calls.length;
   const add = root.querySelector<HTMLElement>('[data-test="add"]')!;
   await userEvent.click(add);
@@ -4972,7 +4974,7 @@ it("retries creating a coloured category from product search without reading cou
   expect(inside.error).toBe("");
   await userEvent.click(add);
   await expect.poll(() => product.currentValue.primaryCategoryId).toBe(saved.id);
-  const request = { name: "Hot dishes", parentId: "c1", color: "#a53024" };
+  const request = { name: "Hot dishes", parentId: "c1", color: "red" };
   expect(vi.mocked(api.createCategory).mock.calls).toEqual([[request], [request], [request]]);
   expect(category.shadowRoot!.querySelector(".value")!.textContent!.trim()).toBe(
     "Appetizers › Hot dishes",

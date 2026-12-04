@@ -171,7 +171,7 @@ describe.each(["light", "dark"] as const)("menu browser (%s)", (theme) => {
               ]),
           } as unknown as DashboardApi,
           categories: [
-            { id: "d", name: "Drinks", parentId: null, color: "#b12525" },
+            { id: "d", name: "Drinks", parentId: null, color: "red" },
             { id: "b", name: "Beer", parentId: "d", color: null },
           ],
           routing: {
@@ -267,7 +267,7 @@ describe.each(["light", "dark"] as const)("menu browser (%s)", (theme) => {
               .mockRejectedValue({ code: "category.invalid", params: { field: "color" } }),
           } as unknown as DashboardApi,
           categories: [
-            { id: "d", name: "Drinks", parentId: null, color: "#b12525" },
+            { id: "d", name: "Drinks", parentId: null, color: "red" },
             { id: "b", name: "Beer", parentId: "d", color: null },
           ],
         },
@@ -289,10 +289,12 @@ describe.each(["light", "dark"] as const)("menu browser (%s)", (theme) => {
       await form.updateComplete;
       expect(form.open).toBe(true);
       if (from === "refused") {
-        form.shadowRoot!.querySelector<HTMLElement>('[data-color="#256bb1"]')!.click();
-        await vi.waitFor(() =>
-          expect(form.shadowRoot!.querySelector("#category-color-error")!.textContent).not.toBe(""),
-        );
+        const chooser = form.shadowRoot!.querySelector("wt-colour-chooser")!;
+        chooser.show();
+        chooser.shadowRoot!.querySelector<HTMLElement>('[data-value="blue"]')!.click();
+        await form.updateComplete;
+        form.shadowRoot!.querySelector<HTMLElement>('[data-test="save"]')!.click();
+        await vi.waitFor(() => expect(chooser.error).not.toBe(""));
       }
       await form.shadowRoot!.querySelector("wt-modal")!.updateComplete;
       await expectNoA11yViolations(host);

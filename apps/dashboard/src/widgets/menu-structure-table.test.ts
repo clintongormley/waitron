@@ -7,7 +7,7 @@ import {
   expectRowMenusOnScreen,
 } from "@waitron/ui/src/test-helpers.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
-import { cleanupWidgets, combinedFixture, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, paletteFill, combinedFixture, mountWidget } from "./test-helpers.js";
 import { MenuStructureTable } from "./menu-structure-table.js";
 import { MenuStructureDraft } from "./menu-structure-draft.js";
 import type { MenuHome, Product } from "../api/client.js";
@@ -1241,7 +1241,7 @@ function pieces(el: MenuStructureTable, key: string) {
 it.each(
   [1280, 390].flatMap((width) =>
     [true, false].flatMap((reordering) =>
-      [null, "#aabbcc"].map((menuColor) => ({ width, reordering, menuColor })),
+      [null, "sky"].map((menuColor) => ({ width, reordering, menuColor })),
     ),
   ),
 )(
@@ -1271,7 +1271,7 @@ it.each(
         else expect(current.grip, current.key).toBeUndefined();
         expect(current.media?.left, current.key).toBeCloseTo(twin.media!.left, 0);
       }
-      el.menuColor = menuColor === null ? "#aabbcc" : null;
+      el.menuColor = menuColor === null ? "sky" : null;
       await settle(el);
       expect(rootNameLeft(el)).toBeCloseTo(root, 0);
     } finally {
@@ -1405,7 +1405,7 @@ it.each([1280, 390].flatMap((width) => [true, false].map((reordering) => ({ widt
 it.each(
   [1280, 390].flatMap((width) =>
     (["browsing", "reordering", "selecting"] as const).flatMap((mode) =>
-      [null, "#aabbcc"].map((menuColor) => ({ width, mode, menuColor })),
+      [null, "sky"].map((menuColor) => ({ width, mode, menuColor })),
     ),
   ),
 )(
@@ -2734,12 +2734,12 @@ it("closes a row's menu after an action is chosen, and the choice opens or close
 
 describe("colour swatches", () => {
   const categories: CategorySummary[] = [
-    { id: "c-drinks", name: "Drinks", parentId: null, color: "#256bb1" },
+    { id: "c-drinks", name: "Drinks", parentId: null, color: "blue" },
     { id: "c-soft", name: "Soft drinks", parentId: "c-drinks", color: null },
   ];
   /** Lager has its own colour, Lemonade takes its category's parent's, and Burger has none. */
   const coloured: Product[] = [
-    { ...product("p-lager", "Lager"), color: "#b12525", categoryId: "c-soft" },
+    { ...product("p-lager", "Lager"), color: "red", categoryId: "c-soft" },
     { ...product("p-lemonade", "Lemonade"), categoryId: "c-soft" },
     product("p-burger", "Burger", "burger.webp"),
     product("p-rioja", "Rioja"),
@@ -2776,31 +2776,33 @@ describe("colour swatches", () => {
     const el = await mountColoured();
     await toggle(el, "m-drinks");
     expect(getComputedStyle(chipOf(el, "m-drinks/m-lager")).backgroundColor).toBe(
-      "rgb(177, 37, 37)",
+      paletteFill(el.shadowRoot!, "red"),
     );
     expect(getComputedStyle(chipOf(el, "m-drinks/m-lemonade")).backgroundColor).toBe(
-      "rgb(37, 107, 177)",
+      paletteFill(el.shadowRoot!, "blue"),
     );
     expect(chipOf(el, "m-burger").part.contains("color-swatch")).toBe(true);
     expect(chipOf(el, "m-burger").part.contains("empty")).toBe(true);
     expect(getComputedStyle(chipOf(el, "m-burger")).backgroundColor).toBe("rgba(0, 0, 0, 0)");
     expect(getComputedStyle(chipOf(el, "m-burger")).borderTopWidth).toBe("1px");
 
-    el.categories = [{ ...categories[0]!, color: "#2a8a3e" }, categories[1]!];
+    el.categories = [{ ...categories[0]!, color: "green" }, categories[1]!];
     await settle(el);
     expect(getComputedStyle(chipOf(el, "m-drinks/m-lemonade")).backgroundColor).toBe(
-      "rgb(42, 138, 62)",
+      paletteFill(el.shadowRoot!, "green"),
     );
   });
 
   it("paints the venue default on a product with nothing coloured above it, never on a missing product", async () => {
-    const el = await mountColoured({ defaultColor: "#777777" });
+    const el = await mountColoured({ defaultColor: "grey" });
     await toggle(el, "m-drinks");
     // Burger has a photo, so its colour paints the ring around it.
     expect(chipOf(el, "m-burger").part.contains("empty")).toBe(false);
-    expect(getComputedStyle(chipOf(el, "m-burger")).borderTopColor).toBe("rgb(119, 119, 119)");
+    expect(getComputedStyle(chipOf(el, "m-burger")).borderTopColor).toBe(
+      paletteFill(el.shadowRoot!, "grey"),
+    );
     expect(getComputedStyle(chipOf(el, "m-drinks/m-lemonade")).backgroundColor).toBe(
-      "rgb(37, 107, 177)",
+      paletteFill(el.shadowRoot!, "blue"),
     );
 
     el.products = coloured.filter((item) => item.id !== "p-burger");
@@ -2831,7 +2833,7 @@ describe("colour swatches", () => {
     const malformed = "#256bb1;position:fixed;inset:0";
     const el = await mountColoured({
       products: coloured.map((item) =>
-        item.id === "p-burger" ? { ...item, color: malformed } : item,
+        item.id === "p-burger" ? { ...item, color: malformed as never } : item,
       ),
       nodes: lunchNodes().map((node) =>
         node.memberId === "m-drinks" ? { ...node, color: malformed as never } : node,
@@ -2984,7 +2986,7 @@ describe("colour swatches", () => {
     const el = await mountColoured({
       nodes: [...paintedLunch(), red],
       products: coloured.map((each) =>
-        each.id === "p-rioja" ? { ...each, color: "#4a2a6b" } : each,
+        each.id === "p-rioja" ? { ...each, color: "purple" } : each,
       ),
     });
     await toggle(el, "included-wine");
@@ -2993,7 +2995,7 @@ describe("colour swatches", () => {
     for (const [key, colour] of [
       ["included-wine", "rgb(237, 245, 248)"],
       ["included-wine/wine-red", "rgb(122, 31, 61)"],
-      ["included-wine/wine-red/wine-rioja", "rgb(74, 42, 107)"],
+      ["included-wine/wine-red/wine-rioja", paletteFill(el.shadowRoot!, "purple")],
     ] as const) {
       const swatch = swatchOf(el, key);
       expect(swatch.tagName, key).not.toBe("BUTTON");
@@ -3233,7 +3235,7 @@ describe("Structure product media", () => {
   it("uses a leading inherited photo ring and links to the product editor's photo field", async () => {
     const el = await mount({
       products: [{ ...products[2]!, categoryId: "c1" }],
-      categories: [{ id: "c1", parentId: null, name: "Food", color: "#256bb1" }],
+      categories: [{ id: "c1", parentId: null, name: "Food", color: "blue" }],
     });
     const media = row(el, "m-burger")!.querySelector<HTMLAnchorElement>(
       '[data-test="color-m-burger"]',
@@ -3241,7 +3243,7 @@ describe("Structure product media", () => {
     expect(media).not.toBeNull();
     expect(media!.tagName).toBe("A");
     const frame = media!.querySelector<HTMLElement>('[data-test="thumb"]')!;
-    expect(getComputedStyle(frame).borderTopColor).toBe("rgb(37, 107, 177)");
+    expect(getComputedStyle(frame).borderTopColor).toBe(paletteFill(el.shadowRoot!, "blue"));
     expect(parseFloat(getComputedStyle(frame).borderTopWidth)).toBeGreaterThan(1);
     expect(media!.getAttribute("href")).toBe("/products/product/p-burger?field=image");
     media!.focus();
@@ -3726,7 +3728,7 @@ describe("search and the Available filter", () => {
       ["current", () => (el.current = ["m-drinks"])],
       ["products", () => (el.products = [...products])],
       ["categories", () => (el.categories = [])],
-      ["defaultColor", () => (el.defaultColor = "#123456")],
+      ["defaultColor", () => (el.defaultColor = "indigo")],
       ["nodes", () => (el.nodes = lunchNodes())],
     ];
     for (const [name, change] of changes) {

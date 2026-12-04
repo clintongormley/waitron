@@ -513,7 +513,7 @@ describe.each(["light", "dark"] as const)("product-list a11y (%s theme)", (theme
       {
         products,
         categories: [
-          { id: "cat-1", name: "Food", parentId: null, color: "#b12525" },
+          { id: "cat-1", name: "Food", parentId: null, color: "red" },
           { id: "cat-2", name: "Sweet dishes", parentId: null, color: null },
         ],
       },
@@ -533,10 +533,10 @@ describe.each(["light", "dark"] as const)("product-list a11y (%s theme)", (theme
           product.id === "p3" ? { ...product, primaryCategoryId: "cat-2" } : product,
         ),
         categories: [
-          { id: "cat-1", name: "Food", parentId: null, color: "#b12525" },
+          { id: "cat-1", name: "Food", parentId: null, color: "red" },
           { id: "cat-2", name: "Sweet dishes", parentId: "cat-1", color: null },
         ],
-        defaultColor: "#256bb1",
+        defaultColor: "blue",
       },
       theme,
     );
@@ -556,7 +556,7 @@ describe.each(["light", "dark"] as const)("product-list a11y (%s theme)", (theme
     await expectNoA11yViolations(host);
   });
 
-  it.each([null, "#b12525"])(
+  it.each([null, "red"] as const)(
     "renders accessibly with All products' swatch for a venue default of %s",
     async (defaultColor) => {
       const { el, host } = await mountWidget<ProductList>(
@@ -620,7 +620,7 @@ describe.each(["light", "dark"] as const)("product media link a11y (%s)", (theme
           "dashboard-product-list",
           {
             products: [
-              { ...products[0]!, primaryCategoryId: null, image, color: "#b12525", variants: [] },
+              { ...products[0]!, primaryCategoryId: null, image, color: "red", variants: [] },
             ],
           },
           theme,

@@ -11,6 +11,7 @@ import type { MenuDocumentTree } from "./menu-document-tree.js";
 import { MenuStructureTable } from "./menu-structure-table.js";
 import {
   cleanupWidgets,
+  paletteFill,
   documentProduct,
   documentSection,
   menuDocument,
@@ -44,7 +45,7 @@ function fixture(): MenuDocument {
   );
   doc.offers.mi!.customerName = { es: "Cerveza fría", en: "Cold beer" };
   doc.offers.mi!.image = mediaTestReference("lager.webp");
-  doc.offers.juice!.color = "#aabbcc";
+  doc.offers.juice!.color = "sky";
   doc.offers.juice!.customerName = null;
   return doc;
 }
@@ -345,7 +346,7 @@ it("keeps Preview and Structure indents aligned, with compact rows and pictures"
     ),
   );
   const colour = row(el, "juice")!.querySelector<HTMLElement>("[part~='media-frame']")!;
-  expect(getComputedStyle(colour).backgroundColor).toBe("rgb(170, 187, 204)");
+  expect(getComputedStyle(colour).backgroundColor).toBe(paletteFill(el.shadowRoot!, "sky"));
   expect(colour.getBoundingClientRect().width).toBe(photo.getBoundingClientRect().width);
   expect(colour.getBoundingClientRect().height).toBe(photo.getBoundingClientRect().height);
   expect(table(el).columns.map((column) => column.label)).toEqual([t("members.name")]);

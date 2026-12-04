@@ -251,9 +251,16 @@ describe("validateMenuConfiguration: colours", () => {
         };
 
   it.each(["products", "categories"])(
-    "refuses a %s colour that is not lowercase #rrggbb",
+    "refuses a %s colour that is outside the named palette",
     (table) => {
-      for (const color of ["#256bb1;position:fixed;inset:0", "#256BB1", "red", "", 7]) {
+      for (const color of [
+        "#256bb1;position:fixed;inset:0",
+        "#256BB1",
+        "#256bb1",
+        "chartreuse",
+        "",
+        7,
+      ]) {
         expect(() => validateMenuConfiguration(coloured(table, color))).toThrowError(
           expect.objectContaining({
             code: "setup.request_invalid",
@@ -265,9 +272,9 @@ describe("validateMenuConfiguration: colours", () => {
   );
 
   it.each(["products", "categories"])(
-    "accepts a %s colour that is lowercase #rrggbb, null or absent",
+    "accepts a %s colour that is named, null or absent",
     (table) => {
-      for (const color of ["#256bb1", null, undefined]) {
+      for (const color of ["blue", null, undefined]) {
         expect(() => validateMenuConfiguration(coloured(table, color))).not.toThrow();
       }
     },
@@ -286,14 +293,14 @@ describe("validateMenuConfiguration: colours", () => {
 });
 
 describe("validateMenuConfiguration: a variant's category and colour", () => {
-  const parent = { id: "gin", name: "Gin", category_id: "spirits", color: "#256bb1" };
+  const parent = { id: "gin", name: "Gin", category_id: "spirits", color: "blue" };
   const withVariant = (variant: Record<string, unknown>) => ({
     products: [parent, { id: "single", name: "Single", parent_id: "gin", ...variant }],
   });
 
   it.each([
     ["category_id", "spirits"],
-    ["color", "#256bb1"],
+    ["color", "blue"],
   ])("refuses a variant that stores its own %s", (column, value) => {
     expect(() => validateMenuConfiguration(withVariant({ [column]: value }))).toThrowError(
       expect.objectContaining({

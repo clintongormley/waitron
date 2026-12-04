@@ -252,6 +252,27 @@ it("refuses a root section with a name and a plain section without one", async (
   );
 });
 
+it("stores named category and product colours and refuses hex codes", async () => {
+  await seedTaxpayer(db);
+  const [category] = await db.insert(coreCategories).values({ name: "Drinks" }).returning();
+  const [product] = await db.insert(products).values({ name: "Juice", unitPrice: 1 }).returning();
+  for (const [table, row, constraint] of [
+    ["categories", category!, "categories_color_ck"],
+    ["products", product!, "products_color_ck"],
+  ] as const) {
+    const target = sql.identifier(table);
+    expect(row.color).toBeNull();
+    await db.execute(sql`update ${target} set color = 'cyan' where id = ${row.id}`);
+    const error = await captureError(() =>
+      db.execute(sql`update ${target} set color = '#112233' where id = ${row.id}`),
+    );
+    expect(engineErrorMessage(error)).toContain(constraint);
+    expect((await db.execute(sql`select color from ${target} where id = ${row.id}`)).rows).toEqual([
+      { color: "cyan" },
+    ]);
+  }
+});
+
 it("stores named section and fixed-folder colours and refuses hex codes", async () => {
   const [menu] = await db.insert(menus).values({ name: "Named colours" }).returning();
   const [section] = await db
@@ -494,6 +515,7 @@ describe("the menu tables carry no taxpayer column", () => {
     });
 
     expect(checks).toEqual({
+      categories_color_ck: `"categories"."color" in ('red', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'purple', 'magenta', 'pink', 'brown', 'grey')`,
       customer_menu_styles_appearance_ck: `json_valid("customer_menu_styles"."appearance") and json_type("customer_menu_styles"."appearance") = 'object'`,
       menus_customer_print_preferences_ck: `json_valid("menus"."customer_print_preferences") and json_type("menus"."customer_print_preferences") = 'object'`,
       menus_home_order_ck: `"menus"."home_order" in ('home_first', 'menu_first')`,

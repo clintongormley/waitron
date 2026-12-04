@@ -95,7 +95,7 @@ it.each(cases.flatMap((size) => [100, 130].map((scale) => ({ ...size, scale })))
         unitPrice: "12.50",
         category: null,
         allergens: null,
-        color: "#256bb1",
+        color: "blue",
       }));
       const measured = products[2]!;
       measured.unit = {

@@ -1,5 +1,5 @@
 import { categories, now, products, type Transaction } from "@waitron/db";
-import { AppError, colorOrNull, newRowId } from "@waitron/shared";
+import { AppError, colorOrNull, newRowId, type CalendarColour } from "@waitron/shared";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { batches } from "./batches.js";
 import { assertCategoryNamesFree } from "./category-names.js";
@@ -11,7 +11,7 @@ export interface Category {
   id: string;
   name: string;
   parentId: string | null;
-  color: string | null;
+  color: CalendarColour | null;
 }
 export interface CategoryInput {
   name: string;
@@ -62,7 +62,7 @@ function categoryName(name: unknown): string {
   if (trimmed === "") throw new AppError("category.invalid", { field: "name" });
   return trimmed;
 }
-function categoryColorInput(value: unknown): string | null {
+function categoryColorInput(value: unknown): CalendarColour | null {
   return colorOrNull(value, () => {
     throw new AppError("category.invalid", { field: "color" });
   });

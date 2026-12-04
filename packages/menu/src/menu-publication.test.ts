@@ -907,7 +907,7 @@ describe("a live version published before the Device Home Page", () => {
     const f = await menusFixture(fx.db);
     await publish(f.lunch);
     await publish(f.dinner);
-    await app((tx) => updateCategory(tx, f.softDrinks, { color: "#256bb1" }));
+    await app((tx) => updateCategory(tx, f.softDrinks, { color: "blue" }));
     expect((await app((tx) => previewMenu(tx, f.lunch))).changes).toContainEqual(
       expect.objectContaining({ productId: f.lemonade, alsoOn: ["Dinner Menu"] }),
     );
@@ -1021,7 +1021,7 @@ describe("a category's colour", () => {
     const f = await menusFixture(fx.db);
     await publish(f.lunch);
     await publish(f.dinner);
-    await app((tx) => updateCategory(tx, f.softDrinks, { color: "#256bb1" }));
+    await app((tx) => updateCategory(tx, f.softDrinks, { color: "blue" }));
     expect(await states(f)).toEqual({ lunch: "changed", dinner: "changed" });
     expect(changeBodies((await app((tx) => previewMenu(tx, f.lunch))).changes)).toContainEqual({
       ...colorChange(f.lemonade, "Lemonade"),
@@ -1029,17 +1029,17 @@ describe("a category's colour", () => {
     });
     expect((await liveColors(f.lunch)).get(f.lemonade)).toBeNull();
     await publish(f.lunch);
-    expect((await liveColors(f.lunch)).get(f.lemonade)).toBe("#256bb1");
+    expect((await liveColors(f.lunch)).get(f.lemonade)).toBe("blue");
     expect((await liveColors(f.dinner)).get(f.lemonade)).toBeNull();
     await publish(f.dinner);
-    expect((await liveColors(f.dinner)).get(f.lemonade)).toBe("#256bb1");
+    expect((await liveColors(f.dinner)).get(f.lemonade)).toBe("blue");
   });
 
   it("setting the venue default colour is a shared change, and clearing it undoes it", async () => {
     const f = await menusFixture(fx.db);
     await publish(f.lunch);
     await publish(f.dinner);
-    await app((tx) => saveMenuDefaultColor(tx, "#777777"));
+    await app((tx) => saveMenuDefaultColor(tx, "grey"));
     expect(await states(f)).toEqual({ lunch: "changed", dinner: "changed" });
     expect((await liveColors(f.lunch)).get(f.lemonade)).toBeNull();
     expect(changeBodies((await app((tx) => previewMenu(tx, f.lunch))).changes)).toContainEqual({
@@ -1052,7 +1052,7 @@ describe("a category's colour", () => {
 
   it("moving an uncoloured category under a coloured one changes the next document", async () => {
     const f = await menusFixture(fx.db);
-    await app((tx) => updateCategory(tx, f.coldDrinks, { color: "#25b125" }));
+    await app((tx) => updateCategory(tx, f.coldDrinks, { color: "green" }));
     await publish(f.lunch);
     expect(await states(f)).toMatchObject({ lunch: "current" });
     await app((tx) => updateCategory(tx, f.softDrinks, { parentId: f.coldDrinks }));
@@ -1065,16 +1065,16 @@ describe("a category's colour", () => {
     await publish(f.lunch);
     expect(await liveColors(f.lunch)).toEqual(
       new Map([
-        [f.lemonade, "#25b125"],
-        [f.lager, "#25b125"],
-        [f.soup, "#25b125"],
+        [f.lemonade, "green"],
+        [f.lager, "green"],
+        [f.soup, "green"],
       ]),
     );
   });
 
   it("moving it with the Products tree's Move is a colour change to publish", async () => {
     const f = await menusFixture(fx.db);
-    await app((tx) => updateCategory(tx, f.coldDrinks, { color: "#25b125" }));
+    await app((tx) => updateCategory(tx, f.coldDrinks, { color: "green" }));
     await publish(f.lunch);
     expect(await states(f)).toMatchObject({ lunch: "current" });
     await app((tx) =>
@@ -1088,7 +1088,7 @@ describe("a category's colour", () => {
     ]);
     expect((await liveColors(f.lunch)).get(f.lemonade)).toBeNull();
     await publish(f.lunch);
-    expect((await liveColors(f.lunch)).get(f.lemonade)).toBe("#25b125");
+    expect((await liveColors(f.lunch)).get(f.lemonade)).toBe("green");
   });
 });
 

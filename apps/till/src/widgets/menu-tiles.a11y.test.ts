@@ -51,10 +51,10 @@ const section = (key: string, name: string, offered: string): DocumentMember => 
 
 const dishes = {
   plain: product("plain", "Bravas"),
-  counted: product("counted", "Croquettes", { color: "#256bb1" }),
+  counted: product("counted", "Croquettes", { color: "blue" }),
   plainCounted: product("plaincounted", "Omelette"),
   soldOut: product("gone", "Squid", { available: false }),
-  paintedSoldOut: product("pgone", "Prawns", { available: false, color: "#edabab" }),
+  paintedSoldOut: product("pgone", "Prawns", { available: false, color: "pink" }),
   hidden: product("cheese", "Manchego"),
 };
 

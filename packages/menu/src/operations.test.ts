@@ -1858,84 +1858,88 @@ describe("a product's own colour", () => {
       .color;
 
   it("stores a product's own colour, lists it, and clears it", async () => {
-    await app((tx) => updateProduct(tx, productId, { color: "#256bb1" }));
-    expect(await storedColor(productId)).toBe("#256bb1");
+    await app((tx) => updateProduct(tx, productId, { color: "blue" }));
+    expect(await storedColor(productId)).toBe("blue");
     const listed = await app((tx) => listProducts(tx, new Date()));
-    expect(listed.find((product) => product.id === productId)).toMatchObject({ color: "#256bb1" });
+    expect(listed.find((product) => product.id === productId)).toMatchObject({ color: "blue" });
     await app((tx) => updateProduct(tx, productId, { color: null }));
     expect(await storedColor(productId)).toBeNull();
   });
 
   it("answers a variant's id as an id that names no product, and leaves both rows", async () => {
-    await app((tx) => updateProduct(tx, productId, { color: "#256bb1" }));
-    await expect(
-      app((tx) => updateProduct(tx, variantId, { color: "#b12525" })),
-    ).rejects.toMatchObject({
-      code: "product.not_found",
-      params: { productId: variantId },
-    });
+    await app((tx) => updateProduct(tx, productId, { color: "blue" }));
+    await expect(app((tx) => updateProduct(tx, variantId, { color: "red" }))).rejects.toMatchObject(
+      {
+        code: "product.not_found",
+        params: { productId: variantId },
+      },
+    );
     const unknown = crypto.randomUUID();
-    await expect(
-      app((tx) => updateProduct(tx, unknown, { color: "#b12525" })),
-    ).rejects.toMatchObject({
+    await expect(app((tx) => updateProduct(tx, unknown, { color: "red" }))).rejects.toMatchObject({
       code: "product.not_found",
       params: { productId: unknown },
     });
     expect(await storedColor(variantId)).toBeNull();
-    expect(await storedColor(productId)).toBe("#256bb1");
+    expect(await storedColor(productId)).toBe("blue");
   });
 
   it("refuses a variant's id with null too, leaving a colour it holds", async () => {
-    await fx.db.update(products).set({ color: "#b12525" }).where(eq(products.id, variantId));
+    await fx.db.update(products).set({ color: "red" }).where(eq(products.id, variantId));
     await expect(app((tx) => updateProduct(tx, variantId, { color: null }))).rejects.toMatchObject({
       code: "product.not_found",
       params: { productId: variantId },
     });
-    expect(await storedColor(variantId)).toBe("#b12525");
+    expect(await storedColor(variantId)).toBe("red");
   });
 
-  it.each(["#B12525", "", "red"])(
+  it.each(["#B12525", "#b12525", "", "chartreuse"])(
     "refuses the colour %j as product.invalid on color, before looking for the product",
     async (color) => {
-      await app((tx) => updateProduct(tx, productId, { color: "#256bb1" }));
-      await expect(app((tx) => updateProduct(tx, productId, { color }))).rejects.toMatchObject({
+      await app((tx) => updateProduct(tx, productId, { color: "blue" }));
+      await expect(
+        app((tx) => updateProduct(tx, productId, { color: color as never })),
+      ).rejects.toMatchObject({
         code: "product.invalid",
         params: { field: "color" },
       });
       await expect(
-        app((tx) => updateProduct(tx, crypto.randomUUID(), { color })),
+        app((tx) => updateProduct(tx, crypto.randomUUID(), { color: color as never })),
       ).rejects.toMatchObject({ code: "product.invalid", params: { field: "color" } });
-      expect(await storedColor(productId)).toBe("#256bb1");
+      expect(await storedColor(productId)).toBe("blue");
     },
   );
 
   it("sets the colour through updateProduct, and leaves it when the patch has none", async () => {
-    await app((tx) => updateProduct(tx, productId, { color: "#256bb1" }));
-    expect(await storedColor(productId)).toBe("#256bb1");
+    await app((tx) => updateProduct(tx, productId, { color: "blue" }));
+    expect(await storedColor(productId)).toBe("blue");
     await app((tx) => updateProduct(tx, productId, { name: "Red wine" }));
-    expect(await storedColor(productId)).toBe("#256bb1");
+    expect(await storedColor(productId)).toBe("blue");
     await app((tx) => updateProduct(tx, productId, { color: null }));
     expect(await storedColor(productId)).toBeNull();
   });
 
   it("writes a category and a colour in one patch, and ranks a category refusal above a bad colour", async () => {
     const drinks = await app((tx) => createCategory(tx, { name: "Drinks" }));
-    await app((tx) => updateProduct(tx, productId, { categoryId: drinks.id, color: "#256bb1" }));
-    expect(await storedColor(productId)).toBe("#256bb1");
+    await app((tx) => updateProduct(tx, productId, { categoryId: drinks.id, color: "blue" }));
+    expect(await storedColor(productId)).toBe("blue");
     expect(
       (await fx.db.select().from(products).where(eq(products.id, productId)))[0]!.categoryId,
     ).toBe(drinks.id);
     const missing = crypto.randomUUID();
     await expect(
-      app((tx) => updateProduct(tx, productId, { categoryId: missing, color: "red" })),
+      app((tx) =>
+        updateProduct(tx, productId, { categoryId: missing, color: "chartreuse" as never }),
+      ),
     ).rejects.toMatchObject({ code: "category.not_found", params: { categoryId: missing } });
     await expect(
-      app((tx) => updateProduct(tx, variantId, { categoryId: drinks.id, color: "red" })),
+      app((tx) =>
+        updateProduct(tx, variantId, { categoryId: drinks.id, color: "chartreuse" as never }),
+      ),
     ).rejects.toMatchObject({ code: "product.not_found", params: { productId: variantId } });
     await expect(
-      app((tx) => updateProduct(tx, productId, { categoryId: null, color: "red" })),
+      app((tx) => updateProduct(tx, productId, { categoryId: null, color: "chartreuse" as never })),
     ).rejects.toMatchObject({ code: "product.invalid", params: { field: "color" } });
-    expect(await storedColor(productId)).toBe("#256bb1");
+    expect(await storedColor(productId)).toBe("blue");
   });
 
   it("looks for the product once and writes the row once for a category and a colour", async () => {
@@ -1944,7 +1948,7 @@ describe("a product's own colour", () => {
       const reads = vi.spyOn(tx, "select");
       const writes = vi.spyOn(tx, "update");
       try {
-        await updateProduct(tx, productId, { categoryId: drinks.id, color: "#256bb1" });
+        await updateProduct(tx, productId, { categoryId: drinks.id, color: "blue" });
         expect([reads.mock.calls.length, writes.mock.calls.length]).toEqual([2, 1]);
       } finally {
         reads.mockRestore();

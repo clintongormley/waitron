@@ -4,16 +4,10 @@ import { page } from "vitest/browser";
 import { applyTokens } from "@waitron/ui-core/tokens";
 import { baseStyles } from "./base-styles.js";
 import { currentContentLanguages, setContentLanguages } from "./content-languages.js";
-import { readableTextColor } from "./category-color.js";
 import { menuPath, menuPathStyles } from "./menu-path.js";
 import "./components/wt-input.js";
 import { menuDishFace, menuHome, menuHomeStyles, menuSectionTile } from "./menu-tiles.js";
 import { menuTilePaint, menuTileStyles } from "./menu-tile-styles.js";
-
-vi.mock("./category-color.js", async (importOriginal) => {
-  const original = await importOriginal<typeof import("./category-color.js")>();
-  return { ...original, readableTextColor: vi.fn(original.readableTextColor) };
-});
 
 const originalLanguages = currentContentLanguages();
 let host: HTMLElement | undefined;
@@ -189,26 +183,16 @@ describe("menu tile styles", () => {
 });
 
 describe("menuTilePaint", () => {
-  it("fills a stored colour with black or white ink, whichever reads on it", () => {
-    expect(menuTilePaint("#256bb1")).toBe("--tile-fill:#256bb1;--tile-ink:#ffffff");
-    expect(menuTilePaint("#f5d76e")).toBe("--tile-fill:#f5d76e;--tile-ink:#000000");
+  it("uses the fill and text tokens for a named colour", () => {
+    expect(menuTilePaint("blue")).toBe(
+      "--tile-fill:var(--wt-color-palette-blue);--tile-ink:var(--wt-color-on-palette-blue)",
+    );
   });
 
-  it.each([null, undefined, "", "#FFFFFF", "#fff", "red"])(
+  it.each([null, undefined, "", "#256bb1", "chartreuse"])(
     "paints nothing for %j, which a tile draws neutral",
     (color) => {
       expect(menuTilePaint(color)).toBeUndefined();
     },
   );
-
-  it("works out each colour's ink once", () => {
-    const ink = vi.mocked(readableTextColor);
-    ink.mockClear();
-    const first = menuTilePaint("#3a7d44");
-    expect(menuTilePaint("#3a7d44")).toBe(first);
-    expect(ink).toHaveBeenCalledTimes(1);
-    expect(ink).toHaveBeenCalledWith("#3a7d44");
-    menuTilePaint("#7d3a44");
-    expect(ink).toHaveBeenCalledTimes(2);
-  });
 });

@@ -26,7 +26,7 @@ import {
   type SummaryField,
 } from "@waitron/ui";
 import { isProductPrice } from "@waitron/menu/src/modifier-limits.js";
-import { PRODUCT_ORDERINGS, categoryColor } from "@waitron/shared";
+import { PRODUCT_ORDERINGS, categoryColor, type CalendarColour } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -59,7 +59,7 @@ import {
   classificationFieldStyles,
   variantCategoryPath,
 } from "./classification-fields.js";
-import { colorField, colorFieldStyles } from "./color-field.js";
+import { menuColourField, menuColourUsers } from "./menu-colour-choices.js";
 import {
   defaultLanguageHint,
   languageText,
@@ -76,7 +76,7 @@ import {
 import type { DashboardApi, ExtraList } from "../api/client.js";
 import { stagedVariantDeleteWarning } from "./delete-extra-lists.js";
 import type { CategorySummary } from "../api/catalog-api.js";
-import type { ProductModifierRef, ProductTakeawayVatRates } from "@waitron/shared";
+import type { Product, ProductModifierRef, ProductTakeawayVatRates } from "@waitron/shared";
 import type { ExtraOfferUsage } from "@waitron/menu/src/extra-usage.js";
 import type {
   EditorVariant,
@@ -238,7 +238,6 @@ export class ProductEditor extends LitElement {
     ReorderController.styles,
     ReorderController.tableStyles,
     rowActivateStyles,
-    colorFieldStyles,
     takeawayVatScheduleStyles,
     classificationFieldStyles,
     css`
@@ -396,7 +395,8 @@ export class ProductEditor extends LitElement {
   @property({ attribute: false }) value: ProductEditorDraft | null = null;
   @property({ attribute: false }) units: UnitChoice[] = [];
   @property({ attribute: false }) categories: CategorySummary[] = [];
-  @property({ attribute: false }) defaultColor: string | null = null;
+  @property({ attribute: false }) colourPeers: readonly Product[] = [];
+  @property({ attribute: false }) defaultColor: CalendarColour | null = null;
   @property({ attribute: false }) extraLists: Pick<ExtraList, "id" | "name" | "items">[] = [];
   @property({ attribute: false }) optionLists: ModifierListChoice[] = [];
   @property({ attribute: false }) courses: ProductRoutingChoice[] = [];
@@ -1209,15 +1209,11 @@ export class ProductEditor extends LitElement {
   private renderColor() {
     const fromCategory = categoryColor(this.draft.primaryCategoryId, this.#categoryNodes, null);
     return html`<div class="group" data-section="color">
-      ${colorField({
+      ${menuColourField({
         color: this.draft.color,
         name: "product-color",
-        errorId: "product-color-error",
-        noneChoice: {
-          label: t("inherit.label"),
-          chip: fromCategory ?? this.defaultColor,
-          describeChip: true,
-        },
+        inheritedColor: fromCategory ?? this.defaultColor,
+        users: menuColourUsers(this.colourPeers, this.value?.id ?? undefined),
         error: this.error("product-color"),
         busy: this.suspended,
         change: (color) => this.change("color", color),

@@ -145,7 +145,7 @@ const REGIONAL_SECTION = {
     es: "Especialidades de la casa",
     gl: "Especialidades da casa",
   },
-  color: "#3b7892",
+  color: "cyan",
   station: "kitchen",
   sectionImage: "section-galicia.png",
   products: REGIONAL_DISHES,

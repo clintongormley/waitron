@@ -16,6 +16,7 @@ import {
   enumCheck,
 } from "./columns.js";
 import {
+  CALENDAR_COLOURS,
   PRODUCT_ORDERINGS,
   CUSTOMER_MENU_PHOTO_SIZES,
   DEFAULT_CUSTOMER_MENU_PRINT,
@@ -29,6 +30,7 @@ import { units } from "./menu/units.js";
 import { kitchenCourses } from "./kitchen-courses.js";
 import { uniqueIndex } from "drizzle-orm/sqlite-core";
 
+const calendarColour = enumType(CALENDAR_COLOURS);
 const menuKind = enumType(["menu", "set_menu"]);
 const homeOrder = enumType(HOME_ORDERS);
 const onlinePhotos = enumType(CUSTOMER_MENU_PHOTO_SIZES);
@@ -93,7 +95,7 @@ export const categories = table(
     createdAt: ts("created_at").notNull().$defaultFn(now),
     updatedAt: ts("updated_at").notNull().$defaultFn(now),
     parentId: id("parent_id"),
-    color: label("color"),
+    color: calendarColour("color"),
   },
   (t) => [
     foreignKey({
@@ -102,6 +104,7 @@ export const categories = table(
       name: "categories_parent_fk",
     }).onDelete("restrict"),
     index("categories_parent_idx").on(t.parentId),
+    check("categories_color_ck", enumCheck(t.color)),
   ],
 );
 
@@ -141,9 +144,7 @@ export const products = table(
     ordering: productOrdering("ordering").notNull().default("public"),
     // The photo's original hash filename is its stable reference; media resolves its current picture.
     image: label("image"),
-    // Its own tile colour, lowercase #rrggbb; null takes its category's. A variant's own value is
-    // ignored: it reads its parent's.
-    color: label("color"),
+    color: calendarColour("color"),
     // Allergen declaration (EU 1169/2011 Annex II). NULL = not yet reviewed (a compliance gap the
     // till surfaces distinctly); {} = reviewed, contains none.
     allergens: json<AllergenMap>("allergens"),
@@ -165,6 +166,7 @@ export const products = table(
       .on(t.image)
       .where(sql`${t.image} is not null`),
     check("products_ordering_ck", enumCheck(t.ordering)),
+    check("products_color_ck", enumCheck(t.color)),
     check("products_unit_price_ck", sql`${t.unitPrice} is null or ${t.unitPrice} >= 0`),
     check("products_name_ck", sql`trim(${t.name}) <> ''`),
     index("products_unit_idx").on(t.unitId),

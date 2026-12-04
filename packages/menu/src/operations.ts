@@ -177,7 +177,7 @@ export interface UpdateProductInput {
   categoryId?: string | null;
   /** `null` takes its category's colour, else the venue's default. On a variant's id any value,
    * null included, is refused `product.not_found`: a variant's colour is always its parent's. */
-  color?: string | null;
+  color?: CalendarColour | null;
   /** `null` clears the declaration back to unreviewed. */
   allergens?: ProductAllergens | null;
 
@@ -244,7 +244,7 @@ const PRODUCT_COLUMNS = {
 interface RawProduct {
   id: string;
   categoryId: string | null;
-  color: string | null;
+  color: CalendarColour | null;
   name: string;
   customerName: Record<string, string> | null;
   ordering: ProductOrdering;

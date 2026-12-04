@@ -1,3 +1,4 @@
+import type { CalendarColour } from "@waitron/shared";
 import { css, html, nothing } from "lit";
 import { categoryColorSource } from "@waitron/shared";
 import type { DataTableColumn } from "@waitron/ui";
@@ -36,7 +37,7 @@ export const productListCategoryStyles = css`
 
 export function productCategoryColumn(
   categories: readonly CategorySummary[],
-  defaultColor: string | null,
+  defaultColor: CalendarColour | null,
   phone: boolean,
 ): DataTableColumn<ProductCategory> & {
   categoryName: (row: ProductCategory) => string | undefined;

@@ -15,7 +15,7 @@ describe.each(["light", "dark"] as const)("category colour (%s)", (theme) => {
           open: true,
           busy: state === "busy",
           heading: "Colour of Drinks",
-          color: state === "uncoloured" ? null : "#b12525",
+          color: state === "uncoloured" ? null : "red",
           errors:
             state === "refused"
               ? { color: t("editor.field_rejected"), _form: codeMessage("server.internal") }

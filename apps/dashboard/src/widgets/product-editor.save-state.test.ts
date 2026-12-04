@@ -49,7 +49,7 @@ const full: ProductEditorDraft = {
     },
   ],
   primaryCategoryId: "drinks",
-  color: "#b12525",
+  color: "red",
   modifiers: [
     { kind: "extras", id: "sauces" },
     { kind: "options", id: "cooked" },

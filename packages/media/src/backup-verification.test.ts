@@ -270,7 +270,7 @@ describe("media backup evidence", () => {
     "judges only retained photos for a %s release",
     async (state) => {
       const document: MenuDocument = {
-        format: 8,
+        format: 9,
         menuNames: {},
         menuId: menu,
         menuName: "Old menu",

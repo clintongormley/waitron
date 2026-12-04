@@ -1,4 +1,4 @@
-import { categoryColor } from "@waitron/shared";
+import { categoryColor, type CalendarColour } from "@waitron/shared";
 import type { ProductItemsChange } from "@waitron/menu";
 import {
   routingPreviewTable,
@@ -49,6 +49,7 @@ import {
 import { folderMadeAt, isRouted, type FolderMadeAt } from "./folder-made-at.js";
 import { categoryTree } from "./classification-fields.js";
 import "./category-color-form.js";
+import { menuColourUsers } from "./menu-colour-choices.js";
 import { refusalText } from "./delete-refusal.js";
 import {
   clearProductSearch,
@@ -134,7 +135,7 @@ export class ProductBrowser extends LitElement {
   @property({ attribute: false }) categoryId: string | null = null;
   @property({ type: Boolean }) canAddProduct = false;
   @property({ type: Boolean }) tableHidden = false;
-  @property({ attribute: false }) defaultColor: string | null = null;
+  @property({ attribute: false }) defaultColor: CalendarColour | null = null;
   @property({ attribute: false }) takeawayVat = false;
   @property({ attribute: false }) vatRates: string[] = [];
   @property({ attribute: false }) takeawayVatToday: string | null = null;
@@ -144,7 +145,7 @@ export class ProductBrowser extends LitElement {
   @state() private nameDraft: CategoryNameDraft | null = null;
   @state() private nameError = "";
   /** The colour chosen in the open name box; undefined until one is. */
-  @state() private nameColor: string | null | undefined = undefined;
+  @state() private nameColor: CalendarColour | null | undefined = undefined;
   /** Whose colour the chooser is open for: a category's row, the name box, or All products' row. */
   @state() private colorTarget:
     { kind: "row"; category: CategorySummary } | { kind: "box" } | { kind: "default" } | null =
@@ -965,7 +966,7 @@ export class ProductBrowser extends LitElement {
   }
   /** From a row the colour is sent alone, never a name or a parent, so a rename or a move made
    * while the chooser was open is kept. */
-  async #chooseColor(color: string | null): Promise<void> {
+  async #chooseColor(color: CalendarColour | null): Promise<void> {
     const target = this.colorTarget;
     if (!target) return;
     if (target.kind === "box") {
@@ -1035,7 +1036,7 @@ export class ProductBrowser extends LitElement {
     return !this.#emptyProducts || (this.view === "tree" && this.categories.length > 0);
   }
 
-  #chooserInheritedColor(renamed: CategorySummary | undefined): string | null | undefined {
+  #chooserInheritedColor(renamed: CategorySummary | undefined): CalendarColour | null | undefined {
     const target = this.colorTarget;
     if (!target || target.kind === "default") return undefined;
     const categories = new Map(this.categories.map((category) => [category.id, category]));
@@ -1205,8 +1206,12 @@ export class ProductBrowser extends LitElement {
               : boxColor
         }
         .inheritedColor=${this.#chooserInheritedColor(renamed)}
+        .users=${menuColourUsers(
+          this.categories,
+          this.colorTarget?.kind === "row" ? this.colorTarget.category.id : renamed?.id,
+        )}
         .errors=${this.colorErrors}
-        @wt-choose=${(event: CustomEvent<{ color: string | null }>) => {
+        @wt-choose=${(event: CustomEvent<{ color: CalendarColour | null }>) => {
           event.stopPropagation();
           void this.#chooseColor(event.detail.color);
         }}

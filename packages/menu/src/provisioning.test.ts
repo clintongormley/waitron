@@ -95,10 +95,10 @@ describe("menu provisioning", () => {
     const node = await venue("ES", "Madrid", "es-ES");
     await withTransaction(suite.db, (tx) => MENU_PROVISIONING.seed!.run(tx, node));
     const settings = await withTransaction(suite.db, (tx) => readMenuSettings(tx));
-    expect(settings.defaultColor).toBe("#abcced");
+    expect(settings.defaultColor).toBe("cyan");
   });
 
-  it.each([null, "#edabab"])(
+  it.each([null, "pink"])(
     "keeps an authored All products default colour of %s when another node is seeded",
     async (authored) => {
       const node = await venue("ES", "Madrid", "es-ES");
@@ -379,7 +379,7 @@ it("saves the pack defaults and starter-unit history only once", async () => {
     revision: 1,
     doc: {
       defaultTakeawayVatRate: null,
-      defaultColor: "#abcced",
+      defaultColor: "cyan",
       starterUnitsCreated: true,
     },
   });

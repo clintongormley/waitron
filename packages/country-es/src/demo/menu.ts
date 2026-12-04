@@ -147,7 +147,7 @@ const COMBINED_CASA_DELGADO_CATEGORIES = [
       gl: "Charcutaría",
     },
     station: "kitchen",
-    color: "#f2b6c6",
+    color: "pink",
     products: [
       {
         kitchenName: {
@@ -317,7 +317,7 @@ const COMBINED_CASA_DELGADO_CATEGORIES = [
       gl: "Queixos",
     },
     station: "kitchen",
-    color: "#f5da83",
+    color: "yellow",
     products: [
       {
         kitchenName: {
@@ -460,7 +460,7 @@ const COMBINED_CASA_DELGADO_CATEGORIES = [
       gl: "Conservas",
     },
     station: "kitchen",
-    color: "#b5d6a7",
+    color: "green",
     products: [
       {
         kitchenName: {
@@ -572,7 +572,7 @@ const COMBINED_CASA_DELGADO_CATEGORIES = [
     sectionImage: "section-tapas.png",
     name: { en: "Tapas", es: "Tapas", ca: "Tapes", "ca-ES-valencia": "Tapes", gl: "Tapas" },
     station: "kitchen",
-    color: "#ffa987",
+    color: "orange",
     products: [
       {
         customerName: {
@@ -742,7 +742,7 @@ const COMBINED_CASA_DELGADO_CATEGORIES = [
     },
     course: "sharing",
     station: "kitchen",
-    color: "#b9c5ef",
+    color: "indigo",
     products: [
       {
         customerName: {
@@ -855,7 +855,7 @@ const COMBINED_CASA_DELGADO_CATEGORIES = [
     },
     course: "mains",
     station: "kitchen",
-    color: "#d9b6e6",
+    color: "purple",
     products: [
       {
         customerName: {
@@ -974,7 +974,7 @@ const COMBINED_CASA_DELGADO_CATEGORIES = [
     },
     course: "desserts",
     station: "kitchen",
-    color: "#f1bcb3",
+    color: "red",
     products: [
       {
         kitchenName: {
@@ -1087,7 +1087,7 @@ const COMBINED_CASA_DELGADO_CATEGORIES = [
     },
     course: "drinks",
     station: "bar",
-    color: "#9fd5cb",
+    color: "teal",
     products: [
       {
         kitchenName: {
@@ -1128,7 +1128,7 @@ const COMBINED_CASA_DELGADO_CATEGORIES = [
     },
     course: "drinks",
     station: "bar",
-    color: "#dfc395",
+    color: "amber",
     products: [
       {
         kitchenName: {
@@ -1222,7 +1222,7 @@ const COMBINED_CASA_DELGADO_CATEGORIES = [
     },
     course: "drinks",
     station: "bar",
-    color: "#add7ef",
+    color: "sky",
     products: [
       {
         kitchenName: {
@@ -1325,7 +1325,7 @@ const COMBINED_CASA_DELGADO_CATEGORIES = [
     name: { en: "Coffee", es: "Café", ca: "Cafè", "ca-ES-valencia": "Café", gl: "Café" },
     course: "coffee",
     station: "bar",
-    color: "#d2c0ad",
+    color: "brown",
     products: [
       {
         customerName: {
@@ -1496,7 +1496,7 @@ export const MENU_DEL_DIA = {
       },
       course: "starters",
       station: "kitchen",
-      color: "#c7df92",
+      color: "lime",
       products: [
         {
           staffName: {
@@ -1629,7 +1629,7 @@ export const MENU_DEL_DIA = {
       },
       course: "mains",
       station: "kitchen",
-      color: "#c6cbed",
+      color: "blue",
       products: [
         {
           customerName: {

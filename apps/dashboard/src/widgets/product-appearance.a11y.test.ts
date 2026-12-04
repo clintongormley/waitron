@@ -20,7 +20,10 @@ describe.each(["light", "dark"] as const)("appearance %s", (theme) => {
     );
     await expect
       .poll(() =>
-        el.shadowRoot!.querySelector<HTMLElement>("#product-color-error")!.checkVisibility(),
+        el
+          .shadowRoot!.querySelector("wt-colour-chooser")!
+          .shadowRoot!.querySelector("[data-error]")!
+          .checkVisibility(),
       )
       .toBe(true);
     const appearance = el.shadowRoot!.querySelector("dashboard-product-appearance")!;
@@ -43,7 +46,7 @@ describe.each(["light", "dark"] as const)("appearance %s", (theme) => {
     const appearance = el.shadowRoot!.querySelector("dashboard-product-appearance")!;
     await appearance.updateComplete;
     if (open) appearance.openPanel();
-    expect(el.shadowRoot!.querySelector("fieldset.color")!.checkVisibility()).toBe(open);
+    expect(el.shadowRoot!.querySelector("wt-colour-chooser")!.checkVisibility()).toBe(open);
     expect(
       appearance.shadowRoot!.querySelector(".pencil wt-icon")!.shadowRoot!.querySelector("path"),
     ).not.toBeNull();

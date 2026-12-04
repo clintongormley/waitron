@@ -482,7 +482,7 @@ function venue(taxId: string): VenueRequest {
 }
 
 const bundle: ConfigurationBundle = {
-  version: 70,
+  version: 71,
   contentLanguages: null,
   holidayArea: null,
   settings: {},
@@ -1306,7 +1306,7 @@ describe("configuration transfer database path", () => {
       db: suite.db,
       modules: ALL_MODULES,
     });
-    await withTransaction(suite.db, (tx) => saveMenuDefaultColor(tx, "#b12525"));
+    await withTransaction(suite.db, (tx) => saveMenuDefaultColor(tx, "red"));
     const versions = await schemaVersionsByModule(
       { venue: suite.db, node: suite.node },
       ALL_MODULES,
@@ -1323,7 +1323,7 @@ describe("configuration transfer database path", () => {
       modules: ALL_MODULES,
       beforeCommit: (tx) => importConfigurationTables(tx, transferred, ALL_MODULES, versions),
     });
-    expect((await readSettings(targetSuite.db, MENU_SETTINGS)).doc.defaultColor).toBe("#b12525");
+    expect((await readSettings(targetSuite.db, MENU_SETTINGS)).doc.defaultColor).toBe("red");
   });
 
   it("carries a category's colour and a product's own colour", async () => {
@@ -1332,14 +1332,14 @@ describe("configuration transfer database path", () => {
       modules: ALL_MODULES,
     });
     await withTransaction(suite.db, async (tx) => {
-      const category = await createCategory(tx, { name: "Sweets", color: "#b12525" });
+      const category = await createCategory(tx, { name: "Sweets", color: "red" });
       const product = await createProduct(tx, {
         categoryId: category.id,
         name: "Flan",
         pricingUnit: "each",
         unitPrice: "4",
       });
-      await tx.execute(sql`update products set color = '#256bb1' where id = ${product.id}`);
+      await tx.execute(sql`update products set color = 'blue' where id = ${product.id}`);
     });
     const versions = await schemaVersionsByModule(
       { venue: suite.db, node: suite.node },
@@ -1363,7 +1363,7 @@ describe("configuration transfer database path", () => {
       join categories d on d.id = p.category_id
       where p.name = 'Flan'
     `);
-    expect(imported.rows).toEqual([{ category: "#b12525", product: "#256bb1" }]);
+    expect(imported.rows).toEqual([{ category: "red", product: "blue" }]);
   });
 
   it("clears the menu price and variant prices of a product no imported menu reaches", async () => {
@@ -1621,7 +1621,7 @@ describe("configuration transfer database path", () => {
       modules: ALL_MODULES,
     });
     await withTransaction(suite.db, async (tx) => {
-      const category = await createCategory(tx, { name: "Cakes", color: "#b12525" });
+      const category = await createCategory(tx, { name: "Cakes", color: "red" });
       await createMenu(tx, { name: "Painted menu", color: "teal" });
       const product = await createProduct(tx, {
         categoryId: category.id,
@@ -1629,7 +1629,7 @@ describe("configuration transfer database path", () => {
         pricingUnit: "each",
         unitPrice: "4",
       });
-      await tx.execute(sql`update products set color = '#256bb1' where id = ${product.id}`);
+      await tx.execute(sql`update products set color = 'blue' where id = ${product.id}`);
     });
     const versions = await schemaVersionsByModule(
       { venue: suite.db, node: suite.node },
@@ -1656,8 +1656,8 @@ describe("configuration transfer database path", () => {
       };
     };
     const bundles = {
-      products: repaint("products", "#256bb1"),
-      categories: repaint("categories", "#b12525"),
+      products: repaint("products", "blue"),
+      categories: repaint("categories", "red"),
       sections: repaint("sections", "teal"),
     };
 
@@ -6502,7 +6502,7 @@ it("A725 transfers station and department choices", async () => {
     new Date("2026-10-06T10:00:00Z"),
     versions,
   );
-  expect(exported.version).toBe(70);
+  expect(exported.version).toBe(71);
   expect(exported.tables).not.toHaveProperty("table_service_statuses");
   expect(exported.tables.kitchen_stations!.length).toBeGreaterThan(0);
   for (const station of exported.tables.kitchen_stations!)

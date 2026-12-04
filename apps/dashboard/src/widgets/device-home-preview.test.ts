@@ -9,6 +9,7 @@ import type { DocumentTile } from "@waitron/shared";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import {
   cleanupWidgets,
+  paletteFill,
   documentProduct,
   documentSection,
   menuDocument,
@@ -123,9 +124,9 @@ function lunch(
     Object.assign(offer("mi-lemonade")!, {
       unitPrice: "2.50",
       image: mediaTestReference("lemonade.webp"),
-      color: "#256bb1",
+      color: "blue",
     });
-  if (offer("mi-ham")) Object.assign(offer("mi-ham")!, { unit: KILO, color: "#b12525" });
+  if (offer("mi-ham")) Object.assign(offer("mi-ham")!, { unit: KILO, color: "red" });
   if (offer("mi-chips")) offer("mi-chips")!.ordering = "not_sold_separately";
   return { ...document, home: { ...document.home, shortcuts } };
 }
@@ -364,7 +365,7 @@ describe("dashboard-device-home-preview", () => {
       const lemonade = tile(el, "structure", "Lemonade");
       expect(image(lemonade)).toBeNull();
       expect(lemonade.hasAttribute("data-painted")).toBe(true);
-      expect(fillOf(lemonade)).toBe("rgb(37, 107, 177)");
+      expect(fillOf(lemonade)).toBe(paletteFill(el.shadowRoot!, "blue"));
       for (const region of ["shortcuts", "structure"]) {
         const section = tile(el, region, "Drinks para clientes");
         expect(section.hasAttribute("data-painted"), region).toBe(false);
@@ -395,7 +396,7 @@ describe("dashboard-device-home-preview", () => {
       const { el } = await mount({ document: lunch() });
       const lemonade = tile(el, "structure", "Lemonade");
       expect(image(lemonade)).toBeNull();
-      expect(fillOf(lemonade)).toBe("rgb(37, 107, 177)");
+      expect(fillOf(lemonade)).toBe(paletteFill(el.shadowRoot!, "blue"));
       const section = tile(el, "structure", "Drinks para clientes");
       expect(image(section)).toBeNull();
       expect(section.querySelector('wt-icon[name="menu-section"]')).not.toBeNull();
@@ -1093,7 +1094,7 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
 
   it.each(["light", "dark"])("puts grip and Remove at tile corners in %s", async (theme) => {
     const document = lunch();
-    document.offers["mi-lemonade"]!.color = "#f5d76e";
+    document.offers["mi-lemonade"]!.color = "amber";
     const { el, host } = await mount({ document, shortcuts: LIST });
     host.setAttribute("data-theme", theme);
     for (const cell of cells(el).filter((each) => each.classList.contains("shortcut"))) {

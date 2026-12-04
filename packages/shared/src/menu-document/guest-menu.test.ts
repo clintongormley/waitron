@@ -38,7 +38,7 @@ const offer: FrozenOffer = {
 };
 function document(dish: FrozenOffer = offer): MenuDocument {
   return {
-    format: 8,
+    format: 9,
     menuNames: {},
     menuId: "private-menu",
     menuName: "Lunch",

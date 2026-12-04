@@ -152,6 +152,7 @@ export function madridWithMenuSettings(
   original: CanonicalMadridSemantics,
   updatedAt: string,
 ): CanonicalMadridSemantics {
+  original = structuredClone(original);
   const defaults = original.tables.catalogue_settings;
   const marker = original.tables.unit_seed_states;
   if (defaults === undefined || marker === undefined)
@@ -159,6 +160,8 @@ export function madridWithMenuSettings(
   const markers = Object.values(marker.rows);
   if (markers.length !== Object.keys(defaults.rows).length || markers.length > 1)
     throw new Error("Madrid menu settings source rows differ");
+  for (const row of Object.values(defaults.rows))
+    if (row.default_color === "#abcced") row.default_color = "cyan";
   const result = madridWithDocument(
     original,
     "catalogue_settings",

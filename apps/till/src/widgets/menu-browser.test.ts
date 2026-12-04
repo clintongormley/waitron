@@ -3,13 +3,12 @@ import { mediaTestReference } from "@waitron/ui/src/test-helpers.js";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
-  CATEGORY_PALETTE,
   currentContentLanguages,
   setContentLanguages,
   type WtIcon,
   type WtInput,
 } from "@waitron/ui";
-import { formatMoney, DEFAULT_HOME_ORDER, setMenuCopyOf } from "@waitron/shared";
+import { CALENDAR_COLOURS, formatMoney, DEFAULT_HOME_ORDER, setMenuCopyOf } from "@waitron/shared";
 import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import type { DocumentMember, DocumentTile } from "@waitron/shared";
 import { countText, currentLocale, setLocale } from "../i18n/t.js";
@@ -1275,9 +1274,9 @@ describe("till-menu-browser", () => {
     describe("tile colours", () => {
       const photo = product("photo", "Photo", {
         image: mediaTestReference("cafe.webp"),
-        color: "#b12525",
+        color: "red",
       });
-      const blue = product("blue", "Blue", { image: null, color: "#256bb1" });
+      const blue = product("blue", "Blue", { image: null, color: "blue" });
       const bare = product("bare", "Bare");
       const pictured = section(
         "sec-pictured",
@@ -2292,20 +2291,17 @@ describe("till-menu-browser", () => {
   });
 
   describe("tile colours", () => {
-    const blue = product("blue", "Blue", { color: "#256bb1" });
-    const pink = product("pink", "Pink", { color: "#edabab" });
-    const blueGone = product("bluegone", "Blue gone", { color: "#256bb1", available: false });
-    const pinkGone = product("pinkgone", "Pink gone", { color: "#edabab", available: false });
+    const blue = product("blue", "Blue", { color: "blue" });
+    const pink = product("pink", "Pink", { color: "pink" });
+    const blueGone = product("bluegone", "Blue gone", { color: "blue", available: false });
+    const pinkGone = product("pinkgone", "Pink gone", { color: "pink", available: false });
     const unset = product("unset", "Unset", { color: null });
     const bare = product("bare", "Bare");
-    const junk = product("junk", "Junk", { color: "not-a-colour" });
+    const junk = product("junk", "Junk", { color: "#256bb1" as never });
     const plainGone = product("plaingone", "Plain gone", { available: false });
     const inside = product("inside", "Inside");
     const red = section("sec-red", "red-internal", { en: "Red (EN)" }, [member("inside")], "red");
     const painted = [blue, pink, blueGone, pinkGone, unset, bare, junk, plainGone, inside];
-
-    const WHITE = "rgb(255, 255, 255)";
-    const BLACK = "rgb(0, 0, 0)";
 
     async function mountPainted(
       theme: Theme,
@@ -2447,22 +2443,20 @@ describe("till-menu-browser", () => {
     const SOLD_OUT = ["Blue gone", "Pink gone", "Plain gone"];
 
     describe.each(["light", "dark"] as const)("%s theme", (theme) => {
-      it("paints a dark product's tile with white labels, and a sold-out one's stripe", async () => {
+      it("paints a tile with the theme's colour and text, and keeps the fill in its sold-out stripe", async () => {
         const el = await mountPainted(theme);
-        const tile = entry(el, "structure", "Blue");
-        expect(background(tile)).toBe("rgb(37, 107, 177)");
-        expect(ink(tile, ".name")).toBe(WHITE);
-        expect(ink(tile, ".price")).toBe(WHITE);
-        expect(stripe(entry(el, "structure", "Blue gone")).color).toBe("rgb(37, 107, 177)");
-      });
-
-      it("paints a pale product's tile with black labels, and a sold-out one's stripe", async () => {
-        const el = await mountPainted(theme);
-        const tile = entry(el, "structure", "Pink");
-        expect(background(tile)).toBe("rgb(237, 171, 171)");
-        expect(ink(tile, ".name")).toBe(BLACK);
-        expect(ink(tile, ".price")).toBe(BLACK);
-        expect(stripe(entry(el, "structure", "Pink gone")).color).toBe("rgb(237, 171, 171)");
+        for (const [name, colour] of [
+          ["Blue", "blue"],
+          ["Pink", "pink"],
+        ]) {
+          const tile = entry(el, "structure", name!);
+          const fill = token(el, "background-color", `var(--wt-color-palette-${colour})`);
+          const text = token(el, "color", `var(--wt-color-on-palette-${colour})`);
+          expect(background(tile)).toBe(fill);
+          expect(ink(tile, ".name")).toBe(text);
+          expect(ink(tile, ".price")).toBe(text);
+          expect(stripe(entry(el, "structure", `${name} gone`)).color).toBe(fill);
+        }
       });
 
       it("draws every sold-out tile on the sunken surface, never its colour or an available tile's surface", async () => {
@@ -2501,7 +2495,7 @@ describe("till-menu-browser", () => {
       });
 
       it("keeps every palette colour's stripe at 3:1 on a sold-out tile, or edged by a line that is", async () => {
-        const gone = CATEGORY_PALETTE.map((color, i) =>
+        const gone = CALENDAR_COLOURS.map((color, i) =>
           product(`gone${i}`, `Gone ${color}`, { color, available: false }),
         );
         const { el } = await mountWidget<TillMenuBrowser>(
@@ -2517,7 +2511,7 @@ describe("till-menu-browser", () => {
           theme,
         );
         const page = rgba(getComputedStyle(el.parentElement!).backgroundColor);
-        const unseen = CATEGORY_PALETTE.flatMap((color) => {
+        const unseen = CALENDAR_COLOURS.flatMap((color) => {
           const tile = entry(el, "structure", `Gone ${color}`);
           const fill = over(rgba(background(tile)), page);
           const { band: drawn, edge } = stripe(tile);
@@ -3525,7 +3519,7 @@ describe("a tile's number in the New order (A797-10 D7)", () => {
     try {
       const allergens = { milk: {} } as TillProduct["allergens"];
       const painted = product("painted", "Grilled octopus with smoked paprika", {
-        color: "#256bb1",
+        color: "blue",
         allergens,
       });
       const plainDish = product("plain", "Mediterranean vegetables", { allergens });
@@ -3562,7 +3556,7 @@ describe("a tile's number in the New order (A797-10 D7)", () => {
       const plain = product("plain", "Grilled octopus with smoked paprika");
       const painted = product("blue", "Mediterranean vegetables", {
         image: null,
-        color: "#256bb1",
+        color: "blue",
       });
       const neighbour = product("water", "Agua");
       for (const dish of [plain, painted]) {
@@ -3596,13 +3590,13 @@ describe("a tile's number in the New order (A797-10 D7)", () => {
     await page.viewport(390, 844);
     try {
       const painted = [
-        product("croq", "Croquettes", { image: null, color: "#256bb1" }),
-        product("toast", "Tomato toast", { image: null, color: "#256bb1" }),
-        product("bravas", "Bravas", { image: null, color: "#256bb1" }),
+        product("croq", "Croquettes", { image: null, color: "blue" }),
+        product("toast", "Tomato toast", { image: null, color: "blue" }),
+        product("bravas", "Bravas", { image: null, color: "blue" }),
         // Two full lines, so the words reach the corner the number sits in.
         product("octopus", "Grilled octopus with smoked paprika", {
           image: null,
-          color: "#256bb1",
+          color: "blue",
         }),
       ];
       const layout = async (inOrder?: Map<string, number>) => {

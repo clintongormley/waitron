@@ -1,21 +1,21 @@
+import { isCalendarColour, type CalendarColour } from "../calendar-colours.js";
+
 /** Stored custom colours use lowercase `#rrggbb`. */
 export function isStoredColor(value: unknown): value is string {
   return typeof value === "string" && /^#[0-9a-f]{6}$/.test(value);
 }
 
-/** `value` when it is null or a stored colour; anything else goes to `refuse`, which throws the
- * caller's own error. */
-export function colorOrNull(value: unknown, refuse: () => never): string | null {
-  return value === null || isStoredColor(value) ? value : refuse();
+export function colorOrNull(value: unknown, refuse: () => never): CalendarColour | null {
+  return value === null || isCalendarColour(value) ? value : refuse();
 }
 
 export interface ColorNode {
   parentId: string | null;
-  color: string | null;
+  color: CalendarColour | null;
 }
 
 export interface ColorSource {
-  color: string | null;
+  color: CalendarColour | null;
   /** The category the colour belongs to; null when it is the fallback or there is none. */
   categoryId: string | null;
 }
@@ -26,7 +26,7 @@ export interface ColorSource {
 export function categoryColorSource(
   categoryId: string | null,
   categories: ReadonlyMap<string, ColorNode>,
-  fallback: string | null,
+  fallback: CalendarColour | null,
 ): ColorSource {
   let id = categoryId;
   for (let steps = 0; id !== null && steps <= categories.size; steps++) {
@@ -41,16 +41,16 @@ export function categoryColorSource(
 export function categoryColor(
   categoryId: string | null,
   categories: ReadonlyMap<string, ColorNode>,
-  fallback: string | null,
-): string | null {
+  fallback: CalendarColour | null,
+): CalendarColour | null {
   return categoryColorSource(categoryId, categories, fallback).color;
 }
 
 export function effectiveColor(
-  own: string | null,
+  own: CalendarColour | null,
   categoryId: string | null,
   categories: ReadonlyMap<string, ColorNode>,
-  fallback: string | null,
-): string | null {
+  fallback: CalendarColour | null,
+): CalendarColour | null {
   return own ?? categoryColor(categoryId, categories, fallback);
 }

@@ -1,5 +1,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { isStoredColor } from "@waitron/shared";
+import { styleMap } from "lit/directives/style-map.js";
+import { isCalendarColour } from "@waitron/shared";
+import { CALENDAR_COLOUR_TOKENS } from "@waitron/ui";
 
 /** A host whose tree rows draw colour swatches adds these: the rows render inside wt-data-table's
  * shadow root, so ::part is the only way in. */
@@ -33,11 +35,10 @@ export const swatchPartStyles = css`
   }
 `;
 
-/** A colour's chip is drawn outlined for none. Checked, because the value lands in a style attribute: anything but #rrggbb draws as none. */
 export function swatchChip(color: string | null | undefined, inherited = false): TemplateResult {
-  const painted = isStoredColor(color);
+  const painted = isCalendarColour(color);
   return html`<span
     part=${painted ? (inherited ? "color-swatch inherited" : "color-swatch") : "color-swatch empty"}
-    style=${painted ? `background:${color}` : nothing}
+    style=${painted ? styleMap({ backgroundColor: CALENDAR_COLOUR_TOKENS[color].fill }) : nothing}
   ></span>`;
 }

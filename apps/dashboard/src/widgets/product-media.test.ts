@@ -17,8 +17,8 @@ it("refreshes product, variant and inherited colour-ring images without changing
   document.body.append(host);
   const open = vi.fn();
   render(
-    html`${productMedia({ key: "parent", name: "Staff dish", image: reference, color: "#256bb1", busy: false, open })}
-    ${productMediaFrame(reference, "#256bb1", true)}`,
+    html`${productMedia({ key: "parent", name: "Staff dish", image: reference, color: "blue", busy: false, open })}
+    ${productMediaFrame(reference, "blue", true)}`,
     host,
   );
   const images = [...host.querySelectorAll("img")];

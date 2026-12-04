@@ -99,7 +99,7 @@ export type {
   MenuState,
 } from "@waitron/shared";
 
-export const MENU_DOCUMENT_FORMAT = 8;
+export const MENU_DOCUMENT_FORMAT = 9;
 
 export interface OmittedShortcut {
   ref: TileRef;
@@ -459,7 +459,7 @@ export async function buildMenuDocument(tx: Transaction, menuId: string): Promis
 interface DishFacts {
   image: string | null;
   description: Record<string, string> | null;
-  color: string | null;
+  color: CalendarColour | null;
 }
 
 /** The dish's own photo and description, which `MenuOffer` does not carry, and its effective colour
@@ -468,7 +468,7 @@ interface DishFacts {
 export async function readDishFacts(
   tx: Transaction,
   productIds: readonly string[],
-  fallback: string | null,
+  fallback: CalendarColour | null,
 ): Promise<Map<string, DishFacts>> {
   const facts = new Map<string, DishFacts>();
   if (productIds.length === 0) return facts;

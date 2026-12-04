@@ -1,7 +1,7 @@
 import { liveMediaImage } from "@waitron/ui/src/live-media-image.js";
 import { css, html, nothing } from "lit";
 import { CALENDAR_COLOUR_TOKENS } from "@waitron/ui";
-import { isCalendarColour, isStoredColor } from "@waitron/shared";
+import { isCalendarColour } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-icon.js";
 import { fill } from "../i18n/t.js";
 import { leftToBrowser } from "../navigation.js";
@@ -59,7 +59,7 @@ export function productMedia(options: {
   inheritedFrom?: string;
 }) {
   const { key, productId = key, name, image, color, editable = true, busy, open } = options;
-  const inheritedFrom = isStoredColor(color) ? options.inheritedFrom : undefined;
+  const inheritedFrom = isCalendarColour(color) ? options.inheritedFrom : undefined;
   const frame = productMediaFrame(
     image,
     color,
@@ -104,11 +104,7 @@ export function productMediaFrame(
   lazy = false,
   fallbackIcon?: string,
 ) {
-  const paint = isCalendarColour(color)
-    ? CALENDAR_COLOUR_TOKENS[color].fill
-    : isStoredColor(color)
-      ? color
-      : undefined;
+  const paint = isCalendarColour(color) ? CALENDAR_COLOUR_TOKENS[color].fill : undefined;
   const painted = paint !== undefined;
   return html`<span
     part=${`${image ? "thumb-frame media-photo-frame" : "thumb-placeholder"} color-swatch media-frame${image && painted ? " photo-ring" : ""}${painted ? (inherited ? " inherited" : "") : " empty"}`}

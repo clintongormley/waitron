@@ -2,7 +2,7 @@ import { useLocale } from "../testing/locale-setup.js";
 import { setContentLanguages } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, paletteFill, mountWidget } from "./test-helpers.js";
 import type { WtCombobox } from "@waitron/ui";
 import {
   mediaTestReference,
@@ -3311,7 +3311,7 @@ describe("the product list as a tree", () => {
 
   it("copies the category's colour square and name when dragged", async () => {
     const { el, root } = await mountTree({
-      categories: [{ ...drinks, color: "#993366" }, beer, food],
+      categories: [{ ...drinks, color: "magenta" }, beer, food],
     });
     await openRow(el, "folder:d");
     el.nameDraft = { kind: "create", parentId: "d" };
@@ -3332,7 +3332,7 @@ describe("the product list as a tree", () => {
     const copy = el.shadowRoot!.querySelector<HTMLElement>(".drag-copy")!;
     const swatch = copy.querySelector<HTMLElement>('[part~="color-swatch"]');
     expect(swatch).not.toBeNull();
-    expect(getComputedStyle(swatch!).backgroundColor).toBe("rgb(153, 51, 102)");
+    expect(getComputedStyle(swatch!).backgroundColor).toBe(paletteFill(el.shadowRoot!, "magenta"));
     const source = grip.closest("tr")!;
     expect(swatch!.offsetWidth).toBe(
       source.querySelector<HTMLElement>('[part~="color-swatch"]')!.offsetWidth,
@@ -3497,9 +3497,9 @@ describe("the product list as a tree", () => {
     expect(popup.matches(":popover-open")).toBe(false);
   });
 
-  it("draws a category colour that is not lowercase #rrggbb as none, so it never reaches the style", async () => {
+  it("draws a category colour outside the named palette as none, so it never reaches the style", async () => {
     const { root } = await mountTree({
-      categories: [{ ...drinks, color: "#256bb1;position:fixed;inset:0" }, beer, food],
+      categories: [{ ...drinks, color: "#256bb1;position:fixed;inset:0" as never }, beer, food],
     });
     const chip = root.querySelector<HTMLElement>(
       'tr[data-row-key="folder:d"] [data-test="color-d"] [part~="color-swatch"]',
@@ -3512,7 +3512,7 @@ describe("the product list as a tree", () => {
 
   it("draws a swatch beside a category's name in its colour, outlined when it has none, and its click sends folder-color without opening or closing the row", async () => {
     const { el, root, table } = await mountTree({
-      categories: [{ ...drinks, color: "#b12525" }, beer, food],
+      categories: [{ ...drinks, color: "red" }, beer, food],
     });
     const sent: unknown[] = [];
     for (const name of ["folder-color", "category-toggle", "drag-items"])
@@ -3527,7 +3527,7 @@ describe("the product list as a tree", () => {
       t("folders.edit_color").replace("{name}", "Drinks"),
     );
     expect(chip("d").getAttribute("part")).toBe("color-swatch");
-    expect(getComputedStyle(chip("d")).backgroundColor).toBe("rgb(177, 37, 37)");
+    expect(getComputedStyle(chip("d")).backgroundColor).toBe(paletteFill(el.shadowRoot!, "red"));
     expect(chip("f").getAttribute("part")).toBe("color-swatch empty");
     expect(getComputedStyle(chip("f")).backgroundColor).toBe("rgba(0, 0, 0, 0)");
     expect(getComputedStyle(chip("f")).borderTopWidth).toBe("1px");
@@ -3579,7 +3579,7 @@ describe("the product list as a tree", () => {
       onTestFinished(() => setLocale(before));
       setLocale(locale);
       const { el, root } = await mountTree({
-        categories: [{ ...drinks, color: "#b12525" }, beer, food],
+        categories: [{ ...drinks, color: "red" }, beer, food],
       });
       const square = () => {
         const box = root.querySelector('wt-input[name="category-name"]')!;
@@ -3596,20 +3596,26 @@ describe("the product list as a tree", () => {
       await vi.waitFor(() => expect(focusedName(el)).toBe("category-name"));
       expect(square().button.getAttribute("aria-label")).toBe(inheritedLabel);
       expect(square().chip.getAttribute("part")).toBe("color-swatch inherited");
-      expect(getComputedStyle(square().chip).backgroundColor).toBe("rgb(177, 37, 37)");
-      el.nameColor = "#256bb1";
+      expect(getComputedStyle(square().chip).backgroundColor).toBe(
+        paletteFill(el.shadowRoot!, "red"),
+      );
+      el.nameColor = "blue";
       await el.updateComplete;
       await el.shadowRoot!.querySelector("wt-data-table")!.updateComplete;
-      expect(getComputedStyle(square().chip).backgroundColor).toBe("rgb(37, 107, 177)");
+      expect(getComputedStyle(square().chip).backgroundColor).toBe(
+        paletteFill(el.shadowRoot!, "blue"),
+      );
       expect(square().button.getAttribute("aria-label")).toBe(label);
 
       el.nameDraft = { kind: "rename", categoryId: "d" };
-      el.nameColor = "#b12525";
+      el.nameColor = "red";
       await el.updateComplete;
       await vi.waitFor(() => expect(focusedName(el)).toBe("category-name"));
       const row = root.querySelector<HTMLElement>('tr[data-row-key="folder:d"]')!;
       expect(row.querySelector('[data-test="name-box-color"]')).toBe(square().button);
-      expect(getComputedStyle(square().chip).backgroundColor).toBe("rgb(177, 37, 37)");
+      expect(getComputedStyle(square().chip).backgroundColor).toBe(
+        paletteFill(el.shadowRoot!, "red"),
+      );
       expect(row.querySelector('[data-test="color-d"]')).toBeNull();
       expect(square().button.getAttribute("aria-label")).toBe(label);
       // A top-level category with no colour of its own and no default has nothing to inherit.
@@ -3622,7 +3628,7 @@ describe("the product list as a tree", () => {
 
   it("names no source on the naming square when the inherited colour is not one it can draw", async () => {
     const { el, root } = await mountTree({
-      categories: [{ ...drinks, color: "#B12525" }, beer, food],
+      categories: [{ ...drinks, color: "#B12525" as never }, beer, food],
     });
     el.nameDraft = { kind: "create", parentId: "d" };
     await el.updateComplete;
@@ -4207,7 +4213,7 @@ describe("a product's variants in the list", () => {
     const { el, table } = await mountTree({
       view: "list",
       categories: [
-        { ...drinks, name: "Food and drinks served during the evening", color: "#123456" },
+        { ...drinks, name: "Food and drinks served during the evening", color: "indigo" },
         { id: "deli", name: "Cured meats from local producers", parentId: "d", color: null },
         { ...food, name: "Fish" },
       ],
@@ -4243,7 +4249,7 @@ describe("a product's variants in the list", () => {
       const { width, height } = swatch.getBoundingClientRect();
       expect(width).toBeCloseTo(height);
       expect(width).toBeCloseTo(14, 0);
-      expect(getComputedStyle(swatch).backgroundColor).toBe("rgb(18, 52, 86)");
+      expect(getComputedStyle(swatch).backgroundColor).toBe(paletteFill(el.shadowRoot!, "indigo"));
       const photo = longName.querySelector('[part~="media-frame"]')!.getBoundingClientRect();
       const name = longName.querySelector("strong")!.getBoundingClientRect();
       expect(name.left).toBeGreaterThan(photo.right);
@@ -5482,7 +5488,7 @@ describe("a category row's leading slot", () => {
       atWidth(width, async () => {
         const { el, root } = await mountTree({
           reordering,
-          categories: [{ ...drinks, color: "#b12525" }, beer, food],
+          categories: [{ ...drinks, color: "red" }, beer, food],
         });
         await openRow(el, "folder:d");
         el.nameDraft = { kind: "create", parentId: "d" };
@@ -5517,7 +5523,7 @@ describe("a category row's leading slot", () => {
     async (reordering) => {
       const { el, root } = await mountTree({
         reordering,
-        categories: [{ ...drinks, color: "#b12525" }, beer, food],
+        categories: [{ ...drinks, color: "red" }, beer, food],
       });
       el.nameDraft = { kind: "rename", categoryId: "d" };
       await el.updateComplete;
@@ -5546,12 +5552,12 @@ describe("a category row's leading slot", () => {
       atWidth(1280, async () => {
         const { el, root } = await mountTree({
           reordering,
-          categories: [{ ...drinks, color: "#b12525" }, beer, food],
+          categories: [{ ...drinks, color: "red" }, beer, food],
         });
         const row = 'tr[data-row-key="folder:d"]';
         const squareAtRest = rectValues(rectOf(root, `${row} [data-test="color-d"]`));
         const nameLeft = rectOf(root, `${row} strong`).left;
-        el.nameColor = "#b12525";
+        el.nameColor = "red";
         el.nameDraft = { kind: "rename", categoryId: "d" };
         await el.updateComplete;
         await vi.waitFor(() => expect(focusedName(el)).toBe("category-name"));
@@ -5571,7 +5577,7 @@ describe("a category row's leading slot", () => {
 
   it("draws a renamed category's arrow in the size, colour and font of its arrow at rest", async () => {
     const { el, root } = await mountTree({
-      categories: [{ ...drinks, color: "#b12525" }, beer, food],
+      categories: [{ ...drinks, color: "red" }, beer, food],
     });
     const row = 'tr[data-row-key="folder:d"]';
     const look = (selector: string) => {
@@ -5588,7 +5594,7 @@ describe("a category row's leading slot", () => {
   it("puts a new category's square in its leading slot, lined up with its siblings' squares, at 1280 px", () =>
     atWidth(1280, async () => {
       const { el, root } = await mountTree({
-        categories: [{ ...drinks, color: "#b12525" }, beer, food],
+        categories: [{ ...drinks, color: "red" }, beer, food],
       });
       el.nameDraft = { kind: "create", parentId: null };
       await el.updateComplete;
@@ -5614,7 +5620,7 @@ describe("a category row's leading slot", () => {
       atWidth(390, async () => {
         const { el, root, table } = await mountTree({
           reordering,
-          categories: [{ ...drinks, color: "#b12525" }, beer, food],
+          categories: [{ ...drinks, color: "red" }, beer, food],
         });
         await vi.waitFor(() => expect(table.hasAttribute("narrow")).toBe(true));
         expect(window.innerWidth).toBe(390);
@@ -5652,11 +5658,11 @@ describe("a category row's leading slot", () => {
     expect(chip().getAttribute("part")).toBe("color-swatch empty");
     expect(getComputedStyle(chip()).backgroundColor).toBe("rgba(0, 0, 0, 0)");
 
-    el.defaultColor = "#b12525";
+    el.defaultColor = "red";
     await el.updateComplete;
     await table.updateComplete;
     expect(chip().getAttribute("part")).toBe("color-swatch");
-    expect(getComputedStyle(chip()).backgroundColor).toBe("rgb(177, 37, 37)");
+    expect(getComputedStyle(chip()).backgroundColor).toBe(paletteFill(el.shadowRoot!, "red"));
 
     await userEvent.click(button());
     await table.updateComplete;
@@ -5669,11 +5675,11 @@ describe("a category row's leading slot", () => {
     (width) =>
       atWidth(width, async () => {
         const { el, table, root } = await mountTree({
-          defaultColor: "#777777",
+          defaultColor: "grey",
           categories: [
-            { ...drinks, color: "#b12525" },
+            { ...drinks, color: "red" },
             beer,
-            { id: "c", name: "Craft", parentId: "b", color: "#2a9d8f" },
+            { id: "c", name: "Craft", parentId: "b", color: "teal" },
           ],
           products: [
             product({
@@ -5691,7 +5697,7 @@ describe("a category row's leading slot", () => {
               name: "Stout",
               primaryCategoryId: "b",
               image: null,
-              color: "#e07a5f",
+              color: "orange",
             }),
           ],
         });
@@ -5742,14 +5748,14 @@ describe("a category row's leading slot", () => {
           root.querySelector('[data-test="color-b"] [part~="color-swatch"]')!.getAttribute("part"),
         ).toBe("color-swatch inherited");
         expect(Object.fromEntries(levels.map((id) => [id, at[id]!.paint]))).toEqual({
-          root: "rgb(119, 119, 119)",
-          d: "rgb(177, 37, 37)",
-          b: "rgb(177, 37, 37)",
-          c: "rgb(42, 157, 143)",
-          ipa: "rgb(42, 157, 143)",
-          pint: "rgb(42, 157, 143)",
-          half: "rgb(42, 157, 143)",
-          stout: "rgb(224, 122, 95)",
+          root: paletteFill(el.shadowRoot!, "grey"),
+          d: paletteFill(el.shadowRoot!, "red"),
+          b: paletteFill(el.shadowRoot!, "red"),
+          c: paletteFill(el.shadowRoot!, "teal"),
+          ipa: paletteFill(el.shadowRoot!, "teal"),
+          pint: paletteFill(el.shadowRoot!, "teal"),
+          half: paletteFill(el.shadowRoot!, "teal"),
+          stout: paletteFill(el.shadowRoot!, "orange"),
         });
 
         // A415: squares step in a level at a time, not one column for the whole tree (owner, 2026-10-08).
@@ -5804,7 +5810,7 @@ describe("a category whose name wraps", () => {
               id: "long",
               name: "Charcuterie and mature farmhouse cheeses",
               parentId: null,
-              color: "#b12525",
+              color: "red",
             },
           ],
           products: [],
@@ -5959,7 +5965,7 @@ describe("product media link", () => {
   it("paints the leading photo ring with inherited colour, and its swatch opens the product's Edit at the photo", async () => {
     const { el, root } = await mountTree({
       products: [product({ id: "cola", name: "Cola", primaryCategoryId: "d", image: "cola.webp" })],
-      categories: [{ ...drinks, color: "#256bb1" }],
+      categories: [{ ...drinks, color: "blue" }],
     });
     await openRow(el, "folder:d");
     const media = root.querySelector<HTMLAnchorElement>('[data-test="color-cola"]');
@@ -5972,7 +5978,7 @@ describe("product media link", () => {
     expect(media!.querySelector("wt-row-actions, button")).toBeNull();
     expect(root.querySelector("wt-row-actions[data-test='color-cola']")).toBeNull();
     const frame = media!.querySelector<HTMLElement>('[data-test="thumb"]')!;
-    expect(getComputedStyle(frame).borderTopColor).toBe("rgb(37, 107, 177)");
+    expect(getComputedStyle(frame).borderTopColor).toBe(paletteFill(el.shadowRoot!, "blue"));
     expect(parseFloat(getComputedStyle(frame).borderTopWidth)).toBeGreaterThan(1);
     const name = media!.closest("td")!.querySelector("strong")!;
     expect(media!.getBoundingClientRect().right).toBeLessThanOrEqual(
@@ -6013,8 +6019,8 @@ describe("product media link", () => {
         product({ id: "plain", name: "Plain", primaryCategoryId: null }),
         product({ id: "cola", name: "Cola", primaryCategoryId: "d" }),
       ],
-      categories: [{ ...drinks, color: "#256bb1" }],
-      defaultColor: "#777777",
+      categories: [{ ...drinks, color: "blue" }],
+      defaultColor: "grey",
     });
     await openRow(el, "folder:d");
     const fill = (id: string) =>
@@ -6023,20 +6029,20 @@ describe("product media link", () => {
           `[data-test="color-${id}"] [data-test="thumb-placeholder"]`,
         )!,
       ).backgroundColor;
-    expect(fill("plain")).toBe("rgb(119, 119, 119)");
-    expect(fill("cola")).toBe("rgb(37, 107, 177)");
+    expect(fill("plain")).toBe(paletteFill(el.shadowRoot!, "grey"));
+    expect(fill("cola")).toBe(paletteFill(el.shadowRoot!, "blue"));
   });
   it("keeps a product's own colour in its smaller phone swatch", async () => {
     const { el, root } = await mountTree({
-      products: [product({ id: "plain", name: "Plain", color: "#b12525" })],
+      products: [product({ id: "plain", name: "Plain", color: "red" })],
     });
     const media = root.querySelector<HTMLElement>('[data-test="color-plain"]');
     expect(media).not.toBeNull();
     const frame = media!.querySelector<HTMLElement>('[data-test="thumb-placeholder"]')!;
-    expect(getComputedStyle(frame).backgroundColor).toBe("rgb(177, 37, 37)");
+    expect(getComputedStyle(frame).backgroundColor).toBe(paletteFill(el.shadowRoot!, "red"));
     await page.viewport(390, 844);
     await expect.poll(() => frame.getBoundingClientRect().width).toBe(30);
-    expect(getComputedStyle(frame).backgroundColor).toBe("rgb(177, 37, 37)");
+    expect(getComputedStyle(frame).backgroundColor).toBe(paletteFill(el.shadowRoot!, "red"));
     expect((await tableRoot(el)).querySelector('[data-test="edit-plain"]')).not.toBeNull();
   });
 });
@@ -6075,10 +6081,10 @@ describe("a colour a row inherits", () => {
 
   it("shows an uncoloured category its parent's colour, marked inherited and named after the parent", async () => {
     const { el, root } = await mountTree({
-      categories: [{ ...drinks, color: "#b12525" }, beer, food],
+      categories: [{ ...drinks, color: "red" }, beer, food],
     });
     await openRow(el, "folder:d");
-    expectMarkedInherited(chipOf(root, "b"), "rgb(177, 37, 37)");
+    expectMarkedInherited(chipOf(root, "b"), paletteFill(el.shadowRoot!, "red"));
     const chipStyle = getComputedStyle(chipOf(root, "b"));
     expect(chipStyle.borderTopLeftRadius).toBe(
       getComputedStyle(chipOf(root, "d")).borderTopLeftRadius,
@@ -6087,7 +6093,7 @@ describe("a colour a row inherits", () => {
     expect(swatchButton(root, "b").getAttribute("aria-label")).toBe(
       categoryInheritedName("Beer", "Drinks"),
     );
-    expectOwn(chipOf(root, "d"), "rgb(177, 37, 37)");
+    expectOwn(chipOf(root, "d"), paletteFill(el.shadowRoot!, "red"));
     expect(chipOf(root, "d").getAttribute("part")).toBe("color-swatch");
     expect(swatchButton(root, "d").getAttribute("aria-label")).toBe(
       t("folders.edit_color").replace("{name}", "Drinks"),
@@ -6104,8 +6110,8 @@ describe("a colour a row inherits", () => {
   });
 
   it("shows an uncoloured top-level category the venue default, marked inherited from All products", async () => {
-    const { root } = await mountTree({ defaultColor: "#777777" });
-    expectMarkedInherited(chipOf(root, "f"), "rgb(119, 119, 119)");
+    const { el, root } = await mountTree({ defaultColor: "grey" });
+    expectMarkedInherited(chipOf(root, "f"), paletteFill(el.shadowRoot!, "grey"));
     expect(swatchButton(root, "f").getAttribute("aria-label")).toBe(
       categoryInheritedName("Food", t("folders.all_products")),
     );
@@ -6114,7 +6120,7 @@ describe("a colour a row inherits", () => {
 
   it("keeps a category name with a replacement pattern literal in the inherited name", async () => {
     const { el, root } = await mountTree({
-      categories: [{ ...drinks, name: "$& Co", color: "#b12525" }, beer, food],
+      categories: [{ ...drinks, name: "$& Co", color: "red" }, beer, food],
     });
     await openRow(el, "folder:d");
     expect(swatchButton(root, "b").getAttribute("aria-label")).toBe(
@@ -6125,7 +6131,7 @@ describe("a colour a row inherits", () => {
   it("keeps an inheriting category's name literal when it holds the source's placeholder", async () => {
     setLocale("en");
     const { el, root } = await mountTree({
-      categories: [{ ...drinks, color: "#b12525" }, { ...beer, name: "Beer {from}" }, food],
+      categories: [{ ...drinks, color: "red" }, { ...beer, name: "Beer {from}" }, food],
     });
     await openRow(el, "folder:d");
     expect(swatchButton(root, "b").getAttribute("aria-label")).toBe(
@@ -6136,7 +6142,7 @@ describe("a colour a row inherits", () => {
   it("keeps an inheriting product's and variant's names literal when they hold the source's placeholder", async () => {
     setLocale("en");
     const { el, root } = await mountTree({
-      categories: [{ ...drinks, color: "#256bb1" }, beer, food],
+      categories: [{ ...drinks, color: "blue" }, beer, food],
       products: [
         product({
           id: "cola",
@@ -6161,7 +6167,7 @@ describe("a colour a row inherits", () => {
   it("keeps a category name with a replacement pattern literal when the colour is its own", async () => {
     setLocale("en");
     const { root } = await mountTree({
-      categories: [{ ...drinks, name: "$& Co", color: "#b12525" }, beer, food],
+      categories: [{ ...drinks, name: "$& Co", color: "red" }, beer, food],
     });
     expect(swatchButton(root, "d").getAttribute("aria-label")).toBe("Change the colour of $& Co");
   });
@@ -6170,7 +6176,7 @@ describe("a colour a row inherits", () => {
     setLocale("en");
     const { root } = await mountTree({
       categories: [],
-      products: [product({ id: "own", name: "$& Co", primaryCategoryId: null, color: "#b12525" })],
+      products: [product({ id: "own", name: "$& Co", primaryCategoryId: null, color: "red" })],
     });
     expect(
       root.querySelector<HTMLElement>('[data-test="color-own"]')!.getAttribute("aria-label"),
@@ -6179,12 +6185,12 @@ describe("a colour a row inherits", () => {
 
   it("marks a product without a colour of its own as inheriting, and names where its colour comes from", async () => {
     const { el, root } = await mountTree({
-      defaultColor: "#777777",
-      categories: [{ ...drinks, color: "#256bb1" }, beer, food],
+      defaultColor: "grey",
+      categories: [{ ...drinks, color: "blue" }, beer, food],
       products: [
         product({ id: "cola", name: "Cola", primaryCategoryId: "b", image: null }),
         product({ id: "plain", name: "Plain", primaryCategoryId: null, image: null }),
-        product({ id: "own", name: "Own", primaryCategoryId: "b", image: null, color: "#b12525" }),
+        product({ id: "own", name: "Own", primaryCategoryId: "b", image: null, color: "red" }),
       ],
     });
     await openRow(el, "folder:d");
@@ -6192,13 +6198,13 @@ describe("a colour a row inherits", () => {
     const frame = (id: string) =>
       root.querySelector<HTMLElement>(`[data-test="color-${id}"] [data-test="thumb-placeholder"]`)!;
     const link = (id: string) => root.querySelector<HTMLElement>(`[data-test="color-${id}"]`)!;
-    expectMarkedInherited(frame("cola"), "rgb(37, 107, 177)");
+    expectMarkedInherited(frame("cola"), paletteFill(el.shadowRoot!, "blue"));
     expect(link("cola").getAttribute("aria-label")).toBe(productInheritedName("Cola", "Drinks"));
-    expectMarkedInherited(frame("plain"), "rgb(119, 119, 119)");
+    expectMarkedInherited(frame("plain"), paletteFill(el.shadowRoot!, "grey"));
     expect(link("plain").getAttribute("aria-label")).toBe(
       productInheritedName("Plain", t("folders.all_products")),
     );
-    expectOwn(frame("own"), "rgb(177, 37, 37)");
+    expectOwn(frame("own"), paletteFill(el.shadowRoot!, "red"));
     expect(link("own").getAttribute("aria-label")).toBe(
       t("product.edit_named").replace("{name}", "Own"),
     );
@@ -6206,7 +6212,7 @@ describe("a colour a row inherits", () => {
 
   it("paints the same solid ring around a photo whose colour is inherited", async () => {
     const { el, root } = await mountTree({
-      categories: [{ ...drinks, color: "#256bb1" }, beer, food],
+      categories: [{ ...drinks, color: "blue" }, beer, food],
       products: [
         product({ id: "cola", name: "Cola", primaryCategoryId: "d", image: "cola.webp" }),
         product({
@@ -6214,7 +6220,7 @@ describe("a colour a row inherits", () => {
           name: "Own",
           primaryCategoryId: "d",
           image: "own.webp",
-          color: "#b12525",
+          color: "red",
         }),
       ],
     });
@@ -6224,7 +6230,7 @@ describe("a colour a row inherits", () => {
     expect(partsOf(ring("cola"))).toContain("inherited");
     const inherited = getComputedStyle(ring("cola"));
     expect(inherited.borderTopStyle).toBe("solid");
-    expect(inherited.borderTopColor).toBe("rgb(37, 107, 177)");
+    expect(inherited.borderTopColor).toBe(paletteFill(el.shadowRoot!, "blue"));
     expect(inherited.borderTopWidth).toBe(getComputedStyle(ring("own")).borderTopWidth);
     expect(parseFloat(inherited.paddingTop)).toBe(0);
     expect(partsOf(ring("own"))).not.toContain("inherited");
@@ -6248,7 +6254,7 @@ describe("a colour a row inherits", () => {
 
   it("marks a variant as its product is marked", async () => {
     const { el, table, root } = await mountTree({
-      categories: [{ ...drinks, color: "#256bb1" }, beer, food],
+      categories: [{ ...drinks, color: "blue" }, beer, food],
       products: [
         product({
           id: "wine",
@@ -6262,7 +6268,7 @@ describe("a colour a row inherits", () => {
           name: "Cava",
           primaryCategoryId: "d",
           image: null,
-          color: "#b12525",
+          color: "red",
           variants: [{ ...bunVariant, id: "flute", name: "Flute" }],
         }),
       ],
@@ -6274,11 +6280,11 @@ describe("a colour a row inherits", () => {
     }
     const frame = (id: string) =>
       root.querySelector<HTMLElement>(`[data-test="color-${id}"] [data-test="thumb-placeholder"]`)!;
-    expectMarkedInherited(frame("glass"), "rgb(37, 107, 177)");
+    expectMarkedInherited(frame("glass"), paletteFill(el.shadowRoot!, "blue"));
     expect(root.querySelector('[data-test="color-glass"]')!.getAttribute("aria-label")).toBe(
       productInheritedName("Glass", "Drinks"),
     );
-    expectOwn(frame("flute"), "rgb(177, 37, 37)");
+    expectOwn(frame("flute"), paletteFill(el.shadowRoot!, "red"));
     expect(root.querySelector('[data-test="color-flute"]')!.getAttribute("aria-label")).toBe(
       t("product.edit_named").replace("{name}", "Flute"),
     );
@@ -6292,7 +6298,7 @@ describe("variant media slot", () => {
       name: "Roast chicken",
       primaryCategoryId: "f",
       image: mediaTestReference("pollo.webp"),
-      color: "#256bb1",
+      color: "blue",
       variants: [
         { ...bunVariant, id: "half", name: "1/2", image: mediaTestReference("half.webp") },
         {
@@ -6310,7 +6316,7 @@ describe("variant media slot", () => {
       id: "tortilla",
       name: "Spanish omelette",
       primaryCategoryId: "f",
-      color: "#b12525",
+      color: "red",
       variants: [{ ...bunVariant, id: "pincho", name: "Slice", image: null }],
     });
 
@@ -6328,7 +6334,7 @@ describe("variant media slot", () => {
   }
 
   it("shows a variant's own photo, else its product's, else its product's colour", async () => {
-    const { root } = await mountOpen();
+    const { el, root } = await mountOpen();
     const photo = (id: string) =>
       root.querySelector(`[data-test="color-${id}"] img[part="thumbnail"]`)?.getAttribute("src");
     await vi.waitFor(() =>
@@ -6346,11 +6352,11 @@ describe("variant media slot", () => {
     );
     expect(placeholder).not.toBeNull();
     expect(root.querySelector('[data-test="color-pincho"] img')).toBeNull();
-    expect(getComputedStyle(placeholder!).backgroundColor).toBe("rgb(177, 37, 37)");
+    expect(getComputedStyle(placeholder!).backgroundColor).toBe(paletteFill(el.shadowRoot!, "red"));
     const ring = root.querySelector<HTMLElement>(
       '[data-test="color-quarter"] [data-test="thumb"]',
     )!;
-    expect(getComputedStyle(ring).borderTopColor).toBe("rgb(37, 107, 177)");
+    expect(getComputedStyle(ring).borderTopColor).toBe(paletteFill(el.shadowRoot!, "blue"));
   });
 
   it("opens the variant's own Edit at its photo from its swatch, without reaching the row", async () => {
