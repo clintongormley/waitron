@@ -2251,9 +2251,10 @@ order is on screen once it has opened (`#menuPoll`'s `zones`), whether either mo
 table in it opens. The poll starts at
 sign-in (`#enterSignedIn`, `apps/till/src/till-app.ts`).
 
-**Each zone's menu.** The till keeps the menu of every zone it has read (`#zoneOffers`). A table
-in a zone already held shows that menu at once and sends one `/api/menu-state` check for the zone
-(`#openTable`). The answer goes to `#onMenuState`, which reads the whole menu again only when the
+**Each zone's menu.** `TillMenuOffers` (`apps/till/src/state/till-menu-offers.ts`) keeps the menu of
+every zone the till has read. A table in a zone already held shows that menu at once and sends one
+`/api/menu-state` check for the zone (`#openTable`, `apps/till/src/till-app.ts`). The answer goes to
+`TillMenuOffers.onMenuState`, which reads the whole menu again only when the
 published versions, the service state or `liveFields` moved; `unavailable` (sold-out dishes and
 options) is applied in place. `liveFields` digests the current course and reporting category
 of each dish, variant and extras item, plus deleted modifier-list identities
