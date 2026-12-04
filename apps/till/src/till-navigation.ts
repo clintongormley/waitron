@@ -367,9 +367,16 @@ export class TillNavigation {
   #replacePayBill(pay: PayStep, billId: string): void {
     if (this.tableAddress()?.billId === billId) return;
     const step = this.#step();
-    // Resolve duplicates before changing the address they are compared with.
-    if (step?.retiredPayParent !== undefined)
-      step.retiredPayParent = this.#beforePayDuplicates(step.retiredPayParent, step);
+    // A prior copy may name an earlier bill. Resolve its Back target before rewriting the address.
+    if (step?.retiredPayParent !== undefined) {
+      const prior = this.#steps.get(step.retiredPayParent);
+      step.retiredPayParent =
+        prior?.epoch === step.epoch &&
+        prior.payment === step.payment &&
+        prior.retiredPayParent !== undefined
+          ? this.#beforePayDuplicates(prior.retiredPayParent, prior)
+          : this.#beforePayDuplicates(step.retiredPayParent, step);
+    }
     this.#writeStep({ "till-bill": billId }, true, undefined, true);
     this.#livePay = { ...pay, route: this.#route() };
   }
