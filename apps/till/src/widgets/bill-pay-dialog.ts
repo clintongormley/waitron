@@ -2312,7 +2312,7 @@ export class TillBillPayDialog extends LitElement {
       asked.pay.method,
       preview.tip,
       this.confirmationLocked ? null : ownReceipt,
-      ownReceipt ? ownLine : null,
+      this.#sentOwnInvoice ?? null,
     );
     this.#emit("bill-pay-confirm", {
       ...(quote === undefined ? {} : { quote }),

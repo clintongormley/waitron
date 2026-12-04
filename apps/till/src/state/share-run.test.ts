@@ -182,7 +182,7 @@ describe("ShareRun", () => {
     expect(run.paid[0]?.ownReceipt).toBe(true);
   });
 
-  it("a resend keeps the first send's own invoice for the Paid line", () => {
+  it("keeps the own invoice the payment was sent with for the Paid line", () => {
     const acme = {
       name: "Acme SL",
       delivery: { by: "email", address: "acme@example.com" },
@@ -190,7 +190,6 @@ describe("ShareRun", () => {
     } as const;
     const run = new ShareRun();
     run.sending(3, "24.44", "card", "0.00", true, acme);
-    run.sending(3, "24.44", "card", "0.00", null, null);
     const taken = card();
     run.taken(taken, { kind: "ready", id: "p1", name: "Bar" });
     run.received(taken, { kind: "ready", id: "p1", name: "Bar" });

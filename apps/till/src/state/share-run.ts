@@ -73,7 +73,7 @@ export class ShareRun {
 
   /** The payment about to be sent: a share split among `shareOf`, or null for any other, with the
    * full invoice its own receipt asks for. A null `ownReceipt` is the same request sent again,
-   * which keeps what it first asked. */
+   * which keeps the own receipt it first asked for. */
   sending(
     shareOf: number | null,
     applied: string,
@@ -83,11 +83,8 @@ export class ShareRun {
     invoice: PayInvoice | null = null,
   ): void {
     const own = ownReceipt ?? this.#sending?.ownReceipt ?? false;
-    const sent = ownReceipt === null ? (this.#sending?.invoice ?? null) : invoice;
     this.#sending =
-      shareOf === null
-        ? null
-        : { of: shareOf, applied, method, tip, ownReceipt: own, invoice: own ? sent : null };
+      shareOf === null ? null : { of: shareOf, applied, method, tip, ownReceipt: own, invoice };
   }
 
   /** Only the payment answered after `sending` counts, so an earlier answer counts nothing. */
