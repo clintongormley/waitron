@@ -221,6 +221,11 @@ enviarla en **Enviar la factura** y vuelve a elegir **Pasar a factura completa**
 abono del ticket y, después, la factura completa en su lugar, y abre la factura completa. Una
 devolución posterior va en la factura completa.
 
+Una cuenta impresa aún sin cobrar, o una cuyos clientes se fueron sin pagar, también se puede pasar
+a factura completa: elige **Factura completa en su lugar** en **Cobrar**, o en la ventana que
+**Buscar cuenta** abre para esa cuenta, y después **Pasar a factura completa**. La cuenta se cobra
+después como siempre.
+
 ¿Has guardado una factura completa por error? Vuelve a abrir **Factura completa** y elige
 **Ticket en su lugar**, o elige **Ticket en su lugar** debajo del nombre del cliente en **Cobrar**. Cuando la cuenta ya está impresa, sigue siendo
 factura completa salvo que se reabra con **Reabrir cuenta**; una cuenta con un pago también sigue
@@ -991,6 +996,8 @@ clientes de otra cuenta pueden seguir comiendo.
 
 Elige **Factura completa** antes de imprimir: una vez impresa la cuenta, su tipo de factura no puede
 cambiar hasta que se reabra con **Reabrir cuenta**, y una factura completa con un pago sigue siéndolo incluso entonces.
+Mientras no esté cobrada, **Factura completa en su lugar** en **Cobrar** abre su ticket, donde **Pasar a
+factura completa** lo pasa a factura completa.
 
 Primero envía o quita los platos que aún no se han enviado. Si hay platos de la cuenta sin marcar
 como servidos, la caja abre un panel con la lista **Aún sin servir**. Elige **Atrás** para volver a
@@ -1562,6 +1569,8 @@ como pago aplazado** en el perfil del dispositivo, en **Perfiles de dispositivo*
 El ticket y la factura piden al cliente que pague por transferencia bancaria, con el número de
 factura como referencia, e imprimen tu cuenta bancaria. Sin cuenta bancaria en **Ajustes del local →
 Negocio** ([cómo indicarla](table-service.md#business-details)), dicen solo **Pago aplazado**.
+Si el cliente pide después una factura completa, pasa el ticket a factura completa desde **Buscar
+cuenta**: pide la transferencia con el número de la factura completa como referencia.
 
 En **Ventas y recaudación** del panel, selecciona las jornadas que quieras y elige **Descargar
 para tu gestor (XLSX)**. La hoja de pagos aplazados recoge las cuentas cerradas en esas jornadas.

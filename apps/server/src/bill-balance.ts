@@ -7,6 +7,7 @@ import {
   invoiceCorrections,
   billAdvances,
   workingOrders,
+  saleReissues,
   withTransaction,
 } from "@waitron/db";
 import {
@@ -17,6 +18,7 @@ import {
 } from "@waitron/payments";
 import {
   type Decimal,
+  type SaleId,
   centsToDecimal,
   rawCentsToDecimal,
   AppError,
@@ -95,6 +97,10 @@ export interface BillPaymentView extends OutsideCardDetails {
 export interface BillBalance {
   captureWarning?: import("@waitron/payments").CaptureMismatch;
   workingOrderId: string;
+  /** The sale the bill issued; absent while it has none. */
+  saleId?: SaleId;
+  /** That sale was made a full invoice. */
+  reissued?: true;
   dayClosed?: true;
   status: "open" | "placed" | "settled" | "abandoned";
   total: Decimal;
@@ -265,12 +271,21 @@ export async function readBillBalance(
           takenOffBy: takenOff.get(advance.saleId),
         };
   };
+  const [reissue] =
+    issued === undefined
+      ? []
+      : await tx
+          .select({ id: saleReissues.id })
+          .from(saleReissues)
+          .where(eq(saleReissues.originalSaleId, issued.saleId));
   const captureWarning = await findCaptureWarning(tx, { orderIds: [workingOrderId] });
   const beingPaidOn = await itemsBeingPaidOn(tx, workingOrderId, order);
   return {
     ...(captureWarning === undefined ? {} : { captureWarning }),
     ...(beingPaidOn === undefined ? {} : { beingPaidOn }),
     workingOrderId,
+    ...(issued === undefined ? {} : { saleId: issued.saleId }),
+    ...(reissue === undefined ? {} : { reissued: true as const }),
     status: order.status,
     ...(order.status === "placed" && issued?.dayClosed && { dayClosed: true }),
     total: money(funds.total),

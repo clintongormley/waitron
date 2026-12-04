@@ -468,8 +468,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Esta factura no se puede enviar por correo desde este servidor. En el panel, revisa el servidor de correo en Sistema → Correo y el campo Correo electrónico de la pestaña Recibos del departamento en Departamentos y zonas.",
   },
   "invoice.choice_locked": {
-    en: "This bill's invoice type can no longer change: its receipt has been issued, or it is set to a full invoice and has already taken a payment.",
-    es: "El tipo de factura de esta cuenta ya no se puede cambiar: ya se emitió su ticket, o tiene factura completa y ya se ha cobrado un pago.",
+    en: "This bill's invoice type can no longer change: its receipt has been issued, or it is set to a full invoice and has already taken a payment. To make an issued receipt a full invoice, choose Full invoice instead on Pay, or Make it a full invoice in Find a bill.",
+    es: "El tipo de factura de esta cuenta ya no se puede cambiar: ya se emitió su ticket, o tiene factura completa y ya se ha cobrado un pago. Para pasar un ticket ya emitido a factura completa, elige Factura completa en su lugar en Cobrar, o Pasar a factura completa en Buscar cuenta.",
   },
   "invoice.choice_changed": {
     en: "This bill's invoice has changed, so nothing was taken or printed. Check its invoice and try again.",
@@ -1188,10 +1188,6 @@ const AS_IT_IS = {
   en: "Give the customer the receipt as it is.",
   es: "Entrega al cliente el ticket tal como está.",
 };
-const NOT_YET = {
-  en: "Receipts like this cannot be made a full invoice yet.",
-  es: "Los tickets así aún no se pueden convertir en factura completa.",
-};
 
 /** Why the fiscal regime would not credit a receipt, by its `reason`; both
  * `fiscal.credit_not_admitted` and `sale.reissue_not_admitted` carry these. */
@@ -1244,10 +1240,6 @@ const REISSUE_NOT_ADMITTED: Record<string, { en: string; es: string }> = {
   advance_taken_off: {
     en: `This payment on account was already taken off the table's bill, so it cannot become a full invoice. ${AS_IT_IS.en}`,
     es: `Este pago a cuenta ya se descontó en la cuenta de la mesa, así que no se puede convertir en factura completa. ${AS_IT_IS.es}`,
-  },
-  unpaid: {
-    en: `This receipt is not fully paid, or its payment was deferred. ${NOT_YET.en} ${AS_IT_IS.en}`,
-    es: `Este ticket no está pagado del todo, o su pago se aplazó. ${NOT_YET.es} ${AS_IT_IS.es}`,
   },
 };
 

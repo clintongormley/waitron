@@ -343,7 +343,7 @@ describe("closeBillDeferredTx refuses, before writing anything", () => {
     expect(error).toMatchObject(ineligible(billId, "final_without_deferral"));
   });
 
-  it("a bill whose receipt was made a full invoice, which only a paid receipt can be", async () => {
+  it("a bill whose receipt was paid and then made a full invoice", async () => {
     const billId = await t.counterOrder("open");
     const request = await counterRequest(billId);
     await seedReissuedReceipt(t.venue, billId);

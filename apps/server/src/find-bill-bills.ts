@@ -32,6 +32,8 @@ type RawBill = {
   paid_cents: string;
   owing_cents: string;
   state: BillRow["state"];
+  sale_id: string | null;
+  reissued: number;
   invoice_number: string | null;
   departed_at: string | null;
   order_status: BillRow["orderStatus"];
@@ -163,7 +165,8 @@ const sorts: Readonly<Record<string, SQL>> = {
 };
 const selection = sql`r.id, r.opened_at, r.order_number, r.party_id, r.bill_name, r.zone_id, r.zone_name, r.item_count,
   cast(r.total_cents as text) as total_cents, cast(r.paid_cents as text) as paid_cents,
-  cast(r.owing_cents as text) as owing_cents, r.state, r.invoice_number, r.departed_at,
+  cast(r.owing_cents as text) as owing_cents, r.state, r.sale_id, r.invoice_number, r.departed_at,
+  exists(select 1 from sale_reissues x where x.original_sale_id = r.sale_id) as reissued,
   r.order_status, r.collection_status, r.departed_tables, r.invoice_type, r.recipient_tax_id,
   r.recipient_legal_name, r.recipient_identifier_type, r.recipient_identifier_country_code`;
 
@@ -231,6 +234,8 @@ async function projectBills(tx: Transaction, raw: RawBill[]): Promise<BillRow[]>
       stillOwed: rawCentsToDecimal(row.owing_cents),
       state: row.state,
       earlierDay: row.opened_at < dayStart,
+      ...(row.sale_id === null ? {} : { saleId: row.sale_id }),
+      ...(row.reissued === 1 ? { reissued: true as const } : {}),
       invoiceNumber: row.invoice_number,
       departedAt: row.departed_at,
       orderStatus: row.order_status,
@@ -256,10 +261,22 @@ export async function readFindBills(
   const tableText = sql`(select group_concat(value, ' ') from json_each(coalesce(r.departed_tables, r.place -> '$.names')))`;
   const searchTables = sql`(select group_concat(value, ' ') from json_each(coalesce(r.departed_tables, r.place -> '$.searchNames')))`;
   const partyName = sql`r.place ->> '$.sittingWith'`;
+  // The full invoice the bill's receipt was made into, and its replacement, so its holder can find
+  // the bill to pay it; the customer as first named and as named on any later document for it.
+  const reissuedNumber = sql`(select fsr.code || '/' || fs.invoice_number from sale_reissues x
+    join sales fs on fs.id = x.invoice_sale_id join invoice_series fsr on fsr.id = fs.series_id
+    where x.original_sale_id = r.sale_id)`;
+  const replacementNumber = sql`(select rsr.code || '/' || rp.invoice_number from sale_reissues x
+    join sales rp on rp.corrects_sale_id = x.invoice_sale_id and rp.replaces_original = 1
+    join invoice_series rsr on rsr.id = rp.series_id where x.original_sale_id = r.sale_id)`;
+  const reissuedTo = sql`(select fs.counterparty_legal_name from sale_reissues x
+    join sales fs on fs.id = x.invoice_sale_id where x.original_sale_id = r.sale_id)`;
+  const correctedTo = sql`(select group_concat(lv.counterparty_legal_name, ' ') from sale_reissues x
+    join sales lv on lv.corrects_sale_id = x.invoice_sale_id where x.original_sale_id = r.sale_id)`;
   const ranked = sql`${relation}, named as materialized (select r.*, ${place} as place from bills r),
     ranked as materialized (
       select r.*, coalesce(${tableText}, r.bill_name, ${partyName}) as table_key,
-        ${query.q === "" ? sql`0` : sql`waitron_search_rank(${query.q}, r.bill_name, ${partyName}, ${searchTables}, cast(r.order_number as text), r.invoice_number)`} as search_rank
+        ${query.q === "" ? sql`0` : sql`waitron_search_rank(${query.q}, r.bill_name, ${partyName}, ${searchTables}, cast(r.order_number as text), r.invoice_number, ${reissuedNumber}, ${replacementNumber}, ${reissuedTo}, ${correctedTo})`} as search_rank
       from named r
     )`;
   const where = filtered(query);

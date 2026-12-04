@@ -60,6 +60,10 @@ export interface BillRow {
   stillOwed: string;
   state: BillState;
   earlierDay: boolean;
+  /** The sale the bill issued; absent while it has none. */
+  saleId?: string;
+  /** That sale was made a full invoice. */
+  reissued?: true;
   invoiceNumber: string | null;
   departedAt: string | null;
   orderStatus: "open" | "placed" | "settled" | "abandoned";

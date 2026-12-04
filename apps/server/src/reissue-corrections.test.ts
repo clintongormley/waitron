@@ -431,8 +431,7 @@ describe("Cancel and Reopen of FS/123's bill after the swap", () => {
     ),
   });
 
-  // A paid bill is neither cancelled nor reopened, whatever its invoice: the swap needs a paid
-  // receipt, so its bill is refused before any invoice is read.
+  // A paid bill is neither cancelled nor reopened, whatever its invoice.
   it("refuses both as working_order.not_placed, as for a paid full invoice's bill and a paid receipt's, writing nothing", async () => {
     const swappedBill = (await swapped({ cash: "9.00" })).billId;
     const fullBill = (await fixture.fullInvoice(venue, { cash: "37.00" })).billId;

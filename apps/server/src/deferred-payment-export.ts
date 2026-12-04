@@ -3,6 +3,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 import {
   correctivesOf,
   invoiceSeries,
+  saleReissues,
   sales,
   deferredClosures,
   type Transaction,
@@ -26,6 +27,9 @@ export interface DeferredPaymentInvoice {
   correctionsTotal: Decimal;
   /** The replacement's number; its total repeats the invoice's and is in no column. */
   replacedBy: string | null;
+  /** The full invoice made from this receipt, or that full invoice's replacement: the number the
+   * customer's latest paper quotes. */
+  reissuedAs: string | null;
 }
 
 function moneySum(values: readonly string[]): Decimal {
@@ -92,6 +96,35 @@ export async function listDeferredPaymentInvoices(
       .filter((row) => row.replacesOriginal)
       .map((row) => [row.saleId, formatInvoiceNumber(row.code, row.number)]),
   );
+
+  const fullInvoice = alias(sales, "full_invoice");
+  const fullReplacement = alias(sales, "full_replacement");
+  const fullSeries = alias(invoiceSeries, "full_series");
+  const reissues = await tx
+    .select({
+      saleId: deferredClosures.saleId,
+      code: fullSeries.code,
+      number: sql<number>`coalesce(${fullReplacement.invoiceNumber}, ${fullInvoice.invoiceNumber})`,
+    })
+    .from(deferredClosures)
+    .innerJoin(saleReissues, eq(saleReissues.originalSaleId, deferredClosures.saleId))
+    .innerJoin(fullInvoice, eq(fullInvoice.id, saleReissues.invoiceSaleId))
+    .leftJoin(
+      fullReplacement,
+      and(
+        eq(fullReplacement.correctsSaleId, fullInvoice.id),
+        eq(fullReplacement.replacesOriginal, true),
+      ),
+    )
+    .innerJoin(
+      fullSeries,
+      eq(fullSeries.id, sql`coalesce(${fullReplacement.seriesId}, ${fullInvoice.seriesId})`),
+    )
+    .where(inRange);
+  const reissuedAs = new Map(
+    reissues.map((row) => [row.saleId, formatInvoiceNumber(row.code, row.number)]),
+  );
+
   const bySale = new Map<string, { numbers: string[]; totals: Decimal[] }>();
   for (const row of correctives.filter((row) => !row.replacesOriginal)) {
     const entry = bySale.get(row.saleId) ?? { numbers: [], totals: [] };
@@ -117,6 +150,7 @@ export async function listDeferredPaymentInvoices(
       correctedBy: corrected?.numbers ?? [],
       correctionsTotal: moneySum(corrected?.totals ?? []),
       replacedBy: replacedBy.get(row.saleId) ?? null,
+      reissuedAs: reissuedAs.get(row.saleId) ?? null,
     };
   });
 }
@@ -144,6 +178,7 @@ export function deferredPaymentsSheet(
         row.correctedBy.join(" "),
         numeric(row.correctionsTotal),
         row.replacedBy,
+        row.reissuedAs,
       ]),
     ],
   };

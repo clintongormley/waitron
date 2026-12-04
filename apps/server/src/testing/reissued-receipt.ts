@@ -152,7 +152,7 @@ export async function seedReissuedReceipt(
   }));
 }
 
-/** Core's `recordReissue` of the paid receipt `receiptId`, naming {@link REISSUE_CUSTOMER} and
+/** Core's `recordReissue` of the receipt `receiptId`, naming {@link REISSUE_CUSTOMER} and
  * filed with `operationDescription`, after giving the taxpayer a domicile if it has none. */
 export function reissue(venue: BillVenue, receiptId: SaleId, operationDescription = "Restaurante") {
   return inTx(venue, async (tx) => {

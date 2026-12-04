@@ -7,6 +7,7 @@ import {
   billAdvances,
   invoiceCorrections,
   sales,
+  taxpayer,
   withTransaction,
   workingOrders,
 } from "@waitron/db";
@@ -38,6 +39,7 @@ import { createTable } from "./testing/live-table.js";
 import { lineIdOf } from "./testing/adjustment-venue.js";
 import { observedTableActionBody } from "./testing/table-action-fixture.js";
 import { printOrderForTest } from "./testing/issue-order.js";
+import { REISSUE_CUSTOMER } from "./testing/reissued-receipt.js";
 import { serve, split } from "./testing/split-after-print-fixture.js";
 import { tableSnapshot } from "./testing/table-snapshot.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -53,6 +55,9 @@ useVenueDb({
   setup: async (db) => {
     t = await deferredCloseVenue(db);
     venue = t.venue;
+    await inTx(venue, (tx) =>
+      tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" }),
+    );
   },
 });
 
@@ -268,6 +273,13 @@ function reopen(billId: string) {
   return split(venue, billId, venue.cookie, venue.app);
 }
 
+async function makeItAFullInvoice(billId: string) {
+  const [sale] = await salesOf(billId);
+  return send(venue.app, venue.cookie, "POST", `/api/transactions/${sale!.id}/full-invoice`, {
+    recipient: { ...REISSUE_CUSTOMER, address: "Calle Mayor 2, 28013 Madrid, Madrid" },
+  });
+}
+
 const actions: [string, (billId: string) => Promise<Outcome>, () => Promise<string>][] = [
   ["a whole payment", (id) => cashPayment(venue, venue.cookie, id, "60.00"), () => tab()],
   ["a part payment", partPayment, () => tab()],
@@ -278,6 +290,7 @@ const actions: [string, (billId: string) => Promise<Outcome>, () => Promise<stri
   ["Print bill", print, () => tab()],
   ["Left unpaid", leftUnpaid, printedTab],
   ["Reopen bill", reopen, printedTab],
+  ["Make it a full invoice", makeItAFullInvoice, printedTab],
 ];
 
 describe("a marked bill refuses money and invoices until it is answered", () => {

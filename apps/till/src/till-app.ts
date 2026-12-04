@@ -332,9 +332,9 @@ import {
   deferredGoneReason,
   deferredRefusal,
   deferredView,
-  paymentsHoldMoney,
+  counterDeferredOffered,
   deferredOffered,
-  type DeferredBill,
+  openedDeferred,
   type DeferredClosing,
   type DeferredOffer,
 } from "./state/deferred-close.js";
@@ -344,7 +344,6 @@ import type {
   InvoiceRecipientDetail,
   TillInvoiceDetailsScreen,
 } from "./widgets/invoice-details-screen.js";
-import type { PayInvoice } from "./widgets/pay-invoice-line.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
 import * as nothingToPay from "./state/counter-nothing-to-pay.js";
 import { localStorageOrNull } from "./state/local-storage.js";
@@ -5595,6 +5594,8 @@ export class TillApp extends LitElement {
           departedAt: row.departedAt,
           status: row.collectionStatus ?? "waiting_for_payment",
           stillOwed: pending?.outstanding ?? row.stillOwed,
+          receiptSaleId:
+            this.fullInvoices && row.invoiceType === "F2" && !row.reissued ? row.saleId : undefined,
         };
         this.findBillError = pending === undefined ? undefined : "sale.unconfirmed";
         this.findingBill = true;
@@ -5687,6 +5688,8 @@ export class TillApp extends LitElement {
       saleId: string;
       workingOrderId: string | null;
       refundId: string | null;
+      returnTo?: "origin";
+      giveBack?: false;
     },
     cancellation?: CancellingItem | (() => boolean),
     fill?: GiveBackFill,
@@ -5749,14 +5752,14 @@ export class TillApp extends LitElement {
           kind: "invoice",
           saleId,
           workingOrderId,
-          returnTo: "find-bill",
+          returnTo: row.returnTo ?? "find-bill",
         });
       }
       this.refundableTenders = [];
       this.#documentDelivery.resetRefundPrint();
       this.#navigation.pushDrill({ kind: "ticket" });
       if (refundId === null) {
-        if (cancellation === undefined) void this.#readRefundableTenders();
+        if (!cancellation || row.giveBack === false) void this.#readRefundableTenders();
         else {
           const receipt = this.historicalReceipt;
           await this.#readRefundableTenders();
@@ -5936,13 +5939,16 @@ export class TillApp extends LitElement {
 
   #backToFindBill(): void {
     if (this.historicalReceipt === null) return;
+    const toOrigin = this.historicalReceipt.returnTo === "origin";
     this.#cancelFindBillRead();
     this.historicalReceipt = null;
     this.#documentDelivery.resetRefundPrint();
     this.refundableTenders = [];
     this.#documentDelivery.cancelReprint();
     this.errorKey = undefined;
-    this.#navigation.pushDrill({ kind: "find-bill" });
+    if (!toOrigin) return this.#navigation.pushDrill({ kind: "find-bill" });
+    this.#navigation.popDrill();
+    this.#navigation.onHistory();
   }
 
   #findBillBody(): TemplateResult | typeof nothing {
@@ -7688,7 +7694,7 @@ export class TillApp extends LitElement {
     );
   }
 
-  #payInvoiceChoice(open: BillPaying): { offered: boolean; invoice: PayInvoice | null } {
+  #payInvoiceChoice(open: BillPaying): ReturnType<typeof payInvoice.payInvoiceChoiceFor> {
     return payInvoice.payInvoiceChoiceFor(open, {
       ...this.#payInvoiceFacts(),
       fullInvoices: this.fullInvoices,
@@ -7747,7 +7753,10 @@ export class TillApp extends LitElement {
   }
 
   #onPayChooseInvoice(open: BillPaying): void {
-    if (!this.#payInvoiceChoice(open).offered) return;
+    const { offered, receiptSaleId: receipt } = this.#payInvoiceChoice(open);
+    if (receipt !== undefined)
+      return this.#requestLeave(() => this.#openReceiptFromPay(open, receipt, false));
+    if (!offered) return;
     const bill = this.partyBills.find((row) => row.workingOrderId === open.billId);
     this.#payInvoiceFrom = open.id;
     if (open.surface === "counter") this.#askInvoiceRecipientForOrder();
@@ -7859,46 +7868,34 @@ export class TillApp extends LitElement {
   }
 
   #deferredOfferFor(open: BillPaying): DeferredOffer {
-    if (open.surface === "counter") return this.#counterDeferredOffer(open);
+    if (open.surface === "counter")
+      return counterDeferredOffered({
+        capabilities: this.capabilities,
+        billId: open.billId,
+        balance: open.balance,
+        paymentUnconfirmed: this.#paymentUnconfirmed(open.billId),
+        fullInvoice: this.#counterFullInvoice(open.billId),
+      });
     const bill = this.partyBills.find((row) => row.workingOrderId === open.billId);
     if (open.surface !== "table" || bill === undefined) return { state: "hidden" };
     return this.#deferredOfferOn(bill);
   }
 
+  #paymentUnconfirmed(id: string): boolean {
+    return (
+      this.#billPaymentHeld(id) ||
+      this.#unknownCardOutcome.has(id) ||
+      this.#unansweredWholePayments.has(id)
+    );
+  }
+
   #deferredOfferOn(bill: PartyBill): DeferredOffer {
-    const id = bill.workingOrderId;
     return deferredOffered({
       capabilities: this.capabilities,
       bill,
-      paymentUnconfirmed:
-        this.#billPaymentHeld(id) ||
-        this.#unknownCardOutcome.has(id) ||
-        this.#unansweredWholePayments.has(id),
+      paymentUnconfirmed: this.#paymentUnconfirmed(bill.workingOrderId),
       currentOrders: this.currentOrders,
       currentOrdersUnread: this.currentOrdersUnread,
-    });
-  }
-
-  /** A Counter bill, offered from the balance its Pay window read: no served check, and only a
-   * simplified invoice, as the server issues no full invoice for a bill with no party. */
-  #counterDeferredOffer(open: BillPaying): DeferredOffer {
-    const { balance, billId } = open;
-    if (balance === null || balance.workingOrderId !== billId) return { state: "hidden" };
-    return deferredOffered({
-      capabilities: this.capabilities,
-      bill: {
-        workingOrderId: billId,
-        status: balance.status,
-        outstanding: balance.outstanding,
-        ...(paymentsHoldMoney(balance.payments) ? { holdsMoney: true as const } : {}),
-      },
-      paymentUnconfirmed:
-        this.#billPaymentHeld(billId) ||
-        this.#unknownCardOutcome.has(billId) ||
-        this.#unansweredWholePayments.has(billId),
-      currentOrders: null,
-      currentOrdersUnread: false,
-      counter: { fullInvoice: this.#counterFullInvoice(billId) },
     });
   }
 
@@ -7950,9 +7947,9 @@ export class TillApp extends LitElement {
     if (open.surface === "counter") {
       const { billId } = open;
       this.#closeBillPaying();
-      this.#openDeferred(
-        "counter",
-        {
+      this.#openDeferred({
+        from: "counter",
+        bill: {
           workingOrderId: billId,
           revision: this.#store.revision,
           total: open.balance!.total,
@@ -7961,16 +7958,16 @@ export class TillApp extends LitElement {
           invoiceNumber: this.counterWaiting.find((row) => row.id === billId)?.invoiceNumber,
           receiptLanguage: this.#chosenReceiptLanguage(billId),
         },
-        open.visit,
-        this.#counterBillName() ?? t("tab.counter"),
-        open.counterPayPanel,
-      );
+        visit: open.visit,
+        label: this.#counterBillName() ?? t("tab.counter"),
+        counterPayPanel: open.counterPayPanel,
+      });
       return;
     }
     const bill = this.partyBills.find((row) => row.workingOrderId === open.billId);
     if (bill === undefined) return;
     this.#closeBillPaying();
-    this.#openDeferred("bill", bill, open.visit, this.#deferredLabel(bill));
+    this.#openDeferred({ from: "bill", bill, visit: open.visit, label: this.#deferredLabel(bill) });
   }
 
   #onPresentedPayDeferred(): void {
@@ -7984,33 +7981,20 @@ export class TillApp extends LitElement {
     )
       return;
     this.#closePresented(open.id);
-    this.#openDeferred("presented", bill, open.visit, this.#deferredLabel(bill));
+    this.#openDeferred({
+      from: "presented",
+      bill,
+      visit: open.visit,
+      label: this.#deferredLabel(bill),
+    });
   }
 
   #deferredLabel(bill: PartyBill): string {
     return this.#paymentBillLabel(bill.workingOrderId) ?? billLabel(bill);
   }
 
-  #openDeferred(
-    from: DeferredClosing["from"],
-    bill: DeferredBill,
-    visit: number,
-    label: string,
-    counterPayPanel?: boolean,
-  ): void {
-    this.deferredClosing = {
-      id: ++this.#deferredCloses,
-      from,
-      counterPayPanel,
-      billId: bill.workingOrderId,
-      visit,
-      label,
-      bill,
-      busy: false,
-      refusal: "",
-      reread: false,
-      sent: [],
-    };
+  #openDeferred(open: Omit<Parameters<typeof openedDeferred>[0], "id">): void {
+    this.deferredClosing = openedDeferred({ ...open, id: ++this.#deferredCloses });
   }
 
   #deferredNow(id: number): DeferredClosing | null {
@@ -8165,15 +8149,10 @@ export class TillApp extends LitElement {
     const { billId, visit } = open;
     if (open.from === "counter") return await this.#onCounterDeferredClosed(open, send);
     let unread = false;
+    let ticket: TillSaleResult | undefined;
     try {
-      const ticket = await api.getFiledTicket(billId);
-      if (send.same()) {
-        this.result = ticket;
-        this.#showTicket(billId, open.bill.invoiceNumber === undefined, {
-          surface: "table",
-          cashChange: null,
-        });
-      }
+      ticket = await api.getFiledTicket(billId);
+      if (send.same() && !ticket.reissuedAs) await this.#showDeferredTicket(ticket, open);
     } catch {
       // The bill is closed: nothing is sent again.
       unread = live();
@@ -8184,6 +8163,8 @@ export class TillApp extends LitElement {
       // Returning to the floor can clear the screen's error.
       if (unread && send.same()) this.errorKey = "deferred_close.ticket_unread";
     } else if (live()) await this.#loadPartyBills();
+    // Opened on the screen the close leaves, which a finished table's return to the floor replaces.
+    if (ticket?.reissuedAs && send.same()) await this.#showDeferredTicket(ticket, open);
   }
 
   /** As after a Counter bill payment: the documents window opens on the closed order, and the
@@ -8203,12 +8184,25 @@ export class TillApp extends LitElement {
     }
     if (!send.same()) return;
     this.#releaseFoundCounterBill({ surface: "counter", billId, visit });
+    await this.#showDeferredTicket(ticket, open);
+    await this.#refreshAfterWrite("held", "refresh.held_after_sale");
+  }
+
+  /** The closed bill's documents window; the full invoice instead once its receipt was made one,
+   * since that is the paper that asks for the transfer, its Back returning where staff were. */
+  async #showDeferredTicket(ticket: TillSaleResult, open: DeferredClosing): Promise<void> {
+    const [saleId, origin] = [ticket.reissuedAs?.saleId, this.drill];
+    if (saleId !== undefined)
+      return this.#openHistoricalReceipt(
+        { saleId, workingOrderId: null, refundId: null, returnTo: "origin", giveBack: false },
+        () => this.drill === origin,
+      );
     this.result = ticket;
-    this.#showTicket(billId, open.bill.invoiceNumber === undefined, {
-      surface: "counter",
+    const surface = open.from === "counter" ? "counter" : "table";
+    this.#showTicket(open.billId, open.bill.invoiceNumber === undefined, {
+      surface,
       cashChange: null,
     });
-    await this.#refreshAfterWrite("held", "refresh.held_after_sale");
   }
 
   /**
@@ -15192,7 +15186,7 @@ export class TillApp extends LitElement {
       partyId: party.id,
       workingOrderId,
       invoiceNumber: bill.invoiceNumber ?? null,
-      customer: bill.recipient?.legalName ?? null,
+      customer: bill.recipient?.legalName ?? bill.reissuedTo ?? null,
       reason: "",
       refusal: null,
       busy: false,
@@ -17953,19 +17947,19 @@ export class TillApp extends LitElement {
         (payment.takenOffBy !== undefined && open.printed === true))
     ) {
       const saleId = payment.fullInvoiceSaleId ?? payment.saleId;
-      this.#requestLeave(() => this.#openAdvanceTicket(open, saleId));
+      this.#requestLeave(() => this.#openReceiptFromPay(open, saleId));
       return;
     }
     this.#openBillRefunding(open, payment, suggested);
   }
 
-  async #openAdvanceTicket(open: BillPaying, saleId: string): Promise<void> {
+  async #openReceiptFromPay(open: BillPaying, saleId: string, giveBack?: false): Promise<void> {
     if (this.#billPayingNow(open.id) === null) return;
     const origin = this.drill;
     this.#closeBillPaying();
     this.#releaseFoundCounterBill(open);
     await this.#openHistoricalReceipt(
-      { saleId, workingOrderId: null, refundId: null },
+      { saleId, workingOrderId: null, refundId: null, returnTo: "origin", giveBack },
       () => this.drill === origin,
     );
   }
@@ -19009,6 +19003,7 @@ export class TillApp extends LitElement {
           .autoRefreshBillDelivery=${this.#documentDelivery.billFullInvoice}
           .useDeviceInvoicePrinter=${delivery.useDeviceInvoicePrinter}
           @back-to-find-bill=${() => this.#requestLeave(() => this.#backToFindBill())}
+          .backKey=${this.historicalReceipt?.returnTo === "origin" ? "action.back" : "find_bill.back"}
           slot="drill"
           .result=${this.result}
           .invoiceLocale=${this.invoiceLocale}
@@ -19357,7 +19352,11 @@ export class TillApp extends LitElement {
               ? "sale.unconfirmed"
               : undefined;
         }}
-        @find-bill-close=${() => this.#navigation.dismissPay("counter")}
+        @find-bill-close=${(event: CustomEvent<{ saleId: string } | null>) => {
+          this.#navigation.dismissPay("counter");
+          const sale = event.detail && { ...event.detail, workingOrderId: null, refundId: null };
+          if (sale) void this.#openHistoricalReceipt(sale);
+        }}
         @override-confirm=${(event: Event) => void this.#manualDrawer.confirmOverride(event)}
         @override-cancel=${() => this.#manualDrawer.closeOverride()}
         @show-schedule=${() => {

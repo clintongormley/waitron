@@ -1,5 +1,5 @@
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
-import { eq, isNotNull, sql } from "drizzle-orm";
+import { eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { beforeEach, expect, it, vi } from "vitest";
 import {
   decimal,
@@ -20,6 +20,7 @@ import {
   refunds,
   saleLines,
   saleReissues,
+  saleSettlements,
   saleVoids,
   sales,
   tenders,
@@ -1242,12 +1243,21 @@ it("leaves a whole credit of a receipt that took an advance off and was given ba
   ).toEqual([[1, "-70.00", null]]);
 });
 
-it("refuses a receipt nobody has paid yet", async () => {
+it("makes a receipt nobody has paid yet a full invoice, writing no settlement", async () => {
   const receipt = await sell({ settlement: { kind: "deferred" } });
-  await expectRefused(receipt, "unpaid");
+
+  const { creditSaleId, invoiceSaleId } = await swap(receipt);
+
+  expect(await saleRow(creditSaleId)).toMatchObject({ total: -900 });
+  expect(await saleRow(invoiceSaleId)).toMatchObject({ total: 900, counterpartyTaxId: acme.taxId });
+  const all = [receipt, creditSaleId, invoiceSaleId];
+  expect(await suite.db.select().from(tenders).where(inArray(tenders.saleId, all))).toEqual([]);
+  expect(
+    await suite.db.select().from(saleSettlements).where(inArray(saleSettlements.saleId, all)),
+  ).toEqual([]);
 });
 
-it("refuses a receipt closed as a deferred payment", async () => {
+it("makes a receipt closed as a deferred payment a full invoice, the debt staying on the receipt", async () => {
   const receipt = await sell({
     settlement: {
       kind: "immediate",
@@ -1256,7 +1266,32 @@ it("refuses a receipt closed as a deferred payment", async () => {
       ],
     },
   });
-  await expectRefused(receipt, "unpaid");
+
+  const { creditSaleId, invoiceSaleId } = await swap(receipt);
+
+  expect(await saleRow(creditSaleId)).toMatchObject({
+    total: -900,
+    vatBreakdown: [{ rate: "10.00", base: "-8.18", tax: "-0.82" }],
+    counterpartyTaxId: null,
+  });
+  expect(await saleRow(invoiceSaleId)).toMatchObject({
+    total: 900,
+    vatBreakdown: [{ rate: "10.00", base: "8.18", tax: "0.82" }],
+    counterpartyTaxId: acme.taxId,
+  });
+  const paidBy = (saleId: SaleId) =>
+    suite.db
+      .select({ method: tenders.method, amount: tenders.amount })
+      .from(tenders)
+      .where(eq(tenders.saleId, saleId));
+  const settledBy = (saleId: SaleId) =>
+    suite.db.select().from(saleSettlements).where(eq(saleSettlements.saleId, saleId));
+  expect(await paidBy(receipt)).toEqual([{ method: "deferred", amount: 900 }]);
+  expect(await settledBy(receipt)).toHaveLength(1);
+  for (const document of [creditSaleId, invoiceSaleId]) {
+    expect(await paidBy(document)).toEqual([]);
+    expect(await settledBy(document)).toEqual([]);
+  }
 });
 
 it("refuses with the regime's reason when it will not admit the credit", async () => {

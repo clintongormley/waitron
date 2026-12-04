@@ -82,8 +82,9 @@ never anything this plan adds. *FechaOperacion* is the record's "day the sale ha
    **Once PR 6 lands** staff can turn one past receipt, including one already partly refunded, into a
    company invoice, by print or email, and later refunds go on that invoice. A receipt that is an
    advance is built by PR 7 (one the table's invoice has taken off stays refused), and a receipt
-   that took an advance off by PR 8. **Still unavailable** until PR 9: receipts still unpaid; and
-   for good (D7): one full invoice for several receipts.
+   that took an advance off by PR 8. PR 9 builds a receipt closed as a deferred payment (Task 9.1)
+   and a receipt still unpaid (Task 9.2). **Still unavailable** for good (D7): one full invoice for
+   several receipts.
    **Simplest alternative:** the accountant issues the invoice by hand, outside Waitron's numbering
    and record chain; it does not meet the ask. Keeping the unused F3 code on `main` costs every
    reader below a second exclusion to maintain, so removing it is the smaller thing.
@@ -97,7 +98,10 @@ never anything this plan adds. *FechaOperacion* is the record's "day the sale ha
    waitron-84, 2026-11-28). D2's "Anyone who takes orders (Recommended)" is the owner's
    answer recorded at `~/waitron-campaign/questions.md:691` (2026-11-28 05:42). This plan's own
    decisions in §2 are mine; the watcher cleared them on 2026-11-28 11:07, and the owner's 2026-11-29
-   instruction (Status line) changed A-D3 and N8.
+   instruction (Status line) changed A-D3 and N8. P9-1, whether unpaid receipts are built, is the
+   owner's: "Build the unpaid ones too", 2026-12-02, recorded in `~/waitron-campaign/questions.md`,
+   the entry "## WATCHER 2026-12-02 20:08 — PR 9 P9-1: the owner wants the unpaid receipts built
+   too".
 
 ---
 
@@ -114,7 +118,7 @@ never anything this plan adds. *FechaOperacion* is the record's "day the sale ha
 | A-D4 (owner) | A receipt with a refund | **Inverted.** Admitted at its standing value. Refused only when nothing is left (every euro given back), while a refund is open or a card refund is still pending |
 | A-D5 (adviser) | The sale's date | Both new records carry the receipt's day in FechaOperacion when it is earlier than today (spec D10). Same day: no FechaOperacion on either, as `record-sale.ts:276-281` and `backend.ts:313-316` already decide. Kept because it matches Waitron's existing rule that a sale counts in its real day's VAT period (owner, 2026-11-14, as the plan review cites it; I did not read that record). Against it, AEAT's own worked example of a substitution done as a credit then a new invoice (option 2) leaves the date blank on the credit: «Tipo Factura: F1 / Fecha Operación: dejar en blanco / Fecha expedición: 18/10/2024 / Desglose IVA: se indicará el importe que se rectifica con signo contrario» (AEAT procedures FAQ, option 2, example 1; design §6). The adviser is asked (question 15); PR 0 cannot settle it |
 | A-D6 | A refund after the swap | An R1 on the full invoice (R1 "S" once plan 1 lands), the money paid back from the receipt's payments. The F3's "money back with no corrective" path goes |
-| A-D7 | Advances | Refused by PRs 3–6. An advance's receipt is built by PR 7 (rules there; refused once the table's invoice has taken it off). A receipt that took an advance off is built by PR 8 (P8-1 to P8-8). Still refused: one still unpaid (PR 9) |
+| A-D7 | Advances | Refused by PRs 3–6. An advance's receipt is built by PR 7 (rules there; refused once the table's invoice has taken it off). A receipt that took an advance off is built by PR 8 (P8-1 to P8-8). A receipt closed as a deferred payment, and one still unpaid, are built by PR 9 (Tasks 9.1 and 9.2) |
 | A-D8 (adviser) | Series | Full invoice: the full-invoice series. Credit: the receipt series (`standard`), which `recordSale` already requires for a sale naming nobody (`record-sale.ts:250`). Question 15 asks |
 | **New** | | |
 | N1 | Storage | Option (b), §4: column `sales.credits_sale_id` plus table `sale_reissues`, whose columns name an original, a credit and a full invoice so plan 2 can reuse it (Seams section) |
@@ -125,7 +129,7 @@ never anything this plan adds. *FechaOperacion* is the record's "day the sale ha
 | N6 (adviser) | Delivering the credit | Print: the full invoice, then the credit, on the chosen printer's device's receipt printer. Email: the full invoice only; the credit stays printable from Find a bill. Asked whether the customer must be given the credit |
 | N7 | What the paper names | Full invoice: «Sustituye a la factura simplificada FS/123 de 30/09/2026» and the sale's day (already printed when it differs, `invoice-typing.ts:63-68`). Credit: «Abono de la factura simplificada FS/123 de 30/09/2026». Where a replacement was recorded before the swap, they name its number and date, the document AEAT holds in the receipt's place (`correction-target.ts:7-11`) |
 | N8 | AEAT refuses the receipt after the swap (it was still queued) | No refusal is added for it: the credit and FF/12 already filed stay as they are, and later corrections still go on FF/12, since `correctionTargetFor` answers FF/12 for the receipt (Task 2.2). PR 4c removed the Fiscal filing page's `fiscal.remedy_invalid` refusal for a reissued receipt (`applyCorrectiveInvoice`, `record-remedy-corrective.ts`) and the same half of `recordReplacement`'s check, so such a receipt is put right like any other refused receipt (the watcher's 2026-11-30 00:28 entry, applying the owner's 2026-11-29 rule); the credit half of the same check stays (N10) |
-| N9 | Cancel or Reopen the receipt's bill after the swap | Refused until plan 2 (spec D4) builds it. As built (PR 4c): refused `working_order.not_placed`, as any paid bill is, before any invoice is read (the swap needs a paid receipt) |
+| N9 | Cancel or Reopen the receipt's bill after the swap | A paid or deferred receipt's bill is settled, so Cancel and Reopen bill are refused `working_order.not_placed`. An unpaid receipt's bill is still placed (PR 9): Nothing was served files an R1 and Reopen bill an R4 on the full invoice, as on a printed full invoice, and the receipt is never annulled. |
 | N10 | Correcting the credit itself, and a credit AEAT refuses | Refused everywhere: `recordCorrection`, the correction preview and `recordReplacement` refuse it (`sale.correction_not_admitted`, reason `credit`). `correctionTargetFor` answers the credit itself rather than throwing, so the Fiscal filing page's replacement path (`applyCorrectiveInvoice`, `record-remedy-corrective.ts`) refuses a credit with its own `fiscal.remedy_invalid` by the sale's `credits_sale_id` (PR 3b adds that check; `correctionTargetFor`'s alone let a credit through). A credit AEAT refuses for a future date (`1112`) gets no fix offered (`put-right.ts` answers `none`/`credit`), and its filing case's wording says Waitron cannot issue a replacement for it with the right date and the tax adviser decides; a credit refused for its operation description (`1100`) is offered the description fix, as any F2 (PR 3b's review: the server already files it). **PR 6b (built 2026-12-01) changes the `1112` half:** once AEAT holds the receipt and the full invoice made with it, the credit is replaced by a negative R5 "S" |
 | N16 | A full invoice from a swap that AEAT refuses | **Today** `FULL_INVOICE_REPLACEMENT_ON` is `false` (`put-right.ts:35`) (2026-12-01: switched on, #4882, A1407.): the Fiscal filing page offers it whatever it offers any full invoice for that refusal, and where that is nothing (a `1112` refusal, among others), its filing case says, EN: "The tax agency refused full invoice FF/12, made from receipt FS/123. Waitron cannot put it right; your tax adviser decides what to issue." / ES: «La Agencia Tributaria rechazó la factura FF/12, hecha a partir del tique FS/123. Waitron no puede corregirla; tu asesor fiscal decide qué emitir.» A refund meanwhile goes as it would on any full invoice refused with nothing Waitron can fix. **Once the switch is on**, its R4 "S" replacement (A1407) stands in its place. `correctionTargetFor` goes receipt → full invoice → its replacement, and `correctivesOf(receipt)` counts the full invoice's correctives except its replacement, plus the replacement's correctives, mirroring its own first two branches. A refused credit made with it is replaced only once this full invoice, and the receipt, are held (PR 6b). |
 | N11 | Find a bill | The credit is a new type `receipt-credit`, "Credit of a receipt" / «Abono de factura simplificada», included under the Correctives filter; the full invoice is `full-invoice`, as any F1 |
@@ -216,9 +220,9 @@ PRs 1a and 1b remove each F3 clause; PRs 4a–4c add the new one where the right
 | `apps/server/src/orders-detail.ts:447-460` | "substitutes" beside the receipt | a `reissue` block: the full invoice and the credit, numbers, totals, who |
 | `apps/server/src/receipt-presentation.ts:18-28` | follows an F3 back to its receipts' card payments | follows a full invoice or credit back to its receipt |
 | `apps/server/src/receipt-deferred-payment.ts:24-36` | same, for bank details | same |
-| `apps/server/src/deferred-close.ts:275-284` | `substituted` state | `reissued` state, either side |
+| `apps/server/src/deferred-close.ts:275-284` | `substituted` state | No `reissued` state: see P9-7 |
 | `apps/server/src/advance-taken-off.ts:66-76` | an F3 never took an advance off | neither credit nor full invoice is named; PR 8 maps a reissued receipt to its full invoice |
-| `apps/server/src/cancel-credit.ts:66-73`, `:100-104` | refuses a cancel of a replaced receipt (`replaced`) | `correctionTargetFor` answers the full invoice, which is refused as a full invoice's whole credit (N9) |
+| `apps/server/src/cancel-credit.ts:66-73`, `:100-104` | refuses a cancel of a replaced receipt (`replaced`) | A paid or deferred receipt's bill is settled, so Cancel and Reopen bill are refused `working_order.not_placed`. An unpaid receipt's bill is still placed (PR 9): `correctionTargetFor` answers the full invoice, on which Nothing was served files an R1 and Reopen bill an R4, as on a printed full invoice, and the receipt is never annulled (N9) |
 | `packages/core/src/correction-history.ts:182-189`, `correction-eligibility.ts:43-51` | refuses correcting a replaced receipt or an F3 | gone: corrections redirect (`correctionTargetFor`); a credit is refused (N10) |
 | `packages/core/src/record-replacement.ts:85-91` | refuses replacing an exchanged receipt | gone; no `reissued` refusal replaces it (N8) |
 | `packages/fiscal-verifactu/src/handover-return.ts:121`, `:174`, `:238`, `:607`, `:642` | walks and copies F3 rows on a handover return | walks `credits_sale_id` and `sale_reissues`, copies `sale_reissues` rows, conflict key `original_sale_id` |
@@ -1769,7 +1773,8 @@ a full invoice: the export row names FF/15 in `reissuedAs`, and FF/15's paper pr
 ### PR 9 as expanded (2026-12-02, lane A; supersedes PR 9's rule (i) and Task 9.1's file list and tests where they differ)
 
 Status: **cleared, with the owner's answer to P9-1 built in; the added part waits for the watcher's
-read.** The watcher cleared this section on 2026-12-02 19:42 with two changes, both applied here
+read.** (2026-12-03: the watcher cleared the added part on 2026-12-02 21:33, the entry "## WATCHER
+2026-12-02 21:33" in `~/waitron-campaign/questions.md`.) The watcher cleared this section on 2026-12-02 19:42 with two changes, both applied here
 (P9-4's paper tests are the roll's only; no hold on dispatch), and wrote that Task 9.1, the deferred
 kind, may be built now (`~/waitron-campaign/questions.md`, the entry "## WATCHER 2026-12-02 19:42 —
 TILL-REDESIGN-FISCAL PR 9"). The owner answered P9-1 that evening: "Build the unpaid ones too"
@@ -2420,6 +2425,27 @@ lines fewer.
 3. **P9-11** (watcher). Default: act on the full invoice, as above; the alternative is a refusal
    with one new code.
 
+#### PR 9 as built (2026-12-03)
+
+- **DEVIATION, size.** Product code +255/−70 against the accepted ~+105/−25 (counted with
+  `git diff --numstat` against the base, `.test.` and `testing/` files as tests, Markdown apart).
+  The extra is the till's two ways in to **Full invoice instead**, the return to where staff were
+  after a pay-later close, the party's customer name, the receipt's link to its full invoice (naming
+  the full invoice's replacement once it has one), searching Find a bill by the full invoice's
+  number, its replacement's number and its customer, and opening no Give money back over the receipt
+  or full invoice these open. Tests +691/−49 against the watcher's aim of about +400 (2026-12-02
+  22:12); the finish-branch review's fixes added about +160 of them, including the fix for the flaky
+  `till-app-deferred-close.test.ts`.
+- **Tests dropped** in `0c3c5d4f84`: `deferred-close.test.ts` "still closes a bill whose receipt
+  was made a full invoice as a pay-later bill"; `full-invoice-credit.test.ts` "on a receipt made a
+  full invoice before payment, files the R4 on the full invoice and opens a bill for the same
+  customer"; and the table and Counter rows of `pay-invoice-choice.test.ts`. Its reason: the two
+  server cases "still passed in a throwaway checkout where every server change on this branch
+  except the one that lets an unpaid receipt be made a full invoice was undone, while a control
+  case failed there; so they test code the branch does not change", and without Pay's two rows
+  "turning the offer off or dropping the receipt it names still fails a test (the till-level table
+  case, and the found-bill row)".
+
 ---
 
 ## Seams with plans 1 and 2
@@ -2446,7 +2472,8 @@ lines fewer.
 
 D → PR 0 ∥ archive push + PR 1a → PR 1b → PR 2 → PR 3a → PR 3b → PR 4a ∥ (PR 4b → PR 4c) →
 PR 5a ∥ PR 5b → (PR 0's answer) →
-PR 6 → PRs 7, 8, 9 in any order. Only PR 2 rebuilds core's baseline.
+PR 6 → PRs 7 and 8 in any order → PR 9 (it changes the refusal list PR 8 changed). Only PR 2
+rebuilds core's baseline.
 
 - **Lane L, plans 1 and 2:** see the section above.
 - **CORRECT-FULL-INVOICE** PR 2a (#4448) already files R1 on a full invoice, which Task 4.5 relies on.

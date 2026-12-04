@@ -373,6 +373,115 @@ describe("Pay's Full invoice instead at a table", () => {
     expect(shownIn(takeBillPayment.mock.calls[0]!)).toEqual({ taxId: recipient.taxId });
   });
 
+  it("opens a printed receipt's bill's receipt, to make it a full invoice, and Back returns to the table", async () => {
+    const getTransactionReceipt = vi.fn().mockResolvedValue(invoiceOf("120.00"));
+    const { el } = await openTablePay({
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([
+          billOf({ status: "placed", invoiceNumber: "A-7", receiptAvailable: true }),
+        ]),
+      getBillBalance: vi.fn().mockResolvedValue(balanceOf({ status: "placed", saleId: "s-7" })),
+      getTransactionReceipt,
+    });
+    await vi.waitFor(() => expect(payInvoiceLine(el)?.hidden).toBe(false));
+    payInvoiceLine(el)!
+      .shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-instead]")!
+      .click();
+
+    await vi.waitFor(() =>
+      expect(getTransactionReceipt).toHaveBeenCalledWith("s-7", expect.anything()),
+    );
+    expect(dialog(el)).toBeNull();
+    const ticket = () => el.shadowRoot!.querySelector("till-ticket-view");
+    await vi.waitFor(() => expect(ticket()?.saleId).toBe("s-7"));
+    const back = ticket()!.shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!;
+    expect(text(back)).toBe(t("action.back"));
+    back.click();
+    await vi.waitFor(() => expect(ticket()).toBeNull());
+    expect(el.shadowRoot!.querySelector("till-find-bill-screen:not([hidden])")).toBeNull();
+    expect(tableOrder(el)).not.toBeNull();
+  });
+
+  it("opens no Give money back over the receipt, though its bill took a payment", async () => {
+    const getRefundableTenders = vi.fn().mockResolvedValue([
+      {
+        tenderId: "11111111-1111-4111-8111-111111111111",
+        method: "cash",
+        last4: null,
+        appliedRemaining: "30.00",
+        tipRemaining: "0.00",
+        pendingRefundId: null,
+        manual: false,
+      },
+    ]);
+    const { el } = await openTablePay({
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([
+          billOf({ status: "placed", invoiceNumber: "A-7", receiptAvailable: true }),
+        ]),
+      getBillBalance: vi.fn().mockResolvedValue(
+        balanceOf({
+          status: "placed",
+          saleId: "s-7",
+          received: "30.00",
+          outstanding: "90.00",
+          payments: [paymentOf({ applied: "30.00", saleId: "s-7" })],
+        }),
+      ),
+      getTransactionReceipt: vi.fn().mockResolvedValue(invoiceOf("120.00")),
+      getRefundableTenders,
+    });
+    await vi.waitFor(() => expect(payInvoiceLine(el)?.hidden).toBe(false));
+    payInvoiceLine(el)!
+      .shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-instead]")!
+      .click();
+
+    const ticket = () => el.shadowRoot!.querySelector("till-ticket-view");
+    await vi.waitFor(() => expect(ticket()?.saleId).toBe("s-7"));
+    await vi.waitFor(() => expect(getRefundableTenders).toHaveBeenCalled());
+    await flush(el, 4);
+    expect(el.shadowRoot!.querySelector("till-give-back-dialog")).toBeNull();
+  });
+
+  it.each([
+    ["opens the receipt", undefined],
+    ["offers nothing once the receipt was made a full invoice", true as const],
+  ])("%s of a bill left unpaid, from Find a bill's collection window", async (_, reissued) => {
+    const found = billRow({
+      workingOrderId: "wo-1",
+      orderStatus: "placed",
+      collectionStatus: "left_without_paying",
+      invoiceType: "F2",
+      saleId: "s-9",
+      ...(reissued && { reissued }),
+    });
+    const getTransactionReceipt = vi.fn(() => new Promise(() => {}));
+    const api = stubApi({
+      getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: true }),
+      getFindBill: vi.fn().mockResolvedValue(found),
+      findBillOptions: vi.fn().mockResolvedValue(billOptions),
+      listBills: vi.fn().mockResolvedValue(listPage([found])),
+      getTransactionReceipt,
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await openTable(el);
+    emit(shell(el), "find-bill");
+    await flush(el);
+    emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row: found });
+    const shown = () => el.shadowRoot!.querySelector("till-find-bill-dialog")?.shadowRoot;
+    await vi.waitFor(() => expect(shown()?.querySelector("wt-form-actions")).toBeTruthy());
+    const link = shown()!.querySelector<HTMLElement>("[data-full-invoice-instead]");
+    expect(link === null).toBe(reissued === true);
+    if (reissued) return;
+    link!.click();
+
+    await vi.waitFor(() =>
+      expect(getTransactionReceipt).toHaveBeenCalledWith("s-9", expect.anything()),
+    );
+  });
+
   it("reads a printer the equipment does not list as A4", async () => {
     const { el } = await openTablePay({
       ...options,

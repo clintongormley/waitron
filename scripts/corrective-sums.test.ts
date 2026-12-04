@@ -69,6 +69,34 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     reason: "finds the replacement itself (joined with replacesOriginal), to name it",
   },
   {
+    file: "apps/server/src/deferred-payment-export.ts",
+    fragment: "eq(fullReplacement.correctsSaleId, fullInvoice.id)",
+    lines: 1,
+    reason:
+      "finds the full invoice's replacement itself (joined with replacesOriginal), to name it as Made full invoice; it sums nothing",
+  },
+  {
+    file: "apps/server/src/find-bill-bills.ts",
+    fragment: "rp.corrects_sale_id = x.invoice_sale_id and rp.replaces_original = 1",
+    lines: 1,
+    reason:
+      "finds a receipt's full invoice's replacement itself, to search its number; it sums nothing",
+  },
+  {
+    file: "apps/server/src/find-bill-bills.ts",
+    fragment: "join sales lv on lv.corrects_sale_id = x.invoice_sale_id",
+    lines: 1,
+    reason:
+      "finds the documents that correct or replace a receipt's full invoice, to search the customer they name; it sums nothing",
+  },
+  {
+    file: "apps/server/src/till-sale.ts",
+    fragment: "eq(replacement.correctsSaleId, sales.id), eq(replacement.replacesOriginal, true)",
+    lines: 1,
+    reason:
+      "finds a receipt's full invoice's replacement itself, to name it on the settled ticket; it sums nothing",
+  },
+  {
     file: "apps/server/src/cancel-credit.ts",
     fragment: ".where(eq(sales.correctsSaleId, invoice.id))",
     lines: 1,
