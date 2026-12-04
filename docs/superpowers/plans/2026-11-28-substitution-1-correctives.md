@@ -688,8 +688,9 @@ existing labels were).
 - [ ] **Step 4:** pass. **Step 5:** commit.
 
 _2026-12-04, as built in PR 2b:_ on a receipt a reduction prints after the bill's own discounts, with
-its rate letter, and one that charged nothing is left off; on a full invoice it ends the last table as
-a discount row at its rate, and one whose base is zero is left off. A receipt row whose rate has no
+its rate letter, and one that charged nothing is left off; on a full invoice it is a discount row at its
+rate after the bill's own discounts, before any advance taken off (opening a table when none is printed
+yet), and one whose base is zero is left off. A receipt row whose rate has no
 VAT row (a restatement took that rate to zero) prints its rate where the letter goes.
 
 ### Task 10: the tax-office list and the accountant sheet
@@ -756,7 +757,8 @@ page, which for a stored restatement printed the change as the bill's total (`TO
 roll paper printed 10.04) and 0.00 as the amount of the correction. This PR does not switch
 restatements on for receipts while those print that way: Task 14's A4 work comes first, or this PR
 makes those two paths read the corrected bill. (2) The Give back route spreads goodwill naming no dish
-over the dishes (`previewCorrectionAmounts`, `apps/server/src/invoice-corrections.ts`): on a 9.00 bill,
+over the dishes (`allocateCorrectionAmounts`, `packages/core/src/correction-allocation.ts`, through
+`previewCorrectionAmounts`, which `apps/server/src/invoice-corrections.ts` calls): on a 9.00 bill,
 2.00 goodwill came out as Discount -0.67 under Beer and -1.33 under Chips, not the one Reduction -2.00
 that Task 8b's cases (seeded through core) and PR 2b's samples print. Say which the paper shows, and
 test the printed row through the route.
