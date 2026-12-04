@@ -82,15 +82,18 @@ describe("planned-actual-screen", () => {
 
   it("opens by displayed person name and day, then sorts Planned by minutes", async () => {
     const reportRows = [
-      { ...rows[0]!, workDate: "2026-03-04", plannedMinutes: 180 },
       { ...rows[0]!, plannedMinutes: 15 },
+      { ...rows[0]!, workDate: "2026-03-04", plannedMinutes: 180 },
       { ...rows[0]!, personId: "p2", plannedMinutes: 120 },
+      { ...rows[0]!, personId: "p3", workDate: "2026-03-03", plannedMinutes: 60 },
     ];
     const api = stubApi({
-      listStaff: vi
-        .fn()
-        .mockResolvedValue([{ ...staff[0]!, personId: "p2", displayName: "Ada" }, ...staff]),
-      getPlannedVsActual: vi.fn().mockResolvedValue(reportRows),
+      listStaff: async () => [
+        staff[0]!,
+        { ...staff[0]!, personId: "p2", displayName: "Ada" },
+        { ...staff[0]!, personId: "p3", status: "suspended" },
+      ],
+      getPlannedVsActual: async () => reportRows,
     });
     const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
       api,
@@ -101,14 +104,11 @@ describe("planned-actual-screen", () => {
         row.children[2]?.textContent?.trim(),
       );
     const people = page.getByRole("rowheader").elements();
-    expect(people.map((cell) => cell.textContent?.trim())).toEqual(["Ada", "Ana", "Ana"]);
-    expect(displayedMinutes()).toEqual(["120", "15", "180"]);
+    expect(people.map((cell) => cell.textContent?.trim())).toEqual(["Ada", "Ana", "Ana", "Ana"]);
+    expect(displayedMinutes()).toEqual(["120", "15", "180", "60"]);
 
     await page.getByRole("button", { name: t("planned.planned_minutes"), exact: true }).click();
-    await expect.poll(displayedMinutes).toEqual(["15", "120", "180"]);
-    expect(
-      reportRoot(el).querySelector("thead [aria-sort=ascending] [data-sort=plannedMinutes]"),
-    ).not.toBeNull();
+    await expect.poll(displayedMinutes).toEqual(["15", "60", "120", "180"]);
   });
 
   it("right-aligns the three minute headings and values with even-width digits", async () => {

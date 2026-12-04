@@ -86,8 +86,7 @@ export class PlannedActualScreen extends LitElement {
       "getPlannedVsActual",
       [this.weekMonday, weekEnd(this.weekMonday)],
       (value) => {
-        // The table keeps incoming order when two displayed names compare equal.
-        this.rows = [...value].sort((a, b) => a.workDate.localeCompare(b.workDate));
+        this.rows = value;
         this.rowsLoaded = true;
       },
     );
