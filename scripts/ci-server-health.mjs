@@ -6,7 +6,12 @@ import { isDeepStrictEqual } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 
 class InventoryUnavailable extends Error {}
+class GitHubUnreadable extends InventoryUnavailable {}
 const HOSTED_SLOTS = 20;
+
+function inventoryReader({ request, healthInventory }) {
+  return healthInventory ? (path) => request(path, { healthInventory: true }) : request;
+}
 
 async function inventory(
   request,
@@ -129,9 +134,9 @@ function owned(run, repositoryId) {
   );
 }
 async function runJobs(options, run, attempt = run.run_attempt) {
-  const { request, repository } = options;
+  const { repository } = options;
   const jobs = await inventory(
-    request,
+    inventoryReader(options),
     `/repos/${repository}/actions/runs/${run.id}/attempts/${attempt}/jobs`,
     "jobs",
     undefined,
@@ -187,14 +192,14 @@ async function readInventory(read, unavailable) {
 }
 
 export async function serverHealth(options, unavailable, staleQueuedCount, plannerShortfall) {
-  const { request, repository, repositoryId, now = Date.now(), prefix = "dt" } = options;
+  const { repository, repositoryId, now = Date.now(), prefix = "dt" } = options;
   assert.match(repository, /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/);
   const runs = new Map();
   for (const status of ["queued", "in_progress"]) {
     for (const run of await readInventory(
       () =>
         inventory(
-          request,
+          inventoryReader(options),
           `/repos/${repository}/actions/workflows/ci.yml/runs?status=${status}`,
           "workflow_runs",
           undefined,
@@ -241,10 +246,13 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
         return server;
       }, unavailable);
     } catch (error) {
-      if (!options.plannerSkipReason) throw error;
-      options.report?.(
-        `Planner diagnostics unavailable: run=${run.id} attempt=${run.run_attempt}; ${error.message}`,
-      );
+      if (options.onUnreadableJob && error instanceof GitHubUnreadable)
+        options.onUnreadableJob(error.message, run.id);
+      else if (options.plannerSkipReason)
+        options.report?.(
+          `Planner diagnostics unavailable: run=${run.id} attempt=${run.run_attempt}; ${error.message}`,
+        );
+      else throw error;
       continue;
     }
     if (options.plannersOnly) {
@@ -530,7 +538,10 @@ export async function recoverServer(options) {
   const retried = [],
     preserved = [],
     state = await serverHealth(
-      options,
+      {
+        ...options,
+        onUnreadableJob: plannersOnly ? (message) => options.report?.(message) : undefined,
+      },
       undefined,
       undefined,
       plannersOnly ? (message) => options.report?.(`Planner ${message}`) : undefined,
@@ -638,7 +649,14 @@ export async function recoverServer(options) {
       )
     )
       continue;
-    let current = await eligible();
+    let current;
+    try {
+      current = await eligible();
+    } catch (error) {
+      if (!plannersOnly || !(error instanceof GitHubUnreadable)) throw error;
+      options.report?.(error.message);
+      continue;
+    }
     if (!current) continue;
     if (plannersOnly)
       options.report?.(
@@ -718,9 +736,9 @@ export async function recoverServer(options) {
 }
 
 async function completedServerTraffic(options) {
-  const { request, repository, repositoryId, now = Date.now() } = options;
+  const { repository, repositoryId, now = Date.now() } = options;
   const runs = await inventory(
-    request,
+    inventoryReader(options),
     `/repos/${repository}/actions/workflows/ci.yml/runs?status=completed`,
     "workflow_runs",
     100,
@@ -741,7 +759,8 @@ export async function needsServerProbe(options) {
   return !(await serverHealth(options)).recent && !(await completedServerTraffic(options));
 }
 
-export async function healthCommand(command, options, { report, output, refreshCapacity }) {
+export async function healthCommand(command, requestOptions, { report, output, refreshCapacity }) {
+  const options = { ...requestOptions, healthInventory: command !== "route" };
   try {
     if (command === "route") {
       let answer;
@@ -775,8 +794,16 @@ export async function healthCommand(command, options, { report, output, refreshC
       if (answer.blind) report(`CI_ROUTE_BLIND run=${options.runId} attempt=${options.attempt}`);
     } else if (command === "check") {
       let short = false;
+      const unreadableRuns = [];
       const state = await serverHealth(
-        { ...options, plannersOnly: false },
+        {
+          ...options,
+          plannersOnly: false,
+          onUnreadableJob: (message, runId) => {
+            unreadableRuns.push(runId);
+            report(message);
+          },
+        },
         undefined,
         undefined,
         (message) => {
@@ -805,15 +832,19 @@ export async function healthCommand(command, options, { report, output, refreshC
       }
       if (waitingRunIds && !waitReason) {
         const occupancy = controllerOccupancy(observation);
+        const partial = unreadableRuns.length
+          ? ` Unreadable job inventory for run IDs ${unreadableRuns.join(", ")}.`
+          : "";
         report(occupancy);
         assert.fail(
-          `SERVER STUCK: runs ${waitingRunIds} have jobs waiting at least five minutes for a server runner. ${occupancy}`,
+          `SERVER STUCK: runs ${waitingRunIds} have jobs waiting at least five minutes for a server runner. ${occupancy}${partial}`,
         );
       }
       if (waitReason) report(`${waitReason}. Runs ${waitingRunIds} are still waiting.`);
       if (short)
         report("Queued workflow inventory was short; unread runs may contain waiting work.");
-      else if (!waitingRunIds) report("No stalled server queue needs attention.");
+      else if (!waitingRunIds && !unreadableRuns.length)
+        report("No stalled server queue needs attention.");
     } else if (command === "recover" || command === "recover-planners") {
       const { retried, preserved = [] } = await recoverServer({
         ...options,
@@ -852,7 +883,11 @@ export async function healthCommand(command, options, { report, output, refreshC
   }
 }
 
-export function githubRequest(path, { method = "GET", body, token } = {}, execute = execFileSync) {
+export function githubRequest(
+  path,
+  { method = "GET", body, token, healthInventory = false } = {},
+  execute = execFileSync,
+) {
   const args = ["api", path, "--method", method];
   if (body !== undefined) args.push("--input", "-");
   const options = {
@@ -862,18 +897,19 @@ export function githubRequest(path, { method = "GET", body, token } = {}, execut
     input: body === undefined ? undefined : JSON.stringify(body),
     ...(token ? { env: { ...process.env, GH_TOKEN: token } } : {}),
   };
+  const retries = healthInventory ? 2 : 1;
   let result;
   for (let attempt = 0; ; attempt++) {
     try {
       result = execute("gh", args, options);
       break;
     } catch (error) {
-      if (
-        method !== "GET" ||
-        attempt ||
-        !/\bHTTP 5\d\d\b/.test(String(error.stderr ?? error.message))
-      )
+      const status = /\bHTTP 5\d\d\b/.exec(String(error.stderr ?? error.message))?.[0];
+      if (method !== "GET" || !status) throw error;
+      if (attempt === retries) {
+        if (healthInventory) throw new GitHubUnreadable(`GitHub unreadable: ${path} (${status})`);
         throw error;
+      }
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000);
     }
   }
