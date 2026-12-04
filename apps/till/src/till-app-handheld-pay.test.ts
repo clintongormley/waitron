@@ -648,6 +648,7 @@ describe("till-app: paying a table from a handheld", () => {
 
       history.back();
       await expect.poll(() => location.pathname).toBe(confirmPath.replace(/confirm$/, "split"));
+      await expect.poll(() => inDialog(el, "till-split-equally")).not.toBeNull();
       expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
     },
   );
