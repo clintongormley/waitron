@@ -1,18 +1,17 @@
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { queuedLiveRefresh } from "../state/live-gate.js";
-import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
+import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { kitchenScreenLayout } from "./kitchen-screen-layout.js";
-import { helpBadge, kitchenHelpStyles } from "../widgets/help-badge.js";
+import { kitchenHelpStyles } from "../widgets/help-badge.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { UrlStateController, baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { tillPath } from "../navigation.js";
-import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import {
   emptiedScreenGuidance,
   kitchenScreenNoticeText,
-  lostSlotLine,
   unavailableStyles,
 } from "../kitchen-screen-notice.js";
 import "../widgets/stale-since.js";
@@ -21,7 +20,7 @@ import "../widgets/station-today.js";
 import "../widgets/station-choice-dialog.js";
 import "../widgets/kitchen-columns-dialog.js";
 import { TABLE_REQUEST_LIMIT_MS, limited, resendUnanswered } from "../state/draft-sync.js";
-import { type MergedQueueGroup, stationColumnNames } from "../widgets/station-queue.js";
+import { stationColumnNames } from "../widgets/station-queue.js";
 import {
   type ColumnKey,
   type ColumnScope,
@@ -39,6 +38,16 @@ import type {
 import type { DeviceStationScreen, Station, TicketState } from "../api/kitchen-api.js";
 import type { ResolvedKitchenScreen, ScreenSlot } from "../api/device-session-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
+import {
+  drawnDeviceStationBoards,
+  renderDeviceStationBoards,
+  renderMergeToggle,
+  renderStationQueue,
+  renderStationUnavailable,
+  type StationBoardHost,
+  worked,
+} from "./till-station-board.js";
+import { tillStationScreenStyles } from "./till-station-screen-styles.js";
 
 /** How often the screen re-reads its queue and notices (plan decision D11). */
 const REFRESH_MS = 15_000;
@@ -50,9 +59,6 @@ const REFRESH_MS = 15_000;
 const READ_LIMIT_MS = 25_000;
 
 const viewKey = (deviceId: string): string => `waitron.stationScreenView.${deviceId}`;
-
-type DeviceStation = DeviceStationScreen["stations"][number];
-type WorkedStation = Extract<DeviceStation, { queue: StationQueueGroup[] }>;
 
 /** The board a Columns window edits: a station's, or the merged board's with no station. */
 interface ColumnsWindow {
@@ -77,13 +83,6 @@ interface DishMove {
   expectedEdit: BillEditExpected | null;
 }
 
-const worked = (station: DeviceStation): station is WorkedStation =>
-  station.available || station.switchedOff;
-
-const drawsQueue = (station: DeviceStation): station is WorkedStation =>
-  station.available ||
-  (worked(station) && (station.queue.length > 0 || station.notices.length > 0));
-
 /** `hold-reload`: a request out until `until` settles, which a reload would cut off. */
 export interface HoldReloadDetail {
   until: Promise<unknown>;
@@ -102,86 +101,7 @@ export class TillStationScreen extends LitElement {
     unavailableStyles,
     kitchenScreenLayout,
     kitchenHelpStyles,
-    css`
-      /* Leave room for the localized Counter label when the station name fills the middle. */
-      wt-top-bar[data-counter-back]::part(heading) {
-        max-inline-size: calc(
-          100cqi - 2 * (var(--wt-tap-min) + 2 * var(--wt-space-6) + var(--wt-space-5))
-        );
-      }
-
-      .title {
-        margin: 0;
-        font-size: var(--wt-font-size-xl);
-        font-weight: var(--wt-font-weight-bold);
-      }
-
-      /* A sibling of the header, never inside it, so the out-of-date banner survives when an embedded
-         card host drops the header. */
-      .actions {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-2);
-      }
-
-      .picker {
-        max-width: none;
-      }
-
-      .stale {
-        margin: 0;
-      }
-
-      .printer-down {
-        margin: 0;
-      }
-
-      .stale[data-stale],
-      .printer-down {
-        flex-basis: 100%;
-        padding: var(--wt-space-2) var(--wt-space-3);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-warning);
-        color: var(--wt-color-on-warning);
-        font-weight: var(--wt-font-weight-bold);
-      }
-
-      .device-station,
-      .station-controls {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-3);
-      }
-
-      .station-name {
-        margin: 0;
-        font-size: var(--wt-font-size-lg);
-        font-weight: var(--wt-font-weight-bold);
-      }
-
-      .choose-again {
-        margin: 0;
-      }
-
-      .empty {
-        margin: 0;
-        padding: var(--wt-space-4);
-        color: var(--wt-color-text-muted);
-        text-align: center;
-      }
-
-      /* The reprint error banner — the same danger-on-surface pairing the app + lock screen use (a11y-safe
-         in both themes), never behind muted text. */
-      .error {
-        margin: 0;
-        padding: var(--wt-space-2) var(--wt-space-3);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-danger);
-        color: var(--wt-color-on-danger);
-        font-weight: var(--wt-font-weight-bold);
-      }
-    `,
+    tillStationScreenStyles,
   ];
 
   @property({ attribute: false }) api!: TillApi;
@@ -300,11 +220,7 @@ export class TillStationScreen extends LitElement {
   /** The boards the render draws, each by its station, the merged board by none. */
   #drawnBoards(): (string | undefined)[] {
     if (!this.deviceMode) return this.stations.length > 0 ? [this.activeStationId] : [];
-    const [only] = this.deviceStations;
-    if (!this.deviceStations.some(drawsQueue)) return [];
-    if (this.deviceStations.length === 1 && only?.available === true) return [only.id];
-    if (this.deviceStations.length > 1 && this.merged) return [undefined];
-    return this.deviceStations.filter(drawsQueue).map((station) => station.id);
+    return drawnDeviceStationBoards(this.deviceStations, this.merged);
   }
 
   readonly #layouts = new KitchenColumnLayouts(STATION_COLUMNS);
@@ -367,19 +283,6 @@ export class TillStationScreen extends LitElement {
     } catch {
       return false;
     }
-  }
-
-  #mergeToggle(): TemplateResult {
-    const label = this.merged ? t("station.view_stacked") : t("station.view_merged");
-    return html`<span class="help-anchor"
-      ><wt-button
-        class="merge-toggle"
-        data-merge-toggle
-        variant="secondary"
-        @click=${() => this.#toggleMerged()}
-        >${label}</wt-button
-      >${helpBadge("help.kitchen.merge", label)}</span
-    >`;
   }
 
   #toggleMerged(): void {
@@ -917,7 +820,7 @@ export class TillStationScreen extends LitElement {
             </p>`
           : nothing
       }
-      ${this.lostStations.map((station) => this.#unavailable(station.name))}
+      ${this.lostStations.map((station) => renderStationUnavailable(station.name))}
       ${
         this.stations.length > 0
           ? this.#body()
@@ -931,115 +834,23 @@ export class TillStationScreen extends LitElement {
   }
 
   #renderDevice(): TemplateResult {
-    const [only] = this.deviceStations;
-    const several = this.deviceStations.length > 1;
-    if (this.deviceStations.length > 0 && !this.deviceStations.some(drawsQueue))
-      return this.#renderQueueSurface({
-        showBack: false,
-        body: html`${this.deviceStations.map((station) => this.#unavailable(station.name))}
-        ${emptiedScreenGuidance(false)}`,
-      });
-    const body =
-      this.deviceStations.length === 1 && only?.available === true
-        ? this.#queue(true, only, this.#named(only), only.name)
-        : several && this.merged
-          ? this.#mergedBody()
-          : html`${this.deviceStations.map((station) => this.#deviceSection(station))}`;
-    return this.#renderQueueSurface({ showBack: false, showMerge: several, body });
+    return this.#renderQueueSurface({
+      showBack: false,
+      ...renderDeviceStationBoards(this.deviceStations, this.merged, {
+        ...this.#boardHost,
+        api: this.api,
+        reload: () => this.#reload(),
+      }),
+    });
   }
 
-  #mergedBody(): TemplateResult {
-    const available = this.deviceStations.filter(
-      (station): station is WorkedStation & { available: true } => station.available,
-    );
-    const drawn = this.deviceStations.filter(drawsQueue);
-    // A stable sort, so two orders queued at the same moment keep their stations' order.
-    const queue: MergedQueueGroup[] = drawn
-      .flatMap((station) => station.queue.map((group) => ({ ...group, stationId: station.id })))
-      .sort((a, b) => Date.parse(a.queuedAt) - Date.parse(b.queuedAt));
-    return html`${available.map(
-        (station) =>
-          html`<section
-            class="station-controls"
-            data-station-controls=${station.id}
-            aria-label=${station.name}
-          >
-            <h2 class="station-name">${station.name}</h2>
-            ${this.#today(station)}
-          </section>`,
-      )}
-      ${this.deviceStations.map((station) =>
-        station.available
-          ? this.#printersDown(station.printersDown, station.name)
-          : html`${this.#unavailable(station.name)}${
-              drawsQueue(station) ? this.#printersDown(station.printersDown, station.name) : nothing
-            }`,
-      )}
-      <till-station-queue
-        .groups=${queue}
-        .notices=${drawn.flatMap((station) => station.notices)}
-        .stationNames=${new Map(drawn.map((station) => [station.id, station.name]))}
-        .advanceOnly=${true}
-        .canMove=${this.#canMove()}
-        .columns=${this.#columnsFor()}
-        @toggle-column=${(event: Event) => this.#onToggleColumn(event)}
-        @open-columns=${(event: Event) =>
-          this.#onOpenColumns(
-            event,
-            undefined,
-            new Intl.ListFormat(currentLocale(), { type: "conjunction" }).format(
-              drawn.map((station) => station.name),
-            ),
-          )}
-      ></till-station-queue>`;
-  }
-
-  /** The station's state today, and closing or reopening it for today. */
-  #today(station: WorkedStation, slot?: "lead"): TemplateResult {
-    const { today } = station;
-    return html`<till-station-today
-      slot=${slot ?? nothing}
-      .api=${this.api}
-      .deviceMode=${true}
-      .station=${{
-        id: station.id,
-        name: station.name,
-        active: today.why !== "switched_off",
-        isDefault: today.isDefault,
-        open: today.open,
-        byHand: today.byHand,
-        sendsTo: today.sendsTo?.id ?? null,
-        why: today.why,
-      }}
-      .stations=${today.sendsTo ? [today.sendsTo] : []}
-      @station-today-changed=${(event: Event) => {
-        event.stopPropagation();
-        void this.#reload();
-      }}
-    ></till-station-today>`;
-  }
-
-  #unavailable(name: string): TemplateResult {
-    return html`<p class="unavailable" role="status" data-station-unavailable>
-      ${lostSlotLine("station", name)}
-    </p>`;
-  }
-
-  #deviceSection(station: DeviceStation): TemplateResult {
-    return html`<section
-      class="device-station"
-      data-device-station=${station.id}
-      aria-label=${station.name}
-    >
-      ${
-        station.available
-          ? this.#queue(true, station, this.#named(station), station.name)
-          : drawsQueue(station)
-            ? html`${this.#unavailable(station.name)}
-              ${this.#queue(true, station, this.#today(station, "lead"), station.name)}`
-            : this.#unavailable(station.name)
-      }
-    </section>`;
+  get #boardHost(): StationBoardHost {
+    return {
+      canMove: () => this.#canMove(),
+      columnsFor: (stationId) => this.#columnsFor(stationId),
+      onToggleColumn: (event, stationId) => this.#onToggleColumn(event, stationId),
+      onOpenColumns: (event, stationId, name) => this.#onOpenColumns(event, stationId, name),
+    };
   }
 
   #renderQueueSurface(opts: {
@@ -1073,7 +884,7 @@ export class TillStationScreen extends LitElement {
               : html`<header><h1 class="title">${t("station.title")}</h1></header>`
         }
         <div class="actions">
-          ${opts.showMerge === true ? this.#mergeToggle() : nothing}
+          ${opts.showMerge === true ? renderMergeToggle(this.merged, () => this.#toggleMerged()) : nothing}
           <p class="stale" role="status" ?data-stale=${this.stale}>
             ${
               this.stale
@@ -1140,7 +951,8 @@ export class TillStationScreen extends LitElement {
         @wt-change=${(event: CustomEvent<{ value: string }>) =>
           void this.#selectStation(event.detail.value)}
       ></wt-segmented-control>
-      ${this.#queue(
+      ${renderStationQueue(
+        this.#boardHost,
         false,
         {
           id: this.activeStationId,
@@ -1161,56 +973,6 @@ export class TillStationScreen extends LitElement {
         active?.name ?? "",
       )}
     `;
-  }
-
-  /** Reprint shows in OPERATOR mode only: the reprint route is session-guarded and a device holds no
-   * session. */
-  #queue(
-    advanceOnly: boolean,
-    station: {
-      id: string | undefined;
-      queue: StationQueueGroup[];
-      notices: KitchenNotice[];
-      printersDown: StationPrinterDown[];
-    },
-    lead: TemplateResult,
-    boardName: string,
-  ): TemplateResult {
-    return html`<till-station-queue
-      .groups=${station.queue}
-      .notices=${station.notices}
-      .stationId=${station.id}
-      .advanceOnly=${advanceOnly}
-      .showReprint=${!advanceOnly}
-      .canMove=${this.#canMove()}
-      .columns=${this.#columnsFor(station.id)}
-      @toggle-column=${(event: Event) => this.#onToggleColumn(event, station.id)}
-      @open-columns=${(event: Event) => this.#onOpenColumns(event, station.id, boardName)}
-      >${lead}${this.#printersDown(station.printersDown, undefined, "status")}</till-station-queue
-    >`;
-  }
-
-  /** A station's name and today's control, for its board's header row. */
-  #named(station: WorkedStation): TemplateResult {
-    return html`<h2 class="station-name" slot="lead">${station.name}</h2>
-      ${this.#today(station, "lead")}`;
-  }
-
-  /** In the merged view each line names its station, since the queue below mixes them. */
-  #printersDown(
-    printers: StationPrinterDown[],
-    station?: string,
-    slot?: "status",
-  ): TemplateResult[] {
-    return printers.map((printer) => {
-      const line = fill(t("station.printer_down"), {
-        name: printer.printerName,
-        time: clockTime(Date.parse(printer.since)),
-      });
-      return html`<p class="printer-down" role="status" data-printer-down slot=${slot ?? nothing}>
-        ${station === undefined ? line : `${station}: ${line}`}
-      </p>`;
-    });
   }
 }
 
