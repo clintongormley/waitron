@@ -453,6 +453,23 @@ describe("recordCorrection", () => {
       expect(request).toBe(both);
     });
 
+    it("tells of a customer change only beside a replacement or a restatement", () => {
+      const replacement: CorrectionRequest = {
+        correctsSaleId: original.saleId,
+        reason: "other",
+        replaces: true,
+        customerChange: true,
+      };
+      const byDifferences = {
+        correctsSaleId: original.saleId,
+        reason: "other" as const,
+        customerChange: true as const,
+      };
+      // @ts-expect-error -- a correction by differences files the customer as the original names them
+      const request: CorrectionRequest = byDifferences;
+      expect([replacement.customerChange, request.customerChange]).toEqual([true, true]);
+    });
+
     it("refuses restated figures that are not the replaced ones plus the change, and writes nothing", async () => {
       const error = await suite.db
         .transaction((tx) =>

@@ -87,11 +87,12 @@ export type CorrectionRequest = {
   operationDate?: string;
 } & (
   | {
-      replaces?: true;
+      replaces: true;
       restatement?: never;
       /** The replacement's `sale.counterparty` is not the customer the original was filed with. */
       customerChange?: true;
     }
+  | { replaces?: never; restatement?: never; customerChange?: never }
   | {
       replaces?: never;
       restatement: { replaced: FiledVersionFigures; restated: FiledVersionFigures };

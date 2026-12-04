@@ -520,15 +520,15 @@ export async function recordCorrection(
       vatBreakdown,
       counterparty,
     },
-    {
-      correctsSaleId,
-      reason,
-      rectifiesSaleId,
-      ...(restatement !== undefined && {
-        restatement,
-        ...(supplyDay !== null && { operationDate: supplyDay }),
-      }),
-    },
+    restatement === undefined
+      ? { correctsSaleId, reason, rectifiesSaleId }
+      : {
+          correctsSaleId,
+          reason,
+          rectifiesSaleId,
+          restatement,
+          ...(supplyDay !== null && { operationDate: supplyDay }),
+        },
   );
 
   return { saleId, fiscal };
