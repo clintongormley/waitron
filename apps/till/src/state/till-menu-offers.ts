@@ -79,6 +79,7 @@ interface TillMenuOffersHost {
   setTableService(value: MenuStateAnswer["service"] | null): void;
   selectedMenuId(): string;
   setSelectedMenuId(value: string): void;
+  tableSelectedMenuId(): string;
   setTableSelectedMenuId(value: string): void;
   tableZoneId(): string | undefined;
   setTableZoneId(value: string | undefined): void;
@@ -484,7 +485,6 @@ export class TillMenuOffers {
     this.host.setBasketStale(
       unsaved.some((line) => line.blocked === undefined && isStale(line, versions, lookup)),
     );
-    // A card retry is matched against the basket the unanswered payment sent.
     this.host.setBasketHeld(
       this.host.store().editsHeldFor !== "card_unanswered" &&
         unsaved.some((line) => line.blocked !== undefined || isStale(line, versions, lookup)),
@@ -653,7 +653,7 @@ export class TillMenuOffers {
       this.#tableDefaultMenuId,
     );
     this.#tableMenuPending =
-      this.#pendingTableMenus !== undefined || menuId !== this.host.tableSelectedMenuId;
+      this.#pendingTableMenus !== undefined || menuId !== this.host.tableSelectedMenuId();
     if (this.#tableMenuBusy()) return;
     this.#tableMenuPending = false;
     this.host.setTableSelectedMenuId(menuId);
@@ -741,7 +741,6 @@ export class TillMenuOffers {
     }
   }
 
-  /** A zone change cannot load offers over a basket with lines, so refresh its own zone. */
   refreshBasket(
     source: "automatic" | "explicit" = "explicit",
   ): Promise<"adopted" | "confirming" | "failed"> {

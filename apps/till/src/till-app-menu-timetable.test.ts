@@ -1257,7 +1257,10 @@ describe("an open table's order", () => {
   const tableScreen = (el: TillApp) =>
     shellGrid(el).shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen")!;
 
-  async function openRememberedTable(current: () => ZoneOffers) {
+  async function openRememberedTable(
+    current: () => ZoneOffers,
+    overrides: Record<string, unknown> = {},
+  ) {
     const { el } = await mountApp({
       listZoneOffers: vi.fn(async (id: string) => (id === "zone-comedor" ? current() : BAR_OFFERS)),
       getTablesState: vi.fn(async () => [table]),
@@ -1280,9 +1283,11 @@ describe("an open table's order", () => {
               ...state([BREAKFAST, LUNCH]),
               defaultMenuId: current().defaultMenuId,
               service: current().service,
+              liveFields: current().liveFields,
             }
           : state([BREAKFAST, LUNCH]),
       ),
+      ...overrides,
     });
     await signIn(el);
     emit(el.shadowRoot!.querySelector("till-shell")!, "screen-select", { screen: "floor" });
@@ -1344,6 +1349,31 @@ describe("an open table's order", () => {
     await flush(el);
     expect(tableScreen(el).selectedMenuId).toBe("cena");
     expect(names()).toEqual(["Croquetas"]);
+  });
+
+  it("keeps the menu picked after a reload and draft clear when device identity cannot be read", async () => {
+    let current = { ...runningTable(), liveFields: "initial" };
+    const el = await openRememberedTable(() => current, {
+      getDeviceIdentity: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+    });
+    const screen = tableScreen(el);
+    const { store } = screen.shadowRoot!.querySelector("till-menu-browser")!;
+    store.addProduct(menuOfferToTillProduct(offer(BREAKFAST), "v1"), "1");
+    await flush(el);
+    expect(store.lineCount).toBe(1);
+
+    api.listZoneOffers.mockClear();
+    current = { ...current, liveFields: "course-updated" };
+    await poll(el);
+    expect(api.listZoneOffers).toHaveBeenCalledWith("zone-comedor", { signal: expect.anything() });
+
+    emit(screen, "menu-selected", { id: "almuerzo" });
+    await flush(el);
+    expect(screen.selectedMenuId).toBe("almuerzo");
+    store.clear();
+    await flush(el);
+
+    expect(screen.selectedMenuId).toBe("almuerzo");
   });
 
   it("waits for Settings to close before asking to refresh a table draft", async () => {

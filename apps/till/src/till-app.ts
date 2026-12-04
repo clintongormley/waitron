@@ -1915,6 +1915,7 @@ export class TillApp extends LitElement {
     counterService: () => this.counterService,
     tableService: () => this.tableService,
     selectedMenuId: () => this.selectedMenuId,
+    tableSelectedMenuId: () => this.tableSelectedMenuId,
     tableZoneId: () => this.#tableZoneId,
     counterSetMenuBill: () => this.#counterSetMenuBill,
     basketRefresh: () => this.basketRefresh,
