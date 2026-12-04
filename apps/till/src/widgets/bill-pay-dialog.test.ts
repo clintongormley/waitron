@@ -350,6 +350,8 @@ it("puts the keypad under a newly opened tip and explains an invalid tip on Pay"
   expect.soft(tip.nextElementSibling?.localName).toBe("till-numeric-pad");
   expect(tip.error).toBe(t("bill_pay.tip_invalid"));
   expect(button(el, "[data-quiet-pay-card]").disabled).toBe(true);
+  expect(button(el, "[data-quiet-pay-tip]").disabled).toBe(true);
+  expect(button(el, "[data-clear-card-tip]").disabled).toBe(false);
 });
 
 it("keeps Other card machine from opening while the edited contribution is invalid", async () => {
@@ -1219,7 +1221,10 @@ describe("till-bill-pay-dialog: contributing and splitting equally", () => {
     expect(people.shadowRoot!.querySelector("input")).toBeNull();
     await click(el, "[data-pay-continue]");
     expect(asked).toEqual([]);
-    expect(people.description).toBe(t("bill_pay.people_invalid"));
+    expect(text(people.nextElementSibling)).toBe(t("bill_pay.people_invalid"));
+    await expect.poll(() => people.shadowRoot!.activeElement).toBe(quantityButton(people, 1));
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}{Tab}");
+    expect(people.shadowRoot!.activeElement).toBe(quantityButton(people, 1));
     expect(quantityButton(people, -1).disabled).toBe(true);
     quantityButton(people, 1).click();
     await el.updateComplete;

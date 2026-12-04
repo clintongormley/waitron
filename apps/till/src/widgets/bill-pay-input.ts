@@ -42,7 +42,6 @@ export function payInput(options: PayInputOptions): TemplateResult {
         .decreaseLabel=${(label: string) => fill(t("action.decrease"), { label })}
         .increaseLabel=${(label: string) => fill(t("action.increase"), { label })}
         aria-invalid=${error ? "true" : nothing}
-        tabindex=${error ? "-1" : nothing}
         @wt-change=${change}
       ></wt-stepper>
       ${error ? html`<p class="field-error">${error}</p>` : nothing}

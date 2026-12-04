@@ -1299,7 +1299,7 @@ export class TillBillPayDialog extends LitElement {
                   ? "bill_pay.quiet_breakdown_share"
                   : "bill_pay.quiet_breakdown",
               tip: tip === null || base === null ? undefined : this.#money(tip),
-              busy: this.busy || itemsUnpriced,
+              busy: this.busy || itemsUnpriced || own.has("cardTip"),
               expanded: this.quietTip,
               edit: () => {
                 if (!removeItemsTip) {
