@@ -5540,6 +5540,7 @@ export class TillApp extends LitElement {
 
   async #onFindBillOpen(workingOrderId: string): Promise<void> {
     if (this.drill?.kind !== "find-bill" || this.findBillBusy) return;
+    this.#foundDeferred.selected();
     this.#cancelFindBillRead();
     const controller = (this.#findBillRead = new AbortController());
     const session = this.#operatorSession;

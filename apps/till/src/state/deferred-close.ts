@@ -217,6 +217,8 @@ export interface DeferredClosing {
   from: "bill" | "presented" | "counter" | "found";
   /** Find a bill's: the edit state the bill was read with, which every confirm sends. */
   expectedEdit?: BillEditExpected | null;
+  /** Find a bill's: the bill selection it was opened from (`FoundDeferredClose.selected`). */
+  selection?: number;
   counterPayPanel?: boolean;
   billId: string;
   visit: number;
@@ -251,7 +253,7 @@ export async function sentClosure(
 export function openedDeferred(
   open: Pick<
     DeferredClosing,
-    "id" | "from" | "counterPayPanel" | "visit" | "label" | "bill" | "expectedEdit"
+    "id" | "from" | "counterPayPanel" | "visit" | "label" | "bill" | "expectedEdit" | "selection"
   >,
 ): DeferredClosing {
   return {

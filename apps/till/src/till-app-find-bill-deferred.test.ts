@@ -11,7 +11,7 @@ import {
 } from "../test/bill-pay-app.js";
 import { billOptions, billRow, listPage } from "../test/find-bill-fixtures.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
-import { currentLocale, setLocale } from "./i18n/t.js";
+import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillApp } from "./till-app.js";
 import type { CapabilityFlag } from "./layout.js";
@@ -58,6 +58,21 @@ const left = {
     recipient: null,
     receiptLanguage: "ca",
   },
+};
+const other = {
+  ...billRow({
+    workingOrderId: "wo-10",
+    orderStatus: "placed",
+    collectionStatus: "waiting_for_payment",
+    invoiceNumber: "FS/161",
+    saleId: "s-161",
+    state: "unpaid",
+    paid: "0.00",
+    stillOwed: "30.00",
+    total: "30.00",
+  }),
+  edit: null,
+  close: null,
 };
 const closed: CloseDeferredResult = {
   submissionId: "s",
@@ -113,6 +128,26 @@ async function closeFromFindBill(over: Record<string, unknown> = {}) {
   expect(closing(el)?.open).toBe(true);
   return { el, api };
 }
+
+const documents = (el: TillApp) => el.shadowRoot!.querySelector("till-settlement-document-dialog");
+
+/** Opens the other bill in Find a bill, waiting until its collection window shows it. */
+async function openOther(el: TillApp): Promise<void> {
+  emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row: other });
+  await vi.waitFor(() => expect(collection(el)?.textContent).toContain("FS/161"));
+}
+
+/** Presses the pay-later window's Cancel, waiting for its event. */
+async function cancel(el: TillApp): Promise<void> {
+  const window = closing(el)!;
+  const cancelled = new Promise((done) =>
+    window.addEventListener("deferred-close-cancel", done, { once: true }),
+  );
+  window.shadowRoot!.querySelector<HTMLElement>("[data-deferred-close-cancel]")!.click();
+  await cancelled;
+}
+
+const eitherBill = (id: string) => Promise.resolve(id === "wo-10" ? other : left);
 
 async function confirm(el: TillApp): Promise<void> {
   closing(el)!.shadowRoot!.querySelector<HTMLElement>("[data-deferred-close-confirm]")!.click();
@@ -216,4 +251,51 @@ it("Cancel returns to the collection window on the same bill", async () => {
   expect(vi.mocked(api.getFindBill).mock.calls[1]![0]).toBe("wo-9");
   expect(closing(el)).toBeNull();
   expect(api.closeDeferred).not.toHaveBeenCalled();
+});
+
+it("a documents read answering after another bill was opened leaves that bill's window alone", async () => {
+  for (const answer of ["ticket", "failure"] as const) {
+    let release!: () => void;
+    const held = new Promise<void>((done) => (release = done));
+    const getFiledTicket = vi.fn(async () => {
+      await held;
+      if (answer === "failure") throw new TypeError("Failed to fetch");
+      return invoiceOf("120.00");
+    });
+    const { el } = await closeFromFindBill({
+      getFiledTicket,
+      getFindBill: vi.fn(eitherBill),
+    });
+    await confirm(el);
+    await vi.waitFor(() => expect(getFiledTicket).toHaveBeenCalledWith("wo-9"));
+    await openOther(el);
+    release();
+    await flush(el, 8);
+    expect(documents(el), answer).toBeNull();
+    expect(el.shadowRoot!.textContent, answer).not.toContain(t("deferred_close.ticket_unread"));
+    expect(collection(el)?.textContent, answer).toContain("FS/161");
+    cleanupWidgets();
+  }
+});
+
+it("Cancel's closure read answering after another bill was opened leaves that bill's window alone", async () => {
+  let release!: (answer: { closure: null }) => void;
+  const getDeferredClosure = vi.fn(
+    () => new Promise<{ closure: null }>((done) => (release = done)),
+  );
+  const getFindBill = vi.fn(eitherBill);
+  const { el } = await closeFromFindBill({
+    closeDeferred: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+    getDeferredClosure,
+    getFindBill,
+  });
+  await confirm(el);
+  await vi.waitFor(() => expect(closing(el)?.busy).toBe(false));
+  await cancel(el);
+  await vi.waitFor(() => expect(getDeferredClosure).toHaveBeenCalledWith("wo-9"));
+  await openOther(el);
+  release({ closure: null });
+  await flush(el, 8);
+  expect(getFindBill.mock.calls.map(([id]) => id)).toEqual(["wo-9", "wo-10"]);
+  expect(collection(el)?.textContent).toContain("FS/161");
 });

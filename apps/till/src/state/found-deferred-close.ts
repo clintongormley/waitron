@@ -4,7 +4,9 @@ import { sentClosure, type DeferredClosing } from "./deferred-close.js";
 import type { DeferredSend } from "./till-app-types.js";
 
 export interface FoundDeferredPorts {
-  open(open: Pick<DeferredClosing, "from" | "bill" | "visit" | "label" | "expectedEdit">): void;
+  open(
+    open: Pick<DeferredClosing, "from" | "bill" | "visit" | "label" | "expectedEdit" | "selection">,
+  ): void;
   session(): number;
   /** The closed bill's documents window. */
   show(ticket: TillSaleResult, open: DeferredClosing): Promise<void>;
@@ -17,8 +19,18 @@ export interface FoundDeferredPorts {
  * collection window. */
 export class FoundDeferredClose {
   readonly #ports: FoundDeferredPorts;
+  #selection = 0;
   constructor(ports: FoundDeferredPorts) {
     this.#ports = ports;
+  }
+
+  /** A bill was opened in Find a bill: a pay-later window opened earlier no longer acts on screen. */
+  selected(): void {
+    this.#selection++;
+  }
+
+  #current(open: DeferredClosing): boolean {
+    return open.selection === this.#selection;
   }
 
   /** Opens the pay-later window on the collection window's bill, named as that window names it. */
@@ -30,6 +42,7 @@ export class FoundDeferredClose {
       visit: this.#ports.session(),
       label: [bill.invoiceNumber ?? bill.orderNumber, bill.label].filter(Boolean).join(" "),
       expectedEdit: bill.deferred.expectedEdit,
+      selection: this.#selection,
     });
   }
 
@@ -39,19 +52,19 @@ export class FoundDeferredClose {
       ticket = await send.api.getFiledTicket(open.billId);
     } catch {
       // The bill is closed: nothing is sent again.
-      if (send.live()) this.#ports.say("deferred_close.ticket_unread");
+      if (send.live() && this.#current(open)) this.#ports.say("deferred_close.ticket_unread");
       return;
     }
-    if (send.same()) await this.#ports.show(ticket, open);
+    if (send.same() && this.#current(open)) await this.#ports.show(ticket, open);
   }
 
   /** Back to the collection window. After a send with no answer the closure is read first, since
    * the single-bill read refuses a settled table bill: a close this window sent is its answer. */
   async cancel(open: DeferredClosing, send: DeferredSend): Promise<void> {
-    if (!send.live()) return;
+    if (!send.live() || !this.#current(open)) return;
     if (open.reread) {
       const closure = await sentClosure(send.api, open.billId, () => open.sent);
-      if (!send.live()) return;
+      if (!send.live() || !this.#current(open)) return;
       if (closure !== null) return await this.closed(open, send);
     }
     await this.#ports.reopen(open.billId);
