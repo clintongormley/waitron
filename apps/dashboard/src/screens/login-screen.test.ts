@@ -2213,12 +2213,13 @@ describe("login-screen: password and second factor", () => {
 describe("login-screen: password reset by email", () => {
   it("sends a reset from the password step, and one resend when Resend is pressed twice", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
-    const second = deferred<void>();
+    const resendReply = deferred<void>();
     const api = stubApi({
       requestPasswordReset: vi
         .fn()
         .mockResolvedValueOnce(undefined)
-        .mockReturnValue(second.promise),
+        .mockResolvedValueOnce(undefined)
+        .mockReturnValue(resendReply.promise),
     });
     const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
     await openPassword(el, "bea@x.com");
@@ -2228,12 +2229,19 @@ describe("login-screen: password reset by email", () => {
     expect(el.shadowRoot!.querySelector("[data-test=reset-sent]")!.textContent).toContain(
       "bea@x.com",
     );
-    await vi.advanceTimersByTimeAsync(60_000);
-    click(el, "resend-reset");
-    click(el, "resend-reset");
-    second.resolve();
+    await vi.advanceTimersByTimeAsync(500);
+    click(el, "change-account");
+    await openPassword(el, "other@x.com");
+    click(el, "reset-by-email");
     await flush(el);
-    expect(api.requestPasswordReset).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(el.shadowRoot!.querySelector("[data-test=resend-reset][disabled]")).toBeNull();
+    click(el, "resend-reset");
+    click(el, "resend-reset");
+    resendReply.resolve();
+    await flush(el);
+    expect(api.requestPasswordReset).toHaveBeenCalledTimes(3);
+    expect(api.requestPasswordReset).toHaveBeenLastCalledWith("other@x.com");
     click(el, "change-account");
     await el.updateComplete;
     await vi.advanceTimersByTimeAsync(60_000);
