@@ -31,6 +31,7 @@ export interface SetupStatus {
   environment: "production" | "preproduction";
   developmentMode?: boolean;
   cloudSignInAvailable?: boolean;
+  errorReportExample?: string;
   needs: string[];
   operationBlocked?: boolean;
   interruptedAdopt?: { contactUrl?: string };

@@ -461,7 +461,8 @@ you can connect; this page does not test that connection. If a change fails, che
 You can opt in on **Review and provision** during setup or in **System → Cloud
 services**. Choose **Turn on error reports** to help Waitron identify errors in a
 release. Your choice takes effect on this box. A new or replacement box
-starts with reporting off.
+starts with reporting off. Beside the choice, both pages show an example report
+in the form the box sends.
 
 Once the box is connected to Waitron Cloud, it sends error codes, their
 sources, the Waitron version, times and incident counts under this box’s Cloud

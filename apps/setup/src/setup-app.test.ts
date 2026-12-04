@@ -21,6 +21,7 @@ import type { SetupCloudRestoreScreen } from "./screens/cloud-restore-screen.js"
 import type { SetupRestoreBucketScreen } from "./screens/restore-bucket-screen.js";
 import type { SetupRestoreScreen } from "./screens/restore-screen.js";
 import type { SetupDoneScreen } from "./screens/done-screen.js";
+import type { SetupReviewScreen } from "./screens/review-screen.js";
 import type { BucketRestoreRequestDetail } from "./events.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { shellEn, shellEs } from "./i18n/strings/shell.js";
@@ -672,6 +673,38 @@ describe("setup-app", () => {
     expect(mode.shadowRoot!.querySelector("[data-test=choose-demo]")).toBeNull();
     expect(mode.shadowRoot!.querySelector("[data-test=choose-prepare]")).toBeNull();
     expect(mode.shadowRoot!.querySelector("[data-test=choose-live]")).not.toBeNull();
+  });
+
+  it("passes the status's example error report to review, from boot and from a fresh check", async () => {
+    const reviewExample = async (el: Awaited<ReturnType<typeof mountSetupApp>>) => {
+      patch(el, { mode: "prepare" });
+      goto(el, "review");
+      await el.updateComplete;
+      return ((await screenHost(el, "review")) as SetupReviewScreen).errorReportExample;
+    };
+    const status = { environment: "preproduction", needs: ["venue"] } as SetupStatus;
+    const booted = await mountSetupApp(
+      stubApi({
+        getStatus: vi.fn().mockResolvedValue({ ...status, errorReportExample: "{}" }),
+      }),
+    );
+    await flush(booted);
+    expect(await reviewExample(booted)).toBe("{}");
+
+    const getStatus = vi.fn().mockResolvedValue(status);
+    const el = await mountSetupApp(
+      stubApi({
+        getStatus,
+        getDiscovery: vi.fn().mockResolvedValue({ caDownloadAvailable: true }),
+      }),
+    );
+    await flush(el);
+    getStatus.mockResolvedValue({ ...status, errorReportExample: '{"count":2}' });
+    (await screenHost(el, "connection"))
+      .shadowRoot!.querySelector<HTMLElement>("[data-test=continue]")!
+      .click();
+    await flush(el);
+    expect(await reviewExample(el)).toBe('{"count":2}');
   });
 
   it("still renders when boot's getStatus rejects (the try/catch is proven)", async () => {

@@ -66,6 +66,38 @@ it.each(["prepare", "live"] as const)(
   },
 );
 
+it("shows the example report beside the choice, wrapping, and nothing in demo", async () => {
+  const body = JSON.stringify({
+    code: "route.dish_not_sent",
+    source: "device",
+    version: "1.10.0",
+    time: 1767225720000,
+    count: 2,
+    logs: [],
+  });
+  const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
+    draft: { ...fullDraft(), mode: "prepare" },
+    errorReportExample: body,
+  });
+  const example = page.getByRole("region", { name: "Example report" });
+  await expect.element(example).toBeVisible();
+  expect(example.element().textContent).toBe(JSON.stringify(JSON.parse(body), null, 2));
+  expect(getComputedStyle(example.element()).whiteSpace).toBe("pre-wrap");
+  el.draft = { ...fullDraft(), mode: "demo" };
+  await el.updateComplete;
+  expect(q(el, "pre")).toBeNull();
+});
+
+it("says a build that is not a release sends no reports", async () => {
+  const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
+    draft: { ...fullDraft(), mode: "live" },
+  });
+  expect(el.shadowRoot!.textContent).toContain(
+    "This build is not a release, so it sends no reports.",
+  );
+  expect(q(el, "pre")).toBeNull();
+});
+
 it.each([
   ["en", "English"],
   ["es", t("venue.staff_language.es")],

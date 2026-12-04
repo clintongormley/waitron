@@ -1,3 +1,4 @@
+import { errorReportExampleField } from "./cloud-error-reports.js";
 import { mountSetupSpa } from "./setup-spa.js";
 import { isUnset } from "./env-value.js";
 import { keyRingVariables } from "./box-env.js";
@@ -264,6 +265,7 @@ async function resolutionApp(
           ? { developmentMode: true }
           : {}),
         needs: ["first-setup-resolution"],
+        ...errorReportExampleField(),
       },
       200,
       { "Cache-Control": "no-store" },

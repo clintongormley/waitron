@@ -73,6 +73,21 @@ export class SetupReviewScreen extends LitElement {
       .report-choice input {
         accent-color: var(--wt-color-primary);
       }
+      h3 {
+        margin: var(--wt-space-3) 0 0;
+        font-size: var(--wt-font-size-sm);
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        margin: var(--wt-space-2) 0 0;
+        padding: var(--wt-space-3);
+        border-radius: var(--wt-radius-md);
+        background: var(--wt-color-surface-sunken);
+        color: var(--wt-color-text);
+        font-family: var(--wt-font-family-mono);
+        font-size: var(--wt-font-size-sm);
+      }
       .group-header wt-button {
         margin-inline-start: auto;
       }
@@ -113,6 +128,7 @@ export class SetupReviewScreen extends LitElement {
 
   @property() backScreen: "venue" | "email" = "venue";
   @property() errorMessage?: string;
+  @property() errorReportExample?: string;
 
   constructor() {
     super();
@@ -254,6 +270,17 @@ export class SetupReviewScreen extends LitElement {
               <p class="group-help" id="error-reports-detail">
                 ${t("review.error_reports_detail")}
               </p>
+              ${
+                this.errorReportExample === undefined
+                  ? html`<p class="group-help">${t("review.error_reports_no_release")}</p>`
+                  : html`<h3>${t("review.error_reports_example")}</h3>
+                      <pre
+                        role="region"
+                        tabindex="0"
+                        aria-label=${t("review.error_reports_example")}
+                      >
+${JSON.stringify(JSON.parse(this.errorReportExample), null, 2)}</pre>`
+              }
             </div>`
           : nothing
       }

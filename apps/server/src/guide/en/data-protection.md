@@ -166,7 +166,8 @@ asks the notice to say:
   error codes, their sources, the Waitron version, the report time and basic installation details
   linked to your box’s Cloud registration, plus any description an administrator sends. If you turn
   on automatic error reports, include Waitron as a recipient of error codes, sources, versions,
-  times and incident counts.
+  times and incident counts. **Review and provision** and **System → Cloud services** show an
+  example report.
   [Automatic error reports](servers.md#error-reports).
 - where it applies, that you intend to transfer the data to a third country or an international
   organisation, as the law calls them, and whether the European Commission has found that

@@ -182,6 +182,8 @@ export const venueEn = {
   "review.error_reports": "Send automatic error reports to Waitron Cloud",
   "review.error_reports_detail":
     "Help fix Waitron by sending error codes, sources, the Waitron version, times and counts. Reports are linked to this box’s Cloud registration. You can change this choice in Cloud services.",
+  "review.error_reports_example": "Example report",
+  "review.error_reports_no_release": "This build is not a release, so it sends no reports.",
   "review.heading": "Review and provision",
   "review.intro": "Check the details below, then provision this box.",
   "review.demo_defaults":
@@ -478,6 +480,9 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "review.error_reports": "Enviar informes automáticos de errores a Waitron Cloud",
   "review.error_reports_detail":
     "Ayuda a corregir Waitron enviando códigos de error, orígenes, la versión de Waitron, fechas y recuentos. Los informes se vinculan al registro de este servidor en Cloud. Puedes cambiar esta opción en Servicios Cloud.",
+  "review.error_reports_example": "Ejemplo de informe",
+  "review.error_reports_no_release":
+    "Esta compilación no es una versión publicada, así que no envía informes.",
   "review.heading": "Revisar y configurar",
   "review.intro": "Comprueba los datos de abajo y configura este servidor.",
   "review.demo_defaults":
@@ -777,6 +782,9 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "review.error_reports": "Envia informes d’errors automàticament a Waitron Cloud",
   "review.error_reports_detail":
     "Ajuda a corregir errors de Waitron enviant-ne els codis, els orígens, la versió de Waitron, els moments en què s’han produït i el nombre de vegades. Els informes queden vinculats al registre del servidor a Cloud. Pots canviar l’opció a Serveis Cloud.",
+  "review.error_reports_example": "Exemple d’informe",
+  "review.error_reports_no_release":
+    "Aquesta compilació no és una versió publicada, així que no envia informes.",
   "review.heading": "Revisa i activa el servidor",
   "review.intro": "Revisa les dades de més avall i activa aquest servidor.",
   "review.demo_defaults":

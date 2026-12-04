@@ -62,6 +62,11 @@ export function errorReportExample(
   });
 }
 
+export function errorReportExampleField(now = new Date()): { errorReportExample?: string } {
+  const example = errorReportExample(now);
+  return example === undefined ? {} : { errorReportExample: example };
+}
+
 export function createCloudErrorReports({
   db,
   stateDir,
