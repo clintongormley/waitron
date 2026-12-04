@@ -1687,6 +1687,11 @@ Counter order, when that changes its set menus (A1572). Stated at its site in
 
 ### A436 — a kitchen display with someone signed in, logged out only after a long idle time
 
+2026-12-04: the owner reversed this ("Remove cook sign-in", asked with the history above).
+A1848 removes cook sign-in from kitchen screens; see the
+[A1849 spec](../superpowers/specs/2026-12-04-a1849-device-profiles-redesign-design.md#a1848--kitchen-screens-nobody-signs-in).
+The record below is what A436 decided.
+
 - **Owner, 2026-10-08, answering decisions 4 and 5 of the
   [A366 slice 5 plan](https://github.com/clintongormley/waitron/blob/f2e5e9fb5976f4c5f63cf1143b9befa22fe2cd12/docs/superpowers/plans/2026-10-08-a366-slice-5-monitors.md):** "kitchen
   displays can have a login, but i would not expect them to log off automatically, or at least
