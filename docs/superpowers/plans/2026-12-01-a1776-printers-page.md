@@ -86,8 +86,8 @@ the design system. Follow the controls and behaviour at the new base when matchi
   current rendering blocks are 45 lines in PR1a, 35 in PR1b, 180 in PR2, 60 in PR3, 150 in PR4,
   80 in PR5, 300 in PR6 and 240 in PR7. Count each on both sides of the diff.
 - In PR1b put `printout_kind` after `tender_refund_id`. In PR2 put `last_delivery_failure` and
-  `last_delivery_failure_at` after `printout_kind`. Append each cut's nullable `TEXT` columns to the in-memory expected `print_jobs`
-  schema in the existing `printJobsTable` transform in
+  `last_delivery_failure_at` after `printout_kind`. Append those nullable `TEXT` columns to the
+  in-memory expected `print_jobs` schema in the existing `printJobsTable` transform in
   `apps/server/scripts/demo-seed/seed.madrid-baseline.test.ts`, with `notnull: 0`, `dflt_value: null` and
   `pk: 0`. Set the expected value to `null` on any captured rows. The English and Spanish captures
   have zero `print_jobs` rows in `before`, `provisioned` and `seeded`. The column comparison applies
@@ -201,52 +201,57 @@ changes below. The 04:47 note cleared building on #5127 at `fc60faf98e`. Rebase 
 
 ## PR 2 · Show which printers need attention
 
-**Decisions 1–12, frames p1–p3. Budget about 390 product lines and 230 test lines, plus generated
+**Decisions 1–12, frames p1–p3. About 390 product lines and 230 test lines, plus generated
 baseline changes.** Start on #5139 at `406ba57e22` under the watcher’s 4 December 07:01 direction.
-Managers can open Printers, find the devices that need attention and see each device’s jobs and
-connection. Later cuts cover queue actions, changes to Print agents, Add, calibration and details.
+Managers can open Printers, find the devices that need attention and see each device’s use and
+connection. Later cuts cover queue actions, Print agents, Add, calibration and details.
 
 - **Save the attempt.** Use two nullable columns in `packages/db/src/schema/print-jobs.ts` per the
   watcher’s 03:06 direction. `lastDeliveryFailure` takes the four cut 1a send codes through a
   database check. `lastDeliveryFailureAt` takes the accepting server’s time, with both fields present
-  together. Write them on accepted document send failures in `packages/printing/src/runtime.ts`
-  and the accepted receipt result update in `apps/server/src/invoice-delivery.ts`. Preserve the
-  existing claim checks. `lastError` remains the queue message. A retry can replace `claimedAt`,
-  and moving the job ends it and enqueues another row. Keep the saved attempt with the original
-  row through both. The runtime and invoice result suites each check that the accepted send
-  stores the code and time. Prove the paired/code check by a rejected insert and a deletion control.
+  together. Write them on accepted receipt-document send failures in
+  `packages/printing/src/runtime.ts` and the receipt result update in `apps/server/src/invoice-delivery.ts`;
+  use the catch-all for an unclassified result. Preserve the existing claims and `lastError` queue
+  messages. A retry can replace `claimedAt`. Moving a job ends it and enqueues another row. Keep
+  the saved attempt with the original row through both. The runtime and invoice result suites each
+  check the stored code and time. Prove the paired/code check by a rejected insert and deletion control.
 - **Read status through the existing lists.** In `apps/server/src/printer-job-summaries.ts`,
-  compare the latest receipt-document failure with the latest document success by result time,
-  breaking ties by job id. Exclude drawer pulses from connection, last print and delivering-agent
-  facts. Keep the existing pending count and unresolved-job alert. In `print-api.ts` pass the
-  latest fresh USB/Bluetooth reporting agent from the same `visibleAt` evidence used by `seen`
-  into `print-printers-routes.ts`. Keep the demo printer’s existing seen exception. Add office
-  hold facts to the opt-in summary in `page-printers-api.ts` using `readSendingPagePrinters` and
-  `pagePrinterHold`. Office printers use their registered agent. In the Dashboard’s
-  `api/{printing-api,live-queries}.ts`, carry these facts through the existing passive queries.
-  Refresh local visibility on inventory changes and on the existing timed read so expiry appears
-  even during silence. The server printer-list and reprint tests cover a late retry failure
+  compare the latest receipt-document failure and success by result time, breaking ties by job id
+  and preferring success on an exact tie. Drawer pulses supply neither a last print nor its agent.
+  Keep the existing pending count and unresolved-job alert. A kind-scoped read uses the existing
+  printer/job-kind index and does not add one for the sort. Pass `print-api.ts`’s `visibleAt`
+  freshness rule into `print-discovery-routes.ts` to mark which USB/Bluetooth reports see a device
+  now. Carry that fact through `api/printing-api.ts` separately from pairing and scan fields.
+  Reuse discovery’s existing passive five-second refresh, including while connected, and keep the
+  demo printer’s seen exception. Add active office job holds to the opt-in summary in
+  `page-printers-api.ts` using `readSendingPagePrinters` and `pagePrinterHold`. Office printers use
+  their registered agent. In the server printer-list and reprint suites check a late retry failure
   after another job printed, a move and a drawer pulse preserving that warning, and a later
-  document print clearing it. The receipt and office API tests cover visibility expiry and a
-  hold ending. Keep the device scan for Add.
+  document print clearing it. The receipt and office API tests cover visibility expiry and a hold ending.
 - **Put the answer in the list.** Extract the changed cells into
   `apps/dashboard/src/screens/printer-list-presentation.ts` to stay under the screen’s cap. In
-  `printers-screen.ts` reuse `wt-tabs`, `wt-data-table`, the shared status-dot styling and the
-  existing profile and station reads. Put the primary Add printer beside the title on all tabs
-  and keep Add agent reachable inside its own tab. Keep direct URLs and the no-active-agent
-  default. Use Name, Status, Prints, Reached through, Last printed and the row menu. Keep the
-  table’s current preference key and still-applicable column keys. Put attention first and use
-  `chooseFilter` for Show only these. Use the approved statuses and the existing queue failure
-  details for other send reasons. Use the shared simple empty table sentence and the page’s Add
-  action. Add English and Spanish copy in `i18n/strings.ts`. In `printers-screen{,.search,.a11y}.test.ts`
-  exercise default and direct tabs, Add and its return focus, visible Name and Status at 390 px,
-  attention sorting and filtering, and distinct usage and connection names.
-- **Finish.** Observe a red case for each layer before its implementation. Rebuild core and run
-  the two-language Madrid comparison and the focused schema and fiscal guards above. Compare
-  p1–p3 and the empty list in both themes and languages at 390 px and desktop. Update the two
-  Printers guides for the list and navigation. The backlog’s live network reachability item stays
-  open. Two Claude run-it reads cover the migration and result writers. The PR names the venue
-  reset and waits for current-head CI, the branches below it and the owner’s visual decision.
+  `printers-screen.ts` reuse `wt-tabs`, `wt-data-table`, the queue’s `job-status` parts and the
+  profile and station reads. Rename the page to Printers, add decision 5’s lead, put the primary
+  Add a printer beside the title on all tabs and keep Add an agent inside its tab. Keep direct URLs
+  and the no-active-agent default. Show Name, Status, Prints, Reached through, Last printed and
+  the row menu. Keep the table preference key and still-applicable column keys. Turned off wins
+  when disabled. Red covers a missing local report or the latest TCP send failing with
+  `could_not_connect`, `connection_refused` or `stopped_answering` (all `print_job.*`).
+  Current office holds are amber. The approved green second line shows who carries a portable
+  printer or the waiting count. **Before build, settle how to show a latest unclassified send
+  failure.** Put attention first with `rowGroup` and use `chooseFilter` for Show only these.
+  Draw the attention row once for reuse in cut 3. `wt-banner` supplies only a plain message and a
+  primary button, while p1 calls for an icon, separately styled text and a filter action that
+  looks like a link. Use English and Spanish copy in `i18n/strings.ts`. Check the tab defaults and
+  Add return focus, Name and Status at 390 px, attention sorting and filtering, and distinct usage
+  and connection names in `printers-screen{,.search,.a11y}.test.ts`.
+- **Finish.** Observe a red case for each layer before implementing. Rebuild core and run the
+  Madrid comparison and the focused schema and fiscal guards above. Compare p1–p3 in both themes
+  and languages at 390 px and desktop. The list uses the shared empty sentence with the page’s Add
+  action. Decision 31’s longer p9 treatment goes with the Add cut. Update the two Printers guides
+  and the A1776 backlog line as the list lands. Keep live network reachability open. Two Claude
+  run-it reads cover the migration and result writers. The PR names the venue reset and waits
+  for current-head CI, the branches below it and the owner’s visual decision.
 
 ## PR 3 · Move the jobs that can print elsewhere
 
@@ -362,6 +367,7 @@ connection. Later cuts cover queue actions, changes to Print agents, Add, calibr
 - **Finish.** Staff can add a receipt or office printer with its intended assignments in one save,
   or add it unassigned. Compare p6–p7. Update `add-printer` in both guides. Keep existing service
   defaults and do not send a test print from Add.
+- Check decision 31’s first-visit empty list against p9 when updating the Add flow.
 
 ## PR 6 · Calibrate the printer and ask about portability first
 
@@ -446,11 +452,3 @@ guide.**
   guide from Help. Compare p8 and the help states on p4 and p5. Keep network reachability, physical
   office qualification and re-layout backlog items open. Edit only current backlog wording made
   stale by a delivered slice.
-
-## Watcher choice before PR 2
-
-The approved list names connection failures and current holds. A send can also fail with the
-catch-all reason, including the first time a printer tries to print. Recommend a single amber
-**Printing failed** status for that case, with Spanish **Error de impresión**. Keep the existing
-alert and queue for unresolved jobs after the printer starts working again. The watcher can settle
-the catch-all wording before PR 2.
