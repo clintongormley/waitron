@@ -159,7 +159,9 @@ it("shows one live Counter balance while hiding settlement through the next bala
   expect(amounts()).toEqual(["15.60", "18.60", "3.00"].map(localMoney));
   expect(root.querySelector("[data-overpaid]")).not.toBeNull();
   expect(root.querySelector("till-total, [data-give-back], [data-keep-as-tip]")).toBeNull();
-  expect(root.querySelector(".bill-order-totals p")).toBeNull();
+  expect
+    .soft(root.querySelector(".bill-order-totals p")?.textContent)
+    .toBe("Vale para lo que pidan después.");
 
   const extra = { ...dish, id: "extra" };
   el.store.addProduct(extra, "1");
@@ -167,6 +169,12 @@ it("shows one live Counter balance while hiding settlement through the next bala
   expect(amounts()).toEqual(["23.40", "18.60", "4.80"].map(localMoney));
   expect(root.querySelector("[data-overpaid]")).toBeNull();
   expect(root.querySelector("till-total, [data-give-back], [data-keep-as-tip]")).toBeNull();
+  const pay = visible.getByRole("button", { name: /Cobrar 4,80/ });
+  await expect.element(pay, { timeout: 2_000 }).toBeEnabled();
+  const requested = vi.fn();
+  el.addEventListener("counter-bill-pay", requested);
+  await pay.click();
+  expect(requested).toHaveBeenCalledOnce();
   el.store.removeLine(1);
 
   el.store.markPersisted();

@@ -2,6 +2,7 @@ import { type TemplateResult, css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-button.js";
 import {
   compareDecimal,
+  type Decimal,
   decimal,
   formatMoney,
   isZeroDecimal,
@@ -31,6 +32,28 @@ interface BillOrderTotals {
   onKeepAsTip: (excess: string) => void;
 }
 
+function outstandingAt(balance: BillBalance, total: string): Decimal {
+  return subtractDecimal(
+    subtractDecimal(decimal(total), decimal(balance.received)),
+    decimal(balance.reserved),
+  );
+}
+
+/** Use the edited balance for Pay when money has been received and no card is still in progress. */
+export function draftBillDue(
+  balance: BillBalance | null | undefined,
+  draftTotal: string | undefined,
+): Decimal | undefined {
+  if (
+    balance == null ||
+    draftTotal === undefined ||
+    isZeroDecimal(decimal(balance.received)) ||
+    !isZeroDecimal(decimal(balance.reserved))
+  )
+    return undefined;
+  return outstandingAt(balance, draftTotal);
+}
+
 export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeof nothing {
   const { balance } = notice;
   if (balance === null) return nothing;
@@ -40,12 +63,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
   const { draftTotal } = notice;
   const total = draftTotal ?? balance.total;
   const outstanding =
-    draftTotal === undefined
-      ? decimal(balance.outstanding)
-      : subtractDecimal(
-          subtractDecimal(decimal(total), decimal(balance.received)),
-          decimal(balance.reserved),
-        );
+    draftTotal === undefined ? decimal(balance.outstanding) : outstandingAt(balance, draftTotal);
   const difference = compareDecimal(outstanding, decimal("0"));
   const excess = pending
     ? null
@@ -68,10 +86,10 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
       }
     </dl>
     ${
-      excess === null || draftTotal !== undefined
+      excess === null
         ? nothing
         : html`<p>${t("table.overpaid_counts")}</p>
-            ${overpaidActions(notice, excess, total)}`
+            ${draftTotal === undefined ? overpaidActions(notice, excess, total) : nothing}`
     }
   </div>`;
 }
@@ -207,11 +225,11 @@ export const billMoneyNoticeStyles = css`
     border-block-start: 1px solid var(--wt-color-border);
   }
 
-  .bill-order-totals[data-overpaid] [data-last] dt {
+  .bill-order-totals [data-last] dt {
     color: var(--wt-color-text);
   }
 
-  .bill-order-totals[data-overpaid] [data-last] dd {
+  .bill-order-totals [data-last] dd {
     font-size: var(--wt-font-size-xl);
   }
 

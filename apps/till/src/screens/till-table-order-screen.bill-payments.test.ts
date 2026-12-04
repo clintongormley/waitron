@@ -524,7 +524,26 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
         money(remainder),
       ]);
       expect(el.shadowRoot!.querySelector("[data-give-back], [data-keep-as-tip]")).toBeNull();
-      expect(el.shadowRoot!.querySelector(".bill-order-totals p")).toBeNull();
+      const note = el.shadowRoot!.querySelector(".bill-order-totals p");
+      const pay = el.shadowRoot!.querySelector("[data-pay-sheet]");
+      if (label === "Overpaid") {
+        expect(text(note)).toBe("Counts towards anything they order next.");
+        expect(pay).toBeNull();
+      } else {
+        expect(note).toBeNull();
+        const total = getComputedStyle(el.shadowRoot!.querySelector("[data-bill-totals] dd")!);
+        const amount = getComputedStyle(el.shadowRoot!.querySelector("[data-last] dd")!);
+        const term = getComputedStyle(el.shadowRoot!.querySelector("[data-last] dt")!);
+        expect.soft(parseFloat(amount.fontSize)).toBeGreaterThan(parseFloat(total.fontSize));
+        expect.soft(term.color).toBe(amount.color);
+        expect(text(pay)).toBe(`${t("action.pay")} ${money(remainder)}`);
+        const asked = capture<BillPayDetail>(el, "bill-pay");
+        await press(el, "[data-pay-sheet]");
+        expect(text(el.shadowRoot!.querySelector("[data-pay-unsent]"))).toContain(
+          "Send or remove the unsent dishes before paying.",
+        );
+        expect(asked).toEqual([]);
+      }
       expect(el.shadowRoot!.querySelector(".bill-switcher-amount")).toBeNull();
     },
   );

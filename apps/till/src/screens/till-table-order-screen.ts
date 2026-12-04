@@ -340,6 +340,7 @@ import {
   billMoneyNoticeStyles,
   finishOverpaidRefusal,
   billOrderTotals,
+  draftBillDue,
   retryBillBalance,
 } from "./bill-money-notice.js";
 
@@ -2641,7 +2642,9 @@ export class TillTableOrderScreen extends LitElement {
       extraAction: selecting ? this.#payFirstRemoveButton(store) : nothing,
       payAndSend,
       payAmount:
-        !selecting && (payAndSend ? this.#payOffered() : pays) ? this.#payEstimate(store) : null,
+        !selecting && (payAndSend ? this.#payOffered() : pays)
+          ? (this.#draftBillDue(store) ?? this.#payEstimate(store))
+          : null,
       payAmountPending: this.#payQuoteOut(store),
       payDisabled:
         this.busy ||
@@ -4266,13 +4269,36 @@ export class TillTableOrderScreen extends LitElement {
     return this.paymentConfirmation !== undefined || shown === undefined || owing(shown);
   }
 
-  /** An overpaid bill offers its excess back, or as a tip, rather than Pay. */
   #payOffered(): boolean {
-    return this.canSettle && this.#chargeable() && this.#overpaidHere() === null;
+    if (!this.canSettle || !this.#chargeable()) return false;
+    const draftDue = this.#draftBillDue(this.#draftStore);
+    return draftDue === undefined
+      ? this.#overpaidHere() === null
+      : compareDecimal(draftDue, decimal("0")) >= 0;
   }
 
   #overpaidHere(): string | null {
     return overpaidOf(this.#balanceShown() ?? this.#shownBill ?? null);
+  }
+
+  #draftBillTotal(
+    draft: WorkingOrderStore | null,
+    balance: BillBalance | null,
+  ): string | undefined {
+    const unsent = this.#billDraftLines(draft);
+    return balance !== null && unsent.length > 0
+      ? addDecimal(
+          decimal(balance.total),
+          decimal(
+            unsentAdds(this.#shownBill, this.#payStore!.total, unsent, this.#quotedBill?.total),
+          ),
+        )
+      : undefined;
+  }
+
+  #draftBillDue(draft: WorkingOrderStore | null): Decimal | undefined {
+    const balance = this.#balanceShown();
+    return draftBillDue(balance, this.#draftBillTotal(draft, balance));
   }
 
   #billTotals(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
@@ -4282,19 +4308,9 @@ export class TillTableOrderScreen extends LitElement {
         ? retryBillBalance(() => this.#dispatch("bill-balance-retry", {}))
         : html`<div class="bill-order-totals"><p>${t("bill_pay.reading")}</p></div>`;
     }
-    const unsent = this.#billDraftLines(draft);
-    const draftTotal =
-      balance !== null && unsent.length > 0
-        ? addDecimal(
-            decimal(balance.total),
-            decimal(
-              unsentAdds(this.#shownBill, this.#payStore!.total, unsent, this.#quotedBill?.total),
-            ),
-          )
-        : undefined;
     return billOrderTotals({
       balance,
-      draftTotal,
+      draftTotal: this.#draftBillTotal(draft, balance),
       // The server's keep-as-tip route needs `payment.take` (bill-payments-api.ts).
       tipsEnabled: this.tipsEnabled && this.takesPayment,
       busy: this.overpaidBusy,

@@ -8405,7 +8405,8 @@ and opens Customer document. Other zero-total Counter orders and issued-invoice 
 whole-order controls.
 A retrieved Counter order with payments shows **Total** and **Paid** below the order, followed by
 **Still to pay** if it owes money or **Overpaid** if it has an excess. The totals include edits
-to the basket. **Refund** and **Keep as tip**, where offered, appear once the order is saved.
+to the basket. Pay uses the remaining amount after the edits. **Refund** and **Keep as tip**,
+where offered, appear once the order is saved.
 While taking a Counter order with a positive total, the ticket's ⋮ offers Full invoice when full
 invoices are enabled. Pay also offers Full invoice instead. In practice, Approve, Decline and No answer
 are offered before Card; No answer leaves recovery to a manager. Practice phones use the simulator

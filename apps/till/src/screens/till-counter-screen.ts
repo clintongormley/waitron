@@ -5,7 +5,7 @@ import type { BillDiscountsView } from "../widgets/bill-discount-row.js";
 import type { MenuState } from "../api/client.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import type { BillBalance } from "../api/payments-api.js";
-import { billOrderTotals, retryBillBalance } from "./bill-money-notice.js";
+import { billOrderTotals, draftBillDue, retryBillBalance } from "./bill-money-notice.js";
 import { amountToPay, overpaidOf } from "../state/bill-state.js";
 import { savedOrderTotal } from "../state/bill-total.js";
 import { LitElement, type TemplateResult, type PropertyValues, html, nothing } from "lit";
@@ -630,16 +630,20 @@ export class TillCounterScreen extends LitElement {
     const notCheapest =
       this.setMenuBill === undefined ? undefined : notCheapestText(this.setMenuBill);
     const balance = this.overpaidBalance;
+    const paymentTotal = total ?? this.store.total;
+    const draftTotal = this.store.dirty ? paymentTotal : undefined;
+    const draftDue = draftBillDue(balance, draftTotal);
     const heldOverpaid =
       this.payRest !== null && compareDecimal(decimal(this.payRest), decimal("0")) < 0;
     const payOffered =
       balance == null
         ? !heldOverpaid && (balance === null || this.payRest !== null)
-        : overpaidOf(balance) === null;
-    const paymentTotal = total ?? this.store.total;
+        : draftDue === undefined
+          ? overpaidOf(balance) === null
+          : compareDecimal(draftDue, decimal("0")) >= 0;
     const totals = billOrderTotals({
       balance: balance ?? null,
-      draftTotal: this.store.dirty ? paymentTotal : undefined,
+      draftTotal,
       tipsEnabled: this.keepsTips,
       busy: this.overpaidBusy,
       onGiveBack: (excess) => this.#emit("counter-give-back", { excess }),
@@ -651,7 +655,8 @@ export class TillCounterScreen extends LitElement {
       (this.stage === "order" || this.orderFlow === "prepay") &&
       this.store.lineCount > 0 &&
       compareDecimal(paymentTotal, decimal("0")) > 0;
-    const payAmount = this.payRest === null ? paymentTotal : amountToPay(this.payRest);
+    const payAmount =
+      draftDue ?? (this.payRest === null ? paymentTotal : amountToPay(this.payRest));
     const hasPayWindow = opensCounterPay(hasSetMenus, paymentWindow, paymentTotal);
     const listing = storedListing(this.store, this.nutritionLines ?? this.storedLines);
     const sentIds = new Set(
