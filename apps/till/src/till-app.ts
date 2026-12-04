@@ -59,8 +59,12 @@ import {
 import { asksCustomItemPin, isCustomItemRefusal } from "./state/custom-item-refusal.js";
 import * as customRates from "./state/custom-item-rates.js";
 import { CustomItemRatesAsk } from "./widgets/custom-item-rates-dialog.js";
-import { ZoneMenuMemory, type ZoneMenuIdentity } from "./state/zone-menu-memory.js";
-import { menusMoved, ZoneOfferIndex } from "./state/zone-offer-index.js";
+import { ZoneOfferIndex } from "./state/zone-offer-index.js";
+import {
+  TillMenuOffers,
+  type BasketRefreshDialogState,
+  type CounterSetMenuBill,
+} from "./state/till-menu-offers.js";
 import {
   floorFireDue,
   newestOpeningParty,
@@ -221,7 +225,7 @@ import {
   type DraftSaveOutcome,
   type RetainedDraftCandidate,
 } from "./state/draft-sync.js";
-import { fromDraftLine, rebuildReturned } from "./state/draft-lines.js";
+import { fromDraftLine } from "./state/draft-lines.js";
 import "./screens/till-lock-screen.js";
 import { TillOwnTime } from "./screens/till-own-time.js";
 import { StationChoices } from "./screens/station-choices.js";
@@ -482,7 +486,6 @@ import {
 import { lateExtrasDish, type LateChange } from "./state/sent-line-change.js";
 import "./widgets/reprint-language-dialog.js";
 import type { ReprintLanguageDetail } from "./widgets/reprint-language-dialog.js";
-import { dialogOpenUnder } from "./widgets/track-dialog.js";
 import "./widgets/till-shell.js";
 import "./screens/till-hours-approval-screen.js";
 import {
@@ -647,26 +650,13 @@ import {
 } from "./built-in-screens.js";
 import type { FormFactor, CapabilityFlag, DeviceKind, NavigationScreen } from "./layout.js";
 import { SessionActivity } from "./session-activity.js";
-import { menuServiceChanged, MenuStatePoll } from "./state/menu-state-poll.js";
+import { MenuStatePoll } from "./state/menu-state-poll.js";
 import { pausingNotice } from "./state/staff-notices.js";
 import "./widgets/box-time-dialog.js";
 import "./widgets/payments-paused-dialog.js";
 import type { EquipmentCode } from "./state/equipment-nfc.js";
-import {
-  type BasketRefresh,
-  isStale,
-  isVersionRefusal,
-  refreshBasket,
-  repriceRebuilt,
-} from "./state/menu-refresh.js";
-import { CounterCopiesRead, isOrderGone } from "./state/counter-copies-read.js";
-import {
-  NO_ORDERING_COPIES,
-  withCopiesRead,
-  type OrderingCopy,
-  type OwnSetMenuOffers,
-  type SetMenuOfferLookup,
-} from "./state/set-menus.js";
+import { isVersionRefusal } from "./state/menu-refresh.js";
+import { isOrderGone } from "./state/counter-copies-read.js";
 import { movedToTableNotice } from "./screens/bill-money-notice.js";
 import type { ShellAffordance } from "./widgets/till-shell.js";
 import type { BasketRefusal, OrderLine } from "./state/working-order.js";
@@ -1576,7 +1566,7 @@ export class TillApp extends LitElement {
         this.#store.expectedTotal,
         this.#store.total,
       );
-      this.#evaluateBasket(false);
+      this.#menuOffers.evaluateBasket(false);
       this.#syncBasketDraft();
       this.#reconcileSavedDeviceZones();
       this.#reconcileProfileSetup();
@@ -1607,7 +1597,7 @@ export class TillApp extends LitElement {
     this.tableMenuFirstRead = "quiet";
     let retry = false;
     const attempt = startFirstRead(
-      (signal) => this.#readZoneOffers(zoneId, { signal }),
+      (signal) => this.#menuOffers.readZoneOffers(zoneId, { signal }),
       (stage) => (this.tableMenuFirstRead = stage),
     );
     const current = {
@@ -1768,44 +1758,21 @@ export class TillApp extends LitElement {
   @state() private tableService: MenuStateAnswer["service"] | null = null;
   @state() private counterDepartmentName = "";
   @state() private tableDepartmentName = "";
-  /** Live offers drive refusal and refresh checks; a boundary's grid waits for an empty order. */
-  readonly #counterOffers = new ZoneOfferIndex();
-  #counterSetMenuBill?: Pick<HeldOrder, "id" | "setMenus" | "setMenuCopies">;
-  readonly #counterCopiesRead = new CounterCopiesRead();
-
-  get #currentCounterSetMenuBill() {
-    return this.#counterSetMenuBill?.id === this.#store.id ? this.#counterSetMenuBill : undefined;
-  }
+  #counterSetMenuBill?: CounterSetMenuBill;
 
   get #counterHasItems(): boolean {
     return (
-      this.#store.lineCount > 0 || !!this.#currentCounterSetMenuBill?.setMenus?.setMenus.length
+      this.#store.lineCount > 0 ||
+      !!this.#menuOffers.currentCounterSetMenuBill?.setMenus?.setMenus.length
     );
   }
-
-  #counterSetMenuLookup(): SetMenuOfferLookup {
-    return this.#counterOffers.setMenuLookup(this.#currentCounterSetMenuBill);
-  }
-  readonly #ownCounterSetMenuOffer: OwnSetMenuOffers = (line) =>
-    this.#counterOffers.ownSetMenuLookup(this.#currentCounterSetMenuBill)(line);
-  readonly #counterGridOffers = new ZoneOfferIndex();
-  readonly #tableOffers = new ZoneOfferIndex();
-  readonly #tableGridOffers = new ZoneOfferIndex();
-  /** Each zone's latest offers read from {@link api}, numbered by when the read was sent. */
-  readonly #zoneOffers = new Map<string, { read: number; zoneOffers: ZoneOffers }>();
-  #zoneOfferReads = 0;
-  /** Moved on by each clear of {@link #zoneOffers}, so a read sent before it keeps nothing. */
-  #zoneOffersGeneration = 0;
   /** The zone {@link tableProducts} came from, polled beside the counter's while it is set. */
   #tableZoneId?: string;
   /** How the open table's zone sells, from its offers; null where the region has no distinction. */
   #tableDining: ZoneDining | null = null;
   /** The basket-refresh dialog's contents while it is open (D9): the counter's basket or a table's
    * round, and the lines it would re-price. */
-  @state() private basketRefresh?: BasketRefresh & {
-    store: WorkingOrderStore;
-    lines: readonly OrderLine[];
-  };
+  @state() private basketRefresh?: BasketRefreshDialogState;
   @state() private lateSendWindow: LateSendPrompt | null = null;
   @state() private lateSendApproval: LateSendApprovalPrompt | null = null;
   /** Whether an unsaved basket line keeps Pay shut: it cannot be sold as it stands, or it was priced
@@ -1813,16 +1780,6 @@ export class TillApp extends LitElement {
   @state() private basketHeld = false;
   /** Whether a line was priced against an earlier version and its change was not confirmed. */
   @state() private basketStale = false;
-  /** The refresh flow in flight, which a second trigger joins rather than repeats. */
-  #basketRefreshing?: Promise<"adopted" | "confirming" | "failed">;
-  #basketRefreshAutomatic = false;
-  /** Identify the latest poll-started reload of each zone's offers. Kept apart from the staff
-   * actions' counters, so a reload never discards a zone switch's or a table open's answer. */
-  #counterRefreshRequest = 0;
-  #tableRefreshRequest = 0;
-  /** Rounds whose lines carry a mark from a refused send, marked again whenever their table's offers
-   * change, so a dish that can be sold again is not left marked. */
-  #markedRounds = new Set<WorkingOrderStore>();
   #draftSync?: DraftSync;
   /** Drafts left for another party's table, each settling once its save has answered. */
   #leavingDrafts = new Map<DraftSync, Promise<void>>();
@@ -1888,7 +1845,7 @@ export class TillApp extends LitElement {
 
   #syncPartylessDraft(): void {
     if (!this.isConnected) return;
-    if (this.#tableMenuPending) this.#followTableMenu();
+    if (this.#menuOffers.tableMenuPending) this.#menuOffers.followTableMenu();
     this.#partylessUnsubscribe ??= this.#partylessDraft.subscribe(() => this.#syncPartylessDraft());
     if (!this.#partylessScope) {
       this.#partylessScope = this.leave.coordinator.register({
@@ -1921,12 +1878,65 @@ export class TillApp extends LitElement {
   }
   /** {@link #draftSync} has been read, so the screen may show it. */
   #draftReady = false;
-  /** The draft may hold lines priced against a menu version that is not the live one, and has not
-   * been compared with the live version since (D9). */
-  #draftRefreshDue = false;
-  #draftRereading = false;
   /** The party whose groups {@link tabGroups} holds, once a read of them has finished. */
   #groupsReadFor: string | null = null;
+  readonly #menuOffers = new TillMenuOffers({
+    api: () => this.api,
+    operatorSession: () => this.#operatorSession,
+    counterOfferRequest: () => this.#counterOfferRequest,
+    tableOfferRequest: () => this.#tableOfferRequest,
+    heldOpenCheck: () => this.#heldOpenCheck,
+    counterServiceZoneId: () => this.counterServiceZoneId,
+    stage: () => this.stage,
+    isConnected: () => this.isConnected,
+    renderRoot: () => this.renderRoot,
+    store: () => this.#store,
+    partylessDraft: () => this.#partylessDraft,
+    draftSync: () => this.#draftSync,
+    draftReady: () => this.#draftReady,
+    counterLines: () => this.counterLines,
+    partyBills: () => this.partyBills,
+    orderParty: () => this.orderParty,
+    activeTabId: () => this.activeTabId,
+    serverOrigin: () => this.#serverOrigin(),
+    deviceId: () => this.deviceId,
+    deviceZoneSelection: () => this.deviceZoneSelection,
+    activeProfileId: () => this.activeProfileId,
+    tableMenuActive: () => this.#tableMenuActive(),
+    tableOpenUnclaimed: () => this.#tableOpenUnclaimed(),
+    deviceZoneAllows: (zoneId) => this.#deviceZoneAllows(zoneId),
+    heldPlaceEditLocked: () => this.#heldPlaceEditLock() !== undefined,
+    requestsOut: () => this.#requestsOut(),
+    noteSetupRevision: (revision) => this.#noteSetupRevision(revision),
+    refreshTableLines: () => this.#refreshTableLines(),
+    requestUpdate: () => this.requestUpdate(),
+    menus: () => this.menus,
+    tableMenus: () => this.tableMenus,
+    counterService: () => this.counterService,
+    tableService: () => this.tableService,
+    selectedMenuId: () => this.selectedMenuId,
+    tableSelectedMenuId: () => this.tableSelectedMenuId,
+    tableZoneId: () => this.#tableZoneId,
+    counterSetMenuBill: () => this.#counterSetMenuBill,
+    basketRefresh: () => this.basketRefresh,
+    setMenus: (value) => (this.menus = value),
+    setTableMenus: (value) => (this.tableMenus = value),
+    setCounterService: (value) => (this.counterService = value),
+    setTableService: (value) => (this.tableService = value),
+    setSelectedMenuId: (value) => (this.selectedMenuId = value),
+    setTableSelectedMenuId: (value) => (this.tableSelectedMenuId = value),
+    setTableZoneId: (value) => (this.#tableZoneId = value),
+    setCounterSetMenuBill: (value) => (this.#counterSetMenuBill = value),
+    setBasketRefresh: (value) => (this.basketRefresh = value),
+    setProducts: (value) => (this.products = value),
+    setTableProducts: (value) => (this.tableProducts = value),
+    setCounterDepartmentName: (value) => (this.counterDepartmentName = value),
+    setTableDepartmentName: (value) => (this.tableDepartmentName = value),
+    setBasketHeld: (value) => (this.basketHeld = value),
+    setBasketStale: (value) => (this.basketStale = value),
+    setErrorKey: (value) => (this.errorKey = value),
+    setTableDining: (value) => (this.#tableDining = value),
+  });
   readonly #menuPoll = new MenuStatePoll({
     live: () => this.#live,
     onTick: (signal) => {
@@ -1950,7 +1960,7 @@ export class TillApp extends LitElement {
     },
     read: (zoneId, signal) => this.api.menuState(zoneId, { signal }),
     zones: () => this.#menuZones(),
-    onState: (zoneId, state) => this.#onMenuState(zoneId, state),
+    onState: (zoneId, state) => this.#menuOffers.onMenuState(zoneId, state),
   });
   /** A table's zone only while its order is on screen: each read takes a turn of the write lock. */
   #menuZones(): string[] {
@@ -2168,18 +2178,8 @@ export class TillApp extends LitElement {
   #pendingDeviceZoneSetupRead = false;
   @state() private profileServiceZones: ServiceZoneSummary[] = [];
   @state() private counterServiceZoneId = "";
-  #zoneMenuMemory?: ZoneMenuMemory;
   #floorViewMemory?: { origin: string; deviceId: string; choices: FloorViewChoices };
-  #counterDefaultMenuId: string | null = null;
-  #tableDefaultMenuId: string | null = null;
   #heldOpenCheck: number | undefined;
-  #counterMenuPending = false;
-  #pendingCounterMenus?: TillZoneMenu[];
-  #counterOffersDue = false;
-  #tableMenuPending = false;
-  #pendingTableMenus?: TillZoneMenu[];
-  readonly #polledOccurrences = new Map<string, string | null>();
-  readonly #polledDefaults = new Map<string, string | null>();
   #counterOfferRequest = 0;
   @state() private selectedMenuId = "";
   @state() private selectedFilters: MenuFilters = EMPTY_MENU_FILTERS;
@@ -3187,8 +3187,8 @@ export class TillApp extends LitElement {
     this.#reconcileSavedDeviceZones();
     this.#reconcileProfileSetup();
     if (this.operatorName !== "" && !this.#loginPending) {
-      if (this.#counterMenuPending) this.#followDefault();
-      if (this.#tableMenuPending) this.#followTableMenu();
+      if (this.#menuOffers.counterMenuPending) this.#menuOffers.followDefault();
+      if (this.#menuOffers.tableMenuPending) this.#menuOffers.followTableMenu();
     }
     if (changed.has("nfcNotice") && this.nfcNotice !== null && !this.#paySheetOpen())
       this.renderRoot.querySelector<WtToast>("[data-nfc-notice]")!.show();
@@ -3244,7 +3244,7 @@ export class TillApp extends LitElement {
     if (this.#cancelItemRead !== undefined && !this.#cancellationCurrent(this.#cancelItemRead))
       this.#closeCancelItem();
     if (changed.has("api")) {
-      this.#forgetZoneOffers();
+      this.#menuOffers.forgetZoneOffers();
       if (changed.get("api") !== undefined && this.#draftSync !== undefined)
         this.#resumeOrderDraft();
       this.#cancelFindBillRead();
@@ -3346,7 +3346,7 @@ export class TillApp extends LitElement {
 
   /** `from`: the kind of screen a kitchen display showed when a press on it was refused. */
   async #boot(from?: KitchenScreenKind, chooseDevice = false): Promise<void> {
-    this.#forgetZoneOffers();
+    this.#menuOffers.forgetZoneOffers();
     this.#ownTime.stopClocking();
     this.#stopDepartmentTransfers();
     this.#battery?.stop();
@@ -3705,10 +3705,7 @@ export class TillApp extends LitElement {
       this.#ownTime.startAttendance(personId, signIn, session, !switched);
       this.#ownTime.startClocking(personId, signIn, session, !switched);
     }
-    this.#polledDefaults.clear();
-    this.#polledOccurrences.clear();
-    this.#counterMenuPending = false;
-    this.#tableMenuPending = false;
+    this.#menuOffers.resetPolledMenus();
     // Refresh restores regular destinations only after login; sale context remains local.
     this.drill = undefined;
     this.#stopFirstFloorRead();
@@ -3749,22 +3746,22 @@ export class TillApp extends LitElement {
         navigation !== null &&
         navigation.counterZoneIds.length === 0
       ) {
-        this.#loadCounterOffers(emptyCounterOffers(false));
+        this.#menuOffers.loadCounterOffers(emptyCounterOffers(false));
         if (handheld) this.profileServiceZones = [];
         this.counterServiceZoneId = "";
       } else {
         const zoneOffers =
           requestedZone === undefined
-            ? await this.#keepZoneRead(
+            ? await this.#menuOffers.keepZoneRead(
                 api,
                 (sent) => sent.listDefaultZoneOffers({ signal }),
                 undefined,
                 signal,
               )
-            : await this.#readZoneOffers(requestedZone, { signal }, api);
+            : await this.#menuOffers.readZoneOffers(requestedZone, { signal }, api);
         if (signal.aborted || replaced()) return;
         const { zones, context } = zoneOffers;
-        this.#loadCounterOffers(zoneOffers);
+        this.#menuOffers.loadCounterOffers(zoneOffers);
         if (this.formFactor !== "till") this.profileServiceZones = zones ?? [];
         this.counterServiceZoneId = context.zoneId;
         this.api.setServiceZone(context.zoneId);
@@ -3804,19 +3801,19 @@ export class TillApp extends LitElement {
         )
       )
         this.deviceZoneSelection = null;
-      this.#loadCounterOffers(emptyCounterOffers(true), false);
+      this.#menuOffers.loadCounterOffers(emptyCounterOffers(true), false);
       if (this.deviceZoneSelection === null) this.profileServiceZones = [];
       this.counterServiceZoneId = retainedZone ?? "";
     }
     this.#signInRead = undefined;
     this.signInReadView = undefined;
-    const menuId = this.#resolveZoneMenu(
+    const menuId = this.#menuOffers.resolveZoneMenu(
       this.counterServiceZoneId,
       this.counterService?.periodOccurrenceKey ?? null,
       this.menus,
-      this.#counterDefaultMenuId,
+      this.#menuOffers.counterDefaultMenuId,
     );
-    if (retainedZone === undefined) this.#selectMenu(menuId);
+    if (retainedZone === undefined) this.#menuOffers.selectMenu(menuId);
     this.#selectFilters(EMPTY_MENU_FILTERS);
     this.operatorName = displayName;
     this.#loginPending = false;
@@ -3832,7 +3829,7 @@ export class TillApp extends LitElement {
           : "place.unconfirmed"
         : offerLoadFailed;
     if (!clocking) this.#configureSessionActivity();
-    if (!offerLoadFailed && !this.#store.editsHeld) this.#reconcileBasket();
+    if (!offerLoadFailed && !this.#store.editsHeld) this.#menuOffers.reconcileBasket();
     this.#menuPoll.start();
     void this.#readIdentity();
     this.#equipmentFlow.stopPinScreenPoll();
@@ -3989,17 +3986,6 @@ export class TillApp extends LitElement {
     });
   }
 
-  /** Menu selection filters the product grid without changing the working order or browser history. */
-  #onMenuSelected(event: CustomEvent<{ id: string }>): void {
-    if (this.#tableMenuActive()) {
-      this.#selectTableMenu(event.detail.id);
-      return;
-    }
-    this.#selectMenu(event.detail.id);
-    if (this.selectedMenuId === event.detail.id)
-      this.#rememberZoneMenu(this.counterServiceZoneId, this.counterService, event.detail.id);
-  }
-
   #tableMenuActive(): boolean {
     return !this.tableOpening && this.#orderScreenShown();
   }
@@ -4033,22 +4019,9 @@ export class TillApp extends LitElement {
     this.#navigation.restoreDestination();
   }
 
-  #selectTableMenu(id: string): void {
-    if (!this.isConnected) return;
-    if (id !== "" && !this.tableMenus.some((menu) => menu.id === id && menu.orderable)) return;
-    this.tableSelectedMenuId = id;
-    this.#rememberZoneMenu(this.#tableZoneId, this.tableService, id);
-  }
-
   #selectFilters(filters: MenuFilters): void {
     if (!this.isConnected) return;
     this.selectedFilters = filters;
-  }
-
-  #selectMenu(id: string): void {
-    if (!this.isConnected) return;
-    if (id !== "" && !this.menus.some((menu) => menu.id === id && menu.orderable)) return;
-    this.selectedMenuId = id;
   }
 
   #handheld(): boolean {
@@ -4093,7 +4066,7 @@ export class TillApp extends LitElement {
       session === this.#operatorSession &&
       (from === undefined || (location.href === from && this.floorAllZones === allZones));
     try {
-      const zoneOffers = await this.#readZoneOffers(zoneId);
+      const zoneOffers = await this.#menuOffers.readZoneOffers(zoneId);
       const { context } = zoneOffers;
       if (
         !current() ||
@@ -4102,364 +4075,18 @@ export class TillApp extends LitElement {
         !this.#canOpenCounterZone(zoneId)
       )
         return;
-      this.#loadCounterOffers(zoneOffers);
-      this.#polledDefaults.delete(context.zoneId);
-      this.#polledOccurrences.delete(context.zoneId);
+      this.#menuOffers.loadCounterOffers(zoneOffers);
+      this.#menuOffers.forgetPolledMenu(context.zoneId);
       this.counterServiceZoneId = context.zoneId;
       this.api.setServiceZone(context.zoneId);
       if (context.serviceMode !== "table_tab") this.orderFlow = context.serviceMode;
       this.stage = "order";
       this.collectFlow = undefined;
       this.#onTabSelect("counter", fromHistory, fromHistory, counterFloor);
-      this.#followDefault();
+      this.#menuOffers.followDefault();
       this.errorKey = undefined;
     } catch (error) {
       if (current()) this.errorKey = zoneLoadError(error);
-    }
-  }
-
-  #loadCounterOffers(
-    zoneOffers: Pick<ZoneOffers, "offers" | "menus" | "service" | "liveFields" | "setMenus"> &
-      Partial<Pick<ZoneOffers, "context" | "defaultMenuId">>,
-    loaded = true,
-  ): void {
-    if (this.#heldPlaceEditLock() !== undefined) {
-      // Keep the pending Send's menu versions until its answer or a replacement basket.
-      this.#counterOffersDue = true;
-      return;
-    }
-    const deferGrid =
-      loaded &&
-      (this.#pendingCounterMenus !== undefined ||
-        (this.#counterOffers.loaded &&
-          this.counterService?.periodOccurrenceKey !== zoneOffers.service.periodOccurrenceKey)) &&
-      (this.#store.lines.length > 0 || this.#requestsOut());
-    this.#counterOffers.load(zoneOffers, loaded);
-    this.#store.canAddCustomItem = () => this.#deviceZoneAllows(this.counterServiceZoneId);
-    this.#store.canSelectProduct = (product, setMenuId) => {
-      if (!this.#deviceZoneAllows(this.counterServiceZoneId)) return false;
-      if (setMenuId !== undefined) {
-        if (this.#store.dining !== "takeaway") return false;
-        return this.#counterOffers
-          .ordering(this.#currentCounterSetMenuBill)
-          .some(
-            ({ copy, versionId }) =>
-              copy.menuId === setMenuId &&
-              versionId === product.menuVersionId &&
-              copy.offers.some(
-                ({ id, available, variants }) =>
-                  id === product.menuItemId &&
-                  available &&
-                  (product.variantId === undefined ||
-                    variants.some(
-                      (variant) => variant.id === product.variantId && variant.available,
-                    )),
-              ),
-          );
-      }
-      return (
-        this.#counterOffers.selectable.has(product.menuId ?? "") &&
-        (this.#pendingCounterMenus === undefined ||
-          (this.#counterOffers.byId.has(product.menuItemId ?? "") &&
-            this.#counterOffers.versions.get(product.menuId ?? "") === product.menuVersionId))
-      );
-    };
-    if (deferGrid) {
-      this.#pendingCounterMenus = zoneOffers.menus;
-      this.menus = this.menus.map((menu) => {
-        const live = zoneOffers.menus.find((entry) => entry.id === menu.id);
-        return {
-          ...menu,
-          orderable: live?.orderable ?? false,
-          endedPeriodName: live?.endedPeriodName ?? null,
-        };
-      });
-      this.#counterMenuPending = true;
-    } else {
-      this.#pendingCounterMenus = undefined;
-      this.#counterGridOffers.load(zoneOffers, loaded);
-      this.menus = zoneOffers.menus;
-    }
-    this.#counterDefaultMenuId =
-      zoneOffers.defaultMenuId === undefined
-        ? (zoneOffers.menus.find((menu) => menu.isDefault)?.id ?? null)
-        : zoneOffers.defaultMenuId;
-    this.counterService = loaded ? zoneOffers.service : null;
-    this.counterDepartmentName = loaded ? (zoneOffers.context?.departmentName ?? "") : "";
-    if (loaded && zoneOffers.context !== undefined)
-      this.#store.setDiningStart(zoneOffers.context.dining ?? null);
-    if (loaded) this.#refreshCounterDeclarations();
-    this.#showCounterOffers();
-  }
-
-  #refreshCounterDeclarations(): void {
-    const known = this.counterLines?.orderId === this.#store.id ? this.counterLines.lines : null;
-    const keep = new Set(
-      this.#store.lines.flatMap((line) => {
-        const id = line.workingOrderLineId;
-        return id === undefined || known?.some((row) => row.id === id && row.sentAt === null)
-          ? []
-          : [id];
-      }),
-    );
-    this.#store.refreshDeclarations(
-      this.#counterOffers.products(),
-      this.#counterOffers.ownSetMenuLookup(this.#currentCounterSetMenuBill),
-      keep,
-    );
-  }
-
-  #rereadCounterSetMenuCopies(): void {
-    const id = this.#currentCounterSetMenuBill?.id;
-    if (id === undefined || this.stage === "collect") return;
-    const visit = this.#store.loadGeneration;
-    const session = this.#operatorSession;
-    const api = this.api;
-    void this.#counterCopiesRead.read(
-      () =>
-        visit === this.#store.loadGeneration &&
-        session === this.#operatorSession &&
-        api === this.api &&
-        this.stage !== "collect",
-      (signal) => api.retrieveWorkingOrder(id, { signal }),
-      (read) => {
-        const bill = this.#currentCounterSetMenuBill;
-        if (bill === undefined) return;
-        this.#counterSetMenuBill = withCopiesRead(bill, read);
-        this.#refreshCounterDeclarations();
-        this.requestUpdate();
-      },
-    );
-  }
-
-  #showCounterOffers(): void {
-    this.products = this.#counterGridOffers.products();
-    this.#evaluateBasket();
-  }
-
-  /**
-   * With `loaded` false (a failed load, or a table with no zone) no remembered round is marked.
-   * Offers of another version make the draft's comparison due, whichever read loaded them: a read
-   * that overtakes a poll's own read discards the poll's answer.
-   */
-  #loadTableOffers(
-    zoneId: string | undefined,
-    zoneOffers: Pick<ZoneOffers, "offers" | "menus" | "service" | "liveFields" | "setMenus"> &
-      Partial<Pick<ZoneOffers, "context" | "defaultMenuId">>,
-    loaded = true,
-  ): void {
-    const before = this.#tableOffers.versions;
-    const deferGrid =
-      loaded &&
-      zoneId === this.#tableZoneId &&
-      (this.#pendingTableMenus !== undefined ||
-        (this.#tableOffers.loaded &&
-          this.tableService?.periodOccurrenceKey !== zoneOffers.service.periodOccurrenceKey)) &&
-      this.#tableMenuBusy();
-    if (zoneId !== this.#tableZoneId) this.#tableDining = null;
-    this.#tableZoneId = zoneId;
-    this.#tableOffers.load(zoneOffers, loaded);
-    if (deferGrid) {
-      this.#pendingTableMenus = zoneOffers.menus;
-      this.tableMenus = this.tableMenus.map((menu) => {
-        const live = zoneOffers.menus.find((entry) => entry.id === menu.id);
-        return {
-          ...menu,
-          orderable: live?.orderable ?? false,
-          endedPeriodName: live?.endedPeriodName ?? null,
-        };
-      });
-      this.#tableMenuPending = true;
-    } else {
-      this.#pendingTableMenus = undefined;
-      this.#tableGridOffers.load(zoneOffers, loaded);
-      this.tableMenus = zoneOffers.menus;
-    }
-    this.#tableDefaultMenuId =
-      zoneOffers.defaultMenuId === undefined
-        ? (zoneOffers.menus.find((menu) => menu.isDefault)?.id ?? null)
-        : zoneOffers.defaultMenuId;
-    this.tableService = loaded ? zoneOffers.service : null;
-    this.tableDepartmentName = loaded ? (zoneOffers.context?.departmentName ?? "") : "";
-    if (loaded && zoneOffers.context !== undefined)
-      this.#tableDining = zoneOffers.context.dining ?? null;
-    this.tableProducts = this.#tableGridOffers.products();
-    if (!loaded) return;
-    const { versions } = this.#tableOffers;
-    if (versions.size !== before.size || [...versions].some(([id, v]) => before.get(id) !== v))
-      this.#draftRefreshDue = true;
-    this.#reshowDraftOffers();
-    const products = this.#tableOffers.products();
-    this.#refreshDraftDeclarations(products);
-    this.#partylessDraft.refreshDeclarations(products);
-    this.#markRounds(true);
-    this.#markDraft("zone");
-  }
-
-  #refreshDraftDeclarations(products?: readonly TillProduct[]): void {
-    const sync = this.#draftSync;
-    const bill = this.partyBills.find((row) => row.workingOrderId === sync?.billId);
-    sync?.store.refreshDeclarations(products, this.#tableOffers.ownSetMenuLookup(bill));
-  }
-
-  /** A round refused because a dish in it cannot be sold as it stands is marked against the table's
-   * offers from now on, and the offers are read again. */
-  async #markUnsellable(round: WorkingOrderStore): Promise<void> {
-    const zoneId = this.#tableZoneId;
-    if (zoneId === undefined) return;
-    round.canSelectProduct = (product) => this.#tableOffers.selectable.has(product.menuId ?? "");
-    this.#markedRounds.add(round);
-    await this.#reloadTableOffers(zoneId);
-  }
-
-  /** Marks each marked round's lines again against the table's offers; with `forget`, a round left
-   * with no mark is dropped. */
-  #markRounds(forget = false): void {
-    for (const round of this.#markedRounds) {
-      round.setBlocked(this.#tableOffers.blocks(round.lines, this.#tableSetMenuLookup()));
-      round.setEndedPeriods(this.#tableOffers.endedPeriods(round.lines));
-      if (forget && round.lines.every((line) => line.blocked === undefined))
-        this.#markedRounds.delete(round);
-    }
-  }
-
-  /** A fresh read clears the server's unavailable flag only for the offers it refreshed. */
-  #markDraft(source?: "zone" | "bill", notify = true): void {
-    const sync = this.#draftSync;
-    if (sync === undefined || !this.#tableOffers.loaded) return;
-    const { store } = sync;
-    const bill = this.partyBills.find((row) => row.workingOrderId === sync.billId);
-    const reasons = this.#tableOffers.blocks(store.lines, this.#tableOffers.setMenuLookup(bill));
-    store.setBlocked(reasons, notify);
-    store.setEndedPeriods(this.#tableOffers.endedPeriods(store.lines), notify);
-    if (source === undefined) return;
-    const versions = bill?.setMenus?.recorded ?? {};
-    store.setUnavailableOnServer(
-      store.lines.map((line, index) => {
-        if (line.unavailableOnServer !== true) return false;
-        const recorded = line.setMenuId !== undefined && Object.hasOwn(versions, line.setMenuId);
-        return recorded !== (source === "bill") || reasons[index] !== undefined;
-      }),
-    );
-  }
-
-  /**
-   * D9 on the table: the person's draft is compared with the table's live offers, as the counter's
-   * basket is, when it is due — offers of another version were loaded, or the server's draft
-   * replaced what the screen held. With `reread`, a line rebuilt under a version the till does not
-   * hold as live has the offers read once more first, and only a version still not live after that
-   * is asked about. Nothing relevant changed: the lines take the live version silently. Otherwise
-   * the refresh dialog asks. Either way the adopted lines are saved as any edit is. It waits while
-   * a send or take-over holds the draft, a save is out, or any dialog is open; the next poll asks
-   * again. Another person's draft is never compared.
-   */
-  #reconcileDraft(reread = true): void {
-    const sync = this.#draftSync;
-    if (!this.#draftRefreshDue || sync === undefined || !this.#draftReady) return;
-    if (sync.store.editsLocked || sync.candidate !== null) return;
-    const edit = sync.edit;
-    if (edit === null || (edit.editorId !== null && edit.editorId !== sync.personId)) return;
-    if (!this.#tableOffers.loaded || sync.store.sending || sync.saving) return;
-    if (this.basketRefresh !== undefined || dialogOpenUnder(this.renderRoot)) return;
-    const zoneId = this.#tableZoneId;
-    if (reread && zoneId !== undefined && this.#rebuiltUnknown(sync.store)) {
-      if (this.#draftRereading) return;
-      this.#draftRereading = true;
-      void this.#reloadTableOffers(zoneId).then((read) => {
-        this.#draftRereading = false;
-        if (read) this.#reconcileDraft(false);
-      });
-      return;
-    }
-    this.#draftRefreshDue = false;
-    if (sync.store.lineCount > 0) this.#reconcileBasket(sync.store, this.#tableOffers);
-  }
-
-  /** Whether a line rebuilt from the server names a version the till does not hold as live. It may
-   * be a version newer than the till's offers (another device of the person's saved it first), which
-   * only a fresh read of the offers tells apart from an older one. */
-  #rebuiltUnknown(store: WorkingOrderStore): boolean {
-    const setMenuOffer = this.#tableSetMenuLookup();
-    return store.lines.some(
-      (line) =>
-        line.earlierPriceUnknown === true &&
-        isStale(line, this.#tableOffers.versions, setMenuOffer),
-    );
-  }
-
-  /** Marks each unsaved basket line that cannot be sold as it stands against the counter's offers,
-   * and works out whether Pay is held. */
-  #evaluateBasket(notify = true): void {
-    const versions = this.#counterOffers.versions;
-    const lookup = this.#counterSetMenuLookup();
-    this.#store.setBlocked(this.#counterOffers.blocks(this.#store.lines, lookup), notify);
-    this.#store.setEndedPeriods(this.#counterOffers.endedPeriods(this.#store.lines), notify);
-    const unsaved = this.#store.lines.filter((line) => line.workingOrderLineId === undefined);
-    this.basketStale = unsaved.some(
-      (line) => line.blocked === undefined && isStale(line, versions, lookup),
-    );
-    // A card-held basket cannot be reviewed. Its Pay sends nothing the unanswered payment did not:
-    // `#collectCard` sends only the matching resend, and `#syncIfDirty` refuses a changed basket
-    // before the payment window.
-    this.basketHeld =
-      this.#store.editsHeldFor !== "card_unanswered" &&
-      unsaved.some((line) => line.blocked !== undefined || isStale(line, versions, lookup));
-  }
-
-  #onMenuState(zoneId: string, state: MenuStateAnswer): void {
-    this.#noteSetupRevision(state.setupRevision);
-    if (zoneId === this.counterServiceZoneId) {
-      if (state.dining !== undefined) this.#store.setDiningStart(state.dining);
-      const unavailableMoved = this.#counterOffers.setUnavailable(state.unavailable);
-      if (this.#counterGridOffers.setUnavailable(state.unavailable) || unavailableMoved)
-        this.#showCounterOffers();
-      if (state.defaultMenuId !== undefined) this.#polledDefaults.set(zoneId, state.defaultMenuId);
-      const serviceMoved = menuServiceChanged(state.service, this.counterService);
-      this.#polledOccurrences.set(zoneId, state.service.periodOccurrenceKey);
-      const busy = this.#counterMenuBusy();
-      const counterMoved =
-        menusMoved(this.menus, state.menus) || state.liveFields !== this.#counterOffers.liveFields;
-      if ((counterMoved || serviceMoved) && busy) {
-        this.#counterOffersDue = true;
-        this.#counterMenuPending = true;
-      }
-      if ((counterMoved || serviceMoved) && !busy && this.basketRefresh === undefined)
-        void this.#refreshBasket("automatic").then(() => this.#followDefault());
-      else {
-        this.#followDefault();
-        if (this.#counterCopiesRead.due) this.#rereadCounterSetMenuCopies();
-      }
-    }
-    if (zoneId === this.#tableZoneId && !this.#tableOpenUnclaimed()) {
-      if (state.dining !== undefined) this.#tableDining = state.dining;
-      const unavailableMoved = this.#tableOffers.setUnavailable(state.unavailable);
-      if (this.#tableGridOffers.setUnavailable(state.unavailable) || unavailableMoved) {
-        this.tableProducts = this.#tableGridOffers.products();
-        this.#markRounds();
-        this.#markDraft("zone");
-      }
-      const serviceMoved = menuServiceChanged(state.service, this.tableService);
-      if (
-        !menusMoved(this.tableMenus, state.menus) &&
-        state.liveFields === this.#tableOffers.liveFields &&
-        !serviceMoved
-      ) {
-        if (
-          this.#heldOpenCheck === this.#tableOfferRequest &&
-          state.defaultMenuId !== undefined &&
-          state.defaultMenuId !== this.#tableDefaultMenuId
-        ) {
-          this.#tableDefaultMenuId = state.defaultMenuId;
-          this.#followTableMenu();
-        }
-        this.#reconcileDraft();
-      } else
-        void this.#reloadTableOffers(zoneId).then((read) => {
-          if (read) {
-            this.#reconcileDraft(false);
-            void this.#refreshTableLines();
-          }
-        });
     }
   }
 
@@ -4467,13 +4094,6 @@ export class TillApp extends LitElement {
    * check's answer would still be about the table being left. */
   #tableOpenUnclaimed(): boolean {
     return this.#tableOpensPending > 0 && this.#openClaimed < this.#tableOfferRequest;
-  }
-
-  #menuMemory(): ZoneMenuMemory {
-    if (this.#zoneMenuMemory === undefined) {
-      this.#zoneMenuMemory = new ZoneMenuMemory(localStorageOrNull());
-    }
-    return this.#zoneMenuMemory;
   }
 
   /** The box this app talks to, which names the venue in the device's own memories. */
@@ -4493,297 +4113,10 @@ export class TillApp extends LitElement {
     return choices;
   }
 
-  #zoneMenuIdentity(zoneId: string | undefined): ZoneMenuIdentity | undefined {
-    if (zoneId === undefined || zoneId === "" || this.deviceId === undefined) return undefined;
-    return {
-      origin: this.#serverOrigin(),
-      deviceId: this.deviceId,
-      profileId: this.deviceZoneSelection?.profileId ?? this.activeProfileId,
-      zoneId,
-    };
-  }
-
-  #resolveZoneMenu(
-    zoneId: string | undefined,
-    occurrenceKey: string | null,
-    menus: readonly TillZoneMenu[],
-    defaultMenuId: string | null,
-  ): string {
-    const identity = this.#zoneMenuIdentity(zoneId);
-    if (identity !== undefined)
-      return this.#menuMemory().resolve(identity, occurrenceKey, menus, defaultMenuId);
-    return menus.find((menu) => menu.id === defaultMenuId && menu.orderable)?.id ?? "";
-  }
-
-  #rememberZoneMenu(
-    zoneId: string | undefined,
-    service: MenuStateAnswer["service"] | null,
-    menuId: string,
-  ): void {
-    const identity = this.#zoneMenuIdentity(zoneId);
-    if (identity !== undefined && service?.periodOccurrenceKey != null && menuId !== "")
-      this.#menuMemory().remember(identity, service.periodOccurrenceKey, menuId);
-  }
-
-  #counterMenuBusy(): boolean {
-    return this.#requestsOut() || this.#store.editsLocked;
-  }
-
-  #followDefault(): void {
-    if (this.#store.lines.length === 0 && !this.#counterMenuBusy()) {
-      if (this.#basketRefreshing !== undefined) return;
-      if (this.#counterOffersDue) {
-        this.#counterOffersDue = false;
-        void this.#refreshBasket("automatic").then((result) => {
-          if (result === "failed") this.#counterOffersDue = true;
-          else this.#followDefault();
-        });
-        return;
-      }
-      if (this.#pendingCounterMenus !== undefined) {
-        this.menus = this.#pendingCounterMenus;
-        this.#pendingCounterMenus = undefined;
-        this.#counterGridOffers.load({
-          offers: this.#counterOffers.live,
-          menus: this.menus,
-          setMenus: this.#counterOffers.setMenus,
-        });
-        this.#showCounterOffers();
-      }
-    }
-    const zoneId = this.counterServiceZoneId;
-    const menuId = this.#resolveZoneMenu(
-      zoneId,
-      this.#polledOccurrences.has(zoneId)
-        ? this.#polledOccurrences.get(zoneId)!
-        : (this.counterService?.periodOccurrenceKey ?? null),
-      this.menus,
-      this.#polledDefaults.has(zoneId)
-        ? this.#polledDefaults.get(zoneId)!
-        : this.#counterDefaultMenuId,
-    );
-    this.#counterMenuPending =
-      this.#counterOffersDue ||
-      this.#pendingCounterMenus !== undefined ||
-      menuId !== this.selectedMenuId;
-    if (this.#store.lines.length > 0 || this.#requestsOut()) return;
-    this.#counterMenuPending = false;
-    this.#selectMenu(menuId);
-  }
-
-  #followTableMenu(): void {
-    if (!this.#tableMenuBusy() && this.#pendingTableMenus !== undefined) {
-      this.tableMenus = this.#pendingTableMenus;
-      this.#pendingTableMenus = undefined;
-      this.#tableGridOffers.load({
-        offers: this.#tableOffers.live,
-        menus: this.tableMenus,
-        setMenus: this.#tableOffers.setMenus,
-      });
-      this.tableProducts = this.#tableGridOffers.products();
-    }
-    const menuId = this.#resolveZoneMenu(
-      this.#tableZoneId,
-      this.tableService?.periodOccurrenceKey ?? null,
-      this.tableMenus,
-      this.#tableDefaultMenuId,
-    );
-    this.#tableMenuPending =
-      this.#pendingTableMenus !== undefined || menuId !== this.tableSelectedMenuId;
-    if (this.#tableMenuBusy()) return;
-    this.#tableMenuPending = false;
-    this.tableSelectedMenuId = menuId;
-  }
-
-  #tableMenuBusy(): boolean {
-    return (
-      (this.#draftSync?.store.lines.length ?? 0) > 0 ||
-      this.#partylessDraft.lines.length > 0 ||
-      this.#draftSync?.saving === true ||
-      this.#draftSync?.store.sending === true ||
-      this.#requestsOut()
-    );
-  }
-
-  readonly #tableProductSelectable = (product: TillProduct): boolean =>
-    this.#pendingTableMenus === undefined ||
-    (this.#tableOffers.byId.has(product.menuItemId ?? "") &&
-      this.#tableOffers.versions.get(product.menuId ?? "") === product.menuVersionId);
-
   #clearBasket(): void {
     this.collectFlow = undefined;
     this.#store.clear();
-    this.#followDefault();
-  }
-
-  async #readZoneOffers(
-    zoneId: string,
-    options?: ReadOptions,
-    api: TillApi = this.api,
-  ): Promise<ZoneOffers> {
-    return this.#keepZoneRead(
-      api,
-      (sent) =>
-        options === undefined ? sent.listZoneOffers(zoneId) : sent.listZoneOffers(zoneId, options),
-      zoneId,
-      options?.signal,
-    );
-  }
-
-  async #keepZoneRead(
-    api: TillApi,
-    send: (api: TillApi) => Promise<ZoneOffers>,
-    zoneId?: string,
-    signal?: AbortSignal,
-  ): Promise<ZoneOffers> {
-    const read = ++this.#zoneOfferReads;
-    const generation = this.#zoneOffersGeneration;
-    const zoneOffers = await send(api);
-    if (!signal?.aborted && api === this.api && generation === this.#zoneOffersGeneration)
-      this.#rememberZoneOffers(read, zoneOffers, zoneId);
-    return zoneOffers;
-  }
-
-  #forgetZoneOffers(): void {
-    this.#zoneOffers.clear();
-    this.#zoneOffersGeneration++;
-  }
-
-  #rememberZoneOffers(
-    read: number,
-    zoneOffers: ZoneOffers,
-    zoneId = zoneOffers.context.zoneId,
-  ): void {
-    if ((this.#zoneOffers.get(zoneId)?.read ?? 0) > read) return;
-    this.#zoneOffers.set(zoneId, { read, zoneOffers });
-  }
-
-  /** Reloads the open table's offers; false when they could not be read or a table open overtook
-   * the read. */
-  async #reloadTableOffers(zoneId: string): Promise<boolean> {
-    const action = this.#tableOfferRequest;
-    const request = ++this.#tableRefreshRequest;
-    const read = new AbortController();
-    const limit = setTimeout(() => read.abort(), TABLE_REQUEST_LIMIT_MS);
-    try {
-      const zoneOffers = await this.#readZoneOffers(zoneId, { signal: read.signal });
-      if (
-        request !== this.#tableRefreshRequest ||
-        action !== this.#tableOfferRequest ||
-        zoneId !== this.#tableZoneId
-      )
-        return false;
-      this.#loadTableOffers(zoneId, zoneOffers);
-      this.#followTableMenu();
-      return true;
-    } catch {
-      return false;
-    } finally {
-      clearTimeout(limit);
-    }
-  }
-
-  /**
-   * The refresh flow (D9), not through {@link #selectCounterZone}, which discards an offers
-   * load while the basket has lines: reload the counter zone's offers, then compare the basket.
-   */
-  #refreshBasket(
-    source: "automatic" | "explicit" = "explicit",
-  ): Promise<"adopted" | "confirming" | "failed"> {
-    if (this.#basketRefreshing !== undefined) {
-      if (source === "explicit") this.#basketRefreshAutomatic = false;
-      return this.#basketRefreshing;
-    }
-    this.#basketRefreshAutomatic = source === "automatic";
-    const session = this.#operatorSession;
-    const api = this.api;
-    const pending = (async () => {
-      const zoneId = this.counterServiceZoneId;
-      const action = this.#counterOfferRequest;
-      const request = ++this.#counterRefreshRequest;
-      try {
-        const zoneOffers = await this.#readZoneOffers(zoneId, undefined, api);
-        if (
-          !this.isConnected ||
-          session !== this.#operatorSession ||
-          api !== this.api ||
-          request !== this.#counterRefreshRequest ||
-          action !== this.#counterOfferRequest ||
-          zoneId !== this.counterServiceZoneId
-        )
-          return "failed";
-        if (this.#basketRefreshAutomatic && this.#counterMenuBusy()) {
-          this.#counterOffersDue = true;
-          return "failed";
-        }
-        // A held basket changes only by loading it again: a card retry is matched on what it sent.
-        if (this.#store.editsHeld) {
-          this.#counterOffersDue = true;
-          this.errorKey = heldRefusal(this.#store);
-          return "failed";
-        }
-        this.#counterOffersDue = false;
-        this.#loadCounterOffers(zoneOffers);
-        this.#rereadCounterSetMenuCopies();
-      } catch {
-        return "failed";
-      }
-      return this.#reconcileBasket();
-    })().finally(() => {
-      if (this.#basketRefreshing === pending) this.#basketRefreshing = undefined;
-    });
-    this.#basketRefreshing = pending;
-    return pending;
-  }
-
-  /** Nothing relevant changed: the lines take the live version silently. Otherwise the dialog. */
-  #reconcileBasket(
-    store: WorkingOrderStore = this.#store,
-    offers: ZoneOfferIndex = this.#counterOffers,
-  ): "adopted" | "confirming" {
-    const setMenuOffer =
-      offers === this.#tableOffers ? this.#tableSetMenuLookup() : this.#counterSetMenuLookup();
-    const outcome = refreshBasket(store.lines, offers.live, offers.versions, setMenuOffer);
-    if (outcome.changed.length === 0 && outcome.blocked.length === 0) {
-      if (outcome.adopted.size > 0) store.adoptLines(outcome.adopted);
-      return "adopted";
-    }
-    this.basketRefresh = { ...outcome, store, lines: store.lines };
-    return "confirming";
-  }
-
-  /** Each adopted line is found by the line it was compared as: a draft's lines can move, or be
-   * replaced by the server's, while the dialog is open, and a line no longer there is not adopted. */
-  #onBasketRefreshConfirmed(): void {
-    const refresh = this.basketRefresh;
-    this.basketRefresh = undefined;
-    if (refresh === undefined) return;
-    const lines = refresh.store.lines;
-    const adopted = new Map(
-      [...refresh.adopted].flatMap(([index, line]) => {
-        const now = lines.indexOf(refresh.lines[index]!);
-        return now < 0 ? [] : [[now, line] as const];
-      }),
-    );
-    if (adopted.size > 0) refresh.store.adoptLines(adopted);
-    // The counter's basket is marked again on every change; a round is marked here.
-    if (refresh.store !== this.#store) this.#markRounds();
-  }
-
-  /**
-   * A round refused `menu.version_changed` gets the counter basket's treatment (D9): the table's
-   * offers are reloaded and the round compared with them. It is never lost: the table screen keeps
-   * it until the app takes out the lines the server added.
-   */
-  async #refreshRound(round: WorkingOrderStore): Promise<"adopted" | "confirming" | "failed"> {
-    const zoneId = this.#tableZoneId;
-    if (zoneId === undefined || !(await this.#reloadTableOffers(zoneId))) return "failed";
-    if (round === this.#draftSync?.store) this.#draftRefreshDue = false;
-    const outcome = this.#reconcileBasket(round, this.#tableOffers);
-    round.canSelectProduct = (product) => this.#tableOffers.selectable.has(product.menuId ?? "");
-    this.#markedRounds.add(round);
-    this.#markRounds(true);
-    return outcome;
+    this.#menuOffers.followDefault();
   }
 
   /**
@@ -5029,7 +4362,7 @@ export class TillApp extends LitElement {
         (await this.#reloadRefusedCounterPaymentEdit(id, error, basketVisit))
       ) {
         return;
-      } else if (isVersionRefusal(error)) refreshed = await this.#refreshBasket();
+      } else if (isVersionRefusal(error)) refreshed = await this.#menuOffers.refreshBasket();
       else if (unknown) this.errorKey = "sale.unconfirmed";
       else if (this.#dropChangedChoice(id, error)) {
         this.errorKey = saleRefusalOf(error, { manualCard: tender.method === "card" }) ?? {
@@ -5306,7 +4639,8 @@ export class TillApp extends LitElement {
         (await this.#reloadRefusedCounterPaymentEdit(id, error, basketVisit))
       ) {
         return;
-      } else if (isVersionRefusal(error) && !heldByCard) refreshed = await this.#refreshBasket();
+      } else if (isVersionRefusal(error) && !heldByCard)
+        refreshed = await this.#menuOffers.refreshBasket();
       else if (unknown) this.errorKey = "sale.unconfirmed";
       else if (this.#dropChangedChoice(id, error)) {
         this.errorKey = { code: "invoice.choice_changed" };
@@ -5837,7 +5171,7 @@ export class TillApp extends LitElement {
           !listed.some((extra) => extra.parentLineNo === line.lineNo && extra.firedAt !== null),
       );
     const mustReadBack =
-      (this.#currentCounterSetMenuBill?.setMenus?.setMenus.length ?? 0) > 0 ||
+      (this.#menuOffers.currentCounterSetMenuBill?.setMenus?.setMenus.length ?? 0) > 0 ||
       rows.some((row) => row.setMenuId !== undefined || row.portionLineIds !== undefined) ||
       // The server can keep a list's old answer alongside a new list's answer.
       rows.some((row) => {
@@ -5896,7 +5230,7 @@ export class TillApp extends LitElement {
       order,
       listed,
       zone.offered ?? this.products,
-      this.#counterOffers.setMenuLookup(order),
+      this.#menuOffers.counterOffers.setMenuLookup(order),
     );
     if (banner !== undefined) this.errorKey = banner;
     this.#store.adoptSaved(
@@ -6112,7 +5446,7 @@ export class TillApp extends LitElement {
       ) {
         recheck = true;
         inactiveChoice = (error as { code?: string }).code === "route.station_inactive";
-      } else if (isVersionRefusal(error)) refreshed = await this.#refreshBasket();
+      } else if (isVersionRefusal(error)) refreshed = await this.#menuOffers.refreshBasket();
       else
         this.errorKey = isPermanentSaleRefusal(error)
           ? "place.refused"
@@ -7094,7 +6428,7 @@ export class TillApp extends LitElement {
         this.errorKey = "held.stale";
       } else if ((error as { code?: string }).code === "working_order.out_of_date") {
         await this.#reloadChangedOrder(id);
-      } else if (isVersionRefusal(error)) refreshed = await this.#refreshBasket();
+      } else if (isVersionRefusal(error)) refreshed = await this.#menuOffers.refreshBasket();
       else {
         const code = (error as { code?: string } | undefined)?.code;
         this.errorKey =
@@ -7223,7 +6557,9 @@ export class TillApp extends LitElement {
   ): Promise<TillProduct[] | undefined> {
     if (zoneId === null || zoneId === this.counterServiceZoneId) return undefined;
     const offers = new ZoneOfferIndex();
-    offers.load(await this.#readZoneOffers(zoneId, signal === undefined ? undefined : { signal }));
+    offers.load(
+      await this.#menuOffers.readZoneOffers(zoneId, signal === undefined ? undefined : { signal }),
+    );
     return offers.products();
   }
 
@@ -7243,7 +6579,7 @@ export class TillApp extends LitElement {
       order,
       listed,
       offered,
-      this.#counterOffers.setMenuLookup(order),
+      this.#menuOffers.counterOffers.setMenuLookup(order),
     );
     if (banner !== undefined) this.errorKey = banner;
     this.#store.loadFrom(
@@ -9710,15 +9046,15 @@ export class TillApp extends LitElement {
       const session = this.#operatorSession;
       const table = this.#openingFloor(fromBar).find((candidate) => candidate.id === tableId);
       const heldZone = this.#menuPoll.running ? (table?.zoneId ?? undefined) : undefined;
-      const held = heldZone === undefined ? undefined : this.#zoneOffers.get(heldZone)?.zoneOffers;
+      const held = heldZone === undefined ? undefined : this.#menuOffers.heldZoneOffers(heldZone);
       if (heldZone !== undefined && held !== undefined) {
-        // Shown at once; the check's answer reaches #onMenuState, which reads again if it moved.
-        this.#loadTableOffers(heldZone, held);
-        this.tableSelectedMenuId = this.#resolveZoneMenu(
+        // Shown at once; the check reads the offers again if the menu moved.
+        this.#menuOffers.loadTableOffers(heldZone, held);
+        this.tableSelectedMenuId = this.#menuOffers.resolveZoneMenu(
           heldZone,
           held.service.periodOccurrenceKey,
           held.menus,
-          this.#tableDefaultMenuId,
+          this.#menuOffers.tableDefaultMenuId,
         );
         this.#heldOpenCheck = offerRequest;
         void this.#menuPoll.readNow(heldZone).finally(() => {
@@ -9728,19 +9064,19 @@ export class TillApp extends LitElement {
         try {
           const zoneOffers = await (shownEarly
             ? this.#readOpeningMenu(table.zoneId)
-            : this.#readZoneOffers(table.zoneId));
+            : this.#menuOffers.readZoneOffers(table.zoneId));
           if (
             left() ||
             offerRequest !== this.#tableOfferRequest ||
             session !== this.#operatorSession
           )
             return;
-          this.#loadTableOffers(table.zoneId, zoneOffers);
-          this.tableSelectedMenuId = this.#resolveZoneMenu(
+          this.#menuOffers.loadTableOffers(table.zoneId, zoneOffers);
+          this.tableSelectedMenuId = this.#menuOffers.resolveZoneMenu(
             table.zoneId,
             zoneOffers.service.periodOccurrenceKey,
             zoneOffers.menus,
-            this.#tableDefaultMenuId,
+            this.#menuOffers.tableDefaultMenuId,
           );
         } catch {
           if (
@@ -9751,7 +9087,7 @@ export class TillApp extends LitElement {
             return;
           if (address != null) this.#replaceInvalidTable();
           else this.#leaveFailedOpen(shownEarly, left, session);
-          this.#loadTableOffers(
+          this.#menuOffers.loadTableOffers(
             undefined,
             {
               offers: [],
@@ -9774,7 +9110,7 @@ export class TillApp extends LitElement {
           return;
         }
       } else {
-        this.#loadTableOffers(
+        this.#menuOffers.loadTableOffers(
           undefined,
           {
             offers: [],
@@ -9962,7 +9298,7 @@ export class TillApp extends LitElement {
       this.#refreshOpenPayLines(billId);
     } catch {
       if (isCurrent === undefined && read === this.#tabLinesRead && billId === this.activeTabId)
-        this.#tableOffers.liveFields = undefined;
+        this.#menuOffers.forgetTableLiveFields();
     }
   }
 
@@ -10332,9 +9668,14 @@ export class TillApp extends LitElement {
       personId: this.#sessionPersonId,
       candidates: this.#draftCandidates,
       rebuild: (lines) => {
-        const lookup = this.#tableSetMenuLookup(billId);
+        const lookup = this.#menuOffers.tableSetMenuLookup(billId);
         return lines.map((line) =>
-          fromDraftLine(line, this.#tableOffers.byId, this.#tableOffers.versions, lookup),
+          fromDraftLine(
+            line,
+            this.#menuOffers.tableOffers.byId,
+            this.#menuOffers.tableOffers.versions,
+            lookup,
+          ),
         );
       },
       onSaved: (snapshot) => {
@@ -10354,8 +9695,8 @@ export class TillApp extends LitElement {
       },
       onReplaced: () => {
         if (sync !== this.#draftSync) return;
-        this.#draftRefreshDue = true;
-        this.#reconcileDraft();
+        this.#menuOffers.markDraftRefreshDue();
+        this.#menuOffers.reconcileDraft();
       },
       onRefused: (code, ownerName) =>
         this.#onDraftRefused(sync, {
@@ -10371,42 +9712,11 @@ export class TillApp extends LitElement {
     sync.store.subscribe(() => {
       if (sync === this.#draftSync) {
         this.requestUpdate();
-        this.#markDraft(undefined, false);
-        if (this.#tableMenuPending) this.#followTableMenu();
+        this.#menuOffers.markDraft(undefined, false);
+        if (this.#menuOffers.tableMenuPending) this.#menuOffers.followTableMenu();
       }
     });
     return { sync, read: await sync.load(this.#draftReadBounds(splitRead)) };
-  }
-
-  #tableSetMenuCopies(): readonly OrderingCopy[] {
-    const bill = this.partyBills.find(({ workingOrderId }) => workingOrderId === this.activeTabId);
-    return this.orderParty !== null && bill?.status === "open"
-      ? this.#tableOffers.ordering(bill)
-      : NO_ORDERING_COPIES;
-  }
-
-  #tableSetMenuLookup(billId = this.activeTabId): SetMenuOfferLookup {
-    return this.#tableOffers.setMenuLookup(
-      this.partyBills.find((bill) => bill.workingOrderId === billId),
-    );
-  }
-
-  readonly #ownTableSetMenuOffer: OwnSetMenuOffers = (line) =>
-    this.#tableOffers.ownSetMenuLookup(
-      this.partyBills.find((bill) => bill.workingOrderId === this.activeTabId),
-    )(line);
-
-  #reshowDraftOffers(): void {
-    const sync = this.#draftSync;
-    if (sync === undefined || !this.#tableOffers.loaded) return;
-    const { versions, byId } = this.#tableOffers;
-    const lookup = this.#tableSetMenuLookup(sync.billId);
-    sync.reshow(
-      new Map([
-        ...repriceRebuilt(sync.store.lines, byId, versions, lookup),
-        ...rebuildReturned(sync.store.lines, byId, versions, lookup),
-      ]),
-    );
   }
 
   #syncDraftBillStatus(): void {
@@ -10445,7 +9755,7 @@ export class TillApp extends LitElement {
     this.requestUpdate();
     // Split a table's panel reads this in the background, and the next timed read tries again.
     if (!opened.read && this.#splitPanel === undefined) this.errorKey = "table.draft_read_failed";
-    else if (opened.read) this.#reconcileDraft();
+    else if (opened.read) this.#menuOffers.reconcileDraft();
   }
 
   #dropOthersDrafts(personId: string): void {
@@ -10710,7 +10020,7 @@ export class TillApp extends LitElement {
     this.errorKey = draftRefusalError(refusal);
     const zoneId = this.#tableZoneId;
     if (refusal.refused === "product.not_sold_separately" && zoneId !== undefined)
-      void this.#reloadTableOffers(zoneId);
+      void this.#menuOffers.reloadTableOffers(zoneId);
   }
 
   /** A refusal the Check the discount sheet asks about is said there alone. */
@@ -10778,14 +10088,14 @@ export class TillApp extends LitElement {
       cached.key.copies === key.copies
     )
       return cached.views;
-    const lookup = this.#tableOffers.setMenuLookup(bill);
+    const lookup = this.#menuOffers.tableOffers.setMenuLookup(bill);
     const views = sync.others.map((other) => ({
       id: other.id,
       revision: other.revision,
       ownerName: other.ownerName,
       takenFromYou: other.takenOverFrom?.personId === sync.personId,
       lines: other.lines.map((line) =>
-        fromDraftLine(line, this.#tableOffers.byId, undefined, lookup),
+        fromDraftLine(line, this.#menuOffers.tableOffers.byId, undefined, lookup),
       ),
     }));
     this.#otherDraftViews = { key, views };
@@ -10952,9 +10262,9 @@ export class TillApp extends LitElement {
         this.#followSplitBills(bills);
         this.#syncDraftBillStatus();
         if (this.#draftSync?.store.lines.some((line) => line.setMenuId !== undefined)) {
-          this.#reshowDraftOffers();
-          this.#refreshDraftDeclarations();
-          this.#markDraft("bill");
+          this.#menuOffers.reshowDraftOffers();
+          this.#menuOffers.refreshDraftDeclarations();
+          this.#menuOffers.markDraft("bill");
         }
         answer.balance = this.#loadBillBalance(balance);
         if (follow) await this.#followBillsRead(answer, before, false, splitRead);
@@ -11364,7 +10674,7 @@ export class TillApp extends LitElement {
       return;
     }
     if (followUp === "mark-unsellable") {
-      await this.#markUnsellable(store);
+      await this.#menuOffers.markUnsellable(store);
       return;
     }
     if (followUp === "recheck-dead-ends") {
@@ -11684,7 +10994,7 @@ export class TillApp extends LitElement {
       const checking = this.#billDiscounts.ask(error, { counter: false, reread });
       if (checking) return void (await checking);
       if (isVersionRefusal(error)) {
-        const outcome = await this.#refreshRound(sync.store);
+        const outcome = await this.#menuOffers.refreshRound(sync.store);
         if (!live()) return;
         if (outcome === "adopted" && !retried) {
           const given = carried ?? answered;
@@ -13351,7 +12661,7 @@ export class TillApp extends LitElement {
       };
       return;
     }
-    const dish = lateExtrasDish(change, this.tabLines, this.#tableOffers);
+    const dish = lateExtrasDish(change, this.tabLines, this.#menuOffers.tableOffers);
     const zone = closedZoneQuestionOf(outcome.error);
     if (zone !== undefined) {
       this.#presentLateSend(
@@ -17345,8 +16655,7 @@ export class TillApp extends LitElement {
     this.#kitchenEntryCounts.close();
     this.floorAllZones = false;
     this.shadowRoot?.querySelector<TillProblemReport>("till-problem-report")?.close();
-    this.#counterRefreshRequest++;
-    this.#basketRefreshing = undefined;
+    this.#menuOffers.invalidateCounterRefresh();
     this.#deviceSettings.closeZones();
     this.deviceSettingsOpen = false;
     this.#deviceSettings.clearZoneEditing();
@@ -17382,13 +16691,10 @@ export class TillApp extends LitElement {
     this.#equipmentFlow.stopPoll();
     this.#stopSignInRead();
     this.#stopFloorPoll();
-    this.#polledDefaults.clear();
-    this.#polledOccurrences.clear();
-    this.#counterMenuPending = false;
-    this.#tableMenuPending = false;
+    this.#menuOffers.resetPolledMenus();
     this.#tableZoneId = undefined;
     this.#tableDining = null;
-    this.#markedRounds.clear();
+    this.#menuOffers.clearMarkedRounds();
     // The basket stays as it was, as a cancel leaves it; the next sign-in's offers load checks it.
     this.basketRefresh = undefined;
     this.#closeLateSend();
@@ -19900,8 +19206,8 @@ export class TillApp extends LitElement {
     const transfers =
       this.transferSnapshot?.receivingAllowed === true ? this.transferSnapshot.incoming : undefined;
     if (tab === "counter") {
-      const bill = this.#currentCounterSetMenuBill;
-      const copies = this.#counterOffers.ordering(bill);
+      const bill = this.#menuOffers.currentCounterSetMenuBill;
+      const copies = this.#menuOffers.counterOffers.ordering(bill);
       const counterPaid = this.#counterPaid.view();
       return html`<till-counter-screen
         .paidPane=${counterPaid !== undefined}
@@ -19909,7 +19215,7 @@ export class TillApp extends LitElement {
         .sumUpConnected=${this.sumUpConnected}
         .setMenuBill=${bill?.setMenus}
         .setMenuCopies=${copies}
-        .ownSetMenuOffer=${this.#ownCounterSetMenuOffer}
+        .ownSetMenuOffer=${this.#menuOffers.ownCounterSetMenuOffer}
         .setMenuCourses=${copies.length === 0 ? {} : Object.fromEntries(this.courses.map(({ id, name }) => [id, name]))}
         .api=${this.api}
         .store=${this.#store}
@@ -20052,9 +19358,9 @@ export class TillApp extends LitElement {
       .canSnoozeWarnings=${this.capabilities.includes("take-orders")}
       .tablePayFirst=${this.zones.find((zone) => zone.id === this.#tableZoneId)?.tablePayFirst === true}
       .draftActionsAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "", true)}
-      .productSelectable=${this.#tableProductSelectable}
-      .setMenuCopies=${this.#tableSetMenuCopies()}
-      .ownSetMenuOffer=${this.#ownTableSetMenuOffer}
+      .productSelectable=${this.#menuOffers.tableProductSelectable}
+      .setMenuCopies=${this.#menuOffers.tableSetMenuCopies()}
+      .ownSetMenuOffer=${this.#menuOffers.ownTableSetMenuOffer}
       .activeTableId=${this.activeTableId}
       .loading=${this.tableOpening}
       .openingTable=${this.barFloor.find(({ id }) => id === this.openingTableId)}
@@ -20290,9 +19596,9 @@ export class TillApp extends LitElement {
           .canSnoozeWarnings=${this.capabilities.includes("take-orders")}
           .tablePayFirst=${this.zones.find((zone) => zone.id === this.#tableZoneId)?.tablePayFirst === true}
           .draftActionsAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "", true)}
-          .productSelectable=${this.#tableProductSelectable}
-          .setMenuCopies=${this.#tableSetMenuCopies()}
-          .ownSetMenuOffer=${this.#ownTableSetMenuOffer}
+          .productSelectable=${this.#menuOffers.tableProductSelectable}
+          .setMenuCopies=${this.#menuOffers.tableSetMenuCopies()}
+          .ownSetMenuOffer=${this.#menuOffers.ownTableSetMenuOffer}
           .activeTableId=${this.activeTableId}
           .loading=${this.tableOpening}
           .openingTable=${this.barFloor.find(({ id }) => id === this.openingTableId)}
@@ -20898,7 +20204,7 @@ export class TillApp extends LitElement {
         @menu-filters-selected=${(e: CustomEvent<{ filters: MenuFilters }>) =>
           this.#selectFilters(e.detail.filters)}
         @counter-zone-selected=${({ detail }: CustomEvent<{ zoneId: string; counterFloor?: boolean }>) => this.#requestLeave(() => void this.#selectCounterZone(detail.zoneId, detail.counterFloor))}
-        @menu-selected=${(e: CustomEvent<{ id: string }>) => this.#onMenuSelected(e)}
+        @menu-selected=${(e: CustomEvent<{ id: string }>) => this.#menuOffers.onMenuSelected(e)}
       >
         ${
           this.updateAvailable && this.#boxServesTill()
@@ -21143,7 +20449,7 @@ export class TillApp extends LitElement {
                 .changed=${this.basketRefresh.changed}
                 .blocked=${this.basketRefresh.blocked}
                 .purpose=${this.basketRefresh.store === this.#store ? "pay" : "send"}
-                @wt-basket-refresh-confirmed=${() => this.#onBasketRefreshConfirmed()}
+                @wt-basket-refresh-confirmed=${() => this.#menuOffers.onBasketRefreshConfirmed()}
                 @wt-basket-refresh-cancelled=${() => (this.basketRefresh = undefined)}
               ></till-basket-refresh-dialog>`
         }
@@ -21163,7 +20469,7 @@ export class TillApp extends LitElement {
                 <wt-button
                   variant="secondary"
                   data-menu-review
-                  @click=${() => void this.#refreshBasket()}
+                  @click=${() => void this.#menuOffers.refreshBasket()}
                   >${t("basket_refresh.review")}</wt-button
                 >
               </div>`

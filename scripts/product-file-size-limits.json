@@ -31,7 +31,7 @@
   "apps/setup/src/setup-app.ts": 3500,
   "apps/till/src/screens/till-floor-screen.ts": 2474,
   "apps/till/src/screens/till-table-order-screen.ts": 6527,
-  "apps/till/src/till-app.ts": 21377,
+  "apps/till/src/till-app.ts": 20683,
   "apps/till/src/widgets/adjustment-dialog.ts": 1250,
   "apps/till/src/widgets/basket.ts": 1250,
   "apps/till/src/widgets/bill-pay-dialog.ts": 2500,
