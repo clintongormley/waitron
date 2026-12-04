@@ -212,7 +212,10 @@ it("says so when there is no department", async () => {
   document.body.append(screen);
   hosts.push(screen);
   await expect
-    .poll(() => screen.shadowRoot!.querySelector("[data-test=no-departments]")?.textContent)
+    .poll(
+      () =>
+        screen.shadowRoot!.querySelector("[data-test=no-departments] [role=status]")?.textContent,
+    )
     .toBe("No departments yet. Add one in Departments and zones.");
 });
 
@@ -223,18 +226,26 @@ it("shows placeholders during the first read", async () => {
     finish = resolve;
   });
   screen.api = new VenueServiceApi((() => pending) as DashboardRequest);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   document.body.append(screen);
   hosts.push(screen);
   await screen.updateComplete;
   const root = screen.shadowRoot!;
+  expect(root.querySelector("h1")?.textContent).toBe("Floor plans");
+  expect(root.querySelector("wt-placeholder")).toBeNull();
+  await vi.advanceTimersByTimeAsync(300);
   expect(root.querySelectorAll("wt-placeholder").length).toBeGreaterThan(1);
+  vi.useRealTimers();
   expect(root.querySelector("section h2, [data-test=read-error]")).toBeNull();
   finish(casaMarina());
   await expect.poll(() => root.querySelector("table")).not.toBeNull();
   expect(root.querySelector("wt-placeholder")).toBeNull();
 });
 
-it("keeps the read notice and last counts through Try now, then clears only the read error", async () => {
+it("keeps the read notice and last counts through Try again, then clears only the read error", async () => {
   let nextRead: () => FloorPlanSetsModel | Promise<FloorPlanSetsModel> = withoutFollowers;
   const { screen, root, paths } = await mountScreen({
     page: () => nextRead(),
@@ -254,16 +265,13 @@ it("keeps the read notice and last counts through Try now, then clears only the 
     throw new Error("offline");
   };
   screen.api.rereadFloorPlanSets();
-  const noticeSelector = "wt-notice[role=alert][data-test=read-error]";
+  const noticeSelector = "[data-test=read-error]";
   await expect
-    .poll(() => root.querySelector(`${noticeSelector} .notice-content > span`)?.textContent)
+    .poll(() => root.querySelector(`${noticeSelector} [role=alert]`)?.textContent?.trim())
     .toBe("Floor plans could not be loaded.");
-  const notice = root.querySelector("wt-notice")!;
-  expect(notice.duration).toBe(0);
-  const retry = notice.querySelector("wt-button")!;
-  const inset = notice.getBoundingClientRect().right - retry.getBoundingClientRect().right;
-  expect(inset).toBeGreaterThan(0);
-  expect(inset).toBeLessThanOrEqual(20);
+  const notice = root.querySelector(noticeSelector)!;
+  expect(notice.querySelector("[role=alert] wt-button")).toBeNull();
+  expect(root.querySelector("h1")?.textContent).toBe("Floor plans");
   expect(text(grid(root).tBodies[0]!.rows[2]!.cells[2]!)).toBe("8 on the plan · 8 spare");
   let finish!: (value: FloorPlanSetsModel) => void;
   nextRead = () =>
@@ -271,11 +279,11 @@ it("keeps the read notice and last counts through Try now, then clears only the 
       finish = resolve;
     });
   const reread = vi.spyOn(screen.api, "rereadFloorPlanSets");
-  await userEvent.click(page.getByRole("button", { name: "Try now" }));
+  await userEvent.click(page.getByRole("button", { name: "Try again" }));
   expect(reread).toHaveBeenCalledTimes(1);
   await expect.poll(() => paths.length).toBe(3);
   expect(root.querySelector(noticeSelector)).toBe(notice);
-  expect(notice.hidden).toBe(false);
+  expect(notice.getBoundingClientRect().height).toBeGreaterThan(0);
   finish(casaMarina());
   await expect.poll(() => root.querySelector(noticeSelector)).toBeNull();
   expect(root.querySelector("[data-test=action-error]")?.textContent).toBe(
@@ -531,10 +539,10 @@ it("asks before moving followers and saves once on confirmation", async () => {
     { path: `${FLOOR_PLAN_SETS}/dinner/make-default`, method: "POST", body: undefined },
   ]);
   await expect.poll(() => paths.length).toBe(2);
-  await expect.element(page.getByRole("button", { name: "Try now" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Try again" })).toBeVisible();
   expect(defaultDialog(root)).toBeNull();
   readFails = false;
-  await userEvent.click(page.getByRole("button", { name: "Try now" }));
+  await userEvent.click(page.getByRole("button", { name: "Try again" }));
   await expect.poll(() => text(setHeading(root, "dinner"))).toBe("Dinner Default");
   expect(text(setHeading(root, "standard"))).toBe("Standard");
 });

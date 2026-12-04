@@ -4,6 +4,7 @@ import { formatClockTime } from "@waitron/shared";
 import { baseStyles, cardFrameStyles, type WtDialog } from "@waitron/ui";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import type { AttendanceDayView, CorrectionItem } from "../attendance-contract.js";
@@ -133,7 +134,7 @@ export class HoursDayDialog extends LitElement {
     if (this.reading && this.open)
       this.#stopLoading = watchFirstRead((stage) => {
         this.firstRead = stage;
-      });
+      }, true);
   }
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) blocked = false;
@@ -333,7 +334,7 @@ export class HoursDayDialog extends LitElement {
                 <wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder
                 ><wt-placeholder></wt-placeholder>
                 ${firstReadNotice(this.firstRead, {
-                  waiting: this.#t("first_read.waiting"),
+                  ...readStateCopy(this.locale),
                   unreachable: this.#t("first_read.unreachable"),
                   connectionHint: this.#t(
                     this.dashboard
@@ -342,7 +343,6 @@ export class HoursDayDialog extends LitElement {
                         ? "first_read.phone_wifi"
                         : "first_read.till_network",
                   ),
-                  retry: this.#t("attendance.retry_read"),
                 })}
               </div>`
             : nothing

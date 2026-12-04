@@ -281,11 +281,10 @@ owner, the approved one first (A) in every picture. The HTML is in `html/`.
 ### How it looks
 
 **Loading** (`option-L.png`, A): the page heading, description and controls that need no data stay
-in place. Where the content will be, `wt-placeholder` shapes: `--wt-color-surface-sunken`,
-`--wt-radius-md` corners, no animation, hidden from screen readers. A list or table gets row-shaped
-bars inside its own frame, one row's height each, a few of them, of varying width; a card of fields
-gets field-shaped bars (builder's call on the shared shape sets, kept to these two plus the till's
-own Floor and order shapes). Nothing shows for the first 0.3s. After 5s the "Still waiting for the
+in place. Where the content will be, use `wt-placeholder` shapes with `--wt-radius-md` corners.
+They use the default border colour, stay still and stay out of screen reader announcements.
+A list or table gets a few row-shaped bars of varying width inside its own frame. A card of fields
+gets field-shaped bars, and the till can keep its own Floor and order shapes. Nothing shows for the first 0.3s. After 5s the "Still waiting for the
 box…" notice appears over the shapes as the till draws it today: light blue
 (`--wt-color-surface-lifted`) ground, grey text, the spinner at its start, `role="status"`.
 
@@ -295,7 +294,8 @@ column: a `--wt-color-notice-danger-tint` ground and a 1px `--wt-color-danger-pu
 draws it today (`packages/venue-service/src/dashboard/floor-plans-screen.ts`; the till's failure
 notice uses `--wt-color-tab-danger-tint`, which one survives is the builder's call). At its start the
 warning-triangle icon in `--wt-color-danger`; then the message in `--wt-color-text` body size; at its
-end a secondary **Try again** button. `role="alert"`. On the till the same box floats over the
+end a secondary **Try again** button. The message has `role="alert"`, with the button outside the
+announcement. On the till the same box floats over the
 loading area as the first-read notice does today, with the till's own icon for a box it cannot reach.
 
 **Nothing here** (`option-E.png`, A): one sentence in `--wt-color-text-muted`, body size, centred

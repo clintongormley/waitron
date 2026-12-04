@@ -6,8 +6,15 @@ import { styleMap } from "lit/directives/style-map.js";
 import { CALENDAR_COLOUR_TOKENS, rowActionTail, baseStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-icon.js";
-import "@waitron/ui/src/components/wt-notice.js";
-import "@waitron/ui/src/components/wt-placeholder.js";
+import { currentLocale } from "@waitron/dashboard-kit";
+import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
+import {
+  firstReadNotice,
+  firstReadNoticeStyles,
+  listReadShapes,
+} from "@waitron/ui/src/first-read-notice.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import type { FloorPlanSetsModel } from "../floor-plan-set-types.js";
@@ -60,6 +67,8 @@ export class FloorPlansScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    firstReadNoticeStyles,
+    emptyReadMessageStyles,
     css`
       :host {
         display: block;
@@ -296,62 +305,18 @@ export class FloorPlansScreen extends LitElement {
         text-align: end;
       }
       .empty {
-        margin: 0;
-        border: 1px dashed var(--wt-color-field-line);
+        border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-lg);
-        padding: var(--wt-space-3) var(--wt-space-4);
+        background: var(--wt-color-surface);
+        padding-inline: var(--wt-space-4);
+        text-align: center;
+      }
+      .empty > a {
+        display: inline-block;
+        margin-block-end: var(--wt-space-4);
       }
       .read-notice {
-        display: block;
-        max-inline-size: 760px;
         margin-block-end: var(--wt-space-4);
-        border: 1px solid var(--wt-color-danger-pulse-dim);
-        border-radius: var(--wt-radius-lg);
-        background: var(--wt-color-notice-danger-tint);
-        padding: var(--wt-space-3) var(--wt-space-4);
-      }
-      .notice-content {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-3);
-      }
-      .notice-content wt-icon {
-        color: var(--wt-color-danger);
-        flex: none;
-        inline-size: var(--wt-font-size-lg);
-        block-size: var(--wt-font-size-lg);
-      }
-      .notice-content wt-button {
-        flex: none;
-        margin-inline-start: auto;
-      }
-      .skeleton-heading {
-        inline-size: min(100%, 180px);
-        block-size: var(--wt-space-4);
-        margin-block-end: var(--wt-space-3);
-      }
-      .skeleton-grid {
-        display: grid;
-        grid-template-columns: min(200px, 33.33%) repeat(2, minmax(0, 1fr));
-      }
-      .skeleton-cell {
-        display: flex;
-        align-items: center;
-        min-block-size: var(--wt-menu-row-height);
-        padding-inline: var(--wt-space-4);
-      }
-      .skeleton-cell:not(:nth-child(3n)) {
-        border-inline-end: 1px solid var(--wt-color-border);
-      }
-      .skeleton-cell:nth-child(-n + 9) {
-        border-block-end: 1px solid var(--wt-color-border);
-      }
-      .skeleton-cell wt-placeholder {
-        inline-size: min(100%, 120px);
-        block-size: var(--wt-space-3);
-      }
-      .skeleton-cell:nth-child(odd) wt-placeholder {
-        inline-size: min(100%, 70px);
       }
       ${swatchColours}
     `,
@@ -360,6 +325,8 @@ export class FloorPlansScreen extends LitElement {
   @property({ type: Boolean }) readOnly = false;
   @state() private model?: FloorPlanSetsModel;
   @state() private readError = "";
+  @state() private firstRead: FirstReadView = "quiet";
+  private stopFirstRead?: () => void;
   @state() private editing?: {
     mode: FloorPlanSetMode;
     set?: { id: string; name: string };
@@ -383,8 +350,13 @@ export class FloorPlansScreen extends LitElement {
       this.sizeObserver.observe(probe);
       this.chooseLayout(probe);
     });
+    if (!this.model && !this.readError) {
+      this.firstRead = "quiet";
+      this.stopFirstRead = watchFirstRead((stage) => (this.firstRead = stage));
+    }
     this.detach = this.api.watchFloorPlanSets(
       (model) => {
+        this.stopFirstRead?.();
         this.model = model;
         if (this.deleting && !this.liveSet(model, this.deleting)) this.deleting = undefined;
         if (this.confirmingDefault) {
@@ -393,6 +365,7 @@ export class FloorPlansScreen extends LitElement {
         }
       },
       () => {
+        this.stopFirstRead?.();
         this.readError = t("floor_plans.load_error");
       },
       () => {
@@ -401,6 +374,8 @@ export class FloorPlansScreen extends LitElement {
     );
   }
   override disconnectedCallback() {
+    this.stopFirstRead?.();
+    this.stopFirstRead = undefined;
     this.detach?.();
     this.detach = undefined;
     this.sizeObserver?.disconnect();
@@ -570,8 +545,8 @@ export class FloorPlansScreen extends LitElement {
       </div>
       ${
         !hasZones
-          ? html`<p class="empty">
-              ${format("floor_plans.no_zones", { department: department.name })}
+          ? html`<div class="empty">
+              ${emptyReadMessage(format("floor_plans.no_zones", { department: department.name }))}
               ${
                 this.readOnly
                   ? nothing
@@ -580,11 +555,11 @@ export class FloorPlansScreen extends LitElement {
                       >${t("floor_plans.change_order_start")}</a
                     >`
               }
-            </p>`
+            </div>`
           : !department.sets.length
-            ? html`<p class="empty">
-                ${t(this.readOnly ? "floor_plans.no_sets" : "floor_plans.add_first_set")}
-              </p>`
+            ? html`<div class="empty">
+                ${emptyReadMessage(t(this.readOnly ? "floor_plans.no_sets" : "floor_plans.add_first_set"))}
+              </div>`
             : this.narrow
               ? this.cards(department)
               : this.grid(department, headingId)
@@ -862,27 +837,9 @@ export class FloorPlansScreen extends LitElement {
     );
   }
 
-  private loading() {
-    return html`<div aria-hidden="true">
-      <wt-placeholder class="skeleton-heading"></wt-placeholder>
-      <div class="skeleton-grid">
-        ${Array.from(
-          { length: 12 },
-          (_, i) =>
-            html`<div class="skeleton-cell">
-              ${
-                i === 0
-                  ? html`<span class="summary-label">${t("floor_plans.zone")}</span>`
-                  : html`<wt-placeholder></wt-placeholder>`
-              }
-            </div>`,
-        )}
-      </div>
-    </div>`;
-  }
-
   override render() {
     const model = this.model;
+    const copy = readStateCopy(currentLocale());
     return html`<div class="layout-probe" aria-hidden="true"></div>
       <div class="title">
         <h1>${t("floor_plans.title")}</h1>
@@ -903,18 +860,9 @@ export class FloorPlansScreen extends LitElement {
       </p>
       ${
         this.readError
-          ? html`<wt-notice class="read-notice" duration="0" role="alert" data-test="read-error">
-              <span class="notice-content">
-                <wt-icon name="menu-report" aria-hidden="true"></wt-icon>
-                <span>${this.readError}</span>
-                <wt-button
-                  variant="secondary"
-                  size="sm"
-                  @click=${() => this.api.rereadFloorPlanSets()}
-                  >${t("floor_plans.try_now")}</wt-button
-                >
-              </span>
-            </wt-notice>`
+          ? html`<div class="read-notice" data-test="read-error">
+              ${firstReadNotice({ failed: this.readError }, copy, () => this.api.rereadFloorPlanSets(), true)}
+            </div>`
           : nothing
       }
       ${this.actionError ? html`<p role="alert" data-test="action-error">${this.actionError}</p>` : nothing}
@@ -926,10 +874,15 @@ export class FloorPlansScreen extends LitElement {
                 (department) => department.id,
                 (department) => this.department(department),
               )
-            : html`<p data-test="no-departments">${t("menu.no_departments")}</p>`
+            : html`<div class="empty" data-test="no-departments">
+                ${emptyReadMessage(t("menu.no_departments"))}
+              </div>`
           : this.readError
             ? nothing
-            : this.loading()
+            : html`<div class="first-content-read">
+                ${this.firstRead === "quiet" ? nothing : listReadShapes()}
+                ${firstReadNotice(this.firstRead, copy)}
+              </div>`
       }
       ${this.readOnly ? nothing : this.renderDialog()}
       ${this.readOnly ? nothing : this.renderDefaultConfirmation()}

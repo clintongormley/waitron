@@ -954,17 +954,29 @@ this floor — removing the `min-width` regresses that guard.
 ### Loading placeholders
 
 Use `wt-placeholder` for shapes that stand in for content on a first read. Set the shape's
-size and position where you place it. The element paints a rounded sunken surface and stays
-out of the tab order and screen reader announcements.
+size and position where you place it. The element uses the border colour for its rounded shape and
+stays out of the tab order and screen reader announcements.
 
-Till screens and the dashboard's hours day share the first-read timer and notice from `@waitron/ui`.
-Keep the screen controls available while the timer waits to draw shapes. Put the notice over the
-loading area and keep **Try again** outside the live message. Keep content in place once you have
-shown it. On Floor, draw the last positions for the device's allowed zones when known, or leave one
-plain grey area.
+Use `watchFirstRead` from `@waitron/ui/src/first-read.js` for a first read that already owns its
+request. Keep headings and available controls in place, wait 300 ms to draw the shapes, then
+add the waiting status at five seconds if the read is still pending. Stop the timer on an answer
+or when the view goes away. Use `startFirstRead` when the screen also needs a cancellable
+request. The existing connection-recovery screens opt in to the fifteen-second notice.
 
-On the waiting notice, set `wt-spinner`'s `--wt-spinner-track` and `--wt-spinner-arc` to
-the border and primary tokens for the grey track and teal leading arc.
+Use `listReadShapes` for a list. A till with its own shapes can keep them. Draw the last table
+positions known to Floor, or show one plain grey area. The decorative waiting spinner uses the
+border and primary tokens for its track and arc.
+
+Use `firstReadNotice` for a failed read. It uses a pale danger tint and outline, with the warning
+icon and the message at the start. Only the message is inside `role="alert"`. Keep **Try again**
+inside the box at the end and outside the announcement. Use `readStateCopy` from
+`@waitron/ui/src/i18n/read-state-strings.js` for the shared English and Spanish copy. Keep the
+last content available through a failed refresh. The retry button calls the screen's own read.
+`scripts/read-error-retry.test.ts` checks for new copies in TypeScript markup. Its opening comment
+lists the forms it misses.
+
+Use `emptyReadMessage` for the empty list sentence. Keep it centred inside the existing frame.
+A separate heading or toolbar can keep its Add button.
 
 ### Full-screen panels and payment controls
 

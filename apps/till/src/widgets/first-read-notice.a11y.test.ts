@@ -20,13 +20,15 @@ it.each(["light", "dark"] as const)(
       theme,
     );
     const root = el.shadowRoot!;
-    const message = root.querySelector("[data-first-read-status]");
-    expect(message?.textContent).toContain("Still waiting for the box");
+    expect(root.querySelector("[role=status][data-first-read-status]")?.textContent).toContain(
+      "Still waiting for the box",
+    );
     expect(root.querySelector("[data-floor-retry]")).toBeNull();
     await expectNoA11yViolations(host);
 
     el.firstRead = "unreachable";
     await el.updateComplete;
+    const message = root.querySelector("[role=alert][data-first-read-status]");
     const retry = root.querySelector("[data-floor-retry]");
     expect(message?.textContent).toContain("Can't reach the box");
     expect(message?.textContent?.replace(/\s+/g, " ").trim()).toBe(

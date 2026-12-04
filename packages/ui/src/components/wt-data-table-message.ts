@@ -1,13 +1,19 @@
 import { css, html, nothing } from "lit";
+import { emptyReadMessage, emptyReadMessageStyles } from "../empty-read-message.js";
 
 export function tableMessage(message: string, action?: string) {
   return html`<div class="empty">
-    <p class="message" role="status">${message}</p>
-    ${action ? html`<slot name=${action}></slot>` : nothing}
+    ${emptyReadMessage(message)} ${action ? html`<slot name=${action}></slot>` : nothing}
   </div>`;
 }
 
 export const tableMessageStyles = css`
+  ${emptyReadMessageStyles}
+
+  .empty .empty-read-message {
+    padding-block: 0;
+  }
+
   .empty {
     display: flex;
     flex-direction: column;

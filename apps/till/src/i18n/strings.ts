@@ -42,7 +42,6 @@ export const en = {
   "offline.title": "Can't reach the box.",
   "first_read.floor_failed": "The tables could not be loaded.",
   "first_read.drawer_failed": "The drawer could not be loaded.",
-  "first_read.retry": "Try again",
   "offline.wifi": "Check that this phone is on the venue's WiFi.",
   "offline.already_on_wifi":
     "Already on the venue's WiFi? Check that the box is switched on. If it is, its certificate may need installing again.",
@@ -3114,7 +3113,6 @@ export const es: Record<StringKey, string> = {
   "offline.title": "No se puede conectar con el servidor.",
   "first_read.floor_failed": "No se pudieron cargar las mesas.",
   "first_read.drawer_failed": "No se pudo cargar el cajón.",
-  "first_read.retry": "Reintentar",
   "offline.wifi": "Comprueba que este móvil está en el WiFi del local.",
   "offline.already_on_wifi":
     "¿Ya estás en la red WiFi del local? Comprueba que el servidor esté encendido. Si lo está, puede que tengas que volver a instalar su certificado.",

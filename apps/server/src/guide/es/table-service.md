@@ -1289,6 +1289,8 @@ Si hay periodos que siguen el conjunto predeterminado, **Hacer predeterminado…
 pasarán al nuevo conjunto y cuáles conservarán el que tienen elegido. Confirma cuando quieras
 aplicar el cambio.
 
+Si ves **No se pudieron cargar los planos de sala**, pulsa **Reintentar** para volver a cargarlos.
+
 ## Restablecer una zona al plano de hoy {#zone-reset}
 
 Cuando empieza el siguiente servicio, el mapa coloca las mesas libres según el plano de ese
