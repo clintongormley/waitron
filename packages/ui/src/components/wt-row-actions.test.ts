@@ -945,6 +945,52 @@ test("a plain row's slotted control precedes its help button in the sheet's Tab 
   }
 });
 
+describe("a row choice that takes no tap", () => {
+  async function choices() {
+    const { el } = await menuSheet(`<style>${actionChoiceStyles.cssText}</style>
+      <button type="button" data-row-choice><wt-menu-row label="Fire now"></wt-menu-row></button>
+      <button type="button" data-row-choice disabled><wt-menu-row label="Discount…" chevron></wt-menu-row></button>
+      <button type="button" data-row-choice aria-disabled="true"><wt-menu-row label="Move…" chevron></wt-menu-row></button>
+      <button type="button" data-row-choice aria-disabled="true" aria-busy="true"><wt-menu-row label="Change…" busy></wt-menu-row></button>`);
+    const probe = document.createElement("span");
+    probe.style.opacity = "var(--wt-opacity-disabled)";
+    host.append(probe);
+    const look = (choice: Element) => {
+      const row = getComputedStyle(choice);
+      return {
+        opacity: row.opacity,
+        line: row.borderBottomColor,
+        lineWidth: row.borderBottomWidth,
+        content: getComputedStyle(choice.querySelector("wt-menu-row")!).opacity,
+        text: row.color,
+      };
+    };
+    const [enabled, disabled, waiting, busy] = [...el.querySelectorAll("button")].map(look);
+    return {
+      enabled: enabled!,
+      disabled: disabled!,
+      waiting: waiting!,
+      busy: busy!,
+      faded: getComputedStyle(probe).opacity,
+    };
+  }
+
+  test("fades its content, not the line under it", async () => {
+    const { enabled, disabled, waiting, faded } = await choices();
+    expect(faded).not.toBe("1");
+    for (const row of [disabled, waiting]) {
+      expect(row.opacity).toBe("1");
+      expect([row.line, row.lineWidth]).toEqual([enabled.line, enabled.lineWidth]);
+      expect(row.content).toBe(faded);
+    }
+  });
+
+  test("busy, keeps its label and icon at full strength", async () => {
+    const { enabled, busy } = await choices();
+    expect(busy).toEqual(enabled);
+  });
+});
+
 test("a native bill choice uses the shared row layout and keeps checked focus and activation", async () => {
   const { el, popup } = await menuSheet(`<style>${actionChoiceStyles.cssText}</style>
     <div role="menu" aria-label="Bills">

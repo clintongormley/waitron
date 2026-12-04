@@ -1341,7 +1341,10 @@ The existing unlabelled slot still wraps a menu option and its help badge.
 When you supply a native button with its own role or checked state, include `actionChoiceStyles`
 and give the button `data-row-choice`. Put a labelled `wt-menu-row` inside it, with `value`,
 `chevron` or `check` as needed. The inner row supplies the spacing and trailing marks. The outer
-button retains the action, its checked state and keyboard focus.
+button retains the action, its checked state and keyboard focus. A choice that takes no tap (`disabled` or
+`aria-disabled="true"`) fades its content, not the line under it. One that is busy is
+`aria-disabled="true"` and `aria-busy="true"`, with `busy` on its `wt-menu-row`: it keeps its label
+and icon at full strength beside the spinner, ignores presses and keeps focus.
 Set `--wt-menu-row-gap` to change the space between the label and trailing content. Style the
 `trailing` part to keep a value together and the `check` part to paint its status mark.
 
