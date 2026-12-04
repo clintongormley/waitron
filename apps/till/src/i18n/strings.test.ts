@@ -22,14 +22,14 @@ describe("the permanent-refusal messages", () => {
   it.each([
     [
       "en-GB",
-      "The till has recorded nothing, and trying again will not help.",
-      "No invoice was recorded, and trying again will not help.",
+      "No sale was recorded. Trying again without changes will not help.",
+      "No invoice was recorded. Trying again without changes will not help.",
       "If it has a full invoice, check its customer's details; if they are right, this is a fault in Waitron.",
     ],
     [
       "es-ES",
-      "La caja no ha registrado nada y reintentar no servirá de nada.",
-      "No se ha registrado ninguna factura y reintentar no servirá de nada.",
+      "No se ha registrado la venta. Volver a intentarlo sin hacer cambios no servirá de nada.",
+      "No se ha registrado ninguna factura. Volver a intentarlo sin hacer cambios no servirá de nada.",
       "Si lleva factura completa, revisa los datos del cliente; si son correctos, es un fallo de Waitron.",
     ],
   ])(

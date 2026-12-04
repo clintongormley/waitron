@@ -1289,12 +1289,13 @@ off the profile, you cannot send or remove them either: the zone hides when you 
 its unsent dishes stay on it. Hiding a zone does not check the tables you are not at, so their
 unsent dishes wait until you show the zone again.
 
-## Fingerprint check failed {#fingerprint-check-failed}
+## Invoice record check failed {#fingerprint-check-failed}
 
 If Waitron says a check failed and the new invoice record was not saved, the invoice action hit a
 fault in Waitron. The attempt does not use an invoice number. Invoices already stored stay unchanged.
 
 If you already charged the card, do not charge it again. Keep the bill and payment details.
+If the till offers **Check card payments / sign in**, choose it to check the charge.
 
 ## Pay and send at a table {#pay-and-send}
 

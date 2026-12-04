@@ -1382,13 +1382,14 @@ enviarlos ni quitarlos: la zona se oculta al salir de la mesa, y sus platos sin 
 ella. Ocultar una zona no revisa las mesas en las que no estás, así que sus platos sin enviar
 esperan hasta que vuelvas a mostrar la zona.
 
-## Ha fallado la comprobación de la huella {#fingerprint-check-failed}
+## Ha fallado la comprobación del registro de facturación {#fingerprint-check-failed}
 
 Si Waitron indica que una comprobación ha fallado y que no se ha guardado el nuevo registro de
 facturación, la operación de factura ha encontrado un fallo de Waitron. El intento no consume un
 número de factura. Las facturas ya guardadas no cambian.
 
 Si ya has cobrado la tarjeta, no vuelvas a cobrarla. Conserva los datos de la cuenta y del pago.
+Si la caja ofrece **Comprobar pagos con tarjeta / acceder**, elígelo para comprobar el cobro.
 
 ## Cobra y envía desde una mesa {#pay-and-send}
 
