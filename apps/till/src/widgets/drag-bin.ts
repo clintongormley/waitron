@@ -41,6 +41,13 @@ export class TillDragBin extends LitElement {
     this.setAttribute("aria-hidden", "true");
   }
 
+  get contentTop(): number | undefined {
+    const icon = this.renderRoot.querySelector("wt-icon");
+    const label = this.renderRoot.querySelector("span");
+    if (icon === null || label === null) return undefined;
+    return Math.min(icon.getBoundingClientRect().top, label.getBoundingClientRect().top);
+  }
+
   override render() {
     return html`<wt-icon name="menu-delete"></wt-icon><span>${t("action.remove")}</span>`;
   }

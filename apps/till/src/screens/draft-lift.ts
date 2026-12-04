@@ -1,6 +1,7 @@
 import { dragCopyPaint } from "@waitron/ui/src/components/wt-drag-copy.js";
 import { type TemplateResult, css, html } from "lit";
 import { t } from "../i18n/t.js";
+import type { TillDragBin } from "../widgets/drag-bin.js";
 
 /** Drawn over a lifted row, in its own shadow root beside the basket's styles. */
 const LIFT_STYLES = css`
@@ -39,10 +40,11 @@ export class DraftLift {
   #element?: HTMLElement;
   #below = 0;
   #copyInset = 0;
+  #copyBottom = 0;
   #aboveBin = 0;
   #headingGap = 0;
   #at = { x: 0, y: 0 };
-  #bin: Element | null = null;
+  #bin: TillDragBin | null = null;
   #target?: Element;
 
   show(parent: Node, row: Element, at: { x: number; y: number }): void {
@@ -92,7 +94,10 @@ export class DraftLift {
     lines.style.marginInline = "auto";
     this.#element = element;
     parent.appendChild(element);
-    this.#copyInset = copy.getBoundingClientRect().top - element.getBoundingClientRect().top;
+    const copyBox = copy.getBoundingClientRect();
+    const liftTop = element.getBoundingClientRect().top;
+    this.#copyInset = copyBox.top - liftTop;
+    this.#copyBottom = copyBox.bottom - liftTop;
     this.move(at);
   }
 
@@ -101,7 +106,7 @@ export class DraftLift {
     this.#place();
   }
 
-  over(bin: Element | null, target: Element | undefined, removing: boolean): void {
+  over(bin: TillDragBin | null, target: Element | undefined, removing: boolean): void {
     this.#bin = bin;
     this.#target = target;
     this.#element?.toggleAttribute("over", removing);
@@ -126,7 +131,10 @@ export class DraftLift {
       overHeading ? box.bottom - this.#copyInset + this.#headingGap : 0,
     );
     const above = bin ? bin.top - this.#aboveBin - element.offsetHeight : Infinity;
-    element.style.top = `${element.hasAttribute("over") ? above : Math.min(top, above)}px`;
+    const contentTop = this.#bin?.contentTop;
+    const near =
+      contentTop === undefined ? above : contentTop - this.#copyBottom - this.#headingGap;
+    element.style.top = `${element.hasAttribute("over") ? above : Math.min(top, near)}px`;
   }
 }
 
