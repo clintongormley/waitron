@@ -42,6 +42,7 @@ import * as fixture from "./testing/full-invoice-give-back.js";
 import { printed } from "./testing/split-after-print-fixture.js";
 import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
+import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { TradingAdmission } from "./trading-admission.js";
 
@@ -676,6 +677,23 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
       status: 400,
       json: { params: { field: "correctiveDelivery.medium" } },
     });
+  });
+
+  it("refuses the read and the write while the box's time waits to be confirmed, before reading the sale, writing nothing", async () => {
+    const waiting = venue.appWith({ backend: gateSeatOnStartClock(venue.backend, () => true) });
+    const refusal = { status: 409, json: { code: "clock.unconfirmed", params: {} } };
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    // A sale that does not exist: read first, it would answer sale.not_found.
+    const missing = randomUUID();
+    const before = await saleCount();
+
+    for (const id of [saleId, missing]) {
+      expect(
+        await send(waiting, adminCookie, "GET", `/api/transactions/${id}/customer-change`),
+      ).toEqual(refusal);
+      expect(await change(id, renamed("Harbour Foods Ltd"), { app: waiting })).toEqual(refusal);
+    }
+    expect(await saleCount()).toBe(before);
   });
 
   it("refuses while the venue's time zone is not ready for trading, writing nothing", async () => {

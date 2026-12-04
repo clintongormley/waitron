@@ -57,6 +57,8 @@ export function mountCustomerChangeApi(
       const cfg = requestCfg(deps.cfg, session),
         saleId = brandSaleId(pathId(c.req.param("saleId"), "sale"));
       const result = await withTransaction(deps.db, async (tx) => {
+        // The clock first, so a box waiting for its time reads no sale.
+        await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
         const contactId = await correctionSaleOf(tx, saleId);
         const device = await checkAccess(tx, session, contactId);
         return readCustomerChange(tx, changeDeps, cfg, device, { saleId, contactId });
@@ -88,6 +90,7 @@ export function mountCustomerChangeApi(
         withIssuanceTransaction(
           deps.db,
           async (tx) => {
+            await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
             const contactId = await correctionSaleOf(tx, saleId);
             const device = await checkAccess(tx, session, contactId);
             const authz = { sessionId: session.sessionId, override: withCheck(override, checked) };
