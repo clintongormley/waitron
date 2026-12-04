@@ -3512,9 +3512,9 @@ describe("the test shards", () => {
     const callers = mutationCallers(workflow);
     expect(callers.map((caller) => caller.package).sort()).toEqual(["db", "ui", "ui-core"]);
     for (const [pkg, total, browser, minutes] of [
-      ["db", 16, false, 25],
-      ["ui", 41, true, 50],
-      ["ui-core", 4, true, 25],
+      ["db", 18, false, 25],
+      ["ui", 44, true, 50],
+      ["ui-core", 6, true, 25],
     ]) {
       const caller = callers.find((candidate) => candidate.package === pkg);
       expect(caller.shards).toEqual(Array.from({ length: total }, (_, i) => i + 1));
