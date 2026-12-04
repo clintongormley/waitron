@@ -9,11 +9,11 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
-const REGION = "eu-west-3";
+const REGION = "eu-north-1";
 const INSTANCE_TYPE = "c7i.xlarge";
 const VOLUME_GIB = 100;
-// debian-13-amd64-20261130-2678, eu-west-3, from https://wiki.debian.org/Cloud/AmazonEC2Image/Trixie (read 2026-12-02).
-const IMAGE_ID = "ami-0ce96ac504358dfa1";
+// debian-13-amd64-20261130-2678, eu-north-1, from https://wiki.debian.org/Cloud/AmazonEC2Image/Trixie (read 2026-12-04).
+const IMAGE_ID = "ami-061a86a8f26dcab46";
 const IMAGE_OWNER = "136693071363";
 const TAG = "waitron.bench";
 const GROUP_NAME = "waitron-bench";
@@ -176,7 +176,7 @@ async function refuseSecondRunAndTidy() {
   const vpcs = await aws("ec2 describe-vpcs --filters Name=is-default,Values=true");
   if (vpcs.Vpcs.length === 0)
     throw new Error(
-      `${REGION} has no default VPC: the owner's step 0 in the testing guide creates one (VPC → Your VPCs → Actions → Create default VPC)`,
+      `${REGION} has no default VPC: an administrator of the account creates one in the console (VPC → Your VPCs → Actions → Create default VPC)`,
     );
   const vpcId = vpcs.Vpcs[0].VpcId;
   const groups = await aws(

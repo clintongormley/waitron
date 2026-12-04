@@ -4244,11 +4244,13 @@ The [protection list](#the-protection-list) still runs before and after every sl
   from the Debian 13 test box (192.168.10.10) with the `waitron-bench` profile (owner, 2 December
   2026, retiring the old server: "perhaps we should do the other tests on amazon"; the machine
   type, region and test box are the watcher's choice of the same day, not approved by the owner
-  separately). Every run uses the same machine type, a c7i.xlarge in Paris (eu-west-3), and the
-  same Debian image, so that `bench compare`'s machine check can match; whether two rentals record
+  separately). Every run uses the same machine type, a c7i.xlarge in Stockholm (eu-north-1), and
+  the same Debian image, so that `bench compare`'s machine check can match; whether two rentals record
   the same machine has not been measured yet. The first run there only records a starting result
   (step 2 of [How a run uses it](#how-a-run-uses-it), with `--measures 2`): there is nothing to
-  compare it with yet. Its build and measure times go here once measured.
+  compare it with yet. Its build and measure times go here once measured. Paris is refused for
+  this account by its organisation's policy ("with an explicit deny in a service control policy",
+  seen by the owner on 3 December 2026), which nothing in the account can override.
 - **The result:** the lane that ran it writes the compare table, with both commits, into the A1308
   entry in `docs/backlog/architecture.md`, and names any case marked `slower` with the flagged
   slices that could explain it. Every run also writes there its commit, date,
@@ -4327,17 +4329,18 @@ public repository by its sha. As written, the script:
    it (a run killed, stopped while it was opening SSH, or refused the rule's removal).
 
 The script reads the pnpm version from the checked-out commit's root `package.json` on the rented
-machine. Run on 2 December 2026 with lane G's `d618` profile, which may not read machines in Paris,
-it stopped at step 1 with Amazon's `UnauthorizedOperation` message, exit status 1, and created no
-result folder. Beyond that, the steps above have run only against stand-in `aws`, `ssh` and `scp`
+machine. Run on 2 December 2026 in Paris, the region then used, with lane G's `d618` profile,
+which may not read machines there, it stopped at step 1 with Amazon's `UnauthorizedOperation`
+message, exit status 1, and created no result folder. Beyond that, the steps above have run only against stand-in `aws`, `ssh` and `scp`
 commands: a real run waits for the role below.
 
 **The one-time owner step**, about 10 minutes in the Waitron Dev account's console. Only an
-administrator of the account can create a role; lane G's login cannot.
+administrator of the account can create a role; lane G's login cannot. Roles and users (IAM) are
+not tied to a region, so these steps name none.
 
-0. **VPC → Your VPCs** (Amazon's network for the account's machines), in Paris (eu-west-3): if no
-   VPC shows "Default VPC: Yes", choose **Actions → Create default VPC**. The script stops with
-   that instruction if it finds none.
+The account's default network in Stockholm already exists (seen 3 December 2026); the script
+stops with an instruction to create one if it finds none.
+
 1. **IAM → Roles → Create role → Custom trust policy**: paste
    `apps/server/scripts/bench/aws/trust.json`, which lets the existing user `d618-owner-login`
    take the role. Continue without a managed policy, name the role **`waitron-bench`** and create
@@ -4347,8 +4350,8 @@ administrator of the account can create a role; lane G's login cannot.
    JSON**: paste `apps/server/scripts/bench/aws/user-policy.json`, name it `waitron-bench` and
    create it.
 
-The account number in the files is not a secret. **What the role can and cannot do.** In Paris
-only, it can start c7i.xlarge machines from Debian's images, with gp3 disks of at most 100 GiB each
+The account number in the files is not a secret. **What the role can and cannot do.** In
+Stockholm only, it can start c7i.xlarge machines from Debian's images, with gp3 disks of at most 100 GiB each
 at the speed included in the disk's price, tagged `waitron.bench`, using only a security group and
 key pair carrying that tag, and change or delete only things carrying that tag. It can read a tagged
 machine's console output (the messages it prints while starting), which the script never does, so
@@ -4369,7 +4372,7 @@ Once the owner has done that, the lane, not the owner, adds this profile to the 
 [profile waitron-bench]
 role_arn = arn:aws:iam::399258987100:role/waitron-bench
 source_profile = d618-owner
-region = eu-west-3
+region = eu-north-1
 ```
 
 ### What it does not tell you
