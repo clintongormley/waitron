@@ -3140,12 +3140,14 @@ describe("till-app: a bill paid more than it comes to", () => {
       getTenderRefundAcknowledgment: refund.getTenderRefundAcknowledgment,
     });
     const order = await openTable(el);
+    await flush(el);
     const orderPath = location.pathname;
     order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!.click();
     await expect.poll(() => inDialog(el, '[data-payment-refund="pay-2"]')).not.toBeNull();
     expect(location.pathname).toBe(orderPath);
 
     await press(el, '[data-payment-refund-ack="refund-1"]');
+    expect(refund.getTenderRefundAcknowledgment).toHaveBeenCalledExactlyOnceWith("refund-1");
     await expect
       .poll(() => el.shadowRoot!.querySelector("till-refund-acknowledgment"))
       .not.toBeNull();
