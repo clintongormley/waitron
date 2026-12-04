@@ -4675,13 +4675,16 @@ describe("till-bill-pay-dialog: Pay on a phone", () => {
       await pageAt(width, height);
       onTestFinished(resetPage);
       const el = await mount({ way: "contribution", takesCash: false });
+      const amount = field(el, "amount")!.shadowRoot!;
+      const label = amount.querySelector(".field-label-text")!;
+      expect(parseFloat(getComputedStyle(label).fontSize)).toBeLessThan(24);
       const pad = root(el).querySelector("till-numeric-pad")!;
       await pad.updateComplete;
       const key = pad.shadowRoot!.querySelector<HTMLElement>('[data-key="3"]')!;
       expect(Math.round(key.getBoundingClientRect().height)).toBe(keyHeight);
       await userEvent.click(key);
       await el.updateComplete;
-      const input = field(el, "amount")!.shadowRoot!.querySelector("input")!;
+      const input = amount.querySelector("input")!;
       expect(input.value).toBe("3");
       expect(parseFloat(getComputedStyle(input).fontSize)).toBeGreaterThanOrEqual(40);
     },

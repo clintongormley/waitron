@@ -15,6 +15,9 @@ export const billPayDialogStyles = css`
 
   .pay-amount-entry > wt-price-input {
     --wt-text-control-font-size: var(--wt-font-size-payment-amount);
+  }
+
+  .pay-amount-entry > wt-price-input::part(currency) {
     font-size: var(--wt-font-size-payment-amount);
   }
 
