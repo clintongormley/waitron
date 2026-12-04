@@ -17,10 +17,12 @@ fetched_main=""
 if node scripts/run-with-deadline.mjs "${WAITRON_PRE_PUSH_FETCH_SECONDS:-20}" -- \
   git fetch -q --no-tags origin '+refs/heads/main:refs/remotes/origin/main' </dev/null; then
   fetched_main=$(git rev-parse --verify -q 'origin/main^{commit}' 2>/dev/null) || fetched_main=""
+  # Worktrees share origin/main and other sessions fetch too: never read it a second time.
+  main_tip="$fetched_main"
 else
   echo "pre-push: could not refresh origin/main"
+  main_tip=$(git rev-parse --verify -q 'origin/main^{commit}' 2>/dev/null) || main_tip=""
 fi
-main_tip=$(git rev-parse --verify -q 'origin/main^{commit}' 2>/dev/null) || main_tip=""
 
 while read -r _local_ref local_sha _remote_ref remote_sha; do
   saw_ref=1
@@ -32,7 +34,7 @@ while read -r _local_ref local_sha _remote_ref remote_sha; do
   # Existing refs use their remote tip; new refs use the main merge base.
   case "$remote_sha" in
   *[!0]*) base="$remote_sha" ;;
-  *) base=$(git merge-base origin/main "$local_sha" 2>/dev/null) || base="" ;;
+  *) base=$(git merge-base "$main_tip" "$local_sha" 2>/dev/null) || base="" ;;
   esac
 
   # An empty base would turn the range into HEAD..local_sha, silently checking the wrong diff.
@@ -65,6 +67,20 @@ while read -r _local_ref local_sha _remote_ref remote_sha; do
     range_unknown=1
     continue
   }
+  # The fork-point diff cannot see a file the branch had pushed and this push moves or drops: add
+  # the paths the old tip changed since its own fork point that this push changes again. A path is
+  # never empty, so an empty line separates the two lists.
+  if [ "$paths_base" != "$base" ]; then
+    old_fork=$(git merge-base "$fetched_main" "$base" 2>/dev/null) &&
+      pushed_paths=$(git -c core.quotePath=false diff --no-renames --name-only "$old_fork..$base" 2>/dev/null) &&
+      push_paths=$(git -c core.quotePath=false diff --no-renames --name-only "$base..$local_sha" 2>/dev/null) &&
+      repushed_paths=$(printf '%s\n\n%s\n' "$pushed_paths" "$push_paths" |
+        awk 'list == 0 && $0 == "" { list = 1; next } list == 0 { pushed[$0] = 1; next } ($0 in pushed)') || {
+      range_unknown=1
+      continue
+    }
+    range_paths=$(printf '%s\n%s' "$range_paths" "$repushed_paths")
+  fi
   # Old-tip..new-tip can miss the branch's own changes since it left main; add them.
   if [ -n "$main_tip" ] && fork=$(git merge-base "$main_tip" "$local_sha" 2>/dev/null) &&
     [ "$fork" != "$paths_base" ]; then

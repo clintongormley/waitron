@@ -188,6 +188,42 @@ function rebaseOntoUnsignedMain({ git, dir, base, head }) {
   return { main, rebased: git("rev-parse", "HEAD") };
 }
 
+// A new main commit, fetched by the hook from the remote, that the pushed branch does not have yet.
+function advanceMain(
+  { git, dir, base },
+  paths = ["packages/consumer/src/index.ts", "pnpm-lock.yaml"],
+) {
+  git("checkout", "-q", "--detach", base);
+  for (const path of paths) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), "main\n");
+  }
+  git("add", ...paths);
+  git("commit", "-qs", "-m", "Main moves on");
+  const moved = git("rev-parse", "HEAD");
+  git("push", "-q", "origin", `${moved}:refs/heads/main`);
+  git("update-ref", "refs/remotes/origin/main", moved);
+  return moved;
+}
+
+// Another worktree fetching at the same moment: the hook's first read of origin/main sees the
+// fetched commit, and the shared ref then moves to `to`.
+function moveOriginMainAfterFirstRead(dir, to) {
+  const realGit = spawnSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).stdout.trim();
+  const mark = join(dir, "origin-main-moved");
+  writeFileSync(
+    join(dir, "bin", "git"),
+    `#!/bin/sh
+if [ "$1" = rev-parse ] && [ "$4" = 'origin/main^{commit}' ] && [ ! -e '${mark}' ]; then
+  '${realGit}' "$@" && : >'${mark}' && '${realGit}' update-ref refs/remotes/origin/main ${to}
+  exit
+fi
+exec '${realGit}' "$@"
+`,
+    { mode: 0o755 },
+  );
+}
+
 const install = ["install", "--frozen-lockfile"];
 const whole = [install, ["format:check"], ["lint"]];
 const cached = ["--cache", "--cache-strategy", "content", "--cache-location"];
@@ -432,41 +468,90 @@ describe("pre-push fast checks", () => {
       expect(result.checks).toEqual([...checks, ["--filter", "...@waitron/source", "typecheck"]]);
     });
   });
-  it.each([
-    ["rebase", "fresh"],
-    ["merge", "fresh"],
-    ["rebase", "stale"],
-  ])(
-    "scopes a %s over a lockfile change from where the branch left a %s origin/main",
-    (how, main) => {
+  it.each(["rebase", "merge"])(
+    "scopes a %s over a lockfile change from where the branch left a freshly fetched origin/main",
+    (how) => {
       fixture("packages/source/src/index.ts", ({ invoke, ref, base, head, git, dir }) => {
-        git("checkout", "-q", "--detach", base);
-        mkdirSync(join(dir, "packages/consumer/src"), { recursive: true });
-        writeFileSync(join(dir, "packages/consumer/src/index.ts"), "main\n");
-        writeFileSync(join(dir, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
-        git("add", "packages/consumer/src/index.ts", "pnpm-lock.yaml");
-        git("commit", "-qs", "-m", "Main changes the lockfile and another package");
-        const moved = git("rev-parse", "HEAD");
-        git("push", "-q", "origin", `${moved}:refs/heads/main`);
-        git("update-ref", "refs/remotes/origin/main", moved);
+        const moved = advanceMain({ git, dir, base });
         if (how === "rebase") {
           git("cherry-pick", head);
         } else {
           git("checkout", "-q", "--detach", head);
           git("merge", "-q", "--no-edit", "--signoff", moved);
         }
-        if (main === "stale") git("remote", "set-url", "origin", join(dir, "no-such-remote"));
         const result = invoke(ref(git("rev-parse", "HEAD"), head));
         expect(result.status, result.stdout + result.stderr).toBe(0);
-        expect(result.checks).toEqual(
-          main === "fresh"
-            ? [...checks, ["--filter", "...@waitron/source", "typecheck"]]
-            : [
-                ...whole,
-                english("packages/consumer/src/index.ts", source, "pnpm-lock.yaml"),
-                ["typecheck"],
-              ],
-        );
+        expect(result.checks).toEqual([...checks, ["--filter", "...@waitron/source", "typecheck"]]);
+      });
+    },
+  );
+  it("keeps whole-workspace checks for a rebase over a lockfile change when origin/main cannot be refreshed", () => {
+    fixture("packages/source/src/index.ts", ({ invoke, ref, base, head, git, dir }) => {
+      advanceMain({ git, dir, base });
+      git("cherry-pick", head);
+      git("remote", "set-url", "origin", join(dir, "no-such-remote"));
+      const result = invoke(ref(git("rev-parse", "HEAD"), head));
+      expect(result.status, result.stdout + result.stderr).toBe(0);
+      expect(result.stdout).toContain("could not refresh origin/main");
+      expect(result.checks).toEqual([
+        ...whole,
+        english("packages/consumer/src/index.ts", source, "pnpm-lock.yaml"),
+        ["typecheck"],
+      ]);
+    });
+  });
+  it("typechecks both packages a rebased branch changes, and not main's lockfile change", () => {
+    fixture("packages/source/src/index.ts", ({ invoke, ref, base, head, git, dir }) => {
+      const consumer = "packages/consumer/src/branch.ts";
+      mkdirSync(join(dir, "packages/consumer/src"), { recursive: true });
+      writeFileSync(join(dir, consumer), "branch\n");
+      git("add", consumer);
+      git("commit", "-qs", "-m", "Branch changes the consumer too");
+      const pushed = git("rev-parse", "HEAD");
+      advanceMain({ git, dir, base }, ["pnpm-lock.yaml"]);
+      git("cherry-pick", head, pushed);
+      const result = invoke(ref(git("rev-parse", "HEAD"), pushed));
+      expect(result.status, result.stdout + result.stderr).toBe(0);
+      expect(result.checks).toEqual([
+        ...cheap(consumer, source),
+        english(consumer, source),
+        ["--filter", "...@waitron/consumer", "--filter", "...@waitron/source", "typecheck"],
+      ]);
+    });
+  });
+  it("checks a change the branch had pushed and drops in a rebase", () => {
+    fixture("packages/source/src/index.ts", ({ invoke, ref, base, head, git, dir }) => {
+      const dropped = "packages/ui/src/index.ts";
+      mkdirSync(join(dir, "packages/ui/src"), { recursive: true });
+      writeFileSync(join(dir, dropped), "branch\n");
+      git("add", dropped);
+      git("commit", "-qs", "-m", "Branch changes the UI package");
+      const pushed = git("rev-parse", "HEAD");
+      advanceMain({ git, dir, base });
+      git("cherry-pick", head);
+      const result = invoke(ref(git("rev-parse", "HEAD"), pushed));
+      expect(result.status, result.stdout + result.stderr).toBe(0);
+      expect(result.checks).toEqual([
+        ...cheap(source),
+        english(source, dropped),
+        ["--filter", "...@waitron/source", "--filter", "...@waitron/ui", "typecheck"],
+      ]);
+    });
+  });
+  it.each([
+    ["an existing", (head) => head],
+    ["a new", () => zero],
+  ])(
+    "scopes %s ref from the fetched origin/main even if the ref moves after the fetch",
+    (_kind, remoteTip) => {
+      fixture("packages/source/src/index.ts", ({ invoke, ref, base, head, git, dir }) => {
+        advanceMain({ git, dir, base });
+        git("cherry-pick", head);
+        moveOriginMainAfterFirstRead(dir, base);
+        const result = invoke(ref(git("rev-parse", "HEAD"), remoteTip(head)));
+        expect(result.status, result.stdout + result.stderr).toBe(0);
+        expect(existsSync(join(dir, "origin-main-moved"))).toBe(true);
+        expect(result.checks).toEqual([...checks, ["--filter", "...@waitron/source", "typecheck"]]);
       });
     },
   );
@@ -597,6 +682,25 @@ describe("brand selection", () => {
         "--filter @waitron/dashboard --filter @waitron/setup --filter @waitron/till --filter @waitron/ui typecheck",
       );
       expect(result.stdout).toContain("brand readers");
+    });
+  });
+
+  it("retains the source package when a rebase moves an already pushed file into brand", () => {
+    fixture("packages/source/src/index.ts", ({ invoke, git, base, head, ref, dir }) => {
+      advanceMain({ git, dir, base });
+      git("cherry-pick", head);
+      mkdirSync(join(dir, "packages/ui/brand"), { recursive: true });
+      git("mv", "packages/source/src/index.ts", "packages/ui/brand/logo.svg");
+      git("commit", "-qs", "-m", "Move to brand");
+      const result = invoke(ref(git("rev-parse", "HEAD"), head));
+      expect(result.status, result.stdout + result.stderr).toBe(0);
+      expect(result.checks.at(-1)).toEqual([
+        "--filter",
+        "...@waitron/source",
+        "--filter",
+        "...@waitron/ui",
+        "typecheck",
+      ]);
     });
   });
 
