@@ -1,4 +1,5 @@
 import type { DataTableColumn } from "@waitron/ui";
+import { formatClockTime } from "@waitron/shared";
 import { css, html, nothing } from "lit";
 import type {
   DiscoveredPrinter,
@@ -6,7 +7,6 @@ import type {
   PagePrinterRow,
   Printer,
 } from "../api/printing-api.js";
-import { formatIsoMinute } from "../date-utils.js";
 import type { StringKey } from "../i18n/strings.js";
 import { fill, t } from "../i18n/t.js";
 
@@ -154,7 +154,7 @@ function renderPrinterListStatus(
   const attempt =
     failureAt === null
       ? ""
-      : fill("printers.list_last_failed", { time: formatIsoMinute(failureAt).slice(-5) });
+      : fill("printers.list_last_failed", { time: formatClockTime(failureAt) });
   const part =
     status === "unreachable"
       ? "job-failed"
