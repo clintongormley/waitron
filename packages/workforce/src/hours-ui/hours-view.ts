@@ -162,7 +162,7 @@ export class HoursView extends LitElement {
       wt-lozenge {
         display: flex;
         inline-size: fit-content;
-        margin-block-start: var(--wt-space-1);
+        margin-block-start: calc(var(--wt-space-1) * 1.5);
       }
       .payroll,
       .adjustment {

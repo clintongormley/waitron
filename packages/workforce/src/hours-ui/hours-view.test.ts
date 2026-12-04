@@ -311,3 +311,44 @@ it("shows each status in full on a phone, still one badge per line", async () =>
   }
   expect(textLineCount(badges[2]!)).toBeGreaterThan(1);
 });
+
+it.each([
+  [false, 320],
+  [false, 960],
+  [true, 320],
+  [true, 960],
+])(
+  "puts a badge 6px below the time line above it (dashboard %s, %ipx wide)",
+  async (dashboard, width) => {
+    const day = async (view: ReturnType<typeof hoursView>) => {
+      const { el, host } = await mount({ view, dashboard });
+      host.style.inlineSize = `${width}px`;
+      await el.updateComplete;
+      return el.shadowRoot!.querySelector('[data-day="2026-01-05"]')!;
+    };
+    const line = (await day(hoursView())).querySelector(".line")!;
+    expect(line.nextElementSibling!.localName).toBe("wt-lozenge");
+    const gaps = [
+      line.nextElementSibling!.getBoundingClientRect().top - line.getBoundingClientRect().bottom,
+    ];
+    cleanup();
+    const view = hoursView();
+    view.openShifts = [
+      {
+        start: {
+          ...view.record.entries[0]!.entry,
+          eventAt: "2026-01-05T20:00:00Z",
+          entryKind: "in",
+        },
+        breakStart: null,
+      },
+    ];
+    const open = (await day(view)).querySelector("[data-open-shift]")!;
+    const badge = open.querySelector("wt-lozenge")!;
+    const time = document.createRange();
+    time.setStart(open, 0);
+    time.setEndBefore(badge);
+    gaps.push(badge.getBoundingClientRect().top - time.getBoundingClientRect().bottom);
+    for (const gap of gaps) expect(gap).toBeCloseTo(6, 0);
+  },
+);

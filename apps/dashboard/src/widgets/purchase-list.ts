@@ -45,6 +45,7 @@ export class PurchaseList extends LitElement {
       .meta {
         display: flex;
         flex-wrap: wrap;
+        align-items: center;
         gap: var(--wt-space-2);
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);

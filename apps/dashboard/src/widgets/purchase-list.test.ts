@@ -80,6 +80,20 @@ describe("purchase-list", () => {
     ]);
   });
 
+  it("centres the regime badge on the invoice details line at desktop width", async () => {
+    const { el, host } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
+      invoices: [invoice()],
+    });
+    host.style.inlineSize = "960px";
+    const root = el.shadowRoot!;
+    const centre = (rect: DOMRect) => rect.top + rect.height / 2;
+    const words = document.createRange();
+    words.selectNodeContents(root.querySelector(".total")!);
+    const badge = root.querySelector("[data-test=regime]")!.getBoundingClientRect();
+    expect(badge.top).toBeLessThan(words.getBoundingClientRect().bottom);
+    expect(Math.abs(centre(badge) - centre(words.getBoundingClientRect()))).toBeLessThanOrEqual(1);
+  });
+
   it("shows the Spanish regime in full on a phone beside the row's actions", async () => {
     const { el, host } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
       invoices: [invoice({ regime: "equivalence_surcharge" })],
