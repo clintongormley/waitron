@@ -1,9 +1,9 @@
 # Cloud tunnel runtime
 
 Pair your box with Cloud and use **Remote access** under **System → Cloud services** to control
-the connection. A test box can serve staff HTTPS through a shared Unix socket. When production
-Remote access is on, the box uses its separate customer menu socket and the certificate installed
-by the pilot operator. [Install the production certificate](../../docs/developers/cloud-connection.md#install-the-production-guest-menu-certificate)
+the connection. A test box can serve staff HTTPS through a shared Unix socket. With Remote access
+on, the production pilot box requests and renews the certificate for its separate customer menu
+socket. [Enable the production certificate](../../docs/developers/cloud-connection.md#enable-the-production-guest-menu-certificate)
 
 The normal box Compose file starts the companion. It makes a WireGuard key and waits for the
 signed Cloud connection to write `peer.json` in the `tunnel_control` volume. The companion then

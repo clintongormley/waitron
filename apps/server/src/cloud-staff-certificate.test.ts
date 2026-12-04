@@ -35,7 +35,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function fixture() {
+async function fixture(environment?: "test" | "production") {
   let assignedHostname = hostname;
   let patch: Record<string, unknown> = {},
     discoveryPatch: Record<string, unknown> = {};
@@ -50,6 +50,7 @@ async function fixture() {
   let response: { status: number; body: string | Buffer } | undefined;
   let waiting = async () => {};
   const f = await installationFixture(undefined, {
+    ...(environment ? { environment } : {}),
     remoteAccess: () => ({ state: "ready", configuration: { staffHostname: assignedHostname } }),
     staffCertificate: async (v, saved, req, res) => {
       expect(req.url).toBe(`/api/installations/${v[2]}`);
@@ -241,15 +242,22 @@ it("discovers the accepted submit after a lost response, without a new request o
   expect(await f.readKey()).toBe(key);
 });
 
-it("renews at thirty days remaining while keeping its key and request identity", async () => {
-  const f = await fixture();
+it.each(["test", "production"] as const)(
+  "renews a %s certificate at thirty days while keeping its key and request identity",
+  expectRenewal,
+);
+
+async function expectRenewal(environment: "test" | "production") {
+  const f = await fixture(environment);
   let server: ReturnType<typeof createServer> | undefined;
   try {
+    await f.client.setRemoteAccess(true, async () => {});
     const start = Date.now();
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(start);
     f.ready();
-    await f.pass();
+    expect(await f.pass()).toBe(true);
+    expect(f.submits()[0]?.body.hostname).toBe(hostname);
     const key = await f.readKey();
     const certificate = await f.readChain();
     server = createServer({ key, cert: certificate });
@@ -309,7 +317,7 @@ it("renews at thirty days remaining while keeping its key and request identity",
       );
     await f.close();
   }
-});
+}
 
 it.each([
   { version: 2 },
@@ -337,7 +345,8 @@ it("the scheduled Cloud worker waits for a ready chain before opening the entran
     controller = new AbortController();
   const { runCloudConnectionForTest } = await import("./testing/cloud-connection-job.js");
   let primary = false,
-    ticks = 0;
+    ticks = 0,
+    openAttempts = 0;
   const opened: string[] = [];
   try {
     await runCloudConnectionForTest({
@@ -345,6 +354,7 @@ it("the scheduled Cloud worker waits for a ready chain before opening the entran
       signal: controller.signal,
       isPrimary: () => primary,
       onStaffCertificate: async () => {
+        openAttempts++;
         opened.push(await f.readChain());
       },
       sleep: async () => {
@@ -353,7 +363,6 @@ it("the scheduled Cloud worker waits for a ready chain before opening the entran
           expect(f.calls).toHaveLength(0);
           primary = true;
         } else if (ticks === 2) {
-          expect(opened).toHaveLength(0);
           f.ready();
         } else controller.abort();
       },
@@ -364,6 +373,7 @@ it("the scheduled Cloud worker waits for a ready chain before opening the entran
       "staff-certificate-status",
       "staff-certificate-status",
     ]);
+    expect(openAttempts).toBe(1);
     expect(opened).toHaveLength(1);
     expect(opened[0]).toContain("BEGIN CERTIFICATE");
   } finally {
@@ -418,14 +428,13 @@ it("a cancelled pass sends nothing", async () => {
   });
 });
 
-it.each(["production", "revoked", "no-lease", "no-view", "no-registration"])(
+it.each(["revoked", "no-lease", "no-view", "no-registration"])(
   "certificate exchange stays closed for %s",
   async (gate) => {
     const f = await fixture();
 
     await f.client.refresh();
     const state = JSON.parse(await readFile(join(f.stateDir, "cloud/connection.json"), "utf8"));
-    if (gate === "production") state.environment = "production";
     if (gate === "revoked") state.lifecycle.revoked = true;
     if (gate === "no-lease") delete state.lifecycle.lease;
     if (gate === "no-view") delete state.lifecycle.view;
@@ -437,6 +446,28 @@ it.each(["production", "revoked", "no-lease", "no-view", "no-registration"])(
       });
     else expect(await refreshStaffCertificate(state, f.stateDir)).toBe(false);
     expect(f.calls).toHaveLength(0);
+  },
+);
+
+it.each(["Remote access off", "no assigned name"])(
+  "skips lease and certificate requests in production with %s",
+  async (gate) => {
+    const f = await fixture("production");
+    if (gate === "no assigned name") await f.client.setRemoteAccess(true, async () => {});
+    const file = join(f.stateDir, "cloud/connection.json");
+    const state = JSON.parse(await readFile(file, "utf8"));
+    delete state.lifecycle.lease;
+    if (gate === "no assigned name") {
+      const remote = state.lifecycle.view.services.find(
+        (service: { service: string }) => service.service === "remote_access",
+      );
+      delete remote.configuration.staffHostname;
+    }
+    await writeFile(file, JSON.stringify(state));
+    const requests = f.requests.length;
+    expect(await f.pass()).toBe(false);
+    expect(f.requests).toHaveLength(requests);
+    await expect(f.readKey()).rejects.toMatchObject({ code: "ENOENT" });
   },
 );
 

@@ -137,9 +137,16 @@ it("starts on the first installed Cloud chain, follows a rename across restart, 
 }, 60000);
 
 const deployments = ["production", "preproduction"] as const;
-it.each(deployments)("serves the %s guest menu over HTTPS", expectGuestBoot, 60_000);
+it.each(deployments)(
+  "serves the %s guest menu over HTTPS",
+  (environment) => expectGuestBoot(environment),
+  60_000,
+);
+it("omits the certificate callback in production without a guest socket", async () => {
+  await expectGuestBoot("production", false);
+}, 60_000);
 
-async function expectGuestBoot(environment: (typeof deployments)[number]) {
+async function expectGuestBoot(environment: (typeof deployments)[number], guestConfigured = true) {
   const production = environment === "production";
   const hostname = "staff.waitron.local";
   let state: "ready" | "unconfigured" = "ready";
@@ -155,10 +162,12 @@ async function expectGuestBoot(environment: (typeof deployments)[number]) {
   const guest = join(control, "customer-menu.sock");
   const staff = join(control, "staff.sock");
   const origin = vi.spyOn(cloudClient, "loadCloudOrigin").mockReturnValue(f.options.origin);
+  let worker: Parameters<typeof jobs.cloudConnectionJob>[0] | undefined;
   const realJob = jobs.cloudConnectionJob;
-  const job = vi
-    .spyOn(jobs, "cloudConnectionJob")
-    .mockImplementation((options) => ({ ...realJob(options), applies: () => false }));
+  const job = vi.spyOn(jobs, "cloudConnectionJob").mockImplementation((options) => {
+    worker = options;
+    return { ...realJob(options), applies: () => false };
+  });
   let running: StartedServer | undefined;
   try {
     const venue = await setupVenue(suite.db);
@@ -192,18 +201,34 @@ async function expectGuestBoot(environment: (typeof deployments)[number]) {
       hostnames: [hostname],
       ipAddresses: [],
     });
-    await writeFile(join(f.stateDir, "cloud/staff.key"), chain.serverKeyPem, { mode: 0o600 });
-    await writeFile(join(f.stateDir, "cloud/staff.crt"), chain.serverCertPem);
+    const install = async () => {
+      await writeFile(join(f.stateDir, "cloud/staff.key"), chain.serverKeyPem, { mode: 0o600 });
+      await writeFile(join(f.stateDir, "cloud/staff.crt"), chain.serverCertPem);
+    };
+    if (!production) await install();
     const env = {
       ...tradingBootEnv(suite.db, f.stateDir, venue.cfg.nodeId, migrations),
       WAITRON_ENV: environment,
       WAITRON_MANAGEMENT_RP_ID: "box.example.test",
       WAITRON_MANAGEMENT_ORIGIN: "https://box.example.test",
       WAITRON_CUSTOMER_MENU_APP_DIR: root,
-      WAITRON_CUSTOMER_MENU_SOCKET: guest,
+      WAITRON_CUSTOMER_MENU_SOCKET: guestConfigured ? guest : "",
       WAITRON_STAFF_SOCKET: staff,
     };
     running = await startServer(env, env);
+    expect(worker).toBeDefined();
+    const onCertificate = worker?.onStaffCertificate;
+    if (!guestConfigured) {
+      expect(onCertificate).toBeUndefined();
+      return;
+    }
+    if (production) {
+      await expect(stat(guest)).rejects.toMatchObject({ code: "ENOENT" });
+      await expect(stat(staff)).rejects.toMatchObject({ code: "ENOENT" });
+      await install();
+      expect(onCertificate).toBeTypeOf("function");
+      await onCertificate!(new AbortController().signal);
+    }
     expect((await stat(guest).catch(() => undefined))?.isSocket()).toBe(true);
     if (production) await expect(stat(staff)).rejects.toMatchObject({ code: "ENOENT" });
     else expect((await stat(staff)).isSocket()).toBe(true);
@@ -236,6 +261,7 @@ async function expectGuestBoot(environment: (typeof deployments)[number]) {
       ),
     });
     expect((await read("/management-api/session/me")).status).toBe(404);
+    if (production) await expect(stat(staff)).rejects.toMatchObject({ code: "ENOENT" });
 
     assignedName = "changed.example.test";
     await f.client.refresh();

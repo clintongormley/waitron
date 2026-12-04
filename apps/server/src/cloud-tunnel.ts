@@ -108,7 +108,13 @@ export function remoteAccessListed(state: SavedCloudState | undefined): boolean 
 }
 
 export function staffHostnameFrom(state: SavedCloudState | undefined): string | undefined {
-  if (state?.environment !== "test" || !remoteAccessListed(state)) return undefined;
+  return state?.environment === "test" ? remoteCertificateHostnameFrom(state) : undefined;
+}
+
+export function remoteCertificateHostnameFrom(
+  state: SavedCloudState | undefined,
+): string | undefined {
+  if (!state || !remoteAccessListed(state)) return undefined;
   const configuration = state.lifecycle?.view?.services.find(
     (s) => s.service === "remote_access",
   )?.configuration;
