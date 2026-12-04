@@ -6,6 +6,7 @@ import { servingPrimaryNodeId } from "@waitron/membership";
 import { readOpenHandoverOperation } from "@waitron/node-db";
 import { HANDOVER_DIR } from "@waitron/store";
 import { postToBox } from "./boot-peer-check.js";
+import { emergencyCloudMove } from "./cloud-emergency-handover.js";
 import type { CloudConnection } from "./cloud-client.js";
 import { readCloudHandoverKeys } from "./cloud-handover-keys.js";
 import { createCloudHandoverSender, type PlannedCloudTarget } from "./cloud-handover-sender.js";
@@ -97,8 +98,17 @@ export function cloudMove(
       };
     },
   });
+  const emergency = emergencyCloudMove(
+    deps,
+    config.stateDir,
+    tunnelControlDir,
+    cloud,
+    isPrimary,
+    log,
+  );
   return async (signal: AbortSignal) => {
     await chartPost.settled;
+    await emergency(signal);
     await send(signal);
   };
 }

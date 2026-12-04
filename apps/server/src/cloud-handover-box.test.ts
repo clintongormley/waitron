@@ -30,7 +30,7 @@ import {
   type HandoverOperationState,
   writeMirrorLink,
 } from "@waitron/node-db";
-import { HANDOVER_DIR } from "@waitron/store";
+import { CLOUD_CONNECTION_FILE, CLOUD_EMERGENCY_SPARE_FILE, HANDOVER_DIR } from "@waitron/store";
 import { Hono } from "hono";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createCloudConnection } from "./cloud-client.js";
@@ -61,6 +61,8 @@ async function setup({
   replaceKeys = (keys) => ({ ...keys }),
   environment = "preproduction",
   chartPost = Promise.resolve(),
+  emergency = false,
+  independentlyPaired = false,
   onEligibility = () => {},
 }: {
   staleChart?: boolean;
@@ -77,6 +79,8 @@ async function setup({
   environment?: "preproduction" | "production";
   chartPost?: Promise<void>;
   onEligibility?: () => void;
+  emergency?: boolean;
+  independentlyPaired?: boolean;
 } = {}) {
   const stateDir = await mkdtemp(join(tmpdir(), "waitron-box-move-"));
   onTestFinished(async () => {
@@ -154,13 +158,13 @@ async function setup({
       activatedAt: new Date().toISOString(),
     });
   }
-  async function holdChart(contactUrl = "https://source.example.test") {
+  async function holdChart(contactUrl = "https://source.example.test", term = 2) {
     const body: MembershipDocumentBody = {
-      term: 2,
+      term,
       nodes: [
         {
           nodeId: sourceNodeId,
-          standing: staleChart ? "serving-primary" : "serving-secondary",
+          standing: staleChart ? "serving-primary" : emergency ? "sell-only" : "serving-secondary",
           contactUrl,
         },
         {
@@ -190,6 +194,34 @@ async function setup({
     recordVenueId: async () => {},
     forgetVenueId: async () => {},
   });
+  if (emergency) {
+    const attempt = JSON.parse(await readFile(join(operationDir, "cloud-keys.json"), "utf8"));
+    await mkdir(join(stateDir, "cloud"));
+    await writeFile(
+      join(stateDir, CLOUD_EMERGENCY_SPARE_FILE),
+      JSON.stringify({
+        origin,
+        venueId,
+        sourceInstallationId,
+        sourceNodeId,
+        nodeId,
+        ...cloudKeys,
+        cloudPrivateKey: attempt.cloudPrivateKey,
+      }),
+      { mode: 0o600 },
+    );
+    if (independentlyPaired)
+      await writeFile(
+        join(stateDir, CLOUD_CONNECTION_FILE),
+        JSON.stringify({
+          version: 4,
+          origin,
+          privateKey: attempt.cloudPrivateKey,
+          publicKey: cloudKeys.successorCloudPublicKey,
+        }),
+        { mode: 0o600 },
+      );
+  }
   const requests: { url: string; installationId: string; body: unknown }[] = [];
   const nonce = randomBytes(32).toString("base64url");
   const reply = vi.fn(() => new Response(null, { status: 503 }));
@@ -198,7 +230,7 @@ async function setup({
       JSON.parse(String(init?.body)),
       cloudKeys.successorCloudPublicKey,
       origin,
-      "planned-handover",
+      emergency ? "emergency-handover" : "planned-handover",
       Date.now(),
     );
     requests.push({
@@ -208,22 +240,24 @@ async function setup({
     });
     return reply();
   });
-  const pass = cloudMove(
-    { db, node, nodeId, ring },
-    {
-      config: { stateDir, tunnelControlDir: tunnelDir, environment },
-      chartPost: { settled: chartPost },
-      log: () => {},
-      cloudConnection: {
-        ...cloud,
-        plannedHandoverVenue() {
-          onEligibility();
-          return cloud.plannedHandoverVenue();
+  const makePass = () =>
+    cloudMove(
+      { db, node, nodeId, ring },
+      {
+        config: { stateDir, tunnelControlDir: tunnelDir, environment },
+        chartPost: { settled: chartPost },
+        log: () => {},
+        cloudConnection: {
+          ...cloud,
+          plannedHandoverVenue() {
+            onEligibility();
+            return cloud.plannedHandoverVenue();
+          },
         },
+        cloudPrimary: () => true,
       },
-      cloudPrimary: () => true,
-    },
-  );
+    );
+  const pass = makePass();
   async function openSource(pinned: boolean, protocol: "https" | "http") {
     const mint = () =>
       mintSelfSignedServerCert({
@@ -261,6 +295,13 @@ async function setup({
   return {
     run: async () => pass?.(new AbortController().signal),
     requests,
+    sourceInstallationId,
+    operationId,
+    venueId,
+    restart: async () => makePass()?.(new AbortController().signal),
+    replaceChart: () => holdChart(undefined, 3),
+    replaceTunnelKey: () =>
+      writeFile(join(tunnelDir, "public-key"), randomBytes(32).toString("base64")),
     openSource,
     expectedQuery: {
       valid: true,
@@ -354,3 +395,43 @@ it("waits for the membership chart post before checking whether it can send a mo
   expect(events[0]).toBe("chart post settled");
   expect(box.requests).toEqual([box.expectedChallenge]);
 });
+
+it("reuses the committed emergency move's exact chart when Cloud intake is uncertain", async () => {
+  const box = await setup({
+    emergency: true,
+    operationScenario: "emergency",
+    activation: "emergency",
+  });
+  await box.run();
+  expect(box.requests).toHaveLength(1);
+  expect(box.requests[0]).toMatchObject({
+    url: `${origin}/api/installations/emergency-handover`,
+    installationId: box.sourceInstallationId,
+    body: [
+      "waitron-cloud-emergency-handover-v1",
+      origin,
+      box.venueId,
+      box.sourceInstallationId,
+      box.operationId,
+      expect.any(String),
+    ],
+  });
+  await box.replaceChart();
+  await box.restart();
+  expect(box.requests).toEqual([box.requests[0], box.requests[0]]);
+});
+
+it.each(["uncommitted", "rotated", "independently paired"] as const)(
+  "keeps Cloud untouched with an %s emergency move",
+  async (scenario) => {
+    const box = await setup({
+      emergency: true,
+      operationScenario: "emergency",
+      activation: scenario === "uncommitted" ? null : "emergency",
+      independentlyPaired: scenario === "independently paired",
+    });
+    if (scenario === "rotated") await box.replaceTunnelKey();
+    await box.run();
+    expect(box.requests).toEqual([]);
+  },
+);

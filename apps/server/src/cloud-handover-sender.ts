@@ -31,6 +31,23 @@ export interface CloudHandoverSuccessor {
   operationId: string;
 }
 
+export function successorInstallationId(
+  result: unknown,
+  sourceInstallationId: string,
+  venueId: string,
+  tunnelPublicKey: string,
+): string | undefined {
+  if (!result || typeof result !== "object") return;
+  const { installationId, placement, venueId: returnedVenueId } = result as Record<string, unknown>;
+  if (
+    isOperationId(installationId) &&
+    installationId !== sourceInstallationId &&
+    returnedVenueId === venueId &&
+    tunnelPlacement(placement, { installationId, venueId }, tunnelPublicKey)
+  )
+    return installationId;
+}
+
 export function createCloudHandoverSender({
   origin,
   readTarget,
@@ -169,18 +186,13 @@ export function createCloudHandoverSender({
         else report("submit_unconfirmed");
         return;
       }
-      const result = (await readInstallationReply(response)) as Record<string, unknown>;
-      const { installationId } = result;
-      if (
-        !isOperationId(installationId) ||
-        installationId === sourceInstallationId ||
-        result.venueId !== venueId ||
-        !tunnelPlacement(
-          result.placement,
-          { installationId, venueId },
-          keys.successorTunnelPublicKey,
-        )
-      ) {
+      const installationId = successorInstallationId(
+        await readInstallationReply(response),
+        sourceInstallationId,
+        venueId,
+        keys.successorTunnelPublicKey,
+      );
+      if (!installationId) {
         await stop("placement_mismatch");
         return;
       }

@@ -35,7 +35,8 @@ import {
   type BoxLookup,
   type CheckedAddresses,
 } from "./mirror-bundle-fetch.js";
-import type { PeerOperationStatus, PeerQueryBody, PeerStatusBody } from "./peer-status-api.js";
+import type { EmergencySpareBinding } from "./cloud-emergency-spare.js";
+import type { PeerOperationStatus, PeerStatusBody } from "./peer-status-api.js";
 
 export type StartCheckResult = "proceed" | "superseded" | "wait";
 
@@ -300,7 +301,7 @@ export interface AskPeerStatusDeps {
   /** This server's origin, when the caller must refuse its own address before asking. */
   ownOrigin?: string;
   /** Signs a query envelope with this box's node key (`signAsThisBox(deps, "query", body)`). */
-  sign: (body: PeerQueryBody & CanonicalValue) => Promise<SignedHandoverEnvelope<unknown>>;
+  sign: (body: Record<string, CanonicalValue>) => Promise<SignedHandoverEnvelope<unknown>>;
   /**
    * A key this box stores for that node or the held chart vouches for, from a node the held chart
    * neither evicts nor clears (`peerKeyOf`).
@@ -318,7 +319,9 @@ export interface AskPeerStatusDeps {
   now?: () => number;
   timeoutMs?: number;
   /** The operation to read: its state comes back as `requestedOperation`. */
-  query?: { operationId: string; purpose: "status" };
+  query?:
+    | { operationId: string; purpose: "status" }
+    | (EmergencySpareBinding & { purpose: "cloud-emergency-spare" });
 }
 
 // A status holds at most one chart and two operations; anything far larger is not one.

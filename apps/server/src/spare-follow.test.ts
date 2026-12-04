@@ -1,8 +1,9 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { sql } from "drizzle-orm";
-import { SPARE_FOLLOW_DIR, VENUE_FILE } from "@waitron/store";
-import { join } from "node:path";
+import { CLOUD_CONNECTION_FILE, SPARE_FOLLOW_DIR, VENUE_FILE } from "@waitron/store";
+import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
@@ -29,6 +30,8 @@ import {
   type Follower,
 } from "@waitron/stream";
 import { createMemoryObjectStore } from "@waitron/stream/testing/memory-store.js";
+import { createCloudConnection } from "./cloud-client.js";
+import { emergencySpareReader } from "./cloud-emergency-spare.js";
 import { diskKeyId } from "./disk-root.js";
 import { startSpareFollow } from "./spare-follow.js";
 import { mintMasterKey } from "./testing/master-key.js";
@@ -36,8 +39,8 @@ const ring = loadKeyRing({
   WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 7).toString("base64"),
   WAITRON_CREDENTIALS_KEY_VERSION: "1",
 });
-const main = { nodeId: "main", ...generateNodeKeyPair() },
-  spare = { nodeId: "spare", ...generateNodeKeyPair() };
+const main = { nodeId: randomUUID(), ...generateNodeKeyPair() },
+  spare = { nodeId: randomUUID(), ...generateNodeKeyPair() };
 const generation = generationName(1, main.nodeId, new Date("2026-11-14T12:00:00Z"));
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS, NODE_MIGRATIONS] });
 let dir: string;
@@ -104,6 +107,69 @@ async function setup(role: "serves" | "streams") {
     intervalMs: 5,
   };
 }
+it("keeps the mirror's nominated keys across restarts and withholds them after independent pairing begins", async () => {
+  const deps = await setup("serves");
+  const origin = "https://cloud.example.test";
+  const venueId = randomUUID();
+  const binding = {
+    origin,
+    venueId,
+    sourceInstallationId: randomUUID(),
+    sourceNodeId: main.nodeId,
+    nodeId: spare.nodeId,
+  };
+  const tunnelControlDir = join(dir, "tunnel");
+  const tunnelKey = randomBytes(32).toString("base64");
+  await mkdir(tunnelControlDir);
+  await writeFile(join(tunnelControlDir, "public-key"), tunnelKey);
+  let isMirror = true;
+  let leaveMirrorDuringRead = false;
+  const read = () =>
+    emergencySpareReader(
+      deps,
+      { stateDir: dir, tunnelControlDir, environment: "preproduction" },
+      createCloudConnection({
+        stateDir: dir,
+        origin,
+        environment: "test",
+        readVenueId: async () => {
+          if (leaveMirrorDuringRead) isMirror = false;
+          return venueId;
+        },
+        readVenueName: async () => "Test venue",
+        recordVenueId: async () => {},
+        forgetVenueId: async () => {},
+      }),
+      () => isMirror,
+    )!(binding, main.nodeId);
+  const first = await read();
+  expect(first).toEqual({
+    ...binding,
+    successorCloudPublicKey: expect.any(String),
+    successorTunnelPublicKey: tunnelKey,
+  });
+  expect(await read()).toEqual(first);
+
+  const connectionFile = join(dir, CLOUD_CONNECTION_FILE);
+  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  await mkdir(dirname(connectionFile), { recursive: true });
+  await writeFile(
+    connectionFile,
+    JSON.stringify({
+      version: 4,
+      origin,
+      privateKey: privateKey.export({ format: "der", type: "pkcs8" }).toString("base64url"),
+      publicKey: publicKey.export({ format: "der", type: "spki" }).toString("base64url"),
+    }),
+    { mode: 0o600 },
+  );
+  expect(await read()).toBeUndefined();
+
+  await rm(connectionFile);
+  leaveMirrorDuringRead = true;
+  expect(await read()).toBeUndefined();
+});
+
 describe("spare following", () => {
   it("follows only a pinned signed generation into scratch and stops before replacing it", async () => {
     const deps = await setup("serves");
@@ -222,6 +288,61 @@ describe("spare following", () => {
     await vi.waitFor(() => expect(events.at(-1)).toBe(`stop ${next}`));
     expect(running.progress()).toBeNull();
   });
+  it("takes nomination keys only from a reply for this pair and still reports the local copy", async () => {
+    const deps = await setup("streams");
+    const source = {
+      origin: "https://cloud.example.test",
+      sourceInstallationId: randomUUID(),
+      venueId: randomUUID(),
+    };
+    const expected = { ...source, sourceNodeId: main.nodeId, nodeId: spare.nodeId };
+    const successorCloudPublicKey = generateKeyPairSync("ed25519")
+      .publicKey.export({ format: "der", type: "spki" })
+      .toString("base64url");
+    const successorTunnelPublicKey = randomBytes(32).toString("base64");
+    let replyVenue = randomUUID();
+    const requests: unknown[] = [];
+    const nominations: unknown[] = [];
+    running = startSpareFollow({
+      ...deps,
+      mirror: false,
+      readStream: () => ({ state: "streaming", generation }),
+      ask: async (_peer, binding) => {
+        requests.push(binding);
+        return {
+          follow: progress,
+          emergencySpare: {
+            ...expected,
+            venueId: replyVenue,
+            successorCloudPublicKey,
+            successorTunnelPublicKey,
+          },
+        };
+      },
+      cloud: {
+        emergencySpareSource: async () => source,
+        rememberEmergencySpare: async (_binding, nomination) => {
+          nominations.push(nomination);
+        },
+      },
+    });
+    await vi.waitFor(async () =>
+      expect(await running!.status()).toMatchObject({ state: "following" }),
+    );
+    expect(requests[0]).toEqual(expected);
+    expect(nominations).toEqual([]);
+    replyVenue = source.venueId;
+    await vi.waitFor(() =>
+      expect(nominations).toContainEqual({
+        sourceNodeId: main.nodeId,
+        nodeId: spare.nodeId,
+        localPublicKey: spare.publicKey,
+        cloudPublicKey: successorCloudPublicKey,
+        tunnelPublicKey: successorTunnelPublicKey,
+      }),
+    );
+  });
+
   it("keeps cached reads off the network and invalidates generation/chart changes or malformed progress", async () => {
     const deps = await setup("streams");
     const clock = vi.spyOn(performance, "now").mockReturnValue(0);

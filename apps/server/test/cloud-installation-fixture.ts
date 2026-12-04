@@ -7,6 +7,7 @@ export async function installationFixture(
   capture?: MachineHandler,
   options: {
     cloudBeforeVersion2?: boolean;
+    declineEmergencySpare?: boolean;
     translation?: MachineHandler;
     email?: MachineHandler;
     setupEmail?: MachineHandler;
@@ -158,6 +159,7 @@ export async function installationFixture(
     }
     if (
       failure ||
+      (options.declineEmergencySpare && values[2] === "renew" && values[7] !== "{}") ||
       (values[2] === "configuration" && !configurationBodies.includes(String(values[7])))
     ) {
       res.writeHead(failureStatus);

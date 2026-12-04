@@ -1,8 +1,10 @@
+import type { EmergencySpare } from "@waitron/contract";
 import type { CloudConnectionOptions, SavedCloudState } from "./cloud-client-types.js";
 import type { CloudHandoverSuccessor } from "./cloud-handover-sender.js";
 import { renewCloudHandover } from "./cloud-installation.js";
 import type { CloudSignInState } from "./cloud-sign-in.js";
-import { tunnelPlacement } from "./cloud-tunnel.js";
+import { sameEmergencySpareSource, type EmergencySpareBinding } from "./cloud-emergency-spare.js";
+import { remoteAccessListed, tunnelPlacement } from "./cloud-tunnel.js";
 
 export function cloudHandoverConnection({
   options,
@@ -16,7 +18,43 @@ export function cloudHandoverConnection({
   save: (state: SavedCloudState) => Promise<void>;
 }) {
   const { origin, environment } = options;
+  function sourceOf(state: SavedCloudState | CloudSignInState | undefined) {
+    if (
+      environment !== "test" ||
+      !options.validateEmergencySpare ||
+      state?.version !== 2 ||
+      !remoteAccessListed(state)
+    )
+      return;
+    const { venueId, installationId: sourceInstallationId } = state.view!.registration!;
+    return { origin, venueId, sourceInstallationId };
+  }
   return {
+    async emergencySpareSource() {
+      return sourceOf(await readState());
+    },
+    async rememberEmergencySpare(
+      binding: EmergencySpareBinding,
+      spare: EmergencySpare | undefined,
+    ) {
+      if (!options.validateEmergencySpare) return;
+      await run(async () => {
+        const state = await readState();
+        const source = sourceOf(state);
+        if (
+          state?.version !== 2 ||
+          !source ||
+          !sameEmergencySpareSource(source, binding) ||
+          (spare && !(await options.validateEmergencySpare!(spare))) ||
+          JSON.stringify(state.emergencySpare) === JSON.stringify(spare)
+        )
+          return;
+        if (spare) state.emergencySpare = spare;
+        else if (state.emergencySpare?.nodeId === binding.nodeId) delete state.emergencySpare;
+        else return;
+        await save(state);
+      }, true);
+    },
     plannedHandoverOrigin: origin,
     async plannedHandoverVenue() {
       if (environment !== "test" || (await readState())) return null;
