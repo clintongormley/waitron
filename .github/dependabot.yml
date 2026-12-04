@@ -26,8 +26,8 @@ updates:
       npm-minor-and-patch:
         applies-to: version-updates
         update-types: [minor, patch]
-        # Held back, so it arrives alone instead of failing the group: docs/backlog/dependencies.md
-        # → @napi-rs/canvas stays on 1.1.x.
+        # Arrives alone, because its lockfile may need a hand repair: docs/backlog/dependencies.md
+        # → @napi-rs/canvas comes alone.
         exclude-patterns: ["@napi-rs/canvas"]
 
   - package-ecosystem: github-actions

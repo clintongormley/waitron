@@ -99,14 +99,22 @@ brotli@2.2.0, dfa@2.0.0` (run 46716389202, job test-server (12)). `.github/depen
 `pdfkit` `>=0.21.0` until fontkit 3 is taken. GitHub's Dependabot options reference marks `ignore`
 as applying to security updates too, so no security-update pull request offers those versions either.
 
-### @napi-rs/canvas stays on 1.1.x, 2 December 2026
+### @napi-rs/canvas comes alone, and pdf.js's copy moves with it, 4 December 2026
 
-#4861's move of @napi-rs/canvas from 1.1.1 to 1.2.1 failed 9 cases of `packages/recovery-pack/src/render-pack.test.ts`
-in run 46716389202, job test-light-b, with `Failed to execute 'fill' on 'CanvasRenderingContext2D':
-The provided value '[object Path2D]' is not a valid enum value of type CanvasFillRule`; it is that
-test's PDF rasteriser, a devDependency, not the product's PDF writing. Only the lockfile holds it:
-the manifests keep `^1.1.1`. `.github/dependabot.yml` leaves it out of the weekly grouped pull
-request, so it arrives alone; take it once `render-pack.test.ts` passes on the new version.
+Dependabot's canvas pull request #4961, and its grouped #4861 that also bumped canvas, moved the
+manifests that named it but left `pdfjs-dist`'s own optional copy on the old version, so the
+lockfile held two. pdf.js sets `globalThis.Path2D` from its copy, the tests draw on canvases from
+ours, and the newer canvas refuses the other copy's shape: `Failed to execute 'fill' on
+'CanvasRenderingContext2D': The provided value '[object Path2D]' is not a valid enum value of type
+CanvasFillRule`. That error failed `render-pack.test.ts` and the server's invoice and recovery-pack
+PDF tests on #4861 (run 46716389202, jobs test-light-b, test-server (7), test-server (22) and
+test-server (23)) and on #4961 (run 47364226489, jobs test-light-b, test-server (5), test-server
+(10), test-server (11) and test-server (16)). When a canvas pull request's
+`pnpm-lock.yaml` holds two canvas versions, repair it on the Dependabot branch: point `pdfjs-dist`'s
+`'@napi-rs/canvas'` entry at the new version, run `pnpm install --fix-lockfile`, then restore any
+unrelated lines it changed (on #4961 it dropped two `@esbuild-kit` `deprecated:` lines), so the diff
+touches only canvas entries. `.github/dependabot.yml` keeps it out of the weekly group so this repair
+touches one pull request.
 
 ### Hono router security qualification, 1 November 2026
 
