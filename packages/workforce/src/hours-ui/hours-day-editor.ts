@@ -118,7 +118,7 @@ export function managerDayField(
   const asked =
     request &&
     t(locale, "hours.requested_time", {
-      name: day.name,
+      displayName: day.name,
       time: display(request.at, request.offsetMinutes),
     });
   return {
