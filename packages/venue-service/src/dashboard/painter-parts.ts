@@ -3,7 +3,7 @@ import "@waitron/ui/src/components/wt-segmented-control.js";
 import { t } from "./strings.js";
 
 export { paintRow } from "./paint-row.js";
-export { DaySwipe, PHONE_WIDTH } from "./day-swipe.js";
+export const PHONE_WIDTH = 560;
 
 export const seasonStepperStyles = css`
   .season {

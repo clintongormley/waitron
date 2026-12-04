@@ -1,12 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi, type Mock } from "vitest";
 import { cleanup, mount } from "./test-helpers.js";
 import {
   DOUBLE_TAP_MS,
   DOUBLE_TAP_PX,
   Gestures,
+  HorizontalSwipe,
   LONG_PRESS_MS,
   SLOP_PX,
   preventTouchContextMenu,
+  reachedDragThreshold,
+  startHoldTimer,
   type GestureHandlers,
 } from "./gestures.js";
 
@@ -107,6 +110,112 @@ it.each([
 ] as const)("cancels the browser context menu only for touch (%j)", (pointerType, cancelled) => {
   b.addEventListener("contextmenu", preventTouchContextMenu);
   expect(dispatch(b, "contextmenu", 1, 10, 10, { pointerType }).defaultPrevented).toBe(cancelled);
+});
+
+it("starts a drag at the inclusive diagonal distance", () => {
+  expect(reachedDragThreshold(3, 3, 5)).toBe(false);
+  expect(reachedDragThreshold(3, 4, 5)).toBe(true);
+});
+
+it("cancels a pending hold and drops the timer ID when cancelled or fired", () => {
+  const clear = vi.spyOn(window, "clearTimeout");
+  const hold = vi.fn();
+  try {
+    const cancel = startHoldTimer(hold, 100);
+    cancel();
+    cancel();
+    vi.advanceTimersByTime(100);
+    expect(hold).not.toHaveBeenCalled();
+    expect(clear.mock.calls.filter(([id]) => id !== undefined)).toHaveLength(1);
+
+    clear.mockClear();
+    const cancelAfterHold = startHoldTimer(hold, 100);
+    vi.advanceTimersByTime(99);
+    expect(hold).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    cancelAfterHold();
+    vi.advanceTimersByTime(100);
+    expect(hold).toHaveBeenCalledTimes(1);
+    expect(clear.mock.calls.filter(([id]) => id !== undefined)).toEqual([]);
+  } finally {
+    clear.mockRestore();
+  }
+});
+
+describe("HorizontalSwipe", () => {
+  let swipe: HorizontalSwipe;
+  let steps: number[];
+
+  beforeEach(() => {
+    steps = [];
+    swipe = new HorizontalSwipe((by) => steps.push(by));
+  });
+
+  afterEach(() => swipe.stop());
+
+  function start(pointerId = 1, pointerType = "touch") {
+    swipe.start(new PointerEvent("pointerdown", { pointerId, pointerType }));
+  }
+
+  it.each([
+    [47, 0, []],
+    [48, 0, [-1]],
+    [-48, 24, []],
+    [-49, 24, [1]],
+  ] as const)("steps on window release at (%i, %i) only at the swipe limits", (x, y, expected) => {
+    start();
+    up(1, x, y);
+    expect(steps).toEqual(expected);
+  });
+
+  it("ignores a mouse drag", () => {
+    start(1, "mouse");
+    up(1, 60, 0, { pointerType: "mouse" });
+    expect(steps).toEqual([]);
+  });
+
+  it("steps on pen release", () => {
+    start(1, "pen");
+    up(1, 60, 0, { pointerType: "pen" });
+    expect(steps).toEqual([-1]);
+  });
+
+  it("a cancelled swipe never steps", () => {
+    start();
+    dispatch(window, "pointercancel", 1, 60, 0);
+    expect(steps).toEqual([]);
+  });
+
+  it("waits for all contacts to end after a second contact", () => {
+    start();
+    start(2);
+    up(1, 60, 0);
+    start(3);
+    up(3, 60, 0);
+    dispatch(window, "pointercancel", 2, 60, 0);
+    expect(steps).toEqual([]);
+    start();
+    up(1, 60, 0);
+    expect(steps).toEqual([-1]);
+  });
+
+  it("discards a stopped swipe and accepts a new one", () => {
+    const add = vi.spyOn(window, "addEventListener");
+    const remove = vi.spyOn(window, "removeEventListener");
+    onTestFinished(() => add.mockRestore());
+    onTestFinished(() => remove.mockRestore());
+    start();
+    swipe.stop();
+    expect(remove.mock.calls).toEqual(add.mock.calls);
+    up(1, 60, 0);
+    expect(steps).toEqual([]);
+    add.mockClear();
+    remove.mockClear();
+    start(2);
+    up(2, -60, 0);
+    expect(steps).toEqual([1]);
+    expect(remove.mock.calls).toEqual(add.mock.calls);
+  });
 });
 
 describe("Gestures", () => {

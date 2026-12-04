@@ -1,5 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import { capturePointer, DRAG_THRESHOLD_PX, releasePointer } from "@waitron/dashboard-kit";
+import { reachedDragThreshold, startHoldTimer } from "@waitron/ui";
 import { pointerElementsAt } from "@waitron/ui/src/reorder-table.js";
 import type { LocalDate } from "../hours-types.js";
 import { addDays, daysBetween } from "../hours-rules.js";
@@ -54,7 +55,7 @@ interface Gesture {
   dragging: boolean;
   held: boolean;
   movedSinceHold: boolean;
-  timer: ReturnType<typeof setTimeout> | undefined;
+  cancelHold: (() => void) | undefined;
   /** Non-passive, so the page stops scrolling once a long press, or a touch drag, has the finger. */
   stopScroll: (event: TouchEvent) => void;
 }
@@ -268,13 +269,13 @@ export class DayPicker implements ReactiveController {
       dragging: false,
       held: false,
       movedSinceHold: false,
-      timer: undefined,
+      cancelHold: undefined,
       stopScroll: (event: TouchEvent) => {
         if (gesture.held || !gesture.touch) event.preventDefault();
       },
     };
     this.#gesture = gesture;
-    if (touch) gesture.timer = setTimeout(() => this.#hold(gesture), this.#options.holdMs ?? 500);
+    if (touch) gesture.cancelHold = startHoldTimer(() => this.#hold(gesture), this.#options.holdMs);
     if (this.#lastPointerTouch)
       gesture.grid.addEventListener("touchmove", gesture.stopScroll, { passive: false });
     for (const type of POINTER_EVENTS) window.addEventListener(type, this.#pointer);
@@ -286,7 +287,7 @@ export class DayPicker implements ReactiveController {
       return;
     }
     gesture.held = true;
-    gesture.timer = undefined;
+    gesture.cancelHold = undefined;
     if (!tickBox(gesture.trigger) && !this.isPicked(gesture.date))
       this.#pick(gesture.date, gesture.date);
   }
@@ -301,11 +302,14 @@ export class DayPicker implements ReactiveController {
   };
 
   #move(gesture: Gesture, event: PointerEvent): void {
-    const far =
-      Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) >= DRAG_THRESHOLD_PX;
+    const far = reachedDragThreshold(
+      event.clientX - gesture.x,
+      event.clientY - gesture.y,
+      DRAG_THRESHOLD_PX,
+    );
     if (gesture.touch && !gesture.held) {
       // The browser takes this finger for a scroll, and ends it with a pointercancel.
-      if (far) clearTimeout(gesture.timer);
+      if (far) gesture.cancelHold?.();
       return;
     }
     if (!far && !gesture.dragging && !gesture.movedSinceHold) return;
@@ -341,7 +345,7 @@ export class DayPicker implements ReactiveController {
     if (gesture === null) return;
     this.#gesture = null;
     if (gesture.dragging || gesture.movedSinceHold) this.#host.requestUpdate();
-    clearTimeout(gesture.timer);
+    gesture.cancelHold?.();
     releasePointer(gesture.grid, gesture.pointerId);
     gesture.grid.removeEventListener("touchmove", gesture.stopScroll);
     for (const type of POINTER_EVENTS) window.removeEventListener(type, this.#pointer);
