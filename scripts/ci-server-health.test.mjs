@@ -194,7 +194,10 @@ describe("server health recovery", () => {
       "recent completion of an older pickup",
       { status: "completed", runner_id: 8, started_at: date(6), completed_at: date(1) },
     ],
-    ["a freshly queued sibling without a runner", { started_at: date(1) }],
+    [
+      "a freshly queued sibling without a runner",
+      { status: "queued", runner_id: null, started_at: date(1) },
+    ],
     [
       "a sibling start in the future",
       { status: "in_progress", runner_id: 8, started_at: date(-1) },
