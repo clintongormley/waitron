@@ -32,7 +32,7 @@ import {
   toScale,
   type Decimal,
 } from "@waitron/shared";
-import { receiptGrosses } from "./filed-grosses.js";
+import { receiptGrosses } from "@waitron/core";
 import { inIds } from "./in-ids.js";
 
 export interface WrongVatRateFigures {

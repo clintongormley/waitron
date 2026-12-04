@@ -1,7 +1,7 @@
 import { and, eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { invoiceSeries, saleReissues, sales, type Transaction } from "@waitron/db";
-import { formatInvoiceNumber } from "@waitron/core";
-import { localCalendarDate } from "@waitron/shared";
+import { formatInvoiceNumber, latestVersionOf } from "@waitron/core";
+import { centsToDecimal, localCalendarDate, saleId as brandSaleId } from "@waitron/shared";
 import { storedRecipientIdentifier, type InvoiceRecipient } from "./invoice-selection.js";
 
 export type TypedSale = Pick<
@@ -11,6 +11,8 @@ export type TypedSale = Pick<
   | "correctsSaleId"
   | "replacesOriginal"
   | "correctionReason"
+  | "restatesSaleId"
+  | "total"
   | "supplyDay"
   | "issuedAt"
   | "issuedOffsetMinutes"
@@ -31,14 +33,19 @@ export interface DatedInvoice {
 
 export interface InvoiceTyping {
   invoiceType?: "F1" | "F2" | "R1" | "R4" | "R5";
-  /** On a corrective invoice (R1, R4, R5), the invoice it corrects; `inFull` when it replaces it whole. */
-  corrects?: DatedInvoice & { inFull?: true };
+  /**
+   * On a corrective invoice (R1, R4, R5), the version of the invoice it corrects: a restatement
+   * names the version it replaces, a Q37 replacement the invoice, a correction by differences the
+   * latest version. `inFull` when it replaces that version whole, with `rectificationAmount` its
+   * change ("0.00" on a replacement, which is the only one marked `replacement`).
+   */
+  corrects?: DatedInvoice & { inFull?: true; rectificationAmount?: string; replacement?: true };
   /** On a full invoice made from a receipt (`sale_reissues`), and on the credit cancelling that
    * receipt: what stood for the receipt when both were issued, its replacement if one was already
    * recorded, else the receipt. */
   replaces?: DatedInvoice;
   credits?: DatedInvoice;
-  /** The real day (`YYYY-MM-DD`) of the sale, when it is not its issue day: an F1/F2 issued on a later day, or a replacement. */
+  /** The real day (`YYYY-MM-DD`) of the sale, when it is not its issue day: an F1/F2 issued on a later day, a restatement or a replacement. */
   saleDay?: string;
   recipient?: InvoiceRecipient;
 }
@@ -158,11 +165,35 @@ export function invoiceTypeSql(
     else 'F2' end`;
 }
 
+async function correctedVersion(
+  tx: Transaction,
+  sale: TypedSale,
+  correctsSaleId: string,
+): Promise<NonNullable<InvoiceTyping["corrects"]>> {
+  if (sale.restatesSaleId !== null) {
+    return {
+      ...(await namedInvoice(tx, sale.restatesSaleId)),
+      inFull: true,
+      rectificationAmount: centsToDecimal(sale.total),
+    };
+  }
+  if (sale.replacesOriginal) {
+    return {
+      ...(await namedInvoice(tx, correctsSaleId)),
+      inFull: true,
+      rectificationAmount: "0.00",
+      replacement: true,
+    };
+  }
+  return namedInvoice(tx, await latestVersionOf(tx, brandSaleId(correctsSaleId)));
+}
+
 /**
  * An ordinary sale is F1 when it names a customer and F2 otherwise. A corrective naming a customer
  * corrects a full invoice: R1 when its reason is article 80, R4 otherwise (a replacement's is
- * always "other"); one naming nobody is R5. Each names the invoice it corrects, in full only when
- * it replaces it.
+ * always "other"); one naming nobody is R5. A restatement names the version it replaces, in full; a
+ * replacement the invoice it replaces, in full; and a correction by differences the latest version
+ * of the invoice it corrects.
  */
 export async function readInvoiceTyping(tx: Transaction, sale: TypedSale): Promise<InvoiceTyping> {
   const recipient = storedRecipient(sale);
@@ -177,10 +208,7 @@ export async function readInvoiceTyping(tx: Transaction, sale: TypedSale): Promi
   }
   return {
     invoiceType: full ? (sale.correctionReason === "article_80" ? "R1" : "R4") : "R5",
-    corrects: {
-      ...(await namedInvoice(tx, sale.correctsSaleId)),
-      ...(sale.replacesOriginal ? { inFull: true as const } : {}),
-    },
+    corrects: await correctedVersion(tx, sale, sale.correctsSaleId),
     ...saleDayOf(sale),
     ...recipient,
   };

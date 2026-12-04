@@ -368,6 +368,24 @@ describe("receiptFacts", () => {
     expect(receiptFacts(input).corrects!.inFull).toBe(false);
   });
 
+  it("carries the amount of the correction a corrective in full states, and none on one by differences", () => {
+    const input = fixture();
+    input.result.invoiceType = "R5";
+    const named = {
+      invoiceNumber: "A/7",
+      issuedAt: "2026-08-16T20:00:00.000Z",
+      issuedOffsetMinutes: 120,
+    };
+    input.result.corrects = { ...named, inFull: true, rectificationAmount: "-3.00" };
+    expect(receiptFacts(input).corrects).toEqual({
+      ...named,
+      inFull: true,
+      rectificationAmount: "-3.00",
+    });
+    input.result.corrects = named;
+    expect(receiptFacts(input).corrects).toEqual({ ...named, inFull: false });
+  });
+
   it("carries practice, a test page, guests, what is owed and every bill payment", () => {
     const input = fixture();
     input.simulated = true;

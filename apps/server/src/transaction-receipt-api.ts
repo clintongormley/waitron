@@ -432,7 +432,7 @@ export function mountTransactionReceiptApi(
           });
           if (!duplicate) return;
           copy = job;
-        } else if (ticket.corrects?.inFull === true) {
+        } else if (ticket.corrects?.replacement === true) {
           const original = await enqueueOriginalReceipt(tx, cfg, ticket, id, {
             printers: async () => printer,
             personId: session.personId,

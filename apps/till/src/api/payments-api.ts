@@ -214,14 +214,17 @@ export interface TillSaleResult extends ReceiptPresentation {
   invoiceEvidence?: InvoiceEvidence;
   issuedOffsetMinutes?: number;
   invoiceType?: "F1" | "F2" | "R1" | "R4" | "R5";
-  /** The day of the sale (`YYYY-MM-DD`) when it is not its issue day: an F1/F2 issued on a later day, or a replacement corrective. */
+  /** The day of the sale (`YYYY-MM-DD`) when it is not its issue day: an F1/F2 issued on a later day, a restatement or a replacement corrective. */
   saleDay?: string;
-  /** On a corrective invoice (R1, R4, R5), the invoice it corrects; `inFull` when it replaces it whole. */
+  /** On a corrective invoice (R1, R4, R5), the version it corrects; `inFull` when it replaces it
+   * whole, with its change as `rectificationAmount`; `replacement` only on a Q37 replacement. */
   corrects?: {
     invoiceNumber: string;
     issuedAt: string;
     issuedOffsetMinutes?: number;
     inFull?: true;
+    rectificationAmount?: string;
+    replacement?: true;
   };
   /** On a full invoice made from a receipt, what stood for the receipt when it was issued. */
   replaces?: {
@@ -259,6 +262,9 @@ export interface TillSaleResult extends ReceiptPresentation {
   lines: TillSaleLine[];
   /** Discounts on the whole bill, shown after the goods; absent when there are none. */
   billAdjustments?: ReceiptAdjustment[];
+  /** A restatement's corrected bill: by rate, what its versions filed less what they took off named
+   * lines, with its base and VAT; absent when there is none. */
+  reductions?: { rate: string; gross: string; base: string; tax: string }[];
   /** The FIRST payment only when the bill was paid in parts; `payments` then lists them all. */
   tender: TenderBlock;
   /** Every bill payment the sale was paid with, or, while it is unpaid, received so far. */

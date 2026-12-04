@@ -26,14 +26,14 @@ export function isCorrectiveFullInvoice(result: Pick<TillSaleResult, "invoiceTyp
   return result?.invoiceType === "R1" || result?.invoiceType === "R4";
 }
 
-/** Whether the ticket is the full invoice that stands for the sale: an F1, or an R4 replacing one
- * in full. */
+/** Whether the ticket is the full invoice that stands for the sale: an F1, or an R4 replacing one;
+ * a restatement, though also marked `inFull`, is not. */
 export function standsAsFullInvoice(
   result: Pick<TillSaleResult, "invoiceType" | "corrects"> | undefined,
 ) {
   return (
     result?.invoiceType === "F1" ||
-    (result?.invoiceType === "R4" && result.corrects?.inFull === true)
+    (result?.invoiceType === "R4" && result.corrects?.replacement === true)
   );
 }
 

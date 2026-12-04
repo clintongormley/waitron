@@ -310,6 +310,8 @@ describe("stored invoice document projection", () => {
       issuedAt: original.result.issuedAt,
       issuedOffsetMinutes: 120,
       inFull: true,
+      rectificationAmount: "0.00",
+      replacement: true,
     });
   });
 

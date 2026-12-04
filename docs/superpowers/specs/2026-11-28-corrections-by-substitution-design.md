@@ -35,6 +35,10 @@ answer (owner, 2026-11-27, A1619).
 
 Worked on one receipt: 1 beer 3 €, 2 chips 6 €, total 9 € at 10 % (8.18 € + 0.82 € VAT).
 
+_2026-12-02: the paper keeps every invoiced line, a served dish given back showing a discount of up
+to 100 % (the owner's rule, relayed by the watcher at 18:20; built as A1642 Task 8a). The documents'
+totals below are unchanged; "2 chips, 6 €" reads as the bill with the beer discounted in full._
+
 | Case | Documents | Record notes |
 |---|---|---|
 | Take the beer off a receipt | R5 "S": 2 chips, 6 € | names the latest version; replaced figures 8.18 + 0.82; paper also states the change, −3 € (RD 1619/2012 art. 15.5) |

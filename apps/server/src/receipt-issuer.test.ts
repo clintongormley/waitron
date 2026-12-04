@@ -18,7 +18,12 @@ import {
   taxpayer,
   withTransaction,
 } from "@waitron/db";
-import { centsToDecimal, saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
+import {
+  centsToDecimal,
+  saleId as brandSaleId,
+  seriesId as brandSeriesId,
+  type SaleId,
+} from "@waitron/shared";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { recordCorrection, recordSale } from "@waitron/core";
@@ -218,7 +223,11 @@ describe("receipt issue facts independent of recipient and current venue zone", 
 
 describe("the invoice a corrective names", () => {
   it.each([
-    ["a replacement", { replaces: true } as const, { inFull: true }],
+    [
+      "a replacement",
+      { replaces: true } as const,
+      { inFull: true, rectificationAmount: "0.00", replacement: true },
+    ],
     ["a by-differences corrective", { total: "-2.00" }, {}],
   ])("reads %s's original, in full only for a replacement", async (_name, change, extra) => {
     const sale = await issue(false);
@@ -258,6 +267,8 @@ describe("the invoice a corrective names", () => {
       issuedAt: AT,
       issuedOffsetMinutes: 0,
       inFull: true,
+      rectificationAmount: "0.00",
+      replacement: true,
     });
   });
 
@@ -397,6 +408,88 @@ describe("a full invoice's credit to zero", () => {
     );
     expect(ticket.invoiceType).toBe("R4");
     expect(ticket.corrects?.inFull).toBe(true);
+  });
+});
+
+describe("the version a correction filed through recordCorrection names", () => {
+  /** Takes 3.00 + 21 % off `correctsSaleId`, by restatement when asked, at the box's own clock. */
+  async function giveBack(correctsSaleId: SaleId, byRestatement: boolean): Promise<SaleId> {
+    return withTransaction(v.db, async (tx) => {
+      const [series] = await tx
+        .select({ id: invoiceSeries.id })
+        .from(invoiceSeries)
+        .where(
+          and(eq(invoiceSeries.nodeId, v.cfg.nodeId), eq(invoiceSeries.purpose, "corrective")),
+        );
+      const session = await loginWithPin(tx, {
+        deviceId: v.deviceId,
+        personId: v.adminId,
+        pin: "1234",
+      });
+      const { saleId } = await recordCorrection(tx, v.backend, {
+        operationDescription: "Restaurant service",
+        origin: v.cfg.origin,
+        nodeId: v.cfg.nodeId,
+        seriesId: brandSeriesId(series!.id),
+        correctsSaleId,
+        total: "-3.63",
+        lines: [
+          {
+            lineNo: 1,
+            name: "Goodwill",
+            descriptions: { "en-GB": "Goodwill" },
+            quantity: "-1",
+            unitPrice: "3.00",
+            vatRate: "21.00",
+            lineTotal: "-3.00",
+          },
+        ],
+        ...(byRestatement ? { byRestatement: true as const } : {}),
+        clock: v.clock,
+        authz: { sessionId: session.id },
+      });
+      return saleId;
+    });
+  }
+
+  it("names the version each restatement replaces, in full with its change and the receipt's day, then the latest version on a correction by differences", async () => {
+    const sale = await issue(false);
+    const first = await giveBack(sale.saleId, true);
+    const second = await giveBack(sale.saleId, true);
+    const third = await giveBack(sale.saleId, false);
+    const [original, firstTicket, secondTicket, thirdTicket] = await withTransaction(
+      v.db,
+      async (tx) => {
+        const tickets = [];
+        for (const id of [sale.saleId, first, second, third]) {
+          tickets.push(await readTransactionReceipt(v.backend, tx, v.cfg, id));
+        }
+        return tickets;
+      },
+    );
+    expect(firstTicket.invoiceType).toBe("R5");
+    expect(firstTicket.corrects).toEqual({
+      invoiceNumber: original!.invoiceNumber,
+      issuedAt: AT,
+      issuedOffsetMinutes: 0,
+      inFull: true,
+      rectificationAmount: "-3.63",
+    });
+    expect(firstTicket.saleDay).toBe("2026-10-14");
+    expect(secondTicket.corrects).toEqual({
+      invoiceNumber: firstTicket!.invoiceNumber,
+      issuedAt: firstTicket!.issuedAt,
+      issuedOffsetMinutes: firstTicket!.issuedOffsetMinutes,
+      inFull: true,
+      rectificationAmount: "-3.63",
+    });
+    expect(secondTicket.saleDay).toBe("2026-10-14");
+    expect(thirdTicket.corrects).toEqual({
+      invoiceNumber: secondTicket!.invoiceNumber,
+      issuedAt: secondTicket!.issuedAt,
+      issuedOffsetMinutes: secondTicket!.issuedOffsetMinutes,
+    });
+    expect(thirdTicket).not.toHaveProperty("saleDay");
   });
 });
 

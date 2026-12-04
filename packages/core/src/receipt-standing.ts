@@ -240,8 +240,8 @@ function basesLeft(
  * corrections took of it; as dish rows name no set menu, what was taken is shared over the set
  * menus' own rows by their price, as reporting shares it, so the parts net as they did.
  */
-function setMenuPartsLeft(
-  rows: readonly InvoiceLine[],
+export function setMenuPartsLeft(
+  rows: readonly Pick<InvoiceLine, "id" | "setMenuRole" | "setMenuPart">[],
   partsTaken: ReadonlyMap<string, number>,
 ): Map<string, number> {
   const left = new Map<string, number>();

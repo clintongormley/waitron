@@ -1,6 +1,7 @@
 // The entire public surface of @waitron/core. Re-exports only — no logic here.
 export { formatInvoiceNumber, recordSale } from "./record-sale.js";
 export { restate, sameFigures } from "./restatement-figures.js";
+export { receiptGrosses } from "./filed-grosses.js";
 export type { RecordSaleInput, RecordSaleLine, RecordSaleTender } from "./record-sale.js";
 export { refuseOverSimplifiedLimit } from "./simplified-limit.js";
 export { settleSale } from "./settle-sale.js";
@@ -20,7 +21,7 @@ export {
   replacementOrSelf,
 } from "./correction-target.js";
 export { standingCredit } from "./standing-credit.js";
-export { readReceiptStanding } from "./receipt-standing.js";
+export { readReceiptStanding, setMenuPartsLeft } from "./receipt-standing.js";
 export { previewReissue, recordReissue } from "./record-reissue.js";
 export type { RecordReissueInput, ReissueRefusal } from "./record-reissue.js";
 export type { ReceiptStanding } from "./receipt-standing.js";

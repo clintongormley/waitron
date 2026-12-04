@@ -1289,6 +1289,37 @@ it("prints a replacement corrective's first till print as its original and later
   expect(second.drawers).toEqual([]);
   expect(await snapshot()).toEqual(before);
 });
+it("prints a restatement's till print as a copy, never as its first original", async () => {
+  const original = await projectionInvoice();
+  const [series] = await inTx(venue, (tx) =>
+    tx
+      .select({ id: invoiceSeries.id })
+      .from(invoiceSeries)
+      .where(
+        and(eq(invoiceSeries.nodeId, venue.cfg.nodeId), eq(invoiceSeries.purpose, "corrective")),
+      ),
+  );
+  const restatement = await projectionInvoice(
+    {
+      seriesId: series!.id,
+      correctsSaleId: original.id,
+      total: -363,
+      vatBreakdown: [{ rate: "21.00", base: "-3.00", tax: "-0.63" }],
+      restatesSaleId: original.id,
+      restatedTotal: 847,
+      restatedVatBreakdown: [{ rate: "21.00", base: "7.00", tax: "1.47" }],
+    },
+    { quantity: -1000, unitPrice: 300, lineTotal: -300, lineGross: -363 },
+  );
+  expect((await reprint(restatement.id)).status).toBe(200);
+  const { prints, reprints } = await jobs();
+  expect(prints).toEqual([
+    expect.objectContaining({ saleId: restatement.id, kind: "document", receiptCopy: true }),
+  ]);
+  expect(reprints).toEqual([
+    expect.objectContaining({ saleId: restatement.id, printJobId: prints[0]!.id }),
+  ]);
+});
 it("prints a replacement's original in the language chosen at the till, and the print queue resends it in that language", async () => {
   const original = await projectionInvoice({ locale: "ca-ES", invoiceLocales: ["ca-ES"] });
   const replacement = await correctiveOf(original.id, true, {
