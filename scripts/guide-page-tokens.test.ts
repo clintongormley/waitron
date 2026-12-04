@@ -9,7 +9,7 @@ import {
   GUIDE_PAGE_TOKENS,
   GUIDE_THEME_KEY,
 } from "../apps/server/src/guide-pages.js";
-import { TRUST_PAGE_LOGO_SVG } from "../apps/server/src/trust-page-logo.js";
+import { TRUST_PAGE_LOGO_STYLE, TRUST_PAGE_LOGO_SVG } from "../apps/server/src/trust-page-logo.js";
 import { offlinePageStyles } from "../apps/till/offline-page-styles.js";
 import { THEME_STORAGE_KEY } from "../packages/ui/src/theme-choice.js";
 
@@ -82,7 +82,7 @@ const standalonePages = [
   { file: printAgent, css: /const PAGE_STYLE = `([^`]+)`/.exec(source(printAgent))?.[1] ?? "" },
 ];
 
-it.each(standalonePages)("$file keeps the standalone card and its tokens in step", ({ css }) => {
+it.each(standalonePages)("$file keeps the card and tokens in step", ({ css, file }) => {
   for (const selector of ["body {", "main {", ".box-page-header {", "h1 {"]) {
     expect(block(css, selector)).toBe(block(BOX_PAGE_STYLE, selector));
   }
@@ -99,15 +99,18 @@ it.each(standalonePages)("$file keeps the standalone card and its tokens in step
     expect(expected, name).toHaveLength(1);
     expect(declared(css, name), name).toEqual(expected);
   }
+  if (file === printAgent) {
+    expect(declared(block(css, "input::placeholder"), "color")).toEqual([
+      "var(--wt-color-text-muted)",
+    ]);
+  }
 });
 
-it.each([offlineTill, printAgent])("%s inlines the same logo as the box card", (file) => {
-  const drawing = (svg: string) =>
-    [...svg.matchAll(/(?:viewBox|d|transform|fill-rule)="([^"]+)"/g)].map(([, value]) => value);
-  const expected = drawing(TRUST_PAGE_LOGO_SVG);
-  const logo = /<svg\b[\s\S]*?<\/svg>/.exec(source(file))?.[0] ?? "";
-  expect(expected.length).toBeGreaterThan(0);
-  expect(drawing(logo)).toEqual(expected);
+it.each([offlineTill, printAgent])("%s inlines the box logo with decorative markup", (file) => {
+  const expected = TRUST_PAGE_LOGO_SVG.replace(`<style>${TRUST_PAGE_LOGO_STYLE}</style>`, "")
+    .replace('role="img" aria-label="Waitron"', 'aria-hidden="true"')
+    .replace('class="wt-logo-ink"', 'fill="currentColor"');
+  expect(/<svg\b[\s\S]*?<\/svg>/.exec(source(file))?.[0]).toBe(expected);
 });
 
 // Only string and template literals in production TypeScript under these three apps' src folders.
