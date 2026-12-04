@@ -1,52 +1,60 @@
 # A1844 dashboard item links
 
 Start with Menus and Set menus. Staff can open an item in place, open it in a new tab or copy its
-address from the browser’s link menu. Keep the existing editor addresses and split the rest into
-pull requests of about 1,000 changed lines or fewer. [Owner’s design and answers](../specs/2026-12-04-items-open-as-links-design.md)
+address from the browser’s link menu. Keep the existing editor addresses.
+[Owner’s design and answers](../specs/2026-12-04-items-open-as-links-design.md)
 
-## First pull request · Shared row links and two adopters (§4.1)
+## First pull request · Shared row links, Menus and Set menus (§4.1)
 
-- In `packages/ui/src/components/wt-data-table.ts`, add optional `rowHref(row): string | null`
-  to the existing `rowClick` path for flat and tree rows. Extend `packages/ui/src/row-activate.ts`
-  with optional `href`. Draw one named anchor per linked row and pass that element to the existing
-  opener callback for focus return. Keep buttons for unset, null and disabled cases and preserve
-  tree toggles. Reuse `data-own-click` and `leftToBrowser` to run the existing guarded handler
-  once for plain click or Enter and leave modified clicks, middle-click and the link menu native.
-- Make eligible pinned and sticky blank surfaces pass pointer hits to the same row anchor while
-  their controls keep their own hit targets and sticky paint. Keep button rows’ current forwarding
-  and Products’ Available opt-out. Reuse the existing drag or hold signal to suppress native link
-  dragging and touch callout only on rows whose own drag or hold needs it.
+- Add optional `rowHref(row): string | null` to flat and tree rows in
+  `packages/ui/src/components/wt-data-table.ts`. Reuse `packages/ui/src/row-activate.ts` for linked
+  markup, with the named link as the opener for focus return. Keep button fallback and tree
+  toggles. Use `data-own-click` and `leftToBrowser` to run the existing guarded handler once on
+  plain click or Enter and leave modified clicks, middle-click and the link menu to the browser.
+- Keep pinned cells above controls scrolled underneath them. Their eligible blank space uses a
+  same-address pointer link behind the cell’s controls, with `tabindex="-1"` and `aria-hidden="true"`.
+  Give plain clicks the named link as focus target and opener. Keep one item tab stop,
+  button forwarding and Products’ Available opt-out. Reuse this approach in plain tables when a
+  caller adopts links. Handle native link drag and touch callout with the first affected drag rows.
 - In `apps/dashboard/src/screens/menus-screen.ts` and `set-menus-screen.ts`, use
-  `tabAddress(id, "structure")` and `setMenuAddress(id)` respectively. Make each repeated name
-  control plain text with its current wrapping. Keep links to Preview, price clashes, periods,
-  public menus and offering menus, plus row menu commands. [Menus entry case](../../../apps/dashboard/src/screens/menus-screen.test.ts#L1074)
-  · [Set menus entry case](../../../apps/dashboard/src/screens/menus-screen.set-menu.test.ts#L252)
-- Start with failing Chromium checks in UI’s `wt-data-table.test.ts` and `row-activate.test.ts`.
-  Pin one named link and tab stop, a real hit on its pinned or sticky blank area, one plain
-  activation with the link as opener, and native modified and middle-click defaults. Keep the
-  button, child-control, tree and drag assertions. Run `wt-data-table.a11y.test.ts`,
-  `row-activate.a11y.test.ts`, `app-links.test.ts` and `scripts/row-opt-out.test.ts`.
-- In Dashboard’s `menus-screen.test.ts` and `set-menus-screen.test.ts`, first expose the missing
-  row link. Keep the one-history-write and sibling-control checks. Confirm the editor opens at
-  the link’s address using the fresh-mount cases above. Run `set-menus-screen.a11y.test.ts` and
-  `set-menus-screen.unsaved.test.ts`. Rerun affected files with package-filtered `pnpm exec vitest run`.
-- Update `docs/developers/design-system.md` and the relevant English and Spanish `guide/*/products.md`
-  sections. Capture both lists in light and dark at phone and desktop widths in both languages.
-  Try Copy link, Ctrl/Cmd-click and middle-click on row text and pinned blank space. Confirm the
-  item opens and the original list stays put. Expect 120–200 production, 130–220 test and up to 30
-  documentation lines. Keep shared markup in `row-activate.ts` to fit the table’s 3,500-line cap.
-  Run `finish-branch` and land after the normal reviews and current-head checks.
+  `tabAddress(id, "structure")` and `setMenuAddress(id)` and make the names plain text. Keep the
+  other links and commands. At the existing address correction, show a localized one-line notice
+  when an item cannot open. Use the actual refusal when known and the existing permission checks.
+  [Menus entry case](../../../apps/dashboard/src/screens/menus-screen.test.ts#L1074) ·
+  [Set menus entry case](../../../apps/dashboard/src/screens/menus-screen.set-menu.test.ts#L253)
+- Start with failing Chromium checks in UI’s `wt-data-table.test.ts`,
+  `wt-data-table.head-and-cells.test.ts` and `row-activate.test.ts`. Assert one named link and tab
+  stop, one plain activation with that opener, and native modified and middle-click defaults.
+  Scroll a separate control under the pinned cell and check a pointer on the blank space hits the
+  row’s destination. Keep the fallback button, child-control, tree and opt-out checks. Run the
+  existing table and activator accessibility suites, `wt-data-table.forced-colors.test.ts`,
+  `wt-modal.test.ts`, `app-links.test.ts` and `scripts/row-opt-out.test.ts`.
+- In Dashboard’s `menus-screen.test.ts`, `set-menus-screen.test.ts` and `menus-screen.set-menu.test.ts`,
+  check the row link’s exact destination, one history write, direct entry and the corrected list's
+  notice. Keep the sibling-action assertions. Update affected selectors in both screen accessibility
+  suites and `dashboard-app.search-modules.test.ts`. Run `set-menus-screen.unsaved.test.ts`.
+- Update `docs/developers/design-system.md` (including Enter, pinned cells and Menus),
+  `docs/developers/shared-pieces.md` and `apps/server/src/guide/{en,es}/products.md`. Capture both
+  lists in English and Spanish, light and dark, phone and desktop. Try Copy link, Ctrl/Cmd-click,
+  middle-click and a phone hold. Confirm the item opens and the original list stays put. Expect
+  140–230 production, 160–250 test and up to 35 documentation lines. Keep shared markup outside
+  the table’s 3,500-line cap. Run `finish-branch` and land after reviews and current-head checks.
 
-## Later pull requests · Window addresses, remaining callers and item mentions (§§4.2–5)
+## Later pull requests · Addresses, table adoption and item mentions (§§4.2–5)
 
-- Batch windows from §5 by screen. Follow `dashboardPath` and `products-editor-history.ts` for
-  direct entry, Back, close and guarded changes. For a gone or forbidden item, clear the item words
-  and show the list with one localized line saying why. Give Invoices its own slice so the existing
-  authorised PDF action and download fallback carry through as the number becomes plain text.
-- Verify each existing direct address before adopting links. The activation searches add the
-  product editor’s attached Extras and options rows to the address work. Printer status already
-  has [an entry case](../../../apps/dashboard/src/screens/printers-screen.test.ts#L4779). Menu
-  structure’s Set menu rows and Units’ in-use rows reuse their target editor addresses. Include
-  period rows and exercise drag and hold in the adopting screens.
-- Link item mentions such as invoice numbers inside orders. Keep Add and calendar day controls,
-  including Ctrl/Cmd multi-day selection. Update the design system as each named caller changes.
+- **Addresses.** Use batches of roughly 450–850 changed lines each. Group Staff with Access and
+  Staff roles. Group Units with Courses and cancel and discount reasons. Group adjustment people
+  with Filing cases, Print agents and prep stations. Group Modules with Appearance and Translations.
+  Group product editor variants, options and attached Extras and options. Follow `dashboardPath` and `products-editor-history.ts` for direct
+  entry, Back, close and guarded changes. Clear invalid item words and show a localized list notice.
+- **Tables.** Convert rows with confirmed addresses in batches of about 400–800 lines. Group
+  Products, menu structure, Units in-use, Extras/Options, departments/zones and periods. Group
+  Orders, Card readers, Devices, Device profiles and Printers. Apply the same refusal and history rules.
+  Printer status already has [an entry case](../../../apps/dashboard/src/screens/printers-screen.test.ts#L4779).
+  Remove duplicate menu-structure, department/zone and printer-name controls. Test native link
+  dragging and touch callout where a row has its own drag or hold.
+- **Invoices and other links.** Reserve a separate invoice slice of at most 1,000 lines after the
+  watcher settles what the new tab displays for the PDF action. Check the existing authorized PDF
+  path and keep plain-click behavior. Link item mentions, including order invoice numbers, in
+  batches of 200–500 lines. Keep Add and calendar day controls. Document the convention in the
+  design system and keep the current dashboard guards and UI rules.
