@@ -82,10 +82,8 @@ async function type(el: Screen, value: string) {
   input.value = value;
   input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
 }
-const daysMenu = (el: Screen) =>
-  el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
-    'wt-row-actions[data-sheet="days"]',
-  )!;
+const dateFilter = (el: Screen) => el.shadowRoot!.querySelector("wt-date-range-filter")!;
+const daysMenu = (el: Screen) => dateFilter(el).shadowRoot!.querySelector("wt-row-actions")!;
 async function choose(el: Screen, preset: string) {
   const menu = daysMenu(el);
   await menu.updateComplete;
@@ -97,7 +95,9 @@ async function choose(el: Screen, preset: string) {
 }
 type Sheet = HTMLElement & { updateComplete: Promise<unknown> };
 const sheetOf = (el: Screen, name: string) =>
-  el.shadowRoot!.querySelector<Sheet>(`wt-row-actions[data-sheet="${name}"]`);
+  name === "days"
+    ? daysMenu(el)
+    : el.shadowRoot!.querySelector<Sheet>(`wt-row-actions[data-sheet="${name}"]`);
 const isOpen = (menu: Sheet) =>
   menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open");
 async function openSheet(el: Screen, name: string) {
@@ -456,13 +456,13 @@ it("custom dates mark each field and never query until a valid range is chosen",
   await choose(el, "custom");
   await el.updateComplete;
   const change = (name: string, value: string) =>
-    el
+    dateFilter(el)
       .shadowRoot!.querySelector(`wt-input[name="${name}"]`)!
       .dispatchEvent(
         new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
       );
-  const from = el.shadowRoot!.querySelector<HTMLElement>('wt-input[name="from"]')!;
-  const to = el.shadowRoot!.querySelector<HTMLElement>('wt-input[name="to"]')!;
+  const from = dateFilter(el).shadowRoot!.querySelector('wt-input[name="from"]')!;
+  const to = dateFilter(el).shadowRoot!.querySelector('wt-input[name="to"]')!;
   await (from as unknown as { updateComplete: Promise<unknown> }).updateComplete;
   expect(from.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
   expect(to.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
@@ -483,6 +483,8 @@ it("custom dates mark each field and never query until a valid range is chosen",
     page: "0",
   });
   expect(topBar(el).subtitle).toBe("Paid 25 Oct 2026 – 26 Oct 2026");
+  await dateFilter(el).updateComplete;
+  expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe("25 Oct – 26 Oct");
 });
 it("an error keeps the search and Days chip and Retry reads the same days again", async () => {
   let calls = 0;
@@ -727,8 +729,7 @@ it("sets a row's time on its first line beside the place, shows its label as a s
   expect(time.getBoundingClientRect().bottom).toBeLessThanOrEqual(way.getBoundingClientRect().top);
   const tag = sale.querySelector<HTMLElement & { tone?: string }>("[data-tag]")!;
   expect([tag.localName, tag.tone]).toEqual(["wt-lozenge", "neutral"]);
-  const chevron = el
-    .shadowRoot!.querySelector('[data-sheet="days"]')!
+  const chevron = daysMenu(el)
     .querySelector('wt-icon[name="chevron-down"]')!
     .getBoundingClientRect();
   expect([chevron.width, chevron.height]).toEqual([16, 16]);

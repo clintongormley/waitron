@@ -20,6 +20,7 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-data-table.js";
+import "@waitron/ui/src/components/wt-date-range-filter.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-price-input.js";
 import { type DashboardApi } from "../api/client.js";
@@ -50,6 +51,12 @@ type Filter = Omit<TaxOfficeQuery, "after">;
 const TEXT_FIELDS = ["q", "rate", "amount"] as const;
 type TextField = (typeof TEXT_FIELDS)[number];
 type NumericFilter = Exclude<TextField, "q">;
+const DATE_FIELDS = {
+  issued: ["from", "to"],
+  operation: ["operationFrom", "operationTo"],
+} as const;
+type DateRange = keyof typeof DATE_FIELDS;
+type DateField = (typeof DATE_FIELDS)[DateRange][number];
 
 const FILTER_KEYS = [
   "from",
@@ -77,13 +84,14 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const keyOf = (filter: Filter) => JSON.stringify(FILTER_KEYS.map((name) => filter[name] ?? null));
 
 /** The current month on the browser's own calendar. */
-function currentMonth(): { from: string; to: string } {
+function monthRange(offset = 0): { from: string; to: string } {
   const now = new Date();
+  const month = now.getMonth() + offset;
   const day = (date: Date) =>
     `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
   return {
-    from: day(new Date(now.getFullYear(), now.getMonth(), 1)),
-    to: day(new Date(now.getFullYear(), now.getMonth() + 1, 0)),
+    from: day(new Date(now.getFullYear(), month, 1)),
+    to: day(new Date(now.getFullYear(), month + 1, 0)),
   };
 }
 
@@ -116,6 +124,9 @@ export class TaxOfficeScreen extends LitElement {
       }
       .filters wt-combobox {
         width: calc(var(--wt-cell-name-max-width) + var(--wt-space-4));
+      }
+      .date-filters {
+        align-items: start;
       }
       .notice {
         display: flex;
@@ -191,7 +202,8 @@ export class TaxOfficeScreen extends LitElement {
   @property({ attribute: false }) settledFile: string | null = null;
   @property({ attribute: false }) canOpenBackups = false;
   /** The fields as the person left them, text untrimmed; a read waits until both issue dates are filled. */
-  @state() private filter: Filter = currentMonth();
+  @state() private filter: Filter = monthRange();
+  @state() private customRanges: Partial<Record<DateRange, boolean>> = {};
   @state() private invoices: TaxOfficeInvoiceDto[] = [];
   @state() private next: TaxOfficeCursor | null = null;
   @state() private timeZone = "UTC";
@@ -223,6 +235,7 @@ export class TaxOfficeScreen extends LitElement {
       if (fields === null || keyOf(fields) !== keyOf(address)) {
         this.#feedback.reset();
         this.filter = address;
+        this.customRanges = {};
       }
       void this.#load(address);
     },
@@ -247,7 +260,7 @@ export class TaxOfficeScreen extends LitElement {
     const filter: Filter =
       from !== undefined && to !== undefined && DAY.test(from) && DAY.test(to)
         ? { from, to }
-        : currentMonth();
+        : monthRange();
     for (const key of ["q", "rate", "amount", "operationFrom", "operationTo"] as const) {
       const value = read(key);
       if (value !== undefined) filter[key] = value;
@@ -616,29 +629,76 @@ export class TaxOfficeScreen extends LitElement {
     ];
   }
 
-  #dateField(
-    key: "from" | "to" | "operationFrom" | "operationTo",
-    label: StringKey,
-    required: boolean,
-  ) {
-    return html`<wt-input
-      type="date"
-      name=${key}
-      label=${t(label)}
-      ?required=${required}
-      .error=${
-        (key === "from" || key === "to") && this.filter[key] === undefined
+  #chooseDates(range: DateRange, key: string): void {
+    this.customRanges = { ...this.customRanges, [range]: key === "custom" };
+    if (key === "custom") return;
+    const [from, to] = DATE_FIELDS[range];
+    const retry = this.refusal?.field === from || this.refusal?.field === to;
+    if (retry) this.refusal = null;
+    const next = { ...this.filter };
+    if (key === "any") {
+      delete next[from];
+      delete next[to];
+    } else {
+      const month = monthRange(key === "last-month" ? -1 : 0);
+      next[from] = month.from;
+      next[to] = month.to;
+    }
+    this.filter = next;
+    this.#send(retry);
+  }
+
+  #dateFilter(range: DateRange) {
+    const [from, to] = DATE_FIELDS[range];
+    const required = range === "issued";
+    const current = monthRange();
+    const previous = monthRange(-1);
+    const matches = (month: typeof current) =>
+      this.filter[from] === month.from && this.filter[to] === month.to;
+    const chosen =
+      this.customRanges[range] || this.refusal?.field === from || this.refusal?.field === to
+        ? "custom"
+        : matches(current)
+          ? "this-month"
+          : required && matches(previous)
+            ? "last-month"
+            : !required && this.filter[from] === undefined && this.filter[to] === undefined
+              ? "any"
+              : "custom";
+    const field = (name: DateField, label: StringKey, bound: StringKey) => ({
+      name,
+      label: t(label),
+      boundLabel: t(bound),
+      value: this.filter[name] ?? "",
+      required,
+      error:
+        required && this.filter[name] === undefined
           ? t("tax_office.date_required")
-          : this.refusal?.field === key
+          : this.refusal?.field === name
             ? this.refusal.message
-            : ""
-      }
-      .value=${this.filter[key] ?? ""}
-      @wt-change=${(event: CustomEvent<{ value: string }>) => {
-        this.#edit(key, event.detail.value);
+            : "",
+    });
+    return html`<wt-date-range-filter
+      data-range=${range}
+      heading=${t(required ? "tax_office.issued_dates" : "tax_office.operation_dates")}
+      locale=${currentLocale()}
+      chosen=${chosen}
+      .choices=${[
+        ...(required ? [] : [{ key: "any", label: t("tax_office.date_any") }]),
+        { key: "this-month", label: t("tax_office.date_this_month") },
+        ...(required ? [{ key: "last-month", label: t("tax_office.date_last_month") }] : []),
+        { key: "custom", label: t("tax_office.date_custom") },
+      ]}
+      .from=${field(from, required ? "tax_office.issued_from" : "tax_office.operation_from", "tax_office.date_from")}
+      .to=${field(to, required ? "tax_office.issued_to" : "tax_office.operation_to", "tax_office.date_until")}
+      @wt-date-preset=${(event: CustomEvent<{ key: string }>) =>
+        this.#chooseDates(range, event.detail.key)}
+      @wt-date-edit=${(event: CustomEvent<{ field: DateField; value: string }>) => {
+        this.customRanges = { ...this.customRanges, [range]: true };
+        this.#edit(event.detail.field, event.detail.value);
         this.#send();
       }}
-    ></wt-input>`;
+    ></wt-date-range-filter>`;
   }
 
   #submitText(key: TextField, event: KeyboardEvent): void {
@@ -688,9 +748,10 @@ export class TaxOfficeScreen extends LitElement {
       <p class="guide-line">
         <a class="guide" href=${guideHref("invoices.overview")}>${t("tax_office.guide")}</a>
       </p>
+      <div class="filters date-filters">
+        ${this.#dateFilter("issued")} ${this.#dateFilter("operation")} ${this.#monthAction()}
+      </div>
       <div class="filters">
-        ${this.#dateField("from", "tax_office.issued_from", true)}
-        ${this.#dateField("to", "tax_office.issued_to", true)} ${this.#monthAction()}
         ${this.#textField("q", "tax_office.search", "tax_office.search_hint")}
         ${this.#numberField("amount", "tax_office.amount", "tax_office.amount_hint")}
         ${this.#numberField("rate", "tax_office.rate")}
@@ -714,8 +775,6 @@ export class TaxOfficeScreen extends LitElement {
             this.#send();
           }}
         ></wt-combobox>
-        ${this.#dateField("operationFrom", "tax_office.operation_from", false)}
-        ${this.#dateField("operationTo", "tax_office.operation_to", false)}
       </div>
       ${this.#monthFileLine()}
       ${

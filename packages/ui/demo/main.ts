@@ -270,6 +270,7 @@ const panel = (theme: "light" | "dark") => `
       <wt-disclosure heading="Kitchen" summary="No options">
         <wt-input label="Kitchen note"></wt-input>
       </wt-disclosure>
+      <wt-date-range-filter heading="Dates" chosen="this-month"></wt-date-range-filter>
       <wt-disclosure heading="Long-form fields">
         <wt-textarea label="Description" hint="Shown to customers on the menu."></wt-textarea>
         <wt-textarea label="Kitchen note" value="No onion" maxlength="200" required></wt-textarea>
@@ -475,6 +476,20 @@ for (const el of app.querySelectorAll<HTMLElement>(".panel")) {
       identifier,
     );
   drawIdentifier();
+  const dateRange = el.querySelector("wt-date-range-filter")!;
+  dateRange.choices = [
+    { key: "this-month", label: "This month" },
+    { key: "custom", label: "From / To" },
+  ];
+  dateRange.from = { name: "from", label: "From", value: "2026-11-01", required: true };
+  dateRange.to = { name: "to", label: "To", value: "2026-11-30", required: true };
+  dateRange.addEventListener("wt-date-preset", (event) => {
+    dateRange.chosen = (event as CustomEvent<{ key: string }>).detail.key;
+  });
+  dateRange.addEventListener("wt-date-edit", (event) => {
+    const { field, value } = (event as CustomEvent<{ field: "from" | "to"; value: string }>).detail;
+    dateRange[field] = { ...dateRange[field]!, value };
+  });
   const invoiceEmail = el.querySelector("wt-invoice-email-dialog")!;
   invoiceEmail.labels = {
     heading: "Send by email",

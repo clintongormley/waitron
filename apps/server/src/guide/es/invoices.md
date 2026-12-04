@@ -7,24 +7,26 @@ Cuando Hacienda pida ver las facturas del local, muéstralas desde **Facturas** 
 Abre **Facturas** con tu propio acceso. Necesitas un rol de acceso que incluya
 **Ver facturas para Hacienda**. En el local funciona sin internet.
 
-La lista se abre con el mes actual. Para encontrar una factura, cambia **Emitidas desde** y
-**Emitidas hasta**, o acota la lista por:
+La lista se abre con **Emisión: Este mes**. Abre ese filtro para elegir **Mes pasado** o
+**Desde / Hasta** e introducir ambas fechas de emisión. Usa **Operación** para filtrar por
+la fecha de la venta. En **Desde / Hasta**, puedes indicar solo una de las dos fechas de operación.
+Elige **Cualquier fecha** para quitar ese filtro. También puedes acotar la lista por estos datos.
 
 - **Buscar**: el número de factura, el nombre del cliente o su NIF
 - **Importe**: el total, la base o la cuota de IVA de una factura
 - **Tipo de IVA**
 - **Tipo de factura**
-- **Operación desde** y **Operación hasta**
 
 Elige la fila de una factura para verla en PDF y, desde ahí, imprimirla o guardarla. Una factura
 anulada sigue en la lista, marcada con el día en que se anuló. Una factura emitida a partir de un
 ticket muestra el número de ese ticket. Si la lista termina con
 **Mostrar más facturas**, elígelo para ver el resto.
 
-Para entregar un mes entero, elige **Descargar** junto a las fechas: el servidor prepara un
-archivo con una copia de cada factura emitida en el mes en que cae **Emitidas desde** y una hoja
-de cálculo con esas facturas. Puedes salir de la página mientras tanto; un aviso te indica cuándo
-elegir **Guardar el archivo**, y un archivo sin guardar se queda en el servidor una hora.
+Para entregar un mes entero, elige **Descargar**. El botón indica el mes de la primera fecha del
+intervalo de **Emisión**. El servidor prepara un archivo con una copia de cada factura emitida
+ese mes y una hoja de cálculo con esas facturas. Puedes salir de la página mientras lo prepara.
+Un aviso te indica cuándo elegir **Guardar el archivo**. Si no lo guardas, queda en el servidor
+durante una hora.
 
 ## Dar a un inspector su propio acceso {#inspector-sign-in}
 

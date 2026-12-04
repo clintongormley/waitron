@@ -94,7 +94,8 @@ describe.each(["light", "dark"] as const)("Find a bill %s", (theme) => {
         await userEvent.keyboard("{Escape}");
         await vi.waitFor(() => expect(popup().matches(":popover-open")).toBe(false));
       };
-      const days = () => el.shadowRoot!.querySelector('wt-row-actions[data-sheet="days"]')!;
+      const dateFilter = () => el.shadowRoot!.querySelector("wt-date-range-filter")!;
+      const days = () => dateFilter().shadowRoot!.querySelector("wt-row-actions")!;
       const choose = async (preset: string) => {
         await userEvent.click(days().shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
         await vi.waitFor(() =>
@@ -119,7 +120,7 @@ describe.each(["light", "dark"] as const)("Find a bill %s", (theme) => {
       for (const name of ["refunds-strip", "owed-strip", "staff", "kind"]) await openAndCheck(name);
       await choose("custom");
       await vi.waitFor(() =>
-        expect(el.shadowRoot!.querySelector('wt-input[name="from"]')).not.toBeNull(),
+        expect(dateFilter().shadowRoot!.querySelector('wt-input[name="from"]')).not.toBeNull(),
       );
       await expectNoA11yViolations(host);
       await choose("today");

@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import { formatAbsoluteDate, formatMoney } from "@waitron/shared";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
+import { choiceChip, choiceChipStyles } from "@waitron/ui/src/components/choice-chip.js";
 import type { TillApi } from "../api/client.js";
 import type { OpenInvoiceCorrection } from "../api/invoice-correction-types.js";
 import type {
@@ -18,7 +19,6 @@ import { LocaleChangeController } from "../state/locale-controller.js";
 import { findBillRow, findBillRowStyles } from "./find-bill-row.js";
 import {
   billLines,
-  findBillChip,
   findBillPageRow,
   findBillSheetRow,
   findBillSheetStyles,
@@ -26,6 +26,7 @@ import {
   refundLines,
 } from "./find-bill-sheets.js";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-date-range-filter.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -58,6 +59,7 @@ export class TillFindBillScreen extends LitElement {
   static override styles = [
     baseStyles,
     actionChoiceStyles,
+    choiceChipStyles,
     findBillRowStyles,
     findBillSheetStyles,
     css`
@@ -76,16 +78,6 @@ export class TillFindBillScreen extends LitElement {
       }
       wt-top-bar::part(back-label) {
         white-space: normal;
-      }
-      .chips {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
-      }
-      .dates {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--wt-space-2);
       }
       .error {
         color: var(--wt-color-danger);
@@ -564,16 +556,18 @@ export class TillFindBillScreen extends LitElement {
     const chosenStaff = staff.find((choice) => choice.key === (this.staffId ?? "any"));
     const staffText = this.staffId === undefined ? label("any_staff_chip") : chosenStaff?.label;
     const kindText = this.kind === "any" ? label("any_kind_chip") : kindLabel(this.kind);
-    return html`${findBillChip({
+    return html`${choiceChip({
       name: "staff",
+      sheet: true,
       label: fill(label("staff_chip"), { staff: staffText ?? "" }),
       heading: label("staff"),
       chosen: this.staffId ?? "any",
       choices: staff,
       choose: (id) => this.#setStaff(id),
       chipText: staffText,
-    })}${findBillChip({
+    })}${choiceChip({
       name: "kind",
+      sheet: true,
       label: fill(label("kind_chip"), { kind: kindText }),
       heading: label("kind"),
       chosen: this.kind,
@@ -603,37 +597,28 @@ export class TillFindBillScreen extends LitElement {
     if (this.dateInvalid) return label("custom");
     return fill(label("paid_custom"), { from: dayText(this.dateFrom), to: dayText(this.dateTo) });
   }
-  #daysChip() {
-    return findBillChip({
-      name: "days",
-      label: fill(label("days_chip"), { dates: label(this.dates.preset) }),
-      heading: label("dates"),
-      chosen: this.dates.preset,
-      choices: presets.map((preset) => ({ key: preset, label: label(preset) })),
-      choose: (preset) => this.#setDates(preset),
-    });
-  }
-  #dateFields() {
-    if (this.dates.preset !== "custom") return nothing;
-    const field = (name: "from" | "to", value: string) =>
-      html`<wt-input
-        name=${name}
-        type="date"
-        label=${label(name)}
-        required
-        .value=${value}
-        .error=${this.dateInvalid ? label("invalid_dates") : ""}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          event.stopPropagation();
-          if (name === "from") this.dateFrom = event.detail.value;
-          else this.dateTo = event.detail.value;
-          this.#dateChanged();
-        }}
-      ></wt-input>`;
-    return html`<div class="dates">
-      ${field("from", this.dateFrom)} ${field("to", this.dateTo)}
-      ${this.dateInvalid ? html`<p class="error" role="alert">${label("invalid_dates")}</p>` : nothing}
-    </div>`;
+  #dateFilter() {
+    const error = this.dateInvalid ? label("invalid_dates") : "";
+    return html`<wt-date-range-filter
+      heading=${label("dates")}
+      locale=${currentLocale()}
+      chosen=${this.dates.preset}
+      bottom-sheet
+      .choices=${presets.map((key) => ({ key, label: label(key) }))}
+      .from=${{ name: "from", label: label("from"), value: this.dateFrom, required: true, error }}
+      .to=${{ name: "to", label: label("to"), value: this.dateTo, required: true, error }}
+      @wt-date-preset=${(event: CustomEvent<{ key: FindBillDates["preset"] }>) =>
+        this.#setDates(event.detail.key)}
+      @wt-date-edit=${(event: CustomEvent<{ field: "from" | "to"; value: string }>) => {
+        const { field, value } = event.detail;
+        if (field === "from") this.dateFrom = value;
+        else this.dateTo = value;
+        this.#dateChanged();
+      }}
+    >
+      ${this.#filterChips()}
+      ${error ? html`<p slot="error" class="error" role="alert">${error}</p>` : nothing}
+    </wt-date-range-filter>`;
   }
   #header() {
     return html`<div slot="header">
@@ -659,8 +644,7 @@ export class TillFindBillScreen extends LitElement {
           .value=${this.search}
           @wt-change=${(event: CustomEvent<{ value: string }>) => this.#onSearch(event)}
         ></wt-input>
-        <div class="chips">${this.#daysChip()}${this.#filterChips()}</div>
-        ${this.#dateFields()}
+        ${this.#dateFilter()}
       </div>
     </div>`;
   }
