@@ -467,7 +467,7 @@ describe("till-app: paying a table from a handheld", () => {
 
     const scanner = () => inDialog(el, "till-equipment-scanner");
     const openQr = async () => {
-      const row = inDialog(el, "till-pay-equipment") as TillPayEquipment;
+      const row = dialog(el)!.shadowRoot!.querySelector("till-pay-equipment")!;
       await row.updateComplete;
       await userEvent.click(row.shadowRoot!.querySelector<HTMLElement>("[data-pay-qr]")!);
       await expect.poll(scanner).not.toBeNull();
@@ -519,11 +519,7 @@ describe("till-app: paying a table from a handheld", () => {
       media.mockRestore();
       replace.mockRestore();
     });
-    let pickPath = "";
-    const setDeviceEquipment = vi.fn(async (_change: EquipmentChange) => {
-      pickPath = location.pathname;
-      return equipmentWith(THIRD_READER);
-    });
+    const setDeviceEquipment = vi.fn().mockResolvedValue(equipmentWith(THIRD_READER));
     const { el, confirmPath, openQr, scanner } = await cashConfirmationForQr({
       getDeviceEquipment: vi.fn().mockResolvedValue({
         roles: [
@@ -535,6 +531,11 @@ describe("till-app: paying a table from a handheld", () => {
     });
 
     await openQr();
+    let stickerPath = "";
+    dialog(el)!.addEventListener("pay-equipment-sticker", () => (stickerPath = location.pathname), {
+      once: true,
+      capture: true,
+    });
     replace.mockClear();
     camera.show(formatEquipmentCode("reader", READER_ID));
     await vi.waitFor(() => expect(setDeviceEquipment).toHaveBeenCalledOnce(), { timeout: 10_000 });
@@ -542,7 +543,7 @@ describe("till-app: paying a table from a handheld", () => {
     expect(
       replace.mock.calls.map(([, , url]) => new URL(String(url), location.href).pathname),
     ).toContain(confirmPath);
-    expect(pickPath).toBe(confirmPath);
+    expect(stickerPath).toBe(confirmPath);
     expect(setDeviceEquipment.mock.calls[0]?.[0]).toEqual({
       kind: "reader",
       selection: { id: READER_ID },

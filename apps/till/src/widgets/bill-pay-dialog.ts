@@ -1498,7 +1498,7 @@ export class TillBillPayDialog extends LitElement {
       this.preview !== null ||
       this.confirmationLocked ||
       this.showsRefundAcknowledgment ||
-      this.scanning ||
+      this.scanning !== false ||
       this.askingSecondCard
     );
   }
