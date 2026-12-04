@@ -25,7 +25,7 @@ customElements.define("menu-details-leave-test-app", MenuDetailsLeaveApp);
 for (const kind of ["menu", "section"] as const) {
   for (const succeeds of [true, false]) {
     it(`${kind} ${succeeds ? "success commits before close and failed refresh" : "refusal retains the unsaved change"}`, async () => {
-      const color = kind === "section" ? "#edabab" : null;
+      const color = kind === "section" ? "blue" : null;
       history.replaceState(
         null,
         "",
