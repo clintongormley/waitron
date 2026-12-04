@@ -1573,7 +1573,8 @@ export class TillBillPayDialog extends LitElement {
   }
 
   get canTrackRefundAcknowledgment(): boolean {
-    return this.#separatePay && this.preview === null && !this.itemsReview && !this.nextOffered;
+    if (this.confirmationLocked || this.itemsReview || this.nextOffered) return false;
+    return this.#separatePay && (this.preview === null || this.qrHistory !== undefined);
   }
 
   #tenderChild(): "cash" | "other-card" | undefined {
@@ -1850,7 +1851,6 @@ export class TillBillPayDialog extends LitElement {
     });
   }
 
-  /** The form, or the confirmation of what the server allocated. */
   #step(): SheetView {
     const step =
       this.asked === null || this.preview === null
