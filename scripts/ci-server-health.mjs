@@ -247,7 +247,7 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
       }, unavailable);
     } catch (error) {
       if (options.onUnreadableJob && error instanceof GitHubUnreadable)
-        options.onUnreadableJob(error.message);
+        options.onUnreadableJob(error.message, run.id);
       else if (options.plannerSkipReason)
         options.report?.(
           `Planner diagnostics unavailable: run=${run.id} attempt=${run.run_attempt}; ${error.message}`,
@@ -538,7 +538,10 @@ export async function recoverServer(options) {
   const retried = [],
     preserved = [],
     state = await serverHealth(
-      { ...options, onUnreadableJob: plannersOnly ? options.report : undefined },
+      {
+        ...options,
+        onUnreadableJob: plannersOnly ? (message) => options.report?.(message) : undefined,
+      },
       undefined,
       undefined,
       plannersOnly ? (message) => options.report?.(`Planner ${message}`) : undefined,
@@ -791,13 +794,13 @@ export async function healthCommand(command, requestOptions, { report, output, r
       if (answer.blind) report(`CI_ROUTE_BLIND run=${options.runId} attempt=${options.attempt}`);
     } else if (command === "check") {
       let short = false;
-      let unreadableJob = false;
+      const unreadableRuns = [];
       const state = await serverHealth(
         {
           ...options,
           plannersOnly: false,
-          onUnreadableJob: (message) => {
-            unreadableJob = true;
+          onUnreadableJob: (message, runId) => {
+            unreadableRuns.push(runId);
             report(message);
           },
         },
@@ -829,15 +832,19 @@ export async function healthCommand(command, requestOptions, { report, output, r
       }
       if (waitingRunIds && !waitReason) {
         const occupancy = controllerOccupancy(observation);
+        const partial = unreadableRuns.length
+          ? ` Unreadable job inventory for run IDs ${unreadableRuns.join(", ")}.`
+          : "";
         report(occupancy);
         assert.fail(
-          `SERVER STUCK: runs ${waitingRunIds} have jobs waiting at least five minutes for a server runner. ${occupancy}`,
+          `SERVER STUCK: runs ${waitingRunIds} have jobs waiting at least five minutes for a server runner. ${occupancy}${partial}`,
         );
       }
       if (waitReason) report(`${waitReason}. Runs ${waitingRunIds} are still waiting.`);
       if (short)
         report("Queued workflow inventory was short; unread runs may contain waiting work.");
-      else if (!waitingRunIds && !unreadableJob) report("No stalled server queue needs attention.");
+      else if (!waitingRunIds && !unreadableRuns.length)
+        report("No stalled server queue needs attention.");
     } else if (command === "recover" || command === "recover-planners") {
       const { retried, preserved = [] } = await recoverServer({
         ...options,

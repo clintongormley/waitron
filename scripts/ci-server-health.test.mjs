@@ -1655,6 +1655,10 @@ describe("scheduled PR planner recovery", () => {
     expect(reports.join("\n")).toContain(
       `path=${path}${suffix}2; page=2; read=2; starting_total=2; reply_total=2; rows=1; ids=${row.id}; page_ids=`,
     );
+    if (command === "check" && key === "jobs")
+      expect(reports).toEqual([
+        expect.stringContaining("Server inventory unavailable; check made no change:"),
+      ]);
     expect(
       calls.filter(([endpoint]) => endpoint.startsWith(path)).map(([endpoint]) => endpoint),
     ).toEqual([1, 2, 1, 2].map((page) => path + suffix + page));
@@ -1993,7 +1997,9 @@ describe("scheduled PR planner recovery", () => {
       },
     );
     if (command === "check") {
-      await expect(check).rejects.toThrow("SERVER STUCK: runs 13 have jobs waiting");
+      await expect(check).rejects.toThrow(
+        /SERVER STUCK: runs 13 have jobs waiting.*Unreadable job inventory for run IDs 12\./,
+      );
       expect(writes).toEqual([]);
     } else if (stage === "after cancellation") {
       await expect(check).rejects.toThrow(

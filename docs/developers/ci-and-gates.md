@@ -492,6 +492,8 @@ Each GET attempt has a 15-second limit. On HTTP 5xx, standalone health commands 
 and job inventory pages up to twice, one second apart. If the inventory is still unreadable,
 the log and step summary report `GitHub unreadable` with the page and status. The queue check
 and planner recovery treat an unreadable job list as unknown and continue with readable runs.
+The queue check names unreadable runs in its alarm. The turnover check counts newer job starts
+from the job lists it could read.
 An unreadable workflow list ends the scan, and the idle probe requires readable inventory.
 A read failure during post-cancellation verification still reports that a person must intervene.
 Routing and other GETs keep one retry on HTTP 5xx.
