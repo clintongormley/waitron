@@ -253,12 +253,18 @@ it("a 500ms hold and drag moves a held heading after its target without renumber
   const sourceHeading = source.querySelector("wt-course-heading")!;
   expect(getComputedStyle(sourceHeading).visibility).toBe("hidden");
   expect(sourceHeading.getBoundingClientRect().height).toBeGreaterThan(0);
-  expect(getComputedStyle(sourceHeading, "::before").borderTopStyle).toBe("dashed");
+  const gap = getComputedStyle(sourceHeading, "::before");
+  expect(gap.content).toBe('""');
+  expect(gap.display).not.toBe("none");
+  expect(gap.borderTopStyle).toBe("dashed");
   expect(
     source.querySelector("[data-held-line]")!.checkVisibility({ visibilityProperty: true }),
   ).toBe(true);
-  expect(getComputedStyle(destination, "::after").borderTopStyle).toBe("dashed");
-  expect(getComputedStyle(destination, "::after").bottom).toBe("0px");
+  const line = getComputedStyle(destination, "::after");
+  expect(line.content).toBe('""');
+  expect(line.display).not.toBe("none");
+  expect(line.borderTopStyle).toBe("dashed");
+  expect(line.bottom).toBe("0px");
   const bounds = el.getBoundingClientRect();
   for (const x of [bounds.left + 1, bounds.right - 1]) {
     pointer(window, "pointermove", x, end.y);
@@ -284,8 +290,11 @@ it("a held heading drops before another heading after an unchanged passive read"
   const rect = q(el, '[data-group-drag="g3"]').getBoundingClientRect();
   pointer(window, "pointermove", rect.x + rect.width / 2, rect.top + 1);
   const destination = q(el, '[data-held-group="g3"]');
-  expect(getComputedStyle(destination, "::after").borderTopStyle).toBe("dashed");
-  expect(getComputedStyle(destination, "::after").top).toBe("0px");
+  const line = getComputedStyle(destination, "::after");
+  expect(line.content).toBe('""');
+  expect(line.display).not.toBe("none");
+  expect(line.borderTopStyle).toBe("dashed");
+  expect(line.top).toBe("0px");
   pointer(window, "pointerup", rect.x + rect.width / 2, rect.top + 1);
   expect(events.map((event) => event.detail.heldGroupIds)).toEqual([["g4", "g3", "other-bill"]]);
 });
