@@ -147,7 +147,7 @@ async function receiptJob(
   receiptCopy = false,
 ): Promise<string> {
   return withTransaction(suite.db, async (tx) => {
-    const { jobId } = await enqueuePrintJob(tx, printerId, new Uint8Array([27, 64]), "document", {
+    const { jobId } = await enqueuePrintJob(tx, printerId, new Uint8Array([27, 64]), null, {
       saleId,
       receiptCopy,
     });
@@ -513,16 +513,10 @@ describe("startFreshRounds", () => {
     const first = await receiptJob(saleId, printerId, givenUpAt(11));
     expect(
       await raceTheRound(async (tx) => {
-        const { jobId } = await enqueuePrintJob(
-          tx,
-          printerId,
-          new Uint8Array([27, 64]),
-          "document",
-          {
-            saleId,
-            receiptCopy: false,
-          },
-        );
+        const { jobId } = await enqueuePrintJob(tx, printerId, new Uint8Array([27, 64]), null, {
+          saleId,
+          receiptCopy: false,
+        });
         await tx
           .update(printJobs)
           .set({ ...givenUpAt(1), resendOf: first })

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "45af1f35-5eeb-4682-b831-c0aca620b473",
+  "id": "de1f7015-ac4c-4863-8f8a-bcc9a7e56066",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -6281,6 +6281,13 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "printout_kind": {
+          "name": "printout_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -6405,6 +6412,10 @@
         "print_jobs_status_ck": {
           "name": "print_jobs_status_ck",
           "value": "\"print_jobs\".\"status\" in ('queued', 'printing', 'done', 'failed')"
+        },
+        "print_jobs_printout_kind_ck": {
+          "name": "print_jobs_printout_kind_ck",
+          "value": "\"print_jobs\".\"printout_kind\" in ('width_test', 'test_page', 'sample_receipt', 'equipment_label', 'drawer_close', 'report', 'collection_ticket', 'payment_slip', 'kitchen_notice')"
         },
         "print_jobs_payload_ck": {
           "name": "print_jobs_payload_ck",

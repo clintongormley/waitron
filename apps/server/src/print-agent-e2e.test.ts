@@ -488,10 +488,10 @@ describe("print-agent end to end", () => {
     const networkPayload = esc(WIDE).line("Table 4").cut().bytes();
     const usbPayload = esc(WIDE).line("Bar 2").cut().bytes();
     const { jobId } = await withTransaction(suite.db, async (tx) => {
-      return enqueuePrintJob(tx, printerId, networkPayload);
+      return enqueuePrintJob(tx, printerId, networkPayload, null);
     });
     const { jobId: usbJobId } = await withTransaction(suite.db, async (tx) => {
-      return enqueuePrintJob(tx, usbPrinterId, usbPayload);
+      return enqueuePrintJob(tx, usbPrinterId, usbPayload, null);
     });
 
     await agent.runOnce();
@@ -515,7 +515,7 @@ describe("print-agent end to end", () => {
     expect(await host.token()).toBeNull();
 
     const enqueuedAfterRevoke = await withTransaction(suite.db, async (tx) => {
-      return enqueuePrintJob(tx, printerId, esc(WIDE).line("Ignored").bytes());
+      return enqueuePrintJob(tx, printerId, esc(WIDE).line("Ignored").bytes(), null);
     });
     await agent.runOnce();
     expect(agent.status.phase).toBe("unauthorized");
@@ -890,7 +890,7 @@ describe("a printer deleted while its agent is sending", () => {
         await agent.runOnce();
         const enqueue = (printerId: string) =>
           withTransaction(suite.db, (tx) =>
-            enqueuePrintJob(tx, printerId, esc(WIDE).line(n).cut().bytes()),
+            enqueuePrintJob(tx, printerId, esc(WIDE).line(n).cut().bytes(), null),
           );
         const { jobId } = await enqueue(targetId);
         const { jobId: keepJobId } = await enqueue(keepId);
@@ -1153,7 +1153,7 @@ describe("a printer deleted over real HTTP", () => {
       const enqueue = async (printerId: string, text: string) => {
         const payload = esc(WIDE).line(text).cut().bytes();
         const { jobId } = await withTransaction(suite.db, (tx) =>
-          enqueuePrintJob(tx, printerId, payload),
+          enqueuePrintJob(tx, printerId, payload, null),
         );
         return { jobId, payload: Buffer.from(payload) };
       };

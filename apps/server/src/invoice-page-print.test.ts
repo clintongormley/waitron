@@ -449,13 +449,10 @@ describe("renewing an A4 claim", () => {
         transport: "network_tcp",
         host: "printer.test",
       });
-      const { jobId } = await enqueuePrintJob(
-        tx,
-        printer.id,
-        new Uint8Array([27, 64]),
-        "document",
-        { saleId, receiptCopy: false },
-      );
+      const { jobId } = await enqueuePrintJob(tx, printer.id, new Uint8Array([27, 64]), null, {
+        saleId,
+        receiptCopy: false,
+      });
       await tx
         .update(printJobs)
         .set({ createdAt: at(0).toISOString() })
@@ -714,7 +711,7 @@ describe("reporting an A4 delivery", () => {
           tx,
           receiptPrinter.id,
           new Uint8Array([27, 64]),
-          "document",
+          null,
           { saleId, receiptCopy: true },
         );
         return reserveInvoiceDelivery(tx, saleId, {

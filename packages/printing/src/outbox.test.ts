@@ -113,7 +113,7 @@ describe("enqueuePrintJob (never-block outbox)", () => {
     await withTransaction(suite.db, async (tx) => {
       const p = await createPrinter(tx, { name: "Bar", transport: "usb", localKey: "SER-ONCE" });
       const selects = vi.spyOn(suite.db, "select");
-      const { jobId } = await enqueuePrintJob(tx, p.id, new Uint8Array([1]), "document");
+      const { jobId } = await enqueuePrintJob(tx, p.id, new Uint8Array([1]), null);
       expect(selects).toHaveBeenCalledTimes(1);
       selects.mockRestore();
       const [row] = await tx
@@ -134,7 +134,7 @@ describe("enqueuePrintJob (never-block outbox)", () => {
         port: 9100,
       });
       const noNet = spyOnNoSocketOpened();
-      const { jobId } = await enqueuePrintJob(tx, p.id, new Uint8Array([1, 2, 3]));
+      const { jobId } = await enqueuePrintJob(tx, p.id, new Uint8Array([1, 2, 3]), null);
 
       const row = await jobRow(tx, jobId);
       expect(row.status).toBe("queued");
@@ -150,7 +150,7 @@ describe("enqueuePrintJob (never-block outbox)", () => {
       const printerId = await withTransaction(suite.db, insertA4Printer);
       await expect(
         withTransaction(suite.db, (tx) =>
-          enqueuePrintJob(tx, printerId, new Uint8Array([1]), kind),
+          enqueuePrintJob(tx, printerId, new Uint8Array([1]), null, { kind: kind }),
         ),
       ).rejects.toMatchObject({ code: "printer.not_found" });
       expect(await suite.db.select({ id: printJobs.id }).from(printJobs)).toEqual([]);
@@ -161,7 +161,7 @@ describe("enqueuePrintJob (never-block outbox)", () => {
     await setup();
     const enqueue = (printerId: string, whileSwitchedOff?: boolean) =>
       withTransaction(suite.db, (tx) =>
-        enqueuePrintJob(tx, printerId, new Uint8Array([1]), "document", {
+        enqueuePrintJob(tx, printerId, new Uint8Array([1]), null, {
           ...(whileSwitchedOff === undefined ? {} : { whileSwitchedOff }),
         }),
       );
@@ -194,7 +194,7 @@ describe("enqueuePrintJob (never-block outbox)", () => {
     const noNet = spyOnNoSocketOpened();
     const code = await withTransaction(suite.db, async (tx) => {
       try {
-        await enqueuePrintJob(tx, randomUUID(), new Uint8Array([9]));
+        await enqueuePrintJob(tx, randomUUID(), new Uint8Array([9]), null);
         return undefined;
       } catch (error) {
         return (error as { code?: string }).code;
@@ -214,12 +214,12 @@ describe("enqueuePrintJob (never-block outbox)", () => {
         transport: "network_tcp",
         host: "10.0.0.9",
       });
-      const { jobId } = await enqueuePrintJob(tx, p.id, new Uint8Array([1]));
+      const { jobId } = await enqueuePrintJob(tx, p.id, new Uint8Array([1]), null);
       expect((await jobRow(tx, jobId)).status).toBe("queued");
 
       await updatePrinter(tx, p.id, { active: false });
       try {
-        await enqueuePrintJob(tx, p.id, new Uint8Array([2]));
+        await enqueuePrintJob(tx, p.id, new Uint8Array([2]), null);
         return undefined;
       } catch (error) {
         return (error as { code?: string }).code;
@@ -262,7 +262,8 @@ describe("resendPrintJob", () => {
         tx,
         printer.id,
         new Uint8Array([27, 112, 0, 25, 250]),
-        "drawer",
+        null,
+        { kind: "drawer" },
       );
       await tx
         .update(printJobs)
@@ -289,7 +290,7 @@ describe("resendPrintJob", () => {
           host: "printer.local",
         });
         const payload = new Uint8Array([0, 27, 64, 255, 29, 86, 0]);
-        const original = await enqueuePrintJob(tx, printer.id, payload);
+        const original = await enqueuePrintJob(tx, printer.id, payload, "sample_receipt");
         await tx
           .update(printJobs)
           .set({
@@ -312,6 +313,7 @@ describe("resendPrintJob", () => {
           deliveredAt: null,
           claimedAt: null,
           claimedBy: null,
+          printoutKind: "sample_receipt",
         });
         expect([...copy!.payload!]).toEqual([...payload]);
         expect(
@@ -329,7 +331,7 @@ describe("resendPrintJob", () => {
         transport: "network_tcp",
         host: "printer.local",
       });
-      const original = await enqueuePrintJob(tx, printer.id, new Uint8Array([1]));
+      const original = await enqueuePrintJob(tx, printer.id, new Uint8Array([1]), null);
       const exhausted = { status: "failed", attempts: 5 } as const;
       await tx.update(printJobs).set(exhausted).where(eq(printJobs.id, original.jobId));
       const first = await resendPrintJob(tx, original.jobId);
@@ -355,7 +357,7 @@ describe("resendPrintJob", () => {
           host: "printer.local",
         });
         const payload = new Uint8Array([27, 64, 29, 86, 0]);
-        const first = await enqueuePrintJob(tx, printer.id, payload, "document", {
+        const first = await enqueuePrintJob(tx, printer.id, payload, null, {
           receiptCopy,
         });
         const exhausted = { status: "failed", attempts: 5 } as const;
@@ -368,7 +370,7 @@ describe("resendPrintJob", () => {
           expect(row!.receiptCopy).toBe(receiptCopy);
           expect([...row!.payload!]).toEqual([...payload]);
         }
-        const unrelated = await enqueuePrintJob(tx, printer.id, new Uint8Array([1]));
+        const unrelated = await enqueuePrintJob(tx, printer.id, new Uint8Array([1]), null);
         const [row] = await tx.select().from(printJobs).where(eq(printJobs.id, unrelated.jobId));
         expect(row!.receiptCopy).toBeNull();
       });
@@ -407,10 +409,10 @@ describe("resendPrintJob", () => {
         transport: "network_tcp",
         host: "printer.local",
       });
-      const receipt = await enqueuePrintJob(tx, printer.id, new Uint8Array([1]), "document", {
+      const receipt = await enqueuePrintJob(tx, printer.id, new Uint8Array([1]), null, {
         saleId: sale!.id,
       });
-      const unlinked = await enqueuePrintJob(tx, printer.id, new Uint8Array([2]));
+      const unlinked = await enqueuePrintJob(tx, printer.id, new Uint8Array([2]), null);
       const exhausted = { status: "failed", attempts: 5 } as const;
       await tx.update(printJobs).set(exhausted).where(eq(printJobs.id, receipt.jobId));
       const first = await resendPrintJob(tx, receipt.jobId);
@@ -440,12 +442,12 @@ describe("resendPrintJob", () => {
         transport: "network_tcp",
         host: "bar.local",
       });
-      const chosen = await enqueuePrintJob(tx, printer.id, Uint8Array.of(1), "document", {
+      const chosen = await enqueuePrintJob(tx, printer.id, Uint8Array.of(1), null, {
         saleId,
         receiptCopy: true,
         pageLanguage: "es",
       });
-      const own = await enqueuePrintJob(tx, printer.id, Uint8Array.of(2), "document", {
+      const own = await enqueuePrintJob(tx, printer.id, Uint8Array.of(2), null, {
         saleId,
         receiptCopy: true,
       });
@@ -482,7 +484,7 @@ describe("resendPrintJob", () => {
         transport: "network_tcp",
         host: "printer.local",
       });
-      const original = await enqueuePrintJob(tx, printer.id, Uint8Array.of(1), "document", {
+      const original = await enqueuePrintJob(tx, printer.id, Uint8Array.of(1), null, {
         tenderRefundId,
       });
       const resend = async (jobId: string) => {
@@ -511,7 +513,7 @@ describe("resendPrintJob", () => {
         transport: "network_tcp",
         host: "printer.local",
       });
-      const original = await enqueuePrintJob(tx, printer.id, new Uint8Array([1]));
+      const original = await enqueuePrintJob(tx, printer.id, new Uint8Array([1]), null);
       await tx.update(printJobs).set({ status, attempts }).where(eq(printJobs.id, original.jobId));
       await expect(resendPrintJob(tx, original.jobId)).rejects.toMatchObject({
         code: "print_job.not_resendable",
@@ -554,7 +556,7 @@ describe("resendPrintJob", () => {
         transport: "network_tcp",
         host: "wide.local",
       });
-      const original = await enqueuePrintJob(tx, narrow.id, new Uint8Array([1]), "document", {
+      const original = await enqueuePrintJob(tx, narrow.id, new Uint8Array([1]), null, {
         saleId: sale!.id,
         receiptCopy: true,
       });
@@ -598,7 +600,8 @@ describe("resendPrintJob", () => {
         tx,
         drawer.id,
         new Uint8Array([27, 112, 0, 25, 250]),
-        "drawer",
+        null,
+        { kind: "drawer" },
       );
       await tx
         .update(printJobs)
@@ -622,7 +625,7 @@ describe("resendPrintJob", () => {
         transport: "network_tcp",
         host: "printer.local",
       });
-      const original = await enqueuePrintJob(tx, printer.id, new Uint8Array([1]));
+      const original = await enqueuePrintJob(tx, printer.id, new Uint8Array([1]), null);
       await tx.update(printJobs).set({ status: "done" }).where(eq(printJobs.id, original.jobId));
       await expect(resendPrintJob(tx, randomUUID())).rejects.toMatchObject({
         code: "print_job.not_found",
@@ -643,8 +646,8 @@ describe("a deleted printer's jobs", () => {
         transport: "network_tcp",
         host: "printer.local",
       });
-      const done = await enqueuePrintJob(tx, printer.id, new Uint8Array([1]));
-      const ended = await enqueuePrintJob(tx, printer.id, new Uint8Array([2]));
+      const done = await enqueuePrintJob(tx, printer.id, new Uint8Array([1]), null);
+      const ended = await enqueuePrintJob(tx, printer.id, new Uint8Array([2]), null);
       await tx.update(printJobs).set({ status: "done" }).where(eq(printJobs.id, done.jobId));
       await tx
         .update(printJobs)
@@ -685,7 +688,7 @@ describe("a deleted printer's jobs", () => {
     const before = await suite.db.select().from(printJobs);
 
     await expect(
-      withTransaction(suite.db, (tx) => enqueuePrintJob(tx, printerId, new Uint8Array([3]))),
+      withTransaction(suite.db, (tx) => enqueuePrintJob(tx, printerId, new Uint8Array([3]), null)),
     ).rejects.toMatchObject({ code: "printer.not_found", params: { id: printerId } });
     expect(await suite.db.select().from(printJobs)).toEqual(before);
   });
@@ -702,7 +705,7 @@ describe("completed invoice receipt resends", () => {
           transport: "network_tcp",
           host: "printer.test",
         });
-        const job = await enqueuePrintJob(tx, printer.id, new Uint8Array([1, 2]), "document", {
+        const job = await enqueuePrintJob(tx, printer.id, new Uint8Array([1, 2]), null, {
           receiptCopy,
         });
         await tx.update(printJobs).set({ status: "done" }).where(eq(printJobs.id, job.jobId));
@@ -760,7 +763,7 @@ it.each(["same original", "same copy", "other original"] as const)(
         transport: "network_tcp",
         host: "printer.test",
       });
-      const first = await enqueuePrintJob(tx, printer.id, new Uint8Array([1]), "document", {
+      const first = await enqueuePrintJob(tx, printer.id, new Uint8Array([1]), null, {
         saleId,
         receiptCopy: false,
       });
@@ -771,7 +774,7 @@ it.each(["same original", "same copy", "other original"] as const)(
       const completed =
         completedKind === "same original"
           ? await resendPrintJob(tx, first.jobId)
-          : await enqueuePrintJob(tx, printer.id, new Uint8Array([2]), "document", {
+          : await enqueuePrintJob(tx, printer.id, new Uint8Array([2]), null, {
               saleId: completedKind === "other original" ? otherSaleId : saleId,
               receiptCopy: completedKind === "same copy",
             });
@@ -827,7 +830,7 @@ it.each(["queued", "printing", "failed"] as const)(
         transport: "network_tcp",
         host: "printer.test",
       });
-      const job = await enqueuePrintJob(tx, printer.id, new Uint8Array([1]), "document", {
+      const job = await enqueuePrintJob(tx, printer.id, new Uint8Array([1]), null, {
         saleId: sale!.id,
         receiptCopy: false,
       });
@@ -871,7 +874,9 @@ describe("endMovedPrintJob", () => {
         values: Partial<typeof printJobs.$inferInsert>,
         kind: "document" | "drawer" = "document",
       ) => {
-        const { jobId } = await enqueuePrintJob(tx, printer.id, new Uint8Array([1]), kind);
+        const { jobId } = await enqueuePrintJob(tx, printer.id, new Uint8Array([1]), null, {
+          kind: kind,
+        });
         await tx.update(printJobs).set(values).where(eq(printJobs.id, jobId));
         return jobId;
       };

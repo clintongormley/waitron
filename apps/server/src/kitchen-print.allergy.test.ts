@@ -347,6 +347,11 @@ describe("A1517-3 a dish's own allergens on English station paper", () => {
     expect(moved).toHaveLength(1);
     expect(moved[0]![0]).toBe("*** MOVED ***");
     expect(moved[0]).toContain("Contains: Milk");
+    const jobs = await suite.db
+      .select()
+      .from(printJobs)
+      .where(eq(printJobs.printerId, s.printers.grill));
+    expect(jobs.slice(before).map((job) => job.printoutKind)).toEqual(["kitchen_notice"]);
   });
 });
 

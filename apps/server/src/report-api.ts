@@ -568,7 +568,7 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
           tx,
           printerId,
           formatDrawerCloseTicket(close, printer, locale, clock.timeZone),
-          "document",
+          "drawer_close",
         );
       });
       return c.json(job, 202);
@@ -617,7 +617,7 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
           deps.venueLocale,
         );
         const payload = formatCategorySalesPage({ ...req, report, locale, printer });
-        return enqueuePrintJob(tx, printerId, payload);
+        return enqueuePrintJob(tx, printerId, payload, "report");
       });
       return c.json(queued, 202);
     }),

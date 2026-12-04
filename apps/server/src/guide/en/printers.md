@@ -95,8 +95,8 @@ the printer and the number of failed attempts below it. The preview shows the sa
 
 If prints take several seconds to start over Bluetooth, switch the printer off and on again.
 
-Choose **View printout** to see the job and its status. Check the time under the printer name
-to confirm you opened the right printout. Use the arrows at the bottom or the Left
+Find the job by its name in **Printout**. Choose **View printout** to check the document,
+printer, time and status. Use the arrows at the bottom or the Left
 and Right keys to move through the printouts on that queue page. On a small screen, scroll sideways
 across a wide printout. Choose **Reprint** from the preview or the queue when it is offered.
 

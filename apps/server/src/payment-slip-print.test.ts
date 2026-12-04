@@ -667,6 +667,7 @@ it.each([true, false])(
         decodeTicket(job.payload).includes(receiptLabelsFor("es-ES").paymentHeading),
       );
     expect(slips).toHaveLength(automatic ? 0 : 1);
+    for (const slip of slips) expect(slip.printoutKind).toBe("payment_slip");
     expect(fiscalRecordCount(venue, id)).toBe(1);
   },
 );

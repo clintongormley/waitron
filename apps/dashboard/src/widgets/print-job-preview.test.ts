@@ -50,11 +50,15 @@ describe("print job preview", () => {
           lastError: null,
           createdAt: "2026-11-06T13:00:00.000Z",
           deliveredAt,
+          printout: { kind: "receipt", detail: "Table 3" },
           reprintRule: "own",
           reprintPrinterIds: [],
           stuck: false,
         } satisfies NonNullable<PrintJobPreviewDialog["job"]>,
       });
+      expect(
+        el.shadowRoot!.querySelector("[data-test=preview-printout]")?.textContent?.trim(),
+      ).toBe(locale === "en-GB" ? "Receipt · Table 3" : "Ticket · Table 3");
       const time = el.shadowRoot!.querySelector("[data-test=preview-time]")!;
       expect(time.textContent!.trim().replace(/\s+/g, " ")).toBe(expected);
       expect(time.getAttribute("datetime")).toBe(deliveredAt);

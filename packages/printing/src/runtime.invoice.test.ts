@@ -58,11 +58,13 @@ async function setup() {
       transport: "network_tcp",
       host: "printer.test",
     });
-    const managed = await enqueuePrintJob(tx, printer.id, new Uint8Array([1]), "document", {
+    const managed = await enqueuePrintJob(tx, printer.id, new Uint8Array([1]), null, {
       saleId: sale!.id,
       receiptCopy: false,
     });
-    const ordinary = await enqueuePrintJob(tx, printer.id, new Uint8Array([2]), "drawer");
+    const ordinary = await enqueuePrintJob(tx, printer.id, new Uint8Array([2]), null, {
+      kind: "drawer",
+    });
     await tx.update(printJobs).set({ createdAt: now }).where(eq(printJobs.id, managed.jobId));
     await tx.update(printJobs).set({ createdAt: now }).where(eq(printJobs.id, ordinary.jobId));
     const [delivery] = await tx
@@ -203,7 +205,7 @@ describe("generic print runtime's invoice boundary", () => {
           transport: "network_tcp",
           host: "other-printer.test",
         });
-        const queued = await enqueuePrintJob(tx, other.id, new Uint8Array([3]));
+        const queued = await enqueuePrintJob(tx, other.id, new Uint8Array([3]), null);
         await tx
           .update(printJobs)
           .set({ createdAt: new Date(queuedAt).toISOString() })

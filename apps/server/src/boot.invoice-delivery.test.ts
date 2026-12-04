@@ -172,7 +172,7 @@ async function fixture(environment: "preproduction" | "production" = "preproduct
   );
   const identity = (await configureDemoPrinter(suite.db, true))!;
   const { jobId } = await withTransaction(suite.db, (tx) =>
-    enqueuePrintJob(tx, identity.printerId, esc().init().bytes(), "document", {
+    enqueuePrintJob(tx, identity.printerId, esc().init().bytes(), null, {
       saleId: sale.saleId,
       receiptCopy: false,
     }),
@@ -237,7 +237,7 @@ describe("invoice delivery recovery at trading boot", () => {
   it("marks a fresh inherited receipt claim unknown before printing resumes, while ordinary jobs still print", async () => {
     const ctx = await fixture();
     const { jobId: ordinary } = await withTransaction(suite.db, (tx) =>
-      enqueuePrintJob(tx, ctx.identity.printerId, esc().init().bytes(), "document"),
+      enqueuePrintJob(tx, ctx.identity.printerId, esc().init().bytes(), null),
     );
     let server: StartedServer | undefined;
     try {

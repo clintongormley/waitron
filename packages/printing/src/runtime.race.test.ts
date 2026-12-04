@@ -101,7 +101,7 @@ describe("double-pull race", () => {
       }).then((p) => p.id),
     );
     const { jobId } = await withTransaction(suite.db, (tx: Transaction) =>
-      enqueuePrintJob(tx, printerId, new Uint8Array([0x41])),
+      enqueuePrintJob(tx, printerId, new Uint8Array([0x41]), null),
     );
 
     const gated = new GatedSink();
@@ -153,7 +153,7 @@ describe("double-pull race", () => {
     );
     const N = 8;
     await withTransaction(suite.db, async (tx: Transaction) => {
-      for (let i = 0; i < N; i++) await enqueuePrintJob(tx, printerId, new Uint8Array([i]));
+      for (let i = 0; i < N; i++) await enqueuePrintJob(tx, printerId, new Uint8Array([i]), null);
     });
 
     let releaseA!: () => void;

@@ -563,7 +563,7 @@ async function receiptOriginal(
   set: Partial<typeof printJobs.$inferInsert> = {},
 ): Promise<string> {
   const job = await withTransaction(suite.db, (tx) =>
-    enqueuePrintJob(tx, v.receiptPrinterId, new Uint8Array([27, 64]), "document", {
+    enqueuePrintJob(tx, v.receiptPrinterId, new Uint8Array([27, 64]), null, {
       saleId,
       receiptCopy: false,
     }),

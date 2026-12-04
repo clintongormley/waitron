@@ -344,7 +344,7 @@ it.each([true, false])(
     const jobs = await store.db.select().from(printJobs);
     expect(jobs).toHaveLength(active ? 1 : 0);
     if (active) {
-      expect(jobs[0]).toMatchObject({ printerId, kind: "document" });
+      expect(jobs[0]).toMatchObject({ printerId, kind: "document", printoutKind: "drawer_close" });
       expect(jobs[0]!.payload).toBeInstanceOf(Uint8Array);
       expect(Buffer.from(jobs[0]!.payload!).includes(Buffer.from([27, 112]))).toBe(false);
     }

@@ -53,7 +53,7 @@ async function seedPrinterAndJob(): Promise<string> {
       transport: "network_tcp",
       host: "10.0.0.9",
     });
-    const { jobId } = await enqueuePrintJob(tx, printer.id, new Uint8Array([0x41]));
+    const { jobId } = await enqueuePrintJob(tx, printer.id, new Uint8Array([0x41]), null);
     return jobId;
   });
 }

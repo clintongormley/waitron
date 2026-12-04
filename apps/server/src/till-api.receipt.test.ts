@@ -932,7 +932,7 @@ describe("POST /api/sales/:id/receipt/retry (failed original)", () => {
           settlement: { kind: "deferred" },
           operatorId,
         });
-        const job = await enqueuePrintJob(tx, printerId, new Uint8Array([27, 64]), "document", {
+        const job = await enqueuePrintJob(tx, printerId, new Uint8Array([27, 64]), null, {
           saleId: sale.saleId,
           receiptCopy: false,
           pageLanguage: "ca-ES",
@@ -1923,6 +1923,7 @@ describe("POST /api/drawer/open — manual opens always require authorization", 
         pageDocument: null,
         pageLanguage: null,
         pageDesignation: null,
+        printoutKind: null,
       });
       expect(Object.keys(jobs[0]!).sort()).toEqual(
         [
@@ -1940,6 +1941,7 @@ describe("POST /api/drawer/open — manual opens always require authorization", 
           "attempts",
           "claimTokenHash",
           "printerHold",
+          "printoutKind",
           "claimedAt",
           "lastError",
           "createdAt",

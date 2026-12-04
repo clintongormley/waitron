@@ -361,6 +361,6 @@ async function enqueueSlips(
       invoiceLocale: locale,
       printer: { paperWidth: printer.paperWidth, resolution: printer.resolution },
     });
-    await enqueuePrintJob(tx, printer.id, payload, "document", { id: jobId });
+    await enqueuePrintJob(tx, printer.id, payload, "payment_slip", { id: jobId });
   }
 }

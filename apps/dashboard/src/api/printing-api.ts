@@ -282,6 +282,27 @@ export interface PrintJobRow {
   printerId: string;
   /** The job's printer's name, kept after the printer is deleted. */
   printerName: string;
+  printout?: {
+    kind:
+      | "a4_receipt"
+      | "cash_drawer"
+      | "collection_ticket"
+      | "corrective_invoice"
+      | "corrective_receipt"
+      | "drawer_close"
+      | "equipment_label"
+      | "full_invoice"
+      | "kitchen_notice"
+      | "kitchen_ticket"
+      | "payment_slip"
+      | "receipt"
+      | "refund_receipt"
+      | "report"
+      | "sample_receipt"
+      | "test_page"
+      | "width_test";
+    detail?: string;
+  };
   status: PrintJobStatus;
   attempts: number;
   lastError: string | null;

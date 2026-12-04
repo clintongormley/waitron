@@ -30,6 +30,7 @@ import type { PrintApiDeps, PrintPermissionGate } from "./print-api-deps.js";
 import { run } from "./print-api-errors.js";
 import { activeA4QueuePrinters, readA4QueueInvoice, previewA4Invoice } from "./print-job-a4.js";
 import { previewPrintJob } from "./print-job-preview.js";
+import { readPrintJobLabels } from "./print-job-labels.js";
 import {
   linkedKitchenPrintoutSql,
   type ReprintRule,
@@ -97,6 +98,9 @@ export function mountPrintJobsRoutes(
             deliveryMedium: invoiceDeliveries.medium,
             receiptCopy: printJobs.receiptCopy,
             saleId: printJobs.saleId,
+            tenderRefundId: printJobs.tenderRefundId,
+            resendOf: printJobs.resendOf,
+            printoutKind: printJobs.printoutKind,
             attempts: printJobs.attempts,
             lastError: printJobs.lastError,
             createdAt: printJobs.createdAt,
@@ -200,6 +204,7 @@ export function mountPrintJobsRoutes(
         const sendingHolds = jobs.some((job) => job.kind === "a4" && job.status === "queued")
           ? new Map((await readSendingPagePrinters(tx)).map((row) => [row.printerId, row.hold]))
           : new Map();
+        const label = await readPrintJobLabels(tx, jobs);
         return jobs.map(
           ({
             kind,
@@ -213,10 +218,22 @@ export function mountPrintJobsRoutes(
             printerLocalKey,
             receiptCopy,
             saleId,
+            tenderRefundId,
+            resendOf,
+            printoutKind,
             head,
             linked,
             ...job
           }) => {
+            const printout = label({
+              id: job.id,
+              kind,
+              pageDocument,
+              saleId,
+              tenderRefundId,
+              resendOf,
+              printoutKind,
+            });
             if (kind === "a4") {
               const canResend =
                 pageDocument === "invoice" &&
@@ -226,6 +243,7 @@ export function mountPrintJobsRoutes(
                 printerActive;
               return {
                 ...job,
+                printout,
                 kind,
                 pageDocument,
                 status: deliveryStatus === "unknown" ? ("unknown" as const) : job.status,
@@ -252,6 +270,7 @@ export function mountPrintJobsRoutes(
             const stuck = isStuckJob({ ...job, kind }, printer, seenNow);
             return {
               ...job,
+              printout,
               // A correlated receipt ends this job after one send. Its stored retry cap guides the queue.
               attempts:
                 deliveryMedium === "receipt" && isPrintSendFailureCode(job.lastError)

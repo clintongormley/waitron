@@ -179,7 +179,7 @@ async function receiptJob(
       transport: "network_tcp",
       host: `receipt-${hostCounter++}.test`,
     });
-    const job = await enqueuePrintJob(tx, printer.id, new Uint8Array([27, 64]), "document", {
+    const job = await enqueuePrintJob(tx, printer.id, new Uint8Array([27, 64]), null, {
       saleId,
       receiptCopy,
     });

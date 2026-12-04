@@ -189,7 +189,7 @@ export async function enqueuePartyNameChange(
       timeZone,
     );
     for (const printer of route.printers)
-      await enqueuePrintJob(tx, printer.printerId, bytes, "document");
+      await enqueuePrintJob(tx, printer.printerId, bytes, "kitchen_notice");
   }
 }
 
@@ -351,7 +351,7 @@ async function printKitchenNoteChanges(
       timeZone,
     );
     for (const printer of route.printers)
-      await enqueuePrintJob(tx, printer.printerId, bytes, "document");
+      await enqueuePrintJob(tx, printer.printerId, bytes, "kitchen_notice");
   }
 }
 /** A change to unfired work on HOLD paper: quantity `added` or `removed`, or cancelled. */
@@ -769,7 +769,12 @@ async function printCorrectionSlips(
         timeZone,
       );
       for (const printer of group) {
-        const { jobId } = await enqueuePrintJob(tx, printer.printerId, bytes, "document");
+        const { jobId } = await enqueuePrintJob(
+          tx,
+          printer.printerId,
+          bytes,
+          change.kind === "ALLERGY" ? "kitchen_notice" : null,
+        );
         // A Reprint repeats the original allergy instructions. Only resending delivers the change.
         if (change.kind !== "ALLERGY") {
           await linkKitchenJob(tx, jobId, orderId, [stationId], "correction");

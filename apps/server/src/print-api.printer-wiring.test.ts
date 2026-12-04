@@ -192,7 +192,7 @@ async function createUsbPrinter(app: Hono, localKey: string, name: string): Prom
 
 async function enqueue(printerId: string, payload: Uint8Array): Promise<string> {
   return withTransaction(suite.db, async (tx) => {
-    const { jobId } = await enqueuePrintJob(tx, printerId, payload);
+    const { jobId } = await enqueuePrintJob(tx, printerId, payload, null);
     return jobId;
   });
 }

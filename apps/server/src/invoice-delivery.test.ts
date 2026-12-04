@@ -758,7 +758,8 @@ describe("existing F1 receipt delivery", () => {
         transport: "network_tcp",
         host: "printer.test",
       });
-      const job = await enqueuePrintJob(tx, printer.id, new Uint8Array([27, 64]), kind, {
+      const job = await enqueuePrintJob(tx, printer.id, new Uint8Array([27, 64]), null, {
+        kind,
         saleId,
         receiptCopy,
       });
@@ -836,7 +837,8 @@ describe("receipt delivery reservation", () => {
         transport: "network_tcp",
         host: "printer.test",
       });
-      return enqueuePrintJob(tx, printer.id, new Uint8Array([27, 64]), kind, {
+      return enqueuePrintJob(tx, printer.id, new Uint8Array([27, 64]), null, {
+        kind,
         saleId,
         receiptCopy,
       });
@@ -1059,7 +1061,7 @@ describe("receipt delivery reservation", () => {
           transport: "network_tcp",
           host: "printer.test",
         });
-        const job = await enqueuePrintJob(tx, printer.id, new Uint8Array([27, 64]), "document", {
+        const job = await enqueuePrintJob(tx, printer.id, new Uint8Array([27, 64]), null, {
           saleId: sale.saleId,
           receiptCopy: false,
         });
@@ -1704,7 +1706,7 @@ describe("invoice email automatic retries", () => {
         transport: "network_tcp",
         host: "printer.test",
       });
-      const job = await enqueuePrintJob(tx, printer.id, new Uint8Array([27, 64]), "document", {
+      const job = await enqueuePrintJob(tx, printer.id, new Uint8Array([27, 64]), null, {
         saleId: sale.saleId,
         receiptCopy: false,
       });
@@ -2769,7 +2771,7 @@ it("retries a refused email as a duplicate once the sale's receipt original has 
       transport: "network_tcp",
       host: "printer.test",
     });
-    const job = await enqueuePrintJob(tx, printer.id, new Uint8Array([27, 64]), "document", {
+    const job = await enqueuePrintJob(tx, printer.id, new Uint8Array([27, 64]), null, {
       saleId: sale.saleId,
       receiptCopy: false,
     });

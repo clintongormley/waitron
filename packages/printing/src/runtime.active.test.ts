@@ -57,8 +57,13 @@ describe("claimPrintJobs respects printers.active", () => {
         transport: "network_tcp",
         host: "10.0.0.2",
       });
-      const { jobId: activeJobId } = await enqueuePrintJob(tx, active.id, new Uint8Array([1]));
-      const { jobId: deadJobId } = await enqueuePrintJob(tx, dead.id, new Uint8Array([2]));
+      const { jobId: activeJobId } = await enqueuePrintJob(
+        tx,
+        active.id,
+        new Uint8Array([1]),
+        null,
+      );
+      const { jobId: deadJobId } = await enqueuePrintJob(tx, dead.id, new Uint8Array([2]), null);
       return { dead: dead.id, activeJobId, deadJobId };
     });
     await deactivate(seeded.dead);
@@ -82,7 +87,7 @@ describe("claimPrintJobs respects printers.active", () => {
         transport: "network_tcp",
         host: "10.0.0.9",
       });
-      const { jobId } = await enqueuePrintJob(tx, p.id, new Uint8Array([0x41]));
+      const { jobId } = await enqueuePrintJob(tx, p.id, new Uint8Array([0x41]), null);
       return jobId;
     });
 
@@ -123,7 +128,7 @@ describe("a print job's claim stamped ahead of the clock", () => {
         transport: "network_tcp",
         host: "10.0.0.9",
       });
-      const { jobId } = await enqueuePrintJob(tx, p.id, new Uint8Array([0x41]));
+      const { jobId } = await enqueuePrintJob(tx, p.id, new Uint8Array([0x41]), null);
       return jobId;
     });
     const claimed = await withTransaction(suite.db, (tx: Transaction) =>

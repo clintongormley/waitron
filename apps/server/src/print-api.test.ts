@@ -407,7 +407,7 @@ async function pull(
 
 async function enqueue(printerId: string, payload: Uint8Array): Promise<string> {
   return withTransaction(suite.db, async (tx) => {
-    const { jobId } = await enqueuePrintJob(tx, printerId, payload);
+    const { jobId } = await enqueuePrintJob(tx, printerId, payload, null);
     return jobId;
   });
 }
@@ -699,7 +699,9 @@ describe("remote agents with an aged print queue", () => {
       const printerId = await createPrinterVia(app, a.agentId);
       const first = await enqueue(printerId, new Uint8Array([1]));
       const tail = await withTransaction(suite.db, async (tx) => {
-        const queued = await enqueuePrintJob(tx, printerId, new Uint8Array([2]), kind);
+        const queued = await enqueuePrintJob(tx, printerId, new Uint8Array([2]), null, {
+          kind: kind,
+        });
         await tx
           .update(printJobs)
           .set({ createdAt: new Date(Date.now() - 2_000).toISOString() })
@@ -778,7 +780,7 @@ describe("remote agents with an aged print queue", () => {
     const b = await joinAndAccept(app, "Agent B");
     const printerId = await createPrinterVia(app, a.agentId);
     const job = await withTransaction(suite.db, (tx) =>
-      enqueuePrintJob(tx, printerId, new Uint8Array([7]), kind),
+      enqueuePrintJob(tx, printerId, new Uint8Array([7]), null, { kind: kind }),
     );
     const sink = new FakeSink();
     const serverUrl = "http://box.test";
@@ -842,7 +844,7 @@ describe("remote agents with an aged print queue", () => {
       const b = await joinAndAccept(app, "Agent B");
       const printerId = await createPrinterVia(app, a.agentId);
       const pulse = await withTransaction(suite.db, (tx) =>
-        enqueuePrintJob(tx, printerId, esc().kick().bytes(), "drawer"),
+        enqueuePrintJob(tx, printerId, esc().kick().bytes(), null, { kind: "drawer" }),
       );
       const sink = new FakeSink();
       const serverUrl = "http://box.test";
@@ -968,7 +970,9 @@ describe("remote agents with an aged print queue", () => {
     const ids: string[] = [];
     await withTransaction(suite.db, async (tx) => {
       for (let i = 0; i < 101; i += 1) {
-        const job = await enqueuePrintJob(tx, printerId, new Uint8Array([7]), "drawer");
+        const job = await enqueuePrintJob(tx, printerId, new Uint8Array([7]), null, {
+          kind: "drawer",
+        });
         ids.push(job.jobId);
         await tx
           .update(printJobs)
@@ -2779,6 +2783,7 @@ describe("mountPrintApi — management: test-print", () => {
       expect(response.status).toBe(202);
       const { jobId } = (await response.json()) as { jobId: string };
       const [job] = await suite.db.select().from(printJobs).where(eq(printJobs.id, jobId));
+      expect(job).toMatchObject({ printoutKind: "sample_receipt" });
       const text = printedLines(job!.payload).join("\n");
       const labels = receiptLabelsFor(locale);
       expect(text).toContain(labels.sampleIssuerName);
@@ -2854,7 +2859,10 @@ describe("mountPrintApi — management: test-print", () => {
     const jobs = (await (
       await send(app, "GET", "/management-api/print-jobs", { cookie: managerCookie })
     ).json()) as { id: string; printerId: string }[];
-    expect(jobs.find((j) => j.id === jobId)?.printerId).toBe(printerId);
+    expect(jobs.find((j) => j.id === jobId)).toMatchObject({
+      printerId,
+      printout: { kind: "width_test" },
+    });
   });
 
   it("prints a sample receipt with the unsaved layout settings", async () => {
@@ -3130,7 +3138,12 @@ describe("mountPrintApi — management: print-test-page", () => {
       cookie: managerCookie,
     });
     expect(res.status).toBe(202);
-    const [job] = await jobsFor(printerId);
+    const { jobId } = (await res.json()) as { jobId: string };
+    const [job] = await suite.db
+      .select({ payload: printJobs.payload, printoutKind: printJobs.printoutKind })
+      .from(printJobs)
+      .where(eq(printJobs.id, jobId));
+    expect(job).toMatchObject({ printoutKind: "test_page" });
     const text = printedLines(job!.payload).map((line) => line.trim());
     expect(text).toContain("Deli");
     expect(text).not.toContain("Bar Santet");
@@ -3369,7 +3382,7 @@ describe("mountPrintApi — management: recent jobs", () => {
     await enqueue(printerId, esc(WIDE).line("Kitchen ticket").bytes());
     const receipt = await enqueue(printerId, esc(WIDE).line("Receipt").bytes());
     const drawer = await withTransaction(suite.db, (tx) =>
-      enqueuePrintJob(tx, printerId, esc().kick().bytes(), "drawer"),
+      enqueuePrintJob(tx, printerId, esc().kick().bytes(), null, { kind: "drawer" }),
     );
     const demo = await configureDemoPrinter(suite.db, true);
     await deliverDemoPrinterJobs(suite.db, demo!);
@@ -6660,7 +6673,7 @@ describe("drawer expiry and printer visibility in the queue", () => {
         .where(eq(printers.id, printerId));
       const doc = await enqueue(printerId, new Uint8Array([1]));
       const drawer = await withTransaction(suite.db, (tx) =>
-        enqueuePrintJob(tx, printerId, new Uint8Array([2]), "drawer"),
+        enqueuePrintJob(tx, printerId, new Uint8Array([2]), null, { kind: "drawer" }),
       );
       await suite.db
         .update(printJobs)
@@ -6718,7 +6731,7 @@ describe("drawer expiry and printer visibility in the queue", () => {
       .set({ transport: "usb", localKey: "UNSEEN", host: null, port: null })
       .where(eq(printers.id, printerId));
     const drawer = await withTransaction(suite.db, (tx) =>
-      enqueuePrintJob(tx, printerId, new Uint8Array([2]), "drawer"),
+      enqueuePrintJob(tx, printerId, new Uint8Array([2]), null, { kind: "drawer" }),
     );
     await suite.db
       .update(printJobs)
@@ -7018,7 +7031,9 @@ describe("held print pulls", () => {
       const printer = await createUsbPrinter(r.app, "missing-drawer");
       const now = Date.now();
       const id = await withTransaction(suite.db, async (tx) => {
-        const { jobId } = await enqueuePrintJob(tx, printer, new Uint8Array([7]), "drawer");
+        const { jobId } = await enqueuePrintJob(tx, printer, new Uint8Array([7]), null, {
+          kind: "drawer",
+        });
         await tx
           .update(printJobs)
           .set({

@@ -3,14 +3,17 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import {
+  diningTables,
   kitchenPrintJobs,
   kitchenStations,
   parties,
+  partyTables,
   printJobs,
   printers,
   receiptReprints,
   sales,
   tenders,
+  workingOrders,
   type Transaction,
 } from "@waitron/db";
 import { receiptLabelsFor } from "@waitron/country-packs";
@@ -270,7 +273,7 @@ async function refundReceipt(payload: Uint8Array): Promise<string> {
       nodeId: venue.cfg.nodeId,
       personId: venue.operatorId,
     });
-    const { jobId } = await enqueuePrintJob(tx, venue.printerId, payload, "document", {
+    const { jobId } = await enqueuePrintJob(tx, venue.printerId, payload, null, {
       tenderRefundId,
     });
     await tx.update(printJobs).set({ status: "done" }).where(eq(printJobs.id, jobId));
@@ -336,7 +339,7 @@ describe("reprintJobOn", () => {
   it("keeps a receipt copy marked as a copy when it is laid out again", async () => {
     const { saleId } = await paidSale(at80);
     const copy = await inTx(venue, async (tx) => {
-      const { jobId } = await enqueuePrintJob(tx, venue.printerId, Uint8Array.of(1), "document", {
+      const { jobId } = await enqueuePrintJob(tx, venue.printerId, Uint8Array.of(1), null, {
         saleId,
         receiptCopy: true,
       });
@@ -415,7 +418,7 @@ describe("reprintJobOn", () => {
 
   it("refuses a test page on another printer", async () => {
     const page = await inTx(venue, async (tx) => {
-      const { jobId } = await enqueuePrintJob(tx, venue.printerId, ticketAt(at80), "document");
+      const { jobId } = await enqueuePrintJob(tx, venue.printerId, ticketAt(at80), null);
       await tx.update(printJobs).set({ status: "done" }).where(eq(printJobs.id, jobId));
       return jobId;
     });
@@ -480,7 +483,9 @@ describe("reprintJobOn", () => {
 
   it("refuses a drawer job on another printer as on its own", async () => {
     const drawer = await inTx(venue, async (tx) => {
-      const { jobId } = await enqueuePrintJob(tx, venue.printerId, Uint8Array.of(1), "drawer");
+      const { jobId } = await enqueuePrintJob(tx, venue.printerId, Uint8Array.of(1), null, {
+        kind: "drawer",
+      });
       await tx.update(printJobs).set({ status: "done" }).where(eq(printJobs.id, jobId));
       return jobId;
     });
@@ -501,7 +506,7 @@ describe("reprintJobOn", () => {
 
   it("resends the same bytes when the target is the job's own printer", async () => {
     const page = await inTx(venue, async (tx) => {
-      const { jobId } = await enqueuePrintJob(tx, venue.printerId, Uint8Array.of(7, 8), "document");
+      const { jobId } = await enqueuePrintJob(tx, venue.printerId, Uint8Array.of(7, 8), null);
       await tx.update(printJobs).set({ status: "done" }).where(eq(printJobs.id, jobId));
       return jobId;
     });
@@ -541,7 +546,10 @@ describe("the print queue's resend to another printer", () => {
     });
     expect(listing.status).toBe(200);
     const jobs = (await listing.json()) as { id: string; canResend: boolean }[];
-    expect(jobs.find((job) => job.id === original.id)).toMatchObject({ canResend: true });
+    expect(jobs.find((job) => job.id === original.id)).toMatchObject({
+      canResend: true,
+      printout: { kind: "receipt" },
+    });
 
     const response = await resend(original.id, target);
     expect(response.status).toBe(202);
@@ -562,7 +570,7 @@ describe("the print queue's resend to another printer", () => {
 
   it("answers a printout's or a printer's refusal as a conflict", async () => {
     const page = await inTx(venue, async (tx) => {
-      const { jobId } = await enqueuePrintJob(tx, venue.printerId, ticketAt(at80), "document");
+      const { jobId } = await enqueuePrintJob(tx, venue.printerId, ticketAt(at80), null);
       await tx.update(printJobs).set({ status: "done" }).where(eq(printJobs.id, jobId));
       return jobId;
     });
@@ -589,6 +597,7 @@ describe("the print queue's resend to another printer", () => {
       canResend: true,
       reprintRule: "own",
       reprintPrinterIds: [],
+      printout: { kind: "kitchen_notice" },
     });
 
     const refused = await resend(slip, other);
@@ -598,6 +607,85 @@ describe("the print queue's resend to another printer", () => {
     expect(accepted.status).toBe(202);
     const { jobId } = (await accepted.json()) as { jobId: string };
     expect(await jobRow(jobId)).toMatchObject({ printerId: kitchenPrinterId, resendOf: slip });
+  });
+
+  it("names a resent kitchen ticket from a released table's saved label and a linked counter order number", async () => {
+    const id = await kitchenTicket(at58);
+    const counterId = await placedIssuedBill(venue, "Seafood rice");
+    const counterNumber = await inTx(venue, async (tx) => {
+      const [link] = await tx
+        .select({ orderId: kitchenPrintJobs.workingOrderId, stationId: kitchenPrintJobs.stationId })
+        .from(kitchenPrintJobs)
+        .where(eq(kitchenPrintJobs.printJobId, id));
+      const [order] = await tx
+        .update(workingOrders)
+        .set({ label: "Table 12" })
+        .where(eq(workingOrders.id, link!.orderId))
+        .returning({ partyId: workingOrders.partyId });
+      await tx
+        .update(partyTables)
+        .set({ leftAt: "2026-11-24T11:00:00.000Z" })
+        .where(eq(partyTables.partyId, order!.partyId!));
+      await tx.insert(kitchenPrintJobs).values({
+        printJobId: id,
+        workingOrderId: counterId,
+        stationId: link!.stationId,
+        reprint: false,
+      });
+      const [counter] = await tx
+        .select({ number: workingOrders.orderNumber })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, counterId));
+      return counter!.number;
+    });
+    const copy = await reprint(id, kitchenPrinterId);
+    const response = await printApi().request("/management-api/print-jobs", {
+      headers: { cookie: venue.adminDashboard },
+    });
+    expect(response.status).toBe(200);
+    const rows = (await response.json()) as { id: string }[];
+    for (const jobId of [id, copy.jobId]) {
+      expect(rows.find((row) => row.id === jobId)).toMatchObject({
+        printout: { kind: "kitchen_ticket", detail: `Table 12, ${counterNumber}` },
+      });
+    }
+  });
+
+  it("names a receipt from the place saved at issuance after a table is renamed", async () => {
+    const ticketId = await kitchenTicket(at80);
+    const [place] = await venue.db
+      .select({ orderId: workingOrders.id, tableId: diningTables.id, label: diningTables.label })
+      .from(kitchenPrintJobs)
+      .innerJoin(workingOrders, eq(workingOrders.id, kitchenPrintJobs.workingOrderId))
+      .innerJoin(partyTables, eq(partyTables.partyId, workingOrders.partyId))
+      .innerJoin(diningTables, eq(diningTables.id, partyTables.tableId))
+      .where(eq(kitchenPrintJobs.printJobId, ticketId));
+    expect((await collect(venue, place!.orderId, "100.00")).status).toBe(200);
+    await venue.db
+      .update(diningTables)
+      .set({ todayName: "Terrace" })
+      .where(eq(diningTables.id, place!.tableId));
+    await printSaleReceipt(
+      { db: venue.db, backend: venue.backend },
+      venue.cfg,
+      place!.orderId,
+      "original",
+    );
+    const [receipt] = await venue.db
+      .select({ id: printJobs.id })
+      .from(printJobs)
+      .innerJoin(sales, eq(sales.id, printJobs.saleId))
+      .where(eq(sales.workingOrderId, place!.orderId));
+    const listing = await printApi().request("/management-api/print-jobs", {
+      headers: { cookie: venue.adminDashboard },
+    });
+    expect(listing.status).toBe(200);
+    expect(await listing.json()).toContainEqual(
+      expect.objectContaining({
+        id: receipt!.id,
+        printout: { kind: "receipt", detail: place!.label },
+      }),
+    );
   });
 
   it("lists the queue with an expired kitchen payload without decoding a null head", async () => {
@@ -622,7 +710,7 @@ describe("the print queue's resend to another printer", () => {
     const ticket = await kitchenTicket(at80);
     const refund = await refundReceipt(ticketAt(at80fine));
     const page = await inTx(venue, async (tx) => {
-      const { jobId } = await enqueuePrintJob(tx, venue.printerId, ticketAt(at58), "document");
+      const { jobId } = await enqueuePrintJob(tx, venue.printerId, ticketAt(at58), null);
       await tx.update(printJobs).set({ status: "done" }).where(eq(printJobs.id, jobId));
       return jobId;
     });
@@ -651,6 +739,7 @@ describe("the print queue's resend to another printer", () => {
     expect(row(ticket).reprintPrinterIds).toEqual(expect.arrayContaining([wide, wider]));
     expect(row(refund).reprintRule).toBe("wide_enough");
     expect(row(refund).reprintPrinterIds).toContain(wider);
+    expect(row(refund)).toMatchObject({ printout: { kind: "refund_receipt" } });
     for (const id of [narrow, wide]) expect(row(refund).reprintPrinterIds).not.toContain(id);
     expect(row(ticket).reprintPrinterIds).not.toContain(narrow);
     for (const [id, own] of [

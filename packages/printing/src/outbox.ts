@@ -18,8 +18,9 @@ export async function enqueuePrintJob(
   tx: Transaction,
   printerId: string,
   payload: Uint8Array,
-  kind: "document" | "drawer" = "document",
+  printoutKind: typeof printJobs.$inferSelect.printoutKind,
   {
+    kind = "document",
     id,
     saleId = null,
     receiptCopy = null,
@@ -27,6 +28,7 @@ export async function enqueuePrintJob(
     pageLanguage = null,
     whileSwitchedOff = false,
   }: {
+    kind?: "document" | "drawer";
     id?: string;
     saleId?: string | null;
     receiptCopy?: boolean | null;
@@ -41,6 +43,7 @@ export async function enqueuePrintJob(
     saleId,
     receiptCopy,
     tenderRefundId,
+    printoutKind,
     pageLanguage,
     whileSwitchedOff,
   });
@@ -73,6 +76,7 @@ async function insertPrintJob(
     saleId,
     receiptCopy,
     tenderRefundId,
+    printoutKind = null,
     pageDocument,
     pageLanguage = null,
     createdAt,
@@ -83,6 +87,7 @@ async function insertPrintJob(
     saleId: string | null;
     receiptCopy: boolean | null;
     tenderRefundId: string | null;
+    printoutKind?: typeof printJobs.$inferSelect.printoutKind;
     pageDocument?: "invoice";
     pageLanguage?: string | null;
     createdAt?: string;
@@ -114,6 +119,7 @@ async function insertPrintJob(
       saleId,
       receiptCopy,
       tenderRefundId,
+      printoutKind,
       pageDocument,
       pageLanguage,
       createdAt,
@@ -208,6 +214,7 @@ export async function resendPrintJob(
       saleId: job.saleId,
       receiptCopy: job.receiptCopy,
       tenderRefundId: job.tenderRefundId,
+      printoutKind: job.printoutKind,
       pageLanguage: job.pageLanguage,
     },
   );

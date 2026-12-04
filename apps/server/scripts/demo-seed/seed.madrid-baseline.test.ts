@@ -3616,6 +3616,14 @@ for (const locale of ["en", "es"] as const) {
         pk: 0,
       });
       for (const row of Object.values(printJobsTable.rows)) row.tender_refund_id = null;
+      printJobsTable.columns.push({
+        name: "printout_kind",
+        type: "TEXT",
+        notnull: 0,
+        dflt_value: null,
+        pk: 0,
+      });
+      for (const row of Object.values(printJobsTable.rows)) row.printout_kind = null;
       printJobsTable.foreignKeys = [
         {
           id: 0,
