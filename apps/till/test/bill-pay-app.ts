@@ -823,6 +823,31 @@ export async function openDeviceSheet(el: TillApp): Promise<TillDeviceSheet> {
   return sheet!;
 }
 
+/** A part payment of 30.00 in cash on `bill`, which the box takes, leaving 90.00 owed. */
+export function partPaid(bill: Partial<PartyBill> = {}): Record<string, unknown> {
+  return {
+    previewBillPayment: vi.fn().mockResolvedValue(cash("30.00", "0.00")),
+    takeBillPayment: vi
+      .fn()
+      .mockResolvedValue(
+        takenOf(
+          { applied: "30.00", tendered: "30.00" },
+          { received: "30.00", outstanding: "90.00" },
+        ),
+      ),
+    getPartyBills: vi.fn(async () => [billOf(bill)]),
+  };
+}
+
+/** Opens Pay on table 4 and gets a part payment of `amount` in cash to its confirmation. */
+export async function toTake(el: TillApp, amount = "30"): Promise<void> {
+  await openTable(el);
+  await openDialog(el, "contribution");
+  await type(el, "amount", amount);
+  await type(el, "tendered", amount);
+  await press(el, "[data-pay-continue]");
+}
+
 /** Answers the Pay window's own-receipt question. */
 export async function answerOwnReceipt(
   el: TillApp,

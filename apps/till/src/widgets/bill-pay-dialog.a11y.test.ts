@@ -295,9 +295,17 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
         setLocale(locale);
         await page.viewport(width, 900);
         try {
+          const customer = {
+            name: "Example Trading SL",
+            delivery: { by: "print" as const, printer: "Office" },
+            receiptAllowed: true,
+          };
           const { el, host } = await mount({
             way: "contribution",
             ownReceiptOffered: true,
+            invoiceChoiceOffered: true,
+            savedInvoice: customer,
+            ownInvoice: { line: customer },
             asked: {
               choice: { kind: "contribution", amount: "20.00" },
               pay: { method: "cash", tendered: "20.00" },
@@ -317,6 +325,9 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
             path: `__screenshots__/own-receipt-${locale}-${theme}-${width}.png`,
           });
           await pressed(el, 'input[name="ownReceipt"][value="yes"]');
+          const line = el.shadowRoot!.querySelector("[data-pay-own-invoice] till-pay-invoice-line");
+          if (!line?.shadowRoot?.querySelector("[data-receipt-instead]"))
+            throw new Error("no payer's invoice line");
           await expectNoA11yViolations(host);
           await page.screenshot({
             path: `__screenshots__/own-receipt-yes-${locale}-${theme}-${width}.png`,

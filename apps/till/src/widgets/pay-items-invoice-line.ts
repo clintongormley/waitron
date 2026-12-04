@@ -3,6 +3,28 @@ import { fill, t } from "../i18n/t.js";
 import type { PayItemsInvoice } from "../state/pay-for-items.js";
 import { renderPayInvoiceLine, type PayInvoice } from "./pay-invoice-line.js";
 
+/** The till's invoice line for one payment's own choice, in `[data-pay-items-invoice]` or
+ * `[data-pay-own-invoice]`: its Change or Full invoice instead and its Receipt instead are raised as
+ * `pay-<kind>-choose-invoice` and `pay-<kind>-receipt-instead`, never as the bill's own events. */
+export function ownChoiceLine<K extends "items" | "own">(
+  kind: K,
+  raise: (name: `pay-${K}-choose-invoice` | `pay-${K}-receipt-instead`) => void,
+  line: TemplateResult | typeof nothing,
+): TemplateResult {
+  const redirect = (name: Parameters<typeof raise>[0]) => (event: Event) => {
+    event.stopPropagation();
+    raise(name);
+  };
+  return html`<div
+    ?data-pay-items-invoice=${kind === "items"}
+    ?data-pay-own-invoice=${kind === "own"}
+    @pay-choose-invoice=${redirect(`pay-${kind}-choose-invoice`)}
+    @pay-receipt-instead=${redirect(`pay-${kind}-receipt-instead`)}
+  >
+    ${line}
+  </div>`;
+}
+
 export interface PayInvoiceChoiceView {
   invoiceChoiceOffered: boolean;
   busy: boolean;
@@ -27,20 +49,9 @@ export function renderPayInvoiceChoice(
   if (!items)
     return renderPayInvoiceLine(view.invoiceChoiceOffered, busy, view.invoice, receiptLanguage);
   const own = view.itemsInvoice;
-  if (own !== null) {
-    const redirect = (name: Parameters<typeof raise>[0]) => (event: Event) => {
-      event.stopPropagation();
-      raise(name);
-    };
+  if (own !== null)
     return html`${warning}
-      <div
-        data-pay-items-invoice
-        @pay-choose-invoice=${redirect("pay-items-choose-invoice")}
-        @pay-receipt-instead=${redirect("pay-items-receipt-instead")}
-      >
-        ${renderPayInvoiceLine(true, busy, own.line, receiptLanguage)}
-      </div>`;
-  }
+    ${ownChoiceLine("items", raise, renderPayInvoiceLine(true, busy, own.line, receiptLanguage))}`;
   const language = renderPayInvoiceLine(false, busy, null, receiptLanguage);
   const notice =
     warning !== nothing

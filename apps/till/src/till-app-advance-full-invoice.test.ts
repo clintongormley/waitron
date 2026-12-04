@@ -1,0 +1,324 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
+import {
+  answerOwnReceipt,
+  balanceOf,
+  choosePayWay,
+  billOf,
+  cash,
+  dialog,
+  emit,
+  flush,
+  inDialog,
+  line,
+  lock,
+  partPaid,
+  press,
+  resetBillPayDrafts,
+  stubApi,
+  takenOf,
+  till,
+  toTake,
+  type,
+} from "../test/bill-pay-app.js";
+import {
+  SPANISH_CUSTOMER,
+  fill,
+  meal,
+  useFullInvoice,
+} from "../test/invoice-choice-requests-app.js";
+import { invoiceBack, invoiceScreen } from "../test/invoice-screen.js";
+import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { setLocale, t } from "./i18n/t.js";
+import "./till-app.js";
+import type { TillApp } from "./till-app.js";
+import type { TillCounterScreen } from "./screens/till-counter-screen.js";
+import type { TillApi } from "./api/client.js";
+import type { PartyBill } from "./api/floor-api.js";
+import type { BillPaymentRequest } from "./api/payments-api.js";
+
+beforeEach(() => {
+  setLocale("en");
+  resetBillPayDrafts();
+});
+afterEach(cleanupWidgets);
+
+let api: TillApi;
+
+const customer = {
+  taxId: "B12345674",
+  legalName: "Example Trading SL",
+  address: "Calle Mayor 1, 28001 Madrid, Madrid",
+  countryCode: "ES",
+};
+const fullInvoiceBill: Partial<PartyBill> = { invoiceType: "F1", recipient: customer };
+
+async function mountApp(overrides: Record<string, unknown> = {}): Promise<TillApp> {
+  api = stubApi({
+    getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: true }),
+    setOrderInvoiceChoice: vi.fn().mockResolvedValue({ revision: 2 }),
+    ...overrides,
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  return el;
+}
+
+/** Pay's confirmation of a 30.00 part payment on `bill`, its payer answered Yes. */
+async function askedYes(bill: Partial<PartyBill> = {}, overrides: Record<string, unknown> = {}) {
+  const el = await mountApp({ ...partPaid(bill), ...overrides });
+  await toTake(el);
+  await answerOwnReceipt(el, "yes");
+  return el;
+}
+
+const sent = (): BillPaymentRequest[] =>
+  vi.mocked(api.takeBillPayment).mock.calls.map(([, request]) => request);
+
+const ownLine = (el: TillApp) =>
+  inDialog(el, "[data-pay-own-invoice] till-pay-invoice-line") as
+    HTMLElementTagNameMap["till-pay-invoice-line"] | null;
+
+const lineText = (el: TillApp) =>
+  ownLine(el)!
+    .shadowRoot!.querySelector<HTMLElement>("[data-pay-invoice-text]")!
+    .innerText.replace(/\s+/g, " ")
+    .trim();
+
+async function pressOnLine(el: TillApp, selector: string): Promise<void> {
+  await vi.waitFor(() => expect(ownLine(el)?.shadowRoot?.querySelector(selector)).toBeTruthy());
+  await userEvent.click(ownLine(el)!.shadowRoot!.querySelector<HTMLElement>(selector)!);
+  await flush(el);
+}
+
+async function openScreen(el: TillApp, selector: string) {
+  await pressOnLine(el, selector);
+  await vi.waitFor(() => expect(invoiceScreen(el)).not.toBeNull());
+  const form = invoiceScreen(el)!;
+  await form.updateComplete;
+  return form;
+}
+
+async function chooseGuest(el: TillApp, selector: string): Promise<void> {
+  const form = await openScreen(el, selector);
+  await fill(form, SPANISH_CUSTOMER);
+  await useFullInvoice(el, form);
+  await vi.waitFor(() => expect(invoiceScreen(el)).toBeNull());
+  await vi.waitFor(() => expect(lineText(el)).toMatch(/^Full invoice · Example Guest/));
+}
+
+/** The next guest's part payment of 30.00, on Pay once a payment is taken. */
+async function toTakeAgain(el: TillApp): Promise<void> {
+  inDialog(el, 'input[name="way"][value="contribution"]')!.click();
+  await flush(el);
+  await type(el, "amount", "30");
+  await type(el, "tendered", "30");
+  await press(el, "[data-pay-continue]");
+}
+
+const guestInvoice = {
+  invoiceType: "F1",
+  recipient: expect.objectContaining({ taxId: "12345678Z", legalName: "Example Guest" }),
+};
+
+describe("till-app: a part payer's own full invoice", () => {
+  it("on a ticket bill, Yes then Full invoice opens the customer screen; saving sends the payer's invoice and writes nothing to the bill", async () => {
+    const el = await askedYes();
+    const form = await openScreen(el, "[data-full-invoice-instead]");
+    expect(form.shadowRoot!.querySelector("wt-top-bar")!.backLabel).toBe(t("bill_pay.title"));
+    await fill(form, SPANISH_CUSTOMER);
+    await useFullInvoice(el, form);
+    await vi.waitFor(() => expect(invoiceScreen(el)).toBeNull());
+    await vi.waitFor(() => expect(lineText(el)).toMatch(/^Full invoice · Example Guest/));
+
+    await press(el, "[data-pay-confirm]");
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]).toMatchObject({ ownReceipt: true, invoice: guestInvoice });
+    expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
+  });
+
+  it("on a bill set for a full invoice to Example Trading SL, Yes shows that invoice by default and sends only ownReceipt", async () => {
+    const el = await askedYes(fullInvoiceBill);
+    await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeTruthy());
+    expect(lineText(el)).toMatch(/^Full invoice · Example Trading SL/);
+    await press(el, "[data-pay-confirm]");
+    expect(sent()[0]).toMatchObject({ ownReceipt: true });
+    expect(sent()[0]).not.toHaveProperty("invoice");
+  });
+
+  it("Full invoice instead after Receipt instead starts from the bill's customer, and saving it sends no choice", async () => {
+    const el = await askedYes(fullInvoiceBill);
+    await pressOnLine(el, "[data-receipt-instead]");
+    const form = await openScreen(el, "[data-full-invoice-instead]");
+    const value = (name: string) =>
+      form
+        .shadowRoot!.querySelector(`[name=${name}]`)!
+        .shadowRoot!.querySelector<HTMLInputElement>("input")!.value;
+    await vi.waitFor(() => expect(value("legalName")).toBe("Example Trading SL"));
+    await useFullInvoice(el, form);
+    await vi.waitFor(() => expect(invoiceScreen(el)).toBeNull());
+    await vi.waitFor(() => expect(lineText(el)).toMatch(/^Full invoice · Example Trading SL/));
+    await press(el, "[data-pay-confirm]");
+    expect(sent()[0]).toMatchObject({ ownReceipt: true });
+    expect(sent()[0]).not.toHaveProperty("invoice");
+    expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
+  });
+
+  it("Receipt there sends invoice F2, and nothing to the bill", async () => {
+    const el = await askedYes(fullInvoiceBill);
+    const form = await openScreen(el, "[data-change-invoice]");
+    form.shadowRoot!.querySelector<HTMLElement>("[data-invoice-simplified]")!.click();
+    await flush(el);
+    expect(invoiceScreen(el)).toBeNull();
+    await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeNull());
+    await press(el, "[data-pay-confirm]");
+    expect(sent()[0]).toMatchObject({ ownReceipt: true, invoice: { invoiceType: "F2" } });
+    expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
+  });
+
+  it("Receipt instead on the payer's line sends invoice F2 and leaves focus on that line", async () => {
+    const el = await askedYes(fullInvoiceBill);
+    await pressOnLine(el, "[data-receipt-instead]");
+    await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeNull());
+    await expect.poll(() => dialog(el)!.shadowRoot!.activeElement).toBe(ownLine(el));
+    expect(ownLine(el)!.shadowRoot!.activeElement?.matches("[data-full-invoice-instead]")).toBe(
+      true,
+    );
+    await press(el, "[data-pay-confirm]");
+    expect(sent()[0]).toMatchObject({ ownReceipt: true, invoice: { invoiceType: "F2" } });
+    expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
+  });
+
+  it("Back on the screen leaves the choice as it was and returns to Pay", async () => {
+    const el = await askedYes(fullInvoiceBill);
+    const form = await openScreen(el, "[data-change-invoice]");
+    invoiceBack(form).click();
+    await flush(el);
+    await vi.waitFor(() => expect(invoiceScreen(el)).toBeNull());
+    expect(lineText(el)).toMatch(/^Full invoice · Example Trading SL/);
+    await expect.poll(() => dialog(el)!.shadowRoot!.activeElement).toBe(ownLine(el));
+    await press(el, "[data-pay-confirm]");
+    expect(sent()[0]).not.toHaveProperty("invoice");
+  });
+
+  it("No forgets the payer's choice: Yes again starts from the bill's", async () => {
+    const el = await askedYes(fullInvoiceBill);
+    await chooseGuest(el, "[data-change-invoice]");
+    await answerOwnReceipt(el, "no");
+    await answerOwnReceipt(el, "yes");
+    await vi.waitFor(() => expect(lineText(el)).toMatch(/^Full invoice · Example Trading SL/));
+    await press(el, "[data-pay-confirm]");
+    expect(sent()[0]).toMatchObject({ ownReceipt: true });
+    expect(sent()[0]).not.toHaveProperty("invoice");
+  });
+
+  it("a payment taken leaves no choice for the next guest", async () => {
+    const el = await askedYes();
+    await chooseGuest(el, "[data-full-invoice-instead]");
+    await press(el, "[data-pay-confirm]");
+    expect(sent()[0]).toMatchObject({ ownReceipt: true, invoice: guestInvoice });
+
+    await vi.waitFor(() => expect(inDialog(el, "[data-pay-taken]")).not.toBeNull());
+    await toTakeAgain(el);
+    await answerOwnReceipt(el, "yes");
+    await vi.waitFor(() => expect(ownLine(el)).not.toBeNull());
+    expect(ownLine(el)!.invoice).toBeNull();
+    await press(el, "[data-pay-confirm]");
+    expect(sent()).toHaveLength(2);
+    expect(sent()[1]).toMatchObject({ ownReceipt: true });
+    expect(sent()[1]).not.toHaveProperty("invoice");
+  });
+
+  it("offers Receipt instead, on the payer's line and on its screen, only while the payment is within the simplified-invoice limit", async () => {
+    for (const [applied, offered] of [
+      ["30", true],
+      ["3500", false],
+    ] as const) {
+      const el = await mountApp({
+        getTill: vi
+          .fn()
+          .mockResolvedValue({ ...till, fullInvoices: true, simplifiedInvoiceLimit: "3000.00" }),
+        getPartyBills: vi.fn(async () => [
+          billOf({ ...fullInvoiceBill, total: "5000.00", outstanding: "5000.00" }),
+        ]),
+        getBillBalance: vi
+          .fn()
+          .mockResolvedValue(balanceOf({ total: "5000.00", outstanding: "5000.00" })),
+        previewBillPayment: vi.fn().mockResolvedValue(cash(`${applied}.00`, "0.00")),
+      });
+      await toTake(el, applied);
+      await answerOwnReceipt(el, "yes");
+      await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeTruthy());
+      const line = ownLine(el)!;
+      await line.updateComplete;
+      expect(line.shadowRoot!.querySelector("[data-change-invoice]")).not.toBeNull();
+      expect(line.shadowRoot!.querySelector("[data-receipt-instead]") !== null).toBe(offered);
+      const form = await openScreen(el, "[data-change-invoice]");
+      expect(form.shadowRoot!.querySelector("[data-invoice-simplified]") !== null).toBe(offered);
+      cleanupWidgets();
+    }
+  });
+
+  it("on a Counter bill, Yes then Full invoice sends the payer's invoice and writes nothing to the bill", async () => {
+    let id = "";
+    const el = await mountApp({
+      parkOrder: vi.fn(async (request: { id: string }) => {
+        id = request.id;
+        return { id, orderNumber: 7 };
+      }),
+      retrieveWorkingOrder: vi.fn(async () => ({
+        zoneId: null,
+        id,
+        orderNumber: 7,
+        revision: 0,
+        label: null,
+        expectedEdit: null,
+        kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+        lines: [
+          {
+            workingOrderLineId: "dish-1",
+            menuItemId: meal.menuItemId,
+            quantity: "1.000",
+            product: meal,
+          },
+        ],
+      })),
+      getTabLines: vi.fn().mockResolvedValue({
+        revision: 0,
+        lines: [line({ id: "dish-1", lineNo: 1, name: "Lunch", unitPriceGross: "30.00" })],
+      }),
+      getBillBalance: vi.fn(async () =>
+        balanceOf({ workingOrderId: id, total: "30.00", outstanding: "30.00" }),
+      ),
+      previewBillPayment: vi.fn().mockResolvedValue(cash("10.00", "0.00")),
+      takeBillPayment: vi.fn(async () =>
+        takenOf(
+          { applied: "10.00", tendered: "10.00" },
+          { workingOrderId: id, total: "30.00", received: "10.00", outstanding: "20.00" },
+        ),
+      ),
+    });
+    await flush(el);
+    emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
+    await flush(el);
+    const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+    counter.store.addProduct(meal, "1");
+    await flush(el);
+    const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
+    await tender.updateComplete;
+    tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
+    await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+    await flush(el);
+    await choosePayWay(el, "contribution");
+    await type(el, "amount", "10");
+    await expect.poll(() => inDialog(el, "[data-pay-own-receipt]")).not.toBeNull();
+    await answerOwnReceipt(el, "yes");
+    await chooseGuest(el, "[data-full-invoice-instead]");
+
+    await type(el, "tendered", "10");
+    await press(el, "[data-pay-continue]");
+    await vi.waitFor(() => expect(inDialog(el, "[data-pay-taken]")).not.toBeNull());
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]).toMatchObject({ ownReceipt: true, invoice: guestInvoice });
+    expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
+  });
+});

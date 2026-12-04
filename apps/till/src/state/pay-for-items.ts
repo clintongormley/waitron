@@ -24,6 +24,7 @@ import { counterBillEdit } from "./bill-edit.js";
 import { moneyPlus, paymentAsk, type Confirmation, type PayChoice } from "./bill-payment.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "./draft-sync.js";
 import { payInvoiceDeliveryOf } from "./pay-invoice-choice.js";
+import type { HeldInvoice } from "./held-invoice.js";
 
 /** What Pay for items sends beyond a bill payment's confirmation, fixed when the waiter confirms:
  * the server's retry fingerprint reads all of it, so a resend after no answer sends the same. */
@@ -91,10 +92,21 @@ export function payItemsInvoiceOf(
   printsReceipts = true,
 ): PayItemsInvoice | null {
   const fallback = defaultItemsInvoice(bill);
-  if (fallback === null) return null;
-  const shown = chosen ?? fallback;
+  return fallback === null ? null : payerInvoiceOf(fallback, chosen, equipment, printsReceipts);
+}
+
+/** The line for a payment's own invoice: `chosen`, else the bill's full invoice `fallback`, null for
+ * a receipt. Receipt instead is offered here; Pay's question withholds it from a part payment over
+ * the simplified-invoice limit. */
+export function payerInvoiceOf(
+  fallback: HeldInvoice | null,
+  chosen: ItemsInvoice | undefined,
+  equipment: DeviceEquipment | null,
+  printsReceipts = true,
+): PayItemsInvoice {
+  const shown = chosen ?? (fallback && { invoiceType: "F1" as const, ...fallback });
   const line =
-    shown.invoiceType === "F2"
+    shown === null || shown.invoiceType === "F2"
       ? null
       : {
           name: shown.recipient.legalName,
@@ -104,10 +116,13 @@ export function payItemsInvoiceOf(
   return chosen === undefined ? { line } : { line, invoice: chosen };
 }
 
-/** `open` without its items' invoice: a choice is for one payment, never the next guest's. */
-export function withoutItemsInvoice<T extends { itemsInvoice?: ItemsInvoice }>(open: T): T {
+/** `open` without its payment's invoices: a choice is for one payment, never the next guest's. */
+export function withoutPayInvoices<
+  T extends { itemsInvoice?: ItemsInvoice; ownInvoice?: ItemsInvoice },
+>(open: T): T {
   const next = { ...open };
   delete next.itemsInvoice;
+  delete next.ownInvoice;
   return next;
 }
 
@@ -125,8 +140,17 @@ export function itemsInvoiceChosen(
   chosen: ItemsInvoice,
 ): ItemsInvoice | undefined {
   const fallback = defaultItemsInvoice(bill);
+  return fallback === null ? chosen : payerInvoiceChosen(fallback, chosen);
+}
+
+/** `chosen`, or undefined when it is the bill's own choice `fallback` (null for a receipt), which
+ * the box copies anyway. */
+export function payerInvoiceChosen(
+  fallback: HeldInvoice | null,
+  chosen: ItemsInvoice,
+): ItemsInvoice | undefined {
+  if (chosen.invoiceType === "F2") return fallback === null ? undefined : chosen;
   return fallback !== null &&
-    chosen.invoiceType === "F1" &&
     sameValues(chosen.recipient, fallback.recipient) &&
     sameValues(chosen.delivery, fallback.delivery)
     ? undefined
