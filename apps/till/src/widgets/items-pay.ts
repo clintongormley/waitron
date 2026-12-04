@@ -1,6 +1,8 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import {
   MONEY_SCALE,
+  addDecimal,
+  compareDecimal,
   decimal,
   formatMoney,
   multiplyDecimal,
@@ -26,7 +28,13 @@ export interface PayLine {
   /** One unit's price when the dish can be paid for a unit at a time; null when only whole. */
   unitTotal: string | null;
   portionKey?: string;
-  setMenu?: { lineNo: number; lineId: string; name: string; dishIds: readonly string[] };
+  setMenu?: {
+    lineNo: number;
+    lineId: string;
+    name: string;
+    total: string;
+    dishIds: readonly string[];
+  };
 }
 
 const money = (value: string): string => formatMoney(value, currentLocale());
@@ -128,6 +136,31 @@ function pickAmount(line: PayLine, units: number): Decimal {
   return line.unitTotal === null
     ? decimal(line.total)
     : toScale(multiplyDecimal(decimal(line.unitTotal), decimal(String(units))), MONEY_SCALE);
+}
+
+export function itemsPriceBreakdown(
+  picked: readonly PayLine[],
+  picks: ReadonlyMap<number, number>,
+  quote: string | null,
+): string | undefined {
+  if (quote === null || !picked.some((line) => line.setMenu !== undefined)) return;
+  const dishes = sumDecimals(picked.map((line) => pickAmount(line, picks.get(line.lineNo)!)));
+  const menu = picked[0]?.setMenu;
+  if (
+    menu !== undefined &&
+    picked.length === menu.dishIds.length &&
+    picked.every(
+      (line) => line.setMenu === menu && picks.get(line.lineNo) === pickableUnits(line),
+    ) &&
+    compareDecimal(addDecimal(decimal(menu.total), dishes), decimal(quote)) === 0
+  ) {
+    return fill(t("bill_pay.items_menu_price"), {
+      menu: menu.name,
+      price: money(menu.total),
+      dishes: money(dishes),
+    });
+  }
+  return fill(t("bill_pay.items_repriced"), { amount: money(dishes) });
 }
 
 export function shownPickQuantity(line: PayLine, units: number): string {

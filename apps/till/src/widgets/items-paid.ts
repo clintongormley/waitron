@@ -1,5 +1,5 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { decimal, formatMoney, sumDecimals } from "@waitron/shared";
+import { decimal, formatMoney, sumDecimals, type BillSetMenuState } from "@waitron/shared";
 import { formatDecimalInput } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dish-pick-row.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -7,9 +7,9 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { billLabel } from "../state/bill-state.js";
 import { payLines } from "../state/bill-payment.js";
 import { payPortionGroups, type PaidDishes, type PaidItems } from "../state/items-paid.js";
-import type { PayLine } from "./bill-pay-dialog.js";
+import type { TabLine } from "../api/kitchen-api.js";
 import type { HandOverRefusal } from "../state/counter-hand-over.js";
-import { orderLabelFor } from "../state/counter-paid-settlement.js";
+import { orderLabelFor, type CounterPaidView } from "../state/counter-paid-settlement.js";
 import { counterHandOverButton } from "./counter-waiting.js";
 import type { PaidTable } from "../state/paid-settlement.js";
 
@@ -102,6 +102,7 @@ function paidDishNames(dishes: PaidDishes): string {
 }
 
 function paidCard(label: string, { amount, dishes, tip }: PaidItems, handOver?: TemplateResult) {
+  const menus = new Set(dishes.flatMap(({ setMenu }) => (setMenu ? [setMenu.name] : [])));
   return html`<section
     class="items-paid-card"
     data-items-paid-bill
@@ -109,7 +110,7 @@ function paidCard(label: string, { amount, dishes, tip }: PaidItems, handOver?: 
   >
     <div><span>${label}</span><span>${money(amount)}</span></div>
     <p>
-      ${paidDishNames(dishes)}${tip === "0.00" ? nothing : ` · ${fill(t("paid.items_tip"), { amount: money(tip) })}`}
+      ${menus.size === 0 ? nothing : `${[...menus].join(", ")} · `}${paidDishNames(dishes)}${tip === "0.00" ? nothing : ` · ${fill(t("paid.items_tip"), { amount: money(tip) })}`}
     </p>
     ${handOver}
   </section>`;
@@ -117,13 +118,20 @@ function paidCard(label: string, { amount, dishes, tip }: PaidItems, handOver?: 
 
 function remainingDishes(
   label: string,
-  lines: readonly PayLine[],
+  lines: readonly TabLine[],
+  setMenus: BillSetMenuState | undefined,
   addedLines?: ReadonlySet<string>,
 ) {
+  const byId = new Map(lines.map(({ id, name }) => [id, name]));
   return html`<section class="items-paid-remaining">
     <h2>${label}</h2>
-    ${payPortionGroups(lines).map((group) => {
-      const { name, description, quantity, total } = group[0]!;
+    ${payPortionGroups(payLines(lines, (line) => line.name ?? "", setMenus)).map((group) => {
+      const { lineId, name, description, quantity, total } = group[0]!;
+      const dishes = setMenus?.dishes
+        .filter(({ setMenuLineId }) => setMenuLineId === lineId)
+        .map((dish) => byId.get(dish.lineId))
+        .filter(Boolean)
+        .join(", ");
       const grouped = group.length > 1;
       return html`<wt-dish-pick-row
         .displayOnly=${true}
@@ -132,7 +140,8 @@ function remainingDishes(
         .description=${description ?? ""}
         .quantity=${formatDecimalInput(grouped ? String(group.length) : quantity, currentLocale())}
         .amount=${money(grouped ? sumDecimals(group.map((line) => decimal(line.total))) : total)}
-      ></wt-dish-pick-row>`;
+        >${dishes ? html`<span slot="details">${dishes}</span>` : nothing}</wt-dish-pick-row
+      >`;
     })}
   </section>`;
 }
@@ -147,12 +156,8 @@ export interface CounterPaidCard {
   handOver?: () => void;
 }
 
-export function counterItemsPaid(
-  items: PaidItems,
-  due: string | null,
-  lines: readonly PayLine[],
-  counter: CounterPaidCard,
-) {
+export function counterItemsPaid(counter: CounterPaidView) {
+  const { items, remaining } = counter;
   const order = orderLabelFor(counter.number);
   const former =
     counter.sourceNumber === undefined || counter.sourceNumber === counter.number
@@ -177,14 +182,15 @@ export function counterItemsPaid(
   return html`
     ${paidCard(fill(t("paid.counter_paid_order"), { order: order + former }), items, handOver)}
     ${
-      due === null
+      remaining?.due == null
         ? nothing
         : remainingDishes(
             fill(t("paid.items_still_on"), {
               bill: orderLabelFor(counter.sourceNumber ?? counter.number),
-              amount: money(due),
+              amount: money(remaining.due),
             }),
-            lines,
+            remaining.lines,
+            remaining.setMenus,
             counter.addedLines,
           )
     }
@@ -206,7 +212,8 @@ export function itemsPaid(items: NonNullable<PaidTable["items"]>, bill: string) 
           ? nothing
           : remainingDishes(
               fill(t("paid.items_still_on"), labels),
-              payLines(remaining.lines, (line) => line.name ?? "", source?.setMenus),
+              remaining.lines,
+              source?.setMenus,
             )
       }
     `,

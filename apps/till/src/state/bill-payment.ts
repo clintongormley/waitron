@@ -394,7 +394,7 @@ export function refundOffered(payment: BillPaymentView, status: BillBalance["sta
   return compareDecimal(moneyPlus(left.applied, left.tip), decimal("0")) > 0;
 }
 
-/** Paid shows the set menu itself and any dishes that added a charge. */
+/** The remaining bill shows its set menus and the dishes that added a charge. */
 export function payLines(
   lines: readonly TabLine[],
   name: (line: TabLine) => string,
@@ -443,7 +443,13 @@ export function itemsPayLines(
     const dishIds = setMenus.dishes
       .filter(({ setMenuLineId }) => setMenuLineId === line.id)
       .map(({ lineId }) => lineId);
-    const menu = { lineId: line.id, lineNo: line.lineNo, name: name(line), dishIds };
+    const menu = {
+      lineId: line.id,
+      lineNo: line.lineNo,
+      name: name(line),
+      total: tabLineGross(line),
+      dishIds,
+    };
     for (const id of dishIds) menuByDish.set(id, menu);
   }
   const keyOf = apartInSetMenus(setMenus, (line) => tabLinePortionKey(line, lines));

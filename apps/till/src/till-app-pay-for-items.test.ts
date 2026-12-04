@@ -67,6 +67,7 @@ import type { TillApi } from "./api/client.js";
 import type { BillBalance, BillPaymentResult, BillPaymentView } from "./api/payments-api.js";
 import type { TabLine } from "./api/kitchen-api.js";
 import type {
+  ItemPaymentAsk,
   ItemPaymentPreview,
   ItemPaymentRequest,
   ItemPaymentResult,
@@ -1164,11 +1165,18 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(formError(el)).toContain(`its own receipt or invoice (${money("15.00")})`);
   });
 
-  it("prices covered dishes on their own bill and carries the menu with all its dishes", async () => {
-    const previewItemPayment = vi.fn(async (_id: string, ask: { picks: { lineId: string }[] }) => {
+  it.each([
+    ["30.00", "Daily menu €28.50 + dishes and extras €1.50"],
+    ["31.00", "€1.50 on the original bill. The box priced these dishes again on their own bill."],
+  ])("prices covered dishes at %s and explains the quote", async (quoted, explanation) => {
+    const previewItemPayment = vi.fn(async (_id: string, ask: ItemPaymentAsk) => {
       if (ask.picks.length === 1)
         throw { code: "set_menu.moves_with_set_menu", status: 409, dishName: "Tarta" };
-      return itemsPreview({ change: null });
+      return itemsPreview({
+        total: quoted,
+        applied: quoted,
+        change: ask.method === "cash" ? "20.00" : null,
+      });
     });
     const { el } = await mountApp({
       smallScreen: true,
@@ -1177,18 +1185,19 @@ describe("till-app: Pay for items on a bill of their own", () => {
         lines: [
           paella,
           { ...tarta, unitPriceGross: "0.00", cancelledQuantity: "1.000" },
-          { ...vino, unitPriceGross: "0.00" },
+          { ...vino, unitPriceGross: "1.50" },
           line({
             id: "daily",
             lineNo: 6,
             productId: null,
             name: "Daily menu",
-            unitPriceGross: "30.00",
+            unitPriceGross: "28.50",
           }),
         ],
         revision: 1,
       }),
       previewItemPayment,
+      payForItems: vi.fn().mockResolvedValue(paidOnWo9()),
     });
     await chooseItems(el, []);
     const cake = payDishRow(dialog(el)!, 4);
@@ -1201,12 +1210,23 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(previewItemPayment.mock.calls.at(-1)?.[1].picks).toEqual([{ lineId: "line-4" }]);
 
     await pressPayDish(el, 5);
-    await expect.poll(() => text(inDialog(el, "[data-items-continue]"))).toContain(money("30.00"));
+    await expect.poll(() => text(inDialog(el, "[data-items-continue]"))).toContain(money(quoted));
     expect(previewItemPayment.mock.calls.at(-1)?.[1].picks).toEqual([
       { lineId: "line-4" },
       { lineId: "line-5" },
       { lineId: "daily" },
     ]);
+    await reviewItems(el);
+    expect(text(inDialog(el, "[data-items-price-breakdown]"))).toBe(explanation);
+    if (quoted === "30.00") {
+      await type(el, "tendered", "50");
+      await press(el, "[data-pay-continue]");
+      await press(el, "[data-pay-confirm]");
+      const ticket = el.shadowRoot!.querySelector("till-settlement-document-dialog");
+      expect(text(ticket?.shadowRoot?.querySelector("[data-items-paid-bill] p"))).toContain(
+        "Daily menu · 1 Tarta, 1 Vino",
+      );
+    }
   });
 
   it("a changed allocation shows the items' new total", async () => {

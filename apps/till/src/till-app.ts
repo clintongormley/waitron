@@ -393,7 +393,6 @@ import {
   isTakePaymentRefusal,
   moneyPlus,
   itemsPayLines,
-  payLines,
   paymentAsk,
   paymentNotRecorded,
   refundOffered,
@@ -14117,10 +14116,10 @@ export class TillApp extends LitElement {
     return itemsPayLines(this.tabLines, (line) => line.name ?? "", bill?.setMenus);
   }
 
-  #counterPayLines(rows = itemsPayLines): PayLine[] {
+  #counterPayLines(): PayLine[] {
     const lines = this.counterLines;
     const bill = this.#counterSetMenuBill;
-    return rows(
+    return itemsPayLines(
       lines?.lines ?? [],
       (line) => line.name ?? "",
       bill !== undefined && bill.id === lines?.orderId ? bill.setMenus : undefined,

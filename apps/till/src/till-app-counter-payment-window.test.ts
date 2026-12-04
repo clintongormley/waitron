@@ -2126,7 +2126,9 @@ it.each(counterItemsPaidScenarios)(
       expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-paid", { ifOwed: true });
       return;
     }
-    if (method === "set menu") return;
+    if (method === "set menu") {
+      expect(remaining[0]?.querySelector('[slot="details"]')?.textContent).toBe("Beer");
+    }
     if (noTicket) {
       expect(waitingShown(el)).toEqual([[7, "placed", "5.00"]]);
       expect(paidScreen()?.querySelector("[data-paid-hand-over]")).toBeNull();
@@ -2188,7 +2190,7 @@ it.each(counterItemsPaidScenarios)(
       expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-paid", { ifOwed: true });
       return;
     }
-    if (!late) {
+    if (!late && method !== "set menu") {
       await userEvent.click(
         paidScreen()!.querySelector<HTMLElement>("[data-paid-hand-over] wt-button")!,
       );
@@ -2225,6 +2227,10 @@ it.each(counterItemsPaidScenarios)(
       await press(el, "[data-pay-continue]");
       await expect.poll(() => paidScreen()?.subtitle).toBe("No. 7 · all paid");
       expect(api.takeBillPayment).toHaveBeenCalledOnce();
+      if (method === "set menu")
+        expect(text(paidScreen()?.querySelector("[data-items-paid-bill] p"))).toContain(
+          "Daily menu · 1 Beer",
+        );
       expect(paidScreen()?.next).toBe("Back to Counter");
       await userEvent.click(
         paidScreen()!.shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!,

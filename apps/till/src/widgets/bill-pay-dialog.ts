@@ -6,6 +6,7 @@ import {
   itemsField,
   itemsReceiptWarning,
   itemsContinue,
+  itemsPriceBreakdown,
   itemsTitle,
   pickedDishCount,
   reconcileItemPicks,
@@ -1248,32 +1249,32 @@ export class TillBillPayDialog extends LitElement {
       }),
       amount: emptyItems ? this.#money("0.00") : amount,
       amountMuted: emptyItems || previous !== null,
-      breakdown:
-        this.quietEntry || !this.tipsEnabled || !card || (base === null && !items)
-          ? undefined
-          : quietTipBreakdown({
-              amount: base === null ? "" : this.#money(base),
-              wording: partItems
-                ? "bill_pay.items_breakdown"
-                : sharePay
-                  ? "bill_pay.quiet_breakdown_share"
-                  : "bill_pay.quiet_breakdown",
-              tip: tip === null || base === null ? undefined : this.#money(tip),
-              busy: this.busy || itemsUnpriced || own.has("cardTip"),
-              expanded: this.quietTip,
-              initialLabel: reviewingAmount ? "bill_pay.amount_add_tip" : undefined,
-              edit: () => {
-                if (!removeItemsTip) {
-                  this.quietTip = !this.quietTip;
-                  if (this.quietTip) this.selectedAmount = "cardTip";
-                } else {
-                  this.cardTip = "";
-                  this.quietTip = false;
-                  this.#changedDraft();
-                }
-              },
-              remove: removeItemsTip,
-            }),
+      breakdown: quietTipBreakdown({
+        price:
+          partItems && quoted ? itemsPriceBreakdown(this.#picked(), this.picks, base) : undefined,
+        showTip: !this.quietEntry && this.tipsEnabled && card && (base !== null || items),
+        amount: base === null ? "" : this.#money(base),
+        wording: partItems
+          ? "bill_pay.items_breakdown"
+          : sharePay
+            ? "bill_pay.quiet_breakdown_share"
+            : "bill_pay.quiet_breakdown",
+        tip: tip === null || base === null ? undefined : this.#money(tip),
+        busy: this.busy || itemsUnpriced || own.has("cardTip"),
+        expanded: this.quietTip,
+        initialLabel: reviewingAmount ? "bill_pay.amount_add_tip" : undefined,
+        edit: () => {
+          if (!removeItemsTip) {
+            this.quietTip = !this.quietTip;
+            if (this.quietTip) this.selectedAmount = "cardTip";
+          } else {
+            this.cardTip = "";
+            this.quietTip = false;
+            this.#changedDraft();
+          }
+        },
+        remove: removeItemsTip,
+      }),
       shares:
         sharePay && base !== null && this.balance !== null
           ? shareList(this.#run, stillToPay, base, this.balance.outstanding)

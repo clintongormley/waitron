@@ -363,6 +363,8 @@ export function quietWays(
 }
 
 export function quietTipBreakdown({
+  price,
+  showTip,
   amount,
   wording = "bill_pay.quiet_breakdown",
   tip,
@@ -372,6 +374,8 @@ export function quietTipBreakdown({
   initialLabel = "bill_pay.quiet_tip",
   remove = false,
 }: {
+  price?: string;
+  showTip: boolean;
   amount: string;
   wording?:
     "bill_pay.quiet_breakdown" | "bill_pay.quiet_breakdown_share" | "bill_pay.items_breakdown";
@@ -381,16 +385,24 @@ export function quietTipBreakdown({
   edit: () => void;
   initialLabel?: StringKey;
   remove?: boolean;
-}): TemplateResult {
-  return html`<div slot="breakdown" data-quiet-pay-breakdown>
-    ${tip === undefined ? nothing : html`<span>${fill(t(wording), { amount, tip })}</span>`}
-    <wt-button
-      variant="ghost"
-      data-quiet-pay-tip
-      .ariaExpanded=${remove ? null : String(expanded)}
-      .disabled=${busy}
-      @click=${edit}
-      >${t(remove ? "bill_pay.remove_tip" : tip === undefined ? initialLabel : "bill_pay.quiet_edit_tip")}</wt-button
-    >
-  </div>`;
+}): TemplateResult | typeof nothing {
+  const explanation =
+    price === undefined
+      ? nothing
+      : html`<div slot="breakdown" data-quiet-pay-breakdown data-items-price-breakdown>
+          ${price}
+        </div>`;
+  if (!showTip) return explanation;
+  return html`${explanation}
+    <div slot="breakdown" data-quiet-pay-breakdown>
+      ${tip === undefined ? nothing : html`<span>${fill(t(wording), { amount, tip })}</span>`}
+      <wt-button
+        variant="ghost"
+        data-quiet-pay-tip
+        .ariaExpanded=${remove ? null : String(expanded)}
+        .disabled=${busy}
+        @click=${edit}
+        >${t(remove ? "bill_pay.remove_tip" : tip === undefined ? initialLabel : "bill_pay.quiet_edit_tip")}</wt-button
+      >
+    </div>`;
 }

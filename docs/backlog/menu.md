@@ -722,6 +722,8 @@ _2026-12-01: [Overpaid open bills PR 1](../superpowers/plans/2026-12-01-overpaid
 replaces the part-paid cancel refusal and C's "refund first" rule for open-bill edits. An advance
 still has to be covered. The till's obsolete cancel prompt is removed in Overpaid Bills PR 4._
 
+_2026-12-04: D22 removed the draft-reservation fields in [#4587](https://github.com/clintongormley/waitron/pull/4587)._
+
 A1515-4 builds on [Items Paid](../superpowers/plans/2026-12-03-h-o10c-items-paid.md). Staff can
 pick covered dishes in **Items** and see the price for their own bill before payment. **Paid**
 shows which dishes were paid for and what remains at a table or on a sent Counter order.
