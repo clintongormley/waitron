@@ -1,0 +1,254 @@
+import { generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { encodePlannedHandoverConfirmation, verifyMachine } from "@waitron/contract";
+import { expect, it, onTestFinished, vi } from "vitest";
+import { keepCloudHandoverKeys } from "./cloud-handover-keys.js";
+
+async function setup() {
+  const { createCloudHandoverSender } = await import("./cloud-handover-sender.js");
+  const directory = await mkdtemp(join(tmpdir(), "waitron-cloud-move-"));
+  onTestFinished(async () => {
+    vi.restoreAllMocks();
+    await rm(directory, { recursive: true });
+  });
+  const path = join(directory, "cloud-keys.json");
+  const origin = "https://cloud.example.test";
+  const operationId = randomUUID(),
+    venueId = randomUUID(),
+    successorNodeId = randomUUID();
+  const sourceInstallationId = randomUUID(),
+    installationId = randomUUID();
+  const successorTunnelPublicKey = randomBytes(32).toString("base64");
+  const keys = await keepCloudHandoverKeys(directory, {
+    sourceInstallationId,
+    successorTunnelPublicKey,
+  });
+  const nonce = randomBytes(32).toString("base64url");
+  const source = generateKeyPairSync("ed25519");
+  const payload = encodePlannedHandoverConfirmation({
+    origin,
+    venueId,
+    operationId,
+    successorNodeId,
+    sourceInstallationId,
+    challengeNonce: nonce,
+    ...keys,
+  });
+  const confirmation = {
+    payload: payload.toString("base64url"),
+    signature: sign(null, payload, source.privateKey).toString("base64url"),
+  };
+  const placement = {
+    installationId,
+    venueId,
+    cellId: randomUUID(),
+    port: 443,
+    address: "10.77.17.2",
+    peerPublicKey: successorTunnelPublicKey,
+    gatewayPublicKey: randomBytes(32).toString("base64"),
+    endpoint: "gateway.example.test:51820",
+    staffHostname: "staff.example.test",
+    publicHostname: "menu.example.test",
+  };
+  let elapsed = 0,
+    eligible = true,
+    liveKey = successorTunnelPublicKey;
+  const confirm = vi.fn(async () => confirmation);
+  const target = { path, venueId, operationId, successorNodeId, keys, confirm };
+  const adopt = vi.fn(async () => true);
+  const log = vi.fn();
+  const dependencies = {
+    origin,
+    readTarget: async () => (eligible ? target : undefined),
+    tunnelKey: async () => liveKey,
+    adopt,
+    log,
+    now: () => elapsed,
+  };
+  const posts: { url: string; id: string; body: unknown }[] = [];
+  const challengePath = origin + "/api/installations/planned-handover/challenge";
+  const movePath = origin + "/api/installations/planned-handover";
+  const readAttempt = async () => JSON.parse(await readFile(path, "utf8"));
+  const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    const claims = verifyMachine(
+      JSON.parse(String(init?.body)),
+      keys.successorCloudPublicKey,
+      origin,
+      "planned-handover",
+      Date.now(),
+    );
+    expect(claims.installationId).toBe(sourceInstallationId);
+    expect(claims.lease).toBe("");
+    posts.push({ url: String(url), id: claims.operationId, body: JSON.parse(claims.body) });
+    expect((await readAttempt()).attempted).toBe(true);
+    if (url === challengePath) return Response.json({ nonce });
+    expect(url).toBe(movePath);
+    expect((await readAttempt()).confirmation).toEqual(confirmation);
+    return Response.json({ installationId, venueId, placement });
+  });
+  const makeSender = () => createCloudHandoverSender(dependencies);
+  const pass = makeSender();
+  const signal = new AbortController().signal;
+  return {
+    path,
+    readAttempt,
+    request,
+    pass: () => pass(signal),
+    makeSender: () => {
+      const sender = makeSender();
+      return () => sender(signal);
+    },
+    advance: (delta: number) => {
+      elapsed += delta;
+    },
+    movePath,
+    keys,
+    installationId,
+    venueId,
+    placement,
+    posts,
+    confirm,
+    confirmation,
+    adopt,
+    log,
+    stop: () => {
+      eligible = false;
+    },
+    resume: () => {
+      eligible = true;
+    },
+    switchKey: () => {
+      liveKey = randomBytes(32).toString("base64");
+    },
+  };
+}
+
+it("sends the signed Cloud challenge and exact source confirmation, then removes the staged key after adoption", async () => {
+  const f = await setup();
+  await f.pass();
+  expect(f.posts.map(({ body }) => body)).toEqual([
+    ["planned-handover-challenge", f.keys.successorCloudPublicKey],
+    ["planned-handover-submit", f.confirmation],
+  ]);
+  expect(new Set(f.posts.map(({ id }) => id)).size).toBe(2);
+  expect(f.adopt).toHaveBeenCalledOnce();
+  await expect(readFile(f.path)).rejects.toMatchObject({ code: "ENOENT" });
+});
+
+it.each(["inactive", "changed key", "changed staged key"])(
+  "sends no challenge for %s",
+  async (reason) => {
+    const f = await setup();
+    if (reason === "inactive") f.stop();
+    if (reason === "changed key") f.switchKey();
+    if (reason === "changed staged key") {
+      const state = await f.readAttempt();
+      const wrong = generateKeyPairSync("ed25519").privateKey.export({
+        format: "der",
+        type: "pkcs8",
+      });
+      await writeFile(
+        f.path,
+        JSON.stringify({ ...state, cloudPrivateKey: wrong.toString("base64url") }),
+      );
+    }
+    await f.pass();
+    expect(f.request).not.toHaveBeenCalled();
+  },
+);
+
+it.each(["lost challenge", "source refusal", "wrong confirmation", "late confirmation"])(
+  "leaves reconnection to the Cloud owner without another challenge after %s",
+  async (reason) => {
+    const f = await setup();
+    if (reason === "lost challenge") f.request.mockRejectedValueOnce(new Error("lost reply"));
+    if (reason === "source refusal") f.confirm.mockRejectedValueOnce(new Error("refused"));
+    if (reason === "wrong confirmation")
+      f.confirm.mockResolvedValueOnce({ ...f.confirmation, payload: "bad" });
+    if (reason === "late confirmation")
+      f.confirm.mockImplementationOnce(async () => {
+        f.advance(10_000);
+        return f.confirmation;
+      });
+    await f.pass();
+    f.advance(60_000);
+    await f.makeSender()();
+    expect(f.request).toHaveBeenCalledTimes(1);
+    expect(f.adopt).not.toHaveBeenCalled();
+    expect(f.log).toHaveBeenCalled();
+  },
+);
+
+it("replays the exact confirmation after restart, expiry and Retry-After with new outer request IDs", async () => {
+  const f = await setup();
+  const handle = f.request.getMockImplementation()!;
+  let lose = true,
+    limited = true;
+  f.request.mockImplementation(async (url, init) => {
+    const response = await handle(url, init);
+    if (url === f.movePath && lose) {
+      lose = false;
+      throw new Error("lost reply");
+    }
+    if (url === f.movePath && limited) {
+      limited = false;
+      return new Response(null, { status: 429, headers: { "Retry-After": "120" } });
+    }
+    return response;
+  });
+  await f.pass();
+  const restarted = f.makeSender();
+  f.advance(14_999);
+  await restarted();
+  expect(f.posts).toHaveLength(2);
+  f.advance(1);
+  await restarted();
+  f.advance(119_999);
+  await restarted();
+  expect(f.posts).toHaveLength(3);
+  f.advance(1);
+  await restarted();
+  expect(f.posts.slice(1).map(({ body }) => body)).toEqual(
+    Array(3).fill(["planned-handover-submit", f.confirmation]),
+  );
+  expect(new Set(f.posts.map(({ id }) => id)).size).toBe(4);
+  expect(f.confirm).toHaveBeenCalledOnce();
+  expect(f.adopt).toHaveBeenCalledOnce();
+});
+
+it("resends after failed renewal and stops before submit once the box has another connection", async () => {
+  const f = await setup();
+  f.adopt.mockRejectedValueOnce(new Error("renewal refused"));
+  await f.pass();
+  f.advance(15_000);
+  f.stop();
+  await f.pass();
+  expect(f.posts).toHaveLength(2);
+  expect(f.adopt).toHaveBeenCalledOnce();
+  expect((await f.readAttempt()).confirmation).toEqual(f.confirmation);
+  f.resume();
+  await f.pass();
+  expect(f.posts.slice(1).map(({ body }) => body)).toEqual(
+    Array(2).fill(["planned-handover-submit", f.confirmation]),
+  );
+  expect(f.adopt).toHaveBeenCalledTimes(2);
+});
+
+it("rejects placement for a different tunnel key without adopting it", async () => {
+  const f = await setup();
+  const handle = f.request.getMockImplementation()!;
+  f.request.mockImplementation(async (url, init) => {
+    const response = await handle(url, init);
+    return url === f.movePath
+      ? Response.json({
+          installationId: f.installationId,
+          venueId: f.venueId,
+          placement: { ...f.placement, peerPublicKey: randomBytes(32).toString("base64") },
+        })
+      : response;
+  });
+  await f.pass();
+  expect(f.adopt).not.toHaveBeenCalled();
+});

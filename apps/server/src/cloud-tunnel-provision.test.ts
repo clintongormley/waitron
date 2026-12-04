@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { settleOrRelease } from "../test/settle-or-release.js";
 import { createCloudConnection } from "./cloud-client.js";
@@ -607,4 +607,59 @@ it("refuses a FIFO public-key file without waiting for a writer", async () => {
   } finally {
     await f.close();
   }
+});
+
+it("saves a renewed planned successor so reload can configure its tunnel, without replacing an independent connection", async () => {
+  const f = await fixture();
+  onTestFinished(async () => {
+    vi.restoreAllMocks();
+    await f.close();
+  });
+  await f.client.refresh();
+  const file = join(f.stateDir, "cloud/connection.json");
+  const saved = await f.saved();
+  const { installationId, venueId } = f.placement;
+  const successor = {
+    installationId,
+    venueId,
+    operationId: randomUUID(),
+    privateKey: saved.privateKey,
+    publicKey: saved.publicKey,
+    tunnelPublicKey: f.publicKey,
+  };
+  const signal = new AbortController().signal;
+  const allowed = async () => true;
+  const renewed = f.replies.get(String(f.requests.find((claim) => claim[2] === "renew")?.[4])) as {
+    services: { service: string }[];
+  };
+  const request = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    Response.json({
+      ...renewed,
+      services: renewed.services
+        .filter(({ service }) => service !== "content_translation")
+        .map((service) =>
+          service.service === "remote_access"
+            ? { ...service, state: "provisioning", configuration: f.placement }
+            : service,
+        ),
+    }),
+  );
+  expect(await f.client.adoptPlannedHandover(successor, allowed, signal)).toBe(false);
+  expect(request).not.toHaveBeenCalled();
+  await rm(file);
+  expect(await f.client.adoptPlannedHandover(successor, allowed, signal)).toBe(true);
+  expect(request).toHaveBeenCalledOnce();
+  const restarted = createCloudConnection(f.options);
+  expect(await restarted.status()).toMatchObject({
+    state: "complete",
+    code: "",
+    remoteAccessEnabled: true,
+    registration: { installationId, venueId },
+  });
+  await restarted.syncTunnel();
+  expect(JSON.parse(await readFile(join(f.directory, "peer.json"), "utf8"))).toEqual({
+    address: "10.77.17.2",
+    endpoint: "gateway.example.test:51820",
+    gatewayPublicKey: f.placement.gatewayPublicKey,
+  });
 });

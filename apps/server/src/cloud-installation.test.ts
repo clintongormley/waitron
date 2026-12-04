@@ -422,3 +422,35 @@ it("replays configuration after first-refresh renewal succeeds but configuration
     await f.close();
   }
 });
+
+it("keeps the existing local connection when successor renewal refuses or returns a different binding", async () => {
+  const f = await installationFixture();
+  const file = join(f.stateDir, "cloud/connection.json");
+  const existing = await readFile(file, "utf8");
+  const { registration } = JSON.parse(existing).view;
+  try {
+    const { renewCloudHandover } = await import("./cloud-installation.js");
+    const keys = JSON.parse(existing);
+    const credentials = {
+      origin: f.options.origin,
+      privateKey: keys.privateKey,
+      publicKey: keys.publicKey,
+    };
+    const request = vi.spyOn(globalThis, "fetch");
+    for (const reply of [
+      new Response("{}", { status: 503 }),
+      Response.json({ ...registration, installationId: randomUUID() }),
+      Response.json({ ...registration, organisationId: "invalid" }),
+    ]) {
+      request.mockResolvedValueOnce(reply);
+      await expect(
+        renewCloudHandover(credentials, registration, new AbortController().signal),
+      ).rejects.toMatchObject({ code: "cloud.unavailable" });
+      expect(await readFile(file, "utf8")).toBe(existing);
+    }
+    expect(request).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.restoreAllMocks();
+    await f.close();
+  }
+});

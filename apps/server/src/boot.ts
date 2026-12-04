@@ -52,6 +52,7 @@ import { mountCloudPublic, startStaffListener } from "./cloud-remote.js";
 import { startCustomerMenuListener } from "./customer-menu-public.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { cloudConnectionJob } from "./cloud-worker.js";
+import { plannedCloudMove } from "./cloud-handover-box.js";
 import { cloudErrorReportsJob, createCloudErrorReports } from "./cloud-error-reports.js";
 import { cloudProblemReportsJob, createCloudProblemReports } from "./cloud-problem-reports.js";
 import { mountProblemReportApi } from "./problem-report-api.js";
@@ -4851,6 +4852,7 @@ async function bootServer(
     jobRunner.add(
       cloudConnectionJob({
         connection: cloudConnection,
+        plannedHandover: plannedCloudMove({ ...peerDeps, config, chartPost, log }),
         managementOrigin: config.managementOrigin,
         onEmergencyError: (error, level) =>
           log(level, "cloud.emergency_read_failed", { errorCode: codeOf(error) }),

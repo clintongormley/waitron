@@ -117,6 +117,35 @@ export function staffHostnameFrom(state: SavedCloudState | undefined): string | 
     : undefined;
 }
 
+export function tunnelPlacement(
+  p: unknown,
+  { installationId, venueId }: { installationId: string; venueId: string },
+  peerPublicKey: string,
+) {
+  if (
+    !object(p) ||
+    p.installationId !== installationId ||
+    p.venueId !== venueId ||
+    p.peerPublicKey !== peerPublicKey ||
+    !key(p.gatewayPublicKey) ||
+    p.port !== 443 ||
+    typeof p.address !== "string" ||
+    !/^10\.77\.(0|[1-9]\d{0,2})\.([1-9]\d{0,2})$/.test(p.address) ||
+    Number(p.address.split(".")[2]) > 255 ||
+    Number(p.address.split(".")[3]) < 2 ||
+    Number(p.address.split(".")[3]) > 254 ||
+    typeof p.endpoint !== "string" ||
+    p.endpoint.length > 259 ||
+    !p.endpoint.endsWith(":51820") ||
+    !p.endpoint
+      .slice(0, -6)
+      .split(".")
+      .every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
+  )
+    return;
+  return { address: p.address, gatewayPublicKey: p.gatewayPublicKey, endpoint: p.endpoint };
+}
+
 export async function writeTunnelConfiguration(
   directory: string | undefined,
   state?: SavedCloudState,
@@ -154,30 +183,11 @@ export async function writeTunnelConfiguration(
       await rm(path, { force: true });
       return;
     }
-    const p: unknown = service!.configuration;
-    if (
-      !object(p) ||
-      p.version !== 1 ||
-      p.installationId !== state.view.registration.installationId ||
-      p.venueId !== state.view.registration.venueId ||
-      p.peerPublicKey !== publicKey ||
-      !key(p.gatewayPublicKey) ||
-      p.port !== 443 ||
-      typeof p.address !== "string" ||
-      !/^10\.77\.(0|[1-9]\d{0,2})\.([1-9]\d{0,2})$/.test(p.address) ||
-      Number(p.address.split(".")[2]) > 255 ||
-      Number(p.address.split(".")[3]) < 2 ||
-      Number(p.address.split(".")[3]) > 254 ||
-      typeof p.endpoint !== "string" ||
-      p.endpoint.length > 259 ||
-      !p.endpoint.endsWith(":51820") ||
-      !p.endpoint
-        .slice(0, -6)
-        .split(".")
-        .every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
-    )
-      throw new Error();
-    peer = { address: p.address, gatewayPublicKey: p.gatewayPublicKey, endpoint: p.endpoint };
+    const configuration = service!.configuration;
+    if (configuration.version !== 1) throw new Error();
+    const placement = tunnelPlacement(configuration, state.view.registration, publicKey);
+    if (!placement) throw new Error();
+    peer = placement;
   } catch (error) {
     try {
       await rm(path, { force: true });

@@ -1,0 +1,84 @@
+import type { CloudConnectionOptions, SavedCloudState } from "./cloud-client-types.js";
+import type { CloudHandoverSuccessor } from "./cloud-handover-sender.js";
+import { renewCloudHandover } from "./cloud-installation.js";
+import type { CloudSignInState } from "./cloud-sign-in.js";
+import { tunnelPlacement } from "./cloud-tunnel.js";
+
+export function cloudHandoverConnection({
+  options,
+  readState,
+  run,
+  save,
+}: {
+  options: CloudConnectionOptions;
+  readState: () => Promise<SavedCloudState | CloudSignInState | undefined>;
+  run: <T>(work: () => Promise<T>, wait?: boolean, signal?: AbortSignal) => Promise<T>;
+  save: (state: SavedCloudState) => Promise<void>;
+}) {
+  const { origin, environment } = options;
+  return {
+    plannedHandoverOrigin: origin,
+    async plannedHandoverVenue() {
+      if (environment !== "test" || (await readState())) return null;
+      return options.readVenueId();
+    },
+    async adoptPlannedHandover(
+      {
+        venueId,
+        installationId,
+        operationId: requestId,
+        privateKey,
+        publicKey,
+        tunnelPublicKey,
+      }: CloudHandoverSuccessor,
+      authorized: () => Promise<boolean>,
+      signal: AbortSignal,
+    ) {
+      if (environment !== "test" || (await readState())) return false;
+      const credentials = { origin, privateKey, publicKey };
+      const { registration, lifecycle } = await renewCloudHandover(
+        credentials,
+        { venueId, installationId },
+        signal,
+      );
+      const remote = lifecycle.view.services.find(({ service }) => service === "remote_access");
+      if (
+        !remote ||
+        !["provisioning", "ready"].includes(remote.state) ||
+        remote.configuration.version !== 1 ||
+        !tunnelPlacement(remote.configuration, registration, tunnelPublicKey)
+      )
+        return false;
+      return run(
+        async () => {
+          if ((await readState()) || !(await authorized()) || signal.aborted) return false;
+          const { organisationId, legalBusinessId } = registration;
+          await save({
+            ...credentials,
+            environment,
+            venueId,
+            requestId,
+            lifecycle,
+            version: 2,
+            code: "",
+            signedIn: true,
+            remoteAccessEnabled: true,
+            view: {
+              requestId,
+              venueId,
+              environment,
+              state: "complete",
+              registration,
+              organisationId,
+              legalBusinessId,
+              expiresAt: lifecycle.view.leaseExpiresAt!,
+            },
+          });
+          return true;
+        },
+        true,
+        signal,
+      );
+    },
+  };
+}

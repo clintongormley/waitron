@@ -238,8 +238,12 @@ export function projectCloudInstallation(
     })),
   };
 }
+interface InstallationRequestBinding {
+  origin: string;
+  view?: { registration?: { installationId: string } };
+}
 export function machinePayload(
-  state: Pick<CloudInstallationCredentials, "origin" | "view">,
+  state: InstallationRequestBinding,
   pending: { action: string; operationId: string; lease: string; body: string },
   now = Date.now(),
 ): Buffer {
@@ -252,6 +256,73 @@ export function machinePayload(
     lease: pending.lease,
     body: pending.body,
   });
+}
+export async function postCloudInstallation(
+  state: InstallationRequestBinding & { privateKey: string },
+  path: string,
+  pending: { action: string; operationId: string; lease: string; body: string },
+  signal?: AbortSignal,
+  timeoutMs = 8000,
+): Promise<Response> {
+  const bytes = machinePayload(state, pending);
+  const timeout = AbortSignal.timeout(timeoutMs);
+  return fetch(`${state.origin}/api/installations/${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      payload: bytes.toString("base64url"),
+      signature: signCloudPayload(bytes, state.privateKey),
+    }),
+    redirect: "error",
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  });
+}
+export async function readInstallationReply(response: Response): Promise<unknown> {
+  return JSON.parse(
+    new TextDecoder("utf-8", { fatal: true }).decode(await readCloudResponseBytes(response, 65536)),
+  );
+}
+export async function renewCloudHandover(
+  credentials: Pick<CloudInstallationCredentials, "origin" | "privateKey" | "publicKey">,
+  binding: Pick<CloudRegistration, "installationId" | "venueId">,
+  signal: AbortSignal,
+) {
+  try {
+    const reply = await postCloudInstallation(
+      {
+        ...credentials,
+        view: { registration: binding },
+      },
+      "renew",
+      pendingRequest("renew"),
+      signal,
+    );
+    if (!reply.ok) {
+      await reply.body?.cancel();
+      unavailable();
+    }
+    const value = await readInstallationReply(reply);
+    if (!object(value) || !uuid(value.organisationId) || !uuid(value.legalBusinessId))
+      unavailable();
+    const registration = {
+      ...binding,
+      organisationId: value.organisationId as string,
+      legalBusinessId: value.legalBusinessId as string,
+    };
+    const state = { ...credentials, environment: "test" as const, view: { registration } };
+    const view = readView(value, state),
+      lease = readLease(value.lease, state);
+    if (
+      view.revokedAt !== null ||
+      leaseExpiry(lease) <= Date.now() ||
+      leaseExpiry(lease) !== Date.parse(view.leaseExpiresAt ?? "")
+    )
+      unavailable();
+    return { registration, lifecycle: { view, lease, unavailable: false, revoked: false } };
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    unavailable();
+  }
 }
 export function pendingRequest(
   action: Action,
@@ -284,21 +355,8 @@ export function installationClient<T extends CloudInstallationCredentials>(
     if (!p) return;
     if (p.action === "tunnel-provision") delete c.tunnelPlanRequired;
     try {
-      const bytes = machinePayload(state, p),
-        signature = signCloudPayload(bytes, state.privateKey);
-      const response = await fetch(`${state.origin}/api/installations/${p.action}`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ payload: bytes.toString("base64url"), signature }),
-        redirect: "error",
-        signal: signal
-          ? AbortSignal.any([signal, AbortSignal.timeout(8000)])
-          : AbortSignal.timeout(8000),
-      });
-      const replyBytes = await readCloudResponseBytes(response, 65536);
-      const value: unknown = JSON.parse(
-        new TextDecoder("utf-8", { fatal: true }).decode(replyBytes),
-      );
+      const response = await postCloudInstallation(state, p.action, p, signal);
+      const value = await readInstallationReply(response);
       if (!response.ok) {
         if (
           p.action === "tunnel-provision" &&
