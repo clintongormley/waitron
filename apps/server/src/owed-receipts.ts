@@ -47,11 +47,11 @@ import {
   enqueueOriginalReceipt,
   printerLookup,
   resolveInvoicePrinter,
+  saleDelivery,
 } from "./receipt-print.js";
 import type { LayOutSaleReceipt } from "./receipt-print.js";
 import type { FiscalBackend } from "@waitron/fiscal";
 import {
-  saleDelivery,
   saleReceiptLookup,
   savedElsewhere,
   usedInvoiceDelivery,

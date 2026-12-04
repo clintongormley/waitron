@@ -138,8 +138,9 @@ export async function readOrderInvoiceChoice(
   return order;
 }
 
-/** `choice` is the order's {@link OrderInvoiceChoice} when the caller has read it in this
- * transaction, with none of its columns written since. */
+/** `choice`, when given, is selected in place of the order's own {@link OrderInvoiceChoice}; a
+ * caller passing the order's own has read it in this transaction, with none of its columns written
+ * since. */
 export async function selectOrderInvoice(
   tx: Transaction,
   backend: Pick<FiscalBackend, "recipientNameMaxLength">,

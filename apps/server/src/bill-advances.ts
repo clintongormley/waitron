@@ -87,10 +87,10 @@ function advanceOperationDescription(
 
 /**
  * The advance invoice of a received bill payment whose payer wants their own receipt: one line of
- * its applied money at the area's dine-in rate on the payment's local day, of the bill's invoice
- * kind and customer, settled by one tender carrying the payment's money and tip, linked to its bill
- * in `bill_advances`, and sent as the bill's staged full invoice would be, else queued on the
- * receipt printer `printers` resolves.
+ * its applied money at the area's dine-in rate on the payment's local day, of the invoice kind and
+ * customer stored on the payment, settled by one tender carrying the payment's money and tip, linked
+ * to its bill in `bill_advances`, and sent as the payment chose, else queued on the receipt printer
+ * `printers` resolves.
  */
 export async function issueAdvance(
   tx: Transaction,

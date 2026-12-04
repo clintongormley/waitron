@@ -15,6 +15,7 @@ import { readInvoicePrinterChoices } from "./document-printer-offers.js";
 import {
   printerLookup,
   resolveInvoicePrinter,
+  saleDelivery,
   type DevicePrinter,
   type InvoiceFallback,
   type PrinterLookup,
@@ -111,16 +112,6 @@ export async function invoiceFallback(
 /** Whether a sale `deviceId` issues takes its own invoice printer rather than `saved`. */
 export function savedElsewhere(saved: StagedInvoiceDelivery, deviceId: string): boolean {
   return saved.medium !== "email" && saved.deviceId !== deviceId;
-}
-
-/** A bill's own sale's delivery is its bill's; an advance's is its payment's, even when none.
- * Picked here rather than in SQL, where a `coalesce` would lose the json columns' decoding. */
-export function saleDelivery(row: {
-  workingOrderId: string | null;
-  billDelivery: StagedInvoiceDelivery | null;
-  paymentDelivery: StagedInvoiceDelivery | null;
-}): StagedInvoiceDelivery | null {
-  return row.workingOrderId === null ? row.paymentDelivery : row.billDelivery;
 }
 
 /** Sale `saleId`'s staged full invoice as the sale's device issues it, an advance's being its

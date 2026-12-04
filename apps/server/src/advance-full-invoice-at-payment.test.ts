@@ -5,6 +5,7 @@ import { listAdjustmentReasons } from "@waitron/adjustments";
 import {
   billAdvances,
   deviceProfiles,
+  devices,
   invoiceDeliveries,
   invoiceSeries,
   printers,
@@ -27,6 +28,8 @@ import { createPrinter } from "@waitron/printing";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { readBillEditState } from "./bill-editing.js";
 import { readDeviceProfileId } from "./document-printer-offers.js";
+import type { ItemsInvoiceChoice } from "./pay-for-items-invoice.js";
+import { readOriginalReceiptPrint } from "./receipt-print.js";
 import { owedSales, printOwedTickets } from "./owed-receipts.js";
 import {
   advanceBills,
@@ -48,8 +51,6 @@ import { listInvoicePrinter } from "./testing/invoice-printer.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import "./errors.js";
 
-// A payer's own receipt on a bill set for a full invoice: the advance is itself a full invoice to
-// the bill's customer, sent the way the bill's invoice is staged to be sent.
 let advanceVenue: AdvanceVenue;
 let adminCookie: string;
 
@@ -176,6 +177,51 @@ function warnings() {
   return warn;
 }
 
+/** A reader-card own-receipt payment of €30 whose card is captured but whose request fails, left
+ * pending for {@link settlePending}. */
+async function pendingReaderCard(billId: string, invoice?: ItemsInvoiceChoice): Promise<void> {
+  venue().card.crashNextCollect("captured");
+  const card = await send(
+    venue().app,
+    venue().cookie,
+    "POST",
+    `/api/working-orders/${billId}/payments`,
+    {
+      submissionId: randomUUID(),
+      kind: "contribution",
+      amount: "30.00",
+      method: "card",
+      entry: "reader",
+      applied: "30.00",
+      tip: "0.00",
+      ownReceipt: true,
+      ...(invoice !== undefined && { invoice }),
+    },
+  );
+  expect(card.status).toBe(500);
+}
+
+function settlePending() {
+  return settlePendingBillPayments({
+    admission: testTradingAdmission(),
+    db: venue().db,
+    backend: venue().backend,
+    clock: venue().clock,
+    cfg: venue().cfg,
+  });
+}
+
+/** The till device's own receipt printer. */
+async function tillReceiptPrinter(): Promise<string> {
+  const [device] = await inTx(venue(), (tx) =>
+    tx
+      .select({ printerId: devices.receiptPrinterId })
+      .from(devices)
+      .where(eq(devices.id, venue().deviceId)),
+  );
+  return device!.printerId!;
+}
+
 /** Prints what is owed once the advance's original is overdue, and says which sales it queued. */
 async function printOwedAfter(saleId: string): Promise<string[]> {
   const [{ issuedAt }] = (await inTx(venue(), (tx) =>
@@ -273,35 +319,12 @@ describe("an own-receipt payment on a bill set for a full invoice", () => {
       deviceId: venue().deviceId,
     };
     await stage(billId, staged);
-    venue().card.crashNextCollect("captured");
-    const card = await send(
-      venue().app,
-      venue().cookie,
-      "POST",
-      `/api/working-orders/${billId}/payments`,
-      {
-        submissionId: randomUUID(),
-        kind: "contribution",
-        amount: "30.00",
-        method: "card",
-        entry: "reader",
-        applied: "30.00",
-        tip: "0.00",
-        ownReceipt: true,
-      },
-    );
-    expect(card.status).toBe(500);
+    await pendingReaderCard(billId);
     await inTx(venue(), (tx) =>
       tx.update(printers).set({ active: false }).where(eq(printers.id, pagePrinterId)),
     );
 
-    await settlePendingBillPayments({
-      admission: testTradingAdmission(),
-      db: venue().db,
-      backend: venue().backend,
-      clock: venue().clock,
-      cfg: venue().cfg,
-    });
+    await settlePending();
 
     const advanceId = await advanceOf(billId);
     expect(await saleWithSeries(advanceId)).toMatchObject({
@@ -324,35 +347,10 @@ describe("an own-receipt payment on a bill set for a full invoice", () => {
     const chosenId = await chosenReceiptPrinter();
     const billId = await fullInvoiceBill("Tasting menu");
     await stage(billId, { medium: "receipt", printerId: chosenId, deviceId: venue().deviceId });
-    venue().card.crashNextCollect("captured");
-    const card = await send(
-      venue().app,
-      venue().cookie,
-      "POST",
-      `/api/working-orders/${billId}/payments`,
-      {
-        submissionId: randomUUID(),
-        kind: "contribution",
-        amount: "30.00",
-        method: "card",
-        entry: "reader",
-        applied: "30.00",
-        tip: "0.00",
-        ownReceipt: true,
-      },
-    );
-    expect(card.status).toBe(500);
+    await pendingReaderCard(billId);
     const warn = warnings();
 
-    const pass = await refusingReceiptDeliveries(() =>
-      settlePendingBillPayments({
-        admission: testTradingAdmission(),
-        db: venue().db,
-        backend: venue().backend,
-        clock: venue().clock,
-        cfg: venue().cfg,
-      }),
-    );
+    const pass = await refusingReceiptDeliveries(() => settlePending());
 
     expect(pass).toMatchObject({ received: 1, pending: 0, errors: [] });
     const advanceId = await advanceOf(billId);
@@ -525,22 +523,92 @@ describe("an own-receipt payment naming its own invoice", () => {
     expect(await filedKind(rest)).toBe("F1");
   });
 
-  it("a receipt on a full-invoice bill is a ticket, printed on the till's receipt printer", async () => {
-    const billId = await fullInvoiceBill("Tasting menu");
+  it.each(["email", "a chosen receipt printer"] as const)(
+    "a receipt on a full-invoice bill staged for %s is a ticket, printed on the till's own receipt printer",
+    async (staged) => {
+      const billId = await fullInvoiceBill("Tasting menu");
+      await stage(
+        billId,
+        staged === "email"
+          ? { medium: "email", recipient: "harbour@example.com", personId: venue().operatorId }
+          : {
+              medium: "receipt",
+              printerId: await chosenReceiptPrinter(),
+              deviceId: venue().deviceId,
+            },
+      );
 
-    const paid = await cash(billId, "30.00", { ownReceipt: true, invoice: { invoiceType: "F2" } });
+      const paid = await cash(billId, "30.00", {
+        ownReceipt: true,
+        invoice: { invoiceType: "F2" },
+      });
+
+      expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+      const advanceId = await advanceOf(billId);
+      expect(await saleWithSeries(advanceId)).toMatchObject({
+        customer: null,
+        purpose: "standard",
+      });
+      expect(await filedKind(advanceId)).toBe("F2");
+      expect(recordBreakdown(advanceId)).toEqual([["10.00", "27.27", "2.73"]]);
+      expect(await jobsOf(advanceId)).toEqual([
+        { printerId: await tillReceiptPrinter(), kind: "document" },
+      ]);
+      expect(
+        (await deliveriesOf(advanceId)).filter(
+          (row) => row.medium === "email" || row.medium === "a4",
+        ),
+      ).toEqual([]);
+    },
+  );
+
+  it("a full invoice to Acme with no delivery of its own, on a bill staged to email Harbour Foods, prints on the till and emails nobody", async () => {
+    const billId = await fullInvoiceBill("Tasting menu");
+    await stage(billId, {
+      medium: "email",
+      recipient: "harbour@example.com",
+      personId: venue().operatorId,
+    });
+
+    const paid = await cash(billId, "30.00", {
+      ownReceipt: true,
+      invoice: { invoiceType: "F1", recipient: ACME },
+    });
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
     const advanceId = await advanceOf(billId);
-    expect(await saleWithSeries(advanceId)).toMatchObject({ customer: null, purpose: "standard" });
-    expect(await filedKind(advanceId)).toBe("F2");
-    expect(recordBreakdown(advanceId)).toEqual([["10.00", "27.27", "2.73"]]);
+    expect((await deliveriesOf(advanceId)).map((row) => row.medium)).toEqual(["receipt"]);
     expect(await jobsOf(advanceId)).toHaveLength(1);
-    expect(
-      (await deliveriesOf(advanceId)).filter(
-        (row) => row.medium === "email" || row.medium === "a4",
-      ),
-    ).toEqual([]);
+  });
+
+  it("by reader card, a full invoice on a receipt printer the payer chose, switched off before the card completes, prints on the till's own and names both, whatever printer the bill chose", async () => {
+    const bar = await chosenReceiptPrinter("Bar");
+    const terrace = await chosenReceiptPrinter("Terrace");
+    const billId = await fullInvoiceBill("Tasting menu");
+    await stage(billId, { medium: "receipt", printerId: terrace, deviceId: venue().deviceId });
+    await pendingReaderCard(billId, {
+      invoiceType: "F1",
+      recipient: ACME,
+      delivery: { medium: "receipt", printerId: bar },
+    });
+    await inTx(venue(), (tx) =>
+      tx.update(printers).set({ active: false }).where(eq(printers.id, bar)),
+    );
+
+    await settlePending();
+
+    const advanceId = await advanceOf(billId);
+    const own = await tillReceiptPrinter();
+    expect(await jobsOf(advanceId)).toEqual([{ printerId: own, kind: "document" }]);
+    const [ownPrinter] = await inTx(venue(), (tx) =>
+      tx.select({ name: printers.name }).from(printers).where(eq(printers.id, own)),
+    );
+    expect(await inTx(venue(), (tx) => readOriginalReceiptPrint(tx, advanceId))).toEqual({
+      status: "queued",
+      jobId: expect.any(String),
+      canRetry: false,
+      fallback: { chosen: "Bar", printer: ownPrinter!.name },
+    });
   });
 
   it("the payer's email sends the advance by email", async () => {
@@ -571,33 +639,9 @@ describe("an own-receipt payment naming its own invoice", () => {
 
   it("a reader card keeps the payer's choice until it completes", async () => {
     const billId = await seated("Tasting menu");
-    venue().card.crashNextCollect("captured");
-    const card = await send(
-      venue().app,
-      venue().cookie,
-      "POST",
-      `/api/working-orders/${billId}/payments`,
-      {
-        submissionId: randomUUID(),
-        kind: "contribution",
-        amount: "30.00",
-        method: "card",
-        entry: "reader",
-        applied: "30.00",
-        tip: "0.00",
-        ownReceipt: true,
-        invoice: { invoiceType: "F1", recipient: ACME },
-      },
-    );
-    expect(card.status).toBe(500);
+    await pendingReaderCard(billId, { invoiceType: "F1", recipient: ACME });
 
-    await settlePendingBillPayments({
-      admission: testTradingAdmission(),
-      db: venue().db,
-      backend: venue().backend,
-      clock: venue().clock,
-      cfg: venue().cfg,
-    });
+    await settlePending();
 
     const advanceId = await advanceOf(billId);
     expect(await saleWithSeries(advanceId)).toMatchObject({ customer: "12345678Z" });
@@ -615,36 +659,16 @@ describe("an own-receipt payment naming its own invoice", () => {
       });
     });
     const billId = await seated("Tasting menu");
-    venue().card.crashNextCollect("captured");
-    const card = await send(
-      venue().app,
-      venue().cookie,
-      "POST",
-      `/api/working-orders/${billId}/payments`,
-      {
-        submissionId: randomUUID(),
-        kind: "contribution",
-        amount: "30.00",
-        method: "card",
-        entry: "reader",
-        applied: "30.00",
-        tip: "0.00",
-        ownReceipt: true,
-        invoice: { invoiceType: "F1", recipient: ACME, delivery: { medium: "a4", pagePrinterId } },
-      },
-    );
-    expect(card.status).toBe(500);
+    await pendingReaderCard(billId, {
+      invoiceType: "F1",
+      recipient: ACME,
+      delivery: { medium: "a4", pagePrinterId },
+    });
     await inTx(venue(), (tx) =>
       tx.update(printers).set({ active: false }).where(eq(printers.id, pagePrinterId)),
     );
 
-    await settlePendingBillPayments({
-      admission: testTradingAdmission(),
-      db: venue().db,
-      backend: venue().backend,
-      clock: venue().clock,
-      cfg: venue().cfg,
-    });
+    await settlePending();
 
     const advanceId = await advanceOf(billId);
     expect(await filedKind(advanceId)).toBe("F1");

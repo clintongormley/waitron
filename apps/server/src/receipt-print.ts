@@ -1,5 +1,7 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
+  billAdvances,
+  billPayments,
   receiptRollColumns,
   deviceProfiles,
   devices,
@@ -13,7 +15,7 @@ import {
   refunds,
   workingOrders,
 } from "@waitron/db";
-import type { Transaction } from "@waitron/db";
+import type { StagedInvoiceDelivery, Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import {
   MAX_DELIVERY_ATTEMPTS,
@@ -562,6 +564,16 @@ export async function enqueueManualDrawerOpen(
   await enqueuePrintJob(tx, printerId, DRAWER_KICK, null, { kind: "drawer" });
 }
 
+/** A bill's own sale's delivery is its bill's; an advance's is its payment's, even when none.
+ * Picked here rather than in SQL, where a `coalesce` would lose the json columns' decoding. */
+export function saleDelivery(row: {
+  workingOrderId: string | null;
+  billDelivery: StagedInvoiceDelivery | null;
+  paymentDelivery: StagedInvoiceDelivery | null;
+}): StagedInvoiceDelivery | null {
+  return row.workingOrderId === null ? row.paymentDelivery : row.billDelivery;
+}
+
 /** The receipt printer the issuing device chose for a full invoice, gone, and the one it went to. */
 export type InvoiceFallback = { chosen: string; printer: string };
 
@@ -590,7 +602,7 @@ export async function readOriginalReceiptPrints(
   tx: Transaction,
   saleIds: readonly string[],
 ): Promise<Map<string, OriginalReceiptPrint>> {
-  const rows = await tx
+  const read = await tx
     .select({
       saleId: printJobs.saleId,
       id: printJobs.id,
@@ -603,15 +615,18 @@ export async function readOriginalReceiptPrints(
       printerDeletedAt: printers.deletedAt,
       printerId: printers.id,
       printerName: printers.name,
-      chosen: sql<string | null>`case when ${sales.counterpartyTaxId} is not null
-        and ${workingOrders.invoiceDelivery} ->> '$.medium' = 'receipt'
-        and ${workingOrders.invoiceDelivery} ->> '$.deviceId' = ${sales.deviceId}
-        then ${workingOrders.invoiceDelivery} ->> '$.printerId' end`,
+      recipient: sales.counterpartyTaxId,
+      deviceId: sales.deviceId,
+      workingOrderId: sales.workingOrderId,
+      billDelivery: workingOrders.invoiceDelivery,
+      paymentDelivery: billPayments.invoiceDelivery,
     })
     .from(printJobs)
     .innerJoin(printers, and(isReceiptPrinter(), eq(printers.id, printJobs.printerId)))
     .innerJoin(sales, eq(sales.id, printJobs.saleId))
     .leftJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
+    .leftJoin(billAdvances, eq(billAdvances.advanceSaleId, sales.id))
+    .leftJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
     .where(
       and(
         inArray(printJobs.saleId, [...saleIds]),
@@ -620,6 +635,16 @@ export async function readOriginalReceiptPrints(
       ),
     )
     .orderBy(desc(sql`${printJobs}.rowid`));
+  const rows = read.map(
+    ({ recipient, deviceId, workingOrderId, billDelivery, paymentDelivery, ...job }) => {
+      const delivery = saleDelivery({ workingOrderId, billDelivery, paymentDelivery });
+      const chosen =
+        recipient !== null && delivery?.medium === "receipt" && delivery.deviceId === deviceId
+          ? (delivery.printerId ?? null)
+          : null;
+      return { ...job, chosen };
+    },
+  );
   const bySale = new Map<string, typeof rows>();
   for (const row of rows) {
     const jobs = bySale.get(row.saleId!);
