@@ -193,6 +193,12 @@ describe("copied_bill_answers and clearing a printed bill's mark", () => {
       expect(await db.select().from(copiedBillAnswers)).toEqual([]);
     });
 
+    it("a normal answer naming a sale is refused", async () => {
+      const error = await captureError(() => answer({ saleId }));
+      expect(checkFailed(error, CK)).toBe(true);
+      expect(await db.select().from(copiedBillAnswers)).toEqual([]);
+    });
+
     it("a normal or paid-on-old-box answer with no person is refused", async () => {
       const normal = await captureError(() => answer({ personId: null }));
       expect(checkFailed(normal, CK)).toBe(true);
