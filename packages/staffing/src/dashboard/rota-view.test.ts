@@ -691,9 +691,9 @@ describe("the Rota's bar", () => {
         return r;
       }).api,
     );
-    const state = q(el, "[data-test=state]")!;
+    const state = q<HTMLElement & { tone?: string }>(el, "[data-test=state]")!;
     expect(normal(state.textContent!)).toBe("Published");
-    expect([state.localName, state.getAttribute("tone")]).toEqual(["wt-lozenge", "success"]);
+    expect([state.localName, state.tone]).toEqual(["wt-lozenge", "success"]);
     const summary = q(el, "[data-test=attention] [data-test=summary]")!;
     expect(normal(summary.textContent!)).toBe("All slots filled");
     expect(getComputedStyle(summary).color).toBe(tokenColour("--wt-color-success"));
@@ -709,9 +709,9 @@ describe("the Rota's bar", () => {
         return r;
       }).api,
     );
-    const state = q(el, "[data-test=state]")!;
+    const state = q<HTMLElement & { tone?: string }>(el, "[data-test=state]")!;
     expect(normal(state.textContent!)).toBe("Draft");
-    expect([state.localName, state.getAttribute("tone")]).toEqual(["wt-lozenge", "neutral"]);
+    expect([state.localName, state.tone]).toEqual(["wt-lozenge", "neutral"]);
   });
   it("zero counts are left out; with none it reads All slots filled", async () => {
     const some = await mount(rotaApi(async (w) => allFilled(w, true)).api);
@@ -2005,6 +2005,26 @@ describe("the phone's day strip", () => {
       }
     }
     expect(clashes).toEqual([]);
+  });
+});
+
+describe.each(["light", "dark"] as const)("the Rota's Draft badge (%s)", (theme) => {
+  it("is filled in a colour other than the page's behind it", async () => {
+    const el = await mount();
+    const frame = frames[0]!;
+    frame.setAttribute("data-theme", theme);
+    frame.style.background = "var(--wt-color-bg)";
+    await el.updateComplete;
+    const badge = q(el, "[data-test=state]")!;
+    expect(normal(badge.textContent!)).toBe("Draft");
+    let behind: Element | null = badge.parentElement;
+    while (behind && getComputedStyle(behind).backgroundColor === "rgba(0, 0, 0, 0)")
+      behind = behind.parentElement ?? (behind.getRootNode() as ShadowRoot).host ?? null;
+    expect(behind).toBe(frame);
+    expect(getComputedStyle(frame).backgroundColor).toBe(tokenColour("--wt-color-bg"));
+    const fill = getComputedStyle(badge.shadowRoot!.querySelector("span")!).backgroundColor;
+    expect(fill).not.toBe(getComputedStyle(frame).backgroundColor);
+    expect(fill).not.toBe("rgba(0, 0, 0, 0)");
   });
 });
 

@@ -180,8 +180,8 @@ describe("the Text rows", () => {
       "Use worked-out size: Small text",
     );
     expect(status(el, "size.md")).toBe("Worked out");
-    const tag = q(el, '[data-test="text-status-size.sm"]')!;
-    expect([tag.localName, tag.getAttribute("tone")]).toEqual(["wt-lozenge", "current"]);
+    const tag = q(el, '[data-test="text-status-size.sm"]') as HTMLElement & { tone?: string };
+    expect([tag.localName, tag.tone]).toEqual(["wt-lozenge", "current"]);
     expect(q(el, '[data-test="text-status-size.md"]')!.localName).toBe("span");
   });
 

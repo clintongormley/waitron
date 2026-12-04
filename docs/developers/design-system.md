@@ -3387,7 +3387,8 @@ corners as round as a one-line badge's (Find a bill sets it on a document's kind
 Pick the tone from what the badge says, never from the screen it sits on, so the same words take the
 same colour everywhere. The words carry the meaning; the colour only repeats it.
 
-A badge after a name (Products on a wider screen, Options, and Cancel and discount reasons) sits
+A badge after a name (Products on a wider screen, Options, Cancel and discount reasons, and the
+Themes card's Name cell) sits
 `--wt-space-2` after it on the same line when it fits, starts its own line flush with the name when
 it wraps, and does not make the name's line taller.
 
@@ -3396,8 +3397,8 @@ or a `::part` rule on the badge, sets `--wt-lozenge-plain: true`, which drops th
 rounding and keeps the tone's text colour, in browsers that support style container queries.
 
 These are not status badges: count badges (`wt-count-badge`), pill-shaped buttons such as filter
-chips, plain-text details such as "Credited in part", and the floor card's Reserved mark and the floor's
-warning chips and marks.
+chips, plain-text details such as "Credited in part", the floor card's Reserved mark and the floor's
+warning chips and marks, and Products' allergen mark, a fact about the dish.
 
 `scripts/status-badge-styles.test.ts` refuses a `.pill`, `.badge` or `.tag` class, or a `pill`,
 `badge` or `tag` part, in a `css` rule outside `wt-lozenge`, bar the files it lists with a reason.
@@ -6046,18 +6047,18 @@ slice 5), built with `settingsCard` and `settingsRows`, and below it Themes
   Each warning for a value that Fix and save changes names the resulting shade or text size.
 - **A theme saved with warnings keeps them**: while it is the theme in use, the Look card shows one
   warning line each, in the same warning colour and icon; its row on the Themes card shows the
-  "{count} hard to read" tag whether or not it is in use.
+  "{count} hard to read" status badge whether or not it is in use.
 
 The Themes card lists Waitron's theme first, then the venue's own, in a `wt-data-table`:
 
-- **Its columns are Name, Colours and Status, then Actions.** Name carries an outlined "Built in"
-  tag on Waitron's row, with `--wt-color-border` and `--wt-color-text-muted` text.
-  Colours shows three chips (the brand colour, the light and the dark page
-  colour), painted as data in each chip's `style`. Status carries "In use" and "{count} hard to
-  read" tags. Chips and tags are styled through `::part()`, never a class (Primitives, above).
+- **Its columns are Name, Colours and Status, then Actions.** Name carries a `neutral` "Built in"
+  status badge on Waitron's row. Colours shows three chips (the brand colour, the light and the dark
+  page colour), painted as data in each chip's `style`. Status carries a `current` "In use" and a
+  `warning` "{count} hard to read" status badge. The chips are styled through `::part()`, never a
+  class (Primitives, above).
 - **The columns follow the card's own width, never the window's** (a `ResizeObserver` on the
   card), and the table is `wrap-to-fit`, so it never scrolls sideways: Colours shows from a 480 px
-  card, Status has its own column from 400 px, and narrower still the status tags follow the name
+  card, Status has its own column from 400 px, and narrower still the status badges follow the name
   in the Name cell. Measured in Spanish, the wider language, the four columns need a 429 px card
   and Name, Status and Actions a 360 px one; each threshold leaves about a tenth more for a larger
   font. A 390 px window gives a 310 px card, an 800 px window with the side menu open a 420 px one.

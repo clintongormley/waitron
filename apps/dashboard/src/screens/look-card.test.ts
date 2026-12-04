@@ -141,7 +141,7 @@ describe("the read-only Look card", () => {
         [...shows.querySelectorAll("li")].map((place) => [
           place.children.length,
           place.firstElementChild?.localName,
-          place.firstElementChild?.getAttribute("tone"),
+          (place.firstElementChild as (HTMLElement & { tone?: string }) | null)?.tone,
         ]),
       ).toEqual(Array(4).fill([1, "wt-lozenge", "neutral"]));
       expect(text(shows)).toContain("Each screen chooses Light, Dark or Device itself.");

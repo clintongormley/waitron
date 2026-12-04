@@ -180,8 +180,8 @@ describe("opened", () => {
     expect(workedOut(el, "dark", "bg")).toBeNull();
     expect(status(el, "light", "primary")).toBe("Brand colour");
     expect(status(el, "dark", "primary")).toBe("Fixed");
-    const tag = q(el, "[data-test=hand-status-light-bg]");
-    expect([tag.localName, tag.getAttribute("tone")]).toEqual(["wt-lozenge", "current"]);
+    const tag = q(el, "[data-test=hand-status-light-bg]") as HTMLElement & { tone?: string };
+    expect([tag.localName, tag.tone]).toEqual(["wt-lozenge", "current"]);
     expect(q(el, "[data-test=hand-status-dark-bg]").localName).toBe("span");
 
     const own = setHand(CREAM, "dark", "primary", "#5fa77a");

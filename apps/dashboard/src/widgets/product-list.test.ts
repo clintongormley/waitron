@@ -833,12 +833,14 @@ describe("product-list", () => {
     const root = await tableRoot(el);
     const headers = [...root.querySelectorAll("thead th")].map((cell) => cell.textContent!.trim());
     expect(headers.some((header) => header.startsWith(t("product.ordering")))).toBe(true);
-    const badges = [...root.querySelectorAll<HTMLElement>("[data-test=ordering-badge]")];
+    const badges = [
+      ...root.querySelectorAll<HTMLElement & { tone?: string }>("[data-test=ordering-badge]"),
+    ];
     expect(badges.map((badge) => [badge.dataset.ordering, badge.textContent!.trim()])).toEqual([
       ["staff_only", t("product.ordering_staff_only")],
       ["not_sold_separately", t("product.ordering_not_sold_separately")],
     ]);
-    expect(badges.map((badge) => [badge.localName, badge.getAttribute("tone")])).toEqual([
+    expect(badges.map((badge) => [badge.localName, badge.tone])).toEqual([
       ["wt-lozenge", "neutral"],
       ["wt-lozenge", "neutral"],
     ]);
@@ -1520,10 +1522,6 @@ describe("product-list", () => {
       '[data-test=availability-badge][data-state="unavailable"]',
     )!;
     expect([unavailable.localName, unavailable.tone]).toEqual(["wt-lozenge", "neutral"]);
-    const ordering = root.querySelector<HTMLElement & { tone?: string }>(
-      "[data-test=ordering-badge]",
-    )!;
-    expect([ordering.localName, ordering.tone]).toEqual(["wt-lozenge", "neutral"]);
     const allergens = getComputedStyle(
       root.querySelector<HTMLElement>("[data-test=allergen-state]")!,
     );

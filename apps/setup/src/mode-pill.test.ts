@@ -24,7 +24,7 @@ async function pillOf(tag: string, props: object, testId: string): Promise<HTMLE
   return el.shadowRoot!.querySelector<HTMLElement>(`[data-test=${testId}]`)!;
 }
 
-const badge = (pill: HTMLElement) => [pill.localName, pill.getAttribute("tone")];
+const badge = (pill: HTMLElement & { tone?: string }) => [pill.localName, pill.tone];
 
 describe("the mode pill", () => {
   it("is the same status badge on the review, provisioning and done screens", async () => {
@@ -57,8 +57,8 @@ describe("modePill", () => {
     ["live", "success"],
     ["someday", "neutral"],
   ] as const)("draws the mode %s as one status badge in the %s tone", (mode, tone) => {
-    const pill = rendered(mode);
-    expect([pill.localName, pill.getAttribute("tone"), pill.dataset.test]).toEqual([
+    const pill = rendered(mode) as HTMLElement & { tone?: string };
+    expect([pill.localName, pill.tone, pill.dataset.test]).toEqual([
       "wt-lozenge",
       tone,
       "some-pill",

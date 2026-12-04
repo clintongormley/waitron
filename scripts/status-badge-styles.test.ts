@@ -24,7 +24,7 @@ const allowed: Record<string, { count: number; reason: string }> = {
   },
   "apps/dashboard/src/widgets/product-list-layout.ts": {
     count: 1,
-    reason: "kept: the allergen mark, a fact about the dish (A1817-3 settles its look)",
+    reason: "kept: the allergen mark, a fact about the dish",
   },
 };
 
