@@ -183,12 +183,7 @@ async function takeAmount(
   facts: Partial<BillPaymentView> = {},
 ): Promise<void> {
   await choose(el, "contribution");
-  const input = root(el)
-    .querySelector('wt-price-input[name="amount"]')!
-    .shadowRoot!.querySelector("input")!;
-  input.value = "20.00";
-  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-  await settle(el);
+  await enterAmount(el);
   await pay(
     el,
     quotes,
@@ -202,7 +197,40 @@ async function takeAmount(
   );
 }
 
+async function enterAmount(el: TillBillPayDialog): Promise<void> {
+  const input = root(el)
+    .querySelector('wt-price-input[name="amount"]')!
+    .shadowRoot!.querySelector("input")!;
+  input.value = "20.00";
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await settle(el);
+  root(el).querySelector<HTMLElement>("[data-amount-continue]")!.click();
+  await settle(el);
+}
+
 describe("till-bill-pay-dialog: Paid after An amount", () => {
+  it("starts another amount blank on the same bill after taking a part payment", async () => {
+    const { el, quotes } = await started(true);
+    await takeAmount(el, quotes);
+    const confirms = capture(el, "bill-pay-confirm");
+    const another = inPaid(el, "[data-pay-rest]");
+    expect(text(another)).toBe("Another amount");
+    another!.click();
+    await settle(el);
+
+    expect(paid(el)).toBeNull();
+    expect(el.balance?.workingOrderId).toBe("wo-4");
+    expect(
+      root(el).querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+        'wt-price-input[name="amount"]',
+      )?.value,
+    ).toBe("");
+    expect(text(root(el).querySelector("[data-amount-remainder]"))).toBe(
+      `Still to pay after this ${money("53.30")}`,
+    );
+    expect(confirms).toHaveLength(0);
+  });
+
   it.each([true, false])(
     "opens Whole bill on the same bill when staff choose Pay the rest (phone %s)",
     async (phone) => {
@@ -785,14 +813,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
       else if (way === "items") {
         payDishCheckbox(el, 1).click();
         await settle(el);
-      } else {
-        const input = root(el)
-          .querySelector('wt-price-input[name="amount"]')!
-          .shadowRoot!.querySelector("input")!;
-        input.value = "20.00";
-        input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-        await settle(el);
-      }
+      } else if (way === "contribution") await enterAmount(el);
       await pay(
         el,
         quotes,

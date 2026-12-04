@@ -2070,7 +2070,7 @@ After a confirmed payment settles the bill, **Paid** shows that payment and the 
 delivery. From there you can open delivery controls, pay the named next bill or return to the
 table. After **An amount** on a table bill, **Paid** shows what was taken and the bill's remaining
 balance. **Pay the rest** opens **Whole bill** for that bill. Selecting one unit of a dish with
-options in **Items** and a dedicated **Another amount** action are still open.
+options in **Items** is still open.
 Find a bill and the other signed-in Till drill screens use the same two-layer **More** as
 Floor and Counter. On a handheld, the table shortcuts sit beside More in Find a bill.
 The Floor zone chooser opens selected Counter zones on tills and handhelds, and opens the

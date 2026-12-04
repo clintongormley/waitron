@@ -231,7 +231,13 @@ it("chooses an amount, then opens the existing cash entry before taking the cash
   const previews = capture<PayRequest>(el, "bill-pay-preview");
   const taken = capture<{ quote?: { request: TablePayQuoteRequest } }>(el, "bill-pay-confirm");
   await click(el, '[data-quiet-pay-way="contribution"]');
-  await type(el, "amount", "40");
+  const input = root(el)
+    .querySelector('wt-price-input[name="amount"]')!
+    .shadowRoot!.querySelector("input")!;
+  input.value = "40";
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await el.updateComplete;
+  await click(el, "[data-amount-continue]");
   await click(el, "[data-quiet-pay-tip]");
   await type(el, "cardTip", "10");
   expect(text(root(el).querySelector("[data-quiet-pay-amount]"))).toBe(money("50.00"));

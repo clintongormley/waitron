@@ -17,6 +17,7 @@ interface PartPaid extends PaidContinuation {
   /** The bill's saved full invoice when the payment was received; unset for a receipt. */
   readonly invoice?: PayInvoice;
   readonly reader?: string;
+  readonly another: () => void;
 }
 
 const money = (amount: string) => formatMoney(amount, currentLocale());
@@ -69,11 +70,16 @@ export function partPaidScreen(paid: PartPaid): TemplateResult | null {
         : fill(t("paid.change"), { amount: money(payment.change) })
     }
     .next=${fill(t("paid.pay_the_rest"), { amount })}
+    .payRest=${t("paid.another_amount")}
     .backToTable=${fill(t("paid.back_to"), { place: paid.place })}
     .slip=${paid.slip}
     @paid-next=${(event: Event) => {
       event.stopPropagation();
       paid.next();
+    }}
+    @paid-rest=${(event: Event) => {
+      event.stopPropagation();
+      paid.another();
     }}
     @paid-back=${(event: Event) => {
       event.stopPropagation();

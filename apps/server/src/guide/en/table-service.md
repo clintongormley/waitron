@@ -1342,6 +1342,10 @@ a contribution. For an equal share on a table, set the number of guests with −
 To pay another way or refund a payment, go back to **Split equally**, then back to **Pay**. At the
 Counter, enter how many people are still to pay, including this guest.
 
+On a table bill, choose **An amount** and enter what the guest is paying. Check **Still to pay
+after this**. Turn on **Their own receipt** if the guest wants a separate receipt. Press **Pay**
+with the amount shown, then choose Cash or card. For a card tip on this payment, choose **Add a tip**.
+
 In **Items**, tap a row to choose all its portions. Use **−** and **+** below it to change the
 count. A dish sold by weight is paid whole. Tap **Pay for …** when it shows the price, then check
 the dishes before taking payment. Use **Back** from the review to change your picks in **Items**.
@@ -1434,7 +1438,7 @@ or a till, **Paid** shows who has paid and who is next. Press **Next** for the n
 check **Still to pay** on **Paid**. Choose **Pay the rest** to open **Whole bill**, then choose how to
 pay. The **Pay** button at the top of **Paid**, your browser's Back and Escape also take you to
 **Pay** for what's left. Use **Back to Table 4**, for example, to leave Pay with the bill open.
-For a second part payment, choose **An amount** again. After a part payment at the Counter,
+For a second part payment, choose **Another amount**. After a part payment at the Counter,
 check **Still to pay**. On a phone, press **Take the next** to continue. If your group changes,
 change how many people are still to pay.
 After the final payment, choose the

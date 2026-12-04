@@ -91,6 +91,7 @@ it("shows the original payment and change above the bill’s net payments, pendi
       notices: html`<p role="alert">Check the card payment</p>`,
       refusal: nothing,
       next() {},
+      another() {},
       close() {},
     }),
     el,

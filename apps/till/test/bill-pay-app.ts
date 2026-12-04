@@ -690,6 +690,7 @@ export async function choosePayWay(
 
 export async function choosePayMethod(el: TillApp, method: "card" | "cash" | "manual") {
   await reviewItems(el);
+  await reviewAmount(el);
   const radio = inDialog(el, `input[name="method"][value="${method}"]`);
   if (radio !== null) radio.click();
   else {
@@ -703,10 +704,11 @@ export async function choosePayMethod(el: TillApp, method: "card" | "cash" | "ma
 export const paymentStart = (el: TillApp) =>
   inDialog(
     el,
-    "[data-pay-continue], [data-quiet-pay-card], [data-quiet-pay-cash], [data-quiet-pay-manual]",
+    "[data-amount-continue], [data-pay-continue], [data-quiet-pay-card], [data-quiet-pay-cash], [data-quiet-pay-manual]",
   );
 
 export async function readyBillCharge(el: TillApp): Promise<HTMLElementTagNameMap["wt-button"]> {
+  await reviewAmount(el);
   const charge = () =>
     dialog(el)?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-button"]>(
       "[data-quiet-pay-card]",
@@ -721,6 +723,7 @@ export async function readyBillCharge(el: TillApp): Promise<HTMLElementTagNameMa
 
 export async function takeBillPaymentFromDialog(el: TillApp): Promise<void> {
   await reviewItems(el);
+  await reviewAmount(el);
   if (
     inDialog(el, "[data-pay-continue]") === null &&
     inDialog(el, "[data-quiet-pay-card]") !== null
@@ -741,8 +744,11 @@ export async function takeBillPaymentFromDialog(el: TillApp): Promise<void> {
  * question No, the answer that changes nothing else the payment sends; the question's own cases
  * answer it themselves. */
 export async function press(el: TillApp, selector: string): Promise<void> {
-  if (/^\[data-(?:pay-continue|quiet-pay-(?:card|cash|manual))\]$/.test(selector))
+  if (/^\[data-(?:pay-continue|quiet-pay-(?:card|cash|manual))\]$/.test(selector)) {
     await reviewItems(el);
+    await reviewAmount(el);
+  }
+  if (selector === "[data-quiet-pay-tip]") await reviewAmount(el);
   if (selector === "[data-pay-confirm]") await answerOwnReceipt(el, "no", { ifUnanswered: true });
   const requested = inDialog(el, selector);
   const control =
@@ -758,6 +764,14 @@ export async function reviewItems(el: TillApp): Promise<void> {
       "[data-items-continue]",
     );
   if (next == null) return;
+  await expect.poll(() => next.disabled).toBe(false);
+  next.click();
+  await flush(el);
+}
+
+export async function reviewAmount(el: TillApp): Promise<void> {
+  const next = inDialog(el, "[data-amount-continue]");
+  if (next === null) return;
   await expect.poll(() => next.disabled).toBe(false);
   next.click();
   await flush(el);
@@ -814,6 +828,17 @@ export async function answerOwnReceipt(
   answer: "yes" | "no",
   options: { ifUnanswered?: boolean } = {},
 ): Promise<void> {
+  const receipt = dialog(el)?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+    "[data-amount-receipt] wt-switch",
+  );
+  if (receipt) {
+    await receipt.updateComplete;
+    if (!options.ifUnanswered && (answer === "yes") !== receipt.checked) {
+      receipt.shadowRoot!.querySelector("input")!.click();
+      await flush(el);
+    }
+    return;
+  }
   const radios = [
     ...(dialog(el)?.shadowRoot?.querySelectorAll<HTMLInputElement>('input[name="ownReceipt"]') ??
       []),

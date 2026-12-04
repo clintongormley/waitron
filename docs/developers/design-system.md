@@ -8506,11 +8506,17 @@ Split equally with the count kept. The foot's next step names the next guest and
 till whose share card is left at the reader ends the split and shows Pay's form. Counter and Items
 keep their window or form.
 
+**An amount** on a table bill opens the shared full-screen panel with the centred 40 px amount
+field and compact keypad from `amountEntry`. The remainder updates while you type. The separate
+receipt switch starts off, and its card keeps its space when the amount covers the balance.
+**Pay** opens the tender screen for the amount you entered. **Add a tip** is on the card path.
+
 After a confirmed **An amount** payment on a table bill with money still due, **Paid** shows what
 was taken including any tip, with change on its own line. The bill box below the notices shows the
 bill total, each payment's way and method with its net deduction, pending card amounts, and **Still
 to pay** in bold. **Pay the rest** opens **Whole bill** for the same bill so staff can choose how to
-pay. **Back to Table** leaves the bill open. Payment slip uses the shared foot link.
+pay. **Another amount** opens the empty amount field for the same bill. **Back to Table** leaves
+the bill open. Payment slip uses the shared foot link.
 
 Pay shows the server's checked amount and any required receipt answers. Charge starts the reader
 for that amount. Cash opens the Cash screen (`widgets/cash-pay.ts`, frame `ah` 3): a `wt-top-bar`

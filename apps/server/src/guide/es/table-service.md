@@ -1438,6 +1438,11 @@ pantalla de Cobrar lista a todos los comensales y muestra quién ha pagado. Para
 devolver un pago, vuelve a **Dividir a partes iguales** y después a **Cobrar**. En Mostrador,
 indica cuántas personas quedan por pagar, incluida esta.
 
+En una cuenta de mesa, elige **Una cantidad** e introduce lo que paga el comensal. Comprueba
+**Quedará por pagar**. Activa **Su propio ticket** si el comensal quiere un ticket por separado.
+Pulsa **Cobrar** con el importe indicado y elige efectivo o tarjeta. Si paga con tarjeta y quiere
+dejar propina, elige **Añadir propina**.
+
 En **Artículos**, pulsa una fila para elegir todas sus raciones. Usa **−** y **+** debajo para
 cambiar la cantidad. Un plato vendido al peso se cobra entero. Pulsa **Pagar …** cuando muestre
 el importe y comprueba los platos antes de cobrar. Pulsa **Atrás** para cambiar la selección en
@@ -1537,7 +1542,7 @@ Tras cobrar **Una cantidad** en una cuenta de mesa, comprueba **Queda por pagar*
 Pulsa **Cobrar el resto** para abrir **Toda la cuenta** y luego elige cómo cobrar. El botón
 **Cobrar** arriba en **Pagado**, Atrás en el navegador y Escape también te llevan a **Cobrar**
 lo pendiente. Pulsa, por ejemplo, **Volver a Mesa 4** para salir de Cobrar y dejar la cuenta
-abierta. Para otro pago parcial, elige de nuevo **Una cantidad**. Después de un pago parcial en
+abierta. Para otro pago parcial, elige **Otra cantidad**. Después de un pago parcial en
 Mostrador, comprueba **Queda por pagar**. En un teléfono, pulsa **Cobrar al siguiente** para
 continuar. Si cambia el grupo, cambia cuántas personas quedan por pagar. Tras el
 último pago, elige el [documento para el cliente](table-service.md#settlement-document). Cerrar la mesa es una acción
