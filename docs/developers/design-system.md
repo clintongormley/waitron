@@ -8284,8 +8284,8 @@ window; reopening Pay uses the remaining balance. A placed order without an invo
 window; issued-invoice collection and zero-total completion keep their existing whole-order controls.
 A Counter order paid more than it comes to shows the overpaid notice in place of Pay: **Refund**,
 and **Keep as tip** where tips are on and the person may take payment.
-The Counter ticket's ⋮ offers Full invoice for a positive total when full invoices are enabled.
-Pay also offers Full invoice instead. In practice, Approve, Decline and No answer
+While taking a Counter order with a positive total, the ticket's ⋮ offers Full invoice when full
+invoices are enabled. Pay also offers Full invoice instead. In practice, Approve, Decline and No answer
 are offered before Card; No answer leaves recovery to a manager. Practice phones use the simulator
 without selecting a hardware reader. Pay and Park use the shared medium button size; Send fills its
 own row when the zone offers sending before payment.

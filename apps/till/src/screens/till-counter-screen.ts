@@ -294,9 +294,6 @@ export class TillCounterScreen extends LitElement {
       mergeUnitDishes
       wrap-dish-names
       ?beside-order=${this.wide}
-      @weighing-change=${(event: CustomEvent<{ weighing: boolean }>) => {
-        this.weighing = event.detail.weighing;
-      }}
     >
       ${hasMenuBox ? menuSwitcher(this.menus, menu?.id ?? "", this.service, true) : nothing}
       ${
@@ -857,7 +854,12 @@ export class TillCounterScreen extends LitElement {
         }}
       ></till-counter-floor>`;
     }
-    return html`<div class="screen">
+    return html`<div
+      class="screen"
+      @weighing-change=${(event: CustomEvent<{ weighing: boolean }>) => {
+        this.weighing = event.detail.weighing;
+      }}
+    >
       ${this.#gridBody()} ${this.#customItemWindow()} ${this.#customItemPinDialog()}
     </div>`;
   }
