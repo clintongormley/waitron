@@ -1,7 +1,7 @@
 # Printers
 
 When a printer stops, open **Printers** and choose **Show only these** to see the printers that
-need attention. The **Status** column tells you what happened and how many jobs are waiting.
+need attention. Check **Status** for the printer’s condition and **Pending jobs** for the count.
 
 ## Add a printer {#add-printer}
 
@@ -110,7 +110,7 @@ or A4 printer. If printing failed or the queue says **May have printed**, check 
 **Orders** to send the invoice again.
 
 If an A4 job says **Held** because the printer is out of paper, add paper and let the job finish.
-Check **Status** and **Last printed** in the **Printers** tab to see what is waiting and when
+Check **Pending jobs** and **Last printed** in the **Printers** tab to see what is waiting and when
 the printer last finished a job.
 
 Drawer commands cannot be resent. If the till shows **Drawer didn’t open**, check the printer’s
@@ -129,7 +129,7 @@ printouts reprint only on their own printer. For a payment slip, reprint it from
 its saved data is available. You can reprint a refund acknowledgment for seven days.
 Choose **Older print jobs** to find a job past the latest 100.
 
-If Print Queue says a printout’s saved data has expired, open **Orders** to print a receipt
+If Print queue says a printout’s saved data has expired, open **Orders** to print a receipt
 or invoice from the sale. Station tickets, refund receipts, payment slips and reports cannot
 be reprinted from that job once its saved data is removed.
 

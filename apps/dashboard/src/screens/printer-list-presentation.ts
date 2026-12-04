@@ -30,6 +30,9 @@ export const printerListStyles = css`
   .page-heading .title {
     margin: 0;
   }
+  .page-heading wt-button {
+    min-inline-size: 0;
+  }
   .page-lead,
   .printer-attention [slot="message"] {
     color: var(--wt-color-text-muted);
@@ -70,7 +73,10 @@ export const printerListStyles = css`
     #printers-table::part(printer-name),
     #printers-table::part(printer-meta),
     #printers-table::part(printer-list-status) {
-      max-inline-size: calc(var(--wt-space-6) * 4);
+      max-inline-size: min(
+        calc(var(--wt-space-6) * 4),
+        calc((100cqi - var(--wt-tap-min) - var(--wt-space-6) * 2) / 2)
+      );
       white-space: normal;
       overflow-wrap: anywhere;
     }
@@ -114,12 +120,15 @@ export const printerAttentionStatuses: PrinterListStatus[] = [
   ...(Object.keys(HOLD_STATUS) as Hold[]),
 ];
 
-export function printerListStatus(facts: StatusFacts): PrinterListStatus {
-  if (!facts.active) return "off";
+function missingLocalReport(facts: StatusFacts): boolean {
   const local = facts.transport === "usb" || facts.transport === "bluetooth";
   // The practice printer has no physical agent reporting its USB key.
-  if (local && facts.seenNow === false && facts.localKey !== "WAITRON-DEMO-PRINTER")
-    return "unreachable";
+  return local && facts.seenNow === false && facts.localKey !== "WAITRON-DEMO-PRINTER";
+}
+
+export function printerListStatus(facts: StatusFacts): PrinterListStatus {
+  if (!facts.active) return "off";
+  if (missingLocalReport(facts)) return "unreachable";
   const failure = facts.lastDeliveryFailure;
   if (failure && failure !== "print_job.delivery_failed") return "unreachable";
   if (facts.printerHold) return facts.printerHold;
@@ -180,6 +189,7 @@ export type PrinterTableRow = (
 ) & {
   status: PrinterListStatus;
   pending: number | null;
+  failureAt: string | null;
 };
 
 export function printerListRows(
@@ -193,21 +203,23 @@ export function printerListRows(
     devices.filter((report) => report.seenNow).map((report) => report.printerId),
   );
   return [
-    ...printers.map((printer) => ({
-      kind: "receipt" as const,
-      printer,
-      pending: printer.pendingJobs,
-      status: printerListStatus({
-        ...printer,
-        seenNow: discoveryKnown ? seen.has(printer.id) : undefined,
-      }),
-    })),
+    ...printers.map((printer) => {
+      const facts = { ...printer, seenNow: discoveryKnown ? seen.has(printer.id) : undefined };
+      return {
+        kind: "receipt" as const,
+        printer,
+        pending: printer.pendingJobs,
+        failureAt: missingLocalReport(facts) ? null : printer.lastDeliveryFailureAt,
+        status: printerListStatus(facts),
+      };
+    }),
     ...offices.map((row) => {
       const summary = summaries.get(row.id);
       return {
         kind: "a4" as const,
         row,
         pending: summary?.pendingJobs ?? null,
+        failureAt: summary?.lastDeliveryFailureAt ?? null,
         status: printerListStatus({ active: row.active, ...summary }),
       };
     }),
@@ -229,18 +241,11 @@ export function printerStatusColumn(): DataTableColumn<PrinterTableRow> {
       options: statuses.map((value) => ({ value, label: printerStatusLabel(value) })),
     },
     cell: (r) => {
-      const p = r.kind === "receipt" ? r.printer : null;
-      const holder = p?.holder;
-      const failureAt =
-        p?.transport === "usb" || p?.transport === "bluetooth"
-          ? r.status === "unreachable"
-            ? null
-            : p.lastDeliveryFailureAt
-          : (p?.lastDeliveryFailureAt ?? null);
+      const holder = r.kind === "receipt" ? r.printer.holder : null;
       return renderPrinterListStatus(
         r.status,
         r.pending,
-        failureAt,
+        r.failureAt,
         holder?.personName ?? holder?.deviceName,
       );
     },

@@ -1606,6 +1606,7 @@ describe("the Printers tab at phone width", () => {
         const { el, host } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
           api: stubApi({ listPrinters: vi.fn().mockResolvedValue(phonePrinters) }),
         });
+        el.style.marginInline = "var(--wt-space-4)";
         if (scaled) {
           host.style.setProperty("--wt-font-size-sm", "var(--wt-font-size-lg)");
           host.style.setProperty("--wt-font-size-md", "var(--wt-font-size-xl)");
@@ -1617,6 +1618,7 @@ describe("the Printers tab at phone width", () => {
         }
         await flush(el);
         await selectTab(el, "printers");
+        expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(phoneWidth);
         const table = q(el, '[data-test="printers-table"]')!;
         const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
         expect(scroll.scrollWidth).toBeGreaterThan(scroll.clientWidth);
@@ -13781,9 +13783,9 @@ describe("one table for every printer", () => {
     await expect.poll(shown).toEqual(["Zulu"]);
   });
 
-  it("keeps the name and status clear of the row menu on a phone", async () => {
+  it.each([390, 360, 320])("fits Name and Status beside the row menu at %i px", async (width) => {
     const before = [innerWidth, innerHeight] as const;
-    await page.viewport(390, 844);
+    await page.viewport(width, 844);
     try {
       const { el } = await mountTable({
         listPrinters: vi.fn().mockResolvedValue([
@@ -13796,7 +13798,7 @@ describe("one table for every printer", () => {
           },
         ]),
       });
-      expect(innerWidth).toBe(390);
+      expect(innerWidth).toBe(width);
       el.style.marginInline = "var(--wt-space-4)";
       const row = rowOf(el, "p1");
       const menu = row.querySelector('[data-pinned="end"]')!;
@@ -13924,19 +13926,40 @@ describe("one table for every printer", () => {
   it("refreshes the office printer totals after a job changes without re-reading its record", async () => {
     const liveData = new LiveData();
     const lastPrintAt = new Date(2026, 10, 25, 18, 15, 24).toISOString();
-    const listPagePrinterSummaries = vi
-      .fn()
-      .mockResolvedValue([{ ...PAGE_ROWS[0], pendingJobs: 1, lastPrintAt: null }]);
+    const listPagePrinterSummaries = vi.fn().mockResolvedValue([
+      {
+        ...PAGE_ROWS[0],
+        pendingJobs: 1,
+        lastPrintAt: null,
+        lastDeliveryFailure: null,
+        lastDeliveryFailureAt: null,
+        printerHold: null,
+      },
+    ]);
     const { el, api } = await mountTable({ liveData, listPagePrinterSummaries });
     const pending = () => textOf(el, "[data-test=page-printer-pending-pp1]");
     const printed = () => textOf(el, "[data-test=page-printer-last-print-pp1]");
     expect(pending()).toBe("1");
     expect(printed()).toBe(t("printers.last_seen_never"));
     const reads = vi.mocked(api.listPagePrinters).mock.calls.length;
-    listPagePrinterSummaries.mockResolvedValue([{ ...PAGE_ROWS[0], pendingJobs: 0, lastPrintAt }]);
+    listPagePrinterSummaries.mockResolvedValue([
+      {
+        ...PAGE_ROWS[0],
+        pendingJobs: 0,
+        lastPrintAt,
+        printerHold: null,
+        lastDeliveryFailure: "print_job.delivery_failed",
+        lastDeliveryFailureAt: new Date(2026, 10, 25, 18, 17).toISOString(),
+      },
+    ]);
     liveData.invalidate([{ type: "print_jobs", id: "a4-job" }]);
     await vi.waitFor(() => expect(pending()).toBe("0"));
     expect(printed()).toContain("18:15");
+    const status = rowOf(el, "pp1").querySelector('[part~="printer-list-status"]')!;
+    expect(status.textContent).toBe(t("printers.list_failed"));
+    expect(status.nextElementSibling?.textContent).toContain(
+      fill("printers.list_last_failed", { time: "18:17" }),
+    );
     expect(api.listPagePrinters).toHaveBeenCalledTimes(reads);
   });
 
@@ -13948,8 +13971,22 @@ describe("one table for every printer", () => {
     async (column, first, second) => {
       const { el } = await mountTable({
         listPagePrinterSummaries: vi.fn().mockResolvedValue([
-          { ...PAGE_ROWS[0], pendingJobs: 2, lastPrintAt: "2026-11-25T14:00:00Z" },
-          { ...PAGE_ROWS[1], pendingJobs: 8, lastPrintAt: "2026-11-24T14:00:00Z" },
+          {
+            ...PAGE_ROWS[0],
+            pendingJobs: 2,
+            lastPrintAt: "2026-11-25T14:00:00Z",
+            lastDeliveryFailure: null,
+            lastDeliveryFailureAt: null,
+            printerHold: null,
+          },
+          {
+            ...PAGE_ROWS[1],
+            pendingJobs: 8,
+            lastPrintAt: "2026-11-24T14:00:00Z",
+            lastDeliveryFailure: null,
+            lastDeliveryFailureAt: null,
+            printerHold: null,
+          },
         ]),
       });
       const sort = table(el).shadowRoot!.querySelector<HTMLButtonElement>(

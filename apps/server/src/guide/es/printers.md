@@ -1,7 +1,8 @@
 # Impresoras
 
 Si falla una impresora, abre **Impresoras** y elige **Mostrar solo estas** para ver las que
-requieren atención. En **Estado** puedes ver qué ha pasado y cuántos trabajos hay en espera.
+requieren atención. Consulta **Estado** para ver qué ha pasado y **Trabajos pendientes** para ver
+cuántos trabajos hay en espera.
 
 ## Añadir una impresora {#add-printer}
 
@@ -122,7 +123,7 @@ cualquier impresora de tickets o A4 activa. Si la impresión falló o la cola in
 impreso**, revisa la impresora y usa **Pedidos** para volver a enviar la factura.
 
 Si un trabajo en A4 está **En espera** porque falta papel, añade papel y deja que termine.
-Consulta **Estado** y **Última impresión** en la pestaña **Impresoras** para ver qué queda por
+Consulta **Trabajos pendientes** y **Última impresión** en la pestaña **Impresoras** para ver qué queda por
 imprimir y cuándo terminó el último trabajo.
 
 Las órdenes del cajón no se pueden reenviar. Si la caja muestra **El cajón no se abrió**, comprueba
@@ -147,7 +148,7 @@ comandas de estación, recibos de devolución, comprobantes de pago ni informes 
 
 ## Agentes de impresión {#print-agents}
 
-En **Impresoras**, abre **Agentes** y elige **Eliminar** en el menú del agente. Las impresoras accesibles solo a través de este agente no pueden imprimir hasta que lo añadas de nuevo; siguen en la lista.
+En **Impresoras**, abre **Agentes de impresión** y elige **Eliminar** en el menú del agente. Las impresoras accesibles solo a través de este agente no pueden imprimir hasta que lo añadas de nuevo; siguen en la lista.
 
 Para usar un agente en el que sigas confiando, elige **Añadir un agente** y **Añadir** junto a su nombre guardado, incluido el agente marcado como **En este servidor**. Los trabajos que sigan pendientes pueden imprimirse cuando vuelva.
 

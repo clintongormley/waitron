@@ -72,7 +72,7 @@ see [Primitives](design-system.md#primitives).
 
 ## Status, identity and order details
 
-- `wt-banner` shows a message across a page with space for an action. See **Waitron was updated.** with **Reload**.
+- `wt-banner` shows a message across a page with space for an action. See **Waitron was updated.** with **Reload**, and the Printers attention line with **Show only these**.
 - `wt-demo-bar` shows the current mode and navigation in the dashboard's practice environment. [Source](../../packages/ui/src/components/wt-demo-bar.ts)
 - `wt-notice` displays a short message near the affected content. See **Unpaired**.
 - `wt-toast` announces a short, dismissible message. See **2 new alerts**.

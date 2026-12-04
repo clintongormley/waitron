@@ -523,14 +523,25 @@ describe("page-printer management routes", () => {
     );
     await suite.db
       .update(printJobs)
-      .set({ status: "failed" })
+      .set({
+        status: "failed",
+        lastDeliveryFailure: "print_job.delivery_failed",
+        lastDeliveryFailureAt: "2026-11-25T18:17:00.000Z",
+      })
       .where(eq(printJobs.status, "printing"));
     const ended = await send(app, "GET", "/management-api/page-printers?jobSummary=1", {
       cookie: managerCookie,
     });
     expect(ended.status).toBe(200);
     expect(await ended.json()).toContainEqual(
-      expect.objectContaining({ id, pendingJobs: 0, printerHold: null }),
+      expect.objectContaining({
+        id,
+        pendingJobs: 0,
+        lastPrintAt: latest,
+        printerHold: null,
+        lastDeliveryFailure: "print_job.delivery_failed",
+        lastDeliveryFailureAt: "2026-11-25T18:17:00.000Z",
+      }),
     );
   });
 
