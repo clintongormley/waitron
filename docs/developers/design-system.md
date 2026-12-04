@@ -7895,8 +7895,9 @@ window holding only the dish's Change dish fields. The dish's words, the questio
 the rows' `--wt-menu-row-padding-start` edge. A refusal is the sheet's danger message line under
 the dish's words, and a question under it starts `--wt-space-4` below it, about where a row's label
 would; once the box says the dish cannot go back, Cancel… takes the answers' place and Change… is no
-longer offered, and focus that was on the control taken away moves to the sheet's first action
-once the rows take taps again. While Change… or Move to station… waits, that row stays busy at full
+longer offered, the question step's Back is named for the dish, and focus that was on the control
+taken away moves to Cancel… once the rows take taps again, never to Fire now, where a repeated
+Enter would send the dish. While Change… or Move to station… waits, that row stays busy at full
 strength and keeps focus; the other rows are disabled.
 Move to station… opens a `wt-step-sheet` anchored to the dish's More (`moveStationSheet`,
 `apps/till/src/widgets/move-station-sheet.ts`): the stations as `wt-answer-row`s across the same sheet surface, the one making

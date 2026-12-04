@@ -133,6 +133,19 @@ it.each([true, false])(
   },
 );
 
+it.each(["en", "es"] as const)(
+  "names the dish on Back once the box will not take it back, Change… being gone (%s)",
+  (locale) => {
+    setLocale(locale);
+    const change = step({ refusal: "Flan's choices are no longer on the menu.", cancelOnly: true });
+    const backButton =
+      changeSheet(change).querySelector<HTMLButtonElement>("[data-sent-change-back]")!;
+    expect(backButton.textContent!.trim()).toBe("Flan");
+    backButton.click();
+    expect(change.back).toHaveBeenCalledOnce();
+  },
+);
+
 it("keeps the step's answers from acting while the sheet is disabled, the busy one keeping focus", () => {
   const change = step({ busy: true });
   const host = changeSheet(change, { disabled: true });

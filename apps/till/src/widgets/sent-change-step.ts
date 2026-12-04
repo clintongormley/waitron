@@ -29,8 +29,8 @@ export function sentChangeRefusal(
     : html`<p data-sheet-message data-tone="danger" role="alert">${step.refusal}</p>`;
 }
 
-/** A sheet step's Back, named for the action the step belongs to, which returns to the dish's
- * actions with the sheet staying open. */
+/** A sheet step's Back, named for the action the step belongs to, or for the dish once that action
+ * is gone, which returns to the dish's actions with the sheet staying open. */
 export function sentStepBack(
   marker: "data-sent-part-back" | "data-sent-change-back",
   label: string,

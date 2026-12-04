@@ -169,13 +169,15 @@ export class SentChangeFlow<Pending> {
   }
 
   /** Once the screen takes taps again, moves focus that a "can't go back" refusal took out of the
-   * sheet to its first action, as a step sheet does when its focused row is removed; `lost` says
-   * whether focus is still where the dish was being taken back from. */
+   * sheet to Cancel…, the one way on the refusal names; never to the sheet's first action, where a
+   * repeated Enter would fire a held dish. `lost` says whether focus is still where the dish was
+   * being taken back from. */
   refocus(lost: () => boolean): void {
     const refused = this.#refocus;
     if (refused === undefined || this.screen.blocked()) return;
     this.#refocus = undefined;
-    if (this.#state === refused && lost()) this.screen.focus("[data-sent-action]:not([disabled])");
+    if (this.#state === refused && lost())
+      this.screen.focus("[data-sent-line-void]:not([disabled])");
   }
 
   /** What the status under New order says while it saves: that a dish is on its way back, while

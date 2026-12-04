@@ -215,7 +215,8 @@ export function sentDishSheet(view: SentDishSheetView): TemplateResult {
   const cancelChoice = view.choices.find((each) => each.action === "void");
   const cancel = cancelChoice === undefined ? nothing : choice(view, cancelChoice);
   if (change?.ask === true) {
-    const back = sentStepBack("data-sent-change-back", t("table.change_sent"), change.back);
+    const label = change.cancelOnly === true ? view.row.name : t("table.change_sent");
+    const back = sentStepBack("data-sent-change-back", label, change.back);
     return html`${back}${facts(view)}${sentChangeAsk(change, view.disabled, cancel)}`;
   }
   const offered = ORDER.filter((action) => action !== "change" || change?.cancelOnly !== true);
