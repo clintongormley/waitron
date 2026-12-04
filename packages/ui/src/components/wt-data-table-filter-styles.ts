@@ -12,7 +12,6 @@ export const tableFilterStyles = css`
   }
 
   .table-search {
-    --wt-field-text-font-size-fine: var(--wt-table-search-font-size);
     flex: 1 1 calc(var(--wt-tap-min) * 8);
     min-width: 0;
     max-width: none;
@@ -31,7 +30,6 @@ export const tableFilterStyles = css`
   }
 
   .table-search-end {
-    --wt-table-search-font-size: var(--wt-text-control-font-size);
     display: flex;
     align-items: center;
     gap: var(--wt-space-3);

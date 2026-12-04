@@ -1179,7 +1179,7 @@ describe("units-screen", () => {
         expect(Math.abs(searchBox.top - select.top)).toBeLessThan(2);
         expect(Math.abs(searchBox.right - table.right)).toBeLessThan(2);
         const search = control("in-use-search", "input");
-        expect(getComputedStyle(search, "::placeholder").fontSize).toBe("14px");
+        expect(getComputedStyle(search, "::placeholder").fontSize).toBe("16px");
         const close = control("cancel-in-use", "button").getBoundingClientRect();
         expect(Math.abs(close.right - table.right)).toBeLessThan(2);
       } finally {

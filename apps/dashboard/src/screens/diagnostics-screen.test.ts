@@ -53,10 +53,17 @@ const errorKey = (el: DiagnosticsScreen): string | null =>
   (el as unknown as { errorKey: string | null }).errorKey;
 
 describe("diagnostics-screen", () => {
-  it.each([350, 390])("fits and keeps the log search in the same row at %i px", async (width) => {
+  it.each([
+    [350, "en-GB"],
+    [390, "en-GB"],
+    [350, "es-ES"],
+    [390, "es-ES"],
+  ])("fits the log search at %i px in %s", async (width, locale) => {
     const viewport = [innerWidth, innerHeight] as const;
+    const previousLocale = currentLocale();
     await page.viewport(width, 800);
     try {
+      setLocale(locale);
       const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
         api: stubApi(),
       });
@@ -78,6 +85,7 @@ describe("diagnostics-screen", () => {
         search.element(),
       );
     } finally {
+      setLocale(previousLocale);
       await page.viewport(...viewport);
     }
   });

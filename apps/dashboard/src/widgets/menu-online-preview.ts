@@ -124,6 +124,11 @@ export class MenuOnlinePreview extends LitElement {
           }
         }
       }
+      @container (inline-size <= 760px) {
+        .computer {
+          --menu-search-extra-width: var(--wt-space-2);
+        }
+      }
       :is(.canvas, .paper-tray):focus-visible {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);

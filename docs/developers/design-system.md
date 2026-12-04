@@ -755,8 +755,9 @@ which draw at 12px, 14px, 18px and 22px with the normal 16px browser root. The o
 15 November 2026 “Both now” choice supersedes A179's fixed-pixel scale and sub-16px typed fields.
 Shared fields and their dropdown searches use `--wt-text-control-font-size`. With a fine primary
 pointer the field stylesheet uses `--wt-field-text-font-size-fine`, which starts at 14px at the
-normal root. The default starts at 16px. Both honour larger inherited or venue text. The data
-table's search box uses the 16px default with either pointer. Price boxes
+normal root. The default starts at 16px. Both honour larger inherited or venue text. Standalone
+search fields, including the table search, start at 16px with either pointer and follow larger
+browser or venue text. Price boxes
 use 6.25rem and number
 steppers 5.5rem, so enlarged typing text has room. Standalone server pages and connection-bootstrap
 keep their independent styling. The copied tokens that hold rem lengths match the shared rem defaults; every server page that
@@ -4850,11 +4851,12 @@ The border, its focus, invalid and disabled forms, and the missing bottom line c
 `.field`, and declares there `--wt-field-box-fill`, its background, and
 `--wt-field-box-line-invalid`, an invalid field's border width. The combobox adds the height, the
 lifted `data-highlight`, the open list's border and the room that keeps a thicker border from
-moving the text. The outlined `wt-input` is the 44px search field, on `--wt-color-bg`, with no
-drawn label, a `start` slot for its icon, and an invalid border at `--wt-field-line-width` that
-thickens only while focused, outside forced colours. For a standalone search, pass `type="search"`,
-a `placeholder` that names what you can find, and a localized `clear-label`. The field uses the
-surface colour and supplies a magnifier. While it has text, ✕ clears it and returns focus to the
+moving the text. The outlined `wt-input` is 44px high by default and uses `--wt-color-bg`, a
+`start` slot for its icon and an invalid border at `--wt-field-line-width` that thickens when
+focused, outside forced colours. The label names the input. For a standalone search, pass
+`type="search"`, a `placeholder` that names what you can find, and a localized `clear-label`.
+The field uses `--wt-color-surface` and a `--wt-color-field-line` resting border, and supplies a
+magnifier. While it has text, ✕ clears it and returns focus to the
 input. Escape clears editable search text outside text composition. The hint names the input
 unless you pass `label`. Keep the open combobox’s internal search line.
 `scripts/native-form-fields.test.ts` checks fields written with `type="search"` and `wt-input`

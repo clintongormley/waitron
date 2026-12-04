@@ -632,7 +632,15 @@ describe("dashboard-device-home-preview", () => {
         expect(field.shadowRoot!.querySelector("input")!.placeholder).toBe(hint);
         await search(el, "lemon");
         expect(names(tiles(el, "results"))).toEqual(["Lemonade"]);
-        await page.getByRole("button", { name: clear }).click();
+        const clearButton = page.getByRole("button", { name: clear });
+        const clearRoot = clearButton.element().getRootNode() as ShadowRoot;
+        const mark = clearRoot.host.querySelector<WtIcon>("wt-icon")!;
+        await mark.updateComplete;
+        expect(mark.shadowRoot!.querySelector("path")!.getBoundingClientRect().width).toBeCloseTo(
+          14,
+          0,
+        );
+        await clearButton.click();
         expect(root(el).querySelector('[aria-current="location"]')!.textContent!.trim()).toBe(
           "Beer para clientes",
         );

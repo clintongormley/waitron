@@ -109,8 +109,7 @@ export class WtInput extends LitElement {
         font-size: var(--wt-font-size-sm);
       }
 
-      /* The border is boxedFieldStyles'. The inline padding gives back what a thicker border takes,
-         so focus moves neither icon nor text. */
+      /* The inline padding gives back what a thicker border takes, so focus moves neither icon nor text. */
       :host([variant="outlined"]) .field {
         --wt-field-box-fill: var(--wt-color-bg);
         --wt-field-box-line-invalid: var(--wt-field-line-width);
@@ -127,20 +126,34 @@ export class WtInput extends LitElement {
         --wt-field-box-fill: var(--wt-color-surface);
       }
 
+      .field[data-search] .field-control {
+        font-size: max(var(--wt-search-min-text-size), var(--wt-text-control-font-size));
+      }
+
+      :host([variant="outlined"])
+        .field[data-search]:not(:focus-within, [data-invalid], [data-disabled]) {
+        border-color: var(--wt-color-field-line);
+      }
+
       [data-search] .field-control::-webkit-search-cancel-button {
         appearance: none;
       }
 
       .search-icon {
         flex: none;
-        width: var(--wt-font-size-lg);
-        height: var(--wt-font-size-lg);
+        width: calc(var(--wt-font-size-lg) * 4 / 3);
+        height: calc(var(--wt-font-size-lg) * 4 / 3);
         color: inherit;
       }
 
       .clear-search {
         --wt-action-text: var(--wt-color-primary-text);
-        font-size: var(--wt-font-size-lg);
+      }
+
+      .clear-search wt-icon {
+        width: var(--wt-font-size-xl);
+        height: var(--wt-font-size-xl);
+        color: inherit;
       }
 
       :host([variant="outlined"]) .field:focus-within {
@@ -441,7 +454,7 @@ export class WtInput extends LitElement {
                   aria-label=${this.clearLabel}
                   @click=${this.clearSearch}
                 >
-                  <span aria-hidden="true">×</span>
+                  <wt-icon name="search-clear" aria-hidden="true"></wt-icon>
                 </wt-button>`
               : (decoration?.end ?? nothing)
         }
