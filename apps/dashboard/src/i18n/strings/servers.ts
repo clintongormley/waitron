@@ -183,6 +183,10 @@ export const valencianServers = {
   "servers.abandon_explanation":
     "Tria esta opció només si el servidor principal anterior no es tornarà a encendre amb les seues dades, per exemple perquè ja s’ha esborrat. El darrer traspàs deixa d’esperar els seus registres de facturació i les hores treballades. Els que va registrar després de la còpia amb què es va posar en marxa este servidor principal només estan en el servidor anterior. Si es torna a encendre abans que el tragues del local, encara els enviarà. Després d’un traspàs planificat no n’hi ha cap, perquè la còpia es va fer després que deixara de fer vendes.",
   "servers.self_reset": "Restablix este servidor",
+  "servers.self_reset_keeps":
+    "El servidor conserva el certificat i les adreces electròniques recollides en mode Demostració. Es reinicia i obri la configuració inicial.",
+  "servers.self_reset_environment":
+    "Ací pots restablir un servidor en mode Demostració o Preparació.",
   "servers.self_reset_confirm": "Escriu «{word}» per a confirmar-ho",
   "servers.self_reset_sign_in":
     "Si se’t demana, torna a iniciar sessió per a autoritzar el restabliment.",

@@ -135,7 +135,7 @@ export const catalanBackups = {
   "stream.status.last": "Última còpia confirmada",
   "stream.status.never": "Encara cap",
   "stream.status.bucket_check": "Comprovació de la ubicació de la còpia de seguretat",
-  "stream.form.endpoint": "Adreça d’emmagatzematge (deixa-la en blanc per a Amazon S3)",
+  "stream.form.endpoint": "Adreça (deixa-la en blanc per a Amazon S3)",
   "stream.form.region": "Regió",
   "stream.form.bucket": "Nom del contenidor",
   "stream.form.prefix": "Carpeta (opcional)",

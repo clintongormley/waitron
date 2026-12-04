@@ -1,5 +1,6 @@
 import { LiveData } from "@waitron/dashboard-kit";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { page } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -893,6 +894,29 @@ async function setRetainCount(el: BackupScreen, value: string) {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("another S3-compatible bucket", () => {
+  it.each(["ca-ES", "ca-ES-valencia"])(
+    "shows the full endpoint label for off-box storage at 390 px in %s",
+    async (locale) => {
+      const previousLocale = currentLocale();
+      const [width, height] = [innerWidth, innerHeight];
+      onTestFinished(async () => {
+        setLocale(previousLocale);
+        await page.viewport(width, height);
+      });
+      setLocale(locale);
+      await page.viewport(390, 850);
+      await expect.poll(() => innerWidth).toBe(390);
+      const { el } = await openConfigure();
+      await choose(el, "custom-s3");
+      const endpoint = customField(el, "endpoint");
+      await endpoint.updateComplete;
+      const label = endpoint.shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
+      expect(label.textContent).toContain("Amazon S3");
+      expect(label.clientWidth).toBeGreaterThan(0);
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+    },
+  );
+
   it("names its fields, marks the required ones, and keeps the secret write-only with a reveal button", async () => {
     const { el } = await openConfigure();
     await choose(el, "custom-s3");

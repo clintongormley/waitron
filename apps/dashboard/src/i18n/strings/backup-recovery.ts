@@ -170,6 +170,7 @@ export const valencianBackupRecovery = {
   "master_key_shown.copy_failed": "No s’ha pogut copiar. Tria «Descarrega» o «Imprimix».",
   "backup_check.intro":
     "Escriu la clau mestra per a comprovar la còpia més recent. No es restaura res.",
+  "backup_check.success": "La còpia del {date} s’obri amb la clau mestra.",
   "backup_check.older_key":
     "La còpia més recent necessita la clau mestra amb data {keyName}. Escriu esta clau o torna-ho a comprovar després de la pròxima còpia.",
   "backup_check.wrong_key":

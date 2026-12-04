@@ -104,6 +104,15 @@ it.each([
   ["person.reset_login", "Restablix l’accés"],
   ["person.set_password", "Definix la contrasenya"],
   ["permission.fiscal.remedy", "Corregix els enviaments fiscals"],
+  [
+    "servers.self_reset_keeps",
+    "El servidor conserva el certificat i les adreces electròniques recollides en mode Demostració. Es reinicia i obri la configuració inicial.",
+  ],
+  [
+    "servers.self_reset_environment",
+    "Ací pots restablir un servidor en mode Demostració o Preparació.",
+  ],
+  ["backup_check.success", "La còpia del {date} s’obri amb la clau mestra."],
 ] as const)("keeps the Valencian wording for %s", (key, label) => {
   expect(t(key, "ca-ES-valencia")).toBe(label);
 });
