@@ -4,34 +4,39 @@ When you drag a course by its grip in New order, its title follows your finger i
 list. The heading leaves an empty dashed box, its dishes stay visible and a dashed blue line
 shows where the course will move. The [one-drag design](../specs/2026-12-02-one-drag-look-design.md)
 sets the look. The watcher's 4 December 10:51 note in Lane D's `questions.md` applies the sent-group
-look to New order after #5166 and #5097. Both have landed. The grip, timing controls, eligible drop
-positions, scrolling, keyboard moves and order submission keep their current behavior.
+look to New order after #5166 and #5097. Both have landed. Reuse the current grip, scrolling,
+keyboard move, timing and drop paths.
 
 ## Show the course move before release
 
-- [ ] Extend the whole split-course move in `apps/till/src/screens/till-table-order-screen.new-order.test.ts`.
-      During the existing pointer move, assert a title-only copy, a dashed heading gap and visible dishes
-      at the source, plus a dashed line before the target group. After release, assert the feedback clears
-      and keep the order and timing assertions. Add a cancel case that drags to a valid gap below a group,
-      returns to its own slot to clear the line, then presses Escape and checks the heading is restored
-      and the draft order is intact. Check copy containment at phone width.
+- [ ] In `apps/till/src/screens/till-table-order-screen.new-order.test.ts`, extend the whole split-course
+      move with a title-only copy, dashed heading gap, visible source dishes and a dashed line before
+      the target. Check cleanup on release alongside the existing order and timing assertions. At phone
+      width, check the copy fits the list and clears the target dishes. In a separate cancellation case,
+      check that returning to the source clears the line. Drag below a valid group again and press
+      Escape while the line is visible. Assert the copy, gap and line clear and the order stays put.
 - [ ] Run `pnpm --filter @waitron/till exec vitest run src/screens/till-table-order-screen.new-order.test.ts`.
-      Expect the new check to fail at the missing title copy while the existing move still succeeds.
-- [ ] In `apps/till/src/screens/draft-drag.ts`, use `createDragCopy` with `grip: false` and
-      `placeDragCopyBelowPointer` for the course grip, aligning and insetting the copy with the source
-      heading so the tilt fits the list. Paint the title text using the same tokens as the heading.
-      Set and clear the source heading's visual state with the course copy in the existing begin,
-      move and end paths. Keep the same `#courseTarget` and `#moveCourse` for hit testing and release.
-      In `apps/till/src/screens/draft-course-heading.ts`, reuse `dragCopyStyles`, `dragGapStyles` and
-      `dragTargetBorder`. Cover only the source heading with the slot, and replace the solid target
-      shadow with a dashed line at the existing marker edge. The copy and the marks let pointer hits
-      through and add no focus stops.
-- [ ] Rerun the same browser file, `till-table-order-screen.drag.test.ts`, `.drag.a11y.test.ts` and
-      `.grip-drag.test.ts`, then typecheck Till. The existing arrow-key case checks focus on the moved
-      grip. Update `docs/developers/shared-pieces.md` and the English and Spanish `table-service.md`
-      instructions in `apps/server/src/guide/` to tell staff when to let go, and run the guide checks.
-- [ ] Capture before and after at 390 and 1280 px in English and Spanish, light and dark. Compare the
-      lifted heading, source gap and landing line above and below a group against the sent-group look
-      from #5166. Send the comparison to the watcher for the owner before landing. Commit with sign-off.
+      The title-copy assertion should fail on current main.
+- [ ] Extract the copy and styling from `apps/till/src/widgets/sent-heading-drag.ts` and
+      `sent-orders-styles.ts` into `apps/till/src/widgets/course-heading-drag-paint.ts`. Both callers
+      pass the heading, title span, group bounds and target dishes' top. The shared paint owns the
+      title's computed lettering, the inset and tilt, the clearance above dishes, and copy and gap
+      cleanup. Reuse the CSS from `wt-drag-copy.ts` for copy, gap and line. Keep the sent reminder as
+      its before marker when present.
+- [ ] In `apps/till/src/screens/draft-course-heading.ts`, wrap the existing title in a span so the
+      copy can read its computed style. Put the gap on `wt-course-heading`. The grip and any selection
+      checkbox stay visible beside it. In `draft-drag.ts`, use the shared paint in the screen's render
+      root and clear it in `end()`. Use the existing `#courseTarget` for both feedback and release, and
+      point its line at the next group's top edge or the last group's bottom edge. Keep the line clear
+      of the grip. The shared copy and marks let pointer hits through and add no focus stops.
+- [ ] Rerun the same browser file, `till-table-order-screen.drag.test.ts`, `.drag.a11y.test.ts`,
+      `.grip-drag.test.ts`, `sent-orders.reorder.test.ts` and `.reorder.a11y.test.ts`, then typecheck
+      Till. Update `docs/developers/design-system.md` and `shared-pieces.md`. Tell staff to let go at
+      the dashed line in both `apps/server/src/guide/{en,es}/table-service.md` editions. Run
+      `pnpm --filter @waitron/server exec vitest run src/guide-content.test.ts` and
+      `pnpm exec vitest run scripts/guide-links.test.ts`.
+- [ ] Compare before and after at 390 and 1280 px in English and Spanish, light and dark. Show the
+      copy, source gap and a line above and below a group beside the sent-group look from #5166. Send
+      the comparison to the watcher for the owner's decision before landing. Commit with sign-off.
 
-Allow 55–80 product lines, 35–55 test lines and up to 10 documentation lines beyond this plan.
+Allow 65–100 product additions and up to 55 removals, 35–55 test additions and up to 12 doc lines.
