@@ -2224,6 +2224,7 @@ export class TillBillPayDialog extends LitElement {
 
   #finishScan(): void {
     if (this.scanning === "qr") {
+      // Equipment picks belong to the confirmation the camera was opened from.
       this.payHistory?.retirePayChild("qr");
       this.leavePayChild("qr");
     } else this.scanning = false;
