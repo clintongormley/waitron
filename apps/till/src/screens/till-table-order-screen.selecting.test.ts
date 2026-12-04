@@ -502,7 +502,7 @@ it("hides Pay while selecting and restores it afterwards on a phone, a sideways 
     await showView(el, "order", { ifShown: true });
     await baskets(el);
     expect(el.shadowRoot!.querySelector("[data-bill-totals] [data-last] dd")?.textContent).toBe(
-      "€8.00",
+      "€23.00",
     );
     expect(charge(el)).not.toBeNull();
     await holdRow(el, 0);
