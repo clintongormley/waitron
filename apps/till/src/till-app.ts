@@ -265,7 +265,6 @@ import { CounterHandOver } from "./state/counter-hand-over.js";
 import { CounterPaidSettlement } from "./state/counter-paid-settlement.js";
 import type { SettlementDocumentClose } from "./widgets/settlement-document-dialog.js";
 import "./widgets/settlement-document-dialog.js";
-import { paidPayment } from "./state/paid-payment.js";
 import {
   paidDishes,
   paymentTaken,
@@ -273,7 +272,11 @@ import {
   readPendingTicket,
   settledTaken,
 } from "./state/items-paid.js";
-import { settlementFlow, settlementForTicket } from "./state/paid-settlement.js";
+import {
+  settlementFlow,
+  settlementForPaidBill,
+  settlementForTicket,
+} from "./state/paid-settlement.js";
 import "./screens/till-refund-acknowledgment.js";
 import "./screens/till-schedule-screen.js";
 import "./screens/till-floor-screen.js";
@@ -17684,29 +17687,17 @@ export class TillApp extends LitElement {
     open: BillPaying,
     invoice: TillSaleResult,
     payment: BillPaymentView | null,
-    { slipPaymentId, paidOn, returnTo = open.billId, reader, items }: PaidTicketContext,
+    context: PaidTicketContext,
   ): Promise<void> {
+    const { paidOn } = context;
     const atCounter = payment !== null && this.#showCounterPaid(open, paidOn !== undefined);
     const split = atCounter && paidOn !== undefined;
     this.#closeBillPaying();
-    this.#releaseFoundCounterBill(open);
+    if (payment === null) this.#releaseCounterOrder(open.billId);
+    else this.#releaseFoundCounterBill(open);
     this.result = invoice;
-    const paid = payment === null ? undefined : paidPayment(payment, reader);
     const id = paidOn ?? open.billId;
-    const document: SettlementDocument = {
-      surface: open.surface,
-      cashChange: payment?.change ?? null,
-      paid: paidOn === undefined || items !== undefined ? paid : undefined,
-      slipPaymentId,
-      ...(paidOn === undefined ? {} : { returnTo, items }),
-      ...(atCounter
-        ? {
-            cashTendered: payment.tendered ?? undefined,
-            items: items ?? { amount: payment.applied, tip: payment.tip, dishes: open.lines },
-            ...(split ? { keepsBasket: true } : {}),
-          }
-        : {}),
-    };
+    const document = settlementForPaidBill(open, payment, context, atCounter);
     if (split) void this.#printOwedReceipt(id);
     this.#showTicket(id, open.printed !== true, document);
     if (atCounter) this.#counterPaid.open(document, id, invoice.orderNumber, open.visit);

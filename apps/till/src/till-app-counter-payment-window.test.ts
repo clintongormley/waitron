@@ -168,6 +168,17 @@ it.each(["cash", "manual", "reader"] as const)(
   },
 );
 
+it("releases a finished free order from the Counter basket when its receipt opens", async () => {
+  const { el, confirm, id, receipt } = await openSetMenuPay();
+  await confirm.click();
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("till-settlement-document-dialog")?.result)
+    .toEqual(receipt);
+  const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+  expect(counter.store.id).not.toBe(id);
+  expect(counter.store.lines).toHaveLength(0);
+});
+
 it("offers no zero close for a Counter set menu with payment history", async () => {
   const { el, confirm } = await openSetMenuPay({
     balance: { payments: [paymentOf({ state: "declined", receivedAt: null })] },

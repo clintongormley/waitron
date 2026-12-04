@@ -1,13 +1,14 @@
 import type { LitElement } from "lit";
 import type { PartyBill } from "../api/floor-api.js";
-import type { TillSaleResult } from "../api/payments-api.js";
+import type { BillPaymentView, TillSaleResult } from "../api/payments-api.js";
 import type { ReadBills } from "../till-app-helpers.js";
 import { billLabel, shownBills, stillToPay } from "./bill-state.js";
 import type { CounterError } from "./counter-error.js";
 import type { readItemsSource } from "./items-paid.js";
 import { nextPaidBill, owesPayment, paidPayment } from "./paid-payment.js";
 import { billAfterDocument } from "./reopened-bill.js";
-import type { SettlementDocument, SettlementNext } from "./till-app-types.js";
+import type { BillPaying } from "./table-pay-quote.js";
+import type { PaidTicketContext, SettlementDocument, SettlementNext } from "./till-app-types.js";
 
 export function settlementForTicket(
   surface: SettlementDocument["surface"],
@@ -20,6 +21,31 @@ export function settlementForTicket(
       reader === undefined && ticket.tender.method === "cash" ? ticket.tender.change : null,
     paid: ticket.payment && paidPayment(ticket.payment, reader?.name),
     slipPaymentId: reader?.printsSlip ? undefined : ticket.slipPaymentId,
+  };
+}
+
+export function settlementForPaidBill(
+  open: BillPaying,
+  payment: BillPaymentView | null,
+  { slipPaymentId, paidOn, returnTo = open.billId, reader, items }: PaidTicketContext,
+  counterPaid: boolean,
+): SettlementDocument {
+  return {
+    surface: open.surface,
+    cashChange: payment?.change ?? null,
+    paid:
+      payment !== null && (paidOn === undefined || items !== undefined)
+        ? paidPayment(payment, reader)
+        : undefined,
+    slipPaymentId,
+    ...(paidOn === undefined ? {} : { returnTo, items }),
+    ...(payment !== null && counterPaid
+      ? {
+          cashTendered: payment.tendered ?? undefined,
+          items: items ?? { amount: payment.applied, tip: payment.tip, dishes: open.lines },
+          ...(paidOn === undefined ? {} : { keepsBasket: true }),
+        }
+      : {}),
   };
 }
 
