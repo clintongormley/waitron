@@ -303,7 +303,10 @@ function closeServer(server: Server): Promise<void> {
 const settle = () => new Promise((resolve) => setTimeout(resolve, SEVERAL_TICKS_MS));
 
 describe("the spare fetches the old box's final copy", () => {
-  it("replaces staged server-made tunnel keys with the key the companion publishes", async () => {
+  it.each([
+    ["replaces staged server-made tunnel keys with the key the companion publishes", false],
+    ["keeps the signed Cloud source when status fails during a comparison retry", true],
+  ])("%s", async (_description, loseStatus) => {
     const r = await rig();
     const cloud = await installationFixture();
     onTestFinished(() => cloud.close());
@@ -327,6 +330,8 @@ describe("the spare fetches the old box's final copy", () => {
     await mkdir(tunnelDir);
     await writeFile(publicFile, Buffer.alloc(32, 1).toString("base64"));
     const spare = createCloudConnection({ ...cloud.options, stateDir: r.stateDir, tunnelDir });
+    let compares = 0;
+    let refusedStatus = false;
     await r.stepDownM1();
     await r.listen(
       r.m1App(
@@ -337,12 +342,32 @@ describe("the spare fetches the old box's final copy", () => {
           venue: cloud.options,
         },
       ),
+      (url, handle) => {
+        if (url !== "/api/node/peer-status" || !loseStatus || compares === 0) return handle;
+        return (_request, response) => {
+          refusedStatus = true;
+          response.writeHead(503).end();
+        };
+      },
     );
-    await r.start({ accept: acceptFinalCopy, prepareHandoverTunnel: spare.prepareHandoverTunnel });
-    await vi.waitFor(() => expect(existsSync(rotation)).toBe(true));
+    await r.start({
+      accept: acceptFinalCopy,
+      compare: async () => {
+        compares++;
+        return loseStatus && compares === 1
+          ? { ok: false, reason: "handover.copy_check_failed", detail: null }
+          : { ok: true };
+      },
+      compareRetryMs: 1,
+      prepareHandoverTunnel: spare.prepareHandoverTunnel,
+    });
+    await vi.waitFor(() => expect(existsSync(rotation)).toBe(true), { timeout: 10_000 });
+    expect(refusedStatus).toBe(loseStatus);
     await writeFile(publicFile, freshKey);
     await rm(rotation);
-    await vi.waitFor(async () => expect((await r.m2Row()).state).toBe("copy_accepted"));
+    await vi.waitFor(async () => expect((await r.m2Row()).state).toBe("copy_accepted"), {
+      timeout: 10_000,
+    });
     const saved = JSON.parse(await readFile(keyFile, "utf8"));
     expect(saved).toEqual({
       sourceInstallationId: cloud.installationId,

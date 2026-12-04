@@ -172,6 +172,7 @@ interface HeldCopy {
   operationId: string;
   indicator: unknown;
   path: string;
+  sourceInstallationId: string | undefined;
   compareDueAt: number;
   found: CopyFileChecks;
 }
@@ -464,7 +465,7 @@ function runDuty(deps: DestinationDutyDeps): HandoverDestinationDuty {
       await discard();
       return;
     }
-    held = { operationId, indicator, path, compareDueAt: 0, found: {} };
+    held = { operationId, indicator, path, sourceInstallationId, compareDueAt: 0, found: {} };
     await recordWait(current, null);
     // Another writer may have closed the operation while the reason was being cleared.
     const cleared = await stillWorkingOn(operation);
@@ -472,14 +473,10 @@ function runDuty(deps: DestinationDutyDeps): HandoverDestinationDuty {
       await discard();
       return;
     }
-    await compareHeld(held, cleared, sourceInstallationId);
+    await compareHeld(held, cleared);
   }
 
-  async function compareHeld(
-    copy: HeldCopy,
-    operation: HandoverOperation,
-    sourceInstallationId: string | undefined,
-  ): Promise<void> {
+  async function compareHeld(copy: HeldCopy, operation: HandoverOperation): Promise<void> {
     if (monotonicNow() < copy.compareDueAt || copyCheckRunning(copy.path)) return;
     copy.compareDueAt = monotonicNow() + compareRetryMs;
     await recordWait(operation, null);
@@ -507,6 +504,7 @@ function runDuty(deps: DestinationDutyDeps): HandoverDestinationDuty {
     }
     let current = await stillWorkingOn(operation);
     if (current?.state !== "prepared") return;
+    const { sourceInstallationId } = copy;
     const successorTunnelPublicKey = sourceInstallationId
       ? await deps.prepareHandoverTunnel?.(signal)
       : undefined;
@@ -519,6 +517,12 @@ function runDuty(deps: DestinationDutyDeps): HandoverDestinationDuty {
         ? { sourceInstallationId, successorTunnelPublicKey }
         : undefined;
     await accept(deps, current, copy.indicator, copy.path, cloudTarget);
+    if (deps.prepareHandoverTunnel && !cloudTarget) {
+      deps.log("info", "handover-destination.cloud_keys_omitted", {
+        operationId: operation.operationId,
+        reason: sourceInstallationId ? "tunnel_key_unavailable" : "no_eligible_status",
+      });
+    }
     held = undefined;
   }
 
@@ -633,7 +637,9 @@ function runDuty(deps: DestinationDutyDeps): HandoverDestinationDuty {
         ? sourceInstallationId
         : undefined;
     if (held?.operationId === operation.operationId) {
-      await compareHeld(held, current, eligibleInstallation);
+      // Silence does not replace the signed status that accompanied this retained copy.
+      if (status !== null) held.sourceInstallationId = eligibleInstallation;
+      await compareHeld(held, current);
       return true;
     }
     // A refused read goes on to the copy route, whose refusal names its reason, and which opens

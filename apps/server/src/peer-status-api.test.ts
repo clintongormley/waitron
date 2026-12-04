@@ -333,6 +333,7 @@ describe("POST /api/node/peer-status", () => {
       expect((await readStatus(peer, peerKey, OP)).sourceCloudInstallationId).toBeUndefined();
       await cloud.client.setRemoteAccess(true, async () => {});
       await advanceHandover(deps, OP, "filing_relinquished", { cloudKeys });
+      expect((await readStatus(peer, peerKey, OP)).sourceCloudInstallationId).toBeUndefined();
       const nonce = Buffer.alloc(32, 3).toString("base64url");
       const body = { operationId: OP, nonce, atMs: 1, purpose: "cloud-handover", ...cloudKeys };
       const successor = { nodeId: peer, privateKey: peerKey };
