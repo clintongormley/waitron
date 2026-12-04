@@ -1,5 +1,7 @@
+import { dragCopyPaint } from "@waitron/ui/src/components/wt-drag-copy.js";
 import { type TemplateResult, css, html } from "lit";
 import { t } from "../i18n/t.js";
+import type { TillDragBin } from "../widgets/drag-bin.js";
 
 /** Drawn over a lifted row, in its own shadow root beside the basket's styles. */
 const LIFT_STYLES = css`
@@ -14,11 +16,8 @@ const LIFT_STYLES = css`
   /* As specific as the basket's row rule, which would otherwise keep its inset line in place of the
      shadow. */
   :host .order-lines > .entry.draft-row {
-    border-radius: var(--wt-radius-md);
-    outline: var(--wt-field-line-width-active) solid var(--wt-color-primary);
+    ${dragCopyPaint}
     outline-offset: 0;
-    box-shadow: var(--wt-shadow-2);
-    rotate: -1.5deg;
   }
   :host([over]) .order-lines > .entry.draft-row {
     outline-color: var(--wt-color-danger);
@@ -33,7 +32,7 @@ const LIFT_STYLES = css`
 `;
 
 /**
- * The copy of a dragged row that follows the finger, centred across it and hanging below it, so
+ * The copy of a dragged row follows the finger vertically, staying inside the basket, so
  * the heading under the finger stays readable; over the bin it sits whole just above the bin, so
  * Remove stays readable. Nothing in it takes focus, and hit-testing passes through it.
  */
@@ -41,10 +40,11 @@ export class DraftLift {
   #element?: HTMLElement;
   #below = 0;
   #copyInset = 0;
+  #copyBottom = 0;
   #aboveBin = 0;
   #headingGap = 0;
   #at = { x: 0, y: 0 };
-  #bin?: Element;
+  #bin: TillDragBin | null = null;
   #target?: Element;
 
   show(parent: Node, row: Element, at: { x: number; y: number }): void {
@@ -82,13 +82,22 @@ export class DraftLift {
     // Clears half a one-line course heading and the copy's tilt.
     this.#below = Number.parseFloat(tokens.getPropertyValue("--wt-space-6"));
     this.#aboveBin = inset;
-    element.style.width = `${containerWidth(basketRoot.host)}px`;
+    const basket = basketRoot.host;
+    const content = basket.getBoundingClientRect();
+    const edges = getComputedStyle(basket);
+    const left = Number.parseFloat(edges.borderLeftWidth) + Number.parseFloat(edges.paddingLeft);
+    const right = Number.parseFloat(edges.borderRightWidth) + Number.parseFloat(edges.paddingRight);
+    element.style.left = `${content.left + left}px`;
+    element.style.width = `${content.width - left - right}px`;
     element.style.height = `${box.height}px`;
     lines.style.width = `${box.width - 2 * inset}px`;
     lines.style.marginInline = "auto";
     this.#element = element;
     parent.appendChild(element);
-    this.#copyInset = copy.getBoundingClientRect().top - element.getBoundingClientRect().top;
+    const copyBox = copy.getBoundingClientRect();
+    const liftTop = element.getBoundingClientRect().top;
+    this.#copyInset = copyBox.top - liftTop;
+    this.#copyBottom = copyBox.bottom - liftTop;
     this.move(at);
   }
 
@@ -97,17 +106,17 @@ export class DraftLift {
     this.#place();
   }
 
-  over(bin: Element | undefined, target: Element | undefined): void {
+  over(bin: TillDragBin | null, target: Element | undefined, removing: boolean): void {
     this.#bin = bin;
     this.#target = target;
-    this.#element?.toggleAttribute("over", bin !== undefined);
+    this.#element?.toggleAttribute("over", removing);
     this.#place();
   }
 
   hide(): void {
     this.#element?.remove();
     this.#element = undefined;
-    this.#bin = undefined;
+    this.#bin = null;
     this.#target = undefined;
   }
 
@@ -115,28 +124,18 @@ export class DraftLift {
     const element = this.#element;
     if (element === undefined) return;
     const bin = this.#bin?.getBoundingClientRect();
-    const x = bin === undefined ? this.#at.x : bin.left + bin.width / 2;
     const box = this.#target?.getBoundingClientRect();
     const overHeading = box !== undefined && this.#at.y >= box.top && this.#at.y <= box.bottom;
-    const top =
-      bin === undefined
-        ? Math.max(
-            this.#at.y + this.#below,
-            overHeading ? box.bottom - this.#copyInset + this.#headingGap : 0,
-          )
-        : bin.top - this.#aboveBin - element.offsetHeight;
-    element.style.left = `${x - element.offsetWidth / 2}px`;
-    element.style.top = `${top}px`;
+    const top = Math.max(
+      this.#at.y + this.#below,
+      overHeading ? box.bottom - this.#copyInset + this.#headingGap : 0,
+    );
+    const above = bin ? bin.top - this.#aboveBin - element.offsetHeight : Infinity;
+    const contentTop = this.#bin?.contentTop;
+    const near =
+      contentTop === undefined ? above : contentTop - this.#copyBottom - this.#headingGap;
+    element.style.top = `${element.hasAttribute("over") ? above : Math.min(top, near)}px`;
   }
-}
-
-function containerWidth(container: Element): number {
-  const style = getComputedStyle(container);
-  const edges = ["borderLeftWidth", "paddingLeft", "paddingRight", "borderRightWidth"] as const;
-  return edges.reduce(
-    (width, edge) => width - Number.parseFloat(style[edge]),
-    container.getBoundingClientRect().width,
-  );
 }
 
 /** The drop target after the last course: dropping here starts a held course at the end. */

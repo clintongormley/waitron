@@ -837,7 +837,8 @@ export const orderColumnStyles = css`
   }
 
   .columns .draft-pane till-sent-orders::part(held-reminder) {
-    margin-inline: calc(-1 * var(--wt-space-3));
+    --sent-reminder-bleed: var(--wt-space-3);
+    margin-inline: calc(-1 * var(--sent-reminder-bleed));
   }
 
   .columns .order-dock {

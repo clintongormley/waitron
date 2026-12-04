@@ -1,5 +1,10 @@
 import { css } from "lit";
 import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
+import {
+  dragCopyStyles,
+  dragGapStyles,
+  dragTargetBorder,
+} from "@waitron/ui/src/components/wt-drag-copy.js";
 import { allergyMarkStyles } from "./party-allergy-mark.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
 import { setMenuTagStyles } from "./set-menu-presentation.js";
@@ -34,8 +39,34 @@ export const sentOrdersStyles = [
       padding: 0;
       list-style: none;
     }
-    .group[data-dragging] {
-      outline: var(--wt-focus-ring);
+    ${dragCopyStyles}
+    .drag-copy {
+      --drag-copy-pointer-gap: var(--wt-space-6);
+    }
+    .group,
+    .reminder,
+    .group[data-dragging] > wt-course-heading {
+      position: relative;
+    }
+    .group[data-dragging] > wt-course-heading {
+      visibility: hidden;
+    }
+    .group[data-dragging] > wt-course-heading::before {
+      ${dragGapStyles}
+      visibility: visible;
+    }
+    [data-drop-position]::after {
+      content: "";
+      position: absolute;
+      inset-inline: calc(var(--wt-space-2) + var(--sent-reminder-bleed, 0px));
+      border-block-start: ${dragTargetBorder};
+      pointer-events: none;
+    }
+    [data-drop-position="before"]::after {
+      top: 0;
+    }
+    [data-drop-position="after"]::after {
+      bottom: 0;
     }
     .section-title[data-group-drag] {
       display: inline-flex;

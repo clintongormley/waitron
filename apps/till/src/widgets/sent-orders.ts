@@ -2,7 +2,7 @@ import type { PartyAllergySnapshot } from "@waitron/module";
 import type { BillDiscountsView } from "./bill-discount-row.js";
 import { allergyMark } from "./party-allergy-mark.js";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { keyed } from "lit/directives/keyed.js";
 import { Gestures, preventTouchContextMenu, type WtRowActions } from "@waitron/ui";
@@ -52,6 +52,7 @@ import { sentPortions, unfolds } from "../state/sent-portions.js";
 import { boxState, portionsBelow, unfoldArrow } from "./sent-row-unfold.js";
 import { revealOpenBox, scrollAreaOf } from "./row-text.js";
 import { sentOrderReminder } from "./sent-order-reminder.js";
+import { HeldHeadingDrag } from "./sent-heading-drag.js";
 import { sentOrdersStyles } from "./sent-orders-styles.js";
 import { sentPortionPrices, sentRowPrice } from "./sent-row-prices.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -158,8 +159,8 @@ export class TillSentOrders extends LitElement {
     drawn: string;
     portions: string[];
   };
-  @state() private dragging: string | null = null;
-  #headingPress?: { id: string; target: EventTarget; expected: HeldOrder };
+  readonly #headingDrag = new HeldHeadingDrag();
+  #headingPress?: { id: string; heading: HTMLElement; target: EventTarget; expected: HeldOrder };
   /** By pointer, the Serve button its primary button or finger went down on and what that offered
    * then: a redraw keeps the button and rebinds its click to the new draw, so the release is
    * checked against this. A record ends when its press is cancelled, is let go with the button
@@ -214,9 +215,10 @@ export class TillSentOrders extends LitElement {
       holdStart: ({ target }) => {
         if (target === this.#pressed?.target) this.#suppressClick = true;
       },
-      holdDrag: ({ target }) => {
-        if (target === this.#headingPress?.target && !this.busy)
-          this.dragging = this.#headingPress.id;
+      holdDrag: ({ target, x, y }) => {
+        const press = this.#headingPress;
+        if (press?.target === target && this.#canReorder(press.expected))
+          this.#headingDrag.move(this.shadowRoot!, press, x, y);
       },
       longPress: ({ target }) => {
         const press = this.#pressed;
@@ -277,6 +279,8 @@ export class TillSentOrders extends LitElement {
       this.#unfolded = undefined;
       this.#releaseHeading();
     }
+    if (this.#headingPress && !this.#canReorder(this.#headingPress.expected))
+      this.#releaseHeading();
     const rows = this.#rowsOfModel();
     const unfolded = this.#unfoldedRow();
     this.#open.keep(opening, rows, unfolded && this.#portionsOf(unfolded));
@@ -396,18 +400,20 @@ export class TillSentOrders extends LitElement {
         .map((group) => group.id),
     };
   }
-  #reorder(expected: HeldOrder, groupId: string, to: number): void {
-    if (!this.isConnected || this.busy) return;
+  #canReorder(expected: HeldOrder): boolean {
+    if (!this.isConnected || this.busy) return false;
     const current = this.#heldOrder();
-    if (
+    return !(
       current === undefined ||
       current.scope !== expected.scope ||
       current.billId !== expected.billId ||
       current.revision !== expected.revision ||
       current.ids.length !== expected.ids.length ||
       current.ids.some((id, index) => id !== expected.ids[index])
-    )
-      return;
+    );
+  }
+  #reorder(expected: HeldOrder, groupId: string, to: number): void {
+    if (!this.#canReorder(expected)) return;
     const from = expected.ids.indexOf(groupId);
     if (from < 0 || to < 0 || to >= expected.ids.length || from === to) return;
     const heldGroupIds = [...expected.ids];
@@ -421,7 +427,7 @@ export class TillSentOrders extends LitElement {
     this.#pressed = undefined;
     this.#releaseHeading();
     if (expected !== undefined && target !== undefined)
-      this.#headingPress = { id, target, expected };
+      this.#headingPress = { id, heading: event.currentTarget as HTMLElement, target, expected };
   }
   #scrollHeading(dy: number): void {
     const parents = scrollAncestors(this).slice(1);
@@ -438,23 +444,13 @@ export class TillSentOrders extends LitElement {
     }
   }
   #releaseHeading(): void {
-    this.dragging = null;
+    this.#headingDrag.clear();
     this.#headingPress = undefined;
   }
   #dropHeading(x: number, y: number): void {
     const press = this.#headingPress;
-    const hit = this.shadowRoot?.elementFromPoint(x, y);
-    const target =
-      hit?.closest<HTMLElement>("[data-group-drag]") ??
-      hit?.closest("wt-course-heading")?.querySelector<HTMLElement>("[data-group-drag]");
-    if (press && this.dragging === press.id && target) {
-      const id = target.dataset.groupDrag!;
-      const from = press.expected.ids.indexOf(press.id);
-      const index = press.expected.ids.indexOf(id);
-      const rect = target.getBoundingClientRect();
-      const gap = index + (y >= rect.y + rect.height / 2 ? 1 : 0);
-      if (index >= 0) this.#reorder(press.expected, press.id, gap - (from < gap ? 1 : 0));
-    }
+    const drop = press && this.#headingDrag.destination(this.shadowRoot!, press, x, y);
+    if (press && drop) this.#reorder(press.expected, press.id, drop.to);
     this.#releaseHeading();
   }
   /** `groupId` names the section a heading's Serve all belongs to (null: the ungrouped one), whose
@@ -824,7 +820,6 @@ export class TillSentOrders extends LitElement {
       class="group"
       data-sent-section=${id}
       data-held-group=${held ? id : nothing}
-      ?data-dragging=${held && this.dragging === id}
     >
       <wt-course-heading level="3" mark=${label ? "held" : nothing} mark-label=${label ?? nothing}>
         ${

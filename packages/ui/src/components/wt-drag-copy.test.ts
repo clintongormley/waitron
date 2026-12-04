@@ -34,6 +34,13 @@ test("paints the grip-and-name copy with the host's tokens", async () => {
   expect(style.rotate).toBe("-1.5deg");
 });
 
+test("draws only the label when the caller leaves out the grip", async () => {
+  const host = await mount("<div></div>");
+  const copy = createDragCopy(host, "Mains", { grip: false });
+  expect(copy.textContent).toBe("Mains");
+  expect(copy.querySelector("wt-icon")).toBeNull();
+});
+
 test("anchors a narrow copy to the row as the pointer moves vertically", async () => {
   const host = await mount("<div></div>");
   const root = host.attachShadow({ mode: "open" });

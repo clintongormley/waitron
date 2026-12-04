@@ -7567,8 +7567,8 @@ where Remove would refuse, − is disabled at 1 instead), then
 `--wt-radius-md` and bold `md` text: Options opens the dish's details, and Note opens them with the
 note field focused. A press on the grip that moves `SLOP_PX` drags the row at once; the grip is the
 only drag. While a row is dragged (`apps/till/src/screens/draft-drag.ts`), a copy of it follows
-the finger, centred across it with its top normally `--wt-space-6` lower. Over a heading, the copy
-sits low enough for the full heading to read above it. The copy takes no focus
+the finger up and down inside the basket’s left and right edges, with its top normally `--wt-space-6`
+lower. Over a heading, the copy sits low enough for the full heading to read above it. The copy takes no focus
 (`apps/till/src/screens/draft-lift.ts`: on `--wt-color-surface` even when it is the newest dish, a `--wt-field-line-width-active` `--wt-color-primary` outline, `--wt-radius-md`, `--wt-shadow-2`, turned −1.5°, `--wt-space-1` × 2.5
 in from each side, laid out at the basket's width so it shows the grip exactly when the row does,
 with no selection box: the quantity follows the grip);
@@ -7585,7 +7585,7 @@ the words in bold `--wt-color-primary-text`, inside a `--wt-field-line-width-act
 `--wt-color-border` edge,
 `--wt-tap-min` + `--wt-space-1` tall, `--wt-radius-sm` × 2.5, its top `--wt-space-1` × 2.5 below the last row;
 while a drop there would make a new course, its edge turns `--wt-color-primary` on
-`--wt-color-surface-lifted`, as a lit heading does. While a row is dragged, the dock's foot gives way to `till-drag-bin` (`apps/till/src/widgets/drag-bin.ts`, hidden from assistive technology): `menu-delete` and **Remove** in bold `--wt-color-danger`, 72px tall, on `--wt-color-tab-danger-tint` inside a 2px dashed `--wt-color-danger` edge with `--wt-radius-lg`; with the row over it, it sets `hot` (solid edge and a 2px inset ring) and the lifted copy turns its outline `--wt-color-danger`, staying fully opaque so the row beneath does not show through, and leaves the finger to sit centred across the bin, its bottom `--wt-space-1` × 2.5 above the bin's top, so **Remove** stays readable. A drop there removes the dish, with its Undo bar, and leaves focus where it was. The selection foot's bin, Move and Send these act on the ticked rows. The selection box is
+`--wt-color-surface-lifted`, as a lit heading does. While a row is dragged, the dock's foot gives way to `till-drag-bin` (`apps/till/src/widgets/drag-bin.ts`, hidden from assistive technology): `menu-delete` and **Remove** in bold `--wt-color-danger`, 72px tall, on `--wt-color-tab-danger-tint` inside a 2px dashed `--wt-color-danger` edge with `--wt-radius-lg`; with the row over it, it sets `hot` (solid edge and a 2px inset ring) and the lifted copy turns its outline `--wt-color-danger`, staying fully opaque so the row beneath does not show through, and sits above the bin, still aligned with the basket, its bottom `--wt-space-1` × 2.5 above the bin's top. As the finger approaches, the copy can cover the bin’s top edge and stops above the icon and **Remove** label. A drop there removes the dish, with its Undo bar, and leaves focus where it was. The selection foot's bin, Move and Send these act on the ticked rows. The selection box is
 a `checkbox` named by the dish, its quantity, its guest and its second line, with each answer after
 its question (“Doneness: Medium”), so rows of one dish that differ in any of those read differently.
 Spec: §4 and §14.4 of `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
@@ -7639,7 +7639,16 @@ rows with no price, their second line the bill's name ("Bill 2"). **Serve all**,
 block: a `ghost` `wt-button`, `md` and bold, in `--wt-color-primary-text` when it can be pressed, whose 44 px tap area
 spills into the heading's padding, so it adds nothing to the heading's height (a fired heading on one line is about 44 px), its word level with
 the title's first line (and with **Fire**'s on a held heading), or on a line of its own, where its tap area spills into the gap above and stays clear of the title. **Fire** is outlined
-(`secondary`). The time in a title ("Fired 12 min ago") is never broken at its spaces; it is broken inside a word only when the title's column beside the actions is narrower than the whole phrase. The sent rows
+(`secondary`). The time in a title ("Fired 12 min ago") is never broken at its spaces; it is broken inside a word only when the title's column beside the actions is narrower than the whole phrase.
+
+Hold a sent group's heading and drag to rearrange it. Its title follows the finger in a tilted
+copy inside the order column, at the heading’s height and in its lettering. The heading leaves a
+dashed box in its place and the dishes stay visible. A dashed blue line shows the gap above the
+target group, including its fire reminder, or below its dishes, depending on which half of the
+heading the finger is over. A drop uses the same gap the line showed. The
+heading's More menu also moves the group up or down.
+
+The sent rows
 and their headings sit on the page colour, with `--wt-space-3` below the last row; side by side,
 `apps/till/src/screens/order-columns.ts` paints `till-sent-orders`
 `--wt-color-bg` out to the order column's edges, while the

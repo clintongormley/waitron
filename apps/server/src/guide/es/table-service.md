@@ -639,6 +639,9 @@ Busca **Marchar platos principales** u otro grupo en espera en Sala. Abre el ped
 busca el aviso justo encima de ese grupo. Toca **Marchar** para enviarlo a cocina o
 **Posponer 5 min** para volver más tarde.
 
+Para cambiar el orden de marcha de un grupo en espera, mantén pulsado su título y arrástralo hacia
+el encabezado de otro grupo en espera. Suelta cuando la línea discontinua marque el hueco que quieres.
+
 ## Reimprimir una comanda de cocina {#kitchen-ticket-reprint}
 
 Cuando veas **Comanda de cocina sin imprimir** en el pedido o arriba de la carta, revisa la

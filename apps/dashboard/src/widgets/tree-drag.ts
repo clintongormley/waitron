@@ -7,6 +7,7 @@ import { liveMediaImage } from "@waitron/ui/src/live-media-image.js";
 import {
   dragCopyStyles,
   dragGapStyles,
+  dragTargetBorder,
   fitDragRowPaint,
   placeDragCopyBelowPointer,
 } from "@waitron/ui/src/components/wt-drag-copy.js";
@@ -53,7 +54,7 @@ export const treeDragStyles = css`
     inset: var(--wt-space-1) calc(var(--wt-space-1) + var(--drag-row-right)) var(--wt-space-1)
       calc(var(--wt-space-1) + var(--drag-row-left));
     z-index: 3;
-    border: var(--wt-field-line-width-active) dashed var(--wt-color-primary);
+    border: ${dragTargetBorder};
     border-radius: var(--wt-radius-md);
     pointer-events: none;
   }
@@ -65,11 +66,11 @@ export const treeDragStyles = css`
   }
   wt-data-table::part(drop-gap-before) {
     padding-block-start: calc(var(--tree-drop-gap, var(--wt-space-3)) + var(--wt-tap-min));
-    border-block-start: var(--wt-field-line-width-active) dashed var(--wt-color-primary);
+    border-block-start: ${dragTargetBorder};
   }
   wt-data-table::part(drop-gap-after) {
     padding-block-end: calc(var(--tree-drop-gap, var(--wt-space-3)) + var(--wt-tap-min));
-    border-block-end: var(--wt-field-line-width-active) dashed var(--wt-color-primary);
+    border-block-end: ${dragTargetBorder};
   }
   ${dragCopyStyles}
   .drag-copy img,

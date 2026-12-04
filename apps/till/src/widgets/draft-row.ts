@@ -6,6 +6,7 @@ import {
   preventTouchContextMenu,
   registerIcons,
 } from "@waitron/ui";
+import { dragGapBorder } from "@waitron/ui/src/components/wt-drag-copy.js";
 import { type TemplateResult, css, html, nothing } from "lit";
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -325,8 +326,7 @@ export const draftRowStyles = css`
     box-sizing: border-box;
     min-height: calc(var(--wt-tap-min) + var(--wt-space-2));
     margin: calc(var(--wt-space-1) / 2) calc(var(--wt-space-1) * 2.5);
-    border: var(--wt-field-line-width-active) dashed var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
+    ${dragGapBorder}
     background: transparent;
     box-shadow: none;
   }

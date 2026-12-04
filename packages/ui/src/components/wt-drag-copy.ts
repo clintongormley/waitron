@@ -1,6 +1,21 @@
 import { css } from "lit";
 import "./wt-icon.js";
 
+export const dragCopyPaint = css`
+  border-radius: var(--wt-radius-md);
+  outline: var(--wt-field-line-width-active) solid var(--wt-color-primary);
+  background: var(--wt-color-surface);
+  box-shadow: var(--wt-shadow-2);
+  rotate: -1.5deg;
+`;
+
+export const dragGapBorder = css`
+  border: var(--wt-field-line-width-active) dashed var(--wt-color-border);
+  border-radius: var(--wt-radius-md);
+`;
+
+export const dragTargetBorder = css`var(--wt-field-line-width-active) dashed var(--wt-color-primary)`;
+
 export const dragCopyStyles = css`
   .drag-copy {
     position: fixed;
@@ -10,12 +25,8 @@ export const dragCopyStyles = css`
     gap: var(--wt-space-2);
     box-sizing: border-box;
     padding: var(--wt-space-1) var(--wt-space-3);
-    border-radius: var(--wt-radius-md);
-    outline: var(--wt-field-line-width-active) solid var(--wt-color-primary);
-    background: var(--wt-color-surface);
+    ${dragCopyPaint}
     color: var(--wt-color-text);
-    box-shadow: var(--wt-shadow-2);
-    rotate: -1.5deg;
     overflow-wrap: anywhere;
     pointer-events: none;
   }
@@ -30,22 +41,28 @@ export const dragGapStyles = css`
   inset: var(--wt-space-1) var(--wt-space-2);
   left: calc(var(--wt-space-2) + var(--drag-row-left, 0px));
   right: calc(var(--wt-space-2) + var(--drag-row-right, var(--drag-gap-end, 0px)));
-  border: var(--wt-field-line-width-active) dashed var(--wt-color-border);
-  border-radius: var(--wt-radius-md);
+  ${dragGapBorder}
   background: var(--wt-color-bg);
   pointer-events: none;
 `;
 
-export function createDragCopy(parent: ShadowRoot | HTMLElement, label: string): HTMLElement {
+export function createDragCopy(
+  parent: ShadowRoot | HTMLElement,
+  label: string,
+  { grip = true } = {},
+): HTMLElement {
   const copy = document.createElement("div");
   copy.className = "drag-copy";
   copy.setAttribute("aria-hidden", "true");
   copy.inert = true;
-  const icon = document.createElement("wt-icon");
-  icon.name = "grip";
+  if (grip) {
+    const icon = document.createElement("wt-icon");
+    icon.name = "grip";
+    copy.append(icon);
+  }
   const text = document.createElement("span");
   text.textContent = label;
-  copy.append(icon, text);
+  copy.append(text);
   parent.append(copy);
   return copy;
 }
@@ -71,7 +88,7 @@ export function placeDragCopyBelowPointer(
 ): void {
   copy.style.left = `${left}px`;
   copy.style.maxWidth = `${maxWidth}px`;
-  copy.style.top = `calc(${y}px + var(--wt-space-5))`;
+  copy.style.top = `calc(${y}px + var(--drag-copy-pointer-gap, var(--wt-space-5)))`;
 }
 
 // A pinned cell can stay in view when the row extends beyond the table's scroll area.

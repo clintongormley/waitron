@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { WtRowActions } from "@waitron/ui";
 import type { CurrentOrders } from "../api/kitchen-api.js";
 import { setLocale } from "../i18n/t.js";
@@ -38,12 +38,12 @@ function data(): CurrentOrders {
   ];
   return orders;
 }
-async function mount() {
+async function mount(orders = data()) {
   const mounted = await mountWidget<TillSentOrders>("till-sent-orders", {
     scope: "visit",
     billId: "wo-4",
     now,
-    snapshot: { scope: "visit", billId: "wo-4", current: data() },
+    snapshot: { scope: "visit", billId: "wo-4", current: orders },
   });
   return mounted.el;
 }
@@ -232,6 +232,7 @@ async function hold(el: TillSentOrders, id = "g3") {
 }
 
 it("a 500ms hold and drag moves a held heading after its target without renumbering", async () => {
+  await page.viewport(390, 844);
   const el = await mount();
   const events = collect(el);
   const activity = collect(el, "pointerdown");
@@ -241,25 +242,91 @@ it("a 500ms hold and drag moves a held heading after its target without renumber
   const end = { x: rect.x + rect.width / 2, y: rect.bottom - 1 };
   pointer(window, "pointermove", end.x, end.y);
   await el.updateComplete;
-  expect(q(el, '[data-held-group="g3"]').hasAttribute("data-dragging")).toBe(true);
+  const source = q(el, '[data-held-group="g3"]');
+  const destination = q(el, '[data-held-group="g4"]');
+  const copy = q(el, ".drag-copy");
+  expect(copy).not.toBeNull();
+  expect(copy.textContent).toBe(source.querySelector("[data-section-title]")!.textContent!.trim());
+  expect(copy.querySelector("wt-icon, button")).toBeNull();
+  expect(copy.inert).toBe(true);
+  const titleStyle = getComputedStyle(source.querySelector("[data-section-title]")!);
+  const copyStyle = getComputedStyle(copy);
+  expect(copyStyle.textTransform).toBe("uppercase");
+  expect(copyStyle.letterSpacing).toBe(titleStyle.letterSpacing);
+  expect(copyStyle.fontWeight).toBe(titleStyle.fontWeight);
+  expect(copy.getBoundingClientRect().width).toBeGreaterThan(source.clientWidth * 0.8);
+  expect(copy.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    destination.querySelector("ul")!.getBoundingClientRect().top,
+  );
+  const sourceHeading = source.querySelector("wt-course-heading")!;
+  expect(getComputedStyle(sourceHeading).visibility).toBe("hidden");
+  expect(copy.offsetHeight).toBeCloseTo(sourceHeading.clientHeight, 0);
+  const gap = getComputedStyle(sourceHeading, "::before");
+  expect(gap.content).toBe('""');
+  expect(gap.display).not.toBe("none");
+  expect(gap.visibility).toBe("visible");
+  expect(gap.borderTopStyle).toBe("dashed");
+  expect(
+    source.querySelector("[data-held-line]")!.checkVisibility({ visibilityProperty: true }),
+  ).toBe(true);
+  const line = getComputedStyle(destination, "::after");
+  expect(line.content).toBe('""');
+  expect(line.display).not.toBe("none");
+  expect(line.borderTopStyle).toBe("dashed");
+  expect(line.bottom).toBe("0px");
+  const inset = Number.parseFloat(getComputedStyle(destination).getPropertyValue("--wt-space-2"));
+  expect(Number.parseFloat(line.width)).toBeCloseTo(destination.clientWidth - 2 * inset, 0);
+  const bounds = el.getBoundingClientRect();
+  for (const x of [bounds.left + 1, bounds.right - 1]) {
+    pointer(window, "pointermove", x, end.y);
+    expect(copy.getBoundingClientRect().left).toBeGreaterThanOrEqual(bounds.left);
+    expect(copy.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right);
+  }
   pointer(window, "pointerup", end.x, end.y);
   await el.updateComplete;
   expect(events.map((event) => event.detail.heldGroupIds)).toEqual([["other-bill", "g4", "g3"]]);
   expect(activity).toHaveLength(1);
-  expect(q(el, '[data-held-group="g3"]').hasAttribute("data-dragging")).toBe(false);
+  expect(getComputedStyle(sourceHeading).visibility).toBe("visible");
+  expect(q(el, ".drag-copy")).toBeNull();
+  expect(destination.hasAttribute("data-drop-position")).toBe(false);
   expect(q(el, '[data-group-fire="g3"]').getAttribute("aria-label")).toContain("Group 30");
 });
 
 it("a held heading drops before another heading after an unchanged passive read", async () => {
-  const el = await mount();
+  const orders = { ...data(), reminder: { groupId: "g3", dueAt: new Date(now).toISOString() } };
+  const el = await mount(orders);
   const events = collect(el);
   await hold(el, "g4");
-  el.snapshot = { scope: "visit", billId: "wo-4", current: data() };
+  el.snapshot = { scope: "visit", billId: "wo-4", current: structuredClone(orders) };
   await el.updateComplete;
   const rect = q(el, '[data-group-drag="g3"]').getBoundingClientRect();
   pointer(window, "pointermove", rect.x + rect.width / 2, rect.top + 1);
+  const destination = q(el, '[data-held-group="g3"]');
+  const reminder = q(el, "[data-group-reminder]");
+  expect(q(el, "[data-drop-position]")).toBe(reminder);
+  expect(reminder.nextElementSibling).toBe(destination);
+  const line = getComputedStyle(reminder, "::after");
+  expect(line.content).toBe('""');
+  expect(line.display).not.toBe("none");
+  expect(line.borderTopStyle).toBe("dashed");
+  expect(line.top).toBe("0px");
+  const inset = Number.parseFloat(getComputedStyle(destination).getPropertyValue("--wt-space-2"));
+  expect(Number.parseFloat(line.width)).toBeCloseTo(destination.clientWidth - 2 * inset, 0);
   pointer(window, "pointerup", rect.x + rect.width / 2, rect.top + 1);
   expect(events.map((event) => event.detail.heldGroupIds)).toEqual([["g4", "g3", "other-bill"]]);
+});
+
+it("shows the gap when moving past a held group on another bill", async () => {
+  const el = await mount();
+  const events = collect(el);
+  await hold(el);
+  const destination = q(el, '[data-held-group="g4"]');
+  const rect = q(el, '[data-group-drag="g4"]').getBoundingClientRect();
+  const x = rect.x + rect.width / 2;
+  pointer(window, "pointermove", x, rect.top + 1);
+  expect(destination.getAttribute("data-drop-position")).toBe("before");
+  pointer(window, "pointerup", x, rect.top + 1);
+  expect(events.map((event) => event.detail.heldGroupIds)).toEqual([["other-bill", "g3", "g4"]]);
 });
 
 it.each(["held", "fired", "served"] as const)(
@@ -356,6 +423,9 @@ it.each([
   const end =
     change === "outside" ? { x: -20, y: -20 } : change === "same-position" ? start : target;
   pointer(window, "pointermove", end.x, end.y);
+  if (["same-position", "revision", "busy"].includes(change))
+    expect(q(el, "[data-drop-position]")).toBeNull();
   pointer(window, change === "cancel" ? "pointercancel" : "pointerup", end.x, end.y);
+  expect(q(el, ".drag-copy, [data-drop-position]")).toBeNull();
   expect(events).toEqual([]);
 });

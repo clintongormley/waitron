@@ -81,7 +81,7 @@ it("a grip carries its row over another course, lighting that heading, and drops
   expect(lift.shadowRoot!.querySelector('wt-icon[name="column-grip"]')?.checkVisibility()).toBe(
     true,
   );
-  expect(point(lift).x).toBeCloseTo(at.x, 0);
+  expect(point(lift).x).toBeCloseTo(point(row(el, 0)).x, 0);
   expect(lift.getBoundingClientRect().top).toBeCloseTo(
     at.y + Number.parseFloat(resolved(el, "width", "var(--wt-space-6)")),
     0,
@@ -486,13 +486,19 @@ it("at phone size, the lifted copy hangs just below the finger, so the heading i
   await take(el, 0, at);
   expect(target.dropping).toBe(true);
   const lift = q(el, "[data-draft-lift]");
-  const copy = lift.shadowRoot!.querySelector(".entry.draft-row")!.getBoundingClientRect();
+  const copy = lift.shadowRoot!.querySelector(".entry.draft-row")!;
+  const rect = copy.getBoundingClientRect();
   const lit = target.getBoundingClientRect();
-  expect(copy.top).toBeGreaterThanOrEqual(lit.bottom);
-  expect(copy.top - lit.bottom).toBeLessThanOrEqual(
+  expect(rect.top).toBeGreaterThanOrEqual(lit.bottom);
+  expect(rect.top - lit.bottom).toBeLessThanOrEqual(
     Number.parseFloat(resolved(el, "width", "var(--wt-space-2)")),
   );
-  expect(point(lift).x).toBeCloseTo(at.x, 0);
+  const basket = (row(el, 0).getRootNode() as ShadowRoot).host.getBoundingClientRect();
+  for (const x of [basket.left - 10, basket.right + 10]) {
+    pointer(window, "pointermove", { x, y: at.y });
+    expect(copy.getBoundingClientRect().left).toBeGreaterThanOrEqual(basket.left);
+    expect(copy.getBoundingClientRect().right).toBeLessThanOrEqual(basket.right);
+  }
   pointer(window, "pointercancel", at);
 });
 
@@ -654,7 +660,10 @@ it("over the Remove area the lifted copy hangs whole just above it, and back ove
   const { el } = await open("");
   await showView(el, "order", { ifShown: true });
   await baskets(el);
-  const away = point(q(el, '[data-draft-select="2"]'));
+  const target = heading(el, "new:2");
+  target.scrollIntoView({ block: "center" });
+  const spot = point(target);
+  const away = { x: spot.x, y: spot.y + 6 };
   await take(el, 0, away);
   const bin = q(el, "[data-order-dock] till-drag-bin");
   const lift = q(el, "[data-draft-lift]");
@@ -667,15 +676,44 @@ it("over the Remove area the lifted copy hangs whole just above it, and back ove
   const box = bin.getBoundingClientRect();
   expect(lift.getBoundingClientRect().bottom).toBeCloseTo(box.top - gap, 0);
   expect(copy().bottom).toBeLessThanOrEqual(box.top);
-  expect(point(lift).x).toBeCloseTo(point(bin).x, 0);
+  expect(point(lift).x).toBeCloseTo(point(row(el, 0)).x, 0);
   expect(
     getComputedStyle(lift.shadowRoot!.querySelector(".entry.draft-row")!).backgroundColor,
   ).toBe(resolved(el, "background-color", "var(--wt-color-surface)"));
   pointer(window, "pointermove", { x: at.x - 20, y: at.y + 4 });
   expect(lift.getBoundingClientRect().bottom).toBeCloseTo(box.top - gap, 0);
+  pointer(window, "pointermove", { x: at.x, y: box.top - 2 });
+  expect(lift.hasAttribute("over")).toBe(false);
+  const icon = bin.shadowRoot!.querySelector("wt-icon")!;
+  const label = bin.shadowRoot!.querySelector("span")!;
+  expect(copy().bottom).toBeGreaterThan(box.top);
+  expect(copy().bottom).toBeLessThanOrEqual(icon.getBoundingClientRect().top);
+  expect(copy().bottom).toBeLessThanOrEqual(label.getBoundingClientRect().top);
   pointer(window, "pointermove", away);
   expect(lift.hasAttribute("over")).toBe(false);
   expect(lift.getBoundingClientRect().top).toBeCloseTo(away.y + below, 0);
-  expect(point(lift).x).toBeCloseTo(away.x, 0);
+  expect(point(lift).x).toBeCloseTo(point(row(el, 0)).x, 0);
   pointer(window, "pointercancel", away);
+});
+
+it("above Remove on a phone, the lifted dish leaves the lit course heading readable", async () => {
+  await page.viewport(390, 844);
+  const { el } = await open("");
+  await showView(el, "order", { ifShown: true });
+  await baskets(el);
+  const target = heading(el, "new:2");
+  const dish = q(el, '[data-draft-select="2"]');
+  await take(el, 0, point(target));
+  const dock = q(el, "[data-order-dock]");
+  const justAbove = dock.getBoundingClientRect().top - 4;
+  const scroller = scrollAreaOf(dish);
+  scroller.scrollTop += point(dish).y - justAbove;
+  const at = { x: point(dish).x, y: justAbove };
+  pointer(window, "pointermove", at);
+  expect(target.dropping).toBe(true);
+  const lift = q(el, "[data-draft-lift]");
+  expect(lift.hasAttribute("over")).toBe(false);
+  const copy = lift.shadowRoot!.querySelector(".entry.draft-row")!.getBoundingClientRect();
+  expect(copy.top).toBeGreaterThanOrEqual(target.getBoundingClientRect().bottom);
+  pointer(window, "pointercancel", at);
 });
