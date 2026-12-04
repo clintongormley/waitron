@@ -6,7 +6,7 @@ import { setLocale } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { current, groups, now } from "./till-table-order-screen.current-orders.test-helpers.js";
 import { baskets, open, q } from "./till-table-order-screen.drag.test-helpers.js";
-import { flan, mount, resized } from "./till-table-order-screen.test-helpers.js";
+import { flan, mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import type { TillBasket } from "../widgets/basket.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
@@ -126,3 +126,31 @@ it("a focused box hides only its own row's grip, not an earlier row's in the sam
   expect(seen(grip(el, 0))).toBe(true);
   expect(seen(grip(el, 1))).toBe(true);
 });
+
+it.each([390, 1280])(
+  "at %i px a focused box's ring stays 2 px clear of the row's quantity, in a 44 px tap square",
+  async (width) => {
+    await page.viewport(width, 1800);
+    const { el } = await open(`${width}px`);
+    if (width < 1280) await showView(el, "order");
+    await tabTo(el, 1);
+    expect(el.shadowRoot!.activeElement).toBe(box(el, 1));
+    const drawn = drawnBox(el, 1);
+    const style = getComputedStyle(drawn);
+    expect(style.outlineStyle).toBe("solid");
+    const ringRight =
+      drawn.getBoundingClientRect().right +
+      Number.parseFloat(style.outlineOffset) +
+      Number.parseFloat(style.outlineWidth);
+    const quantity = rowOpen(el, 1).querySelector(".row-qty")!.getBoundingClientRect();
+    expect(quantity.left - ringRight).toBeGreaterThanOrEqual(2);
+    const tap = box(el, 1).getBoundingClientRect();
+    expect([tap.width, tap.height].every((side) => side >= 44)).toBe(true);
+    // The whole square takes a tap: nothing clips its edges.
+    for (const x of [tap.left + 1, tap.right - 1]) {
+      const hit = el.shadowRoot!.elementFromPoint(x, tap.top + tap.height / 2)!;
+      expect(box(el, 1).contains(hit)).toBe(true);
+    }
+    expect(drawn.getBoundingClientRect().width).toBe(24);
+  },
+);

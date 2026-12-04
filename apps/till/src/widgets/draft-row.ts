@@ -543,7 +543,8 @@ export const draftRowSlotStyles = css`
   .draft-row-select[data-until-focused]:focus-visible {
     position: absolute;
     inset-block: 0;
-    inset-inline-start: 0;
+    /* Centred on the grip, so the box's ring stays clear of the quantity. */
+    inset-inline-start: calc((${GRIP_WIDTH} - var(--wt-tap-min)) / 2);
     width: var(--wt-tap-min);
     z-index: 1;
     justify-items: center;
