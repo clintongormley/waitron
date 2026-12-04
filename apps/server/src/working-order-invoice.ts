@@ -121,6 +121,27 @@ export async function invoiceChoiceColumns(
   };
 }
 
+/** The order's {@link InvoiceChoiceColumns} as they stand, for an order read in this transaction. */
+export async function readInvoiceChoiceColumns(
+  tx: Transaction,
+  orderId: string,
+): Promise<InvoiceChoiceColumns> {
+  const [order] = await tx
+    .select({
+      invoiceType: workingOrders.invoiceType,
+      invoiceDelivery: workingOrders.invoiceDelivery,
+      recipientTaxId: workingOrders.recipientTaxId,
+      recipientLegalName: workingOrders.recipientLegalName,
+      recipientAddress: workingOrders.recipientAddress,
+      recipientCountryCode: workingOrders.recipientCountryCode,
+      recipientIdentifierType: workingOrders.recipientIdentifierType,
+      recipientIdentifierCountryCode: workingOrders.recipientIdentifierCountryCode,
+    })
+    .from(workingOrders)
+    .where(eq(workingOrders.id, orderId));
+  return order!;
+}
+
 export async function refuseUnavailableFullInvoice(
   tx: Transaction,
   orderId: string,

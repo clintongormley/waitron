@@ -164,6 +164,21 @@ task adds net lines to it.
 
 ### PR B (queued after #4984)
 
+**Watcher decisions of 2026-12-04, during B1a.**
+
+- 13:05: "copy the bill's customer and delivery into the payment row at request time when own
+  receipt is asked and no invoice is named, and issue the advance from the row alone. Keep a test
+  showing the copied choice matches the bill's at that moment and that the bill's choice cannot
+  change while the card is pending (`refusePendingPartPayment`)." Built in B1a-2
+  (`bill-payment-own-invoice.test.ts`); the advance reading the row is B1b.
+- 13:52: "an eighth column `invoice_type` ('F1'/'F2'), required when own receipt is asked, so a
+  path that forgets is refused by the database rather than filing a ticket … Keep it consistent
+  with the stored customer: F1 needs a customer, and the copy from the bill at request time writes
+  the type too. Add a test where an own-receipt row without `invoice_type` is refused." Built in
+  B1a-2: `bill_payments_invoice_choice_insert` refuses an own receipt whose type is not `F1` with a
+  customer or `F2` without one, and a type on a payment without its own receipt; the guard trigger
+  keeps it unchanged.
+
 - **B1a. Store the choice.** Columns and triggers above; `bill-payment-types.ts:72-73`; parse an
   `invoice` in `bill-payments-api.ts:162-165` as `parseItemsInvoice` does, refused unless
   `ownReceipt: true`; check it with `checkedInvoiceRecipient` (`invoice-selection.ts:45-79`) and

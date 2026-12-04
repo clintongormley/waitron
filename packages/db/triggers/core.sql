@@ -99,6 +99,7 @@ BEGIN
     AND new.recipient_identifier_type IS old.recipient_identifier_type
     AND new.recipient_identifier_country_code IS old.recipient_identifier_country_code
     AND new.invoice_delivery IS old.invoice_delivery
+    AND new.invoice_type IS old.invoice_type
     AND (
       (new.state IS old.state
         AND new.received_at IS old.received_at
@@ -135,11 +136,16 @@ BEGIN
   );
   SELECT raise(abort, 'a payer''s invoice choice needs their own receipt')
   WHERE new.own_receipt = 0
-    AND (new.recipient_tax_id IS NOT NULL OR new.invoice_delivery IS NOT NULL);
+    AND (new.recipient_tax_id IS NOT NULL OR new.invoice_delivery IS NOT NULL
+      OR new.invoice_type IS NOT NULL);
   SELECT raise(abort, 'a payer''s delivery with no customer is only their plain receipt')
   WHERE new.recipient_tax_id IS NULL AND new.invoice_delivery IS NOT NULL
     AND (json_extract(new.invoice_delivery, '$.medium') IS NOT 'receipt'
       OR json_type(new.invoice_delivery, '$.printerId') IS NOT NULL);
+  SELECT raise(abort, 'a payer''s own receipt needs the invoice type its customer gives')
+  WHERE new.own_receipt = 1
+    AND NOT ((new.invoice_type IS 'F1' AND new.recipient_tax_id IS NOT NULL)
+      OR (new.invoice_type IS 'F2' AND new.recipient_tax_id IS NULL));
 END;
 --> statement-breakpoint
 CREATE TRIGGER bill_payments_no_delete

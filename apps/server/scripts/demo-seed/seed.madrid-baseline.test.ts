@@ -2000,6 +2000,11 @@ for (const locale of ["en", "es"] as const) {
         ],
         [
           "bill_payments",
+          { name: "invoice_type", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+          null,
+        ],
+        [
+          "bill_payments",
           { name: "recipient_tax_id", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
           null,
         ],

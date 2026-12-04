@@ -15,6 +15,7 @@ import {
   BILL_PAYMENT_INVOICE_CUSTOMER_REFUSAL,
   BILL_PAYMENT_INVOICE_DELIVERY_REFUSAL,
   BILL_PAYMENT_INVOICE_OWN_RECEIPT_REFUSAL,
+  BILL_PAYMENT_INVOICE_TYPE_REFUSAL,
   REFUND_CHANGE_REFUSAL,
   REFUND_DELETE_REFUSAL,
 } from "../trigger-refusals.js";
@@ -556,7 +557,7 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
     });
 
     it("refuses a change to whether the payer wants their own receipt once received", async () => {
-      const id = await receivedPayment({ ownReceipt: true });
+      const id = await receivedPayment({ ownReceipt: true, invoiceType: "F2" });
       const error = await captureError(() => updatePayment(id, `own_receipt = 0`));
       expect(triggerRaised(error, BILL_PAYMENT_CHANGE_REFUSAL)).toBe(true);
       const [row] = await inTx((tx) =>
@@ -690,6 +691,7 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       ["the invoice customer's identifier type", `recipient_identifier_type = 'passport'`],
       ["the invoice customer's identifier country", `recipient_identifier_country_code = 'FR'`],
       ["how the payer's invoice is sent", `invoice_delivery = '{"medium":"receipt"}'`],
+      ["the payer's invoice type", `invoice_type = 'F2'`],
     ])("refuses a change to %s, even alongside a legal transition", async (_name, set) => {
       const id = await insertPayment();
       const statement = set.replace("__OTHER__", otherBillId).replace("__DEVICE2__", device2);
@@ -720,6 +722,7 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
         tx
           .select({
             ownReceipt: billPayments.ownReceipt,
+            invoiceType: billPayments.invoiceType,
             recipientTaxId: billPayments.recipientTaxId,
             recipientLegalName: billPayments.recipientLegalName,
             recipientAddress: billPayments.recipientAddress,
@@ -738,6 +741,7 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       const delivery = { medium: "email", recipient: "ana@example.com", personId: PERSON } as const;
       const id = await insertPayment({
         ownReceipt: true,
+        invoiceType: "F1",
         ...CUSTOMER,
         recipientIdentifierType: "passport",
         recipientIdentifierCountryCode: "FR",
@@ -745,6 +749,7 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       });
       expect(await choiceOf(id)).toEqual({
         ownReceipt: true,
+        invoiceType: "F1",
         ...CUSTOMER,
         recipientIdentifierType: "passport",
         recipientIdentifierCountryCode: "FR",
@@ -753,9 +758,14 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
     });
 
     it("stores a delivery with no customer on a payment with its own receipt", async () => {
-      const id = await insertPayment({ ownReceipt: true, invoiceDelivery: { medium: "receipt" } });
+      const id = await insertPayment({
+        ownReceipt: true,
+        invoiceType: "F2",
+        invoiceDelivery: { medium: "receipt" },
+      });
       expect(await choiceOf(id)).toMatchObject({
         ownReceipt: true,
+        invoiceType: "F2",
         recipientTaxId: null,
         invoiceDelivery: { medium: "receipt" },
       });
@@ -763,7 +773,11 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
 
     it("stores a receipt delivery naming the device that chose it, with no customer", async () => {
       const delivery = { medium: "receipt", deviceId: "dev-1" } as const;
-      const id = await insertPayment({ ownReceipt: true, invoiceDelivery: delivery });
+      const id = await insertPayment({
+        ownReceipt: true,
+        invoiceType: "F2",
+        invoiceDelivery: delivery,
+      });
       expect(await choiceOf(id)).toMatchObject({ recipientTaxId: null, invoiceDelivery: delivery });
     });
 
@@ -773,7 +787,7 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       ["a receipt delivery naming a printer", { medium: "receipt", printerId: "printer-1" }],
     ] as const)("refuses %s with no customer", async (_name, delivery) => {
       const error = await captureError(() =>
-        insertPayment({ ownReceipt: true, invoiceDelivery: delivery }),
+        insertPayment({ ownReceipt: true, invoiceType: "F2", invoiceDelivery: delivery }),
       );
       expect(triggerRaised(error, BILL_PAYMENT_INVOICE_DELIVERY_REFUSAL)).toBe(true);
     });
@@ -806,7 +820,11 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       ["a tax number of only spaces", { ...CUSTOMER, recipientTaxId: "   " }],
     ] as const)("refuses %s", async (_name, customer) => {
       const error = await captureError(() =>
-        insertPayment({ ownReceipt: true, ...(customer as Partial<PaymentValues>) }),
+        insertPayment({
+          ownReceipt: true,
+          invoiceType: "F1",
+          ...(customer as Partial<PaymentValues>),
+        }),
       );
       expect(triggerRaised(error, BILL_PAYMENT_INVOICE_CUSTOMER_REFUSAL)).toBe(true);
     });
@@ -814,11 +832,35 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
     it.each([
       ["a customer", CUSTOMER],
       ["a delivery", { invoiceDelivery: { medium: "receipt" } }],
+      ["a full invoice type", { invoiceType: "F1" }],
+      ["a ticket invoice type", { invoiceType: "F2" }],
     ] as const)("refuses %s on a payment without its own receipt", async (_name, choice) => {
       const error = await captureError(() =>
         insertPayment({ ownReceipt: false, ...(choice as Partial<PaymentValues>) }),
       );
       expect(triggerRaised(error, BILL_PAYMENT_INVOICE_OWN_RECEIPT_REFUSAL)).toBe(true);
+    });
+
+    it("stores a ticket type with no customer on a payment with its own receipt", async () => {
+      const id = await insertPayment({ ownReceipt: true, invoiceType: "F2" });
+      expect(await choiceOf(id)).toMatchObject({
+        ownReceipt: true,
+        invoiceType: "F2",
+        recipientTaxId: null,
+        invoiceDelivery: null,
+      });
+    });
+
+    it.each([
+      ["no invoice type", {}],
+      ["a full invoice type with no customer", { invoiceType: "F1" }],
+      ["a ticket invoice type with a customer", { invoiceType: "F2", ...CUSTOMER }],
+      ["an invoice type outside F1 and F2", { invoiceType: "F3" }],
+    ] as const)("refuses an own receipt with %s", async (_name, choice) => {
+      const error = await captureError(() =>
+        insertPayment({ ownReceipt: true, ...(choice as Partial<PaymentValues>) }),
+      );
+      expect(triggerRaised(error, BILL_PAYMENT_INVOICE_TYPE_REFUSAL)).toBe(true);
     });
   });
 

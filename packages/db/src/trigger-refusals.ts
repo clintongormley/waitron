@@ -94,7 +94,10 @@ export const BILL_PAYMENT_DELETE_REFUSAL = "a bill payment is never deleted";
  */
 export const BILL_PAYMENT_INVOICE_CUSTOMER_REFUSAL = "a payer's invoice customer is incomplete";
 
-/** `bill_payments_invoice_choice_insert`: a customer or a delivery on a payment without its own receipt. */
+/**
+ * `bill_payments_invoice_choice_insert`: a customer, a delivery or an invoice type on a payment
+ * without its own receipt.
+ */
 export const BILL_PAYMENT_INVOICE_OWN_RECEIPT_REFUSAL =
   "a payer's invoice choice needs their own receipt";
 
@@ -104,6 +107,13 @@ export const BILL_PAYMENT_INVOICE_OWN_RECEIPT_REFUSAL =
  */
 export const BILL_PAYMENT_INVOICE_DELIVERY_REFUSAL =
   "a payer's delivery with no customer is only their plain receipt";
+
+/**
+ * `bill_payments_invoice_choice_insert`: a payment with its own receipt whose invoice type is not
+ * `F1` with a customer or `F2` without one.
+ */
+export const BILL_PAYMENT_INVOICE_TYPE_REFUSAL =
+  "a payer's own receipt needs the invoice type its customer gives";
 
 /** `refunds_guard_update`: a fixed column changed, or a pending-only write came late. */
 export const REFUND_CHANGE_REFUSAL = "refund cannot make that change";

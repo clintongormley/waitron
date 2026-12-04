@@ -187,6 +187,7 @@ const COLUMNS: Record<string, { readonly in: string[]; readonly out: string[] }>
       "slip_wanted",
       "own_receipt",
       "waiter_float_id",
+      "invoice_type",
       "recipient_tax_id",
       "recipient_legal_name",
       "recipient_address",

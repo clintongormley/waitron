@@ -10,7 +10,6 @@ import {
   printers,
   printJobs,
   sales,
-  workingOrders,
   type StagedInvoiceDelivery,
 } from "@waitron/db";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
@@ -56,18 +55,12 @@ useVenueDb({
 });
 
 const venue = () => advanceVenue.venue;
-const { seated, cash, payRest, restId, recordBreakdown } = advanceBills(() => advanceVenue);
+const { seated, cash, payRest, restId, recordBreakdown, stage } = advanceBills(() => advanceVenue);
 
 async function fullInvoiceBill(...names: string[]): Promise<string> {
   const billId = await seated(...names);
   await chooseFullInvoice(venue(), billId);
   return billId;
-}
-
-function stage(billId: string, invoiceDelivery: StagedInvoiceDelivery) {
-  return inTx(venue(), (tx) =>
-    tx.update(workingOrders).set({ invoiceDelivery }).where(eq(workingOrders.id, billId)),
-  );
 }
 
 async function advanceOf(billId: string): Promise<string> {

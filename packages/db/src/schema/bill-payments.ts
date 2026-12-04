@@ -72,9 +72,10 @@ export const billPayments = table(
     slipWanted: flag("slip_wanted").notNull().default(false),
     /** The payer asked for their own receipt for this payment. */
     ownReceipt: flag("own_receipt").notNull().default(false),
-    /** The payer's own invoice choice, as `working_orders` stages one: a tax number means a full
-     * invoice. Set only with `own_receipt`, the customer all or nothing, and never changed
+    /** The payer's own invoice choice, as `working_orders` stages one. Set only with `own_receipt`,
+     * which requires the type: `F1` with the whole customer, `F2` with none. Never changed
      * (`bill_payments_invoice_choice_insert` and the guard trigger). */
+    invoiceType: label("invoice_type").$type<"F1" | "F2">(),
     recipientTaxId: label("recipient_tax_id"),
     recipientLegalName: label("recipient_legal_name"),
     recipientAddress: label("recipient_address"),
