@@ -19,6 +19,9 @@ import {
   type SpawnFn,
 } from "@waitron/stream";
 import { askPeerStatus, readVenueAuthority, type AskPeerStatusDeps } from "./boot-peer-check.js";
+import type { CloudConnection } from "./cloud-client.js";
+import { emergencySpareFromReply, type EmergencySpareBinding } from "./cloud-emergency-spare.js";
+import type { PeerStatusBody } from "./peer-status-api.js";
 import { createTurns } from "./backup-turns.js";
 import { peerKeyOf, signAsThisBox } from "./handover-signing.js";
 import { boundObjectStore } from "./bounded-store.js";
@@ -81,11 +84,15 @@ interface SpareFollowDeps {
   spawn?: SpawnFn;
   follow?: (args: FollowArgs) => Promise<Follower>;
   openStore?: typeof createS3ObjectStore;
-  ask?: (peer: {
-    nodeId: string;
-    url: string;
-    standing: import("@waitron/membership").NodeStanding;
-  }) => Promise<{ follow?: unknown } | null>;
+  cloud?: Pick<CloudConnection, "emergencySpareSource" | "rememberEmergencySpare">;
+  ask?: (
+    peer: {
+      nodeId: string;
+      url: string;
+      standing: import("@waitron/membership").NodeStanding;
+    },
+    binding?: EmergencySpareBinding,
+  ) => Promise<{ follow?: unknown; emergencySpare?: PeerStatusBody["emergencySpare"] } | null>;
 }
 
 export function startSpareFollow(deps: SpareFollowDeps) {
@@ -200,16 +207,36 @@ export function startSpareFollow(deps: SpareFollowDeps) {
         remote = undefined;
         return;
       }
-      const ask =
-        deps.ask ??
-        askPeerStatus({
-          sign: (body) => signAsThisBox(deps, "query", body),
-          publicKeyOf: await peerKeyOf(deps, chart),
-          authorityOf: () => authority,
-          lookup: deps.lookup,
-          timeoutMs: 5000,
-        });
-      const answer = await ask(peer);
+      const { cloud } = deps;
+      const logNominationError = (error: unknown): undefined => {
+        deps.log("info", "cloud.emergency_spare_read_failed", { errorCode: codeOf(error) });
+      };
+      const source =
+        cloud && authority && peer.url.startsWith("https:") && peer.standing === "serving-secondary"
+          ? await cloud.emergencySpareSource().catch(logNominationError)
+          : undefined;
+      const nomination = source
+        ? { ...source, sourceNodeId: deps.nodeId, nodeId: peer.nodeId }
+        : undefined;
+      const answer = deps.ask
+        ? await deps.ask(peer, nomination)
+        : await askPeerStatus({
+            sign: (body) => signAsThisBox(deps, "query", body),
+            query: nomination && { ...nomination, purpose: "cloud-emergency-spare" },
+            publicKeyOf: await peerKeyOf(deps, chart),
+            authorityOf: () => authority,
+            lookup: deps.lookup,
+            timeoutMs: 5000,
+          })(peer);
+      if (cloud && nomination && answer?.emergencySpare !== undefined) {
+        const spare = emergencySpareFromReply(
+          nomination,
+          answer.emergencySpare,
+          link.peerPublicKey,
+        );
+        if (spare || answer.emergencySpare === null)
+          await cloud.rememberEmergencySpare(nomination, spare).catch(logNominationError);
+      }
       const follow = answer?.follow;
       if (
         !readableFollow(follow) ||

@@ -4,7 +4,7 @@ import { lstat, open, readdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { AppError } from "@waitron/shared";
-import type { SavedCloudState } from "./cloud-client-types.js";
+import type { CloudInstallationCredentials, SavedCloudState } from "./cloud-client-types.js";
 import { writeFileDurable } from "./fs-atomic.js";
 import "./errors.js";
 
@@ -91,11 +91,11 @@ export function validStaffHostname(hostname: unknown): hostname is string {
   );
 }
 
-export function remoteAccessEnabledFor(state: SavedCloudState): boolean {
+export function remoteAccessEnabledFor(state: CloudInstallationCredentials): boolean {
   return state.remoteAccessEnabled ?? state.environment === "test";
 }
 
-export function remoteAccessListed(state: SavedCloudState | undefined): boolean {
+export function remoteAccessListed(state: CloudInstallationCredentials | undefined): boolean {
   const service = state?.lifecycle?.view?.services.find((s) => s.service === "remote_access");
   return (
     !!state?.view?.registration &&

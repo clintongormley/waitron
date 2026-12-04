@@ -442,7 +442,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     const state = await read();
     if (!state?.view?.registration || state.environment !== "test" || state.lifecycle?.revoked)
       throw new AppError("cloud.binding_conflict", {});
-    await installationClient(state, save, options.onEmergencyChart).refresh(signal);
+    await installationClient(state, save, options).refresh(signal);
     if (state.lifecycle?.revoked) throw new AppError("cloud.binding_conflict", {});
     return state;
   }
@@ -801,12 +801,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
           }
           state = stored;
           if (!state?.view?.registration) return project(state);
-          const client = installationClient(
-            state,
-            save,
-            options.onEmergencyChart,
-            rememberPaidEmailConfiguration,
-          );
+          const client = installationClient(state, save, options, rememberPaidEmailConfiguration);
           await client.refresh(signal);
           if (options.tunnelDir && !state.lifecycle?.revoked && remoteAccessEnabledFor(state)) {
             const peerPublicKey = await readTunnelPublicKey(options.tunnelDir);
@@ -842,11 +837,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
           }
         };
         if (state.lifecycle?.revoked) await authorizeStop();
-        else
-          await installationClient(state, save, options.onEmergencyChart).revoke(
-            authorizeStop,
-            signal,
-          );
+        else await installationClient(state, save, options).revoke(authorizeStop, signal);
         state.emailRelayEnabled = false;
         state.paidEmailRelayEnabled = false;
         await save(state);
@@ -858,11 +849,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
       return run(async () => {
         const state = await read();
         if (!state?.view?.registration) throw new AppError("cloud.binding_conflict", {});
-        await installationClient(state, save, options.onEmergencyChart).report(
-          services,
-          observedAt,
-          signal,
-        );
+        await installationClient(state, save, options).report(services, observedAt, signal);
         return project(state);
       });
     },

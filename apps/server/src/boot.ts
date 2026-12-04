@@ -52,6 +52,8 @@ import { mountCloudPublic, startStaffListener } from "./cloud-remote.js";
 import { startCustomerMenuListener } from "./customer-menu-public.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { cloudConnectionJob } from "./cloud-worker.js";
+import { createCloudBootConnection } from "./cloud-boot-connection.js";
+import { emergencySpareReader } from "./cloud-emergency-spare.js";
 import { cloudMove } from "./cloud-handover-box.js";
 import { cloudErrorReportsJob, createCloudErrorReports } from "./cloud-error-reports.js";
 import { cloudProblemReportsJob, createCloudProblemReports } from "./cloud-problem-reports.js";
@@ -291,7 +293,7 @@ import {
 } from "./handover-place-copy.js";
 import { mountHandoverSourceStartApi } from "./handover-source-start-api.js";
 import { mountHandoverStatusApi } from "./handover-status-api.js";
-import { applyCloudEmergencyChart, mountNodeMembershipApi } from "./node-membership-api.js";
+import { mountNodeMembershipApi } from "./node-membership-api.js";
 import { openStartupWait, waitForStartupBucket } from "./startup-wait.js";
 import {
   deviceClockNoticeSource,
@@ -2410,29 +2412,18 @@ async function bootServer(
     selling: () => holders.mode.current !== "mirror" && !fenced,
   };
   let customerListener: ReturnType<typeof startCustomerMenuListener>;
-  const cloudConnection = cloudOrigin
-    ? createCloudConnection({
-        stateDir: config.stateDir,
-        managementOrigin: config.managementOrigin,
-        onEmergencyChart: (chart) => applyCloudEmergencyChart(membershipDeps, chart, log),
-        onEmergencyHintsError: (error) =>
-          log("warn", "cloud.emergency_state_failed", {
-            errorCode: codeOf(error),
-            errno: errnoOf(error) ?? null,
-          }),
-        tunnelDir: config.tunnelControlDir,
-        customerMenuTls: () => customerListener?.tlsIdentity(),
-        origin: cloudOrigin,
-        signIn: cloudAccountSignIn
-          ? {
-              ...cloudAccountSignIn,
-              currentNodeId: () => (cloudPrimary() ? node.nodeId : undefined),
-            }
-          : undefined,
-        ...cloudVenue,
-        environment: config.environment === "production" ? "production" : "test",
-      })
-    : undefined;
+  const cloudPrimary = () =>
+    holders.mode.current === "primary" && holders.singletonRole.current === "primary" && !fenced;
+  const cloudConnection = createCloudBootConnection(
+    config,
+    cloudOrigin,
+    cloudVenue,
+    cloudAccountSignIn,
+    () => customerListener?.tlsIdentity(),
+    { ...peerDeps, log },
+    membershipDeps,
+    cloudPrimary,
+  );
   const deviceChooserEnabled = config.devMode || config.onboardingIntent === "demo";
   const captureAccountEmail = config.devMode || config.onboardingIntent === "demo";
   const captureOnly = !config.devMode && config.onboardingIntent === "demo";
@@ -2887,6 +2878,7 @@ async function bootServer(
           stateDir: config.stateDir,
           litestreamBin: config.litestreamBin,
           mirror: isMirror,
+          cloud: cloudConnection,
           ...(spareStore === undefined ? {} : { store: spareStore }),
           readRecoveryKey,
           now,
@@ -2899,7 +2891,17 @@ async function bootServer(
   undoOnFailure.push(async () => spareFollow?.stop());
   mountPeerStatusApi(
     app,
-    { ...peerDeps, followNow: now, readFollow: () => spareFollow?.progress() ?? null },
+    {
+      ...peerDeps,
+      followNow: now,
+      readFollow: () => spareFollow?.progress() ?? null,
+      readEmergencySpare: emergencySpareReader(
+        peerDeps,
+        config,
+        cloudConnection,
+        () => holders.mode.current === "mirror" && !fenced,
+      ),
+    },
     log,
   );
   mountHandoverStatusApi(app, peerDeps, log);
@@ -3603,8 +3605,6 @@ async function bootServer(
     const read = nodeBackend.latestClockStep?.bind(nodeBackend);
     return read === undefined ? null : db.withWriteLock(() => read(db));
   });
-  const cloudPrimary = () =>
-    holders.mode.current === "primary" && holders.singletonRole.current === "primary" && !fenced;
   const backupSupervisor = new BackupSupervisor({
     bus: liveEvents,
     onReloaded: () => jobRunner.wake("backups.scheduled"),

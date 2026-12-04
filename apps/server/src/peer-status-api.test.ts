@@ -136,6 +136,55 @@ describe("POST /api/node/peer-status", () => {
     return signEnvelope("query", body, signer);
   }
 
+  it.each([false, true])(
+    "answers a nomination query through signed status (joining: %s)",
+    async (joining) => {
+      const { db, self, peer, selfKey, peerKey } = await boxes();
+      const app = new Hono();
+      const binding = {
+        origin: "https://cloud.example.test",
+        venueId: OP,
+        sourceInstallationId: OTHER_OP,
+        sourceNodeId: peer,
+        nodeId: self,
+      };
+      const keys = { successorCloudPublicKey: "cloud key", successorTunnelPublicKey: "tunnel key" };
+      mountPeerStatusApi(
+        app,
+        {
+          db,
+          node: suite.node,
+          ring: RING,
+          nodeId: self,
+          joining,
+          readEmergencySpare: async (requested: typeof binding, signer: string) => {
+            expect([requested, signer]).toEqual([binding, peer]);
+            return { ...binding, ...keys };
+          },
+        },
+        () => {},
+      );
+      const request = query(
+        { nodeId: peer, privateKey: peerKey },
+        {
+          purpose: "cloud-emergency-spare",
+          nonce: NONCE,
+          atMs: Date.now(),
+          ...binding,
+        },
+      );
+      const response = await ask(app, request);
+      expect(response.status).toBe(200);
+      const proof = verifyEnvelope<PeerStatusBody>(await response.json(), "status", () =>
+        nodeSigningPublicKey(selfKey),
+      );
+      expect(proof).toMatchObject({ valid: true, signerNodeId: self, body: { nonce: NONCE } });
+      expect(proof.valid && proof.body.emergencySpare).toEqual(
+        joining ? undefined : { ...binding, ...keys },
+      );
+    },
+  );
+
   it("a box the chart lists gets a signed status echoing its nonce", async () => {
     const { app, self, peer, peerKey, selfKey, held } = await boxes();
     const response = await ask(app, query({ nodeId: peer, privateKey: peerKey }));

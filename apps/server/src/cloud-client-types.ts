@@ -1,3 +1,4 @@
+import type { EmergencySpare } from "@waitron/contract";
 import type { CloudInstallationState } from "./cloud-installation.js";
 import type { CloudSignInProfile } from "./cloud-sign-in.js";
 import type { TlsIdentity } from "./tls.js";
@@ -30,6 +31,8 @@ export interface CloudConnectionOptions {
     setup?: boolean;
     currentNodeId?(): string | undefined;
   };
+  validateEmergencySpare?: (spare: EmergencySpare) => Promise<boolean>;
+  onEmergencySpareRefused?: () => void;
   onEmergencyChart?: (chart: unknown) => Promise<boolean>;
   onEmergencyHintsError?: (error: unknown) => void;
   stateDir: string;
@@ -56,6 +59,8 @@ export interface CloudInstallationCredentials {
   publicKey: string;
   environment: "test" | "production";
   lifecycle?: CloudInstallationState;
+  emergencySpare?: EmergencySpare;
+  remoteAccessEnabled?: boolean;
   view?: { registration?: CloudRegistration };
 }
 
@@ -63,7 +68,6 @@ export interface SavedCloudState extends CloudInstallationCredentials {
   emailRelayEnabled?: boolean;
   paidEmailRelayEnabled?: boolean;
   emergencyHints?: SavedEmergencyHints;
-  remoteAccessEnabled?: boolean;
   version: 2;
   signedIn?: true;
   venueId: string;

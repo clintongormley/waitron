@@ -1,6 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { randomUUID } from "node:crypto";
+import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { expect, it, vi } from "vitest";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { createCloudConnection } from "./cloud-client.js";
@@ -38,6 +38,60 @@ it("signs {} as the body of renew and revoke, and the version-2 body of configur
     await f.close();
   }
 });
+it.each(["replay", "removed", "cloud disabled", "production"] as const)(
+  "renews the saved emergency nomination for %s",
+  async (scenario) => {
+    const f = await installationFixture(undefined, {
+      ...(scenario === "production" ? { environment: "production" as const } : {}),
+      remoteAccess: () => ({ state: "ready", configuration: {} }),
+      declineEmergencySpare: scenario === "cloud disabled",
+    });
+    const path = join(f.stateDir, "cloud/connection.json");
+    const key = () =>
+      generateKeyPairSync("ed25519").publicKey.export({ format: "der", type: "spki" });
+    const spare = {
+      sourceNodeId: randomUUID(),
+      nodeId: randomUUID(),
+      localPublicKey: key().toString("base64"),
+      cloudPublicKey: key().toString("base64url"),
+      tunnelPublicKey: randomBytes(32).toString("base64"),
+    };
+    let paired = true;
+    const options = { ...f.options, validateEmergencySpare: async () => paired };
+    const renewals = () => f.requests.filter((v) => v[2] === "renew").slice(1);
+    try {
+      await f.client.refresh();
+      const saved = JSON.parse(await readFile(path, "utf8"));
+      await writeFile(
+        path,
+        JSON.stringify({ ...saved, remoteAccessEnabled: true, emergencySpare: spare }),
+      );
+      const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 55 * 60000);
+      if (scenario === "removed" || scenario === "replay") {
+        f.lose();
+        await expect(createCloudConnection(options).refresh()).rejects.toMatchObject({
+          code: "cloud.unavailable",
+        });
+        paired = scenario === "replay";
+      }
+      try {
+        await createCloudConnection(options).refresh();
+      } finally {
+        clock.mockRestore();
+      }
+      const named = JSON.stringify({ emergencySpare: spare });
+      expect(renewals().map((request) => request[7])).toEqual(
+        scenario === "production" ? ["{}"] : [named, scenario === "replay" ? named : "{}"],
+      );
+      if (scenario !== "production")
+        expect(renewals()[0]![4] === renewals()[1]![4]).toBe(scenario === "replay");
+    } finally {
+      vi.restoreAllMocks();
+      await f.close();
+    }
+  },
+);
+
 it("refuses cross-installation replies and preserves the last configuration on outage", async () => {
   const f = await installationFixture();
   try {
@@ -201,6 +255,22 @@ it("aborts an in-flight exchange while keeping its durable intent for retry", as
       code: "cloud.unavailable",
     });
     await started;
+    const client = createCloudConnection({
+      ...f.options,
+      validateEmergencySpare: async () => true,
+    });
+    const binding = {
+      origin: f.options.origin,
+      venueId: randomUUID(),
+      sourceInstallationId: randomUUID(),
+      sourceNodeId: randomUUID(),
+      nodeId: randomUUID(),
+    };
+    let remembered = false;
+    void client.rememberEmergencySpare(binding, undefined).then(() => {
+      remembered = true;
+    });
+    await vi.waitFor(() => expect(remembered).toBe(true), { timeout: 500 });
     controller.abort();
     await pending;
     release();

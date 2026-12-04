@@ -1,5 +1,9 @@
 import { readCloudResponseBytes, signCloudPayload } from "./cloud-signed-request.js";
-import { encodeMachine } from "@waitron/contract";
+import {
+  encodeEmergencySpareRenewal,
+  encodeMachine,
+  readEmergencySpareRenewal,
+} from "@waitron/contract";
 import { randomUUID } from "node:crypto";
 import { AppError } from "@waitron/shared";
 import type {
@@ -7,6 +11,7 @@ import type {
   CloudRegistration,
   CloudInstallationCredentials,
 } from "./cloud-client-types.js";
+import { remoteAccessListed } from "./cloud-tunnel.js";
 import "./errors.js";
 type Action = "renew" | "configuration" | "report" | "revoke";
 interface Envelope {
@@ -354,20 +359,65 @@ export function markRevoked(c: CloudInstallationState): void {
 export function installationClient<T extends CloudInstallationCredentials>(
   state: T,
   save: (state: T) => Promise<void>,
-  onEmergencyChart: CloudConnectionOptions["onEmergencyChart"],
+  callbacks?: Pick<
+    CloudConnectionOptions,
+    "onEmergencyChart" | "validateEmergencySpare" | "onEmergencySpareRefused"
+  >,
   applyConfiguration?: (state: T, reply: unknown) => void,
 ) {
+  const { onEmergencyChart, validateEmergencySpare, onEmergencySpareRefused } = callbacks ?? {};
   const c = (state.lifecycle ??= { unavailable: false, revoked: false });
+  async function renewalBody() {
+    const { emergencySpare } = state;
+    if (!emergencySpare) return "{}";
+    if (state.environment === "test" && remoteAccessListed(state) && validateEmergencySpare) {
+      const p = pendingRequest("renew", undefined, encodeEmergencySpareRenewal(emergencySpare));
+      const spare = (() => {
+        try {
+          return readEmergencySpareRenewal({
+            ...p,
+            action: "renew",
+            origin: state.origin,
+            installationId: state.view!.registration!.installationId,
+            issuedAt: Date.now(),
+          });
+        } catch {
+          return undefined;
+        }
+      })();
+      if (spare && (await validateEmergencySpare(spare))) return p.body;
+    }
+    delete state.emergencySpare;
+    return "{}";
+  }
   async function exchange(
     signal?: AbortSignal,
     p: (Omit<Pending, "action"> & { action: Action | "tunnel-provision" }) | undefined = c.pending,
   ): Promise<void> {
     if (!p) return;
+    if (p.action === "renew" && p.body !== "{}") {
+      const body = await renewalBody();
+      if (body !== p.body) {
+        await prepare("renew", body);
+        p = c.pending!;
+      }
+    }
     if (p.action === "tunnel-provision") delete c.tunnelPlanRequired;
     try {
       const response = await postCloudInstallation(state, p.action, p, signal);
       const value = await readInstallationReply(response);
       if (!response.ok) {
+        if (
+          p.action === "renew" &&
+          p.body !== "{}" &&
+          response.status === 401 &&
+          object(value) &&
+          value.error === "invalid_proof"
+        ) {
+          onEmergencySpareRefused?.();
+          await prepare("renew", "{}");
+          return exchange(signal);
+        }
         if (
           p.action === "tunnel-provision" &&
           response.status === 409 &&
@@ -437,7 +487,11 @@ export function installationClient<T extends CloudInstallationCredentials>(
     }
   }
   async function prepare(action: Action, body?: string) {
-    c.pending = pendingRequest(action, c.lease, body);
+    c.pending = pendingRequest(
+      action,
+      c.lease,
+      body ?? (action === "renew" ? await renewalBody() : undefined),
+    );
     await save(state);
   }
   return {

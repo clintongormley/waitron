@@ -58,7 +58,7 @@ export function createCloudClientServices({
           const state = await read();
           if (!state?.view?.registration || state.lifecycle?.revoked)
             throw new AppError("cloud.not_configured", {});
-          await installationClient(state, save, options.onEmergencyChart).ensureLease(signal);
+          await installationClient(state, save, options).ensureLease(signal);
           return state;
         },
         true,

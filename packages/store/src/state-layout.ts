@@ -95,6 +95,7 @@ export const VENUE_DIR_NAME = "venue";
 export const RECORDS_DIR = "records";
 export const CLOUD_DIR = "cloud";
 export const CLOUD_CONNECTION_FILE = "cloud/connection.json";
+export const CLOUD_EMERGENCY_SPARE_FILE = "cloud/emergency-spare.json";
 export const CLOUD_ERROR_REPORTS_FILE = "cloud/error-reports.json";
 export const CLOUD_PROBLEM_REPORTS_FILE = "cloud/problem-reports.json";
 export const CLOUD_RECOVERY_FILE = "cloud/recovery.json";

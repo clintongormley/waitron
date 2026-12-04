@@ -36,12 +36,21 @@ export interface CloudHandoverTarget {
   successorTunnelPublicKey: string;
 }
 
+export function newCloudHandoverKeys() {
+  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  return {
+    cloudPrivateKey: privateKey.export({ format: "der", type: "pkcs8" }).toString("base64url"),
+    successorCloudPublicKey: publicKey
+      .export({ format: "der", type: "spki" })
+      .toString("base64url"),
+  };
+}
+
 export async function keepCloudHandoverKeys(
   operationDir: string,
   target: CloudHandoverTarget,
 ): Promise<CloudHandoverKeys> {
-  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
-  const cloudPrivateKey = privateKey.export({ format: "der", type: "pkcs8" }).toString("base64url");
+  const { cloudPrivateKey, successorCloudPublicKey } = newCloudHandoverKeys();
   // Only the serial acceptance step can replace this file. A recorded acceptance reuses its bytes.
   await writeFileDurable(
     join(operationDir, "cloud-keys.json"),
@@ -49,9 +58,7 @@ export async function keepCloudHandoverKeys(
     0o600,
   );
   return {
-    successorCloudPublicKey: publicKey
-      .export({ format: "der", type: "spki" })
-      .toString("base64url"),
+    successorCloudPublicKey,
     successorTunnelPublicKey: target.successorTunnelPublicKey,
   };
 }

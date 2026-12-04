@@ -1455,8 +1455,7 @@ The membership, promotion and rejoin arc remains in the tree. What remains, larg
   enabling automatic guest-menu and staff address moves after a planned local handover.
   Repeat the timed return of the old box from the shipped image through a completed spare join,
   the expired-confirmation refusal, and the late-commit check.
-  An automatic emergency move (A1832) still needs live spare nomination, the promoted box’s
-  sender, Cloud’s reader and a paired Test Cloud check.
+  The automatic emergency move (A1847) still needs the paired Test Cloud check (D685).
   [Detail](backlog/replication-cloud.md#loose-ends-left-by-the-cloud-connection-integration)
 
 

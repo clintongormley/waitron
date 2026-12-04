@@ -16,9 +16,14 @@ import {
   readOpenHandoverOperation,
   type HandoverOperation,
 } from "@waitron/node-db";
-import { createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
+import { codeOf, createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { plannedHandoverSourceReader } from "./cloud-client.js";
+import {
+  readEmergencySpareBinding,
+  type EmergencySpareBinding,
+  type EmergencySpareReply,
+} from "./cloud-emergency-spare.js";
 import { confirmCloudHandover } from "./cloud-handover-confirmation.js";
 import { readCloudHandoverKeys, type CloudHandoverKeys } from "./cloud-handover-keys.js";
 import { peerKeyOf, signAsThisBox } from "./handover-signing.js";
@@ -35,6 +40,10 @@ export interface PeerStatusApiDeps {
   joining?: boolean;
   readFollow?: () => FollowProgress | null;
   followNow?: () => Date;
+  readEmergencySpare?: (
+    binding: EmergencySpareBinding,
+    signerNodeId: string,
+  ) => Promise<EmergencySpareReply | undefined>;
 }
 
 export type PeerQueryPurpose = "status" | "indicator" | "final-copy";
@@ -58,6 +67,12 @@ type CloudHandoverQuery = {
   cloudKeys: CloudHandoverKeys;
 };
 
+type EmergencySpareQuery = Pick<PeerQueryBody, "nonce" | "atMs"> & {
+  purpose: "cloud-emergency-spare";
+  operationId?: never;
+  binding: EmergencySpareBinding;
+};
+
 export interface PeerOperationStatus {
   operationId: string;
   role: HandoverRole;
@@ -78,6 +93,7 @@ export interface PeerStatusBody {
   /** The operation the query names, open or closed. */
   requestedOperation: PeerOperationStatus | null;
   sourceCloudInstallationId?: string;
+  emergencySpare?: EmergencySpareReply | null;
   nonce: string;
   /** A spare still in its latch start: it cannot sell or file, so a start check sets it aside. */
   joining?: true;
@@ -96,18 +112,39 @@ const CLOUD_QUERY_KEYS = new Set([
   "successorTunnelPublicKey",
 ]);
 
+const EMERGENCY_QUERY_KEYS = new Set([
+  "purpose",
+  "nonce",
+  "atMs",
+  "origin",
+  "venueId",
+  "sourceInstallationId",
+  "sourceNodeId",
+  "nodeId",
+]);
+
 function isPurpose(value: unknown): value is PeerQueryPurpose {
   return value === "status" || value === "indicator" || value === "final-copy";
 }
 
-function parseQuery(body: unknown): PeerQueryBody | CloudHandoverQuery {
+function parseQuery(body: unknown): PeerQueryBody | CloudHandoverQuery | EmergencySpareQuery {
   if (body === null || typeof body !== "object" || Array.isArray(body)) refuseRequest("body");
   const fields = body as Record<string, unknown>;
   const { nonce, atMs, operationId, purpose } = fields;
-  const keys = purpose === "cloud-handover" ? CLOUD_QUERY_KEYS : QUERY_KEYS;
+  const keys =
+    purpose === "cloud-handover"
+      ? CLOUD_QUERY_KEYS
+      : purpose === "cloud-emergency-spare"
+        ? EMERGENCY_QUERY_KEYS
+        : QUERY_KEYS;
   if (Object.keys(fields).some((key) => !keys.has(key))) refuseRequest("body");
   if (typeof nonce !== "string" || nonce.length < 16 || nonce.length > 64) refuseRequest("nonce");
   if (typeof atMs !== "number" || !Number.isFinite(atMs)) refuseRequest("atMs");
+  if (purpose === "cloud-emergency-spare") {
+    const binding = readEmergencySpareBinding(fields);
+    if (!binding) refuseRequest("body");
+    return { nonce, atMs, purpose, binding };
+  }
   if (operationId === undefined) {
     if (purpose !== undefined) refuseRequest("purpose");
     return { nonce, atMs };
@@ -132,7 +169,10 @@ function parseQuery(body: unknown): PeerQueryBody | CloudHandoverQuery {
 export async function verifiedPeerQuery(
   c: Context,
   deps: PeerStatusApiDeps,
-): Promise<{ signerNodeId: string; query: PeerQueryBody | CloudHandoverQuery }> {
+): Promise<{
+  signerNodeId: string;
+  query: PeerQueryBody | CloudHandoverQuery | EmergencySpareQuery;
+}> {
   const raw = await readRawJsonBody<unknown>(c);
   const verdict = verifyEnvelope<unknown>(raw, "query", await peerKeyOf(deps));
   if (!verdict.valid) {
@@ -211,6 +251,19 @@ export function mountPeerStatusApi(
           ? (await readCloudSource?.().catch(() => undefined))?.sourceInstallationId
           : undefined;
       const follow = deps.readFollow?.();
+      const emergencySpare =
+        query.purpose === "cloud-emergency-spare" &&
+        !deps.joining &&
+        deps.readEmergencySpare &&
+        Math.abs(Date.now() - query.atMs) <= 60_000
+          ? await deps
+              .readEmergencySpare(query.binding, signerNodeId)
+              .then((reply) => reply ?? null)
+              .catch((error: unknown) => {
+                log("warn", "cloud.emergency_spare_read_failed", { errorCode: codeOf(error) });
+                return undefined;
+              })
+          : undefined;
       const body: PeerStatusBody = {
         heldMembership: held,
         restriction:
@@ -225,6 +278,7 @@ export function mountPeerStatusApi(
         requestedOperation: operationStatus(requested),
         ...(sourceCloudInstallationId === undefined ? {} : { sourceCloudInstallationId }),
         nonce: query.nonce,
+        ...(emergencySpare === undefined ? {} : { emergencySpare }),
         ...(follow == null
           ? {}
           : { follow: { ...follow, clockAt: (deps.followNow?.() ?? new Date()).toISOString() } }),

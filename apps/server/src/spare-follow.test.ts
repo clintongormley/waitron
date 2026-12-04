@@ -1,8 +1,14 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { sql } from "drizzle-orm";
-import { SPARE_FOLLOW_DIR, VENUE_FILE } from "@waitron/store";
-import { join } from "node:path";
+import {
+  CLOUD_CONNECTION_FILE,
+  CLOUD_EMERGENCY_SPARE_FILE,
+  SPARE_FOLLOW_DIR,
+  VENUE_FILE,
+} from "@waitron/store";
+import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
@@ -19,7 +25,7 @@ import {
   writeNodeMembership,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { generateNodeKeyPair, signDocumentBody } from "@waitron/membership";
+import { endorseKey, generateNodeKeyPair, signDocumentBody } from "@waitron/membership";
 import { NODE_MIGRATIONS, pinPrimaryKeyTx } from "@waitron/node-db";
 import {
   generationName,
@@ -29,6 +35,11 @@ import {
   type Follower,
 } from "@waitron/stream";
 import { createMemoryObjectStore } from "@waitron/stream/testing/memory-store.js";
+import { installationFixture } from "../test/cloud-installation-fixture.js";
+import { caCertPath } from "./box-secrets.js";
+import { createCloudBootConnection } from "./cloud-boot-connection.js";
+import { createCloudConnection } from "./cloud-client.js";
+import { emergencySpareReader } from "./cloud-emergency-spare.js";
 import { diskKeyId } from "./disk-root.js";
 import { startSpareFollow } from "./spare-follow.js";
 import { mintMasterKey } from "./testing/master-key.js";
@@ -36,8 +47,8 @@ const ring = loadKeyRing({
   WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 7).toString("base64"),
   WAITRON_CREDENTIALS_KEY_VERSION: "1",
 });
-const main = { nodeId: "main", ...generateNodeKeyPair() },
-  spare = { nodeId: "spare", ...generateNodeKeyPair() };
+const main = { nodeId: randomUUID(), ...generateNodeKeyPair() },
+  spare = { nodeId: randomUUID(), ...generateNodeKeyPair() };
 const generation = generationName(1, main.nodeId, new Date("2026-11-14T12:00:00Z"));
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS, NODE_MIGRATIONS] });
 let dir: string;
@@ -104,6 +115,163 @@ async function setup(role: "serves" | "streams") {
     intervalMs: 5,
   };
 }
+it("keeps the mirror's nominated keys across restarts and withholds them after independent pairing begins", async () => {
+  const deps = await setup("serves");
+  const origin = "https://cloud.example.test";
+  const venueId = randomUUID();
+  const binding = {
+    origin,
+    venueId,
+    sourceInstallationId: randomUUID(),
+    sourceNodeId: main.nodeId,
+    nodeId: spare.nodeId,
+  };
+  const tunnelControlDir = join(dir, "tunnel");
+  const tunnelKey = randomBytes(32).toString("base64");
+  await mkdir(tunnelControlDir);
+  await writeFile(join(tunnelControlDir, "public-key"), tunnelKey);
+  let isMirror = true;
+  let leaveMirrorDuringRead = false;
+  const read = () =>
+    emergencySpareReader(
+      deps,
+      { stateDir: dir, tunnelControlDir, environment: "preproduction" },
+      createCloudConnection({
+        stateDir: dir,
+        origin,
+        environment: "test",
+        readVenueId: async () => {
+          if (leaveMirrorDuringRead) isMirror = false;
+          return venueId;
+        },
+        readVenueName: async () => "Test venue",
+        recordVenueId: async () => {},
+        forgetVenueId: async () => {},
+      }),
+      () => isMirror,
+    )!(binding, main.nodeId);
+  const first = await read();
+  expect(first).toEqual({
+    ...binding,
+    successorCloudPublicKey: expect.any(String),
+    successorTunnelPublicKey: tunnelKey,
+  });
+  expect(await read()).toEqual(first);
+  const nominationFile = join(dir, CLOUD_EMERGENCY_SPARE_FILE);
+  const staged = JSON.parse(await readFile(nominationFile, "utf8"));
+  await writeFile(
+    nominationFile,
+    JSON.stringify({ ...staged, refused: true, operationId: randomUUID() }),
+  );
+  expect(await read()).toEqual(first);
+  expect(JSON.parse(await readFile(nominationFile, "utf8"))).toEqual(staged);
+
+  const connectionFile = join(dir, CLOUD_CONNECTION_FILE);
+  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  await mkdir(dirname(connectionFile), { recursive: true });
+  await writeFile(
+    connectionFile,
+    JSON.stringify({
+      version: 4,
+      origin,
+      privateKey: privateKey.export({ format: "der", type: "pkcs8" }).toString("base64url"),
+      publicKey: publicKey.export({ format: "der", type: "spki" }).toString("base64url"),
+    }),
+    { mode: 0o600 },
+  );
+  expect(await read()).toBeUndefined();
+
+  await rm(connectionFile);
+  leaveMirrorDuringRead = true;
+  expect(await read()).toBeUndefined();
+});
+
+it("saves and renews only the live Cloud pair", async () => {
+  const deps = await setup("streams");
+  const f = await installationFixture(undefined, {
+    remoteAccess: () => ({ state: "ready", configuration: {} }),
+  });
+  onTestFinished(f.close);
+  await f.client.refresh();
+  const held = (await readNodeMembership(deps.db))!;
+  await writeNodeMembership(deps.db, {
+    ...held,
+    endorsements: [endorseKey(spare.nodeId, spare.publicKey, main.nodeId, main.privateKey)],
+  });
+  const cloud = createCloudBootConnection(
+    {
+      stateDir: f.stateDir,
+      managementOrigin: f.options.origin,
+      tunnelControlDir: dir,
+      environment: "preproduction",
+    },
+    f.options.origin,
+    f.options,
+    undefined,
+    undefined,
+    deps,
+    deps,
+    () => true,
+  )!;
+  const binding = {
+    ...(await cloud.emergencySpareSource())!,
+    sourceNodeId: main.nodeId,
+    nodeId: spare.nodeId,
+  };
+  const nomination = {
+    sourceNodeId: main.nodeId,
+    nodeId: spare.nodeId,
+    localPublicKey: spare.publicKey,
+    cloudPublicKey: generateKeyPairSync("ed25519")
+      .publicKey.export({ format: "der", type: "spki" })
+      .toString("base64url"),
+    tunnelPublicKey: randomBytes(32).toString("base64"),
+  };
+  const saved = async () =>
+    JSON.parse(await readFile(join(f.stateDir, CLOUD_CONNECTION_FILE), "utf8"));
+  await cloud.rememberEmergencySpare(binding, { ...nomination, localPublicKey: main.publicKey });
+  expect((await saved()).emergencySpare).toBeUndefined();
+  const ca = caCertPath(dir);
+  await mkdir(dirname(ca), { recursive: true });
+  await writeFile(ca, "fixture authority");
+  let replyVenue: string = randomUUID();
+  running = startSpareFollow({
+    ...deps,
+    mirror: false,
+    cloud,
+    readStream: () => ({ state: "streaming", generation }),
+    ask: async (_peer, requested) => {
+      expect(requested).toEqual(binding);
+      return {
+        follow: progress,
+        emergencySpare: {
+          ...binding,
+          venueId: replyVenue,
+          successorCloudPublicKey: nomination.cloudPublicKey,
+          successorTunnelPublicKey: nomination.tunnelPublicKey,
+        },
+      };
+    },
+  });
+  await vi.waitFor(async () =>
+    expect(await running!.status()).toMatchObject({ state: "following" }),
+  );
+  expect((await saved()).emergencySpare).toBeUndefined();
+  replyVenue = binding.venueId;
+  await vi.waitFor(async () => expect((await saved()).emergencySpare).toEqual(nomination));
+  await running.stop();
+  const now = Date.now(),
+    clock = vi.spyOn(Date, "now").mockReturnValue(now + 55 * 60000);
+  onTestFinished(() => clock.mockRestore());
+  await cloud.refresh();
+  const lastRenewal = () => f.requests.filter((v) => v[2] === "renew").at(-1)?.[7];
+  expect(lastRenewal()).toEqual(JSON.stringify({ emergencySpare: nomination }));
+  await withNodeTransaction(deps.node, (tx) => deletePairLinkTx(tx, main.nodeId));
+  clock.mockReturnValue(now + 110 * 60000);
+  await cloud.refresh();
+  expect(lastRenewal()).toBe("{}");
+});
+
 describe("spare following", () => {
   it("follows only a pinned signed generation into scratch and stops before replacing it", async () => {
     const deps = await setup("serves");
