@@ -7237,8 +7237,8 @@ From a Pay form or guest's share with its own address, **View acknowledgment** a
 Cash and Other card machine confirmations with their own address add the same step from either form.
 Dish review adds it at a table and in separate Counter Pay. The full-form confirmation in
 separate Counter Pay adds it from `/payment/pay`.
-Browser Back, Escape and the acknowledgment's Back return you to the screen beneath it
-with your choices intact and focus on **View acknowledgment**. While confirmation is locked on
+When the acknowledgment adds a step, browser Back, Escape and the acknowledgment's Back
+return you to the screen beneath it with your choices intact and focus on **View acknowledgment**. While confirmation is locked on
 **Check again**, the acknowledgment’s **Back** closes it in place.
 After a part payment in Pay with its own address, **Paid** and **Take the next** add
 `/payment/paid`. Browser Back, Escape and the **Pay** button in Paid's top bar return to Pay
