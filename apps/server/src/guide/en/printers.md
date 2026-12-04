@@ -1,8 +1,13 @@
 # Printers
 
+When a printer stops, open **Printers** and choose **Show only these** to see the printers that
+need attention. The **Status** column tells you what happened and how many jobs are waiting.
+Look at **Prints** for the profiles and prep stations that use the printer, and **Reached through**
+for the print agent to check.
+
 ## Add a printer {#add-printer}
 
-In **Printers**, open the **Printers** tab and choose **Add a printer**. Waitron searches for
+In **Printers**, choose **Add a printer** beside the page title. Waitron searches for
 network, USB and Bluetooth printers. Choose **Add** beside a printer, change the name if you like,
 and choose **Add** again. When asked, tick the device profiles that should use it and choose
 **Save profiles**, or choose **Leave unassigned**. A new receipt printer opens calibration next.
@@ -50,7 +55,7 @@ on the printer's details runs it again.
 
 ## Printer details {#printer-details}
 
-Choose a printer's row in the **Printers** tab, or its name in the **Print Queue**, to open its details. To open another printer in a new tab, Ctrl-click its row (Cmd-click on a Mac).
+Choose a printer's row in the **Printers** tab, or its name in the **Print queue**, to open its details. To open another printer in a new tab, Ctrl-click its row (Cmd-click on a Mac).
 For a receipt printer, choose **Edit** to change its name, paper width, print resolution,
 cash drawer or portability. For a network printer, you can also change the address and type the port number.
 Turn on **Portable printer** to choose what it prints **When picked up**.
@@ -86,9 +91,9 @@ If **Portable printer** is on, choose **QR label…** in the printer's row menu 
 it. Staff scan it to pick the printer up. In Chrome on an Android phone, **NFC sticker…** writes a
 sticker they tap instead.
 
-## Print Queue {#print-queue}
+## Print queue {#print-queue}
 
-Open **Print Queue** to see why a job is waiting. To add or remove a computer that prints, see [Print agents](printers.md#print-agents). If no print agent sees a USB or Bluetooth
+Open **Print queue** to see why a job is waiting. To add or remove a computer that prints, see [Print agents](printers.md#print-agents). If no print agent sees a USB or Bluetooth
 printer, check the printer connection and its print agent. A connection message can appear
 alongside the last reported printing error. For a failed send, the status names the reason, with
 the printer and the number of failed attempts below it. The preview shows the same reason.
@@ -107,8 +112,8 @@ or A4 printer. If printing failed or the queue says **May have printed**, check 
 **Orders** to send the invoice again.
 
 If an A4 job says **Held** because the printer is out of paper, add paper and let the job finish.
-In **Printers**, check **Pending jobs** to see what is waiting. Use **Last print time** to check
-whether the printer has finished a job today.
+Check **Status** and **Last printed** in the **Printers** tab to see what is waiting and when
+the printer last finished a job.
 
 Drawer commands cannot be resent. If the till shows **Drawer didn’t open**, check the printer’s
 power and connection, then use **Open drawer** if you still need it open. If no result was
@@ -132,7 +137,7 @@ be reprinted from that job once its saved data is removed.
 
 ## Print agents {#print-agents}
 
-In **Printers**, open **Print Agents** and choose **Delete** in the agent's menu. Printers reached only through this agent cannot print until you add it again; they stay listed.
+In **Printers**, open **Print agents** and choose **Delete** in the agent's menu. Printers reached only through this agent cannot print until you add it again; they stay listed.
 
 To use an agent you still trust, choose **Add an agent** and **Add** beside its saved name, including the agent on this box. Jobs still queued for it may print when it returns.
 
