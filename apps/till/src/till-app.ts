@@ -1864,6 +1864,7 @@ export class TillApp extends LitElement {
   #draftReady = false;
   /** The party whose groups {@link tabGroups} holds, once a read of them has finished. */
   #groupsReadFor: string | null = null;
+  // A refusal waits for floor reads, so give them the same deadline as a floor poll.
   readonly #tableSplit = new TillTableSplit(FLOOR_POLL_LIMIT_MS, {
     api: () => this.api,
     isConnected: () => this.isConnected,
@@ -2378,7 +2379,7 @@ export class TillApp extends LitElement {
   } | null = null;
   @state() private splitRefusal: SplitRefusal | null = null;
   @state() private splitRowsUnread: SplitRefusal | null = null;
-  /** One source answer supplies both the panel's rows and the revision sent with them. */
+  /** Rows and their press revision. "failed" means there is no answer to keep. */
   @state() private splitRead: SplitSources | "failed" | null = null;
   @state() private editDeadEnds: {
     answer: DeadEndAnswer;

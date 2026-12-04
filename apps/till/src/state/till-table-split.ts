@@ -103,8 +103,6 @@ interface TillTableSplitHost {
 }
 
 export class TillTableSplit {
-  /** A refusal's reads hold a waiter at a closed panel with nothing said, and failing one costs no more
-   * than the last answer kept, so they take a floor poll's limit rather than a request's. */
   constructor(
     private readonly readLimitMs: number,
     private readonly host: TillTableSplitHost,
@@ -867,6 +865,30 @@ export class TillTableSplit {
   }
 
   endOffPage(): void {
+    const panel = this.#splitPanel;
+    const refusal = this.host.splitRefusal();
+    if (
+      panel !== undefined &&
+      refusal !== null &&
+      refusal.prompt === panel.prompt &&
+      this.#splitReadAbort !== undefined
+    ) {
+      const api = this.host.api();
+      this.#splitReadsOnPutBack = () => {
+        if (
+          this.host.api() !== api ||
+          this.#splitPanel !== panel ||
+          this.host.splitRefusal() !== refusal ||
+          this.host.orderParty()?.id !== panel.partyId ||
+          !panel.screen.isConnected
+        )
+          return;
+        this.host.scheduleBillDraftRefresh();
+        void this.watchReopenedSplit(refusal);
+      };
+      this.#splitReadAbort.abort();
+      this.#splitReadAgainst = undefined;
+    }
     this.endSplitRefusalReads(SPLIT_READS_OFF_PAGE);
   }
 
