@@ -1,36 +1,42 @@
 # A1766 slice 3h. Back from a payment refund acknowledgment
 
-When you open **View acknowledgment** from a completed refund in Pay, browser Back, Escape and
-**Back** return to the same Pay window with its choices intact. The refund is already complete.
+When you open **View acknowledgment** from a completed refund on Pay or a guest’s share, browser
+Back, Escape and the screen’s **Back** return to the same payment screen with your choices intact.
 [Design decisions 7–12](../specs/2026-12-01-till-browser-back-design.md#decisions) record the owner’s
-“ok” to giving every dialog a step. This cut covers Pay with its own address at a table and in
-separate Counter Pay. Pay opened directly for an excess refund, historical acknowledgments from
-Find a bill, Paid and next guest, and docked Counter Pay remain separate.
+“ok” to giving every dialog a step. This applies to Pay with its own address at a table and in
+separate Counter Pay. Confirmation, Items, Paid, next guest, Pay opened directly for an excess
+refund, historical acknowledgments from Find a bill, and docked Counter Pay keep their current paths.
 
-1. In `apps/till/src/till-app-bill-payments.test.ts`, reuse the completed-refund fixture. At `/pos/`,
-   open the acknowledgment with a contribution entered in the Pay form. Assert one push to
-   `/payment/refund-acknowledgment` after the checked reply. Run browser Back, Escape and the screen’s
-   Back on successive opens. Wait for Pay’s address and the acknowledgment to close after each.
-   Check the contribution, focus on **View acknowledgment**, and no discard prompt. Forward
-   after browser Back replaces the stale address without opening the acknowledgment or reading
-   it again. The history assertion must fail on current main. Preserve the existing case’s
-   one-refund and one-print assertions.
-2. In `apps/till/src/till-navigation.ts`, add an acknowledgment Pay child under the addressed form,
-   using the existing child traversal and stale Forward handling. In `apps/till/src/till-app.ts`,
-   enter it only after `#openBillRefundAcknowledgment` verifies the reply for the current bill,
-   and only on a separate Pay window. Route the acknowledgment’s Back through the history link,
-   falling back to the existing close when it has no entry. In `widgets/bill-pay-dialog.ts`, Escape
-   routes to the same Back action before the form’s leave check. Accepted traversal uses
-   `#closeBillRefundAcknowledgment` to remove the view and restore focus. On a forced close or API
-   change, retire the child with the existing replacement logic. Use the existing Pay history
-   position and retain the current fallback for a Pay window opened without an address.
-3. Keep the existing reprint operation and error checks. If Back closes the acknowledgment while a
-   print reply is pending, let only that operation release its busy state in
-   `screens/till-document-delivery.ts`. Check a held print reply can finish after Back without
-   reopening the view or disabling Print when an unprinted acknowledgment is next opened. Use a
-   second acknowledgment or a failed reply for that last assertion so it can observe a stuck busy state.
-4. Run the changed browser file, the refund acknowledgment widget cases, Till typecheck and the
-   no-history-length and product-file-size guards. Record Back at phone width. Update the till
-   address rules in `docs/developers/design-system.md`, the open work in `docs/backlog.md`, and the
-   refund section of `apps/server/src/guide/{en,es}/table-service.md`. Keep both existing source
-   file caps. Allow three hours to open the PR. Estimate code **+25–45 / −4–12**, tests **+65–105 / −0**.
+1. In `apps/till/src/till-app-bill-payments.test.ts`, add “Back from a refund acknowledgment keeps
+   the Pay form” beside the existing completed-refund case. Reuse its fixture, with a contribution
+   entered and an acknowledgment reply held. Assert no push before the reply, then one push to
+   `/pos/…/payment/refund-acknowledgment` after the checked reply. Use browser Back, Escape and the
+   acknowledgment’s Back on successive opens. Wait for Pay’s address and the acknowledgment to
+   close each time. Check the amount, restored focus on **View acknowledgment**, and no discard
+   prompt. Forward after browser Back replaces the stale address without opening the view or
+   reading again. The new push assertion must fail on current main. Add a no-push assertion to the
+   wrong-bill case. Keep the existing one-refund and one-print assertions.
+2. In `apps/till/src/till-app-handheld-pay.test.ts`, reuse the Find a bill part-paid Counter setup
+   with a completed refund already present. Check the full form gains an acknowledgment step and
+   Escape returns to that form. From its confirmation the button keeps its existing direct return
+   and adds no step. The table case checks the full set of close actions. The Counter case checks
+   the full form that has no `payHistory` property.
+3. In `apps/till/src/till-navigation.ts`, allow the new Pay child only over `pay` and `share`.
+   Reuse child traversal and stale Forward handling. Route the refund child’s accepted close through
+   `TillNavigationScreen.closeRefundAcknowledgment()` to `#closeBillRefundAcknowledgment(true)` in
+   `apps/till/src/till-app.ts`. In that app, enter the child after the current bill’s reply is checked,
+   when the dialog confirms an eligible underlying view. The acknowledgment’s Back first
+   tries `backFromPayChild`, then uses its direct close fallback. A forced close, including API
+   change, retires the child by replacement. Leave the existing print reset and reply checks in place.
+4. In `apps/till/src/widgets/bill-pay-dialog.ts`, expose `canTrackRefundAcknowledgment` using
+   `#separatePay`, `preview`, `itemsReview` and `nextOffered`. This excludes confirmation even
+   when its address still says `pay`, and excludes Paid between guests. Escape tries the same history
+   close using `payHistory` or the full-form history property that QR uses. Only a recorded step
+   takes this route. Give the acknowledgment the same draft exemption as QR. For room, remove
+   comments that restate `scanning`, `#leftTaken`, `#sent`, `#accept`, `PayLine` and its fields,
+   and the declarations for `PayRequest` and `BillPayConfirmDetail`. Keep both existing file caps.
+5. Run both changed browser files, Till typecheck and the no-history-length and product-file-size
+   guards. Record Back at phone width. Update `docs/developers/design-system.md`, the open work in
+   `docs/backlog.md`, and `apps/server/src/guide/{en,es}/table-service.md` by the acknowledgment link.
+
+Allow three hours to open the PR. Estimate code **+25–45 / −5–12**, tests **+90–145 / −0**.
