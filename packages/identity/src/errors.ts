@@ -51,11 +51,9 @@ declare module "@waitron/shared" {
     "role.not_found": { roleId: string };
     "role.not_permitted": { roleId?: string };
     "person.holds_more": { personId: string };
-    "device_profile.admission_invalid": {
-      field: "admittedStaffRoleIds";
-      reason: "not_found";
-      staffRoleId: string;
-    };
+    "device_profile.admission_invalid":
+      | { field: "admittedStaffRoleIds"; reason: "not_found"; staffRoleId: string }
+      | { field: "admittedStaffRoleIds"; reason: "shared_display" };
     /** A live management session's person has been suspended, or an account action was asked for a
      * suspended person. */
     "person.suspended": { personId: string };

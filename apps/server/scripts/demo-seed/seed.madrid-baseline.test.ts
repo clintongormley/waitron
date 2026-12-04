@@ -681,10 +681,14 @@ for (const locale of ["en", "es"] as const) {
       for (const profile of await tx.select().from(deviceProfiles))
         for (const person of await listStaffAdmittedTo(tx, profile.id))
           admitted.add(person.personId);
-      expect(admitted.size).toBe(6);
-      expect((await tx.select().from(persons)).every((person) => admitted.has(person.id))).toBe(
-        true,
-      );
+      expect(admitted.size).toBe(4);
+      // The demo cooks hold only the Kitchen job, and nobody signs in on a kitchen profile.
+      expect(
+        (await tx.select().from(persons))
+          .filter((person) => !admitted.has(person.id))
+          .map((person) => person.displayName)
+          .sort(),
+      ).toEqual(["Diego Molina", "Sofía Navarro"]);
     });
     const seeded = await readMadridSemantics(suite.db);
     expect(seeded.tables.dashboard_sessions!.rows).toEqual(
@@ -2765,14 +2769,10 @@ for (const locale of ["en", "es"] as const) {
         phases[phase]!.staff_roles = phase === "seeded" ? 4 : 1;
         const ticks = Object.values(expected[phase].tables.device_profiles!.rows).flatMap(
           (profile) => {
-            const selected = [
-              team,
-              ...(phase === "seeded"
-                ? profile.form_factor === "kds"
-                  ? [names[2]!]
-                  : [names[1]!, names[3]!]
-                : []),
-            ];
+            const selected =
+              profile.form_factor === "kds"
+                ? []
+                : [team, ...(phase === "seeded" ? [names[1]!, names[3]!] : [])];
             return selected.map((name) => ({
               device_profile_id: String(profile.id),
               staff_role_id: roleId(name),
@@ -2784,7 +2784,7 @@ for (const locale of ["en", "es"] as const) {
             .map((row) => [stable(row), row])
             .sort(([a], [b]) => String(a).localeCompare(String(b))),
         );
-        phases[phase]!.device_profile_admission_roles = phase === "seeded" ? 8 : 3;
+        phases[phase]!.device_profile_admission_roles = phase === "seeded" ? 6 : 2;
 
         const memberships = [
           ["owner@example.test", team],

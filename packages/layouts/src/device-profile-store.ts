@@ -190,10 +190,10 @@ export async function createDeviceProfile(
   } catch (error) {
     translateWriteError(error);
   }
-  const roles = await tx
-    .select({ id: staffRoles.id })
-    .from(staffRoles)
-    .where(isNull(staffRoles.hiddenAt));
+  const roles =
+    input.formFactor === "kds"
+      ? []
+      : await tx.select({ id: staffRoles.id }).from(staffRoles).where(isNull(staffRoles.hiddenAt));
   if (roles.length > 0)
     await tx
       .insert(deviceProfileAdmissionRoles)

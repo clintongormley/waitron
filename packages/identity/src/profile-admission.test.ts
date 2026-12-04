@@ -162,6 +162,36 @@ describe("job-role admission", () => {
     }
   });
 
+  it("a kitchen profile admits no job", async () => {
+    const role = await job();
+    const kitchenSeed = { formFactor: "kds" as const, capabilities: [], admitted: [role] };
+    const kitchen = async () =>
+      (await seedDeviceProfiles(suite.db, { name: crypto.randomUUID(), ...kitchenSeed }))[0]!.id;
+    const refused = await kitchen();
+    await expect(save(refused, [role])).rejects.toMatchObject({
+      code: "device_profile.admission_invalid",
+      params: { field: "admittedStaffRoleIds", reason: "shared_display" },
+    });
+    expect(await run((tx) => readProfileAdmissions(tx, [refused]))).toEqual([
+      { profileId: refused, admittedStaffRoleIds: [role] },
+    ]);
+    const omitted = await kitchen();
+    await run((tx) => setProfileAdmission(tx, omitted, {}));
+    const emptied = await kitchen();
+    await save(emptied, []);
+    expect(await run((tx) => readProfileAdmissions(tx, [omitted, emptied]))).toEqual([
+      { profileId: omitted, admittedStaffRoleIds: [] },
+      { profileId: emptied, admittedStaffRoleIds: [] },
+    ]);
+
+    const till = await profile();
+    await save(till, [role]);
+    await run((tx) => setProfileAdmission(tx, till, {}));
+    expect(await run((tx) => readProfileAdmissions(tx, [till]))).toEqual([
+      { profileId: till, admittedStaffRoleIds: [role] },
+    ]);
+  });
+
   it("removes admission rows with their profile or job role", async () => {
     const first = await profile();
     const kept = await profile();

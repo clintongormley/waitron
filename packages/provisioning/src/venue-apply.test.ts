@@ -1324,8 +1324,11 @@ for (const [staffLanguage, name] of [
     await applyVenue(plan, { db: suite.db, modules: ALL_MODULES });
     await applyVenue(plan, { db: suite.db, modules: ALL_MODULES });
     const [admin] = suite.db.all<{ id: string }>(sql`select id from persons`);
+    // Nobody signs in on a kitchen profile.
     for (const profile of await suite.db.select().from(deviceProfiles))
-      expect(await canUseDeviceProfile(suite.db, profile.id, admin!.id), profile.name).toBe(true);
+      expect(await canUseDeviceProfile(suite.db, profile.id, admin!.id), profile.name).toBe(
+        profile.formFactor !== "kds",
+      );
     const expectedName = typeof name === "string" ? name : name();
     expect(
       suite.db.all(sql`select r.name, p.display_name from person_staff_roles h

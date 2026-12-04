@@ -25,7 +25,7 @@ import {
 import { startManagementSession } from "@waitron/identity";
 import type { BuiltInRoleKey } from "@waitron/identity";
 import { AppError, isAppError } from "@waitron/shared";
-import { eq, sql } from "drizzle-orm";
+import { eq, isNull, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   createDeviceProfile,
@@ -220,6 +220,37 @@ describe("device-profile store against a real migrated database", () => {
         .where(eq(deviceProfileAdmissionRoles.deviceProfileId, created.id))
         .then((rows) => rows.map((row) => row.id).sort()),
     ).toEqual([fixtureRole, visible!.id].sort());
+  });
+
+  it("a new kitchen profile admits no job", async () => {
+    await seedTaxpayer(suite.db);
+    const session = await seedSession("manager");
+    const [visible] = await suite.db.insert(staffRoles).values({ name: "Waiter" }).returning();
+    const create = (name: string, formFactor: "pos" | "kds") =>
+      inTx((tx) =>
+        createDeviceProfile(tx, {
+          managementSessionId: session,
+          name,
+          formFactor,
+          capabilities: [],
+        }),
+      );
+    const admitted = (profileId: string) =>
+      suite.db
+        .select({ id: deviceProfileAdmissionRoles.staffRoleId })
+        .from(deviceProfileAdmissionRoles)
+        .where(eq(deviceProfileAdmissionRoles.deviceProfileId, profileId))
+        .then((rows) => rows.map((row) => row.id));
+    const kitchen = await create("Kitchen", "kds");
+    const till = await create("Counter", "pos");
+    expect(await admitted(kitchen.id)).toEqual([]);
+    const visibleRoles = await suite.db
+      .select({ id: staffRoles.id })
+      .from(staffRoles)
+      .where(isNull(staffRoles.hiddenAt))
+      .then((rows) => rows.map((row) => row.id).sort());
+    expect(visibleRoles).toContain(visible!.id);
+    expect((await admitted(till.id)).sort()).toEqual(visibleRoles);
   });
 
   it("persists clock-in on operator profiles and refuses a shared display", async () => {

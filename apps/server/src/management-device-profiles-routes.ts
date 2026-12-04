@@ -165,7 +165,7 @@ async function withProfileAccess(
       departmentId: scope.departmentId,
       allowedZoneIds: scope.allowedZoneIds,
       startingZoneId: scope.startingZoneId,
-      admittedStaffRoleIds: admission.admittedStaffRoleIds,
+      admittedStaffRoleIds: row.formFactor === "kds" ? [] : admission.admittedStaffRoleIds,
     };
   });
 }
@@ -299,7 +299,11 @@ export function mountManagementDeviceProfileRoutes(
           await VENUE_SERVICE.copyProfileKitchenScreens(tx, sourceId, created.id);
         else if (kitchenScreens !== undefined)
           await VENUE_SERVICE.setProfileKitchenScreens(tx, created.id, kitchenScreens);
-        if (sourceId !== undefined && admission.admittedStaffRoleIds === undefined)
+        if (
+          sourceId !== undefined &&
+          formFactor !== "kds" &&
+          admission.admittedStaffRoleIds === undefined
+        )
           admission.admittedStaffRoleIds = (
             await readProfileAdmissions(tx, [sourceId])
           )[0]!.admittedStaffRoleIds;
@@ -313,7 +317,7 @@ export function mountManagementDeviceProfileRoutes(
 
   // An omitted `inactivityTimeoutSeconds` stores null. These stay as
   // they were when omitted: the starting screen, a printer list, the kitchen screens, the job-role
-  // ticks and each of the department, the zones and the starting zone.
+  // ticks (none on a kitchen profile) and each of the department, the zones and the starting zone.
   app.put("/management-api/device-profiles/:id", (c) =>
     runBodyPrinters(c, log, async () => {
       const sessionId = requireManagementSession(c);
