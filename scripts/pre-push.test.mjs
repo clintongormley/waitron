@@ -424,18 +424,52 @@ describe("pre-push fast checks", () => {
       { signed: false },
     );
   });
-  it("accepts a rebased branch over an unsigned main commit and typechecks both sides of the rebase", () => {
+  it("accepts a rebased branch over an unsigned main commit and checks only the branch's own changes", () => {
     fixture("packages/source/src/index.ts", ({ invoke, ref, head, ...repo }) => {
       const { rebased } = rebaseOntoUnsignedMain({ head, ...repo });
       const result = invoke(ref(rebased, head));
       expect(result.status, result.stdout + result.stderr).toBe(0);
-      expect(result.checks).toEqual([
-        ...cheap("packages/consumer/src/index.ts", source),
-        english("packages/consumer/src/index.ts", source),
-        ["--filter", "...@waitron/consumer", "--filter", "...@waitron/source", "typecheck"],
-      ]);
+      expect(result.checks).toEqual([...checks, ["--filter", "...@waitron/source", "typecheck"]]);
     });
   });
+  it.each([
+    ["rebase", "fresh"],
+    ["merge", "fresh"],
+    ["rebase", "stale"],
+  ])(
+    "scopes a %s over a lockfile change from where the branch left a %s origin/main",
+    (how, main) => {
+      fixture("packages/source/src/index.ts", ({ invoke, ref, base, head, git, dir }) => {
+        git("checkout", "-q", "--detach", base);
+        mkdirSync(join(dir, "packages/consumer/src"), { recursive: true });
+        writeFileSync(join(dir, "packages/consumer/src/index.ts"), "main\n");
+        writeFileSync(join(dir, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+        git("add", "packages/consumer/src/index.ts", "pnpm-lock.yaml");
+        git("commit", "-qs", "-m", "Main changes the lockfile and another package");
+        const moved = git("rev-parse", "HEAD");
+        git("push", "-q", "origin", `${moved}:refs/heads/main`);
+        git("update-ref", "refs/remotes/origin/main", moved);
+        if (how === "rebase") {
+          git("cherry-pick", head);
+        } else {
+          git("checkout", "-q", "--detach", head);
+          git("merge", "-q", "--no-edit", "--signoff", moved);
+        }
+        if (main === "stale") git("remote", "set-url", "origin", join(dir, "no-such-remote"));
+        const result = invoke(ref(git("rev-parse", "HEAD"), head));
+        expect(result.status, result.stdout + result.stderr).toBe(0);
+        expect(result.checks).toEqual(
+          main === "fresh"
+            ? [...checks, ["--filter", "...@waitron/source", "typecheck"]]
+            : [
+                ...whole,
+                english("packages/consumer/src/index.ts", source, "pnpm-lock.yaml"),
+                ["typecheck"],
+              ],
+        );
+      });
+    },
+  );
   it("still refuses the branch's own unsigned commit after a rebase, naming it and not main's", () => {
     fixture("packages/source/src/index.ts", ({ invoke, ref, head, git, dir, ...repo }) => {
       const { main } = rebaseOntoUnsignedMain({ head, git, dir, ...repo });

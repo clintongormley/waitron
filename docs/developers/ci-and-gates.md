@@ -717,11 +717,13 @@ the scope for both the hook and CI. Before anything else the hook refreshes `ori
 (`WAITRON_PRE_PUSH_FETCH_SECONDS` sets the 20, so a test can shorten it). When that works, the sign-off check leaves out commits already on `origin/main`. When
 it fails (no remote, no network, no `main` there, or the limit), the hook says so and does not leave
 main's commits out of the sign-off range. A new branch's range still starts at its merge base with the local
-`origin/main`, so for a new branch a failed refresh leaves open the hole the next section describes. The typecheck
-scope below reads whatever `origin/main` the checkout has either way. For a ref the remote already has, the typecheck scope is
-what the push changes since the remote's old tip, plus the branch's own changes since its merge base
-with `origin/main` when that merge base exists and differs from the old tip. A new ref is scoped
-from its merge base with `origin/main`. Tests and coverage, including root guards, run in CI. CI also runs mutation testing and `bundle-smoke`.
+`origin/main`, so for a new branch a failed refresh leaves open the hole the next section describes. For a ref the
+remote already has, the changed files are what the branch changed since its merge base with a
+freshly fetched `origin/main` when that push brings in main commits the old tip lacked (a rebase or
+a merge of main); otherwise they are what the push changes since the remote's old tip, plus the
+branch's own changes since its merge base with the checkout's `origin/main` when that merge base
+exists and differs from the old tip. A new ref is scoped from its merge base with `origin/main`.
+[After a rebase](#after-a-rebase-the-hook-checks-only-the-branchs-own-changes) has the cases. Tests and coverage, including root guards, run in CI. CI also runs mutation testing and `bundle-smoke`.
 
 For package, machinery and documentation scopes, formatting and lint receive only changed files
 that still exist as regular files, excluding symlinks. Each tool keeps a content cache under
@@ -5066,17 +5068,28 @@ guard passes all 22 cases and both real bundled-helper suites pass all 10. No li
 assertion was removed. This fixes those literal sites, not the scanner's documented inability
 to trace computed paths or transitive root-script imports.
 
-### After a rebase, the old-tip..new-tip diff can leave out the branch's own changes
+### After a rebase, the hook checks only the branch's own changes
 
-Restacking a dashboard-only branch once printed `all checks passed (@waitron/till + dependents)`.
-`scripts/pre-push.test.mjs` shows one way this happens: in its fixture, a branch already pushed
-with a change to one package is rebased onto a main commit touching another, and
-`git diff --name-only` from the remote's old tip to the new tip names only main's file — the
-branch's own change is on both sides, so it cancels out. Whether that was the cause of the till
-incident was not checked. The hook now adds the branch's own changes since it left `origin/main`
-(its merge base with `origin/main`) to the scope, and the test asserts that both packages are
-typechecked. With no `origin/main` in the checkout the hook keeps the old-tip diff alone. The PR's
-own CI scopes off the PR diff.
+The hook's sign-off range runs from the remote's old tip to the new tip, but the files it formats,
+lints, reads for English and typechecks are worked out differently:
+
+- When the hook has just fetched `origin/main` and the pushed tip now contains main commits the old
+  tip did not (a rebase, or a merge of main into the branch), the files are those changed from the
+  branch's fork point (its merge base with that fresh `origin/main`) to the new tip. Files only main
+  changed, the lockfile among them, are left to the checks main already ran, so a rebase over a
+  lockfile change does not turn the push into whole-workspace checks.
+- Otherwise, as in a push on top of the branch's own earlier push, the files are those changed from
+  the old tip to the new tip, plus those changed since the branch left `origin/main`. The old-tip
+  diff alone can miss the branch's own change after a rebase: in `scripts/pre-push.test.mjs`'s
+  fixture, a change already pushed sits on both sides and cancels out. It also keeps a file the
+  branch added in an earlier push and has now moved away.
+- If the fetch failed, the checkout's own `origin/main` is not trusted to narrow the files, since it
+  may hold commits the remote never had; the hook uses the old-tip diff plus the branch's changes
+  since that `origin/main`, and a rebase over a lockfile change still runs whole-workspace checks.
+
+Restacking a dashboard-only branch once printed `all checks passed (@waitron/till + dependents)`;
+whether the cancelling-out above was the cause was not checked. The PR's own CI scopes off the PR
+diff. `scripts/pre-push.test.mjs` holds the rebase, merge and failed-fetch cases.
 
 ## Concurrency and machine-resource rules
 

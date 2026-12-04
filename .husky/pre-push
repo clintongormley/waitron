@@ -53,13 +53,21 @@ while read -r _local_ref local_sha _remote_ref remote_sha; do
       continue
     }
   fi
-  range_paths=$(git -c core.quotePath=false diff --no-renames --name-only "$base..$local_sha" 2>/dev/null) || {
+  # When a rebase or a merge brought main's commits into old-tip..new-tip, a fresh main's fork point
+  # marks where the branch's own changes start. A local origin/main not refreshed from the remote
+  # may hold commits the remote never had, so it never narrows the range.
+  paths_base="$base"
+  if [ -n "$fetched_main" ] && fork=$(git merge-base "$fetched_main" "$local_sha" 2>/dev/null) &&
+    ! git merge-base --is-ancestor "$fork" "$base" 2>/dev/null; then
+    paths_base="$fork"
+  fi
+  range_paths=$(git -c core.quotePath=false diff --no-renames --name-only "$paths_base..$local_sha" 2>/dev/null) || {
     range_unknown=1
     continue
   }
-  # After a rebase, old-tip..new-tip can miss the branch's own changes; add them since it left main.
+  # Old-tip..new-tip can miss the branch's own changes since it left main; add them.
   if [ -n "$main_tip" ] && fork=$(git merge-base "$main_tip" "$local_sha" 2>/dev/null) &&
-    [ "$fork" != "$base" ]; then
+    [ "$fork" != "$paths_base" ]; then
     own_paths=$(git -c core.quotePath=false diff --no-renames --name-only "$fork..$local_sha" 2>/dev/null) || {
       range_unknown=1
       continue
