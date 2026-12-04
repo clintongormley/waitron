@@ -616,6 +616,72 @@ test("shows 'Loading' while loading when the consumer supplies no message", asyn
   expect(el.shadowRoot!.querySelector('[role="status"]')!.textContent).toContain("Loading");
 });
 
+test("shows loading shapes and a waiting notice until the read settles", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const el = await table({ loading: true });
+  const root = el.shadowRoot!;
+  expect(root.querySelector("wt-placeholder")).toBeNull();
+
+  await vi.advanceTimersByTimeAsync(300);
+  expect(root.querySelector('div[aria-hidden="true"] wt-placeholder')).not.toBeNull();
+  await vi.advanceTimersByTimeAsync(4_700);
+  expect(root.querySelector('[data-stage="waiting"] [role="status"]')?.textContent?.trim()).toBe(
+    "Still waiting for the box…",
+  );
+
+  el.loading = false;
+  await el.updateComplete;
+  expect(root.querySelector('wt-placeholder, [data-stage="waiting"]')).toBeNull();
+  expect(rowText(el)).toEqual(["Bea2Edit", "Ada10Edit"]);
+  el.loading = true;
+  await el.updateComplete;
+  expect(root.querySelector("wt-placeholder")).toBeNull();
+  el.remove();
+  host.append(el);
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(root.textContent).toContain("Still waiting for the box…");
+});
+
+test("returns keyboard focus to Try again after a second read failure", async () => {
+  const el = await table({ rows: [] });
+  const retry = () => {
+    el.loading = true;
+  };
+  el.readError = { message: "Users could not be loaded.", retry };
+  await el.updateComplete;
+  const root = el.shadowRoot!;
+  const button = () => root.querySelector<HTMLElement>("[data-first-read-retry]");
+  button()!.focus();
+  await userEvent.keyboard("{Enter}");
+  await el.updateComplete;
+  expect(button()).toBeNull();
+
+  el.loading = false;
+  await el.updateComplete;
+  await vi.waitFor(
+    () => expect(root.activeElement?.hasAttribute("data-first-read-retry")).toBe(true),
+    { timeout: 500 },
+  );
+});
+
+test("shows the read failure in place of a no-matches message", async () => {
+  const el = await table({
+    columns: [
+      { key: "name", label: "Name", cell: (row) => row.name, searchValue: (row) => row.name },
+    ],
+    searchTerm: "missing",
+  });
+  const root = el.shadowRoot!;
+  expect(root.textContent).toContain("Nothing matches your search or filters.");
+  el.readError = { message: "Users could not be loaded.", retry: vi.fn() };
+  await el.updateComplete;
+  expect(root.textContent).toContain("Users could not be loaded.");
+  expect(root.textContent).not.toContain("Nothing matches your search or filters.");
+});
+
 test("a table given no rows at all shows the default empty message", async () => {
   const el = (await mount("<wt-data-table></wt-data-table>")) as WtDataTable<Row>;
   el.columns = columns;

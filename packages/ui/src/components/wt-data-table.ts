@@ -37,7 +37,12 @@ import {
   tableHeadingStyles,
   withHeadingHelp,
 } from "./wt-data-table-heading.js";
-import { tableMessage, tableMessageStyles } from "./wt-data-table-message.js";
+import {
+  TableReadState,
+  tableMessage,
+  tableMessageStyles,
+  type TableReadError,
+} from "./wt-data-table-message.js";
 import { FilterExpansion, visibleTree } from "./wt-data-table-filter-expansion.js";
 import { revealFocusedTableControl } from "./wt-data-table-focus.js";
 import { tableFilterStyles } from "./wt-data-table-filter-styles.js";
@@ -477,7 +482,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
         gap: var(--wt-space-3);
       }
 
-      .table-body > :is(.scroll, .empty) {
+      .table-body > :is(.scroll, .empty, .table-loading) {
         flex: 1 1 0;
         min-width: 0;
       }
@@ -830,6 +835,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
   @property() loadingMessage = "Loading";
   @property() emptyMessage = "No results";
   @property() errorMessage = "";
+  @property({ attribute: false }) readError?: TableReadError;
+  readonly #readState = new TableReadState(this);
   @property() collapseLabel = "Collapse";
   @property() expandLabel = "Expand";
   /** Names each row's tree toggle, in place of `collapseLabel` and `expandLabel`, so a toggle can
@@ -1356,6 +1363,16 @@ export class WtDataTable<Row = unknown> extends LitElement {
           this.errorMessage !== ""))
     )
       this.filtersOpen = false;
+    else if (
+      this.filtersOpen &&
+      this.serverPaging === undefined &&
+      changed.has("readError") &&
+      !changed.get("readError") &&
+      this.readError
+    ) {
+      if (this.filtersPanel.matches(":focus-within")) this.#closeFilters();
+      else this.#hideFilters();
+    }
     if (!this.#offersChooser()) this.chooserOpen = false;
     if (
       this.#columnDrag &&
@@ -3005,7 +3022,11 @@ export class WtDataTable<Row = unknown> extends LitElement {
 
   /** Keep the same toolbar and filter panel mounted when a choice empties or restores the rows. */
   #withToolbar(content: unknown) {
-    return html`${this.#renderToolbar()}<slot name="toolbar-bottom"></slot>${
+    const notice =
+      this.readError && !this.loading && !this.errorMessage
+        ? this.#readState.error(this.readError)
+        : nothing;
+    return html`${this.#renderToolbar()}<slot name="toolbar-bottom"></slot>${notice}${
         this.#hasFilters()
           ? html`<div class="table-body">${this.#renderFiltersPanel()}${content}</div>`
           : content
@@ -3171,7 +3192,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
 
   override render() {
     if (this.loading) {
-      const message = html`<p class="message" role="status">${this.loadingMessage}</p>`;
+      const message = this.#readState.render(this.loadingMessage);
       return this.serverPaging === undefined ? message : this.#withToolbar(message);
     }
     if (this.errorMessage !== "") {
@@ -3183,19 +3204,23 @@ export class WtDataTable<Row = unknown> extends LitElement {
     const showTotals =
       this.totalsRows.length > 0 && !isTree && !this.selectable && this.rowControls === undefined;
     if (this.rows.length === 0 && !showTotals) {
-      const empty = tableMessage(this.emptyMessage, "empty-action");
+      const empty = this.readError ? nothing : tableMessage(this.emptyMessage, "empty-action");
       return this.keepToolbarWhenEmpty ||
         this.serverPaging !== undefined ||
         this.#hasSlottedFilters()
         ? this.#withToolbar(empty)
-        : empty;
+        : this.readError
+          ? this.#readState.error(this.readError)
+          : empty;
     }
 
     const label = this.ariaLabel || undefined;
     const treeVisible = isTree ? this.#treeShown().shown : undefined;
     const renderedCount = isTree ? treeVisible!.rows.length : visible.length;
     if (renderedCount === 0 && !(showTotals && this.rows.length === 0))
-      return this.#withToolbar(tableMessage(this.noMatchesMessage, "no-matches-action"));
+      return this.#withToolbar(
+        this.readError ? nothing : tableMessage(this.noMatchesMessage, "no-matches-action"),
+      );
 
     const preferred = this.#shownColumns();
     const hidden = this.layoutHiddenColumns;

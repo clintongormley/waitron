@@ -50,7 +50,7 @@ describe.each(["light", "dark"] as const)("report totals a11y (%s)", (theme) => 
 });
 
 describe.each(["light", "dark"] as const)("server-paged table a11y (%s)", (theme) => {
-  test.each(["page", "loading", "empty", "error", "dates"])("%s", async (state) => {
+  test.each(["page", "loading", "empty", "error", "read error", "dates"])("%s", async (state) => {
     const el = (await mountThemed(
       '<wt-data-table aria-label="Transactions"></wt-data-table>',
       theme,
@@ -64,6 +64,7 @@ describe.each(["light", "dark"] as const)("server-paged table a11y (%s)", (theme
     el.searchable = true;
     el.loading = state === "loading";
     el.errorMessage = state === "error" ? "The read failed" : "";
+    if (state === "read error") el.readError = { message: "Read failed", retry: vi.fn() };
     if (state === "dates") {
       el.externalFilterCount = 1;
       el.style.width = "390px";
@@ -76,6 +77,12 @@ describe.each(["light", "dark"] as const)("server-paged table a11y (%s)", (theme
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector(".table-search")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("[data-next-page]")).not.toBeNull();
+    if (state === "read error") {
+      const alert = el.shadowRoot!.querySelector('[role="alert"]');
+      expect(alert?.textContent?.trim()).toBe("Read failed");
+      expect(alert?.querySelector("wt-button")).toBeNull();
+      expect(page.getByRole("button", { name: "Try again" }).elements()).toHaveLength(1);
+    }
     if (state === "dates") {
       await userEvent.click(
         page.elementLocator(el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!),

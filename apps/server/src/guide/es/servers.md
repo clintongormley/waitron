@@ -100,6 +100,8 @@ volver a usar esa máquina, restablécela desde un terminal y añádela como un 
 reserva. El servidor principal anterior del que este tomó el relevo se borra desde su fila
 ([más información](servers.md#old-box-returns)).
 
+Si la lista no se carga después de **Retirar del local** o **Quitar de la lista**, elige **Reintentar** para ver la lista actual antes de hacer otro cambio.
+
 ## Restablecer un servidor en modo Demostración o Preparación {#reset-this-box}
 
 Abre **Servidores** desde la dirección del propio servidor y elige **Restablecer este servidor** en el menú de la fila **Este servidor**. Necesitas el permiso **Gestionar servidores**. Si el menú te pide que retires otro servidor primero, sigue los pasos de [Retirar un servidor de reserva](servers.md#remove-a-spare).

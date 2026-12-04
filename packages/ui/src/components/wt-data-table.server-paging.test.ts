@@ -131,23 +131,68 @@ test.each(["empty", "loading", "error"])(
   "server %s state retains the toolbar and open filters",
   async (state) => {
     const { el } = await table();
-    await userEvent.click(
-      page.elementLocator(el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!),
-    );
-    expect(el.shadowRoot!.querySelector(".filters-trigger")!.getAttribute("aria-expanded")).toBe(
-      "true",
-    );
+    const root = el.shadowRoot!;
+    const filters = root.querySelector<HTMLButtonElement>(".filters-trigger")!;
+    await userEvent.click(filters);
+    expect(filters.getAttribute("aria-expanded")).toBe("true");
     if (state === "empty") el.rows = [];
     if (state === "loading") el.loading = true;
-    if (state === "error") el.errorMessage = "Read failed";
+    if (state === "error") {
+      el.errorMessage = "Action refused";
+      el.readError = { message: "Read failed", retry: vi.fn() };
+    }
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector(".table-search")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector(".filters-trigger")!.getAttribute("aria-expanded")).toBe(
-      "true",
-    );
-    expect(el.shadowRoot!.querySelector("[data-previous-page]")).not.toBeNull();
+    expect(root.querySelector(".table-search")).not.toBeNull();
+    expect(filters.getAttribute("aria-expanded")).toBe("true");
+    expect(root.querySelector("[data-previous-page]")).not.toBeNull();
+    if (state === "error") {
+      expect(root.querySelector('[role="alert"]')?.textContent?.trim()).toBe("Action refused");
+      expect(root.querySelector("[data-first-read-retry]")).toBeNull();
+    }
   },
 );
+
+test("a failed page read offers one retry without resetting the current results or query", async () => {
+  const { el, queries } = await table();
+  const root = el.shadowRoot!;
+  const search = tableSearchInput(root);
+  await userEvent.fill(page.elementLocator(search), "Zed");
+  const filters = root.querySelector<HTMLButtonElement>(".filters-trigger")!;
+  await userEvent.click(filters);
+  const retry = vi.fn();
+  el.readError = { message: "Bills could not be loaded.", retry };
+  await el.updateComplete;
+
+  expect(root.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+    "Bills could not be loaded.",
+  );
+  expect(shown(el)).toEqual(["z", "a"]);
+  expect(tableSearchInput(root)).toBe(search);
+  expect(search.value).toBe("Zed");
+  expect(filters.isConnected).toBe(true);
+  expect(filters.getAttribute("aria-expanded")).toBe("true");
+  expect(root.querySelector("[data-next-page]")).not.toBeNull();
+  expect(queries.map((query) => query.search)).toEqual(["", "Zed"]);
+  await userEvent.click(page.getByRole("button", { name: "Close filters" }));
+  const button = page.getByRole("button", { name: "Try again" });
+  await userEvent.click(button);
+  expect(retry).toHaveBeenCalledOnce();
+});
+
+test.each([390, 1000])("a failed local read closes Filters once at %i px", async (width) => {
+  const { el } = await table({ serverPaging: undefined });
+  el.style.width = `${width}px`;
+  const root = el.shadowRoot!;
+  const button = root.querySelector<HTMLButtonElement>(".filters-trigger")!;
+  await userEvent.click(button);
+  if (width === 1000) tableSearchInput(root).focus();
+  el.readError = { message: "Read failed", retry: vi.fn() };
+  await el.updateComplete;
+  if (width === 1000) expect(root.activeElement).toBe(root.querySelector(".table-search"));
+  expect(button.getAttribute("aria-expanded")).toBe("false");
+  await userEvent.click(button);
+  expect(button.getAttribute("aria-expanded")).toBe("true");
+});
 
 test("date-only filters have a trigger, count and a clear event with no column filter", async () => {
   const { el } = await table({ columns: [columns[0]], externalFilterCount: 1 });

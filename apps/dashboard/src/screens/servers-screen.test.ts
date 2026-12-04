@@ -362,7 +362,7 @@ describe("servers screen list", () => {
       }),
     );
     const alert = tableRoot(el).querySelector("[role=alert]");
-    expect(alert!.textContent!.trim()).toBe(codeMessage("authorization.not_permitted"));
+    expect(alert!.textContent).toContain(codeMessage("authorization.not_permitted"));
   });
 
   it("refreshes the list when the membership chart changes elsewhere", async () => {
@@ -477,6 +477,39 @@ describe("servers screen list", () => {
     );
     expect(failed.shadowRoot!.querySelector("[data-test=not-primary]")).toBeNull();
   });
+});
+
+it("retries a failed server list read once and shows the recovered boxes", async () => {
+  let finish!: (value: ServerListing) => void;
+  const api = stubApi({
+    listServers: vi
+      .fn()
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockImplementationOnce(
+        () =>
+          new Promise<ServerListing>((resolve) => {
+            finish = resolve;
+          }),
+      ),
+  });
+  const el = await mount(api);
+  const alert = tableRoot(el).querySelector('[role="alert"]');
+  expect(alert?.textContent?.trim()).toBe(
+    `Boxes could not be loaded. ${codeMessage("connection.failed")}`,
+  );
+  const retry = tableRoot(el).querySelector<HTMLElement>("[data-first-read-retry]");
+  expect(retry?.textContent?.trim()).toBe("Try again");
+  retry!.click();
+  retry!.click();
+  await flush(el);
+  expect(api.listServers).toHaveBeenCalledTimes(2);
+
+  finish(listing);
+  await flush(el);
+  expect(tableRoot(el).querySelector('[role="alert"]')).toBeNull();
+  expect(inTable(el, `address-${STANDBY}`)?.textContent?.trim()).toBe(
+    "https://standby.venue.example:8443",
+  );
 });
 
 describe("servers screen removal", () => {
@@ -616,7 +649,8 @@ describe("servers screen removal", () => {
     expect(dialog(el).open).toBe(false);
     expect(await messageIn(dialog(el))).toBeNull();
     const alert = tableRoot(el).querySelector("[role=alert]");
-    expect(alert!.textContent!.trim()).toBe(codeMessage("connection.failed"));
+    expect(alert!.textContent).toContain(codeMessage("connection.failed"));
+    expect(tableRoot(el).querySelector("tbody tr")).toBeNull();
   });
 
   it("a second press while the removal is in flight posts once", async () => {
@@ -963,7 +997,7 @@ describe("servers screen clearing", () => {
     expect(clearDialog(el).open).toBe(false);
     expect(await messageIn(clearDialog(el))).toBeNull();
     const alert = tableRoot(el).querySelector("[role=alert]");
-    expect(alert!.textContent!.trim()).toBe(codeMessage("connection.failed"));
+    expect(alert!.textContent).toContain(codeMessage("connection.failed"));
   });
 
   it("Cancel closes the confirmation without posting anything, and focus returns to the row's menu", async () => {
