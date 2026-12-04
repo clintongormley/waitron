@@ -47,7 +47,7 @@ export interface LineSelection {
   extras?: SelectedExtra[];
   options?: OptionSelection[];
   optionSnapshots?: OptionSnapshot[];
-  /** Read when a line is created. `WorkingOrderStore.setLineExtras` owns the note after that. */
+  /** Read when a line is created. */
   note?: string;
 }
 
