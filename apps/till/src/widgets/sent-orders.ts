@@ -124,7 +124,7 @@ export class TillSentOrders extends LitElement {
   /** The bill's pending discounts; one on a dish is drawn under its row. */
   @property({ attribute: false }) discounts: BillDiscountsView | null = null;
   @property({ type: Boolean }) busy = false;
-  /** The dish being taken back to New order, whose open row's More sheet stays open while busy. */
+  /** The dish whose Change… step is open, whose open row's More sheet stays open while busy. */
   @property({ attribute: false }) holdOpenLineId: string | undefined;
   @property({ type: Boolean }) tablePayFirst = false;
   @property({ attribute: false }) now?: number;

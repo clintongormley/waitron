@@ -1,6 +1,10 @@
 // Layer: till-app's wiring of the screen's `recall-line` event to the recall command.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { cleanupWidgets } from "./widgets/test-helpers.js";
+import { openSentDetails } from "../test/open-sent-row.js";
+import { fired, row } from "./screens/till-table-order-screen.current-orders.test-helpers.js";
+import type { TillSentOrders } from "./widgets/sent-orders.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import {
   api,
@@ -114,3 +118,70 @@ it("keeps the answer's revisions when the re-read fails, so the next recall send
     expectedPartyRevision: 4,
   });
 });
+
+/** A fired Steak the kitchen has not started, as the bill and its current orders read it. */
+const steakLine = {
+  changesAfterSending: null,
+  stationId: null,
+  movable: false,
+  id: "sent-1",
+  groupId: null,
+  lineNo: 1,
+  productId: "product-offer-steak",
+  quantity: "1.000",
+  unitPrecision: 0,
+  unitPriceGross: "5.00",
+  servedAt: null,
+  courseId: null,
+  sentAt: fired,
+  firedAt: fired,
+  state: "queued" as const,
+  note: null,
+  listId: null,
+  menuItemId: "offer-steak",
+  parentProductId: null,
+};
+
+it.each([
+  [
+    { code: "management.request_invalid", field: "line.options" },
+    "Steak's choices are no longer on the menu. Use Cancel… and order it again.",
+  ],
+  [
+    { code: "working_order.out_of_date" },
+    "This order was changed on another device. It has been reloaded: check it and make your change again",
+  ],
+])(
+  "keeps the ⋮ sheet open through the re-read after a refusal (%o), saying why",
+  async (refusal, words) => {
+    const { el } = await mountApp({
+      getTabLines: vi.fn().mockResolvedValue({ lines: [steakLine], revision: 0 }),
+      readCurrentOrders: vi.fn().mockResolvedValue({
+        revision: 3,
+        hasGroups: false,
+        nextDisplayNumber: 1,
+        retainedCourses: [],
+        groups: [],
+        ungrouped: [row("sent-1", "Steak", "1.000")],
+        reminder: null,
+      }),
+      recallLine: vi.fn().mockRejectedValue(refusal),
+    });
+    const order = await openTable(el);
+    await flush(el);
+    const panel = order.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
+    await openSentDetails(panel, "sent-1");
+    const inSheet = (selector: string) =>
+      panel.shadowRoot!.querySelector<HTMLElement>(`li[data-open] ${selector}`);
+    await userEvent.click(inSheet("[data-sent-line-change]")!);
+    await flush(el);
+    const reads = api.getTabLines!.mock.calls.length;
+    await userEvent.click(inSheet('[data-sent-change-answer="not-started"]')!);
+    await vi.waitFor(() => expect(api.getTabLines!.mock.calls.length).toBeGreaterThan(reads));
+    // A closing sheet reports it a task later.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await flush(el);
+    expect(inSheet("[data-sent-more]")?.hasAttribute("data-open")).toBe(true);
+    expect(inSheet('[role="alert"]')?.textContent?.trim()).toBe(words);
+  },
+);

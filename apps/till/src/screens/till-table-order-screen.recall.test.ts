@@ -377,8 +377,8 @@ it("opens the dish in New order once it is back there", async () => {
 });
 
 /** Opens the fired Flan's sheet and taps Not started yet, the app marking its command busy as it
- * takes the event, as till-app's `#onRecallLine` does; `settle` answers and ends the command in
- * one turn, as the app does. */
+ * takes the event, as till-app's `#onRecallLine` does; `settle` answers, and the screen draws that
+ * answer before it learns the command has ended, as it does from the app's next render. */
 async function recallWhileBusy() {
   const opened = await openFlan(firedFlan());
   const { el, panel } = opened;
@@ -391,6 +391,8 @@ async function recallWhileBusy() {
   await panel.updateComplete;
   const settle = async (result: RecallResult) => {
     opened.recalls[0]!.settled(result);
+    await el.updateComplete;
+    await panel.updateComplete;
     el.groupCommandBusy = false;
     await el.updateComplete;
     await panel.updateComplete;
@@ -399,9 +401,14 @@ async function recallWhileBusy() {
 }
 
 it("keeps the sheet open while the app's command runs, and says there why the dish did not go back", async () => {
-  const { panel, settle } = await recallWhileBusy();
+  const { el, panel, settle } = await recallWhileBusy();
   expect(inSheet(panel, "[data-sent-more]")?.hasAttribute("data-open")).toBe(true);
   await settle({ refused: "bill.payments_received", text: "This bill has taken a payment." });
+  // A closing sheet reports it a task later.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  await el.updateComplete;
+  await panel.updateComplete;
+  expect(inSheet(panel, "[data-sent-more]")?.hasAttribute("data-open")).toBe(true);
   expect(inSheet(panel, '[role="alert"]')?.textContent?.trim()).toBe(
     "This bill has taken a payment.",
   );

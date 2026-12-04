@@ -179,8 +179,8 @@ export class OpenSentRow {
 export interface SentOpenView {
   row: SentRow;
   busy: boolean;
-  /** The row holds the dish being taken back to New order: More's sheet stays open while busy,
-   * its own actions saying they wait. */
+  /** The row holds the dish whose Change… step is open: More's sheet stays open while busy, its
+   * own actions saying they wait. */
   holdOpen?: boolean;
   /** A pointer going down on a Serve button, before its click. */
   press: (serve: SentServe, event: PointerEvent) => void;

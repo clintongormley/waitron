@@ -2743,9 +2743,8 @@ export class TillTableOrderScreen extends LitElement {
         .discounts=${this.#discounts()}
         .busy=${this.busy || this.groupCommandBusy || this.currentOrdersUnread}
         .holdOpenLineId=${
-          this.#change.of(this.sentLinePending)?.busy
-            ? this.sentLinePending!.info.lineId
-            : undefined
+          // The app's command ends a render after its answer, which must not close the sheet.
+          this.#change.of(this.sentLinePending) ? this.sentLinePending!.info.lineId : undefined
         }
         .now=${this.now}
         @wt-row-actions-toggle=${this.#placeOrderPanels}
