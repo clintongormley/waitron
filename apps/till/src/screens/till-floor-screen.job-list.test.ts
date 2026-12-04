@@ -106,6 +106,51 @@ it("ticks a transfer's wait even when there are no table jobs", async () => {
   }
 });
 
+it("groups wide All zones jobs by room without repeating shared actions", async () => {
+  const markServed = vi.fn().mockResolvedValue({ revision: 4 });
+  const unmarkServed = vi.fn().mockResolvedValue({ revision: 5 });
+  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+    zones: [zone, { ...zone, id: "z2", name: "Terrace", displayOrder: 1 }],
+    tables: [
+      seated({ signals: [ready] }),
+      seated(
+        {
+          id: "t8",
+          zoneId: "z2",
+          signals: [{ kind: "bill_requested", requestedAt: new Date(now).toISOString() }],
+        },
+        { id: "v8", tableIds: ["t8"] },
+      ),
+    ],
+    useFloorFooter: true,
+    allZones: true,
+    wideOverview: true,
+    tablesAnswered: true,
+    counterReady: [{ id: "counter", name: "Counter", words: "1 order ready" }],
+    incomingTransfers: [pendingTransfer],
+    canCollectFloorJobs: true,
+    api: { markServed, unmarkServed } as unknown as TillFloorScreen["api"],
+    now,
+  });
+  const jobs = el.shadowRoot!.querySelector("[data-floor-job-list]")!;
+  const rooms = [...jobs.querySelectorAll("[data-floor-job-zone]")];
+  expect(rooms.map((room) => room.querySelector("h2")?.textContent?.trim())).toEqual([
+    "Comedor",
+    "Terrace",
+  ]);
+  expect(rooms[0]!.textContent).toContain("Bar");
+  expect(rooms[0]!.textContent).toContain("2 Lager");
+  expect(rooms[1]!.querySelector('[data-job-table="t8"]')).not.toBeNull();
+  expect(page.getByRole("button", { name: /Counter.*1 order ready/ }).all()).toHaveLength(1);
+  expect(page.getByRole("button", { name: /Incoming tab transfer/ }).all()).toHaveLength(1);
+  await page.getByRole("button", { name: /Collected.*Table 4/ }).click();
+  expect(markServed).toHaveBeenCalledOnce();
+  const undo = page.getByRole("button", { name: /Undo.*Table 4/ });
+  expect(undo.all()).toHaveLength(1);
+  await undo.click();
+  expect(unmarkServed).toHaveBeenCalledOnce();
+});
+
 it.each([true, false])(
   "opens the only All zones job without choosing a room (tables answered: %s)",
   async (tablesAnswered) => {

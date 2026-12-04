@@ -611,8 +611,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   selects it: the header reads "N selected" with Cancel, and the foot offers Remove, Move and
   Send these now.
   The Floor map fills its space, fits the whole room, and pages between table zones with a swipe
-  or Left and Right. The wide All zones overview is still open.
-  The wide All zones grid, Counter To do, order, menu, table-move and bill action panels, and
+  or Left and Right. On a wide screen, All zones opens the room maps beside jobs grouped by room.
+  Counter To do, order, menu, table-move and bill action panels, and
   Send and move allergy prompts remain.
   The presented whole payment follows Table Pay.
   Table and Counter Pay show the

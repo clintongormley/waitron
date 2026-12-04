@@ -41,6 +41,34 @@ export type ZoneJob = {
 };
 type Marks = ReadonlyMap<string, ZoneJob>;
 
+export const floorZoneMarkStyles = css`
+  [data-mark="ready"] {
+    --floor-mark-color: var(--wt-color-success);
+    --floor-mark-text: var(--wt-color-on-success);
+  }
+  [data-mark="forgotten"] {
+    --floor-mark-color: var(--wt-color-danger);
+    --floor-mark-text: var(--wt-color-on-danger);
+  }
+  [data-mark="bill"] {
+    --floor-mark-color: var(--wt-color-table-bill);
+    --floor-mark-text: var(--wt-color-on-table-bill);
+  }
+  :is([data-mark-warning], [data-mark="overdue"], [data-mark="fire"], [data-mark="table-warning"]) {
+    --floor-mark-color: var(--wt-color-warning);
+    --floor-mark-text: var(--wt-color-on-warning);
+  }
+  .floor-zone-mark {
+    margin-inline-start: auto;
+    padding: calc(var(--wt-space-1) / 2) var(--wt-space-2);
+    border-radius: var(--wt-radius-full);
+    background: var(--floor-mark-color, var(--wt-color-field-fill));
+    color: var(--floor-mark-text, var(--wt-color-text));
+    font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
+    font-weight: var(--wt-font-weight-bold);
+  }
+`;
+
 export const floorToastStyles = css`
   :host {
     --wt-floor-controls-height: 0px;
@@ -349,36 +377,12 @@ export const floorBarStyles = css`
     background: var(--floor-mark-color, var(--wt-color-warning));
     vertical-align: middle;
   }
-  [data-mark="ready"] {
-    --floor-mark-color: var(--wt-color-success);
-    --floor-mark-text: var(--wt-color-on-success);
-  }
-  [data-mark="forgotten"] {
-    --floor-mark-color: var(--wt-color-danger);
-    --floor-mark-text: var(--wt-color-on-danger);
-  }
-  [data-mark="bill"] {
-    --floor-mark-color: var(--wt-color-table-bill);
-    --floor-mark-text: var(--wt-color-on-table-bill);
-  }
-  :is([data-mark-warning], [data-mark="overdue"], [data-mark="fire"], [data-mark="table-warning"]) {
-    --floor-mark-color: var(--wt-color-warning);
-    --floor-mark-text: var(--wt-color-on-warning);
-  }
   [data-floor-other-zone] wt-icon {
     flex: none;
     margin-inline-start: auto;
     color: var(--wt-color-text-muted);
   }
-  .floor-zone-mark {
-    margin-inline-start: auto;
-    padding: calc(var(--wt-space-1) / 2) var(--wt-space-2);
-    border-radius: var(--wt-radius-full);
-    background: var(--floor-mark-color, var(--wt-color-field-fill));
-    color: var(--floor-mark-text, var(--wt-color-text));
-    font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
-    font-weight: var(--wt-font-weight-bold);
-  }
+  ${floorZoneMarkStyles}
 `;
 
 export function transferMoreLabel(count: number | undefined): string {
@@ -823,7 +827,7 @@ export function floorZoneControls(
       </div>
     </wt-row-actions>
     ${
-      allZones || toggle === undefined
+      toggle === undefined
         ? nothing
         : html`<wt-button
             variant="secondary"
@@ -836,7 +840,12 @@ export function floorZoneControls(
     }`;
 }
 
-function zoneMark({ kind, words, pill, warning }: Omit<ZoneJob, "kind"> & { kind?: MapKind }) {
+export function zoneMark({
+  kind,
+  words,
+  pill,
+  warning,
+}: Omit<ZoneJob, "kind"> & { kind?: MapKind }) {
   return html`<span
     class="floor-zone-mark"
     data-mark=${kind ?? nothing}
