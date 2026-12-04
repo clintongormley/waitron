@@ -208,13 +208,18 @@ export class TillFindBillDialog extends LitElement {
 
   /** Set by Full invoice instead or Close as deferred payment: what the close asks the till to open. */
   #closingTo: FindBillCloseDetail | undefined;
+  /** A close asked and not yet answered keeps its destination: the dialog refuses a second ask. */
+  #closeAsked = false;
 
   #back(closingTo?: FindBillCloseDetail): void {
-    if (!this.isConnected || !this.active || this.busy || this.unconfirmed) return;
+    if (!this.isConnected || !this.active || this.busy || this.unconfirmed || this.#closeAsked)
+      return;
+    this.#closeAsked = true;
     this.#closingTo = closingTo;
     void this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!
       .requestClose("navigation")
       .then((closed) => {
+        this.#closeAsked = false;
         if (!closed) this.#closingTo = undefined;
       });
   }
