@@ -207,7 +207,7 @@ the day #5094 added it: `apps/dashboard/src/screens/payments-screen.test.ts`.** 
 [47325757620](https://github.com/clintongormley/waitron/actions/runs/47325757620),
 `test-dashboard (4)`, job `145017033783`, head `7d10144c03`: `expected null not to be null` at line
 2366, so the reader editor had not opened after the row click and one `flush`. That branch changes
-no Payments file; locally the case's group passed three runs of three on the same head. The job log
+no Payments file; locally the case's group of four passed in each of three runs on the same head. The job log
 is kept in `~/waitron-campaign-c/receipts/a1802-1-ci-payments-row-click-20261204/`. A second CI
 sighting makes it a root-cause item.
 
