@@ -234,7 +234,7 @@ describe("POST /api/device/working-orders/:id/lines/move-station", () => {
     });
   });
 
-  it.each(["no session", "a leftover session"] as const)(
+  it.each(["no session", "a leftover session", "a person header alone"] as const)(
     "records a kitchen screen's move against the device alone (%s)",
     async (session) => {
       const source = await display(stationScreen(bar));
@@ -246,6 +246,10 @@ describe("POST /api/device/working-orders/:id/lines/move-station", () => {
         body: JSON.stringify({ personId: venue.operatorId, pin: "5555" }),
       });
       expect(login.status).toBe(403);
+      expect(((await login.json()) as { error: unknown }).error).toMatchObject({
+        code: "device.forbidden_action",
+        params: { action: "sign_in" },
+      });
       let cookie = source.cookie;
       if (session === "a leftover session") {
         const leftover = await inTx(venue, (tx) =>
@@ -259,7 +263,7 @@ describe("POST /api/device/working-orders/:id/lines/move-station", () => {
         "POST",
         `/api/device/working-orders/${tabId}/lines/move-station`,
         { submissionId: randomUUID(), lineIds: [item.workingOrderLineId], stationId: grill },
-        session === "a leftover session" ? { [PERSON_HEADER]: venue.operatorId } : {},
+        session === "no session" ? {} : { [PERSON_HEADER]: venue.operatorId },
       );
       expect(answer.status).toBe(200);
       expect(answer.json).toEqual({

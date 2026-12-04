@@ -215,8 +215,8 @@ export function mountTillSessionRoutes(
   );
 }
 
-// Decided by the device alone, before any person is looked up, so the answer is the same for every
-// person id and says nothing about whether an account exists.
+// Decided by the device alone, whatever the person or PIN, so the answer is the same for every
+// well-formed person id.
 function refuseSharedDisplaySignIn(formFactor: FormFactor): void {
   if (isSharedDisplay(formFactor))
     throw new AppError("device.forbidden_action", { action: "sign_in" });

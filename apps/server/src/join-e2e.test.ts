@@ -931,6 +931,15 @@ describe("a deleted device comes back as the same device", () => {
     expect(nobody.headers.get("set-cookie")).toBeNull();
     expect(pinChecked).toBe(false);
     expect(await openSessionsOn(joined.joinId)).toBe(0);
+
+    const noPin = await send(app, "POST", "/api/session", {
+      cookie: joined.jar,
+      body: { personId: person!.id },
+    });
+    expect(noPin.status).toBe(refused.status);
+    expect(await errorOf(noPin)).toEqual(refusal);
+    expect(noPin.headers.get("set-cookie")).toBeNull();
+    expect(await openSessionsOn(joined.joinId)).toBe(0);
   });
 
   it("ends a kitchen session when a manager reassigns the device to an ordering profile", async () => {
