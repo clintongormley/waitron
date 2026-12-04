@@ -104,7 +104,6 @@ export async function removalPastLimits(
     const asked = heldAsAsked(after, id, lines, now);
     const req = await compRequestOf(tx, reason, {
       orderId,
-      ended: undefined,
       action: held.action,
       rows,
       writes: askedChanges(asked, rows),
@@ -117,7 +116,6 @@ export async function removalPastLimits(
       replaces: undefined,
       asked,
       heldDish: null,
-      afterWrite: null,
     });
     const verdict = evaluateComp(reason, req);
     if (verdict.kind !== "needs_approval" || verdict.approval.by !== "limit") continue;

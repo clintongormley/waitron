@@ -63,7 +63,6 @@ import {
   type SpecExtra,
   type SpecVenue,
 } from "./testing/set-menu-spec-fixture.js";
-import { freezeBillLine } from "./testing/set-menu-bill-fixture.js";
 import { readLineCancellations } from "./line-service-state.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
@@ -1376,17 +1375,6 @@ describe("A1519 moving every dish off a full-invoice bill", () => {
       expect((await specRows(spec, p.bill2)).find(({ id }) => id === bread.id)).toMatchObject({
         lineTotal: 0,
         listUnitPriceGross: 150,
-      });
-    });
-
-    it("A1519 move dishes refuses: every dish named, one of them reduced inside its set menu, is set_menu.move_adjusted before any invoice question", async () => {
-      const p = await dailyBill("Sirloin");
-      const sirloin = await specLineId(spec, p.bill1, "Sirloin");
-      await inTx(spec.venue, (tx) => freezeBillLine(tx, sirloin));
-
-      await refusedUnchanged(p, ["Soup", "Sirloin"], {
-        code: "set_menu.move_adjusted",
-        params: { dishNames: ["Sirloin"] },
       });
     });
   });

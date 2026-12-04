@@ -334,7 +334,7 @@ it("refuses moving alone a dish whose cancel kept its charge (D18)", async () =>
   expect(await grouping(target.tabId)).toEqual({ rows: [], total: 0 });
 });
 
-it("moves a dish with no comp of its own out of a comped Daily: the source keeps the Soup at 6.00 (D18, D50)", async () => {
+it("moves a dish with no comp of its own out of a comped Daily: the source keeps the Soup at 6.00 (D18)", async () => {
   const source = await seated();
   await send(source, ["Soup", "Hake"]);
   await comp(source.tabId, await idOf(source.tabId, "Daily menu"));

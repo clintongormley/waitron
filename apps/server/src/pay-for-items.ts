@@ -1,5 +1,4 @@
 import { and, eq, inArray, or, sql } from "drizzle-orm";
-import { endingRestores, type Ending } from "@waitron/adjustments";
 import { withIssuanceTransaction } from "@waitron/core";
 import {
   billPayments,
@@ -61,7 +60,6 @@ import type { BillEditExpected } from "./order-drafts.js";
 import { fingerprint, partyRevision } from "./parties.js";
 import { lastReopenedBill } from "./reopened-bills.js";
 import { sentCounterOrderWithoutReceipt, withSentOrderOpen } from "./sent-order-open.js";
-import { setMenuDiscountsLeftBy } from "./set-menu-discount-ending.js";
 import { renamingByOrigin, setMenusHeldWhole } from "./bill-discounts-moves.js";
 import { refuseMovingFrozenDishes } from "./set-menu-moves.js";
 import { reopenToSplitIn } from "./split-after-print.js";
@@ -160,19 +158,9 @@ async function readPicks(
     return { id: row.id, lineNo: row.lineNo, part: quantity };
   });
   const ids = new Set(picked.map((line) => line.id));
-  // As the move works them out (`resolveMoveLines`, `moveOrderLines`) (D50, D51).
+  // As the move works them out (`resolveMoveLines`, `moveOrderLines`) (D51).
   const wholePickIds = picked.flatMap((line) => (line.part === undefined ? [line.id] : []));
-  const left = await setMenuDiscountsLeftBy(tx, billId, wholePickIds);
-  for (const { setMenuLineId } of left.whole) ids.add(setMenuLineId);
   for (const id of await setMenusHeldWhole(tx, billId, wholePickIds)) ids.add(id);
-  const adjustmentIds = left.broken.map(({ adjustmentId }) => adjustmentId);
-  const ending: Ending | undefined =
-    adjustmentIds.length === 0
-      ? undefined
-      : {
-          adjustmentIds,
-          restores: await endingRestores(tx, { workingOrderId: billId, adjustmentIds }),
-        };
   await refuseMovingFrozenDishes(
     tx,
     chosen.flatMap(({ row }) =>
@@ -180,12 +168,11 @@ async function readPicks(
         ? [row.id]
         : [],
     ),
-    ending,
   );
   // A dish leaves whole when chosen whole or brought along by a set menu chosen whole; a part
   // always leaves the rest behind. A set menu counts as leaving when its every dish does: the move
-  // takes one a comp or discount reduced, or one holding a discount of its own or a share of a bill
-  // still to be written, along (D51, spec 6.4, D8), and the regrouping deletes any other.
+  // takes one holding a discount of its own or a share of a bill still to be written along (D51,
+  // spec 6.4, D8), and the regrouping deletes any other.
   const whole = new Set(picked.filter((line) => line.part === undefined).map((line) => line.id));
   const everyDish = rows.every(
     (row) =>
@@ -278,10 +265,7 @@ export async function moveItemsToNewBill(
       const lineIds = picked.map((line) =>
         line.part === undefined ? line.id : split.get(line.id)!.id,
       );
-      return moveDishes(tx, cfg, fromBillId, null, lineIds, command, {
-        tellKitchen: false,
-        paidAlone: true,
-      });
+      return moveDishes(tx, cfg, fromBillId, null, lineIds, command, { tellKitchen: false });
     },
     options.sentOrder,
   );

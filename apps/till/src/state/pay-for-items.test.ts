@@ -220,21 +220,6 @@ describe("itemsRefusal", () => {
     ).toBe(fill(t("bill_pay.items_set_menu_dish"), { dishName: "Flan" }));
   });
 
-  it("a comped or discounted set-menu dish chosen alone is refused in the Pay window's words", () => {
-    const refusal = refusalOf({
-      code: "set_menu.move_adjusted",
-      dishNames: ["Sirloin", 3, "Soup", "Hake"],
-    });
-
-    expect(refusalText(itemsRefusal(refusal))).toBe(
-      "Because of a discount, Sirloin, Soup and Hake can only be paid for with the set menu. Choose the set menu too, or leave Sirloin, Soup and Hake on this bill.",
-    );
-    setLocale("es");
-    expect(refusalText(itemsRefusal(refusal))).toBe(
-      fill(t("bill_pay.items_set_menu_adjusted"), { dishNames: "Sirloin, Soup y Hake" }),
-    );
-  });
-
   it("customer details refused for Pay for items' invoice point at Change, where they are", () => {
     const items = { kind: "items" as const, picks: [{ lineNo: 1, lineId: "line-1" }] };
     const refusal = refusalOf({ code: "invoice.recipient_invalid" });
@@ -245,12 +230,6 @@ describe("itemsRefusal", () => {
     setLocale("es");
     expect(refusalText(itemsRefusal(refusal, items))).toBe(t("bill_pay.items_recipient_invalid"));
     expect(itemsRefusal(refusal, { kind: "whole" })).toEqual(refusal);
-  });
-
-  it("keeps the general words for a comped or discounted dish the refusal does not name", () => {
-    const refusal = refusalOf({ code: "set_menu.move_adjusted", dishNames: [] });
-
-    expect(itemsRefusal(refusal)).toBe(refusal);
   });
 
   it("the advances refusal names its amount in the Pay window", () => {

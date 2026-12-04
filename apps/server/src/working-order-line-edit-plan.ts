@@ -22,7 +22,6 @@ import {
   type StoredCustomRise,
 } from "./custom-item.js";
 import { requireMakeAtStation } from "./dead-ends.js";
-import type { VariantSwap } from "./dish-discount-ending.js";
 import { isStarted } from "./kitchen-ticket-state.js";
 import type { LateSendConfirmation } from "./late-send.js";
 import {
@@ -64,6 +63,13 @@ import {
   priceOrderLines,
 } from "./working-order-pricing.js";
 import { addedPortions } from "./working-order-removal.js";
+
+/** A stored dish a basket save replaces with a new line of the same menu item at another
+ * variant: the index in the save's fresh lines of the line replacing it. */
+export interface VariantSwap {
+  fromId: string;
+  freshIndex: number;
+}
 
 export interface LineEditPlan {
   edits: { parent: EditableParent; intent: LineIntent }[];

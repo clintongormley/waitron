@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { adjustmentEndings } from "@waitron/adjustments";
 import { adjustments } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -76,21 +75,6 @@ async function total(billId: string) {
   return (await specRows(spec, billId)).reduce((sum, { lineTotal }) => sum + lineTotal, 0);
 }
 
-function endingsOn(billId: string) {
-  return venue.db
-    .select({
-      adjustmentId: adjustmentEndings.adjustmentId,
-      why: adjustmentEndings.why,
-      dishName: adjustmentEndings.dishName,
-    })
-    .from(adjustmentEndings)
-    .where(eq(adjustmentEndings.workingOrderId, billId));
-}
-
-function everyEnding() {
-  return venue.db.select().from(adjustmentEndings);
-}
-
 /** Gives the bill's set menu, or the one `dailyId` names, `given`; answers the comp's or
  * discount's id, held on the bill. */
 async function giveDaily(billId: string, given: Given, dailyId?: string): Promise<string> {
@@ -145,7 +129,6 @@ async function previewThenCancel(billId: string, dish: SpecDish, row?: string[])
   }));
   const read = async () => ({
     rows: await specRows(spec, billId),
-    endings: await everyEnding(),
     held: await held(billId),
     shown: await shown(billId),
   });
@@ -227,7 +210,6 @@ it.each<{
 
     const cancel = await previewThenCancel(tabId, cancelled);
 
-    expect(await endingsOn(tabId)).toEqual([]);
     expect(await held(tabId)).toMatchObject([
       { id, setMenuLineId: null, setMenuName: "Daily menu" },
     ]);
@@ -251,7 +233,6 @@ it("still holds a free Daily's comp, taking nothing and asked about, when the So
 
   expect(cancel.recorded).toBe(600);
   expect(cancel.preview.billTotal).toEqual({ before: "6.00", after: "0.00" });
-  expect(await endingsOn(tabId)).toEqual([]);
   expect(await held(tabId)).toMatchObject([{ id, setMenuLineId: null }]);
   expect(await askedAbout(tabId)).toMatchObject(goneSetMenu(id));
   expect(await total(tabId)).toBe(0);
@@ -268,7 +249,6 @@ it("keeps a Daily's Free, taking nothing and asked about, when the comp window c
 
   const cancel = await previewThenCancel(tabId, "Hake", hakes);
 
-  expect(await endingsOn(tabId)).toEqual([]);
   expect(cancel.recorded).toBe(800);
   expect(await total(tabId)).toBe(2000);
   expect(await held(tabId)).toMatchObject([{ id, setMenuLineId: null }]);
@@ -337,7 +317,6 @@ it("leaves a dish's own discount alone when the comp window cancels the dish (3a
 
   expect(cancel.recorded).toBe(1440);
   expect(cancel.preview.billTotal).toEqual({ before: "20.40", after: "6.00" });
-  expect(await endingsOn(tabId)).toEqual([]);
 });
 
 it("keeps a Daily's 50%, taking nothing, and asks about it when Cancel item takes its unstarted Hake off", async () => {
@@ -347,7 +326,6 @@ it("keeps a Daily's 50%, taking nothing, and asks about it when Cancel item take
 
   await inTx(venue, (tx) => cancelItemForTest(tx, venue.cfg, tabId, hake.lineNo));
 
-  expect(await endingsOn(tabId)).toEqual([]);
   expect(await held(tabId)).toMatchObject([{ id: given, setMenuLineId: null }]);
   expect(await askedAbout(tabId)).toMatchObject(goneSetMenu(given));
   expect((await rowOf(tabId, "Soup")).lineTotal).toBe(600);
@@ -383,8 +361,6 @@ it("keeps a Daily's 50%, written when its bill was printed and held again on the
     true,
   );
 
-  expect(await endingsOn(billId)).toEqual([]);
-  expect(await endingsOn(bill.tabId)).toEqual([]);
   const [again, ...others] = await held(billId);
   expect(others).toEqual([]);
   expect(again).toMatchObject({ setMenuLineId: null, reappliesAdjustmentId: given!.id });
@@ -408,7 +384,6 @@ it("keeps a Daily's 50%, taking nothing, and asks about it when a basket save dr
     lines: [{ workingOrderLineId: soup.id, ...line("Soup") }],
   });
 
-  expect(await endingsOn(tabId)).toEqual([]);
   expect(await held(tabId)).toMatchObject([{ id: given, setMenuLineId: null }]);
   expect(await askedAbout(tabId)).toMatchObject(goneSetMenu(given));
   expect((await rowOf(tabId, "Soup")).lineTotal).toBe(600);

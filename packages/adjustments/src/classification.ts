@@ -6,8 +6,6 @@ export const ADJUSTMENTS_TABLES = [
   "adjustments",
   "adjustment_refunds",
   "adjustment_lines",
-  "adjustment_endings",
-  "adjustment_ending_lines",
   "bill_discounts",
 ] as const;
 

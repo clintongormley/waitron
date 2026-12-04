@@ -128,7 +128,7 @@ const en = {
   "nav.adjustment_report": "Adjustment report",
   "adjustment_report.title": "Adjustment report",
   "adjustment_report.intro":
-    "Counts cancellations and discounts on bills opened on these business days. When a discount comes off, only the amount still applied counts. The list still shows the original discount. A person’s rate is what their adjustments took off, as a share of the sales credited to them before adjustments.",
+    "Counts cancellations and discounts on bills opened on these business days. A person’s rate is what their adjustments took off, as a share of the sales credited to them before adjustments.",
   "adjustment_report.from": "From",
   "adjustment_report.to": "To",
   "adjustment_report.range_backwards": "Choose a first day on or before the last day.",
@@ -319,7 +319,7 @@ const es: Record<keyof typeof en, string> = {
   "nav.adjustment_report": "Informe de ajustes",
   "adjustment_report.title": "Informe de ajustes",
   "adjustment_report.intro":
-    "Cuenta las cancelaciones y los descuentos de las cuentas abiertas en estas jornadas. Si retiras un descuento, solo cuenta el importe que siga aplicado. La lista sigue mostrando el descuento original. La tasa de cada persona es el importe que descontaron sus ajustes como parte de las ventas que se le atribuyen antes de los ajustes.",
+    "Cuenta las cancelaciones y los descuentos de las cuentas abiertas en estas jornadas. La tasa de cada persona es el importe que descontaron sus ajustes como parte de las ventas que se le atribuyen antes de los ajustes.",
   "adjustment_report.from": "Desde",
   "adjustment_report.to": "Hasta",
   "adjustment_report.range_backwards": "Elige un primer día igual o anterior al último.",

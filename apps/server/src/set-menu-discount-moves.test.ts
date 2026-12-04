@@ -1,7 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { adjustmentEndings } from "@waitron/adjustments";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { SimulatorPaymentProvider } from "@waitron/payments";
@@ -114,23 +112,21 @@ async function total(billId: string) {
   return (await specRows(spec, billId)).reduce((sum, { lineTotal }) => sum + lineTotal, 0);
 }
 
-function endingsOn(billId: string) {
-  return venue.db
-    .select({ why: adjustmentEndings.why, dishName: adjustmentEndings.dishName })
-    .from(adjustmentEndings)
-    .where(eq(adjustmentEndings.workingOrderId, billId));
-}
-
-function everyEnding() {
-  return venue.db.select().from(adjustmentEndings);
-}
-
 const SIRLOIN_DAILY = {
   rows: [
     { what: "Sirloin", price: 500, in: "Daily menu 1" },
     { what: "Daily menu 1", price: 1400 },
   ],
   total: 1900,
+};
+
+/** A Soup and Hake Daily, the second on its bill, at 14.00. */
+const SOUP_AND_HAKE_DAILY = {
+  rows: [
+    { what: "Soup", price: 0, in: "Daily menu 2" },
+    { what: "Hake", price: 0, in: "Daily menu 2" },
+    { what: "Daily menu 2", price: 1400 },
+  ],
 };
 
 /** The Soup and Sirloin Daily still holding its 10%. */
@@ -143,13 +139,12 @@ const DISCOUNTED_DAILY = {
   total: 1710,
 };
 
-it("moves the Sirloin of a 10% Daily alone, the 10% staying on its bill, taking nothing and asked about: the Soup 6.00, the Sirloin a Daily of its own (D50)", async () => {
+it("moves the Sirloin of a 10% Daily alone, the 10% staying on its bill, taking nothing and asked about: the Soup 6.00, the Sirloin a Daily of its own", async () => {
   const { bill, sirloin, ten } = await tenPercentDaily();
   const target = await otherBill(bill);
 
   await move(bill, target, [sirloin]);
 
-  expect(await endingsOn(bill.tabId)).toEqual([]);
   expect(await held(bill.tabId)).toMatchObject([{ id: ten, setMenuLineId: null }]);
   expect(await askedAbout(bill.tabId)).toMatchObject(goneSetMenu(ten));
   expect(await held(target.tabId)).toEqual([]);
@@ -169,7 +164,7 @@ it("offers the Sirloin of a 10% Daily, whose supplement the 10% took, as a dish 
   expect(dishes.find(({ lineId }) => lineId === sirloin)).toMatchObject({ movable: true });
 });
 
-it("splits a table with the Sirloin of a 10% Daily as a loose dish, the 10% staying on its bill and asked about (D50)", async () => {
+it("splits a table with the Sirloin of a 10% Daily as a loose dish, the 10% staying on its bill and asked about", async () => {
   const { bill, sirloin, ten } = await tenPercentDaily();
   const leaving = await venue.table(randomUUID());
   await join(venue, bill.partyId, leaving);
@@ -186,7 +181,6 @@ it("splits a table with the Sirloin of a 10% Daily as a loose dish, the 10% stay
     ),
   );
 
-  expect(await endingsOn(bill.tabId)).toEqual([]);
   expect(await held(bill.tabId)).toMatchObject([{ id: ten, setMenuLineId: null }]);
   expect(await askedAbout(bill.tabId)).toMatchObject(goneSetMenu(ten));
   expect(await total(bill.tabId)).toBe(600);
@@ -206,9 +200,6 @@ it.each<{ name: string; moving: (daily: Awaited<ReturnType<typeof tenPercentDail
 
   await move(daily.bill, target, moving(daily));
 
-  expect(await everyEnding()).not.toContainEqual(
-    expect.objectContaining({ workingOrderId: daily.bill.tabId }),
-  );
   expect(await specGrouping(spec, daily.bill.tabId)).toEqual({
     rows: [{ what: "Water", price: 200, in: null }],
     total: 200,
@@ -218,10 +209,13 @@ it.each<{ name: string; moving: (daily: Awaited<ReturnType<typeof tenPercentDail
     { id: daily.ten, setMenuLineId: await specLineId(spec, target.tabId, "Daily menu") },
   ]);
   expect(await shown(target.tabId)).toBe("17.10");
-  await crystallised(venue, target.tabId);
-  expect(await specGrouping(spec, target.tabId)).toEqual(DISCOUNTED_DAILY);
   await send(target, ["Soup", "Hake"]);
-  expect(await total(target.tabId)).toBe(1710 + 1400);
+  expect(await shown(target.tabId)).toBe("31.10");
+  await crystallised(venue, target.tabId);
+  expect(await specGrouping(spec, target.tabId)).toEqual({
+    rows: [...DISCOUNTED_DAILY.rows, ...SOUP_AND_HAKE_DAILY.rows],
+    total: 1710 + 1400,
+  });
 });
 
 it("prints a 10% Daily moved whole as one Discount 10% under the Daily on its new bill", async () => {
@@ -320,16 +314,17 @@ it("merges a bill holding a 10% Daily into another, the Daily keeping its 10% (D
 
   await inTx(venue, (tx) => mergeBills(tx, venue.cfg, into.tabId, bill.tabId, command));
 
-  expect(await endingsOn(bill.tabId)).toEqual([]);
-  expect(await endingsOn(into.tabId)).toEqual([]);
   expect(await held(into.tabId)).toMatchObject([
     { id: ten, setMenuLineId: await specLineId(spec, into.tabId, "Daily menu") },
   ]);
   expect(await shown(into.tabId)).toBe("17.10");
-  await crystallised(venue, into.tabId);
-  expect(await specGrouping(spec, into.tabId)).toEqual(DISCOUNTED_DAILY);
   await send(into, ["Soup", "Hake"]);
-  expect(await total(into.tabId)).toBe(1710 + 1400);
+  expect(await shown(into.tabId)).toBe("31.10");
+  await crystallised(venue, into.tabId);
+  expect(await specGrouping(spec, into.tabId)).toEqual({
+    rows: [...DISCOUNTED_DAILY.rows, ...SOUP_AND_HAKE_DAILY.rows],
+    total: 1710 + 1400,
+  });
 });
 
 function payDeps() {
@@ -337,7 +332,7 @@ function payDeps() {
 }
 
 async function preview(bill: Bill, lineIds: string[]) {
-  const before = { rows: await specRows(spec, bill.tabId), endings: await everyEnding() };
+  const before = await specRows(spec, bill.tabId);
   const { total } = await previewPayForItems(
     specDeps(spec),
     venue.cfg,
@@ -346,7 +341,7 @@ async function preview(bill: Bill, lineIds: string[]) {
     venue.operator,
     null,
   );
-  expect({ rows: await specRows(spec, bill.tabId), endings: await everyEnding() }).toEqual(before);
+  expect(await specRows(spec, bill.tabId)).toEqual(before);
   return total;
 }
 
@@ -370,13 +365,12 @@ async function payFor(bill: Bill, lineIds: string[], applied: string, by: "cash"
   return paid.billId;
 }
 
-it("prices the Sirloin of a 10% Daily paid alone at 19.00, the 10% staying on its bill and asked about once paid (D50)", async () => {
+it("prices the Sirloin of a 10% Daily paid alone at 19.00, the 10% staying on its bill and asked about once paid", async () => {
   const { bill, sirloin, ten } = await tenPercentDaily();
   expect(await preview(bill, [sirloin])).toBe("19.00");
 
   const paidOn = await payFor(bill, [sirloin], "19.00", "cash");
 
-  expect(await endingsOn(bill.tabId)).toEqual([]);
   expect(await held(bill.tabId)).toMatchObject([{ id: ten, setMenuLineId: null }]);
   expect(await askedAbout(bill.tabId)).toMatchObject(goneSetMenu(ten));
   expect(await shown(bill.tabId)).toBe("6.00");
@@ -411,12 +405,11 @@ it("works out what the Sirloin of a 10% Daily paid alone leaves as the Soup's 6.
   });
 });
 
-it("keeps the 10% on its bill, asked about, once a declined card brings back the Sirloin of its Daily paid alone (D50)", async () => {
+it("keeps the 10% on its bill, asked about, once a declined card brings back the Sirloin of its Daily paid alone", async () => {
   const { bill, sirloin, ten } = await tenPercentDaily();
 
   await payFor(bill, [sirloin], "19.00", "declined");
 
-  expect(await endingsOn(bill.tabId)).toEqual([]);
   expect(await total(bill.tabId)).toBe(1900);
   expect(await held(bill.tabId)).toMatchObject([{ id: ten, setMenuLineId: null }]);
   expect(await askedAbout(bill.tabId)).toMatchObject(goneSetMenu(ten));
@@ -429,9 +422,6 @@ it("pays for both dishes of a 10% Daily at 17.10, the Daily going with them hold
 
   const paidOn = await payFor(bill, [soup, sirloin], "17.10", "cash");
 
-  expect(await everyEnding()).not.toContainEqual(
-    expect.objectContaining({ workingOrderId: bill.tabId }),
-  );
   expect(await specGrouping(spec, paidOn)).toEqual(DISCOUNTED_DAILY);
   expect(await total(bill.tabId)).toBe(200);
 });
@@ -441,7 +431,6 @@ it("brings a 10% Daily back holding its 10% when the card paying for both its di
 
   await payFor(bill, [soup, sirloin], "17.10", "declined");
 
-  expect(await endingsOn(bill.tabId)).toEqual([]);
   expect(await total(bill.tabId)).toBe(2100);
   expect(await held(bill.tabId)).toMatchObject([
     { setMenuLineId: await specLineId(spec, bill.tabId, "Daily menu") },
@@ -449,12 +438,13 @@ it("brings a 10% Daily back holding its 10% when the card paying for both its di
   expect(await shown(bill.tabId)).toBe("19.10");
 });
 
-it("moves a Daily of a bill discounted 10% as a whole with both its dishes, holding its part (D51, until 3c)", async () => {
+it("moves a Daily of a bill discounted 10% as a whole with both its dishes, holding its part (D51)", async () => {
   const bill: Bill = await seatWithNoAllergies(venue, await venue.table(randomUUID()));
   await send(bill, ["Soup", "Hake"], ["Water"]);
   await discountSpecLine(spec, bill.tabId, null, 1000);
-  await crystallised(venue, bill.tabId);
-  expect(await total(bill.tabId)).toBe(1440);
+  const [tenOffBill] = await held(bill.tabId);
+  expect(tenOffBill).toMatchObject({ lineId: null, setMenuLineId: null, percentBp: 1000 });
+  expect(await shown(bill.tabId)).toBe("14.40");
   const target = await otherBill(bill);
 
   await move(bill, target, [
@@ -462,6 +452,20 @@ it("moves a Daily of a bill discounted 10% as a whole with both its dishes, hold
     await specLineId(spec, bill.tabId, "Hake"),
   ]);
 
+  expect(await held(bill.tabId)).toMatchObject([{ id: tenOffBill!.id, percentBp: 1000 }]);
+  expect(await held(target.tabId)).toMatchObject([
+    {
+      lineId: await specLineId(spec, target.tabId, "Daily menu"),
+      setMenuLineId: null,
+      action: "discount_amount",
+      amount: 140,
+      origin: "bill_share",
+    },
+  ]);
+  expect(await shown(target.tabId)).toBe("12.60");
+  expect(await shown(bill.tabId)).toBe("1.80");
+  await crystallised(venue, target.tabId);
+  await crystallised(venue, bill.tabId);
   expect(await specGrouping(spec, target.tabId)).toEqual({
     rows: [
       { what: "Soup", price: 0, in: "Daily menu 1" },
@@ -490,7 +494,7 @@ it("still refuses moving a dish of a Daily held by a kept-charge cancel, alone o
   expect(await specRows(spec, bill.tabId)).toEqual(before);
 });
 
-it("moves a free Daily's dish alone as any 10% one, the Free staying on its bill and asked about (D50)", async () => {
+it("moves a free Daily's dish alone as any 10% one, the Free staying on its bill and asked about", async () => {
   const bill: Bill = await seatWithNoAllergies(venue, await venue.table(randomUUID()));
   await send(bill, ["Soup", "Hake"]);
   await compSpecLine(spec, bill.tabId, await specLineId(spec, bill.tabId, "Daily menu"));
@@ -499,10 +503,92 @@ it("moves a free Daily's dish alone as any 10% one, the Free staying on its bill
 
   await move(bill, target, [await specLineId(spec, bill.tabId, "Hake")]);
 
-  expect(await endingsOn(bill.tabId)).toEqual([]);
   expect(await held(bill.tabId)).toMatchObject([{ id: free!.id, setMenuLineId: null }]);
   expect(await askedAbout(bill.tabId)).toMatchObject(goneSetMenu(free!.id));
   expect(await shown(bill.tabId)).toBe("6.00");
   expect(await total(bill.tabId)).toBe(600);
   expect(await total(target.tabId)).toBe(1400);
+});
+
+/** A Soup and Sirloin Daily that a kept-charge cancel of the Soup fixes in place, the Sirloin
+ * holding a 10% of its own when `discounted`. */
+async function keptChargeDaily(discounted: boolean) {
+  const bill: Bill = await seatWithNoAllergies(venue, await venue.table(randomUUID()));
+  await send(bill, ["Soup", "Sirloin"]);
+  const soup = await specLineId(spec, bill.tabId, "Soup");
+  const sirloin = await specLineId(spec, bill.tabId, "Sirloin");
+  await cancelSpecLineKeepingCharge(spec, bill.tabId, soup);
+  if (discounted) {
+    await discountSpecLine(spec, bill.tabId, sirloin, 1000);
+    expect(await held(bill.tabId)).toMatchObject([
+      { lineId: sirloin, setMenuLineId: null, origin: "given", percentBp: 1000 },
+    ]);
+  }
+  expect(await specGrouping(spec, bill.tabId)).toEqual({
+    rows: [
+      { what: "Soup", price: 0, in: "Daily menu 1" },
+      { what: "Sirloin", price: 500, in: "Daily menu 1" },
+      { what: "Daily menu 1", price: 1400 },
+    ],
+    total: 1900,
+  });
+  return { bill, sirloin, rows: await specRows(spec, bill.tabId), held: await held(bill.tabId) };
+}
+
+/** Expects `refused` to be refused naming the Sirloin, the bill as it was. */
+async function expectSirloinRefused(
+  daily: Awaited<ReturnType<typeof keptChargeDaily>>,
+  refused: Promise<unknown>,
+) {
+  await expect(refused).rejects.toMatchObject({
+    code: "set_menu.moves_with_set_menu",
+    params: { dishName: "Sirloin" },
+  });
+  expect(await specRows(spec, daily.bill.tabId)).toEqual(daily.rows);
+  expect(await held(daily.bill.tabId)).toEqual(daily.held);
+}
+
+it("refuses moving alone a Sirloin holding its own 10% in a Daily a kept-charge cancel fixes in place, naming it", async () => {
+  const daily = await keptChargeDaily(true);
+  const target = await otherBill(daily.bill);
+
+  await expectSirloinRefused(daily, move(daily.bill, target, [daily.sirloin]));
+  expect(await specRows(spec, target.tabId)).toEqual([]);
+});
+
+it("moves alone the same Sirloin holding no discount, into a Daily of its own at 19.00", async () => {
+  const daily = await keptChargeDaily(false);
+  const target = await otherBill(daily.bill);
+
+  await move(daily.bill, target, [daily.sirloin]);
+
+  expect(await specGrouping(spec, target.tabId)).toEqual(SIRLOIN_DAILY);
+});
+
+it("refuses paying alone for a Sirloin holding its own 10% in a Daily a kept-charge cancel fixes in place, naming it", async () => {
+  const daily = await keptChargeDaily(true);
+
+  await expectSirloinRefused(daily, preview(daily.bill, [daily.sirloin]));
+  await expectSirloinRefused(daily, payFor(daily.bill, [daily.sirloin], "4.50", "cash"));
+});
+
+it("refuses splitting a table with a Sirloin holding its own 10% in a Daily a kept-charge cancel fixes in place as a loose dish, naming it", async () => {
+  const daily = await keptChargeDaily(true);
+  const leaving = await venue.table(randomUUID());
+  await join(venue, daily.bill.partyId, leaving);
+  const command = await commandFor(venue, daily.bill.partyId);
+
+  await expectSirloinRefused(
+    daily,
+    inTx(venue, (tx) =>
+      splitTable(
+        tx,
+        venue.cfg,
+        daily.bill.partyId,
+        leaving,
+        { wholeBillIds: [], loose: [{ billId: daily.bill.tabId, lineIds: [daily.sirloin] }] },
+        command,
+      ),
+    ),
+  );
 });

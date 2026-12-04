@@ -1,12 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import {
-  adjustmentEndings,
-  createAdjustmentReason,
-  endAdjustment,
-  readPendingDiscounts,
-} from "@waitron/adjustments";
+import { createAdjustmentReason, readPendingDiscounts } from "@waitron/adjustments";
 import { adjustments, sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -16,7 +11,6 @@ import { applyAdjustment, previewAdjustment, type AdjustmentAsk } from "./adjust
 import { readBillEditState } from "./bill-editing.js";
 import { buildReceiptDocument } from "./receipt-document.js";
 import { splitAfterPrint } from "./split-after-print.js";
-import { storedOrderTotal } from "./stored-order-lines.js";
 import { readSettledTicket } from "./till-sale.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { REASONS } from "./testing/adjustment-venue.js";
@@ -140,24 +134,15 @@ async function heldOn(billId: string) {
   }));
 }
 
-/** The bill's total as the till shows it before the invoice. */
-function shown(billId: string) {
-  return inTx(venue, (tx) => storedOrderTotal(tx, billId));
-}
-
-function endings() {
-  return venue.db.select().from(adjustmentEndings);
-}
-
 /** Previews `terms` on the line (the whole bill when null), checking it wrote nothing, then applies
  * them; answers the preview and what the apply recorded. */
 async function previewThenApply(billId: string, lineId: string | null, terms: Terms) {
   const ask = await askFor(billId, lineId, terms);
-  const before = { rows: await specRows(spec, billId), endings: await endings() };
+  const before = await specRows(spec, billId);
   const preview = await inTx(venue, (tx) =>
     previewAdjustment(tx, venue.cfg, ask, venue.cfg.locale),
   );
-  expect({ rows: await specRows(spec, billId), endings: await endings() }).toEqual(before);
+  expect(await specRows(spec, billId)).toEqual(before);
   const { adjustmentIds } = await apply(ask);
   expect(adjustmentIds).toEqual([]);
   // A comp or discount on the whole bill or a set menu is held on the bill; its record is written
@@ -223,38 +208,6 @@ it("leaves a Soup's Bread charged when its Daily is discounted", async () => {
   expect(await total(tabId)).toBe(1410);
   expect(record).toEqual({ before: 1400, after: 1260, reduction: 140 });
   expect(preview.billTotal.after).toBe("14.10");
-});
-
-it("replaces a Daily's 10%, written as its invoice writes it, with 20%: the preview says so and writes nothing, the apply ends the 10%", async () => {
-  const { tabId } = await billOf(["Soup", "Hake"]);
-  const daily = await dailyOf(tabId);
-  const first = await previewThenApply(tabId, daily, percent(1000));
-  expect(await total(tabId)).toBe(1260);
-
-  const second = await previewThenApply(tabId, daily, percent(2000));
-
-  expect(second.preview).toMatchObject({
-    replaces: { action: "discount_percent", percentBp: 1000, amount: "1.40" },
-    reduction: "2.80",
-    billTotal: { before: "12.60", after: "11.20" },
-  });
-  expect(await shape(tabId)).toEqual([
-    { what: "Soup", price: 0, list: null, in: 0 },
-    { what: "Hake", price: 0, list: null, in: 0 },
-    { what: "Daily menu", price: 1120, list: 1400, in: null },
-  ]);
-  expect(await total(tabId)).toBe(1120);
-  expect(second.record).toEqual({ before: 1400, after: 1120, reduction: 280 });
-  expect(await endings()).toContainEqual(
-    expect.objectContaining({
-      adjustmentId: first.id,
-      workingOrderId: tabId,
-      why: "replaced",
-      dishName: "Daily menu",
-      lineId: null,
-    }),
-  );
-  expect((await endings()).filter(({ adjustmentId }) => adjustmentId === second.id)).toEqual([]);
 });
 
 it("prints a free Daily's Free of 19.00 under the Daily, its lines adding up", async () => {
@@ -352,77 +305,13 @@ describe("a whole-bill comp or discount on a bill whose Daily holds 10% previews
   });
 });
 
-it("previews a Daily's Free replaced by 10.00 off under the same reason as its apply counts the reason's limit, without the Free", async () => {
-  const { tabId } = await billOf(["Soup", "Hake"]);
-  const daily = await dailyOf(tabId);
-  const reasonId = await inTx(venue, async (tx) => {
-    const reason = await createAdjustmentReason(tx, {
-      ...REASONS.house,
-      name: `House ${randomUUID()}`,
-      maxAmount: decimal("20.00"),
-    });
-    return reason.id;
-  });
-  const under = async (terms: Terms) => ({
-    ...(await askFor(tabId, daily, terms)),
-    reasonId,
-    operatorId: WAITER,
-  });
-  await apply(await under(FREE));
-  await crystallised(venue, tabId);
-  expect(await total(tabId)).toBe(0);
-
-  const ask = await under(off("10.00"));
-  const preview = await inTx(venue, (tx) =>
-    previewAdjustment(tx, venue.cfg, ask, venue.cfg.locale),
-  );
-  expect(preview).toMatchObject({ replaces: { action: "comp" }, needsApproval: null });
-  await apply(ask);
-  await crystallised(venue, tabId);
-
-  expect(await total(tabId)).toBe(400);
-  expect(preview.billTotal.after).toBe("4.00");
-});
-
-it("copies only a Daily's standing 20%, not the 10% it replaced, when its printed bill is reopened", async () => {
-  const bill = await billOf(["Soup", "Hake"], "fire");
-  const daily = await dailyOf(bill.tabId);
-  const first = await previewThenApply(bill.tabId, daily, percent(1000));
-  const second = await previewThenApply(bill.tabId, daily, percent(2000));
-  await serveSpecBill(spec, bill.partyId, bill.tabId);
-  await printSpecBill(spec, bill.partyId, bill.tabId);
-
-  const { billId } = await splitAfterPrint(specDeps(spec), venue.cfg, bill.tabId, venue.operator);
-
-  expect(await total(billId)).toBe(1400);
-  expect(await shown(billId)).toBe("11.20");
-  expect(await heldOn(billId)).toEqual([
-    { setMenuLineId: await dailyOf(billId), percentBp: 2000, reapplies: second.id },
-  ]);
-  await expect(
-    inTx(venue, (tx) =>
-      endAdjustment(tx, {
-        adjustmentId: first.id,
-        workingOrderId: billId,
-        why: "replaced",
-        dishName: "Daily menu",
-      }),
-    ),
-  ).rejects.toMatchObject({ code: "adjustment.not_standing" });
-  expect(await shown(billId)).toBe("11.20");
-});
-
-it("replaces the 10% a Daily's copy holds on its bill reopened to split, and then the 20%, as on the bill it was given on", async () => {
+it("replaces the 10% a Daily's copy holds on its bill reopened to split, as on the bill it was given on", async () => {
   const bill = await billOf(["Soup", "Hake"], "fire");
   const first = await previewThenApply(bill.tabId, await dailyOf(bill.tabId), percent(1000));
   await serveSpecBill(spec, bill.partyId, bill.tabId);
   await printSpecBill(spec, bill.partyId, bill.tabId);
   const { billId } = await splitAfterPrint(specDeps(spec), venue.cfg, bill.tabId, venue.operator);
   const copy = await dailyOf(billId);
-  const endedOn = async () =>
-    (await endings())
-      .filter(({ workingOrderId }) => workingOrderId === billId)
-      .map(({ adjustmentId, why }) => ({ adjustmentId, why }));
 
   expect(await heldOn(billId)).toEqual([
     { setMenuLineId: copy, percentBp: 1000, reapplies: first.id },
@@ -436,15 +325,5 @@ it("replaces the 10% a Daily's copy holds on its bill reopened to split, and the
   });
   expect(await total(billId)).toBe(1120);
   expect(second.record).toEqual({ before: 1400, after: 1120, reduction: 280 });
-  expect(await endedOn()).toEqual([]);
   expect(await heldOn(billId)).toEqual([]);
-
-  const free = await previewThenApply(billId, copy, FREE);
-
-  expect(free.preview).toMatchObject({
-    replaces: { action: "discount_percent", percentBp: 2000, amount: "2.80" },
-  });
-  expect(free.record).toEqual({ before: 1400, after: 0, reduction: 1400 });
-  expect(await total(billId)).toBe(0);
-  expect(await endedOn()).toEqual([{ adjustmentId: second.id, why: "replaced" }]);
 });

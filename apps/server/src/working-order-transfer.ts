@@ -47,7 +47,6 @@ import {
   recordBillSetMenuVersions,
 } from "./set-menu-bill.js";
 import { recordedSetMenusListing } from "./set-menu-links.js";
-import { endSetMenuDiscounts, setMenuDiscountsLeftBy } from "./set-menu-discount-ending.js";
 import { refuseMovingFrozenDishes } from "./set-menu-moves.js";
 import { regroupBills } from "./set-menu-regroup.js";
 import {
@@ -94,9 +93,7 @@ function modesMatch(
  * With `deferTarget`, the caller works out the destination's set menus and checks its
  * simplified-invoice limit itself, after its last move into it. `discounts` says how the source's
  * whole-bill discounts, and the set menus' own discounts whose rows move, follow the lines;
- * without it neither moves ({@link DiscountMove}). A set menu's own written comp or discount
- * that a dish moved without it breaks comes off first, `dish_moved`, or with `paidAlone`
- * `dish_paid_alone` (D50).
+ * without it neither moves ({@link DiscountMove}).
  */
 export async function moveOrderLines(
   tx: Transaction,
@@ -107,7 +104,6 @@ export async function moveOrderLines(
   opts: {
     actorId?: string;
     deferTarget?: boolean;
-    paidAlone?: boolean;
     discounts?: DiscountMove;
   } = {},
 ): Promise<string[]> {
@@ -172,13 +168,6 @@ export async function moveOrderLines(
   const toTakesSetMenus = movedMenus.length > 0 || looseDishes.length > 0;
   if (toTakesSetMenus) await refuseUnlessSetMenuBill(tx, toTabId);
   const looseIds = looseDishes.map(({ id }) => id);
-  const { broken } = await setMenuDiscountsLeftBy(tx, fromTabId, looseIds);
-  await endSetMenuDiscounts(
-    tx,
-    fromTabId,
-    broken,
-    opts.paidAlone === true ? "dish_paid_alone" : "dish_moved",
-  );
   await refuseMovingFrozenDishes(tx, looseIds);
   if (lineNos === undefined) {
     await carryBillSetMenuCopies(tx, fromTabId, toTabId);
@@ -404,7 +393,6 @@ export async function carveOffLines(
     splitExtras?: boolean;
     actorId?: string;
     deferTarget?: boolean;
-    paidAlone?: boolean;
     discounts?: DiscountMove;
   },
 ): Promise<{ splitLines: Map<string, SplitRow>; movedLineIds: string[] }> {
@@ -422,7 +410,6 @@ async function carveLines(
     splitIntoUnits?: boolean;
     actorId?: string;
     deferTarget?: boolean;
-    paidAlone?: boolean;
     discounts?: DiscountMove;
   },
 ): Promise<{ splitLines: Map<string, SplitRow>; movedLineIds: string[] }> {
@@ -550,7 +537,6 @@ async function carveLines(
       ? await moveOrderLines(tx, cfg, fromTabId, toTabId, wholeLineNos, {
           actorId: opts.actorId,
           deferTarget: opts.deferTarget,
-          paidAlone: opts.paidAlone,
           discounts: opts.discounts,
         })
       : [];

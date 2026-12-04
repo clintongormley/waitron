@@ -37,7 +37,6 @@ export type CounterError =
       printedInstead?: true;
       setMenuName?: unknown;
       dishName?: unknown;
-      dishNames?: unknown;
     }
   | { billPayments: string }
   | { replacedGroups: string }

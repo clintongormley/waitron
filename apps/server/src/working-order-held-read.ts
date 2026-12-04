@@ -1,6 +1,5 @@
 import { isUnansweredCopy } from "./copied-bill-mark.js";
 import "./errors.js";
-import { discountNoticesOf, readBillsDiscountNotices } from "./discount-notices.js";
 import {
   workingOrders,
   workingOrderLines,
@@ -30,7 +29,6 @@ import {
   partyTablesName,
   thousandthsToDecimal,
   centsToDecimal,
-  type DiscountNotice,
   type PendingDiscountView,
 } from "@waitron/shared";
 import { eq, and, isNull, type SQL, exists, or, ne } from "drizzle-orm";
@@ -120,8 +118,6 @@ export interface HeldOrder {
   diningChoice: DiningChoice;
   setMenus?: BillSetMenuState;
   setMenuCopies?: ServedSetMenuCopy[];
-  /** Absent when it has no open notice (D54). */
-  discountNotices?: DiscountNotice[];
   discounts: PendingDiscountView[];
   /**
    * PARENT rows only, each dish's child lines nested as `extras`.
@@ -555,7 +551,6 @@ async function readBasketOrder(deps: WorkingOrderDeps, id: string, which: SQL): 
       ...(isUnansweredCopy(order) ? { fromCopy: true as const } : {}),
       ...(await readOrderDinings(tx, [order.id])).get(order.id)!,
       ...(order.hasSetMenus ? (await readBillsSetMenus(tx, [id], "published")).get(id)! : {}),
-      ...discountNoticesOf(await readBillsDiscountNotices(tx, [id]), id),
       discounts: off.discountsOf(id),
       lines,
     };

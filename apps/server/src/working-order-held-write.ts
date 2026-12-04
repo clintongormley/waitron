@@ -46,7 +46,7 @@ import {
   refusePaymentInFlight,
 } from "./working-order-edit-state.js";
 import type { ChangedDishSettlement } from "./bill-discounts-rewrite.js";
-import type { VariantSwap } from "./dish-discount-ending.js";
+import type { VariantSwap } from "./working-order-line-edit-plan.js";
 import { applyLineEdits } from "./working-order-line-edits.js";
 import { screenNote } from "./screen-note.js";
 import { countEdit, rowPortions, rowRise } from "./working-order-removal.js";

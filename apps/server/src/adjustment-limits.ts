@@ -24,7 +24,7 @@ import {
   type Decimal,
 } from "@waitron/shared";
 import { familyAt, listValue, type Row } from "./adjustment-rows.js";
-import type { Carve, Change, Repriced } from "./adjustment-reprice.js";
+import type { Carve, Change } from "./adjustment-reprice.js";
 import { readHeldTakes, type AskedDiscount, type HeldTakes } from "./bill-discounts-standing.js";
 
 const ZERO = decimal("0");
@@ -46,8 +46,6 @@ type HeldDishTakes = Pick<HeldTakes, "rowsLeft"> & { partOf: (rowId: string) => 
 /** What the comp window's limits are judged on, for a comp or discount `judgeComp` is asked about. */
 export interface CompAsk {
   orderId: string;
-  /** Read as ended (D59). */
-  ended: readonly string[] | undefined;
   action: CompAction;
   /** Every line of the bill, as {@link readRows} reads it. */
   rows: readonly Row[];
@@ -76,11 +74,6 @@ export interface CompAsk {
   /** For a dish's discount the save holds for real, in place of `heldDish` and `reduction`: holds
    * it once the bill's standing before it is read, and answers both as holding it gives them. */
   hold?: () => Promise<{ reduction: Decimal; heldDish: HeldDishTakes }>;
-  /** Runs `read` on the bill as the request on a line writes it, the write then undone; `partOf`
-   * names the line each part of a row is on. Called only under a percentage limit below 100% on a
-   * bill holding a discount. Null on the whole bill, and where nothing may be written, as outside a
-   * transaction. */
-  afterWrite: (<T>(read: (partOf: Repriced["partOf"]) => Promise<T>) => Promise<T>) | null;
 }
 
 /** The comp window's verdict on a comp or discount: its reason's limits and the bill's, and
@@ -105,17 +98,8 @@ export async function compRequestOf(
   const held = ask.asked ?? (await readHeldTakes(tx, orderId, reason.id, ask.replaces));
   // At 100% no dish is below its floor: nothing off it passes its list price.
   const floorBites = reason.maxPercentBp !== null && reason.maxPercentBp < 10000;
-  // A dish's own discount is written before the held whole-bill ones are worked out (spec 7.2).
-  const trial =
+  const floorUntried =
     floorBites && ask.asked === null && ask.heldDish === null && !ask.hold && held.holdsAny;
-  const floorUntried = trial && ask.afterWrite === null;
-  const written =
-    !trial || ask.afterWrite === null
-      ? null
-      : await ask.afterWrite(async (partOf) => ({
-          partOf,
-          held: await readHeldTakes(tx, orderId, reason.id, ask.replaces),
-        }));
   const leftAt = (left: { quantity: number; total: number }[]) =>
     left.map(({ quantity, total }) => ({ quantity, after: centsToDecimal(total) }));
   let { heldDish, reduction } = ask;
@@ -130,26 +114,13 @@ export async function compRequestOf(
       const whole = held.rowsLeft(row.id, sum(priced.map(({ quantity }) => quantity)));
       if (whole !== null) return leftAt(whole);
     }
-    return priced.flatMap(({ quantity, unit }) => {
-      if (written === null) {
-        const after =
-          ask.asked === null ? lineGross(row, quantity, unit) : lineGross(row, quantity);
-        return [{ quantity, after }];
-      }
-      const lineId = written.partOf(row.id, unit);
-      const left = written.held.rowsLeft(lineId, quantity);
-      if (left !== null) return leftAt(left);
-      return [{ quantity, after: lineGross(row, quantity, unit) }];
-    });
+    return priced.map(({ quantity, unit }) => ({
+      quantity,
+      after: ask.asked === null ? lineGross(row, quantity, unit) : lineGross(row, quantity),
+    }));
   };
   const standingOnBill = addDecimal(
-    standingOff(
-      await readReasonStanding(tx, {
-        workingOrderId: orderId,
-        reasonId: reason.id,
-        ended: ask.ended,
-      }),
-    ),
+    standingOff(await readReasonStanding(tx, { workingOrderId: orderId, reasonId: reason.id })),
     centsToDecimal(held.reason),
   );
   if (ask.hold !== undefined) ({ heldDish, reduction } = await ask.hold());

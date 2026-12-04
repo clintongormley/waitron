@@ -40,7 +40,6 @@ import {
   type SpecDish,
   type SpecVenue,
 } from "./testing/set-menu-spec-fixture.js";
-import { freezeBillLine } from "./testing/set-menu-bill-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
 
 let spec: SpecVenue;
@@ -380,7 +379,7 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     expect(await totalOf(bill.tabId)).toBe("2.00");
   });
 
-  it("prices a dish with no comp of its own out of a comped Daily: the Soup left at 6.00 (D18, D50)", async () => {
+  it("prices a dish with no comp of its own out of a comped Daily: the Soup left at 6.00 (D18)", async () => {
     const bill = await seatedBill("Soup", "Hake");
     await compSpecLine(spec, bill.tabId, await specLineId(spec, bill.tabId, "Daily menu"));
     expect(await totalOf(bill.tabId)).toBe("0.00");
@@ -431,21 +430,9 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     ]);
   });
 
-  it("refuses a dish reduced inside its set menu, chosen without it, in the preview as in the payment", async () => {
+  it("takes a Daily chosen with its Sirloin at what they come to", async () => {
     const bill = await seatedBill("Soup", "Sirloin");
     const sirloin = await specLineId(spec, bill.tabId, "Sirloin");
-    await inTx(venue, (tx) => freezeBillLine(tx, sirloin));
-
-    await refusesBoth(bill, [{ lineId: sirloin }], {
-      code: "set_menu.move_adjusted",
-      params: { dishNames: ["Sirloin"] },
-    });
-  });
-
-  it("takes a dish reduced inside its set menu, chosen with it, at what they come to", async () => {
-    const bill = await seatedBill("Soup", "Sirloin");
-    const sirloin = await specLineId(spec, bill.tabId, "Sirloin");
-    await inTx(venue, (tx) => freezeBillLine(tx, sirloin));
     await sendWater(bill);
     const picks = [
       { lineId: await specLineId(spec, bill.tabId, "Daily menu") },
@@ -459,10 +446,9 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     expect(await totalOf(bill.tabId)).toBe("2.00");
   });
 
-  it("takes every dish of a Daily holding a discount of its own, one reduced inside it, as the move takes them", async () => {
+  it("takes every dish of a Daily holding a discount of its own, as the move takes them", async () => {
     const bill = await seatedBill("Soup", "Sirloin");
     const sirloin = await specLineId(spec, bill.tabId, "Sirloin");
-    await inTx(venue, (tx) => freezeBillLine(tx, sirloin));
     const complaint = await inTx(venue, (tx) => reasonIdOf(tx, COMP_BILL_REASON));
     const daily = await specLineId(spec, bill.tabId, "Daily menu");
     await inTx(venue, (tx) =>
@@ -853,7 +839,7 @@ describe("Pay for items of a bill with advances, in the preview as in the paymen
     expect(await totalOf(bill.tabId)).toBe("2.00");
   });
 
-  it("breaks a comped Daily whose Hake is chosen, the Soup at 6.00 and a Water left covering the advances (D50)", async () => {
+  it("breaks a comped Daily whose Hake is chosen, the Soup at 6.00 and a Water left covering the advances", async () => {
     const bill = await seatedBill("Soup", "Hake");
     await compSpecLine(spec, bill.tabId, await specLineId(spec, bill.tabId, "Daily menu"));
     const water = await sendWater(bill);

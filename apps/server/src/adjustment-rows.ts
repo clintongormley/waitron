@@ -1,5 +1,5 @@
 import { eq, inArray } from "drizzle-orm";
-import { lineGross, type AdjustmentStage, type Approval, type Ending } from "@waitron/adjustments";
+import { lineGross, type AdjustmentStage, type Approval } from "@waitron/adjustments";
 import { billDiscounts, orderGroups, ticketItems, workingOrderLines } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import {
@@ -57,9 +57,9 @@ export function listValue(row: Row, quantity: number): Decimal {
   return lineGross(row, quantity, row.list ?? row.unit);
 }
 
-/** The bill's rows, each `ending` gives back at the price it gives it back at. */
-export async function readRows(tx: Transaction, orderId: string, ending?: Ending): Promise<Row[]> {
-  const rows = await tx
+/** The bill's rows. */
+export async function readRows(tx: Transaction, orderId: string): Promise<Row[]> {
+  return tx
     .select({
       id: workingOrderLines.id,
       setMenuRole: workingOrderLines.setMenuRole,
@@ -96,18 +96,6 @@ export async function readRows(tx: Transaction, orderId: string, ending?: Ending
     .leftJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
     .where(eq(workingOrderLines.workingOrderId, orderId))
     .orderBy(workingOrderLines.lineNo);
-  const restores = new Map(ending?.restores.map((restore) => [restore.lineId, restore]));
-  return rows.map((row) => {
-    const restore = restores.get(row.id);
-    return restore === undefined
-      ? row
-      : {
-          ...row,
-          unit: restore.unitPriceGross,
-          lineTotal: restore.lineTotal,
-          list: restore.listUnitPriceGross,
-        };
-  });
 }
 
 /** The line's dish: the line itself, or the dish an extra belongs to, whose stage it shares. */

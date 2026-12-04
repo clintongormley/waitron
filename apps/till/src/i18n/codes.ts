@@ -27,10 +27,6 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "{dishName} can only move together with its set menu. Move the set menu as well, or leave it on this bill.",
     es: "{dishName} solo puede moverse junto con su menú. Mueve también el menú o deja el plato en esta cuenta.",
   },
-  "set_menu.move_adjusted": {
-    en: "Because of a discount, {dishNames} can only move with the set menu. Move the set menu as well, or leave {dishNames} on this bill.",
-    es: "Por un descuento, hay que mover {dishNames} junto con el menú. Mueve también el menú o deja {dishNames} en esta cuenta.",
-  },
   "set_menu.dish_sold_by_measure": {
     en: "A dish sold by weight or measure cannot go in a set menu. Order it à la carte.",
     es: "Un plato vendido al peso o por medida no puede ir en un menú. Pídelo a la carta.",
@@ -901,10 +897,6 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "That takes nothing off. Check whether it is already free, or enter a larger discount",
     es: "Así no se descuenta nada. Comprueba si ya es gratis o introduce un descuento mayor",
   },
-  "adjustment.not_standing": {
-    en: "A discount on these dishes has already come off this bill. Reload the bill and try again",
-    es: "Un descuento de estos platos ya se ha quitado de esta cuenta. Vuelve a cargar la cuenta e inténtalo de nuevo",
-  },
   "adjustment.amount_on_changed_dish": {
     en: "A dish with an amount off now costs something else. Choose whether to keep, edit or remove the amount off, then save again",
     es: "Ha cambiado el precio de un plato con un importe descontado. Elige si mantienes, cambias o quitas el descuento y vuelve a guardar",
@@ -1377,10 +1369,6 @@ const NAMED_STATION_MESSAGES = {
   },
 };
 
-export function listDishNames(names: readonly string[], locale: string): string {
-  return new Intl.ListFormat(pickLocale({ en: "en-GB", es: "es-ES" }, locale)).format(names);
-}
-
 /** Always a readable sentence, never the raw code. `locale` may be a full BCP-47 tag ("es-ES"). */
 export function codeMessage(
   code: string,
@@ -1391,7 +1379,6 @@ export function codeMessage(
     stationName?: unknown;
     setMenuName?: unknown;
     dishName?: unknown;
-    dishNames?: unknown;
     invoiceNumber?: unknown;
     printer?: unknown;
     finalMoneyLeft?: unknown;
@@ -1495,18 +1482,9 @@ export function codeMessage(
     typeof params?.dishName === "string"
       ? params.dishName
       : pickLocale({ en: "this dish", es: "este plato" }, locale);
-  const dishNames = Array.isArray(params?.dishNames)
-    ? params.dishNames.filter((name): name is string => typeof name === "string")
-    : [];
-  const listed =
-    dishNames.length > 0
-      ? listDishNames(dishNames, locale)
-      : pickLocale({ en: "the dishes", es: "los platos" }, locale);
-  return message.replace(/\{(setMenuName|dishName|dishNames)\}/g, (_, field: string) => {
-    if (field === "setMenuName") return setMenuName;
-    if (field === "dishName") return dishName;
-    return listed;
-  });
+  return message.replace(/\{(setMenuName|dishName)\}/g, (_, field: string) =>
+    field === "setMenuName" ? setMenuName : dishName,
+  );
 }
 
 /** " (A/1, 15/10/2026)" for an invoice number and its `YYYY-MM-DD` issue day; "" unless both are

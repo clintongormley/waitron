@@ -30,7 +30,6 @@ import {
   type BillSetMenuState,
   type Dining,
   type ServedSetMenuCopy,
-  type DiscountNotice,
   type PendingDiscountView,
 } from "@waitron/shared";
 import { VENUE_SERVICE } from "./modules.js";
@@ -52,7 +51,6 @@ import { readCorrectiveNumbers } from "./orders-list.js";
 import { itemsStartAsFullInvoice } from "./pay-for-items-invoice.js";
 import { readIssuedSales } from "./sale-due.js";
 import { readBillsSetMenus } from "./set-menu-bill.js";
-import { discountNoticesOf, readBillsDiscountNotices } from "./discount-notices.js";
 import {
   heldTotalCents,
   NO_PENDING_OFF,
@@ -104,8 +102,6 @@ export function storedBillRecipient(row: {
 export interface PartyBill {
   workingOrderId: string;
   setMenus: BillSetMenuState;
-  /** Absent when it has no open notice (D54). */
-  discountNotices?: DiscountNotice[];
   /** Its pending discounts; none on a settled or abandoned bill. */
   discounts: PendingDiscountView[];
   setMenuCopies: ServedSetMenuCopy[];
@@ -674,12 +670,6 @@ export async function readPartyBills(
     bills.map((bill) => bill.workingOrderId),
     "published",
   );
-  const notices = await readBillsDiscountNotices(
-    tx,
-    bills.flatMap(({ workingOrderId, status }) =>
-      status === "open" || status === "placed" ? [workingOrderId] : [],
-    ),
-  );
   return bills.map((bill) => {
     const sale = filed.get(bill.workingOrderId);
     const choice = choiceByBill.get(bill.workingOrderId)!;
@@ -718,7 +708,6 @@ export async function readPartyBills(
       ...(choice.reopenedFrom === null ? {} : { reopenedFrom: choice.reopenedFrom }),
       ...(startFull.has(bill.workingOrderId) ? { itemsStartAsFullInvoice: true as const } : {}),
       ...dinings.get(bill.workingOrderId)!,
-      ...discountNoticesOf(notices, bill.workingOrderId),
       discounts: off.discountsOf(bill.workingOrderId),
     };
   });

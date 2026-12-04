@@ -1,22 +1,21 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { adjustmentEndings, createAdjustmentReason } from "@waitron/adjustments";
+import { createAdjustmentReason } from "@waitron/adjustments";
 import { adjustments } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { updateMenuDetails } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { SimulatorPaymentProvider } from "@waitron/payments";
-import { decimal } from "@waitron/shared";
 import { applyAdjustment, previewAdjustment, type AdjustmentAsk } from "./adjustments-apply.js";
 import { readBillEditState } from "./bill-editing.js";
 import { insertPartyBill } from "./parties.js";
 import { payForItems, previewPayForItems } from "./pay-for-items.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { REASONS } from "./testing/adjustment-venue.js";
-import { crystallised } from "./testing/bill-discounts.js";
+import { billDiscountReads, crystallised } from "./testing/bill-discounts.js";
 import { moveDishes } from "./testing/bill-action-fixture.js";
-import { cancelReasonId, ensureOperator } from "./testing/cancel-line.js";
+import { ensureOperator } from "./testing/cancel-line.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { commandFor, inTx, seatWithNoAllergies, type PartyVenue } from "./testing/party-venue.js";
 import {
@@ -56,7 +55,6 @@ type Bill = { partyId: string; tabId: string };
 type Terms = Pick<AdjustmentAsk, "action" | "percentBp" | "amount">;
 
 const percent = (percentBp: number): Terms => ({ action: "discount_percent", percentBp });
-const off = (amount: string): Terms => ({ action: "discount_amount", amount: decimal(amount) });
 
 /** A seated bill holding a Soup and Sirloin Daily (5.00, all of it the Sirloin's supplement) and
  * `items` beside it. */
@@ -95,12 +93,10 @@ async function soupAndSirloin(items: readonly string[] = []) {
   };
 }
 
+const { held, shown } = billDiscountReads(() => venue);
+
 async function total(billId: string) {
   return (await specRows(spec, billId)).reduce((sum, { lineTotal }) => sum + lineTotal, 0);
-}
-
-function everyEnding() {
-  return venue.db.select().from(adjustmentEndings);
 }
 
 async function askFor(billId: string, lineId: string, terms: Terms): Promise<AdjustmentAsk> {
@@ -118,15 +114,8 @@ async function askFor(billId: string, lineId: string, terms: Terms): Promise<Adj
   }));
 }
 
-/** Previews `terms` on the line, checking it wrote nothing, then applies them; answers the preview
- * and the id of what the apply recorded. */
-async function previewThenApply(billId: string, lineId: string, terms: Terms) {
-  const ask = await askFor(billId, lineId, terms);
-  const before = { rows: await specRows(spec, billId), endings: await everyEnding() };
-  const preview = await inTx(venue, (tx) =>
-    previewAdjustment(tx, venue.cfg, ask, venue.cfg.locale),
-  );
-  expect({ rows: await specRows(spec, billId), endings: await everyEnding() }).toEqual(before);
+/** Applies the ask, which holds it on the bill and writes no record. */
+async function hold(ask: AdjustmentAsk) {
   const { adjustmentIds } = await inTx(venue, (tx) =>
     applyAdjustment(
       tx,
@@ -136,16 +125,15 @@ async function previewThenApply(billId: string, lineId: string, terms: Terms) {
     ),
   );
   expect(adjustmentIds).toEqual([]);
-  // A set menu's comp or discount is held on the bill; its record is written with the invoice's
-  // lines.
-  await crystallised(venue, billId);
-  const [written] = await venue.db
-    .select({ id: adjustments.id })
-    .from(adjustments)
-    .where(and(eq(adjustments.workingOrderId, billId), eq(adjustments.lineId, lineId)))
-    .orderBy(desc(sql`${adjustments}.rowid`))
-    .limit(1);
-  return { preview, id: written!.id };
+}
+
+/** Previews `terms` on the line, checking it wrote nothing, then holds them on the bill. */
+async function previewThenHold(billId: string, lineId: string, terms: Terms) {
+  const ask = await askFor(billId, lineId, terms);
+  const before = await specRows(spec, billId);
+  await inTx(venue, (tx) => previewAdjustment(tx, venue.cfg, ask, venue.cfg.locale));
+  expect(await specRows(spec, billId)).toEqual(before);
+  await hold(ask);
 }
 
 async function otherBill(bill: Bill): Promise<Bill> {
@@ -160,62 +148,23 @@ async function move(from: Bill, to: Bill, lineIds: string[]) {
   return inTx(venue, (tx) => moveDishes(tx, venue.cfg, from.tabId, to.tabId, lineIds, command));
 }
 
-it.each([
-  {
-    name: "0.01 off by 0.02 off: 4.98",
-    first: off("0.01"),
-    second: off("0.02"),
-    between: 499,
-    after: 498,
-    replaces: { action: "discount_amount", amount: "0.01" },
-  },
-  {
-    name: "10% by 20%: 4.00",
-    first: percent(1000),
-    second: percent(2000),
-    between: 450,
-    after: 400,
-    replaces: { action: "discount_percent", percentBp: 1000, amount: "0.50" },
-  },
-])(
-  "replaces a discount on a Daily that fell only on the Sirloin's supplement, $name",
-  async ({ first, second, between, after, replaces }) => {
-    const { bill, daily } = await soupAndSirloin();
-    const given = await previewThenApply(bill.tabId, daily, first);
-    expect(await total(bill.tabId)).toBe(between);
-
-    const replacing = await previewThenApply(bill.tabId, daily, second);
-
-    expect(replacing.preview).toMatchObject({
-      replaces,
-      billTotal: { before: (between / 100).toFixed(2), after: (after / 100).toFixed(2) },
-    });
-    expect(await total(bill.tabId)).toBe(after);
-    expect(
-      (await everyEnding()).map(({ adjustmentId, workingOrderId, why }) => ({
-        adjustmentId,
-        workingOrderId,
-        why,
-      })),
-    ).toContainEqual({ adjustmentId: given.id, workingOrderId: bill.tabId, why: "replaced" });
-  },
-);
-
 it("moves a Daily whose 10% fell only on the Sirloin's supplement whole when both its dishes move, keeping the 10%", async () => {
-  const { bill, soup, sirloin } = await soupAndSirloin(["Water"]);
-  await previewThenApply(
-    bill.tabId,
-    await specLineId(spec, bill.tabId, "Daily menu"),
-    percent(1000),
-  );
-  expect(await total(bill.tabId)).toBe(650);
+  const { bill, daily, soup, sirloin } = await soupAndSirloin(["Water"]);
+  await hold(await askFor(bill.tabId, daily, percent(1000)));
+  const [ten] = await held(bill.tabId);
+  expect(ten).toMatchObject({ setMenuLineId: daily, percentBp: 1000 });
+  expect(await shown(bill.tabId)).toBe("6.50");
   const target = await otherBill(bill);
 
   await move(bill, target, [soup, sirloin]);
 
-  expect(await everyEnding()).not.toContainEqual(
-    expect.objectContaining({ workingOrderId: bill.tabId }),
-  );
+  expect(await held(bill.tabId)).toEqual([]);
+  expect(await held(target.tabId)).toMatchObject([
+    { id: ten!.id, setMenuLineId: await specLineId(spec, target.tabId, "Daily menu") },
+  ]);
+  expect(await shown(target.tabId)).toBe("4.50");
+  expect(await shown(bill.tabId)).toBe("2.00");
+  await crystallised(venue, target.tabId);
   expect(await specGrouping(spec, target.tabId)).toEqual({
     rows: [
       { what: "Soup", price: 0, in: "Daily menu 1" },
@@ -227,47 +176,14 @@ it("moves a Daily whose 10% fell only on the Sirloin's supplement whole when bot
   expect(await total(bill.tabId)).toBe(200);
 });
 
-it("takes the 10% off a Daily that fell only on the Sirloin's supplement when the Sirloin moves alone", async () => {
-  const { bill, daily, sirloin } = await soupAndSirloin();
-  const given = await previewThenApply(bill.tabId, daily, percent(1000));
-  const target = await otherBill(bill);
-
-  await move(bill, target, [sirloin]);
-
-  expect(
-    (await everyEnding()).map(({ adjustmentId, workingOrderId, why, dishName }) => ({
-      adjustmentId,
-      workingOrderId,
-      why,
-      dishName,
-    })),
-  ).toContainEqual({
-    adjustmentId: given.id,
-    workingOrderId: bill.tabId,
-    why: "dish_moved",
-    dishName: "Sirloin",
-  });
-  expect(await total(target.tabId)).toBe(500);
-  // The Soup left behind is cheapest as a Daily of its own at 0.00.
-  expect(await specGrouping(spec, bill.tabId)).toEqual({
-    rows: [
-      { what: "Soup", price: 0, in: "Daily menu 1" },
-      { what: "Daily menu 1", price: 0 },
-    ],
-    total: 0,
-  });
-});
-
 it("previews and pays for both dishes of a Daily whose 10% fell only on the Sirloin's supplement at 4.50, the Daily going with them", async () => {
-  const { bill, soup, sirloin } = await soupAndSirloin(["Water"]);
-  const { id } = await previewThenApply(
-    bill.tabId,
-    await specLineId(spec, bill.tabId, "Daily menu"),
-    percent(1000),
-  );
+  const { bill, daily, soup, sirloin } = await soupAndSirloin(["Water"]);
+  await previewThenHold(bill.tabId, daily, percent(1000));
+  const [ten] = await held(bill.tabId);
+  expect(ten).toMatchObject({ setMenuLineId: daily, percentBp: 1000 });
   const picks = [soup, sirloin].map((lineId) => ({ lineId }));
 
-  const before = { rows: await specRows(spec, bill.tabId), endings: await everyEnding() };
+  const before = await specRows(spec, bill.tabId);
   const preview = await previewPayForItems(
     specDeps(spec),
     venue.cfg,
@@ -276,7 +192,7 @@ it("previews and pays for both dishes of a Daily whose 10% fell only on the Sirl
     venue.operator,
     null,
   );
-  expect({ rows: await specRows(spec, bill.tabId), endings: await everyEnding() }).toEqual(before);
+  expect(await specRows(spec, bill.tabId)).toEqual(before);
   expect(preview.total).toBe("4.50");
 
   const paid = await payForItems(
@@ -289,70 +205,20 @@ it("previews and pays for both dishes of a Daily whose 10% fell only on the Sirl
   );
 
   expect(paid.payment.outcome).toBe("received");
-  expect(await total(paid.billId)).toBe(450);
+  expect(await held(bill.tabId)).toEqual([]);
   expect(await total(bill.tabId)).toBe(200);
+  expect(await specGrouping(spec, paid.billId)).toEqual({
+    rows: [
+      { what: "Soup", price: 0, in: "Daily menu 1" },
+      { what: "Sirloin", price: 450, in: "Daily menu 1" },
+      { what: "Daily menu 1", price: 0 },
+    ],
+    total: 450,
+  });
   expect(
     await venue.db
-      .select({ id: adjustmentEndings.id })
-      .from(adjustmentEndings)
-      .where(eq(adjustmentEndings.adjustmentId, id)),
-  ).toEqual([]);
-  expect(
-    await venue.db
-      .select({ workingOrderId: adjustments.workingOrderId })
+      .select({ workingOrderId: adjustments.workingOrderId, percentBp: adjustments.percentBp })
       .from(adjustments)
-      .where(eq(adjustments.id, id)),
-  ).toEqual([{ workingOrderId: bill.tabId }]);
-});
-
-it("takes the 10% off a Daily that fell only on the Sirloin's supplement before the comp window cancels the Sirloin", async () => {
-  const { bill, daily, sirloin } = await soupAndSirloin();
-  const given = await previewThenApply(bill.tabId, daily, percent(1000));
-  const ask: AdjustmentAsk = await inTx(venue, async (tx) => ({
-    orderId: bill.tabId,
-    expectedEdit: await readBillEditState(tx, bill.tabId),
-    expectedRevision: await readOrderRevision(tx, bill.tabId),
-    lineId: sirloin,
-    reasonId: await cancelReasonId(tx),
-    action: "cancel",
-    note: null,
-    operatorId: venue.operator.personId,
-  }));
-
-  const preview = await inTx(venue, (tx) =>
-    previewAdjustment(tx, venue.cfg, ask, venue.cfg.locale),
-  );
-  const { adjustmentIds } = await inTx(venue, (tx) =>
-    applyAdjustment(
-      tx,
-      venue.cfg,
-      { ...ask, admission: specDeps(spec).admission, submissionId: randomUUID() },
-      venue.cfg.locale,
-    ),
-  );
-
-  // Worked out with the 10% gone: the Sirloin's 5.00 comes off, leaving the Soup's Daily at 0.00.
-  expect(preview).toMatchObject({
-    reduction: "5.00",
-    billTotal: { before: "4.50", after: "0.00" },
-  });
-  const [recorded] = await venue.db
-    .select({ reduction: adjustments.reduction })
-    .from(adjustments)
-    .where(eq(adjustments.id, adjustmentIds[0]!));
-  expect(recorded).toEqual({ reduction: 500 });
-  expect(
-    (await everyEnding()).map(({ adjustmentId, workingOrderId, why, dishName }) => ({
-      adjustmentId,
-      workingOrderId,
-      why,
-      dishName,
-    })),
-  ).toContainEqual({
-    adjustmentId: given.id,
-    workingOrderId: bill.tabId,
-    why: "dish_cancelled",
-    dishName: "Sirloin",
-  });
-  expect(await total(bill.tabId)).toBe(0);
+      .where(eq(adjustments.lineId, await specLineId(spec, paid.billId, "Daily menu"))),
+  ).toEqual([{ workingOrderId: paid.billId, percentBp: 1000 }]);
 });

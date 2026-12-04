@@ -27,7 +27,6 @@ import {
 import { eq, inArray, or, sql, and } from "drizzle-orm";
 import { refuseBelowAdvances } from "./bill-advances.js";
 import { isCustomLine, recordCustomLinesAdded } from "./custom-item.js";
-import { endRepricedDishDiscounts } from "./dish-discount-ending.js";
 import { copyAllergyWorkingTicks, refreshKitchenAllergyClashes } from "./kitchen-allergy.js";
 import { initiatedAt, requestedItem } from "./kitchen-phase.js";
 import { hasUngroupedHoldPaper } from "./kitchen-ticket-paper.js";
@@ -54,8 +53,7 @@ import {
   recordGroupEvent,
 } from "./order-group-records.js";
 import { extraQuantityFor, grossLineTotal } from "./order-line-quantities.js";
-import { expandPortionRows, carryLineReductions, cancelPortions } from "./order-portions.js";
-import { endDiscountsCancelledWith } from "./set-menu-discount-ending.js";
+import { expandPortionRows, cancelPortions } from "./order-portions.js";
 import { regroupBills } from "./set-menu-regroup.js";
 import { linkSetMenusFor } from "./set-menu-links.js";
 import {
@@ -167,9 +165,7 @@ async function correctKitchenBeforeLineEdits(
  * ones, as plan D10 rules:
  *
  * - A stored line keeps its gross price, names and the other facts it was added with; only what the
- *   edit adds is priced now — a new line, and an extra added to a line — except that a dish's own
- *   comp or discount already applied to its price gives its share back when its extras change or a
- *   basket save swaps its variant ({@link endRepricedDishDiscounts}); a held discount stays on the
+ *   edit adds is priced now — a new line, and an extra added to a line; a held discount stays on the
  *   dish, and on a swap moves to the new variant; the dish's own amount is asked about where its
  *   price changes ({@link carryChangedDishDiscounts}). A note or an options answer carries no
  *   price. A kept extra is matched by list, product and quantity.
@@ -633,7 +629,6 @@ export async function applyLineEdits(
         ...(setMenuOfRow.has(row.id!) ? { setMenuId: setMenuOfRow.get(row.id!)! } : {}),
       })),
     );
-    await carryLineReductions(tx, copiedContexts);
     await copyAllergyWorkingTicks(tx, copiedDishes);
   }
   await moveHeldDiscounts(tx, rewrittenExtras);
@@ -785,18 +780,6 @@ export async function applyLineEdits(
     fromId,
     toId: groups[freshIndex]!.rows[0]!.id!,
   }));
-  await endRepricedDishDiscounts(
-    tx,
-    orderId,
-    extrasChangedIds,
-    new Map(
-      changes.map(({ parent, removedChildren }) => [
-        parent.id,
-        removedChildren.map(({ id }) => id),
-      ]),
-    ),
-    swaps,
-  );
   const swapped = new Set(swaps.map(({ fromId }) => fromId));
   const { kept, approvedBy } = await carryChangedDishDiscounts(tx, orderId, {
     swaps: swaps.filter(({ fromId }) => holdsAny.has(fromId)),
@@ -812,7 +795,6 @@ export async function applyLineEdits(
   });
   if (plan.removed.length > 0) {
     const removedIds = plan.removed.map((parent) => parent.id);
-    await endDiscountsCancelledWith(tx, orderId, removedIds);
     // Held edits can replace a dish without voiding work already sent to the kitchen.
     await cancelPortions(tx, orderId, removedIds, operatorId ?? null, null);
     await tx

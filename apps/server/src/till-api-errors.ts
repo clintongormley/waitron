@@ -6,7 +6,6 @@ import { SESSION_STATUS } from "./till-session.js";
 export const STATUS: Record<string, ContentfulStatusCode> = {
   "settings.invalid": 500,
   "set_menu.moves_with_set_menu": 409,
-  "set_menu.move_adjusted": 409,
   "set_menu.worked_out_by_bill": 409,
   "set_menu.dish_sold_by_measure": 409,
   "set_menu.not_seated": 409,
@@ -280,7 +279,6 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "adjustment.action_not_allowed": 409,
   "adjustment.weighed_partial": 409,
   "adjustment.no_reduction": 409,
-  "adjustment.not_standing": 409,
   "adjustment.free_not_allowed": 409,
   "adjustment.no_longer_applies": 409,
   "adjustment.amount_on_changed_dish": 409,

@@ -340,16 +340,6 @@ describe("A803 selection:", () => {
       expect(sorted(next.picks.get("b1"))).toEqual(picks);
     };
 
-    it("without their comped set menu, which stays, does not", () => {
-      const comped = { ...daily, unitPriceGross: "0.00", listUnitPriceGross: "14.00" };
-      staysPicks(withDaily(["a", "b"], { all: [...lines, comped] }), ["a", "b"]);
-    });
-
-    it("without the set menu one of them, below its list price, keeps does not", () => {
-      const reduced = { ...lines[0]!, listUnitPriceGross: "6.00" };
-      staysPicks(withDaily(["a", "b"], { all: [reduced, lines[1]!, daily] }), ["a", "b"]);
-    });
-
     it("becomes whole when an extra of one of them is comped", () => {
       const extra = line("bread", 4, {
         parentLineNo: 1,
@@ -426,16 +416,6 @@ describe("A803 selection:", () => {
 
       expect(next.whole.size).toBe(0);
       expect(sorted(next.picks.get("b1"))).toEqual(["water"]);
-    });
-
-    it("unticking a comped set menu on a whole bill leaves its dishes picked", () => {
-      const comped = { ...daily, unitPriceGross: "0.00", listUnitPriceGross: "14.00" };
-      const one = withDaily(["a", "b"], { all: [...lines, comped] });
-
-      const next = pickOnBill(one, wholeOf("b1"), new Set(["a", "b"]));
-
-      expect(next.whole.size).toBe(0);
-      expect(sorted(next.picks.get("b1"))).toEqual(["a", "b"]);
     });
 
     it("but another dish unticked on a whole bill keeps the set menu and its dishes picked", () => {
@@ -1040,19 +1020,6 @@ describe("A803 selection:", () => {
       const one = twoDailies();
 
       const unticked = read(one, press(one, wholeOf("b1"), "A"));
-      expect(sends(one, unticked)).toEqual(picked("B", "h2", "s2", "water"));
-
-      const dry = read(one, press(one, unticked, "water"));
-      expect(sends(one, dry)).toEqual(picked("B", "h2", "s2"));
-    });
-
-    it("unticking the first, comped, and its dishes on a whole bill leaves the second, its dishes and the water after a read, and then the water can go too", () => {
-      const one = twoDailies({ unitPriceGross: "0.00", listUnitPriceGross: "14.00" });
-
-      const unticked = ["A", "s1", "h1"].reduce(
-        (split, id) => read(one, press(one, split, id)),
-        wholeOf("b1"),
-      );
       expect(sends(one, unticked)).toEqual(picked("B", "h2", "s2", "water"));
 
       const dry = read(one, press(one, unticked, "water"));

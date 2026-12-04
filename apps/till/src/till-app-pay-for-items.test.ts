@@ -947,22 +947,6 @@ describe("till-app: Pay for items on a bill of their own", () => {
       .toBe(fill(t("bill_pay.items_set_menu_dish"), { dishName: "Tarta" }));
   });
 
-  it("a comped or discounted set-menu dish chosen alone says to choose its set menu too", async () => {
-    const { el } = await mountApp({
-      previewItemPayment: vi.fn().mockRejectedValue({
-        code: "set_menu.move_adjusted",
-        status: 409,
-        dishNames: ["Tarta", "Vino"],
-      }),
-    });
-    await chooseItems(el, [4, 5]);
-    await expect.poll(() => inDialog(el, "[data-items-continue]")?.disabled).toBe(true);
-    await expect.poll(() => formError(el)).not.toBe("");
-    expect(formError(el)).toBe(
-      fill(t("bill_pay.items_set_menu_adjusted"), { dishNames: "Tarta and Vino" }),
-    );
-  });
-
   it("a changed allocation shows the items' new total", async () => {
     const payForItems = vi.fn().mockRejectedValue({
       code: "bill.allocation_changed",

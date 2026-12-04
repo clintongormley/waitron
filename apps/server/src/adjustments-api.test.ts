@@ -4,7 +4,6 @@ import { cancelItemHttp } from "./testing/cancel-line.js";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { readBillEditState } from "./bill-editing.js";
-import { STATUS } from "./till-api-errors.js";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -1368,10 +1367,6 @@ describe("the route's own rules", () => {
     expect([again.status, again.json.code]).toEqual([409, "adjustment.no_reduction"]);
   });
 
-  it("maps a comp or discount that has already come off to 409", () => {
-    expect(STATUS["adjustment.not_standing"]).toBe(409);
-  });
-
   it("screens the body field by field", async () => {
     const { billId } = await billWith(venue, [{ name: "Bottle" }]);
     const lineId = await lineIdOf(venue, billId, 1);
@@ -1411,24 +1406,6 @@ describe("the route's own rules", () => {
       approver: { personId: "x", pin: "1" },
     });
     expect(badApprover.json.code).toBe("pin.invalid");
-    expect(await recordedOn(billId)).toEqual([]);
-  });
-
-  it("refuses a reapplies that is no id, rides on a cancel, or names no notice on the bill", async () => {
-    const { billId } = await billWith(venue, [{ name: "Bottle" }]);
-    const lineId = await lineIdOf(venue, billId, 1);
-    for (const [body, path] of [
-      [{ lineId, action: "comp", reapplies: "notice-1" }, ""],
-      [{ lineId, action: "cancel", reapplies: randomUUID() }, "/preview"],
-      [{ lineId, action: "comp", reapplies: randomUUID() }, ""],
-      [{ lineId, action: "comp", reapplies: randomUUID() }, "/preview"],
-    ] as const) {
-      const answer = await post(billId, body, { path });
-      expect([answer.status, answer.json]).toEqual([
-        400,
-        { code: "management.request_invalid", params: { field: "reapplies" } },
-      ]);
-    }
     expect(await recordedOn(billId)).toEqual([]);
   });
 

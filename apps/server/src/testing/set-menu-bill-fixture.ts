@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
   billPayments,
   billSetMenuCopies,
@@ -74,14 +74,6 @@ export async function priceSetMenuDish(
       .set({ grossPrice: supplementCents })
       .where(eq(menuItems.id, copy.menuItemId));
   return publishWorkingMenu(tx, copy.fullMenuId);
-}
-
-/** Stamps the line's list price one cent above its price, as if reduced, recording no adjustment. */
-export async function freezeBillLine(tx: Transaction, lineId: string): Promise<void> {
-  await tx
-    .update(workingOrderLines)
-    .set({ listUnitPriceGross: sql`${workingOrderLines.unitPriceGross} + 1` })
-    .where(eq(workingOrderLines.id, lineId));
 }
 
 export async function seedBillSetMenu(

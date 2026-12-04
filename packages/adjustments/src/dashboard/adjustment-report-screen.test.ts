@@ -156,7 +156,7 @@ describe("the adjustment report", () => {
   it("says which bills are counted and what the rate measures", async () => {
     const el = await mount(fakeApi());
     expect(text(part(el, "intro"))).toBe(
-      "Counts cancellations and discounts on bills opened on these business days. When a discount comes off, only the amount still applied counts. The list still shows the original discount. A person’s rate is what their adjustments took off, as a share of the sales credited to them before adjustments.",
+      "Counts cancellations and discounts on bills opened on these business days. A person’s rate is what their adjustments took off, as a share of the sales credited to them before adjustments.",
     );
   });
 
