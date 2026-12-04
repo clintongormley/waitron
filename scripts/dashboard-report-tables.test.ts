@@ -6,9 +6,7 @@ import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 
 const root = join(import.meta.dirname, "..");
 const remaining: Record<string, number> = {
-  "apps/dashboard/src/screens/dashboard-sales-screen.ts": 1,
   "apps/dashboard/src/screens/planned-actual-screen.ts": 1,
-  "apps/dashboard/src/widgets/top-sellers-table.ts": 1,
   "packages/adjustments/src/dashboard/adjustment-report-screen.ts": 1,
   "packages/adjustments/src/dashboard/reason-tables.ts": 1,
 

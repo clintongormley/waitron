@@ -7,8 +7,9 @@ retirada que guardaste.
 ## Ordena las tablas de los informes {#sort-report-tables}
 
 Pulsa el encabezado de una columna para ordenar las filas de **Por departamento**,
-**Cobros por dispositivo**, **IVA por tipo** u **Otros terminales**. En el **Resumen**, puedes
-ordenar **Por departamento** y **Pedidos que tardan demasiado** del mismo modo.
+**Cobros por dispositivo**, **IVA por tipo**, **Otros terminales**, **Más vendidos** o el informe
+por categorías. En el **Resumen**, puedes ordenar **Por departamento**, **Pedidos que tardan
+demasiado** y **Más vendidos** del mismo modo.
 
 Usa **Personalizar columnas** donde aparezca para elegir qué detalles mostrar y cambiar su orden.
 

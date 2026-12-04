@@ -1,4 +1,5 @@
 import { useLocale } from "../testing/locale-setup.js";
+import { page, userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -234,17 +235,19 @@ function pickMode(el: SalesScreen, mode: "at_time_of_sale" | "current"): void {
   radio.click();
 }
 
+function categoryRoot(el: SalesScreen): ShadowRoot {
+  return q(el, "category-table")!.shadowRoot!;
+}
+
 /** Each rendered row as [name shown, depth, kind, gross, net]. */
 function rows(el: SalesScreen): [string, number, string, string, string][] {
-  return [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-test=category-row]")].map(
-    (row) => [
-      row.querySelector("[data-test=category-label]")!.textContent!.trim(),
-      Number(row.dataset.depth),
-      row.dataset.kind!,
-      row.querySelector("[data-test=category-gross]")!.textContent!.trim(),
-      row.querySelector("[data-test=category-net]")!.textContent!.trim(),
-    ],
-  );
+  return [...categoryRoot(el).querySelectorAll<HTMLElement>("tbody [data-row-key]")].map((row) => [
+    row.querySelector("[data-test=category-label]")!.textContent!.trim(),
+    Number(row.getAttribute("aria-level")) - 1,
+    row.querySelector<HTMLElement>("[data-test=category-label]")!.dataset.kind!,
+    row.querySelector("td:first-of-type")!.textContent!.trim(),
+    row.querySelector("td:last-of-type")!.textContent!.trim(),
+  ]);
 }
 
 afterEach(() => {
@@ -351,30 +354,38 @@ describe("dashboard-sales-screen — category report", () => {
       ["Categoría desconocida", 1, "direct", "0,00\u00a0€", "2,00\u00a0€"],
       ["Old tapas", 1, "free_text", "1,00\u00a0€", "4,00\u00a0€"],
     ]);
-    expect(q(el, "category-total-gross")!.textContent!.trim()).toBe("44,00\u00a0€");
-    expect(q(el, "category-total-net")!.textContent!.trim()).toBe("43,70\u00a0€");
+    expect(
+      categoryRoot(el).querySelector("[data-test=category-total-gross]")!.textContent!.trim(),
+    ).toBe("44,00\u00a0€");
+    expect(categoryRoot(el).querySelector("tfoot td:last-child")!.textContent!.trim()).toBe(
+      "43,70\u00a0€",
+    );
   });
 
   it("indents each row by its depth, and shows a category's parents before its own name", async () => {
     const el = await mount(stubApi());
-    const cells = [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-test=category-row] th")];
+    const cells = [...categoryRoot(el).querySelectorAll<HTMLElement>('tbody [part="tree-cell"]')];
     const indent = (i: number): number => parseFloat(getComputedStyle(cells[i]!).paddingLeft);
     // Rows 0, 4 and 6 are House drinks (0), House starters (1) and House croquettes (2).
     expect(indent(4)).toBeGreaterThan(indent(0));
     expect(indent(6)).toBeGreaterThan(indent(4));
     expect(indent(3)).toBe(indent(0));
-    const path = cells[6]!.querySelector<HTMLElement>("[data-test=category-path]")!;
+    const path = cells[6]!.querySelector<HTMLElement>('[part="category-path"]')!;
     expect(path.textContent).toBe("House kitchen › House starters › ");
     expect(path.offsetWidth).toBeGreaterThan(1);
-    expect(cells[6]!.textContent!.trim()).toBe("House kitchen › House starters › House croquettes");
-    expect(cells[6]!.querySelector(".visually-hidden")).toBeNull();
-    expect(cells[0]!.querySelector("[data-test=category-path]")).toBeNull();
-    expect(cells[0]!.querySelector(".visually-hidden")).toBeNull();
+    expect(cells[6]!.textContent!.replace(/\s+/g, " ").trim()).toBe(
+      "House kitchen › House starters › House croquettes",
+    );
+    expect(cells[6]!.querySelector('[part="category-context"]')).toBeNull();
+    expect(cells[0]!.querySelector('[part="category-path"]')).toBeNull();
+    expect(cells[0]!.querySelector('[part="category-context"]')).toBeNull();
     // A Directly-in row names its category by the whole path, so it needs no path of its own.
     expect(cells[5]!.textContent!.trim()).toBe("Directamente en House kitchen › House starters");
-    expect(cells[5]!.querySelector("[data-test=category-path]")).toBeNull();
+    expect(cells[5]!.querySelector('[part="category-path"]')).toBeNull();
     el.style.setProperty("--wt-color-text-muted", "rgb(7, 8, 9)");
-    expect(getComputedStyle(cells[5]!).color).toBe("rgb(7, 8, 9)");
+    expect(getComputedStyle(cells[5]!.querySelector('[part="category-direct"]')!).color).toBe(
+      "rgb(7, 8, 9)",
+    );
     expect(getComputedStyle(cells[6]!).color).not.toBe("rgb(7, 8, 9)");
   });
 
@@ -423,9 +434,9 @@ describe("dashboard-sales-screen — category report", () => {
     const el = await mount(api);
     // What is drawn: the text a screen reader alone hears is left out.
     const shown = (): string[] =>
-      [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-test=category-row] th")].map((th) => {
+      [...categoryRoot(el).querySelectorAll<HTMLElement>('tbody [part="tree-cell"]')].map((th) => {
         const copy = th.cloneNode(true) as HTMLElement;
-        for (const hidden of copy.querySelectorAll(".visually-hidden")) hidden.remove();
+        for (const hidden of copy.querySelectorAll('[part="category-context"]')) hidden.remove();
         return copy.textContent!.replace(/\s+/g, " ").trim();
       });
     expect(shown()).toEqual([
@@ -447,18 +458,20 @@ describe("dashboard-sales-screen — category report", () => {
 
   it("shows no path for No category, Not recorded or what sits under Not recorded", async () => {
     const el = await mount(stubApi());
-    const cells = [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-test=category-row] th")];
+    const cells = [...categoryRoot(el).querySelectorAll<HTMLElement>('tbody [part="tree-cell"]')];
     // Rows 7 to 10: Sin categoría, No registrada, Categoría desconocida, Old tapas.
     for (const cell of cells.slice(7)) {
-      expect(cell.querySelector("[data-test=category-path]")).toBeNull();
+      expect(cell.querySelector('[part="category-path"]')).toBeNull();
     }
     expect(cells[7]!.textContent!.trim()).toBe("Sin categoría");
     expect(cells[8]!.textContent!.trim()).toBe("No registrada");
     // A screen reader still hears which row they sit under; nothing is shown.
-    const hidden = cells[10]!.querySelector<HTMLElement>(".visually-hidden")!;
+    const hidden = cells[10]!.querySelector<HTMLElement>('[part="category-context"]')!;
     expect(hidden.textContent).toBe("No registrada › ");
     expect(hidden.offsetWidth).toBeLessThanOrEqual(1);
-    expect(cells[9]!.querySelector(".visually-hidden")!.textContent).toBe("No registrada › ");
+    expect(cells[9]!.querySelector('[part="category-context"]')!.textContent).toBe(
+      "No registrada › ",
+    );
   });
 
   it("names Payments on account in Spanish and English, with no path", async () => {
@@ -482,8 +495,8 @@ describe("dashboard-sales-screen — category report", () => {
     expect(rows(el)).toEqual([
       ["Pagos a cuenta", 0, "payments_on_account", "-10,00\u00a0€", "-9,09\u00a0€"],
     ]);
-    const cell = el.shadowRoot!.querySelector<HTMLElement>("[data-test=category-row] th")!;
-    expect(cell.querySelector("[data-test=category-path]")).toBeNull();
+    const cell = categoryRoot(el).querySelector<HTMLElement>('tbody [part="tree-cell"]')!;
+    expect(cell.querySelector('[part="category-path"]')).toBeNull();
     cleanupWidgets();
     setLocale("en");
     expect(rows(await mount(api))[0]![0]).toBe("Payments on account");
@@ -556,12 +569,31 @@ describe("dashboard-sales-screen — category report", () => {
     );
   });
 
-  it("ties the incomplete note to the gross total it qualifies", async () => {
+  it("reads the incomplete note with the gross total", async () => {
     const el = await mount(stubApi());
-    const total = q(el, "category-total-gross")!;
-    const describedBy = total.getAttribute("aria-describedby");
-    expect(describedBy).not.toBeNull();
-    expect(el.shadowRoot!.getElementById(describedBy!)).toBe(q(el, "gross-incomplete"));
+    const total = q(el, "category-table")?.shadowRoot?.querySelector("tfoot td");
+    expect(total).toBeDefined();
+    await expect
+      .element(page.elementLocator(total!))
+      .toHaveAccessibleName(`44,00\u00a0€ ${q(el, "gross-incomplete")!.textContent!.trim()}`);
+  });
+
+  it("keeps direct sales first within their parent when Gross is sorted", async () => {
+    const el = await mount(stubApi());
+    const table = q(el, "category-table");
+    expect(table?.localName).toBe("wt-data-table");
+    const root = table!.shadowRoot!;
+    await userEvent.click(page.elementLocator(root.querySelector('[data-sort="gross"]')!));
+    await userEvent.click(page.elementLocator(root.querySelector('[data-sort="gross"]')!));
+    const names = [...root.querySelectorAll("[data-test=category-label]")].map(
+      (cell) => cell.textContent,
+    );
+    expect(names.slice(0, 3)).toEqual([
+      "House drinks",
+      "Directamente en House drinks",
+      "House soft drinks",
+    ]);
+    expect(root.querySelector("tfoot")?.textContent).toContain("43,70\u00a0€");
   });
 
   it("says one line in the singular", async () => {
@@ -584,7 +616,7 @@ describe("dashboard-sales-screen — category report", () => {
     const el = await mount(stubApi({ getCategorySales: vi.fn().mockResolvedValue(currentReport) }));
     expect(q(el, "category-table")).not.toBeNull();
     expect(q(el, "gross-incomplete")).toBeNull();
-    expect(q(el, "category-total-gross")!.hasAttribute("aria-describedby")).toBe(false);
+    expect(categoryRoot(el).querySelector("tfoot td")!.textContent?.trim()).toBe("4,00\u00a0€");
   });
 
   it("says so when no sale falls in the range", async () => {

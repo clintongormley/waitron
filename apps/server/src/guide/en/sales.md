@@ -5,9 +5,9 @@ In **Drawer close history**, each finished close keeps the count and withdrawal 
 
 ## Sort the report tables {#sort-report-tables}
 
-Choose a column heading to sort **By department**, **Tender by device**, **VAT by rate** or
-**Other card machines**. On the **Overview**, you can sort **By department** and
-**Orders taking too long** the same way.
+Choose a column heading to sort **By department**, **Tender by device**, **VAT by rate**,
+**Other card machines**, **Top sellers** or the category report. On the **Overview**, you can sort
+**By department**, **Orders taking too long** and **Top sellers** the same way.
 
 Use **Customise columns** where it appears to choose which details to show and change their order.
 

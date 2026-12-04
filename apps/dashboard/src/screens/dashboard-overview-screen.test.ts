@@ -201,8 +201,11 @@ describe("dashboard-overview-screen", () => {
     expect(root.querySelector("[data-test=gross-total]")!.textContent).toBe("€1,279.50");
     expect(root.querySelector("[data-test=tender-total]")!.textContent).toBe("€1,234.50");
     expect(root.querySelector("[data-test=tip-total]")!.textContent).toBe("€45.00");
-    const cells = (test: string) =>
-      [...root.querySelectorAll(`[data-test="${test}"] td`)].map((cell) => cell.textContent);
+    const sellers = root.querySelector("[data-test=top-sellers-table]")!.shadowRoot!;
+    const cells = (key: string) =>
+      [...sellers.querySelectorAll(`[data-row-key="${key}"] td`)].map((cell) =>
+        cell.textContent?.trim(),
+      );
     expect(cells("seller-row-0")).toEqual(["18", "€36.00"]);
     expect(cells("seller-row-0-variant-1")).toEqual(["8", "€14.00"]);
   });
@@ -260,27 +263,28 @@ describe("dashboard-overview-screen", () => {
     const card = el.shadowRoot!.querySelector("[data-test=top-sellers]")!;
     expect(card).not.toBeNull();
     expect(card.querySelector("[data-test=top-sellers-table]")).not.toBeNull();
-    expect(card.querySelector("[data-test=top-sellers-table] thead th")!.textContent).toBe(
-      "Producto",
-    );
-    const names = [...el.shadowRoot!.querySelectorAll("[data-test=seller-name]")].map((n) =>
+    const sellers = card.querySelector("[data-test=top-sellers-table]")!.shadowRoot!;
+    expect(sellers.querySelector("thead th")!.textContent!.trim()).toBe("Producto");
+    const names = [...sellers.querySelectorAll("[data-test=seller-name]")].map((n) =>
       n.textContent?.trim(),
     );
     expect(names).toEqual(["Coffee with milk", "Croissant"]);
-    const variants = [...card.querySelectorAll("[data-test=variant-name]")].map(
+    const variants = [...sellers.querySelectorAll("[data-test=variant-name]")].map(
       (n) => n.textContent,
     );
     expect(variants).toEqual(["Large coffee with milk", "Small coffee with milk"]);
-    expect(card.querySelector('[data-test="seller-row-0-variant-1"]')!.textContent).toContain(
+    expect(sellers.querySelector('[data-row-key="seller-row-0-variant-1"]')!.textContent).toContain(
       "14,00\u00a0€",
     );
-    expect(card.querySelector('[data-test="seller-row-1-variant-0"]')).toBeNull();
+    expect(sellers.querySelector('[data-row-key="seller-row-1-variant-0"]')).toBeNull();
     // Painted by this screen's styles: the variant's name is indented past its product's.
     const parentIndent = parseFloat(
-      getComputedStyle(card.querySelector("[data-test=seller-name]")!).paddingLeft,
+      getComputedStyle(sellers.querySelector('tbody [part="tree-cell"]')!).paddingLeft,
     );
     const variantIndent = parseFloat(
-      getComputedStyle(card.querySelector('[data-test="seller-row-0-variant-0"] th')!).paddingLeft,
+      getComputedStyle(
+        sellers.querySelector('[data-row-key="seller-row-0-variant-0"] [part="tree-cell"]')!,
+      ).paddingLeft,
     );
     expect(variantIndent).toBeGreaterThan(parentIndent);
   });
@@ -777,12 +781,15 @@ describe.each(["light", "dark"] as const)("top-seller name overflow (%s)", (them
       const surface = card.shadowRoot!.querySelector<HTMLElement>(".card")!;
       const cardBox = surface.getBoundingClientRect();
       const padding = getComputedStyle(surface);
-      const table = card.querySelector("table")!;
+      const sellers = card.querySelector("[data-test=top-sellers-table]")!.shadowRoot!;
+      const table = sellers.querySelector("table")!;
       const tableBox = table.getBoundingClientRect();
       expect(tableBox.left).toBeGreaterThanOrEqual(cardBox.left + parseFloat(padding.paddingLeft));
       expect(tableBox.right).toBeLessThanOrEqual(cardBox.right - parseFloat(padding.paddingRight));
       expect(cardBox.right).toBeLessThanOrEqual(innerWidth);
-      const ordinaryName = card.querySelector<HTMLElement>("[data-test=seller-row-1] th")!;
+      const ordinaryName = sellers.querySelector<HTMLElement>(
+        '[data-row-key="seller-row-1"] [data-test=seller-name]',
+      )!;
       expect(ordinaryName.textContent).toBe("Handmade chicken croquettes");
       expect(ordinaryName.title).toBe("Handmade chicken croquettes");
       const range = document.createRange();
@@ -791,13 +798,13 @@ describe.each(["light", "dark"] as const)("top-seller name overflow (%s)", (them
       expect(Math.max(...tops) - Math.min(...tops)).toBeGreaterThan(0);
       expect(ordinaryName.scrollWidth).toBeLessThanOrEqual(ordinaryName.clientWidth);
       const names = [
-        card.querySelector<HTMLElement>("[data-test=seller-name]")!,
-        card.querySelector<HTMLElement>("[data-test=variant-name]")!,
+        sellers.querySelector<HTMLElement>("[data-test=seller-name]")!,
+        sellers.querySelector<HTMLElement>("[data-test=variant-name]")!,
       ];
       for (const [index, name] of names.entries()) {
         expect(name.textContent).toBe([productName, variantName][index]);
         expect(name.title).toBe([productName, variantName][index]);
-        const word = name.querySelector<HTMLElement>(".seller-word")!;
+        const word = name.querySelector<HTMLElement>('[part="seller-word"]')!;
         const style = getComputedStyle(word);
         expect(style.textOverflow).toBe("ellipsis");
         expect(style.whiteSpace).toBe("nowrap");
@@ -806,7 +813,7 @@ describe.each(["light", "dark"] as const)("top-seller name overflow (%s)", (them
         expect(word.scrollWidth).toBeGreaterThan(word.clientWidth);
       }
       const numbers = [...table.querySelectorAll<HTMLElement>("td")];
-      expect(numbers.map((cell) => cell.textContent)).toEqual(
+      expect(numbers.map((cell) => cell.textContent?.trim())).toEqual(
         locale === "en-GB"
           ? ["99999", "€99,999.99", "88888", "€88,888.88", "55555", "€55,555.55"]
           : ["99999", "99.999,99\u00a0€", "88888", "88.888,88\u00a0€", "55555", "55.555,55\u00a0€"],
@@ -839,7 +846,8 @@ it.each([1280, 985, 390])(
       });
       await flush(el);
       await document.fonts.ready;
-      const words = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".seller-word")];
+      const sellers = el.shadowRoot!.querySelector("[data-test=top-sellers-table]")!.shadowRoot!;
+      const words = [...sellers.querySelectorAll<HTMLElement>('[part="seller-word"]')];
       expect(words.map((word) => word.textContent)).toEqual(["Octopus", "Croquetas"]);
       for (const word of words)
         expect(word.scrollWidth, word.textContent!).toBeLessThanOrEqual(word.clientWidth);

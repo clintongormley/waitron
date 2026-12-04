@@ -83,17 +83,6 @@ export class OverviewScreen extends LitElement {
         text-align: left;
         border-bottom: 1px solid var(--wt-color-border);
       }
-      .top-sellers th[scope="row"] {
-        max-width: 0;
-      }
-      .top-sellers .seller-word {
-        display: inline-block;
-        max-width: 100%;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        vertical-align: top;
-      }
       th.num,
       td.num {
         text-align: right;
@@ -262,7 +251,8 @@ export class OverviewScreen extends LitElement {
       quantity: t("overview.quantity"),
       total: t("overview.total"),
       empty: t("overview.empty_sellers"),
-      emptyTest: "empty",
+      heading: t("overview.top_sellers_title"),
+      viewKey: "waitron.overview.top-sellers",
     };
   }
 

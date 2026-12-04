@@ -121,7 +121,10 @@ function setDate(el: SalesScreen, test: string, value: string): void {
     new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
   );
 }
-function reportRoot(root: ShadowRoot, report: "tender" | "vat" | "department"): ShadowRoot {
+function reportRoot(
+  root: ShadowRoot,
+  report: "tender" | "vat" | "department" | "top-sellers",
+): ShadowRoot {
   return root.querySelector(`wt-data-table[data-test=${report}-table]`)!.shadowRoot!;
 }
 afterEach(() => {
@@ -418,25 +421,26 @@ describe("dashboard-sales-screen", () => {
     // Top sellers, rendered through the shared table widget (stable `top-sellers-table` hook), with
     // the row's plain staff name — no locale lookup.
     expect(root.querySelector("[data-test=top-sellers-table]")).not.toBeNull();
-    expect(root.querySelector("[data-test=top-sellers-table] thead th")!.textContent).toBe(
-      "Producto",
-    );
-    expect(root.querySelector("[data-test=seller-name]")!.textContent).toContain("Coffee");
+    const sellers = reportRoot(root, "top-sellers");
+    expect(sellers.querySelector("thead th")!.textContent!.trim()).toBe("Producto");
+    expect(sellers.querySelector("[data-test=seller-name]")!.textContent).toContain("Coffee");
     // Its variants follow as their own rows, each under its own name and figures.
-    const variant0 = root.querySelector('[data-test="seller-row-0-variant-0"]')!;
+    const variant0 = sellers.querySelector('[data-row-key="seller-row-0-variant-0"]')!;
     expect(variant0.querySelector("[data-test=variant-name]")!.textContent).toBe("Double");
     expect(variant0.textContent).toContain("7,50\u00a0€");
-    const variant1 = root.querySelector('[data-test="seller-row-0-variant-1"]')!;
+    const variant1 = sellers.querySelector('[data-row-key="seller-row-0-variant-1"]')!;
     expect(variant1.querySelector("[data-test=variant-name]")!.textContent).toBe("Single");
     // Painted by this screen's styles: the variant's name is indented past its product's, and the
     // product name repeated for screen readers takes no room on screen.
     const parentIndent = parseFloat(
-      getComputedStyle(root.querySelector("[data-test=seller-name]")!).paddingLeft,
+      getComputedStyle(sellers.querySelector('tbody [part="tree-cell"]')!).paddingLeft,
     );
-    const variantIndent = parseFloat(getComputedStyle(variant0.querySelector("th")!).paddingLeft);
+    const variantIndent = parseFloat(
+      getComputedStyle(variant0.querySelector('[part="tree-cell"]')!).paddingLeft,
+    );
     expect(variantIndent).toBeGreaterThan(parentIndent);
     expect(
-      variant0.querySelector<HTMLElement>(".visually-hidden")!.offsetWidth,
+      variant0.querySelector<HTMLElement>('[part="seller-context"]')!.offsetWidth,
     ).toBeLessThanOrEqual(1);
 
     // No per-day note in single-day mode.
@@ -577,11 +581,9 @@ describe("dashboard-sales-screen", () => {
     const gross = root.querySelector("[data-test=vat-gross-total]")!;
     expect(gross.parentElement!.querySelector(".label")!.textContent).toBe("Gross total");
     expect(gross.textContent).toBe("€176.00");
-    expect(cells(root, '[data-test="seller-row-0-variant-0"]')).toEqual([
-      "Coffee, Double",
-      "3",
-      "€7.50",
-    ]);
+    expect(
+      cells(reportRoot(root, "top-sellers"), '[data-row-key="seller-row-0-variant-0"]'),
+    ).toEqual(["Coffee, Double", "3", "€7.50"]);
   });
 
   it("leaves a deferred payment out of the tender table and shows it, and the bills closed, on their own lines", async () => {
@@ -697,9 +699,9 @@ describe("dashboard-sales-screen", () => {
     expect(root.querySelector("[data-test=period-note]")).not.toBeNull();
     expect(root.querySelector("[data-test=tender-table]")).toBeNull();
     expect(root.querySelector("[data-test=top-sellers-table]")).not.toBeNull();
-    const names = [...root.querySelectorAll("[data-test=seller-name]")].map((n) =>
-      n.textContent?.trim(),
-    );
+    const names = [
+      ...reportRoot(root, "top-sellers").querySelectorAll("[data-test=seller-name]"),
+    ].map((n) => n.textContent?.trim());
     expect(names).toEqual(["Croquette", "Omelette"]); // each row's plain staff name, in server order
   });
 

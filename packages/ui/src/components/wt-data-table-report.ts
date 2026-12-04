@@ -1,14 +1,19 @@
-import { css, html, nothing } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
+import { html as staticHtml, literal } from "lit/static-html.js";
 import type { DataTableColumn } from "./wt-data-table.js";
 
 export interface DataTableTotalsRow {
   label: string;
-  cells: Readonly<Record<string, string | number>>;
+  cells: Readonly<Record<string, string | number | TemplateResult>>;
 }
 
 export const tableReportStyles = css`
   [data-numeric] {
     font-variant-numeric: tabular-nums;
+  }
+
+  :host([report]) [data-numeric] {
+    white-space: nowrap;
   }
 
   :host([report]) :is(tbody, tfoot) tr {
@@ -47,17 +52,19 @@ export const tableReportStyles = css`
 export function renderTableTotals<Row>(
   rows: readonly DataTableTotalsRow[],
   columns: readonly DataTableColumn<Row>[],
+  tree = false,
 ) {
-  return html`<tfoot>
+  return html`<tfoot role=${tree ? "rowgroup" : nothing}>
     ${rows.map(
       ({ label, cells }) =>
-        html`<tr>
-          <th scope="row">${label}</th>
+        html`<tr role=${tree ? "row" : nothing}>
+          <th scope="row" role=${tree ? "rowheader" : nothing}>${label}</th>
           ${columns
             .slice(1)
             .map(
               (column) =>
                 html`<td
+                  role=${tree ? "gridcell" : nothing}
                   data-align=${column.numeric ? "end" : (column.align ?? "start")}
                   ?data-numeric=${column.numeric}
                 >
@@ -69,38 +76,26 @@ export function renderTableTotals<Row>(
   </tfoot>`;
 }
 
-export function renderFlatTableCell<Row>(
+export function renderTableCell<Row>(
   column: DataTableColumn<Row>,
   part: string | undefined,
   content: unknown,
   openFromPinnedCell: ((event: Event) => void) | undefined,
+  treeSpan?: number,
 ) {
-  const align = column.numeric ? "end" : (column.align ?? "start");
-  const pinned = column.pinned ?? nothing;
-  const actions = column.key === "actions" ? "" : nothing;
-  const activatesRow = column.activatesRow === false ? "false" : nothing;
-  return column.rowHeader
-    ? html`<th
-        scope="row"
-        part=${part || nothing}
-        data-align=${align}
-        ?data-numeric=${column.numeric}
-        data-pinned=${pinned}
-        data-actions=${actions}
-        data-row-activate=${activatesRow}
-        @click=${openFromPinnedCell ?? nothing}
-      >
-        ${content}
-      </th>`
-    : html`<td
-        part=${part || nothing}
-        data-align=${align}
-        ?data-numeric=${column.numeric}
-        data-pinned=${pinned}
-        data-actions=${actions}
-        data-row-activate=${activatesRow}
-        @click=${openFromPinnedCell ?? nothing}
-      >
-        ${content}
-      </td>`;
+  const tag = column.rowHeader ? literal`th` : literal`td`;
+  return staticHtml`<${tag}
+    scope=${column.rowHeader ? "row" : nothing}
+    role=${treeSpan === undefined ? nothing : column.rowHeader ? "rowheader" : "gridcell"}
+    colspan=${treeSpan === undefined || treeSpan === 1 ? nothing : treeSpan}
+    part=${part || nothing}
+    data-align=${column.numeric ? "end" : (column.align ?? "start")}
+    ?data-numeric=${column.numeric}
+    data-pinned=${column.pinned ?? nothing}
+    data-actions=${column.key === "actions" ? "" : nothing}
+    data-row-activate=${column.activatesRow === false ? "false" : nothing}
+    @click=${openFromPinnedCell ?? nothing}
+  >
+    ${content}
+  </${tag}>`;
 }
