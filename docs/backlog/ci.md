@@ -214,6 +214,10 @@ Space on its button, and finds the row had not opened its product or editor yet.
   productId: 'p1', unitId: 'u1' } ]` at line 869 after the forced click from `rowBlankSpot`
   (`packages/ui/src/test-helpers.ts`). Locally the file passed 95 of 95 in each of three runs on the
   same head. Log: `~/waitron-campaign-c/receipts/a1802-1-ci-units-row-click-20261204/`.
+  Second sighting, on PR #5190 (changes two dashboard strings only): run
+  [47418645375](https://github.com/clintongormley/waitron/actions/runs/47418645375),
+  `test-dashboard (6)`, job `145346369743`, head `3a4b946bc2`, the same assertion; locally the case
+  passed 3 of 3 and its file 95 of 95. Log: `~/waitron-campaign-b/receipts/a1660-3a-units-row-click-20261204/`.
 
 ## Server shard 2 stalled once on a hosted runner (PR #2664, 2026-11-09)
 
