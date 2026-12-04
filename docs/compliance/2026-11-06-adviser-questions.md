@@ -124,6 +124,19 @@ without Cloud. See [how a venue gives the tax office access](#how-a-venue-gives-
   - At that counter, the customer does not say whether it is to drink here or take away. May the
     venue ring it up as drunk here, at 10%? No source we found says.
 
+- **T18. Correcting the customer on a full invoice: same customer, or another one?** Added 4 December
+  2026, for the [full-invoice changes plan](../superpowers/plans/2026-11-28-substitution-2-full-invoice-changes.md)
+  (decision P6). Waitron treats a change as a correction of the same customer's details, filed as one
+  corrective invoice (R4, by substitution) that keeps the amounts, when the identifier type, issuing
+  country and number match. A Spanish tax number (NIF) is compared after normalising (spaces and letter
+  case do not count). A passport or other foreign document is compared **exactly as typed**: "ab 123"
+  and "AB123" count as two different customers. A different customer is handled by cancelling the
+  invoice with a corrective invoice to zero and issuing a new invoice to the new customer.
+  - Is comparing a foreign document exactly as typed acceptable, so that a mistyped passport number
+    is put right by cancelling and reissuing, not by a correction of details?
+  - Is a mistyped Spanish tax number rightly treated as another customer (cancel and reissue), rather
+    than as a correction of details?
+
 ### Confirmations: clocks
 
 **The situation.** Waitron dates each invoice and its record from the box's clock, and that clock can be
