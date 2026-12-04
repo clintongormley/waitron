@@ -44,6 +44,7 @@ import { optionalDocument } from "./optional-document.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { reserveStagedInvoiceDelivery } from "./invoice-choice-delivery.js";
+import { paymentInvoiceChoice } from "./bill-payment-invoice.js";
 import { selectOrderInvoice } from "./invoice-selection.js";
 import { saleReceiptLookup } from "./staged-invoice-printer.js";
 import { saleLanguageFor } from "./venue-locale.js";
@@ -172,7 +173,16 @@ export async function issueAdvance(
     receipt: await saleReceiptFacts(tx, workingOrderId, null, null),
     origin: cfg.origin,
     nodeId: cfg.nodeId,
-    ...(await selectOrderInvoice(tx, deps.backend, cfg, workingOrderId, applied)).sale,
+    ...(
+      await selectOrderInvoice(
+        tx,
+        deps.backend,
+        cfg,
+        workingOrderId,
+        applied,
+        paymentInvoiceChoice(payment, order!.receiptLocale),
+      )
+    ).sale,
     // Read for its refusals too: an advance is refused where the table's invoice would be.
     operationDescription: advanceOperationDescription(
       await readSaleOperationDescription(tx, cfg, { kind: "order", orderId: workingOrderId }),

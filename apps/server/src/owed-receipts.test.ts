@@ -41,6 +41,7 @@ import {
   givenUpOriginals,
   owedReceiptJob,
   owedSales,
+  owedSalesQuery,
   owesOriginal,
   printOwedTickets,
   startFreshRounds,
@@ -762,7 +763,7 @@ it("finds candidates through the issued-time index, and checks unpaid departures
 it("finds owed sales through the issued-time index, and scans neither print jobs nor unpaid departures", async () => {
   const plan = await withTransaction(suite.db, async (tx) => {
     const rows = await tx.execute<{ detail: string }>(
-      sql`explain query plan ${owedSales(tx, NODE, new Date(AT)).getSQL()}`,
+      sql`explain query plan ${owedSalesQuery(tx, NODE, new Date(AT)).getSQL()}`,
     );
     return rows.rows.map((row) => row.detail);
   });
@@ -781,7 +782,7 @@ it("reads one sale again by its id, and one given-up original by the job's id th
         (row) => row.detail,
       );
     return {
-      sale: await planOf(owedSales(tx, NODE, new Date(AT), "sale")),
+      sale: await planOf(owedSalesQuery(tx, NODE, new Date(AT), "sale")),
       job: await planOf(givenUpOriginals(tx, NODE, new Date(AT), "job")),
     };
   });

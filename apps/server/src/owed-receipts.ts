@@ -17,6 +17,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import {
   billAdvances,
+  billPayments,
   invoiceDeliveries,
   invoiceSeries,
   isReceiptPrinter,
@@ -50,7 +51,7 @@ import {
 import type { LayOutSaleReceipt } from "./receipt-print.js";
 import type { FiscalBackend } from "@waitron/fiscal";
 import {
-  saleBill,
+  saleDelivery,
   saleReceiptLookup,
   savedElsewhere,
   usedInvoiceDelivery,
@@ -244,7 +245,16 @@ function hasOriginalJob(q: Transaction, saleId: SQLiteColumn): SQL {
  * and have no original job: a bill's invoice, or an advance's own receipt or invoice. `workingOrderId` is null
  * for an advance.
  */
-export function owedSales(q: Transaction, nodeId: string, now: Date, saleId?: string) {
+export async function owedSales(q: Transaction, nodeId: string, now: Date, saleId?: string) {
+  const rows = await owedSalesQuery(q, nodeId, now, saleId);
+  return rows.map(({ billDelivery, paymentDelivery, ...row }) => ({
+    ...row,
+    delivery: saleDelivery({ workingOrderId: row.workingOrderId, billDelivery, paymentDelivery }),
+  }));
+}
+
+/** {@link owedSales}'s read, before each sale's delivery is picked. */
+export function owedSalesQuery(q: Transaction, nodeId: string, now: Date, saleId?: string) {
   return (
     q
       .select({
@@ -253,12 +263,14 @@ export function owedSales(q: Transaction, nodeId: string, now: Date, saleId?: st
         workingOrderId: sql<string | null>`${sales.workingOrderId}`,
         issuedAt: sql<string>`${sales.issuedAt}`,
         recipient: sql<string | null>`${sales.counterpartyTaxId}`,
-        delivery: workingOrders.invoiceDelivery,
+        billDelivery: workingOrders.invoiceDelivery,
+        paymentDelivery: billPayments.invoiceDelivery,
       })
       // A one-sale read goes by its id; the day's read names its index as `givenUpOriginals` does.
       .from(saleId === undefined ? sql`${sales} indexed by sales_issued_idx` : sales)
+      .leftJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
       .leftJoin(billAdvances, eq(billAdvances.advanceSaleId, sales.id))
-      .leftJoin(workingOrders, eq(workingOrders.id, saleBill))
+      .leftJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
       .where(
         and(
           gte(sales.issuedAt, new Date(now.getTime() - OWED_FOR_MS).toISOString()),

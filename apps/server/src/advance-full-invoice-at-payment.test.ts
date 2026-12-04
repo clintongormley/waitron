@@ -10,6 +10,7 @@ import {
   printers,
   printJobs,
   sales,
+  workingOrders,
   type StagedInvoiceDelivery,
 } from "@waitron/db";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
@@ -24,9 +25,16 @@ import {
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createPrinter } from "@waitron/printing";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
+import { readBillEditState } from "./bill-editing.js";
 import { readDeviceProfileId } from "./document-printer-offers.js";
 import { owedSales, printOwedTickets } from "./owed-receipts.js";
-import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
+import {
+  advanceBills,
+  printed,
+  provisionAdvanceVenue,
+  type AdvanceVenue,
+} from "./testing/advance-bills.js";
+import { ACME } from "./testing/bill-invoice-fixture.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import {
   adminTillCookie,
@@ -34,6 +42,7 @@ import {
   chooseFullInvoice,
   CUSTOMER_TAX_ID,
   giveBackBody,
+  setReceiptContact,
 } from "./testing/full-invoice-give-back.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -55,7 +64,8 @@ useVenueDb({
 });
 
 const venue = () => advanceVenue.venue;
-const { seated, cash, payRest, restId, recordBreakdown, stage } = advanceBills(() => advanceVenue);
+const { seated, cash, payRest, restId, recordBreakdown, stage, caption, advanceFacts } =
+  advanceBills(() => advanceVenue);
 
 async function fullInvoiceBill(...names: string[]): Promise<string> {
   const billId = await seated(...names);
@@ -116,10 +126,10 @@ async function filedKind(saleId: string) {
 }
 
 /** A receipt printer listed as an invoice printer on the till device's profile. */
-function chosenReceiptPrinter(): Promise<string> {
+function chosenReceiptPrinter(name = "Bar"): Promise<string> {
   return inTx(venue(), async (tx) => {
     const chosen = await createPrinter(tx, {
-      name: "Bar",
+      name,
       transport: "cloud_poll",
       pollId: `poll-${randomUUID()}`,
     });
@@ -455,5 +465,242 @@ describe("an own-receipt payment on a bill set for a full invoice", () => {
     expect(invoice.lines.at(-1)).toMatchObject({ gross: "-20.00" });
     expect(invoice.total).toBe("100.00");
     expect(recordBreakdown(await restId(billId))).toEqual([["10.00", "90.91", "9.09"]]);
+  });
+});
+
+describe("an own-receipt payment naming its own invoice", () => {
+  it("a full invoice to Acme for €300 on a €360 ticket bill is an F1 to Acme, and the rest's ticket takes it off", async () => {
+    const billId = await seated("Tasting menu", "Tasting menu", "Tasting menu");
+
+    const paid = await cash(billId, "300.00", {
+      ownReceipt: true,
+      invoice: { invoiceType: "F1", recipient: ACME },
+    });
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const advanceId = await advanceOf(billId);
+    expect(await saleWithSeries(advanceId)).toEqual({
+      total: 30000,
+      customer: "12345678Z",
+      customerName: "Acme Travel SL",
+      address: ACME.address,
+      purpose: "full",
+    });
+    expect(await filedKind(advanceId)).toBe("F1");
+    expect(recordBreakdown(advanceId)).toEqual([["10.00", "272.73", "27.27"]]);
+    expect(filedRecipientsOf(venue().db, advanceId)).toEqual([
+      { name: "Acme Travel SL", taxId: "12345678Z" },
+    ]);
+
+    const invoice = await payRest(billId, "60.00");
+
+    expect(invoice.total).toBe("60.00");
+    expect(invoice.lines.at(-1)).toMatchObject({ gross: "-300.00" });
+    const rest = await restId(billId);
+    expect(await saleWithSeries(rest)).toMatchObject({ purpose: "standard", customer: null });
+    expect(await filedKind(rest)).toBe("F2");
+    expect(printed(invoice)).toContain(`1 ${await caption(advanceId)} -300,00`);
+    expect(await caption(advanceId)).toContain((await advanceFacts(advanceId)).invoiceNumber);
+    expect(recordBreakdown(rest)).toEqual([["10.00", "54.54", "5.46"]]);
+  });
+
+  it("a full invoice to Acme on a bill set for Harbour Foods names Acme; the rest's invoice still names Harbour Foods", async () => {
+    const billId = await fullInvoiceBill("Tasting menu");
+
+    const paid = await cash(billId, "30.00", {
+      ownReceipt: true,
+      invoice: { invoiceType: "F1", recipient: ACME },
+    });
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const advanceId = await advanceOf(billId);
+    expect(await saleWithSeries(advanceId)).toMatchObject({ customer: "12345678Z" });
+    const invoice = await payRest(billId, "90.00");
+    expect(invoice.lines.at(-1)).toMatchObject({ gross: "-30.00" });
+    const rest = await restId(billId);
+    expect(await saleWithSeries(rest)).toMatchObject({
+      customer: CUSTOMER_TAX_ID,
+      purpose: "full",
+    });
+    expect(await filedKind(rest)).toBe("F1");
+  });
+
+  it("a receipt on a full-invoice bill is a ticket, printed on the till's receipt printer", async () => {
+    const billId = await fullInvoiceBill("Tasting menu");
+
+    const paid = await cash(billId, "30.00", { ownReceipt: true, invoice: { invoiceType: "F2" } });
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const advanceId = await advanceOf(billId);
+    expect(await saleWithSeries(advanceId)).toMatchObject({ customer: null, purpose: "standard" });
+    expect(await filedKind(advanceId)).toBe("F2");
+    expect(recordBreakdown(advanceId)).toEqual([["10.00", "27.27", "2.73"]]);
+    expect(await jobsOf(advanceId)).toHaveLength(1);
+    expect(
+      (await deliveriesOf(advanceId)).filter(
+        (row) => row.medium === "email" || row.medium === "a4",
+      ),
+    ).toEqual([]);
+  });
+
+  it("the payer's email sends the advance by email", async () => {
+    const billId = await seated("Tasting menu");
+    await inTx(venue(), (tx) => setReceiptContact(tx, "dining@example.test"));
+
+    const paid = await cash(
+      billId,
+      "30.00",
+      {
+        ownReceipt: true,
+        invoice: {
+          invoiceType: "F1",
+          recipient: ACME,
+          delivery: { medium: "email", recipient: "acme@example.com" },
+        },
+      },
+      venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(true) }),
+    );
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const advanceId = await advanceOf(billId);
+    expect(await deliveriesOf(advanceId)).toEqual([
+      { medium: "email", designation: "original", status: "queued", failureCode: null },
+    ]);
+    expect(await jobsOf(advanceId)).toEqual([]);
+  });
+
+  it("a reader card keeps the payer's choice until it completes", async () => {
+    const billId = await seated("Tasting menu");
+    venue().card.crashNextCollect("captured");
+    const card = await send(
+      venue().app,
+      venue().cookie,
+      "POST",
+      `/api/working-orders/${billId}/payments`,
+      {
+        submissionId: randomUUID(),
+        kind: "contribution",
+        amount: "30.00",
+        method: "card",
+        entry: "reader",
+        applied: "30.00",
+        tip: "0.00",
+        ownReceipt: true,
+        invoice: { invoiceType: "F1", recipient: ACME },
+      },
+    );
+    expect(card.status).toBe(500);
+
+    await settlePendingBillPayments({
+      admission: testTradingAdmission(),
+      db: venue().db,
+      backend: venue().backend,
+      clock: venue().clock,
+      cfg: venue().cfg,
+    });
+
+    const advanceId = await advanceOf(billId);
+    expect(await saleWithSeries(advanceId)).toMatchObject({ customer: "12345678Z" });
+    expect(await filedKind(advanceId)).toBe("F1");
+  });
+
+  it("a reader card with the payer's own A4 printer, switched off before it completes, still completes", async () => {
+    const pagePrinterId = randomUUID();
+    await inTx(venue(), async (tx) => {
+      await insertA4Printer(tx, { id: pagePrinterId, name: "Office", host: pagePrinterId });
+      await listInvoicePrinter(tx, {
+        profileId: (await readDeviceProfileId(tx, venue().deviceId))!,
+        pagePrinterId,
+        isDefault: false,
+      });
+    });
+    const billId = await seated("Tasting menu");
+    venue().card.crashNextCollect("captured");
+    const card = await send(
+      venue().app,
+      venue().cookie,
+      "POST",
+      `/api/working-orders/${billId}/payments`,
+      {
+        submissionId: randomUUID(),
+        kind: "contribution",
+        amount: "30.00",
+        method: "card",
+        entry: "reader",
+        applied: "30.00",
+        tip: "0.00",
+        ownReceipt: true,
+        invoice: { invoiceType: "F1", recipient: ACME, delivery: { medium: "a4", pagePrinterId } },
+      },
+    );
+    expect(card.status).toBe(500);
+    await inTx(venue(), (tx) =>
+      tx.update(printers).set({ active: false }).where(eq(printers.id, pagePrinterId)),
+    );
+
+    await settlePendingBillPayments({
+      admission: testTradingAdmission(),
+      db: venue().db,
+      backend: venue().backend,
+      clock: venue().clock,
+      cfg: venue().cfg,
+    });
+
+    const advanceId = await advanceOf(billId);
+    expect(await filedKind(advanceId)).toBe("F1");
+    expect(await jobsOf(advanceId)).toEqual([]);
+    expect(await deliveriesOf(advanceId)).toEqual([
+      { medium: "a4", designation: "original", status: "failed", failureCode: "printer_disabled" },
+    ]);
+    const owed = await inTx(venue(), (tx) =>
+      owedSales(tx, venue().cfg.nodeId, new Date(), advanceId),
+    );
+    expect(owed.map((row) => row.delivery)).toEqual([
+      {
+        medium: "a4",
+        pagePrinterId,
+        personId: venue().operatorId,
+        deviceId: venue().deviceId,
+      },
+    ]);
+  });
+
+  it("an owed reprint of an advance goes where its payment chose, after the bill's choice moves to another printer", async () => {
+    const bar = await chosenReceiptPrinter("Bar");
+    const terrace = await chosenReceiptPrinter("Terrace");
+    const billId = await fullInvoiceBill("Tasting menu");
+    await stage(billId, { medium: "receipt", printerId: bar, deviceId: venue().deviceId });
+    expect((await cash(billId, "30.00", { ownReceipt: true })).status).toBe(200);
+    const advanceId = await advanceOf(billId);
+    await inTx(venue(), async (tx) => {
+      await tx.delete(invoiceDeliveries).where(eq(invoiceDeliveries.saleId, advanceId));
+      await tx.delete(printJobs).where(eq(printJobs.saleId, advanceId));
+    });
+    const [order] = await inTx(venue(), (tx) =>
+      tx.select().from(workingOrders).where(eq(workingOrders.id, billId)),
+    );
+    const moved = await send(
+      venue().app,
+      venue().cookie,
+      "PUT",
+      `/api/working-orders/${billId}/invoice-choice`,
+      {
+        revision: order!.revision,
+        expectedEdit: await inTx(venue(), (tx) => readBillEditState(tx, billId)),
+        invoiceType: "F1",
+        recipient: {
+          taxId: CUSTOMER_TAX_ID,
+          legalName: "Harbour Foods",
+          address: "2 Main Street, 28013 Madrid, Madrid",
+          countryCode: "ES",
+        },
+        delivery: { medium: "receipt", printerId: terrace },
+      },
+    );
+    expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+
+    expect(await printOwedAfter(advanceId)).toContain(advanceId);
+
+    expect(await jobsOf(advanceId)).toEqual([{ printerId: bar, kind: "document" }]);
   });
 });

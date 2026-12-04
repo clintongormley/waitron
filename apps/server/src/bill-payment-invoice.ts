@@ -1,8 +1,9 @@
 import { refuseOverSimplifiedLimit } from "@waitron/core";
-import type { Transaction } from "@waitron/db";
+import type { billPayments, Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import type { Decimal } from "@waitron/shared";
 import type { BillPaymentRequest } from "./bill-payment-types.js";
+import type { OrderInvoiceChoice } from "./invoice-selection.js";
 import { itemsInvoiceColumns } from "./pay-for-items-invoice.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import {
@@ -37,4 +38,24 @@ export function refuseTicketOverLimit(
 ): void {
   if (columns.recipientTaxId == null)
     refuseOverSimplifiedLimit(cfg.simplifiedInvoiceLimit, applied);
+}
+
+/** The invoice an own-receipt payment's advance is issued as: the choice stored on its row. */
+export function paymentInvoiceChoice(
+  payment: typeof billPayments.$inferSelect,
+  receiptLocale: string | null,
+): OrderInvoiceChoice {
+  // bill_payments' insert trigger refuses an own-receipt row with no invoice type.
+  if (payment.invoiceType === null)
+    throw new Error(`bill payment ${payment.id} has its own receipt but no invoice type`);
+  return {
+    invoiceType: payment.invoiceType,
+    recipientTaxId: payment.recipientTaxId,
+    recipientIdentifierType: payment.recipientIdentifierType,
+    recipientIdentifierCountryCode: payment.recipientIdentifierCountryCode,
+    recipientLegalName: payment.recipientLegalName,
+    recipientAddress: payment.recipientAddress,
+    recipientCountryCode: payment.recipientCountryCode,
+    receiptLocale,
+  };
 }

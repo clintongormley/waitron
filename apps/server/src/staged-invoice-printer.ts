@@ -1,7 +1,8 @@
 import "./errors.js";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
   billAdvances,
+  billPayments,
   isReceiptPrinter,
   printers,
   sales,
@@ -112,12 +113,18 @@ export function savedElsewhere(saved: StagedInvoiceDelivery, deviceId: string): 
   return saved.medium !== "email" && saved.deviceId !== deviceId;
 }
 
-/** The bill of a sale read with `bill_advances` joined on its advance sale: its own working order,
- * else the bill an advance was paid on. */
-export const saleBill = sql`coalesce(${sales.workingOrderId}, ${billAdvances.workingOrderId})`;
+/** A bill's own sale's delivery is its bill's; an advance's is its payment's, even when none.
+ * Picked here rather than in SQL, where a `coalesce` would lose the json columns' decoding. */
+export function saleDelivery(row: {
+  workingOrderId: string | null;
+  billDelivery: StagedInvoiceDelivery | null;
+  paymentDelivery: StagedInvoiceDelivery | null;
+}): StagedInvoiceDelivery | null {
+  return row.workingOrderId === null ? row.paymentDelivery : row.billDelivery;
+}
 
 /** Sale `saleId`'s staged full invoice as the sale's device issues it, an advance's being its
- * bill's; null for a simplified invoice or no saved choice. */
+ * payment's; null for a simplified invoice or no saved choice. */
 export async function usedSaleInvoiceDelivery(
   tx: Transaction,
   saleId: string,
@@ -127,15 +134,19 @@ export async function usedSaleInvoiceDelivery(
       recipient: sales.counterpartyTaxId,
       operatorId: sales.operatorId,
       deviceId: sales.deviceId,
-      delivery: workingOrders.invoiceDelivery,
+      workingOrderId: sales.workingOrderId,
+      billDelivery: workingOrders.invoiceDelivery,
+      paymentDelivery: billPayments.invoiceDelivery,
     })
     .from(sales)
+    .leftJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
     .leftJoin(billAdvances, eq(billAdvances.advanceSaleId, sales.id))
-    .leftJoin(workingOrders, eq(workingOrders.id, saleBill))
+    .leftJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
     .where(eq(sales.id, saleId));
-  if (sale?.recipient == null || sale.delivery == null) return null;
+  const delivery = sale === undefined ? null : saleDelivery(sale);
+  if (sale?.recipient == null || delivery === null) return null;
   return {
-    used: await usedInvoiceDelivery(tx, sale.delivery, sale.deviceId),
+    used: await usedInvoiceDelivery(tx, delivery, sale.deviceId),
     operatorId: sale.operatorId,
   };
 }
