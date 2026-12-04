@@ -34,6 +34,31 @@ it("uses the Valencian wording when sign-in is required", () => {
   );
 });
 
+it.each([
+  ["ca-ES", "Treu del local", "Treu de la llista"],
+  ["ca-ES-valencia", "Trau del local", "Trau de la llista"],
+] as const)(
+  "names the row actions when the Servers list is full in %s",
+  (locale, remove, clear) => {
+    const message = codeMessage("mirror.membership_full", locale, { limit: 6 });
+    expect(message).toContain("(6 servidors)");
+    expect(message).toContain(remove);
+    expect(message).toContain(clear);
+  },
+);
+
+it.each([
+  ["ca-ES", "Treu del local"],
+  ["ca-ES-valencia", "Trau del local"],
+] as const)(
+  "names the server action when the backup location cannot be saved in %s",
+  (locale, remove) => {
+    const message = codeMessage("backup.spare_stream_active", locale);
+    expect(message).toContain(remove);
+    expect(message).toContain("No s’ha guardat res.");
+  },
+);
+
 it.each(["ca-ES", "ca-ES-valencia"])(
   "names the invoice and menu actions in the %s notices",
   (locale) => {

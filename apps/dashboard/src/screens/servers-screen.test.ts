@@ -210,6 +210,25 @@ describe("resetting this box", () => {
 
 describe("servers screen list", () => {
   it.each([
+    ["ca-ES", "Treu del local", "Treu de la llista"],
+    ["ca-ES-valencia", "Trau del local", "Trau de la llista"],
+  ] as const)(
+    "names the server row actions from the setup instructions in %s",
+    async (locale, remove, clear) => {
+      setLocale(locale);
+      const el = await mount();
+      expect(el.shadowRoot?.querySelector("h1")?.textContent?.trim()).toBe("Servidors");
+      expect(inTable(el, `role-${REMOVED}`)?.textContent?.trim()).toBe("Retirat");
+      expect(
+        rowMenu(el, STANDBY)?.querySelector(`[data-test="remove-${STANDBY}"]`)?.textContent?.trim(),
+      ).toBe(remove);
+      expect(
+        rowMenu(el, REMOVED)?.querySelector(`[data-test="clear-${REMOVED}"]`)?.textContent?.trim(),
+      ).toBe(clear);
+    },
+  );
+
+  it.each([
     ["en-GB", "Main box", "Spare box"],
     ["es-ES", "Servidor principal", "Servidor de reserva"],
   ] as const)(

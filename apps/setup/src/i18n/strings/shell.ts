@@ -706,7 +706,7 @@ export const shellValencia = {
   "shell.adopt.setting_missing":
     "Falta el paràmetre {variable} al servidor nou, que el necessita per a arrencar després d’unir-se al principal. No s’ha fet cap canvi. Configura {variable} al servidor, reinicia’l i torna a provar d’unir-lo.",
   "shell.adopt.incomplete":
-    "Un intent anterior d’unir este servidor a un restaurant es va parar a mitjan procés i el va deixar mig configurat. No es pot completar. L’opció Restablix este servidor esborra el que va deixar l’intent i torna a la primera pàgina de la configuració. Si el servidor apareix a la pàgina Servidors del principal, tria Treu del local a la fila corresponent i després Treu de la llista.",
+    "Un intent anterior d’unir este servidor a un restaurant es va parar a mitjan procés i el va deixar mig configurat. No es pot completar. L’opció Restablix este servidor esborra el que va deixar l’intent i torna a la primera pàgina de la configuració. Si el servidor apareix a la pàgina Servidors del principal, tria Trau del local en la fila corresponent i després Trau de la llista.",
   "shell.reset.resetting":
     "El servidor s’està restablint i es reiniciarà. Espera un minut i torna a carregar la pàgina per a començar la configuració. Si el nou intent d’unir el servidor indica que l’anterior es va parar a mitjan procés, el restabliment no s’ha fet. Torna a prémer Restablix este servidor.",
   "shell.reset.unavailable":

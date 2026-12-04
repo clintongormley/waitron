@@ -1,11 +1,20 @@
 import { expect, it } from "vitest";
 import { CODE_MESSAGES as dashboardCodes } from "../apps/dashboard/src/i18n/codes.js";
+import {
+  catalanBackupRecovery,
+  valencianBackupRecovery,
+} from "../apps/dashboard/src/i18n/strings/backup-recovery.js";
+import { catalanBackups, valencianBackups } from "../apps/dashboard/src/i18n/strings/backups.js";
+import { catalanServers, valencianServers } from "../apps/dashboard/src/i18n/strings/servers.js";
 import { TABLE_CUSTOMISATION_STRINGS } from "../packages/dashboard-kit/src/strings.js";
 import {
   catalanUsersAndAccessRoles,
   valencianUsersAndAccessRoles,
 } from "../apps/dashboard/src/i18n/strings/users-and-access-roles.js";
-import { en as dashboardEnglish } from "../apps/dashboard/src/i18n/strings.js";
+import {
+  en as dashboardEnglish,
+  regionalDashboardCatalogues,
+} from "../apps/dashboard/src/i18n/strings.js";
 import {
   catalanSignInAndShell,
   valencianSignInAndShell,
@@ -47,6 +56,37 @@ import {
 import { PACK_WORDS } from "../packages/recovery-pack/src/i18n/pack-words.js";
 
 type Strings = Readonly<Record<string, string>>;
+
+it.each([
+  ["ca-ES", "Treu del local", "Treu de la llista"],
+  ["ca-ES-valencia", "Trau del local", "Trau de la llista"],
+] as const)(
+  "uses the same row actions in setup recovery instructions in %s",
+  (locale, remove, clear) => {
+    const setup = { ...setupCatalogues["ca-ES"], ...setupCatalogues[locale] };
+    for (const key of [
+      "reset.remove_after",
+      "connect.finish.bundle_fetch_failed",
+      "connect.ended.stopped",
+      "connect.ended.membership_full_after_link",
+      "connect.failed.copy_invalid",
+      "shell.adopt.incomplete",
+    ] as const) {
+      expect(setup[key], key).toContain(remove);
+      expect(setup[key], key).toContain(clear);
+    }
+    const dashboard: Strings = {
+      ...regionalDashboardCatalogues["ca-ES"],
+      ...regionalDashboardCatalogues[locale],
+    };
+    expect(dashboard["servers.remove"]).toBe(remove);
+    expect(dashboard["servers.clear"]).toBe(clear);
+    expect(setup["handover.emergency.done_action"]).toBe(dashboard["servers.reset_spare"]);
+    expect(setup["reset.submit"]).toBe(dashboard["servers.self_reset"]);
+    expect(setup["connect.waiting.confirmed"]).toContain(dashboard["servers.join_add"]);
+    expect(dashboard["servers.join_waiting"]).toContain(setup["connect.join"]);
+  },
+);
 
 const topics: { name: string; english: Strings; base: Strings; overrides?: Strings }[] = [
   { name: "Spanish setup", english: setupEnglish, base: setupSpanish },
@@ -147,7 +187,58 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     english: TABLE_CUSTOMISATION_STRINGS.en,
     base: TABLE_CUSTOMISATION_STRINGS["ca-ES"],
   },
+  {
+    name: "Catalan and Valencian dashboard Servers",
+    english: Object.fromEntries(
+      Object.entries(dashboardEnglish).filter(
+        ([key]) =>
+          key.startsWith("servers.") ||
+          ["action.delete_warning", "fresh_sign_in.retry", "profile.password_recovery"].includes(
+            key,
+          ),
+      ),
+    ),
+    base: catalanServers,
+    overrides: valencianServers,
+  },
+  {
+    name: "Catalan and Valencian dashboard Backups",
+    english: Object.fromEntries(
+      Object.entries(dashboardEnglish).filter(([key]) =>
+        /^(backup|recovery_pack|stream)\./.test(key),
+      ),
+    ),
+    base: catalanBackups,
+    overrides: valencianBackups,
+  },
+  {
+    name: "Catalan and Valencian dashboard backup recovery dialogs",
+    english: Object.fromEntries(
+      Object.entries(dashboardEnglish).filter(([key]) =>
+        /^(backup_check|backup_evidence|backup_key_dialog|master_key_refusal|recovery_pack_dialog)\./.test(
+          key,
+        ),
+      ),
+    ),
+    base: catalanBackupRecovery,
+    overrides: valencianBackupRecovery,
+  },
+  {
+    name: "Catalan and Valencian dashboard Servers and Backups refusals",
+    english: dashboardBoxCodeText("en"),
+    base: dashboardBoxCodeText("ca-ES"),
+    overrides: dashboardBoxCodeText("ca-ES-valencia"),
+  },
 ];
+
+function dashboardBoxCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+  const sections = /^(membership|mirror|backup)\./;
+  return Object.fromEntries(
+    Object.entries(dashboardCodes)
+      .filter(([code, words]) => sections.test(code) && words[locale] !== undefined)
+      .map(([code, words]) => [code, words[locale]!]),
+  );
+}
 
 function dashboardUsersAndAccessRoles(strings: Strings): Strings {
   const sections = /^(staff|person|access_roles|permission)\./;
