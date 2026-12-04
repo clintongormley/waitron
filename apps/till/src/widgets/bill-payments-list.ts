@@ -69,12 +69,8 @@ export function billPayBalance(balance: BillBalance | null): TemplateResult {
   if (balance === null) return html`<p class="muted" data-pay-balance>${t("bill_pay.reading")}</p>`;
   const over = overpaidOf(balance);
   return html`<dl class="balance" data-pay-balance aria-label=${t("bill_pay.balance")}>
-    <div data-pay-total>
-      ${billTotalPair(t("bill_pay.total"), balance.total)}
-    </div>
-    <div data-pay-received>
-      ${billTotalPair(t("bill_pay.received"), balance.received)}
-    </div>
+    <div data-pay-total>${billTotalPair(t("bill_pay.total"), balance.total)}</div>
+    <div data-pay-received>${billTotalPair(t("bill_pay.received"), balance.received)}</div>
     ${
       reservedOf(balance) === null
         ? nothing
