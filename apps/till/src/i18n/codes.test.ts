@@ -1659,19 +1659,9 @@ it.each([
   ["set_menu.dish_sold_by_measure", "by weight", "al peso"],
   ["set_menu.worked_out_by_bill", "Cancel or move its dishes", "Cancela o mueve sus platos"],
 ] as const)("words %s in English and Spanish", (code, english, spanish) => {
-  const params = { setMenuName: "Daily", dishNames: ["Hake", "Soup"], dishName: "Hake" };
+  const params = { setMenuName: "Daily", dishName: "Hake" };
   expect(codeMessage(code, "en-GB", params)).toContain(english);
   expect(codeMessage(code, "es-ES", params)).toContain(spanish);
-});
-
-it("words set_menu.move_adjusted with every dish named, in English and Spanish", () => {
-  const params = { dishNames: ["Sirloin", "Soup"] };
-  expect(codeMessage("set_menu.move_adjusted", "en-GB", params)).toBe(
-    "Because of a discount, Sirloin and Soup can only move with the set menu. Move the set menu as well, or leave Sirloin and Soup on this bill.",
-  );
-  expect(codeMessage("set_menu.move_adjusted", "es-ES", params)).toBe(
-    "Por un descuento, hay que mover Sirloin y Soup junto con el menú. Mueve también el menú o deja Sirloin y Soup en esta cuenta.",
-  );
 });
 
 it("words Print the bill's not-served refusal as a choice for the whole list, in both languages", () => {

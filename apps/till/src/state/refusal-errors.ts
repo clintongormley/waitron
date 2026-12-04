@@ -13,13 +13,12 @@ function setMenuRefusal(error: unknown): CounterError | undefined {
         code?: unknown;
         setMenuName?: unknown;
         dishName?: unknown;
-        dishNames?: unknown;
       }
     | null
     | undefined;
   if (typeof refusal?.code !== "string" || !refusal.code.startsWith("set_menu.")) return undefined;
-  const { code, setMenuName, dishName, dishNames } = refusal;
-  return { code, setMenuName, dishName, dishNames };
+  const { code, setMenuName, dishName } = refusal;
+  return { code, setMenuName, dishName };
 }
 
 export function tableWriteError(error: unknown): CounterError {

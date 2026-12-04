@@ -16,9 +16,8 @@ import type {
   ItemPaymentRequest,
   ItemPick,
 } from "../api/item-payment-types.js";
-import { listDishNames } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 import type { PayLine, PayRefusal, PayRequest } from "../widgets/bill-pay-dialog.js";
 import type { PayInvoice } from "../widgets/pay-invoice-line.js";
 import { counterBillEdit } from "./bill-edit.js";
@@ -207,16 +206,8 @@ export function itemsAllocatedFrom(preview: AllocationPreview): AllocationPrevie
 /** The Pay window's words for a set-menu dish that leaves only with its set menu, and, on Pay for
  * items, for customer details refused: the code's own words serve screens without its Change. */
 export function itemsRefusal(refusal: PayRefusal, choice?: PayChoice): PayRefusal {
-  const { dishNames = [] } = refusal;
   if (refusal.code === "invoice.recipient_invalid" && choice?.kind === "items")
     return { ...refusal, text: t("bill_pay.items_recipient_invalid") };
-  if (refusal.code === "set_menu.move_adjusted" && dishNames.length > 0)
-    return {
-      ...refusal,
-      text: fill(t("bill_pay.items_set_menu_adjusted"), {
-        dishNames: listDishNames(dishNames, currentLocale()),
-      }),
-    };
   if (refusal.code !== "set_menu.moves_with_set_menu" || refusal.dishName === undefined)
     return refusal;
   return {
