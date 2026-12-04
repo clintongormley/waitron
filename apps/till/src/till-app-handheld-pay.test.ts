@@ -615,14 +615,23 @@ describe("till-app: paying a table from a handheld", () => {
     expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
   });
 
-  it("withdrawing Cash leaves its addressed confirmation for the guest's share", async () => {
-    const { el, confirmPath } = await cashConfirmationForQr();
-    dialog(el)!.takesCash = false;
+  it.each([false, true])(
+    "withdrawing Cash leaves the guest's share with a working Back (acknowledgment open: %s)",
+    async (acknowledgmentOpen) => {
+      const { el, confirmPath, acknowledgment, open } = await cashConfirmationWithRefund();
+      if (acknowledgmentOpen) await open();
+      dialog(el)!.takesCash = false;
 
-    await expect.poll(() => location.pathname).toBe(confirmPath.replace(/confirm$/, "share"));
-    await expect.poll(() => inDialog(el, "[data-pay-confirm]")).toBeNull();
-    expect(inDialog(el, "[data-quiet-pay-card]")).not.toBeNull();
-  });
+      await expect.poll(() => location.pathname).toBe(confirmPath.replace(/confirm$/, "share"));
+      await expect.poll(acknowledgment).toBeNull();
+      await expect.poll(() => inDialog(el, "[data-pay-confirm]")).toBeNull();
+      expect(inDialog(el, "[data-quiet-pay-card]")).not.toBeNull();
+
+      history.back();
+      await expect.poll(() => location.pathname).toBe(confirmPath.replace(/confirm$/, "split"));
+      expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+    },
+  );
 
   it("Back from QR keeps the full Pay form for an overpaid table bill", async () => {
     const getBillBalance = vi.fn().mockResolvedValue(balanceOf());

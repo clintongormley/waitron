@@ -612,9 +612,15 @@ export class TillNavigation {
     const toIndex = this.#beforePayDuplicates(step.retiredPayParent, step);
     if (to.index <= toIndex) return false;
     const pay = this.#livePay;
-    if (pay?.epoch === from.epoch && pay.index === from.index && isPayChild(pay.phase)) {
-      if (this.#step()?.route === from.route) this.#livePay = { ...pay, index: to.index };
-      else if (pay.phase === "items") this.#approvedPayTraversal = "retired";
+    if (pay?.epoch === from.epoch && pay.index === from.index) {
+      if (this.#step()?.route === from.route) {
+        if (isPayChild(pay.phase)) this.#livePay = { ...pay, index: to.index };
+      } else if (
+        pay.phase === "items" ||
+        (pay.phase === "share" && this.#steps.get(toIndex)?.payment === "split")
+      ) {
+        this.#approvedPayTraversal = "retired";
+      }
     }
     history.go(toIndex - to.index);
     return true;
