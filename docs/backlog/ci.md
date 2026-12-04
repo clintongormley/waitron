@@ -192,6 +192,15 @@ failed job passed. The job log is kept in
 `~/waitron-campaign/receipts/a-full-invoice-9-device-sheet-flake-20261204/`. A second CI sighting
 makes it a root-cause item.
 
+**The stream supervisor's "stops its own leftover configured with an absolute path" case has failed
+once on CI (2026-12-04): `packages/stream/src/supervisor.test.ts`.** On PR #4961, run
+[47401139147](https://github.com/clintongormley/waitron/actions/runs/47401139147) attempt 1,
+`test-light-a`, job `145279899375`, head `4d5fd52bf5`: `expected 'SIGKILL' to be 'SIGTERM'` at
+`supervisor.test.ts:2243`. That branch changes only `@napi-rs/canvas` in the lockfile; locally the
+case passed 3 of 3 runs, and the rerun of the failed job passed. The job log is kept in
+`~/waitron-campaign-c/receipts/a1858-stream-supervisor-flake-20261204/`. A second CI sighting
+makes it a root-cause item.
+
 ## Server shard 2 stalled once on a hosted runner (PR #2664, 2026-11-09)
 
 Run [42690313010](https://github.com/clintongormley/waitron/actions/runs/42690313010), job
