@@ -22,6 +22,7 @@ import "@waitron/ui/src/components/wt-answer-row.js";
 import "@waitron/ui/src/components/wt-dish-facts.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
+import "@waitron/ui/src/components/wt-spinner.js";
 import "./fired-ago.js";
 
 /** "Sent {time} by {name}", or "Held since…" for a held group. */
@@ -159,6 +160,9 @@ function choice(view: SentDishSheetView, { action, act, keepOpen }: SentSheetCho
   const { icon, words } = CHOICES[action];
   // `action` is one of CHOICES' keys, never outside text.
   const marker = unsafeStatic(`data-sent-line-${action}`);
+  const busy =
+    (action === "station" && view.asking === true) ||
+    (action === "change" && view.change?.busy === true);
   return staticHtml`<button
     type="button"
     data-row-choice
@@ -166,18 +170,15 @@ function choice(view: SentDishSheetView, { action, act, keepOpen }: SentSheetCho
     ${marker}
     data-tone=${action === "void" ? "danger" : nothing}
     ?data-keep-open=${keepOpen === true}
-    aria-busy=${
-      (action === "station" && view.asking === true) ||
-      (action === "change" && view.change?.busy === true)
-        ? "true"
-        : nothing
-    }
+    aria-busy=${busy ? "true" : nothing}
     aria-label=${action === "unserve" ? `${t(words)} · ${view.row.name}` : nothing}
     ?disabled=${view.disabled}
     @click=${act}
   >
     <wt-icon name=${icon} size="lg" aria-hidden="true"></wt-icon>
-    <wt-menu-row label=${t(words)} ?chevron=${t(words).endsWith("…")}></wt-menu-row>
+    <wt-menu-row label=${t(words)} ?chevron=${!busy && t(words).endsWith("…")}
+      >${busy ? html`<wt-spinner decorative></wt-spinner>` : nothing}</wt-menu-row
+    >
   </button>`;
 }
 

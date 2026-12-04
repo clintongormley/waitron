@@ -7,6 +7,7 @@ import type { RecallLineDetail } from "../state/recall-command.js";
 import { recallLineOf } from "../state/recall-line.js";
 import { recallOffer, type RecallStep } from "../state/recall-offer.js";
 import type { SentSlice } from "../state/sent-panel.js";
+import type { SentOffers } from "../widgets/sent-dish-sheet.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 
 /** Change…'s step, apart from the row's offers, which drop Change… while New order saves. */
@@ -14,6 +15,9 @@ export interface SentChangeState<Pending> {
   pending: Pending;
   ask: boolean;
   busy: boolean;
+  /** The sheet's offers when Change… was tapped, drawn while the recall runs: the command saving
+   * New order first would hide some. */
+  shown?: SentOffers;
   refusal?: string | undefined;
 }
 
@@ -91,12 +95,12 @@ export class SentChangeFlow<Pending> {
     return recallOffer({ dishes, extras, held }, bill, this.screen.setMenuDishes());
   }
 
-  /** Opens `step`; with none, goes back to the dish's actions. */
-  change(pending: Pending, step: RecallStep | false): void {
+  /** Opens `step`; with none, goes back to the dish's actions. `shown` is what the sheet offers. */
+  change(pending: Pending, step: RecallStep | false, shown?: SentOffers): void {
     if (pending !== this.screen.pending() || this.screen.blocked()) return;
     if (this.#state?.busy) return;
     if (step === "started") this.screen.openWindow(pending);
-    else if (step === "recall") this.recall(pending);
+    else if (step === "recall") this.recall(pending, shown);
     else {
       this.#set(step === "ask" ? { pending, ask: true, busy: false } : null);
       const focus = step === "ask" ? "[data-sent-change-answer]" : "[data-sent-line-change]";
@@ -107,7 +111,7 @@ export class SentChangeFlow<Pending> {
   /** Raises `recall-line` for the pending dish; the app's answer opens the dish in New order, or,
    * while its sheet is open, says why it did not go back or, where the kitchen started it
    * meanwhile, opens the Change dish window. With its sheet closed, a refusal lets go of the dish. */
-  recall(pending: Pending): void {
+  recall(pending: Pending, shown?: SentOffers): void {
     const { screen } = this;
     const members = screen.members();
     const lines = members && screen.lines(members);
@@ -115,7 +119,7 @@ export class SentChangeFlow<Pending> {
     const dish = lines[0]!;
     const where = screen.where();
     const ask = this.#state?.pending === pending && this.#state.ask;
-    const recall: SentChangeState<Pending> = { pending, ask, busy: true };
+    const recall: SentChangeState<Pending> = { pending, ask, busy: true, shown };
     this.#set(recall);
     const detail: RecallLineDetail = {
       lineIds: members!.map((member) => member.row.lineId),

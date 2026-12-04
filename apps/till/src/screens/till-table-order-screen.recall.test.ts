@@ -257,6 +257,26 @@ it("keeps the held dish's Change… busy and every other action waiting while th
   expect(recalls).toHaveLength(1);
 });
 
+it("keeps every action of the held dish's sheet drawn, and spins on Change…, while the recall runs", async () => {
+  const { el, panel } = await openFlan();
+  const drawn = () =>
+    [...panel.shadowRoot!.querySelectorAll("li[data-open] [data-sent-action]")].map((action) =>
+      action.getAttributeNames().find((name) => name.startsWith("data-sent-line-")),
+    );
+  const before = drawn();
+  expect(before).toContain("data-sent-line-comp");
+  el.addEventListener("recall-line", () => (el.groupCommandBusy = true));
+  await tap(el, panel, "[data-sent-line-change]");
+  // The app saves New order first, as its command starts.
+  el.draftStore!.sending = true;
+  el.requestUpdate();
+  await el.updateComplete;
+  await panel.updateComplete;
+  expect(drawn()).toEqual(before);
+  expect(inSheet(panel, "[data-sent-line-change] wt-spinner")).not.toBeNull();
+  expect(inSheet(panel, "[data-sent-line-comp] wt-spinner")).toBeNull();
+});
+
 it("asks about a fired dish, and Not started yet takes it back to New order", async () => {
   const { el, panel, recalls } = await openFlan(firedFlan());
   await tap(el, panel, "[data-sent-line-change]");

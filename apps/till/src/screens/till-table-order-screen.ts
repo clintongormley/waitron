@@ -3319,12 +3319,14 @@ export class TillTableOrderScreen extends LitElement {
         back: () => this.#change.change(pending, false),
       },
       choices: sentChoices(
-        recall?.busy === true && !recall.ask ? { ...offers, change: "recall" } : offers,
+        recall?.busy === true && !recall.ask
+          ? { ...(recall.shown ?? offers), change: "recall" }
+          : offers,
         (action) =>
           action === "unserve"
             ? this.#unserveFromSentLine(pending)
             : action === "change"
-              ? this.#change.change(pending, offers.change)
+              ? this.#change.change(pending, offers.change, offers)
               : this.#actOnSentLine(pending, action),
         (action) => this.#askSentPart(pending, action),
       ),
