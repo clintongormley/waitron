@@ -1185,7 +1185,7 @@ describe("a restatement's reductions", () => {
     const figures = receiptFigures(restatedReceipt());
     expect(takenOff(figures)).toEqual([
       { item: label.reduction, amount: decimal("-1.00"), rateLetter: "A" },
-      { item: `${label.reduction} 21%`, amount: decimal("-3.63"), rateLetter: "" },
+      { item: label.reduction, amount: decimal("-3.63"), rateLetter: "21%" },
     ]);
     expect(figures.vat.map((row) => [row.rate, row.letter])).toEqual([
       [decimal("10.00"), "A"],
@@ -1196,10 +1196,10 @@ describe("a restatement's reductions", () => {
   it("names a reduction's rate in the receipt's own language", () => {
     const input = restatedReceipt();
     input.invoiceLocale = "en-GB";
-    expect(takenOff(receiptFigures(input)).map((row) => row.item)).toEqual([
-      receiptLabelsFor("en-GB").reduction,
-      `${receiptLabelsFor("en-GB").reduction} 21%`,
-    ]);
+    input.result.reductions![1]!.rate = "5.5";
+    expect(takenOff(receiptFigures(input)).map((row) => row.rateLetter)).toEqual(["A", "5.5%"]);
+    input.invoiceLocale = "es-ES";
+    expect(takenOff(receiptFigures(input)).map((row) => row.rateLetter)).toEqual(["A", "5,5%"]);
   });
 
   it("leaves a reduction off a receipt with one rate unlettered and unnamed, as every row on it", () => {
@@ -1220,17 +1220,114 @@ describe("a restatement's reductions", () => {
     input.result.total = "5.00";
     expect(takenOff(receiptFigures(input))).toEqual([
       { item: label.reduction, amount: decimal("-1.00"), rateLetter: "" },
-      { item: `${label.reduction} 21%`, amount: decimal("-3.63"), rateLetter: "" },
+      { item: label.reduction, amount: decimal("-3.63"), rateLetter: "21%" },
     ]);
+  });
+
+  const withVatRows = (figures: ReceiptFigures) =>
+    figures.sections.flatMap((section) => (section.kind === "withVat" ? [section.group] : []));
+
+  it("names on a receipt the rate of a dish whose rate has no VAT row, and letters the others", () => {
+    const figures = receiptFigures(restatedReceipt());
+    expect(
+      withVatRows(figures).map(({ item, amount, rateLetter }) => [item, amount, rateLetter]),
+    ).toEqual([
+      ["Croquetas", decimal("6.00"), "A"],
+      ["Pan", decimal("1.04"), "B"],
+      ["Caña", decimal("3.63"), "21%"],
+    ]);
+  });
+
+  it("names the rate of an extra, and of a discount under it, whose rate has no VAT row", () => {
+    const input = restatedReceipt();
+    input.result.lines = [
+      { ...input.result.lines[0]!, gross: "5.40", listGross: "6.00" },
+      {
+        descriptions: { "es-ES": "Caña" },
+        quantity: "1",
+        vatRate: "21.00",
+        gross: "3.63",
+        parentLineNo: 1,
+      },
+    ];
+    input.result.lines[0]!.adjustments = [{ kind: "discount", amount: "0.60" }];
+    const [group] = withVatRows(receiptFigures(input));
+    expect(group!.rateLetter).toBe("A");
+    expect(group!.options.map((option) => [option.item, option.rateLetter])).toEqual([
+      ["Caña", "21%"],
+    ]);
+    expect(group!.adjustments.map((adjustment) => adjustment.rateLetter)).toEqual([""]);
+    input.result.lines[0]!.vatRate = "21.00";
+    const [alone] = withVatRows(receiptFigures(input));
+    expect(alone!.adjustments.map((adjustment) => adjustment.rateLetter)).toEqual(["21%"]);
+  });
+
+  it("names the rate of a dish on a receipt with one VAT row when the dish is at another", () => {
+    const input = restatedReceipt();
+    input.result.lines = [input.result.lines[0]!, input.result.lines[2]!];
+    input.result.vatBreakdown = [{ rate: "10.00", base: "4.55", tax: "0.45" }];
+    input.result.total = "5.00";
+    expect(withVatRows(receiptFigures(input)).map((group) => group.rateLetter)).toEqual([
+      "",
+      "21%",
+    ]);
+  });
+
+  it("names a divided set menu's dish whose rate has no VAT row, the set menu itself unlettered", () => {
+    const input = restatedReceipt();
+    input.result.lines = [
+      {
+        descriptions: { "es-ES": "Menú" },
+        quantity: "1",
+        gross: "0.00",
+        setMenuPart: "-9.63",
+        vatRate: "10.00",
+        setMenuRole: "set_menu",
+        parentLineNo: null,
+      },
+      {
+        descriptions: { "es-ES": "Sopa" },
+        quantity: "1",
+        gross: "6.00",
+        setMenuPart: "6.00",
+        vatRate: "10.00",
+        setMenuRole: "dish",
+        parentLineNo: null,
+      },
+      {
+        descriptions: { "es-ES": "Caña" },
+        quantity: "1",
+        gross: "3.63",
+        setMenuPart: "3.63",
+        vatRate: "21.00",
+        setMenuRole: "dish",
+        parentLineNo: null,
+      },
+    ];
+    input.result.vatBreakdown = [
+      { rate: "10.00", base: "4.55", tax: "0.45" },
+      { rate: "4.00", base: "0.00", tax: "0.00" },
+    ];
+    expect(
+      withVatRows(receiptFigures(input)).map((group) => [group.item, group.rateLetter]),
+    ).toEqual([
+      ["Menú", ""],
+      ["Sopa", "A"],
+      ["Caña", "21%"],
+    ]);
+  });
+
+  it("leaves a full invoice's unfiled dish unlettered whatever its rate", () => {
+    const input = fullRestatement();
+    input.result.lines[1]!.vatRate = "4.00";
+    delete input.result.lines[1]!.net;
+    expect(withVatRows(receiptFigures(input)).map((group) => group.rateLetter)).toEqual([""]);
   });
 
   it("leaves off a receipt a reduction that charged nothing", () => {
     const input = restatedReceipt();
     input.result.reductions!.push({ rate: "4.00", gross: "0.00", base: "0.01", tax: "-0.01" });
-    expect(takenOff(receiptFigures(input)).map((row) => row.item)).toEqual([
-      label.reduction,
-      `${label.reduction} 21%`,
-    ]);
+    expect(takenOff(receiptFigures(input)).map((row) => row.rateLetter)).toEqual(["A", "21%"]);
   });
 
   it("gives a bill adjustment beside a reduction no letter", () => {

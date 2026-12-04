@@ -1090,7 +1090,7 @@ describe("readTransactionReceipt of a restatement", () => {
     });
   }
 
-  it("names on a receipt the rate of a reduction that left nothing at its rate, the other by its letter", async () => {
+  it("names on a receipt the rate of a dish and a reduction that left nothing at its rate, the others by their letters", async () => {
     const figures = await restatedAway(false);
     const label = receiptLabelsFor("en-GB");
     expect(figures.vat.map(({ rate, letter }) => [rate, letter])).toEqual([
@@ -1101,7 +1101,16 @@ describe("readTransactionReceipt of a restatement", () => {
       figures.sections.flatMap((section) => (section.kind === "takenOff" ? section.rows : [])),
     ).toEqual([
       { item: label.reduction, amount: "-1.00", rateLetter: "A" },
-      { item: `${label.reduction} 21%`, amount: "-3.63", rateLetter: "" },
+      { item: label.reduction, amount: "-3.63", rateLetter: "21%" },
+    ]);
+    expect(
+      figures.sections.flatMap((section) =>
+        section.kind === "withVat" ? [[section.group.item, section.group.rateLetter]] : [],
+      ),
+    ).toEqual([
+      ["Meal", "A"],
+      ["Bread", "B"],
+      ["Drink", "21%"],
     ]);
   });
 

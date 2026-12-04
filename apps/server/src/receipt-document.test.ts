@@ -1909,9 +1909,10 @@ describe("the corrective invoice (R5)", () => {
       expect(lines.slice(at).join(" ").startsWith(`${heading} ---`), lines.join("\n")).toBe(true);
       const [croquetas, cana] = RESTATEMENT.lines.map((line) => line.descriptions[locale]!);
       expect(lines).toContain(`1 ${croquetas} ${formatAmount("6.00", locale)}`);
-      expect(lines).toContain(`1 ${cana} ${formatAmount("2.00", locale)}`);
+      // Nothing is left at 21%, so the caña and its comp name their rate.
+      expect(lines).toContain(`1 ${cana} ${formatAmount("2.00", locale)} 21%`);
       const comp = adjustmentLabel({ kind: "comp" }, locale, label);
-      expect(lines).toContain(`${comp} -${formatAmount("2.00", locale)}`);
+      expect(lines).toContain(`${comp} -${formatAmount("2.00", locale)} 21%`);
       const reduction = lines.indexOf(`${label.reduction} -${formatAmount("1.00", locale)}`);
       const total = lines.indexOf(`${label.total} ${formatMoney("5.00", locale)}`);
       expect(reduction, lines.join("\n")).toBeGreaterThan(-1);
@@ -2063,15 +2064,21 @@ describe("the corrective invoice (R5)", () => {
     ["58mm", "en-GB"],
     ["80mm", "en-GB"],
   ] as const)(
-    "names the rate of a reduction the VAT table no longer holds, and letters the other, on %s in %s",
+    "names the rate of a dish and a reduction the VAT table no longer holds, and letters the others, on %s in %s",
     (paperWidth, locale) => {
       const label = receiptLabelsFor(locale);
       const lines = printed(RESTATED_AWAY, paperWidth, locale);
       const reductions = lines.filter((line) => line.startsWith(label.reduction));
       expect(reductions, lines.join("\n")).toEqual([
         `${label.reduction} -${formatAmount("1.00", locale)} A`,
-        `${label.reduction} 21% -${formatAmount("3.63", locale)}`,
+        `${label.reduction} -${formatAmount("3.63", locale)} 21%`,
       ]);
+      const [croquetas, bread, beer] = RESTATED_AWAY.lines.map(
+        (line) => line.descriptions[locale]!,
+      );
+      expect(lines).toContain(`1 ${croquetas} ${formatAmount("6.00", locale)} A`);
+      expect(lines).toContain(`1 ${bread} ${formatAmount("1.04", locale)} B`);
+      expect(lines).toContain(`1 ${beer} ${formatAmount("3.63", locale)} 21%`);
       const vatRows = lines.slice(lines.indexOf(`${label.total} ${formatMoney("6.04", locale)}`));
       expect(vatRows).toContain(
         `B 4% ${formatAmount("1.00", locale)} ${formatAmount("0.04", locale)} ${formatAmount("1.04", locale)}`,
