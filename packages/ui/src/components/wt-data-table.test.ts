@@ -6837,9 +6837,9 @@ test("puts what its consumer slots at the toolbar's start, before the search box
       ><button slot="toolbar-end" data-test="end">Select</button></wt-data-table
     >`,
   )) as WtDataTable<Row>;
+  el.style.width = "1000px";
   Object.assign(el, { rows, columns: choosable, rowKey: (row: Row) => row.id, searchable: true });
   await el.updateComplete;
-  el.style.width = "1000px";
   const start = el.querySelector<HTMLElement>('[data-test="start"]')!;
   const end = el.querySelector<HTMLElement>('[data-test="end"]')!;
   expect(start.assignedSlot!.closest(".table-toolbar")).not.toBeNull();
