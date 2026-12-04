@@ -1,14 +1,25 @@
 import type { AllergyPatch } from "@waitron/module";
-import { compareDecimal, decimal } from "@waitron/shared";
-import { SESSION_PERSON_REFUSAL, isNetworkFailure, type TillApi } from "../api/client.js";
+import { SESSION_PERSON_REFUSAL, type TillApi } from "../api/client.js";
 import type { Draft, DraftLine, DraftLineInput, BillDraftSnapshot } from "../api/drafts-api.js";
 import type { WorkingOrderStatus } from "../api/kitchen-api.js";
-import type { TillProduct } from "../api/menu-api.js";
 import type { BillEditExpected, BillEditState } from "../api/order-types.js";
-import { toDraftLineInput } from "./draft-lines.js";
-import { WorkingOrderStore, type LineSelection, type OrderLine } from "./working-order.js";
-import type { DraftPlacement, placeFor } from "./draft-place.js";
+import { lineKey, sameLines, toDraftLineInput } from "./draft-lines.js";
+import { limited, pause, type DraftReadBounds } from "./draft-request.js";
+import { DraftStore, type SaveHold } from "./draft-store.js";
+import type { OrderLine } from "./working-order.js";
 import type { ClosedZoneQuestion, LateSendApprovalAsked, LateSendAsked } from "./late-send.js";
+
+export {
+  TABLE_REQUEST_LIMIT_MS,
+  limited,
+  pause,
+  settledWithin,
+  SUBMIT_RETRIES,
+  SUBMIT_RETRY_PAUSE_MS,
+  resendUnanswered,
+  type DraftReadBounds,
+} from "./draft-request.js";
+export { DraftStore, type SaveHold } from "./draft-store.js";
 
 /**
  * What a draft's submission leaves to do once the draft is open for edits again. `find-tab`, after a
@@ -46,64 +57,6 @@ export const DRAFT_REFUSALS: ReadonlySet<string> = new Set([
   "draft.not_found",
   "draft.already_submitted",
 ]);
-
-/** A table draft: a tap adds into a line that orders the same thing, as the server's save does. */
-export class DraftStore extends WorkingOrderStore {
-  #billStatus: WorkingOrderStatus = "open";
-  #ownershipLocked = false;
-
-  set ownershipLocked(value: boolean) {
-    if (value === this.#ownershipLocked) return;
-    this.#ownershipLocked = value;
-    this.emit("changed");
-  }
-
-  get billStatus(): WorkingOrderStatus {
-    return this.#billStatus;
-  }
-
-  set billStatus(status: WorkingOrderStatus) {
-    if (status === this.#billStatus) return;
-    this.#billStatus = status;
-    this.emit("changed");
-  }
-
-  get compositionLocked(): boolean {
-    return this.#ownershipLocked || super.editsLocked;
-  }
-
-  override get editsLocked(): boolean {
-    return this.compositionLocked || this.#billStatus !== "open";
-  }
-
-  declare draftPlacement?: DraftPlacement;
-  declare placer?: (courseId: string | null, exceptIndex?: number) => ReturnType<typeof placeFor>;
-  /** {@link DraftSync.holdSaves} of the sync that owns this draft. */
-  declare holdSaves?: (onEnded: () => void) => SaveHold | undefined;
-
-  override addProduct(product: TillProduct, quantity: string, selection?: LineSelection): void {
-    this.addMerging(product, quantity, selection);
-  }
-
-  /** The server's `unavailable`, one per line in order. Display and sending only: not an edit. */
-  setUnavailableOnServer(flags: readonly boolean[]): void {
-    let changed = false;
-    this.lines.forEach((line, index) => {
-      const flagged = flags[index] === true;
-      if ((line.unavailableOnServer === true) === flagged) return;
-      changed = true;
-      if (flagged) line.unavailableOnServer = true;
-      else delete line.unavailableOnServer;
-    });
-    if (changed) this.emit("changed");
-  }
-}
-
-export interface SaveHold {
-  release(): void;
-  /** Edits are unsaved and no save has taken the lines since the hold began. */
-  readonly pending: boolean;
-}
 
 /** `failed`: no answer, and the edits stay unsaved. `refused` names the refusal, and a
  * `draft.taken_over` names the person who now holds the draft. */
@@ -157,133 +110,11 @@ export interface DraftSyncOptions {
   candidates?: Map<string, RetainedDraftCandidate>;
 }
 
-/**
- * How long the till waits on a request it bounds, its automatic resends included, before cancelling
- * it. It is above the server watchdog's kill bound (`WATCHDOG_KILL_MS` plus
- * `STACK_CAPTURE_MS`, `packages/store/src/venue-liveness.ts`), so a server whose main thread had
- * stopped when the wait began is killed before the till gives up.
- */
-export const TABLE_REQUEST_LIMIT_MS = 150_000;
-
-export interface DraftReadBounds {
-  /** Instead of a request's limit: the read and its waits for any save that is out, together. */
-  limitMs?: number;
-  /** Each wait for a save, alone: past it the read answers false with nothing sent. */
-  waitLimitMs?: number;
-  /** Ends the waits and the read early. */
-  stop?: AbortSignal;
-}
-
-/** A signal that aborts after `ms`, or with `also`; `done` clears the timer. */
-export function limited(ms: number, also?: AbortSignal): { signal: AbortSignal; done: () => void } {
-  const own = new AbortController();
-  const timer = setTimeout(() => own.abort(), ms);
-  return {
-    signal: also === undefined ? own.signal : AbortSignal.any([own.signal, also]),
-    done: () => clearTimeout(timer),
-  };
-}
-
-/** Settles when `signal` aborts, or after `ms` when given. */
-export function pause(signal: AbortSignal, ms?: number): Promise<void> {
-  return new Promise((resolve) => {
-    if (signal.aborted) {
-      resolve();
-      return;
-    }
-    const timer = ms === undefined ? undefined : setTimeout(resolve, ms);
-    signal.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        resolve();
-      },
-      { once: true },
-    );
-  });
-}
-
-/** Resolves when `work` settles or `ms` passes, whichever is first. */
-export async function settledWithin(work: Promise<unknown>, ms: number): Promise<void> {
-  const limit = limited(ms);
-  await Promise.race([work, pause(limit.signal)]);
-  limit.done();
-}
-
-/** How many times a submission that got no answer is sent again under the same submission id,
- * within the wait its caller's signal bounds; the server answers a repeat as it answered the first
- * (D8). A send cut off by that signal is not sent again. */
-export const SUBMIT_RETRIES = 2;
-
-/** The wait before a submission that got no answer is sent again. */
-export const SUBMIT_RETRY_PAUSE_MS = 500;
-
-/** A request that got no answer is sent again unchanged after a pause, until `signal` ends the wait
- * or `live` turns false: the operator's session may have ended and the next person signed in.
- * `onUnanswered` is called after each attempt that got no answer, before the pause or the rethrow,
- * since only the last attempt's error is thrown and an earlier attempt may have been recorded. */
-export async function resendUnanswered<T>(
-  send: (signal: AbortSignal) => Promise<T>,
-  signal: AbortSignal,
-  live: () => boolean,
-  onUnanswered?: () => void,
-): Promise<T> {
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      return await send(signal);
-    } catch (error) {
-      if (!isNetworkFailure(error)) throw error;
-      onUnanswered?.();
-      if (signal.aborted || attempt === SUBMIT_RETRIES) throw error;
-      await pause(signal, SUBMIT_RETRY_PAUSE_MS);
-      if (signal.aborted || !live()) throw error;
-    }
-  }
-}
-
 /** A coded refusal, with the new owner's name when it carries one; undefined for no answer. */
 export function asRefusal(error: unknown): DraftRefused | undefined {
   const { code, ownerName } = (error ?? {}) as { code?: unknown; ownerName?: unknown };
   if (typeof code !== "string") return undefined;
   return typeof ownerName === "string" ? { refused: code, ownerName } : { refused: code };
-}
-
-/** What a line orders, with its answers and picks in a fixed order. */
-function lineKey(input: DraftLineInput): string {
-  return JSON.stringify([
-    input.sourceLineId ?? null,
-    input.menuItemId,
-    input.variantId,
-    input.menuVersionId,
-    input.setMenuId ?? null,
-    input.note,
-    input.courseId,
-    input.makeAt ?? null,
-    input.sourceLineId == null ? input.noMerge : true,
-    input.slot,
-    input.joinGroupId,
-    input.afterGroupId,
-    input.beforeGroupId,
-    input.releaseOverride,
-    (input.options ?? []).map((answer) => `${answer.listId} ${answer.labelId}`).sort(),
-    (input.extras ?? [])
-      .flatMap(({ listId, picks }) =>
-        picks.map((pick) => `${listId} ${pick.productId} ${pick.quantity}`),
-      )
-      .sort(),
-  ]);
-}
-
-/** Whether the server's lines are the till's, in the same places. */
-function sameLines(till: readonly DraftLineInput[], saved: readonly DraftLine[]): boolean {
-  return (
-    till.length === saved.length &&
-    till.every(
-      (line, index) =>
-        lineKey(line) === lineKey(saved[index]!) &&
-        compareDecimal(decimal(line.quantity), decimal(saved[index]!.quantity)) === 0,
-    )
-  );
 }
 
 export class DraftSync {
