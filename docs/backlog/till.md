@@ -1082,9 +1082,10 @@ header where it reads the device's sign-in: `requireSession` and `signedInPerson
 header, an empty one, one that is not an id, or one naming anyone but that session's person is
 refused `session.person_not_signed_in` (409) (owner, 2026-11-07, A1380; see Decisions), before
 `requireSession` stamps, checks a permission or a profile action. A request whose cookie names no open session still gets
-`session.required`. `GET /api/device/me`, and kitchen-screen requests from a kitchen display, answer
+`session.required`. `GET /api/device/me` answers
 such a request as if nobody were signed in, so a new tab beside a signed-in one still starts; a
-kitchen-screen request from any other device is refused.
+kitchen display's kitchen-screen requests never read the session, and a kitchen-screen request
+from any other device is refused.
 
 When a request named a person and comes back with that refusal, whatever its status, the till locks
 to the sign-in screen once and keeps that person's unsaved lines for their next sign-in, without

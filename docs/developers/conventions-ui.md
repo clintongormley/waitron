@@ -814,7 +814,7 @@ the server checks each at the route, never trusting the till's copy:
   `device-api.pass.test.ts`.
 - **Who may sign in.** `GET /api/staff` with a device lists only the people its profile admits
   (`listStaffAdmittedTo`, `@waitron/identity`); a list of colleagues that is not a sign-in list,
-  such as the schedule's, asks with `everyone=true`; a kitchen display's list is empty
+  such as the schedule's, asks with `everyone=true`; a kitchen display's sign-in list is empty
   (`apps/server/src/till-session-routes.ts`). A kitchen display profile holds no job roles, and
   the sign-in refuses a kitchen display `device.forbidden_action` (`action: "sign_in"`) before
   its PIN is checked. A switch to another approved profile checks

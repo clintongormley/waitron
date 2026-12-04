@@ -226,13 +226,6 @@ Space on its button, and finds the row had not opened its product or editor yet.
   (`packages/ui/src/test-helpers.ts`). Locally the file passed 95 of 95 in each of three runs on the
   same head. Log: `~/waitron-campaign-c/receipts/a1802-1-ci-units-row-click-20261204/`.
 
-**The staffing month's "above a day in the bottom row of a phone, when below it does not fit" case
-has failed locally, never yet on CI (2026-12-04): `packages/staffing/src/dashboard/staffing-month.test.ts`.**
-On A1848's branch, at commit `ef2842ba1a`, the case failed on its own in 2 of 8 runs, on a
-deep-equal of the day box's position, in a per-task review; it failed once more in an
-implementer's full staffing run. `git diff 88f20c7267 ef2842ba1a` over staffing's dashboard and
-testing code, `packages/ui` and `packages/dashboard-kit` is empty. A CI sighting makes it a root-cause item.
-
 ## Server shard 2 stalled once on a hosted runner (PR #2664, 2026-11-09)
 
 Run [42690313010](https://github.com/clintongormley/waitron/actions/runs/42690313010), job
