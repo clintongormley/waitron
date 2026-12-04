@@ -341,6 +341,14 @@ it("saves a named palette colour selected in the chooser", async () => {
   saveButton(el).click();
   expect((submitted.mock.calls[0]![0] as CustomEvent).detail.color).toBe("teal");
 });
+
+it("names who uses a colour in the section and menu picker", async () => {
+  const el = await detailsForm({ colourUsers: [{ name: "Drinks", colour: "red" }] });
+  const field = el.shadowRoot!.querySelector("wt-colour-chooser")!;
+  field.show();
+  const red = field.shadowRoot!.querySelector('[role="radio"][data-value="red"]')!;
+  expect(red.getAttribute("aria-label")).toBe("Red, used by Drinks");
+});
 it("offers No colour first and clears an existing section's colour", async () => {
   const el = await detailsForm();
   const chooser = el.shadowRoot!.querySelector("wt-colour-chooser")!;

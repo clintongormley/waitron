@@ -34,7 +34,7 @@ import "@waitron/ui/src/components/wt-switch.js";
 import "./image-upload.js";
 import { sameValue } from "./product-editor-model.js";
 import "@waitron/ui/src/components/wt-colour-chooser.js";
-import { menuColourChoices } from "./menu-colour-choices.js";
+import { menuColourChoices, menuColourUsedByLabel } from "./menu-colour-choices.js";
 import { optionalTextFields } from "./form-fields.js";
 import type { ImageUploader } from "./image-upload.js";
 import { fill, t } from "../i18n/t.js";
@@ -346,6 +346,7 @@ export class IncludeFolderForm extends LitElement {
         label=${t("editor.color")}
         .value=${this.color === undefined ? FOLLOW_MENU_COLOUR : (this.color ?? "")}
         .choices=${this.#colourChoices()}
+        .usedByLabel=${menuColourUsedByLabel}
         .disabled=${this.busy}
         .error=${errors.color ?? ""}
         @wt-change=${(event: CustomEvent<{ value: string }>) => {

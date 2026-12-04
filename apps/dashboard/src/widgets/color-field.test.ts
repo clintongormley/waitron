@@ -365,7 +365,9 @@ it("leaves the default swatch plain when its supplied colour is invalid", async 
 });
 
 it("keeps the default choice's label clear of its border", async () => {
-  const { el } = await mount(null, undefined, { noneChoice: { label: "Default", chip: null } });
+  const { el } = await mount(null, undefined, {
+    noneChoice: { label: "Waitron's", chip: "#007392" },
+  });
   const none = noneButton(el).getBoundingClientRect();
   const label = el.shadowRoot!.querySelector("#test-color-none-label")!.getBoundingClientRect();
   expect(label.top - none.top).toBeGreaterThanOrEqual(3);

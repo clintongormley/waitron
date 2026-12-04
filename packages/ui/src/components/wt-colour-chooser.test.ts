@@ -1077,7 +1077,7 @@ describe("columns", () => {
     [390, 1, false],
     [1280, 2, false],
     [1280, 2, true],
-  ])("%ipx, %i columns above actions, grow %s", async (width, count, grow) => {
+  ])("%ipx, %i columns above actions, reserve space %s", async (width, count, grow) => {
     await atViewport(width, 700, async () => {
       const choices = sixteen("es").map((choice) =>
         choice.value === "amber" ? { ...choice, usedBy: ["Workshop coordinator"] } : choice,

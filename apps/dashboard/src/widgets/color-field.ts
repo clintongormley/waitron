@@ -247,7 +247,7 @@ export interface ColorFieldOptions {
   /** Replaces "Colour" as the legend and the radio group's name. */
   legend?: string;
   /** Replaces the no-colour choice's label and chip; choosing it still reports null. */
-  noneChoice?: { label: string; chip: string | null };
+  noneChoice?: { label: string; chip: string };
   codeInvalid?: boolean;
   /** A text field beside the custom input holding the colour as typed. */
   code?: {

@@ -11,6 +11,10 @@ import "@waitron/ui/src/components/wt-colour-chooser.js";
 import type { MenuStructure, MenuStructureNode } from "../api/menu-api.js";
 import { fill, t } from "../i18n/t.js";
 
+export function menuColourUsedByLabel(colour: string, names: string): string {
+  return fill("editor.color_used_by", { colour, names });
+}
+
 export function menuColourChoices(users: readonly ColourUser[]): ColourChoice[] {
   return [
     { value: "", label: t("editor.color_none") },
@@ -46,7 +50,7 @@ export function menuColourField(options: {
     .choices=${choices}
     .disabled=${options.busy}
     .error=${options.error}
-    .usedByLabel=${(colour: string, names: string) => fill("editor.color_used_by", { colour, names })}
+    .usedByLabel=${menuColourUsedByLabel}
     @wt-change=${(event: CustomEvent<{ value: string }>) => {
       event.stopPropagation();
       const { value } = event.detail;

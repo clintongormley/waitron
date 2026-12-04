@@ -25,6 +25,15 @@ const stored: IncludeFolder = {
   showAsFolder: true,
   overrides: { names: { en: "Bar" }, image: "folder-photo" },
 };
+
+it("names who uses a colour in the folder picker", async () => {
+  const el = await includeForm({ colourUsers: [{ name: "Drinks", colour: "red" }] });
+  const field = colourChooser(el)!;
+  field.show();
+  const red = field.shadowRoot!.querySelector('[role="radio"][data-value="red"]')!;
+  expect(red.getAttribute("aria-label")).toBe("Red, used by Drinks");
+});
+
 async function includeForm(props: Partial<Form> = {}) {
   const { el } = await mountWidget<Form>("dashboard-include-folder-form", {
     open: true,
