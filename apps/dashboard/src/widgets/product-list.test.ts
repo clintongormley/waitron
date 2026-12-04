@@ -1085,6 +1085,41 @@ describe("product-list", () => {
     expect(badges[0]!.textContent!.trim().length).toBeGreaterThan(0);
   });
 
+  it("puts the Unavailable badge 8 px after the name without lowering the name's line on desktop", async () => {
+    await page.viewport(1440, 844);
+    const { el, root } = await mountTree({
+      view: "list",
+      reordering: false,
+      categories: [drinks, food],
+      products: [
+        product({ id: "bread", name: "Bread", primaryCategoryId: null }),
+        product({ id: "lentils", name: "Lentils", primaryCategoryId: null, available: false }),
+        product({ id: "olives", name: "Olives", primaryCategoryId: null }),
+      ],
+    });
+    el.parentElement!.style.width = "1058px";
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    const nameBox = (key: string) =>
+      root
+        .querySelector(`tr[data-row-key="${key}"] [part~="product-name"]`)!
+        .getBoundingClientRect();
+    const rowBox = (key: string) =>
+      root.querySelector(`tr[data-row-key="${key}"]`)!.getBoundingClientRect();
+    const badge = root
+      .querySelector('tr[data-row-key="lentils"] [data-test="availability-badge"]')!
+      .getBoundingClientRect();
+    expect(Math.abs(badge.left - nameBox("lentils").right - 8)).toBeLessThanOrEqual(0.5);
+    for (const plain of ["bread", "olives"]) {
+      const offset = (key: string) => nameBox(key).top - rowBox(key).top;
+      expect(Math.abs(offset("lentils") - offset(plain)), plain).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(rowBox("lentils").height - rowBox(plain).height), plain).toBeLessThanOrEqual(
+        0.5,
+      );
+    }
+  });
+
   it("hides deleted parents and variants and reads each listed variant's own Availability", async () => {
     const removed = { ...bunVariant, id: "large", name: "Large", active: false };
     const soldOut = { ...bunVariant, id: "medium", name: "Medium", available: false };

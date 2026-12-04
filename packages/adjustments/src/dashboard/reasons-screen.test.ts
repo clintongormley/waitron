@@ -376,6 +376,14 @@ describe("the reasons list", () => {
     expect(menu.querySelector('[data-test="edit-c"]')).not.toBeNull();
   });
 
+  it("puts the Note required badge 8 px after the reason's name", async () => {
+    const el = await mount(fakeApi({ listReasons: vi.fn().mockResolvedValue(pictureReasons()) }));
+    const cell = table(el).querySelector('tr[data-reason="x"] td.name-cell')!;
+    const name = cell.querySelector("strong")!.getBoundingClientRect();
+    const badge = cell.querySelector("wt-lozenge")!.getBoundingClientRect();
+    expect(Math.abs(badge.left - name.right - 8)).toBeLessThanOrEqual(0.5);
+  });
+
   it("shows each discount limit on its own line, and labels a zero limit as Always", async () => {
     const el = await mount(
       fakeApi({

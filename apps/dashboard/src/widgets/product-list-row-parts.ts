@@ -41,8 +41,10 @@ export const productRowStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
-  wt-data-table::part(unavailable-label) {
-    margin-inline-start: var(--wt-space-1);
+  wt-data-table:not([data-phone])::part(unavailable-label) {
+    margin-inline-start: var(--wt-space-2);
+    /* Cancels the badge's block padding so it does not make the name's line taller. */
+    margin-block: calc(-1 * var(--wt-space-1));
   }
   wt-data-table::part(product-name),
   wt-data-table::part(variant-name) {
