@@ -9,7 +9,7 @@ import { isCalendarColour, type CalendarColour } from "@waitron/shared";
 import { html } from "lit";
 import "@waitron/ui/src/components/wt-colour-chooser.js";
 import type { MenuStructure, MenuStructureNode } from "../api/menu-api.js";
-import { t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 
 export function menuColourChoices(users: readonly ColourUser[]): ColourChoice[] {
   return [
@@ -46,6 +46,7 @@ export function menuColourField(options: {
     .choices=${choices}
     .disabled=${options.busy}
     .error=${options.error}
+    .usedByLabel=${(colour: string, names: string) => fill("editor.color_used_by", { colour, names })}
     @wt-change=${(event: CustomEvent<{ value: string }>) => {
       event.stopPropagation();
       const { value } = event.detail;

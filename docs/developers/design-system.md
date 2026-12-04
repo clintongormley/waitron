@@ -561,33 +561,17 @@ text at 4.5:1 on the disabled fill. The typed value measures 14.76:1 in light mo
 dark mode. The test checks that the OS preference and the explicit `data-theme` give the same
 tokens.
 
-A user-chosen data colour is the one deliberate exception to "no hex, no hardcoded chrome": the
-colour a person gave a category, a product or a menu section is painted as it is, never mapped to a
-token. Its users are the colour chooser's palette (`apps/dashboard/src/widgets/color-field.ts`), the
-category swatches in the Products tree, the product and section swatches in a menu's Structure tree,
-the brand colour, fix shade and hand-set button colour chips on Venue setup → Appearance's Look
-card (`apps/dashboard/src/screens/look-card.ts`), the colour pickers in that card's Advanced
-section (`apps/dashboard/src/widgets/theme-advanced.ts`), the colour chips in the Themes card's rows
-(`apps/dashboard/src/screens/themes-card.ts`), and the till's product tiles (`apps/till/src/widgets/menu-tiles.ts`). The dashboard palette uses `--wt-tap-min` for its swatch targets and Custom well. An inset
-chip shows the colour. The selected swatch has a text-colour ring around its target. The Custom
-code box shows a `#` while it is empty. Each swatch uses a localized name
-for its accessible label. A line above the palette shows the name on keyboard focus or pointer
-hover. You can move the pointer onto the name. Press Escape to hide it. A painted till
-tile takes black or white for its labels, whichever `readableTextColor`
-(`packages/ui/src/category-color.ts`) picks for that colour, because the label still carries the
-meaning and the colour is never the only signal. This is a
-different idiom from the one the floor map's status chip uses (since A757 slice 2, 2026-10-19, it
-carries only Needs clearing) — a neutral chip with the colour shown only as a border and a dot —
-which was tried for categories and declined: a pale colour nearly disappears as a border in the
-theme where it's already pale (light colours in light mode, dark colours in dark mode). A painted
-sold-out till tile borrows that idiom's neutral tile, without the dot. Every sold-out till tile,
-painted or not, is filled `--wt-color-surface-sunken` with `--wt-color-text` labels in place of
-`wt-button`'s disabled fade, and a painted one keeps its colour only on its left edge, as an inset
-stripe `--wt-space-1` wide edged on the tile's side by a one-pixel `--wt-color-text` line, which
-reaches 3:1 against both the fill and the stripe wherever the stripe alone does not
-([products.md](products.md), _Colour_, has the measurements). A section or set-menu tile the
-menu filter rules out keeps `wt-button`'s disabled fade instead. Reach for the filled-background idiom only for a colour that is itself the data,
-never as a shortcut around a `--wt-color-*` token.
+Categories, products and menu sections use named palette colours. Their swatches read the theme's
+fill token. On the till and in the Dashboard Device Home Page preview, a painted product tile
+pairs that fill with the theme's matching text token (`packages/ui/src/menu-tile-styles.ts`). For
+sold-out tiles, the fill recedes to an edge stripe and the label uses the standard text colour.
+[Tile colours and contrast checks](products.md#colour).
+
+Brand and customer-menu page colours can store hex values. These are data colours, so the chosen
+value paints their preview swatches. Appearance's Look card still uses the grid in
+`apps/dashboard/src/widgets/color-field.ts`. Its swatches and Custom field use `--wt-tap-min`, and
+the selected swatch has a text-colour ring. The Custom code box shows a `#` while it is empty.
+Swatches have localized names, which the palette also shows on hover and keyboard focus.
 
 **A menu's Device Home Page, on the till and in the dashboard's preview.** The till's menu browser
 and the dashboard's Device home page tab draw the tiles and home blocks through

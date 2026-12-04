@@ -260,6 +260,21 @@ it("keeps a colour change as a draft until Save and discards it on Cancel", asyn
   expect((await question(app)).open).toBe(false);
   expect(app.chosen).toEqual([]);
 });
+
+it("asks before Escape discards a changed category colour", async () => {
+  const { app, category, chooser } = await mountCategoryColor();
+  chooser.show();
+  chooser.shadowRoot!.querySelector<HTMLElement>('[data-value="blue"]')!.click();
+  await category.updateComplete;
+  await userEvent.keyboard("{Escape}");
+
+  const prompt = await question(app);
+  await expect.poll(() => prompt.open).toBe(true);
+  expect(app.cancelled).toBe(0);
+  prompt.shadowRoot!.querySelector<HTMLElement>('[data-choice="discard"]')!.click();
+  await expect.poll(() => app.cancelled).toBe(1);
+  expect(app.chosen).toEqual([]);
+});
 it("a Unit put back after a detached update still asks before Escape discards an edit", async () => {
   const { app, form } = await mount();
   await reattachAfterDetachedUpdate(form);

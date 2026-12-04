@@ -56,12 +56,6 @@ const mount = (
 
 const noneButton = (el: ColorFieldHost) =>
   el.shadowRoot!.querySelector<HTMLButtonElement>('[data-color=""]')!;
-/** The fieldset's own children, by tag and class: what a field draws, line by line. */
-const fieldLines = (el: ColorFieldHost) =>
-  [...el.shadowRoot!.querySelector("fieldset")!.children].map(
-    (child) => `${child.tagName.toLowerCase()}.${child.className}`,
-  );
-
 async function click(el: ColorFieldHost, value: string): Promise<void> {
   el.shadowRoot!.querySelector<HTMLElement>(`[data-color="${value}"]`)!.click();
   await el.updateComplete;
@@ -363,44 +357,15 @@ it.each([
   }
 });
 
-it("names the no-colour choice by its label and describes it by the colour it then takes, drawn in a chip", async () => {
+it("leaves the default swatch plain when its supplied colour is invalid", async () => {
   const { el } = await mount(null, undefined, {
-    noneChoice: { label: "Inherit", chip: "#25b125", describeChip: true },
+    noneChoice: { label: "Default", chip: "#256bb1;position:fixed;inset:0" },
   });
-  const none = noneButton(el);
-  await expect.element(page.elementLocator(none)).toHaveAccessibleName("Inherit");
-  await expect.element(page.elementLocator(none)).toHaveAccessibleDescription("#25b125");
-  const chip = none.querySelector<HTMLElement>(".chip")!;
-  expect(chip.getAttribute("aria-hidden")).toBe("true");
-  expect(getComputedStyle(chip).backgroundColor).toBe("rgb(37, 177, 37)");
-  const swatch = el.shadowRoot!.querySelector<HTMLElement>('[data-color="#b12525"]')!;
-  await expect.element(page.elementLocator(swatch)).toHaveAccessibleName("Dark red");
+  expect(noneButton(el).querySelector(".chip")).toBeNull();
 });
 
-it("keeps the category inheritance choice on one line when the category has no colour", async () => {
-  const plain = await mount(null);
-  const plainLines = fieldLines(plain.el);
-  cleanupWidgets();
-  const { el } = await mount(null, undefined, { noneChoice: { label: "Inherit", chip: null } });
-  const none = noneButton(el);
-  await expect.element(page.elementLocator(none)).toHaveAccessibleName("Inherit");
-  await expect.element(page.elementLocator(none)).toHaveAccessibleDescription("");
-  expect(none.querySelector(".note, .chip")).toBeNull();
-  expect(fieldLines(el)).toEqual(plainLines);
-});
-
-it("does not paint or describe an invalid inherited colour", async () => {
-  const { el } = await mount(null, undefined, {
-    noneChoice: { label: "Inherit", chip: "#256bb1;position:fixed;inset:0", describeChip: true },
-  });
-  const none = noneButton(el);
-  expect(none.querySelector(".chip")).toBeNull();
-  expect(none.querySelector(".note")).toBeNull();
-  expect(none.hasAttribute("aria-describedby")).toBe(false);
-});
-
-it("keeps the inheritance choice's label clear of its border", async () => {
-  const { el } = await mount(null, undefined, { noneChoice: { label: "Inherit", chip: null } });
+it("keeps the default choice's label clear of its border", async () => {
+  const { el } = await mount(null, undefined, { noneChoice: { label: "Default", chip: null } });
   const none = noneButton(el).getBoundingClientRect();
   const label = el.shadowRoot!.querySelector("#test-color-none-label")!.getBoundingClientRect();
   expect(label.top - none.top).toBeGreaterThanOrEqual(3);
@@ -413,18 +378,6 @@ it("draws today's No colour choice when given neither setting", async () => {
   await expect.element(page.elementLocator(none)).toHaveAccessibleName(t("editor.color_none"));
   await expect.element(page.elementLocator(none)).toHaveAccessibleDescription("");
   expect(none.querySelector(".chip, .note")).toBeNull();
-});
-
-it("A498 keeps category inheritance selectable without an empty-colour note", async () => {
-  const { el } = await mount(null, undefined, { noneChoice: { label: "Inherit", chip: null } });
-  const none = noneButton(el);
-  await expect.element(page.elementLocator(none)).toHaveAccessibleName("Inherit");
-  expect(none.querySelector(".note")).toBeNull();
-  expect(none.hasAttribute("aria-describedby")).toBe(false);
-  await click(el, "#b12525");
-  none.click();
-  await el.updateComplete;
-  expect(el.color).toBeNull();
 });
 
 it("a legend and a none choice of the caller's own", async () => {
@@ -440,6 +393,7 @@ it("a legend and a none choice of the caller's own", async () => {
   expect(none.textContent!.trim()).toBe("Waitron's");
   await expect.element(page.elementLocator(none)).toHaveAccessibleName("Waitron's");
   const chip = none.querySelector<HTMLElement>(".chip")!;
+  expect(chip.getAttribute("aria-hidden")).toBe("true");
   expect(getComputedStyle(chip).backgroundColor).toBe("rgb(0, 115, 146)");
   await click(el, "");
   expect(el.color).toBeNull();

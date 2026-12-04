@@ -7,7 +7,7 @@ import {
   expectMessageAboveButtons,
   mountWidget,
 } from "./test-helpers.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { CategoryColorForm } from "./category-color-form.js";
 import "./category-color-form.js";
@@ -103,6 +103,25 @@ it("offers the parent's colour both as Inherit and as a fixed colour", async () 
   expect(field.shadowRoot!.querySelector(".value")!.textContent).toContain(t("inherit.suffix"));
   action(el, "save").click();
   expect(sent).toEqual([{ color: "red" }, { color: null }]);
+});
+
+it("names the other categories that use a colour in the spoken choice", async () => {
+  const previous = currentLocale();
+  setLocale("en");
+  try {
+    const el = await colorForm({
+      users: [
+        { name: "Drinks", colour: "red" },
+        { name: "Food", colour: "red" },
+      ],
+    });
+    const field = chooser(el);
+    field.show();
+    const red = field.shadowRoot!.querySelector('[role="radio"][data-value="red"]')!;
+    expect(red.getAttribute("aria-label")).toBe("Red, used by Drinks, Food");
+  } finally {
+    setLocale(previous);
+  }
 });
 
 it("sends a cancel, and no colour, on Cancel and on Esc", async () => {

@@ -6,7 +6,6 @@ import {
   draftScopeFor,
   FormFeedback,
   saveActionState,
-  submitOnEnter,
   type ColourUser,
   type DraftScope,
   type LeaveCoordinator,
@@ -113,8 +112,6 @@ export class CategoryColorForm extends LitElement {
       .dismissible=${!this.busy}
       heading=${this.heading}
       .beforeClose=${this.#leave ? this.#beforeClose : undefined}
-      @keydown=${(event: KeyboardEvent) =>
-        submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]"))}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
         if (!this.busy && this.open && event.target === event.currentTarget)

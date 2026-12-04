@@ -247,7 +247,7 @@ export interface ColorFieldOptions {
   /** Replaces "Colour" as the legend and the radio group's name. */
   legend?: string;
   /** Replaces the no-colour choice's label and chip; choosing it still reports null. */
-  noneChoice?: { label: string; chip: string | null; describeChip?: boolean };
+  noneChoice?: { label: string; chip: string | null };
   codeInvalid?: boolean;
   /** A text field beside the custom input holding the colour as typed. */
   code?: {
@@ -270,9 +270,7 @@ export function colorField(options: ColorFieldOptions): TemplateResult {
   // Without a code field, offer black directly because the empty picker already holds it.
   const blackSwatch = code === undefined;
   const chip = isStoredColor(noneChoice?.chip) ? noneChoice.chip : null;
-  const describeChip = chip !== null && noneChoice?.describeChip;
   const labelId = `${name}-none-label`;
-  const descriptionId = `${name}-none-value`;
   const legend = options.legend ?? t("editor.color");
   const swatch = (value: string, label: string) =>
     html`<button
@@ -333,7 +331,6 @@ export function colorField(options: ColorFieldOptions): TemplateResult {
         role="radio"
         aria-checked=${color === null}
         aria-labelledby=${labelId}
-        aria-describedby=${describeChip ? descriptionId : nothing}
         data-color=""
         .disabled=${busy}
         @click=${(event: Event) => {
@@ -343,7 +340,6 @@ export function colorField(options: ColorFieldOptions): TemplateResult {
       >
         ${chip ? html`<span class="chip" aria-hidden="true" style=${`background:${chip}`}></span>` : nothing}
         <span id=${labelId}>${noneChoice?.label ?? t("editor.color_none")}</span>
-        ${describeChip ? html`<span id=${descriptionId} hidden>${chip}</span>` : nothing}
       </button>
       <div
         class="color-palette"

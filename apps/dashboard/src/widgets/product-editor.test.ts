@@ -1,4 +1,5 @@
 import { typedTextBox } from "@waitron/ui/src/test-helpers.js";
+import { calendarColourName } from "@waitron/dashboard-kit";
 import { allergensFromChoices } from "./allergen-choices.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -2777,12 +2778,12 @@ it("describes Inherit by the draft category's colour, and follows a category cho
     await colourChooser(el).updateComplete;
     expect(colourChooser(el).shadowRoot!.querySelector(".value")!.textContent).toContain(label);
   };
-  await describes("Verde");
+  await describes(calendarColourName("green"));
   expect(useCategory(el).querySelector(".swatch")!.getAttribute("style")).toContain(
     "--wt-color-palette-green",
   );
   await pickIn(el, "primary", { value: "snacks" });
-  await describes("Azul");
+  await describes(calendarColourName("blue"));
   await pickIn(el, "primary", { value: "plates" });
   await describes(t("inherit.label"));
   expect(useCategory(el).querySelector(".swatch")!.getAttribute("style")).not.toContain(
@@ -2793,7 +2794,7 @@ it("describes Inherit by the draft category's colour, and follows a category cho
     category.id === "plates" ? { ...category, color: "purple" } : category,
   );
   await el.updateComplete;
-  await describes("Morado");
+  await describes(calendarColourName("purple"));
 });
 
 it("describes the inherited choice by the venue default when the product has no category", async () => {
@@ -2805,7 +2806,9 @@ it("describes the inherited choice by the venue default when the product has no 
     categories: colouredCategories,
     defaultColor: "red",
   });
-  expect(colourChooser(el).shadowRoot!.querySelector(".value")!.textContent).toContain("Rojo");
+  expect(colourChooser(el).shadowRoot!.querySelector(".value")!.textContent).toContain(
+    calendarColourName("red"),
+  );
   expect(useCategory(el).querySelector(".swatch")!.getAttribute("style")).toContain(
     "--wt-color-palette-red",
   );
@@ -2883,7 +2886,9 @@ it("keeps the product's own colour through a category change, and Inherit then t
   await el.updateComplete;
   chooseEditorColour(el, "");
   await el.updateComplete;
-  expect(colourChooser(el).shadowRoot!.querySelector(".value")!.textContent).toContain("Azul");
+  expect(colourChooser(el).shadowRoot!.querySelector(".value")!.textContent).toContain(
+    calendarColourName("blue"),
+  );
   expect(submittedValue(el).color).toBeNull();
 });
 
