@@ -40,6 +40,43 @@ const OFF: BackupStatusView = {
 };
 
 it.each([
+  ["ca-ES", "Còpia contínua a la teva ubicació de la còpia de seguretat"],
+  ["ca-ES-valencia", "Còpia contínua a la teua ubicació de la còpia de seguretat"],
+] as const)("shows Backups and its continuous copy in %s", async (locale, continuousCopy) => {
+  setLocale(locale);
+  const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
+    api: stubApi({}, OFF),
+    canManage: true,
+    onboardingIntent: "demo",
+  });
+  await flush(el);
+  expect(el.shadowRoot?.querySelector("h1")?.textContent?.trim()).toBe("Còpies de seguretat");
+  expect(el.shadowRoot?.querySelector("#stream-demo-title")?.textContent?.trim()).toBe(
+    continuousCopy,
+  );
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "offers to check a backup from the recovery pack card in %s",
+  async (locale) => {
+    setLocale(locale);
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
+      api: stubApi(
+        { getRecoveryPackStatus: async () => ({ ...PACK_UP_TO_DATE, canCheckBackup: true }) },
+        OFF,
+      ),
+      canManage: true,
+    });
+    await flush(el);
+    const card = el.shadowRoot?.querySelector("dashboard-recovery-pack-card");
+    await card?.updateComplete;
+    expect(card?.shadowRoot?.querySelector('[data-test="check-backup"]')?.textContent?.trim()).toBe(
+      "Comprova una còpia de seguretat",
+    );
+  },
+);
+
+it.each([
   ["en-GB", "Backups guide", "/help/en/backups", true],
   ["en-GB", "Backups guide", "/help/en/backups", false],
   ["es-ES", "Guía de copias de seguridad", "/help/es/backups", true],

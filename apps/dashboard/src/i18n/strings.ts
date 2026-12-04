@@ -1,3 +1,6 @@
+import { catalanBackupRecovery, valencianBackupRecovery } from "./strings/backup-recovery.js";
+import { catalanBackups, valencianBackups } from "./strings/backups.js";
+import { catalanServers, valencianServers } from "./strings/servers.js";
 import { catalanSignInAndShell, valencianSignInAndShell } from "./strings/sign-in-shell.js";
 import {
   catalanUsersAndAccessRoles,
@@ -10637,8 +10640,20 @@ export const es: Record<StringKey, string> = {
 };
 
 export const regionalDashboardCatalogues = {
-  "ca-ES": { ...catalanSignInAndShell, ...catalanUsersAndAccessRoles },
-  "ca-ES-valencia": { ...valencianSignInAndShell, ...valencianUsersAndAccessRoles },
+  "ca-ES": {
+    ...catalanSignInAndShell,
+    ...catalanUsersAndAccessRoles,
+    ...catalanServers,
+    ...catalanBackups,
+    ...catalanBackupRecovery,
+  },
+  "ca-ES-valencia": {
+    ...valencianSignInAndShell,
+    ...valencianUsersAndAccessRoles,
+    ...valencianServers,
+    ...valencianBackups,
+    ...valencianBackupRecovery,
+  },
 };
 
 export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {

@@ -34,6 +34,46 @@ it("uses the Valencian wording when sign-in is required", () => {
   );
 });
 
+it("keeps the Valencian wording for a handover after settings changed", () => {
+  expect(codeMessage("handover.settings_changed", "ca-ES-valencia")).toContain(
+    "en el servidor principal actual",
+  );
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "names the server's own Dashboard when a request comes from another page in %s",
+  (locale) => {
+    expect(codeMessage("management.origin_refused", locale)).toContain(
+      "adreça pròpia del servidor",
+    );
+  },
+);
+
+it.each([
+  ["ca-ES", "Treu del local", "Treu de la llista"],
+  ["ca-ES-valencia", "Trau del local", "Trau de la llista"],
+] as const)(
+  "names the row actions when the Servers list is full in %s",
+  (locale, remove, clear) => {
+    const message = codeMessage("mirror.membership_full", locale, { limit: 6 });
+    expect(message).toContain("(6 servidors)");
+    expect(message).toContain(remove);
+    expect(message).toContain(clear);
+  },
+);
+
+it.each([
+  ["ca-ES", "Treu del local", "No s’ha desat res."],
+  ["ca-ES-valencia", "Trau del local", "No s’ha guardat res."],
+] as const)(
+  "names the server action when the backup location cannot be saved in %s",
+  (locale, remove, noSave) => {
+    const message = codeMessage("backup.spare_stream_active", locale);
+    expect(message).toContain(remove);
+    expect(message).toContain(noSave);
+  },
+);
+
 it.each(["ca-ES", "ca-ES-valencia"])(
   "names the invoice and menu actions in the %s notices",
   (locale) => {
@@ -64,6 +104,15 @@ it.each([
   ["person.reset_login", "Restablix l’accés"],
   ["person.set_password", "Definix la contrasenya"],
   ["permission.fiscal.remedy", "Corregix els enviaments fiscals"],
+  [
+    "servers.self_reset_keeps",
+    "El servidor conserva el certificat i les adreces electròniques recollides en mode Demostració. Es reinicia i obri la configuració inicial.",
+  ],
+  [
+    "servers.self_reset_environment",
+    "Ací pots restablir un servidor en mode Demostració o Preparació.",
+  ],
+  ["backup_check.success", "La còpia del {date} s’obri amb la clau mestra."],
 ] as const)("keeps the Valencian wording for %s", (key, label) => {
   expect(t(key, "ca-ES-valencia")).toBe(label);
 });

@@ -210,6 +210,25 @@ describe("resetting this box", () => {
 
 describe("servers screen list", () => {
   it.each([
+    ["ca-ES", "Treu del local", "Treu de la llista"],
+    ["ca-ES-valencia", "Trau del local", "Trau de la llista"],
+  ] as const)(
+    "names the server row actions from the setup instructions in %s",
+    async (locale, remove, clear) => {
+      setLocale(locale);
+      const el = await mount();
+      expect(el.shadowRoot?.querySelector("h1")?.textContent?.trim()).toBe("Servidors");
+      expect(inTable(el, `role-${REMOVED}`)?.textContent?.trim()).toBe("Retirat");
+      expect(
+        rowMenu(el, STANDBY)?.querySelector(`[data-test="remove-${STANDBY}"]`)?.textContent?.trim(),
+      ).toBe(remove);
+      expect(
+        rowMenu(el, REMOVED)?.querySelector(`[data-test="clear-${REMOVED}"]`)?.textContent?.trim(),
+      ).toBe(clear);
+    },
+  );
+
+  it.each([
     ["en-GB", "Main box", "Spare box"],
     ["es-ES", "Servidor principal", "Servidor de reserva"],
   ] as const)(
@@ -286,6 +305,26 @@ describe("servers screen list", () => {
       await flush(el);
       expect(el.shadowRoot!.querySelector("dashboard-switch-label")).toBeNull();
     }
+  });
+
+  it.each([
+    ["ca-ES", "Imprimeix"],
+    ["ca-ES-valencia", "Imprimix"],
+  ])("names a till in the printed QR instructions in %s", async (locale, print) => {
+    setLocale(locale);
+    const el = await mount();
+    menuTrigger(el, STANDBY).click();
+    rowMenu(el, STANDBY)
+      ?.querySelector<HTMLElement>(`[data-test="switch-label-${STANDBY}"]`)
+      ?.click();
+    await flush(el);
+    const label = el.shadowRoot?.querySelector("dashboard-switch-label");
+    await label?.updateComplete;
+    const printButton = label?.shadowRoot?.querySelector("[data-test=print-switch-label]");
+    expect([
+      label?.shadowRoot?.textContent?.includes("amb qualsevol caixa o mòbil"),
+      printButton?.textContent?.trim(),
+    ]).toEqual([true, print]);
   });
 
   it("names the address in the row menu's accessible name", async () => {

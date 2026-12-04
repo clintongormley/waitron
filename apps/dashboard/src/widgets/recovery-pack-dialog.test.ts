@@ -77,6 +77,19 @@ async function open(
   return { el, api, dialog };
 }
 
+it.each([
+  ["ca-ES", "Atura"],
+  ["ca-ES-valencia", "Para"],
+])("warns that older backups still need the old master key in %s", async (locale, stop) => {
+  setLocale(locale);
+  const { el, dialog } = await open({ kind: "master-key" });
+  expect(dialog.heading).toBe("Vols crear una clau mestra nova?");
+  expect(el.shadowRoot?.textContent).toContain(
+    "Les còpies anteriors encara necessiten la clau antiga.",
+  );
+  expect(words(button(el, "cancel-pack"))).toBe(stop);
+});
+
 /** A part of the dialog's master key box: its key, name, buttons and what they say. */
 function inBox(el: RecoveryPackDialog, name: string) {
   return (
@@ -1189,6 +1202,20 @@ describe("a lost answer", () => {
 });
 
 describe("a refusal", () => {
+  it.each([
+    ["ca-ES", "Imprimeix el paquet de recuperació"],
+    ["ca-ES-valencia", "Imprimix el paquet de recuperació"],
+  ] as const)("explains a refused recovery pack origin in %s", async (locale, instruction) => {
+    setLocale(locale);
+    const api = stubApi();
+    api.makeRecoveryPack.mockRejectedValue({ code: "recovery.pack_origin_refused", status: 403 });
+    const { el } = await open({ api, kind: "master-key" });
+    button(el, "make-pack")!.click();
+    await expect.poll(() => bottom(el)).not.toBe("");
+    expect(bottom(el)).toContain(instruction);
+    expect(bottom(el)).toContain("des de la pàgina del tauler");
+  });
+
   it("shows a server refusal and keeps Print the recovery pack working", async () => {
     const api = stubApi();
     api.makeRecoveryPack.mockRejectedValue({ code: "password.throttled", status: 429 });

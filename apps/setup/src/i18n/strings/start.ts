@@ -771,14 +771,20 @@ export const startValencia = {
   "connect.heading": "Unix-te al servidor principal",
   "connect.primary_url.error": "Introduïx l’adreça del servidor principal.",
   "connect.join": "Unix-te",
+  "connect.finish.bundle_fetch_failed":
+    "El servidor de reserva no ha pogut obtindre una còpia vàlida del servidor principal. No s’ha instal·lat res. En la pàgina Servidors del servidor principal, tria Trau del local en la fila del servidor de reserva i després Trau de la llista. Torna a la pàgina d’incorporació i tria Torna a començar. Obtindràs un codi nou.",
   "connect.confirm.bundle_fetch_failed":
     "El servidor de reserva no ha rebut una resposta vàlida del servidor principal a la sol·licitud d’incorporació. Comprova si el servidor principal està encès i torna a triar Unix-te.",
   "connect.waiting.lead": "El servidor principal mostra este codi?",
   "connect.waiting.confirmed": "Ara tria Afig com a servidor de reserva al servidor principal.",
   "connect.elsewhere":
     "La incorporació s’ha iniciat des d’una altra pàgina o dispositiu. El codi només es pot mostrar a la pàgina d’origen. Tria Torna a començar si vols iniciar la incorporació des d’ací. Es tancarà la de l’altra pàgina.",
+  "connect.ended.stopped":
+    "El servidor principal s’ha parat mentre aprovava el servidor de reserva. No s’ha instal·lat res. En la pàgina Servidors del servidor principal, tria Trau del local en la fila del servidor de reserva i després Trau de la llista. Torna a la pàgina d’incorporació i tria Torna a començar.",
   "connect.ended.membership_full_after_link":
-    " i inicia sessió. Si ja hi ha un servidor retirat, tria Treu de la llista a la fila corresponent. Si no, tria Treu del local en un servidor que ja no faces servir i després Treu de la llista. Torna a la pàgina d’incorporació i tria Torna a començar.",
+    " i inicia sessió. Si ja hi ha un servidor retirat, tria Trau de la llista en la fila corresponent. Si no, tria Trau del local en un servidor que ja no faces servir i després Trau de la llista. Torna a la pàgina d’incorporació i tria Torna a començar.",
+  "connect.failed.copy_invalid":
+    "El servidor principal ha aprovat el servidor de reserva, però la còpia que ha enviat no ha superat les comprovacions. No s’ha instal·lat res. En la pàgina Servidors del servidor principal, tria Trau del local en la fila del servidor de reserva i després Trau de la llista. Torna a la pàgina d’incorporació i tria Torna a començar.",
   "connect.refusal.join_invalid":
     "El servidor principal no ha pogut llegir la sol·licitud del servidor de reserva. Torna a triar Unix-te. Si torna a passar, comprova la versió de Waitron dels dos servidors. Ha de ser la mateixa.",
   "connect.refusal.join_not_found":
