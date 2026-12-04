@@ -1823,6 +1823,32 @@ describe("TillApi", () => {
     ]);
   });
 
+  it("sends only an explicit zero close when Pay's saved bill now owes money", async () => {
+    const error = { code: "management.request_invalid", params: { field: "amount" } };
+    const fetchStub = wholeBillReplies("open", "4.00", {}, () => jsonResponse({ error }, 400));
+    const tender = {
+      method: "cash",
+      expectedEdit: { editorVersion: 2, draftId: null, draftRevision: null, billId: "wo1" },
+      dining: "takeaway",
+      shownInvoice: null,
+      receiptLanguage: "es",
+    } as const;
+    await expect(new TillApi("", fetchStub).closeZeroBill("wo1", tender)).rejects.toMatchObject({
+      field: "amount",
+    });
+    expect(postedBodies(fetchStub)).toEqual([
+      {
+        kind: "contribution",
+        amount: "0.00",
+        applied: "0.00",
+        tip: "0.00",
+        ...tender,
+        tendered: "0.00",
+        submissionId: expect.any(String),
+      },
+    ]);
+  });
+
   it("listStations GETs the venue's active kitchen stations", async () => {
     const stations = [
       { id: "st-1", name: "Cocina", displayOrder: 0, isDefault: true, active: true, open: true },

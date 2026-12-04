@@ -82,7 +82,7 @@ it.each([
     });
     const pay = el.shadowRoot!.querySelector("till-tender-pay")!;
     await pay.updateComplete;
-    expect(pay.shadowRoot!.querySelector("[data-counter-pay]")).not.toBeNull();
+    expect(pay.shadowRoot!.querySelector("[data-counter-pay]")).toHaveProperty("disabled", false);
     expect(pay.shadowRoot!.querySelector(".pay, .pay-card")).toBeNull();
   },
 );

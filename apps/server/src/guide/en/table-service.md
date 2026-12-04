@@ -48,6 +48,8 @@ you can enter an amount, split equally or choose items. Check **To pay** and ans
 questions. Choose **Charge** to start the connected reader or **Cash** to enter what the guest
 handed over. After a part payment, check **Still to pay** before taking the next payment.
 
+To finish a €0.00 Counter set menu, choose **Pay**, then **Confirm payment**.
+
 Add an item before paying or sending an order.
 
 If **Send** disappears after a change to your service area’s payment settings,

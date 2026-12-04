@@ -265,7 +265,6 @@ import { CounterHandOver } from "./state/counter-hand-over.js";
 import { CounterPaidSettlement } from "./state/counter-paid-settlement.js";
 import type { SettlementDocumentClose } from "./widgets/settlement-document-dialog.js";
 import "./widgets/settlement-document-dialog.js";
-import { paidPayment } from "./state/paid-payment.js";
 import {
   paidDishes,
   paymentTaken,
@@ -273,7 +272,11 @@ import {
   readPendingTicket,
   settledTaken,
 } from "./state/items-paid.js";
-import { settlementFlow, settlementForTicket } from "./state/paid-settlement.js";
+import {
+  settlementFlow,
+  settlementForPaidBill,
+  settlementForTicket,
+} from "./state/paid-settlement.js";
 import "./screens/till-refund-acknowledgment.js";
 import "./screens/till-schedule-screen.js";
 import "./screens/till-floor-screen.js";
@@ -441,6 +444,8 @@ import {
   withoutItemsInvoice,
 } from "./state/pay-for-items.js";
 import {
+  counterZeroPay,
+  counterZeroTender,
   readCashQuote,
   readTablePayQuote,
   unreadQuote,
@@ -7526,9 +7531,8 @@ export class TillApp extends LitElement {
       open.surface === "table"
         ? this.partyBills.find((row) => row.workingOrderId === open.billId)
         : undefined;
-    const counterZone = open.counterPayPanel
-      ? this.profileServiceZones.find((zone) => zone.id === this.counterServiceZoneId)?.name
-      : undefined;
+    const zones = this.deviceZoneSelection?.zones ?? this.profileServiceZones;
+    const counterZone = zones.find((zone) => zone.id === this.counterServiceZoneId)?.name;
     const send = this.#paymentsOut.get(open.billId);
     const stop = send?.dialogId === open.id ? send.readerStop : undefined;
     const reason = this.#equipmentFlow.payReaderReason();
@@ -7541,6 +7545,7 @@ export class TillApp extends LitElement {
         .quiet=${quiet}
         .billName=${open.counterPayPanel ? (this.#counterBillName() ?? this.#store.label ?? "") : bill === undefined ? "" : billLabel(bill)}
         .openingBack=${open.counterPayPanel ? [t("tab.counter"), counterZone].filter(Boolean).join(" · ") : ""}
+        .counterZoneName=${counterZone ?? ""}
         .sumUpConnected=${this.sumUpConnected}
         .checkTimeOffered=${this.checkTimeOffered}
         .balance=${open.balance}
@@ -7553,6 +7558,22 @@ export class TillApp extends LitElement {
         .checkedQuote=${open.quote ?? null}
         .refusal=${open.refusal}
         .taken=${open.taken}
+        .zeroClose=${counterZeroPay(
+          open,
+          () => this.#canPayFromFloor() && !this.submitting && !this.#paymentSent(open.billId),
+          () => (this.#store.id === open.billId ? this.#billPayingNow(open.id) : null),
+          (pay) => (this.billPaying = pay),
+          () =>
+            this.api.closeZeroBill(open.billId, {
+              ...counterZeroTender(this.#takesCash(), this.capabilities),
+              expectedEdit: this.#counterExpectedEdit(open.billId) ?? null,
+              dining: this.#store.dining,
+              shownInvoice: payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), open.billId),
+              receiptLanguage: this.#chosenReceiptLanguage(open.billId),
+            }),
+          (receipt) => this.#showPaidTicket(open, receipt, null, {}),
+          () => this.#rereadBillPaying(open.id, open.billId),
+        )}
         .paymentSlip=${this.#paymentSlip(open.taken?.slipBillId ?? open.billId, open.taken?.pending === undefined ? open.taken?.slipPaymentId : undefined)}
         .refunded=${open.refunded}
         .showsRefundAcknowledgment=${this.billRefundAcknowledgment !== null}
@@ -7585,7 +7606,7 @@ export class TillApp extends LitElement {
         .capabilities=${this.capabilities}
         .takesReaderCard=${this.capabilities.includes("integrated-card-payment")}
         .takesManualCard=${this.capabilities.includes("hand-keyed-card-payment")}
-        .tableName=${this.#payingTableName(open)}
+        .tableName=${open.surface === "table" ? this.#activeTableTitle() : ""}
         .equipment=${this.deviceEquipment}
         .canScan=${canFilm()}
         .fixedReader=${this.#fixedPayReader()}
@@ -8434,10 +8455,6 @@ export class TillApp extends LitElement {
     if (this.billPaying !== null) return `bill:${this.billPaying.id}`;
     const presented = this.#presentedNow();
     return presented === null ? undefined : `presented:${presented.id}`;
-  }
-
-  #payingTableName(open: BillPaying): string {
-    return open.surface === "table" ? this.#activeTableTitle() : "";
   }
 
   #activeTableTitle(): string {
@@ -16847,7 +16864,6 @@ export class TillApp extends LitElement {
   #billPayingNow(id: number): BillPaying | null {
     return this.billPaying?.id === id ? this.billPaying : null;
   }
-
   /** The bill's balance read again into the dialog `id` and the screen, and returned. A failed read
    * says so above the dialog's action unless it already shows a refusal. Given `order`, a read that
    * frees the bill reads the order's amounts again too. */
@@ -16869,7 +16885,6 @@ export class TillApp extends LitElement {
     await this.#showBillPayingBalance(id, billId, balance, sentAt, order);
     return balance;
   }
-
   async #showBillPayingBalance(
     id: number,
     billId: string,
@@ -17611,8 +17626,7 @@ export class TillApp extends LitElement {
     this.#rereadWaitingFor(open);
   }
 
-  /** Waiting lists Counter orders sent or paid: one it lists is read again after a payment. A
-   * counter order's `visit` is the operator session. */
+  /** A Counter order's `visit` supplies the operator session for this refresh. */
   #rereadWaitingFor(open: PayingOrder): void {
     if (open.surface === "counter" && this.counterWaiting.some((row) => row.id === open.billId))
       void this.#refreshListsAfterWrite(open.visit, [["waiting", "refresh.waiting_after_sale"]]);
@@ -17672,29 +17686,18 @@ export class TillApp extends LitElement {
   async #showPaidTicket(
     open: BillPaying,
     invoice: TillSaleResult,
-    payment: BillPaymentView,
-    { slipPaymentId, paidOn, returnTo = open.billId, reader, items }: PaidTicketContext,
+    payment: BillPaymentView | null,
+    context: PaidTicketContext,
   ): Promise<void> {
-    const atCounter = this.#showCounterPaid(open, paidOn !== undefined);
+    const { paidOn } = context;
+    const atCounter = payment !== null && this.#showCounterPaid(open, paidOn !== undefined);
     const split = atCounter && paidOn !== undefined;
     this.#closeBillPaying();
-    this.#releaseFoundCounterBill(open);
+    if (payment === null) this.#releaseCounterOrder(open.billId);
+    else this.#releaseFoundCounterBill(open);
     this.result = invoice;
     const id = paidOn ?? open.billId;
-    const document: SettlementDocument = {
-      surface: open.surface,
-      cashChange: payment.change,
-      paid: paidOn === undefined || items !== undefined ? paidPayment(payment, reader) : undefined,
-      slipPaymentId,
-      ...(paidOn === undefined ? {} : { returnTo, items }),
-      ...(atCounter
-        ? {
-            cashTendered: payment.tendered ?? undefined,
-            items: items ?? { amount: payment.applied, tip: payment.tip, dishes: open.lines },
-            ...(split ? { keepsBasket: true } : {}),
-          }
-        : {}),
-    };
+    const document = settlementForPaidBill(open, payment, context, atCounter);
     if (split) void this.#printOwedReceipt(id);
     this.#showTicket(id, open.printed !== true, document);
     if (atCounter) this.#counterPaid.open(document, id, invoice.orderNumber, open.visit);

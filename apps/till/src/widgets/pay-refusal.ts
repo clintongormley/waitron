@@ -73,6 +73,7 @@ export function refusalText(
     case "payment_failed":
       return t("bill_pay.payment_failed");
     case "unread":
+    case "zero_close.unread":
       return t("bill_pay.read_failed");
     case "declined":
       return t("bill_pay.card_declined");
