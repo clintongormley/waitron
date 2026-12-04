@@ -291,9 +291,9 @@ envía un cambio, responde en **Comprueba tus horas** al iniciar sesión.
 
 ## Compara el tiempo previsto con el real {#planned-actual}
 
-Abre **Previsto vs real** en **Equipo** y elige una fecha en **Semana**. Pulsa el
-encabezado de una columna para ordenar las filas. Usa **Personalizar columnas** para cambiar su
-orden u ocultar **Avisos**.
+Abre **Previsto vs real** en el menú lateral del panel y elige una fecha en **Semana**. Pulsa
+el encabezado de una columna para ordenar las filas. Usa **Personalizar columnas** para cambiar
+su orden u ocultar **Avisos**.
 
 ## Aprobar los días terminados {#approve-hours}
 
