@@ -96,6 +96,11 @@ export interface HoldReloadDetail {
  */
 @customElement("till-station-screen")
 export class TillStationScreen extends LitElement {
+  constructor() {
+    super();
+    new TickingClock(this, REFRESH_MS, undefined, { onTick: () => void this.#refresh() });
+  }
+
   static override styles = [
     baseStyles,
     unavailableStyles,
@@ -292,11 +297,6 @@ export class TillStationScreen extends LitElement {
     } catch {
       // no storage → the choice lasts until the next load
     }
-  }
-
-  constructor() {
-    super();
-    new TickingClock(this, REFRESH_MS, undefined, { onTick: () => void this.#refresh() });
   }
 
   override connectedCallback(): void {

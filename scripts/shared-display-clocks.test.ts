@@ -21,6 +21,7 @@ it("keeps direct display intervals in the shared clock", () => {
 
 // Weaker than its name: counts literal setInterval calls in Till production TypeScript.
 // It can match comments and misses aliases, recurring timeouts and calls outside Till.
+// Remove a file from the allow-list when its last direct interval goes away.
 it("keeps new Till timers in the shared helpers", () => {
   const allowed = new Set([
     "apps/till/src/api/battery-report.ts",
