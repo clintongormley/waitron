@@ -27,8 +27,10 @@ acknowledgment screens and docked Counter Pay remain open work.
    addressed confirmation locks, retire its acknowledgment step in place and close that view.
    Keep the widget within 2,500 lines. In `apps/till/src/till-app.ts`, restore focus to the
    tendered field when the acknowledgment’s trigger has disappeared and Cash still shows.
-   This slice covers dismissal of the acknowledgment when its parent is retired. Repairing the
-   Cash capability change’s handling of the confirmation itself is separate from this work.
+   The watcher’s 4 December 13:35 clearance also covers withdrawing Cash. Reproduce the
+   confirmation staying on screen under the guest’s share address first, then close it with the
+   existing edit event before retiring Cash. Leave it for the next slice if it needs more than
+   about 30 product lines.
 4. Rerun the handheld browser file, the table acknowledgment cases, Till typecheck and the
    file-size and no-history-length guards. Record Back at phone width. Update the acknowledgment
    paragraph in `docs/developers/design-system.md` and the English and Spanish `table-service.md`

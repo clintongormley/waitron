@@ -513,6 +513,116 @@ describe("till-app: paying a table from a handheld", () => {
     return { el, confirmPath, openQr: () => openPayQr(el), scanner: () => payScanner(el) };
   }
 
+  async function cashConfirmationWithRefund() {
+    const refund: BillRefundView = {
+      id: "refund-1",
+      paymentId: "pay-1",
+      submissionId: "refund-submission",
+      appliedAmount: "1.00",
+      tipAmount: "0.00",
+      reason: "Charged twice",
+      state: "completed",
+      createdAt: "2026-09-30T20:10:00.000Z",
+      completedAt: "2026-09-30T20:10:00.000Z",
+    };
+    const { el, confirmPath } = await cashConfirmationForQr({
+      getBillBalance: vi.fn().mockResolvedValue(
+        balanceOf({
+          payments: [paymentOf({ applied: "1.00", tendered: "1.00", refunds: [refund] })],
+        }),
+      ),
+      getTenderRefundAcknowledgment: vi.fn().mockResolvedValue({
+        parent: "bill",
+        workingOrderId: "wo-4",
+        paymentReference: refund.paymentId,
+        refund,
+        printQueued: false,
+        issuer: { venueName: "Venue", nif: "61000002T" },
+        customerName: null,
+        method: "cash",
+        last4: null,
+      }),
+    });
+    const acknowledgment = () => el.shadowRoot!.querySelector("till-refund-acknowledgment");
+    const open = async () => {
+      await press(el, '[data-payment-refund-ack="refund-1"]');
+      await expect.poll(acknowledgment).not.toBeNull();
+    };
+    return { el, confirmPath, acknowledgment, open };
+  }
+
+  it("Back from an acknowledgment keeps the addressed Cash confirmation", async () => {
+    const { el, confirmPath, acknowledgment, open } = await cashConfirmationWithRefund();
+    const push = vi.spyOn(history, "pushState");
+    const replace = vi.spyOn(history, "replaceState");
+    onTestFinished(() => {
+      push.mockRestore();
+      replace.mockRestore();
+    });
+    for (const back of [
+      () => history.back(),
+      () => userEvent.keyboard("{Escape}"),
+      () =>
+        userEvent.click(acknowledgment()!.shadowRoot!.querySelector("[data-back-to-find-bill]")!),
+    ]) {
+      push.mockClear();
+      await open();
+      expect(push).toHaveBeenCalledOnce();
+      expect(location.pathname).toBe(confirmPath.replace(/confirm$/, "refund-acknowledgment"));
+      await back();
+      await expect.poll(acknowledgment).toBeNull();
+      expect(location.pathname).toBe(confirmPath);
+      expect(text(inDialog(el, "[data-pay-applied] dd"))).toBe(money("40.00"));
+      expect(text(inDialog(el, "[data-pay-tip] dd"))).toBe(money("10.00"));
+      expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+      await expect
+        .poll(() => dialog(el)?.shadowRoot?.activeElement?.getAttribute("data-payment-refund-ack"))
+        .toBe("refund-1");
+    }
+
+    replace.mockClear();
+    history.forward();
+    await expect.poll(() => replace.mock.calls.length).toBe(1);
+    expect(location.pathname).toBe(confirmPath);
+    expect(acknowledgment()).toBeNull();
+  });
+
+  it("an acknowledgment closes when its addressed confirmation goes away", async () => {
+    const { el, confirmPath, acknowledgment, open } = await cashConfirmationWithRefund();
+    await open();
+    emit(dialog(el)!, "bill-pay-edit");
+
+    await expect.poll(acknowledgment).toBeNull();
+    expect(location.pathname).toBe(confirmPath.replace(/confirm$/, "cash"));
+    await expect
+      .poll(() => dialog(el)?.shadowRoot?.activeElement?.getAttribute("name"))
+      .toBe("tendered");
+    history.back();
+    await discardUnsavedLeave(el);
+    await expect.poll(() => location.pathname).toBe(confirmPath.replace(/confirm$/, "share"));
+    expect(inDialog(el, "[data-quiet-pay-cash]")).not.toBeNull();
+  });
+
+  it("an acknowledgment closes in place when its addressed confirmation locks", async () => {
+    const { el, confirmPath, acknowledgment, open } = await cashConfirmationWithRefund();
+    await open();
+    dialog(el)!.confirmationLocked = true;
+
+    await expect.poll(acknowledgment).toBeNull();
+    expect(location.pathname).toBe(confirmPath);
+    expect(dialog(el)?.confirmationLocked).toBe(true);
+    expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+  });
+
+  it("withdrawing Cash leaves its addressed confirmation for the guest's share", async () => {
+    const { el, confirmPath } = await cashConfirmationForQr();
+    dialog(el)!.takesCash = false;
+
+    await expect.poll(() => location.pathname).toBe(confirmPath.replace(/confirm$/, "share"));
+    await expect.poll(() => inDialog(el, "[data-pay-confirm]")).toBeNull();
+    expect(inDialog(el, "[data-quiet-pay-card]")).not.toBeNull();
+  });
+
   it("Back from QR keeps the full Pay form for an overpaid table bill", async () => {
     const getBillBalance = vi.fn().mockResolvedValue(balanceOf());
     const { el } = await mountApp(onPhone({ getBillBalance }));

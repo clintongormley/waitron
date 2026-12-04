@@ -655,9 +655,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [Design and box measurement](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
 
 - **A1766. Back through till dialogs.** Give the remaining dialogs and full-screen pages their
-  own steps so Back closes the top one. Refund acknowledgments still need steps over confirmations
-  with their own address, in dish review and from other untracked payment screens. Docked Counter
-  Pay still needs its steps.
+  own steps so Back closes the top one. Refund acknowledgments still need steps in dish review
+  and from other untracked payment screens. Docked Counter Pay still needs its steps.
   [Design](superpowers/specs/2026-12-01-till-browser-back-design.md)
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash back for a card uses Refund payments and asks for a PIN.

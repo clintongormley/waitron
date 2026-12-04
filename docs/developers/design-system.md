@@ -7226,8 +7226,9 @@ including the part-paid form opened from Find a bill. The camera adds the same s
 second-card question or from a confirmation with its own step. Back, Escape and the camera’s
 Back button return to the screen beneath it with its choices intact. A scan removes the
 camera’s step before sending the equipment pick.
-From a Pay form or guest's share with its own address, **View acknowledgment** adds
-`/payment/refund-acknowledgment` once the box has sent the completed refund's acknowledgment.
+From a Pay form, guest's share or payment confirmation with its own address,
+**View acknowledgment** adds `/payment/refund-acknowledgment` once the box has sent the
+completed refund's acknowledgment.
 The full-form confirmation in separate Counter Pay adds the same step from `/payment/pay`.
 Browser Back, Escape and the acknowledgment's Back return you to the same form or confirmation
 with your choices intact and focus on **View acknowledgment**. While confirmation is locked on
