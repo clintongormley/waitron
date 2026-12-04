@@ -41,8 +41,7 @@ export function partPaidScreen(paid: PartPaid): TemplateResult | null {
   const amount = money(paid.balance.outstanding);
   return html`<till-paid-screen
     ${ref(focusOnArrival)}
-    .backLabel=${paid.back ? t("action.pay") : paid.place}
-    .back=${paid.back}
+    .backLabel=${paid.place}
     .heading=${t("paid.title")}
     .subtitle=${fill(t("split_equally.subtitle_left"), { bill: paid.billName, amount })}
     .sentence=${fill(

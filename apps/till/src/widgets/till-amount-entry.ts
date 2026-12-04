@@ -39,10 +39,10 @@ export const centeredAmountEntryStyles = css`
     border-radius: calc(var(--wt-radius-md) + var(--wt-field-line-width-active));
     background: var(--wt-color-surface);
     font-weight: var(--wt-font-weight-bold);
+    font-variant-numeric: tabular-nums;
   }
 
   wt-price-input[data-centered-amount]::part(amount) {
-    font-variant-numeric: tabular-nums;
     min-inline-size: var(--wt-tap-min);
     max-inline-size: 100%;
     text-align: start;
@@ -87,6 +87,7 @@ export function amountEntry(options: AmountEntryOptions) {
       fixed-unit
       ?align-amount-end=${!options.centered}
       ?data-centered-amount=${options.centered}
+      ?locale-currency-spacing=${options.centered}
       ?hide-label=${options.centered}
       inputmode="none"
       name=${options.name}

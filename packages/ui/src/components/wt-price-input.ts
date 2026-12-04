@@ -40,10 +40,15 @@ export class WtPriceInput extends WtInput {
          rather than under it; beside a fixed unit it sits in the field box and spans past it. */
       .amount-box {
         --amount-end-inset: var(--wt-space-3);
+        --currency-gap: var(--wt-space-1);
         position: relative;
         display: flex;
         flex: 1;
         align-self: stretch;
+      }
+
+      :host([locale-currency-spacing]) .amount-box {
+        --currency-gap: 0px;
       }
 
       .field.fixed {
@@ -68,33 +73,33 @@ export class WtPriceInput extends WtInput {
       .before .field-control,
       .after .field-control {
         --amount-width: calc(
-          var(--wt-price-field-width) + var(--currency-space, 0px) + var(--wt-space-1)
+          var(--wt-price-field-width) + var(--currency-space, 0px) + var(--currency-gap)
         );
       }
 
       .before .field-control {
         padding-inline-start: calc(
-          var(--wt-space-3) + var(--currency-width, 0px) + var(--wt-space-1)
+          var(--wt-space-3) + var(--currency-width, 0px) + var(--currency-gap)
         );
       }
 
       .after .field-control {
         padding-inline-end: calc(
-          var(--amount-end-inset) + var(--currency-width, 0px) + var(--wt-space-1)
+          var(--amount-end-inset) + var(--currency-width, 0px) + var(--currency-gap)
         );
         text-align: end;
       }
 
       .before .field-control:placeholder-shown:has(+ .inherit-cue) {
         padding-inline-start: calc(
-          var(--wt-space-3) + var(--currency-width, 0px) + var(--wt-space-1) +
+          var(--wt-space-3) + var(--currency-width, 0px) + var(--currency-gap) +
             var(--wt-font-size-sm) + var(--wt-space-1)
         );
       }
 
       .after .inherit-cue {
         inset-inline: var(--wt-space-3)
-          calc(var(--amount-end-inset) + var(--currency-width, 0px) + var(--wt-space-1));
+          calc(var(--amount-end-inset) + var(--currency-width, 0px) + var(--currency-gap));
         justify-content: flex-end;
         font-size: var(--wt-text-control-font-size);
         overflow: hidden;
@@ -125,6 +130,10 @@ export class WtPriceInput extends WtInput {
         inset-block: 0;
         color: var(--wt-color-text-muted);
         pointer-events: none;
+      }
+
+      :host([locale-currency-spacing]) .currency {
+        white-space: pre;
       }
 
       /* A resting label sits on the amount's line, where the sign and a fixed unit are drawn. */
@@ -228,7 +237,7 @@ export class WtPriceInput extends WtInput {
         position: absolute;
         inset: 0 var(--amount-end-inset) 0 var(--wt-space-3);
         display: flex;
-        gap: var(--wt-space-1);
+        gap: var(--currency-gap);
         pointer-events: none;
       }
 
@@ -339,6 +348,8 @@ export class WtPriceInput extends WtInput {
   @property({ attribute: "unit-haspopup" }) unitHasPopup = "";
   /** Draws the euro sign in the amount box as this locale writes it; empty draws none. */
   @property() locale = "";
+  @property({ type: Boolean, attribute: "locale-currency-spacing", reflect: true })
+  localeCurrencySpacing = false;
   @property({ type: Boolean, attribute: "keep-editing" }) keepEditing = false;
   @state() private editing = false;
 
@@ -501,7 +512,7 @@ export class WtPriceInput extends WtInput {
     end: TemplateResult,
   ): TemplateResult {
     const fixed = this.showsFixedUnit;
-    const currency = this.locale ? currencySymbol(this.locale) : null;
+    const currency = this.locale ? currencySymbol(this.locale, this.localeCurrencySpacing) : null;
     const sign = currency
       ? html`<span id=${this.currencyId} class="currency" part="currency">${currency.symbol}</span>`
       : nothing;

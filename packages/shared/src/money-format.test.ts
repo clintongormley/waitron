@@ -54,15 +54,18 @@ it("builds one formatter per locale and reuses it", () => {
 it("puts the euro sign before the amount in English, as the dashboard's English writes it", () => {
   expect(currencySymbol("en")).toEqual({ symbol: "€", side: "before" });
   expect(currencySymbol("en-GB")).toEqual({ symbol: "€", side: "before" });
+  expect(currencySymbol("en-GB", true)).toEqual({ symbol: "€", side: "before" });
 });
 
 it("puts the euro sign after the amount in Spanish", () => {
   expect(currencySymbol("es-ES")).toEqual({ symbol: "€", side: "after" });
+  expect(currencySymbol("es-ES", true)).toEqual({ symbol: "\u00a0€", side: "after" });
 });
 
 it("reads the side from where the locale writes the sign, not from its decimal comma", () => {
   // Dutch writes a decimal comma, as Spanish does, but puts the sign first: "€ 9,00".
   expect(currencySymbol("nl-NL")).toEqual({ symbol: "€", side: "before" });
+  expect(currencySymbol("nl-NL", true)).toEqual({ symbol: "€\u00a0", side: "before" });
 });
 
 it("reads the sign itself from the locale", () => {

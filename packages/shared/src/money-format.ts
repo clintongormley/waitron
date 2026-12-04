@@ -40,10 +40,14 @@ export interface CurrencySymbol {
   side: "before" | "after";
 }
 
-/** The sign `locale` writes euros with, and which side of the amount it writes it. */
-export function currencySymbol(locale: string): CurrencySymbol {
+/** The locale's euro sign, its side of the amount and, when requested, its adjacent spacing. */
+export function currencySymbol(locale: string, withSpacing = false): CurrencySymbol {
   const parts = euroFormatter(locale).formatToParts(9);
   const currency = parts.findIndex((part) => part.type === "currency");
   const integer = parts.findIndex((part) => part.type === "integer");
-  return { symbol: parts[currency]!.value, side: currency < integer ? "before" : "after" };
+  const sign = parts[currency]!.value;
+  const side = currency < integer ? "before" : "after";
+  const adjacent = parts[currency + (side === "before" ? 1 : -1)];
+  const spacing = withSpacing && adjacent?.type === "literal" ? adjacent.value : "";
+  return { symbol: side === "before" ? sign + spacing : spacing + sign, side };
 }

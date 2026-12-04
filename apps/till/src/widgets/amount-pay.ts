@@ -18,7 +18,7 @@ export const amountPayStyles = css`
     gap: var(--wt-space-2);
     max-inline-size: var(--wt-menu-sheet-panel-width);
     margin-inline: auto;
-    padding: var(--wt-space-3);
+    padding: var(--wt-space-3) var(--wt-space-4);
   }
 
   .amount-pay-figures {
@@ -36,18 +36,15 @@ export const amountPayStyles = css`
 
   .amount-pay-remainder,
   .amount-pay-receipt {
-    display: flex;
     justify-content: space-between;
     align-items: center;
     gap: var(--wt-space-2);
-    border: var(--wt-field-line-width) solid var(--wt-color-border);
-    border-radius: calc(var(--wt-radius-md) + var(--wt-field-line-width-active));
-    background: var(--wt-color-surface);
     font-size: var(--wt-amount-pay-text);
   }
 
   .amount-pay-remainder {
-    padding: var(--wt-space-1) var(--wt-space-3);
+    display: flex;
+    margin-block: calc(var(--wt-space-1) + var(--wt-space-1) / 2);
   }
 
   .amount-pay-remainder strong {
@@ -57,6 +54,9 @@ export const amountPayStyles = css`
 
   .amount-pay-receipt {
     display: grid;
+    border: var(--wt-field-line-width) solid var(--wt-color-border);
+    border-radius: calc(var(--wt-radius-md) + var(--wt-field-line-width-active));
+    background: var(--wt-color-surface);
     grid-template-columns: minmax(0, 1fr) var(--wt-tap-min);
     min-block-size: calc(var(--wt-tap-min) + var(--wt-space-5));
     padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2)
@@ -73,14 +73,10 @@ export const amountPayStyles = css`
     font-size: calc(var(--wt-font-size-md) - var(--wt-space-1) / 4);
   }
 
-  .amount-pay-footer {
-    inline-size: 100%;
-    max-inline-size: var(--wt-menu-sheet-panel-width);
-    margin-inline: auto;
-  }
-
   .amount-pay-footer wt-button {
     inline-size: 100%;
+    max-inline-size: calc(var(--wt-menu-sheet-panel-width) - 2 * var(--wt-space-4));
+    margin-inline: auto;
   }
 
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {

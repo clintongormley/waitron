@@ -454,7 +454,9 @@ describe("till-app: paying a table from a handheld", () => {
           }),
         }),
       );
-      await pressPaySheet(el, await openPhoneTable(el));
+      const order = await openPhoneTable(el);
+      const tablePath = location.pathname;
+      await pressPaySheet(el, order);
       const path = location.pathname;
       const step = (phase: string) => path.replace(/pay$/, phase);
       await choosePayWay(el, "contribution");
@@ -472,24 +474,28 @@ describe("till-app: paying a table from a handheld", () => {
       expect(location.pathname).toBe(step("paid"));
 
       if (leave === "browser") history.back();
-      else if (leave === "top bar")
+      else if (leave === "top bar") {
+        expect.soft(paidScreen(el)?.backLabel).toBe("Table 4");
         emit(paidScreen(el)!.shadowRoot!.querySelector("wt-top-bar")!, "wt-back");
-      else {
+      } else {
         paidScreen(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay-rest]")!.click();
         await expect.poll(() => location.pathname).toBe(step("amount"));
         expect(inDialog(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "");
         history.back();
       }
-      await expect.poll(() => location.pathname).toBe(path);
+      const expectedPath = leave === "top bar" ? tablePath : path;
+      await expect.poll(() => location.pathname).toBe(expectedPath);
       expect(paidScreen(el)).toBeNull();
-      expect(inDialog(el, '[data-quiet-pay-way="whole"]')).toHaveProperty("selected", true);
+      if (leave === "top bar") expect(dialog(el)).toBeNull();
+      else expect(inDialog(el, '[data-quiet-pay-way="whole"]')).toHaveProperty("selected", true);
       const replace = vi.spyOn(history, "replaceState");
       try {
         history.forward();
         await expect.poll(() => replace.mock.calls.length).toBeGreaterThan(0);
-        expect(location.pathname).toBe(path);
+        expect(location.pathname).toBe(expectedPath);
         expect(paidScreen(el)).toBeNull();
-        expect(dialog(el)?.balance?.workingOrderId).toBe("wo-4");
+        if (leave === "top bar") expect(dialog(el)).toBeNull();
+        else expect(dialog(el)?.balance?.workingOrderId).toBe("wo-4");
         expect(sent()).toHaveLength(1);
       } finally {
         replace.mockRestore();
