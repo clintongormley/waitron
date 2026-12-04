@@ -23,20 +23,23 @@ describe("the permanent-refusal messages", () => {
     [
       "en-GB",
       "The till has recorded nothing, and trying again will not help.",
+      "No invoice was recorded, and trying again will not help.",
       "If it has a full invoice, check its customer's details; if they are right, this is a fault in Waitron.",
     ],
     [
       "es-ES",
       "La caja no ha registrado nada y reintentar no servirá de nada.",
+      "No se ha registrado ninguna factura y reintentar no servirá de nada.",
       "Si lleva factura completa, revisa los datos del cliente; si son correctos, es un fallo de Waitron.",
     ],
   ])(
     "explains why retrying a permanent refusal in %s will not help",
-    (locale, outcome, nextStep) => {
-      for (const key of ["sale.refused", "place.refused"] as const) {
-        expect(catalogues[locale]?.[key]).toContain(outcome);
-        expect(catalogues[locale]?.[key]).toContain(nextStep);
-      }
+    (locale, saleOutcome, placeOutcome, nextStep) => {
+      const catalogue = catalogues[locale];
+      expect(catalogue?.["sale.refused"]).toContain(saleOutcome);
+      expect(catalogue?.["place.refused"]).toContain(placeOutcome);
+      expect(catalogue?.["sale.refused"]).toContain(nextStep);
+      expect(catalogue?.["place.refused"]).toContain(nextStep);
     },
   );
 
