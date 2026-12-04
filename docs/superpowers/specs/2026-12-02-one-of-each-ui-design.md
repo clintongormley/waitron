@@ -347,6 +347,10 @@ Decided with the owner on 2026-12-02, in words rather than pictures.
    contact 12 min ago"; Spanish "hace 12 min", "Listo hace 12 min", "Marchado hace 12 min". Past an
    hour, "1 h 15 min ago" ("hace 1 h 15 min"), never "75 min". Chosen over the short "Fired 12 min".
 
+**Floor map exception, 2026-12-04.** The owner chose “Short form on map (Recommended)”, as recorded
+in the Lane I watcher's 12:59 note. Use `9′` or `75′` where the full age will not fit on the map.
+Keep the full localized age in the table's accessible name and on other screens.
+
 ### Calls stated to the owner and left unchanged (mine)
 
 - Always the 24-hour clock, whatever the browser's language or region.

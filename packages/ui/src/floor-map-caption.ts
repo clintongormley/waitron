@@ -50,7 +50,7 @@ export const captionStyles = css`
     max-width: calc(100% - 2 * var(--wt-space-1));
   }
 
-  :is([part="caption"][data-compact], .name-probe, .job-probe) {
+  :is([part="caption"]:is([data-compact], [data-short-time]), .name-probe, .job-probe) {
     line-height: 1.05;
   }
 
@@ -265,6 +265,7 @@ export function renderCaption({
       ?data-job=${job !== null}
       ?data-compact=${job !== null && !full}
       ?data-short-inset=${job !== null && (!full || singleWord)}
+      ?data-short-time=${full && !fullTimeFits}
     >
       <span part="name">${name}</span> ${detail}
     </span>`,

@@ -460,6 +460,48 @@ describe("till-floor-screen: a table's order warning", () => {
     }
   });
 
+  it.each([
+    ["en", "Take the order", "5 min ago"],
+    ["es", "Tomar nota", "hace 5 min"],
+  ] as const)(
+    "keeps the short %s warning age inside the round table at 390 px",
+    async (locale, title, fullAge) => {
+      const font = await loadPhoneFont();
+      const viewport = { width: window.innerWidth, height: window.innerHeight };
+      setLocale(locale);
+      try {
+        await page.viewport(390, 700);
+        const el = await mount(
+          [seated({ today: today(8), signals: [noOrderWarning(inMinutes(-5))] })],
+          { map: true },
+        );
+        const map = el.shadowRoot!.querySelector<WtFloorMap>("wt-floor-map")!;
+        map.style.fontFamily = PHONE_FONT;
+        map.style.setProperty("--wt-font-size-sm", "14px");
+        map.style.setProperty("--wt-font-size-md", "14px");
+        map.style.minBlockSize = "123px";
+        map.requestUpdate();
+        const tile = () => map.shadowRoot!.querySelector('[data-table-id="t9"]');
+        const age = () => tile()?.querySelector<HTMLElement>('[part="time"]');
+        await expect.poll(() => age()?.textContent).toBe("5′");
+        expect(tile()!.querySelector('[part="job"]')?.textContent).toBe(title);
+        expect(tile()!.getAttribute("aria-label")).toContain(`${title}, ${fullAge}`);
+        const shape = tile()!
+          .querySelector('[part="shape"][data-shape="round"]')!
+          .getBoundingClientRect();
+        expect(Math.round(shape.width)).toBe(82);
+        const [text] = textRects(age()!, "5′");
+        const centreX = shape.left + shape.width / 2;
+        const centreY = shape.top + shape.height / 2;
+        const edgeX = Math.max(centreX - text!.left, text!.right - centreX);
+        expect(Math.hypot(edgeX, text!.bottom - centreY)).toBeLessThan(shape.width / 2);
+      } finally {
+        document.fonts.delete(font);
+        await page.viewport(viewport.width, viewport.height);
+      }
+    },
+  );
+
   describe("on the screen's own clock", () => {
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
