@@ -168,8 +168,9 @@ export async function runRejoin(deps: {
       );
       return 0;
     } catch (err) {
-      // A failed migrate arrives as whatever the driver wrote.
-      if (!(err instanceof AppError) || !err.code.startsWith("rejoin.")) return failGeneric();
+      if (!(err instanceof AppError)) return failGeneric();
+      if (err.code === "migrations.set_missing") return reportCode(err.code);
+      if (!err.code.startsWith("rejoin.")) return failGeneric();
       const code = reportCode(err.code);
       if (err.code === "rejoin.loss_not_accepted") {
         if (held !== null && standingOf(held, cfg.nodeId) === "sell-only") {

@@ -432,6 +432,7 @@ describe("waitron-rejoin rejoin — default wiring", () => {
         WAITRON_NODE_ID: nodeId,
         WAITRON_STATE_DIR: stateDir,
         WAITRON_VENUE_DIR: venueDir,
+        WAITRON_MIGRATIONS_DIR: "",
       };
       const out: string[] = [];
       const rejoin = (argv: string[]) => runRejoin({ argv, env, out: (line) => out.push(line) });
@@ -585,6 +586,8 @@ describe("waitron-rejoin rejoin — default wiring", () => {
       const venueDir = join(stateDir, "venue");
       const migrationsRoot = join(stateDir, "drizzle");
       const tradingEnv = join(stateDir, "trading.env");
+      const resetMarker = join(stateDir, REPLACED_RESET_FILE);
+      const backupNote = join(stateDir, BACKUP_ROOM_NOTE_FILE);
       const trading = "WAITRON_NODE_ID=old\n";
       const held = signedMembershipDoc(3, {
         signerNodeId: "carrier-node",
@@ -603,7 +606,12 @@ describe("waitron-rejoin rejoin — default wiring", () => {
           await seeded.close();
         }
         await writeFile(tradingEnv, trading);
-        if (present) await copyImageMigrations(migrationsRoot);
+        if (present) {
+          await copyImageMigrations(migrationsRoot);
+        } else {
+          await writeFile(resetMarker, "reset marker");
+          await writeFile(backupNote, "backup note");
+        }
         const sourceManifest = vi
           .spyOn(migrations, "manifestSets")
           .mockReturnValueOnce([
@@ -628,7 +636,7 @@ describe("waitron-rejoin rejoin — default wiring", () => {
                   code: 0,
                   message: `wiped ${venueDir}; next boot is setup mode — re-adopt from carrier-node`,
                 }
-              : { code: 1, message: "rejoin failed" },
+              : { code: 1, message: "rejoin failed: migrations.set_missing" },
           );
         } finally {
           sourceManifest.mockRestore();
@@ -636,12 +644,19 @@ describe("waitron-rejoin rejoin — default wiring", () => {
         const reopened = await openVenueDatabase(venueDir);
         try {
           expect(await readNodeMembership(reopened.venue)).toEqual(present ? null : held);
-          expect((await reopened.venue.execute(sql`select id from persons`)).rows).toEqual([]);
+          if (present) {
+            expect((await reopened.venue.execute(sql`select id from persons`)).rows).toEqual([]);
+          }
         } finally {
           await reopened.close();
         }
-        if (present) await expect(stat(tradingEnv)).rejects.toMatchObject({ code: "ENOENT" });
-        else expect(await readFile(tradingEnv, "utf8")).toBe(trading);
+        if (present) {
+          await expect(stat(tradingEnv)).rejects.toMatchObject({ code: "ENOENT" });
+        } else {
+          expect(await readFile(tradingEnv, "utf8")).toBe(trading);
+          expect(await readFile(resetMarker, "utf8")).toBe("reset marker");
+          expect(await readFile(backupNote, "utf8")).toBe("backup note");
+        }
       } finally {
         await rm(stateDir, { recursive: true, force: true });
       }
