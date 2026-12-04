@@ -8433,6 +8433,27 @@ describe("till-app: giving back a bill payment", () => {
     expect(guest()).toBe("Guest 1");
   });
 
+  it("replaces the acknowledgment's address when the API changes", async () => {
+    const refund = refundOf();
+    const el = await askRefund(
+      {
+        refundBillPayment: vi.fn().mockResolvedValue(givenBack(cashPaid, refund)),
+        getTenderRefundAcknowledgment: vi.fn().mockResolvedValue(acknowledgmentOf(refund)),
+      },
+      cashPaid,
+    );
+    const payPath = location.pathname;
+    await press(el, '[data-payment-refund-ack="r-1"]');
+    expect(location.pathname).toBe(payPath.replace(/pay$/, "refund-acknowledgment"));
+    const replace = vi.spyOn(history, "replaceState");
+    onTestFinished(() => replace.mockRestore());
+
+    el.api = { ...api } as TillApi;
+    await expect.poll(() => location.pathname).toBe(payPath);
+    expect(el.shadowRoot!.querySelector("till-refund-acknowledgment")).toBeNull();
+    expect(replace).toHaveBeenCalledOnce();
+  });
+
   it("refuses a refund acknowledgment that answers for another bill and says it could not be opened", async () => {
     const refund = refundOf();
     const getTenderRefundAcknowledgment = vi
