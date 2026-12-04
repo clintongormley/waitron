@@ -479,8 +479,8 @@ describe("A1515 pay for items: moving the chosen items to a new bill", () => {
     ]);
   });
 
-  it("prices a set menu's dish chosen without its set menu as the set menu its new bill makes of it", async () => {
-    const { partyId, billId, dishId } = await setMenuParty();
+  it("carries the existing menu when its only dish is picked whole", async () => {
+    const { partyId, billId, dishId, menuLineId } = await setMenuParty();
     await place({ partyId, tabId: billId }, [{ product: "soup" }]);
     const picks = [{ lineId: dishId }];
 
@@ -489,8 +489,8 @@ describe("A1515 pay for items: moving the chosen items to a new bill", () => {
 
     expect(await billsNaming(billId)).toEqual([{ id: moved.billId }]);
     expect((await rowsOf(moved.billId)).map(({ id, lineTotal }) => [id, lineTotal])).toEqual([
+      [menuLineId, 1400],
       [dishId, 200],
-      [expect.any(String), 1400],
     ]);
     expect(await inTx(v, (tx) => storedOrderTotal(tx, moved.billId))).toBe("16.00");
     expect(await dishesOf(billId)).toEqual([["soup", "1.000", "6.00"]]);
