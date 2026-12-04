@@ -55,6 +55,22 @@ const RUNNING: AgentStatus = {
 };
 const CONFIG: AgentConfig = { serverUrl: "https://box.test", name: "kitchen" };
 
+it("shows the connection prompt and the setup form inside one branded card", async () => {
+  const app = createSetupApp(
+    deps({
+      snapshot: async () =>
+        snapshot({ status: { ...RUNNING, phase: "pending", verificationCode: "123456" } }),
+    }),
+  );
+  const html = await (await request(app, "/")).text();
+  const card = /<main>\s*<header class="box-page-header">([\s\S]*?)<\/main>/.exec(html)?.[1] ?? "";
+  expect(card).toContain("<svg");
+  expect(card).toContain('aria-hidden="true"');
+  expect(card.match(/<h1>/g)).toHaveLength(1);
+  expect(card).toContain("123456");
+  expect(card).toContain('action="/setup"');
+});
+
 describe("createSetupApp — access states", () => {
   it.each([
     ["unjoined", false, false, "loopback", 200, "serverUrl"],
@@ -169,6 +185,7 @@ describe("createSetupApp — rendering", () => {
       await request(createSetupApp(deps()), "/", undefined, "192.168.20.5")
     ).text();
     expect(html).toContain('name="serverUrl"');
+    expect(html).not.toMatch(/<input id="serverUrl"[^>]* aria-invalid="true"/);
     expect(html).toContain('name="name"');
     expect(html).toContain('value="kitchen-pi"');
   });
@@ -426,7 +443,9 @@ describe("createSetupApp — mutations", () => {
       "192.168.20.5",
     );
     expect(bad.status).toBe(400);
-    expect(await bad.text()).toContain("That is not a valid http(s) address: ftp://box.test");
+    const invalidAddress = await bad.text();
+    expect(invalidAddress).toContain("Enter the box's address, starting with https://");
+    expect(invalidAddress).toContain('value="ftp://box.test"');
 
     const malformed = await request(
       app,
@@ -476,10 +495,13 @@ describe("createSetupApp — mutations", () => {
     );
     expect(response.status).toBe(400);
     const html = await response.text();
+    expect(html).toMatch(
+      /<input id="serverUrl"[^>]* aria-invalid="true" aria-describedby="([^"]+)"[^>]*>\s*<p id="\1"[^>]*>Enter the box's address, starting with https:\/\/<\/p>/,
+    );
     const sentence =
       "Bluetooth printers can't be found: this agent can see no Bluetooth adapter. Check that this computer has one.";
     expect(html).toContain(sentence);
-    expect(html.indexOf("That is not a valid http(s) address")).toBeLessThan(
+    expect(html.indexOf("Enter the box's address, starting with https://")).toBeLessThan(
       html.indexOf(sentence),
     );
   });

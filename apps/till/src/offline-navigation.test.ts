@@ -49,6 +49,7 @@ it.each([
       await commands.probeOfflineNavigation(worker, retired, path, "reconnect", locale),
     ).toEqual({
       heading,
+      decorativeLogos: 1,
       paragraphs,
       instructions: "http://127.0.0.1/setup/trust?app=pos",
       target: "_blank",
