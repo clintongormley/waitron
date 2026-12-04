@@ -23,14 +23,12 @@ export const menuListStyles = css`
   .header wt-button {
     margin-inline-start: auto;
   }
-  /* Back by the ghost button's own inline padding and border, so a name's text starts under
-     the Name heading's text. The padding is narrowed so the button's border and focus ring
-     stay inside the cell rather than on the table's clipped edge; it keeps its tap size. */
   wt-data-table::part(name) {
-    --wt-button-padding-inline: var(--wt-space-1);
+    display: block;
+    align-content: center;
+    min-block-size: var(--wt-tap-min);
     overflow-wrap: anywhere;
-    text-align: start;
-    margin-inline-start: calc(-1 * (var(--wt-space-1) + 1px));
+    font-weight: var(--wt-font-weight-bold);
   }
   wt-data-table::part(muted) {
     color: var(--wt-color-text-muted);
@@ -51,9 +49,6 @@ export const menuListStyles = css`
     .with-usage .narrow-probe {
       display: block;
     }
-  }
-  wt-data-table::part(name-text) {
-    text-align: start;
   }
   wt-data-table::part(stacked) {
     display: block;

@@ -1,6 +1,6 @@
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { DashboardApi, DashboardMenuSummary } from "../api/client.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -40,7 +40,9 @@ async function mount(
       getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),
     } as unknown as DashboardApi,
   });
-  await expect.element(page.getByRole("button", { name: "Daily menu", exact: true })).toBeVisible();
+  await expect
+    .element(page.getByRole("link", { name: "Open: Daily menu", exact: true }))
+    .toBeVisible();
   return { el, live, listMenus, table: el.shadowRoot!.querySelector("wt-data-table")! };
 }
 
@@ -66,7 +68,7 @@ it("copies a set menu from its row and refreshes the list after saving", async (
   listMenus.mockResolvedValue([daily, copy]);
   await page.getByRole("button", { name: "Copy", exact: true }).click();
   await expect
-    .element(page.getByRole("button", { name: "Weekday menu", exact: true }))
+    .element(page.getByRole("link", { name: "Open: Weekday menu", exact: true }))
     .toBeVisible();
   expect(dialog.open).toBe(false);
   expect(duplicateMenu).toHaveBeenCalledExactlyOnceWith("daily", "Weekday menu");
@@ -78,7 +80,7 @@ it("sorts prices numerically and searches its own menu names", async () => {
   onTestFinished(() => page.viewport(frame.width, frame.height));
   const { table } = await mount([daily, budget]);
   const rows = () =>
-    [...table.shadowRoot!.querySelectorAll("tbody [part=name-text]")].map((el) => el.textContent);
+    [...table.shadowRoot!.querySelectorAll('tbody [part="name"]')].map((el) => el.textContent);
   expect(rows()).toEqual(["Daily menu", "Weekend menu"]);
   await page.elementLocator(table.shadowRoot!.querySelector('[data-sort="price"]')!).click();
   await vi.waitFor(() => expect(rows()).toEqual(["Weekend menu", "Daily menu"]));
@@ -157,7 +159,15 @@ it("opens the set menu at list heading height with Back beside its name", async 
   const { table } = await mount([daily]);
   const root = table.getRootNode() as ShadowRoot;
   const listHeight = root.querySelector("h1")!.parentElement!.getBoundingClientRect().height;
-  await page.getByRole("button", { name: "Daily menu", exact: true }).click();
+  const link = table.shadowRoot!.querySelector<HTMLAnchorElement>("a.row-activate");
+  expect(link?.getAttribute("href")).toBe("/set-menus/menu/daily");
+  expect(link!.getAttribute("aria-label")).toBe("Open: Daily menu");
+  expect(link!.closest("tr")!.querySelector('[part="name"]')?.tagName).toBe("SPAN");
+  const push = vi.spyOn(history, "pushState");
+  onTestFinished(() => push.mockRestore());
+  link!.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(push).toHaveBeenCalledOnce();
   const name = page.getByRole("heading", { level: 1, name: "Daily menu" });
   await expect.element(name).toBeVisible();
   const title = name.element().getBoundingClientRect();

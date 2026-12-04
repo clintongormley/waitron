@@ -27,7 +27,7 @@ import type { MenuSummary } from "../api/menu-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { guideHref } from "../help-guide.js";
 import { currentLocale, t } from "../i18n/t.js";
-import { dashboardPath, leftToBrowser } from "../navigation.js";
+import { dashboardPath, leftToBrowser, setMenuAddress } from "../navigation.js";
 import { renderCustomerOnlineEditor } from "../widgets/menu-customer-online-editor.js";
 import { MenuOnlineSave, menuOnlineStyles } from "../widgets/menu-online-save.js";
 import "../widgets/menu-copy-dialog.js";
@@ -87,6 +87,7 @@ export class SetMenusScreen extends LitElement {
   @state() private customer = false;
   @state() private loading = true;
   @state() private loadError = false;
+  @state() private unavailableMenu = false;
   @state() private layout: ListLayout = "wide";
   @state() private creating = false;
   @state() private copying: MenuSummary | null = null;
@@ -156,7 +157,10 @@ export class SetMenusScreen extends LitElement {
     this.menuId = this.#url.read("setMenu");
     this.customer = this.menuId !== null && this.#url.read("view") === "customer";
     this.#print.show(this.customer ? this.menuId : null);
-    if (this.menuId !== null) this.creating = false;
+    if (this.menuId !== null) {
+      this.creating = false;
+      this.unavailableMenu = false;
+    }
     this.#checkAddress();
   }
 
@@ -170,6 +174,7 @@ export class SetMenusScreen extends LitElement {
     ) {
       // This editor can no longer save, so correct the current address without a leave question.
       this.menuId = null;
+      this.unavailableMenu = true;
       const guard = navigationGuardFor(window);
       if (guard) {
         const address = new URL(guard.href);
@@ -224,14 +229,7 @@ export class SetMenusScreen extends LitElement {
         sortValue: (menu) => menu.name,
         searchValue: (menu) => menu.name,
         cell: (menu) =>
-          html`<wt-button
-              variant="ghost"
-              part="name"
-              align="start"
-              data-test=${`open-${menu.id}`}
-              @click=${() => this.#open(menu.id)}
-              ><span part="name-text">${menu.name}</span></wt-button
-            >
+          html`<span part="name">${menu.name}</span>
             ${narrow ? html`<div part="stacked">${this.#price(menu)} ${this.#offeredOn(menu, true)}</div>` : nothing}`,
       },
       ...(narrow
@@ -316,6 +314,7 @@ export class SetMenusScreen extends LitElement {
         ${loaded && this.rows.length ? this.#add() : nothing}
       </div>
       ${this.#renderLoadState()}
+      ${this.unavailableMenu ? html`<p class="error" role="alert">${t("set_menus.unavailable")}</p>` : nothing}
       ${
         loaded
           ? html`<div class="list">
@@ -345,6 +344,7 @@ export class SetMenusScreen extends LitElement {
                 .rows=${this.rows}
                 .columns=${this.#columns[this.layout]}
                 .rowKey=${(menu: DashboardMenuSummary) => menu.id}
+                .rowHref=${(menu: DashboardMenuSummary) => setMenuAddress(menu.id)}
                 .rowClick=${(menu: DashboardMenuSummary) => this.#open(menu.id)}
                 .rowClickLabel=${(menu: DashboardMenuSummary) => `${t("menus.open")}: ${menu.name}`}
                 >${this.rows.length ? nothing : this.#add("empty-action")}</wt-data-table

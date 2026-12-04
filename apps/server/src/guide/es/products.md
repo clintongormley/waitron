@@ -369,6 +369,10 @@ alérgenos y la aptitud dietética de los productos los gestionas en **Productos
 
 ## Pon un producto nuevo en tus cartas {#menus}
 
+Selecciona una fila de **Cartas** o **Menús** para abrirla. Para mantener tu sitio en la lista,
+haz clic con el botón derecho en la fila y elige **Abrir enlace en una pestaña nueva**.
+Usa **Copiar enlace** para guardar la dirección.
+
 Para eliminar una carta o un menú definitivamente, búscalo en **Cartas** o **Menús**. Elige
 **Eliminar…** en el menú de su fila, revisa cuántos productos contiene y elige las sustituciones
 que te pida la ventana. En **Qué cambia**, revisa qué cartas dejarán de incluirlo la próxima

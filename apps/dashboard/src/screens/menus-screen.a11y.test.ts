@@ -347,7 +347,7 @@ describe.each(["light", "dark"] as const)("menus screen (%s)", (theme) => {
       await vi.waitFor(() => {
         expect(table.shadowRoot!.querySelector('[data-test="clashes-menu-lunch"]')).not.toBeNull();
         expect(table.shadowRoot!.querySelector('[data-test="clashes-menu-dinner"]')).not.toBeNull();
-        expect(table.shadowRoot!.querySelector('[data-test="open-set-daily"]')).toBeNull();
+        expect(table.shadowRoot!.querySelector('tr[data-row-key="set-daily"]')).toBeNull();
       });
       await expectNoA11yViolations(host);
     },

@@ -941,10 +941,17 @@ it("opens the exact period from Menus and follows changes passively while the li
   await expect.poll(() => location.pathname).toBe("/periods");
   history.back();
   await expect
-    .poll(() => menusTable(el)?.shadowRoot?.querySelector<HTMLElement>('[data-test="open-menu"]'))
+    .poll(() =>
+      menusTable(el)?.shadowRoot?.querySelector<HTMLElement>(
+        'tr[data-row-key="menu"] a.row-activate',
+      ),
+    )
     .toBeTruthy();
   await userEvent.click(
-    menusTable(el)!.shadowRoot!.querySelector<HTMLElement>('[data-test="open-menu"]')!,
+    menusTable(el)!.shadowRoot!.querySelector<HTMLElement>(
+      'tr[data-row-key="menu"] [part="name"]',
+    )!,
+    { force: true },
   );
   await expect.poll(() => location.pathname).toMatch(/^\/menus\/menu\/menu/);
   await expect.poll(() => menusTable(el)).toBeNull();

@@ -255,3 +255,41 @@ describe("rowActivate", () => {
     });
   });
 });
+
+it("leaves browser gestures on a row link alone", async () => {
+  const onClick = vi.fn();
+  const el = await mount("<div></div>");
+  render(
+    html`<table>
+      <tbody>
+        <tr>
+          <td>${rowActivate({ label: "Edit: Starters", href: "/items/starters", onClick })}</td>
+        </tr>
+      </tbody>
+    </table>`,
+    el,
+  );
+  const link = el.querySelector<HTMLAnchorElement>("a[href]");
+  expect(link?.getAttribute("href")).toBe("/items/starters");
+  for (const [type, options] of [
+    ["click", { ctrlKey: true }],
+    ["click", { metaKey: true }],
+    ["click", { shiftKey: true }],
+    ["click", { altKey: true }],
+    ["auxclick", { button: 1 }],
+    ["contextmenu", { button: 2 }],
+  ] as const) {
+    let leftToBrowser = false;
+    el.addEventListener(
+      type,
+      (event) => {
+        leftToBrowser = !event.defaultPrevented;
+        event.preventDefault();
+      },
+      { once: true },
+    );
+    link!.dispatchEvent(new MouseEvent(type, { ...options, bubbles: true, cancelable: true }));
+    expect(leftToBrowser).toBe(true);
+  }
+  expect(onClick).not.toHaveBeenCalled();
+});

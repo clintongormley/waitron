@@ -343,6 +343,9 @@ allergens and dietary suitability in **Products**.
 
 ## Put a new product on your menus {#menus}
 
+Select a row in **Menus** or **Set menus** to open its editor. To keep your place in the list,
+right-click the row and choose **Open link in new tab**. Use **Copy link** to save its address.
+
 To remove a menu permanently, find it under **Menus** or **Set menus**. Choose **Delete…** from
 its row menu, check the product count and choose any replacements the window asks for. Under
 **What changes**, check which menus will stop including it when you next publish them.

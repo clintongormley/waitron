@@ -49,6 +49,8 @@ are relative to this file.
 
 ## From §3: Screens, forms and the dashboard
 
+- **A dashboard item a person opens is a real link to an address that opens it.**
+
 - **New or changed forms use [design-system.md](../../docs/developers/design-system.md) → Forms.**
   Required fields are marked; invalid fields get inline errors and one localized bottom message on its
   own line above buttons, never a top summary, with the action disabled until fixed. Request refusals alone never disable it; field refusals appear under that field (owner,

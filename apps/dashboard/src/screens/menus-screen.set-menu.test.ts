@@ -247,6 +247,11 @@ it.each([
   await mount(address, client);
   await expect.element(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
   expect(location.pathname).toBe(list);
+  expect(page.getByRole("alert").element().textContent?.trim()).toBe(
+    heading === "Menus"
+      ? "This menu is no longer available."
+      : "This set menu is no longer available.",
+  );
   expect(client.readSetMenu).not.toHaveBeenCalled();
 });
 
