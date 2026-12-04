@@ -25,7 +25,8 @@ export function beingPaidNotice(balance: BillBalance | null): TemplateResult | t
 
 interface BillOrderTotals {
   balance: BillBalance | null;
-  draftTotal?: string;
+  /** Null while the box prices the draft. Undefined uses the saved total. */
+  draftTotal?: string | null;
   tipsEnabled: boolean;
   busy: boolean;
   onGiveBack: (excess: string) => void;
@@ -42,11 +43,11 @@ function outstandingAt(balance: BillBalance, total: string): Decimal {
 /** Use the edited balance for Pay when money has been received and no card is still in progress. */
 export function draftBillDue(
   balance: BillBalance | null | undefined,
-  draftTotal: string | undefined,
+  draftTotal: string | null | undefined,
 ): Decimal | undefined {
   if (
     balance == null ||
-    draftTotal === undefined ||
+    draftTotal == null ||
     isZeroDecimal(decimal(balance.received)) ||
     !isZeroDecimal(decimal(balance.reserved))
   )
@@ -61,20 +62,21 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
   const paid = !isZeroDecimal(decimal(balance.received));
   if (!paid && !pending) return nothing;
   const { draftTotal } = notice;
-  const total = draftTotal ?? balance.total;
+  const total = draftTotal === undefined ? balance.total : draftTotal;
   const outstanding =
-    draftTotal === undefined ? decimal(balance.outstanding) : outstandingAt(balance, draftTotal);
-  const difference = compareDecimal(outstanding, decimal("0"));
-  const excess = pending
-    ? null
-    : draftTotal === undefined
-      ? overpaidOf(balance)
-      : difference < 0
-        ? subtractDecimal(decimal("0"), outstanding)
-        : null;
+    draftTotal == null ? decimal(balance.outstanding) : outstandingAt(balance, draftTotal);
+  const difference = draftTotal === null ? 0 : compareDecimal(outstanding, decimal("0"));
+  const excess =
+    pending || draftTotal === null
+      ? null
+      : draftTotal === undefined
+        ? overpaidOf(balance)
+        : difference < 0
+          ? subtractDecimal(decimal("0"), outstanding)
+          : null;
   return html`<div class="bill-order-totals" ?data-overpaid=${excess !== null}>
     <dl data-bill-totals>
-      <div>${billTotalPair(t("bill_pay.total"), total)}</div>
+      ${total === null ? nothing : html`<div>${billTotalPair(t("bill_pay.total"), total)}</div>`}
       ${paid ? html`<div data-bill-received>${billTotalPair(t("paid.title"), balance.received)}</div>` : nothing}
       ${pending ? html`<div>${billTotalPair(t("bill_pay.reserved"), balance.reserved)}</div>` : nothing}
       ${
@@ -89,7 +91,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
       excess === null
         ? nothing
         : html`<p>${t("table.overpaid_counts")}</p>
-            ${draftTotal === undefined ? overpaidActions(notice, excess, total) : nothing}`
+            ${draftTotal === undefined ? overpaidActions(notice, excess, balance.total) : nothing}`
     }
   </div>`;
 }

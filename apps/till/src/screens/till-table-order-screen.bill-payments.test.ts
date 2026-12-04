@@ -502,6 +502,7 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
 
   it.each([
     ["3.00", "48.00", "Overpaid", "2.00"],
+    ["5.00", "50.00", null, null],
     ["9.00", "54.00", "Still to pay", "4.00"],
   ])(
     "counts a new €%s dish in the one bill total and hides settlement",
@@ -520,14 +521,15 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
         money(total),
         "Paid",
         money("50.00"),
-        label,
-        money(remainder),
+        ...(remainder === null ? [] : [label, money(remainder)]),
       ]);
       expect(el.shadowRoot!.querySelector("[data-give-back], [data-keep-as-tip]")).toBeNull();
       const note = el.shadowRoot!.querySelector(".bill-order-totals p");
       const pay = el.shadowRoot!.querySelector("[data-pay-sheet]");
-      if (label === "Overpaid") {
-        expect(text(note)).toBe("Counts towards anything they order next.");
+      if (label !== "Still to pay" || remainder === null) {
+        expect(text(note)).toBe(
+          label === "Overpaid" ? "Counts towards anything they order next." : "",
+        );
         expect(pay).toBeNull();
       } else {
         expect(note).toBeNull();

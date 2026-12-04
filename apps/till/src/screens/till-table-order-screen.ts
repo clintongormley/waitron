@@ -4274,7 +4274,7 @@ export class TillTableOrderScreen extends LitElement {
     const draftDue = this.#draftBillDue(this.#draftStore);
     return draftDue === undefined
       ? this.#overpaidHere() === null
-      : compareDecimal(draftDue, decimal("0")) >= 0;
+      : compareDecimal(draftDue, decimal("0")) > 0;
   }
 
   #overpaidHere(): string | null {
@@ -4284,16 +4284,14 @@ export class TillTableOrderScreen extends LitElement {
   #draftBillTotal(
     draft: WorkingOrderStore | null,
     balance: BillBalance | null,
-  ): string | undefined {
+  ): string | null | undefined {
     const unsent = this.#billDraftLines(draft);
-    return balance !== null && unsent.length > 0
-      ? addDecimal(
-          decimal(balance.total),
-          decimal(
-            unsentAdds(this.#shownBill, this.#payStore!.total, unsent, this.#quotedBill?.total),
-          ),
-        )
-      : undefined;
+    if (balance === null || unsent.length === 0) return undefined;
+    if (this.#payPending) return null;
+    return addDecimal(
+      decimal(balance.total),
+      decimal(unsentAdds(this.#shownBill, this.#payStore!.total, unsent, this.#quotedBill?.total)),
+    );
   }
 
   #draftBillDue(draft: WorkingOrderStore | null): Decimal | undefined {

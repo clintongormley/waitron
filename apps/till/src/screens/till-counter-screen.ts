@@ -631,7 +631,7 @@ export class TillCounterScreen extends LitElement {
       this.setMenuBill === undefined ? undefined : notCheapestText(this.setMenuBill);
     const balance = this.overpaidBalance;
     const paymentTotal = total ?? this.store.total;
-    const draftTotal = this.store.dirty ? paymentTotal : undefined;
+    const draftTotal = this.store.dirty ? (total ?? this.store.expectedTotal) : undefined;
     const draftDue = draftBillDue(balance, draftTotal);
     const heldOverpaid =
       this.payRest !== null && compareDecimal(decimal(this.payRest), decimal("0")) < 0;
@@ -640,7 +640,7 @@ export class TillCounterScreen extends LitElement {
         ? !heldOverpaid && (balance === null || this.payRest !== null)
         : draftDue === undefined
           ? overpaidOf(balance) === null
-          : compareDecimal(draftDue, decimal("0")) >= 0;
+          : compareDecimal(draftDue, decimal("0")) > 0;
     const totals = billOrderTotals({
       balance: balance ?? null,
       draftTotal,

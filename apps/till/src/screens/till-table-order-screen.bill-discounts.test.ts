@@ -4,6 +4,7 @@ import type { TillApi } from "../api/client.js";
 import type { DraftPreview } from "../api/drafts-api.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
+import { balanceOf } from "../../test/bill-pay-app.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, partyBillOf } from "../widgets/test-helpers.js";
 import type { RemoveDiscountDetail, TillBillDiscountRow } from "../widgets/bill-discount-row.js";
@@ -304,6 +305,31 @@ it("shows no figure in Pay, the switcher, the ⋮ heading or Still to pay while 
   expect(switcherAmount(el)).toBe("€43.20");
   expect(billActionsHeading(el)).toBe("Bill 1 · €43.20");
   expect(stillToPay()).toBe("€53.20");
+});
+
+it("keeps Paid visible while the box prices the table's discounted new dishes", async () => {
+  let answer!: () => void;
+  const answered = new Promise<void>((resolve) => (answer = resolve));
+  const { el } = await screenWithNewBeer([tenPercent], "40.50", "43.20", { answered });
+  el.bills = [{ ...el.bills[0]!, outstanding: "0.00", overpaid: "2.80", hasPayments: true }];
+  el.billBalance = balanceOf({
+    total: "40.50",
+    received: "43.30",
+    overpaid: "2.80",
+    outstanding: "-2.80",
+    workingOrderId: "wo-4",
+  });
+  await el.updateComplete;
+  const totals = () =>
+    [...el.shadowRoot!.querySelectorAll("[data-bill-totals] dd")].map((cell) => cell.textContent);
+  try {
+    expect(totals()).toEqual(["€43.30"]);
+    expect(el.shadowRoot!.querySelector("[data-pay-sheet], [data-give-back]")).toBeNull();
+  } finally {
+    answer();
+  }
+  await expect.poll(totals).toEqual(["€43.20", "€43.30", "€0.10"]);
+  expect(el.shadowRoot!.querySelector("[data-pay-sheet], [data-give-back]")).toBeNull();
 });
 
 it("keeps the switcher, its chevron and ⋮ where they are while the box's quote is out and once its figure arrives, with more digits than the till's, drawing no amount meanwhile", async () => {

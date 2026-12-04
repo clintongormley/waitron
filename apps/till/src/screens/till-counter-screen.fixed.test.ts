@@ -163,6 +163,14 @@ it("shows one live Counter balance while hiding settlement through the next bala
     .soft(root.querySelector(".bill-order-totals p")?.textContent)
     .toBe("Vale para lo que pidan después.");
 
+  el.store.addProduct({ ...dish, id: "exact", unitPrice: "3.00" }, "1");
+  await el.updateComplete;
+  expect(amounts()).toEqual(["18.60", "18.60"].map(localMoney));
+  const tender = root.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
+  expect(tender.shadowRoot!.querySelector("[data-counter-pay]")).toBeNull();
+  el.store.removeLine(el.store.lineCount - 1);
+
   const extra = { ...dish, id: "extra" };
   el.store.addProduct(extra, "1");
   await el.updateComplete;
@@ -200,6 +208,34 @@ it("offers Retry and keeps Pay hidden when a known overpaid order's balance fail
   expect(tender.shadowRoot!.querySelector("[data-counter-pay]")).toBeNull();
   const retry = el.shadowRoot!.querySelector<HTMLElement>("[data-bill-balance-retry]");
   expect(retry?.textContent?.trim()).toBe("Reintentar");
+});
+
+it("keeps a saved discount in the edited Counter total", async () => {
+  const store = new WorkingOrderStore();
+  store.addProduct(dish, "1");
+  store.markPersisted();
+  store.markSaved(3);
+  store.holdBoxTotal("7.02");
+  const { el } = await mount({
+    store,
+    payRest: "-0.98",
+    overpaidBalance: balanceOf({
+      total: "7.02",
+      received: "8.00",
+      outstanding: "-0.98",
+      overpaid: "0.98",
+    }),
+  });
+  store.addProduct({ ...dish, id: "extra", unitPrice: "0.50" }, "1");
+  await el.updateComplete;
+  const root = el.shadowRoot!;
+  const totals = root.querySelector("[data-bill-totals]")!;
+  expect([...totals.querySelectorAll("dd")].map((amount) => amount.textContent)).toEqual(
+    ["7.52", "8.00", "0.48"].map((amount) => formatMoney(amount, currentLocale())),
+  );
+  const tender = root.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
+  expect(tender.shadowRoot!.querySelector("[data-counter-pay]")).toBeNull();
 });
 
 it("offers Pay when the current balance supersedes a held list that said the order was overpaid", async () => {
