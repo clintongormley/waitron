@@ -78,6 +78,7 @@ it.each([
     deps.allowed.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
 
   await expect(retry()).rejects.toMatchObject({ code: "email.retry_unavailable" });
+  if (change === "relay disabled") expect(deps.open).not.toHaveBeenCalled();
   expect(send).not.toHaveBeenCalled();
   const rows = await venue.db.select({ dedupeKey: outgoingMail.dedupeKey }).from(outgoingMail);
   expect(rows).toEqual(change === "no source" ? [] : [{ dedupeKey: "invoice:original" }]);

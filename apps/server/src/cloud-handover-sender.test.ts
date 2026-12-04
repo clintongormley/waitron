@@ -186,8 +186,16 @@ it("replays the saved confirmation after a temporary HTTP failure", async () => 
   await f.pass();
   expect((await f.readAttempt()).confirmation).toEqual(f.confirmation);
   expect(f.adopt).not.toHaveBeenCalled();
+  expect(f.log).toHaveBeenCalledWith(
+    "warn",
+    "cloud.planned_handover_failed",
+    expect.objectContaining({ reason: "submit_unconfirmed" }),
+  );
 
-  f.advance(15_000);
+  f.advance(14_999);
+  await f.pass();
+  expect(f.posts).toHaveLength(2);
+  f.advance(1);
   await f.pass();
   expect(f.posts.map(({ body }) => body)).toEqual([
     ["planned-handover-challenge", f.keys.successorCloudPublicKey],

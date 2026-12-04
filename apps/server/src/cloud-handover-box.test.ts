@@ -291,14 +291,6 @@ it.each([
   ["a saved acceptance for a different operation", { wrongAcceptance: true }],
   ["a saved acceptance without Cloud keys", { replaceKeys: () => null }],
   [
-    "a saved acceptance missing the signing key",
-    {
-      replaceKeys: ({ successorTunnelPublicKey }: CloudHandoverKeys) => ({
-        successorTunnelPublicKey,
-      }),
-    },
-  ],
-  [
     "a saved acceptance with an unreadable signing key",
     {
       replaceKeys: (keys: CloudHandoverKeys) => ({

@@ -84,7 +84,7 @@ it("revocation requires live authorization, survives a lost reply, and is never 
     await f.close();
   }
 });
-it("finishes a pending stop before sending an observation and stays offline after that", async () => {
+it("finishes a pending stop instead of reporting an observation", async () => {
   const f = await installationFixture();
   try {
     await f.client.refresh();

@@ -1024,7 +1024,7 @@ it("rebuilds the saved invoice as a duplicate when an administrator retries a Cl
       recipient,
     }),
   );
-  const copies: unknown[] = [];
+  const copies: { body: { messageId: string }; attachment: unknown }[] = [];
   const cloud = await installationFixture(undefined, {
     emailConfiguration: true,
     paidMailFailures: true,
@@ -1107,6 +1107,12 @@ it("rebuilds the saved invoice as a duplicate when an administrator retries a Cl
         attachment: expect.any(String),
       },
     ]);
+    const retryId = copies[1]!.body.messageId;
+    expect(retryId).not.toBe(messageId);
+    expect(await readMail(suite.db, `typed-retry:${messageId}`)).toMatchObject({
+      status: "sent",
+      claimToken: retryId,
+    });
     expect(await original()).toMatchObject({ status: "sent", claimToken: messageId });
   } finally {
     await server?.close();
