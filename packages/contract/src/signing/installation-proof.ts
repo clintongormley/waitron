@@ -68,6 +68,7 @@ export interface PlannedHandoverConfirmation {
   challengeNonce: string;
 }
 const plannedHandoverTag = "waitron-cloud-planned-handover-v1";
+const machinePayloadMax = 12000;
 export class InstallationError extends Error {
   readonly code: "invalid_proof" | "unavailable" | "revoked" | "conflict" | "permission_denied";
   constructor(code: InstallationError["code"]) {
@@ -165,12 +166,12 @@ function validatePlannedHandoverBody(body: string): void {
   else invalid();
 }
 
-/** Returns unverified claims. Call verifyMachine with the key required by the route before acting on them. */
-export function readMachineClaims(value: unknown): MachineClaims {
+function readMachineEnvelope(value: unknown, max = emergencyPayloadMax) {
   try {
-    const { values: v } = envelope(value, emergencyPayloadMax);
+    const { values: v, bytes, signature } = envelope(value, max);
     const emergency = v[2] === "emergency-handover";
-    if (!emergency && (value as SignedEnvelope).payload.length > 12000) return invalid();
+    if (!emergency && (value as SignedEnvelope).payload.length > machinePayloadMax)
+      return invalid();
     if (
       v.length !== 8 ||
       v[0] !== "waitron-cloud-machine-v1" ||
@@ -235,11 +236,17 @@ export function readMachineClaims(value: unknown): MachineClaims {
       if (!body) return invalid();
       emergencyChartBytes(body.chart);
     }
-    return machine;
+    return { claims: machine, bytes, signature };
   } catch {
     return invalid();
   }
 }
+
+/** Returns unverified claims. Call verifyMachine with the key required by the route before acting on them. */
+export function readMachineClaims(value: unknown): MachineClaims {
+  return readMachineEnvelope(value).claims;
+}
+
 export function verifyMachine(
   value: unknown,
   key: string,
@@ -248,13 +255,13 @@ export function verifyMachine(
   now = Date.now(),
 ): MachineClaims {
   try {
-    const c = readMachineClaims(value),
-      e = envelope(value, action === "emergency-handover" ? emergencyPayloadMax : 12000);
+    const max = action === "emergency-handover" ? emergencyPayloadMax : machinePayloadMax;
+    const { claims: c, bytes, signature } = readMachineEnvelope(value, max);
     if (
       c.origin !== origin ||
       c.action !== action ||
       Math.abs(now - c.issuedAt) > 60000 ||
-      !verify(null, e.bytes, publicKey(key), e.signature)
+      !verify(null, bytes, publicKey(key), signature)
     )
       return invalid();
     return c;

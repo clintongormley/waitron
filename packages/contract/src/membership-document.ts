@@ -42,8 +42,7 @@ const STANDINGS: readonly NodeStanding[] = [
   "evicted",
 ];
 
-// Every cap bounds what an adversarial document can make us do (Ed25519 verifications, memory).
-// MAX_NODES is exported because it is also the most machines one chart can list.
+// These limits bound the work and memory needed to validate a chart.
 export const MAX_ENDORSEMENTS = 8;
 
 export const MAX_NODES = 8;

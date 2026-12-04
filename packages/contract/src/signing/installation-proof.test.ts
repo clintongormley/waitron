@@ -218,9 +218,11 @@ it("enforces the 12000-character encoded payload limit on valid signed claims", 
   const value = { ...claims, lease: "x".repeat(4096), body: '"'.repeat(2366) + "a" };
   const boundary = proof(value);
   expect(boundary.payload).toHaveLength(12000);
+  expect(readMachineClaims(boundary)).toEqual(value);
   expect(check(boundary)).toEqual(value);
   const oversized = proof({ ...value, body: value.body + "a" });
   expect(oversized.payload).toHaveLength(12002);
+  expect(() => readMachineClaims(oversized)).toThrow(InstallationError);
   expect(() => check(oversized)).toThrow(InstallationError);
 });
 it.each([
@@ -515,14 +517,11 @@ describe("emergency Cloud handover", () => {
     const exact = chartBytes([largeA, ...nodes.slice(1)], revoked);
     expect(exact).toHaveLength(32768);
     expect(read(exact).chart).toBe(exact.toString("base64url"));
-    expect(() =>
-      read(
-        chartBytes(
-          [{ ...largeA, contactUrl: largeA.contactUrl + "x" }, ...nodes.slice(1)],
-          revoked,
-        ),
-      ),
-    ).toThrow(InstallationError);
+    const oversized = chartBytes(
+      [{ ...largeA, contactUrl: largeA.contactUrl + "x" }, ...nodes.slice(1)],
+      revoked,
+    );
+    expect(() => readMachineClaims(proof(request(wireBody(oversized))))).toThrow(InstallationError);
     expect(() =>
       readMachineClaims(proof({ ...request(wireBody(exact)), action: "renew" })),
     ).toThrow(InstallationError);
@@ -540,7 +539,7 @@ describe("emergency Cloud handover", () => {
       chartBytes([b]),
       chartBytes([{ ...a, standing: "serving-secondary" }, b]),
       chartBytes([a, b, node(id(9), "serving-primary")]),
-      chartBytes([a, b, { ...a, standing: "serving-secondary" }]),
+      chartBytes([a, b, a]),
     ])
       expect(() => read(chart)).toThrow(InstallationError);
   });
@@ -558,6 +557,9 @@ describe("emergency Cloud handover", () => {
       expect(() => readMachineClaims(proof({ ...machine, ...patch }))).toThrow(InstallationError);
     expect(() =>
       verifyEmergencyHandover(proof(request(wireBody(chart, id(8)))), expected, now),
+    ).toThrow(InstallationError);
+    expect(() =>
+      verifyEmergencyHandover(signed, { ...expected, sourceInstallationId: id(6) }, now),
     ).toThrow(InstallationError);
     const wrongKey = other.publicKey.export({ type: "spki", format: "der" });
     for (const patch of [

@@ -63,8 +63,9 @@ and public keys. The compact body uses this field order.
 
 Encode the local and 32-byte tunnel keys as padded base64. Encode the Cloud key as unpadded
 base64url. Authenticate the renewal with the current installation's registered key before calling
-`readEmergencySpareRenewal`. Pass no spare to encode `{}`. Cloud owns the 24-hour permission,
-and removes it on a fresh renewal that omits the spare. Replaying a renewal never extends it.
+`readEmergencySpareRenewal`. Pass no spare to encode `{}`. Cloud must give each nomination a
+24-hour permission, remove it on a fresh renewal that omits the spare, and leave the expiry alone
+when a renewal is replayed.
 
 When the spare promotes locally, give `encodeEmergencyHandover` its signed membership chart
 encoded from UTF-8 bytes to unpadded base64url. It writes the following compact JSON array.
