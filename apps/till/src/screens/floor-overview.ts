@@ -48,13 +48,14 @@ export const floorOverviewStyles = css`
 
   [data-floor-overview] {
     display: grid;
+    flex: 1;
     grid-template-columns: minmax(0, 1fr) min(44%, var(--wt-till-ticket-column-width));
     gap: var(--wt-space-4);
-    align-items: start;
     padding-block: var(--wt-space-4);
   }
   .overview-maps {
     display: grid;
+    align-content: start;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--wt-space-4);
   }
@@ -78,6 +79,7 @@ export const floorOverviewStyles = css`
     background: transparent;
     color: inherit;
     font: inherit;
+    font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
     font-weight: var(--wt-font-weight-bold);
     text-align: start;
     overflow-wrap: anywhere;
@@ -95,7 +97,7 @@ export const floorOverviewStyles = css`
     margin-block-start: var(--wt-space-2);
     inline-size: 100%;
     aspect-ratio: 3 / 2;
-    max-block-size: var(--wt-image-preview-max-height);
+    max-block-size: calc(5 * var(--wt-space-6));
     outline: none;
   }
   .overview-room wt-floor-map::part(name),
