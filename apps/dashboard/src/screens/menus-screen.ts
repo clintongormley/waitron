@@ -45,6 +45,8 @@ import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import { selectionEscape } from "@waitron/ui/src/components/wt-selecting-header.js";
 import "@waitron/ui/src/components/wt-modal.js";
+import "@waitron/ui/src/components/wt-delete-dialog.js";
+import "@waitron/ui/src/components/wt-toast.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon-button.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
@@ -303,6 +305,9 @@ export class MenusScreen extends LitElement {
         display: flex;
         flex-direction: column;
         min-block-size: var(--wt-table-max, auto);
+      }
+      .structure-undo[open] {
+        margin-block-end: var(--wt-space-3);
       }
       .heading .title nav {
         font-size: var(--wt-font-size-xl);
@@ -679,6 +684,7 @@ export class MenusScreen extends LitElement {
     | { menuId: string; shortcuts: string[] }
     | null = null;
   #windowShut = false;
+  #removalNotice = { key: "", name: "", count: 0 };
   readonly #structureSave = new MenuStructureSave(
     this,
     () => {
@@ -1621,9 +1627,10 @@ export class MenusScreen extends LitElement {
   }
 
   #removeOneSection(path: string[]): void {
-    const node = nodeAt(this.structure, path);
-    if (!node || this.#structureSave.saving) return;
-    if (node.children?.length) {
+    if (!nodeAt(this.structure, path) || this.#structureSave.saving) return;
+    if (
+      this.#structureSave.draft.requiresDeleteConfirmation(this.#selectedMembers([path.join("/")]))
+    ) {
       this.#returnFocusTo(path);
       this.deletingSection = path;
       return;
@@ -2480,12 +2487,7 @@ export class MenusScreen extends LitElement {
         if (event.detail.action === "selection-move") {
           this.#openMove(this.#sentKeys(this.#inTreeOrder(this.structureSelected)));
         } else if (event.detail.action === "selection-remove" && removable) {
-          if (
-            sent.some((key) => {
-              const node = nodeAt(this.structure, key.split("/"));
-              return node?.ref.kind === "section" && !node.includedMenuId && node.children?.length;
-            })
-          )
+          if (this.#structureSave.draft.requiresDeleteConfirmation(this.#selectedMembers(sent)))
             this.removingSelected = sent;
           else this.#removeRows(sent, true);
         }
@@ -2601,8 +2603,12 @@ export class MenusScreen extends LitElement {
 
   #removeRows(keys: readonly string[], clearSelection = false): void {
     if (this.#structureSave.saving) return;
+    const members = this.#selectedMembers(keys);
+    if (members.length === 0) return;
     this.#productEditor.cancelRead();
-    this.#structureSave.draft.remove(this.#selectedMembers(keys));
+    const undoable = this.deletingSection === null && this.removingSelected === null;
+    this.#removalNotice = { key: keys[0]!, name: members[0]!.name, count: members.length };
+    this.#structureSave.draft.remove(members, undoable);
     if (this.#structureSave.draft.structure?.nodes.length === 0 && this.#focusReturn === null)
       this.#returnFocusTo([], this.removingSelected === null);
     this.removingSelected = null;
@@ -3136,29 +3142,8 @@ export class MenusScreen extends LitElement {
         },
         closed: () => this.#windowClosed(),
       })}
-      ${this.#formModal({
-        test: "delete-section",
-        open: this.deletingSection !== null,
-        heading: t("menus.remove_selected_confirm"),
-        body: html`<p>
-          ${fill("menus.remove_section_contents", {
-            name: this.deletingSection
-              ? (nodeAt(this.structure, this.deletingSection)?.internalName ?? "")
-              : "",
-          })}
-        </p>`,
-        save: "delete-section-save",
-        saveLabel: t("menus.remove_selected_confirm"),
-        saveVariant: "danger",
-        close: () => {
-          this.deletingSection = null;
-        },
-        closed: () => this.#windowClosed(),
-        submit: () => {
-          if (this.deletingSection) this.#removeRows([this.deletingSection.join("/")]);
-        },
-      })}
-      ${this.#renderRemoveSelected()} ${this.#renderMoveSelected()}`;
+      ${this.#renderStructureRemoval(false)} ${this.#renderStructureRemoval(true)}
+      ${this.#renderMoveSelected()}`;
   }
 
   #renderMoveSelected() {
@@ -3229,28 +3214,107 @@ export class MenusScreen extends LitElement {
     </wt-modal>`;
   }
 
-  #renderRemoveSelected() {
-    const keys = this.removingSelected ?? [];
-    const members = this.#selectedMembers(keys);
-    return this.#formModal({
-      test: "remove-selected",
-      open: this.removingSelected !== null,
-      heading: t(
-        keys.length === 1 ? "menus.remove_selected_heading_one" : "menus.remove_selected_heading",
-      ).replace("{count}", String(keys.length)),
-      body: html`<ul data-test="remove-selected-items">
-        ${members.map(
-          ({ name, list }) => html`<li>${fill("menus.remove_selected_from", { name, list })}</li>`,
-        )}
-      </ul>`,
-      save: "remove-selected-save",
-      saveLabel: t("menus.remove_selected_confirm"),
-      saveVariant: "danger",
-      close: () => {
-        this.removingSelected = null;
-      },
-      submit: () => this.#removeRows(keys, true),
+  #renderStructureRemoval(bulk: boolean) {
+    const section = this.deletingSection;
+    const keys = bulk ? this.removingSelected : section && [section.join("/")];
+    const members = this.#selectedMembers(keys ?? []);
+    const name = members[0]?.name ?? "";
+    const hasChildren = section && nodeAt(this.structure, section)?.children?.length;
+    const count = members.length;
+    const blocked = this.busy || this.#structureSave.saving;
+    return html`<wt-delete-dialog
+      data-test=${bulk ? "remove-selected" : "delete-section"}
+      .open=${keys !== null}
+      .impact=${keys && { target: { id: keys[0], name }, refusals: [], ends: [], removes: [] }}
+      .copy=${{
+        heading: bulk
+          ? fill(
+              count === 1 ? "menus.remove_selected_heading_one" : "menus.remove_selected_heading",
+              {
+                count: String(count),
+              },
+            )
+          : fill("menus.delete_heading", { name }),
+        summary: () => ({
+          sentence: bulk
+            ? t("menus.delete_sections_note")
+            : t(hasChildren ? "menus.remove_section_contents" : "menus.empty_section"),
+          ends: bulk
+            ? members.map(({ name, list }) => fill("menus.remove_selected_from", { name, list }))
+            : [],
+          irreversible: t(
+            bulk && count > 1 ? "menus.removals_on_save" : "menus.section_removal_on_save",
+          ),
+        }),
+        ends: t("action.delete_changes"),
+        refusals: "",
+        cancel: t("action.cancel"),
+        confirm: t("action.delete"),
+        retry: t("menus.retry"),
+        loading: t("menus.loading"),
+        refusal: () => "",
+      }}
+      .confirmDisabled=${blocked}
+      .dismissible=${!blocked}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        if (bulk) this.removingSelected = null;
+        else this.deletingSection = null;
+        this.#windowClosed();
+      }}
+      @wt-delete-confirm=${async (event: Event) => {
+        event.stopPropagation();
+        if (blocked || !keys) return;
+        const dialog = event.currentTarget as HTMLElementTagNameMap["wt-delete-dialog"];
+        this.#removeRows(keys, bulk);
+        await this.updateComplete;
+        await dialog.updateComplete;
+        await dialog.shadowRoot!.querySelector("wt-modal")?.updateComplete;
+        this.#windowClosed();
+      }}
+    ></wt-delete-dialog>`;
+  }
+
+  #keepTabStopAboveUndo(event: KeyboardEvent): void {
+    if (event.key !== "Tab" || !this.#structureSave.draft.canUndoRemoval) return;
+    // Native Tab moves focus after keydown, possibly below the sticky bar.
+    requestAnimationFrame(() => {
+      const footer = this.renderRoot.querySelector(".structure-actions");
+      const focus = this.#focusedElement();
+      if (!footer || footer.matches(":focus-within") || !(focus instanceof HTMLElement)) return;
+      const bounds = footer.getBoundingClientRect();
+      if (bounds.height && focus.getBoundingClientRect().bottom > bounds.top)
+        focus.scrollIntoView({ block: "center", inline: "nearest" });
     });
+  }
+
+  #renderStructureUndo() {
+    const draft = this.#structureSave.draft;
+    const { key, name, count } = this.#removalNotice;
+    return html`<wt-toast
+      class="structure-undo"
+      slot="above"
+      variant="bar"
+      .open=${draft.canUndoRemoval}
+      .duration=${0}
+      .message=${
+        count === 1
+          ? fill("menus.removed_one", { name })
+          : fill("menus.removed_many", { count: String(count) })
+      }
+    >
+      <button
+        slot="action"
+        type="button"
+        @click=${() => {
+          draft.undoRemoval();
+          this.#returnFocusTo(key.split("/"), true);
+          this.#structureSave.changed();
+        }}
+      >
+        ${t("menus.undo_removal")}
+      </button>
+    </wt-toast>`;
   }
 
   #renderAddProducts() {
@@ -3319,7 +3383,11 @@ export class MenusScreen extends LitElement {
     ${this.#renderFullMenuEditor(menuId, name)}
     ${
       this.view === "structure" && this.#structureSave.draft.structure !== null
-        ? this.#structureSave.actions(() => void this.#saveStructure(), this.busy)
+        ? this.#structureSave.actions(
+            () => void this.#saveStructure(),
+            this.busy,
+            this.#renderStructureUndo(),
+          )
         : nothing
     }
     ${
@@ -3363,7 +3431,9 @@ export class MenusScreen extends LitElement {
           void this.#url.write({ view: event.detail.value, section: null, "price-filter": null });
         }}
       >
-        <div slot="structure">${this.#renderStructure()}</div>
+        <div slot="structure" @keydown=${this.#keepTabStopAboveUndo}>
+          ${this.#renderStructure()}
+        </div>
         <div slot="home" class="home">${this.#renderHome()}</div>
         <div slot="preview">${this.#renderPreview()}</div>
         <div slot="customer-menu" class="online-editor">

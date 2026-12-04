@@ -738,6 +738,8 @@ function modal(el: MenusScreen, testId: string) {
       el,
       `[data-test="${testId === "menu-form" ? "menu-form" : "section-form"}"]`,
     )!.shadowRoot!.querySelector("wt-modal")!;
+  if (["delete-section", "remove-selected"].includes(testId))
+    return q(el, `wt-delete-dialog[data-test="${testId}"]`)!.shadowRoot!.querySelector("wt-modal")!;
   return q<HTMLElementTagNameMap["wt-modal"]>(el, `wt-modal[data-test="${testId}"]`)!;
 }
 
@@ -3249,20 +3251,87 @@ it("removes just the chosen placement and offers editing and removal for a secti
   expect(rowOf(el, "m-fav/m-fav-lemonade")).not.toBeNull();
 });
 
-it("stages removing an empty section without asking to remove its contents", async () => {
-  const nodes = lunchNodes();
-  const client = api(
-    {},
-    nodes.map((row) => (row.memberId === "m-fav" ? { ...row, children: [] } : row)),
-  );
+it.each([
+  ["en-GB", "This section will be removed when you press Save."],
+  ["es-ES", "Esta sección se eliminará al pulsar Guardar."],
+] as const)(
+  "keeps a saved empty section until its removal is confirmed (%s)",
+  async (locale, onSave) => {
+    const previous = currentLocale();
+    setLocale(locale);
+    onTestFinished(() => setLocale(previous));
+    const nodes = lunchNodes();
+    const client = api(
+      {},
+      nodes.map((row) => (row.memberId === "m-fav" ? { ...row, children: [] } : row)),
+    );
+    const el = await mountLunch(client);
+    await rowAction(el, "m-burger", "remove");
+    await rowAction(el, "m-fav", "delete");
+
+    expect(topLevelKeys(el)).toContain("m-fav");
+    const question = modal(el, "delete-section");
+    expect(question.open).toBe(true);
+    expect(text(question.querySelector(".summary"))).toBe(
+      locale === "en-GB" ? "This section is empty." : "Esta sección está vacía.",
+    );
+    expect(text(question.querySelector("[data-irreversible]"))).toBe(onSave);
+    inModal(el, "delete-section", '[data-test="delete-confirm"]').click();
+    await vi.waitFor(() => expect(topLevelKeys(el)).toEqual(["m-drinks"]));
+    expect(el.shadowRoot!.querySelector("wt-toast")?.open).toBe(false);
+    expect(writeCalls(client)).toEqual([]);
+  },
+);
+
+it("keeps Undo in reach in a long menu until the next draft edit or Save", async () => {
+  const previous = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...previous));
+  await page.viewport(390, 844);
+  const sections = Array.from({ length: 20 }, (_, i) => ownSectionNode(i));
+  const client = api({}, [...lunchNodes(), ...sections]);
   const el = await mountLunch(client);
-  expect(topLevelKeys(el)).toContain("m-fav");
+  const undo = () => el.shadowRoot!.querySelector("wt-toast");
+  const statusBeforeRemoval = undo()?.shadowRoot?.querySelector('[role="status"]');
+  const addSection = async (name: string) => {
+    await rowAction(el, "", "new-section");
+    type(inModal(el, "new-section", 'wt-input[name="internalName"]'), name);
+    await el.updateComplete;
+    inModal(el, "new-section", '[data-test="new-section-save"]').click();
+    await vi.waitFor(() => expect(structure(el).nodes.at(-1)?.internalName).toBe(name));
+    return structure(el).nodes.at(-1)!.memberId;
+  };
+  await rowAction(el, "m-burger", "remove");
+  expect(undo()?.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+  const action = undo()!.querySelector("button")!;
+  const { x, y, width, height } = action.getBoundingClientRect();
+  const hit = el.shadowRoot!.elementFromPoint(x + width / 2, y + height / 2);
+  expect(hit === undo() || undo()!.contains(hit)).toBe(true);
+  const footer = el.shadowRoot!.querySelector(".structure-actions")!;
+  const grip = inStructure<HTMLButtonElement>(el, '[data-test="drag-m-own-12"]')!;
+  const swatch = inStructure<HTMLButtonElement>(el, '[data-test="color-m-own-12"]')!;
+  window.scrollBy(0, swatch.getBoundingClientRect().bottom - innerHeight + 4);
+  expect(swatch.getBoundingClientRect().top).toBeGreaterThan(footer.getBoundingClientRect().top);
+  grip.focus({ preventScroll: true });
+  await userEvent.tab();
+  expect(swatch.matches(":focus")).toBe(true);
+  await vi.waitFor(() =>
+    expect(swatch.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      footer.getBoundingClientRect().top,
+    ),
+  );
+  expect(undo()?.shadowRoot?.querySelector('[role="status"]')).toBe(statusBeforeRemoval);
+  const fresh = await addSection("Ciders");
+  await rowAction(el, fresh, "delete");
+  expect(topLevelKeys(el)).not.toContain(fresh);
+  expect(undo()?.open).toBe(true);
 
-  await rowAction(el, "m-fav", "delete");
-
-  expect(topLevelKeys(el)).toEqual(["m-burger", "m-drinks"]);
-  expect(modal(el, "delete-section").open).toBe(false);
-  expect(writeCalls(client)).toEqual([]);
+  const next = await addSection("Spirits");
+  expect(undo()?.open).toBe(false);
+  await rowAction(el, next, "delete");
+  expect(undo()?.open).toBe(true);
+  await saveStructure(el);
+  expect(undo()?.open).toBe(false);
+  expect(structureWrite(client).rootMembers.map(({ id }) => id)).not.toContain("m-burger");
 });
 
 it("stages section details and confirms removing the nonempty section", async () => {
@@ -3304,10 +3373,11 @@ it("stages section details and confirms removing the nonempty section", async ()
     color: "#aa3300",
   });
   await rowAction(el, "m-drinks", "delete");
-  expect(modal(el, "delete-section").textContent).toContain(
-    t("menus.remove_section_contents").replace("{name}", "Drinks list"),
+  expect(modal(el, "delete-section").heading).toBe(
+    t("menus.delete_heading").replace("{name}", "Drinks list"),
   );
-  inModal(el, "delete-section", '[data-test="delete-section-save"]').click();
+  expect(modal(el, "delete-section").textContent).toContain(t("menus.remove_section_contents"));
+  inModal(el, "delete-section", '[data-test="delete-confirm"]').click();
   await vi.waitFor(() => expect(topLevelKeys(el)).not.toContain("m-drinks"));
   expect(client.deleteSection).not.toHaveBeenCalled();
   expect(client.removeSectionMember).not.toHaveBeenCalled();
@@ -3317,10 +3387,10 @@ it("removes the owned descendants wherever they are shown after confirming their
   const client = api({}, lunchWithBeerTwiceInFavourites());
   const el = await mountLunch(client);
   await rowAction(el, "m-fav", "delete");
-  expect(text(modal(el, "delete-section").querySelector("p"))).toBe(
-    t("menus.remove_section_contents").replace("{name}", "Favourites"),
+  expect(text(modal(el, "delete-section").querySelector(".summary"))).toBe(
+    t("menus.remove_section_contents"),
   );
-  inModal(el, "delete-section", '[data-test="delete-section-save"]').click();
+  inModal(el, "delete-section", '[data-test="delete-confirm"]').click();
   await vi.waitFor(() => expect(topLevelKeys(el)).toEqual(["m-burger"]));
   expect(writeCalls(client)).toEqual([]);
   await saveStructure(el);
@@ -4227,6 +4297,7 @@ describe("the Structure tree", () => {
       await saveStructure(el);
       try {
         expect(client.saveMenuStructure).toHaveBeenCalledOnce();
+        expect(el.shadowRoot!.querySelector("wt-toast")?.open).toBe(false);
         expect(move.disabled).toBe(true);
         expect(removeButton(el).disabled).toBe(true);
         expect(removeButton(el).variant).toBe("secondary");
@@ -4382,21 +4453,26 @@ describe("the Structure tree", () => {
       expect(text(q(el, '[data-test="selection-done"]'))).toBe("Cancelar");
     });
 
-    it("removes a dish and a nonempty section together after one confirmation", async () => {
-      const client = api();
-      const el = await mountLunch(client);
-      await pressSelect(el);
-      await tick(el, "m-burger");
-      await tick(el, "m-drinks");
-      expect(removeButton(el).disabled).toBe(false);
-      removeButton(el).click();
-      await vi.waitFor(() => expect(modal(el, "remove-selected").open).toBe(true));
-      expect(topLevelKeys(el)).toContain("m-drinks");
-      inModal(el, "remove-selected", '[data-test="remove-selected-save"]').click();
-      await vi.waitFor(() => expect(topLevelKeys(el)).toEqual(["m-fav"]));
-      expect(client.removeSectionMembers).not.toHaveBeenCalled();
-      expect(client.deleteSections).not.toHaveBeenCalled();
-    });
+    it.each([true, false])(
+      "asks once to remove a dish and a saved section (empty: %s)",
+      async (empty) => {
+        const nodes = lunchNodes();
+        if (empty) nodes[1] = { ...nodes[1]!, children: [] };
+        const client = api({}, nodes);
+        const el = await mountLunch(client);
+        await pressSelect(el);
+        await tick(el, "m-burger");
+        await tick(el, "m-drinks");
+        expect(removeButton(el).disabled).toBe(false);
+        removeButton(el).click();
+        await vi.waitFor(() => expect(modal(el, "remove-selected").open).toBe(true));
+        expect(topLevelKeys(el)).toEqual(["m-burger", "m-drinks", "m-fav"]);
+        inModal(el, "remove-selected", '[data-test="delete-confirm"]').click();
+        await vi.waitFor(() => expect(topLevelKeys(el)).toEqual(["m-fav"]));
+        expect(client.removeSectionMembers).not.toHaveBeenCalled();
+        expect(client.deleteSections).not.toHaveBeenCalled();
+      },
+    );
 
     it("counts one owned section once in Remove when both placements are ticked", async () => {
       const client = api();
@@ -4408,10 +4484,10 @@ describe("the Structure tree", () => {
       await openRemove(el);
       const dialog = modal(el, "remove-selected");
       expect(dialog.heading).toBe("Remove 1 item?");
-      expect(
-        [...dialog.querySelectorAll('[data-test="remove-selected-items"] li')].map(text),
-      ).toEqual(["Drinks, from Lunch Menu"]);
-      inModal(el, "remove-selected", '[data-test="remove-selected-save"]').click();
+      expect([...dialog.querySelectorAll('[data-group="ends"] li')].map(text)).toEqual([
+        "Drinks, from Lunch Menu",
+      ]);
+      inModal(el, "remove-selected", '[data-test="delete-confirm"]').click();
       await vi.waitFor(() => expect(topLevelKeys(el)).toEqual(["m-burger", "m-fav"]));
       expect(rowOf(el, "m-fav/m-fav-drinks")).toBeNull();
       expect(writeCalls(client)).toEqual([]);
@@ -4445,6 +4521,18 @@ describe("the Structure tree", () => {
       expect(writeCalls(client)).toEqual([]);
       expect(structure(el).selected).toEqual([]);
       expect(text(q(el, '[data-test="selected-count"]'))).toBe("0 selected");
+
+      const undo = el.shadowRoot!.querySelector("wt-toast")!;
+      expect(undo?.open).toBe(true);
+      undo.querySelector<HTMLElement>('[slot="action"]')!.click();
+      await vi.waitFor(() => expect(topLevelKeys(el)).toEqual(["m-burger", "m-drinks", "m-fav"]));
+      expect(membersAt(el, "m-drinks").map(({ memberId }) => memberId)).toEqual([
+        "m-lager",
+        "m-beer",
+        "m-lemonade",
+      ]);
+      expect(el.shadowRoot!.querySelector("wt-toast")?.open).toBe(false);
+      expect(writeCalls(client)).toEqual([]);
     });
 
     it("names one item in the singular", async () => {
@@ -4452,11 +4540,11 @@ describe("the Structure tree", () => {
       await pressSelect(el);
       await tick(el, "m-drinks");
       await openRemove(el);
-      expect(modal(el, "remove-selected").getAttribute("heading")).toBe("Remove 1 item?");
+      expect(modal(el, "remove-selected").heading).toBe("Remove 1 item?");
       setLocale("es");
       el.requestUpdate();
       await el.updateComplete;
-      expect(modal(el, "remove-selected").getAttribute("heading")).toBe("¿Quitar 1 elemento?");
+      expect(modal(el, "remove-selected").heading).toBe("¿Quitar 1 elemento?");
     });
 
     it("names an item holding a replacement pattern and the list's placeholder as written", async () => {
@@ -4475,11 +4563,7 @@ describe("the Structure tree", () => {
       await tick(el, "m-drinks");
       await openRemove(el);
       expect(
-        [
-          ...modal(el, "remove-selected").querySelectorAll(
-            '[data-test="remove-selected-items"] li',
-          ),
-        ].map(text),
+        [...modal(el, "remove-selected").querySelectorAll('[data-group="ends"] li')].map(text),
       ).toEqual(["Burger $& {list}, from Lunch Menu", "Drinks, from Lunch Menu"]);
     });
 
@@ -4498,11 +4582,7 @@ describe("the Structure tree", () => {
       await tick(el, "m-drinks");
       await openRemove(el);
       expect(
-        [
-          ...modal(el, "remove-selected").querySelectorAll(
-            '[data-test="remove-selected-items"] li',
-          ),
-        ].map(text),
+        [...modal(el, "remove-selected").querySelectorAll('[data-group="ends"] li')].map(text),
       ).toEqual(["Menu: Wines $&, from Lunch Menu", "Drinks, from Lunch Menu"]);
     });
 
@@ -4514,7 +4594,7 @@ describe("the Structure tree", () => {
       await tick(el, "m-burger");
       await tick(el, "m-drinks");
       await openRemove(el);
-      expect(modal(el, "remove-selected").getAttribute("heading")).toBe("¿Quitar 2 elementos?");
+      expect(modal(el, "remove-selected").heading).toBe("¿Quitar 2 elementos?");
     });
 
     it("leaves the mode by Cancel, clearing the selection and handing focus back to Select", async () => {
@@ -5004,15 +5084,13 @@ describe("the Structure tree", () => {
         id === "other-menu" ? lunchWith(drinksNode("other-drinks").children!) : lunchWith(nodes),
       );
       live.invalidate([{ type: "section_members" }]);
-      await vi.waitFor(() =>
-        expect(modal(el, "remove-selected").getAttribute("heading")).toBe("Remove 2 items?"),
-      );
+      await vi.waitFor(() => expect(modal(el, "remove-selected").heading).toBe("Remove 2 items?"));
       expect(structure(el).selected).toEqual(["m-fav", "m-burger"]);
       type(q(el, 'wt-input[name="structure-search"]')!, "Lemonade");
       await settleStructure(el);
       expect(rowOf(el, "m-drinks/m-lemonade")).not.toBeNull();
       expect(inStructure(el, '[data-test="select-m-drinks/m-lemonade"]')).toBeNull();
-      inModal(el, "remove-selected", '[data-test="remove-selected-save"]').click();
+      inModal(el, "remove-selected", '[data-test="delete-confirm"]').click();
       await vi.waitFor(() =>
         expect(membersAt(el, "").map(({ memberId }) => memberId)).toEqual(["m-drinks"]),
       );
@@ -5048,7 +5126,7 @@ describe("the Structure tree", () => {
           .checked,
       ).toBe(true);
       expect(modal(el, "remove-selected").open).toBe(true);
-      inModal(el, "remove-selected", '[data-test="remove-selected-save"]').click();
+      inModal(el, "remove-selected", '[data-test="delete-confirm"]').click();
       await vi.waitFor(() =>
         expect(membersAt(el, "m-fav/m-fav-drinks").map(({ memberId }) => memberId)).toEqual([
           "m-lemonade",
@@ -5066,20 +5144,14 @@ describe("the Structure tree", () => {
       await tick(el, "m-burger");
       await tick(el, "m-fav");
       await openRemove(el);
-      expect(modal(el, "remove-selected").getAttribute("heading")).toBe("Remove 2 items?");
+      expect(modal(el, "remove-selected").heading).toBe("Remove 2 items?");
 
       const [, drinks, favourites] = lunchNodes();
       client.getMenuStructure.mockResolvedValue(lunchWith([drinks!, favourites!]));
       live.invalidate([{ type: "section_members" }]);
-      await vi.waitFor(() =>
-        expect(modal(el, "remove-selected").getAttribute("heading")).toBe("Remove 1 item?"),
-      );
+      await vi.waitFor(() => expect(modal(el, "remove-selected").heading).toBe("Remove 1 item?"));
       expect(
-        [
-          ...modal(el, "remove-selected").querySelectorAll(
-            '[data-test="remove-selected-items"] li',
-          ),
-        ].map(text),
+        [...modal(el, "remove-selected").querySelectorAll('[data-group="ends"] li')].map(text),
       ).toEqual(["Favourites, from Lunch Menu"]);
 
       client.getMenuStructure.mockResolvedValue(lunchWith([drinks!]));
@@ -5175,7 +5247,7 @@ describe("the Structure tree", () => {
       await chooseOption(inStructure(el, 'wt-combobox[data-filter="available"]')!, "yes");
       await settleStructure(el);
       await openRemove(el);
-      expect(modal(el, "remove-selected").getAttribute("heading")).toBe("Remove 3 items?");
+      expect(modal(el, "remove-selected").heading).toBe("Remove 3 items?");
 
       client.listLibraryProducts.mockResolvedValue(
         products.map((each) => (each.id === "p-burger" ? { ...each, available: false } : each)),
@@ -5183,14 +5255,14 @@ describe("the Structure tree", () => {
       live.invalidate([{ type: "products" }]);
       await vi.waitFor(() => expect(rowOf(el, "m-burger")).toBeNull());
       await settleStructure(el);
-      expect(modal(el, "remove-selected").getAttribute("heading")).toBe("Remove 3 items?");
+      expect(modal(el, "remove-selected").heading).toBe("Remove 3 items?");
       expect(rowOf(el, "m-burger")).toBeNull();
       expect(structure(el).selected).toEqual([
         "m-burger",
         "m-drinks/m-lemonade",
         "m-drinks/m-beer",
       ]);
-      inModal(el, "remove-selected", '[data-test="remove-selected-save"]').click();
+      inModal(el, "remove-selected", '[data-test="delete-confirm"]').click();
       await vi.waitFor(() =>
         expect(membersAt(el, "").map(({ memberId }) => memberId)).toEqual(["m-drinks", "m-fav"]),
       );
@@ -5691,7 +5763,7 @@ describe("the Structure tree", () => {
       },
       close: async (el) => {
         const closed = dialogClosed(modal(el, "delete-section"));
-        inModal(el, "delete-section", '[data-test="delete-section-save"]').click();
+        inModal(el, "delete-section", '[data-test="delete-confirm"]').click();
         await closed;
         await vi.waitFor(() => expect(modal(el, "delete-section").open).toBe(false));
       },
@@ -5805,6 +5877,12 @@ describe("the Structure tree", () => {
     expect(writeCalls(client)).toEqual([]);
     await settleStructure(el);
     await vi.waitFor(() => expect(focusedRowMenu(el)).toBe("m-drinks"));
+    const undo = el
+      .shadowRoot!.querySelector("wt-toast")!
+      .querySelector<HTMLButtonElement>("button")!;
+    undo.focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(focusedRowMenu(el)).toBe("m-drinks/m-lemonade"));
   });
 
   it("hands focus to the nearest row still drawn when a window closes because its list left", async () => {
@@ -10099,8 +10177,9 @@ describe("a name put into a sentence", () => {
     renameDrinks(client, "Drinks $& {name}");
     const el = await mountLunch(client);
     await rowAction(el, "m-drinks", "delete");
-    expect(text(modal(el, "delete-section").querySelector("p"))).toBe(
-      "Remove Drinks $& {name} and its contents from this menu? Its products stay in the library.",
+    expect(modal(el, "delete-section").heading).toBe("Delete Drinks $& {name}?");
+    expect(text(modal(el, "delete-section").querySelector(".summary"))).toBe(
+      "Its contents come off this menu. The products stay in the library.",
     );
   });
 

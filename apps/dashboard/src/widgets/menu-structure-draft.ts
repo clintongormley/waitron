@@ -103,6 +103,7 @@ export class MenuStructureDraft {
   #comparison = "";
   #prices: MenuStructurePriceInput[] = [];
   #removedPrices = new Set<string>();
+  #removal?: { structure: MenuStructure; removedPrices: Set<string> };
   #includes = new Map<string, IncludedMenu>();
   structure: MenuStructure | null = null;
 
@@ -126,6 +127,7 @@ export class MenuStructureDraft {
   }
 
   commit(): void {
+    this.clearRemoval();
     const input = this.input();
     this.#comparison = JSON.stringify(input);
     this.#saved = this.structure;
@@ -143,6 +145,7 @@ export class MenuStructureDraft {
 
   append(listId: string, rows: MenuStructureNode[]): void {
     if (this.structure === null) return;
+    this.clearRemoval();
     this.structure = editList(this.structure, listId, (nodes) => {
       const held = new Set(nodes.map(refKey));
       return [...nodes, ...rows.filter((node) => !held.has(refKey(node)))];
@@ -152,6 +155,7 @@ export class MenuStructureDraft {
 
   editSection(id: string, input: SectionInput): void {
     if (!this.structure) return;
+    this.clearRemoval();
     const visit = (nodes: MenuStructureNode[]): MenuStructureNode[] =>
       nodes.map((node) => {
         if (node.ref.kind !== "section" || node.includedMenuId !== undefined) return node;
@@ -164,6 +168,7 @@ export class MenuStructureDraft {
 
   editFolder(listId: string, memberId: string, input: IncludeFolderInput): void {
     if (!this.structure) return;
+    this.clearRemoval();
     const folder = { showAsFolder: input.showAsFolder, overrides: input.overrides ?? {} };
     this.structure = editList(this.structure, listId, (nodes) =>
       nodes.map((node) => (node.memberId === memberId ? { ...node, folder } : node)),
@@ -228,6 +233,7 @@ export class MenuStructureDraft {
         stringToCents(value) === stringToCents(previous))
     )
       return;
+    this.clearRemoval();
     const match = (entry: MenuStructurePriceInput) =>
       entry.productId === productId && entry.variantId === variantId;
     const changed = { productId, variantId, price: value };
@@ -286,8 +292,51 @@ export class MenuStructureDraft {
     return offers;
   }
 
-  remove(members: readonly Member[]): void {
-    if (this.structure === null) return;
+  requiresDeleteConfirmation(members: readonly Member[]): boolean {
+    const structure = this.structure;
+    if (!structure) return false;
+    const savedSections = new Set(
+      ownedNodes(this.#saved?.nodes ?? []).flatMap((node) =>
+        node.ref.kind === "section" && node.includedMenuId === undefined
+          ? [node.ref.sectionId]
+          : [],
+      ),
+    );
+    return members.some(({ listId, memberId }) => {
+      const node = listAt(structure, listId)?.find((row) => row.memberId === memberId);
+      return (
+        node &&
+        ownedNodes([node]).some(
+          (child) =>
+            child.ref.kind === "section" &&
+            child.includedMenuId === undefined &&
+            savedSections.has(child.ref.sectionId),
+        )
+      );
+    });
+  }
+
+  get canUndoRemoval(): boolean {
+    return this.#removal !== undefined;
+  }
+
+  clearRemoval(): void {
+    this.#removal = undefined;
+  }
+
+  undoRemoval(): void {
+    if (!this.#removal) return;
+    this.structure = this.#removal.structure;
+    this.#removedPrices = this.#removal.removedPrices;
+    this.clearRemoval();
+    this.#applyIncludes();
+  }
+
+  remove(members: readonly Member[], undoable = true): void {
+    if (this.structure === null || members.length === 0) return;
+    this.#removal = undoable
+      ? { structure: this.structure, removedPrices: new Set(this.#removedPrices) }
+      : undefined;
     const before = placedProducts(this.structure.nodes);
     const sections = new Set<string>();
     const removals = new Map<string, Set<string>>();
@@ -337,6 +386,7 @@ export class MenuStructureDraft {
     if (remaining === undefined) return false;
     const refs = [...remaining, ...moved].map(refKey);
     if (refs.length !== new Set(refs).size) return false;
+    this.clearRemoval();
     this.structure = editList(structure, destination, (nodes) => {
       const to = position ?? nodes.length;
       return [...nodes.slice(0, to), ...moved, ...nodes.slice(to)];

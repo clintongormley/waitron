@@ -18,6 +18,27 @@ test("places cancel at the left and the primary action at the right", async () =
   expect(primary.getBoundingClientRect().right).toBe(row.getBoundingClientRect().right);
 });
 
+test("counts an optional bar above the buttons in the footer height", async () => {
+  const el = await mount("<wt-form-actions><wt-button>Save</wt-button></wt-form-actions>");
+  const save = el.querySelector("wt-button")!;
+  const original = el.getBoundingClientRect();
+  const button = save.getBoundingClientRect();
+  const bar = document.createElement("div");
+  bar.slot = "above";
+  bar.style.height = "52px";
+  el.prepend(bar);
+  expect(bar.getBoundingClientRect().bottom).toBeLessThanOrEqual(save.getBoundingClientRect().top);
+  expect(el.getBoundingClientRect().height).toBe(original.height + 52);
+  bar.remove();
+  expect(el.getBoundingClientRect().height).toBe(original.height);
+  expect(save.getBoundingClientRect().top).toBe(button.top);
+  expect(save.getBoundingClientRect().right).toBe(button.right);
+  el.replaceChildren(bar);
+  await vi.waitFor(() => expect(el.getBoundingClientRect().height).toBeGreaterThan(52));
+  bar.remove();
+  await vi.waitFor(() => expect(el.getBoundingClientRect().height).toBe(0));
+});
+
 test("shows a lone start action at the leading edge", async () => {
   const el = await mount(
     '<wt-form-actions><wt-button slot="start">Reset</wt-button></wt-form-actions>',

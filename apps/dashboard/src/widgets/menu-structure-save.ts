@@ -1,4 +1,4 @@
-import { html, nothing, type LitElement, type ReactiveController } from "lit";
+import { html, nothing, type LitElement, type ReactiveController, type TemplateResult } from "lit";
 import {
   FormFeedback,
   draftScopeFor,
@@ -202,6 +202,8 @@ export class MenuStructureSave implements ReactiveController {
     label: (drop: Drop) => string,
   ): Promise<boolean> {
     if (this.saving || !this.draft.dirty) return false;
+    this.draft.clearRemoval();
+    this.host.requestUpdate();
     this.#clearMessages();
     const input = this.draft.input();
     const invalid = this.invalidPrices;
@@ -263,13 +265,13 @@ export class MenuStructureSave implements ReactiveController {
     return true;
   }
 
-  actions(save: () => void, blocked: boolean) {
+  actions(save: () => void, blocked: boolean, undo: TemplateResult) {
     const action = saveActionState(this.#scope);
     const disabled = this.saving || blocked || action.unchanged;
     const fields = new Set(this.priceErrors.keys());
     const message = this.#feedback.message({ form: this.message }, fields, t("form.fix_fields"));
     return html`<wt-form-actions class="structure-actions" .error=${message}
-      ><wt-button
+      >${undo}<wt-button
         slot="cancel"
         variant="secondary"
         data-test="structure-cancel"
