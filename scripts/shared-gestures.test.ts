@@ -9,8 +9,8 @@ const CALENDAR = "packages/venue-service/src/dashboard/day-picking.ts";
 // The dish tile suppresses the native menu for mouse and keyboard as well as touch.
 const DISH_TILE = "apps/till/src/widgets/menu-tiles.ts";
 
-// Weaker than its name: text checks miss renamed classes, hold or distance checks outside the
-// Calendar picker, and context-menu suppression outside the Till or in separately bound handlers.
+// Weaker than its name: misses renamed classes, hold or distance checks outside the Calendar,
+// and context-menu suppression outside the Till, bound separately, or after a closing brace.
 it("keeps the shared gesture code in one place", () => {
   const copies = [...sourceFilesIn(ROOT, "apps"), ...sourceFilesIn(ROOT, "packages")]
     .filter((file) => /^(apps|packages)\/[^/]+\/src\/.+\.ts$/.test(file))

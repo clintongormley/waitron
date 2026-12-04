@@ -117,7 +117,7 @@ it("starts a drag at the inclusive diagonal distance", () => {
   expect(reachedDragThreshold(3, 4, 5)).toBe(true);
 });
 
-it("cancels a hold repeatedly and fires an uncancelled hold only once", () => {
+it("cancels a pending hold and drops the timer ID when cancelled or fired", () => {
   const clear = vi.spyOn(window, "clearTimeout");
   const hold = vi.fn();
   try {
@@ -200,20 +200,21 @@ describe("HorizontalSwipe", () => {
   });
 
   it("discards a stopped swipe and accepts a new one", () => {
+    const add = vi.spyOn(window, "addEventListener");
     const remove = vi.spyOn(window, "removeEventListener");
+    onTestFinished(() => add.mockRestore());
     onTestFinished(() => remove.mockRestore());
     start();
     swipe.stop();
-    expect(remove).toHaveBeenCalledWith("pointerup", expect.any(Function));
-    expect(remove).toHaveBeenCalledWith("pointercancel", expect.any(Function));
+    expect(remove.mock.calls).toEqual(add.mock.calls);
     up(1, 60, 0);
     expect(steps).toEqual([]);
+    add.mockClear();
     remove.mockClear();
     start(2);
     up(2, -60, 0);
     expect(steps).toEqual([1]);
-    expect(remove).toHaveBeenCalledWith("pointerup", expect.any(Function));
-    expect(remove).toHaveBeenCalledWith("pointercancel", expect.any(Function));
+    expect(remove.mock.calls).toEqual(add.mock.calls);
   });
 });
 
