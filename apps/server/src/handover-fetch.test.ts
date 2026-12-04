@@ -304,9 +304,10 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, SEVERAL_TICKS_
 
 describe("the spare fetches the old box's final copy", () => {
   it.each([
-    ["replaces staged server-made tunnel keys with the key the companion publishes", false],
-    ["keeps the signed Cloud source when status fails during a comparison retry", true],
-  ])("%s", async (_description, loseStatus) => {
+    ["replaces staged server-made tunnel keys with the key the companion publishes", "unchanged"],
+    ["keeps the signed Cloud source when status fails during a comparison retry", "unavailable"],
+    ["omits Cloud keys when a new signed reply shows Remote access is off", "disabled"],
+  ] as const)("%s", async (_description, sourceStatus) => {
     const r = await rig();
     const cloud = await installationFixture();
     onTestFinished(() => cloud.close());
@@ -326,9 +327,10 @@ describe("the spare fetches the old box's final copy", () => {
     const tunnelDir = join(r.stateDir, "tunnel");
     const rotation = join(tunnelDir, "rotate-key");
     const publicFile = join(tunnelDir, "public-key");
+    const previousKey = Buffer.alloc(32, 1).toString("base64");
     const freshKey = Buffer.alloc(32, 2).toString("base64");
     await mkdir(tunnelDir);
-    await writeFile(publicFile, Buffer.alloc(32, 1).toString("base64"));
+    await writeFile(publicFile, previousKey);
     const spare = createCloudConnection({ ...cloud.options, stateDir: r.stateDir, tunnelDir });
     let compares = 0;
     let refusedStatus = false;
@@ -343,7 +345,8 @@ describe("the spare fetches the old box's final copy", () => {
         },
       ),
       (url, handle) => {
-        if (url !== "/api/node/peer-status" || !loseStatus || compares === 0) return handle;
+        if (url !== "/api/node/peer-status" || sourceStatus !== "unavailable" || compares === 0)
+          return handle;
         return (_request, response) => {
           refusedStatus = true;
           response.writeHead(503).end();
@@ -354,15 +357,30 @@ describe("the spare fetches the old box's final copy", () => {
       accept: acceptFinalCopy,
       compare: async () => {
         compares++;
-        return loseStatus && compares === 1
-          ? { ok: false, reason: "handover.copy_check_failed", detail: null }
-          : { ok: true };
+        if (sourceStatus === "unchanged" || compares > 1) return { ok: true };
+        if (sourceStatus === "disabled") await cloud.client.setRemoteAccess(false, async () => {});
+        return { ok: false, reason: "handover.copy_check_failed", detail: null };
       },
       compareRetryMs: 1,
       prepareHandoverTunnel: spare.prepareHandoverTunnel,
     });
+    if (sourceStatus === "disabled") {
+      await vi.waitFor(async () => expect((await r.m2Row()).state).toBe("copy_accepted"), {
+        timeout: 10_000,
+      });
+      expect(JSON.parse(await readStoredAcceptance(r.m2Store, OP)).body).not.toHaveProperty(
+        "cloudKeys",
+      );
+      expect(await readFile(publicFile, "utf8")).toBe(previousKey);
+      expect(logLines).toContainEqual([
+        "info",
+        "handover-destination.cloud_keys_omitted",
+        { operationId: OP, reason: "no_eligible_status" },
+      ]);
+      return;
+    }
     await vi.waitFor(() => expect(existsSync(rotation)).toBe(true), { timeout: 10_000 });
-    expect(refusedStatus).toBe(loseStatus);
+    expect(refusedStatus).toBe(sourceStatus === "unavailable");
     await writeFile(publicFile, freshKey);
     await rm(rotation);
     await vi.waitFor(async () => expect((await r.m2Row()).state).toBe("copy_accepted"), {

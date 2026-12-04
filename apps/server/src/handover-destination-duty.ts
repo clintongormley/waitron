@@ -520,7 +520,7 @@ function runDuty(deps: DestinationDutyDeps): HandoverDestinationDuty {
     if (deps.prepareHandoverTunnel && !cloudTarget) {
       deps.log("info", "handover-destination.cloud_keys_omitted", {
         operationId: operation.operationId,
-        reason: sourceInstallationId ? "tunnel_key_unavailable" : "no_eligible_status",
+        reason: sourceInstallationId ? "tunnel_key_not_prepared" : "no_eligible_status",
       });
     }
     held = undefined;
