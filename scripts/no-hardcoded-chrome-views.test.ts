@@ -4,9 +4,8 @@ import { describe, expect, it } from "vitest";
 import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 
 /**
- * Contract: the styles of the dashboard, till and customer menu views, and of the screens modules
- * add to the dashboard, read colours and rem/em lengths from declared `--wt-*` tokens, as
- * `packages/ui/src/no-hardcoded-chrome.test.ts` requires of the shared primitives.
+ * The views in the groups below read colours and rem/em lengths from declared `--wt-*` tokens.
+ * `packages/ui/src/no-hardcoded-chrome.test.ts` requires the same of the shared primitives.
  *
  * Weaker than its name. It reads the declaration values in each Lit `css` tagged template in every
  * non-test `.ts` on disk in the groups below, skipping `sourceFilesIn`'s ignored

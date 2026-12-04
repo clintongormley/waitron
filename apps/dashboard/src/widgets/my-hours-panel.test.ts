@@ -299,12 +299,19 @@ it("keeps the typed correction when a live update replaces the selected day's re
   let current = day();
   const { el, liveData, sent } = await mount({
     live: true,
-    fetch: async (url) =>
-      url.endsWith("/inbox")
+    fetch: async (url, method, body) => {
+      if (method === "POST")
+        return {
+          commandId: (body as OwnAttendanceCommand).commandId,
+          entryIds: ["saved"],
+          replayed: false,
+        };
+      return url.endsWith("/inbox")
         ? inbox()
         : url.includes("/day?")
           ? current
-          : hoursView({ selection: { kind: "week" } }),
+          : hoursView({ selection: { kind: "week" } });
+    },
   });
   await openDay(el);
   const dayDialog = el.shadowRoot!.querySelector("workforce-hours-day-dialog")!;
@@ -316,9 +323,11 @@ it("keeps the typed correction when a live update replaces the selected day's re
   expect(reasonField.label).toBe("Why");
   const reason = page.elementLocator(reasonField.shadowRoot!.querySelector("textarea")!);
   await reason.fill("Finished stock count");
-  const time = sharedDialog
-    .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="attendanceTime0"]')!
-    .shadowRoot!.querySelector("input")!;
+  const timeInput = () =>
+    sharedDialog
+      .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="attendanceTime0"]')!
+      .shadowRoot!.querySelector("input")!;
+  const time = timeInput();
   await page.elementLocator(time).fill("19:00");
   const send = editor.getByRole("button", { name: "Ask a manager" });
   await expect.element(send, { timeout: 2000 }).toBeEnabled();
@@ -342,9 +351,19 @@ it("keeps the typed correction when a live update replaces the selected day's re
   await editor.getByRole("button", { name: "Cancel" }).click();
   await expect.poll(() => sharedDialog.open).toBe(false);
   await openCorrection(el);
-  expect(
-    sharedDialog.shadowRoot!.querySelector("wt-combobox")!.options.map(({ label }) => label),
-  ).toContain("Clocked out · 20:00");
+  await expect
+    .poll(() =>
+      sharedDialog.shadowRoot!.querySelector("wt-combobox")!.options.map(({ label }) => label),
+    )
+    .toContain("Clocked out · 20:00");
+  await expect
+    .element(editor.getByText("choose Fix my hours again", { exact: false }))
+    .not.toBeInTheDocument();
+  await page.elementLocator(timeInput()).fill("20:20");
+  await reason.fill("Checked the actual time");
+  await send.click();
+  await expect.poll(() => sent[0]?.expectedRevision).toBe("changed-by-a-manager");
+  await expect.poll(() => sharedDialog.open).toBe(false);
 });
 it("offers a blank missing shift through the reused worker request form", async () => {
   const { el } = await mount();
