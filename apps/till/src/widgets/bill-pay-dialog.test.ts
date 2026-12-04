@@ -4043,7 +4043,7 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
       "en",
       "Does this payer want their own receipt or invoice for this amount?",
       [
-        "Yes, a separate receipt or invoice. The final invoice deducts this payment.",
+        "Yes, their own receipt or invoice. The final receipt deducts this payment.",
         "No, include it on the final receipt",
       ],
     ],
@@ -4051,7 +4051,7 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
       "es",
       "¿Quiere quien paga su propio ticket o factura por este importe?",
       [
-        "Sí, un ticket o factura propios. La factura final descuenta este pago.",
+        "Sí, su propio ticket o factura. El ticket final descuenta este pago.",
         "No, inclúyelo en el ticket final",
       ],
     ],

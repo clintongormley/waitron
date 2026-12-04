@@ -2539,6 +2539,8 @@ export const en = {
   "bill_pay.own_invoice": "Does this payer want their own receipt or invoice for this amount?",
   "bill_pay.own_invoice_yes":
     "Yes, a separate receipt or invoice. The final invoice deducts this payment.",
+  "bill_pay.own_invoice_yes_final_receipt":
+    "Yes, their own receipt or invoice. The final receipt deducts this payment.",
   "bill_pay.own_invoice_no": "No, include it on the final invoice",
   "bill_pay.take": "Take payment",
   "bill_pay.take_on_reader": "Take {amount} on {reader}",
@@ -5583,6 +5585,8 @@ export const es: Record<StringKey, string> = {
   "bill_pay.own_invoice": "¿Quiere quien paga su propio ticket o factura por este importe?",
   "bill_pay.own_invoice_yes":
     "Sí, un ticket o factura propios. La factura final descuenta este pago.",
+  "bill_pay.own_invoice_yes_final_receipt":
+    "Sí, su propio ticket o factura. El ticket final descuenta este pago.",
   "bill_pay.own_invoice_no": "No, inclúyelo en la factura final",
   "bill_pay.take": "Cobrar",
   "bill_pay.take_on_reader": "Cobrar {amount} en {reader}",

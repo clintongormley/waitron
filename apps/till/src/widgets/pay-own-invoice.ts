@@ -48,12 +48,16 @@ export function renderOwnReceiptChoice(
   const own = view.ownInvoice?.line ?? null;
   const line = own === null || allowed ? own : { ...own, receiptAllowed: false };
   const offered = view.invoiceChoiceOffered || line !== null;
-  // Yes may lead to either; No names the final document the bill is set for.
+  // Yes may lead to either; both answers name the final document the bill is set for.
   const asks =
     offered || view.savedInvoice !== null ? "bill_pay.own_invoice" : "bill_pay.own_receipt";
   const final = view.savedInvoice === null ? "bill_pay.own_receipt" : "bill_pay.own_invoice";
   const answers = [
-    { value: "yes", yes: true, label: t(`${asks}_yes`) },
+    {
+      value: "yes",
+      yes: true,
+      label: t(asks === final ? `${asks}_yes` : "bill_pay.own_invoice_yes_final_receipt"),
+    },
     { value: "no", yes: false, label: t(`${final}_no`) },
   ];
   return html`<fieldset class="choice" data-pay-own-receipt ?disabled=${view.busy}>
