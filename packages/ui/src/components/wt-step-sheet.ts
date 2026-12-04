@@ -168,6 +168,10 @@ export class WtStepSheet extends LitElement {
       :host([dock-to-bar]) .rows {
         padding-block-end: 0;
       }
+      /* Rows that no longer fit scroll; a row with a minimum height would otherwise shrink to it. */
+      .rows ::slotted(*) {
+        flex-shrink: 0;
+      }
       :host([action-sheet]) ::slotted([data-sheet-heading]) {
         ${menuSheetHeadingStyles}
         padding-block-start: var(--wt-space-4);
@@ -226,7 +230,8 @@ export class WtStepSheet extends LitElement {
   // The anchor's menu, open as this step opened, which shows until the step is seen.
   #menu: HTMLElement | null = null;
   // Rows added after opening can outgrow the panel's side. Placing it from this callback would
-  // resize the observed sheet inside it, which the browser reports as a loop.
+  // resize the observed sheet inside it, which the browser reports as a loop. The rows are watched
+  // as well as the sheet: a sheet already as tall as its side's room grows no further.
   readonly #sheetResize = new ResizeObserver(() =>
     requestAnimationFrame(() => {
       if (this.#isShown() && this.hasAttribute("data-sheet-panel")) this.#place();
@@ -340,12 +345,18 @@ export class WtStepSheet extends LitElement {
       requestAnimationFrame(() => this.#settle());
     } else this.#takeOver();
     this.#sheetResize.observe(this.sheet);
+    this.#watchRows();
     if (!actions) {
       window.addEventListener("resize", this.#place);
       this.#focusStart();
     } else if (actions.focus !== "menu") {
       this.#focusFirst();
     }
+  }
+
+  #watchRows(): void {
+    if (!this.#isShown()) return;
+    for (const row of slottedElements(this.rows)) this.#sheetResize.observe(row);
   }
 
   #settle(): void {
@@ -527,7 +538,9 @@ export class WtStepSheet extends LitElement {
             ? html`<p class="message" part="message" role="alert">${this.message}</p>`
             : nothing
         }
-        <div class="rows" part="rows" @click=${this.holdWhileBusy}><slot></slot></div>
+        <div class="rows" part="rows" @click=${this.holdWhileBusy}>
+          <slot @slotchange=${this.#watchRows}></slot>
+        </div>
       </div>
     `;
     if (this.actionSheet) return contents;

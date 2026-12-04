@@ -423,6 +423,25 @@ describe("continuing a menu sheet from its anchor", () => {
     expect(sheet(el).getBoundingClientRect().top).toBeLessThan(opener.top);
   });
 
+  it("is placed again, whole, when a message arrives once it fills the room beside its anchor", async () => {
+    await page.viewport(1280, 800);
+    const { el } = await anchoredSheet("right: 30px; top: 100px", 'align="end"');
+    const opener = el.anchor as HTMLElement;
+    await frames(2);
+    const { height } = sheet(el).getBoundingClientRect();
+    opener.style.top = `${792 - height - 8 - 44}px`;
+    el.reposition();
+    expect(sheet(el).getBoundingClientRect().bottom).toBeCloseTo(792, 0);
+    el.message = "The kitchen did not answer, so the dish stays where it was.";
+    await el.updateComplete;
+    await frames(4);
+    const rows = sheet(el).querySelector<HTMLElement>('[part="rows"]')!;
+    expect(rows.scrollHeight).toBeLessThanOrEqual(rows.clientHeight + 1);
+    const box = sheet(el).getBoundingClientRect();
+    expect(box.height).toBeGreaterThan(height);
+    expect(box.bottom).toBeLessThanOrEqual(792.5);
+  });
+
   const answers = (count: number) =>
     Array.from(
       { length: count },

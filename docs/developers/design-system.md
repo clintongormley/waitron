@@ -1283,7 +1283,9 @@ seen until the frame after it opens, when the rows its page adds on opening have
 been placed with them, so it never shows in one place and then jumps to another. Rows added after
 that keep it above or below its trigger while they fit there; over the trigger, it keeps its top
 edge while it fits the window from there. Once they do not fit, and the panel fits the window, it
-is placed again by the same rule (`wt-step-sheet`'s anchored steps too). A `wt-step-sheet` opened
+is placed again by the same rule (`wt-step-sheet`'s anchored steps too), also when the panel had
+already grown to fill its side. Rows never shrink to make room: a row keeps its height, and rows
+that do not fit scroll. A `wt-step-sheet` opened
 from a menu's panel, and the menu reopened from an open step (Back), keep the other panel's top
 edge (its bottom edge when that panel was above the trigger), or else its other edge, while the
 new one fits the window from there. A hidden trigger opens

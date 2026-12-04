@@ -669,6 +669,52 @@ describe("a panel taller than the room on either side of its trigger", () => {
   });
 });
 
+describe("a wide panel whose rows grow after it opened", () => {
+  afterEach(() => page.viewport(1280, 900));
+
+  /** A panel opened below its ⋮ on a 1280 × 800 till, then the ⋮ moved down so the room under it
+   * is exactly the panel's height, as a panel that has grown to fill its side is. */
+  async function filledBelow() {
+    await page.viewport(1280, 800);
+    const actions = Array.from(
+      { length: 5 },
+      (_, index) => `<button style="height: 52px">Action ${index + 1}</button>`,
+    ).join("");
+    const { el, popup, trigger } = await menuSheet(
+      actions,
+      'opens-below align="end" style="position: fixed; top: 100px; right: 30px"',
+    );
+    const panel = actionSheetPart(popup, "sheet");
+    const rows = actionSheetPart(popup, "rows");
+    await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+    await frames(2);
+    const { height } = panel.getBoundingClientRect();
+    const tall = trigger.getBoundingClientRect().height;
+    el.style.top = `${792 - height - 8 - tall}px`;
+    (el as WtRowActions).reposition();
+    expect(panel.getBoundingClientRect().top).toBeCloseTo(
+      trigger.getBoundingClientRect().bottom + 8,
+      0,
+    );
+    expect(panel.getBoundingClientRect().bottom).toBeCloseTo(792, 0);
+    return { el, panel, rows };
+  }
+
+  test("a line added above the rows shrinks none of them, and the panel is placed again whole", async () => {
+    const { el, panel, rows } = await filledBelow();
+    el.insertAdjacentHTML("afterbegin", '<p style="margin: 0; height: 46px">Refused.</p>');
+    await frames(4);
+    const heights = [...el.querySelectorAll("button")].map(
+      (button) => button.getBoundingClientRect().height,
+    );
+    expect(heights).toEqual([52, 52, 52, 52, 52]);
+    expect(rows.scrollHeight).toBeLessThanOrEqual(rows.clientHeight + 1);
+    const box = panel.getBoundingClientRect();
+    expect(box.bottom).toBeLessThanOrEqual(792.5);
+    expect(box.top).toBeGreaterThanOrEqual(7.5);
+  });
+});
+
 test.each(["display", "visibility"])(
   "a hidden opener (%s) centres the panel in its pane",
   async (hiddenBy) => {
