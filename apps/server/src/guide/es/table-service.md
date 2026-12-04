@@ -1237,9 +1237,10 @@ Si atiendes varias salas, elige **Todas las zonas** en el menú de zonas. En una
 el mapa de una sala para abrirla o consulta sus tareas al lado de los mapas. Toca **Lista** para ver
 la lista a todo el ancho y **Mapa** para volver a ver los mapas. En una pantalla estrecha,
 **Todas las zonas** abre la lista.
-Toca una tarea de una mesa para abrirla y vuelve a **Sala** para seguir donde lo dejaste. Si tu TPV también
-atiende el mostrador, toca la fila de un mostrador con pedidos listos para abrir su cola. Cuando veas
-una sola sala, toca la tarea encima de la barra inferior para ir a la zona que necesita tu atención.
+Toca una tarea de una mesa para abrir la mesa y vuelve a **Sala** para seguir donde lo dejaste.
+Si tu TPV también atiende el mostrador, toca la fila de un mostrador con pedidos listos para abrir
+su cola. Cuando veas una sola sala, toca la tarea encima de la barra inferior para ir a la zona que
+necesita tu atención.
 
 Toca **Lista** o **Mapa** abajo para cambiar la vista. El dispositivo guarda tu elección para cada zona, así
 que la zona se abre igual la próxima vez, y cambiar una zona no cambia las demás. Una zona que no

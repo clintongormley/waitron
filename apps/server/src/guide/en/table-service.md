@@ -1156,9 +1156,9 @@ In the list, find it under **Other jobs**.
 If you cover several rooms, choose **All zones** in the zone menu. On a wide screen, tap a room's
 map to open the room, or work through its jobs beside the maps. Tap **List** for the full-width list
 and **Map** to bring back the maps. On a narrow screen, **All zones** opens the list.
-Tap a table's job to open the table, then return to **Floor** to pick up where you left off. On a till that
-serves Counter, tap a ready Counter row to open its queue. When you’re looking at one room, tap the
-job above the bottom bar to go to the zone that needs you next.
+Tap a table's job to open the table, then return to **Floor** to pick up where you left off.
+On a till that serves Counter, tap a ready Counter row to open its queue. When you’re looking at one
+room, tap the job above the bottom bar to go to the zone that needs you next.
 
 Tap **List** or **Map** at the bottom to change the view. The device keeps your choice for each zone, so the zone opens the same way
 next time, and switching one zone leaves the others as they were. A zone you have not switched

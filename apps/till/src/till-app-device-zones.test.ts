@@ -4043,15 +4043,12 @@ describe("a handheld's zones", () => {
         else observe.call(this, target, options);
       });
       const { el } = await mountHandheld(selection(["room", "garden"], "room"), "till", {
-        getTablesState: vi.fn().mockResolvedValue([]),
+        getTablesState: vi.fn().mockResolvedValue(readyTables()),
       });
-      await openZoneChooser(el);
-      await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
+      await showAllJobs(el);
       const overview = () => floor(el).shadowRoot!.querySelector("[data-floor-overview]");
-      await expect
-        .element(page.getByRole("heading", { name: "Nothing needs doing" }))
-        .toBeVisible();
       expect(overview()).toBeNull();
+      expect(readyRows(el)).toHaveLength(2);
       expect(shell(el).clientWidth).toBe(800);
       measure!();
       await vi.waitFor(() => expect(overview()).not.toBeNull());
@@ -4059,6 +4056,8 @@ describe("a handheld's zones", () => {
       const screen = floor(el);
       const toggle = () => shell(el).shadowRoot!.querySelector("[data-view-toggle]");
       await vi.waitFor(() => expect(toggle()).not.toBeNull());
+      screen.tables = [];
+      await screen.updateComplete;
       screen.tablesAnswered = false;
       await vi.waitFor(() => expect(toggle()).toBeNull());
       screen.tablesAnswered = true;
