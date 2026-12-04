@@ -175,7 +175,7 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) refreshFloorOrders?: () => void;
   @state() private floorBasket = false;
   @state() private menuOpen = false;
-  @state() private weighing = false;
+  @state() private weigher: Element | null = null;
   /** Side by side from the table order's width of screen, so the two switch together. */
   @property({ type: Boolean, reflect: true }) wide = false;
   @property({ attribute: false }) heldOrders: HeldOrderSummary[] = [];
@@ -353,6 +353,14 @@ export class TillCounterScreen extends LitElement {
 
   override updated(): void {
     this.#placeOrderPanels();
+    void this.#dropRemovedWeigher();
+  }
+
+  async #dropRemovedWeigher(): Promise<void> {
+    const weigher = this.weigher;
+    if (weigher === null) return;
+    await this.renderRoot.querySelector("till-menu-browser")?.updateComplete;
+    if (this.weigher === weigher && this.isConnected && !weigher.isConnected) this.weigher = null;
   }
 
   #orderPane(): Element | null {
@@ -689,7 +697,7 @@ export class TillCounterScreen extends LitElement {
           ? html`${this.#lastAdded()}
             ${menuSheetFoot(draftItems, menuAmount, () => void this.#showMenu(false))}`
           : nothing,
-        footerHidden: this.weighing,
+        footerHidden: this.weigher !== null,
       })}
     </div>`;
     if (this.paidPane)
@@ -708,7 +716,9 @@ export class TillCounterScreen extends LitElement {
             counterTicket
             .counterBack=${this.counterFloor ? this.#backToCounter : undefined}
             .counterInvoice=${
-              offerInvoice ? { disabled: this.busy || this.payHeld || this.weighing } : undefined
+              offerInvoice
+                ? { disabled: this.busy || this.payHeld || this.weigher !== null }
+                : undefined
             }
             .store=${this.store}
             .readOrderSheetInsets=${this.#readOrderSheetInsets}
@@ -857,7 +867,9 @@ export class TillCounterScreen extends LitElement {
     return html`<div
       class="screen"
       @weighing-change=${(event: CustomEvent<{ weighing: boolean }>) => {
-        this.weighing = event.detail.weighing;
+        const sender = event.composedPath()[0] as Element;
+        if (event.detail.weighing) this.weigher = sender;
+        else if (this.weigher === sender) this.weigher = null;
       }}
     >
       ${this.#gridBody()} ${this.#customItemWindow()} ${this.#customItemPinDialog()}

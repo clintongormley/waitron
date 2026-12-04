@@ -483,7 +483,7 @@ it("disables the Counter invoice action while weighing a dish beside the ticket"
   const panel = el.shadowRoot!.querySelector("till-tender-pay")!;
   await panel.updateComplete;
   expect(panel.shadowRoot!.querySelector(".add")).not.toBeNull();
-  expect(counterInvoiceAction(el)?.disabled).toBe(true);
+  await expect.poll(() => counterInvoiceAction(el)?.disabled).toBe(true);
 
   await userEvent.click(panel.shadowRoot!.querySelector<HTMLElement>(".cancel")!);
   await expect.poll(() => counterInvoiceAction(el)?.disabled).toBe(false);

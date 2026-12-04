@@ -13,6 +13,7 @@ import "../widgets/notice-strip.js";
 import type { TillNoticeStrip } from "../widgets/notice-strip.js";
 import {
   cleanupWidgets,
+  counterInvoiceAction,
   COUNTER_LOGO,
   mountWidget,
   resetPage,
@@ -258,13 +259,36 @@ describe("Counter switches at the table's 768 px window", () => {
     const entry = browser.shadowRoot!.querySelector("till-tender-pay[weighonly]");
     const amount = entry?.shadowRoot?.querySelector("wt-price-input");
     expect(amount).toBeVisible();
-    expect(inShadow(el, "till-tender-pay")!.shadowRoot!.querySelector("wt-price-input")).toBeNull();
+    const payment = inShadow(el, "till-tender-pay")!;
+    expect(payment.shadowRoot!.querySelector("wt-price-input")).toBeNull();
+    const footer = el.shadowRoot!.querySelector<HTMLElement>(".menu-sheet-footer")!;
+    expect(footer.hidden).toBe(true);
+    el.cardOutcome = { outcome: "declined" };
+    await settled(el);
+    expect(payment.shadowRoot!.querySelector(".card-outcome")).not.toBeNull();
+    expect(footer.hidden).toBe(true);
     await userEvent.fill(amount!.shadowRoot!.querySelector("input")!, "0.350");
     await userEvent.click(entry!.shadowRoot!.querySelector<HTMLElement>(".add")!);
     expect(el.store.lines.map((line) => [line.product.name, line.quantity])).toEqual([
       ["Coffee", "1"],
       ["Ham", "0.350"],
     ]);
+  });
+
+  it("makes Full invoice available when widening removes the menu's weighing pad", async () => {
+    const { el } = await inCounterShell(700, 900, "till", { fullInvoices: true });
+    await userEvent.click(menuButton(el)!);
+    const browser = inShadow(el, "till-menu-browser")!;
+    const tile = [
+      ...browser.shadowRoot!.querySelectorAll<HTMLElement>('[data-kind="product"]'),
+    ].find((each) => each.textContent?.includes("Ham"))!;
+    await userEvent.click(tile);
+    await expect.poll(() => counterInvoiceAction(el)?.disabled).toBe(true);
+
+    await page.viewport(1280, 900);
+    await settled(el);
+    expect(browser.shadowRoot!.querySelector("till-tender-pay[weighonly]")).toBeNull();
+    expect(counterInvoiceAction(el)?.disabled).toBe(false);
   });
 
   it("crosses 768 both ways without leaving the sheet up or the order shut", async () => {
