@@ -8293,20 +8293,22 @@ describe("till-app: giving back a bill payment", () => {
     expect(order.shadowRoot!.querySelector("till-tender-pay")).toBeNull();
   });
 
+  const acknowledgmentOf = (refund: BillRefundView, workingOrderId = "wo-4") => ({
+    parent: "bill" as const,
+    workingOrderId,
+    paymentReference: refund.paymentId,
+    refund,
+    printQueued: false,
+    issuer: { venueName: "Venue", nif: "61000002T" },
+    customerName: null,
+    method: "cash" as const,
+    last4: null,
+  });
+
   it("opens the completed payment refund's acknowledgment and prints it once on request", async () => {
     const refund = refundOf();
     const refundBillPayment = vi.fn().mockResolvedValue(givenBack(cashPaid, refund));
-    const getTenderRefundAcknowledgment = vi.fn().mockResolvedValue({
-      parent: "bill",
-      workingOrderId: "wo-4",
-      paymentReference: refund.paymentId,
-      refund,
-      printQueued: false,
-      issuer: { venueName: "Venue", nif: "61000002T" },
-      customerName: null,
-      method: "cash",
-      last4: null,
-    });
+    const getTenderRefundAcknowledgment = vi.fn().mockResolvedValue(acknowledgmentOf(refund));
     const reprintTenderRefund = vi.fn().mockResolvedValue(undefined);
     const el = await askRefund(
       {
@@ -8335,19 +8337,11 @@ describe("till-app: giving back a bill payment", () => {
     expect(inDialog(el, "[data-payment-refunded]")).not.toBeNull();
   });
 
-  it("refuses a refund acknowledgment that answers for another bill and says it could not be opened", async () => {
+  it("Back from a refund acknowledgment keeps the Pay form", async () => {
     const refund = refundOf();
-    const getTenderRefundAcknowledgment = vi.fn().mockResolvedValue({
-      parent: "bill",
-      workingOrderId: "wo-other",
-      paymentReference: refund.paymentId,
-      refund,
-      printQueued: false,
-      issuer: { venueName: "Venue", nif: "61000002T" },
-      customerName: null,
-      method: "cash",
-      last4: null,
-    });
+    const acknowledgment = acknowledgmentOf(refund);
+    const reply = deferred<typeof acknowledgment>();
+    const getTenderRefundAcknowledgment = vi.fn().mockReturnValue(reply.promise);
     const el = await askRefund(
       {
         refundBillPayment: vi.fn().mockResolvedValue(givenBack(cashPaid, refund)),
@@ -8355,6 +8349,68 @@ describe("till-app: giving back a bill payment", () => {
       },
       cashPaid,
     );
+    await choosePayWay(el, "contribution");
+    await type(el, "amount", "3.50");
+    const payPath = location.pathname;
+    expect(payPath).toMatch(/^\/pos\/.*\/payment\/pay$/);
+    const push = vi.spyOn(history, "pushState");
+    const replace = vi.spyOn(history, "replaceState");
+    onTestFinished(() => {
+      push.mockRestore();
+      replace.mockRestore();
+    });
+    const receipt = () => el.shadowRoot!.querySelector("till-refund-acknowledgment");
+    const link = '[data-payment-refund-ack="r-1"]';
+
+    const closeMethods = [
+      () => history.back(),
+      () => userEvent.keyboard("{Escape}"),
+      () => receipt()!.shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!.click(),
+    ];
+    for (const [index, close] of closeMethods.entries()) {
+      push.mockClear();
+      await press(el, link);
+      if (index === 0) {
+        expect(getTenderRefundAcknowledgment).toHaveBeenCalledOnce();
+        expect(receipt()).toBeNull();
+        expect(push).not.toHaveBeenCalled();
+        expect(location.pathname).toBe(payPath);
+        reply.resolve(acknowledgment);
+      }
+      await expect.poll(receipt).not.toBeNull();
+      expect(push).toHaveBeenCalledOnce();
+      expect(location.pathname).toBe(payPath.replace(/pay$/, "refund-acknowledgment"));
+
+      await close();
+      await expect.poll(receipt).toBeNull();
+      expect(location.pathname).toBe(payPath);
+      expect(inDialog(el, '[name="amount"]')).toHaveProperty("value", "3.50");
+      await expect.poll(() => dialog(el)?.shadowRoot?.activeElement).toBe(inDialog(el, link));
+      expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+    }
+
+    replace.mockClear();
+    history.forward();
+    await expect.poll(() => replace.mock.calls.length).toBe(1);
+    expect(location.pathname).toBe(payPath);
+    expect(receipt()).toBeNull();
+    expect(getTenderRefundAcknowledgment).toHaveBeenCalledTimes(3);
+  });
+
+  it("refuses a refund acknowledgment that answers for another bill and says it could not be opened", async () => {
+    const refund = refundOf();
+    const getTenderRefundAcknowledgment = vi
+      .fn()
+      .mockResolvedValue(acknowledgmentOf(refund, "wo-other"));
+    const el = await askRefund(
+      {
+        refundBillPayment: vi.fn().mockResolvedValue(givenBack(cashPaid, refund)),
+        getTenderRefundAcknowledgment,
+      },
+      cashPaid,
+    );
+    const push = vi.spyOn(history, "pushState");
+    onTestFinished(() => push.mockRestore());
     await press(el, '[data-payment-refund-ack="r-1"]');
     await expect
       .poll(() =>
@@ -8365,6 +8421,7 @@ describe("till-app: giving back a bill payment", () => {
         ].map((actions) => actions.error),
       )
       .toContain(t("refund_ack.load_failed"));
+    expect(push).not.toHaveBeenCalled();
     expect(getTenderRefundAcknowledgment).toHaveBeenCalledWith(refund.id);
     expect(el.shadowRoot!.querySelector("till-refund-acknowledgment")).toBeNull();
   });

@@ -416,6 +416,8 @@ If the card provider cannot refund the payment yet, this attempt returned no mon
 You can close the window and start a new refund later.
 
 Once the refund is complete, choose **View acknowledgment** next to it in the bill’s payments.
+From the Pay form or a guest’s share, use **Back**, your browser’s Back or Escape to return to the
+form with your choices still there.
 After invoicing, you can open the refund in **Find a bill**.
 Choose **Print** for the first copy. You can reprint it from the dashboard’s **Print Queue** for seven days.
 

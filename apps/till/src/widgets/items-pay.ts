@@ -15,7 +15,17 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { portionGroups } from "../state/portion-groups.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
 import { paysOnNewBill } from "../state/pay-for-items.js";
-import type { PayLine } from "./bill-pay-dialog.js";
+
+export interface PayLine {
+  lineNo: number;
+  lineId: string;
+  name: string;
+  quantity: string;
+  total: string;
+  /** One unit's price when the dish can be paid for a unit at a time; null when only whole. */
+  unitTotal: string | null;
+  portionKey?: string;
+}
 
 const money = (value: string): string => formatMoney(value, currentLocale());
 

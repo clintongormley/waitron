@@ -19,6 +19,7 @@ import type {
   BillPaymentRequest,
   BillPaymentResult,
   BillPaymentView,
+  BillRefundView,
   PayOutcome,
   TillSaleResult,
 } from "./api/payments-api.js";
@@ -8802,7 +8803,11 @@ describe("a parked counter bill from Find a bill", () => {
       "till-counter-screen",
     );
 
-  async function openRow(row: BillRow, device: Record<string, unknown>) {
+  async function openRow(
+    row: BillRow,
+    device: Record<string, unknown>,
+    payments: BillPaymentView[] = [],
+  ) {
     const { el } = await mountApp({
       ...device,
       findBillOptions: vi.fn().mockResolvedValue(billOptions),
@@ -8840,6 +8845,7 @@ describe("a parked counter bill from Find a bill", () => {
           total: "9.90",
           received: row.paid,
           outstanding: row.stillOwed,
+          payments,
         }),
       ),
       previewBillPayment: vi.fn().mockResolvedValue(cash(row.stillOwed, "0.00")),
@@ -8936,6 +8942,64 @@ describe("a parked counter bill from Find a bill", () => {
     await type(el, "amount", "3.50");
 
     await checkQrReturnToPay(el);
+  });
+
+  it("Escape from a refund acknowledgment returns to separate Counter Pay", async () => {
+    const refund: BillRefundView = {
+      id: "counter-refund",
+      paymentId: "pay-1",
+      submissionId: "refund-submission",
+      appliedAmount: "1.00",
+      tipAmount: "0.00",
+      reason: "Charged twice",
+      state: "completed",
+      createdAt: "2026-09-30T20:10:00.000Z",
+      completedAt: "2026-09-30T20:10:00.000Z",
+    };
+    const getTenderRefundAcknowledgment = vi.fn().mockResolvedValue({
+      parent: "bill",
+      workingOrderId: "wo-parked",
+      paymentReference: refund.paymentId,
+      refund,
+      printQueued: false,
+      issuer: { venueName: "Venue", nif: "61000002T" },
+      customerName: null,
+      method: "cash",
+      last4: null,
+    });
+    const el = await openRow(partPaid, onPhone({ getTenderRefundAcknowledgment }), [
+      paymentOf({ applied: "6.00", tendered: "6.00", refunds: [refund] }),
+    ]);
+    await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("4.90");
+    await type(el, "amount", "3.50");
+    const payPath = location.pathname;
+    expect(payPath).toMatch(/^\/pos\/.*\/payment\/pay$/);
+    const push = vi.spyOn(history, "pushState");
+    onTestFinished(() => push.mockRestore());
+    const acknowledgment = () => el.shadowRoot!.querySelector("till-refund-acknowledgment");
+    const link = '[data-payment-refund-ack="counter-refund"]';
+
+    await press(el, link);
+    await expect.poll(acknowledgment).not.toBeNull();
+    expect(push).toHaveBeenCalledOnce();
+    expect(location.pathname).toBe(payPath.replace(/pay$/, "refund-acknowledgment"));
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(acknowledgment).toBeNull();
+    expect(location.pathname).toBe(payPath);
+    expect(inDialog(el, '[name="amount"]')).toHaveProperty("value", "3.50");
+
+    await choosePayMethod(el, "cash");
+    await type(el, "tendered", "3.50");
+    await press(el, "[data-pay-continue]");
+    await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+    push.mockClear();
+    await press(el, link);
+    await expect.poll(acknowledgment).not.toBeNull();
+    expect(push).not.toHaveBeenCalled();
+    acknowledgment()!.shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!.click();
+    await expect.poll(acknowledgment).toBeNull();
+    expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+    expect(location.pathname).toBe(payPath);
   });
 
   it("scanning from the full Pay form retires the camera before the equipment pick", async () => {

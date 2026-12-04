@@ -2,8 +2,17 @@ import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import type { RefundNotice } from "./bill-pay-dialog.js";
 import { paymentSlipButton, type PaymentSlipAction } from "./pay-equipment.js";
+
+/** What a refund just did: the amount given back, how, and whether it was keyed on a separate card
+ * terminal; a card refund may still be waiting for its provider, or have failed. */
+export interface RefundNotice {
+  refusalReason?: "provider_balance_unavailable";
+  state: "completed" | "pending" | "failed";
+  amount: string;
+  method: "cash" | "card";
+  terminal: boolean;
+}
 
 /** The payment just taken: the change it handed back, null for a card; for a card still at the
  * reader, the amount it holds on the bill; on a handheld, for a card charged on a reader, the

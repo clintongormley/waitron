@@ -22,19 +22,19 @@ refund, historical acknowledgments from Find a bill, and docked Counter Pay keep
    and adds no step. The table case checks the full set of close actions. The Counter case checks
    the full form that has no `payHistory` property.
 3. In `apps/till/src/till-navigation.ts`, allow the new Pay child only over `pay` and `share`.
-   Reuse child traversal and stale Forward handling. Route the refund child’s accepted close through
-   `TillNavigationScreen.closeRefundAcknowledgment()` to `#closeBillRefundAcknowledgment(true)` in
-   `apps/till/src/till-app.ts`. In that app, enter the child after the current bill’s reply is checked,
-   when the dialog confirms an eligible underlying view. The acknowledgment’s Back first
-   tries `backFromPayChild`, then uses its direct close fallback. A forced close, including API
-   change, retires the child by replacement. Leave the existing print reset and reply checks in place.
+   Reuse child traversal and stale Forward handling. Handle the refund child in `leavePayChild`
+   and send its close event to `#closeBillRefundAcknowledgment(true)` in `apps/till/src/till-app.ts`.
+   Enter the child after the current bill’s reply is checked, if the dialog has an eligible
+   underlying view. The acknowledgment’s Back tries `backFromPayChild` before its direct fallback.
+   A forced close, including API change, retires the child by replacement. Keep print reset and
+   reply checks. The app has 21 lines of room for the event, entry and the two close paths.
 4. In `apps/till/src/widgets/bill-pay-dialog.ts`, expose `canTrackRefundAcknowledgment` using
-   `#separatePay`, `preview`, `itemsReview` and `nextOffered`. This excludes confirmation even
-   when its address still says `pay`, and excludes Paid between guests. Escape tries the same history
-   close using `payHistory` or the full-form history property that QR uses. Only a recorded step
-   takes this route. Give the acknowledgment the same draft exemption as QR. For room, remove
-   comments that restate `scanning`, `#leftTaken`, `#sent`, `#accept`, `PayLine` and its fields,
-   and the declarations for `PayRequest` and `BillPayConfirmDetail`. Keep both existing file caps.
+   `#separatePay`, `preview`, `itemsReview` and `nextOffered`. Escape goes through
+   `#backFromChild` and the same history link as QR, including when Counter has no `payHistory`.
+   Give the acknowledgment the same draft exemption as QR. Move `PayLine` and `RefundNotice` to
+   the widgets that use them and keep the exports. Remove the comments above `PayRequest` and
+   `BillPayConfirmDetail` and the ones that restate `scanning`, `#leftTaken` and `#sent`. Keep the
+   `#accept` and `unitTotal` comments and both file caps.
 5. Run both changed browser files, Till typecheck and the no-history-length and product-file-size
    guards. Record Back at phone width. Update `docs/developers/design-system.md`, the open work in
    `docs/backlog.md`, and `apps/server/src/guide/{en,es}/table-service.md` by the acknowledgment link.
