@@ -8,7 +8,7 @@ import { decodeEscapes, sourceFilesIn } from "./no-till-as-issuer.mjs";
 
 const BADGE = "packages/ui/src/components/wt-lozenge.ts";
 
-/** File → how many selectors match and why. The list only shrinks: each count must be exact. */
+/** File → how many selectors match and why it is kept. Each count must be exact. */
 const allowed: Record<string, { count: number; reason: string }> = {
   "apps/dashboard/src/widgets/alerts-bell.ts": { count: 1, reason: "kept: a count badge" },
   "apps/till/src/widgets/counted-name.ts": { count: 1, reason: "kept: a count badge" },
@@ -24,14 +24,8 @@ const allowed: Record<string, { count: number; reason: string }> = {
   },
   "apps/dashboard/src/widgets/product-list-layout.ts": {
     count: 1,
-    reason:
-      "to move: the ordering mark moves in A1802 PR 2; the allergen mark stays (A1817-3 settles its look)",
+    reason: "kept: the allergen mark, a fact about the dish (A1817-3 settles its look)",
   },
-  "apps/dashboard/src/screens/themes-card.ts": { count: 4, reason: "to move in A1802 PR 2" },
-  "apps/dashboard/src/widgets/theme-text.ts": { count: 1, reason: "to move in A1802 PR 2" },
-  "apps/dashboard/src/widgets/theme-advanced.ts": { count: 1, reason: "to move in A1802 PR 2" },
-  "apps/dashboard/src/widgets/purchase-list.ts": { count: 1, reason: "to move in A1802 PR 2" },
-  "packages/workforce/src/hours-ui/hours-view.ts": { count: 3, reason: "to move in A1802 PR 2" },
 };
 
 const NAMES = /\b(?:pill|badge|tag)\b/;
