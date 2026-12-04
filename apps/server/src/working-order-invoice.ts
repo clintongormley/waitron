@@ -90,6 +90,23 @@ export type InvoiceChoiceColumns = Pick<
   | "recipientIdentifierCountryCode"
 >;
 
+/** Selects every one of {@link InvoiceChoiceColumns} from `working_orders`. */
+export const INVOICE_CHOICE_SELECT = {
+  invoiceType: workingOrders.invoiceType,
+  invoiceDelivery: workingOrders.invoiceDelivery,
+  recipientTaxId: workingOrders.recipientTaxId,
+  recipientLegalName: workingOrders.recipientLegalName,
+  recipientAddress: workingOrders.recipientAddress,
+  recipientCountryCode: workingOrders.recipientCountryCode,
+  recipientIdentifierType: workingOrders.recipientIdentifierType,
+  recipientIdentifierCountryCode: workingOrders.recipientIdentifierCountryCode,
+} satisfies Record<keyof InvoiceChoiceColumns, unknown>;
+
+/** A row read with {@link INVOICE_CHOICE_SELECT}. */
+export type InvoiceChoiceRow = {
+  [K in keyof typeof INVOICE_CHOICE_SELECT]: (typeof workingOrders.$inferSelect)[K];
+};
+
 /** {@link InvoiceChoiceColumns} for an invoice choice on `orderId` whose recipient is already
  * checked; its delivery is checked here, against the printers `cfg`'s device may choose. */
 export async function invoiceChoiceColumns(
@@ -125,21 +142,27 @@ export async function invoiceChoiceColumns(
 export async function readInvoiceChoiceColumns(
   tx: Transaction,
   orderId: string,
-): Promise<InvoiceChoiceColumns> {
+): Promise<InvoiceChoiceRow> {
   const [order] = await tx
-    .select({
-      invoiceType: workingOrders.invoiceType,
-      invoiceDelivery: workingOrders.invoiceDelivery,
-      recipientTaxId: workingOrders.recipientTaxId,
-      recipientLegalName: workingOrders.recipientLegalName,
-      recipientAddress: workingOrders.recipientAddress,
-      recipientCountryCode: workingOrders.recipientCountryCode,
-      recipientIdentifierType: workingOrders.recipientIdentifierType,
-      recipientIdentifierCountryCode: workingOrders.recipientIdentifierCountryCode,
-    })
+    .select(INVOICE_CHOICE_SELECT)
     .from(workingOrders)
     .where(eq(workingOrders.id, orderId));
   return order!;
+}
+
+/** `choice` with no customer unless it is a full invoice: a ticket files no customer
+ * (`selectOrderInvoice`), and the payment row refuses an F2 that names one. */
+export function ownReceiptInvoiceColumns(choice: InvoiceChoiceRow): InvoiceChoiceRow {
+  if (choice.invoiceType === "F1") return choice;
+  return {
+    ...choice,
+    recipientTaxId: null,
+    recipientLegalName: null,
+    recipientAddress: null,
+    recipientCountryCode: null,
+    recipientIdentifierType: null,
+    recipientIdentifierCountryCode: null,
+  };
 }
 
 export async function refuseUnavailableFullInvoice(

@@ -48,7 +48,11 @@ import {
 import type { TillSaleResult } from "./till-sale.js";
 import { billPaymentFingerprint } from "./bill-payment-fingerprint.js";
 import { parseSetMenuWireLines } from "./set-menu-wire-lines.js";
-import { readInvoiceChoiceColumns, refuseUnavailableFullInvoice } from "./working-order-invoice.js";
+import {
+  ownReceiptInvoiceColumns,
+  readInvoiceChoiceColumns,
+  refuseUnavailableFullInvoice,
+} from "./working-order-invoice.js";
 import { saveHeldOrderIn } from "./working-order-held-write.js";
 import { refusePaymentInFlight, refuseRefundInProgress } from "./working-order-edit-state.js";
 import { createOpenOrder } from "./working-order-open.js";
@@ -667,7 +671,9 @@ export async function beginBillPayment(
     state === "pending" && (await readerSlipWanted(tx, cfg, req.printCardSlip, deps.readerId));
   const float = req.method === "cash" ? await openWaiterFloat(tx, operator.personId) : undefined;
   const ownInvoice =
-    req.ownReceipt === true ? await readInvoiceChoiceColumns(tx, workingOrderId) : {};
+    req.ownReceipt === true
+      ? ownReceiptInvoiceColumns(await readInvoiceChoiceColumns(tx, workingOrderId))
+      : {};
   const [payment] = await tx
     .insert(billPayments)
     .values({

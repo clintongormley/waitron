@@ -91,10 +91,11 @@ Smaller decisions, each with a recommended default:
 **PR B CHANGES THE DATABASE; PR A does not.** The old plan's "Adds: nothing to the database"
 (`:1451`) is wrong for PR B: a reader card's advance is issued later from the stored payment row
 (`bill-payment-settlement.ts:652-678`), which today stores only `own_receipt`
-(`packages/db/src/schema/bill-payments.ts:72-73`). PR B adds seven nullable columns to
-`bill_payments` copying `working_orders`' names (`packages/db/src/schema/orders.ts:104-112`): six
-`recipient_*` and `invoice_delivery`. #4984's `InvoiceChoiceColumns` has eight fields; the eighth,
-`invoiceType`, is implied by `recipient_tax_id` being set. Rules, by trigger as `working_orders`
+(`packages/db/src/schema/bill-payments.ts:72-73`). PR B adds eight nullable columns to
+`bill_payments` copying `working_orders`' names (`packages/db/src/schema/orders.ts:103-112`), the
+eight fields of #4984's `InvoiceChoiceColumns`: `invoice_type`, six `recipient_*` and
+`invoice_delivery`. `invoice_type` is required for an own receipt: `F1` with a customer, `F2`
+without one (the watcher's 13:52 decision, under PR B below). Rules, by trigger as `working_orders`
 has (`packages/db/triggers/core.sql:688-718`): customer columns all set or all empty; set only with
 `own_receipt = 1`; the identifier type in the same list and its country two capital letters, both or
 neither; a tax number that is not blank. The guard trigger at `core.sql:94` keeps them unchanged.
@@ -171,9 +172,12 @@ task adds net lines to it.
   showing the copied choice matches the bill's at that moment and that the bill's choice cannot
   change while the card is pending (`refusePendingPartPayment`)." Built in B1a-2
   (`bill-payment-own-invoice.test.ts`); the advance reading the row is B1b.
+- 13:05, change 2: "Approved: use the till's existing invoice line (`widgets/pay-invoice-line.ts`,
+  "Receipt instead" / "Full invoice instead"), not a new radio. That is what the owner asked for on
+  2 Dec: "reuse whatever the till already does"." Applied in B2a.
 - 13:52: "an eighth column `invoice_type` ('F1'/'F2'), required when own receipt is asked, so a
   path that forgets is refused by the database rather than filing a ticket … Keep it consistent
-  with the stored customer: F1 needs a customer, and the copy from the bill at request time writes
+  with the stored customer: F1 needs a customer, and the copy from the bill at request time … writes
   the type too. Add a test where an own-receipt row without `invoice_type` is refused." Built in
   B1a-2: `bill_payments_invoice_choice_insert` refuses an own receipt whose type is not `F1` with a
   customer or `F2` without one, and a type on a payment without its own receipt; the guard trigger
@@ -187,14 +191,15 @@ task adds net lines to it.
   `bill-payments.ts:684`; add to the retry shape (`bill-payment-fingerprint.ts:25`); decision 3's
   refusal. Tests: `packages/db/src/schema/bill-payments.test.ts` (rules, unchangeable, beside
   `:682`); a retry with another choice is another request; €3,500 ticket refused with no row.
-- **B1b. Issue from the payment's choice**, else the bill's: example 7 (Acme on a ticket bill,
-  272.73 / 27.27, the rest a ticket naming the F1's number); the payment's email; a reader card keeps
-  the choice through `settlePendingBillPayments`; the A4-off case again. An owed advance's paper
+- **B1b. Issue from the payment row's choice alone** (13:05 change 1): example 7 (Acme on a ticket
+  bill, 272.73 / 27.27, the rest a ticket naming the F1's number); the payment's email; a reader card
+  keeps the choice through `settlePendingBillPayments`; the A4-off case again. An owed advance's paper
   original follows the stored `invoice_delivery`, not the bill's current one: since PR A it reads
   the bill's (`saleReceiptLookup` through `bill_advances.working_order_id`), so after the bill's
   choice moves to another receipt printer, the reprint goes there (found in PR A's run-it review).
-- **B2a. The choice in Pay:** after **Yes**, **Ticket** / **Full invoice** in the dialog's existing
-  radio fieldset (as `#ownReceiptChoice`, `bill-pay-dialog.ts:2341-2358`), no hand-made control;
+- **B2a. The choice in Pay:** after **Yes**, the till's existing invoice line
+  (`apps/till/src/widgets/pay-invoice-line.ts`, **Full invoice instead** / **Receipt instead**) for
+  that payment, as Pay for items uses it (13:05 change 2), not a new radio or hand-made control;
   customer screen through a per-payment flow generalised from `PayItemsInvoiceFlow`, filled with the
   bill's customer; in a new file, since `bill-pay-dialog.ts` is at 2,498 of 2,500 (`:41` of the
   limits file). Tests: API-client spy on the request; new `till-app-advance-full-invoice.test.ts`.
@@ -216,7 +221,7 @@ a customer or a non-ticket series (`record-reissue.ts:229-236`, `not_simplified`
   no generated files.
 - **PR B:** about 300 product lines and 400 test lines, plus the rebuilt starting migration: #3890
   changed 5 generated files (`git show --stat ff01506dc8`: baseline SQL, snapshot, journal, manifest,
-  epoch) for a whole new table; seven columns and their triggers should be about 90-150 generated
+  epoch) for a whole new table; eight columns and their triggers should be about 90-150 generated
   lines.
 
 Estimated per change site against the nearest code doing the same job: `issueAdvance` is 132 lines

@@ -134,6 +134,39 @@ describe("a payment with its own receipt keeps the bill's invoice choice of that
     });
   });
 
+  it("on a ticket bill still holding a customer, stores the ticket type with no customer", async () => {
+    const billId = await seated("Tasting menu");
+    await inTx(venue(), (tx) =>
+      tx
+        .update(workingOrders)
+        .set({
+          recipientTaxId: "B12345678",
+          recipientLegalName: "Harbour Foods",
+          recipientAddress: "Calle Mayor 1",
+          recipientCountryCode: "ES",
+        })
+        .where(eq(workingOrders.id, billId)),
+    );
+    expect(await billChoice(billId)).toMatchObject({
+      invoiceType: "F2",
+      recipientTaxId: "B12345678",
+    });
+
+    const paid = await cash(billId, "30.00", { ownReceipt: true });
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(await paymentChoice(billId)).toEqual({
+      invoiceType: "F2",
+      recipientTaxId: null,
+      recipientLegalName: null,
+      recipientAddress: null,
+      recipientCountryCode: null,
+      recipientIdentifierType: null,
+      recipientIdentifierCountryCode: null,
+      invoiceDelivery: null,
+    });
+  });
+
   it("stores none of it on a payment without its own receipt, even on a full invoice bill", async () => {
     const billId = await seated("Tasting menu");
     await chooseFullInvoice(venue(), billId);
@@ -147,7 +180,7 @@ describe("a payment with its own receipt keeps the bill's invoice choice of that
     );
   });
 
-  it("a pending reader payment holds the copied choice, and the bill's choice cannot change until it ends", async () => {
+  it("a pending reader payment holds the copied choice, and the bill's choice cannot change while it is pending", async () => {
     const billId = await seated("Tasting menu");
     await chooseFullInvoice(venue(), billId);
     const atRequest = await billChoice(billId);
