@@ -417,9 +417,10 @@ You can close the window and start a new refund later.
 
 Once the refund is complete, choose **View acknowledgment** next to it in the bill’s payments.
 At a table, use **Back**, your browser’s Back or Escape to return to the form where you chose what
-to pay, the guest’s share or the payment confirmation you opened it from. If **Pay** opens in a
-separate window for a Counter bill from **Find a bill**, use the same controls to return to the
-amount on the payment confirmation.
+to pay or to the guest’s share. If you opened the acknowledgment from the **Cash** or
+**Other card machine** confirmation for either form, the same controls take you back to that
+confirmation. They also return you to the confirmation when **Pay** opens in a separate window
+for a Counter bill from **Find a bill**.
 After invoicing, you can open the refund in **Find a bill**.
 Choose **Print** for the first copy. You can reprint it from the dashboard’s **Print Queue** for seven days.
 
