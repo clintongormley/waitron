@@ -975,6 +975,10 @@ with `ignoreHTTPSErrors: false`; it did not install an authority in the operatin
 - A1818 still needs the paired Test Cloud rehearsal before automatic address moves after a
   planned local handover can be enabled.
   [Plan](../superpowers/plans/2026-12-02-a1818-planned-cloud-handover.md#pr-3b--waitron-sender)
+- A1832 still needs the old box to apply the verified emergency chart from Cloud. The full
+  emergency move also needs live spare nomination, the promoted box’s sender, the Cloud reader
+  and a paired Test Cloud check.
+  [Plan](../superpowers/plans/2026-12-04-a1832-emergency-cloud-address.md)
 - A stop made while `cloud/replacement.json` is unreadable is not recorded in it.
   [Decision](../backlog/replication-cloud.md#a-stop-made-while-cloudreplacementjson-is-unreadable-is-not-recorded-in-it)
 - The Litestream stream's sealed-state restore and activation still need integration with Cloud

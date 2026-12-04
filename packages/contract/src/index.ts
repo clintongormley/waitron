@@ -19,6 +19,8 @@ export {
   encodeMachine,
   readMachineClaims,
   verifyMachine,
+  readEmergencySpareRenewal,
+  verifyEmergencyHandover,
   encodePlannedHandoverConfirmation,
   verifyPlannedHandoverConfirmation,
   InstallationError,
@@ -34,3 +36,23 @@ export {
   type LeaseInput,
   type LeaseClaims,
 } from "./signing/access-lease.js";
+export {
+  encodeEmergencyHandover,
+  encodeEmergencySpareRenewal,
+  EMERGENCY_CHART_MAX_BYTES,
+  EMERGENCY_HANDOVER_REQUEST_MAX_BYTES,
+  type EmergencyHandoverClaims,
+  type EmergencySpare,
+} from "./signing/emergency-handover.js";
+export { canonicalize, type CanonicalValue } from "./canonicalize.js";
+export {
+  isMembershipDocument,
+  MAX_ENDORSEMENTS as MAX_MEMBERSHIP_ENDORSEMENTS,
+  MAX_NODES as MAX_MEMBERSHIP_NODES,
+  MAX_REVOKED as MAX_MEMBERSHIP_REVOKED,
+  type Endorsement,
+  type MembershipDocumentBody,
+  type MembershipNode,
+  type NodeStanding,
+  type SignedMembershipDocument,
+} from "./membership-document.js";

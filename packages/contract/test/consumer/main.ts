@@ -10,6 +10,8 @@ import {
   verifyPairingV4Proof,
   verifyPairingV5Proof,
   encodeMachine,
+  encodeEmergencyHandover,
+  verifyEmergencyHandover,
   verifyMachine,
   encodePlannedHandoverConfirmation,
   verifyPlannedHandoverConfirmation,
@@ -204,3 +206,53 @@ assert.deepEqual(verifyLease(lease, new Map([[issuer.keyId, issuer.publicKey]]),
   audience: "control",
 });
 assert.throws(() => verifyLease(lease, new Map(), origin, now));
+
+const spare = {
+  sourceNodeId: id(1),
+  nodeId: id(6),
+  localPublicKey: keys.publicKey.export({ type: "spki", format: "der" }).toString("base64"),
+  cloudPublicKey: publicKey,
+  tunnelPublicKey: Buffer.alloc(32, 2).toString("base64"),
+};
+const machineProof = (input: Parameters<typeof encodeMachine>[0]) => {
+  const bytes = encodeMachine(input);
+  return {
+    payload: bytes.toString("base64url"),
+    signature: sign(null, bytes, keys.privateKey).toString("base64url"),
+  };
+};
+const body = {
+  nodes: [{ contactUrl: "https://spare.example.test", nodeId: id(6), standing: "serving-primary" }],
+  revoked: [id(1)],
+  term: 2,
+};
+const signedChart = () =>
+  Buffer.from(
+    JSON.stringify({
+      body,
+      signerNodeId: id(6),
+      signature: sign(null, Buffer.from(JSON.stringify(body)), keys.privateKey).toString("base64"),
+      endorsements: [],
+    }),
+  );
+body.nodes[0].contactUrl += "x".repeat(32768 - signedChart().length);
+const largestChart = signedChart();
+assert.equal(largestChart.length, 32768);
+const chart = largestChart.toString("base64url");
+const handoverClaims = {
+  origin,
+  venueId: id(2),
+  sourceInstallationId: id(3),
+  operationId: id(4),
+  chart,
+};
+const emergency = {
+  ...claims,
+  action: "emergency-handover",
+  lease: "",
+  body: encodeEmergencyHandover(handoverClaims),
+};
+assert.deepEqual(
+  verifyEmergencyHandover(machineProof(emergency), { ...handoverClaims, spare }, now),
+  handoverClaims,
+);

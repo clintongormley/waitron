@@ -1,4 +1,15 @@
 import { createPublicKey, verify, type KeyObject } from "node:crypto";
+import { canonicalize, type CanonicalValue } from "../canonicalize.js";
+import { isMembershipDocument } from "../membership-document.js";
+import {
+  EMERGENCY_CHART_MAX_BYTES,
+  emergencyBodyMax,
+  emergencyPayloadMax,
+  encodeEmergencySpareRenewal,
+  readEmergencyBody,
+  type EmergencyHandoverClaims,
+  type EmergencySpare,
+} from "./emergency-handover.js";
 import { isPairingUuid } from "./pairing-proof.js";
 
 export type MachineAction =
@@ -28,6 +39,7 @@ export type MachineAction =
   | "address-lookup"
   | "tunnel-provision"
   | "planned-handover"
+  | "emergency-handover"
   | "error-report"
   | "release-held"
   | "staff-report"
@@ -56,6 +68,7 @@ export interface PlannedHandoverConfirmation {
   challengeNonce: string;
 }
 const plannedHandoverTag = "waitron-cloud-planned-handover-v1";
+const machinePayloadMax = 12000;
 export class InstallationError extends Error {
   readonly code: "invalid_proof" | "unavailable" | "revoked" | "conflict" | "permission_denied";
   constructor(code: InstallationError["code"]) {
@@ -100,7 +113,10 @@ export function originValid(value: unknown): value is string {
 export function dateValid(value: unknown): value is number {
   return Number.isSafeInteger(value) && Number(value) >= 0;
 }
-export function envelope(value: unknown): { bytes: Buffer; signature: Buffer; values: unknown[] } {
+export function envelope(
+  value: unknown,
+  max = 12000,
+): { bytes: Buffer; signature: Buffer; values: unknown[] } {
   if (
     !value ||
     typeof value !== "object" ||
@@ -109,7 +125,7 @@ export function envelope(value: unknown): { bytes: Buffer; signature: Buffer; va
   )
     return invalid();
   const e = value as SignedEnvelope,
-    bytes = decode(e.payload, 12000),
+    bytes = decode(e.payload, max),
     signature = decode(e.signature, 86);
   const values: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
   if (
@@ -150,10 +166,12 @@ function validatePlannedHandoverBody(body: string): void {
   else invalid();
 }
 
-/** Returns unverified claims. Call verifyMachine with the key required by the route before acting on them. */
-export function readMachineClaims(value: unknown): MachineClaims {
+function readMachineEnvelope(value: unknown, max = emergencyPayloadMax) {
   try {
-    const { values: v } = envelope(value);
+    const { values: v, bytes, signature } = envelope(value, max);
+    const emergency = v[2] === "emergency-handover";
+    if (!emergency && (value as SignedEnvelope).payload.length > machinePayloadMax)
+      return invalid();
     if (
       v.length !== 8 ||
       v[0] !== "waitron-cloud-machine-v1" ||
@@ -185,6 +203,7 @@ export function readMachineClaims(value: unknown): MachineClaims {
         "address-lookup",
         "tunnel-provision",
         "planned-handover",
+        "emergency-handover",
         "error-report",
         "release-held",
         "staff-report",
@@ -196,14 +215,14 @@ export function readMachineClaims(value: unknown): MachineClaims {
       typeof v[6] !== "string" ||
       v[6].length > 4096 ||
       typeof v[7] !== "string" ||
-      v[7].length > 4096
+      v[7].length > (emergency ? emergencyBodyMax : 4096)
     )
       return invalid();
     if (v[2] === "planned-handover") {
       if (v[6] !== "") return invalid();
       validatePlannedHandoverBody(v[7]);
     }
-    return {
+    const machine: MachineClaims = {
       origin: v[1],
       action: v[2] as MachineAction,
       installationId: v[3],
@@ -212,10 +231,22 @@ export function readMachineClaims(value: unknown): MachineClaims {
       lease: v[6],
       body: v[7],
     };
+    if (emergency) {
+      const body = readEmergencyBody(machine);
+      if (!body) return invalid();
+      emergencyChartBytes(body.chart);
+    }
+    return { claims: machine, bytes, signature };
   } catch {
     return invalid();
   }
 }
+
+/** Returns unverified claims. Call verifyMachine with the key required by the route before acting on them. */
+export function readMachineClaims(value: unknown): MachineClaims {
+  return readMachineEnvelope(value).claims;
+}
+
 export function verifyMachine(
   value: unknown,
   key: string,
@@ -224,13 +255,13 @@ export function verifyMachine(
   now = Date.now(),
 ): MachineClaims {
   try {
-    const c = readMachineClaims(value),
-      e = envelope(value);
+    const max = action === "emergency-handover" ? emergencyPayloadMax : machinePayloadMax;
+    const { claims: c, bytes, signature } = readMachineEnvelope(value, max);
     if (
       c.origin !== origin ||
       c.action !== action ||
       Math.abs(now - c.issuedAt) > 60000 ||
-      !verify(null, e.bytes, publicKey(key), e.signature)
+      !verify(null, bytes, publicKey(key), signature)
     )
       return invalid();
     return c;
@@ -291,6 +322,93 @@ export function verifyPlannedHandoverConfirmation(
       successorTunnelPublicKey: v[7],
       challengeNonce: v[8],
     };
+  } catch {
+    return invalid();
+  }
+}
+
+function paddedBase64(value: unknown, size: number): Buffer {
+  if (typeof value !== "string" || value.length !== Math.ceil(size / 3) * 4) return invalid();
+  const bytes = Buffer.from(value, "base64");
+  if (bytes.length !== size || bytes.toString("base64") !== value) return invalid();
+  return bytes;
+}
+
+function membershipKey(value: unknown): KeyObject {
+  return publicKey(paddedBase64(value, 44).toString("base64url"));
+}
+
+/** Read the renewal only after authenticating the current installation's machine proof. */
+export function readEmergencySpareRenewal(c: MachineClaims): EmergencySpare | undefined {
+  try {
+    if (c.action !== "renew" || c.lease !== "") return invalid();
+    if (c.body === "{}") return;
+    const { emergencySpare: spare } = JSON.parse(c.body) as { emergencySpare?: EmergencySpare };
+    if (
+      !spare ||
+      !isPairingUuid(spare.sourceNodeId) ||
+      !isPairingUuid(spare.nodeId) ||
+      spare.sourceNodeId === spare.nodeId ||
+      encodeEmergencySpareRenewal(spare) !== c.body
+    )
+      return invalid();
+    membershipKey(spare.localPublicKey);
+    publicKey(spare.cloudPublicKey);
+    paddedBase64(spare.tunnelPublicKey, 32);
+    return spare;
+  } catch {
+    return invalid();
+  }
+}
+
+function emergencyChartBytes(chart: string): Buffer {
+  const bytes = decode(chart, emergencyBodyMax);
+  if (bytes.length > EMERGENCY_CHART_MAX_BYTES) return invalid();
+  return bytes;
+}
+
+export function verifyEmergencyHandover(
+  value: unknown,
+  expected: {
+    origin: string;
+    venueId: string;
+    sourceInstallationId: string;
+    spare: EmergencySpare;
+  },
+  now: number,
+): EmergencyHandoverClaims {
+  try {
+    const { origin, sourceInstallationId, spare, venueId } = expected;
+    const machine = verifyMachine(value, spare.cloudPublicKey, origin, "emergency-handover", now);
+    const request = readEmergencyBody(machine);
+    if (request?.venueId !== venueId || machine.installationId !== sourceInstallationId)
+      return invalid();
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(
+      emergencyChartBytes(request.chart),
+    );
+    const chart: unknown = JSON.parse(text);
+    if (!isMembershipDocument(chart) || chart.signerNodeId !== spare.nodeId) return invalid();
+    const { nodes, revoked } = chart.body;
+    const standings = new Map(nodes.map((node) => [node.nodeId, node.standing]));
+    const sourceStanding = standings.get(spare.sourceNodeId);
+    if (
+      standings.size !== nodes.length ||
+      standings.get(spare.nodeId) !== "serving-primary" ||
+      nodes.filter((node) => node.standing === "serving-primary").length !== 1 ||
+      !(
+        sourceStanding === "sell-only" ||
+        sourceStanding === "evicted" ||
+        revoked?.includes(spare.sourceNodeId)
+      ) ||
+      !verify(
+        null,
+        Buffer.from(canonicalize(chart.body as unknown as CanonicalValue)),
+        membershipKey(spare.localPublicKey),
+        paddedBase64(chart.signature, 64),
+      )
+    )
+      return invalid();
+    return request;
   } catch {
     return invalid();
   }

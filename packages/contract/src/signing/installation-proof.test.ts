@@ -1,12 +1,17 @@
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import {
   encodeMachine,
+  encodeEmergencyHandover,
+  encodeEmergencySpareRenewal,
+  readEmergencySpareRenewal,
+  verifyEmergencyHandover,
   encodePlannedHandoverConfirmation,
   readMachineClaims,
   verifyMachine,
   verifyPlannedHandoverConfirmation,
   InstallationError,
   type MachineClaims,
+  type Endorsement,
 } from "../index.js";
 const keys = generateKeyPairSync("ed25519"),
   other = generateKeyPairSync("ed25519");
@@ -214,9 +219,11 @@ it("enforces the 12000-character encoded payload limit on valid signed claims", 
   const value = { ...claims, lease: "x".repeat(4096), body: '"'.repeat(2366) + "a" };
   const boundary = proof(value);
   expect(boundary.payload).toHaveLength(12000);
+  expect(readMachineClaims(boundary)).toEqual(value);
   expect(check(boundary)).toEqual(value);
   const oversized = proof({ ...value, body: value.body + "a" });
   expect(oversized.payload).toHaveLength(12002);
+  expect(() => readMachineClaims(oversized)).toThrow(InstallationError);
   expect(() => check(oversized)).toThrow(InstallationError);
 });
 it.each([
@@ -402,3 +409,199 @@ it.each(["owner-recovery-read", "owner-recovery-approve", "owner-recovery-refuse
     }
   },
 );
+
+describe("emergency Cloud handover", () => {
+  const id = (n: number) => `12345678-1234-4234-8234-${String(n).padStart(12, "0")}`;
+  const local = generateKeyPairSync("ed25519");
+  const spare = {
+    sourceNodeId: id(1),
+    nodeId: id(2),
+    localPublicKey: local.publicKey.export({ type: "spki", format: "der" }).toString("base64"),
+    cloudPublicKey: publicKey,
+    tunnelPublicKey: Buffer.alloc(32, 1).toString("base64"),
+  };
+  const expected = { origin: claims.origin, venueId: id(3), sourceInstallationId: id(4), spare };
+  const node = (nodeId: string, standing: string) => ({
+    contactUrl: "https://box.example.test",
+    nodeId,
+    standing,
+  });
+  const a = node(spare.sourceNodeId, "sell-only");
+  const b = node(spare.nodeId, "serving-primary");
+  const chartBytes = (nodes = [a, b], revoked?: string[], endorsements: Endorsement[] = []) => {
+    const term = revoked ? Number.MAX_SAFE_INTEGER : 2;
+    const body = revoked ? { nodes, revoked, term } : { nodes, term };
+    return Buffer.from(
+      JSON.stringify({
+        body,
+        signerNodeId: spare.nodeId,
+        signature: sign(null, Buffer.from(JSON.stringify(body)), local.privateKey).toString(
+          "base64",
+        ),
+        endorsements,
+      }),
+    );
+  };
+  const wireBody = (chart: Buffer, venueId = expected.venueId, origin = expected.origin) =>
+    JSON.stringify([
+      "waitron-cloud-emergency-handover-v1",
+      origin,
+      venueId,
+      id(4),
+      claims.operationId,
+      chart.toString("base64url"),
+    ]);
+  const request = (body: string) => ({
+    ...claims,
+    installationId: id(4),
+    action: "emergency-handover" as const,
+    lease: "",
+    body,
+  });
+  const read = (chart: Buffer) =>
+    verifyEmergencyHandover(proof(request(wireBody(chart))), expected, now);
+
+  it("authenticates A's compact renewal and recognizes a fresh omission", () => {
+    const { sourceNodeId, nodeId, localPublicKey, cloudPublicKey, tunnelPublicKey } = spare;
+    const body = `{"emergencySpare":{"sourceNodeId":"${sourceNodeId}","nodeId":"${nodeId}","localPublicKey":"${localPublicKey}","cloudPublicKey":"${cloudPublicKey}","tunnelPublicKey":"${tunnelPublicKey}"}}`;
+    const renew = (body: string) => {
+      const c = { ...claims, action: "renew" as const, lease: "", body };
+      return verifyMachine(proof(c), publicKey, claims.origin, "renew", now);
+    };
+    expect(encodeEmergencySpareRenewal(spare)).toBe(body);
+    expect(encodeEmergencySpareRenewal()).toBe("{}");
+    expect(readEmergencySpareRenewal(renew(body))).toEqual(spare);
+    expect(readEmergencySpareRenewal(renew("{}"))).toBeUndefined();
+    for (const patch of [
+      { sourceNodeId: spare.nodeId },
+      { nodeId: "invalid" },
+      { localPublicKey: spare.localPublicKey.slice(0, -1) },
+      { cloudPublicKey: spare.cloudPublicKey + "=" },
+      { tunnelPublicKey: Buffer.alloc(31).toString("base64") },
+    ]) {
+      const bad = JSON.stringify({ emergencySpare: { ...spare, ...patch } });
+      expect(() => readEmergencySpareRenewal(renew(bad))).toThrow(InstallationError);
+    }
+    expect(() => readEmergencySpareRenewal(renew(body + " "))).toThrow(InstallationError);
+    expect(() => readEmergencySpareRenewal({ ...renew(body), lease: "live" })).toThrow(
+      InstallationError,
+    );
+  });
+
+  it("pins the signed request body and returns the original chart for the old box", () => {
+    const chart = chartBytes(),
+      encoded = chart.toString("base64url");
+    const body = {
+      origin: expected.origin,
+      venueId: id(3),
+      sourceInstallationId: id(4),
+      operationId: claims.operationId,
+      chart: encoded,
+    };
+    expect(encodeEmergencyHandover(body)).toBe(wireBody(chart));
+    expect(read(chart)).toEqual(body);
+    expect(read(chartBytes([{ ...a, standing: "evicted" }, b]))).toBeDefined();
+    expect(read(chartBytes([b], [a.nodeId]))).toBeDefined();
+  });
+
+  it("accepts a full membership chart at 32 KiB and refuses one more UTF-8 byte", () => {
+    const nodes = [
+      a,
+      b,
+      ...Array.from({ length: 6 }, (_, index) => node(id(10 + index), "serving-secondary")),
+    ];
+    const revoked = Array.from({ length: 256 }, (_, index) => id(20 + index));
+    const endorsements = nodes.map(({ nodeId }) => ({
+      nodeId,
+      publicKey: spare.localPublicKey,
+      endorsedBy: b.nodeId,
+      signature: sign(null, Buffer.from(nodeId), local.privateKey).toString("base64"),
+    }));
+    const room = 32768 - chartBytes(nodes, revoked, endorsements).length;
+    const longNodes = nodes.map((entry, index) => {
+      const roomForUrl = Math.floor(room / nodes.length) + (index === 0 ? room % nodes.length : 0);
+      return {
+        ...entry,
+        contactUrl:
+          entry.contactUrl +
+          "\u{10000}".repeat(Math.floor(roomForUrl / 4)) +
+          "x".repeat(roomForUrl % 4),
+      };
+    });
+    const exact = chartBytes(longNodes, revoked, endorsements);
+    expect(exact).toHaveLength(32768);
+
+    // A quote is accepted in a machine origin and is escaped in both JSON layers.
+    const origin = "https://" + '"'.repeat(248);
+    expect(new URL(origin).origin).toBe(origin);
+    const largestRequest = (chart: Buffer) => ({
+      ...request(wireBody(chart, expected.venueId, origin)),
+      origin,
+      issuedAt: Number.MAX_SAFE_INTEGER,
+    });
+    const signed = proof(largestRequest(exact));
+    expect(Buffer.byteLength(JSON.stringify(signed))).toBeLessThanOrEqual(65536);
+    expect(
+      verifyEmergencyHandover(signed, { ...expected, origin }, Number.MAX_SAFE_INTEGER).chart,
+    ).toBe(exact.toString("base64url"));
+
+    const [first, ...others] = longNodes;
+    const oversized = chartBytes(
+      [{ ...first, contactUrl: first.contactUrl + "x" }, ...others],
+      revoked,
+      endorsements,
+    );
+    expect(() => readMachineClaims(proof(largestRequest(oversized)))).toThrow(InstallationError);
+    expect(() => readMachineClaims(proof({ ...largestRequest(exact), action: "renew" }))).toThrow(
+      InstallationError,
+    );
+  });
+
+  it("refuses a chart with changed bytes, the wrong signer or a serving old box", () => {
+    const changed = chartBytes().toString().replace('"term":2', '"term":3');
+    const wrongSigner = chartBytes()
+      .toString()
+      .replace(`"signerNodeId":"${b.nodeId}"`, `"signerNodeId":"${a.nodeId}"`);
+    for (const chart of [
+      Buffer.from(changed),
+      Buffer.from(wrongSigner),
+      Buffer.from(chartBytes().toString().replace('"endorsements":[]', '"endorsements":[{}]')),
+      chartBytes([b]),
+      chartBytes([{ ...a, standing: "serving-secondary" }, b]),
+      chartBytes([a, b, node(id(9), "serving-primary")]),
+      chartBytes([a, b, a]),
+    ])
+      expect(() => read(chart)).toThrow(InstallationError);
+  });
+
+  it("refuses mismatched envelope fields, venue or nominated keys", () => {
+    const chart = chartBytes(),
+      machine = request(wireBody(chart)),
+      signed = proof(machine);
+    for (const patch of [
+      { origin: "https://different.test" },
+      { installationId: id(6) },
+      { operationId: id(7) },
+      { lease: "{}" },
+    ])
+      expect(() => readMachineClaims(proof({ ...machine, ...patch }))).toThrow(InstallationError);
+    expect(() =>
+      verifyEmergencyHandover(proof(request(wireBody(chart, id(8)))), expected, now),
+    ).toThrow(InstallationError);
+    expect(() =>
+      verifyEmergencyHandover(signed, { ...expected, sourceInstallationId: id(6) }, now),
+    ).toThrow(InstallationError);
+    const wrongKey = other.publicKey.export({ type: "spki", format: "der" });
+    for (const patch of [
+      { cloudPublicKey: wrongKey.toString("base64url") },
+      { localPublicKey: wrongKey.toString("base64") },
+    ])
+      expect(() =>
+        verifyEmergencyHandover(signed, { ...expected, spare: { ...spare, ...patch } }, now),
+      ).toThrow(InstallationError);
+    const changed = proof(request(wireBody(chart, id(8))));
+    expect(() =>
+      verifyEmergencyHandover({ ...signed, payload: changed.payload }, expected, now),
+    ).toThrow(InstallationError);
+  });
+});

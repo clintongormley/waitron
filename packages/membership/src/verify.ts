@@ -1,3 +1,9 @@
+import {
+  isMembershipDocument,
+  MAX_MEMBERSHIP_ENDORSEMENTS as MAX_ENDORSEMENTS,
+  MAX_MEMBERSHIP_NODES as MAX_NODES,
+  MAX_MEMBERSHIP_REVOKED as MAX_REVOKED,
+} from "@waitron/contract";
 import { bodyMessage } from "./canonicalize.js";
 import { signBytes, verifyBytes } from "./crypto.js";
 import { resolveSignerKey } from "./endorsement.js";
@@ -5,29 +11,13 @@ import { fencedOutNodeIds } from "./fence.js";
 import type {
   Endorsement,
   MembershipDocumentBody,
-  MembershipNode,
-  NodeStanding,
   SignedMembershipDocument,
   SignerVerdict,
   TrustSet,
   VerifyResult,
 } from "./types.js";
 
-const STANDINGS: readonly NodeStanding[] = [
-  "serving-primary",
-  "serving-secondary",
-  "sell-only",
-  "evicted",
-];
-
-// Every cap bounds what an adversarial document can make us do (Ed25519 verifications, memory).
-// MAX_NODES is exported because it is also the most machines one chart can list.
-const MAX_ENDORSEMENTS = 8;
-
-export const MAX_NODES = 8;
-
-/** Revoked ids do not count toward MAX_NODES. */
-export const MAX_REVOKED = 256;
+export { isMembershipDocument, MAX_NODES, MAX_REVOKED };
 
 // The deepest and the largest body a well-formed chart can have: the body, a list, an entry; and
 // every value in the largest one. They bound a body read whatever its shape.
@@ -60,59 +50,6 @@ export function signDocumentBody(body: MembershipDocumentBody, signerPrivateKey:
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return v !== null && typeof v === "object";
-}
-
-// The exact key COUNTS refuse any field beyond the declared ones, at every level — including an
-// unsigned one beside `body`, which the signature does not cover.
-function isNode(v: unknown): v is MembershipNode {
-  if (!isRecord(v)) return false;
-  return (
-    typeof v.nodeId === "string" &&
-    typeof v.contactUrl === "string" &&
-    typeof v.standing === "string" &&
-    STANDINGS.includes(v.standing as NodeStanding) &&
-    Object.keys(v).length === 3
-  );
-}
-
-/** Present only non-empty, without duplicates, and naming no id `nodes` also lists. */
-function isRevokedList(v: unknown, nodes: readonly MembershipNode[]): boolean {
-  if (!Array.isArray(v)) return false;
-  if (v.length === 0 || v.length > MAX_REVOKED) return false;
-  if (!v.every((id) => typeof id === "string")) return false;
-  if (new Set(v).size !== v.length) return false;
-  return !nodes.some((n) => v.includes(n.nodeId));
-}
-
-function isEndorsement(v: unknown): v is Endorsement {
-  if (!isRecord(v)) return false;
-  return (
-    typeof v.nodeId === "string" &&
-    typeof v.publicKey === "string" &&
-    typeof v.endorsedBy === "string" &&
-    typeof v.signature === "string" &&
-    Object.keys(v).length === 4
-  );
-}
-
-export function isMembershipDocument(v: unknown): v is SignedMembershipDocument {
-  if (!isRecord(v)) return false;
-  if (typeof v.signerNodeId !== "string" || typeof v.signature !== "string") return false;
-  if (!Array.isArray(v.endorsements)) return false;
-  if (v.endorsements.length > MAX_ENDORSEMENTS) return false;
-  if (!v.endorsements.every(isEndorsement)) return false;
-  const b = v.body;
-  if (!isRecord(b)) return false;
-  if (typeof b.term !== "number" || !Number.isInteger(b.term) || b.term < 0) return false;
-  if (!Array.isArray(b.nodes)) return false;
-  if (b.nodes.length > MAX_NODES) return false;
-  if (!b.nodes.every(isNode)) return false;
-  const bodyKeys = Object.keys(b).length;
-  if ("revoked" in b) {
-    if (bodyKeys !== 3 || !isRevokedList(b.revoked, b.nodes)) return false;
-  } else if (bodyKeys !== 2) return false;
-  if (Object.keys(v).length !== 4) return false;
-  return true;
 }
 
 /**

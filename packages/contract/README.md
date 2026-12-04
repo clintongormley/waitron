@@ -2,7 +2,8 @@
 
 Use `@waitron/contract` inside Waitron when you need the bytes that a box and Cloud
 sign and verify. The package exports the `waitron-cloud-pair-v3`, `waitron-cloud-pair-v4`, `waitron-cloud-pair-v5`,
-`waitron-cloud-machine-v1`, `waitron-cloud-planned-handover-v1` and `waitron-cloud-access-v1` formats for Node.js.
+`waitron-cloud-machine-v1`, `waitron-cloud-planned-handover-v1`,
+`waitron-cloud-emergency-handover-v1` and `waitron-cloud-access-v1` formats for Node.js.
 It has no runtime dependencies on other Waitron packages.
 
 Use `pairingPayload` and `verifyPairingProof` for v3 pairing requests. Pass an empty
@@ -41,6 +42,68 @@ Use the promoted box’s new Cloud public key to verify its two machine requests
 challenge request for the challenge and from the verified confirmation for the submission. Use the
 old box’s installation ID in both requests. On submission, check the request’s origin and installation
 ID against the confirmation. Give each request a fresh ID and carry the handover ID inside the confirmation.
+
+## Emergency handover
+
+Use a signed `renew` with an empty lease when the current main box names a spare. Give
+`encodeEmergencySpareRenewal` the current box's local node UUID and the spare's local node UUID
+and public keys. The compact body uses this field order.
+
+```json
+{
+  "emergencySpare": {
+    "sourceNodeId": "<old node UUID>",
+    "nodeId": "<spare node UUID>",
+    "localPublicKey": "<base64 Ed25519 SPKI>",
+    "cloudPublicKey": "<base64url Ed25519 SPKI>",
+    "tunnelPublicKey": "<base64 WireGuard key>"
+  }
+}
+```
+
+Encode the local and 32-byte tunnel keys as padded base64. Encode the Cloud key as unpadded
+base64url. Authenticate the renewal with the current installation's registered key before calling
+`readEmergencySpareRenewal`. Pass no spare to encode `{}`. Each fresh renewal that names a spare
+must start a new 24-hour permission, including when it names the same spare. A fresh renewal
+that omits the spare removes the permission. Replaying a renewal leaves the expiry alone.
+
+When the spare promotes locally, give `encodeEmergencyHandover` its signed membership chart
+encoded from UTF-8 bytes to unpadded base64url. It writes the following compact JSON array.
+
+```json
+[
+  "waitron-cloud-emergency-handover-v1",
+  "<Cloud origin>",
+  "<venue UUID>",
+  "<old installation UUID>",
+  "<operation UUID>",
+  "<encoded chart>"
+]
+```
+
+Sign the machine envelope for `emergency-handover` with the spare's Cloud key and an empty lease.
+Use the same origin, installation ID and operation ID in the body and envelope. Call
+`verifyEmergencyHandover` with the stored nomination, venue, origin, old installation ID and
+current time in epoch milliseconds. It verifies the spare's Cloud signature and its local
+signature over the canonical chart body. The spare must sign as the sole primary. The old node
+must be sell-only, evicted or listed under `revoked`. The return value carries the exact chart
+encoding so the receiving application can deliver it to the old box.
+
+Allow at most 32,768 decoded chart bytes, 45,000 characters in the body, 61,000 characters in the
+encoded payload and 65,536 bytes in the HTTP request. Keep the 4,096-character body and
+12,000-character payload limits for other actions. If the chart exceeds the emergency limit,
+the owner reconnects Cloud manually. On each authenticated lifecycle request from the old
+installation retired by this move, Cloud must return HTTP 403 with the chart, including retries
+and a renewal after its lease expires.
+
+```json
+{ "error": "revoked", "emergencyChart": "<encoded chart>" }
+```
+
+The format tests in `src/signing/installation-proof.test.ts` exercise the signed bytes, both keys
+and the size boundary. The installed consumer exercises a signed request at the maximum chart size.
+
+## Checks
 
 Run the format checks and the independent installed-package checks:
 

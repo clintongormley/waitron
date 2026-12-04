@@ -12,6 +12,7 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@waitron/contract": "workspace:*",
     "@waitron/shared": "workspace:*"
   },
   "devDependencies": {
