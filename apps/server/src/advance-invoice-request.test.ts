@@ -162,6 +162,40 @@ describe("a payer's own receipt naming its own invoice", () => {
     });
   });
 
+  it("an emailed full invoice's payment sent again answers as recorded while the mail settings cannot be read", async () => {
+    const billId = await seated("Tasting menu");
+    await inTx(venue(), (tx) => setReceiptContact(tx, "dining@example.test"));
+    const body = {
+      submissionId: randomUUID(),
+      ownReceipt: true,
+      invoice: {
+        invoiceType: "F1",
+        recipient: ACME,
+        delivery: { medium: "email", recipient: "acme@example.com" },
+      },
+    };
+    const first = await cash(
+      billId,
+      "30.00",
+      body,
+      venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(true) }),
+    );
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const unreadable = vi.fn(() => Promise.reject(new Error("mail settings unreadable")));
+
+    const again = await cash(
+      billId,
+      "30.00",
+      body,
+      venue().appWith({ invoiceEmailAvailable: unreadable }),
+    );
+
+    expect(again.status, JSON.stringify(again.json)).toBe(200);
+    expect(again.json).toEqual(first.json);
+    expect(unreadable).not.toHaveBeenCalled();
+    expect(await paymentRows(venue(), billId)).toHaveLength(1);
+  });
+
   it("the same submission sent again with another choice is refused as another request", async () => {
     const billId = await seated("Tasting menu");
     const submissionId = randomUUID();
