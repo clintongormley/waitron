@@ -123,6 +123,7 @@ const EXPECTED_TRIGGERS = [
   "party_allergy_guests_need_answer_update",
   "day_cutover_changes_no_update",
   "bill_payments_guard_update",
+  "bill_payments_invoice_choice_insert",
   "bill_payments_no_delete",
   "waiter_floats_guard_update",
   "waiter_floats_no_delete",

@@ -12,6 +12,8 @@ import { useVenueDb } from "../testing/venue-db.js";
 import {
   BILL_PAYMENT_CHANGE_REFUSAL,
   BILL_PAYMENT_DELETE_REFUSAL,
+  BILL_PAYMENT_INVOICE_CUSTOMER_REFUSAL,
+  BILL_PAYMENT_INVOICE_OWN_RECEIPT_REFUSAL,
   REFUND_CHANGE_REFUSAL,
   REFUND_DELETE_REFUSAL,
 } from "../trigger-refusals.js";
@@ -680,6 +682,13 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       ["the source", `source = 'demo_seed', device_id = null`],
       ["when it was made", `created_at = '${LATER}'`],
       ["whether the payer wants their own receipt", `own_receipt = 1`],
+      ["the invoice customer's tax number", `recipient_tax_id = 'B12345678'`],
+      ["the invoice customer's legal name", `recipient_legal_name = 'Acme SL'`],
+      ["the invoice customer's address", `recipient_address = 'Calle Mayor 1'`],
+      ["the invoice customer's country", `recipient_country_code = 'ES'`],
+      ["the invoice customer's identifier type", `recipient_identifier_type = 'passport'`],
+      ["the invoice customer's identifier country", `recipient_identifier_country_code = 'FR'`],
+      ["how the payer's invoice is sent", `invoice_delivery = '{"medium":"receipt"}'`],
     ])("refuses a change to %s, even alongside a legal transition", async (_name, set) => {
       const id = await insertPayment();
       const statement = set.replace("__OTHER__", otherBillId).replace("__DEVICE2__", device2);
@@ -694,6 +703,104 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       const id = await insertPayment();
       const error = await captureError(() => run(sql`delete from bill_payments where id = ${id}`));
       expect(triggerRaised(error, BILL_PAYMENT_DELETE_REFUSAL)).toBe(true);
+    });
+  });
+
+  describe("bill_payments_invoice_choice_insert: a payer's own invoice choice", () => {
+    const CUSTOMER = {
+      recipientTaxId: "B12345678",
+      recipientLegalName: "Acme SL",
+      recipientAddress: "Calle Mayor 1, 28013 Madrid",
+      recipientCountryCode: "ES",
+    } as const;
+
+    async function choiceOf(id: string) {
+      const [row] = await inTx((tx) =>
+        tx
+          .select({
+            ownReceipt: billPayments.ownReceipt,
+            recipientTaxId: billPayments.recipientTaxId,
+            recipientLegalName: billPayments.recipientLegalName,
+            recipientAddress: billPayments.recipientAddress,
+            recipientCountryCode: billPayments.recipientCountryCode,
+            recipientIdentifierType: billPayments.recipientIdentifierType,
+            recipientIdentifierCountryCode: billPayments.recipientIdentifierCountryCode,
+            invoiceDelivery: billPayments.invoiceDelivery,
+          })
+          .from(billPayments)
+          .where(eq(billPayments.id, id)),
+      );
+      return row;
+    }
+
+    it("stores a full customer, with an identifier, on a payment with its own receipt", async () => {
+      const delivery = { medium: "email", recipient: "ana@example.com", personId: PERSON } as const;
+      const id = await insertPayment({
+        ownReceipt: true,
+        ...CUSTOMER,
+        recipientIdentifierType: "passport",
+        recipientIdentifierCountryCode: "FR",
+        invoiceDelivery: delivery,
+      });
+      expect(await choiceOf(id)).toEqual({
+        ownReceipt: true,
+        ...CUSTOMER,
+        recipientIdentifierType: "passport",
+        recipientIdentifierCountryCode: "FR",
+        invoiceDelivery: delivery,
+      });
+    });
+
+    it("stores a delivery with no customer on a payment with its own receipt", async () => {
+      const id = await insertPayment({ ownReceipt: true, invoiceDelivery: { medium: "receipt" } });
+      expect(await choiceOf(id)).toMatchObject({
+        ownReceipt: true,
+        recipientTaxId: null,
+        invoiceDelivery: { medium: "receipt" },
+      });
+    });
+
+    it.each([
+      ["a customer with no legal name", { ...CUSTOMER, recipientLegalName: null }],
+      ["a customer with no address", { ...CUSTOMER, recipientAddress: null }],
+      ["a customer with no country", { ...CUSTOMER, recipientCountryCode: null }],
+      ["a legal name with no tax number", { ...CUSTOMER, recipientTaxId: null }],
+      [
+        "an identifier type without its country",
+        { ...CUSTOMER, recipientIdentifierType: "passport" },
+      ],
+      [
+        "an identifier country without its type",
+        { ...CUSTOMER, recipientIdentifierCountryCode: "FR" },
+      ],
+      [
+        "an identifier type outside the list",
+        {
+          ...CUSTOMER,
+          recipientIdentifierType: "library-card",
+          recipientIdentifierCountryCode: "FR",
+        },
+      ],
+      [
+        "a lowercase identifier country",
+        { ...CUSTOMER, recipientIdentifierType: "passport", recipientIdentifierCountryCode: "es" },
+      ],
+      ["a tax number of only spaces", { ...CUSTOMER, recipientTaxId: "   " }],
+    ] as const)("refuses %s", async (_name, customer) => {
+      const error = await captureError(() =>
+        insertPayment({ ownReceipt: true, ...(customer as Partial<PaymentValues>) }),
+      );
+      expect(triggerRaised(error, BILL_PAYMENT_INVOICE_CUSTOMER_REFUSAL)).toBe(true);
+    });
+
+    it.each([
+      ["a customer", CUSTOMER],
+      ["a delivery", { invoiceDelivery: { medium: "receipt" } }],
+    ] as const)("refuses %s on a payment without its own receipt", async (_name, choice) => {
+      const error = await captureError(() =>
+        insertPayment({ ownReceipt: false, ...(choice as Partial<PaymentValues>) }),
+      );
+      expect(triggerRaised(error, BILL_PAYMENT_INVOICE_OWN_RECEIPT_REFUSAL)).toBe(true);
     });
   });
 

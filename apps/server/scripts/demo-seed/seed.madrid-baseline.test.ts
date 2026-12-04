@@ -1999,6 +1999,47 @@ for (const locale of ["en", "es"] as const) {
           0,
         ],
         [
+          "bill_payments",
+          { name: "recipient_tax_id", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+          null,
+        ],
+        [
+          "bill_payments",
+          { name: "recipient_legal_name", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+          null,
+        ],
+        [
+          "bill_payments",
+          { name: "recipient_address", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+          null,
+        ],
+        [
+          "bill_payments",
+          { name: "recipient_country_code", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+          null,
+        ],
+        [
+          "bill_payments",
+          { name: "recipient_identifier_type", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+          null,
+        ],
+        [
+          "bill_payments",
+          {
+            name: "recipient_identifier_country_code",
+            type: "TEXT",
+            notnull: 0,
+            dflt_value: null,
+            pk: 0,
+          },
+          null,
+        ],
+        [
+          "bill_payments",
+          { name: "invoice_delivery", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+          null,
+        ],
+        [
           "dashboard_sessions",
           { name: "proved_at", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
           null,

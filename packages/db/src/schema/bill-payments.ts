@@ -6,6 +6,7 @@ import {
   enumType,
   flag,
   id,
+  json,
   label,
   money,
   newId,
@@ -15,7 +16,7 @@ import {
 } from "./columns.js";
 import { devices } from "./devices.js";
 import { persons } from "./identity/persons.js";
-import { workingOrders } from "./orders.js";
+import { type StagedInvoiceDelivery, workingOrders } from "./orders.js";
 import { originChecks, saleSourceColumn } from "./origin.js";
 import { waiterFloats } from "./waiter-floats.js";
 
@@ -71,6 +72,16 @@ export const billPayments = table(
     slipWanted: flag("slip_wanted").notNull().default(false),
     /** The payer asked for their own receipt for this payment. */
     ownReceipt: flag("own_receipt").notNull().default(false),
+    /** The payer's own invoice choice, as `working_orders` stages one: a tax number means a full
+     * invoice. Set only with `own_receipt`, the customer all or nothing, and never changed
+     * (`bill_payments_invoice_choice_insert` and the guard trigger). */
+    recipientTaxId: label("recipient_tax_id"),
+    recipientLegalName: label("recipient_legal_name"),
+    recipientAddress: label("recipient_address"),
+    recipientCountryCode: label("recipient_country_code"),
+    recipientIdentifierType: label("recipient_identifier_type"),
+    recipientIdentifierCountryCode: label("recipient_identifier_country_code"),
+    invoiceDelivery: json<StagedInvoiceDelivery>("invoice_delivery"),
   },
   (t) => [
     foreignKey({

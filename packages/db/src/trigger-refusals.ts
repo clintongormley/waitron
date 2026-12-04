@@ -87,6 +87,17 @@ export const REOPENED_FROM_REFUSAL =
 /** `bill_payments_no_delete`. */
 export const BILL_PAYMENT_DELETE_REFUSAL = "a bill payment is never deleted";
 
+/**
+ * `bill_payments_invoice_choice_insert`: the payer's customer is not all four of tax number, legal
+ * name, address and country, or its tax number is blank, or its identifier type and country are
+ * not both set, from the list and two capital letters, or both empty.
+ */
+export const BILL_PAYMENT_INVOICE_CUSTOMER_REFUSAL = "a payer's invoice customer is incomplete";
+
+/** `bill_payments_invoice_choice_insert`: a customer or a delivery on a payment without its own receipt. */
+export const BILL_PAYMENT_INVOICE_OWN_RECEIPT_REFUSAL =
+  "a payer's invoice choice needs their own receipt";
+
 /** `refunds_guard_update`: a fixed column changed, or a pending-only write came late. */
 export const REFUND_CHANGE_REFUSAL = "refund cannot make that change";
 
