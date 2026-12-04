@@ -442,7 +442,7 @@ Puedes cerrar la ventana e iniciar una nueva devolución más tarde.
 Cuando termine la devolución, elige **Ver justificante** junto a ella en los pagos de la cuenta.
 En una mesa, usa **Atrás**, el botón Atrás del navegador o Esc para volver al formulario donde
 elegiste qué pagar, a la parte de un comensal o a la confirmación de **Efectivo** u **Otro datáfono**
-que abriste desde uno de esos formularios.
+que abriste desde uno de esos formularios o al revisar los platos.
 Los mismos controles te devuelven a los platos que estabas revisando en una mesa o en una
 ventana aparte de **Cobrar** en el mostrador.
 Si **Cobrar** se abre en una ventana aparte para una cuenta del mostrador que abriste en

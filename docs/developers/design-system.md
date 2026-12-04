@@ -7234,12 +7234,12 @@ Back button return to the screen beneath it with its choices intact. A scan remo
 camera’s step before sending the equipment pick.
 From a Pay form or guest's share with its own address, **View acknowledgment** adds
 `/payment/refund-acknowledgment` once the box has sent the completed refund's acknowledgment.
-Cash and Other card machine confirmations with their own address add the same step from either form.
-Dish review adds it at a table and in separate Counter Pay. The full-form confirmation in
-separate Counter Pay adds it from `/payment/pay`.
-When the acknowledgment adds a step, browser Back, Escape and the acknowledgment's Back
-return you to the screen beneath it with your choices intact and focus on **View acknowledgment**. While confirmation is locked on
-**Check again**, the acknowledgment’s **Back** closes it in place.
+Cash and Other card machine confirmations with their own address add the same step, including
+confirmations you open from dish review. Dish review also adds it at a table and in separate
+Counter Pay. The full-form confirmation in separate Counter Pay adds it from `/payment/pay`.
+When the acknowledgment adds a step, browser Back, Escape and the acknowledgment's **Back**
+return you to the screen beneath it with your choices intact and focus on **View acknowledgment**.
+While confirmation is locked on **Check again**, the acknowledgment’s **Back** closes it in place.
 After a part payment in Pay with its own address, **Paid** and **Take the next** add
 `/payment/paid`. Browser Back, Escape and the **Pay** button in Paid's top bar return to Pay
 for what is still due. After an equal share, the next guest's share opens. **Next** and

@@ -192,13 +192,14 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(order.orderId).toBe("wo-4");
   });
 
-  async function reviewWithRefund() {
+  async function reviewWithRefund(overrides: Record<string, unknown> = {}) {
     const { el } = await mountApp({
       ...completedBillRefund(),
       smallScreen: true,
       previewItemPayment: vi
         .fn()
         .mockResolvedValue(itemsPreview({ total: "12.00", applied: "12.00" })),
+      ...overrides,
     });
     await openTable(el);
     const orderPath = location.pathname;
@@ -251,6 +252,36 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(acknowledgment()).toBeNull();
   });
 
+  it.each(["Cash", "Other card machine"] as const)(
+    "Back from an acknowledgment keeps the %s confirmation reached from dish review",
+    async (method) => {
+      const { el, orderPath, acknowledgment, open } = await reviewWithRefund({
+        getTill: vi.fn().mockResolvedValue({
+          ...till,
+          capabilities: [...till.capabilities, "hand-keyed-card-payment"],
+        }),
+        previewItemPayment: vi.fn().mockResolvedValue(
+          itemsPreview({
+            total: "12.00",
+            applied: "12.00",
+            change: method === "Cash" ? "8.00" : null,
+          }),
+        ),
+      });
+      if (method === "Cash") await type(el, "tendered", "20");
+      else await type(el, "externalRef", "OP-17");
+      await press(el, "[data-pay-continue]");
+      await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+      expect(location.pathname).toBe(`${orderPath}/payment/confirm`);
+      await open();
+      expect(location.pathname).toBe(`${orderPath}/payment/refund-acknowledgment`);
+      history.back();
+      await expect.poll(acknowledgment).toBeNull();
+      expect(location.pathname).toBe(`${orderPath}/payment/confirm`);
+      expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+    },
+  );
+
   it("closes the acknowledgment if the dish in table review disappears", async () => {
     const { el, orderPath, acknowledgment, open } = await reviewWithRefund();
     await open();
@@ -258,7 +289,9 @@ describe("till-app: Pay for items on a bill of their own", () => {
     form.lines = form.lines.filter((dish) => dish.lineNo !== 4);
     await expect.poll(acknowledgment).toBeNull();
     expect(location.pathname).toBe(`${orderPath}/payment/items`);
-    await expect.poll(() => form.shadowRoot?.activeElement).toBe(inDialog(el, "wt-top-bar"));
+    await expect
+      .poll(() => inDialog(el, "wt-top-bar")?.shadowRoot?.activeElement?.textContent?.trim())
+      .toBe("Pay");
     history.back();
     await expect.poll(() => location.pathname).toBe(`${orderPath}/payment/pay`);
     expect(inDialog(el, '[data-quiet-pay-way="items"]')).not.toBeNull();

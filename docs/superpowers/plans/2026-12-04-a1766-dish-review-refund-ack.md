@@ -28,15 +28,20 @@ docked Counter Pay remain open work.
    `canTrackRefundAcknowledgment` admit an open, separate dish review. Widen the existing Items
    and review retirement conditions to recognize review under the acknowledgment. Reuse
    `retirePayChild` and its close event. Change the widget conditions in place at its 2,500-line
-   limit. In `apps/till/src/till-app.ts`, replace the `const target` selection and `target?.focus()`
-   in `#closeBillRefundAcknowledgment` with the same selection plus a top-bar fallback and immediate
-   focus. Keep the replacement within the two lines available at the checked base.
+   limit. In `apps/till/src/till-app.ts`, extend the target selection in `#closeBillRefundAcknowledgment`
+   with the Items header’s Back control as a fallback. Wait for the header to render before focusing
+   its control. Keep the app within its recorded limit.
 4. Rerun both changed browser files and the existing payment acknowledgment cases. Run Till
    typecheck and `scripts/product-file-size.test.ts` and `scripts/no-history-length.test.ts`.
    Record Back through dish review at phone width and keep the recording in Lane K receipts.
    Update the acknowledgment paragraph in `docs/developers/design-system.md` and the English and
    Spanish `table-service.md` guides under `apps/server/src/guide/` for the newly covered screens.
    Run the guide checks and update `docs/backlog.md` for the work still open.
+
+The watcher’s 16:51 clearance includes the existing missing step on an addressed **Cash** or
+**Other card machine** confirmation reached through dish review. In the table browser file, open
+an acknowledgment from each confirmation and watch the address check fail. Remove the widget’s
+review-only condition and check that Back returns to each confirmation.
 
 Budget three hours to open the PR. Estimate code **+10–19 / −9–18**, tests and support
 **+85–115 / −0–3**, and other docs **+5–10 / −3–7**. The payment and refund calls stay as they are.

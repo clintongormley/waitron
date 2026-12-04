@@ -416,9 +416,10 @@ You can close the window and start a new refund later.
 Once the refund is complete, choose **View acknowledgment** next to it in the bill’s payments.
 At a table, use **Back**, your browser’s Back or Escape to return to the form where you chose
 what to pay, a guest’s share, or the **Cash** or **Other card machine** confirmation you opened
-from either form. The same controls return you to the dishes you were reviewing at a table
-or in a separate Counter **Pay** window. If **Pay** opens in a separate window for a Counter bill
-from **Find a bill**, use the same controls to return to the payment confirmation.
+from either form or from dish review. The same controls return you to the dishes you were
+reviewing at a table or in a separate Counter **Pay** window. If **Pay** opens in a separate
+window for a Counter bill from **Find a bill**, use the same controls to return to the payment
+confirmation.
 After invoicing, you can open the refund in **Find a bill**.
 Choose **Print** for the first copy. You can reprint it from the dashboard’s **Print Queue** for seven days.
 
