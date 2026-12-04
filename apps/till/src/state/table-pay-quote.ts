@@ -93,7 +93,8 @@ export function counterZeroPay(
         show({ ...left, balance: null, busy: false, refusal: { code: "bill.allocation_changed" } });
         if ((await reread()) === undefined) {
           const currentBill = current();
-          if (currentBill?.balance === null) show({ ...currentBill, refusal: { code: "unread" } });
+          if (currentBill?.balance === null)
+            show({ ...currentBill, refusal: { code: "zero_close.unread" } });
         }
       } else show({ ...left, busy: false, refusal });
     }

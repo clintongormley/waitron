@@ -1222,7 +1222,7 @@ export class TillBillPayDialog extends LitElement {
     const quoted = checked != null || cashChecked != null;
     const stillToPay = Number(this.people.trim());
     const reading =
-      this.balance === null && this.#shownRefusal?.code !== "unread"
+      this.balance === null && this.#shownRefusal?.code !== "zero_close.unread"
         ? html`<p role="status" data-pay-balance>${t("bill_pay.reading")}</p>`
         : nothing;
     if (this.#itemsOnScreen && !reviewItems)
