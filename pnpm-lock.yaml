@@ -1517,6 +1517,9 @@ importers:
 
   packages/membership:
     dependencies:
+      '@waitron/contract':
+        specifier: workspace:*
+        version: link:../contract
       '@waitron/shared':
         specifier: workspace:*
         version: link:../shared
