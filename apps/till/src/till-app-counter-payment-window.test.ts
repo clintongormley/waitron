@@ -1310,7 +1310,7 @@ async function sentWaitingOrder(
       id,
       orderNumber: 7,
       revision: split() ? 1 : 0,
-      setMenus: split() && keepsSetMenu ? setMenus : undefined,
+      setMenus: keepsSetMenu ? setMenus : undefined,
       label: null,
       expectedEdit: null,
       kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
@@ -1328,7 +1328,7 @@ async function sentWaitingOrder(
     })),
     getTabLines: vi.fn(async (): Promise<TabLines> => ({
       revision: split() ? 1 : 0,
-      lines: split() ? remaining : [lunch, beer],
+      lines: split() ? remaining : [lunch, ...remaining],
       receiptTradingName: null,
     })),
     getBillBalance: vi.fn(async () =>
@@ -1885,6 +1885,8 @@ it.each(counterItemsPaidScenarios)(
       );
     }
     await choosePayWay(el, "items");
+    if (method === "set menu")
+      expect(text(inDialog(el, '[data-pay-line="2"] [slot="details"]'))).toBe("Daily menu");
     await pressPayDish(el, 1);
     if (late) {
       vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
