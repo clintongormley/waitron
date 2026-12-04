@@ -133,6 +133,12 @@ it("keeps Pay available while a partly paid order's balance loads", async () => 
   await el.updateComplete;
   await tender.updateComplete;
   expect(tender.shadowRoot!.querySelector("[data-counter-pay]")?.textContent).toContain("9,60");
+
+  el.store.removeLine(1);
+  el.store.addProduct({ ...dish, unitPrice: "6.00" }, "1", undefined, el.store.lines[0]);
+  await el.updateComplete;
+  await tender.updateComplete;
+  expect(tender.shadowRoot!.querySelector("[data-counter-pay]")).toBeNull();
 });
 
 it("shows one live Counter balance while hiding settlement through the next balance read", async () => {
@@ -165,9 +171,7 @@ it("shows one live Counter balance while hiding settlement through the next bala
   expect(amounts()).toEqual(["15.60", "18.60", "3.00"].map(localMoney));
   expect(root.querySelector("[data-overpaid]")).not.toBeNull();
   expect(root.querySelector("till-total, [data-give-back], [data-keep-as-tip]")).toBeNull();
-  expect
-    .soft(root.querySelector(".bill-order-totals p")?.textContent)
-    .toBe("Vale para lo que pidan después.");
+  expect(root.querySelector(".bill-order-totals p")).toBeNull();
 
   el.store.addProduct({ ...dish, id: "exact", unitPrice: "3.00" }, "1");
   await el.updateComplete;

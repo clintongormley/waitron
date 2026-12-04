@@ -487,9 +487,7 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
     expect(text(el.shadowRoot!.querySelector("[data-bill-switcher] .bill-switcher-caption"))).toBe(
       `Bill 1 · ${money("5.00")} overpaid`,
     );
-    expect(text(el.shadowRoot!.querySelector("[data-overpaid] p"))).toBe(
-      "Counts towards anything they order next.",
-    );
+    expect(el.shadowRoot!.querySelector("[data-overpaid] p")).toBeNull();
     expect(text(el.shadowRoot!.querySelector("[data-give-back]"))).toBe(`Refund ${money("5.00")}`);
     expect(text(el.shadowRoot!.querySelector("[data-keep-as-tip]"))).toBe(
       `Keep ${money("5.00")} as tip`,
@@ -524,15 +522,11 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
         ...(remainder === null ? [] : [label, money(remainder)]),
       ]);
       expect(el.shadowRoot!.querySelector("[data-give-back], [data-keep-as-tip]")).toBeNull();
-      const note = el.shadowRoot!.querySelector(".bill-order-totals p");
+      expect(el.shadowRoot!.querySelector(".bill-order-totals p")).toBeNull();
       const pay = el.shadowRoot!.querySelector("[data-pay-sheet]");
       if (label !== "Still to pay" || remainder === null) {
-        expect(text(note)).toBe(
-          label === "Overpaid" ? "Counts towards anything they order next." : "",
-        );
         expect(pay).toBeNull();
       } else {
-        expect(note).toBeNull();
         const total = getComputedStyle(el.shadowRoot!.querySelector("[data-bill-totals] dd")!);
         const amount = getComputedStyle(el.shadowRoot!.querySelector("[data-last] dd")!);
         const term = getComputedStyle(el.shadowRoot!.querySelector("[data-last] dt")!);

@@ -2384,7 +2384,6 @@ export const en = {
   "table.take_payment": "Take payment",
   "table.still_to_pay": "Still to pay at this table",
   "table.being_paid_on": "Being paid on {bill}",
-  "table.overpaid_counts": "Counts towards anything they order next.",
   "table.give_back": "Refund {amount}",
   "table.keep_as_tip": "Keep {amount} as tip",
   "table.finish_overpaid":
@@ -5456,7 +5455,6 @@ export const es: Record<StringKey, string> = {
   "table.take_payment": "Cobrar esta cuenta",
   "table.still_to_pay": "Pendiente de pago en la mesa",
   "table.being_paid_on": "Se está cobrando en la {bill}",
-  "table.overpaid_counts": "Vale para lo que pidan después.",
   "table.give_back": "Devolver {amount}",
   "table.keep_as_tip": "Dejar {amount} de propina",
   "table.finish_overpaid":

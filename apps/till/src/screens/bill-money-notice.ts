@@ -65,14 +65,13 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
   const outstanding =
     draftTotal == null ? decimal(balance.outstanding) : outstandingAt(balance, draftTotal);
   const difference = draftTotal === null ? 0 : compareDecimal(outstanding, decimal("0"));
-  const excess =
-    pending || draftTotal === null
-      ? null
-      : draftTotal === undefined
-        ? overpaidOf(balance)
-        : difference < 0
-          ? subtractDecimal(decimal("0"), outstanding)
-          : null;
+  const excess = pending
+    ? null
+    : draftTotal === undefined
+      ? overpaidOf(balance)
+      : difference < 0
+        ? subtractDecimal(decimal("0"), outstanding)
+        : null;
   return html`<div class="bill-order-totals" ?data-overpaid=${excess !== null}>
     <dl data-bill-totals>
       ${total === null ? nothing : html`<div>${billTotalPair(t("bill_pay.total"), total)}</div>`}
@@ -87,10 +86,9 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
       }
     </dl>
     ${
-      excess === null
-        ? nothing
-        : html`<p>${t("table.overpaid_counts")}</p>
-            ${draftTotal === undefined ? overpaidActions(notice, excess, balance.total) : nothing}`
+      excess !== null && draftTotal === undefined
+        ? overpaidActions(notice, excess, balance.total)
+        : nothing
     }
   </div>`;
 }

@@ -6,7 +6,7 @@ import type { MenuState } from "../api/client.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { billOrderTotals, draftBillDue, retryBillBalance } from "./bill-money-notice.js";
-import { amountToPay, overpaidOf, reservedOf } from "../state/bill-state.js";
+import { amountToPay, overpaidOf } from "../state/bill-state.js";
 import { savedOrderTotal } from "../state/bill-total.js";
 import { LitElement, type TemplateResult, type PropertyValues, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -638,7 +638,7 @@ export class TillCounterScreen extends LitElement {
     const payOffered =
       balance == null
         ? !heldOverpaid && (balance === null || this.payRest !== null)
-        : draftDue === undefined || reservedOf(balance) !== null
+        : draftDue === undefined
           ? overpaidOf(balance) === null
           : compareDecimal(draftDue, decimal("0")) > 0;
     const totals = billOrderTotals({
@@ -655,7 +655,8 @@ export class TillCounterScreen extends LitElement {
       (this.stage === "order" || this.orderFlow === "prepay") &&
       this.store.lineCount > 0 &&
       compareDecimal(paymentTotal, decimal("0")) > 0;
-    const payAmount = amountToPay(draftDue ?? this.payRest ?? paymentTotal);
+    const savedPayAmount = this.payRest === null ? paymentTotal : amountToPay(this.payRest);
+    const payAmount = draftDue ?? savedPayAmount;
     const hasPayWindow = opensCounterPay(hasSetMenus, paymentWindow, paymentTotal);
     const listing = storedListing(this.store, this.nutritionLines ?? this.storedLines);
     const sentIds = new Set(
