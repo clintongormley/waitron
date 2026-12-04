@@ -259,6 +259,11 @@ it("keeps the Table amount fixed on Other card machine until staff go back", asy
   expect(text(find(el, "[data-quiet-pay-amount]"))).toBe(money("20.00"));
   expect(find(el, '[name="amount"]')).toBeNull();
   expect(find(el, '[name="externalRef"]')).not.toBeNull();
+  el.refusal = { code: "bill.tip_not_allowed", chargeable: "15.00" };
+  await el.updateComplete;
+  expect(find<HTMLElementTagNameMap["wt-form-actions"]>(el, "wt-form-actions")?.error).toBe(
+    t("bill_pay.chargeable").replace("{amount}", money("15.00")),
+  );
 });
 
 it("opens Cash from Pay at the bill's amount, with nothing chosen", async () => {

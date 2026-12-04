@@ -910,6 +910,7 @@ export class TillBillPayDialog extends LitElement {
       this.#shownRefusal === null
         ? null
         : refusalField(this.#shownRefusal, this.method, this.chosenWay);
+    if (field === "amount" && this.amountStep !== null) return null;
     return field === "people" && this.#splitsOnScreen ? null : field;
   }
 
