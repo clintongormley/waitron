@@ -1,21 +1,21 @@
 import { getConnInfo } from "@hono/node-server/conninfo";
-import type {
-  AgentPhase,
-  AgentSetupSnapshot,
-  AgentStatus,
-  BluetoothUnavailableReason,
-} from "@waitron/print-agent";
+import type { AgentSetupSnapshot, AgentStatus } from "@waitron/print-agent";
 import { Hono, type Context } from "hono";
 import { languageDetector } from "hono/language";
 import { isIP } from "node:net";
 import type { BluetoothAvailability } from "./bluetooth-availability.js";
-import { addressLabels } from "./i18n/address-label.js";
+import { setupPageWords, type SetupPageWords } from "./i18n/setup-page.js";
 
-const addressLanguage = languageDetector({
-  supportedLanguages: ["en", "es"],
+const setupLanguage = languageDetector({
+  supportedLanguages: Object.keys(setupPageWords),
   order: ["header"],
   caches: [],
 });
+
+function wordsFor(c: Context): SetupPageWords {
+  c.header("Vary", "Accept-Language");
+  return setupPageWords[c.var.language === "es" ? "es" : "en"];
+}
 
 export interface SetupDeps {
   snapshot: () => Promise<AgentSetupSnapshot>;
@@ -171,90 +171,87 @@ button { border: var(--wt-field-line-width) solid ButtonText; }
 
 const PAGE_LOGO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="74.7 372.5 416.8 52.1" width="208" height="26" aria-hidden="true"><g fill="currentColor"><path d="M117.3,384.4l-5.6,13.9-8.9-22.7c-1-1.9-2.6-3-6.2-3.1h-21.9s0,2.8,0,2.8c0,0,7.1,0,9.1,5.2,1.8,4.3,17.3,44,17.3,44h15.8c3.8-.3,6.1-2.1,7.7-6l3.1-7.7c-4-10.2-10.4-26.4-10.4-26.4Z"/><polygon points="245.1 424.1 252.2 424.1 264.3 397.1 276.4 424.1 283.4 424.1 264.5 380.7 245.1 424.1"/><rect x="293.9" y="382.2" width="6.9" height="41.9"/><polygon points="312.5 388.6 327.6 388.6 327.6 424.1 334.6 424.1 334.6 388.6 350.9 388.6 350.9 382.2 312.5 382.2 312.5 388.6"/><path d="M395.7,398.8v-7.4c0-5.6-4.1-9.3-10.4-9.3h-22.5v41.9h7v-16.6c0,0,9.3,0,9.3,0l10.2,16.7h8.2l-10.3-16.7c4.9-.4,8.5-3.9,8.5-8.6ZM386.3,401c-2.6,0-16.6,0-16.6,0v-12.4h15.6c2.9,0,3.5,1.1,3.5,2.8v7.4c0,.5-.2,2.2-2.5,2.2Z"/><path d="M434.5,382.1h-12.9c-6,0-9.9,4-9.9,10.2v21.5c0,7.7,6,10.4,11.1,10.4h11.1c6,0,10.2-4.2,10.2-10.1v-21.8c0-6.3-3.7-10.2-9.7-10.2ZM418.7,392.3c0-3.4,1.7-3.8,2.9-3.8h12.9c1.2,0,2.8,0,2.8,3.7v21.8c0,.9-.2,3.7-3.2,3.7h-11.1c-4.2,0-4.2-2.8-4.2-4v-21.5Z"/><polygon points="484.6 382.2 484.6 407.5 460 381.7 460.1 424.1 467 424.1 467 399.2 491.5 424.6 491.5 382.2 484.6 382.2"/><polygon points="225.7 408.2 213.2 381.7 200.6 408.2 188.5 382.2 181.4 382.2 200.4 424.5 213.1 397.7 225.6 424.5 245 382.2 237.9 382.2 225.7 408.2"/></g><polygon class="wt-logo-sky" fill="#71cfeb" points="138.1 384.5 133.4 372.6 121.9 372.6 117.3 384.4 127.7 410.8 138.1 384.5"/><path class="wt-logo-teal" fill="#007392" d="M154,372.6l-10.3,26-5.6-14.1-10.5,26.3c1.4,3.6,2.5,6.4,3,7.6,1.6,4,3.9,5.9,7.7,6.2h15.9s20.6-51.9,20.6-51.9h-20.9Z"/></svg>`;
 
-function layout(body: string): string {
+function layout(body: string, words: SetupPageWords): string {
   return `<!doctype html>
-<html lang="en">
+<html lang="${words.lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Waitron print agent</title>
+<title>${words.title}</title>
 <style>${PAGE_STYLE}</style>
 </head>
 <body><main>
 <header class="box-page-header">${PAGE_LOGO}</header>
-<h1>Waitron print agent</h1>
+<h1>${words.title}</h1>
 ${body}
 </main></body>
 </html>`;
 }
 
-function formCard(deps: SetupDeps, savedUrl: string, language: string, error?: string): string {
+function formCard(
+  deps: SetupDeps,
+  savedUrl: string,
+  words: SetupPageWords,
+  invalid = false,
+): string {
   const name = escapeHtml(deps.defaultName);
-  const label = addressLabels[language as keyof typeof addressLabels];
   if (deps.envLocked) {
-    return `<p>This agent's box address is set by its container and cannot be changed here.</p>
-<dl><dt lang="${language}">${label}</dt><dd>${escapeHtml(savedUrl)}</dd></dl>`;
+    return `<p>${words.addressFixed}</p>
+<dl><dt lang="${words.lang}">${words.addressLabel}</dt><dd>${escapeHtml(savedUrl)}</dd></dl>`;
   }
-  return `<p>Enter the address of the venue's box to connect this print agent.</p>
+  return `<p>${words.addressPrompt}</p>
 <form method="post" action="/setup">
-  <label for="serverUrl" lang="${language}">${label}</label>
-  <input id="serverUrl" name="serverUrl" type="url" placeholder="https://box.local" value="${escapeHtml(savedUrl)}" required${error ? ' aria-invalid="true" aria-describedby="serverUrl-error"' : ""}>
-  ${error ? `<p id="serverUrl-error">${escapeHtml(error)}</p>` : ""}
-  <label for="name">Name</label>
+  <label for="serverUrl" lang="${words.lang}">${words.addressLabel}</label>
+  <input id="serverUrl" name="serverUrl" type="url" placeholder="https://box.local" value="${escapeHtml(savedUrl)}" required${invalid ? ' aria-invalid="true" aria-describedby="serverUrl-error"' : ""}>
+  ${invalid ? `<p id="serverUrl-error">${words.invalidAddress}</p>` : ""}
+  <label for="name">${words.name}</label>
   <input id="name" name="name" type="text" value="${name}">
-  <button type="submit">Save</button>
+  <button type="submit">${words.save}</button>
 </form>`;
 }
 
-function statusCard(status: AgentStatus & { phase: Exclude<AgentPhase, "unconfigured"> }): string {
-  const server = escapeHtml(status.current ?? status.serverUrl ?? "the box");
+function connectionCard(status: AgentStatus, words: SetupPageWords): string {
+  const server = escapeHtml(status.current ?? status.serverUrl ?? words.box);
   switch (status.phase) {
+    case "unconfigured":
+      return `<p>${words.checking}</p>`;
     case "pending": {
       const body =
         status.verificationCode !== undefined
-          ? `<p>Waiting for approval — verification code <strong>${escapeHtml(status.verificationCode)}</strong></p>
-<p class="muted">Match this number in the dashboard to accept the agent.</p>`
-          : `<p>Waiting for approval.</p>`;
+          ? `<p>${words.verification} <strong>${escapeHtml(status.verificationCode)}</strong></p>
+<p class="muted">${words.matchCode}</p>`
+          : `<p>${words.waiting}</p>`;
       return body;
     }
     case "pairing_closed":
-      return `<p>Ask the manager to open Add an agent on the Printers page of the dashboard, then wait — this agent keeps asking.</p>`;
+      return `<p>${words.pairingClosed}</p>`;
     case "running": {
       const lastJob =
-        status.lastJobAt !== undefined
-          ? new Date(status.lastJobAt).toISOString()
-          : "no jobs printed yet";
+        status.lastJobAt !== undefined ? new Date(status.lastJobAt).toISOString() : words.noJobs;
       const lastError =
         status.lastError !== undefined
-          ? `<dt>Last error</dt><dd>${escapeHtml(status.lastError)}</dd>`
+          ? `<dt>${words.lastError}</dt><dd>${escapeHtml(status.lastError)}</dd>`
           : "";
-      return `<p>Connected and printing.</p>
+      return `<p>${words.connected}</p>
 <dl>
-<dt>Following</dt><dd>${server}</dd>
-<dt>Last job</dt><dd>${escapeHtml(lastJob)}</dd>
+<dt>${words.following}</dt><dd>${server}</dd>
+<dt>${words.lastJob}</dt><dd>${escapeHtml(lastJob)}</dd>
 ${lastError}
 </dl>`;
     }
     case "unauthorized":
-      return `<p>This agent no longer has approval. Save the box address below and approve the new join in the dashboard.</p>`;
+      return `<p>${words.unauthorized}</p>`;
     case "unreachable": {
       const detail =
         status.lastError !== undefined
           ? `<p class="muted">${escapeHtml(status.lastError)}</p>`
           : "";
-      return `<p>Can't reach ${server} right now — retrying.</p>${detail}`;
+      return `<p>${words.cannotReach(server)}</p>${detail}`;
     }
     case "spare_box":
-      return `<p>This box is the venue's spare and cannot reach the main box. This agent prints again when it can, or when this box becomes the main box.</p>`;
+      return `<p>${words.spare}</p>`;
   }
-}
-
-function connectionCard(status: AgentStatus): string {
-  if (status.phase === "unconfigured") {
-    return `<p>Checking the venue connection.</p>`;
-  }
-  return statusCard(status as AgentStatus & { phase: Exclude<AgentPhase, "unconfigured"> });
 }
 
 function countdown(resetAt: number, now: number): string {
@@ -264,86 +261,71 @@ function countdown(resetAt: number, now: number): string {
   return `${minutes}:${seconds}`;
 }
 
-function resetCard(snapshot: AgentSetupSnapshot, now: number): string {
+function resetCard(snapshot: AgentSetupSnapshot, now: number, words: SetupPageWords): string {
   if (snapshot.resetAt === undefined) {
-    return `<h2>Connect to another venue's box</h2>
-<p>This agent cannot reach its venue. Starting a reset gives the current box five minutes to recover before this agent forgets its approval.</p>
-<form method="post" action="/network/reset"><button type="submit">Join a new network</button></form>`;
+    return `<h2>${words.resetTitle}</h2>
+<p>${words.resetExplanation}</p>
+<form method="post" action="/network/reset"><button type="submit">${words.joinNetwork}</button></form>`;
   }
-  return `<h2>Network reset pending</h2>
-<p>Resetting in ${countdown(snapshot.resetAt, now)}.</p>
-<form method="post" action="/network/reset/cancel"><button type="submit">Cancel reset</button></form>`;
+  return `<h2>${words.resetPending}</h2>
+<p>${words.resetting(countdown(snapshot.resetAt, now))}</p>
+<form method="post" action="/network/reset/cancel"><button type="submit">${words.cancelReset}</button></form>`;
 }
 
-function bluetoothSentence(reason: BluetoothUnavailableReason): string {
-  switch (reason) {
-    case "dbus_unreachable":
-      return "the computer's system message bus (D-Bus) refused this agent. Check that the agent runs under its own AppArmor profile, waitron-print-agent: sudo bash waitron.sh install loads it and names it in .env as WAITRON_PRINT_AGENT_APPARMOR.";
-    case "bluez_not_answering":
-      return "the computer's Bluetooth service is not answering. Check that the Bluetooth service (bluetoothd) is running on this computer.";
-    case "no_controller":
-      return "this agent can see no Bluetooth adapter. Check that this computer has one.";
-    case "failed":
-      return "asking the computer's Bluetooth service failed. The agent's log has the details.";
-  }
-}
-
-function bluetoothCard(bluetooth: BluetoothAvailability | undefined): string {
+function bluetoothCard(
+  bluetooth: BluetoothAvailability | undefined,
+  words: SetupPageWords,
+): string {
   if (bluetooth === undefined || bluetooth.available) return "";
   return section(`<h2>Bluetooth</h2>
-<p>Bluetooth printers can't be found: ${bluetoothSentence(bluetooth.reason)}</p>`);
+<p>${words.bluetoothUnavailable} ${words.bluetoothReason[bluetooth.reason]}</p>`);
 }
 
-function renderRoot(deps: SetupDeps, snapshot: AgentSetupSnapshot, language: string): string {
+function renderRoot(deps: SetupDeps, snapshot: AgentSetupSnapshot, words: SetupPageWords): string {
   const sections: string[] = [];
   if (!snapshot.joined) {
-    if (snapshot.status.phase !== "unconfigured") sections.push(connectionCard(snapshot.status));
-    const form = formCard(deps, snapshot.config?.serverUrl ?? "", language);
+    if (snapshot.status.phase !== "unconfigured")
+      sections.push(connectionCard(snapshot.status, words));
+    const form = formCard(deps, snapshot.config?.serverUrl ?? "", words);
     sections.push(sections.length === 0 ? form : section(form));
   } else {
-    sections.push(connectionCard(snapshot.status));
+    sections.push(connectionCard(snapshot.status, words));
     // The spare is not lost, and a reset would make it forget its approval for nothing.
     const offerReset = snapshot.status.phase !== "spare_box" || snapshot.resetAt !== undefined;
-    if (snapshot.outOfTouch && offerReset) sections.push(section(resetCard(snapshot, deps.now())));
+    if (snapshot.outOfTouch && offerReset)
+      sections.push(section(resetCard(snapshot, deps.now(), words)));
   }
-  sections.push(bluetoothCard(deps.bluetooth?.()));
-  return layout(sections.join(""));
-}
-
-function forbidden(c: Context): Response {
-  return c.text(
-    "This setup page is not available on the network while the print agent is connected.",
-    403,
-  );
+  sections.push(bluetoothCard(deps.bluetooth?.(), words));
+  return layout(sections.join(""), words);
 }
 
 export function createSetupApp(deps: SetupDeps): Hono {
   const app = new Hono();
 
-  app.get("/", addressLanguage, async (c) => {
+  app.get("/", setupLanguage, async (c) => {
     const snapshot = await deps.snapshot();
-    if (networkRefused(snapshot, c)) return forbidden(c);
-    c.header("Vary", "Accept-Language");
-    return c.html(renderRoot(deps, snapshot, c.var.language));
+    const words = wordsFor(c);
+    if (networkRefused(snapshot, c)) return c.text(words.networkRefused, 403);
+    return c.html(renderRoot(deps, snapshot, words));
   });
 
-  app.post("/setup", addressLanguage, async (c) => {
+  app.post("/setup", setupLanguage, async (c) => {
     const snapshot = await deps.snapshot();
-    if (networkRefused(snapshot, c)) return forbidden(c);
-    if (snapshot.joined) return c.text("The print agent is already joined.", 409);
+    const words = wordsFor(c);
+    if (networkRefused(snapshot, c)) return c.text(words.networkRefused, 403);
+    if (snapshot.joined) return c.text(words.alreadyJoined, 409);
     if (deps.envLocked) {
-      return c.text("The box address is fixed by this agent's container.", 405);
+      return c.text(words.addressReadOnly, 405);
     }
     const form = await c.req.parseBody();
     const rawUrl = typeof form.serverUrl === "string" ? form.serverUrl.trim() : "";
     const rawName = typeof form.name === "string" ? form.name.trim() : "";
     const origin = normaliseOrigin(rawUrl);
     if (origin === null) {
-      c.header("Vary", "Accept-Language");
       return c.html(
         layout(
-          formCard(deps, rawUrl, c.var.language, `That is not a valid http(s) address: ${rawUrl}`) +
-            bluetoothCard(deps.bluetooth?.()),
+          formCard(deps, rawUrl, words, true) + bluetoothCard(deps.bluetooth?.(), words),
+          words,
         ),
         400,
       );
@@ -352,42 +334,44 @@ export function createSetupApp(deps: SetupDeps): Hono {
       serverUrl: origin,
       name: rawName === "" ? deps.defaultName : rawName,
     });
-    if (!configured) return c.text("The print agent setup state changed. Try again.", 409);
+    if (!configured) return c.text(words.setupChanged, 409);
     return c.redirect("/", 303);
   });
 
-  app.post("/network/reset", async (c) => {
+  app.post("/network/reset", setupLanguage, async (c) => {
     const snapshot = await deps.snapshot();
-    if (networkRefused(snapshot, c)) return forbidden(c);
+    const words = wordsFor(c);
+    if (networkRefused(snapshot, c)) return c.text(words.networkRefused, 403);
     if (
       !snapshot.joined ||
       !snapshot.outOfTouch ||
       snapshot.resetAt !== undefined ||
       snapshot.status.phase === "spare_box"
     ) {
-      return c.text("A network reset is not available now.", 409);
+      return c.text(words.resetUnavailable, 409);
     }
     if (!(await deps.beginNetworkReset())) {
-      return c.text("The print agent setup state changed. Try again.", 409);
+      return c.text(words.setupChanged, 409);
     }
     return c.redirect("/", 303);
   });
 
-  app.post("/network/reset/cancel", async (c) => {
+  app.post("/network/reset/cancel", setupLanguage, async (c) => {
     const snapshot = await deps.snapshot();
-    if (networkRefused(snapshot, c)) return forbidden(c);
+    const words = wordsFor(c);
+    if (networkRefused(snapshot, c)) return c.text(words.networkRefused, 403);
     if (!snapshot.joined || snapshot.resetAt === undefined) {
-      return c.text("There is no network reset to cancel.", 409);
+      return c.text(words.noReset, 409);
     }
     if (!(await deps.cancelNetworkReset())) {
-      return c.text("The print agent setup state changed. Try again.", 409);
+      return c.text(words.setupChanged, 409);
     }
     return c.redirect("/", 303);
   });
 
   app.get("/status.json", async (c) => {
     const snapshot = await deps.snapshot();
-    if (networkRefused(snapshot, c)) return forbidden(c);
+    if (networkRefused(snapshot, c)) return c.text(setupPageWords.en.networkRefused, 403);
     const bluetooth = deps.bluetooth?.();
     return c.json(bluetooth === undefined ? snapshot.status : { ...snapshot.status, bluetooth });
   });

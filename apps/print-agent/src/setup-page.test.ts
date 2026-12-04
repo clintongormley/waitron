@@ -443,7 +443,9 @@ describe("createSetupApp — mutations", () => {
       "192.168.20.5",
     );
     expect(bad.status).toBe(400);
-    expect(await bad.text()).toContain("That is not a valid http(s) address: ftp://box.test");
+    const invalidAddress = await bad.text();
+    expect(invalidAddress).toContain("Enter the box's address, starting with https://");
+    expect(invalidAddress).toContain('value="ftp://box.test"');
 
     const malformed = await request(
       app,
@@ -494,12 +496,12 @@ describe("createSetupApp — mutations", () => {
     expect(response.status).toBe(400);
     const html = await response.text();
     expect(html).toMatch(
-      /<input id="serverUrl"[^>]* aria-invalid="true" aria-describedby="([^"]+)"[^>]*>\s*<p id="\1"[^>]*>That is not a valid http\(s\) address: ftp:\/\/box\.test<\/p>/,
+      /<input id="serverUrl"[^>]* aria-invalid="true" aria-describedby="([^"]+)"[^>]*>\s*<p id="\1"[^>]*>Enter the box's address, starting with https:\/\/<\/p>/,
     );
     const sentence =
       "Bluetooth printers can't be found: this agent can see no Bluetooth adapter. Check that this computer has one.";
     expect(html).toContain(sentence);
-    expect(html.indexOf("That is not a valid http(s) address")).toBeLessThan(
+    expect(html.indexOf("Enter the box's address, starting with https://")).toBeLessThan(
       html.indexOf(sentence),
     );
   });
