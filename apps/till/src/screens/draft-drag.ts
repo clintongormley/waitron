@@ -304,7 +304,7 @@ export class DraftDrag implements ReactiveController {
               : undefined;
     this.#lift.over(
       this.#host.renderRoot.querySelector("till-drag-bin[data-draft-bin]"),
-      lit,
+      lit ?? undefined,
       target?.kind === "bin",
     );
     if (lit === this.#dropping && target?.kind !== "course") return;
