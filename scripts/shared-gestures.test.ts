@@ -20,8 +20,8 @@ it("keeps the shared gesture code in one place", () => {
       return (
         (file !== SHARED && /\bclass\s+\w*Swipe\b/.test(source)) ||
         (file.startsWith("apps/till/") &&
-          file !== DISH_TILE &&
-          /@contextmenu\s*=\s*\$\{[^}]*\.preventDefault\(\)/.test(source)) ||
+          (source.match(/@contextmenu\s*=\s*\$\{[^}]*\.preventDefault\(\)/g)?.length ?? 0) >
+            (file === DISH_TILE ? 1 : 0)) ||
         (file === CALENDAR &&
           /setTimeout\([^;]*\.#hold\(|Math\.hypot\([^;]*\)\s*>=\s*DRAG_THRESHOLD_PX/.test(source))
       );
