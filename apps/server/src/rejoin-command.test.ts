@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { sql } from "drizzle-orm";
 import { loadKeyRing } from "@waitron/credentials";
 import { AppError } from "@waitron/shared";
@@ -24,7 +24,8 @@ import { seedPreproductionFiscalRecord } from "./testing/fiscal-fixtures.js";
 import { copyImageMigrations } from "./testing/image-migrations.js";
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { BACKUP_ROOM_NOTE_FILE } from "@waitron/provisioning";
-import { REPLACED_RESET_FILE } from "@waitron/store";
+import { REPLACED_RESET_FILE, SETUP_OPERATION_FILE } from "@waitron/store";
+import { createSetupOperationStore } from "./setup-operation.js";
 
 const { applyMigrations, manifestSets, migrationOptionsFor } = migrations;
 const RESTORE_RECORD = "flows/restore/record.json";
@@ -418,6 +419,8 @@ describe("waitron-rejoin rejoin — default wiring", () => {
       } finally {
         await seeded.close();
       }
+      const operations = createSetupOperationStore(stateDir);
+      await operations.run("provision", "original-setup", (operation) => operation.complete());
       const { id, nodeId } = record;
       expect(await recordsIn(venueDir)).toEqual([{ id }]);
       const trading = `WAITRON_NODE_ID=${nodeId}\n`;
@@ -448,6 +451,7 @@ describe("waitron-rejoin rejoin — default wiring", () => {
       });
       expect(await readFile(join(stateDir, "trading.env"), "utf8")).toBe(trading);
       expect(await readFile(join(stateDir, RESTORE_RECORD), "utf8")).toContain("first-start");
+      expect(await operations.read()).toMatchObject({ kind: "provision", phase: "complete" });
 
       out.length = 0;
       const accepted = await rejoin(["rejoin", "--accept-loss"]);
@@ -460,6 +464,7 @@ describe("waitron-rejoin rejoin — default wiring", () => {
         ],
         records: [],
       });
+      expect(await createSetupOperationStore(stateDir).read()).toBeNull();
     } finally {
       await rm(stateDir, { recursive: true, force: true });
     }
@@ -752,8 +757,9 @@ describe("waitron-rejoin rejoin — default wiring", () => {
     }
   });
 
-  it("leaves the restore marker, the venue and trading config when the backup room note cannot be deleted", async () => {
-    const stateDir = await mkdtemp(join(tmpdir(), "rejoin-note-refused-"));
+  const filesToRemove = [BACKUP_ROOM_NOTE_FILE, SETUP_OPERATION_FILE];
+  it.each(filesToRemove)("keeps box data if %s cannot be deleted", async (blockedFile) => {
+    const stateDir = await mkdtemp(join(tmpdir(), "rejoin-cleanup-refused-"));
     const venueDir = join(stateDir, "venue");
     const held = signedMembershipDoc(3, {
       signerNodeId: "carrier-node",
@@ -778,8 +784,9 @@ describe("waitron-rejoin rejoin — default wiring", () => {
       await writeFile(join(stateDir, "trading.env"), "WAITRON_NODE_ID=old\n");
       await mkdir(join(stateDir, "flows/restore"), { recursive: true });
       await writeFile(join(stateDir, RESTORE_RECORD), marker);
-      // Something at the note's path that no unlink removes.
-      await mkdir(join(stateDir, BACKUP_ROOM_NOTE_FILE));
+      const blockedPath = join(stateDir, blockedFile);
+      await mkdir(dirname(blockedPath), { recursive: true });
+      await mkdir(blockedPath);
       const out: string[] = [];
       expect(
         await runRejoin({
