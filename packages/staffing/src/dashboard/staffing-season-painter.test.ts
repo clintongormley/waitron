@@ -378,7 +378,7 @@ it("offers only roles that work in the shown area and changes an ineligible sele
   });
   const chips = () =>
     [...root(painter).querySelectorAll<HTMLElement>("[data-test^=staff-role-]")].map((chip) =>
-      chip.textContent!.trim(),
+      chip.shadowRoot!.querySelector("button")!.innerText.trim(),
     );
   expect(chips()).toEqual(["Sous chef"]);
   expect(grid(painter).chosen).toBe("sc");
@@ -394,8 +394,13 @@ it("offers only roles that work in the shown area and changes an ineligible sele
 it("offers the staff roles as chips, the first chosen, with Add staff role and How many", async () => {
   const { painter } = await mount();
   const chips = [...root(painter).querySelectorAll<HTMLElement>("[data-test^=staff-role-]")];
-  expect(chips.map((chip) => chip.textContent!.trim())).toEqual(["Head chef", "Sous chef"]);
-  expect(chips.map((chip) => chip.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
+  expect(chips.map((chip) => chip.shadowRoot!.querySelector("button")!.innerText.trim())).toEqual([
+    "Head chef",
+    "Sous chef",
+  ]);
+  expect(
+    chips.map((chip) => chip.shadowRoot!.querySelector("button")!.getAttribute("aria-pressed")),
+  ).toEqual(["true", "false"]);
   expect(grid(painter).chosen).toBe("hc");
   expect(grid(painter).staffRoles).toEqual(STAFF_ROLES);
   const add = byTest(painter, "new-staff-role")!;
@@ -454,7 +459,11 @@ it("Add staff role opens the staff role dialog beside the frame, and a saved one
   await settle(painter);
   expect(dialog.open).toBe(false);
   expect(grid(painter).chosen).toBe("dw");
-  expect(byTest(painter, "staff-role-dw")!.getAttribute("aria-pressed")).toBe("true");
+  expect(
+    byTest(painter, "staff-role-dw")!
+      .shadowRoot!.querySelector("button")!
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
 });
 
 it("explains why the shown place has no paint tool when every role works elsewhere", async () => {

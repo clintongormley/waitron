@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, onTestFinished, test } from "vitest";
+import { calendarRadios } from "../testing/dashboard-choices.js";
 import { page, userEvent } from "vitest/browser";
 import { html } from "lit";
 import { registerCatalogue, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
@@ -200,7 +201,7 @@ describe.each(["light", "dark"] as const)("Opening hours (%s)", (theme) => {
     await expect.poll(() => screen.shadowRoot!.querySelector(view)?.model).toBeDefined();
     await screen.shadowRoot!.querySelector(view)!.updateComplete;
     expect(
-      screen.shadowRoot!.querySelector("[data-test=view-switch] input:checked"),
+      calendarRadios(screen, "view-switch").querySelector('button[aria-checked="true"]'),
     ).not.toBeNull();
     if (selecting) {
       const toggle = screen.shadowRoot!.querySelector<HTMLElement>("[data-test=select-days]")!;

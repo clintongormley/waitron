@@ -46,7 +46,6 @@ import { PeriodEditing } from "./period-editing.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { guideHref } from "./help-guide.js";
 import { periodColourStyles } from "./period-colour-styles.js";
-import { segmentedStyles } from "./segmented-styles.js";
 import {
   departmentOf,
   droppedNotice,
@@ -256,7 +255,6 @@ export class SpecialDayPainter extends LitElement {
     periodColourStyles,
     paintRowStyles,
     painterZonePickerStyles,
-    segmentedStyles,
     calendarTickStyles,
     specialDayDetailsStyles,
     css`

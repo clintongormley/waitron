@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { choiceButton } from "../testing/dashboard-choices.js";
 import { userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { setLocale, type CalendarViewHost, type DashboardRequest } from "@waitron/dashboard-kit";
@@ -1222,9 +1223,9 @@ describe("period updates while painting", () => {
     await expect
       .poll(() => painter.shadowRoot!.querySelector('[data-test="paint-p-new"]'))
       .not.toBeNull();
-    expect(painter.shadowRoot!.querySelector('[data-test="paint-p-new"]')!.textContent).toContain(
-      "Brunch",
-    );
+    expect(
+      choiceButton(painter.shadowRoot!.querySelector('[data-test="paint-p-new"]')!).textContent,
+    ).toContain("Brunch");
     expect(painter.edited()).toEqual(before);
     expect(app.leave.coordinator.isDirty()).toBe(true);
     expect(app.writes).toHaveLength(1);

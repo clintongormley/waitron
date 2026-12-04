@@ -1,4 +1,5 @@
 import { css, html, nothing, type TemplateResult } from "lit";
+import "@waitron/ui/src/components/wt-choice-tile.js";
 import type { CalendarColour } from "../hours-types.js";
 import { format } from "./hours-view.js";
 import { t } from "./strings.js";
@@ -79,66 +80,45 @@ export const paintRowStyles = css`
       overflow-x: clip;
     }
   }
-  .paint[data-disabled] .pot,
-  .paint[data-disabled] .new {
-    opacity: var(--wt-opacity-disabled);
-  }
-  .paint[data-disabled] button {
-    cursor: default;
-  }
   .pot {
     display: inline-flex;
     align-items: stretch;
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
-    background: var(--wt-color-surface);
+    gap: var(--wt-space-1);
   }
-  .pot:has(button[aria-pressed="true"]) {
-    outline: var(--wt-field-line-width-active) solid var(--wt-color-text);
+  .pot wt-choice-tile::part(button) {
+    min-block-size: var(--wt-tap-min);
+    block-size: 100%;
+    font-size: var(--wt-font-size-md);
   }
-  .pot button,
+  .edit,
   .new {
     display: inline-flex;
     align-items: center;
-    gap: var(--wt-space-2);
-    min-height: var(--wt-tap-min);
-    border: 0;
-    background: none;
+    justify-content: center;
+    min-inline-size: var(--wt-tap-min);
+    min-block-size: var(--wt-tap-min);
+    border: 1px solid var(--wt-color-border);
+    border-radius: var(--wt-radius-md);
+    background: var(--wt-color-surface);
     color: var(--wt-color-text);
-    padding: 0 var(--wt-space-3);
+    padding-inline: var(--wt-space-3);
     font: inherit;
     cursor: pointer;
   }
-  .pot-name {
-    display: grid;
+  :is(.edit, .new):disabled {
+    opacity: var(--wt-opacity-disabled);
+    cursor: default;
   }
-  .pot-name > span,
-  .pot-name::before {
-    grid-area: 1 / 1;
-  }
-  .pot-name::before {
-    content: attr(data-name);
-    font-weight: var(--wt-font-weight-bold);
-    visibility: hidden;
-  }
-  .pot button[aria-pressed="true"] {
-    font-weight: var(--wt-font-weight-bold);
-  }
-  .pot button:focus-visible,
-  .new:focus-visible {
+  :is(.edit, .new):focus-visible {
     outline: var(--wt-focus-ring);
     outline-offset: var(--wt-focus-offset);
   }
-  .pot .edit {
-    min-inline-size: var(--wt-tap-min);
-    justify-content: center;
+  .edit {
     padding-inline: var(--wt-space-2);
-    gap: var(--wt-space-1);
     color: var(--wt-color-primary-text);
   }
   .new {
-    border: 1px dashed var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
+    border-style: dashed;
   }
   .swatch {
     inline-size: var(--wt-space-3);
@@ -181,19 +161,22 @@ export function paintRow(options: {
       ${pots.map(
         (pot) =>
           html`<span class="pot">
-            <button
-              type="button"
+            <wt-choice-tile
               data-test=${pot.testId ?? (pot.id === null ? "paint-closed" : `paint-${pot.id}`)}
-              aria-pressed=${chosen === pot.id ? "true" : "false"}
+              label=${pot.name}
+              check-position="hidden"
+              label-weight="medium"
+              ?selected=${chosen === pot.id}
               ?disabled=${disabled}
-              @click=${() => choose(pot.id)}
+              @click=${disabled ? nothing : () => choose(pot.id)}
             >
               <span
+                slot="leading"
+                aria-hidden="true"
                 class=${pot.id === null ? "swatch closed" : "swatch"}
                 data-colour=${pot.colour ?? nothing}
-              ></span
-              ><span class="pot-name" data-name=${pot.name}><span>${pot.name}</span></span>
-            </button>
+              ></span>
+            </wt-choice-tile>
             ${
               pot.edit
                 ? html`<button

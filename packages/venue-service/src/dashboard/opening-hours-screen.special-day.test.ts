@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { choiceButton, spanOption } from "../testing/dashboard-choices.js";
 import { LitElement, html } from "lit";
 import { commands, page, userEvent } from "vitest/browser";
 import { setLocale, type CalendarViewHost, type DashboardRequest } from "@waitron/dashboard-kit";
@@ -534,10 +535,7 @@ describe("Select days", () => {
     expect(checkbox.checked).toBe(true);
   }
   async function span(el: Screen, name: string) {
-    await userEvent.click(
-      el.shadowRoot!.querySelector<HTMLInputElement>(`[name=calendarSpan][value=${name}]`)!
-        .parentElement!,
-    );
+    await userEvent.click(spanOption(el, name));
   }
 
   it("keeps a run and separate ticks across views and years and opens those exact dates", async () => {
@@ -1402,9 +1400,9 @@ describe("period updates while painting a special day", () => {
     await expect
       .poll(() => painter.shadowRoot!.querySelector('[data-test="paint-p-new"]'))
       .not.toBeNull();
-    expect(painter.shadowRoot!.querySelector('[data-test="paint-p-new"]')!.textContent).toContain(
-      "Brunch",
-    );
+    expect(
+      choiceButton(painter.shadowRoot!.querySelector('[data-test="paint-p-new"]')!).textContent,
+    ).toContain("Brunch");
     expect(nameOf(painter)).toBe("Staff party");
     expect(app.leave.coordinator.isDirty()).toBe(true);
     expect(app.recorded.writes).toHaveLength(1);

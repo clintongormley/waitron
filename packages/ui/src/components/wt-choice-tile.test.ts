@@ -116,6 +116,19 @@ test("a hidden check draws no tick but keeps the pressed state and the selected 
   expect(getComputedStyle(button).borderInlineStartColor).toBe("rgb(15, 117, 120)");
 });
 
+test("puts a decorative swatch before the button label", async () => {
+  const tile = await mount(
+    '<wt-choice-tile label="Lunch" check-position="hidden"><span slot="leading" aria-hidden="true">●</span></wt-choice-tile>',
+  );
+  const button = tile.shadowRoot!.querySelector("button")!;
+  const swatch = tile.querySelector('[slot="leading"]')!;
+  const label = tile.shadowRoot!.querySelector("[part=label]")!;
+  expect(swatch.assignedSlot?.closest("button")).toBe(button);
+  expect(swatch).toBeVisible();
+  expect(swatch.getBoundingClientRect().right).toBeLessThan(label.getBoundingClientRect().left);
+  expect(page.getByRole("button", { name: "Lunch", exact: true }).query()).toBe(button);
+});
+
 test("a detail line sits under the label, inside the button and its name, in muted small text", async () => {
   const tile = await mount(
     '<wt-choice-tile label="Bacon" hint="+€1.50"><span slot="detail">Gluten · Milk</span></wt-choice-tile>',

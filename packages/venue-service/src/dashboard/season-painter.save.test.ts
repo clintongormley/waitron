@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { choiceButton } from "../testing/dashboard-choices.js";
 import { userEvent } from "vitest/browser";
 import { applyTokens } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
@@ -527,8 +528,8 @@ it("the season steps and the picker are disabled while a save is in flight", asy
       "[name=department]",
     )!;
   const zones = () =>
-    [...painter.shadowRoot!.querySelectorAll<HTMLButtonElement>("button.zone-choice")].map(
-      (zone) => zone.disabled,
+    [...painter.shadowRoot!.querySelectorAll("wt-choice-tile.zone-choice")].map(
+      (zone) => choiceButton(zone).disabled,
     );
   expect(zones()).toEqual([false, false]);
   expect(steps()).toEqual([false, false]);

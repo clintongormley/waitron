@@ -1,5 +1,6 @@
 import { css, html, nothing, type LitElement } from "lit";
 import "@waitron/ui/src/components/wt-segmented-control.js";
+import "@waitron/ui/src/components/wt-choice-tile.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import type { ClosedRange, ServiceRange } from "../service-day.js";
 import { joinPlacedRanges, zoneOwnHours } from "../zone-own-hours.js";
@@ -44,7 +45,7 @@ export function watchPainterZoneStrips(host: LitElement) {
   >();
   function update(strip: HTMLElement, resized = false) {
     if (!strip.clientWidth) return;
-    const button = strip.querySelector<HTMLElement>('[aria-pressed="true"]');
+    const button = strip.querySelector<HTMLElement>("wt-choice-tile[selected]");
     if (button) {
       const { offsetLeft: left, offsetWidth: width } = button;
       const before = last.get(strip);
@@ -149,33 +150,16 @@ export const painterZonePickerStyles = css`
   }
   .zone-choice {
     max-inline-size: calc(100% - var(--wt-space-6));
-    overflow-wrap: anywhere;
-    display: grid;
-    align-content: center;
-    min-inline-size: var(--wt-tap-min);
-    min-block-size: var(--wt-tap-min);
-    padding: var(--wt-space-1) var(--wt-space-3);
-    border: var(--wt-field-line-width) solid var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
-    background: var(--wt-color-surface);
-    color: var(--wt-color-text);
-    font: inherit;
-    font-size: var(--wt-font-size-md);
-    text-align: start;
-    cursor: pointer;
   }
-  .zone-choice[aria-pressed="true"] {
-    border-color: var(--wt-color-primary);
-    box-shadow: inset 0 0 0 var(--wt-field-line-width) var(--wt-color-primary);
+  .zone-choice::part(button) {
+    min-block-size: var(--wt-tap-min);
+    padding-block: var(--wt-space-1);
+    font-size: var(--wt-font-size-md);
   }
   .owner-strip wt-segmented-control::part(button):focus-visible,
-  .zone-choice:focus-visible {
+  .zone-choice::part(button):focus-visible {
     outline: var(--wt-focus-ring);
     outline-offset: calc(-1 * var(--wt-focus-offset));
-  }
-  .zone-choice:disabled {
-    opacity: var(--wt-opacity-disabled);
-    cursor: default;
   }
   .zone-caption {
     color: var(--wt-color-text-muted);
@@ -237,23 +221,26 @@ export function painterZonePicker(options: {
                   const days = zoneDays(id);
                   const caption =
                     days === undefined ? undefined : zoneCaption(days, department.name);
-                  return html`<button
+                  return html`<wt-choice-tile
                     class="zone-choice"
-                    type="button"
                     data-test=${`zone-${id}`}
-                    aria-pressed=${id === zoneId}
+                    label=${name}
+                    check-position="hidden"
+                    ?selected=${id === zoneId}
                     ?disabled=${disabled}
-                    @click=${() => pick(`zone:${id}`)}
+                    @click=${disabled ? nothing : () => pick(`zone:${id}`)}
                   >
-                    <span>${name}</span>
                     ${
                       caption
-                        ? html`<span class="zone-caption" ?data-differs=${caption.differs}
+                        ? html`<span
+                            slot="detail"
+                            class="zone-caption"
+                            ?data-differs=${caption.differs}
                             >${caption.text}</span
                           >`
                         : nothing
                     }
-                  </button>`;
+                  </wt-choice-tile>`;
                 })}
               </div>
             </div>

@@ -95,7 +95,7 @@ Pulsa un bloque para cambiar su rol o el número de personas. Arrastra su borde 
 
 ## Edita los periodos y consulta sus horarios {#periods}
 
-Abre **Periodos** en **Configuración del local**, junto a **Calendario**. Elige una fila para editarla, o **Añadir periodo** para crear uno. Usa el menú **⋯** de la fila para editarlo o eliminarlo.
+Abre **Periodos** en **Configuración del local**, junto a **Calendario**. Elige una fila para editarla, o **Añadir periodo** para crear uno. Usa el menú **⋯** de la fila para editarlo o eliminarlo. En una semana estándar o un día especial, pulsa el lápiz junto a un periodo para editar sus datos.
 
 Abre **Color** para ver qué otros periodos del departamento usan cada color. Al editar una temporada, la lista muestra qué otras temporadas usan cada color.
 

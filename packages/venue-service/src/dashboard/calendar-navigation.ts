@@ -1,4 +1,5 @@
 import { html } from "lit";
+import "@waitron/ui/src/components/wt-segmented-control.js";
 import { live } from "lit/directives/live.js";
 import type { LocalDate } from "../hours-types.js";
 import { t } from "./strings.js";
@@ -11,31 +12,23 @@ export function calendarSpanSwitch(
   disabled: boolean,
   select: (span: CalendarSpan) => void,
 ) {
-  const spans = [
-    ["year", t("calendar.year")],
-    ["month", t("calendar.month")],
-    ["week", t("calendar.week")],
-  ] as const;
-  return html`<div
-    class="segmented"
-    role="radiogroup"
-    aria-label=${t("calendar.span")}
+  return html`<wt-segmented-control
+    name="calendarSpan"
+    hide-label
+    label=${t("calendar.span")}
     data-test="view-switch"
-  >
-    ${spans.map(
-      ([span, label]) =>
-        html`<label
-          ><input
-            type="radio"
-            name="calendarSpan"
-            value=${span}
-            .checked=${live(view === span)}
-            ?disabled=${disabled}
-            @change=${() => select(span)}
-          /><span>${label}</span></label
-        >`,
-    )}
-  </div>`;
+    .options=${[
+      { value: "year", label: t("calendar.year") },
+      { value: "month", label: t("calendar.month") },
+      { value: "week", label: t("calendar.week") },
+    ]}
+    .value=${live(view)}
+    ?disabled=${disabled}
+    @wt-change=${(event: CustomEvent<{ value: CalendarSpan }>) => {
+      event.stopPropagation();
+      select(event.detail.value);
+    }}
+  ></wt-segmented-control>`;
 }
 
 export function dateInSpan(prefix: string, picked: LocalDate, today: LocalDate): LocalDate {

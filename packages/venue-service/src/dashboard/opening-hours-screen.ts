@@ -54,7 +54,6 @@ import {
   yearScrollMonth,
   type CalendarSpan as View,
 } from "./calendar-navigation.js";
-import { segmentedStyles } from "./segmented-styles.js";
 import { CalendarNow, calendarNowStyles } from "./calendar-now.js";
 import {
   CalendarSelectMode,
@@ -128,7 +127,6 @@ export class OpeningHoursScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
-    segmentedStyles,
     calendarNowStyles,
     calendarSelectionStyles,
     calendarSelectModeStyles,
@@ -415,9 +413,9 @@ export class OpeningHoursScreen extends LitElement {
   }
   private openCalendarView(view: string, params: Record<string, string>, replace?: boolean) {
     if (!this.isConnected) return;
-    if (view === "hours") return void this.writeAddress(this.hoursUrl(params), replace);
+    if (view === "hours") return this.writeAddress(this.hoursUrl(params), replace);
     if (view === "season" && params["season"])
-      return void this.writeAddress(
+      return this.writeAddress(
         this.painterUrl({
           seasonId: params["season"],
           departmentId: params["department"] ?? "",
@@ -426,12 +424,12 @@ export class OpeningHoursScreen extends LitElement {
         replace,
       );
     if (view === "special-day" && params["special-day"])
-      return void this.writeAddress(
+      return this.writeAddress(
         this.specialUrl({ specialDayId: params["special-day"], date: null }),
         replace,
       );
     if (!this.calendarView(view)) return;
-    void this.writeAddress(this.calendarUrl(calendarViewPath(view, params)), replace);
+    return this.writeAddress(this.calendarUrl(calendarViewPath(view, params)), replace);
   }
   private calendarUrl(pathname: string) {
     const url = new URL(navigationGuardFor(window)?.href ?? location.href);
@@ -444,11 +442,10 @@ export class OpeningHoursScreen extends LitElement {
   }
   private chooseCalendarView(id: string) {
     if (this.calendarView(id)?.view.carryMonthOnTab === false) {
-      this.openCalendarView(id, {});
-      return;
+      return this.openCalendarView(id, {});
     }
     const month = this.moduleView ? this.moduleView.params["month"] : this.switchMonth();
-    this.openCalendarView(id, month ? { month } : {});
+    return this.openCalendarView(id, month ? { month } : {});
   }
   /** The month the page shows: a phone's Week shows one day, whose month may not be its Monday's. */
   private switchMonth() {
@@ -490,16 +487,6 @@ export class OpeningHoursScreen extends LitElement {
     const views = this.calendar?.views ?? [];
     const heading = html`<h1>${t("nav.calendar")}</h1>`;
     const chosen = this.moduleView?.id ?? "hours";
-    const option = (value: string, label: string) =>
-      html`<label
-        ><input
-          type="radio"
-          name="calendarView"
-          value=${value}
-          .checked=${live(chosen === value)}
-          @change=${() => this.chooseCalendarView(value)}
-        /><span>${label}</span></label
-      >`;
     return html`<div class="title">
       ${heading}
       ${
@@ -511,15 +498,23 @@ export class OpeningHoursScreen extends LitElement {
       }
       ${
         views.length
-          ? html`<div
-              class="segmented"
-              role="radiogroup"
-              aria-label=${t("nav.calendar")}
+          ? html`<wt-segmented-control
+              name="calendarView"
+              hide-label
+              label=${t("nav.calendar")}
               data-test="calendar-switch"
-            >
-              ${option("hours", t("opening.title"))}
-              ${views.map(({ view }) => option(view.id, tKit(view.labelKey)))}
-            </div>`
+              .value=${live(chosen)}
+              .options=${[
+                { value: "hours", label: t("opening.title") },
+                ...views.map(({ view }) => ({ value: view.id, label: tKit(view.labelKey) })),
+              ]}
+              @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                event.stopPropagation();
+                void this.chooseCalendarView(event.detail.value)?.finally(() =>
+                  this.requestUpdate(),
+                );
+              }}
+            ></wt-segmented-control>`
           : nothing
       }
     </div>`;
@@ -1557,7 +1552,9 @@ export class OpeningHoursScreen extends LitElement {
     await this.openSpan("month", event.detail.date);
     await this.updateComplete;
     if (held && !held.isConnected && this.isConnected && focusLost())
-      this.shadowRoot?.querySelector<HTMLElement>("[name=calendarSpan][value=month]")?.focus();
+      this.shadowRoot
+        ?.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>("[name=calendarSpan]")
+        ?.focusOption("month");
   }
   private writeChanges(changes: Record<string, string | null>) {
     void Promise.resolve(this.url.write({ dashboard: "opening-hours", ...changes })).then(() =>

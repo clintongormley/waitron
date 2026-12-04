@@ -2404,12 +2404,12 @@ describe("dashboard-app", () => {
     expect(mountedScreens(el)).toEqual([]);
     expect(allH1(el.shadowRoot!)).toHaveLength(1);
     const calendar = el.shadowRoot!.querySelector("dashboard-opening-hours-screen")!;
-    expect(
-      calendar.shadowRoot!.querySelector('input[name="calendarView"][value="rota"]'),
-    ).toBeNull();
-    expect(
-      calendar.shadowRoot!.querySelector('input[name="calendarView"][value="staffing"]'),
-    ).toBeNull();
+    const moduleSwitch = calendar.shadowRoot!.querySelector(
+      'wt-segmented-control[name="calendarView"]',
+    );
+    const buttons = moduleSwitch?.shadowRoot;
+    expect(buttons?.querySelector('button[value="rota"]') ?? null).toBeNull();
+    expect(buttons?.querySelector('button[value="staffing"]') ?? null).toBeNull();
   });
 
   it("navigates to the approvals screen", async () => {

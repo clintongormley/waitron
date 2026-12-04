@@ -154,6 +154,7 @@ export class WtChoiceTile extends LitElement {
       aria-pressed=${this.variant === "tile" && checkPosition === "none" ? nothing : String(this.selected)}
     >
       ${checkPosition === "start" ? check : nothing}
+      <slot name="leading"></slot>
       <span class="text"
         ><span part="label"
           >${
