@@ -148,7 +148,9 @@ function regions(el: DeviceHomePreview): string[] {
 }
 
 function tiles(el: DeviceHomePreview, region: string): HTMLElement[] {
-  return [...root(el).querySelectorAll<HTMLElement>(`[data-region="${region}"] .tile`)];
+  return [
+    ...root(el).querySelectorAll<HTMLElement>(`[data-region="${region}"] .tile:not([inert] *)`),
+  ];
 }
 
 function names(cells: HTMLElement[]): string[] {
@@ -1087,7 +1089,7 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
     const { el, host } = await mount({ document, shortcuts: LIST });
     host.setAttribute("data-theme", theme);
     for (const cell of cells(el).filter((each) => each.classList.contains("shortcut"))) {
-      const face = cell.firstElementChild!.getBoundingClientRect();
+      const face = cell.querySelector(".tile")!.getBoundingClientRect();
       const grip = cell.querySelector(".grip")!.getBoundingClientRect();
       const remove = cell.querySelector(".controls wt-button")!.getBoundingClientRect();
       const name = cell.querySelector(".name")!.getBoundingClientRect();
@@ -1096,8 +1098,8 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
       expect(grip.left).toBeCloseTo(face.left);
       expect(remove.right).toBeCloseTo(face.right);
       expect(name.top).toBeGreaterThanOrEqual(grip.bottom - 1);
-      if (cell.firstElementChild!.hasAttribute("data-painted")) {
-        const tile = cell.firstElementChild!;
+      const tile = cell.querySelector(".tile")!;
+      if (tile.hasAttribute("data-painted")) {
         const ink = getComputedStyle(tile.shadowRoot?.querySelector("button") ?? tile).color;
         const gripStyle = getComputedStyle(cell.querySelector(".grip")!);
         const removeStyle = getComputedStyle(
@@ -1298,9 +1300,10 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
   describe("dragging a grip", () => {
     const cellOf = (el: DeviceHomePreview, memberId: string) =>
       root(el).querySelector<HTMLElement>(`.shortcut[data-member-id="${memberId}"]`)!;
-    const marked = (el: DeviceHomePreview) => [
-      ...root(el).querySelectorAll<HTMLElement>("[data-drop]"),
-    ];
+    const copyOf = (el: DeviceHomePreview) => root(el).querySelector<HTMLElement>(".drag-copy");
+    const gapOf = (el: DeviceHomePreview) =>
+      root(el).querySelector<HTMLElement>('[data-drag-gap="tile"]');
+    const motionOf = (cell: HTMLElement) => cell.querySelector<HTMLElement>(".shortcut-paint")!;
 
     function centre(node: Element): { x: number; y: number } {
       const box = node.getBoundingClientRect();
@@ -1350,35 +1353,104 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
       expect(getComputedStyle(grip(el, "sc-lemonade")).touchAction).toBe("none");
     });
 
-    it("moves the first tile past the third, marking where it will land, sending one move", async () => {
+    it("keeps the fixed cells as targets while the copy and tiles move between rows", async () => {
       const { el, host } = await mount({ shortcuts: LIST });
+      await widen(host, 290);
+      host.style.setProperty("--wt-duration-move", "0s");
       const events = heard(host);
+      const source = cellOf(el, "sc-lemonade");
+      const second = cellOf(el, "sc-drinks");
+      const third = cellOf(el, "sc-ham");
+      const sourceGrip = grip(el, "sc-lemonade");
+      sourceGrip.focus();
       document.body.style.cursor = "help";
-      await hold(el, "sc-lemonade", cellOf(el, "sc-drinks"));
-      await hold(el, "sc-lemonade", cellOf(el, "sc-ham"));
-      expect(marked(el)).toEqual([cellOf(el, "sc-ham")]);
-      expect(cellOf(el, "sc-ham").dataset.drop).toBe("after");
-      expect(getComputedStyle(cellOf(el, "sc-ham")).boxShadow).not.toBe("none");
-      expect(cellOf(el, "sc-lemonade").hasAttribute("data-dragging")).toBe(true);
+      const sourceBox = source.getBoundingClientRect();
+      const secondBox = second.getBoundingClientRect();
+      const thirdBox = third.getBoundingClientRect();
+      const addTile = add(el);
+      const originalBoxes = [sourceBox, secondBox, thirdBox, addTile.getBoundingClientRect()];
+      expect(thirdBox.top).toBeGreaterThan(sourceBox.top);
+      expect(Math.abs(thirdBox.height - secondBox.height)).toBeGreaterThan(1);
+      await hold(el, "sc-lemonade", third);
+      const movedTile = motionOf(third).querySelector(".tile")!.getBoundingClientRect();
+      expect(Math.abs(movedTile.height - secondBox.height)).toBeLessThan(1);
+      expect(
+        [source, second, third, addTile].map((cell) => cell.getBoundingClientRect().toJSON()),
+      ).toEqual(originalBoxes.map((box) => box.toJSON()));
+      const copy = copyOf(el)!;
+      expect(copy).not.toBeNull();
+      expect(copy.textContent).toContain("Lemonade");
+      expect(copy.inert).toBe(true);
+      expect(copy.querySelector("[data-test]")).toBeNull();
+      expect(copy.offsetWidth).toBe(source.offsetWidth);
+      expect(copy.getBoundingClientRect().top).toBeGreaterThan(centre(third).y);
+      expect(Math.abs(centre(copy).x - centre(third).x)).toBeLessThan(1);
+      pointer(el, "sc-lemonade", "pointermove", { x: thirdBox.left + 1, y: centre(third).y });
+      expect(copy.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+        frame(el).getBoundingClientRect().left,
+      );
+      const gap = gapOf(el)!.getBoundingClientRect();
+      expect(Math.abs(gap.top - thirdBox.top)).toBeLessThan(1);
+      expect(Math.abs(gap.left - thirdBox.left)).toBeLessThan(1);
+      expect(Math.abs(gap.width - thirdBox.width)).toBeLessThan(1);
+      expect(Math.abs(gap.height - thirdBox.height)).toBeLessThan(1);
+      expect(getComputedStyle(motionOf(source).querySelector(".tile")!).opacity).toBe("0");
+      expect(Math.abs(centre(motionOf(third)).x - centre(second).x)).toBeLessThan(1);
+      expect(root(el).activeElement).toBe(sourceGrip);
       expect(document.body.style.cursor).toBe("grabbing");
       expect(events).toEqual([]);
 
-      await release(el, "sc-lemonade", cellOf(el, "sc-ham"));
+      host.style.setProperty("--wt-duration-move", "5s");
+      pointer(el, "sc-lemonade", "pointermove", centre(second));
+      await el.updateComplete;
+      expect(getComputedStyle(motionOf(third)).transitionDuration).toBe("5s");
+      await release(el, "sc-lemonade", second);
       expect(events).toEqual([
-        { type: "wt-shortcut-move", detail: { memberId: "sc-lemonade", to: 2 } },
+        { type: "wt-shortcut-move", detail: { memberId: "sc-lemonade", to: 1 } },
       ]);
-      expect(names(tiles(el, "shortcuts"))).toEqual(["Drinks para clientes", "Ham", "Lemonade"]);
-      expect(marked(el)).toEqual([]);
-      expect(cellOf(el, "sc-lemonade").hasAttribute("data-dragging")).toBe(false);
+      expect(readingOrder(el, "shortcuts")).toEqual(["Drinks para clientes", "Lemonade", "Ham"]);
+      for (const cell of [source, second, third]) {
+        expect(centre(motionOf(cell))).toEqual(centre(cell));
+      }
+      expect(copyOf(el)).toBeNull();
+      expect(gapOf(el)).toBeNull();
+      expect(source.closest<HTMLElement>(".grid")!.style.gridTemplateRows).toBe("");
+      expect(root(el).activeElement).toBe(sourceGrip);
       expect(document.body.style.cursor).toBe("help");
-      expect(status(el)).toBe("Lemonade moved to position 3 of 3");
+      expect(status(el)).toBe("Lemonade moved to position 2 of 3");
     });
 
-    it("moves the last tile to the front, marking the first tile before it", async () => {
+    it("returns the gap to its original place and sends nothing when released between rows", async () => {
       const { el, host } = await mount({ shortcuts: LIST });
+      await widen(host, 290);
+      host.style.setProperty("--wt-duration-move", "0s");
       const events = heard(host);
-      await hold(el, "sc-ham", cellOf(el, "sc-lemonade"));
-      expect(cellOf(el, "sc-lemonade").dataset.drop).toBe("before");
+      const first = cellOf(el, "sc-lemonade");
+      const third = cellOf(el, "sc-ham");
+      await hold(el, "sc-lemonade", third);
+      const between = {
+        x: centre(first).x,
+        y: (first.getBoundingClientRect().bottom + third.getBoundingClientRect().top) / 2,
+      };
+      pointer(el, "sc-lemonade", "pointermove", between);
+      await el.updateComplete;
+      const gap = gapOf(el)!;
+      expect(gap).not.toBeNull();
+      expect(centre(gap)).toEqual(centre(first));
+      pointer(el, "sc-lemonade", "pointerup", between);
+      await el.updateComplete;
+      expect(events).toEqual([]);
+      expect(copyOf(el)).toBeNull();
+    });
+
+    it("moves the last tile to the front, opening the first slot", async () => {
+      const { el, host } = await mount({ shortcuts: LIST });
+      host.style.setProperty("--wt-duration-move", "0s");
+      const events = heard(host);
+      const first = cellOf(el, "sc-lemonade");
+      await hold(el, "sc-ham", first);
+      expect(Math.abs(centre(gapOf(el)!).x - centre(first).x)).toBeLessThan(1);
+      expect(Math.abs(centre(gapOf(el)!).y - centre(first).y)).toBeLessThan(1);
       await release(el, "sc-ham", cellOf(el, "sc-lemonade"));
       expect(events).toEqual([{ type: "wt-shortcut-move", detail: { memberId: "sc-ham", to: 0 } }]);
       expect(names(tiles(el, "shortcuts"))).toEqual(["Ham", "Lemonade", "Drinks para clientes"]);
@@ -1389,7 +1461,6 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
       const events = heard(host);
       await hold(el, "sc-drinks", cellOf(el, "sc-ham"));
       await hold(el, "sc-drinks", cellOf(el, "sc-drinks"));
-      expect(marked(el)).toEqual([]);
       await release(el, "sc-drinks", cellOf(el, "sc-drinks"));
 
       pointer(el, "sc-drinks", "pointerdown", centre(grip(el, "sc-drinks")));
@@ -1414,7 +1485,8 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
       grip(el, "sc-lemonade").dispatchEvent(escape);
       await el.updateComplete;
       expect(escape.defaultPrevented).toBe(true);
-      expect(marked(el)).toEqual([]);
+      expect(copyOf(el)).toBeNull();
+      expect(gapOf(el)).toBeNull();
       expect(document.body.style.cursor).toBe("");
       await release(el, "sc-lemonade", cellOf(el, "sc-ham"));
       expect(events).toEqual([]);
@@ -1427,7 +1499,8 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
       await hold(el, "sc-lemonade", cellOf(el, "sc-ham"));
       pointer(el, "sc-lemonade", "pointercancel", centre(cellOf(el, "sc-ham")));
       await el.updateComplete;
-      expect(marked(el)).toEqual([]);
+      expect(copyOf(el)).toBeNull();
+      expect(gapOf(el)).toBeNull();
       expect(document.body.style.cursor).toBe("");
       await release(el, "sc-lemonade", cellOf(el, "sc-ham"));
       expect(events).toEqual([]);
@@ -1438,13 +1511,11 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
       const events = heard(host);
       await hold(el, "sc-lemonade", cellOf(el, "sc-ham"));
       await hold(el, "sc-lemonade", add(el));
-      expect(marked(el)).toEqual([]);
       await release(el, "sc-lemonade", add(el));
 
       const water = tile(el, "structure", "Water");
       water.scrollIntoView({ block: "center" });
       await hold(el, "sc-lemonade", water);
-      expect(marked(el)).toEqual([]);
       await release(el, "sc-lemonade", water);
       expect(events).toEqual([]);
       expect(names(tiles(el, "shortcuts"))).toEqual(["Lemonade", "Drinks para clientes", "Ham"]);
@@ -1517,22 +1588,23 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
       };
       pointer(el, "sc-0", "pointerdown", centre(grip(el, "sc-0")));
       send("pointermove");
-      return { el, box, bounds, send, events, pending, restoreFrames };
+      const target = () => root(el).elementFromPoint(x, y)?.closest<HTMLElement>(".shortcut");
+      return { el, box, bounds, send, events, pending, restoreFrames, target };
     }
 
     it("scrolls a box too short for the shortcuts while the drag is held at its edge, and drops on the tile it reveals", async () => {
-      const { el, box, send, events, pending, restoreFrames } = await edgeHome();
+      const { el, box, send, events, pending, restoreFrames, target } = await edgeHome();
       try {
         await expect.poll(() => box.scrollTop, { timeout: 4000 }).toBeGreaterThan(350);
         await expect
-          .poll(() => Number(marked(el)[0]?.dataset.memberId?.slice(3)), { timeout: 4000 })
+          .poll(() => Number(target()?.dataset.memberId?.slice(3)), { timeout: 4000 })
           .toBeGreaterThan(8);
-        const target = marked(el)[0]!.dataset.memberId!;
+        const memberId = target()!.dataset.memberId!;
         expect(pending.size).toBe(1);
         send("pointerup");
         expect(pending.size).toBe(0);
         expect(events).toEqual([
-          { type: "wt-shortcut-move", detail: { memberId: "sc-0", to: Number(target.slice(3)) } },
+          { type: "wt-shortcut-move", detail: { memberId: "sc-0", to: Number(memberId.slice(3)) } },
         ]);
         await el.updateComplete;
         const ended = box.scrollTop;
@@ -1574,7 +1646,8 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
       const { el, host } = await mount({ shortcuts: LIST, busy: true });
       const events = heard(host);
       await hold(el, "sc-lemonade", cellOf(el, "sc-ham"));
-      expect(marked(el)).toEqual([]);
+      expect(copyOf(el)).toBeNull();
+      expect(gapOf(el)).toBeNull();
       expect(cellOf(el, "sc-lemonade").hasAttribute("data-dragging")).toBe(false);
       expect(document.body.style.cursor).toBe("");
       await release(el, "sc-lemonade", cellOf(el, "sc-ham"));

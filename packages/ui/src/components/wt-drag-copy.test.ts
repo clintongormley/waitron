@@ -87,3 +87,29 @@ test("fits both sides of the dashed outline inside a horizontally scrolled table
     );
   }
 });
+
+test("keeps whole-tile paint and fits the dashed gap to the full tile", async () => {
+  const host = await mount("<div></div>");
+  host.style.setProperty("--wt-color-primary", "rgb(4, 5, 6)");
+  host.style.setProperty("--wt-shadow-2", "rgb(7, 8, 9) 0px 0px 0px 1px");
+  const root = host.attachShadow({ mode: "open" });
+  root.adoptedStyleSheets = [dragCopyStyles.styleSheet!];
+  root.innerHTML = `
+    <div class="drag-copy" data-whole-tile style="width: 120px">
+      <div style="background: rgb(1, 2, 3)">Tile</div>
+    </div>
+    <div data-drag-gap="tile" style="position: relative; width: 120px; height: 80px"></div>
+  `;
+  const copy = root.querySelector(".drag-copy")!;
+  const style = getComputedStyle(copy);
+  expect(style.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  expect(style.padding).toBe("0px");
+  expect(getComputedStyle(copy.firstElementChild!).backgroundColor).toBe("rgb(1, 2, 3)");
+  expect(style.outlineColor).toBe("rgb(4, 5, 6)");
+  expect(style.outlineStyle).toBe("solid");
+  expect(style.boxShadow).toBe("rgb(7, 8, 9) 0px 0px 0px 1px");
+  expect(style.rotate).toBe("-1.5deg");
+  const gap = getComputedStyle(root.querySelector("[data-drag-gap]")!, "::after");
+  expect(gap.inset).toBe("0px");
+  expect(gap.borderTopStyle).toBe("dashed");
+});

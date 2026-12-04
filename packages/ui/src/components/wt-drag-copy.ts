@@ -16,6 +16,17 @@ export const dragGapBorder = css`
 
 export const dragTargetBorder = css`var(--wt-field-line-width-active) dashed var(--wt-color-primary)`;
 
+export const dragGapStyles = css`
+  content: "";
+  position: absolute;
+  inset: var(--wt-space-1) var(--wt-space-2);
+  left: calc(var(--wt-space-2) + var(--drag-row-left, 0px));
+  right: calc(var(--wt-space-2) + var(--drag-row-right, var(--drag-gap-end, 0px)));
+  ${dragGapBorder}
+  background: var(--wt-color-bg);
+  pointer-events: none;
+`;
+
 export const dragCopyStyles = css`
   .drag-copy {
     position: fixed;
@@ -33,17 +44,15 @@ export const dragCopyStyles = css`
   .drag-copy wt-icon {
     flex: none;
   }
-`;
-
-export const dragGapStyles = css`
-  content: "";
-  position: absolute;
-  inset: var(--wt-space-1) var(--wt-space-2);
-  left: calc(var(--wt-space-2) + var(--drag-row-left, 0px));
-  right: calc(var(--wt-space-2) + var(--drag-row-right, var(--drag-gap-end, 0px)));
-  ${dragGapBorder}
-  background: var(--wt-color-bg);
-  pointer-events: none;
+  .drag-copy[data-whole-tile] {
+    display: grid;
+    padding: 0;
+    background: transparent;
+  }
+  [data-drag-gap="tile"]::after {
+    ${dragGapStyles}
+    inset: 0;
+  }
 `;
 
 export function createDragCopy(
