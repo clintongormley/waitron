@@ -817,7 +817,7 @@ for (const [name, ticket] of Object.entries(RESTATEMENTS)) {
           result: ticket,
           issuer: ticket.issuer!,
           receipt: ticket.receiptTrim,
-          venueAddress: ticket.venueAddress,
+          venueAddress: ticket.receiptSettings?.printAddress === true ? ticket.venueAddress : [],
           venueAddressLine: ticket.venueAddressLine,
           invoiceLocale: locale,
           namesLocale: ticket.namesLocale ?? ticket.locale,

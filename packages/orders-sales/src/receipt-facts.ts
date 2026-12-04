@@ -94,9 +94,9 @@ export interface ReceiptDocumentInput {
 
 export const CONTACT_SEPARATOR = " · ";
 
-/** A row of a full invoice's table, before VAT. Amounts are what the row adds: a discount's are
- *  negative. A set menu's covered dish has no money figures, and a divided set menu's own row
- *  is a heading with no rate either. */
+/** A row of a full invoice's table, before VAT. Amounts are what the row adds. A set menu's
+ *  covered dish has no money figures, and a divided set menu's own row is a heading with no rate
+ *  either. */
 export interface FiledFigureRow {
   kind: "line" | "option" | "answer" | "discount" | "advance";
   units: string;

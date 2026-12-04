@@ -1,5 +1,5 @@
-// What `readTransactionReceipt` returned for each case in a one-off run of the helpers in
-// `apps/server/src/restated-invoice.test.ts` on A1642 PR 2b's branch; the run itself is not kept.
+// What `readTransactionReceipt` returned for the matching cases in
+// `apps/server/src/restated-invoice.test.ts`; nothing regenerates them.
 import type { TillSaleResult } from "../src/till-sale.js";
 
 export const RESTATEMENTS: Record<string, TillSaleResult> = {
