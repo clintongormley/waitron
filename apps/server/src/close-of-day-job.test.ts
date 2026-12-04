@@ -722,7 +722,7 @@ describe("bills another box opened", () => {
 
   /** A bill an old box returned with the sale it issued for it, paid by card with a refund
    * pending: in under that box's id, with no lines and no part payment, its card charge linked to
-   * it and to the sale, which is linked to no bill. */
+   * it and to the sale, which has no `working_order_id`. */
   async function handedBack(
     partyId: string,
     billNumber: number,

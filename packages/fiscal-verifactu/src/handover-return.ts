@@ -137,7 +137,22 @@ export async function readReturnedOriginals(
   const read = tx.all<ReturnRow>(sql`
     select * from verifactu_records where ${chosen.where} order by ${chosen.order}`);
   const records = typeof select === "string" ? read : correctionsAfterTargets(read);
-  const sales = tx.all<ReturnRow>(sql`select * from sales where id in ${saleIds} order by id`);
+  // A sale received from another box is stored without its bill; returned_sale_bills names that
+  // bill when this box held it, and the next box needs it to link the sale to its own copy.
+  const bills = new Map(
+    tx
+      .all<ReturnRow>(
+        sql`select sale_id, working_order_id from returned_sale_bills
+          where sale_id in ${saleIds}`,
+      )
+      .map((row) => [row.sale_id, row.working_order_id]),
+  );
+  const sales = tx
+    .all<ReturnRow>(sql`select * from sales where id in ${saleIds} order by id`)
+    .map((sale) => ({
+      ...sale,
+      working_order_id: sale.working_order_id ?? bills.get(sale.id) ?? null,
+    }));
   const devices = tx.all<ReturnRow>(sql`select * from devices where id in (
     select device_id from verifactu_records where ${chosen.where}
     union select device_id from sales where id in ${saleIds}

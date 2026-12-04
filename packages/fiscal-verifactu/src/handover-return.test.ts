@@ -5,7 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq, sql } from "drizzle-orm";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   insertInChunks,
   billPayments,
@@ -630,7 +630,11 @@ it("reads a whole earlier chain with its corrective's parent sale and payments",
 });
 
 async function copyBase() {
-  await withTransaction(receiver.db, async (tx) => {
+  await copyBaseTo(receiver.db);
+}
+
+async function copyBaseTo(target: Database) {
+  await withTransaction(target, async (tx) => {
     for (const table of [
       "taxpayer",
       "settings",
@@ -2556,4 +2560,47 @@ it("a resent batch writes no second link", async () => {
     ).toEqual({ complete: true });
 
   expect(await returnedLinks()).toEqual([{ saleId: source.saleId, workingOrderId: bill.id }]);
+});
+
+describe("a sale handed on by a box that received it from an earlier box", () => {
+  const finalBox = useVenueDb({ migrations: TEST_MIGRATIONS });
+
+  it("keeps its bill, so the final box links it too", async () => {
+    const { main, sender, earlier } = await boxesWithAnEarlierOne();
+    await copyBaseTo(finalBox.db);
+    const bill = await seedWorkingOrder(suite.db, { nodeId: earlier.nodeId, status: "placed" });
+    const receipt = await seedSale(suite.db, earlier, 1, { workingOrderId: bill.id });
+    await appendOriginal(earlier, "Earlier", 1, receipt);
+    for (const db of [receiver.db, finalBox.db])
+      await seedWorkingOrder(db, {
+        id: bill.id,
+        nodeId: earlier.nodeId,
+        status: "placed",
+        beforeRestore: true,
+      });
+    await receiveOwn(earlier);
+    expect(await returnedLinks()).toEqual([{ saleId: receipt, workingOrderId: bill.id }]);
+
+    const handedOn = makeReturnedBatches(
+      await withTransaction(receiver.db, (tx) =>
+        readReturnedOriginals(tx, [{ nodeId: earlier.nodeId, sifId: earlier.sifId, after: 0 }]),
+      ),
+    );
+    for (const batch of handedOn)
+      expect(
+        await withTransaction(finalBox.db, (tx) =>
+          receiveReturnedOriginals(
+            tx,
+            sender.nodeId,
+            readReturnedBatch(JSON.parse(JSON.stringify(batch)) as CanonicalValue),
+            returnedAt,
+            { others: { destinationNodeId: main.nodeId } },
+          ),
+        ),
+      ).toEqual({ complete: true });
+
+    expect(await finalBox.db.select().from(returnedSaleBills)).toEqual([
+      { saleId: receipt, workingOrderId: bill.id },
+    ]);
+  });
 });

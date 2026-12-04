@@ -56,7 +56,7 @@ showing that bill says so in one line.
 
 ## Architecture
 
-Every returned sale already arrives with the bill it was sold on: the old box sends its sale rows
+Every returned sale the old box issued itself already arrives with the bill it was sold on: the old box sends its sale rows
 whole (`select * from sales`, `packages/fiscal-verifactu/src/handover-return.ts:139`), and the
 receiver drops the bill id only as it stores the row (`:461`) and compares rows (`:733`). The
 receiver (`receiveReturnedOriginals`, in the fiscal module) now also writes, for each sale it
@@ -389,6 +389,9 @@ Not here: the write-path allowance for `returned_sale_bills` (3a.2, the commit t
   The sale row is still stored with `working_order_id` null and compared without it (`:461`, `:733`
   unchanged): a sale here may not name a bill (unique `sales_working_order_id_key`, `sales.ts:212`)
   that already holds its own sale.
+- `readReturnedOriginals` fills an outgoing sale's empty `working_order_id` from
+  `returned_sale_bills`, so a box passing on an earlier box's sale passes its bill on when it held
+  it; the batch's shape is unchanged.
 
 - [ ] **Step 1: Write the failing tests:**
   - `links a returned sale to the bill it was sold on` — the receiver holds bill B; the incoming
