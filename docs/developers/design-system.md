@@ -8471,10 +8471,11 @@ titled "Split equally" and labelled "Guest n: card at the reader", with the card
 of the tick and of what was taken), what the bill's record of the payment took (amount and
 tip), and where the receipt went (on the bill's receipt or full invoice at the end, whichever
 the bill is set for now, or the guest's own receipt sent to the receipt printer the device had when
-the payment was received, not printed for want of one switched on, or waiting for the card; on a
-bill set for a full invoice, the guest's own invoice going the way the bill's invoice was saved to
-go when the payment was received: "Own invoice sent to" the device's receipt printer when it was
-switched on, "Own invoice goes to" another printer the till can name or "goes to the A4 printer",
+the payment was received, not printed because that printer was switched off (naming it) or the
+device had none assigned, or waiting for the card; on a bill set for a full invoice, the guest's
+own invoice going the way the bill's invoice was saved to go when the payment was received: "Own
+invoice sent to" the device's receipt printer when it was switched on, not printed as an own
+receipt is when it was not, "Own invoice goes to" another printer the till can name or "goes to the A4 printer",
 or "Own invoice is being emailed to" its address), over any warnings and notices, 12 px in from
 the sides, a small gap apart and 12 px above the share list,
 with the next guest `current` and detailed "next", then Change the number of guests, a ghost button in `--wt-color-primary-text`, which opens
