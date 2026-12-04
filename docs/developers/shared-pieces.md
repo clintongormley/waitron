@@ -114,8 +114,8 @@ see [Primitives](design-system.md#primitives).
 - `rowActivate` and `rowActivateStyles` make a row of a plain table open from a click anywhere on it, keeping the row's own controls; `clickRowFromCell` does the same for the blank space of a cell layered above the row's button. [Source](../../packages/ui/src/row-activate.ts)
 - `popupPlacement` calculates where to put an anchored pop-up and how much height it can use. Open **Team actions**.
 - `TickingClock` starts a timer when a view connects and stops it when the view disconnects. It
-  redraws the view by default. With `onTick`, each tick runs your callback in place of the redraw,
-  even when the redraw condition is false. Pass, Station and the kitchen-screen notice use this
+  redraws the view by default. With `onTick`, each tick runs your callback in place of the redraw.
+  The clock uses `shouldUpdate` only for redraws. Pass, Station and the kitchen-screen notice use this
   to refresh from the box. Use `{ startOnConnect: false }` with `start()` and `stop()` when the view
   controls when it needs ticks. For a timer that also follows live events, use `liveGate`. Use
   `queuedLiveRefresh` when live events must queue behind an in-flight read.

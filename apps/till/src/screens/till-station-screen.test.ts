@@ -4373,7 +4373,7 @@ describe("till-station-screen out-of-date banner", () => {
     expect(vi.getTimerCount()).toBe(healthy);
   });
 
-  it("removing the screen while the banner shows stops the minute count", async () => {
+  it("removing the screen with a banner stops the refresh and minute timers", async () => {
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", {
       api: failingAfterFirstRead(),
     });
