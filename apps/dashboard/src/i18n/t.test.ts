@@ -50,6 +50,15 @@ it.each(["ca-ES", "ca-ES-valencia"])(
 );
 
 it.each(["ca-ES", "ca-ES-valencia"])(
+  "names Device profiles when the current profile does not allow an action in %s",
+  (locale) => {
+    expect(codeMessage("device.forbidden_action", locale)).toContain(
+      t("nav.device_profiles", locale),
+    );
+  },
+);
+
+it.each(["ca-ES", "ca-ES-valencia"])(
   "names the server's own Dashboard when a request comes from another page in %s",
   (locale) => {
     expect(codeMessage("management.origin_refused", locale)).toContain(

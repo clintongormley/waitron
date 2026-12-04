@@ -35,7 +35,7 @@ export const catalanDevices = {
   "devices.add_hint":
     "Escaneja el codi amb la càmera del dispositiu, o obre {address} al seu navegador i tria «Demana l’alta».",
   "devices.qr_alt": "Codi QR amb l’adreça on els dispositius demanen que se’ls afegeixi",
-  "devices.window_closes": "S’accepten dispositius fins a les {time}",
+  "devices.window_closes": "S’accepten dispositius: es tanca {time}",
   "devices.waiting": "Esperant dispositius…",
   "devices.waiting_more": "Esperant més dispositius…",
   "devices.search": "Cerca dispositius",
@@ -222,6 +222,8 @@ export const catalanDevices = {
   "inherit.value": "Hereta: {value}",
   "inherit.suffix": "heretat",
   "members.reorder": "Reordena",
+  "pairing.hold_lapsed": "Ja no s’accepten dispositius",
+  "pairing.hold_restart": "Torna a començar",
   "payments.reader_unavailable": "No disponible",
   "payments.reader_unpaired": "Desaparellat",
   "printers.list_title": "Impressores",
@@ -249,10 +251,15 @@ export const valencianDevices = {
   "devices.readd_title": "Afig {name}",
   "devices.returning_hint":
     "Dispositiu eliminat. Torna’l a afegir per a recuperar-ne la configuració.",
+  "devices.returning_hint_profile_deleted":
+    "Dispositiu eliminat. El seu perfil també s’ha eliminat. Tria’n un per a tornar-lo a afegir.",
+  "devices.delete_join_request": "La sol·licitud per a tornar-hi",
   "devices.delete_removes": "Configuració que es trau",
   "devices.delete_irreversible":
     "Es conserven l’historial i la configuració. Per a tornar a usar este dispositiu, tria «Afig un dispositiu». Les sessions tancades continuen tancades.",
   "devices.section.station": "Es prepara ací",
+  "devices.err_equipment_held":
+    "{device} l’està usant. Tria’n un altre o agafa’l des del mateix dispositiu",
   "devices.err_reader_busy":
     "Hi ha un pagament en curs en este lector de targetes. Tria’n un altre o espera que acabe",
   "devices.err_reader_not_allowed":
@@ -262,6 +269,7 @@ export const valencianDevices = {
     "Este perfil no té esta pestanya. Tria «Cancel·la» per a tornar a la llista de perfils.",
   "device_profiles.search": "Busca perfils",
   "device_profiles.save": "Guarda",
+  "device_profiles.capability.close-deferred": "Tanca comptes per a cobrar-los més avant",
   "device_profiles.capability.open-cash-drawer": "Obri el calaix de caixa",
   "device_profiles.capability.print-receipt": "Imprimix tiquets i comprovants de pagament",
   "device_profiles.capability.hand-over-orders": "Entrega comandes",

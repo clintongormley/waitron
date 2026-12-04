@@ -267,6 +267,8 @@ function dashboardDevices(strings: Strings): Strings {
     "inherit.suffix",
     "inherit.value",
     "members.reorder",
+    "pairing.hold_lapsed",
+    "pairing.hold_restart",
     "payments.reader_unavailable",
     "payments.reader_unpaired",
     "printers.list_title",

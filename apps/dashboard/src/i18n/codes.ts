@@ -1302,9 +1302,9 @@ export const CODE_MESSAGES: Readonly<
     en: "This device's profile does not allow that. Ask a manager",
     es: "El perfil de este dispositivo no lo permite. Avisa a un responsable",
     "ca-ES":
-      "El perfil d’aquest dispositiu no permet aquesta acció. Tria un dispositiu amb un perfil que la permeti",
+      "El perfil d’aquest dispositiu no permet aquesta acció. Activa-la a «Perfils de dispositiu» o fes-la des d’un dispositiu amb un perfil que la permeti.",
     "ca-ES-valencia":
-      "El perfil d’este dispositiu no permet esta acció. Tria un dispositiu amb un perfil que la permeta",
+      "El perfil d’este dispositiu no permet esta acció. Activa-la a «Perfils de dispositiu» o fes-la des d’un dispositiu amb un perfil que la permeta.",
   },
   "invoice_delivery.active": {
     en: "This invoice is already waiting for delivery. Check its status before trying again.",

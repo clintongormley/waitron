@@ -3996,6 +3996,12 @@ describe("add a device", () => {
       for (const [locale, sentence, exact] of [
         ["en-GB", "Accepting devices: closes in 4 minutes", "8 Sept 2026 10:05"],
         ["es-ES", "Se aceptan dispositivos: se cierra dentro de 4 minutos", "8 sept 2026 10:05"],
+        ["ca-ES", "S’accepten dispositius: es tanca d’aquí a 4 minuts", "8 de set. 2026 10:05"],
+        [
+          "ca-ES-valencia",
+          "S’accepten dispositius: es tanca d’aquí a 4 minuts",
+          "8 de set. 2026 10:05",
+        ],
       ] as const) {
         setLocale(locale);
         const el = await openAdd(stubApi());
