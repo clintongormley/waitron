@@ -1,6 +1,7 @@
 import { commands, page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WtFloorMap } from "@waitron/ui";
+import { formatElapsedAgo } from "@waitron/shared";
 import {
   cleanupWidgets,
   mountWidget,
@@ -272,6 +273,69 @@ it("keeps the phone's swipe hint clear of a wide row of tables", async () => {
     expect(shape.getBoundingClientRect().right).toBeGreaterThan(table.right);
   } finally {
     await page.viewport(previous.width, previous.height);
+  }
+});
+
+it.each(["en-GB", "es-ES"])("keeps a collection age on a narrow %s Floor map", async (locale) => {
+  const before = currentLocale();
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  setLocale(locale);
+  try {
+    await page.viewport(390, 700);
+    const now = Date.parse("2026-12-02T13:09:00Z");
+    const oldestReadyAt = "2026-12-02T13:00:00Z";
+    const small = planned("t1", {
+      today: today({
+        placement: { x: 5, y: 7, width: 2.7, height: 2, shape: "rect", rotation: 0 },
+      }),
+      signals: [
+        {
+          kind: "ready",
+          byStation: [
+            {
+              stationId: "bar",
+              stationName: "Bar",
+              count: 1,
+              oldestReadyAt,
+              readyWarningAfterMinutes: 3,
+            },
+          ],
+        },
+      ],
+    });
+    const far = planned("t2", {
+      today: today({ placement: { x: 25, y: 7, width: 2, height: 2, shape: "rect", rotation: 0 } }),
+    });
+    const { el: map } = await mountWidget<WtFloorMap>("wt-floor-map", { compact: true });
+    map.style.cssText = "width: 260px; height: 340px; font: 20px monospace";
+    map.tables = mapTables([small, far], now);
+    await map.updateComplete;
+    const target = () => map.shadowRoot!.querySelector<HTMLButtonElement>('[data-table-id="t1"]');
+    await vi.waitFor(() => expect(target()).not.toBeNull());
+    const bounds = target()!.getBoundingClientRect();
+    map.shadowRoot!.querySelector('[role="group"]')!.dispatchEvent(
+      new WheelEvent("wheel", {
+        ctrlKey: true,
+        deltaY: -100 * Math.log2(2.2),
+        clientX: bounds.left + bounds.width / 2,
+        clientY: bounds.top + bounds.height / 2,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    );
+    await map.updateComplete;
+    const button = target()!;
+    expect(button.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      map.getBoundingClientRect().left,
+    );
+    expect(button.querySelector('[part="cue"]')?.textContent?.trim()).toBe("Bar 9′");
+    expect(button.getAttribute("aria-label")).toContain(
+      formatElapsedAgo(Date.parse(oldestReadyAt), now, locale),
+    );
+  } finally {
+    setLocale(before);
+    await page.viewport(viewport.width, viewport.height);
   }
 });
 

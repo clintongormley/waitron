@@ -1189,6 +1189,9 @@ describe("till-lock-screen", () => {
   });
 
   it("hands the panel the time the main box last answered, to count the last contact from", async () => {
+    const before = currentLocale();
+    onTestFinished(() => setLocale(before));
+    setLocale("en-GB");
     const answered = Date.now() - 60_000;
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
       api: stubApi(),

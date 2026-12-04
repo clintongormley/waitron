@@ -171,7 +171,7 @@ describe("mapLook", () => {
         text: "Collect from Bar",
         time: "9 min ago",
         compact: "Bar",
-        compactTime: "9 min ago",
+        compactTime: "9′",
       },
     });
     expect(pinLook(members, now)).toEqual({
@@ -210,7 +210,7 @@ describe("mapLook", () => {
     ["warm", "On its way"],
   ] as const)("shortens the %s job without reusing the state name", (timingBand, compact) => {
     const row = table({ timingBand, waitingSince: inMinutes(-11) });
-    expect(mapLook([row], now).job).toMatchObject({ compact, compactTime: "11 min ago" });
+    expect(mapLook([row], now).job).toMatchObject({ compact, compactTime: "11′" });
   });
 
   it("counts a fire job's age from its due time and schedules its next minute", () => {
@@ -251,7 +251,7 @@ describe("mapLook", () => {
       text: "Take the order",
       time: "0 min ago",
       compact: "Take the order",
-      compactTime: "0 min ago",
+      compactTime: "0′",
     });
   });
 

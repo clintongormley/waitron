@@ -267,8 +267,12 @@ const compactMinutes = (m: number) => t("floor.cue_minutes").replace("{m}", Stri
 
 function timedJob(text: string, compact: string, since: number, now: number): FloorMapJob {
   if (!Number.isFinite(since)) return { text, compact };
-  const age = elapsedAgo(since, now);
-  return { text, time: age, compact, compactTime: age };
+  return {
+    text,
+    time: elapsedAgo(since, now),
+    compact,
+    compactTime: compactMinutes(elapsedMinutes(since, now)),
+  };
 }
 
 function oldestDueReminder(members: readonly TableState[], now: number) {
