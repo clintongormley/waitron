@@ -13,6 +13,7 @@ import {
 } from "./widgets/test-helpers.js";
 import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import type { TabLines } from "./api/kitchen-api.js";
+import { bill as menuBill } from "../test/set-menu-widgets.js";
 import type { TillProduct, ZoneOffers } from "./api/menu-api.js";
 import type { BillBalance } from "./api/payments-api.js";
 import { quantityLabel } from "./state/order-line.js";
@@ -1231,6 +1232,7 @@ async function sentWaitingOrder(
   overrides: Record<string, unknown> = {},
   entry?: "waiting" | "new",
   smallScreen = false,
+  keepsSetMenu = false,
 ) {
   let id = "placed-order";
   const split = () => paid() === "items" || paid() === "pending";
@@ -1244,6 +1246,19 @@ async function sentWaitingOrder(
   };
   const lunch = line({ id: "dish-1", lineNo: 1, name: "Lunch", unitPriceGross: "30.00" });
   const beer = line({ id: "dish-2", lineNo: 2, name: "Beer", unitPriceGross: "5.00" });
+  const menu = line({
+    id: "daily-1",
+    lineNo: 3,
+    name: "Daily menu",
+    productId: null,
+    unitPriceGross: "5.00",
+  });
+  const setMenus = {
+    ...menuBill,
+    setMenus: [{ ...menuBill.setMenus[0]!, lineNo: menu.lineNo }],
+    dishes: [{ ...menuBill.dishes[0]!, lineId: beer.id, priceCents: 0 }],
+  };
+  const remaining = keepsSetMenu ? [{ ...beer, unitPriceGross: "0.00" }, menu] : [beer];
   const row = (over: Record<string, unknown>) => ({
     id,
     items: [],
@@ -1295,6 +1310,7 @@ async function sentWaitingOrder(
       id,
       orderNumber: 7,
       revision: split() ? 1 : 0,
+      setMenus: split() && keepsSetMenu ? setMenus : undefined,
       label: null,
       expectedEdit: null,
       kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
@@ -1312,7 +1328,7 @@ async function sentWaitingOrder(
     })),
     getTabLines: vi.fn(async (): Promise<TabLines> => ({
       revision: split() ? 1 : 0,
-      lines: split() ? [beer] : [lunch, beer],
+      lines: split() ? remaining : [lunch, beer],
       receiptTradingName: null,
     })),
     getBillBalance: vi.fn(async () =>
@@ -1610,6 +1626,7 @@ const counterItemsPaidScenarios = [
   "floor",
   "no kitchen ticket",
   "handover",
+  "set menu",
   "wide round",
   "phone round",
   "another till sends",
@@ -1742,6 +1759,7 @@ it.each(counterItemsPaidScenarios)(
       fixtures,
       late || round ? "waiting" : undefined,
       late || phone,
+      method === "set menu",
     );
     expect(waitingShown(el)).toEqual([[7, "placed", "35.00"]]);
     const waiting = vi.mocked(api.listCounterWaiting).getMockImplementation()!;
@@ -1919,7 +1937,7 @@ it.each(counterItemsPaidScenarios)(
     }
     const remaining = [...paidScreen()!.querySelectorAll("wt-dish-pick-row")];
     expect(remaining.map(({ label, quantity, amount }) => [label, quantity, amount])).toEqual([
-      ["Beer", "1", money("5.00")],
+      [method === "set menu" ? "Daily menu" : "Beer", "1", money("5.00")],
     ]);
     if (method === "another till sends") {
       roundSent = true;
@@ -2108,6 +2126,7 @@ it.each(counterItemsPaidScenarios)(
       expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-paid", { ifOwed: true });
       return;
     }
+    if (method === "set menu") return;
     if (noTicket) {
       expect(waitingShown(el)).toEqual([[7, "placed", "5.00"]]);
       expect(paidScreen()?.querySelector("[data-paid-hand-over]")).toBeNull();

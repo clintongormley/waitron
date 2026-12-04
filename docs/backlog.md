@@ -394,7 +394,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 - **Extras list forms** (remaining deliberate limits). [Detail](backlog/menu.md#bundle-extras-list-forms)
 
-- **Set menus on the till (A1515-4).** Show the price of a bill for selected dishes before taking payment. [Detail](backlog/menu.md#a1515-set-menus)
 
 - **Remaining actions on measured dishes** (adjustments, part payment and set-menu replacements).
   [Detail](backlog/menu.md#remaining-actions-on-measured-dishes)

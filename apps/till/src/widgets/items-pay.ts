@@ -26,6 +26,7 @@ export interface PayLine {
   /** One unit's price when the dish can be paid for a unit at a time; null when only whole. */
   unitTotal: string | null;
   portionKey?: string;
+  setMenu?: { lineNo: number; lineId: string; name: string; dishIds: readonly string[] };
 }
 
 const money = (value: string): string => formatMoney(value, currentLocale());
@@ -246,6 +247,7 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
       setCount(units === 0 ? (field.wholeFirst ? remaining : 1) : 0);
     }}
   >
+    ${line.setMenu === undefined ? nothing : html`<span slot="details">${line.setMenu.name}</span>`}
     ${
       stepping
         ? html`<wt-stepper

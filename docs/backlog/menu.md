@@ -723,8 +723,8 @@ replaces the part-paid cancel refusal and C's "refund first" rule for open-bill 
 still has to be covered. The till's obsolete cancel prompt is removed in Overpaid Bills PR 4._
 
 A1515-4 builds on [Items Paid](../superpowers/plans/2026-12-03-h-o10c-items-paid.md). Staff can
-check the box’s price for selected dishes before payment and see which dishes were paid for and
-what remains after confirmation at a table or on a sent Counter order.
+pick covered dishes in **Items** and see the price for their own bill before payment. **Paid**
+shows which dishes were paid for and what remains at a table or on a sent Counter order.
 [Plan](../superpowers/plans/2026-11-27-a1515-4-till-set-menus.md).
 
 The old set-lunch build has been removed. The owner replaced it on 17 November 2026 with
@@ -769,8 +769,8 @@ and publish its current version to the tills. The products guide covers setup in
 Piece 4 ([plan](../superpowers/plans/2026-11-18-a1515-set-menu-bill.md)) lets a set-menu bill
 eaten here take payments like any bill: whole, by items or in part, with comps and discounts on set
 menus. The ticket and the full invoice list set menus and supplements, not the
-dishes a set menu covers; the till's pay-by-items list leaves those out too, and category sales
-show set menus as a group of their own. The table-service guide covers this in both languages.
+dishes a set menu covers. The till’s **Items** picker lists the covered dishes under their menu
+names. Category sales show set menus as a group of their own.
 A takeaway set-menu bill takes money like any bill: its price is divided between its dishes when
 their takeaway rates differ, and when it is divided, its ticket names the covered dishes with their VAT letter and no
 amount, and its full invoice lists them with their parts ([developer guide](../developers/products.md#what-a-sold-line-freezes)).

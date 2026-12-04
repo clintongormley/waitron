@@ -381,7 +381,11 @@ export class TillSettlementDocumentDialog extends TillTicketView {
             content: counterItemsPaid(
               counter.items,
               counterDue,
-              payLines(counter.remaining?.lines ?? [], (line) => line.name ?? "", undefined),
+              payLines(
+                counter.remaining?.lines ?? [],
+                (line) => line.name ?? "",
+                counter.remaining?.due == null ? undefined : counter.remaining.setMenus,
+              ),
               counter,
             ),
           };

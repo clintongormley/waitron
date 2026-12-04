@@ -392,6 +392,7 @@ import {
   isPaymentInFlight,
   isTakePaymentRefusal,
   moneyPlus,
+  itemsPayLines,
   payLines,
   paymentAsk,
   paymentNotRecorded,
@@ -2648,7 +2649,7 @@ export class TillApp extends LitElement {
     document: () => this.settlementDocument,
     waiting: () => this.counterWaiting,
     refreshWaiting: () => this.#counterListRefresh.refreshAfterWrite("waiting", "refresh.waiting"),
-    readSource: (id) => readItemsSource(this.api, id),
+    readSource: (id) => readItemsSource(this.api, id, true),
     readPaidBalance: (id, signal) => this.api.getBillBalance(id, { signal }),
     live: () => this.#live,
     handOver: (id) => this.#handOver.order(id, true),
@@ -14113,13 +14114,13 @@ export class TillApp extends LitElement {
   /** The bill on screen's lines as an item payment offers them, named as staff know them. */
   #payLinesOnScreen(): PayLine[] {
     const bill = this.partyBills.find(({ workingOrderId }) => workingOrderId === this.activeTabId);
-    return payLines(this.tabLines, (line) => line.name ?? "", bill?.setMenus);
+    return itemsPayLines(this.tabLines, (line) => line.name ?? "", bill?.setMenus);
   }
 
-  #counterPayLines(): PayLine[] {
+  #counterPayLines(rows = itemsPayLines): PayLine[] {
     const lines = this.counterLines;
     const bill = this.#counterSetMenuBill;
-    return payLines(
+    return rows(
       lines?.lines ?? [],
       (line) => line.name ?? "",
       bill !== undefined && bill.id === lines?.orderId ? bill.setMenus : undefined,

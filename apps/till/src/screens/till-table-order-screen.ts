@@ -270,7 +270,7 @@ import { detailsHeading, seatsGuests, shownName as tableShownName } from "../sta
 import type { AdjustKind, AdjustTarget } from "../widgets/adjustment-dialog.js";
 import type { PayLine, PayWay } from "../widgets/bill-pay-dialog.js";
 import "../widgets/dead-ends-section.js";
-import { payLines } from "../state/bill-payment.js";
+import { itemsPayLines } from "../state/bill-payment.js";
 import { billHasUnsent, billUnsentText } from "../state/bill-unsent.js";
 import {
   type SentRowPortionKey,
@@ -4461,7 +4461,7 @@ export class TillTableOrderScreen extends LitElement {
   #payPart(way: PayWay, amount?: string): void {
     const detail: BillPayDetail = {
       way,
-      lines: payLines(this.lines, (line) => this.#nameForLine(line), this.#setMenus),
+      lines: itemsPayLines(this.lines, (line) => this.#nameForLine(line), this.#setMenus),
       ...(amount === undefined ? {} : { amount }),
     };
     this.#dispatch("bill-pay", detail);

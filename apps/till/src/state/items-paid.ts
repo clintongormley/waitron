@@ -60,15 +60,22 @@ export function paidDishes(asked: PayRequest, lines: readonly PayLine[]): PaidDi
   });
 }
 
-export async function readItemsSource(api: TillApi, source: string) {
+export async function readItemsSource(api: TillApi, source: string, counter = false) {
   try {
     const balance = await api.getBillBalance(source);
     if (balance.workingOrderId !== source) return null;
     // Settled bills cannot be read through the open order's lines route.
     const due = compareDecimal(decimal(balance.outstanding), decimal("0")) > 0;
-    return due
-      ? { due: balance.outstanding, lines: (await api.getTabLines(source)).lines }
-      : { due: null, lines: [] };
+    if (!due) return { due: null, lines: [] };
+    const [listed, order] = await Promise.all([
+      api.getTabLines(source),
+      counter ? api.retrievePlacedOrder(source).catch(() => undefined) : undefined,
+    ]);
+    return {
+      due: balance.outstanding,
+      lines: listed.lines,
+      ...(order?.revision === listed.revision ? { setMenus: order.setMenus } : {}),
+    };
   } catch {
     return null;
   }
