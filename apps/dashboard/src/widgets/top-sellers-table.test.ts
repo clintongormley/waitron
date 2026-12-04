@@ -109,7 +109,7 @@ it("draws each product's variants as rows beneath it, in the order the server se
   );
 });
 
-it("sorts totals numerically, keeping variants below their product in the original order", async () => {
+it("sorts signed totals and quantities numerically, keeping variants below their product in the original order", async () => {
   render(
     renderTopSellers(
       [
@@ -123,8 +123,8 @@ it("sorts totals numerically, keeping variants below their product in the origin
           ],
         },
         { name: "Tea", quantity: "1", total: "90.00", variants: [] },
-        { name: "Cake", quantity: "0", total: "-3.00", variants: [] },
-        { name: "Juice", quantity: "0", total: "-10.00", variants: [] },
+        { name: "Cake", quantity: "-3", total: "-3.00", variants: [] },
+        { name: "Juice", quantity: "-10", total: "-10.00", variants: [] },
       ],
       labels,
     ),
@@ -134,8 +134,11 @@ it("sorts totals numerically, keeping variants below their product in the origin
   expect(table).not.toBeNull();
   await table!.updateComplete;
   const root = table!.shadowRoot!;
-  await userEvent.click(page.elementLocator(root.querySelector('[data-sort="total"]')!));
-  expect(
-    [...root.querySelectorAll("tbody [role=rowheader]")].map((cell) => cell.textContent!.trim()),
-  ).toEqual(["Juice", "Cake", "Tea", "Wine", "Wine, Glass", "Wine, Bottle"]);
+  for (const column of ["total", "quantity"]) {
+    await userEvent.click(page.elementLocator(root.querySelector(`[data-sort="${column}"]`)!));
+    expect(
+      [...root.querySelectorAll("tbody [role=rowheader]")].map((cell) => cell.textContent!.trim()),
+      column,
+    ).toEqual(["Juice", "Cake", "Tea", "Wine", "Wine, Glass", "Wine, Bottle"]);
+  }
 });

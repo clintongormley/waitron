@@ -3383,7 +3383,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
                   part="tree-row"
                   class=${classMap({ clickable: activate !== undefined, joined })}
                   aria-level=${depth + 1}
-                  aria-expanded=${hasChildren && (collapsible || !this.report) ? String(expanded) : nothing}
+                  aria-expanded=${hasChildren ? String(expanded) : nothing}
                 >
                   ${this.#renderSelectCell(key, row, true)}
                   ${repeat(
