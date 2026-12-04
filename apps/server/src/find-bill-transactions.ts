@@ -2,6 +2,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { readVenueClock, type Transaction } from "@waitron/db";
 import { AppError, rawCentsToDecimal, stringToCents } from "@waitron/shared";
 import { resolveFindBillDates } from "./find-bill-dates.js";
+import { latestVersionIdSql } from "./latest-version-sql.js";
 import type {
   DateWindow,
   TransactionRow,
@@ -97,7 +98,8 @@ export function findTransactionsRelation(inZones?: OrderZoneCondition): SQL {
           then 'full-correction'
         when s.corrects_sale_id is not null then 'correction'
         when s.counterparty_tax_id is not null then 'full-invoice' else 'sale' end as type,
-      s.counterparty_legal_name as customer_name, s.operator_id, person.display_name as staff_name,
+      (select latest.counterparty_legal_name from sales latest
+        where latest.id = ${latestVersionIdSql(sql`s.id`)}) as customer_name, s.operator_id, person.display_name as staff_name,
       s.total as amount_cents, own.order_number, own_zone.name as zone_name,
       (select json_group_array(so.order_id) from
         (select order_id from scope_orders where sale_id = s.id order by order_id) so) as scope_order_ids,

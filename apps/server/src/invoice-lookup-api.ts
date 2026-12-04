@@ -1,4 +1,5 @@
 import { and, desc, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import type { Hono } from "hono";
 import { formatInvoiceNumber } from "@waitron/core";
 import {
@@ -9,6 +10,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { centsToDecimal, rawCentsToDecimal } from "@waitron/shared";
+import { latestVersionIdSql } from "./latest-version-sql.js";
 import type { Logger } from "./logger.js";
 import { INVOICE_SEARCH, isNumberSearch, requiredSearch } from "./orders-list.js";
 import type { Run } from "./till-api-errors.js";
@@ -26,6 +28,10 @@ export interface InvoiceLookupRow {
 }
 
 const INVOICE_LOOKUP_LIMIT = 20;
+
+/** The invoice's latest version, whose customer is the one the invoice is to now. */
+const latest = alias(sales, "latest_version");
+const latestVersion = eq(latest.id, latestVersionIdSql(sql`${sales.id}`));
 
 type RankedInvoiceRow = {
   working_order_id: string;
@@ -58,11 +64,12 @@ export async function lookUpInvoices(
         seriesCode: invoiceSeries.code,
         invoiceNumber: sales.invoiceNumber,
         issuedAt: sales.issuedAt,
-        customerName: sales.counterpartyLegalName,
+        customerName: latest.counterpartyLegalName,
         total: sales.total,
       })
       .from(workingOrders)
       .innerJoin(sales, eq(sales.workingOrderId, workingOrders.id))
+      .innerJoin(latest, latestVersion)
       .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
       .where(
         filedFull(
@@ -79,7 +86,7 @@ export async function lookUpInvoices(
       total: centsToDecimal(row.total),
     }));
   }
-  const nameRank = sql`waitron_search_rank(${q}, ${sales.counterpartyLegalName})`;
+  const nameRank = sql`waitron_search_rank(${q}, ${latest.counterpartyLegalName})`;
   const searchRank = isNumberSearch(q)
     ? sql`case when ${sales.invoiceNumber} = ${Number(q.trim())} then -1 else ${nameRank} end`
     : nameRank;
@@ -91,13 +98,14 @@ export async function lookUpInvoices(
       seriesCode: sql`${invoiceSeries.code}`.as("series_code"),
       invoiceNumber: sql`${sales.invoiceNumber}`.as("invoice_number"),
       issuedAt: sql`${sales.issuedAt}`.as("issued_at"),
-      customerName: sql`${sales.counterpartyLegalName}`.as("customer_name"),
+      customerName: sql`${latest.counterpartyLegalName}`.as("customer_name"),
       total: sql`cast(${sales.total} as text)`.as("total"),
       saleRowid: sql`"sales".rowid`.as("sale_rowid"),
       searchRank: searchRank.as("search_rank"),
     })
     .from(workingOrders)
     .innerJoin(sales, eq(sales.workingOrderId, workingOrders.id))
+    .innerJoin(latest, latestVersion)
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
     .where(filedFull());
   const { rows } = await tx.execute<RankedInvoiceRow>(sql`

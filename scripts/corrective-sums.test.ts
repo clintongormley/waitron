@@ -63,6 +63,13 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     reason: "finds the replacement itself, to list it as Replaced by",
   },
   {
+    file: "apps/server/src/latest-version-sql.ts",
+    fragment:
+      "where version.corrects_sale_id = ${invoiceId} and version.restates_sale_id is not null",
+    lines: 1,
+    reason: "finds the invoice's latest restatement, to read whom it is to now",
+  },
+  {
     file: "apps/server/src/deferred-payment-export.ts",
     fragment: "eq(correction.correctsSaleId, deferredClosures.saleId)",
     lines: 1,
