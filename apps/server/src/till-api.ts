@@ -26,6 +26,7 @@ import { mountTransactionReceiptApi } from "./transaction-receipt-api.js";
 import { mountTenderRefundApi } from "./tender-refund-api.js";
 import { mountFullInvoiceReissueApi } from "./full-invoice-reissue-api.js";
 import { mountGiveBackApi } from "./give-back-api.js";
+import { mountCustomerChangeApi } from "./customer-change-api.js";
 import { mountInvoiceCorrectionApi } from "./invoice-correction-api.js";
 import { mountDrawerApi } from "./drawer-api.js";
 import { mountDeferredCloseApi } from "./deferred-close-api.js";
@@ -157,6 +158,7 @@ export function mountTillApi(root: Hono, deps: TillApiDeps, log: Logger): void {
   mountTenderRefundApi(app, deps, log, pinThrottle);
   mountInvoiceCorrectionApi(app, deps, log, pinThrottle);
   mountGiveBackApi(app, deps, log, pinThrottle);
+  mountCustomerChangeApi(app, deps, log, pinThrottle);
   mountFullInvoiceReissueApi(app, deps, log);
   mountDeferredCloseApi(app, deps, log, run);
   mountCopiedBillAnswerApi(app, deps, log, run);

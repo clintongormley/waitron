@@ -712,6 +712,13 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
     routes: ["GET /api/waiter-float"],
   },
   {
+    proof: "matching request (source)",
+    actions: [],
+    basis:
+      'Change customer files a corrective full invoice changing no amount: it moves no money and opens no drawer, and sends the corrective only a way the device is offered (checkCorrectiveDelivery). Zones and admission through checkAccess; customer-change.test.ts: "refuses a till whose profile does not serve the invoice\'s zone, writing nothing"',
+    routes: ["POST /api/transactions/:saleId/customer-change"],
+  },
+  {
     proof: "public",
     actions: [],
     basis:
@@ -803,6 +810,7 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
       "GET /api/transactions/:saleId/receipt-print",
       "GET /api/transactions/:saleId/refundable-tenders",
       "GET /api/transactions/:saleId/give-back",
+      "GET /api/transactions/:saleId/customer-change",
       "GET /api/unpaid-departure-authorizers",
       "GET /api/working-orders",
       "GET /api/working-orders/:id",
