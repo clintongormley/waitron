@@ -8373,8 +8373,10 @@ unpaid Counter order uses Send. Course and group Held remains distinct.
 A positive-total Counter basket offers Pay beside Park. Pay opens the shared bill-payment window
 with Whole bill selected. After a partial payment, its balance and Cash/Card choices stay in that
 window. Reopening Pay uses the remaining balance. A placed order without an invoice uses the same
-window. For an open €0.00 Counter set menu with no payments, Pay shows the amount and **Confirm
-payment**. Other zero-total Counter orders and issued-invoice collection use the whole-order controls.
+window. For an open €0.00 Counter set menu with no payments, Pay names the zone beneath the
+heading and says there is nothing to pay for the set menu. **Confirm payment** finishes the order
+and opens Customer document. Other zero-total Counter orders and issued-invoice collection use the
+whole-order controls.
 A Counter order paid more than it comes to shows the overpaid notice in place of Pay: **Refund**,
 and **Keep as tip** where tips are on and the person may take payment.
 While taking a Counter order with a positive total, the ticket's ⋮ offers Full invoice when full

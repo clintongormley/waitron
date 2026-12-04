@@ -265,9 +265,9 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) takesReaderCard = false;
   /** On a handheld, whether the profile takes a card keyed on a separate terminal. */
   @property({ type: Boolean }) takesManualCard = false;
-  /** On a handheld, the table the title names. */
   @property() tableName = "";
   @property({ attribute: false }) openingBack = "";
+  @property({ attribute: false }) counterZoneName = "";
   @property({ attribute: false }) zeroClose?: () => Promise<void>;
   @property({ type: Boolean }) quiet = false;
   @property() billName = "";

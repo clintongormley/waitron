@@ -38,6 +38,14 @@ export const quietPayStyles = css`
     padding: var(--wt-space-3);
   }
 
+  .quiet-zero-pay-note {
+    margin: 0;
+    padding-inline: var(--wt-space-1);
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-md);
+    text-wrap: pretty;
+  }
+
   wt-amount-block[hidden] {
     display: none;
   }
@@ -220,8 +228,7 @@ export function quietPay(panel: {
 
 export function quietZeroPay(
   view: {
-    billName: string;
-    openingBack: string;
+    counterZoneName: string;
     busy: boolean;
     refusal: PayRefusal | null;
     checkTimeOffered: boolean;
@@ -230,15 +237,16 @@ export function quietZeroPay(
   amount: string,
   close: () => void,
 ): TemplateResult {
-  const { billName, openingBack, busy, refusal, checkTimeOffered } = view;
+  const { counterZoneName, busy, refusal, checkTimeOffered } = view;
   return quietPay({
     title: t("action.pay"),
-    subtitle: billName,
-    back: openingBack || t("action.back"),
-    wrapBack: true,
+    subtitle: counterZoneName,
+    back: t("tab.counter"),
+    wrapBack: false,
     close,
     amount,
-    body: html``,
+    breakdown: html`<span slot="breakdown">${t("bill_pay.zero_menu_amount")}</span>`,
+    body: html`<p class="quiet-zero-pay-note">${t("bill_pay.zero_menu_confirm")}</p>`,
     actions: html`<wt-form-actions
         .error=${refusal === null ? "" : refusalText(refusal, { checkTime: checkTimeOffered, billPayment: true })}
       >

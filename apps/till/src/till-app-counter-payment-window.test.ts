@@ -81,9 +81,11 @@ function counterPaidScreen(el: TillApp) {
 
 async function openSetMenuPay({
   method = "cash",
+  smallScreen = false,
   balance = {},
 }: {
   method?: "cash" | "manual" | "reader";
+  smallScreen?: boolean;
   balance?: Parameters<typeof balanceOf>[0];
 } = {}) {
   const dish = { ...product, unitPrice: "0.00" };
@@ -91,6 +93,7 @@ async function openSetMenuPay({
   const receipt = { ...invoiceOf("0.00"), tender: { method: "unpaid" }, payments: [] };
   const closeZeroBill = vi.fn().mockResolvedValue(receipt);
   const api = stubApi({
+    getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(["z1"])),
     closeZeroBill,
     getTill: vi.fn().mockResolvedValue({
       ...till,
@@ -127,7 +130,7 @@ async function openSetMenuPay({
       balanceOf({ workingOrderId: id, total: "0.00", outstanding: "0.00", ...balance }),
     ),
   });
-  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen });
   await flush(el);
   emit(lock(el), "logged-in", {
     personId: "p1",
@@ -167,6 +170,22 @@ it.each(["cash", "manual", "reader"] as const)(
     expect(dialog(el)).toBeNull();
   },
 );
+
+it("explains why a free Counter set menu costs nothing and what confirmation does", async () => {
+  const { el, confirm } = await openSetMenuPay({ smallScreen: true });
+  await expect.element(confirm).toBeVisible();
+  const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
+  expect(text(counter.shadowRoot!.querySelector("[data-service-zone]"))).toBe("z1");
+  const heading = inDialog(el, "wt-top-bar");
+  expect.soft(heading).toHaveProperty("backLabel", "Counter");
+  expect.soft(heading).toHaveProperty("subtitle", "z1");
+  expect
+    .soft(text(inDialog(el, 'wt-amount-block [slot="breakdown"]')))
+    .toBe("Set menu · nothing to pay");
+  expect(
+    page.getByText("Confirm payment finishes the order and opens its receipt.").query(),
+  ).not.toBeNull();
+});
 
 it("releases a finished free order from the Counter basket when its receipt opens", async () => {
   const { el, confirm, id, receipt } = await openSetMenuPay();

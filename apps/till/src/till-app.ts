@@ -7531,9 +7531,8 @@ export class TillApp extends LitElement {
       open.surface === "table"
         ? this.partyBills.find((row) => row.workingOrderId === open.billId)
         : undefined;
-    const counterZone = open.counterPayPanel
-      ? this.profileServiceZones.find((zone) => zone.id === this.counterServiceZoneId)?.name
-      : undefined;
+    const zones = this.deviceZoneSelection?.zones ?? this.profileServiceZones;
+    const counterZone = zones.find((zone) => zone.id === this.counterServiceZoneId)?.name;
     const send = this.#paymentsOut.get(open.billId);
     const stop = send?.dialogId === open.id ? send.readerStop : undefined;
     const reason = this.#equipmentFlow.payReaderReason();
@@ -7546,6 +7545,7 @@ export class TillApp extends LitElement {
         .quiet=${quiet}
         .billName=${open.counterPayPanel ? (this.#counterBillName() ?? this.#store.label ?? "") : bill === undefined ? "" : billLabel(bill)}
         .openingBack=${open.counterPayPanel ? [t("tab.counter"), counterZone].filter(Boolean).join(" · ") : ""}
+        .counterZoneName=${counterZone ?? ""}
         .sumUpConnected=${this.sumUpConnected}
         .checkTimeOffered=${this.checkTimeOffered}
         .balance=${open.balance}
