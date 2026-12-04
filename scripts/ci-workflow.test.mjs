@@ -4236,6 +4236,123 @@ describe("the WebKit start-up job", () => {
     expect(needsOf(job("ci").body)).toContain("test-webkit-startup");
     const apt = steps.find((step) => step.command.includes("install-deps webkit"));
     expect(apt?.command).toContain('Dpkg::Use-Pty "false"');
+    expect(apt?.command).toContain('DPkg::Lock::Timeout "60";');
+  });
+
+  describe("recovers dpkg between the WebKit library install's attempts", () => {
+    // The step's own shell, with sudo, timeout, dpkg, node, pnpm and sleep as shell functions and
+    // SECONDS unset into a plain variable that only the stubbed install (90 seconds, its whole
+    // deadline) and the stubbed sleep move, so no case sleeps.
+    const stubs = String.raw`
+      unset SECONDS
+      SECONDS=0
+      dpkg_calls=0
+      log() { printf '%s\n' "$*" >> "$STUB_DIR/calls"; }
+      pnpm() { echo /stub/playwright/cli.js; }
+      gnutimeout() {
+        if [ "$1" = --version ]; then echo "timeout (GNU coreutils) 9.4"; return 0; fi
+        [ "$1 $2" = "-s KILL" ] || { log "timeout without -s KILL: $*"; return 99; }
+        log "launch $3 at $SECONDS: $4"
+        shift 3
+        "$@"
+      }
+      sudo() {
+        [ "$1" = -n ] || return 99
+        shift
+        while [[ $1 == *=* ]]; do shift; done
+        case $1 in
+          gnutimeout) "$@" ;;
+          tee) cat > /dev/null ;;
+          *) log "unexpected sudo $*"; return 99 ;;
+        esac
+      }
+      node() { log "install $*"; SECONDS=$((SECONDS + 90)); return 1; }
+      dpkg() {
+        dpkg_calls=$((dpkg_calls + 1))
+        if [ "$dpkg_calls" -gt 100 ]; then log "runaway"; exit 97; fi
+        if [ "$dpkg_calls" -le "$DPKG_REFUSALS" ]; then
+          echo "dpkg: error: dpkg database lock was locked by <unknown> process with pid 4429" >&2
+          return 2
+        fi
+      }
+      sleep() { log "sleep $1"; SECONDS=$((SECONDS + $1 + SLEEP_OVERRUN)); }
+    `;
+    let scratch;
+    beforeAll(() => {
+      scratch = mkdtempSync(join(tmpdir(), "webkit-dpkg-"));
+    });
+    afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+
+    function runInstall({ refusals, sleepOverrun = 0 }) {
+      const steps = workflowSteps(job("test-webkit-startup").body.join("\n"));
+      const apt = steps.find((step) => step.command.includes("install-deps webkit"));
+      expect(apt?.command).toContain("dpkg --configure -a");
+      const dir = mkdtempSync(join(scratch, "case-"));
+      const result = spawnSync("bash", ["-e", "-c", `${stubs}\n${apt.command}`], {
+        encoding: "utf8",
+        timeout: 10_000,
+        env: {
+          ...process.env,
+          STUB_DIR: dir,
+          RUNNER_TEMP: dir,
+          DPKG_REFUSALS: String(refusals),
+          SLEEP_OVERRUN: String(sleepOverrun),
+        },
+      });
+      expect(result.error, `${result.stdout}${result.stderr}`).toBeUndefined();
+      expect(readFileSync(join(dir, "webkit-apt.conf"), "utf8")).toBe(
+        'Dpkg::Use-Pty "false";\nDPkg::Lock::Timeout "60";\n',
+      );
+      const calls = existsSync(join(dir, "calls"))
+        ? readFileSync(join(dir, "calls"), "utf8").trim().split("\n")
+        : [];
+      const launches = calls
+        .map((call) => /^launch (-?\d+) at (\d+): dpkg$/.exec(call))
+        .filter(Boolean)
+        .map(([, seconds, at]) => ({ seconds: Number(seconds), at: Number(at) }));
+      return { status: result.status, output: `${result.stdout}${result.stderr}`, calls, launches };
+    }
+
+    it("stops retrying once dpkg configures, then makes attempt 2", () => {
+      const result = runInstall({ refusals: 2 });
+      expect(result.status, result.output).toBe(1);
+      expect(result.calls).toEqual([
+        "launch 90 at 0: node",
+        "install /stub/playwright/cli.js install-deps webkit",
+        "launch 60 at 90: dpkg",
+        "sleep 2",
+        "launch 58 at 92: dpkg",
+        "sleep 2",
+        "launch 56 at 94: dpkg",
+        "launch 90 at 94: node",
+        "install /stub/playwright/cli.js install-deps webkit",
+      ]);
+      expect(result.output).not.toContain("still failing");
+    });
+
+    // A wait that overruns lands exactly on the deadline (2) or past it (5).
+    it.each([0, 2, 5])(
+      "launches no dpkg once 60 seconds are spent, then makes attempt 2, when each 2-second wait overruns by %i",
+      (sleepOverrun) => {
+        const result = runInstall({ refusals: 1000, sleepOverrun });
+        expect(result.status, result.output).toBe(1);
+        expect(result.calls.filter((call) => call.startsWith("install "))).toHaveLength(2);
+        expect(result.calls.at(-1)).toBe("install /stub/playwright/cli.js install-deps webkit");
+        expect(result.launches.length).toBeGreaterThan(1);
+        for (const { seconds, at } of result.launches) {
+          expect(seconds).toBeGreaterThan(0);
+          expect(at + seconds).toBe(150);
+        }
+        const lastDpkg = result.launches.at(-1);
+        expect(result.calls.at(-3)).toBe(`sleep 2`);
+        const [, givenUpAt] = /^launch 90 at (\d+): node$/.exec(result.calls.at(-2)) ?? [];
+        expect(Number(givenUpAt)).toBe(lastDpkg.at + 2 + sleepOverrun);
+        expect(Number(givenUpAt)).toBeGreaterThanOrEqual(150);
+        expect(result.output).toContain(
+          `dpkg --configure -a still failing after ${givenUpAt - 90} seconds; trying attempt 2 anyway`,
+        );
+      },
+    );
   });
 
   it("blocks CI if the dashboard colour field's WebKit run fails", () => {

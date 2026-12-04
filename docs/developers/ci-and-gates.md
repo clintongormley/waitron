@@ -3657,6 +3657,12 @@ The hosted WebKit job runs Playwright's `install-deps` inside a GNU timeout star
 It passes APT configuration on sudo's command line so dpkg stays in the process group the timeout
 can stop. The deadline sends KILL to the group because the CLI can exit on TERM before GNU
 timeout would send its second signal. After a failed attempt, the job bounds `dpkg --configure -a` before retrying once.
+`dpkg --configure -a` does not wait for dpkg's lock, so the job waits 2 seconds after each failed run,
+then reruns it, each run under a timeout ending at a shared 60-second deadline, and starts no run
+once that deadline is reached. APT's `DPkg::Lock::Timeout "60"` makes the retry's apt-get wait for the lock
+too. In [run 47417270819](https://github.com/clintongormley/waitron/actions/runs/47417270819/job/145337300411),
+attempt 1 was killed at its deadline and, about 80 ms later, `dpkg --configure -a` exited 2 because
+dpkg's database lock was held by an unnamed process (pid 4429); under `set -e` the step ended there.
 The hosted [dpkg stall probe](https://github.com/clintongormley/waitron/actions/runs/45254587589/job/137972944893)
 held the frontend lock at its pre-invoke hook. The backend lock was free at that point.
 It exited 137 at the deadline with no running process in the group. Neither lock was held
@@ -3681,7 +3687,13 @@ hit the first deadline and then failed on a 404 for the same Speex package. The
 repeated the deadline and 404, fetched that package from Canonical, and finished its retry in
 44 seconds. Eight theme cases per app and 43 dashboard colour-field cases passed in WebKit.
 The workflow guard reads the `install-deps webkit` command for a `sudo -n` KILL timeout
-expressed in whole seconds. Mirror fallback has only one-off verification.
+expressed in whole seconds. The WebKit job's dpkg recovery cases run the step's shell under bash with
+`sudo`, `timeout`, `dpkg`, `node`, `pnpm` and `sleep` replaced by shell functions and `SECONDS` by a
+plain counter that only the replaced install (by its 90-second deadline) and `sleep` advance. They
+check that the APT configuration file the step writes holds exactly `Dpkg::Use-Pty "false";` and
+`DPkg::Lock::Timeout "60";`, and that the recovery stops once dpkg succeeds, waits between
+refusals, never passes timeout 0 or less, and goes on to attempt 2. They never run real dpkg or
+apt, so nothing checks that APT honours those settings. Mirror fallback has only one-off verification.
 
 Image smoke restores the newest `image-apt-<Ubuntu release>-<architecture>-<UTC date>`
 package set before contacting Ubuntu. It installs BlueZ, python3-dbus and python3-gi
