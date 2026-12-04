@@ -383,6 +383,50 @@ it("rejects a mismatched private summary", async () => {
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-read-error]")).not.toBeNull());
   expect(el.shadowRoot!.querySelector("workforce-hours-view")?.view).toBeFalsy();
 });
+it("puts a refused correction reason beside the reason field and leaves the form open", async () => {
+  const { el, sent } = await mount({
+    fetch: async (url, method) => {
+      if (method === "POST") throw { status: 400, params: { field: "reason" } };
+      return url.endsWith("/inbox")
+        ? inbox()
+        : url.includes("/day?")
+          ? day()
+          : hoursView({ selection: { kind: "week" } });
+    },
+  });
+  await openDay(el);
+  await click(el, "[data-retime]");
+  save(el);
+  const dialog = el.shadowRoot!.querySelector("dashboard-attendance-proposal-dialog")!;
+  const reason = dialog.shadowRoot!.querySelector("wt-textarea")!;
+  await expect.poll(() => reason.error).toBe("Check the reason for the change.");
+  expect(dialog.open).toBe(true);
+  expect(sent).toHaveLength(1);
+});
+
+it("blocks an open correction when the day's record changes", async () => {
+  let revision = "day-current";
+  const { el, sent, liveData } = await mount({
+    live: true,
+    fetch: async (url) =>
+      url.endsWith("/inbox")
+        ? inbox()
+        : url.includes("/day?")
+          ? { ...day(), revision }
+          : hoursView({ selection: { kind: "week" } }),
+  });
+  await openDay(el);
+  await click(el, "[data-retime]");
+  const dialog = el.shadowRoot!.querySelector("dashboard-attendance-proposal-dialog")!;
+  expect(dialog.blocked).toBe(false);
+  revision = "day-replaced";
+  liveData!.invalidate([{ type: "time_entries" }]);
+  await expect.poll(() => dialog.error).toContain("The attendance record changed.");
+  expect(dialog.blocked).toBe(true);
+  save(el);
+  expect(sent).toEqual([]);
+});
+
 it("retains an action refusal and edited form when read refresh recovers", async () => {
   const { el, sent, liveData } = await mount({
     live: true,

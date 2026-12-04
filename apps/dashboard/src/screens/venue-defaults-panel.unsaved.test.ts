@@ -106,6 +106,19 @@ it("Discard on leaving with a changed draft restores the saved values without a 
   expect(unload()).toBe(false);
 });
 
+it.each(["10.00", "4.00"])(
+  "Cancel closes the editor with %s staged and clears its draft",
+  async (rate) => {
+    const { app, panel, writes } = await mount();
+    await change(panel, "defaultTakeawayVatRate", rate);
+    click(panel, "cancel");
+    await expect.poll(() => viewing(panel)).toBe(true);
+    expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+    expect(unload()).toBe(false);
+    expect(writes).toEqual([]);
+  },
+);
+
 it("a reverted draft leaves without asking", async () => {
   const { app, panel } = await mount();
   await change(panel, "defaultTakeawayVatRate", "0.00");

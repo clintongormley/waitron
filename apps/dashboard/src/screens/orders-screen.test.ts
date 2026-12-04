@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { NavigationGuard, type WtDataTable } from "@waitron/ui";
 import { LiveData, tableNoMatches } from "@waitron/dashboard-kit";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -154,6 +154,92 @@ describe("dashboard Orders", () => {
     finish(PAGE);
     await vi.waitFor(() => expect(table.shadowRoot!.querySelectorAll("tbody tr")).toHaveLength(1));
     expect(table.shadowRoot!.textContent).not.toContain("Loading orders");
+  });
+
+  it("sends both switches and drops the staff filter when switched back to Anyone", async () => {
+    const { el, api } = await loaded(
+      stubApi({
+        listOrderStaff: vi.fn().mockResolvedValue({
+          staff: [{ id: "aef3c6b5-ade2-4507-8cb7-a7fe17757686", name: null }],
+        }),
+      }),
+    );
+    const read = vi.mocked(api.background.listOrdersPage);
+    await page.getByRole("switch", { name: "Any date" }).click();
+    await expect.poll(() => read.mock.lastCall?.[0].anyDate).toBe(true);
+    for (const name of ["from", "to"]) {
+      const date = el.shadowRoot!.querySelector(`wt-input[name=${name}]`)!;
+      expect(date.shadowRoot!.querySelector("input")!.disabled).toBe(true);
+    }
+    await page.getByRole("switch", { name: "Only credited" }).click();
+    const staff = el.shadowRoot!.querySelector("wt-combobox[name=staff]")!;
+    await page.elementLocator(staff.shadowRoot!.querySelector(".trigger")!).click();
+    await page.getByRole("option", { name: "Unknown person", exact: true }).click();
+    await expect
+      .poll(() => read.mock.lastCall?.[0])
+      .toMatchObject({
+        anyDate: true,
+        credited: true,
+        staff: "aef3c6b5-ade2-4507-8cb7-a7fe17757686",
+      });
+    await page.elementLocator(staff.shadowRoot!.querySelector(".trigger")!).click();
+    await page.getByRole("option", { name: "Anyone", exact: true }).click();
+    await expect
+      .poll(() => read.mock.lastCall?.[0])
+      .toMatchObject({
+        anyDate: true,
+        credited: true,
+        staff: undefined,
+      });
+  });
+
+  it("shows a counter bill by its label when it has no order number or table", async () => {
+    const row: OrderRowDto = {
+      ...ROW,
+      orderNumber: null,
+      label: "Lunch takeaway",
+      tables: [],
+      counter: true,
+      invoiceNumber: null,
+      invoiceType: null,
+      staff: [{ id: "person-1", name: null }],
+    };
+    await loaded(stubApi({ listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows: [row] }) }));
+    const order = page.getByRole("row").filter({ hasText: "Lunch takeaway" });
+    await expect
+      .element(order.getByRole("cell", { name: "Lunch takeaway", exact: true }))
+      .toBeVisible();
+    await expect.element(order.getByRole("cell", { name: "Counter", exact: true })).toBeVisible();
+    await expect
+      .element(order.getByRole("cell", { name: "Unknown person", exact: true }))
+      .toBeVisible();
+  });
+
+  it("shows a fully credited paid bill and keeps the recorded departure visible", async () => {
+    const row: OrderRowDto = { ...ROW, status: "paid", credited: "in_full", stillOwed: null };
+    await loaded(stubApi({ listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows: [row] }) }));
+    const order = page.getByRole("row").filter({ hasText: "A/12" });
+    await expect.element(order.getByText("Credited in full", { exact: true })).toBeVisible();
+    await expect.element(order.getByText(/^Left without paying \(/)).toBeVisible();
+  });
+
+  it("leaves Bill and Table blank for an invoice issued without an order", async () => {
+    const row: OrderRowDto = {
+      ...ROW,
+      kind: "sale",
+      orderNumber: null,
+      label: null,
+      tables: [],
+      status: "paid",
+      credited: null,
+      stillOwed: null,
+      departedAt: null,
+    };
+    await loaded(stubApi({ listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows: [row] }) }));
+    const order = page.getByRole("row").filter({ hasText: "A/12" });
+    const cells = order.getByRole("cell");
+    await expect.element(cells.nth(1)).toHaveTextContent(/^\s*$/);
+    await expect.element(cells.nth(2)).toHaveTextContent(/^\s*$/);
   });
 
   it("keeps the status and staff choices readable in the filter bar", async () => {

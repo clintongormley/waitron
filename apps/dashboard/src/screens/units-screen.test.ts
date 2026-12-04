@@ -1177,6 +1177,22 @@ describe("units-screen", () => {
     expect(deleteUnit).toHaveBeenCalledExactlyOnceWith("u2");
   });
 
+  it("Cancel closes a deletable unit's question, restores focus and keeps the row", async () => {
+    const api = stubApi();
+    const el = await mount(api);
+    const row = unitsTable(el).shadowRoot!.querySelector('[data-row-key="u2"]')!;
+    const menu = row.querySelector("wt-row-actions")!;
+    menu.querySelector<HTMLElement>("[data-test=delete-u2]")!.click();
+    await flush(el);
+    const dialog = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+    const cancel = dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-cancel]")!;
+    await userEvent.click(cancel);
+    await expect.poll(() => el.shadowRoot!.querySelector("wt-delete-dialog")).toBeNull();
+    await expect.poll(() => menu.matches(":focus-within")).toBe(true);
+    expect(listedKeys(el)).toEqual(["u2", "u1"]);
+    expect(api.deleteUnit).not.toHaveBeenCalled();
+  });
+
   it("shows Products from a refused preview without sending a delete", async () => {
     setLocale("en-GB");
     const listUnitProducts = vi.fn().mockResolvedValue(inUseProducts);
