@@ -1,18 +1,16 @@
-import { billPayDialogStyles } from "./bill-pay-dialog-styles.js";
+import { billPayDialogStyleSheets } from "./bill-pay-dialog-styles.js";
 import {
   itemsField,
   itemsReceiptWarning,
-  itemsPayStyles,
   itemsContinue,
   itemsTitle,
   pickedDishCount,
   reconcileItemPicks,
   type PayLine,
 } from "./items-pay.js";
-import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
 import type { TablePayQuote, TablePayQuoteRequest } from "../state/table-pay-quote.js";
 import type { PaymentSlipAction } from "./pay-equipment.js";
-import { paidContribution, partPaidScreen, partPaidStyles } from "./part-paid.js";
+import { paidContribution, partPaidScreen } from "./part-paid.js";
 import {
   nextPaymentActions,
   paymentTaken,
@@ -21,19 +19,12 @@ import {
   type PayTaken,
   type RefundNotice,
 } from "./payment-taken.js";
-import {
-  outsideCardFields,
-  outsideCardValues,
-  outsideCardStyles,
-  outsideCardSummary,
-} from "./outside-card.js";
+import { outsideCardFields, outsideCardValues, outsideCardSummary } from "./outside-card.js";
 import type { OutsideCardDetails } from "../api/payments-api.js";
-import { choiceRowStyles } from "./choice-styles.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
 import {
   quietPay,
-  quietPayStyles,
   quietTenderActions,
   quietTipBreakdown,
   quietWays,
@@ -41,7 +32,7 @@ import {
 } from "./quiet-pay.js";
 import { payDeviceSheet, showPayDeviceSheet } from "./pay-device-sheet.js";
 import type { SheetInvoicePrinter } from "./device-sheet.js";
-import { helpAnchorStyles, helpBadge } from "./help-badge.js";
+import { helpBadge } from "./help-badge.js";
 import { recoveryLink } from "./recovery-refusal.js";
 import type { PayInvoice } from "./pay-invoice-line.js";
 import { renderPayInvoiceChoice } from "./pay-items-invoice-line.js";
@@ -49,7 +40,6 @@ import { LitElement, html, nothing, type PropertyValues, type TemplateResult } f
 import { customElement, property, state } from "lit/decorators.js";
 import { compareDecimal, decimal, equalShare, formatMoney, type Decimal } from "@waitron/shared";
 import {
-  baseStyles,
   FormFeedback,
   bottomMessage,
   submitOnEnter,
@@ -67,13 +57,11 @@ import { payScope } from "./bill-pay-scope.js";
 import {
   payEquipmentRow,
   payNotice,
-  payNoticeStyles,
   payScanView,
   readerButtonLabel,
   type SheetView,
 } from "./pay-equipment.js";
 import {
-  cardWaitingStyles,
   cardWaitingView,
   readerStopControl,
   readerStopPending,
@@ -98,7 +86,7 @@ import {
   unreadPayConfirmation,
 } from "./bill-payments-list.js";
 import { holdsOtherPayments, shareGivenBack, shareList, shareTitle } from "./share-pay.js";
-import { paidFeedback, sharePaidScreen, sharePaidStyles } from "./share-paid.js";
+import { paidFeedback, sharePaidScreen } from "./share-paid.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { CapabilityFlag } from "../layout.js";
@@ -129,7 +117,6 @@ import { refusalText, type PayRefusal } from "./pay-refusal.js";
 import {
   cashDraft,
   cashPay,
-  cashPayStyles,
   cashRows,
   cashTipChoice,
   offersTipFromChange,
@@ -173,21 +160,7 @@ function quoteKeyOf(request: TablePayQuoteRequest | null): string {
 
 @customElement("till-bill-pay-dialog")
 export class TillBillPayDialog extends LitElement {
-  static override styles = [
-    baseStyles,
-    choiceRowStyles,
-    quietPayStyles,
-    itemsPayStyles,
-    outsideCardStyles,
-    helpAnchorStyles,
-    payNoticeStyles,
-    cardWaitingStyles,
-    billPayDialogStyles,
-    dockedPayPanelStyles,
-    sharePaidStyles,
-    partPaidStyles,
-    cashPayStyles,
-  ];
+  static override styles = billPayDialogStyleSheets;
 
   @property({ attribute: false }) panelInset = 0;
 

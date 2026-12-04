@@ -1,4 +1,16 @@
 import { css } from "lit";
+import { baseStyles } from "@waitron/ui";
+import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
+import { cardWaitingStyles } from "./card-waiting.js";
+import { cashPayStyles } from "./cash-pay.js";
+import { choiceRowStyles } from "./choice-styles.js";
+import { helpAnchorStyles } from "./help-badge.js";
+import { itemsPayStyles } from "./items-pay.js";
+import { outsideCardStyles } from "./outside-card.js";
+import { partPaidStyles } from "./part-paid.js";
+import { payNoticeStyles } from "./pay-equipment.js";
+import { quietPayStyles } from "./quiet-pay.js";
+import { sharePaidStyles } from "./share-paid.js";
 
 export const billPayDialogStyles = css`
   .body {
@@ -261,3 +273,19 @@ export const billPayDialogStyles = css`
     overflow-wrap: anywhere;
   }
 `;
+
+export const billPayDialogStyleSheets = [
+  baseStyles,
+  choiceRowStyles,
+  quietPayStyles,
+  itemsPayStyles,
+  outsideCardStyles,
+  helpAnchorStyles,
+  payNoticeStyles,
+  cardWaitingStyles,
+  billPayDialogStyles,
+  dockedPayPanelStyles,
+  sharePaidStyles,
+  partPaidStyles,
+  cashPayStyles,
+];
