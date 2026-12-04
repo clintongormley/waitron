@@ -3580,7 +3580,6 @@ export const en = {
   "device_profiles.form_factor.pos": "POS device",
   "device_profiles.form_factor.kds": "Prep station display",
   "device_profiles.inactivity_timeout_label": "Auto-logout after (minutes)",
-  "device_profiles.kitchen_inactivity_hint": "e.g. 30. Leave blank for never.",
   "device_profiles.err_inactivity":
     "Enter minutes with one decimal mark, or leave blank for never.",
   "device_profiles.where_heading": "Where it serves",
@@ -8919,7 +8918,6 @@ export const es: Record<StringKey, string> = {
   "device_profiles.form_factor.pos": "Dispositivo TPV",
   "device_profiles.form_factor.kds": "Pantalla de estación",
   "device_profiles.inactivity_timeout_label": "Cierre de sesión automático (minutos)",
-  "device_profiles.kitchen_inactivity_hint": "p. ej. 30. Deja el campo vacío para nunca.",
   "device_profiles.err_inactivity":
     "Introduce minutos con un solo separador decimal, o deja el campo vacío para nunca.",
   "device_profiles.where_heading": "Dónde sirve",
