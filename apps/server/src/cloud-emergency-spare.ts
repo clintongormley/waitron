@@ -18,6 +18,7 @@ import {
 } from "./cloud-handover-keys.js";
 import { readTunnelPublicKey } from "./cloud-tunnel.js";
 import type { PeerStatusApiDeps } from "./peer-status-api.js";
+import "./errors.js";
 
 interface EmergencySpareSource {
   origin: string;
@@ -124,11 +125,17 @@ export function emergencySpareReader(
   config: { stateDir: string; tunnelControlDir?: string; environment: string },
   cloud: Pick<CloudConnection, "plannedHandoverVenue" | "plannedHandoverOrigin"> | undefined,
   isMirror: () => boolean,
+  follower: { readCloudVenueId(): Promise<string | null | undefined> } | undefined,
 ): PeerStatusApiDeps["readEmergencySpare"] {
   const { tunnelControlDir } = config;
   if (!cloud || !tunnelControlDir || config.environment !== "preproduction") return;
   const path = join(config.stateDir, CLOUD_EMERGENCY_SPARE_FILE);
   const turn = createTurns();
+  const readVenueId = async () => {
+    const venueId = await follower?.readCloudVenueId();
+    if (venueId === undefined) throw new AppError("cloud.emergency_spare_copy_unavailable", {});
+    return venueId;
+  };
   return (binding, signerNodeId) =>
     turn(async () => {
       const { sourceNodeId, venueId, origin } = binding;
@@ -136,8 +143,7 @@ export function emergencySpareReader(
         !isMirror() ||
         binding.nodeId !== nodeId ||
         sourceNodeId !== signerNodeId ||
-        origin !== cloud.plannedHandoverOrigin ||
-        venueId !== (await cloud.plannedHandoverVenue())
+        origin !== cloud.plannedHandoverOrigin
       )
         return;
       const chart = await readNodeMembership(db);
@@ -154,12 +160,13 @@ export function emergencySpareReader(
         standingOf(chart, nodeId) !== "serving-secondary"
       )
         return;
+      if (venueId !== (await cloud.plannedHandoverVenue(readVenueId))) return;
       const successorTunnelPublicKey = await readTunnelPublicKey(tunnelControlDir);
       if (!successorTunnelPublicKey) return;
       const saved = await readStagedEmergencySpare(path).catch((error: unknown): undefined => {
         if (!(error instanceof AppError)) throw error;
       });
-      if (venueId !== (await cloud.plannedHandoverVenue()) || !isMirror()) return;
+      if (venueId !== (await cloud.plannedHandoverVenue(readVenueId)) || !isMirror()) return;
       const kept =
         saved?.successorTunnelPublicKey === successorTunnelPublicKey && sameBinding(binding, saved)
           ? saved

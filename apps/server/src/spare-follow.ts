@@ -2,12 +2,18 @@ import "./errors.js";
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { readPairSecret, type KeyRing } from "@waitron/credentials";
-import { readNodeMembership, type Database, type NodeDatabase } from "@waitron/db";
+import {
+  decodeSettingsRow,
+  readNodeMembership,
+  VENUE_SETTINGS,
+  type Database,
+  type NodeDatabase,
+} from "@waitron/db";
 import { routableServers, servingPrimaryNodeId } from "@waitron/membership";
 import { readPairLink, readPinnedPrimaryKey } from "@waitron/node-db";
 import { codeOf } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
-import { isLocked, SPARE_FOLLOW_DIR, VENUE_FILE } from "@waitron/store";
+import { isLocked, openBackupQuery, SPARE_FOLLOW_DIR, VENUE_FILE } from "@waitron/store";
 import {
   createS3ObjectStore,
   followGeneration,
@@ -93,6 +99,26 @@ interface SpareFollowDeps {
     },
     binding?: EmergencySpareBinding,
   ) => Promise<{ follow?: unknown; emergencySpare?: PeerStatusBody["emergencySpare"] } | null>;
+}
+
+async function cloudVenueIdInCopy(path: string): Promise<string | null> {
+  // The live copy needs SQLite's usual locking and journal handling.
+  const { query, close } = await openBackupQuery(path);
+  try {
+    for await (const row of query.rows(
+      "select version, doc, revision from settings where module = ?",
+      [VENUE_SETTINGS.module],
+    )) {
+      const { version, doc, revision } = row;
+      return decodeSettingsRow(
+        { version: Number(version), doc: JSON.parse(String(doc)), revision: Number(revision) },
+        VENUE_SETTINGS,
+      ).doc.cloudVenueId;
+    }
+    return null;
+  } finally {
+    await close();
+  }
 }
 
 export function startSpareFollow(deps: SpareFollowDeps) {
@@ -277,20 +303,21 @@ export function startSpareFollow(deps: SpareFollowDeps) {
         : undefined;
     return { ...contextNow, cached };
   }
+  function readFollowed<T>(read: (path: string) => Promise<T>): Promise<T | undefined> {
+    return turns(async () => {
+      if (stopped || local?.state !== "following" || follower?.exit() !== null) return;
+      const { key } = await context();
+      if (!binding?.startsWith(`${key}:`)) return;
+      try {
+        return await read(outPath);
+      } catch (error) {
+        if (!isLocked(error)) throw error;
+      }
+    });
+  }
   return {
-    readDiskKeyId: () =>
-      turns(async () => {
-        if (stopped || local?.state !== "following" || follower?.exit() !== null) return undefined;
-        const { key } = await context();
-        if (!binding?.startsWith(`${key}:`)) return undefined;
-        // The normal read-only SQLite connection takes the locks the follower respects.
-        try {
-          return await diskKeyIdInCopy(outPath);
-        } catch (error) {
-          if (!isLocked(error)) throw error;
-          return undefined;
-        }
-      }),
+    readDiskKeyId: () => readFollowed(diskKeyIdInCopy),
+    readCloudVenueId: () => readFollowed(cloudVenueIdInCopy),
     async facts(): Promise<SpareFollowFacts | null> {
       const { link, stream, cached } = await reading();
       if (link?.role !== "streams") return null;

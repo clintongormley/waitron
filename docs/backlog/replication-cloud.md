@@ -979,7 +979,9 @@ with `ignoreHTTPSErrors: false`; it did not install an authority in the operatin
 - A1818 still needs the paired Test Cloud rehearsal before automatic address moves after a
   planned local handover can be enabled.
   [Plan](../superpowers/plans/2026-12-02-a1818-planned-cloud-handover.md#pr-3b--waitron-sender)
-- The automatic emergency move still needs the paired Test Cloud check (D685).
+- The automatic emergency move still needs the paired Test Cloud check (D685). Join the spare
+  before connecting the main to Test Cloud and capture the renewal that names the spare before
+  cutting the main off. [Late-pairing plan](../superpowers/plans/2026-12-04-a1866-late-cloud-pairing.md)
   [Plan](../superpowers/plans/2026-12-04-a1847-emergency-cloud-sender.md)
 - A stop made while `cloud/replacement.json` is unreadable is not recorded in it.
   [Decision](../backlog/replication-cloud.md#a-stop-made-while-cloudreplacementjson-is-unreadable-is-not-recorded-in-it)
@@ -988,7 +990,7 @@ with `ignoreHTTPSErrors: false`; it did not install an authority in the operatin
   ownership stays in the Cloud backlog; this repository owns its adapter, screen and node-side
   behavior. Public hosting, ingress controls and Cloud audit/retention remain deployment work.
 
-A1818 still needs the paired Test Cloud rehearsal before enabling automatic guest-menu and staff address moves after a planned local handover. Repeat the timed return of the old box from the shipped image through a completed spare join, the expired-confirmation refusal, and the late-commit check. The automatic emergency move (A1847) still needs the paired Test Cloud check (D685).
+A1818 still needs the paired Test Cloud rehearsal before enabling automatic guest-menu and staff address moves after a planned local handover. Repeat the timed return of the old box from the shipped image through a completed spare join, the expired-confirmation refusal, and the late-commit check. The automatic emergency move (A1847) still needs the paired Test Cloud check (D685) described above.
 
 ## Loose ends left by the SQLite failover-loop prototype gate
 

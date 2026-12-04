@@ -59,9 +59,9 @@ export function cloudHandoverConnection({
       });
     },
     plannedHandoverOrigin: origin,
-    async plannedHandoverVenue() {
+    async plannedHandoverVenue(readVenueId = options.readVenueId) {
       if (environment !== "test" || (await readState())) return null;
-      return options.readVenueId();
+      return readVenueId();
     },
     async adoptPlannedHandover(
       {
