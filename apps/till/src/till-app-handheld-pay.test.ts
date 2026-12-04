@@ -3947,8 +3947,11 @@ describe("till-app: the next guest on a handheld", () => {
 
   it("changing the guest count from Paid leaves Pay directly under Split", async () => {
     const { el, billPath } = await firstCashPayment("share");
+    const go = vi.spyOn(history, "go");
+    onTestFinished(() => go.mockRestore());
     await press(el, "[data-paid-change-count]");
     await expect.poll(() => location.pathname).toBe(`${billPath}/payment/split`);
+    expect(go).not.toHaveBeenCalled();
     history.back();
     await expect.poll(() => location.pathname).toBe(`${billPath}/payment/pay`);
     expect(inDialog(el, "till-split-equally")).toBeNull();

@@ -1405,9 +1405,8 @@ pay. The **Pay** button at the top of **Paid**, your browser's Back and Escape a
 **Pay** for what's left. Use **Back to Table 4**, for example, to leave Pay with the bill open.
 For a second part payment, choose **An amount** again. After paying for **Items** at a table or
 taking a part payment at the Counter, check **Still to pay**. On a phone, press **Take the next**
-to continue. At the Counter, you can also use your browser's Back or Escape from **Take the next**
-in a separate Pay window.
-If your group changes, change how many people are still to pay. After the final payment, choose the
+to continue. At the Counter, if your group changes, change how many people are still to pay.
+After the final payment, choose the
 [document to give the guest](table-service.md#settlement-document). Finishing a table is a
 separate action after payment.
 

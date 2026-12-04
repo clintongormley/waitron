@@ -7199,8 +7199,9 @@ Browser Back, Escape and the acknowledgment's Back return you to the same form w
 intact. Your focus returns to **View acknowledgment**.
 After a part payment in Pay with its own address, **Paid** and **Take the next** add
 `/payment/paid`. Browser Back, Escape and the **Pay** button in Paid's top bar return to Pay
-for what is still due. **Next** and **Pay the rest** remove the Paid step as they open the
-next form. **Back to Table** and **Close** leave Pay.
+for what is still due. After an equal share, Pay opens for the next guest. **Next** and
+**Pay the rest** remove the Paid step as they open the next form. **Back to Table** and
+**Close** leave Pay.
 After the final payment, the receipt takes the current payment entry and Back
 skips the payment screens. Reloading a table payment address opens the bill.
 At the Counter, sending an order or opening one from Waiting adds a collect step. A separate Pay
