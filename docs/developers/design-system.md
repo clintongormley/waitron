@@ -8920,6 +8920,6 @@ recorded times in a bordered card with large corners. Close returns focus to the
 
 From an eligible day in **My hours**, both apps offer one **Fix my hours** action. Use the shared
 correction form with a time chooser, preview and reason. The till uses its full-screen panel, and
-the dashboard keeps its dialog and footer. If a Dashboard live update changes the record while
-the editor is open, keep the draft visible and explain why the person needs to reopen the day
-before sending.
+the dashboard keeps its dialog and footer. If a live update on the dashboard changes the record
+while the editor is open, keep the draft visible, disable **Ask a manager** and tell the person
+to close the editor and choose **Fix my hours** again.
