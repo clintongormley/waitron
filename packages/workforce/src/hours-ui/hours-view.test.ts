@@ -259,3 +259,30 @@ it.each([
   await el.updateComplete;
   expect(textLineCount(root.querySelector(".period strong")!)).toBe(1);
 });
+
+it("draws each status as a badge in its tone, each on its own line", async () => {
+  const view = hoursView();
+  view.days[0]!.approval = { status: "pending", digest: "digest" };
+  view.pending.items = [attendanceItem({ date: "2026-01-05", status: "waiting-manager" })];
+  view.openShifts = [
+    {
+      start: { ...view.record.entries[0]!.entry, eventAt: "2026-01-05T20:00:00Z", entryKind: "in" },
+      breakStart: null,
+    },
+  ];
+  const { el } = await mount({ view });
+  const day = el.shadowRoot!.querySelector('[data-day="2026-01-05"]')!;
+  const badges = [...day.querySelectorAll("wt-lozenge")];
+  expect(badges.map((badge) => [badge.textContent?.trim(), badge.getAttribute("tone")])).toEqual([
+    ["Working now", "success"],
+    ["Clocked out automatically", "warning"],
+    ["Not approved yet", "neutral"],
+    ["You asked to change it · waiting", "neutral"],
+  ]);
+  const start = day.querySelector("[data-open-shift]")!.getBoundingClientRect().left;
+  const boxes = badges.map((badge) => badge.getBoundingClientRect());
+  for (const [index, box] of boxes.entries()) {
+    expect(box.left).toBeCloseTo(start, 0);
+    if (index) expect(box.top).toBeGreaterThanOrEqual(boxes[index - 1]!.bottom);
+  }
+});
