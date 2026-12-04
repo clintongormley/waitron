@@ -6372,7 +6372,7 @@ it("distinguishes job statuses with coloured dots and words the failed send", as
     ...jobs[0]!,
     id: status,
     status,
-    lastError: status === "failed" ? "print_job.connection_refused" : null,
+    lastError: status === "failed" ? "print_job.could_not_connect" : null,
   }));
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
     api: stubApi({ listRecentJobs: vi.fn().mockResolvedValue(allJobs) }),
@@ -6387,6 +6387,9 @@ it("distinguishes job statuses with coloured dots and words the failed send", as
   });
   expect(new Set(colors).size).toBe(4);
   expect(colors).not.toContain("rgba(0, 0, 0, 0)");
+  expect(text(el, "[data-test=job-send-attempts-failed]")).toBe(
+    `${fill("printers.job_connect_details", { printer: "Kitchen" })} ${fill("printers.job_tries", { count: "2" })}`,
+  );
 });
 
 it("lines a job's status text up with the text beside it in its row", async () => {
