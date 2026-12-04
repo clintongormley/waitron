@@ -20,6 +20,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "../widgets/switch-label.js";
+import { joinRefusal, serverListError } from "./servers-screen-errors.js";
 import { resetThisBoxRefusal } from "./reset-this-box-dialog.js";
 import { fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -43,23 +44,6 @@ const JOIN_ENDED = new Set([
   "mirror.join_stopped_after_listing",
   "mirror.membership_full",
 ]);
-
-/** Codes whose shared words serve other screens too, so a join refusal words them here. */
-const JOIN_WORDS: Partial<Record<string, StringKey>> = {
-  "backup.recovery_key_missing": "servers.join_recovery_key_missing",
-  "module.config_invalid": "servers.join_module_config_invalid",
-};
-
-function joinRefusal(error: unknown): string {
-  const code = codeOf(error);
-  const key = JOIN_WORDS[code];
-  if (key !== undefined) return t(key);
-  return codeMessage(
-    code,
-    undefined,
-    (error as { params?: Record<string, unknown> } | null)?.params,
-  );
-}
 
 const STANDING_KEY: Record<ServerRow["standing"], StringKey> = {
   "serving-primary": "servers.standing.primary",
@@ -927,6 +911,16 @@ export class ServersScreen extends LitElement {
     }
   }
 
+  #retryList = async (): Promise<void> => {
+    if (this.loading) return;
+    this.loading = true;
+    try {
+      await this.#reread();
+    } finally {
+      this.loading = false;
+    }
+  };
+
   #open(action: Action, row: ServerRow, event: Event): void {
     const menu = (event.currentTarget as HTMLElement).closest("wt-row-actions");
     this.#focusTarget = menu?.shadowRoot?.querySelector<HTMLButtonElement>("button") ?? null;
@@ -1437,6 +1431,7 @@ export class ServersScreen extends LitElement {
   }
 
   override render(): TemplateResult {
+    const readError = this.loadErrorKey;
     return html`
       <h1 class="title" tabindex="-1">${t("servers.title")}</h1>
       <p class="intro">${t("servers.intro")}</p>
@@ -1450,13 +1445,17 @@ export class ServersScreen extends LitElement {
       <wt-data-table
         noMatchesMessage=${tableNoMatches()}
         aria-label=${t("servers.title")}
-        .rows=${this.servers}
+        .rows=${readError === null ? this.servers : []}
         .columns=${this.#columns()}
         .rowKey=${(row: ServerRow) => row.nodeId}
         .loading=${this.loading}
         .loadingMessage=${t("servers.loading")}
         .emptyMessage=${t("servers.empty")}
-        .errorMessage=${this.loadErrorKey === null ? "" : codeMessage(this.loadErrorKey)}
+        .readError=${
+          readError === null
+            ? undefined
+            : { message: serverListError(readError), retry: this.#retryList }
+        }
       ></wt-data-table>
       ${this.#renderDeletion("remove")} ${this.#renderDeletion("clear")}
       ${this.#renderDialog("abandon")} ${this.#renderDialog("reset")} ${this.#renderHandover()}

@@ -6,6 +6,8 @@ On an Android phone or tablet the page may first say it cannot be found; when Ch
 whether it can reach devices on your local network, allow it. A VPN switched on in the device, such
 as Google VPN, can stop it opening `waitron.local`: switch the VPN off on devices that run the till.
 
+If the list on **System → Servers** could not be loaded, choose **Try again** to reload it.
+
 ## When you open the spare box {#spare}
 
 If you see **This is the venue’s spare box**, open the main box to reach the restaurant screens

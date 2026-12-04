@@ -7,6 +7,8 @@ Chrome pregunte si puede acceder a los dispositivos de tu red local, permítelo.
 el dispositivo, como Google VPN, puede impedir que abra `waitron.local`: desactiva la VPN en los
 dispositivos que usan la caja.
 
+Si no se pudo cargar la lista en **Sistema → Servidores**, elige **Reintentar** para volver a cargarla.
+
 ## Cuando abres el servidor de reserva {#spare}
 
 Si ves **Este es el servidor de reserva del local**, abre el servidor principal para llegar a las

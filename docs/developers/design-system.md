@@ -975,6 +975,12 @@ last content available through a failed refresh. The retry button calls the scre
 `scripts/read-error-retry.test.ts` checks for new copies in TypeScript markup. Its opening comment
 lists the forms it misses.
 
+For a shared table, set `loading` while the read is pending and supply a localized
+`loadingMessage` for screen readers. Set `readError` with the failure message and a retry
+callback. The notice sits above any rows you supply or takes the place of the empty message.
+On Servers, omit the rows after a failed list read because the box actions depend on current
+status. Use `errorMessage` for a plain error that takes priority over `readError`.
+
 Use `emptyReadMessage` for the empty list sentence. Keep it centred inside the existing frame.
 A separate heading or toolbar can keep its Add button.
 

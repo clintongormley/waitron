@@ -616,6 +616,29 @@ test("shows 'Loading' while loading when the consumer supplies no message", asyn
   expect(el.shadowRoot!.querySelector('[role="status"]')!.textContent).toContain("Loading");
 });
 
+test("shows loading shapes and a waiting notice until the read settles", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const el = await table({ loading: true });
+  const root = el.shadowRoot!;
+  expect(root.querySelector("wt-placeholder")).toBeNull();
+
+  await vi.advanceTimersByTimeAsync(300);
+  expect(root.querySelector('div[aria-hidden="true"] wt-placeholder')).not.toBeNull();
+  await vi.advanceTimersByTimeAsync(4_700);
+  expect(root.querySelector('[data-stage="waiting"] [role="status"]')?.textContent?.trim()).toBe(
+    "Still waiting for the box…",
+  );
+
+  el.loading = false;
+  await el.updateComplete;
+  expect(root.querySelector("wt-placeholder")).toBeNull();
+  expect(root.textContent).not.toContain("Still waiting for the box");
+  expect(rowText(el)).toEqual(["Bea2Edit", "Ada10Edit"]);
+});
+
 test("a table given no rows at all shows the default empty message", async () => {
   const el = (await mount("<wt-data-table></wt-data-table>")) as WtDataTable<Row>;
   el.columns = columns;

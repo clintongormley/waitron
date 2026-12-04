@@ -52,7 +52,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-card` groups related content on one surface. See **Ticket**.
 - `wt-disclosure` opens a section from its heading row and can show a summary while closed. See **Kitchen**, **Descriptors** and **SumUp comparison**.
 - `wt-tabs` switches between views without leaving the screen. See **Status**, **Team** and **Menu**.
-- `wt-data-table` arranges records in columns with optional search, sorting and filters. Select **Team** or **Menu**.
+- `wt-data-table` arranges records in columns with optional search, sorting and filters. Set `loading` for timed placeholders and `readError` for a retryable list failure. Select **Team** or **Menu**.
 - `wt-full-screen-panel` keeps the header and footer in view while the body scrolls. [Source](../../packages/ui/src/components/wt-full-screen-panel.ts)
 - `wt-top-bar` gives a screen its title, back or close action and a trailing action. [Source](../../packages/ui/src/components/wt-top-bar.ts)
 - `wt-foot-button-bar` lays out the primary actions and secondary link at the foot of a panel. [Source](../../packages/ui/src/components/wt-foot-button-bar.ts)

@@ -149,6 +149,34 @@ test.each(["empty", "loading", "error"])(
   },
 );
 
+test("a failed page read offers one retry without resetting the current results or query", async () => {
+  const { el, queries } = await table();
+  const root = el.shadowRoot!;
+  const search = tableSearchInput(root);
+  await userEvent.fill(page.elementLocator(search), "Zed");
+  const filters = root.querySelector<HTMLButtonElement>(".filters-trigger")!;
+  await userEvent.click(filters);
+  const retry = vi.fn();
+  el.readError = { message: "Bills could not be loaded.", retry };
+  await el.updateComplete;
+
+  expect(root.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+    "Bills could not be loaded.",
+  );
+  expect(shown(el)).toEqual(["z", "a"]);
+  expect(tableSearchInput(root)).toBe(search);
+  expect(search.value).toBe("Zed");
+  expect(filters.isConnected).toBe(true);
+  expect(filters.getAttribute("aria-expanded")).toBe("true");
+  expect(root.querySelector("[data-next-page]")).not.toBeNull();
+  expect(queries.map((query) => query.search)).toEqual(["", "Zed"]);
+  await userEvent.click(page.getByRole("button", { name: "Close filters" }));
+  const button = page.getByRole("button", { name: "Try again" });
+  expect(button.elements()).toHaveLength(1);
+  await userEvent.click(button);
+  expect(retry).toHaveBeenCalledOnce();
+});
+
 test("date-only filters have a trigger, count and a clear event with no column filter", async () => {
   const { el } = await table({ columns: [columns[0]], externalFilterCount: 1 });
   const dates = document.createElement("button");
