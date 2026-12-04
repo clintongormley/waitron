@@ -12,7 +12,7 @@ import {
 } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { codeMessage } from "./i18n/codes.js";
-import { currentLocale, setLocale } from "./i18n/t.js";
+import { currentLocale, setLocale, t } from "./i18n/t.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import { leaveMenuSheet, orderBackButton } from "./screens/till-table-order-screen.test-helpers.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
@@ -672,6 +672,9 @@ it("adopts a moved bill's canonical party scope after a conflict", async () => {
   expect(store.kitchenNote).toBe("At the table");
   expect(store.kitchenNoteOwnerRevision).toBe(8);
   expect(heading(el).shadowRoot!.querySelector("wt-dialog")).toBeNull();
+  expect(el.shadowRoot!.querySelector("p.error[role=alert]")?.textContent?.trim()).toBe(
+    t("held.changed_elsewhere"),
+  );
 });
 it("a note editor is usable again after the bill changes canonical scope", async () => {
   const snapshot = {
@@ -1196,6 +1199,16 @@ it("keeps a failed counter note ahead of a later payment", async () => {
   emit(counter(el), "confirm-payment", { method: "cash", amount: "10.00" });
   await flush(el);
   expect(api.recordSale).not.toHaveBeenCalled();
+});
+it("continues payment after staff close a failed counter note", async () => {
+  const el = await mounted({ setKitchenNote: vi.fn().mockRejectedValue(new TypeError("network")) });
+  const h = await edit(el, "Unsent instruction");
+  expect(h.refusal).not.toBe("");
+  h.closeEditor();
+  await flush(el);
+  emit(counter(el), "confirm-payment", { method: "cash", amount: "10.00" });
+  await flush(el);
+  expect(api.recordSale).toHaveBeenCalledOnce();
 });
 it("keeps a newer polled instruction when an older successful save arrives", async () => {
   const pending = deferred<typeof partyNote>();
