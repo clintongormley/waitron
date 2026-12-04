@@ -27,6 +27,7 @@ export type PayChild =
   | "confirm"
   | "second-card"
   | "qr"
+  | "paid"
   | "refund-acknowledgment";
 type PayParent = [index: number, phase: PayPhase];
 type PayPhase = "pay" | "share" | PayChild | "split" | "receipt";
@@ -40,6 +41,7 @@ function isPayChild(phase: string | null | undefined): phase is PayChild {
     phase === "confirm" ||
     phase === "second-card" ||
     phase === "qr" ||
+    phase === "paid" ||
     phase === "refund-acknowledgment"
   );
 }
@@ -392,7 +394,12 @@ export class TillNavigation {
     const pay = this.#currentPay();
     if (!pay) return false;
     const from = pay.phase;
-    if (phase === "refund-acknowledgment" && from !== "pay" && from !== "share") return false;
+    if (
+      (phase === "refund-acknowledgment" || phase === "paid") &&
+      from !== "pay" &&
+      from !== "share"
+    )
+      return false;
     const allowed =
       phase === "items"
         ? from === "pay"
