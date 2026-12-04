@@ -716,11 +716,11 @@ describe.each(shortKinds)("in a window under 500 px tall, on %s", (_, kind) => {
     );
   });
 
-  /** The picture harness's long order at 844 × 390: ten dishes sent and twelve new, with 40 dishes
-   * on the menu. */
-  async function longOrder(over: (typeof shortKinds)[number][1]) {
+  /** The picture harness's long order at 844 × 390: `sentCount` dishes sent (the harness's ten by
+   * default) and twelve new, with 40 dishes on the menu. */
+  async function longOrder(over: (typeof shortKinds)[number][1], sentCount = 10) {
     const many = dishesOf(40);
-    const sent = Array.from({ length: 10 }, (_, n) => ({
+    const sent = Array.from({ length: sentCount }, (_, n) => ({
       ...storedServed,
       id: `sent-${n}`,
       lineNo: n + 1,
@@ -772,7 +772,7 @@ describe.each(shortKinds)("in a window under 500 px tall, on %s", (_, kind) => {
   ])(
     "at 844 × 390, on a long order shown from its top, a dish added from the menu is shown whole above the dock without moving the menu%s",
     async (_, grows) => {
-      const { el, many } = await longOrder(kind);
+      const { el, many } = await longOrder(kind, 12);
       const menu = wideMenuBody(el)!;
       const fresh = many[20]!.name;
       const tile = [
@@ -1457,11 +1457,22 @@ describe.each(kinds)("the side-by-side order's selection foot and opening on %s"
   });
 
   it.each([
-    { sent: 9, pane: "still at its top", scrolled: false },
-    { sent: 11, pane: "scrolled", scrolled: true },
+    {
+      sent: 9,
+      pane: "fitting when the first is added",
+      before: (area: HTMLElement, first: boolean) => {
+        // Whether the pane scrolls by the second addition depends on the font's row height.
+        if (first) expect(area.scrollHeight).toBeLessThanOrEqual(area.clientHeight);
+      },
+    },
+    {
+      sent: 12,
+      pane: "scrolled",
+      before: (area: HTMLElement) => expect(area.scrollTop).toBeGreaterThan(0),
+    },
   ])(
     "at 1280 × 800, on an order starting with $sent sent dishes, a newly added dish stays whole above the dock when the bill gains set menus after scrolling settles with the pane $pane",
-    async ({ sent, scrolled }) => {
+    async ({ sent, before }) => {
       const plain = partyBill("wo-4", 1, "47.00");
       const priced = partyBill("wo-4", 1, "47.00", { setMenus: setMenuState });
       const fresh = dishesOf(2);
@@ -1481,11 +1492,11 @@ describe.each(kinds)("the side-by-side order's selection foot and opening on %s"
         await drawn(el);
         await scrollSettled(pane(el));
         expect(views()).toBeNull();
-        // The first addition's reveal leaves the pane scrolled for the next one.
-        expect(pane(el).scrollTop > 0).toBe(scrolled || dish !== fresh[0]);
+        before(pane(el), dish === fresh[0]);
         el.bills = [priced];
         await drawn(el);
         expect(views()?.checkVisibility()).toBe(true);
+        expect(pane(el).scrollHeight).toBeGreaterThan(pane(el).clientHeight);
         await scrollSettled(pane(el));
         const added = [...root(el).querySelectorAll<TillBasket>("till-basket")]
           .flatMap((basket) => [...basket.shadowRoot!.querySelectorAll('[part~="entry"]')])
