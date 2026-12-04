@@ -5815,11 +5815,13 @@ it("transfers job-role admission, omits retired profiles, and admits the importi
     expect(rows).toEqual([
       { profile: "Bar till", job: "Cook" },
       { profile: STARTER_PROFILE_NAMES.Waiter.es, job: STARTER_JOB_ROLE_NAMES.Team.es },
-      { profile: STARTER_PROFILE_NAMES.Kitchen.es, job: STARTER_JOB_ROLE_NAMES.Team.es },
       { profile: STARTER_PROFILE_NAMES.Counter.es, job: STARTER_JOB_ROLE_NAMES.Team.es },
     ]);
+    // Nobody signs in on a kitchen profile.
     for (const profile of await tx.select().from(deviceProfiles))
-      expect(await canUseDeviceProfile(tx, profile.id, admin!.id), profile.name).toBe(true);
+      expect(await canUseDeviceProfile(tx, profile.id, admin!.id), profile.name).toBe(
+        profile.formFactor !== "kds",
+      );
   });
 });
 

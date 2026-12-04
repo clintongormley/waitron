@@ -19,7 +19,7 @@ export async function stationScreenOf(
   c: Context,
   device: DeviceBinding,
 ): Promise<ResolvedKitchenScreen> {
-  return (await kitchenScreenOf(tx, c, device, "station")).screen;
+  return kitchenScreenOf(tx, c, device, "station");
 }
 /** A pass board's answer: the board, the screen's stations and zones, and its display choice. */
 export function passBoardAnswer(board: PassBoard, screen: ResolvedKitchenScreen) {
@@ -37,17 +37,16 @@ export async function kitchenScreenOf(
   c: Context,
   device: DeviceBinding,
   kind: KitchenScreenKind,
-): Promise<{ screen: ResolvedKitchenScreen; personId: string | null }> {
+): Promise<ResolvedKitchenScreen> {
   const screen = (await VENUE_SERVICE.readDeviceKitchenScreens(tx, device.deviceId)).find(
     (candidate) => candidate.kind === kind,
   );
   if (screen?.available !== true) throw new AppError("device.unauthorized", {});
+  if (device.formFactor === "kds") return screen;
   const signedIn = await signedInPersonOn(tx, c, device.deviceId);
-  if (device.formFactor === "kds")
-    return { screen, personId: signedIn.outcome === "person" ? signedIn.personId : null };
   if (signedIn.outcome === "refused") throw signedIn.refusal;
   if (signedIn.outcome === "nobody") throw new AppError("session.required", {});
-  return { screen, personId: signedIn.personId };
+  return screen;
 }
 export async function stationScreenSlots(
   tx: Transaction,

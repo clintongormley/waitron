@@ -25,7 +25,7 @@ import {
 import { startManagementSession } from "@waitron/identity";
 import type { BuiltInRoleKey } from "@waitron/identity";
 import { AppError, isAppError } from "@waitron/shared";
-import { eq, sql } from "drizzle-orm";
+import { eq, isNull, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   createDeviceProfile,
@@ -222,6 +222,37 @@ describe("device-profile store against a real migrated database", () => {
     ).toEqual([fixtureRole, visible!.id].sort());
   });
 
+  it("a new kitchen profile admits no job", async () => {
+    await seedTaxpayer(suite.db);
+    const session = await seedSession("manager");
+    const [visible] = await suite.db.insert(staffRoles).values({ name: "Waiter" }).returning();
+    const create = (name: string, formFactor: "pos" | "kds") =>
+      inTx((tx) =>
+        createDeviceProfile(tx, {
+          managementSessionId: session,
+          name,
+          formFactor,
+          capabilities: [],
+        }),
+      );
+    const admitted = (profileId: string) =>
+      suite.db
+        .select({ id: deviceProfileAdmissionRoles.staffRoleId })
+        .from(deviceProfileAdmissionRoles)
+        .where(eq(deviceProfileAdmissionRoles.deviceProfileId, profileId))
+        .then((rows) => rows.map((row) => row.id));
+    const kitchen = await create("Kitchen", "kds");
+    const till = await create("Counter", "pos");
+    expect(await admitted(kitchen.id)).toEqual([]);
+    const visibleRoles = await suite.db
+      .select({ id: staffRoles.id })
+      .from(staffRoles)
+      .where(isNull(staffRoles.hiddenAt))
+      .then((rows) => rows.map((row) => row.id).sort());
+    expect(visibleRoles).toContain(visible!.id);
+    expect((await admitted(till.id)).sort()).toEqual(visibleRoles);
+  });
+
   it("persists clock-in on operator profiles and refuses a shared display", async () => {
     await seedTaxpayer(suite.db);
     const clockSession = await seedSession("manager");
@@ -293,14 +324,14 @@ describe("device-profile store against a real migrated database", () => {
     expect(listed).toEqual([created]);
   });
 
-  it("round-trips phone and kitchen inactivity timeouts through create and get", async () => {
+  it("round-trips a till profile's inactivity timeout and refuses one on a kitchen profile", async () => {
     await seedTaxpayer(suite.db);
     const session = await seedSession("manager");
     const handheld = await inTx((tx) =>
       createDeviceProfile(tx, {
         managementSessionId: session,
         name: "Handheld",
-        formFactor: "kds",
+        formFactor: "pos",
 
         capabilities: [],
         inactivityTimeoutSeconds: 300,
@@ -309,18 +340,50 @@ describe("device-profile store against a real migrated database", () => {
     expect(handheld.inactivityTimeoutSeconds).toBe(300);
     expect(await inTx((tx) => getDeviceProfileWithPrinters(tx, handheld.id))).toEqual(handheld);
 
-    const kds = await inTx((tx) =>
-      createDeviceProfile(tx, {
-        managementSessionId: session,
-        name: "Kitchen",
-        formFactor: "kds",
+    const error = await errorOf(() =>
+      inTx((tx) =>
+        createDeviceProfile(tx, {
+          managementSessionId: session,
+          name: "Kitchen",
+          formFactor: "kds",
 
-        capabilities: ["act-as-kds"],
-        inactivityTimeoutSeconds: 1_800,
-      }),
+          capabilities: ["act-as-kds"],
+          inactivityTimeoutSeconds: 1_800,
+        }),
+      ),
     );
-    expect(kds.inactivityTimeoutSeconds).toBe(1_800);
-    expect(await inTx((tx) => getDeviceProfileWithPrinters(tx, kds.id))).toEqual(kds);
+    expect(typeof error).not.toBe("string");
+    expect((error as AppError).code).toBe("device_profile.invalid");
+    expect((error as AppError).params).toEqual({ reason: "shared_display_timeout" });
+    const kitchenRows = await suite.db
+      .select({ id: deviceProfiles.id })
+      .from(deviceProfiles)
+      .where(eq(deviceProfiles.name, "Kitchen"));
+    expect(kitchenRows).toEqual([]);
+  });
+
+  it("reads a kitchen profile's stored wait as never", async () => {
+    const [kitchen, till] = await seedDeviceProfiles(suite.db, [
+      { name: "Kitchen", formFactor: "kds", capabilities: [], inactivityTimeoutSeconds: 1_800 },
+      { name: "Till", formFactor: "pos", capabilities: [], inactivityTimeoutSeconds: 300 },
+    ]);
+    const kitchenRead = await inTx((tx) => getDeviceProfile(tx, kitchen!.id));
+    expect(kitchenRead?.inactivityTimeoutSeconds).toBeNull();
+    const kitchenWithPrinters = await inTx((tx) => getDeviceProfileWithPrinters(tx, kitchen!.id));
+    expect(kitchenWithPrinters?.inactivityTimeoutSeconds).toBeNull();
+    expect((await inTx((tx) => getDeviceProfile(tx, till!.id)))?.inactivityTimeoutSeconds).toBe(
+      300,
+    );
+    expect(
+      (await inTx((tx) => getDeviceProfileWithPrinters(tx, till!.id)))?.inactivityTimeoutSeconds,
+    ).toBe(300);
+    const listed = await inTx((tx) => listDeviceProfiles(tx));
+    expect(
+      listed.map((profile) => [profile.name, profile.inactivityTimeoutSeconds]).sort(),
+    ).toEqual([
+      ["Kitchen", null],
+      ["Till", 300],
+    ]);
   });
 
   it("lists a taxpayer's device profiles by name", async () => {

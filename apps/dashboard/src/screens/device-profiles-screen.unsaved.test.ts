@@ -244,6 +244,22 @@ it("W69 kitchen profile lists are protected with clean reverts", async () => {
   expect(unload()).toBe(false);
 });
 
+it("a wait and a role changed while a kitchen profile was briefly a till leave nothing unsaved", async () => {
+  const { screen } = await mount(
+    {},
+    { ...profile, formFactor: "kds", capabilities: [], startingScreen: null },
+  );
+  change(screen, "profile-form-factor", "pos");
+  await screen.updateComplete;
+  await expect.poll(() => q(screen, "profile-role-job-chef")).not.toBeNull();
+  change(screen, "profile-inactivity", "7");
+  change(screen, "profile-role-job-chef", false);
+  expect(unload()).toBe(true);
+  change(screen, "profile-form-factor", "kds");
+  await screen.updateComplete;
+  expect(unload()).toBe(false);
+});
+
 it("A366 a till's pass monitor is protected, and leaving with it asks", async () => {
   const { app, screen } = await mount();
   change(screen, "profile-kitchen-screens", "pass_monitor");

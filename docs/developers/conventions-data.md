@@ -6947,8 +6947,9 @@ person of the device's open session in one function, `personRefusal` in
 `apps/server/src/till-session.ts`, called from `requireSession`, from `signedInPersonOn` and from
 the sign-out handler (`DELETE /api/session` in `apps/server/src/till-session-routes.ts`). A request naming
 nobody or anyone else is refused `session.person_not_signed_in`, except where `signedInPersonOn`'s
-caller answers it as for nobody signed in (`GET /api/device/me`, and kitchen-screen requests from a
-kitchen display, `apps/server/src/device-api.ts`). A route that read the session's person any other
+caller answers it as for nobody signed in (`GET /api/device/me`, `apps/server/src/device-api.ts`); a
+kitchen display's kitchen-screen requests never read the session (`kitchenScreenOf`,
+`apps/server/src/device-kitchen-screen.ts`). A route that read the session's person any other
 way would act as that person whatever the header says. What the till does
 with the refusal: `docs/backlog/till.md`, "One editor per bill".
 

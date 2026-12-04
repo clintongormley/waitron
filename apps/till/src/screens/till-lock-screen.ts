@@ -17,10 +17,12 @@ import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { CountdownController } from "../state/countdown-controller.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
+import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import type { StringKey } from "../i18n/strings.js";
 import "../widgets/numeric-pad.js";
 import { chooserStyles } from "../widgets/chooser-styles.js";
+import { firstReadNotice, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import { themeChooser } from "../widgets/theme-chooser.js";
 import "../widgets/about-button.js";
 import "../widgets/main-server-strip.js";
@@ -70,12 +72,9 @@ export class TillLockScreen extends LitElement {
     baseStyles,
     chooserStyles,
     noticeLineStyles,
+    firstReadNoticeStyles,
     css`
       :host {
-        display: block;
-      }
-
-      :host(:not([compact])) {
         display: flex;
         flex-direction: column;
       }
@@ -118,35 +117,6 @@ export class TillLockScreen extends LitElement {
 
       .pin-notices:focus-visible {
         outline-offset: calc(-2 * var(--wt-focus-offset));
-      }
-
-      .compact {
-        --wt-till-pin-status-height: 2lh;
-        --wt-till-keypad-row-height: var(--wt-tap-min);
-        max-block-size: 45dvh;
-        overflow: auto;
-        padding: var(--wt-space-2) var(--wt-space-4);
-      }
-
-      .compact-controls {
-        display: flex;
-        align-items: center;
-        justify-content: flex-end;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
-      }
-
-      .compact .actions {
-        position: sticky;
-        inset-block-end: 0;
-        background: var(--wt-color-bg);
-      }
-
-      .compact .roster {
-        grid-template-columns: repeat(
-          auto-fill,
-          minmax(min(100%, var(--wt-till-roster-card-min-width)), 1fr)
-        );
       }
 
       .logo-place {
@@ -329,13 +299,8 @@ export class TillLockScreen extends LitElement {
 
   @property({ attribute: false }) live?: TillLiveConnection;
 
-  @property({ type: Boolean }) compact = false;
-
-  @property() compactOperator = "";
-
+  @property({ type: Boolean }) kitchenLoading = false;
   @property({ type: Boolean }) kitchenUnavailable = false;
-
-  @state() private compactOpen = false;
 
   @property() deviceName?: string;
 
@@ -373,6 +338,7 @@ export class TillLockScreen extends LitElement {
   @state() private errorKey?: StringKey | "storage.disk_full";
   /** Stays set after a successful login: the till keeps this screen up while its first reads wait. */
   @state() private signingIn = false;
+  @state() private kitchenRead: FirstReadView = "quiet";
 
   readonly #venueLogo = new VenueLogoController(this);
   /** A `pin.throttled` back-off. */
@@ -383,13 +349,24 @@ export class TillLockScreen extends LitElement {
   #submission = 0;
   #staffLive?: { stop(): void };
   #initialStaffRead?: Promise<void>;
+  #stopKitchenRead?: () => void;
 
   override connectedCallback(): void {
     super.connectedCallback();
     if (!this.live?.up) this.#initialStaffRead = this.#loadStaff();
+    if (this.hasUpdated) this.#watchKitchenRead();
+  }
+
+  #watchKitchenRead(): void {
+    this.#stopKitchenRead?.();
+    this.#stopKitchenRead = undefined;
+    this.kitchenRead = "quiet";
+    if (this.kitchenLoading && this.isConnected)
+      this.#stopKitchenRead = watchFirstRead((stage) => (this.kitchenRead = stage));
   }
 
   override willUpdate(changed: PropertyValues): void {
+    if (changed.has("kitchenLoading")) this.#watchKitchenRead();
     if (
       changed.get("salesWait") !== undefined &&
       this.salesWait === undefined &&
@@ -403,7 +380,7 @@ export class TillLockScreen extends LitElement {
     if (
       changed.has("salesWait") ||
       changed.has("mainServerSilent") ||
-      changed.has("compact") ||
+      changed.has("kitchenLoading") ||
       changed.has("kitchenUnavailable")
     ) {
       const deadline = this.#visibleSalesWait()?.nextCheckAt;
@@ -417,10 +394,6 @@ export class TillLockScreen extends LitElement {
       this.#staffLive?.stop();
       this.#staffLive = undefined;
     }
-    if (this.compact && changed.has("compactOperator"))
-      this.#button(
-        this.compactOperator === "" ? "[data-kitchen-sign-in]" : "[data-kitchen-sign-out]",
-      )?.focus();
     if (this.isConnected && this.live && !this.#staffLive)
       this.#staffLive = queuedLiveRefresh(this.live, {
         types: TILL_LIVE_TYPES.signIn!,
@@ -430,13 +403,14 @@ export class TillLockScreen extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#stopKitchenRead?.();
+    this.#stopKitchenRead = undefined;
     this.#staffLive?.stop();
     this.#staffLive = undefined;
     this.#initialStaffRead = undefined;
     super.disconnectedCallback();
     this.#connection++;
     this.#submission++;
-    this.compactOpen = false;
     this.pin = "";
     this.selected = undefined;
     this.staff = undefined;
@@ -526,10 +500,6 @@ export class TillLockScreen extends LitElement {
           composed: true,
         }),
       );
-      if (this.compact) {
-        this.compactOpen = false;
-        this.#cancel();
-      }
     } catch (error) {
       if (!this.isConnected || connection !== this.#connection || submission !== this.#submission)
         return;
@@ -567,11 +537,10 @@ export class TillLockScreen extends LitElement {
   }
 
   override render() {
-    if (this.compact) return this.#renderCompact();
     if (this.mainServerSilent) return this.#renderMainServer();
     const salesWait = this.#visibleSalesWait();
     if (salesWait !== undefined) return this.#renderSalesWait(salesWait);
-    const pinScreen = this.selected !== undefined && !this.kitchenUnavailable;
+    const pinScreen = this.selected !== undefined && !this.#kitchen();
     return html`
       <div class="language-corner">
         <till-about-button></till-about-button>
@@ -592,9 +561,13 @@ export class TillLockScreen extends LitElement {
                   @click=${() => this.dispatchEvent(new Event("kitchen-retry"))}
                   >${t("find_page.retry")}</wt-button
                 >`
-            : this.selected
-              ? this.#renderPin(this.selected)
-              : this.#renderList()
+            : this.kitchenLoading
+              ? html`<div class="first-content-read">
+                  ${firstReadNotice(this.kitchenRead, false)}
+                </div>`
+              : this.selected
+                ? this.#renderPin(this.selected)
+                : this.#renderList()
         }
         ${pinScreen ? nothing : this.#renderNotices()}
         ${
@@ -643,49 +616,6 @@ export class TillLockScreen extends LitElement {
             </div>`
       }
     `;
-  }
-
-  async #showCompact(open: boolean): Promise<void> {
-    if (this.signingIn) return;
-    this.compactOpen = open;
-    if (!open) this.#cancel();
-    await this.updateComplete;
-    this.#button(open ? ".operator-button" : "[data-kitchen-sign-in]")?.focus();
-  }
-
-  #renderCompact() {
-    if (this.compactOperator !== "")
-      return html`<div class="compact compact-controls">
-        <span data-kitchen-operator>${this.compactOperator}</span>
-        <wt-button
-          data-kitchen-sign-out
-          variant="secondary"
-          @click=${() => this.dispatchEvent(new Event("kitchen-sign-out"))}
-          >${t("action.logout")}</wt-button
-        >
-      </div>`;
-    if (!this.compactOpen && (this.staff?.length ?? 0) === 0) return nothing;
-    return html`<div class="compact">
-      ${
-        this.selected === undefined
-          ? html`<div class="compact-controls">
-              <wt-button
-                data-kitchen-sign-in
-                variant="secondary"
-                @click=${() => void this.#showCompact(!this.compactOpen)}
-                >${t(this.compactOpen ? "action.cancel" : "action.login")}</wt-button
-              >
-            </div>`
-          : nothing
-      }
-      ${
-        this.compactOpen
-          ? html`<div class="screen">
-              ${this.selected ? this.#renderPin(this.selected) : this.#renderList()}
-            </div>`
-          : nothing
-      }
-    </div>`;
   }
 
   #renderLogo() {
@@ -740,9 +670,11 @@ export class TillLockScreen extends LitElement {
   }
 
   #visibleSalesWait(): SalesWait | undefined {
-    return this.compact || this.mainServerSilent || this.kitchenUnavailable
-      ? undefined
-      : this.salesWait;
+    return this.mainServerSilent || this.#kitchen() ? undefined : this.salesWait;
+  }
+
+  #kitchen(): boolean {
+    return this.kitchenLoading || this.kitchenUnavailable;
   }
 
   readonly #checkAgain = (): void => {
@@ -800,7 +732,7 @@ export class TillLockScreen extends LitElement {
           (person) => html`
             <wt-button
               class="operator-button"
-              size=${this.compact ? "md" : "lg"}
+              size="lg"
               data-person=${person.personId}
               @click=${() => this.#select(person)}
             >
@@ -836,18 +768,14 @@ export class TillLockScreen extends LitElement {
         >
         ${throttled ? html`<span class="pin-countdown" aria-hidden="true">${t("login.throttled").replace("{n}", String(this.#throttle.remaining))}</span>` : nothing}
       </div>
-      ${
-        this.compact
-          ? nothing
-          : html`<div
-              class="pin-notices"
-              role=${hasNotices ? "region" : nothing}
-              aria-label=${hasNotices ? t("staff_notice.list") : nothing}
-              tabindex=${hasNotices ? 0 : nothing}
-            >
-              ${this.#renderNotices()}
-            </div>`
-      }
+      <div
+        class="pin-notices"
+        role=${hasNotices ? "region" : nothing}
+        aria-label=${hasNotices ? t("staff_notice.list") : nothing}
+        tabindex=${hasNotices ? 0 : nothing}
+      >
+        ${this.#renderNotices()}
+      </div>
       <div class="pad-wrap" ?inert=${throttled}>
         <till-numeric-pad
           mode="pin"
@@ -858,18 +786,12 @@ export class TillLockScreen extends LitElement {
         ></till-numeric-pad>
       </div>
       <div class="actions">
-        <wt-button
-          class="cancel"
-          size=${this.compact ? "md" : "lg"}
-          variant="secondary"
-          ?disabled=${this.compact && this.signingIn}
-          @click=${() => this.#cancel()}
-        >
-          ${this.compact ? t("action.cancel") : t("login.not_person").replace("{name}", () => person.displayName)}
+        <wt-button class="cancel" size="lg" variant="secondary" @click=${() => this.#cancel()}>
+          ${t("login.not_person").replace("{name}", () => person.displayName)}
         </wt-button>
         <wt-button
           class="submit"
-          size=${this.compact ? "md" : "lg"}
+          size="lg"
           variant="primary"
           ?disabled=${this.pin.length < MIN_PIN_LENGTH || throttled}
           .loading=${this.signingIn}

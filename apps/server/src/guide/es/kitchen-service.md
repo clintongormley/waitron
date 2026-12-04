@@ -190,18 +190,6 @@ sin ningún extra que fuera a una estación propia, se puede cambiar sea cual se
 Si tienes el rol de supervisor, [elige una estación en el calendario](opening-hours.md#station-hours)
 para consultar su ajuste de **Cambios tras el envío**.
 
-## Inicia sesión en una pantalla de cocina {#kitchen-sign-in}
-
-En la pantalla de estación, pulsa **Entrar**, elige tu nombre e introduce tu PIN.
-La cola sigue visible. Cuando usas **Cambiar de estación…**, la estación de destino ve tu nombre
-en la tarjeta del plato.
-
-Pulsa **Cerrar sesión** cuando dejes la pantalla a otra persona. Si dejas tu sesión abierta,
-los traslados de la siguiente persona llevarán tu nombre hasta que se cierre la sesión. Si tu
-responsable configura un [tiempo de inactividad](staff.md#device-profile-sign-in), la sesión se
-cierra cuando pasa ese tiempo sin tocar la pantalla ni pulsar una tecla. La cola sigue visible
-y puedes volver a entrar al regresar. La pantalla ofrece **Entrar** cuando su perfil admite a alguien.
-
 ## Trabaja con la pantalla de estación {#kitchen-screen}
 
 En **Sala** o **Mostrador**, toca el nombre de la zona abajo. Elige tu estación en **Pantallas de cocina**.

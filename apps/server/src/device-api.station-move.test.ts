@@ -234,28 +234,28 @@ describe("POST /api/device/working-orders/:id/lines/move-station", () => {
     });
   });
 
-  it.each(["signed-out", "signed-in", "ended"] as const)(
-    "attributes a move to the display and a signed-in cook when present (%s)",
+  it.each(["no session", "a leftover session", "a person header alone"] as const)(
+    "records a kitchen screen's move against the device alone (%s)",
     async (session) => {
       const source = await display(stationScreen(bar));
       const receiving = await display(stationScreen(grill));
       const { tabId, item } = await sentDish();
+      const login = await app.request("/api/session", {
+        method: "POST",
+        headers: { cookie: source.cookie, "content-type": "application/json" },
+        body: JSON.stringify({ personId: venue.operatorId, pin: "5555" }),
+      });
+      expect(login.status).toBe(403);
+      expect(((await login.json()) as { error: unknown }).error).toMatchObject({
+        code: "device.forbidden_action",
+        params: { action: "sign_in" },
+      });
       let cookie = source.cookie;
-      if (session !== "signed-out") {
-        const login = await app.request("/api/session", {
-          method: "POST",
-          headers: { cookie, "content-type": "application/json" },
-          body: JSON.stringify({ personId: venue.operatorId, pin: "5555" }),
-        });
-        expect(login.status).toBe(200);
-        cookie += `; ${login.headers.get("set-cookie")!.split(";")[0]}`;
-      }
-      if (session === "ended") {
-        const logout = await app.request("/api/session", {
-          method: "DELETE",
-          headers: { cookie, [PERSON_HEADER]: venue.operatorId },
-        });
-        expect(logout.status).toBe(200);
+      if (session === "a leftover session") {
+        const leftover = await inTx(venue, (tx) =>
+          loginWithPin(tx, { deviceId: source.id, personId: venue.operatorId, pin: "5555" }),
+        );
+        cookie = `${SESSION_COOKIE}=${leftover.token}; ${cookie}`;
       }
       const answer = await send(
         app,
@@ -263,17 +263,18 @@ describe("POST /api/device/working-orders/:id/lines/move-station", () => {
         "POST",
         `/api/device/working-orders/${tabId}/lines/move-station`,
         { submissionId: randomUUID(), lineIds: [item.workingOrderLineId], stationId: grill },
-        session !== "signed-out" ? { [PERSON_HEADER]: venue.operatorId } : {},
+        session === "no session" ? {} : { [PERSON_HEADER]: venue.operatorId },
       );
       expect(answer.status).toBe(200);
-      expect(answer.json.personNotSignedIn).toBe(session === "ended" ? true : undefined);
+      expect(answer.json).toEqual({
+        revision: expect.any(Number),
+        stationId: grill,
+        moved: [{ workingOrderLineId: item.workingOrderLineId, fromStationId: bar }],
+      });
       const label = `${session} display`;
       await inTx(venue, (tx) => tx.update(devices).set({ label }).where(eq(devices.id, source.id)));
       const [record] = await movesOf(item.workingOrderLineId);
-      expect(record).toMatchObject({
-        movedByDeviceId: source.id,
-        movedByPersonId: session === "signed-in" ? venue.operatorId : null,
-      });
+      expect(record).toMatchObject({ movedByDeviceId: source.id, movedByPersonId: null });
       const screen = await send(app, receiving.cookie, "GET", "/api/device/station-screen");
       expect(screen.status).toBe(200);
       const station = (
@@ -281,12 +282,7 @@ describe("POST /api/device/working-orders/:id/lines/move-station", () => {
       ).find((row) => row.id === grill)!;
       expect(station.queue.find((row) => row.orderId === tabId)!.items[0]).toHaveProperty(
         "lastMove",
-        {
-          fromStationName: "Bar",
-          personName: session === "signed-in" ? "Anna" : null,
-          deviceName: label,
-          movedAt: record!.movedAt,
-        },
+        { fromStationName: "Bar", personName: null, deviceName: label, movedAt: record!.movedAt },
       );
     },
   );

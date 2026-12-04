@@ -171,7 +171,13 @@ export async function profilesLeftEmptyBy(
       eq(deviceProfileAdmissionRoles.deviceProfileId, deviceProfiles.id),
     )
     .innerJoin(staffRoles, eq(staffRoles.id, deviceProfileAdmissionRoles.staffRoleId))
-    .where(and(isNull(deviceProfiles.retiredAt), isNull(staffRoles.hiddenAt)))
+    .where(
+      and(
+        isNull(deviceProfiles.retiredAt),
+        ne(deviceProfiles.formFactor, "kds"),
+        isNull(staffRoles.hiddenAt),
+      ),
+    )
     .groupBy(deviceProfiles.id, deviceProfiles.name)
     .having(sql`count(*) = 1 and min(${staffRoles.id}) = ${staffRoleId}`)
     .orderBy(asc(deviceProfiles.name));

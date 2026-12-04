@@ -404,6 +404,7 @@ export const profileSettingFields: readonly ProfileSetting[] = [
     "inactivityTimeout",
     "device_profiles.inactivity_timeout_label",
     FIELD_TAB.inactivity,
+    orderingProfile,
   ),
   profileField(
     "startingScreen",
@@ -430,7 +431,7 @@ export const profileSettingFields: readonly ProfileSetting[] = [
     FIELD_TAB.startingZone,
     orderingProfile,
   ),
-  profileField("admittedStaffRoleIds", "device_profiles.roles", FIELD_TAB.roles),
+  profileField("admittedStaffRoleIds", "device_profiles.roles", FIELD_TAB.roles, orderingProfile),
   ...CAPABILITY_FLAGS.map((flag): ProfileSetting => ({
     ...profileField(
       "capabilities",
@@ -811,7 +812,6 @@ export class DeviceProfilesScreen extends LitElement {
   @state() private draftFormFactor: FormFactor = "pos";
   @state() private draftInactivityMinutes: number | null = null;
   @state() private invalidInactivityText: string | null = null;
-  #otherInactivityDraft?: Pick<ProfileDraft, "inactivityMinutes" | "invalidInactivityText">;
   @state() private draftPrinterLists: PrinterDraft = NO_PRINTER_LISTS;
   #printerDisplayOrder: Partial<Record<PrinterListKey, readonly string[]>> = {};
   /** The drawer list and defaults as opened, so a save sends only the ones it changed. */
@@ -861,15 +861,15 @@ export class DeviceProfilesScreen extends LitElement {
         .filter((flag) => ordering || sharedDisplayMay(flag))
         .sort(),
       formFactor: this.draftFormFactor,
-      inactivityMinutes: this.draftInactivityMinutes,
-      invalidInactivityText: this.invalidInactivityText,
+      inactivityMinutes: ordering ? this.draftInactivityMinutes : null,
+      invalidInactivityText: ordering ? this.invalidInactivityText : null,
       printerLists: structuredClone(this.draftPrinterLists),
       kitchenScreens: comparableScreens(this.draftKitchenScreens),
       departmentId: ordering ? this.draftDepartmentId : "",
       everyZone: ordering ? this.draftEveryZone : true,
       zoneIds: ordering && !this.draftEveryZone ? [...this.draftZoneIds].sort() : [],
       startingZoneId: ordering ? this.draftStartingZoneId : "",
-      roles: [...this.draftRoles].sort(),
+      roles: ordering ? [...this.draftRoles].sort() : [],
       startingScreen: ordering ? this.draftStartingScreen : null,
     };
   }
@@ -887,7 +887,6 @@ export class DeviceProfilesScreen extends LitElement {
         this.draftFormFactor = value.formFactor;
         this.draftInactivityMinutes = value.inactivityMinutes;
         this.invalidInactivityText = value.invalidInactivityText;
-        this.#otherInactivityDraft = undefined;
         this.draftPrinterLists = structuredClone(value.printerLists);
         this.#printerDisplayOrder = {};
         this.draftKitchenScreens = structuredClone(value.kitchenScreens);
@@ -908,7 +907,7 @@ export class DeviceProfilesScreen extends LitElement {
     const state = saveActionState({
       isDirty: () => Boolean(this.#draftScope?.isDirty() || this.#readerScope?.isDirty()),
     });
-    const awaitingJobs = this.editingId === null && !this.jobRolesRead;
+    const awaitingJobs = this.#ordering() && this.editingId === null && !this.jobRolesRead;
     return {
       ...state,
       variant: awaitingJobs ? ("secondary" as const) : state.variant,
@@ -1096,7 +1095,12 @@ export class DeviceProfilesScreen extends LitElement {
     return FIELDS.filter((field) => {
       if (kds && FIELD_TAB[field] === "equipment") return false;
       if (KITCHEN_LIST_FIELDS.includes(field)) return listsShown.includes(field);
-      if (["department", "zones", "startingZone", "startingScreen"].includes(field)) return !kds;
+      if (
+        ["inactivity", "department", "zones", "startingZone", "roles", "startingScreen"].includes(
+          field,
+        )
+      )
+        return !kds;
       if (field === "readerDefault") return !kds && this.#readersShown();
       return true;
     });
@@ -1116,9 +1120,9 @@ export class DeviceProfilesScreen extends LitElement {
     if (!this.#feedback.attempted) return {};
     const errors: FieldErrors = {};
     if (this.draftName.trim() === "") errors.name = t("form.name_required");
-    if (this.invalidInactivityText !== null)
-      errors.inactivity = t("device_profiles.err_inactivity");
     if (this.#ordering()) {
+      if (this.invalidInactivityText !== null)
+        errors.inactivity = t("device_profiles.err_inactivity");
       if (this.#decidesScope()) {
         const departmentHasZones = this.#departmentZones(this.draftDepartmentId).length > 0;
         if (this.draftDepartmentId === "")
@@ -1169,9 +1173,11 @@ export class DeviceProfilesScreen extends LitElement {
     const tabs: { key: EditorTab; label: StringKey }[] = [
       { key: "general", label: "device_profiles.tab.general" },
       ...(this.#ordering()
-        ? [{ key: "where" as const, label: "device_profiles.where_heading" as const }]
+        ? [
+            { key: "where" as const, label: "device_profiles.where_heading" as const },
+            { key: "who" as const, label: "device_profiles.who_heading" as const },
+          ]
         : [{ key: "kitchen" as const, label: "device_profiles.tab.kitchen" as const }]),
-      { key: "who", label: "device_profiles.who_heading" },
       { key: "capabilities", label: "device_profiles.tab.capabilities" },
       ...(this.#ordering()
         ? [{ key: "equipment" as const, label: "device_profiles.tab.equipment" as const }]
@@ -1296,7 +1302,6 @@ export class DeviceProfilesScreen extends LitElement {
     this.draftFormFactor = "pos";
     this.draftInactivityMinutes = null;
     this.invalidInactivityText = null;
-    this.#otherInactivityDraft = undefined;
     this.draftPrinterLists = NO_PRINTER_LISTS;
     this.#printerDisplayOrder = {};
     this.#loadedEquipment = null;
@@ -1534,18 +1539,7 @@ export class DeviceProfilesScreen extends LitElement {
 
   #onFormFactor(event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
-    const formFactor = event.detail.value as FormFactor;
-    if (isSharedDisplay(formFactor) !== isSharedDisplay(this.draftFormFactor)) {
-      const other = this.#otherInactivityDraft;
-      this.#otherInactivityDraft = {
-        inactivityMinutes: this.draftInactivityMinutes,
-        invalidInactivityText: this.invalidInactivityText,
-      };
-      this.draftInactivityMinutes = other?.inactivityMinutes ?? null;
-      this.invalidInactivityText = other?.invalidInactivityText ?? null;
-      this.#clearRefusal("inactivity");
-    }
-    this.draftFormFactor = formFactor;
+    this.draftFormFactor = event.detail.value as FormFactor;
     this.#clearRefusal("actions");
     this.#draftScope?.changed();
   }
@@ -1766,18 +1760,18 @@ export class DeviceProfilesScreen extends LitElement {
       };
       if (this.#decidesScope() && (loaded === null || !sameScope(scope, loaded)))
         Object.assign(extras, scope);
+      const roles = this.draftRoles;
+      if (
+        !sameIds(
+          roles,
+          loaded === null ? this.jobRoles.map((role) => role.id) : loaded.admittedStaffRoleIds,
+        )
+      )
+        extras.admittedStaffRoleIds = [...roles];
       const screen = this.draftStartingScreen;
       if (loaded === null ? screen !== null : screen !== loaded.startingScreen)
         extras.startingScreen = screen;
     }
-    const roles = this.draftRoles;
-    if (
-      !sameIds(
-        roles,
-        loaded === null ? this.jobRoles.map((role) => role.id) : loaded.admittedStaffRoleIds,
-      )
-    )
-      extras.admittedStaffRoleIds = [...roles];
     return Object.keys(extras).length === 0 ? undefined : extras;
   }
 
@@ -1895,7 +1889,9 @@ export class DeviceProfilesScreen extends LitElement {
       (flag) => !isSharedDisplay(formFactor) || sharedDisplayMay(flag),
     );
     const inactivityTimeoutSeconds =
-      this.draftInactivityMinutes === null ? null : this.draftInactivityMinutes * 60;
+      isSharedDisplay(formFactor) || this.draftInactivityMinutes === null
+        ? null
+        : this.draftInactivityMinutes * 60;
     const printerLists: ProfilePrinterLists = {
       receiptPrinterIds: this.#ordering() ? this.draftPrinterLists.receiptPrinterIds : [],
       paymentSlipPrinterIds: this.#ordering() ? this.draftPrinterLists.paymentSlipPrinterIds : [],
@@ -1966,7 +1962,10 @@ export class DeviceProfilesScreen extends LitElement {
     const name = `${profile.name}${t("device_profiles.copy_suffix")}`;
     let readersFailed: { error: unknown } | null = null;
     const copied = this.#mutate(async () => {
-      const extras: ProfileSaveExtras = { admittedStaffRoleIds: [...profile.admittedStaffRoleIds] };
+      const ordering = orderingProfile(profile);
+      const extras: ProfileSaveExtras = ordering
+        ? { admittedStaffRoleIds: [...profile.admittedStaffRoleIds] }
+        : {};
       const choices = await this.api.getProfileScopeChoices();
       const stored = this.kitchenScreens.find((entry) => entry.profileId === profile.id)?.screens;
       const screens = switchedOnScreens(
@@ -1975,7 +1974,7 @@ export class DeviceProfilesScreen extends LitElement {
         (id) => choices.zones.some((zone) => zone.id === id && zone.active),
       );
       if (Object.keys(screens).length > 0) extras.kitchenScreens = screens;
-      if (!isSharedDisplay(profile.formFactor)) {
+      if (ordering) {
         const departmentOn = choices.departments.some(
           (department) => department.id === profile.departmentId && department.active,
         );
@@ -1996,7 +1995,7 @@ export class DeviceProfilesScreen extends LitElement {
         name,
         profile.capabilities,
         profile.formFactor,
-        profile.inactivityTimeoutSeconds,
+        ordering ? profile.inactivityTimeoutSeconds : null,
         {
           receiptPrinterIds: profile.receiptPrinterIds,
           paymentSlipPrinterIds: profile.paymentSlipPrinterIds,
@@ -2498,26 +2497,29 @@ export class DeviceProfilesScreen extends LitElement {
               .value=${this.draftFormFactor}
               @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFormFactor(e)}
             ></wt-combobox>
-            <wt-input
-              @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]"))}
-              class="field"
-              decimal-locale=${currentLocale()}
-              data-test="profile-inactivity"
-              name="inactivityTimeout"
-              label=${t("device_profiles.inactivity_timeout_label")}
-              hint=${ordering ? "" : t("device_profiles.kitchen_inactivity_hint")}
-              .value=${this.invalidInactivityText ?? (this.draftInactivityMinutes == null ? "" : String(this.draftInactivityMinutes))}
-              .error=${errors.inactivity ?? ""}
-              @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onInactivity(e)}
-            ></wt-input>
+            ${
+              ordering
+                ? html`<wt-input
+                    @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]"))}
+                    class="field"
+                    decimal-locale=${currentLocale()}
+                    data-test="profile-inactivity"
+                    name="inactivityTimeout"
+                    label=${t("device_profiles.inactivity_timeout_label")}
+                    .value=${this.invalidInactivityText ?? (this.draftInactivityMinutes == null ? "" : String(this.draftInactivityMinutes))}
+                    .error=${errors.inactivity ?? ""}
+                    @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onInactivity(e)}
+                  ></wt-input>`
+                : nothing
+            }
             ${ordering ? this.#renderStartingScreen(errors) : nothing}
           </section>
           ${
             ordering
-              ? html`<section slot="where">${this.#renderWhere(errors)}</section>`
+              ? html`<section slot="where">${this.#renderWhere(errors)}</section>
+                  <section slot="who">${this.#renderWho(errors)}</section>`
               : html`<section slot="kitchen">${this.#renderKitchenScreens(errors)}</section>`
           }
-          <section slot="who">${this.#renderWho(errors)}</section>
           <section slot="capabilities">${this.#renderCapabilities(errors)}</section>
           ${
             ordering

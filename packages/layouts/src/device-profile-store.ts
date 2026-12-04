@@ -21,6 +21,7 @@ import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { NAVIGATION_SCREENS } from "./device-types.js";
 import type { CapabilityFlag, FormFactor, NavigationScreen } from "./device-types.js";
 import {
+  isSharedDisplay,
   validateCapabilities,
   validateInactivityTimeout,
   validateStartingScreen,
@@ -74,7 +75,7 @@ function toSettings(row: StoredProfile): DeviceProfileSettings {
     name: row.name,
     formFactor: row.formFactor,
     capabilities: row.capabilities as CapabilityFlag[],
-    inactivityTimeoutSeconds: row.inactivityTimeoutSeconds,
+    inactivityTimeoutSeconds: isSharedDisplay(row.formFactor) ? null : row.inactivityTimeoutSeconds,
     startingScreen: knownScreen(row.startingScreen),
   };
 }
@@ -171,6 +172,7 @@ export async function createDeviceProfile(
   const startingScreen = validateStartingScreen(input.startingScreen ?? null, capabilities);
   const inactivityTimeoutSeconds = validateInactivityTimeout(
     input.inactivityTimeoutSeconds ?? null,
+    input.formFactor,
   );
   let created: StoredProfile;
   try {
@@ -188,10 +190,10 @@ export async function createDeviceProfile(
   } catch (error) {
     translateWriteError(error);
   }
-  const roles = await tx
-    .select({ id: staffRoles.id })
-    .from(staffRoles)
-    .where(isNull(staffRoles.hiddenAt));
+  const roles =
+    input.formFactor === "kds"
+      ? []
+      : await tx.select({ id: staffRoles.id }).from(staffRoles).where(isNull(staffRoles.hiddenAt));
   if (roles.length > 0)
     await tx
       .insert(deviceProfileAdmissionRoles)
@@ -229,6 +231,7 @@ export async function updateDeviceProfile(
   );
   const inactivityTimeoutSeconds = validateInactivityTimeout(
     input.inactivityTimeoutSeconds ?? null,
+    input.formFactor,
   );
   let updated: StoredProfile[];
   try {

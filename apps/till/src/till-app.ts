@@ -1097,7 +1097,6 @@ export class TillApp extends LitElement {
     this.#closeCloudEmergency();
     this.operatorPersonId = "";
     this.#tabPerson = null;
-    this.kitchenOperator = "";
     this.operatorName = "";
     this.#loginPending = false;
     this.permissions = [];
@@ -1253,16 +1252,12 @@ export class TillApp extends LitElement {
     this.#equipmentFlow.syncNfc();
   };
 
-  readonly #onIdle = (): void => {
-    if (this.kitchenOperator !== "") this.#onKitchenLogout();
-    else void this.#onLogout();
-  };
+  readonly #onIdle = (): void => void this.#onLogout();
 
   #configureSessionActivity(): void {
     this.sessionActivity.configure({
       // `operatorPersonId` persists after logout; persons_display_name_ck keeps a signed-in name nonempty.
-      loggedIn:
-        this.#deviceKind === "kds_station" ? this.kitchenOperator !== "" : this.operatorName !== "",
+      loggedIn: this.operatorName !== "",
       kind: this.#deviceKind,
       timeoutSeconds: this.#inactivityTimeoutSeconds,
       onIdle: this.#onIdle,
@@ -1499,7 +1494,7 @@ export class TillApp extends LitElement {
       : this.#venueLocale;
   }
 
-  /** A kitchen display keeps its own language across staff changes. */
+  /** A kitchen display has no session to save a language to, so it keeps its pick itself. */
   #displayLanguageKey(): string | null {
     return this.deviceId === undefined ? null : `waitron.kitchenDisplayLanguage.${this.deviceId}`;
   }
@@ -3368,8 +3363,22 @@ export class TillApp extends LitElement {
     }
   }
 
+  @state() private booting = true;
+
   /** `from`: the kind of screen a kitchen display showed when a press on it was refused. */
   async #boot(from?: KitchenScreenKind, chooseDevice = false): Promise<void> {
+    this.booting = true;
+    // `#startBoot` advances `#bootGeneration` before its first await.
+    const started = this.#startBoot(from, chooseDevice);
+    const generation = this.#bootGeneration;
+    try {
+      await started;
+    } finally {
+      if (generation === this.#bootGeneration) this.booting = false;
+    }
+  }
+
+  async #startBoot(from: KitchenScreenKind | undefined, chooseDevice: boolean): Promise<void> {
     this.#menuOffers.forgetZoneOffers();
     this.#ownTime.stopClocking();
     this.#stopDepartmentTransfers();
@@ -3465,13 +3474,6 @@ export class TillApp extends LitElement {
         nav.getBattery === undefined ? undefined : () => nav.getBattery!(),
       );
       const kind = kindOfFormFactor(identity.formFactor);
-      if (
-        this.kitchenOperator !== "" &&
-        (kind !== "kds_station" ||
-          previousDeviceId !== identity.deviceId ||
-          this.activeProfileId !== (identity.profileId ?? ""))
-      )
-        this.#onKitchenLogout(false);
       if (previousDeviceId !== identity.deviceId) this.#kitchenEntryCounts.close();
       this.#holdIdentity(identity);
       this.#makeNow.selectDevice(identity.deviceId);
@@ -3544,8 +3546,6 @@ export class TillApp extends LitElement {
         }
         if (overtaken()) return;
         show();
-        if (this.initialDeviceStation === undefined && this.kitchenOperator !== "")
-          this.#onKitchenLogout();
         this.#sayIfSwitched(from);
         this.deviceMode = true;
         this.#kitchenSetupPoll.start();
@@ -3638,32 +3638,6 @@ export class TillApp extends LitElement {
     }
   }
 
-  @state() private kitchenOperator = "";
-
-  #onKitchenLogin(event: CustomEvent<LoggedInDetail>): void {
-    event.stopPropagation();
-    this.#tabPerson = { personId: event.detail.personId };
-    this.kitchenOperator = event.detail.displayName;
-    this.#configureSessionActivity();
-  }
-
-  #onKitchenLogout(endServerSession = true): void {
-    if (endServerSession) {
-      // logout captures the tab's person header as it starts the request.
-      const sent = settledWithin(
-        this.api.logout().catch(() => undefined),
-        SIGN_OUT_ANSWER_WAIT_MS,
-      );
-      this.#serverSignOut = sent;
-      void sent.then(() => {
-        if (this.#serverSignOut === sent) this.#serverSignOut = undefined;
-      });
-    }
-    this.#tabPerson = null;
-    this.kitchenOperator = "";
-    this.#configureSessionActivity();
-  }
-
   async #onLoggedIn(event: Event): Promise<void> {
     const { locale, ...signedIn } = (event as CustomEvent<LoggedInDetail>).detail;
     setLocale(resolveActiveLocale(locale, this.#preLoginChoice ?? this.#unchosenLocale()));
@@ -3675,10 +3649,6 @@ export class TillApp extends LitElement {
   /** The device's session belongs to someone else now, so this person has none to end. */
   #onPersonRefused(person: SessionPerson): void {
     if (person !== this.#tabPerson) return;
-    if (this.kitchenOperator !== "") {
-      this.#onKitchenLogout(false);
-      return;
-    }
     if (this.operatorName === "" && !this.#loginPending) return;
     this.#refusedPerson = person;
     void this.#onLogout(false);
@@ -7231,15 +7201,7 @@ export class TillApp extends LitElement {
     if (till.setupRevision === this.#setupRevision) this.#setupApplied = asked;
     else {
       this.#applyVenueSetup(till, asked);
-      if (!this.deviceMode) {
-        this.#queueProfileSetup(till, asked);
-      } else if (till.formFactor === "kds") {
-        const timeout = till.inactivityTimeoutSeconds ?? null;
-        if (timeout !== this.#inactivityTimeoutSeconds) {
-          this.#inactivityTimeoutSeconds = timeout;
-          this.#configureSessionActivity();
-        }
-      }
+      if (!this.deviceMode) this.#queueProfileSetup(till, asked);
     }
   }
 
@@ -18752,19 +18714,6 @@ export class TillApp extends LitElement {
     if (!this.capabilities.includes("act-as-kds")) return nothing;
     return html`
       ${this.kitchenScreenSwitched === undefined ? nothing : html`<p class="switched" role="status" data-screen-switched>${kitchenScreenSwitchedText(this.kitchenScreenSwitched)}</p>`}
-      ${
-        this.deviceMode && this.initialDeviceStation !== undefined
-          ? html`<till-lock-screen
-              compact
-              .api=${this.api}
-              .live=${this.#live}
-              .untilSignedOut=${this.#untilSignedOut}
-              .compactOperator=${this.kitchenOperator}
-              @logged-in=${(event: CustomEvent<LoggedInDetail>) => this.#onKitchenLogin(event)}
-              @kitchen-sign-out=${() => this.#onKitchenLogout()}
-            ></till-lock-screen>`
-          : nothing
-      }
       ${this.#kitchenBoard()}
     `;
   }
@@ -19947,7 +19896,8 @@ export class TillApp extends LitElement {
                           .untilSignedOut=${this.#untilSignedOut}
                           .live=${this.#live}
                           .deviceName=${this.deviceName}
-                          .kitchenUnavailable=${this.formFactor === "kds"}
+                          .kitchenLoading=${this.formFactor === "kds" && this.booting}
+                          .kitchenUnavailable=${this.formFactor === "kds" && !this.booting}
                           @kitchen-retry=${() => void this.#boot()}
                           .legalName=${this.issuer?.venueName ?? ""}
                           .deviceId=${this.deviceId}

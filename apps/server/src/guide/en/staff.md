@@ -216,16 +216,8 @@ select its job roles and save. For example, select Waiter for a device used by y
 Everyone holding a selected job can sign in; their permissions still decide what they can do.
 Leave every job unticked to let nobody sign in. When you add a profile, it starts with every current
 job selected. Copying a profile keeps its selections. When you add a job later, select it on the
-profiles where its holders need to sign in.
-
-A new kitchen profile offers **Log in** on its station screen to people in the selected jobs.
-To limit sign-in to cooks, untick the other jobs. To hide **Log in**, untick them all. Save
-and reload the station screen to apply your choice.
-
-To sign cooks out automatically after a quiet spell, open **General** on the kitchen profile and
-enter a wait such as 30 in **Auto-logout after (minutes)**. Leave it blank to turn off automatic
-sign-out. Save to apply the setting on open station screens. A new wait starts counting when
-the display picks up the change.
+profiles where its holders need to sign in. Nobody signs in on a kitchen screen, so a kitchen
+profile has no **Who can sign in**.
 
 After you change the idle timeout, clocking or the available screens in a device
 profile, an open till picks up the change when it has no order open. After the till picks up a new

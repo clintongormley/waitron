@@ -248,9 +248,12 @@ describe("device profile editor tabs", () => {
       expect(tabs!.items.map((item) => item.key)).toEqual(
         formFactor === "pos"
           ? ["general", "where", "who", "capabilities", "equipment"]
-          : ["general", "kitchen", "who", "capabilities"],
+          : ["general", "kitchen", "capabilities"],
       );
       expect(tabs!.value).toBe("general");
+      const inactivity = el.shadowRoot!.querySelector("[data-test=profile-inactivity]");
+      if (formFactor === "kds") expect(inactivity).toBeNull();
+      else expect(inactivity).not.toBeNull();
       const name = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
         "[data-test=profile-name]",
       )!;
@@ -265,7 +268,6 @@ describe("device profile editor tabs", () => {
             ]
           : [
               ["profile-kitchen-screens", "kitchen"],
-              ["profile-roles", "who"],
               ["profile-actions", "capabilities"],
             ];
       for (const [field, tab] of placements) {
@@ -935,61 +937,26 @@ describe("device-profiles-screen editor form", () => {
     );
   });
 
-  it.each([
-    [null, "30", 1_800],
-    [1_800, "", null],
-  ])(
-    "saves kitchen idle sign-out from %s seconds to %s minutes",
-    async (stored, minutes, seconds) => {
-      const kdsProfile: DeviceProfile = {
-        ...profiles[0],
-        formFactor: "kds",
-        inactivityTimeoutSeconds: stored,
-      };
-      const api = stubApi({ getDeviceProfile: vi.fn().mockResolvedValue(kdsProfile) });
-      const el = await mount(api);
-      await profileAction(el, "edit-p1");
-      await flush(el);
-
-      const input = el.shadowRoot!.querySelector<HTMLElement & { value: string }>(
-        "[data-test=profile-inactivity]",
-      );
-      expect(input?.value).toBe(stored === null ? "" : "30");
-      change(el, "profile-inactivity", minutes);
-      await el.updateComplete;
-      el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
-      await flush(el);
-
-      expect(api.updateDeviceProfile).toHaveBeenCalledWith(
-        "p1",
-        "Front counter",
-        [],
-        "kds",
-        seconds,
-        NO_PRINTERS,
-      );
-    },
-  );
-
-  it("starts with Never when an ordering profile becomes a kitchen display", async () => {
-    const profile: DeviceProfile = { ...profiles[0], inactivityTimeoutSeconds: 300 };
-    const api = stubApi({ getDeviceProfile: vi.fn().mockResolvedValue(profile) });
+  it("a kitchen profile has no Auto-logout and saves a null wait, whatever it stored", async () => {
+    const kdsProfile: DeviceProfile = {
+      ...profiles[0],
+      formFactor: "kds",
+      inactivityTimeoutSeconds: 1_800,
+    };
+    const api = stubApi({ getDeviceProfile: vi.fn().mockResolvedValue(kdsProfile) });
     const el = await mount(api);
     await profileAction(el, "edit-p1");
     await flush(el);
 
-    selectFormFactor(el, "kds");
-    await flush(el);
-
-    const input = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
-      "[data-test=profile-inactivity]",
-    );
-    expect(input?.value).toBe("");
+    expect(el.shadowRoot!.querySelector("[data-test=profile-inactivity]")).toBeNull();
+    rename(el, "Grill screen");
+    await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
     await flush(el);
+
     expect(api.updateDeviceProfile).toHaveBeenCalledWith(
       "p1",
-      "Front counter",
+      "Grill screen",
       [],
       "kds",
       null,
@@ -997,24 +964,51 @@ describe("device-profiles-screen editor form", () => {
     );
   });
 
-  it("keeps the ordering timeout draft when switching to kitchen and back", async () => {
-    const profile: DeviceProfile = { ...profiles[0], inactivityTimeoutSeconds: 300 };
+  async function editTillWithWaitAndWaiter() {
+    const profile: DeviceProfile = {
+      ...profiles[0],
+      inactivityTimeoutSeconds: 300,
+      admittedStaffRoleIds: ["job-waiter"],
+    };
     const api = stubApi({ getDeviceProfile: vi.fn().mockResolvedValue(profile) });
     const el = await mount(api);
     await profileAction(el, "edit-p1");
     await flush(el);
     change(el, "profile-inactivity", "10");
+    await flush(el);
+    return { api, el };
+  }
 
+  it("a till profile changed to kitchen saves a null wait and no roles", async () => {
+    const { api, el } = await editTillWithWaitAndWaiter();
+    toggle(el, "profile-role-job-chef", true);
+    await flush(el);
     selectFormFactor(el, "kds");
     await flush(el);
-    change(el, "profile-inactivity", "30");
-    selectFormFactor(el, "pos");
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
     await flush(el);
 
-    const input = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
-      "[data-test=profile-inactivity]",
-    );
-    expect(input?.value).toBe("10");
+    const call = vi.mocked(api.updateDeviceProfile).mock.calls[0]!;
+    expect(call[3]).toBe("kds");
+    expect(call[4]).toBeNull();
+    expect(call[6] ?? {}).not.toHaveProperty("admittedStaffRoleIds");
+  });
+
+  it("a till profile switched to kitchen and back before saving still sends its wait and ticked roles", async () => {
+    const { api, el } = await editTillWithWaitAndWaiter();
+    toggle(el, "profile-role-job-chef", true);
+    await flush(el);
+    selectFormFactor(el, "kds");
+    await flush(el);
+    selectFormFactor(el, "pos");
+    await flush(el);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
+    await flush(el);
+
+    const call = vi.mocked(api.updateDeviceProfile).mock.calls[0]!;
+    expect(call[3]).toBe("pos");
+    expect(call[4]).toBe(600);
+    expect(call[6]).toEqual({ admittedStaffRoleIds: ["job-waiter", "job-chef"] });
   });
 
   it("Edit seeds the inactivity-timeout input in minutes from the stored seconds (300 → 5)", async () => {
@@ -2087,7 +2081,6 @@ describe("device-profiles-screen kitchen screens", () => {
     await flush(el);
     expect(vi.mocked(api.copyDeviceProfile).mock.calls[0]![0]).toBe("p2");
     expect(vi.mocked(api.copyDeviceProfile).mock.calls[0]![6]).toEqual({
-      admittedStaffRoleIds: ["job-waiter", "job-chef"],
       kitchenScreens: {
         station: { stationIds: ["s1"], zoneIds: null },
         pass: { stationIds: [], zoneIds: null },
@@ -2480,17 +2473,6 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     expect(extras(api)).toEqual({ admittedStaffRoleIds: ["job-chef", "job-waiter"] });
   });
 
-  it("saves the roles allowed to sign in on a kitchen display", async () => {
-    const { api, el } = await openEdit({ ...profiles[1]!, admittedStaffRoleIds: [] });
-    expect(el.shadowRoot!.querySelector("wt-tabs")!.items.map(({ key }) => key)).toContain("who");
-    await selectProfileTab(el, "who");
-    expect(q(el, "profile-role-job-chef")?.checked).toBe(false);
-    toggle(el, "profile-role-job-chef", true);
-    await flush(el);
-    await save(el);
-    expect(extras(api)).toEqual({ admittedStaffRoleIds: ["job-chef"] });
-  });
-
   it("an empty job selection saves and says nobody can sign in", async () => {
     const { api, el } = await openEdit(
       { ...profiles[0]!, admittedStaffRoleIds: ["job-waiter"] },
@@ -2546,7 +2528,7 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     expect(flags("profile-screens")).toContain("cap-run-the-pass");
     expect(text(el, "actions-hint")).toBe(t("device_profiles.shared_display_actions_hint"));
     expect(q(el, "profile-department")).toBeNull();
-    expect(q(el, "profile-roles")).not.toBeNull();
+    expect(q(el, "profile-roles")).toBeNull();
     expect(q(el, "profile-starting-screen")).toBeNull();
     await save(el);
     expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![2]).toEqual([
@@ -2875,15 +2857,20 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     );
   });
 
-  it("copies an empty job selection on a kitchen-display profile", async () => {
-    const kitchen = { ...profiles[1]!, admittedStaffRoleIds: [] };
+  it("copies a kitchen-display profile with no job roles and no wait, whatever it stored", async () => {
+    const kitchen: DeviceProfile = {
+      ...profiles[1]!,
+      admittedStaffRoleIds: ["job-chef"],
+      inactivityTimeoutSeconds: 1_800,
+    };
     const api = stubApi({ listDeviceProfiles: vi.fn().mockResolvedValue([kitchen]) });
     const el = await mount(api);
     await profileAction(el, "duplicate-p2");
     await flush(el);
-    expect(vi.mocked(api.copyDeviceProfile).mock.calls[0]![6]).toEqual({
-      admittedStaffRoleIds: [],
-    });
+    const call = vi.mocked(api.copyDeviceProfile).mock.calls[0]!;
+    expect(call[3]).toBe("kds");
+    expect(call[4]).toBeNull();
+    expect(call[6]).toBeUndefined();
   });
 
   it("copies where a profile serves, who signs in and its starting screen when it is duplicated", async () => {
@@ -3976,6 +3963,28 @@ it("decimal input inactivity refuses ambiguous marks without clearing the timeou
   expect(save.disabled).toBe(false);
 });
 
+it("an invalid wait typed on a till profile does not block saving it as a kitchen profile", async () => {
+  const phone: DeviceProfile = { ...profiles[0]!, formFactor: "pos", inactivityTimeoutSeconds: 90 };
+  const api = stubApi({ getDeviceProfile: vi.fn().mockResolvedValue(phone) });
+  const el = await mount(api);
+  await profileAction(el, "edit-p1");
+  await flush(el);
+  const control = el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-inactivity]")!;
+  const native = control.shadowRoot!.querySelector("input")!;
+  native.value = "1,2,3";
+  native.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await el.updateComplete;
+  await chooseOption(el.shadowRoot!.querySelector("[data-test=profile-form-factor]")!, "kds");
+  await flush(el);
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
+  await flush(el);
+  expect(api.updateDeviceProfile).toHaveBeenCalledOnce();
+  const call = vi.mocked(api.updateDeviceProfile).mock.calls[0]!;
+  expect(call[3]).toBe("kds");
+  expect(call[4]).toBeNull();
+  expect(call[6] ?? {}).not.toHaveProperty("admittedStaffRoleIds");
+});
+
 describe("the printer lists while the venue's printers are not read", () => {
   const loading = { en: "Loading printers…", es: "Cargando impresoras…" } as const;
   const bottom = (el: DeviceProfilesScreen) =>
@@ -4235,7 +4244,6 @@ it("service deletion empty zone bound survives native unrelated save and actual 
     await vi.waitFor(() => expect(writes.length).toBe(1));
     expect(writes[0]![0]).toBe("/management-api/device-profiles/p2/copy");
     expect(writes[0]![1]).toEqual({
-      admittedStaffRoleIds: ["job-waiter", "job-chef"],
       name: "Kitchen (copy)",
 
       capabilities: [],

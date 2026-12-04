@@ -49,7 +49,8 @@ describe("seedStaff", () => {
         for (const person of await listStaffAdmittedTo(tx, profile.id)) ids.add(person.personId);
       return ids;
     });
-    expect(admitted.size).toBe(6);
+    // The demo cooks hold only the Kitchen job, and nobody signs in on a kitchen profile.
+    expect(admitted.size).toBe(4);
     // The provisioning admin plus this seed's five people.
     expect(persons.length).toBe(6);
 

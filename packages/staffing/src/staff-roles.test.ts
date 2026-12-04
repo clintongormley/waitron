@@ -116,6 +116,18 @@ describe("staff roles", () => {
     });
   });
 
+  it("never names a kitchen profile as left empty", async () => {
+    await seedVenueWithStaff(suite.db);
+    await inTx(async (tx) => {
+      const team = await createStaffRole(tx, { name: "Team", colour: "blue" }, { personId: null });
+      const [, till] = await seedDeviceProfiles(tx, [
+        { name: "Pass", formFactor: "kds", capabilities: [], admitted: [team.id] },
+        { name: "Counter", formFactor: "pos", admitted: [team.id] },
+      ]);
+      expect(await profilesLeftEmptyBy(tx, team.id)).toEqual([{ id: till!.id, name: "Counter" }]);
+    });
+  });
+
   it("logs lifecycle and each holder change by id, but no-op saves log nothing", async () => {
     const v = await seedVenueWithStaff(suite.db);
     const actor = { personId: v.ana };

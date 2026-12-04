@@ -1,5 +1,11 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
-import { deviceProfileAdmissionRoles, persons, personStaffRoles, staffRoles } from "@waitron/db";
+import {
+  deviceProfileAdmissionRoles,
+  deviceProfiles,
+  persons,
+  personStaffRoles,
+  staffRoles,
+} from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import { AppError, compareNamedLabels } from "@waitron/shared";
 import "./errors.js";
@@ -105,6 +111,21 @@ export async function setProfileAdmission(
   profileId: string,
   input: Partial<ProfileAdmission>,
 ): Promise<void> {
+  const [live] = await tx
+    .select({ formFactor: deviceProfiles.formFactor })
+    .from(deviceProfiles)
+    .where(and(eq(deviceProfiles.id, profileId), isNull(deviceProfiles.retiredAt)));
+  if (live?.formFactor === "kds") {
+    if ((input.admittedStaffRoleIds ?? []).length > 0)
+      throw new AppError("device_profile.admission_invalid", {
+        field: "admittedStaffRoleIds",
+        reason: "shared_display",
+      });
+    await tx
+      .delete(deviceProfileAdmissionRoles)
+      .where(eq(deviceProfileAdmissionRoles.deviceProfileId, profileId));
+    return;
+  }
   if (input.admittedStaffRoleIds === undefined) return;
   const ids = [...new Set(input.admittedStaffRoleIds)];
   if (ids.length > 0) {

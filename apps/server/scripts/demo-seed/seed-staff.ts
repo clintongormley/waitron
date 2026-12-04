@@ -60,9 +60,12 @@ export async function seedStaff(
   for (const profile of await tx
     .select({ id: deviceProfiles.id, formFactor: deviceProfiles.formFactor })
     .from(deviceProfiles)) {
-    const jobs = profile.formFactor === "kds" ? ["Kitchen"] : ["Waiter", "Manager on duty"];
-    await tx
-      .insert(deviceProfileAdmissionRoles)
-      .values(jobs.map((name) => ({ deviceProfileId: profile.id, staffRoleId: roles.get(name)! })));
+    if (profile.formFactor === "kds") continue;
+    await tx.insert(deviceProfileAdmissionRoles).values(
+      ["Waiter", "Manager on duty"].map((name) => ({
+        deviceProfileId: profile.id,
+        staffRoleId: roles.get(name)!,
+      })),
+    );
   }
 }
