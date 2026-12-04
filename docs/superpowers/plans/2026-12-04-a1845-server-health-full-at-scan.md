@@ -35,5 +35,12 @@ occupancy sample at 11:41:14. The check used that earlier count.
    After landing, dispatch Server health on `main` and verify the check step on its reported commit.
    The regression test exercises the full-pool decision even if the manual run has an idle pool.
 
-Estimate about 27 added product lines, 70 test lines and five lines in the CI guide. The routing
+The watcher cleared two limits after the branch review at 14:02 on 4 December. The GitHub count
+must also contain enough distinct runners that started after the controller count to fill the gap.
+Only a live capacity read supplies the slot total for this inference. When the live read fails,
+keep using the snapshot's own count. Check that the alarm still fires when all jobs started before
+the controller count, when only one pickup explains a two-slot gap and when only the fallback
+snapshot reports a smaller pool.
+
+Estimate about 45 added product lines, 100 test lines and eight lines in the CI guide. The routing
 qualification backlog remains open for its existing live evidence.
