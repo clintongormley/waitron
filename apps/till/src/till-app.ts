@@ -99,22 +99,9 @@ import {
   replaceInvalidDraftPlaces,
   wireDraftPlacement,
 } from "./state/table-draft-placement.js";
-import {
-  activeReaderOf,
-  autoPickReader,
-  payReaderOf,
-  readerLoss,
-  readerReasonOf,
-  readyPayReader,
-  noEquipmentPicks,
-  printerRolesSet,
-  stickerName,
-  withRoleError,
-  takenFrom,
-  type FixedReader,
-  type ReaderLoss,
-} from "./state/pay-equipment.js";
+import { activeReaderOf, readyPayReader, type FixedReader } from "./state/pay-equipment.js";
 import type { PayEquipmentPick } from "./widgets/pay-equipment.js";
+import { TillDeviceEquipment } from "./screens/till-device-equipment.js";
 import { LeaveController, type WtDialog, type DraftScope, type LeaveReason } from "@waitron/ui";
 import type { BillRow, TransactionRow } from "./api/find-bill-types.js";
 import type { OpenInvoiceCorrection } from "./api/invoice-correction-types.js";
@@ -502,7 +489,6 @@ import "./screens/till-drawer-cash.js";
 import "./screens/till-waiter-float.js";
 import type { WaiterFloatIntent } from "./widgets/till-waiter-float-menu.js";
 import "./widgets/find-bill-dialog.js";
-import { pickedUpMessage } from "./widgets/equipment-labels.js";
 import "./widgets/profile-dialog.js";
 import type { FindBillPayDetail } from "./widgets/find-bill-dialog.js";
 import type { StringKey } from "./i18n/strings.js";
@@ -654,16 +640,10 @@ import {
 import type { FormFactor, CapabilityFlag, DeviceKind, NavigationScreen } from "./layout.js";
 import { SessionActivity } from "./session-activity.js";
 import { menuServiceChanged, MenuStatePoll } from "./state/menu-state-poll.js";
-import { EquipmentPoll } from "./state/equipment-poll.js";
-import {
-  checkTimeOffered,
-  nextNotices,
-  pausingNotice,
-  waitingStartNotice,
-} from "./state/staff-notices.js";
+import { pausingNotice } from "./state/staff-notices.js";
 import "./widgets/box-time-dialog.js";
 import "./widgets/payments-paused-dialog.js";
-import { EquipmentNfc, type EquipmentCode } from "./state/equipment-nfc.js";
+import type { EquipmentCode } from "./state/equipment-nfc.js";
 import {
   type BasketRefresh,
   isStale,
@@ -694,7 +674,6 @@ import type {
   EquipmentRole,
   DevDeviceList,
   DeviceEquipment,
-  DeviceEquipmentRead,
   StaffNotice,
   DeviceIdentity,
   EquipmentChange,
@@ -1282,7 +1261,7 @@ export class TillApp extends LitElement {
     void this.#rereadBillsOnTimer();
     void this.#rereadOpenTableOrder();
     this.sessionActivity.reacquire();
-    this.#syncEquipmentNfc();
+    this.#equipmentFlow.syncNfc();
   };
 
   readonly #onIdle = (): void => {
@@ -1338,7 +1317,7 @@ export class TillApp extends LitElement {
     this.addEventListener("hold-reload", this.#onHoldReload);
     void this.sessionActivity.start();
     this.#syncDepartmentTransfers();
-    this.#syncEquipmentNfc();
+    this.#equipmentFlow.syncNfc();
     const putBack = this.#splitReadsOnPutBack;
     this.#splitReadsOnPutBack = undefined;
     putBack?.();
@@ -1360,8 +1339,8 @@ export class TillApp extends LitElement {
     this.#tenderRefundRead++;
     this.#ownTime.stopClocking();
     this.#cancelFindBillRead();
-    this.#equipmentNfc.stop();
-    this.#pendingNfc = undefined;
+    this.#equipmentFlow.stopNfc();
+    this.#equipmentFlow.clearPendingNfc();
     this.#reloadAsked = false;
     this.#documentDelivery.stopDeliveryReread();
     this.#stopPendingReread();
@@ -1379,8 +1358,8 @@ export class TillApp extends LitElement {
     this.invoiceRecipientSaving = false;
     this.#battery?.stop();
     this.#menuPoll.stop();
-    this.#equipmentPoll.stop();
-    this.#stopPinScreenPoll();
+    this.#equipmentFlow.stopPoll();
+    this.#equipmentFlow.stopPinScreenPoll();
     this.#kitchenSetupPoll.stop();
     this.#stopSignInRead();
     this.#stopOpeningMenuRead();
@@ -1991,50 +1970,9 @@ export class TillApp extends LitElement {
     zones: () => [],
     onState: () => undefined,
   });
-  readonly #equipmentPoll = new EquipmentPoll({
-    live: () => this.#live,
-    // The counts are taken before the read is sent, so an answer a change or a later read
-    // overtook is set aside.
-    read: async (signal) => ({
-      changed: this.#equipmentChanged,
-      sent: ++this.#equipmentReadsSent,
-      equipment: await this.#readDeviceEquipment(signal),
-    }),
-    onEquipment: ({ changed, sent, equipment }) => {
-      if (changed === this.#equipmentChanged && this.#equipmentWaiting === 0)
-        this.#holdIfLatest(sent, equipment);
-    },
-  });
-  /** The PIN screen's reads, so the server hears this device's clock with nobody signed in. */
-  readonly #pinScreenPoll = new EquipmentPoll({
-    read: (signal) => this.api.getDeviceEquipment({ signal }),
-    onEquipment: (read) => {
-      this.pinClockNotice = waitingStartNotice(this.pinClockNotice, read);
-      this.pinNotices = nextNotices(this.pinNotices, read).filter(
-        (notice) =>
-          (notice.owner === "box" &&
-            (notice.code === "storage.disk_full" || notice.code === "storage.space_low")) ||
-          (notice.owner === "office-invoices" && notice.code === "invoice_delivery.office_print"),
-      );
-    },
-    onRefused: () => {
-      this.pinClockNotice = undefined;
-      this.pinNotices = [];
-    },
-  });
   @state() private pinClockNotice?: StaffNotice;
   @state() private pinNotices: StaffNotice[] = [];
 
-  #startPinScreenPoll(): void {
-    if (this.deviceId !== undefined && !this.deviceMode && !this.#equipmentPoll.running)
-      this.#pinScreenPoll.start();
-  }
-
-  #stopPinScreenPoll(): void {
-    this.#pinScreenPoll.stop();
-    this.pinClockNotice = undefined;
-    if (this.pinNotices.length > 0) this.pinNotices = [];
-  }
   @state() private tableSelectedMenuId = "";
   /** Identifies the latest table-selection offer request so a slower prior selection cannot win. */
   #tableOfferRequest = 0;
@@ -2481,8 +2419,8 @@ export class TillApp extends LitElement {
     deviceId: () => this.deviceId,
     canChoosePrinter: () => this.capabilities.includes("print-receipt"),
     equipment: () => this.deviceEquipment,
-    readEquipment: () => this.#readEquipmentBounded(),
-    saveEquipment: (event) => this.#onEquipmentChange(event),
+    readEquipment: () => this.#equipmentFlow.readEquipmentBounded(),
+    saveEquipment: (event) => this.#equipmentFlow.onEquipmentChange(event),
     receiptLanguages: () => this.receiptLanguages,
     reportError: (error) => (this.errorKey = error),
   });
@@ -2535,7 +2473,7 @@ export class TillApp extends LitElement {
     clearErrorKeepingLateChange: () => this.#clearErrorKeepingLateChange(),
     reportError: (error) => (this.errorKey = error),
     lateChangeShown: () => this.#lateChangeShown(),
-    readEquipment: () => this.#readEquipment(),
+    readEquipment: () => this.#equipmentFlow.readEquipment(),
   });
   @state() private drawerDialog: {
     kind: "close" | "cash";
@@ -2551,117 +2489,66 @@ export class TillApp extends LitElement {
    * while its source is unavailable may be out of date, and the server refuses such a payment
    * itself. */
   #paymentsWait = false;
-  /** Numbers each equipment read when sent, so a slower earlier read cannot replace the notices a
-   * later one brought. */
-  #noticeReadsSent = 0;
-  #noticeReadApplied = 0;
   @state() private equipmentOpen = false;
   @state() private equipmentError: { code: string; field?: string } | null = null;
   @state() private equipmentTaken: string | null = null;
+  readonly #equipmentFlow = new TillDeviceEquipment({
+    api: () => this.api,
+    live: () => this.#live,
+    deviceId: () => this.deviceId,
+    deviceMode: () => this.deviceMode,
+    operatorSession: () => this.#operatorSession,
+    operatorName: () => this.operatorName,
+    loginPending: () => this.#loginPending,
+    isConnected: () => this.isConnected,
+    paySheetKey: () => this.#paySheetKey(),
+    fixedPayReader: () => this.#fixedPayReader(),
+    paymentsStarted: () => this.#paymentsStarted,
+    staffNotices: () => this.staffNotices,
+    setStaffNotices: (value) => (this.staffNotices = value),
+    checkTimeOffered: () => this.checkTimeOffered,
+    setCheckTimeOffered: (value) => (this.checkTimeOffered = value),
+    setPaymentsWait: (value) => (this.#paymentsWait = value),
+    setPaymentsPausedOpen: (value) => (this.paymentsPausedOpen = value),
+    pinClockNotice: () => this.pinClockNotice,
+    setPinClockNotice: (value) => (this.pinClockNotice = value),
+    pinNotices: () => this.pinNotices,
+    setPinNotices: (value) => (this.pinNotices = value),
+    deviceEquipment: () => this.deviceEquipment,
+    setDeviceEquipment: (value) => (this.deviceEquipment = value),
+    equipmentOpen: () => this.equipmentOpen,
+    setEquipmentOpen: (value) => (this.equipmentOpen = value),
+    setEquipmentError: (value) => (this.equipmentError = value),
+    equipmentTaken: () => this.equipmentTaken,
+    setEquipmentTaken: (value) => (this.equipmentTaken = value),
+    setEquipmentBusy: (value) => (this.equipmentBusy = value),
+    setPayEquipmentSaving: (value) => (this.payEquipmentSaving = value),
+    payEquipmentErrors: () => this.payEquipmentErrors,
+    setPayEquipmentErrors: (value) => (this.payEquipmentErrors = value),
+    setPayAutoPicking: (value) => (this.payAutoPicking = value),
+    setNfcNotice: (value) => (this.nfcNotice = value),
+    setNfcPermission: (value) => (this.nfcPermission = value),
+    onInteraction: () => this.#onInteraction(),
+    routeSticker: (code) => this.#payPrinter.sticker(code),
+    requestPayUpdate: () => {
+      if (this.billPaying !== null || this.presentedPaying !== null) this.requestUpdate();
+    },
+  });
   /** The profiles the device may be switched to, the active one first, as the server last said. */
   @state() private approvedProfiles: ProfileChoice[] = [];
   @state() private activeProfileId = "";
   @state() private profileKitchenScreen: ResolvedKitchenScreen | undefined;
-  /** Equipment choices are sent one at a time, each once the one before has answered or been cut
-   * off, so each answer is newer than the one before. A choice with no answer within
-   * `TABLE_REQUEST_LIMIT_MS` is cut off, so it cannot hold back the picks after it; a cut-off
-   * request may still reach the server after later ones, so the server stores this tab's choices
-   * in the order they were picked only while every choice answers. */
-  #equipmentQueue: Promise<unknown> = Promise.resolve();
-  #pendingNfc?: EquipmentCode;
   @state() private nfcNotice: PayNotice | null = null;
-  readonly #equipmentNfc = new EquipmentNfc(
-    (code) => {
-      if (code === null) this.nfcNotice = { message: t("equipment.nfc_not_ours"), tone: "error" };
-      else {
-        this.#onInteraction();
-        if (this.operatorName === "" || this.#loginPending) this.#pendingNfc = code;
-        else void this.#payPrinter.sticker(code);
-      }
-    },
-    () => {
-      this.nfcNotice = { message: t("equipment.nfc_read_error"), tone: "error" };
-    },
-    () => {
-      this.nfcNotice = { message: t("equipment.nfc_unavailable"), tone: "error" };
-    },
-    (state) => {
-      if (state === "granted" && this.#nfcAsked)
-        this.nfcNotice = { message: t("equipment.nfc_hint"), tone: "info" };
-      if (state !== "prompt") this.#nfcAsked = false;
-      this.nfcPermission = state;
-    },
-  );
   @state() private nfcPermission: PermissionState | null = null;
-  /** Set by a press of the sheet's NFC button, so only the grant it asked for shows the hint. */
-  #nfcAsked = false;
-
-  #askNfc(): void {
-    this.#nfcAsked = true;
-    void this.#equipmentNfc.requestScan();
-  }
-
-  #syncEquipmentNfc(): void {
-    if (this.isConnected && !this.equipmentOpen && document.visibilityState === "visible")
-      void this.#equipmentNfc.start();
-    else this.#equipmentNfc.stop();
-  }
-
-  async #pickUpSticker(code: EquipmentCode): Promise<void> {
-    const name = stickerName(code, this.deviceEquipment);
-    if (name === null) {
-      this.nfcNotice = { message: t("equipment.scan_not_available"), tone: "error", toList: true };
-      return;
-    }
-    // A reader counts now, for the opening auto-pick; a printer clears the fields its answer set.
-    if (code.kind === "reader") {
-      this.#payEquipmentPicks.card_terminal++;
-      this.#setPayEquipmentError("card_terminal", null);
-    }
-    const context = { session: this.#operatorSession, name };
-    await this.#onEquipmentChange(
-      new CustomEvent<EquipmentChange>("equipment-change", {
-        detail: { kind: code.kind, selection: { id: code.id }, via: "scan" },
-      }),
-      context,
-    );
-  }
-  /** Equipment changes sent or queued and not yet ended; while any is out a handheld takes no
-   * payment. */
-  #equipmentWaiting = 0;
-  /** Reads of the equipment sent because a change's answer was set aside or may be out of date;
-   * until one ends, what the device shows may not be what the server holds. */
-  #equipmentRereads = 0;
-  /** Either count above is not zero; the pay sheets hold charging on it. */
+  /** A choice or its follow-up read is still out, so Pay holds charging. */
   @state() private equipmentBusy = false;
   @state() private payEquipmentSaving: { role: EquipmentRole; id: string } | null = null;
   @state() private payEquipmentErrors: Partial<Record<EquipmentRole, string>> = {};
-  /** Each field's latest sheet pick; only that pick's failure is shown under the field. */
-  #payEquipmentPicks = noEquipmentPicks();
-  /** Whether this device has had a reader in this page. Not stored and not reset by logout: it
-   * describes the page, not the person (design default 18). */
-  #hadReader = false;
-  /** What this page saw happen to the reader it last had; kept until it has a ready one again. */
-  #readerLoss: ReaderLoss | null = null;
-  #paySheetOpenings = 0;
   /** Payments this page has sent from a pay sheet, so an opening read can tell one started while it
    * was out. */
   #paymentsStarted = 0;
   /** The open sheet may pick up a reader by itself; its row stays closed until that is settled. */
   @state() private payAutoPicking = false;
-  /** A refusal is shown only in the dialog opening it was picked in. */
-  #equipmentOpenings = 0;
-  /** When a read of the equipment and a choice were out at once, either answer may be the older, so
-   * the one that comes back second is not shown: a choice's answer when a read came back while it
-   * was out, a read when a choice answered while it was out. A choice that failed with no HTTP
-   * status may have been stored too. The equipment is then read again once no choice waits, unless
-   * a later choice's answer is shown first; that read is tried once, and if it fails the next
-   * choice's answer or the next opening reads again. */
-  #equipmentReads = 0;
-  #equipmentChanged = 0;
-  #equipmentReadsSent = 0;
-  #equipmentReadHeld = 0;
-  #equipmentStale = false;
   @state() private adjusting: Adjusting | null = null;
   @state() private cancellingItem: CancellingItem | null = null;
   #cancelItems = 0;
@@ -3355,7 +3242,7 @@ export class TillApp extends LitElement {
       if (this.drill?.kind === "hours") this.#ownTime.startHours();
       else this.#ownTime.stopHours();
     }
-    if (changed.has("equipmentOpen")) this.#syncEquipmentNfc();
+    if (changed.has("equipmentOpen")) this.#equipmentFlow.syncNfc();
     if (
       this.#inShell() &&
       ((changed.has("errorKey") && asRefusal(this.errorKey)?.refused === "service_zone.closed") ||
@@ -3433,7 +3320,7 @@ export class TillApp extends LitElement {
     this.#ownTime.stopClocking();
     this.#stopDepartmentTransfers();
     this.#battery?.stop();
-    this.#stopPinScreenPoll();
+    this.#equipmentFlow.stopPinScreenPoll();
     this.#kitchenSetupPoll.stop();
     const bootGeneration = ++this.#bootGeneration;
     this.#refusedPerson = undefined;
@@ -3612,7 +3499,7 @@ export class TillApp extends LitElement {
         this.#setScreen("station");
         this.#navigation.onHistory();
       }
-      this.#startPinScreenPoll();
+      this.#equipmentFlow.startPinScreenPoll();
     } catch (error) {
       // Only a genuine `device.unauthorized` goes to the join screen. Any other failure is transient,
       // and stranding a sellable till behind an approval it cannot get would block sales, so it falls
@@ -3918,14 +3805,12 @@ export class TillApp extends LitElement {
     if (!offerLoadFailed && !this.#store.editsHeld) this.#reconcileBasket();
     this.#menuPoll.start();
     void this.#readIdentity();
-    this.#stopPinScreenPoll();
+    this.#equipmentFlow.stopPinScreenPoll();
     this.#kitchenSetupPoll.stop();
-    this.#equipmentPoll.start();
-    void this.#readEquipment().then(() => {
+    this.#equipmentFlow.startPoll();
+    void this.#equipmentFlow.readEquipment().then(() => {
       if (replaced()) return;
-      const code = this.#pendingNfc;
-      this.#pendingNfc = undefined;
-      if (code !== undefined) void this.#pickUpSticker(code);
+      this.#equipmentFlow.pickUpPendingSticker();
     });
     const landsOnFloor = this.#homeScreen() === "floor";
     const addressedTable = switched ? undefined : this.#navigation.tableAddress();
@@ -7729,18 +7614,6 @@ export class TillApp extends LitElement {
     if (this.#store.id === id) this.#store.markChoiceSaved(saved.revision);
   }
 
-  /** Reads the equipment again first, so a profile list changed since boot is offered; a failed
-   * read opens on the equipment last known. */
-  async #onOpenEquipment(): Promise<void> {
-    if (this.operatorName === "") return;
-    const session = this.#operatorSession;
-    this.#equipmentOpenings++;
-    await this.#readEquipment();
-    if (session !== this.#operatorSession) return;
-    this.equipmentError = null;
-    this.equipmentOpen = true;
-  }
-
   #hidesOrderZone(
     input: Pick<DeviceZoneSelectionInput, "selectedZoneIds"> &
       Partial<Pick<DeviceZoneSelection, "zones">>,
@@ -7894,143 +7767,6 @@ export class TillApp extends LitElement {
     }
   }
 
-  /** Every equipment read goes through here: its notices apply whatever becomes of its equipment. */
-  async #readDeviceEquipment(signal?: AbortSignal): Promise<DeviceEquipmentRead> {
-    const sent = ++this.#noticeReadsSent;
-    const session = this.#operatorSession;
-    const read = await this.api.getDeviceEquipment({ signal });
-    if (session === this.#operatorSession && sent > this.#noticeReadApplied) {
-      this.#noticeReadApplied = sent;
-      this.staffNotices = nextNotices(this.staffNotices, read);
-      this.checkTimeOffered = checkTimeOffered(read, this.checkTimeOffered);
-      this.#paymentsWait = pausingNotice(nextNotices([], read)) !== undefined;
-      if (pausingNotice(this.staffNotices) === undefined) this.paymentsPausedOpen = false;
-    }
-    return read;
-  }
-
-  /** Whether the device answered; either way the equipment held is shown. */
-  async #readEquipment(signal?: AbortSignal): Promise<boolean> {
-    const changed = this.#equipmentChanged;
-    const sent = ++this.#equipmentReadsSent;
-    let answered = true;
-    try {
-      const read = await this.#readDeviceEquipment(signal);
-      if (changed === this.#equipmentChanged) {
-        this.#holdIfLatest(sent, read);
-      } else {
-        this.#equipmentReads++;
-        this.#equipmentStale = true;
-      }
-    } catch {
-      answered = false;
-    }
-    // No retry while the server does not answer: the next choice's answer or opening reads again.
-    if (answered) await this.#rereadIfStale();
-    return answered;
-  }
-
-  /** A read cut off after the request limit counts as failed, so a server that never answers can
-   * neither hold payments nor keep the sheet's row shut. */
-  async #readEquipmentBounded(): Promise<boolean> {
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    try {
-      return await this.#readEquipment(limit.signal);
-    } finally {
-      limit.done();
-    }
-  }
-
-  /** Cleared while the read is out, so a second caller does not read too. */
-  async #rereadIfStale(): Promise<void> {
-    if (this.#equipmentWaiting > 0 || !this.#equipmentStale) return;
-    this.#equipmentStale = false;
-    this.#equipmentRereads++;
-    this.#equipmentCounted();
-    try {
-      if (!(await this.#readEquipmentBounded())) this.#equipmentStale = true;
-    } finally {
-      this.#equipmentRereads--;
-      this.#equipmentCounted();
-      this.#endSavingIfSettled();
-    }
-  }
-
-  /** While a pay sheet may be drawn, every count redraws it: a change's answer can move the reader
-   * line the sheet shows (#readerLoss), which is not state. */
-  #equipmentCounted(): void {
-    this.equipmentBusy = this.#equipmentWaiting > 0 || this.#equipmentRereads > 0;
-    if (this.billPaying !== null || this.presentedPaying !== null) this.requestUpdate();
-  }
-
-  /** Called after any follow-up read has been started, which counts itself before its first await. */
-  #endSavingIfSettled(): void {
-    if (this.#equipmentWaiting === 0 && this.#equipmentRereads === 0)
-      this.payEquipmentSaving = null;
-  }
-
-  /** Holds read number `sent` unless a read sent after it has been held already. */
-  #holdIfLatest(sent: number, equipment: DeviceEquipment): void {
-    if (sent < this.#equipmentReadHeld) return;
-    this.#equipmentReadHeld = sent;
-    this.#holdEquipment(equipment);
-  }
-
-  #holdEquipment(equipment: DeviceEquipment): void {
-    this.#equipmentReads++;
-    this.#readerLoss = readerLoss(this.deviceEquipment, equipment) ?? this.#readerLoss;
-    this.#noteReader(equipment);
-    if (this.operatorName !== "")
-      this.equipmentTaken = takenFrom(this.deviceEquipment, equipment) ?? this.equipmentTaken;
-    this.deviceEquipment = equipment;
-  }
-
-  #noteReader(equipment: DeviceEquipment): void {
-    if (equipment.roles.some((role) => role.role === "card_terminal" && role.resolved !== null))
-      this.#hadReader = true;
-    if (payReaderOf(equipment).kind === "ready") this.#readerLoss = null;
-  }
-
-  #payReaderReason(): { line: string; hint: string | null } | null {
-    if (this.#fixedPayReader() !== null) return null;
-    return readerReasonOf(payReaderOf(this.deviceEquipment), this.#readerLoss);
-  }
-
-  /** The sheet's opening read; once it answers, a device that has had no reader picks up the one
-   * free reader it is offered, through the same request as a list pick (design default 18), while
-   * `idle` says the Pay that opened is still open with nothing being sent or locked, and no payment
-   * was started while the read was out. */
-  async #readForSheet(idle: () => boolean): Promise<void> {
-    const opening = ++this.#paySheetOpenings;
-    const picks = this.#payEquipmentPicks.card_terminal;
-    const payments = this.#paymentsStarted;
-    this.payAutoPicking = this.#autoPickCandidate() !== null;
-    const answered = await this.#readEquipmentBounded();
-    if (opening !== this.#paySheetOpenings) return;
-    // A change out or a pick of the reader made since the opening has the waiter's say instead.
-    const id =
-      answered &&
-      idle() &&
-      payments === this.#paymentsStarted &&
-      this.#equipmentWaiting === 0 &&
-      picks === this.#payEquipmentPicks.card_terminal
-        ? this.#autoPickCandidate()
-        : null;
-    if (id === null) {
-      this.payAutoPicking = false;
-      return;
-    }
-    this.payAutoPicking = true;
-    await this.#onPayEquipmentPick({ role: "card_terminal", id, takeOver: false });
-    if (opening === this.#paySheetOpenings) this.payAutoPicking = false;
-  }
-
-  #autoPickCandidate(): string | null {
-    return this.#fixedPayReader() === null
-      ? autoPickReader(this.deviceEquipment, this.#hadReader)
-      : null;
-  }
-
   #paysFromBoot(): boolean {
     return this.deviceEquipment === null || this.cardProvider === "simulator";
   }
@@ -8079,7 +7815,7 @@ export class TillApp extends LitElement {
       this.#ownTime.stopClocking();
       this.#stopDepartmentTransfers();
     }
-    this.#equipmentChanged++;
+    this.#equipmentFlow.invalidateReads();
   }
 
   #applyVenueSetup(till: TillInfo, asked: number): void {
@@ -8243,7 +7979,7 @@ export class TillApp extends LitElement {
       return;
     }
     await this.#readIdentity();
-    await this.#readEquipment();
+    await this.#equipmentFlow.readEquipment();
     if (session !== this.#operatorSession) return;
     await this.#enterSignedIn(
       {
@@ -8253,120 +7989,6 @@ export class TillApp extends LitElement {
       },
       true,
     );
-  }
-
-  #onEquipmentChange(
-    event: CustomEvent<EquipmentChange>,
-    nfc?: { session: number; name: string },
-    sheet?: { role: EquipmentRole; sheet: string; pick: number },
-  ): Promise<DeviceEquipment | { error: string } | undefined> {
-    const opening = this.#equipmentOpenings;
-    this.#equipmentWaiting++;
-    this.#equipmentCounted();
-    const step = () => this.#switchEquipment(event.detail, opening, nfc, sheet);
-    const run = this.#equipmentQueue.then(step, step);
-    this.#equipmentQueue = run;
-    return run;
-  }
-
-  /** A refusal stays shown until the next choice answers: clearing it before the request
-   * re-renders the list, dropping the retried pick while the request is in flight. */
-  async #switchEquipment(
-    change: EquipmentChange,
-    opening: number,
-    nfc?: { session: number; name: string },
-    sheet?: { role: EquipmentRole; sheet: string; pick: number },
-  ): Promise<DeviceEquipment | { error: string } | undefined> {
-    const current = () =>
-      nfc === undefined ||
-      (this.isConnected && nfc.session === this.#operatorSession && this.operatorName !== "");
-    if (!current()) {
-      this.#equipmentWaiting--;
-      this.#equipmentCounted();
-      void this.#rereadIfStale();
-      this.#endSavingIfSettled();
-      return;
-    }
-    const reads = this.#equipmentReads;
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    try {
-      const stored = await this.api.setDeviceEquipment(change, { signal: limit.signal });
-      this.#equipmentChanged++;
-      this.#noteReader(stored);
-      if (!current()) {
-        this.#equipmentStale = true;
-        return;
-      }
-      if (opening === this.#equipmentOpenings) this.equipmentError = null;
-      if (reads === this.#equipmentReads) {
-        this.#equipmentStale = false;
-        this.deviceEquipment = stored;
-      } else {
-        this.#equipmentStale = true;
-      }
-      if (nfc !== undefined) {
-        this.nfcNotice = { message: pickedUpMessage(change, stored, nfc.name), tone: "info" };
-        for (const role of printerRolesSet(change, stored)) this.#setPayEquipmentError(role, null);
-      }
-      return stored;
-    } catch (error) {
-      if (!current()) {
-        this.#equipmentStale = true;
-        return;
-      }
-      const { code, field, status } = (error ?? {}) as {
-        code?: unknown;
-        field?: unknown;
-        status?: unknown;
-      };
-      // An error with no HTTP status is not a refusal, so the server may have stored the choice;
-      // after a held or busy refusal the list is read again, so it shows the holder or the payment,
-      // and after a printer.not_found or reader.not_found one, so an item deleted elsewhere drops
-      // out of it.
-      if (
-        typeof status !== "number" ||
-        code === "device.equipment_held" ||
-        code === "reader.payment_in_progress" ||
-        code === "printer.not_found" ||
-        code === "reader.not_found"
-      )
-        this.#equipmentStale = true;
-      if (opening === this.#equipmentOpenings) {
-        this.equipmentError = {
-          code: typeof code === "string" ? code : "server.internal",
-          ...(typeof field === "string" ? { field } : {}),
-        };
-      }
-      if (nfc !== undefined)
-        this.nfcNotice = {
-          message: codeMessage(typeof code === "string" ? code : "server.internal"),
-          tone: "error",
-        };
-      if (
-        sheet !== undefined &&
-        sheet.sheet === this.#paySheetKey() &&
-        sheet.pick === this.#payEquipmentPicks[sheet.role]
-      )
-        this.#setPayEquipmentError(
-          sheet.role,
-          typeof status !== "number"
-            ? t("pay_equipment.not_saved")
-            : codeMessage(typeof code === "string" ? code : "server.internal"),
-        );
-      return {
-        error:
-          typeof status === "number"
-            ? codeMessage(typeof code === "string" ? code : "server.internal")
-            : t("pay_equipment.not_saved"),
-      };
-    } finally {
-      limit.done();
-      this.#equipmentWaiting--;
-      this.#equipmentCounted();
-      // The device can keep a choice after its operator leaves; refresh without their notice.
-      void this.#rereadIfStale();
-      this.#endSavingIfSettled();
-    }
   }
 
   /** The adjustment dialog and, over it, its approver's PIN prompt, whose events stop here so the
@@ -8559,7 +8181,7 @@ export class TillApp extends LitElement {
       : undefined;
     const send = this.#paymentsOut.get(open.billId);
     const stop = send?.dialogId === open.id ? send.readerStop : undefined;
-    const reason = this.#payReaderReason();
+    const reason = this.#equipmentFlow.payReaderReason();
     const choice = this.#payInvoiceChoice(open);
     return html`<till-bill-pay-dialog
         .payHistory=${quiet ? this.#navigation : undefined}
@@ -8609,7 +8231,7 @@ export class TillApp extends LitElement {
         .handheld=${this.handheldMode}
         .notice=${this.nfcNotice}
         .nfcPermission=${this.nfcPermission}
-        .nfcUnavailable=${this.#equipmentNfc.unavailable}
+        .nfcUnavailable=${this.#equipmentFlow.nfcUnavailable}
         .capabilities=${this.capabilities}
         .takesReaderCard=${this.capabilities.includes("integrated-card-payment")}
         .takesManualCard=${this.capabilities.includes("hand-keyed-card-payment")}
@@ -8625,9 +8247,9 @@ export class TillApp extends LitElement {
         .equipmentErrors=${this.payEquipmentErrors}
         .invoicePrinter=${this.#payPrinter.sheet(open, choice.invoice, this.handheldMode)}
         @pay-equipment-pick=${(event: CustomEvent<PayEquipmentPick>) =>
-          void this.#onPayEquipmentPick(event.detail)}
+          void this.#equipmentFlow.onPayEquipmentPick(event.detail)}
         @pay-equipment-sticker=${(event: CustomEvent<EquipmentCode>) => void this.#payPrinter.sticker(event.detail)}
-        @pay-equipment-nfc=${() => this.#askNfc()}
+        @pay-equipment-nfc=${() => this.#equipmentFlow.askNfc()}
         @bill-pay-preview=${(event: CustomEvent<PayRequest>) => void this.#onBillPayPreview(event.detail)}
         @bill-pay-quote=${(event: CustomEvent<TablePayQuoteRequest>) => void this.#onBillPayQuote(event.detail)}
         @bill-pay-quote-stale=${() => (this.#quoteRead = undefined)}
@@ -8736,11 +8358,12 @@ export class TillApp extends LitElement {
     choose: (choice) => (this.invoiceChoice = choice),
     readOptions: (billId) => readInvoiceDeliveryOptions(this.api, billId),
     readPay: (open) => this.#readPayInvoiceOrder(open),
-    error: (message) => this.#setPayEquipmentError("invoice", message),
+    error: (message) => this.#equipmentFlow.setPayEquipmentError("invoice", message),
     saving: (update) => (this.payEquipmentSaving = update(this.payEquipmentSaving)),
     equipment: () => this.deviceEquipment,
-    pickDevice: (id) => this.#onPayEquipmentPick({ role: "invoice", id, takeOver: false }),
-    pickUpSticker: (code) => this.#pickUpSticker(code),
+    pickDevice: (id) =>
+      this.#equipmentFlow.onPayEquipmentPick({ role: "invoice", id, takeOver: false }),
+    pickUpSticker: (code) => this.#equipmentFlow.pickUpSticker(code),
   });
 
   #payInvoiceFacts() {
@@ -9401,7 +9024,7 @@ export class TillApp extends LitElement {
     const bill =
       open === null ? undefined : this.partyBills.find((row) => row.workingOrderId === open.billId);
     if (open === null || bill === undefined) return nothing;
-    const reason = this.#payReaderReason();
+    const reason = this.#equipmentFlow.payReaderReason();
     const canPayInParts =
       !bill.receiptAvailable &&
       !this.#unknownCardOutcome.has(open.billId) &&
@@ -9435,10 +9058,10 @@ export class TillApp extends LitElement {
       .canPayInParts=${canPayInParts}
       .deferredOffered=${this.#deferredOfferOn(bill)}
       @pay-equipment-pick=${(event: CustomEvent<PayEquipmentPick>) =>
-        void this.#onPayEquipmentPick(event.detail)}
+        void this.#equipmentFlow.onPayEquipmentPick(event.detail)}
       @pay-equipment-sticker=${(event: CustomEvent<EquipmentCode>) =>
-        void this.#pickUpSticker(event.detail)}
-      @pay-equipment-nfc=${() => this.#askNfc()}
+        void this.#equipmentFlow.pickUpSticker(event.detail)}
+      @pay-equipment-nfc=${() => this.#equipmentFlow.askNfc()}
       @presented-pay=${(event: Event) => void this.#onPresentedPay(event)}
       @presented-pay-resend=${() => void this.#onPresentedResend()}
       @presented-pay-parts=${() => {
@@ -9462,24 +9085,6 @@ export class TillApp extends LitElement {
     if (this.billPaying !== null) return `bill:${this.billPaying.id}`;
     const presented = this.#presentedNow();
     return presented === null ? undefined : `presented:${presented.id}`;
-  }
-
-  #setPayEquipmentError(role: EquipmentRole, message: string | null): void {
-    this.payEquipmentErrors = withRoleError(this.payEquipmentErrors, role, message);
-  }
-
-  async #onPayEquipmentPick({ role, id, takeOver }: PayEquipmentPick): Promise<void> {
-    const sheet = this.#paySheetKey();
-    if (sheet === undefined) return;
-    this.payEquipmentSaving = { role, id };
-    this.#setPayEquipmentError(role, null);
-    await this.#onEquipmentChange(
-      new CustomEvent<EquipmentChange>("equipment-change", {
-        detail: { role, selection: { id }, via: "list", takeOver },
-      }),
-      undefined,
-      { role, sheet, pick: ++this.#payEquipmentPicks[role] },
-    );
   }
 
   #payingTableName(open: BillPaying): string {
@@ -17779,7 +17384,7 @@ export class TillApp extends LitElement {
     this.paymentsPausedOpen = false;
     this.#paymentsWait = false;
     this.#menuPoll.stop();
-    this.#equipmentPoll.stop();
+    this.#equipmentFlow.stopPoll();
     this.#stopSignInRead();
     this.#stopFloorPoll();
     this.#polledDefaults.clear();
@@ -17812,7 +17417,7 @@ export class TillApp extends LitElement {
     this.equipmentOpen = false;
     this.equipmentTaken = null;
     this.nfcNotice = null;
-    this.#pendingNfc = undefined;
+    this.#equipmentFlow.clearPendingNfc();
     this.#deviceSettings.closeProfile();
     this.invoiceRecipientBill = undefined;
     this.invoiceRecipientOpen = false;
@@ -17997,7 +17602,7 @@ export class TillApp extends LitElement {
     this.#navigation.openPay(workingOrderId, "table");
     const id = this.presentedPaying.id;
     if (this.handheldMode)
-      void this.#readForSheet(() => {
+      void this.#equipmentFlow.readForSheet(() => {
         const now = this.#presentedNow(id);
         return now !== null && !this.submitting && !this.#unansweredWholePayments.has(now.billId);
       });
@@ -18600,7 +18205,7 @@ export class TillApp extends LitElement {
     if (!refunding) this.#navigation.openPay(billId, open.surface);
     if (open.surface === "table" && this.#draftSync === undefined && this.#splitPanel === undefined)
       this.#scheduleBillDraftRefresh();
-    void this.#readForSheet(() => {
+    void this.#equipmentFlow.readForSheet(() => {
       const now = this.#billPayingNow(open.id);
       return now !== null && !now.busy && !this.#billPayLocked(now);
     });
@@ -19558,7 +19163,7 @@ export class TillApp extends LitElement {
     unsent = false,
   ): Promise<void> {
     const unknown = this.#unknownCardOutcome.has(billId);
-    this.#setPayEquipmentError(
+    this.#equipmentFlow.setPayEquipmentError(
       "card_terminal",
       t(
         unsent
@@ -19574,7 +19179,7 @@ export class TillApp extends LitElement {
     this.shadowRoot!.querySelector<TillBillPayDialog | TillPresentedPayDialog>(
       sheet,
     )?.openEquipmentRow();
-    await this.#readEquipmentBounded();
+    await this.#equipmentFlow.readEquipmentBounded();
   }
 
   /** Pay with the sheet sent nothing, for want of a ready reader: it goes back to the view that
@@ -20093,7 +19698,7 @@ export class TillApp extends LitElement {
     this.#stationsLoaded = false;
     this.#counterListRefresh.abandonListRefreshes();
     this.#setScreen("lock");
-    this.#startPinScreenPoll();
+    this.#equipmentFlow.startPinScreenPoll();
     this.#configureSessionActivity();
     const signIns = this.#signIns;
     const session = this.#operatorSession;
@@ -20917,7 +20522,7 @@ export class TillApp extends LitElement {
           ? html`<till-box-time-dialog
               .api=${this.api}
               @box-time-close=${() => (this.boxTimeOpen = false)}
-              @box-time-done=${() => void this.#readEquipment()}
+              @box-time-done=${() => void this.#equipmentFlow.readEquipment()}
             ></till-box-time-dialog>`
           : nothing
       }`;
@@ -21222,7 +20827,7 @@ export class TillApp extends LitElement {
           void this.#onCounterKeepAsTip(event.detail.overpaid)}
         @back-to-floor=${() => this.#requestLeave(() => this.#returnToFloor(true))}
         @back-to-counter=${() => this.#requestLeave(() => this.#onBackToCounter(true))}
-        @open-equipment=${() => void this.#onOpenEquipment()}
+        @open-equipment=${() => void this.#equipmentFlow.open()}
         @open-drawer-close=${(event: CustomEvent<{ opener: HTMLElement | null }>) =>
           this.#showDrawerDialog("close", event.detail.opener)}
         @open-drawer-cash=${(event: CustomEvent<{ opener: HTMLElement | null }>) =>
@@ -21277,7 +20882,7 @@ export class TillApp extends LitElement {
                   variant="secondary"
                   @click=${() => {
                     this.deviceSettingsOpen = false;
-                    void this.#onOpenEquipment();
+                    void this.#equipmentFlow.open();
                   }}
                   >${t("equipment.open")}</wt-button
                 >
@@ -21345,7 +20950,7 @@ export class TillApp extends LitElement {
           .open=${this.equipmentTaken !== null && this.nfcNotice === null}
           .message=${this.equipmentTaken ?? ""}
           close-label=${t("equipment.close")}
-          @wt-activate=${() => void this.#onOpenEquipment()}
+          @wt-activate=${() => void this.#equipmentFlow.open()}
           @wt-close=${() => (this.equipmentTaken = null)}
         ></wt-toast>
         <wt-toast
@@ -21356,7 +20961,7 @@ export class TillApp extends LitElement {
           .message=${this.nfcNotice?.message ?? ""}
           close-label=${t("equipment.close")}
           @wt-activate=${() => {
-            if (this.nfcNotice?.toList === true) void this.#onOpenEquipment();
+            if (this.nfcNotice?.toList === true) void this.#equipmentFlow.open();
           }}
           @wt-close=${() => (this.nfcNotice = null)}
         ></wt-toast>
@@ -21377,7 +20982,7 @@ export class TillApp extends LitElement {
                     this.ticketWorkingOrderId !== undefined &&
                     (this.settlementDocument !== null || this.drill?.kind === "ticket")
                       ? this.#documentDelivery.chooseInvoicePrinter(event.detail)
-                      : this.#onEquipmentChange(event);
+                      : this.#equipmentFlow.onEquipmentChange(event);
                   void answer.then((stored) => dialog.answered(event.detail, stored));
                 }}
                 @close=${() => (this.equipmentOpen = false)}

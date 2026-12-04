@@ -2341,10 +2341,11 @@ order's draft arrangement slots its own name into the basket's `lead-<n>`
 **Notices.** The till's staff notices (the strip under its top bar, see
 [design-system.md](design-system.md#the-notice-strip-till)) come with every read of `GET
 /api/device/equipment`: the equipment poll's, every 15 seconds from sign-in (`POLL_MS`,
-`apps/till/src/state/equipment-poll.ts`), and every other read of the device's equipment. Each goes
-through `#readDeviceEquipment` (`apps/till/src/till-app.ts`), which numbers the read when it is sent
-and applies its notices only when no read sent after it has been applied and the person who was
-signed in when it was sent still is (`#operatorSession`). Its notices apply even when an equipment
+`apps/till/src/state/equipment-poll.ts`), and every other read of the device's equipment. Every read
+except the PIN screen's goes through `#readDeviceEquipment`
+(`apps/till/src/screens/till-device-equipment.ts`). It numbers each read when it is sent. Its notices
+apply while the app still has the same `operatorSession` and it has applied none from a later request.
+Its notices apply even when an equipment
 change overtook its equipment. A read that fails changes nothing. The answer's `noticesUnavailable`
 names the owners whose check failed on the box; the till keeps what each of those owners last said
 and drops every other owner's old notices (`nextNotices`, `apps/till/src/state/staff-notices.ts`),
