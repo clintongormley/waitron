@@ -5,7 +5,7 @@ import { resolveInstalledStarterLanguages } from "@waitron/country-packs";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { errorStyles } from "../form-styles.js";
-import { modePill, modePillStyles } from "../mode-pill.js";
+import { modePill } from "../mode-pill.js";
 import { dispatchProvisionRequested, dispatchSetupGoto, dispatchSetupPatch } from "../events.js";
 import type { DeepPartial, Screen } from "../setup-app.js";
 import { countryName } from "../country-name.js";
@@ -23,7 +23,6 @@ export class SetupReviewScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     errorStyles,
-    modePillStyles,
     css`
       :host {
         display: block;

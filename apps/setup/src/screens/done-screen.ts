@@ -9,7 +9,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-master-key-box.js";
 import "@waitron/ui/src/components/wt-spinner.js";
 import { helpLinkStyles, introStyles, statusStyles } from "../form-styles.js";
-import { modePill, modePillStyles } from "../mode-pill.js";
+import { modePill } from "../mode-pill.js";
 import type { JoinCopyStage, SetupApi } from "../api/client.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { currentLocale, format, t } from "../i18n/t.js";
@@ -71,7 +71,6 @@ export class SetupDoneScreen extends LitElement {
     pageTitleStyles,
     statusStyles,
     introStyles,
-    modePillStyles,
     css`
       :host {
         display: block;
