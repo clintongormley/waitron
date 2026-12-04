@@ -1013,6 +1013,7 @@ export class TillBillPayDialog extends LitElement {
     if (!this.askingSecondCard) return;
     this.askingSecondCard = false;
     this.payHistory?.retirePayChild("second-card");
+    if (this.scanning === "qr") this.#finishScan();
   }
 
   #cardInProgress(): boolean {

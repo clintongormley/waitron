@@ -4351,6 +4351,30 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     expect(sent()).toHaveLength(1);
   });
 
+  it("closes QR when the second-card question loses Other card machine", async () => {
+    const { el } = await pendingShare();
+    await tick(el);
+    await press(el, "[data-pay-next]");
+    const sharePath = location.pathname;
+    await readyBillCharge(el);
+    await type(el, "externalRef", "OP-17");
+    await press(el, "[data-pay-continue]");
+    await expect.poll(() => inDialog(el, "[data-pay-card-ask]")).not.toBeNull();
+    expect(location.pathname).toBe(sharePath.replace(/share$/, "second-card"));
+    const media = vi
+      .spyOn(navigator.mediaDevices, "getUserMedia")
+      .mockReturnValue(new Promise(() => {}));
+    onTestFinished(() => media.mockRestore());
+    await openPayQr(el);
+    expect(location.pathname).toBe(sharePath.replace(/share$/, "qr"));
+
+    dialog(el)!.takesManualCard = false;
+
+    await expect.poll(() => location.pathname).toBe(sharePath);
+    expect(payScanner(el)).toBeNull();
+    expect(inDialog(el, "[data-pay-card-ask]")).toBeNull();
+  });
+
   it("warns, names the manager, and reads the bill again every 5 seconds", async () => {
     const { el, reads } = await pendingShare();
 
