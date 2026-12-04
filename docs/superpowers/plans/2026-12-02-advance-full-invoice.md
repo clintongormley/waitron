@@ -3,6 +3,8 @@
 Status: CLEARED by the watcher 2026-12-02 20:50 with four changes, written in below (decision 1:
 (b), PR B queued after #4984; no paper for an emailed or A4 advance; the €3,500 case in A1; the
 bill's delivery found through `bill_advances.working_order_id`). Nothing built.
+2026-12-05: PR B built on `feat/advance-full-invoice-pr-b`; the watcher's 18:06 and 21:15 wording
+decisions and 00:02 withdrawal of decision 4 are in the PR B section.
 
 Read against `origin/main` = `fcb8ad9ec1` and open PR #4984 at `ff0901028f`. Words used: an
 **advance** is a part payment whose payer wants their own receipt, issued as its own sale with one
@@ -82,7 +84,7 @@ Smaller decisions, each with a recommended default:
 4. **A pending reader card that ends up paying the bill off.** If, while it waits, another payment
    pays exactly the rest, the card pays the bill off on completion and is part of the rest's
    invoice (`bill-payment-settlement.ts:134-142`, `:151-160`), so no advance names the customer.
-   Recommended: accept as rare.
+   Recommended: accept as rare. (Withdrawn by the watcher 2026-12-05 00:02: built in PR B.)
 5. **Wording.** "Yes, a separate receipt. The final receipt deducts this payment."
    (`apps/till/src/i18n/strings.ts:2592`, es `:5685`) and "Own receipt sent to {printer}" (`:2646`)
    are wrong for a full invoice or an email. Recommended: "receipt" becomes "receipt or invoice"
@@ -109,7 +111,7 @@ PR A does not depend on #4984: its till edit removes lines from `till-app.ts`. *
 choice `PayItemsInvoiceFlow` (`apps/till/src/screens/pay-items-invoice.ts`), and because it edits the
 same files. `till-app.ts` fails the size guard on main (the fresh read ran it: 25,160 lines against
 25,146, `scripts/product-file-size-limits.json:38`); on #4984's branch it is 25,144 (`wc -l`). No
-task adds net lines to it.
+task adds net lines to it. (PR B added 9.)
 
 ## Tasks
 
@@ -182,6 +184,16 @@ task adds net lines to it.
   B1a-2: `bill_payments_invoice_choice_insert` refuses an own receipt whose type is not `F1` with a
   customer or `F2` without one, and a type on a payment without its own receipt; the guard trigger
   keeps it unchanged.
+- 18:06 (a): "once Yes can lead to a full invoice, the question and the Yes use PR A's "receipt or
+  invoice" words on every bill (`bill_pay.own_invoice`, `bill_pay.own_invoice_yes`) … The No keeps
+  the word for what the bill is set to: "No, include it on the final receipt" on a ticket bill,
+  "…final invoice" on an invoice bill."
+- 21:15 (b): "one new Yes for a receipt bill, "Yes, their own receipt or invoice. The final receipt
+  deducts this payment." / "Sí, su propio ticket o factura. El ticket final descuenta este pago.""
+  (`bill_pay.own_invoice_yes_final_receipt`).
+- 2026-12-05 00:02: "Fix it in PR B. … "accept as rare" is withdrawn (it was my clearance, not the
+  owner's). When the completing card payment carries an own receipt, issue its advance first, then
+  the bill's invoice net of advances" (decision 4).
 
 - **B1a. Store the choice.** Columns and triggers above; `bill-payment-types.ts:72-73`; parse an
   `invoice` in `bill-payments-api.ts:162-165` as `parseItemsInvoice` does, refused unless
