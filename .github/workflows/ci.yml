@@ -2570,6 +2570,7 @@ jobs:
           apt_config="$RUNNER_TEMP/webkit-apt.conf"
           # Keep dpkg in the process group that the root-owned timeout can stop.
           printf 'Dpkg::Use-Pty "false";\n' > "$apt_config"
+          printf 'DPkg::Lock::Timeout "60";\n' >> "$apt_config"
           # The CLI can exit on TERM before timeout would send a second signal to its children.
           for attempt in 1 2; do
             if sudo -n APT_CONFIG="$apt_config" "$gnu_timeout" -s KILL 90 "$node" "$playwright_cli" install-deps webkit; then
@@ -2577,7 +2578,19 @@ jobs:
             fi
             echo "WebKit dependency install attempt $attempt failed or stalled" >&2
             if [ "$attempt" = 1 ]; then
-              sudo -n "$gnu_timeout" -s KILL 60 dpkg --configure -a
+              dpkg_started=$SECONDS
+              while :; do
+                dpkg_seconds=$((dpkg_started + 60 - SECONDS))
+                # GNU timeout treats 0 as no limit.
+                if [ "$dpkg_seconds" -le 0 ]; then
+                  echo "dpkg --configure -a still failing after $((SECONDS - dpkg_started)) seconds; trying attempt 2 anyway" >&2
+                  break
+                fi
+                if sudo -n "$gnu_timeout" -s KILL "$dpkg_seconds" dpkg --configure -a; then
+                  break
+                fi
+                sleep 2
+              done
               apt_mirrors=/etc/apt/apt-mirrors.txt
               if [ -f "$apt_mirrors" ] && grep -Eq '^URIs:[[:blank:]]+mirror\+file:/etc/apt/apt-mirrors\.txt[[:blank:]]*$' /etc/apt/sources.list.d/ubuntu.sources 2>/dev/null; then
                 mirror_hosts=$(awk '$1 ~ /^https?:\/\// { split($1, url, "[/:]"); print tolower(url[4]) }' "$apt_mirrors")
