@@ -27,6 +27,7 @@ describe("the source vocabulary", () => {
       "readiness_test",
       "operator_script",
       "business_day_close",
+      "handover_return",
     ]);
   });
 
