@@ -1,8 +1,9 @@
 // What `readTransactionReceipt` returned for the matching cases in
-// `apps/server/src/restated-invoice.test.ts`; nothing regenerates them.
+// `apps/server/src/restated-invoice.test.ts`, less the QR, which `receipt-look.ts` adds; nothing
+// regenerates them.
 import type { TillSaleResult } from "../src/till-sale.js";
 
-export const RESTATEMENTS: Record<string, TillSaleResult> = {
+export const RESTATEMENTS: Record<string, Omit<TillSaleResult, "qr" | "qrText">> = {
   // A/1 (beer 3.00, two chips 6.00) restated with the beer given back in full: -3.00.
   "beer-taken-off": {
     orderLabel: null,
@@ -61,8 +62,6 @@ export const RESTATEMENTS: Record<string, TillSaleResult> = {
       },
     ],
     tender: { method: "unpaid" },
-    qr: "https://prewww2.aeat.es/wlpl/TIKE-CONT/ValidarQR?nif=61000002T&numserie=R%2F1&fecha=17-08-2026&importe=6.00",
-    qrText: { caption: "QR tributario:", legend: "VERI*FACTU" },
   },
   // R/1 restated again with one chips given back: -3.00, naming R/1, not A/1.
   "then-one-chips": {
@@ -124,8 +123,6 @@ export const RESTATEMENTS: Record<string, TillSaleResult> = {
       },
     ],
     tender: { method: "unpaid" },
-    qr: "https://prewww2.aeat.es/wlpl/TIKE-CONT/ValidarQR?nif=61000002T&numserie=R%2F2&fecha=17-08-2026&importe=3.00",
-    qrText: { caption: "QR tributario:", legend: "VERI*FACTU" },
   },
   // A/2 restated with 2.00 of goodwill naming no dish: one reduction at 10%.
   goodwill: {
@@ -184,8 +181,6 @@ export const RESTATEMENTS: Record<string, TillSaleResult> = {
     ],
     reductions: [{ rate: "10.00", gross: "2.00", base: "1.82", tax: "0.18" }],
     tender: { method: "unpaid" },
-    qr: "https://prewww2.aeat.es/wlpl/TIKE-CONT/ValidarQR?nif=61000002T&numserie=R%2F3&fecha=17-08-2026&importe=7.00",
-    qrText: { caption: "QR tributario:", legend: "VERI*FACTU" },
   },
   // A/3 (meal at 10%, takeaway drink at 21%) restated with goodwill at both rates.
   "two-rates": {
@@ -250,8 +245,6 @@ export const RESTATEMENTS: Record<string, TillSaleResult> = {
       { rate: "21.00", gross: "1.21", base: "1.00", tax: "0.21" },
     ],
     tender: { method: "unpaid" },
-    qr: "https://prewww2.aeat.es/wlpl/TIKE-CONT/ValidarQR?nif=61000002T&numserie=R%2F4&fecha=17-08-2026&importe=10.42",
-    qrText: { caption: "QR tributario:", legend: "VERI*FACTU" },
   },
   // A/4, sold the evening before, restated the next morning: the paper carries its sale date.
   "from-yesterday": {
@@ -312,8 +305,6 @@ export const RESTATEMENTS: Record<string, TillSaleResult> = {
       },
     ],
     tender: { method: "unpaid" },
-    qr: "https://prewww2.aeat.es/wlpl/TIKE-CONT/ValidarQR?nif=61000002T&numserie=R%2F5&fecha=18-08-2026&importe=6.00",
-    qrText: { caption: "QR tributario:", legend: "VERI*FACTU" },
   },
   // A/5 replaced after AEAT refused it (Q37): the same figures, amount of the correction 0.00.
   "q37-replacement": {
@@ -372,8 +363,6 @@ export const RESTATEMENTS: Record<string, TillSaleResult> = {
       },
     ],
     tender: { method: "unpaid" },
-    qr: "https://prewww2.aeat.es/wlpl/TIKE-CONT/ValidarQR?nif=61000002T&numserie=R%2F6&fecha=18-08-2026&importe=9.00",
-    qrText: { caption: "QR tributario:", legend: "VERI*FACTU" },
   },
   // Meal at 10%, bread at 4% and a drink at 21%, restated with 1.00 back at 10% and all 3.63 at
   // 21% naming no line: nothing is left at 21%.
@@ -479,11 +468,6 @@ export const RESTATEMENTS: Record<string, TillSaleResult> = {
     ],
     tender: {
       method: "unpaid",
-    },
-    qr: "https://prewww2.aeat.es/wlpl/TIKE-CONT/ValidarQR?nif=61000002T&numserie=R%2F1&fecha=04-12-2026&importe=10.04",
-    qrText: {
-      caption: "QR tributario:",
-      legend: "VERI*FACTU",
     },
   },
   // The same bill as a full invoice.
@@ -617,11 +601,6 @@ export const RESTATEMENTS: Record<string, TillSaleResult> = {
     ],
     tender: {
       method: "unpaid",
-    },
-    qr: "https://prewww2.aeat.es/wlpl/TIKE-CONT/ValidarQR?nif=61000002T&numserie=FR%2F1&fecha=04-12-2026&importe=10.04",
-    qrText: {
-      caption: "QR tributario:",
-      legend: "VERI*FACTU",
     },
   },
 };

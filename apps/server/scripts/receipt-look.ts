@@ -10,6 +10,7 @@ import { renderInvoicePdf } from "../src/invoice-pdf.js";
 import { FULL_INVOICE_DOCUMENT_FIXTURE } from "../src/testing/full-invoice-fixture.js";
 import type { ReceiptDocumentInput } from "../src/receipt-document.js";
 import type { BankAccount } from "@waitron/db";
+import type { TillSaleResult } from "../src/till-sale.js";
 import { RESTATEMENTS } from "./receipt-look-restatements.js";
 
 const { default: sharp } = await import("sharp");
@@ -809,7 +810,13 @@ for (const locale of ["es-ES", "en-GB"])
   }
 
 // A1642: the restatements and a Q37 replacement, as the till prints them.
-for (const [name, ticket] of Object.entries(RESTATEMENTS)) {
+for (const [name, sample] of Object.entries(RESTATEMENTS)) {
+  const [year, month, day] = sample.issuedAt.slice(0, 10).split("-");
+  const ticket: TillSaleResult = {
+    ...sample,
+    qr: aeatQr(sample.issuer!.nif, sample.invoiceNumber, `${day}-${month}-${year}`, sample.total),
+    qrText: FULL_INVOICE_DOCUMENT_FIXTURE.result.qrText,
+  };
   for (const locale of ["es-ES", "en-GB"])
     for (const [paper, printer] of Object.entries(PRINTERS))
       await ticketPng(

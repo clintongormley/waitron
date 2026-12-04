@@ -1136,7 +1136,7 @@ describe("a corrective holding a whole line and a line given back in part", () =
 });
 
 describe("a restatement's reductions", () => {
-  // A/41 restated: croquetas 6.00 at 10%, bread 1.04 at 4% and a caña 3.63 at 21%, with 1.00 back
+  // A/41 restated: croquetas 6.00 at 10%, bread 1.04 at 4% and a beer 3.63 at 21%, with 1.00 back
   // at 10% and 3.63 at 21% naming no dish, so nothing is left at 21%.
   const restatedReceipt = (): ReceiptDocumentInput => ({
     result: {
@@ -1162,7 +1162,7 @@ describe("a restatement's reductions", () => {
       lines: [
         { descriptions: { "es-ES": "Croquetas" }, quantity: "1", vatRate: "10.00", gross: "6.00" },
         { descriptions: { "es-ES": "Pan" }, quantity: "1", vatRate: "4.00", gross: "1.04" },
-        { descriptions: { "es-ES": "Caña" }, quantity: "1", vatRate: "21.00", gross: "3.63" },
+        { descriptions: { "es-ES": "Beer" }, quantity: "1", vatRate: "21.00", gross: "3.63" },
       ],
       reductions: [
         { rate: "10.00", gross: "1.00", base: "0.91", tax: "0.09" },
@@ -1234,7 +1234,7 @@ describe("a restatement's reductions", () => {
     ).toEqual([
       ["Croquetas", decimal("6.00"), "A"],
       ["Pan", decimal("1.04"), "B"],
-      ["Caña", decimal("3.63"), "21%"],
+      ["Beer", decimal("3.63"), "21%"],
     ]);
   });
 
@@ -1243,7 +1243,7 @@ describe("a restatement's reductions", () => {
     input.result.lines = [
       { ...input.result.lines[0]!, gross: "5.40", listGross: "6.00" },
       {
-        descriptions: { "es-ES": "Caña" },
+        descriptions: { "es-ES": "Beer" },
         quantity: "1",
         vatRate: "21.00",
         gross: "3.63",
@@ -1254,7 +1254,7 @@ describe("a restatement's reductions", () => {
     const [group] = withVatRows(receiptFigures(input));
     expect(group!.rateLetter).toBe("A");
     expect(group!.options.map((option) => [option.item, option.rateLetter])).toEqual([
-      ["Caña", "21%"],
+      ["Beer", "21%"],
     ]);
     expect(group!.adjustments.map((adjustment) => adjustment.rateLetter)).toEqual([""]);
     input.result.lines[0]!.vatRate = "21.00";
@@ -1277,7 +1277,7 @@ describe("a restatement's reductions", () => {
     const input = restatedReceipt();
     input.result.lines = [
       {
-        descriptions: { "es-ES": "Menú" },
+        descriptions: { "es-ES": "Set menu" },
         quantity: "1",
         gross: "0.00",
         setMenuPart: "-9.63",
@@ -1295,7 +1295,7 @@ describe("a restatement's reductions", () => {
         parentLineNo: null,
       },
       {
-        descriptions: { "es-ES": "Caña" },
+        descriptions: { "es-ES": "Beer" },
         quantity: "1",
         gross: "3.63",
         setMenuPart: "3.63",
@@ -1311,9 +1311,9 @@ describe("a restatement's reductions", () => {
     expect(
       withVatRows(receiptFigures(input)).map((group) => [group.item, group.rateLetter]),
     ).toEqual([
-      ["Menú", ""],
+      ["Set menu", ""],
       ["Sopa", "A"],
-      ["Caña", "21%"],
+      ["Beer", "21%"],
     ]);
   });
 
