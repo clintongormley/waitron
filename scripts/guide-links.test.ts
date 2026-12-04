@@ -41,7 +41,8 @@ describe.each([
   );
 });
 
-// Weaker than its name: text search misses paths assembled from parts and copied locale rules.
+// Weaker than its name: scans TypeScript text outside the Server. It misses paths assembled
+// from parts and copied locale rules.
 it("keeps literal browser guide paths in the shared builder", () => {
   const sources = [...sourceFilesIn(ROOT, "apps"), ...sourceFilesIn(ROOT, "packages")];
   const writers = sources

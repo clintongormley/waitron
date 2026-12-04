@@ -365,6 +365,9 @@ describe("dashboard-aeat-certificate-card", () => {
     await card.updateComplete;
     expect(text(card, "h2")).toBe("Certificado de la AEAT");
     expect(rows(card)["Válido hasta"]).toBe("3 oct 2027 · quedan 350 días");
+    expect(card.shadowRoot!.querySelector("wt-help-tooltip")!.guideHref).toBe(
+      "/help/es/aeat-certificate#diagnosis",
+    );
   });
 
   it("renders in Spanish", async () => {

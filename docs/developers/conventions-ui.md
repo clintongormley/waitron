@@ -2590,6 +2590,9 @@ the screen does or was updated with it; the second's check that only `help-guide
 guide path reads only `apps/dashboard/src` and `apps/till/src`, as text. See
 [conventions-ui.md](conventions-ui.md).
 
+On 4 December 2026 the shared browser helper and its check superseded the guide path check
+described here. See [the current guide-link check](#how-the-dashboard-links-a-guide).
+
 ### A login's refusal never says whether the account exists
 
 **A login's refusal never says whether the account exists** (owner, 2026-09-30): an unknown,

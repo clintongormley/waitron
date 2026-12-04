@@ -531,6 +531,9 @@ describe("setup-cert-screen in Spanish", () => {
     try {
       const { el } = await mountWidget<SetupCertScreen>("setup-cert-screen", {});
       expect(q(el, "h1")!.textContent).toBe("Certificado de la AEAT");
+      expect(q(el, "[data-test=certificate-guide]")!.getAttribute("href")).toBe(
+        "/help/es/aeat-certificate#refusals",
+      );
       expect(q(el, "[data-test=passphrase]")!.getAttribute("label")).toBe(
         "Contraseña del certificado",
       );
