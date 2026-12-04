@@ -4,7 +4,8 @@ When Pay asks whether to take another card while an earlier one is pending, Back
 the question’s Back button return to the same payment form with its choices intact. Confirming
 continues the current payment flow once. This cut covers table Pay and separate Counter Pay
 where they show this question. Paid and next guest, QR, refund acknowledgment and docked Counter
-are later cuts.
+are later cuts. The watcher cleared this plan at 01:13 on 4 December in Lane K `questions.md`,
+with Escape limited to separate Pay and the test responsibilities described below.
 
 [Design decisions 7–12](../specs/2026-12-01-till-browser-back-design.md#decisions) and the A1766
 handoff in Lane K `queue.md` set the scope. The design records “ok” for a step for every dialog.
@@ -15,18 +16,22 @@ the owner’s “all as proposed” at 14:26:48 CET on 1 December in transcript 
 1. In `apps/till/src/till-app-handheld-pay.test.ts`, add two cases at `/pos/`. Use `pendingShare`,
    run `tick(el)` to load the pending payment into the displayed balance, then tap Next.
    “Back closes the second-card question on a share” presses Charge, checks the question, then
-   drives browser Back and stale Forward. The rendered share, its amount and address return,
-   and neither action sends a second payment. “Other card machine keeps its operation number
+   drives browser Back. The rendered share, its amount and address return without sending
+   a second payment. “Other card machine keeps its operation number
    when the second-card question closes” types a reference there and presses Continue. Escape
    and the question’s Back each return to that tender with the reference. Reopen and accept once.
    Check the question’s step is gone before confirmation and the preview uses that reference.
    Use history write spies and wait for the rendered form. Keep the existing late-answer cases.
+   The existing slice cases cover Back through Pay and stale Forward repair, these app cases
+   cover only the question’s step, and `bill-pay-dialog.test.ts` and the phone capture cover
+   its rendering.
 2. In `apps/till/src/till-navigation.ts`, add `/payment/second-card` to `PayChild` and `isPayChild`.
    Allow that child above Pay, share, Items review and Other card machine in `enterPayChild`.
    Reuse the recorded parent, Back traversal and stale Forward repair. In
    `apps/till/src/widgets/bill-pay-dialog.ts`, push from `#continue` when the question opens and
    `#separatePay` applies. Have `#beforeClose` handle Escape on the question before the underlying
-   tender or Items, within the same scope and after its existing guards. The question’s Back
+   tender or Items, after its existing guards and only when `#separatePay` is set. Docked
+   Counter keeps its current Escape behavior. The question’s Back
    uses `#backFromChild`. In `leavePayChild`, handle this phase before the tender cleanup, using
    the existing focus return and keeping the parent’s draft. Retire the step synchronously
    before `#send` continues and when `#changedDraft` already dismisses the question.
