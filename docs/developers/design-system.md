@@ -1654,7 +1654,9 @@ none. When the selection foot goes while one of its buttons has focus, focus goe
 a pay-first table draws it as **New · Not sent** with its rule. With nothing sent,
 `[data-sent-orders]` draws nothing and leaves no gap. A table opened side by
 side starts with `#draft-title` at the top of the pane when every new row fits under it.
-If the pane reaches the end first, it stops there with every new row visible. When the rows do not
+If the pane reaches the end first, it stops there with every new row visible, unless that leaves a
+sent course's top no more than a row's height above the pane: then it stops at that course's top, so
+its rows show under their heading and at most a row's height of new rows goes under the dock. When the rows do not
 all fit under the heading, it shows the row of the dish added last `--wt-space-2` above the dock
 (`OrderOpeningPlace`; once, within two seconds of the order first being drawn side by side, and
 not after the order was scrolled or touched): the line the store

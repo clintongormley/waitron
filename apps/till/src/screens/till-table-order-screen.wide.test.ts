@@ -1446,6 +1446,46 @@ describe.each(kinds)("the side-by-side order's selection foot and opening on %s"
     },
   );
 
+  it.each(["the bill's lines", "the kitchen's current orders"] as const)(
+    "at 1280 × 800, when the pane reaches its end before the first new course reaches its top, it opens with the sent course it would cut shown from its heading, a row's height or less of the new rows going under the dock (drawn from %s)",
+    async (source) => {
+      const rows = Array.from({ length: 2 }, (_, n) =>
+        row(`l-${n}`, `Sent dish ${n}`, "1.000", { lineNo: n + 1 }),
+      );
+      const { el } = await inWideShell(1280, 800, {
+        ...order(2, 7),
+        ...(source === "the bill's lines"
+          ? {}
+          : { currentOrders: current({ groups: [], ungrouped: rows }) }),
+      });
+      await drawn(el);
+      await scrollSettled(pane(el));
+      const area = pane(el);
+      expect(area.scrollHeight).toBeGreaterThan(area.clientHeight);
+      const top = area.getBoundingClientRect().top;
+      const title = root(el).querySelector("#draft-title")!.getBoundingClientRect().top - top;
+      expect(title).toBeGreaterThan(0);
+      const courses = [
+        ...root(el).querySelectorAll("[data-sent-fallback]"),
+        ...root(el)
+          .querySelector("till-sent-orders")!
+          .shadowRoot!.querySelectorAll("section.group"),
+      ];
+      expect(courses.length).toBeGreaterThan(0);
+      for (const course of courses) {
+        const box = course.getBoundingClientRect();
+        if (box.bottom > top + 0.5) expect(box.top).toBeGreaterThanOrEqual(top - 0.5);
+      }
+      const first = root(el)
+        .querySelector<TillBasket>("[data-draft-pane] till-basket")!
+        .shadowRoot!.querySelector('[part~="entry"]')!
+        .getBoundingClientRect();
+      expect(first.bottom).toBeLessThanOrEqual(dock(el).getBoundingClientRect().top);
+      const under = newest(el).bottom - dock(el).getBoundingClientRect().top;
+      expect(under).toBeLessThanOrEqual(token(el, "--wt-tap-min") + token(el, "--wt-space-2"));
+    },
+  );
+
   it("at 1280 × 800, with only sent dishes, opens at the order's top", async () => {
     const { el } = await inWideShell(1280, 800, {
       ...order(14, 0),
