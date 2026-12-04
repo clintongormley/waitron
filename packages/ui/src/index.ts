@@ -138,9 +138,12 @@ export {
   DOUBLE_TAP_MS,
   DOUBLE_TAP_PX,
   Gestures,
+  HorizontalSwipe,
   LONG_PRESS_MS,
   SLOP_PX,
   preventTouchContextMenu,
+  reachedDragThreshold,
+  startHoldTimer,
 } from "./gestures.js";
 export type { GestureHandlers, GesturePoint } from "./gestures.js";
 export { FLOOR_MAP_FILLS, floorMapFillStyles } from "./floor-map-fills.js";

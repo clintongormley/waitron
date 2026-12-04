@@ -686,6 +686,30 @@ describe("DayPicker", () => {
     expect(host.ranged).toEqual([]);
   });
 
+  it("starts a mouse drag at five pixels", async () => {
+    const host = await mount();
+    const target = button(host, 20);
+    const { x, y, width, height } = target.getBoundingClientRect();
+    const pointer = (type: string, offset: number) =>
+      target.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          composed: true,
+          pointerId: 1,
+          pointerType: "mouse",
+          clientX: x + width / 2 + offset,
+          clientY: y + height / 2,
+        }),
+      );
+    pointer("pointerdown", 0);
+    pointer("pointermove", 4);
+    expect(host.picker.dragging).toBe(false);
+    pointer("pointermove", 5);
+    expect(host.picker.dragging).toBe(true);
+    pointer("pointerup", 5);
+    expect(host.ranged).toEqual([run(20, 20)]);
+  });
+
   it("says a drag is under way only while one is", async () => {
     const host = await mount();
     const seen: boolean[] = [];

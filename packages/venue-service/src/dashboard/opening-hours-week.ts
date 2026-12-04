@@ -1,9 +1,9 @@
 import { nowMark, nowMarkStyles, type NowMark } from "./calendar-now.js";
-import { DaySwipe, PHONE_WIDTH } from "./day-swipe.js";
+import { PHONE_WIDTH } from "./painter-parts.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
+import { baseStyles, HorizontalSwipe, visuallyHiddenStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import { clockAt } from "../day-paint.js";
 import type { LocalDate } from "../hours-types.js";
@@ -677,7 +677,7 @@ export class OpeningHoursWeekView extends LitElement {
       </div>`;
   }
 
-  readonly #swipe = new DaySwipe((by) => {
+  readonly #swipe = new HorizontalSwipe((by) => {
     const target = addDays(this.date, by);
     if (weekInRange(target)) this.#emit("week-change", { date: target });
   });

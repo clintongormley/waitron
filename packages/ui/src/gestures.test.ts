@@ -4,9 +4,12 @@ import {
   DOUBLE_TAP_MS,
   DOUBLE_TAP_PX,
   Gestures,
+  HorizontalSwipe,
   LONG_PRESS_MS,
   SLOP_PX,
   preventTouchContextMenu,
+  reachedDragThreshold,
+  startHoldTimer,
   type GestureHandlers,
 } from "./gestures.js";
 
@@ -107,6 +110,84 @@ it.each([
 ] as const)("cancels the browser context menu only for touch (%j)", (pointerType, cancelled) => {
   b.addEventListener("contextmenu", preventTouchContextMenu);
   expect(dispatch(b, "contextmenu", 1, 10, 10, { pointerType }).defaultPrevented).toBe(cancelled);
+});
+
+it("starts a drag at the inclusive diagonal distance", () => {
+  expect(reachedDragThreshold(3, 3, 5)).toBe(false);
+  expect(reachedDragThreshold(3, 4, 5)).toBe(true);
+});
+
+it("cancels a hold repeatedly and fires an uncancelled hold only once", () => {
+  const hold = vi.fn();
+  const cancel = startHoldTimer(hold, 100);
+  cancel();
+  cancel();
+  vi.advanceTimersByTime(100);
+  expect(hold).not.toHaveBeenCalled();
+
+  const cancelAfterHold = startHoldTimer(hold, 100);
+  vi.advanceTimersByTime(99);
+  expect(hold).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
+  cancelAfterHold();
+  vi.advanceTimersByTime(100);
+  expect(hold).toHaveBeenCalledTimes(1);
+});
+
+describe("HorizontalSwipe", () => {
+  let swipe: HorizontalSwipe;
+  let steps: number[];
+
+  beforeEach(() => {
+    steps = [];
+    swipe = new HorizontalSwipe((by) => steps.push(by));
+  });
+
+  afterEach(() => swipe.stop());
+
+  function start(pointerId = 1, pointerType = "touch") {
+    swipe.start(new PointerEvent("pointerdown", { pointerId, pointerType }));
+  }
+
+  it.each([
+    [47, 0, []],
+    [48, 0, [-1]],
+    [-48, 24, []],
+    [-49, 24, [1]],
+  ] as const)("steps on window release at (%i, %i) only at the swipe limits", (x, y, expected) => {
+    start();
+    up(1, x, y);
+    expect(steps).toEqual(expected);
+  });
+
+  it("ignores a mouse drag", () => {
+    start(1, "mouse");
+    up(1, 60, 0, { pointerType: "mouse" });
+    expect(steps).toEqual([]);
+  });
+
+  it("waits for all contacts to end after a second contact", () => {
+    start();
+    start(2);
+    up(1, 60, 0);
+    start(3);
+    up(3, 60, 0);
+    dispatch(window, "pointercancel", 2, 60, 0);
+    expect(steps).toEqual([]);
+    start();
+    up(1, 60, 0);
+    expect(steps).toEqual([-1]);
+  });
+
+  it("discards a stopped swipe and accepts a new one", () => {
+    start();
+    swipe.stop();
+    up(1, 60, 0);
+    expect(steps).toEqual([]);
+    start(2);
+    up(2, -60, 0);
+    expect(steps).toEqual([1]);
+  });
 });
 
 describe("Gestures", () => {

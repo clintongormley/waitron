@@ -1,4 +1,4 @@
-import { DaySwipe, PHONE_WIDTH } from "@waitron/venue-service/dashboard/painter-parts";
+import { PHONE_WIDTH } from "@waitron/venue-service/dashboard/painter-parts";
 import { mondayOf } from "@waitron/venue-service/dashboard/calendar-grid";
 import { dateFormat } from "@waitron/venue-service/dashboard/hours-view";
 import type { RosterBreach, WorkTimeRuleset } from "@waitron/workforce/roster-validation";
@@ -8,7 +8,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { QueryController, codeMessage, codeOf } from "@waitron/dashboard-kit";
 import { businessDayAt } from "@waitron/shared";
-import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
+import { baseStyles, HorizontalSwipe, visuallyHiddenStyles } from "@waitron/ui";
 import { rotaDateTitle, rotaDateTitleStyles } from "./rota-date-title.js";
 import { areaKey, type AreaRef, type Slot } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
@@ -522,7 +522,7 @@ export class RotaView extends LitElement {
     if (this.day) this.#arriving = step(this.day, days);
     this.#go(step(this.week, days));
   }
-  readonly #swipe = new DaySwipe((by) => {
+  readonly #swipe = new HorizontalSwipe((by) => {
     const next = step(this.day, by);
     if (next >= this.week && next <= step(this.week, 6)) this.day = next;
     else {

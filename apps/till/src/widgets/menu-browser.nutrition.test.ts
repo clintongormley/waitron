@@ -100,6 +100,27 @@ describe("product nutrition on the menu", () => {
   });
 
   it.each([
+    ["touch", 0],
+    ["pen", 2],
+  ] as const)(
+    "prevents the native context menu on a tile for %s",
+    async (pointerType, buttonId) => {
+      const { el, store, button } = await mount();
+      const event = new PointerEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        pointerType,
+        button: buttonId,
+      });
+      button.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+      expect(store.lines).toHaveLength(0);
+      expect(info(el)).toBeNull();
+    },
+  );
+
+  it.each([
     { name: "short moved press", type: "pointermove", expected: 1 },
     { name: "cancelled press", type: "pointercancel", expected: 0 },
   ])("handles a native click after a $name", async ({ type, expected }) => {

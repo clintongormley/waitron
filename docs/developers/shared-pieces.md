@@ -104,7 +104,12 @@ see [Primitives](design-system.md#primitives).
 - Use `renderBoxLabel`, `boxLabelAddress` and `drawBoxLabelQr` to show the case label for a box's emergency switch page. [Source](../../packages/ui/src/box-label.ts)
 - `wt-drag-copy.ts` supplies the styles for the tilted drag copy and dashed empty slot. It positions the copy under the pointer in lists and below it in trees and zones. [Source](../../packages/ui/src/components/wt-drag-copy.ts)
 - `DocumentPrinterForm` manages a document's printer choice, submission and recovery. [Source](../../packages/ui/src/document-printer-form.ts)
-- `Gestures` handles pointer gestures such as drag and long press. Try dragging a table on the upper floor preview.
+- Use `Gestures` for pointer gestures such as drag and long press. Try dragging a table on the upper floor preview.
+  Use `startHoldTimer` and `reachedDragThreshold` for a picker with its own selection rules, as the Calendar does.
+  Use `HorizontalSwipe` for stepping between days, as Opening hours and the rota do.
+  Use `preventTouchContextMenu` when a touch hold has its own action. The Till dish tile cancels the
+  native menu for every input directly.
+  [Source](../../packages/ui/src/gestures.ts)
 - `popupPlacement` calculates where to put an anchored pop-up and how much height it can use. Open **Team actions**.
 - `TickingClock` refreshes a view that displays changing times on a timer. [Source](../../packages/ui/src/ticking-clock.ts)
 - `subscribeLocalDay` updates relative date labels at local midnight and catches up when a tab becomes visible. [Source](../../packages/shared/src/date-time.ts)
