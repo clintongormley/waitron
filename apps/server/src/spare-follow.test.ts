@@ -2,6 +2,7 @@ import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { sql } from "drizzle-orm";
+import { Hono } from "hono";
 import {
   CLOUD_CONNECTION_FILE,
   CLOUD_EMERGENCY_SPARE_FILE,
@@ -20,11 +21,14 @@ import {
 } from "@waitron/credentials";
 import {
   CORE_MIGRATIONS,
+  readCloudVenueId,
   readNodeMembership,
   withNodeTransaction,
   writeNodeMembership,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { seedVenue } from "@waitron/db/testing/seed.js";
+import { signEnvelope, verifyEnvelope } from "@waitron/handover";
 import { endorseKey, generateNodeKeyPair, signDocumentBody } from "@waitron/membership";
 import { NODE_MIGRATIONS, pinPrimaryKeyTx } from "@waitron/node-db";
 import {
@@ -39,8 +43,9 @@ import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { caCertPath } from "./box-secrets.js";
 import { createCloudBootConnection } from "./cloud-boot-connection.js";
 import { createCloudConnection } from "./cloud-client.js";
-import { emergencySpareReader } from "./cloud-emergency-spare.js";
+import { emergencySpareFromReply, emergencySpareReader } from "./cloud-emergency-spare.js";
 import { diskKeyId } from "./disk-root.js";
+import { mountPeerStatusApi, type PeerStatusBody } from "./peer-status-api.js";
 import { startSpareFollow } from "./spare-follow.js";
 import { mintMasterKey } from "./testing/master-key.js";
 const ring = loadKeyRing({
@@ -132,6 +137,10 @@ it("keeps the mirror's nominated keys across restarts and withholds them after i
   await writeFile(join(tunnelControlDir, "public-key"), tunnelKey);
   let isMirror = true;
   let leaveMirrorDuringRead = false;
+  const readVenueId = async () => {
+    if (leaveMirrorDuringRead) isMirror = false;
+    return venueId;
+  };
   const read = () =>
     emergencySpareReader(
       deps,
@@ -140,15 +149,13 @@ it("keeps the mirror's nominated keys across restarts and withholds them after i
         stateDir: dir,
         origin,
         environment: "test",
-        readVenueId: async () => {
-          if (leaveMirrorDuringRead) isMirror = false;
-          return venueId;
-        },
+        readVenueId,
         readVenueName: async () => "Test venue",
         recordVenueId: async () => {},
         forgetVenueId: async () => {},
       }),
       () => isMirror,
+      readVenueId,
     )!(binding, main.nodeId);
   const first = await read();
   expect(first).toEqual({
@@ -270,6 +277,170 @@ it("saves and renews only the live Cloud pair", async () => {
   clock.mockReturnValue(now + 110 * 60000);
   await cloud.refresh();
   expect(lastRenewal()).toBe("{}");
+});
+
+it("nominates a joined spare when Cloud pairing reaches its followed copy", async () => {
+  const deps = await setup("serves");
+  await seedVenue(suite.db, { name: "Dining room", invoiceLocales: ["es-ES"] });
+  const f = await installationFixture(undefined, {
+    remoteAccess: () => ({ state: "ready", configuration: {} }),
+  });
+  onTestFinished(f.close);
+  await f.client.refresh();
+  const origin = f.options.origin;
+  const primary = await setup("streams");
+  const held = (await readNodeMembership(primary.db))!;
+  await writeNodeMembership(primary.db, {
+    ...held,
+    endorsements: [endorseKey(spare.nodeId, spare.publicKey, main.nodeId, main.privateKey)],
+  });
+  const cloud = createCloudBootConnection(
+    {
+      stateDir: f.stateDir,
+      managementOrigin: origin,
+      tunnelControlDir: join(dir, "primary-tunnel"),
+      environment: "preproduction",
+    },
+    origin,
+    f.options,
+    undefined,
+    undefined,
+    primary,
+    primary,
+    () => true,
+  )!;
+  const binding = {
+    ...(await cloud.emergencySpareSource())!,
+    sourceNodeId: main.nodeId,
+    nodeId: spare.nodeId,
+  };
+  const tunnelKey = randomBytes(32).toString("base64");
+  await writeFile(join(dir, "public-key"), tunnelKey);
+  const store = createMemoryObjectStore();
+  await store.put(
+    "current.json",
+    new TextEncoder().encode(
+      JSON.stringify(
+        signPointer(
+          {
+            streamId: "venue-1",
+            term: 1,
+            nodeId: main.nodeId,
+            generation,
+            writtenAt: "2026-11-14T12:00:00.000Z",
+          },
+          main.privateKey,
+        ),
+      ),
+    ),
+  );
+  const follower = (running = startSpareFollow({
+    ...deps,
+    mirror: true,
+    intervalMs: 1000,
+    store: { loopbackUrl: "http://127.0.0.1:9000", stop: async () => {} },
+    openStore: () => store,
+    follow: async ({ outPath }) => {
+      suite.db.run(sql`vacuum into ${outPath}`);
+      return { exit: () => null, read: async () => progress, stop: async () => {} };
+    },
+  }));
+  await vi.waitFor(() => expect(follower.progress()).toEqual(progress));
+  const mirrorCloud = createCloudConnection({
+    ...f.options,
+    origin,
+    stateDir: dir,
+    readVenueId: () => readCloudVenueId(suite.db),
+  });
+  const app = new Hono();
+  mountPeerStatusApi(
+    app,
+    {
+      ...deps,
+      readFollow: follower.progress,
+      readEmergencySpare: emergencySpareReader(
+        deps,
+        { stateDir: dir, tunnelControlDir: dir, environment: "preproduction" },
+        mirrorCloud,
+        () => true,
+        follower.readCloudVenueId,
+      ),
+    },
+    deps.log,
+  );
+  const ask = async () => {
+    const nonce = randomUUID();
+    const response = await app.request("/api/node/peer-status", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(
+        signEnvelope(
+          "query",
+          {
+            ...binding,
+            purpose: "cloud-emergency-spare",
+            nonce,
+            atMs: Date.now(),
+          },
+          main,
+        ),
+      ),
+    });
+    expect(response.status).toBe(200);
+    const signed = verifyEnvelope<PeerStatusBody>(await response.json(), "status", (id) =>
+      id === spare.nodeId ? spare.publicKey : undefined,
+    );
+    expect(signed).toMatchObject({ valid: true, body: { nonce } });
+    if (!signed.valid) throw new Error("Unsigned spare status");
+    return signed.body;
+  };
+  expect(await readCloudVenueId(suite.db)).toBeNull();
+  expect((await ask()).emergencySpare).toBeNull();
+  const writer = new DatabaseSync(join(dir, SPARE_FOLLOW_DIR, VENUE_FILE));
+  try {
+    const writeVenueId = (id: string) =>
+      writer
+        .prepare(
+          "update settings set doc = json_set(doc, '$.cloudVenueId', ?) where module = 'venue'",
+        )
+        .run(id);
+    writeVenueId(binding.venueId);
+    expect(await readCloudVenueId(suite.db)).toBeNull();
+    const { emergencySpare } = await ask();
+    expect(emergencySpare).toEqual({
+      ...binding,
+      successorCloudPublicKey: expect.any(String),
+      successorTunnelPublicKey: tunnelKey,
+    });
+    const nomination = emergencySpareFromReply(binding, emergencySpare, spare.publicKey);
+    await cloud.rememberEmergencySpare(binding, nomination);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 55 * 60000);
+    onTestFinished(() => clock.mockRestore());
+    await cloud.refresh();
+    expect(f.requests.filter((v) => v[2] === "renew").at(-1)?.[7]).toEqual(
+      JSON.stringify({
+        emergencySpare: {
+          sourceNodeId: main.nodeId,
+          nodeId: spare.nodeId,
+          localPublicKey: spare.publicKey,
+          cloudPublicKey: emergencySpare?.successorCloudPublicKey,
+          tunnelPublicKey: tunnelKey,
+        },
+      }),
+    );
+    writeVenueId(randomUUID());
+    expect((await ask()).emergencySpare).toBeNull();
+    writer.exec("begin exclusive");
+    const locked = await ask();
+    expect(locked).not.toHaveProperty("emergencySpare");
+    expect(locked.follow).toMatchObject(progress);
+    expect(deps.log).toHaveBeenCalledWith("warn", "cloud.emergency_spare_read_failed", {
+      errorCode: "cloud.emergency_spare_copy_unavailable",
+    });
+  } finally {
+    writer.close();
+  }
 });
 
 describe("spare following", () => {

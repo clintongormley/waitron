@@ -138,6 +138,7 @@ declare module "@waitron/shared" {
     "cloud.tunnel_refused": Record<string, never>;
     "cloud.request_unavailable": Record<string, never>;
     "cloud.state_invalid": Record<string, never>;
+    "cloud.emergency_spare_copy_unavailable": Record<string, never>;
     "cloud.binding_conflict": Record<string, never>;
     "cloud.busy": Record<string, never>;
     "cloud.not_primary": Record<string, never>;
