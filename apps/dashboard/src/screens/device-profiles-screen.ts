@@ -907,7 +907,7 @@ export class DeviceProfilesScreen extends LitElement {
     const state = saveActionState({
       isDirty: () => Boolean(this.#draftScope?.isDirty() || this.#readerScope?.isDirty()),
     });
-    const awaitingJobs = this.editingId === null && !this.jobRolesRead;
+    const awaitingJobs = this.#ordering() && this.editingId === null && !this.jobRolesRead;
     return {
       ...state,
       variant: awaitingJobs ? ("secondary" as const) : state.variant,

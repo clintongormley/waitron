@@ -3963,6 +3963,28 @@ it("decimal input inactivity refuses ambiguous marks without clearing the timeou
   expect(save.disabled).toBe(false);
 });
 
+it("an invalid wait typed on a till profile does not block saving it as a kitchen profile", async () => {
+  const phone: DeviceProfile = { ...profiles[0]!, formFactor: "pos", inactivityTimeoutSeconds: 90 };
+  const api = stubApi({ getDeviceProfile: vi.fn().mockResolvedValue(phone) });
+  const el = await mount(api);
+  await profileAction(el, "edit-p1");
+  await flush(el);
+  const control = el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-inactivity]")!;
+  const native = control.shadowRoot!.querySelector("input")!;
+  native.value = "1,2,3";
+  native.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await el.updateComplete;
+  await chooseOption(el.shadowRoot!.querySelector("[data-test=profile-form-factor]")!, "kds");
+  await flush(el);
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
+  await flush(el);
+  expect(api.updateDeviceProfile).toHaveBeenCalledOnce();
+  const call = vi.mocked(api.updateDeviceProfile).mock.calls[0]!;
+  expect(call[3]).toBe("kds");
+  expect(call[4]).toBeNull();
+  expect(call[6] ?? {}).not.toHaveProperty("admittedStaffRoleIds");
+});
+
 describe("the printer lists while the venue's printers are not read", () => {
   const loading = { en: "Loading printers…", es: "Cargando impresoras…" } as const;
   const bottom = (el: DeviceProfilesScreen) =>
