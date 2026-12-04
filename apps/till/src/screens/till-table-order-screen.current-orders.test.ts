@@ -516,7 +516,7 @@ describe("Current orders and Sent service", () => {
     el.groupCommandBusy = true;
     await el.updateComplete;
     const panel = await sentPanelFor(el);
-    expect(sentAction(el, "unserve")).toBeNull();
+    await expect.poll(() => sentAction(el, "unserve")).toBeNull();
     undo.click();
     const croq = sentRowButton(panel, "l-croq");
     croq.click();
