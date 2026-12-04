@@ -483,16 +483,18 @@ the alarm. The machine-local stall watcher reports failed health workflows for i
 logs `Queued workflow discovery count shortfall` with counts and IDs. Running lists and job
 lists stay strict. A partial no-stall answer stays green, says that unread runs may hold
 waiting work and makes no whole-queue health claim; omitted queued runs may contain assigned
-work. Incomplete other inventories are reported without changing work; API failures remain
-visible. The explicit general `recover` helper remains manual. Non-planner health checks
+work. The other short inventories are reported without changing work. The explicit general
+`recover` helper remains manual. Non-planner health checks
 report a stop for a person to resolve.
 
 The health reader requests job inventories in pages of 30 and run inventories in pages of 100.
 Each GET attempt has a 15-second limit. On HTTP 5xx, standalone health commands retry workflow
 and job inventory pages up to twice, one second apart. If the inventory is still unreadable,
-the log reports `GitHub unreadable` with the page and status. An unreadable inventory supplies
-no queue verdict or basis for recovery. A read failure during post-cancellation verification
-still reports that a person must intervene. Routing and other GETs keep one retry on HTTP 5xx.
+the log and step summary report `GitHub unreadable` with the page and status. The queue check
+and planner recovery treat an unreadable job list as unknown and continue with readable runs.
+An unreadable workflow list ends the scan, and the idle probe requires readable inventory.
+A read failure during post-cancellation verification still reports that a person must intervene.
+Routing and other GETs keep one retry on HTTP 5xx.
 Writes and JSON parse errors are never retried, and the final error remains visible.
 The router's explicit blind decisions and a failed routing-module fetch log
 `CI_ROUTE_BLIND run=ID attempt=N` once. Use those lines to count reported blind choices after deployment. The workflow-module

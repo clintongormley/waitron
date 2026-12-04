@@ -1500,42 +1500,63 @@ describe("scheduled PR planner recovery", () => {
     return f;
   }
 
-  it.each([
-    { command: "recover-planners", failures: 3 },
-    { command: "check", failures: 3 },
-    { command: "check", failures: 2 },
-  ])("handles $failures GitHub 502 replies in $command", async ({ command, failures }) => {
-    const f = planner(),
-      reports = [];
-    const endpoint = "/repos/fixture/waitron/actions/runs/12/attempts/1/jobs?per_page=30&page=1";
-    let attempts = 0;
-    const request = (path, options) => {
-      if (path !== endpoint) return f.options.request(path, options);
-      return health.githubRequest(path, options, () => {
-        attempts++;
-        if (attempts <= failures)
-          throw Object.assign(new Error("Bad Gateway"), { stderr: "gh: Bad Gateway (HTTP 502)" });
-        return JSON.stringify({ total_count: 1, jobs: [f.job] });
-      });
-    };
-    const check = health.healthCommand(
-      command,
-      { ...f.options, request },
-      {
-        report: (line) => reports.push(line),
-      },
-    );
-    if (failures === 2) {
-      await expect(check).rejects.toThrow("SERVER STUCK: runs 12");
-    } else {
-      await check;
-      expect(reports.join("\n")).toContain(`GitHub unreadable: ${endpoint}`);
-      expect(reports.join("\n")).toContain("HTTP 502");
-      expect(reports.join("\n")).not.toMatch(/SERVER STUCK|No stalled server queue/);
-    }
-    expect(attempts).toBe(3);
-    expect(f.calls.filter(([, options]) => options?.method === "POST")).toEqual([]);
+  const badGateway = Object.assign(new Error("Bad Gateway"), {
+    stderr: "gh: Bad Gateway (HTTP 502)",
   });
+  const activeJobs = "/repos/fixture/waitron/actions/runs/12/attempts/1/jobs?per_page=30&page=1";
+
+  it.each([
+    { command: "recover-planners", failures: 3, endpoint: activeJobs },
+    { command: "check", failures: 3, endpoint: activeJobs },
+    { command: "check", failures: 2, endpoint: activeJobs },
+    {
+      command: "check",
+      failures: 3,
+      endpoint:
+        "/repos/fixture/waitron/actions/workflows/ci.yml/runs?status=queued&per_page=100&page=1",
+    },
+    {
+      command: "probe",
+      failures: 3,
+      endpoint:
+        "/repos/fixture/waitron/actions/workflows/ci.yml/runs?status=completed&per_page=100&page=1",
+    },
+  ])(
+    "handles $failures GitHub 502 replies in $command at $endpoint",
+    async ({ command, failures, endpoint }) => {
+      const f = planner(),
+        reports = [];
+      let attempts = 0;
+      const request = (path, options) => {
+        if (path !== endpoint)
+          return command === "probe" && path.includes("/runs?")
+            ? { total_count: 0, workflow_runs: [] }
+            : f.options.request(path, options);
+        return health.githubRequest(path, options, () => {
+          attempts++;
+          if (attempts <= failures) throw badGateway;
+          return JSON.stringify({ total_count: 1, jobs: [f.job] });
+        });
+      };
+      const check = health.healthCommand(
+        command,
+        { ...f.options, request },
+        {
+          report: (line) => reports.push(line),
+        },
+      );
+      if (failures === 2) {
+        await expect(check).rejects.toThrow("SERVER STUCK: runs 12");
+      } else {
+        await check;
+        expect(reports.join("\n")).toContain(`GitHub unreadable: ${endpoint}`);
+        expect(reports.join("\n")).toContain("HTTP 502");
+        expect(reports.join("\n")).not.toMatch(/SERVER STUCK|No stalled server queue/);
+      }
+      expect(attempts).toBe(3);
+      expect(f.calls.filter(([, options]) => options?.method === "POST")).toEqual([]);
+    },
+  );
 
   it.each(["full", "free", "read refused"])(
     "uses current capacity for planner rescue when the read is %s",
@@ -1941,6 +1962,55 @@ describe("scheduled PR planner recovery", () => {
     };
     return { f, g, request };
   }
+  it.each([
+    { command: "check", stage: "discovery" },
+    { command: "recover-planners", stage: "discovery" },
+    { command: "recover-planners", stage: "before cancellation" },
+    { command: "recover-planners", stage: "after cancellation" },
+  ])("handles unreadable jobs in $command $stage", async ({ command, stage }) => {
+    const { f, g, request } = pair(),
+      reports = [],
+      writes = [];
+    let attempts = 0;
+    const read = (path, options) => {
+      if (options?.method === "POST") writes.push(path);
+      const unreadable =
+        stage === "discovery" ||
+        (stage === "before cancellation" ? attempts > 0 : f.run.status === "completed");
+      if (path !== activeJobs || !unreadable) {
+        if (path === activeJobs) attempts++;
+        return request(path, options);
+      }
+      return health.githubRequest(path, options, () => {
+        throw badGateway;
+      });
+    };
+    const check = health.healthCommand(
+      command,
+      { ...f.options, request: read },
+      {
+        report: (line) => reports.push(line),
+      },
+    );
+    if (command === "check") {
+      await expect(check).rejects.toThrow("SERVER STUCK: runs 13 have jobs waiting");
+      expect(writes).toEqual([]);
+    } else if (stage === "after cancellation") {
+      await expect(check).rejects.toThrow(
+        `Cancelled PR run 12; intervention needed: GitHub unreadable: ${activeJobs}`,
+      );
+      expect(writes).toEqual(["/repos/fixture/waitron/actions/runs/12/force-cancel"]);
+    } else {
+      await check;
+      expect(g.run.run_attempt).toBe(2);
+      expect(writes).toEqual([
+        "/repos/fixture/waitron/actions/runs/13/force-cancel",
+        "/repos/fixture/waitron/actions/runs/13/rerun",
+      ]);
+    }
+    if (stage !== "after cancellation")
+      expect(reports.join("\n")).toContain(`GitHub unreadable: ${activeJobs}`);
+  });
   it("recovers every eligible PR without rescanning unrelated run inventories", async () => {
     const { f, request } = pair();
     const lists = [];
