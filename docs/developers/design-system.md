@@ -1967,7 +1967,7 @@ The bill picker and its actions sit together before the Eat here / Take away con
   between them. The list follows the till's Text size setting with a 16 px minimum, puts a muted
   check beside Paid and keeps the amount on one line. The sheet gives each bill at least 52 px,
   divides the rows with a line and leaves at least 20 px below **+ New bill**. At the default
-  text size the leading check sits in a 20 px column.
+  text size the leading check sits in a 20 px column, the words 10 px after it.
   A bill with unsent dishes shows one line per editor. The picker adds an unsent hint on its own
   line when another bill holds the signed-in person's unsent dishes, and marks that bill “Unsent”.
   Scroll to reach **+ New bill**, which is always last. While a bill is being made the action is
@@ -7746,7 +7746,9 @@ Move opens the **Move to** sheet, a `wt-step-sheet` anchored to Move (`DraftMove
 wider than 480 px (`--wt-menu-sheet-panel-breakpoint`), else a bottom sheet across the window, one `wt-menu-row` per place with its pill word muted at the right.
 As the bills sheet does, a `--wt-color-primary` `check` stands before the course every ticked dish is
 in (that button `aria-current`), and the last row, **New course**, is `--wt-color-primary-text` with a
-`--wt-color-primary` `plus` in the check's column. Choosing a place ends
+`--wt-color-primary` `plus` in the check's column. The icon and the words stand where the bills
+sheet's do, the words 10 px after the 20 px column (`checkColumnRowStyles`,
+`apps/till/src/screens/check-column-rows.ts`, shared by both sheets). Choosing a place ends
 selecting; dismissing the sheet keeps the ticks and hands focus back to Move. Send these fires the
 ticked dishes as one group and ends selecting when they leave the draft, the ticks staying if
 nothing was sent. After the bin or a send, focus goes to `#draft-title`.

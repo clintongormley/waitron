@@ -15,7 +15,15 @@ import {
   pointer,
   q,
 } from "./till-table-order-screen.drag.test-helpers.js";
-import { beer, flan, mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
+import {
+  beer,
+  flan,
+  leaveMenuSheet,
+  mount,
+  resized,
+  showView,
+} from "./till-table-order-screen.test-helpers.js";
+import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { scrollAreaOf } from "../widgets/row-text.js";
 import { moveSheetPanel, moveSheetShown } from "./draft-move.test-helpers.js";
 import {
@@ -856,6 +864,42 @@ it("Move to marks the course the ticked dishes are all in with a teal check, and
   await moveSheetShown(el.shadowRoot!);
   expect(marked()).toEqual([]);
   expect(el.shadowRoot!.querySelector("[data-draft-move-to][aria-current]")).toBeNull();
+});
+
+it("Move to's rows put their icon and words where the bills sheet puts New bill's", async () => {
+  /** Where a row's icon starts in it, and how far after the icon its words start. */
+  const spacing = (choice: Element) => {
+    const row = choice.getBoundingClientRect();
+    const icon = choice.querySelector(":scope > wt-icon")!.getBoundingClientRect();
+    const words = choice
+      .querySelector("wt-menu-row")!
+      .shadowRoot!.querySelector(".label")!
+      .getBoundingClientRect();
+    return { icon: icon.left - row.left, words: words.left - icon.right };
+  };
+  const bills = await mount({
+    orderId: "wo-1",
+    party: switcherParty,
+    bills: [partyBill("wo-1", 1, "38.50")],
+  });
+  await leaveMenuSheet(bills.el);
+  const switcher = q(bills.el, "[data-bill-switcher]");
+  await userEvent.click(switcher.shadowRoot!.querySelector("button")!);
+  const newBill = spacing(switcher.querySelector("[data-new-bill]")!);
+  expect(newBill.icon).toBeGreaterThan(0);
+  expect(newBill.words).toBeGreaterThan(0);
+  cleanupWidgets();
+
+  const { el } = await open();
+  await holdRow(el, 1);
+  await userEvent.click(move(el));
+  await el.updateComplete;
+  await moveSheetShown(el.shadowRoot!);
+  for (const key of ["new:1", "new"]) {
+    const drawn = spacing(q(el, `[data-draft-move-to="${key}"]`));
+    expect(drawn.icon, key).toBeCloseTo(newBill.icon, 0);
+    expect(drawn.words, key).toBeCloseTo(newBill.words, 0);
+  }
 });
 
 it("a bill print in progress greys the foot and keeps the ticks", async () => {

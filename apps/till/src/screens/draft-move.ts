@@ -11,6 +11,7 @@ import { groupNumberText } from "../widgets/group-name.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import { trackDialog } from "../widgets/track-dialog.js";
+import { checkColumnRowStyles } from "./check-column-rows.js";
 import { placeInGap } from "./draft-drag.js";
 import { type OrderSheetInsets, orderSheetPlacement } from "./table-action-panel-placement.js";
 
@@ -196,11 +197,7 @@ export class DraftMove {
 /** The Move to sheet's rows, as the bills sheet's: a teal check before the course the ticked dishes
  * are in, and New course teal, its plus in the same column. */
 export const draftMoveStyles = css`
-  [data-row-choice][data-draft-move-to] {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 0;
-  }
+  ${checkColumnRowStyles(css`[data-row-choice][data-draft-move-to]`)}
   [data-row-choice][data-draft-move-to]:not([aria-current]) > [data-row-check] {
     visibility: hidden;
   }
@@ -210,12 +207,5 @@ export const draftMoveStyles = css`
   }
   [data-row-choice][data-draft-move-to="new"] {
     color: var(--wt-color-primary-text);
-  }
-  [data-row-choice][data-draft-move-to] > wt-icon {
-    --wt-action-native-icon-color: var(--wt-color-primary);
-    margin-inline-start: var(--wt-menu-row-padding-start);
-    color: var(--wt-action-native-icon-color);
-    inline-size: max(calc(var(--wt-space-4) + var(--wt-space-1)), var(--wt-font-size-lg));
-    block-size: max(calc(var(--wt-space-4) + var(--wt-space-1)), var(--wt-font-size-lg));
   }
 `;
