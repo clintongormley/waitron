@@ -5731,7 +5731,7 @@ describe("the document choice on a handheld", () => {
         expect(vi.mocked(api.getPartyBills).mock.calls.length).toBe(reads + 1);
         expect(push).not.toHaveBeenCalled();
         expect(replace).not.toHaveBeenCalled();
-        expect(go).toHaveBeenCalledExactlyOnceWith(back === "button" ? -3 : -2);
+        expect(go).toHaveBeenCalledExactlyOnceWith(back === "button" ? -5 : -4);
         expect(vi.mocked(api.finishTable)).not.toHaveBeenCalled();
       } finally {
         push.mockRestore();
