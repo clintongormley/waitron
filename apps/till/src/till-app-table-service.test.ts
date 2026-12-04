@@ -3414,16 +3414,17 @@ describe("till-app table ordering: what Pay sends", () => {
     if (panel.localName === "till-bill-pay-dialog")
       panel.shadowRoot!.querySelector<HTMLElement>("[data-pay-continue]")!.click();
     else {
-      const field =
-        panel.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
-          "wt-input[name=tendered]",
-        )!;
+      panel.shadowRoot!.querySelector<HTMLElement>("[data-presented-pay-take]")!.click();
+      await flush(el);
+      const field = panel.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+        "[data-cash-pay] wt-price-input[name=tendered]",
+      )!;
       await field.updateComplete;
       const input = field.shadowRoot!.querySelector("input")!;
       input.value = "5";
       input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
       await flush(el);
-      panel.shadowRoot!.querySelector<HTMLElement>("[data-presented-pay-take]")!.click();
+      panel.shadowRoot!.querySelector<HTMLElement>("[data-cash-pay] [data-pay-continue]")!.click();
     }
     await flush(el);
   }
