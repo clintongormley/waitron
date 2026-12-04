@@ -31,6 +31,7 @@ test.each([
         userHandle: null,
       },
       getClientExtensionResults: () => ({}),
+      toJSON: vi.fn(),
     } as PublicKeyCredential);
 
     const assertion = await requestPasskeyAssertion(options, mode);
@@ -49,17 +50,21 @@ test.each([
 );
 
 test("cancelling the shared prompt aborts its pending browser request", async () => {
-  const started = Promise.withResolvers<AbortSignal>();
-  const credential = Promise.withResolvers<Credential | null>();
-  vi.spyOn(navigator.credentials, "get").mockImplementation((request) => {
-    const signal = request!.signal!;
-    started.resolve(signal);
-    signal.addEventListener("abort", () => credential.reject(signal.reason), { once: true });
-    return credential.promise;
+  let start!: (signal: AbortSignal) => void;
+  const started = new Promise<AbortSignal>((resolve) => {
+    start = resolve;
   });
+  vi.spyOn(navigator.credentials, "get").mockImplementation(
+    (request) =>
+      new Promise<Credential | null>((_, reject) => {
+        const signal = request!.signal!;
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        start(signal);
+      }),
+  );
 
   const assertion = requestPasskeyAssertion(options);
-  const signal = await started.promise;
+  const signal = await started;
   const refused = expect(assertion).rejects.toMatchObject({ name: "AbortError" });
   cancelPasskeyAuthentication();
   expect(signal.aborted).toBe(true);
