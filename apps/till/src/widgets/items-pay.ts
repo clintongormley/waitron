@@ -29,11 +29,9 @@ export interface PayLine {
   unitTotal: string | null;
   portionKey?: string;
   setMenu?: {
-    lineNo: number;
-    lineId: string;
     name: string;
     total: string;
-    dishIds: readonly string[];
+    dishCount: number;
   };
 }
 
@@ -148,7 +146,7 @@ export function itemsPriceBreakdown(
   const menu = picked[0]?.setMenu;
   if (
     menu !== undefined &&
-    picked.length === menu.dishIds.length &&
+    picked.length === menu.dishCount &&
     picked.every(
       (line) => line.setMenu === menu && picks.get(line.lineNo) === pickableUnits(line),
     ) &&

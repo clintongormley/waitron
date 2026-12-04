@@ -2229,7 +2229,7 @@ it.each(counterItemsPaidScenarios)(
       expect(api.takeBillPayment).toHaveBeenCalledOnce();
       if (method === "set menu")
         expect(text(paidScreen()?.querySelector("[data-items-paid-bill] p"))).toContain(
-          "Daily menu · 1 Beer",
+          "From Daily menu · 1 Beer",
         );
       expect(paidScreen()?.next).toBe("Back to Counter");
       await userEvent.click(

@@ -444,11 +444,9 @@ export function itemsPayLines(
       .filter(({ setMenuLineId }) => setMenuLineId === line.id)
       .map(({ lineId }) => lineId);
     const menu = {
-      lineId: line.id,
-      lineNo: line.lineNo,
       name: name(line),
       total: tabLineGross(line),
-      dishIds,
+      dishCount: dishIds.length,
     };
     for (const id of dishIds) menuByDish.set(id, menu);
   }

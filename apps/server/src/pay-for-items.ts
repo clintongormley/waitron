@@ -158,8 +158,21 @@ async function readPicks(
     return { id: row.id, lineNo: row.lineNo, part: quantity };
   });
   const ids = new Set(picked.map((line) => line.id));
-  // As the move works them out (`resolveMoveLines`, `moveOrderLines`) (D51).
   const wholePickIds = picked.flatMap((line) => (line.part === undefined ? [line.id] : []));
+  const whole = new Set(wholePickIds);
+  // Adding a menu also moves its dishes, so check the current membership inside the move.
+  for (const [id, dishes] of dishesOf) {
+    const menu = byId.get(id);
+    if (
+      menu?.setMenuRole !== "set_menu" ||
+      ids.has(id) ||
+      dishes.some((dish) => !whole.has(dish.id))
+    )
+      continue;
+    picked.push({ id, lineNo: menu.lineNo });
+    ids.add(id);
+    whole.add(id);
+  }
   for (const id of await setMenusHeldWhole(tx, billId, wholePickIds)) ids.add(id);
   await refuseMovingFrozenDishes(
     tx,
@@ -169,11 +182,7 @@ async function readPicks(
         : [],
     ),
   );
-  // A dish leaves whole when chosen whole or brought along by a set menu chosen whole; a part
-  // always leaves the rest behind. A set menu counts as leaving when its every dish does: the move
-  // takes one holding a discount of its own or a share of a bill still to be written along (D51,
-  // spec 6.4, D8), and the regrouping deletes any other.
-  const whole = new Set(picked.filter((line) => line.part === undefined).map((line) => line.id));
+  // A part leaves the rest behind unless a whole menu brings that dish along.
   const everyDish = rows.every(
     (row) =>
       row.parentLineId !== null ||

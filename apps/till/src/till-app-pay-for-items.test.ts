@@ -1214,7 +1214,6 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(previewItemPayment.mock.calls.at(-1)?.[1].picks).toEqual([
       { lineId: "line-4" },
       { lineId: "line-5" },
-      { lineId: "daily" },
     ]);
     await reviewItems(el);
     expect(text(inDialog(el, "[data-items-price-breakdown]"))).toBe(explanation);
@@ -1224,9 +1223,44 @@ describe("till-app: Pay for items on a bill of their own", () => {
       await press(el, "[data-pay-confirm]");
       const ticket = el.shadowRoot!.querySelector("till-settlement-document-dialog");
       expect(text(ticket?.shadowRoot?.querySelector("[data-items-paid-bill] p"))).toContain(
-        "Daily menu · 1 Tarta, 1 Vino",
+        "From Daily menu · 1 Tarta, 1 Vino",
       );
     }
+  });
+
+  it("sends only the picked dish when the till's saved set menu lists no other dishes", async () => {
+    const { el } = await mountApp({
+      smallScreen: true,
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([
+          billOf({ setMenus: { ...dailyMenu, dishes: dailyMenu.dishes.slice(0, 1) } }),
+        ]),
+      getTabLines: vi.fn().mockResolvedValue({
+        lines: [
+          paella,
+          { ...tarta, unitPriceGross: "0.00" },
+          line({
+            id: "daily",
+            lineNo: 6,
+            productId: null,
+            name: "Daily menu",
+            unitPriceGross: "14.00",
+          }),
+        ],
+        revision: 1,
+      }),
+      previewItemPayment: vi
+        .fn()
+        .mockResolvedValue(itemsPreview({ total: "6.00", applied: "6.00" })),
+    });
+
+    await chooseItems(el, [4]);
+    expect(api.previewItemPayment).toHaveBeenLastCalledWith(
+      "wo-4",
+      expect.objectContaining({ picks: [{ lineId: "line-4" }] }),
+      { signal: expect.any(AbortSignal) },
+    );
   });
 
   it("a changed allocation shows the items' new total", async () => {

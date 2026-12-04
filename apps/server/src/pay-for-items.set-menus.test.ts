@@ -211,6 +211,9 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     const newBill = await pay(bill, picks, "6.00");
 
     expect(await totalOf(newBill)).toBe("6.00");
+    expect((await specGrouping(spec, newBill)).rows).toEqual([
+      { what: "Soup", price: 600, in: null },
+    ]);
     expect(await totalOf(bill.tabId)).toBe("14.00");
   });
 
@@ -518,6 +521,20 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
       code: "set_menu.moves_with_set_menu",
       params: { dishName: "Hake" },
     });
+  });
+
+  it("carries the menu when every saved dish is picked, including a cancel that kept its charge", async () => {
+    const bill = await seatedBill("Soup", "Hake");
+    const soup = await specLineId(spec, bill.tabId, "Soup");
+    const hake = await specLineId(spec, bill.tabId, "Hake");
+    await cancelSpecLineKeepingCharge(spec, bill.tabId, hake);
+    await sendWater(bill);
+    const picks = [{ lineId: soup }, { lineId: hake }];
+
+    expect(await preview(bill, picks)).toBe("14.00");
+    const newBill = await pay(bill, picks, "14.00");
+    expect(await totalOf(newBill)).toBe("14.00");
+    expect(await totalOf(bill.tabId)).toBe("2.00");
   });
 
   it("prices and pays a dish of a Daily on a counter takeaway bill", async () => {

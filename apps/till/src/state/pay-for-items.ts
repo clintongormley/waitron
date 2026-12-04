@@ -54,28 +54,14 @@ export function itemsChoiceOf(
     return units !== undefined && wholeLine(line, units);
   });
   if (lines.length > 0 && everyLine) return { kind: "whole" };
-  const chosen: ItemsChoice["picks"] = [];
-  const whole = new Set<string>();
-  const menus = new Set<NonNullable<PayLine["setMenu"]>>();
-  for (const line of lines) {
-    const units = picks.get(line.lineNo);
-    if (units === undefined) continue;
-    const pick = { lineNo: line.lineNo, lineId: line.lineId };
-    if (wholeLine(line, units)) {
-      chosen.push(pick);
-      whole.add(line.lineId);
-      if (line.setMenu !== undefined) menus.add(line.setMenu);
-    } else {
-      chosen.push({ ...pick, units });
-    }
-  }
-  // Frozen dishes can move with their set menu only when the request names its line too.
-  for (const { lineNo, lineId, dishIds } of menus) {
-    if (dishIds.every((id) => whole.has(id))) chosen.push({ lineNo, lineId });
-  }
   return {
     kind: "items",
-    picks: chosen,
+    picks: lines.flatMap((line) => {
+      const units = picks.get(line.lineNo);
+      if (units === undefined) return [];
+      const pick = { lineNo: line.lineNo, lineId: line.lineId };
+      return [wholeLine(line, units) ? pick : { ...pick, units }];
+    }),
     ...(invoice === undefined ? {} : { invoice }),
   };
 }
