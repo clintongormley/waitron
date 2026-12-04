@@ -554,7 +554,8 @@ export const draftRowSlotStyles = css`
     outline: var(--wt-focus-ring);
     outline-offset: var(--wt-focus-offset);
   }
-  .draft-grip:has(~ .draft-row-select[data-until-focused]:focus-visible) {
+  /* A course's rows share one parent, so only the very next sibling is this row's own box. */
+  .draft-grip:has(+ .draft-row-select[data-until-focused]:focus-visible) {
     visibility: hidden;
   }
   /* The column stays for the box; the grip is not drawn, as the row's own styles say. */

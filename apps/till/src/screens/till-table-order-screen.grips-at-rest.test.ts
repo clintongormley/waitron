@@ -3,7 +3,10 @@ import { page, userEvent } from "vitest/browser";
 import type { WtSelectingHeader } from "@waitron/ui";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
+import { DraftStore } from "../state/draft-sync.js";
+import { current, groups, now } from "./till-table-order-screen.current-orders.test-helpers.js";
 import { baskets, open, q } from "./till-table-order-screen.drag.test-helpers.js";
+import { flan, mount, resized } from "./till-table-order-screen.test-helpers.js";
 import type { TillBasket } from "../widgets/basket.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
@@ -94,4 +97,32 @@ it("a course heading's box shows once selecting starts", async () => {
   await baskets(el);
   const course = courseBox(el, "new:1")!;
   expect(seen(course.querySelector(".draft-select-box")!)).toBe(true);
+});
+
+it("a focused box hides only its own row's grip, not an earlier row's in the same course", async () => {
+  const draft = new DraftStore();
+  draft.loadFrom("draft", [
+    { product: flan, quantity: "1", place: { kind: "new", slot: 1 } },
+    {
+      product: { ...flan, id: "pie", name: "Pie" },
+      quantity: "1",
+      place: { kind: "new", slot: 1 },
+    },
+  ]);
+  const { el } = await mount({ draftStore: draft, currentOrders: current(), groups, now });
+  el.style.width = "1280px";
+  await resized(el);
+  await baskets(el);
+  // One course: both grips and boxes share a parent.
+  expect(grip(el, 0).parentElement).toBe(grip(el, 1).parentElement);
+
+  await tabTo(el, 1);
+  expect(el.shadowRoot!.activeElement).toBe(box(el, 1));
+  expect(seen(grip(el, 0))).toBe(true);
+  expect(seen(grip(el, 1))).toBe(false);
+
+  rowOpen(el, 1).focus();
+  await el.updateComplete;
+  expect(seen(grip(el, 0))).toBe(true);
+  expect(seen(grip(el, 1))).toBe(true);
 });
