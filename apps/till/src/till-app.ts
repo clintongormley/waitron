@@ -19297,7 +19297,12 @@ export class TillApp extends LitElement {
     const trigger = root?.querySelector<HTMLElement>(
       `[data-payment-refund-ack="${CSS.escape(refundId)}"]`,
     );
-    (trigger ?? root?.querySelector<HTMLElement>('wt-price-input[name="tendered"]'))?.focus();
+    const target =
+      trigger ??
+      root?.querySelector<HTMLElement>(
+        'wt-price-input[name="tendered"], wt-input[name="externalRef"]',
+      );
+    target?.focus();
   }
 
   #closeBillPaying(): void {

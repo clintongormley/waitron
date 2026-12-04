@@ -486,7 +486,10 @@ describe("till-app: paying a table from a handheld", () => {
     expect(inDialog(el, "[data-quiet-pay-cash]")).not.toBeNull();
   });
 
-  async function cashConfirmationForQr(overrides: Record<string, unknown> = {}) {
+  async function shareTenderConfirmation(
+    overrides: Record<string, unknown> = {},
+    method: "cash" | "other-card" = "cash",
+  ) {
     const previewBillPayment = vi.fn(async (_id: string, request: BillPaymentAsk) =>
       request.method === "cash"
         ? { ...cash("40.00", request.addedTip ? "0.00" : "10.00"), tip: request.addedTip ?? "0.00" }
@@ -500,20 +503,27 @@ describe("till-app: paying a table from a handheld", () => {
     await splitAmong(el, 3);
     await expect.poll(() => inDialog(el, "[data-pay-own-receipt]")).not.toBeNull();
     await answerOwnReceipt(el, "no", { ifUnanswered: true });
-    await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
-    await type(el, "tendered", "50");
+    if (method === "cash") {
+      await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
+      await type(el, "tendered", "50");
+    } else {
+      await press(el, "[data-quiet-pay-manual]");
+      await type(el, "externalRef", "OP-17");
+    }
     await press(el, "[data-pay-continue]");
     await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
     const confirmPath = location.pathname;
     expect(confirmPath).toMatch(/^\/pos\/.*\/payment\/confirm$/);
-    inDialog(el, 'input[name="leaveTip"][value="all"]')!.click();
-    await expect.poll(() => dialog(el)?.preview?.tip).toBe("10.00");
-    await expect.poll(() => inDialog(el, "[data-pay-confirm]")?.disabled).toBe(false);
+    if (method === "cash") {
+      inDialog(el, 'input[name="leaveTip"][value="all"]')!.click();
+      await expect.poll(() => dialog(el)?.preview?.tip).toBe("10.00");
+      await expect.poll(() => inDialog(el, "[data-pay-confirm]")?.disabled).toBe(false);
+    }
 
     return { el, confirmPath, openQr: () => openPayQr(el), scanner: () => payScanner(el) };
   }
 
-  async function cashConfirmationWithRefund() {
+  async function shareConfirmationWithRefund(method: "cash" | "other-card" = "cash") {
     const refund: BillRefundView = {
       id: "refund-1",
       paymentId: "pay-1",
@@ -525,24 +535,27 @@ describe("till-app: paying a table from a handheld", () => {
       createdAt: "2026-09-30T20:10:00.000Z",
       completedAt: "2026-09-30T20:10:00.000Z",
     };
-    const { el, confirmPath } = await cashConfirmationForQr({
-      getBillBalance: vi.fn().mockResolvedValue(
-        balanceOf({
-          payments: [paymentOf({ applied: "1.00", tendered: "1.00", refunds: [refund] })],
+    const { el, confirmPath } = await shareTenderConfirmation(
+      {
+        getBillBalance: vi.fn().mockResolvedValue(
+          balanceOf({
+            payments: [paymentOf({ applied: "1.00", tendered: "1.00", refunds: [refund] })],
+          }),
+        ),
+        getTenderRefundAcknowledgment: vi.fn().mockResolvedValue({
+          parent: "bill",
+          workingOrderId: "wo-4",
+          paymentReference: refund.paymentId,
+          refund,
+          printQueued: false,
+          issuer: { venueName: "Venue", nif: "61000002T" },
+          customerName: null,
+          method: "cash",
+          last4: null,
         }),
-      ),
-      getTenderRefundAcknowledgment: vi.fn().mockResolvedValue({
-        parent: "bill",
-        workingOrderId: "wo-4",
-        paymentReference: refund.paymentId,
-        refund,
-        printQueued: false,
-        issuer: { venueName: "Venue", nif: "61000002T" },
-        customerName: null,
-        method: "cash",
-        last4: null,
-      }),
-    });
+      },
+      method,
+    );
     const acknowledgment = () => el.shadowRoot!.querySelector("till-refund-acknowledgment");
     const open = async () => {
       await press(el, '[data-payment-refund-ack="refund-1"]');
@@ -552,7 +565,7 @@ describe("till-app: paying a table from a handheld", () => {
   }
 
   it("Back from an acknowledgment keeps the addressed Cash confirmation", async () => {
-    const { el, confirmPath, acknowledgment, open } = await cashConfirmationWithRefund();
+    const { el, confirmPath, acknowledgment, open } = await shareConfirmationWithRefund();
     const push = vi.spyOn(history, "pushState");
     const replace = vi.spyOn(history, "replaceState");
     onTestFinished(() => {
@@ -587,25 +600,31 @@ describe("till-app: paying a table from a handheld", () => {
     expect(acknowledgment()).toBeNull();
   });
 
-  it("an acknowledgment closes when its addressed confirmation goes away", async () => {
-    const { el, confirmPath, acknowledgment, open } = await cashConfirmationWithRefund();
-    await open();
-    emit(dialog(el)!, "bill-pay-edit");
+  it.each([
+    ["cash", "tendered", "[data-quiet-pay-cash]"],
+    ["other-card", "externalRef", "[data-quiet-pay-manual]"],
+  ] as const)(
+    "an acknowledgment closes when its addressed %s confirmation goes away",
+    async (method, field, button) => {
+      const { el, confirmPath, acknowledgment, open } = await shareConfirmationWithRefund(method);
+      await open();
+      emit(dialog(el)!, "bill-pay-edit");
 
-    await expect.poll(acknowledgment).toBeNull();
-    expect(location.pathname).toBe(confirmPath.replace(/confirm$/, "cash"));
-    await expect
-      .poll(() => dialog(el)?.shadowRoot?.activeElement?.getAttribute("name"))
-      .toBe("tendered");
-    history.back();
-    await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(true);
-    await discardUnsavedLeave(el);
-    await expect.poll(() => location.pathname).toBe(confirmPath.replace(/confirm$/, "share"));
-    expect(inDialog(el, "[data-quiet-pay-cash]")).not.toBeNull();
-  });
+      await expect.poll(acknowledgment).toBeNull();
+      expect(location.pathname).toBe(confirmPath.replace(/confirm$/, method));
+      await expect
+        .poll(() => dialog(el)?.shadowRoot?.activeElement?.getAttribute("name"))
+        .toBe(field);
+      history.back();
+      await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(true);
+      await discardUnsavedLeave(el);
+      await expect.poll(() => location.pathname).toBe(confirmPath.replace(/confirm$/, "share"));
+      expect(inDialog(el, button)).not.toBeNull();
+    },
+  );
 
   it("an acknowledgment closes in place when its addressed confirmation locks", async () => {
-    const { el, confirmPath, acknowledgment, open } = await cashConfirmationWithRefund();
+    const { el, confirmPath, acknowledgment, open } = await shareConfirmationWithRefund();
     await open();
     dialog(el)!.confirmationLocked = true;
 
@@ -618,7 +637,7 @@ describe("till-app: paying a table from a handheld", () => {
   it.each([false, true])(
     "withdrawing Cash leaves the guest's share with a working Back (acknowledgment open: %s)",
     async (acknowledgmentOpen) => {
-      const { el, confirmPath, acknowledgment, open } = await cashConfirmationWithRefund();
+      const { el, confirmPath, acknowledgment, open } = await shareConfirmationWithRefund();
       if (acknowledgmentOpen) await open();
       dialog(el)!.takesCash = false;
 
@@ -659,7 +678,7 @@ describe("till-app: paying a table from a handheld", () => {
       push.mockRestore();
       replace.mockRestore();
     });
-    const { el, confirmPath, openQr, scanner } = await cashConfirmationForQr();
+    const { el, confirmPath, openQr, scanner } = await shareTenderConfirmation();
     const confirmedTip = text(inDialog(el, "[data-pay-tip] dd"));
     for (const close of [
       () => history.back(),
@@ -693,7 +712,7 @@ describe("till-app: paying a table from a handheld", () => {
       replace.mockRestore();
     });
     const setDeviceEquipment = vi.fn().mockResolvedValue(equipmentWith(THIRD_READER));
-    const { el, confirmPath, openQr, scanner } = await cashConfirmationForQr({
+    const { el, confirmPath, openQr, scanner } = await shareTenderConfirmation({
       getDeviceEquipment: vi.fn().mockResolvedValue({
         roles: [
           roleOf("receipt", BAR_PRINTER, [BAR_PRINTER]),
@@ -736,7 +755,7 @@ describe("till-app: paying a table from a handheld", () => {
       .spyOn(navigator.mediaDevices, "getUserMedia")
       .mockReturnValue(new Promise(() => {}));
     onTestFinished(() => media.mockRestore());
-    const { el, confirmPath, openQr, scanner } = await cashConfirmationForQr();
+    const { el, confirmPath, openQr, scanner } = await shareTenderConfirmation();
     await openQr();
 
     dialog(el)!.preview = null;
