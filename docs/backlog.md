@@ -552,6 +552,13 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   starts from "What is it for?" and fixes the kind; printers become one row per printer; the list
   gains "Used by". Lane D; [spec](superpowers/specs/2026-12-04-a1849-device-profiles-redesign-design.md).
 
+- **A1851. Devices page and pairing a device** (owner, 2026-12-04, approved over mock-ups). A
+  device that asks before Add a device is open waits for the dashboard instead of being refused;
+  one verb, "pair", on both screens; Back no longer denies; inherited printers show in the list;
+  rows on a phone; fields follow what the profile supports. Part 1 (asking early) is a sign-in
+  change, so the full review path. Lane D;
+  [spec](superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md).
+
 - **A1848. Nobody signs in on a kitchen screen** (owner, 2026-12-04, "Remove cook sign-in"):
   undoes A436 (#4101). Kitchen profiles lose job roles and auto-logout; moved dishes show the device.
   Sign-in change, so the full review path; lands before A1849's kitchen-profile part.
