@@ -1045,8 +1045,7 @@ export const en = {
   // Placing and prep
   "action.place": "Send",
   "action.send_to_prep": "Send to prep",
-  // Station display. The view toggles name the view they switch TO. `station.min` is a suffix word,
-  // rendered as `${n} ${t(key)}`.
+  // The view toggles name the view they switch to.
   "kitchen_screen.station": "Station screen",
   "kitchen_screen.pass": "Pass",
   "kitchen_screen.pass_display": "Pass display",
@@ -1073,9 +1072,7 @@ export const en = {
   "station.empty": "Nothing in the station",
   "station.view_merged": "Merged",
   "station.view_stacked": "Stacked",
-  "station.min": "min",
   "order.was_numbers": "(was {numbers})",
-  // A suffix word, like `station.min`.
   "station.overdue_count": "overdue",
   "station.to_make": "{n} dishes to make",
   "station.to_make_one": "1 dish to make",
@@ -4165,7 +4162,6 @@ export const es: Record<StringKey, string> = {
   "station.empty": "Nada en la estación",
   "station.view_merged": "Todo junto",
   "station.view_stacked": "Por estación",
-  "station.min": "min",
   "order.was_numbers": "(antes {numbers})",
   "station.overdue_count": "con retraso",
   "station.to_make": "{n} platos por hacer",
