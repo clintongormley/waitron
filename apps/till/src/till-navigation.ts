@@ -403,12 +403,13 @@ export class TillNavigation {
     const pay = this.#currentPay();
     if (!pay) return false;
     const from = pay.phase;
-    const acknowledgmentFromConfirmation = phase === "refund-acknowledgment" && from === "confirm";
+    const acknowledgmentFromChild =
+      phase === "refund-acknowledgment" && (from === "confirm" || from === "items-review");
     if (
       (phase === "refund-acknowledgment" || phase === "paid") &&
       from !== "pay" &&
       from !== "share" &&
-      !acknowledgmentFromConfirmation
+      !acknowledgmentFromChild
     )
       return false;
     const allowed =
@@ -423,7 +424,7 @@ export class TillNavigation {
               : from === "pay" ||
                 from === "share" ||
                 from === "items-review" ||
-                acknowledgmentFromConfirmation ||
+                acknowledgmentFromChild ||
                 (phase === "second-card" && from === "other-card");
     if (allowed) this.#writePay(phase, pay.parent, false, pay.counterBill);
     return allowed;

@@ -17906,11 +17906,13 @@ export class TillApp extends LitElement {
     const dialog = this.shadowRoot!.querySelector("till-bill-pay-dialog");
     await dialog?.updateComplete;
     const root = dialog?.shadowRoot;
+    await root?.querySelector("wt-top-bar")?.updateComplete;
     const target =
       root?.querySelector<HTMLElement>(`[data-payment-refund-ack="${CSS.escape(refundId)}"]`) ??
       root?.querySelector<HTMLElement>(
         'wt-price-input[name="tendered"], wt-input[name="externalRef"]',
-      );
+      ) ??
+      root?.querySelector("wt-top-bar")?.shadowRoot?.querySelector("wt-button");
     target?.focus();
   }
 

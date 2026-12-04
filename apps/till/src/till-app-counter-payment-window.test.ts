@@ -15,6 +15,7 @@ import {
   BAR_PRINTER,
   balanceOf,
   choosePayWay,
+  completedBillRefund,
   closeBillPay,
   takeBillPaymentFromDialog,
   money,
@@ -1664,6 +1665,46 @@ it("separate Counter Pay unwinds Cash, dish review and Items one screen at a tim
   await expect.poll(() => dialog(el)).toBeNull();
   expect(location.pathname).toBe(payPath.replace(/\/payment\/pay$/, ""));
 });
+
+it.each(["Back", "Items becomes unavailable"] as const)(
+  "separate Counter dish review closes its acknowledgment when %s",
+  async (close) => {
+    const { el } = await sentWaitingOrder(() => "no", {
+      ...completedBillRefund({
+        workingOrderId: "placed-order",
+        status: "placed",
+        total: "35.00",
+        outstanding: "35.00",
+      }),
+      previewItemPayment: vi
+        .fn()
+        .mockResolvedValue({ total: "30.00", applied: "30.00", tip: "0.00", change: "20.00" }),
+    });
+    const payPath = location.pathname;
+    await choosePayWay(el, "items");
+    await pressPayDish(el, 1);
+    await reviewItems(el);
+    const acknowledgment = () => el.shadowRoot!.querySelector("till-refund-acknowledgment");
+    const link = '[data-payment-refund-ack="refund-1"]';
+    await press(el, link);
+    await expect.poll(acknowledgment).not.toBeNull();
+    if (close === "Back") {
+      expect(location.pathname).toBe(payPath.replace(/pay$/, "refund-acknowledgment"));
+      history.back();
+      await expect.poll(acknowledgment).toBeNull();
+      expect(location.pathname).toBe(payPath.replace(/pay$/, "items-review"));
+      expect(inDialog(el, "[data-items-review] wt-dish-pick-row")).toHaveProperty("label", "Lunch");
+      return;
+    }
+    dialog(el)!.itemsBarred = "bill_pay.items_barred_counter_receipt";
+    await expect.poll(acknowledgment).toBeNull();
+    expect(location.pathname).toBe(payPath);
+    expect(inDialog(el, "[data-pay-items-reason]")).not.toBeNull();
+    history.back();
+    await expect.poll(() => dialog(el)).toBeNull();
+    expect(location.pathname).toBe(payPath.replace(/\/payment\/pay$/, ""));
+  },
+);
 
 it("separate Counter Pay retires review when a chosen dish disappears under Cash", async () => {
   const { el } = await sentWaitingOrder(() => "no");

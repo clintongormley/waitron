@@ -551,7 +551,7 @@ export class TillBillPayDialog extends LitElement {
     } else if (changed.has("takesCash")) this.method = this.takesCash ? "cash" : "card";
     if (changed.has("amount")) this.typedAmountValue = this.amount;
     if (!this.quiet && changed.has("asked") && this.asked === null) this.ownReceipt = null;
-    const reviewingItems = this.itemsReview;
+    const reviewingItems = this.itemsReview && (this.#opening || this.showsRefundAcknowledgment);
     const billBefore = (changed.get("balance") as BillBalance | null | undefined)?.workingOrderId;
     if (
       billBefore !== undefined &&
@@ -568,8 +568,7 @@ export class TillBillPayDialog extends LitElement {
     if (!this.busy && this.asked === null && !this.confirmationLocked) {
       const before = (changed.get("lines") as PayLine[] | undefined) ?? this.lines;
       const picks = reconcileItemPicks(before, this.lines, this.picks);
-      if (this.itemsReview && pickedDishCount(picks) < pickedDishCount(this.picks))
-        this.itemsReview = false;
+      this.itemsReview &&= pickedDishCount(picks) >= pickedDishCount(this.picks);
       this.picks = picks;
     }
     if (
@@ -577,7 +576,7 @@ export class TillBillPayDialog extends LitElement {
       !this.confirmationLocked &&
       this.quiet &&
       this.#separatePay &&
-      (this.#opening || this.preview !== null) &&
+      (this.#opening || reviewingItems || this.preview !== null) &&
       this.chosenWay === "items" &&
       this.itemsBarred !== null
     ) {
@@ -588,7 +587,7 @@ export class TillBillPayDialog extends LitElement {
         this.payHistory?.retirePayChild("items", "pay");
       }
     }
-    if (reviewingItems && !this.itemsReview && this.#opening && !this.busy) {
+    if (reviewingItems && !this.itemsReview && !this.busy) {
       this.#feedback.attempted = false;
       if (this.#tenderChild()) this.#retireTender();
       else this.quietEntry = false;
@@ -1573,8 +1572,8 @@ export class TillBillPayDialog extends LitElement {
   }
 
   get canTrackRefundAcknowledgment(): boolean {
-    if (this.confirmationLocked || this.itemsReview || this.nextOffered) return false;
-    return this.#separatePay && (!this.preview || !!this.qrHistory || !!this.#tenderChild());
+    if (!this.#separatePay || this.confirmationLocked || this.nextOffered) return false;
+    return !this.preview || !!this.qrHistory || !!this.#tenderChild();
   }
 
   #tenderChild(): "cash" | "other-card" | undefined {
