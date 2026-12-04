@@ -29,7 +29,7 @@ export interface InvoiceLookupRow {
 
 const INVOICE_LOOKUP_LIMIT = 20;
 
-/** The invoice's latest version, whose customer is the one the invoice is to now. */
+/** The invoice's newest version (`latestVersionIdSql`), which names the customer as last corrected. */
 const latest = alias(sales, "latest_version");
 const latestVersion = eq(latest.id, latestVersionIdSql(sql`${sales.id}`));
 

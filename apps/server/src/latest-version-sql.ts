@@ -1,14 +1,19 @@
 import { sql, type SQL } from "drizzle-orm";
 
 /**
- * The id of the latest version of the invoice `invoiceId` (`latestVersionOf` in `@waitron/core`),
- * as an expression a list can select for every row in one statement: the restatement of it that no
- * sale restates, else the invoice itself. Every restatement corrects the invoice it restates
- * (`sales_restatement_names_latest`), so a sale no restatement corrects answers itself.
+ * The id of the newest version of the sale `invoiceId`, as an expression a list can select for
+ * every row in one statement. It starts from the sale's replacement when it has one, else the sale
+ * (`replacementOrSelf` in `@waitron/core`), and answers the restatement correcting that
+ * sale which no sale restates, else that sale. So an invoice answers its newest version, and a
+ * correction other than a replacement, which core never corrects again (`refuseCorrectiveTarget`),
+ * answers itself.
  */
 export function latestVersionIdSql(invoiceId: SQL): SQL {
+  const replacement = sql`(select replacement.id from sales replacement
+    where replacement.corrects_sale_id = ${invoiceId} and replacement.replaces_original = 1)`;
   return sql`coalesce((select version.id from sales version
-    where version.corrects_sale_id = ${invoiceId} and version.restates_sale_id is not null
+    where version.corrects_sale_id = coalesce(${replacement}, ${invoiceId})
+      and version.restates_sale_id is not null
       and not exists (select 1 from sales later where later.restates_sale_id = version.id)),
-    ${invoiceId})`;
+    ${replacement}, ${invoiceId})`;
 }

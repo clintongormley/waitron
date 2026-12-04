@@ -428,7 +428,7 @@ async function readSaleLines(tx: Transaction, saleId: string): Promise<OrderLine
 }
 
 async function readInvoices(tx: Transaction, saleId: string): Promise<OrderInvoice[]> {
-  // The customer is the invoice's latest version's: whom it is to now, its details corrected.
+  // The customer as the invoice's newest version (`latestVersionIdSql`) names them.
   const latest = alias(sales, "latest_version");
   const base = await tx
     .select({
