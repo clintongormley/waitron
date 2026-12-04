@@ -29,8 +29,9 @@ keyboard move, timing and drop paths.
       cleanup. Reuse the CSS from `wt-drag-copy.ts` for copy, gap and line. Keep the sent reminder as
       its before marker when present.
 - [ ] In `apps/till/src/screens/draft-course-heading.ts`, wrap the existing title in a span so the
-      copy can read its computed style. Mark the gap on `wt-course-heading` with `data-course-drag-source`. The grip and any selection
-      checkbox stay visible beside it. Include the shared styles in `draftCourseHeadingStyles`. Use
+      copy can read its computed style. Mark the full-width header with `data-course-drag-source`.
+      Hide the grip and checkbox visually so the gap stays empty and the grip can keep focus. Include
+      the shared styles in `draftCourseHeadingStyles`. Use
       `data-drop-position` for the dashed line and remove the old solid shadow rules. Position the
       draft section so the line can sit on its edge above the grip. The paint lets pointer hits through
       and adds no focus stops.
@@ -42,6 +43,8 @@ keyboard move, timing and drop paths.
       As cleared by the watcher at 20:55 on 4 December, redraw in `hostUpdated` while any drag is
       held. Keep the public `dragging` flag for dish drags so the New course box and row drag marks
       stay off during course drags.
+      At 23:13 the watcher cleared Lane P's two visual fixes: the gap fills the full heading, and
+      over a heading where the course will land above it, the copy hangs 8 px clear of the line.
 - [ ] Rerun the same browser file, `till-table-order-screen.drag.test.ts`, `.drag.a11y.test.ts`,
       `.grip-drag.test.ts`, `sent-orders.reorder.test.ts` and `.reorder.a11y.test.ts`, then typecheck
       Till. Update `docs/developers/design-system.md` and `shared-pieces.md`. Tell staff to let go at

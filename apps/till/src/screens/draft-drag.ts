@@ -297,24 +297,26 @@ export class DraftDrag implements ReactiveController {
     const press = this.#press;
     if (press?.course !== undefined) {
       const group = press.control.closest("[data-draft-group]")!;
-      const heading = group.querySelector("wt-course-heading")!;
+      const heading = press.control.parentElement!;
       this.#coursePaint.move(
         this.#host.renderRoot as ShadowRoot,
         heading,
-        heading.querySelector("span")!,
+        heading.querySelector("wt-course-heading span")!,
         group,
         this.#at.y,
       );
       if (target?.kind === "course") {
         const { top, bottom } = target.marker.getBoundingClientRect();
-        const width = Number.parseFloat(
-          getComputedStyle(target.marker).getPropertyValue("--wt-field-line-width-active"),
-        );
+        const tokens = getComputedStyle(target.marker);
+        const width = Number.parseFloat(tokens.getPropertyValue("--wt-field-line-width-active"));
         const lineTop = target.edge === "before" ? top : bottom - width;
         if (target.dishesTop !== undefined) this.#coursePaint.keepAbove(target.dishesTop);
-        // A copy already below the start of the line can stay over the heading it points to.
-        const overlapBottom = target.dishesTop === undefined ? lineTop + width : lineTop;
-        this.#coursePaint.keepAbove(lineTop, overlapBottom);
+        if (target.dishesTop !== undefined && target.edge === "before" && this.#at.y >= top) {
+          const gap = Number.parseFloat(tokens.getPropertyValue("--wt-space-2"));
+          this.#coursePaint.keepBelow(lineTop + width * 2 + gap);
+        } else {
+          this.#coursePaint.keepAbove(lineTop, lineTop + width);
+        }
       }
     }
     const lit =

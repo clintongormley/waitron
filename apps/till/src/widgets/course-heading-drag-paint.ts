@@ -75,6 +75,12 @@ export class CourseHeadingDragPaint {
     }
   }
 
+  keepBelow(edge: number): void {
+    const copy = this.#copy!;
+    const overlap = edge - copy.getBoundingClientRect().top;
+    if (overlap > 0) copy.style.top = `calc(${copy.style.top} + ${overlap}px)`;
+  }
+
   clear(): void {
     this.#source?.removeAttribute("data-course-drag-source");
     this.#copy?.remove();

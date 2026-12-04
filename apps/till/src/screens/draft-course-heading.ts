@@ -168,6 +168,15 @@ export const draftCourseHeadingStyles = css`
     grid-area: 1 / 2;
   }
 
+  .draft-course-header[data-course-drag-source] {
+    visibility: visible;
+    background: transparent;
+  }
+
+  .draft-course-header[data-course-drag-source] > * {
+    opacity: 0;
+  }
+
   button[data-draft-course-grip] {
     position: relative;
     z-index: 1;

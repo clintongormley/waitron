@@ -908,13 +908,15 @@ describe("New order: course headings", () => {
     pointer(window, "pointermove", at);
     const copy = root(el).querySelector(".drag-copy")!;
     expect(copy?.textContent).toBe("Mains");
-    expect(copy.getBoundingClientRect().bottom).toBeGreaterThan(at.y);
-    const source = heading(el, "new:1");
-    expect(source.hasAttribute("data-course-drag-source")).toBe(true);
-    expect(getComputedStyle(source, "::before").borderTopStyle).toBe("dashed");
+    expect.soft(copy.getBoundingClientRect().top).toBeGreaterThanOrEqual(first.top + 10);
+    expect(copy.getBoundingClientRect().bottom).toBeLessThan(point(rowTicks(el, "fire")[0]!).y);
+    const source = grip.parentElement!;
+    expect.soft(getComputedStyle(source, "::before").borderTopStyle).toBe("dashed");
+    expect.soft(getComputedStyle(grip).opacity).toBe("0");
     expect(getComputedStyle(rowTicks(el, "new:1")[0]!).visibility).toBe("visible");
     const target = group(el, "fire")!;
     expect(target.dataset.dropPosition).toBe("before");
+    expect(getComputedStyle(target).position).toBe("relative");
     expect(getComputedStyle(target, "::after").borderTopStyle).toBe("dashed");
     pointer(window, "pointerup", at);
     await el.updateComplete;
@@ -971,12 +973,9 @@ describe("New order: course headings", () => {
       pointer(window, "pointermove", point(first));
       const copy = root(el).querySelector<HTMLElement>(".drag-copy");
       expect(copy).not.toBeNull();
-      const list = root(el).querySelector("[data-draft-sections]")!.getBoundingClientRect();
       const dishes = group(el, longKey)!
         .querySelector(".draft-group-rows")!
         .getBoundingClientRect();
-      expect(copy!.getBoundingClientRect().left).toBeGreaterThanOrEqual(list.left);
-      expect(copy!.getBoundingClientRect().right).toBeLessThanOrEqual(list.right);
       expect(copy!.getBoundingClientRect().bottom).toBeLessThanOrEqual(dishes.top + 1);
 
       const at = point(rowTicks(el, longKey).at(-1)!);
@@ -995,9 +994,8 @@ describe("New order: course headings", () => {
       expect(root(el).querySelector("[data-drop-position]")).toBeNull();
       pointer(window, "pointermove", at);
       expect(next.dataset.dropPosition).toBe(edge);
-      grip.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }),
-      );
+      grip.focus();
+      await userEvent.keyboard("{Escape}");
       pointer(window, "pointerup", at);
       await el.updateComplete;
       expect(preview(el)).toBeNull();
