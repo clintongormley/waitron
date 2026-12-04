@@ -1401,13 +1401,18 @@ If the bill comes to €0.00, choose **Close** after you see the refund confirma
 bill, choose **Cash** or **Card** and **Confirm payment** for €0.00 to close it.
 
 **A receipt or invoice of their own.** When a guest pays part of a bill that has no invoice yet,
-ask whether they want a separate document for that amount. In **An amount**, use the switch before
-choosing **Pay**. Where Pay asks **Yes** or **No**, answer before taking payment.
+ask whether they want their own receipt or invoice for that amount. In **An amount**, use the switch
+before choosing **Pay**. Where Pay asks **Yes** or **No**, answer before taking payment.
 
-With the switch on or **Yes**, the till issues a separate receipt or invoice. On a bill set for a
-full invoice, the invoice for the part payment names the bill's customer and goes to the bill's
-chosen destination. With the switch off or **No**, the payment goes on the bill's final receipt
-or invoice.
+With the switch on or **Yes**, a separate receipt prints for that payment; for a full invoice
+instead, choose **Full invoice instead**, fill in the customer's details and how it is sent, and
+choose **Use for this payment**. **Full invoice instead**, **Change** and **Receipt instead** appear
+only on a device whose profile **Takes orders**; on another device, the payment's own document
+follows the bill's choice. On a bill set for a full invoice, the payment's own document starts from
+a full invoice to the bill's customer, sent the way the bill's invoice is set to go: choose
+**Change** to name another customer or send it another way, or **Receipt instead** for a receipt.
+The choice is for that payment alone; the bill keeps its own. With the switch off or **No**, the
+payment goes on the bill's final receipt or invoice.
 To see what took a part payment off, open the part payment's receipt or invoice in **Find a
 bill**.
 
