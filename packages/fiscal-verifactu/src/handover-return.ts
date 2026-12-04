@@ -8,6 +8,7 @@ import {
   liveBackupQuery,
   POST_SETTLEMENT_REFUSAL,
   refusalOn,
+  returnedSaleBills,
   saleReissues,
   triggerRaised,
   UNIQUE_VIOLATION,
@@ -459,6 +460,11 @@ export async function receiveReturnedOriginals(
         });
       }
       await insertRow(tx, "sales", { ...sale, working_order_id: null });
+      const billId = kept(tx, "working_orders", sale.working_order_id);
+      if (billId !== null)
+        await tx
+          .insert(returnedSaleBills)
+          .values({ saleId: String(sale.id), workingOrderId: String(billId) });
     }
     if (acceptedSales.has(String(sale.id))) continue;
     const incomingRefunds = returned.refunds.filter((row) => row.sale_id === sale.id);

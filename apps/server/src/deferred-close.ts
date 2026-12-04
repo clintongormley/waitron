@@ -268,9 +268,9 @@ type IneligibleReason = Exclude<
 
 /**
  * The invoice, as printed, and its issue day, of a sale recording a card charge of the bill taken
- * outside its part payments. A sale an old box issued for the bill comes back unlinked from it
- * (`receiveReturnedOriginals`); its card charge, returned only while a refund of it is pending, is
- * then the one link left. Part payments this box holds, card advances among them, are
+ * outside its part payments. A sale an old box issued for the bill comes back with no
+ * `working_order_id` (`receiveReturnedOriginals`); its card charge, returned only while a refund of
+ * it is pending, still names the bill. Part payments this box holds, card advances among them, are
  * `billsHoldingMoney`'s to judge.
  */
 async function chargedForASale(
