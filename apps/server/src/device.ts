@@ -234,8 +234,7 @@ export async function assertNoPaymentInProgress(tx: Transaction, deviceId: strin
 
 /**
  * Ends each open session on the device whose person `profileId` does not admit; every one when
- * the device is entering or leaving a shared display profile. Kitchen and till sessions have
- * different authority, so neither may carry across the change.
+ * the device is entering or leaving a shared display profile.
  */
 export async function endSessionsNotAdmitted(
   tx: Transaction,

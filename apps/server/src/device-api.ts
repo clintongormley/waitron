@@ -4,7 +4,7 @@ import { currentZoneDevice } from "./device-zones.js";
 import type { DeviceZoneSelectionInput } from "@waitron/module";
 import { Hono, type Context } from "hono";
 import { and, desc, eq, isNull } from "drizzle-orm";
-import { AppError, PERSON_HEADER } from "@waitron/shared";
+import { AppError } from "@waitron/shared";
 import {
   deviceNotDeleted,
   deviceProfiles,
@@ -507,7 +507,7 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
       return c.json(
         await deps.db.withWriteLock(async () => {
           const tx = deps.db;
-          const { screen } = await kitchenScreenOf(tx, c, device, "pass");
+          const screen = await kitchenScreenOf(tx, c, device, "pass");
           const board = await readScopedPassBoard(tx, passScopeOf(screen), {
             showNonPassStations: screen.showNonPassStations,
           });
@@ -523,7 +523,7 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
       return c.json(
         await deps.db.withWriteLock(async () => {
           const tx = deps.db;
-          const { screen } = await kitchenScreenOf(tx, c, device, "pass_monitor");
+          const screen = await kitchenScreenOf(tx, c, device, "pass_monitor");
           const board = await readScopedPassBoard(tx, passScopeOf(screen), {
             release: false,
             showNonPassStations: screen.showNonPassStations,
@@ -646,13 +646,13 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
       if (!isUuid(id)) throw new AppError("working_order.not_found", { workingOrderId: id });
       const request = stationMoveRequest(id, await readJsonBody<Record<string, unknown>>(c));
       const answer = await withTransaction(deps.db, async (tx) => {
-        const { screen, personId } = await kitchenScreenOf(tx, c, device, "station");
-        const moved = await moveDishesToStation(
+        const screen = await kitchenScreenOf(tx, c, device, "station");
+        return moveDishesToStation(
           tx,
           cfg,
           id,
           request,
-          { deviceId: device.deviceId, personId, kind: "kitchen" },
+          { deviceId: device.deviceId, personId: null, kind: "kitchen" },
           {
             assertFrom: async (stationId) => {
               if (!(await worksStation(tx, screen, stationId)))
@@ -660,9 +660,6 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
             },
           },
         );
-        return personId === null && c.req.header(PERSON_HEADER) !== undefined
-          ? { ...moved, personNotSignedIn: true }
-          : moved;
       });
       return c.json(answer);
     }),
