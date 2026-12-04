@@ -8,6 +8,7 @@ declare module "@waitron/shared" {
         | "bad_capabilities"
         | "bad_inactivity_timeout"
         | "shared_display_action"
+        | "shared_display_timeout"
         | "bad_starting_screen"
         | "duplicate_printer"
         | "default_not_listed"

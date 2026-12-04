@@ -498,19 +498,19 @@ describe("GET /api/staff (pre-login roster) + GET /api/till (public boot info)",
 });
 
 it.each([
-  { formFactor: "pos", inactivityTimeoutSeconds: 42 },
-  { formFactor: "pos", inactivityTimeoutSeconds: 42 },
-  { formFactor: "pos", inactivityTimeoutSeconds: 42 },
-  { formFactor: "kds", inactivityTimeoutSeconds: null },
-  { formFactor: "kds", inactivityTimeoutSeconds: 1_800 },
+  { formFactor: "pos", stored: 42, sent: 42 },
+  { formFactor: "pos", stored: 42, sent: 42 },
+  { formFactor: "pos", stored: 42, sent: 42 },
+  { formFactor: "kds", stored: null, sent: null },
+  { formFactor: "kds", stored: 1_800, sent: null },
 ] as const)(
-  "GET /api/till returns the enrolled $formFactor form factor with timeout $inactivityTimeoutSeconds and no canvas data",
-  async ({ formFactor, inactivityTimeoutSeconds }) => {
+  "GET /api/till returns the enrolled $formFactor form factor, its readable wait and no canvas data",
+  async ({ formFactor, stored, sent }) => {
     const [profile] = await seedDeviceProfiles(suite.db, {
       name: `Fixed ${formFactor}`,
       formFactor,
       capabilities: [],
-      inactivityTimeoutSeconds,
+      inactivityTimeoutSeconds: stored,
     });
     try {
       const enrolled = await enrolDeviceForTest(suite.db, cfg, {
@@ -529,7 +529,7 @@ it.each([
       expect(body).toHaveProperty("formFactor", formFactor);
       expect(body).not.toHaveProperty("canvas");
       expect(body).toHaveProperty("capabilities", []);
-      expect(body).toHaveProperty("inactivityTimeoutSeconds", inactivityTimeoutSeconds);
+      expect(body).toHaveProperty("inactivityTimeoutSeconds", sent);
       expect(body).not.toHaveProperty("startingScreen");
     } finally {
       await suite.db.execute(sql`delete from devices where device_profile_id = ${profile!.id}`);

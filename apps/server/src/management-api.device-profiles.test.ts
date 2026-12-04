@@ -449,21 +449,50 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
     }
   });
 
-  it("creates a kitchen profile with an idle sign-out", async () => {
+  it("refuses an auto-logout wait on a kitchen profile, on create and on update, and stores none", async () => {
     const app = mountApp();
+    const kitchenBody = (inactivityTimeoutSeconds: number | null) => ({
+      name: uniqueName("Kitchen"),
+      formFactor: "kds",
+      capabilities: ["act-as-kds"],
+      inactivityTimeoutSeconds,
+    });
+    const refused = await app.request("/management-api/device-profiles", {
+      method: "POST",
+      headers: { ...JSON_HEADERS, cookie: managerCookie },
+      body: JSON.stringify(kitchenBody(1_800)),
+    });
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({
+      error: { code: "device_profile.invalid", params: { reason: "shared_display_timeout" } },
+    });
+
     const created = await app.request("/management-api/device-profiles", {
       method: "POST",
       headers: { ...JSON_HEADERS, cookie: managerCookie },
-      body: JSON.stringify({
-        name: uniqueName("Kitchen"),
-        formFactor: "kds",
-
-        capabilities: ["act-as-kds"],
-        inactivityTimeoutSeconds: 1_800,
-      }),
+      body: JSON.stringify(kitchenBody(null)),
     });
     expect(created.status).toBe(201);
-    expect(((await created.json()) as ProfileRow).inactivityTimeoutSeconds).toBe(1_800);
+    const { id } = (await created.json()) as ProfileRow;
+    const createdRead = await app.request(`/management-api/device-profiles/${id}`, {
+      headers: { cookie: managerCookie },
+    });
+    expect(((await createdRead.json()) as ProfileRow).inactivityTimeoutSeconds).toBeNull();
+
+    const updated = await app.request(`/management-api/device-profiles/${id}`, {
+      method: "PUT",
+      headers: { ...JSON_HEADERS, cookie: managerCookie },
+      body: JSON.stringify(kitchenBody(300)),
+    });
+    expect(updated.status).toBe(400);
+    expect(await updated.json()).toMatchObject({
+      error: { code: "device_profile.invalid", params: { reason: "shared_display_timeout" } },
+    });
+    const read = await app.request(`/management-api/device-profiles/${id}`, {
+      headers: { cookie: managerCookie },
+    });
+    expect(read.status).toBe(200);
+    expect(((await read.json()) as ProfileRow).inactivityTimeoutSeconds).toBeNull();
   });
 
   it("GET by an unknown (well-formed) id → 404 device_profile.not_found", async () => {

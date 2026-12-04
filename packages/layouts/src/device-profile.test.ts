@@ -155,13 +155,13 @@ describe("validateStartingScreen", () => {
 
 describe("validateInactivityTimeout", () => {
   it("returns a positive integer unchanged", () => {
-    expect(validateInactivityTimeout(300)).toBe(300);
-    expect(validateInactivityTimeout(1)).toBe(1);
+    expect(validateInactivityTimeout(300, "pos")).toBe(300);
+    expect(validateInactivityTimeout(1, "pos")).toBe(1);
   });
 
   it("rejects 0 — NULL is the 'never' sentinel, so a zero timeout is not a valid value", () => {
     try {
-      validateInactivityTimeout(0);
+      validateInactivityTimeout(0, "pos");
       throw new Error("should have thrown");
     } catch (e) {
       expect(e).toBeInstanceOf(AppError);
@@ -170,14 +170,22 @@ describe("validateInactivityTimeout", () => {
     }
   });
 
-  it("allows a 30-minute timeout or Never", () => {
-    expect(validateInactivityTimeout(1_800)).toBe(1_800);
-    expect(validateInactivityTimeout(null)).toBeNull();
+  it("refuses a wait on a kitchen profile and accepts Never there", () => {
+    try {
+      validateInactivityTimeout(1_800, "kds");
+      throw new Error("should have thrown");
+    } catch (e) {
+      expect(e).toBeInstanceOf(AppError);
+      expect((e as AppError).code).toBe("device_profile.invalid");
+      expect((e as AppError).params).toEqual({ reason: "shared_display_timeout" });
+    }
+    expect(validateInactivityTimeout(null, "kds")).toBeNull();
+    expect(validateInactivityTimeout(1_800, "pos")).toBe(1_800);
   });
 
   it("rejects a negative value with device_profile.invalid {bad_inactivity_timeout}", () => {
     try {
-      validateInactivityTimeout(-5);
+      validateInactivityTimeout(-5, "pos");
       throw new Error("should have thrown");
     } catch (e) {
       expect(e).toBeInstanceOf(AppError);
@@ -187,7 +195,7 @@ describe("validateInactivityTimeout", () => {
   });
 
   it("rejects a non-integer value", () => {
-    expect(() => validateInactivityTimeout(1.5)).toThrow(AppError);
+    expect(() => validateInactivityTimeout(1.5, "pos")).toThrow(AppError);
   });
 });
 
