@@ -34,6 +34,7 @@ import {
   type Decimal,
 } from "@waitron/shared";
 import { typedAmount } from "../state/bill-payment.js";
+import { owedOf, type OwedReader } from "../state/counter-owed.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { receiptLanguageLabel } from "./receipt-language.js";
@@ -367,6 +368,10 @@ export class TillTenderPay extends LitElement {
   /** The language this order's receipt prints in. */
   @property() receiptLanguage = "";
   @property({ attribute: false }) confirmation?: RetainedTender;
+  /** Set where a collected order may already be part paid; read before Cash or a hand-keyed card. */
+  @property({ attribute: false }) readOwed?: OwedReader;
+  @state() private owedReading: "cash" | "card" | null = null;
+  @state() private owed?: { orderId: string; amount: Decimal; failed?: true };
 
   @state() private view: View = "idle";
   @state() private entry = "";
@@ -664,7 +669,7 @@ export class TillTenderPay extends LitElement {
   }
 
   #checkBeforeTender(onProceed: () => void): void {
-    if (!this.isConnected || this.busy || this.#checkingTender) return;
+    if (!this.isConnected || this.busy || this.#checkingTender || this.owedReading) return;
     this.#checkingTender = true;
     const resolve = (proceed: boolean) => {
       this.#checkingTender = false;
@@ -681,10 +686,49 @@ export class TillTenderPay extends LitElement {
   }
 
   #startPaying(): void {
-    this.#checkBeforeTender(() => {
-      this.entry = "";
-      this.view = "paying";
-    });
+    this.#checkBeforeTender(() =>
+      this.#readOwedThen("cash", () => {
+        this.entry = "";
+        this.view = "paying";
+      }),
+    );
+  }
+
+  get #due(): Decimal {
+    const owed = this.owed?.orderId === this.store.id ? this.owed : undefined;
+    return owed === undefined || owed.failed ? this.store.total : owed.amount;
+  }
+
+  get #dueLabel(): StringKey {
+    return compareDecimal(this.#due, this.store.total) < 0 ? "bill_pay.outstanding" : "label.total";
+  }
+
+  #readOwedThen(tender: "cash" | "card", open: () => void): void {
+    this.owed = undefined;
+    const read = this.readOwed;
+    const orderId = this.store.id;
+    if (
+      read === undefined ||
+      this.mode === "prepay" ||
+      this.stage !== "collect" ||
+      compareDecimal(this.store.total, decimal("0")) <= 0
+    )
+      return open();
+    this.owedReading = tender;
+    const answer = (amount: Decimal | null) => {
+      this.owedReading = null;
+      if (!this.isConnected || this.busy || orderId !== this.store.id || this.view !== "idle")
+        return;
+      if (amount === null) this.owed = { orderId, amount: this.store.total, failed: true };
+      else {
+        this.owed = { orderId, amount };
+        open();
+      }
+    };
+    read(orderId).then(
+      (balance) => answer(owedOf(balance) ?? this.store.total),
+      () => answer(null),
+    );
   }
 
   @property({ type: Boolean }) hasSetMenus = false;
@@ -710,9 +754,11 @@ export class TillTenderPay extends LitElement {
   }
 
   #startCard(): void {
-    this.refEntry = "";
-    this.outside = {};
-    this.view = "card";
+    this.#readOwedThen("card", () => {
+      this.refEntry = "";
+      this.outside = {};
+      this.view = "card";
+    });
   }
 
   #resetTip(): void {
@@ -891,7 +937,7 @@ export class TillTenderPay extends LitElement {
   #confirm(): void {
     if (!this.isConnected || this.busy || this.view !== "paying") return;
     const amount = this.#enteredDecimal();
-    if (amount === null || compareDecimal(amount, this.store.total) < 0) return;
+    if (amount === null || compareDecimal(amount, this.#due) < 0) return;
     this.#finishEntry();
     this.#resetTip();
     const detail: ConfirmPaymentDetail = {
@@ -926,7 +972,7 @@ export class TillTenderPay extends LitElement {
     const ref = this.refEntry.trim();
     const detail: ConfirmPaymentDetail = {
       method: "card",
-      amount: this.store.total,
+      amount: this.#due,
       ...(this.tipsEnabled && typedAmount(this.tipEntry) !== null
         ? { addedTip: typedAmount(this.tipEntry)! }
         : {}),
@@ -1070,7 +1116,7 @@ export class TillTenderPay extends LitElement {
       <wt-button
         class="pay-card"
         variant=${this.#tenderVariant("card")}
-        .loading=${this.busy && this.sendingTender === "card"}
+        .loading=${(this.busy && this.sendingTender === "card") || (this.owedReading === "card" && this.cardProvider === "none")}
         size="md"
         ?disabled=${disabled || (this.#tipFeedback.attempted && this.#tipInvalid())}
         @click=${() => {
@@ -1085,6 +1131,7 @@ export class TillTenderPay extends LitElement {
               class="pay-manual-card"
               variant="secondary"
               size="md"
+              .loading=${this.owedReading === "card"}
               ?disabled=${disabled || (this.#tipFeedback.attempted && this.#tipInvalid())}
               @click=${() => {
                 if (!this.#quietTap()) this.#onOtherCardTap();
@@ -1155,7 +1202,7 @@ export class TillTenderPay extends LitElement {
         <wt-button
           class="pay"
           variant=${this.#tenderVariant("cash")}
-          .loading=${this.busy && this.sendingTender === "cash"}
+          .loading=${(this.busy && this.sendingTender === "cash") || this.owedReading === "cash"}
           size="md"
           ?disabled=${disabled}
           @click=${() => {
@@ -1189,6 +1236,8 @@ export class TillTenderPay extends LitElement {
   #renderFormMessage() {
     const fields = new Set<string>();
     if (this.#tipFeedback.attempted && this.#tipInvalid()) fields.add("tip");
+    if (this.owed?.failed && this.owed.orderId === this.store.id && fields.size === 0)
+      return formMessage(t("tender.owed_read_failed"));
     return formMessage(this.#tipFeedback.message({}, fields, t("form.fix_fields")));
   }
 
@@ -1515,9 +1564,9 @@ export class TillTenderPay extends LitElement {
       <div class="summary">
         <p class="tender-kind">${t("tender.card")}</p>
         <div class="row">
-          <span class="label">${t("label.total")}</span>
+          <span class="label">${t(this.#dueLabel)}</span>
           <span class="amount total"
-            >${formatMoney(this.#cardTotal(this.store.total, this.tipsEnabled ? (typedAmount(this.tipEntry) ?? undefined) : undefined), currentLocale())}</span
+            >${formatMoney(this.#cardTotal(this.#due, this.tipsEnabled ? (typedAmount(this.tipEntry) ?? undefined) : undefined), currentLocale())}</span
           >
         </div>
       </div>
@@ -1564,7 +1613,7 @@ export class TillTenderPay extends LitElement {
   }
 
   #renderPaying() {
-    const total = this.store.total;
+    const total = this.#due;
     const entered = this.#enteredDecimal();
     const canConfirm = entered !== null && compareDecimal(entered, total) >= 0 && !this.busy;
     const cash = amountEntry({
@@ -1582,7 +1631,7 @@ export class TillTenderPay extends LitElement {
       <div class="summary">
         <p class="tender-kind">${t("tender.cash")}</p>
         <div class="row">
-          <span class="label">${t("label.total")}</span>
+          <span class="label">${t(this.#dueLabel)}</span>
           <span class="amount total">${formatMoney(total, currentLocale())}</span>
         </div>
         ${cash.field}

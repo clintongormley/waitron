@@ -692,6 +692,7 @@ export const en = {
   // Tenders
   "tender.cash": "Cash",
   "tender.cash_at_till": "This device does not take cash. Take cash at a till.",
+  "tender.owed_read_failed": "Could not check what is still owed. Nothing was taken.",
   "tender.card": "Card",
   "invoice.full": "Full invoice",
   "invoice.retry_original": "Retry original",
@@ -3799,6 +3800,7 @@ export const es: Record<StringKey, string> = {
   "override.sheet_authorise": "Autorizar",
   "tender.cash": "Efectivo",
   "tender.cash_at_till": "Este dispositivo no cobra en efectivo. Cobra en efectivo en una caja.",
+  "tender.owed_read_failed": "No se pudo comprobar el importe pendiente. No se ha cobrado nada.",
   "tender.card": "Tarjeta",
   "invoice.full": "Factura completa",
   "invoice.retry_original": "Reintentar original",
