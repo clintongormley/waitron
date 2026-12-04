@@ -211,6 +211,16 @@ no Payments file; locally the case's group of four passed in each of three runs 
 is kept in `~/waitron-campaign-c/receipts/a1802-1-ci-payments-row-click-20261204/`. A second CI
 sighting makes it a root-cause item.
 
+**Options' "opens an option from the rest of its row, including " case (the Space key) failed once
+on CI (2026-12-04): `apps/dashboard/src/widgets/option-list-form.test.ts`.** On PR #5034, run
+[47339329954](https://github.com/clintongormley/waitron/actions/runs/47339329954),
+`test-dashboard (2)`, job `145063174961`, head `c13157fc6c`: `expected false to be true` at line
+820, so the option editor had not opened after Space on the row's button and one `updateComplete`.
+That branch changes no Options product file and adds one test to this file, after this case; the
+case's rows draw no status badge. Locally the file passed 116 of 116 in each of three runs on the
+same head. The job log is kept in `~/waitron-campaign-c/receipts/a1802-1-ci-option-row-space-20261204/`.
+A second CI sighting makes it a root-cause item.
+
 ## Server shard 2 stalled once on a hosted runner (PR #2664, 2026-11-09)
 
 Run [42690313010](https://github.com/clintongormley/waitron/actions/runs/42690313010), job
