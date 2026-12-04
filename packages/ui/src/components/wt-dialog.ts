@@ -361,6 +361,7 @@ export class WtDialog extends LitElement {
   /** What had focus when the dialog opened, unless that was the page body. */
   private returnTarget: Element | null = null;
   private returnFocusVisible?: boolean;
+  private refocusedOnProgrammaticClose = false;
 
   // Shadows the native ARIAMixin accessor so a caller's aria-label reaches the inner <dialog> when
   // there is no `heading` to name it.
@@ -429,6 +430,7 @@ export class WtDialog extends LitElement {
   override updated(changed: Map<string, unknown>): void {
     if (changed.has("open")) {
       if (this.open && this.isConnected && !this.dialog.open) {
+        this.refocusedOnProgrammaticClose = false;
         const focused = deepActiveElement();
         this.returnTarget = focused === document.body ? null : focused;
         this.returnFocusVisible = this.returnTarget?.matches(":focus-visible");
@@ -446,9 +448,9 @@ export class WtDialog extends LitElement {
         this.openedAt = 0;
       }
       if (!this.open && this.dialog.open) {
+        this.refocusedOnProgrammaticClose = true;
         this.dialog.close();
-        // Now as well as on the close report a task later: a screen that hands focus back once
-        // this update completes must already see where focus will stay.
+        // Callers handing focus back after the update already need to see where focus returned.
         this.refocus();
       }
     }
@@ -537,7 +539,8 @@ export class WtDialog extends LitElement {
     }
     if (this.reportedCloseGeneration === this.openingGeneration) return;
     // Before `wt-close`, so a listener that hands focus back itself acts after this and wins.
-    this.refocus();
+    this.refocus(!this.refocusedOnProgrammaticClose);
+    this.refocusedOnProgrammaticClose = false;
     this.returnTarget = null;
     this.returnFocusVisible = undefined;
     this.open = false;
@@ -548,12 +551,13 @@ export class WtDialog extends LitElement {
   /** The browser hands focus back to what had it at opening, or, once this dialog has been put back
    * on the page, to what had it then. When it could not, or that was the page body, focus is left
    * on the page body or inside this closed dialog. */
-  protected refocus(): void {
+  protected refocus(adjustExistingFocus = true): void {
     const focused = deepActiveElement();
     const options =
       this.returnFocusVisible === false ? ({ focusVisible: false } as FocusOptions) : undefined;
     if (focused !== document.body && !composedContains(this, focused)) {
       if (
+        adjustExistingFocus &&
         options &&
         focused instanceof HTMLElement &&
         focused.matches(":focus-visible") &&

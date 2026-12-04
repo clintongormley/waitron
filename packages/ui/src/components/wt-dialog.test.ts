@@ -3250,9 +3250,13 @@ test("gives a form's action row in its body the raised surface it paints, and ke
   expect(getComputedStyle(footer).backgroundColor).toBe("rgba(0, 0, 0, 0)");
 });
 
-test.each(["mouse", "keyboard"] as const)(
-  "returns the opener's visible focus mode after typing (%s)",
-  async (opening) => {
+test.each([
+  ["mouse", "Escape"],
+  ["keyboard", "Escape"],
+  ["mouse", "programmatic close"],
+] as const)(
+  "returns the opener's visible focus mode after typing (%s, %s)",
+  async (opening, closing) => {
     const opener = await mount(
       '<button>Open editor</button><wt-dialog heading="Edit device"><input aria-label="Device name"></wt-dialog>',
     );
@@ -3272,12 +3276,61 @@ test.each(["mouse", "keyboard"] as const)(
     const closed = new Promise((resolve) =>
       dialog.addEventListener("wt-close", resolve, { once: true }),
     );
-    await userEvent.keyboard("{Escape}");
+    if (closing === "Escape") await userEvent.keyboard("{Escape}");
+    else dialog.open = false;
     await closed;
     expect(deepActiveElement()).toBe(opener);
     expect(
       getComputedStyle(opener).outlineStyle !== "none" &&
         parseFloat(getComputedStyle(opener).outlineWidth) > 0,
     ).toBe(opening === "keyboard");
+  },
+);
+
+test.each(["pressed Space", "lost focus"] as const)(
+  "handles %s between a programmatic close and its native report",
+  async (between) => {
+    const opener = await mount(
+      '<button>Open editor</button><wt-dialog heading="Edit device"><input aria-label="Device name"></wt-dialog>',
+    );
+    const dialog = host.querySelector<WtDialog>("wt-dialog")!;
+    opener.addEventListener("click", () => (dialog.open = true));
+    await userEvent.click(opener);
+    await dialog.updateComplete;
+    const native = dialog.shadowRoot!.querySelector("dialog")!;
+    const report = new Promise<Event>((resolve) => {
+      native.addEventListener(
+        "close",
+        (event) => {
+          event.stopImmediatePropagation();
+          resolve(event);
+        },
+        { capture: true, once: true },
+      );
+    });
+    dialog.open = false;
+    await dialog.updateComplete;
+    expect(deepActiveElement()).toBe(opener);
+    expect(opener.matches(":focus-visible")).toBe(false);
+    const close = await report;
+
+    if (between === "pressed Space") {
+      await userEvent.keyboard("{Space>}");
+      expect(opener.matches(":focus-visible")).toBe(true);
+      native.dispatchEvent(close);
+      await userEvent.keyboard("{/Space}");
+      await dialog.updateComplete;
+      expect(native.open).toBe(true);
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(() => dialog.open).toBe(false);
+      expect(deepActiveElement()).toBe(opener);
+      expect(opener.matches(":focus-visible")).toBe(true);
+    } else {
+      await userEvent.keyboard("x");
+      opener.blur();
+      native.dispatchEvent(close);
+      expect(deepActiveElement()).toBe(opener);
+      expect(opener.matches(":focus-visible")).toBe(false);
+    }
   },
 );
