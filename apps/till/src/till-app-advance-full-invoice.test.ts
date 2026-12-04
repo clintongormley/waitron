@@ -244,6 +244,23 @@ describe("till-app: a part payer's own full invoice", () => {
     expect(sent()[0]).not.toHaveProperty("invoice");
   });
 
+  it("a delivery-options answer that arrives after the payer changes Yes to No opens no screen", async () => {
+    let answerOptions = (_options: { printers: [] }) => undefined as void;
+    const el = await askedYes(
+      {},
+      {
+        getInvoiceDeliveryOptions: vi.fn(() => new Promise((resolve) => (answerOptions = resolve))),
+      },
+    );
+    await pressOnLine(el, "[data-full-invoice-instead]");
+    await vi.waitFor(() => expect(api.getInvoiceDeliveryOptions).toHaveBeenCalledOnce());
+    await answerOwnReceipt(el, "no");
+    answerOptions({ printers: [] });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await flush(el);
+    expect(invoiceScreen(el)).toBeNull();
+  });
+
   it("a payment taken leaves no choice for the next guest", async () => {
     const el = await askedYes();
     await chooseGuest(el, "[data-full-invoice-instead]");

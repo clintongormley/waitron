@@ -182,8 +182,10 @@ export class PayInvoiceFlow {
     this.#deps.setPaying(next);
   }
 
-  /** Forgets the choice, as a payer's answer that leaves Yes must. */
+  /** Forgets the choice and drops an options read still out, as a payer's answer that leaves Yes
+   * must. */
   forget(): void {
+    this.#asking = null;
     const open = this.#deps.paying();
     if (open === null || this.#chosen(open) === undefined) return;
     const next = { ...open };
