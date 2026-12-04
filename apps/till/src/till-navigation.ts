@@ -366,6 +366,11 @@ export class TillNavigation {
       : undefined;
   }
 
+  payVisitGuard(): () => boolean {
+    const pay = this.#currentPay();
+    return () => pay === undefined || this.#currentPay() === pay;
+  }
+
   #replacePayBill(pay: PayStep, billId: string): void {
     if (this.tableAddress()?.billId === billId) return;
     const step = this.#step();

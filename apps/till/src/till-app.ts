@@ -2250,7 +2250,7 @@ export class TillApp extends LitElement {
   #findBillRead?: AbortController;
   @state() private historicalReceipt: HistoricalReceipt | null = null;
   @state() private billRefundAcknowledgment: BillRefundAcknowledgment | null = null;
-  #openingBillRefund?: object;
+  #openingBillRefund?: () => boolean;
   readonly #tenderRefundAttempts = new TenderRefundAttempts();
   #tenderRefundScope?: TenderRefundScope;
   #tenderRefundSession?: TenderRefundSession;
@@ -17853,8 +17853,8 @@ export class TillApp extends LitElement {
   }
 
   async #openBillRefundAcknowledgment(open: BillPaying, refundId: string): Promise<void> {
-    if (open.busy || this.#openingBillRefund !== undefined) return;
-    const operation = (this.#openingBillRefund = {});
+    if (open.busy || this.#openingBillRefund?.()) return;
+    const operation = (this.#openingBillRefund = this.#navigation.payVisitGuard());
     const api = this.api;
     const session = this.#operatorSession;
     const current = () =>
@@ -17866,7 +17866,7 @@ export class TillApp extends LitElement {
     this.errorKey = undefined;
     try {
       const acknowledgment = await api.getTenderRefundAcknowledgment(refundId);
-      if (!current()) return;
+      if (!current() || !operation()) return;
       if (
         acknowledgment.parent !== "bill" ||
         acknowledgment.workingOrderId !== open.billId ||
@@ -17880,7 +17880,7 @@ export class TillApp extends LitElement {
       await this.updateComplete;
       if (current()) this.shadowRoot!.querySelector("till-refund-acknowledgment")?.focusBack();
     } catch {
-      if (!current()) return;
+      if (!current() || !operation()) return;
       const paying = this.#billPayingNow(open.id)!;
       this.billPaying = {
         ...paying,
