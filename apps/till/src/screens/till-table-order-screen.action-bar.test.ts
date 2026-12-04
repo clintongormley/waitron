@@ -217,9 +217,8 @@ describe("till-table-order-screen: the unsent order's action bar stays in the wi
 });
 
 /**
- * The screen inside a copy of the shell's region (`till-shell.ts` `.region`, `.body`, `.drill`): a
- * positioned column of the page's height whose scrolling area holds the screen, and an overlay over
- * it, hidden until a case opens it.
+ * A copy of the shell's region. The `.region` and `.body` styles in `till-shell-styles.ts` hold
+ * the scrolling screen, and `.drill` in `shell-edge.ts` overlays it when a case opens it.
  */
 async function inShell(height: number) {
   const { el: region } = await mountWidget<HTMLDivElement>("div", {}, "light");
