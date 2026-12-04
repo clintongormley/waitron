@@ -1,4 +1,3 @@
-import type { CalendarColour } from "@waitron/shared";
 import { DragEdgeScroll } from "@waitron/ui/src/drag-edge-scroll.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -48,7 +47,7 @@ import {
   FOLLOWING_FOLDER,
   folderPresentation,
 } from "@waitron/menu/src/include-folder-presentation.js";
-import type { MemberRef, Presentation } from "@waitron/shared";
+import type { CalendarColour, MemberRef, Presentation } from "@waitron/shared";
 import { structureRowStyles, sectionCountNote } from "./menu-structure-row-presentation.js";
 import {
   structurePriceCell,
