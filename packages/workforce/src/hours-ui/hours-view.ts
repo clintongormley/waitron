@@ -299,14 +299,14 @@ export class HoursView extends LitElement {
               ${shortAttendanceTime(start.eventAt, start.offsetMinutes, date)} –
               ${this.#t("hours.now")}
               ${breakStart ? html`<small>${this.#t("clock.on_break")} · ${shortAttendanceTime(breakStart.eventAt, breakStart.offsetMinutes, date)}</small>` : nothing}
-              <wt-lozenge tone="success">${this.#t("hours.working_now")}</wt-lozenge>
+              <wt-lozenge tone="success" wrap>${this.#t("hours.working_now")}</wt-lozenge>
             </span>`,
         )}
         ${sessions.length || shifts.length ? nothing : html`<small>${this.#t("attendance.no_times")}</small>`}
         ${approved && !lastBreak ? html`<small>${approved}</small>` : nothing}
-        ${automatic ? html`<wt-lozenge tone="warning">${this.#t("hours.automatic_out")}</wt-lozenge>` : nothing}
-        ${approval?.status === "pending" ? html`<wt-lozenge tone="neutral">${this.#t("hours.not_approved")}</wt-lozenge>` : nothing}
-        ${items.map(({ status }) => html`<wt-lozenge tone="neutral">${status === "waiting-manager" ? this.#t("hours.request_waiting") : this.#t(attendanceStatusKey(status))}</wt-lozenge>`)}
+        ${automatic ? html`<wt-lozenge tone="warning" wrap>${this.#t("hours.automatic_out")}</wt-lozenge>` : nothing}
+        ${approval?.status === "pending" ? html`<wt-lozenge tone="neutral" wrap>${this.#t("hours.not_approved")}</wt-lozenge>` : nothing}
+        ${items.map(({ status }) => html`<wt-lozenge tone="neutral" wrap>${status === "waiting-manager" ? this.#t("hours.request_waiting") : this.#t(attendanceStatusKey(status))}</wt-lozenge>`)}
       </span>
       <strong class="minutes">${duration(workedMinutes).slice(0, -4)}</strong>
       <wt-icon name="chevron-right"></wt-icon>

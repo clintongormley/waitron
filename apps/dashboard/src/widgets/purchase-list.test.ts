@@ -70,12 +70,32 @@ describe("purchase-list", () => {
     const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
       invoices: [invoice({ regime: "equivalence_surcharge" })],
     });
-    const regime = el.shadowRoot!.querySelector("[data-test=regime]")!;
-    expect([regime.localName, regime.getAttribute("tone"), regime.textContent?.trim()]).toEqual([
+    const regime = el.shadowRoot!.querySelector<HTMLElement & { tone?: string }>(
+      "[data-test=regime]",
+    )!;
+    expect([regime.localName, regime.tone, regime.textContent?.trim()]).toEqual([
       "wt-lozenge",
       "neutral",
       regimeName("equivalence_surcharge", "es-ES"),
     ]);
+  });
+
+  it("shows the Spanish regime in full on a phone beside the row's actions", async () => {
+    const { el, host } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
+      invoices: [invoice({ regime: "equivalence_surcharge" })],
+    });
+    host.style.inlineSize = "320px";
+    const root = el.shadowRoot!;
+    const regime = root.querySelector<HTMLElement>("[data-test=regime]")!;
+    expect(regime.textContent?.trim()).toBe(regimeName("equivalence_surcharge", "es-ES"));
+    expect(
+      root.querySelector("[data-test=edit-pi-1]")!.getBoundingClientRect().width,
+    ).toBeGreaterThan(0);
+    const words = regime.shadowRoot!.querySelector("span")!;
+    expect(words.scrollWidth).toBeLessThanOrEqual(words.clientWidth);
+    expect(regime.getBoundingClientRect().right).toBeLessThanOrEqual(
+      root.querySelector(".controls")!.getBoundingClientRect().left,
+    );
   });
 
   it("emits edit-purchase with the invoice id when a row's Edit control is clicked", async () => {

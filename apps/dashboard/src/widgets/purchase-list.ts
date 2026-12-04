@@ -126,7 +126,7 @@ export class PurchaseList extends LitElement {
                     <span class="number">${inv.supplierInvoiceNumber}</span>
                     <span class="received">${inv.receivedOn}</span>
                     <span class="total">${formatMoney(inv.total, currentLocale())}</span>
-                    <wt-lozenge tone="neutral" data-test="regime" data-regime=${inv.regime}
+                    <wt-lozenge tone="neutral" wrap data-test="regime" data-regime=${inv.regime}
                       >${regimeName(inv.regime)}</wt-lozenge
                     >
                   </span>

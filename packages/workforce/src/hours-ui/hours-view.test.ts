@@ -273,7 +273,7 @@ it("draws each status as a badge in its tone, each on its own line", async () =>
   const { el } = await mount({ view });
   const day = el.shadowRoot!.querySelector('[data-day="2026-01-05"]')!;
   const badges = [...day.querySelectorAll("wt-lozenge")];
-  expect(badges.map((badge) => [badge.textContent?.trim(), badge.getAttribute("tone")])).toEqual([
+  expect(badges.map((badge) => [badge.textContent?.trim(), badge.tone])).toEqual([
     ["Working now", "success"],
     ["Clocked out automatically", "warning"],
     ["Not approved yet", "neutral"],
@@ -285,4 +285,29 @@ it("draws each status as a badge in its tone, each on its own line", async () =>
     expect(box.left).toBeCloseTo(start, 0);
     if (index) expect(box.top).toBeGreaterThanOrEqual(boxes[index - 1]!.bottom);
   }
+});
+
+it("shows each status in full on a phone, still one badge per line", async () => {
+  const view = hoursView();
+  view.days[0]!.approval = { status: "pending", digest: "digest" };
+  view.pending.items = [attendanceItem({ date: "2026-01-05", status: "waiting-manager" })];
+  const { el, host } = await mount({ view });
+  host.style.inlineSize = "320px";
+  await el.updateComplete;
+  const day = el.shadowRoot!.querySelector('[data-day="2026-01-05"]')!;
+  const badges = [...day.querySelectorAll("wt-lozenge")];
+  expect(badges.map((badge) => badge.textContent?.trim())).toEqual([
+    "Clocked out automatically",
+    "Not approved yet",
+    "You asked to change it · waiting",
+  ]);
+  const start = day.querySelector(".line")!.getBoundingClientRect().left;
+  const boxes = badges.map((badge) => badge.getBoundingClientRect());
+  for (const [index, badge] of badges.entries()) {
+    const words = badge.shadowRoot!.querySelector("span")!;
+    expect(words.scrollWidth).toBeLessThanOrEqual(words.clientWidth);
+    expect(boxes[index]!.left).toBeCloseTo(start, 0);
+    if (index) expect(boxes[index]!.top).toBeGreaterThanOrEqual(boxes[index - 1]!.bottom);
+  }
+  expect(textLineCount(badges[2]!)).toBeGreaterThan(1);
 });
