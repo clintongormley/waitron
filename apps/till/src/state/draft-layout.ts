@@ -165,6 +165,50 @@ export function gapAnchor(
     : {};
 }
 
+/** Move a course by updating the given lines' places. */
+export function moveDraftCourse(
+  lines: readonly OrderLine[],
+  layout: readonly LayoutGroup[],
+  key: string,
+  next: number,
+): number | undefined {
+  const from = layout.findIndex((group) => group.key === key);
+  const moved = layout[from];
+  if (
+    moved === undefined ||
+    moved.kind === "join" ||
+    moved.invalidTarget ||
+    !canMoveToGap(layout, from, next)
+  )
+    return;
+  if (courseMoveIndexes(moved).length === 0) return;
+  const front = layout[0]?.kind === "fire" ? layout[0] : undefined;
+  const crossesFront = next === 0 && front !== undefined;
+  const frontAnchor = gapAnchor(lines, layout[1]);
+  const destination = crossesFront ? frontAnchor : gapAnchor(lines, layout[next], layout[next - 1]);
+  const order = layout.filter((group) => group !== moved);
+  order.splice(next > from ? next - 1 : next, 0, moved);
+  let slot = 0;
+  let movedSlot: number | undefined;
+  for (const group of order) {
+    if (group.kind === "join" || (group.kind === "fire" && group !== moved && !crossesFront))
+      continue;
+    const existing = lines[group.sections[0]!.indexes[0]!]!.place;
+    const place: Place =
+      group === moved || group.kind === "fire"
+        ? {
+            kind: "new",
+            slot: ++slot,
+            ...(group === moved ? destination : frontAnchor),
+            releaseOverride: group.release,
+          }
+        : { ...existing, kind: "new", slot: ++slot };
+    for (const index of courseMoveIndexes(group)) lines[index]!.place = { ...place };
+    if (group === moved) movedSlot = slot;
+  }
+  return movedSlot;
+}
+
 export function sendAllGroups(
   lines: readonly OrderLine[],
   held: readonly LayoutHeldGroup[],
