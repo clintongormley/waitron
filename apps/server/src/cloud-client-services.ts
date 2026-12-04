@@ -28,7 +28,7 @@ import {
   submitTranslation,
   translationStatus,
 } from "./cloud-translation.js";
-import { staffHostnameFrom } from "./cloud-tunnel.js";
+import { remoteCertificateHostnameFrom, staffHostnameFrom } from "./cloud-tunnel.js";
 import "./errors.js";
 
 export type StaffReportDelivery = "sent" | "retry" | "stop";
@@ -376,16 +376,19 @@ export function createCloudClientServices({
       return staffHostnameFrom(await read()) !== undefined;
     },
     async staffCertificate(signal?: AbortSignal): Promise<boolean> {
-      if (staffHostnameFrom(await read()) === undefined) return false;
+      if (remoteCertificateHostnameFrom(await read()) === undefined) return false;
       const deadline = signal
         ? AbortSignal.any([signal, AbortSignal.timeout(8000)])
         : AbortSignal.timeout(8000);
       const state = await leaseState(deadline);
       const registration = registrationOf(state),
-        hostname = staffHostnameFrom(state);
+        hostname = remoteCertificateHostnameFrom(state);
       return refreshStaffCertificate(state, options.stateDir, deadline, recordRefusal, async () => {
         const current = await read();
-        return registrationOf(current) === registration && staffHostnameFrom(current) === hostname;
+        return (
+          registrationOf(current) === registration &&
+          remoteCertificateHostnameFrom(current) === hostname
+        );
       });
     },
     async billing(signal?: AbortSignal): Promise<BillingDisplay> {

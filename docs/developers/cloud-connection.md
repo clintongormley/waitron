@@ -356,8 +356,7 @@ The worker reads the existing request from Cloud, so a lost reply or a box resta
 resumes the accepted request with the retained staff key. It writes no local request
 file and polls pending requests on the existing one-minute Cloud loop. Renewal starts when at most thirty days remain,
 or one third of the certificate lifetime for shorter certificates. An unsuccessful
-exchange leaves the installed chain in place. This client keeps the existing
-test-installation restriction; it does not request production-installation certificates.
+exchange leaves the installed chain in place.
 
 Venue devices continue to use the LAN address. On 6 November a Mac browser signed
 in through the public gateway with normal certificate trust, and an issued
@@ -401,39 +400,24 @@ and 120 admissions per one-second window. It returns 429 when full and 503 when 
 times out or an admitted request reaches a box that cannot serve. Work still running after a timeout counts against
 the limit until it finishes. [Box handler](../../apps/server/src/customer-menu-public.ts)
 
-### Install the production guest menu certificate
+### Enable the production guest menu certificate
 
 Start the box and pair it with Cloud. When the pilot gateway is ready, turn on **Remote access**
-and wait for Cloud to assign the route. Set `upstream` to the route's upstream hostname
-(`staffHostname`). If you connect again after stopping Cloud access, the new pairing starts with
-Remote access off.
+and wait for Cloud to assign the route. The box requests the certificate for the assigned
+upstream hostname (`staffHostname`) on its Cloud loop. It starts the guest listener when
+the first valid chain arrives and reloads a valid renewal while serving. If you connect again
+after stopping Cloud access, the new pairing starts with Remote access off.
 
-Run the first command from the running box's Compose project to create the signing request.
-Have it signed by the issuer configured in the gateway and save the chain as `menu-chain.pem`.
-Then run the second command. The private key stays in `cloud/staff.key` and the chain goes into
-`cloud/staff.crt` under the box's state directory.
-
-```sh
-docker compose exec -T --user waitron app sh -ec '
-  node /app/bin-cloud-certificate.js csr "$WAITRON_STATE_DIR" "$1" /tmp/menu.csr
-  cat /tmp/menu.csr
-' sh "$upstream" > menu.csr
-docker compose exec -T --user waitron app sh -ec '
-  cat > /tmp/menu-chain.pem
-  node /app/bin-cloud-certificate.js install "$WAITRON_STATE_DIR" "$1" /tmp/menu-chain.pem
-' sh "$upstream" < menu-chain.pem
-```
-
-If the box started without a valid certificate, restart the app outside trading hours. An
-already-running guest listener reloads a valid replacement automatically. The gateway connects
-to port `8443` using the assigned upstream hostname for TLS and Host. Check the public HTTPS
-address after the app starts serving the guest menu. Production keeps the staff socket closed.
+The gateway connects to port `8443` using the assigned upstream hostname for TLS and Host.
+Check the public HTTPS address after the app starts serving the guest menu. Production keeps
+the staff socket closed.
 
 ### Staff-certificate status discovery, 6 November 2026
 
 A box needs to discover the request Cloud already holds after a lost response or local chain.
 The Cloud receiver must support this discovery form of the signed `staff-certificate-status`
-action. Existing installation authentication, leases, test restrictions and limits stay in place.
+action. The exchange uses installation authentication and an active lease. Cloud checks that
+the installation is eligible for a certificate for its assigned name.
 
 Send `{ "version": 1, "requestId": null }` for discovery. The reply has `version: 1`, the
 `installationId`, the currently assigned staff `hostname`, the current configuration `revision`
