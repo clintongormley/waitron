@@ -12,7 +12,7 @@ import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { ALL_MODULES } from "./modules.js";
 import { mountVenueSettingsApi } from "./venue-settings-api.js";
 import { readOrderRevision } from "./working-order-context.js";
-import { inTx, seatedWith, send } from "./testing/bill-venue.js";
+import { inTx, partyRevisionOf, seatedWith, send } from "./testing/bill-venue.js";
 import { RECIPIENT, deferredCloseVenue } from "./testing/deferred-close-fixture.js";
 import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
 import type { DeferredCloseFacts } from "./deferred-close.js";
@@ -48,9 +48,7 @@ describe("GET /api/bills/:id, then close-deferred from what it read", () => {
         })
         .where(eq(workingOrders.id, party.tabId)),
     );
-    const [{ revision: partyRevision }] = t.venue.db.all<{ revision: number }>(
-      sql`select revision from parties where id = ${party.partyId}`,
-    );
+    const partyRevision = await partyRevisionOf(t.venue, party.tabId);
     const departed = await send(
       t.venue.app,
       t.venue.cookie,
@@ -68,6 +66,7 @@ describe("GET /api/bills/:id, then close-deferred from what it read", () => {
       sql`select locale from sales where working_order_id = ${party.tabId}`,
     );
     expect(stored!.locale).toBe(t.venue.cfg.locale);
+    expect(stored!.locale).not.toBe("gl-ES");
 
     const settings = new Hono();
     mountVenueSettingsApi(
