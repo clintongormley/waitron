@@ -125,6 +125,11 @@ export class WtInput extends LitElement {
 
       :host([variant="outlined"]) .field[data-search] {
         --wt-field-box-fill: var(--wt-color-surface);
+        --wt-text-control-font-size: max(1rem, 1em, var(--wt-font-size-md));
+      }
+
+      :host([variant="outlined"]) .field[data-search]:not(:focus-within, [data-invalid]) {
+        border-color: var(--wt-color-field-line);
       }
 
       [data-search] .field-control::-webkit-search-cancel-button {
@@ -133,14 +138,19 @@ export class WtInput extends LitElement {
 
       .search-icon {
         flex: none;
-        width: var(--wt-font-size-lg);
-        height: var(--wt-font-size-lg);
+        width: var(--wt-space-5);
+        height: var(--wt-space-5);
         color: inherit;
       }
 
       .clear-search {
         --wt-action-text: var(--wt-color-primary-text);
-        font-size: var(--wt-font-size-lg);
+      }
+
+      .clear-search wt-icon {
+        width: var(--wt-font-size-xl);
+        height: var(--wt-font-size-xl);
+        color: inherit;
       }
 
       :host([variant="outlined"]) .field:focus-within {
@@ -441,7 +451,7 @@ export class WtInput extends LitElement {
                   aria-label=${this.clearLabel}
                   @click=${this.clearSearch}
                 >
-                  <span aria-hidden="true">×</span>
+                  <wt-icon name="close" aria-hidden="true"></wt-icon>
                 </wt-button>`
               : (decoration?.end ?? nothing)
         }

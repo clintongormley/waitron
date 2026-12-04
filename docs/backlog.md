@@ -1219,8 +1219,9 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   Appearance, Purchases, Products' ordering mark, Rota and Setup's mode pill move in PR 2. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-4--status-badges-a1802),
   [plan](superpowers/plans/2026-12-03-a1802-status-badges.md).
-- **A1806. One of each, round 7: search boxes and pick-several lists** (owner, 2026-12-02). Every
-  closed pick-several field shows the names ("Manager, Staff +1"); Add products and its twins use
+- **A1806. One of each, round 7: search boxes and pick-several lists** (owner, 2026-12-02). Search
+  uses the shared outlined field. The remaining work is the pick-several fields. Every closed
+  pick-several field shows the names ("Manager, Staff +1"); Add products and its twins use
   one shared tick list. Retire the unused allergen picker. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-7--search-boxes-and-pick-several-lists-a1806).
 - **A1807. One of each, round 8: number, money, percentage and time entry** (owner, 2026-12-02).

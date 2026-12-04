@@ -106,6 +106,31 @@ test("outlined search clears with one change and leaves focus ready to type", as
   );
 });
 
+test.each([
+  ["light", "rgb(125, 131, 144)"],
+  ["dark", "rgb(122, 130, 145)"],
+])("outlined search has a visible border, text and icons in %s", async (theme, border) => {
+  const el = await mount(
+    '<wt-input type="search" variant="outlined" placeholder="Find drinks" clear-label="Clear search"></wt-input>',
+  );
+  host.setAttribute("data-theme", theme);
+  const { field, input } = parts(el);
+  const iconWidth = (name: string) =>
+    el
+      .shadowRoot!.querySelector(`wt-icon[name="${name}"]`)
+      ?.shadowRoot?.querySelector("path")
+      ?.getBoundingClientRect().width ?? 0;
+
+  expect.soft(getComputedStyle(field).borderColor).toBe(border);
+  expect.soft(getComputedStyle(input, "::placeholder").fontSize).toBe("16px");
+  expect.soft(iconWidth("menu-search")).toBeGreaterThanOrEqual(18);
+  expect.soft(iconWidth("menu-search")).toBeLessThanOrEqual(20);
+
+  await userEvent.fill(page.elementLocator(input), "Coffee");
+  expect.soft(getComputedStyle(input).fontSize).toBe("16px");
+  expect.soft(iconWidth("close")).toBeCloseTo(14, 0);
+});
+
 test("search Escape clears once and bubbles when empty or composing", async () => {
   const el = await mount(
     '<wt-input type="search" variant="outlined" clear-label="Clear search" value="Coffee"></wt-input>',

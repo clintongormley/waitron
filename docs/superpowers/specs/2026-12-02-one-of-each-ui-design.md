@@ -712,13 +712,12 @@ The owner answered in the Claude Code session `d3ec538a-c295-49d9-b289-8235645c0
 
 ### How it looks
 
-The search box (`option-search-A.png`) is `wt-input`'s outlined field as it draws today: ground
-`--wt-color-bg`, the border from `boxedFieldStyles`, `--wt-tap-min` high; the magnifying glass
-(`wt-icon` `menu-search`) at the inline start, `--wt-color-text-muted` until the field has focus and
-`--wt-color-text` while it does; the hint in `--wt-color-text-muted`; ✕ at the inline end once text
-is typed, the field's existing clear control. No label above the text; the hint names what is searched, and the
-accessible name says the same. Focus shows the usual focus ring. It is `wt-input`
-`variant="outlined"` with `type="search"`, as `packages/ui/src/menu-search.ts` draws it today.
+The search box (`option-search-A.png`) uses `wt-input variant="outlined" type="search"`.
+It draws a `--wt-color-field-line` border at rest, on `--wt-color-surface`, and stands
+`--wt-tap-min` high. The magnifying glass takes `--wt-color-text-muted` at rest and
+`--wt-color-text` on focus. The hint names what you can search and gives the field its accessible
+name. The hint and typed text start at 16 px at the default scale. Once you type, ✕ clears
+the field. Focus shows the usual focus ring.
 
 The closed pick-several field (`option-pick-A.png`): the shared dropdown's usual grey field and
 label; the value line lists the picked names in the list's own order, joined by the language's list
@@ -728,9 +727,8 @@ Nothing picked shows the field's placeholder, as today.
 
 ### Building it (builder's call, within the above)
 
-- Search boxes. `packages/ui/src/menu-search.ts` already draws the look; the builder either makes
-  it the one search box or folds it into `wt-input` (a search-box option), and says which. Starting
-  list from the 2026-12-02 pictures and a search, not complete:
+- Search boxes use the shared outlined search in `wt-input`. The screens identified in the
+  2026-12-02 pictures and the first search include
   `apps/dashboard/src/dashboard-app.ts` (the left-hand menu's page search),
   `apps/dashboard/src/widgets/product-list-toolbar.ts`, `packages/ui/src/components/wt-data-table.ts`
   (its own `searchable` box, used by Set menus, Devices, Printers, Modifiers, Units, Alerts and
