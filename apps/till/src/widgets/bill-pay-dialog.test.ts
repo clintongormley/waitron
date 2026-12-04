@@ -334,6 +334,22 @@ it("holds both tenders while checking a changed card tip", async () => {
   expect(tender("cash")?.disabled).toBe(true);
 });
 
+it("puts the keypad under a newly opened tip and explains an invalid tip on Pay", async () => {
+  const el = await mount({
+    quiet: true,
+    way: "contribution",
+    amount: "20",
+    cardReader: "simulator",
+  });
+  await click(el, "[data-quiet-pay-tip]");
+  await type(el, "cardTip", "0.001");
+
+  const tip = field(el, "cardTip")!;
+  expect.soft(tip.nextElementSibling?.localName).toBe("till-numeric-pad");
+  expect(tip.error).toBe(t("bill_pay.tip_invalid"));
+  expect(button(el, "[data-quiet-pay-card]").disabled).toBe(true);
+});
+
 it("leaves a tip entered for another card machine out of the opening amount when only that machine can take cards", async () => {
   const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
   await click(el, "[data-quiet-pay-manual]");

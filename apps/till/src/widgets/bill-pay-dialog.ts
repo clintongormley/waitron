@@ -918,8 +918,8 @@ export class TillBillPayDialog extends LitElement {
     return errors;
   }
 
-  #entryErrors(): Map<Field, string> {
-    const errors = this.#ownErrors();
+  #entryErrors(method = this.method): Map<Field, string> {
+    const errors = this.#ownErrors(method);
     if (!this.#feedback.attempted)
       for (const field of errors.keys()) if (!this.#editedAmounts.has(field)) errors.delete(field);
     return errors;
@@ -1217,7 +1217,8 @@ export class TillBillPayDialog extends LitElement {
         : base === null
           ? ""
           : includingTip(base);
-    const own = this.#entryErrors();
+    const own = this.#entryErrors(this.quietEntry ? this.method : "card");
+    if (!this.quietEntry && !this.quietTip) own.delete("cardTip");
     const errors = this.#fieldErrors(own);
     const manual = this.#canKeyCard;
     const sharePay = this.#sharePay;
@@ -1301,8 +1302,10 @@ export class TillBillPayDialog extends LitElement {
               busy: this.busy || itemsUnpriced,
               expanded: this.quietTip,
               edit: () => {
-                if (!removeItemsTip) this.quietTip = !this.quietTip;
-                else {
+                if (!removeItemsTip) {
+                  this.quietTip = !this.quietTip;
+                  if (this.quietTip) this.selectedAmount = "cardTip";
+                } else {
                   this.cardTip = "";
                   this.quietTip = false;
                   this.#changedDraft();
