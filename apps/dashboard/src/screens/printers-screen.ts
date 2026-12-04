@@ -4186,7 +4186,7 @@ export class PrintersScreen extends LitElement {
       !this.loading && !this.#queries.failing("listDiscoveredPrinters"),
     );
     const compare = createLabelComparator(currentLocale());
-    const ordered = rows.toSorted((a, b) => compare(printerListName(a), printerListName(b)));
+    const ordered = [...rows].sort((a, b) => compare(printerListName(a), printerListName(b)));
     this.#seenPrinters = new Map(this.printers.map((p) => [p.id, this.#printerObservation(p)]));
     const pages = this.#testPages;
     const table = () => this.renderRoot.querySelector<WtDataTable>("#printers-table");

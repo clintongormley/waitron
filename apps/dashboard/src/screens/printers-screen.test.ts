@@ -13799,7 +13799,7 @@ describe("one table for every printer", () => {
       "[data-test=printer-attention]",
     )!;
     await userEvent.click(banner.shadowRoot!.querySelector("wt-button")!);
-    await expect.poll(() => shown().toSorted()).toEqual(["Aardvark", "Zulu"]);
+    await expect.poll(() => shown().sort()).toEqual(["Aardvark", "Zulu"]);
     await expect.poll(() => banner.shadowRoot!.querySelector("wt-button")).toBeNull();
   });
 
