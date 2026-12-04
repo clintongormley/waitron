@@ -262,6 +262,50 @@ beforeEach(() => {
 });
 afterEach(cleanupWidgets);
 
+const payScanner = (el: TillApp) => inDialog(el, "till-equipment-scanner");
+
+async function openPayQr(el: TillApp): Promise<void> {
+  const row = dialog(el)!.shadowRoot!.querySelector("till-pay-equipment")!;
+  await row.updateComplete;
+  await userEvent.click(row.shadowRoot!.querySelector<HTMLElement>("[data-pay-qr]")!);
+  await expect.poll(() => payScanner(el)).not.toBeNull();
+}
+
+async function checkQrReturnToPay(el: TillApp): Promise<void> {
+  const payPath = location.pathname;
+  expect(payPath).toMatch(/^\/pos\/.*\/payment\/pay$/);
+  const media = vi
+    .spyOn(navigator.mediaDevices, "getUserMedia")
+    .mockReturnValue(new Promise(() => {}));
+  const push = vi.spyOn(history, "pushState");
+  const replace = vi.spyOn(history, "replaceState");
+  onTestFinished(() => {
+    media.mockRestore();
+    push.mockRestore();
+    replace.mockRestore();
+  });
+  for (const close of [
+    () => history.back(),
+    () => userEvent.keyboard("{Escape}"),
+    () => press(el, "[data-pay-scan-back]"),
+  ]) {
+    push.mockClear();
+    await openPayQr(el);
+    expect(push).toHaveBeenCalledOnce();
+    expect(location.pathname).toBe(payPath.replace(/pay$/, "qr"));
+    await close();
+    await expect.poll(() => payScanner(el)).toBeNull();
+    expect(location.pathname).toBe(payPath);
+    expect(inDialog(el, '[name="amount"]')).toHaveProperty("value", "3.50");
+    expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+  }
+  replace.mockClear();
+  history.forward();
+  await expect.poll(() => replace.mock.calls.length).toBe(1);
+  expect(location.pathname).toBe(payPath);
+  expect(payScanner(el)).toBeNull();
+}
+
 describe("till-app: paying a table from a handheld", () => {
   it("browser Back leaves Pay on the same table bill", async () => {
     const { el } = await mountApp(onPhone());
@@ -465,15 +509,23 @@ describe("till-app: paying a table from a handheld", () => {
     await expect.poll(() => dialog(el)?.preview?.tip).toBe("10.00");
     await expect.poll(() => inDialog(el, "[data-pay-confirm]")?.disabled).toBe(false);
 
-    const scanner = () => inDialog(el, "till-equipment-scanner");
-    const openQr = async () => {
-      const row = dialog(el)!.shadowRoot!.querySelector("till-pay-equipment")!;
-      await row.updateComplete;
-      await userEvent.click(row.shadowRoot!.querySelector<HTMLElement>("[data-pay-qr]")!);
-      await expect.poll(scanner).not.toBeNull();
-    };
-    return { el, confirmPath, openQr, scanner };
+    return { el, confirmPath, openQr: () => openPayQr(el), scanner: () => payScanner(el) };
   }
+
+  it("Back from QR keeps the full Pay form for an overpaid table bill", async () => {
+    const getBillBalance = vi.fn().mockResolvedValue(balanceOf());
+    const { el } = await mountApp(onPhone({ getBillBalance }));
+    const order = await openPhoneTable(el);
+    getBillBalance.mockResolvedValue(
+      balanceOf({ received: "125.00", outstanding: "0.00", overpaid: "5.00" }),
+    );
+    await pressPaySheet(el, order);
+    await expect.poll(() => dialog(el)?.balance?.overpaid).toBe("5.00");
+    await choosePayWay(el, "contribution");
+    await type(el, "amount", "3.50");
+
+    await checkQrReturnToPay(el);
+  });
 
   it("Back closes only the QR camera above Cash confirmation", async () => {
     const media = vi
@@ -4221,6 +4273,17 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     expect(
       push.mock.calls.map(([, , url]) => new URL(String(url), location.href).pathname),
     ).toEqual([questionPath]);
+
+    const media = vi
+      .spyOn(navigator.mediaDevices, "getUserMedia")
+      .mockReturnValue(new Promise(() => {}));
+    onTestFinished(() => media.mockRestore());
+    await openPayQr(el);
+    expect(location.pathname).toBe(sharePath.replace(/share$/, "qr"));
+    history.back();
+    await expect.poll(() => payScanner(el)).toBeNull();
+    expect(location.pathname).toBe(questionPath);
+    expect(inDialog(el, "[data-pay-card-ask]")).not.toBeNull();
 
     history.back();
 
@@ -8855,6 +8918,96 @@ describe("a parked counter bill from Find a bill", () => {
     expect(inDialog(el, "[data-quiet-pay]")).toBeNull();
     expect(deviceSheet(el)).toBeNull();
     expect(inDialog(el, "till-pay-equipment")).not.toBeNull();
+  });
+
+  it("Back from QR keeps the full Pay form opened from Find a bill", async () => {
+    const el = await openRow(partPaid, onPhone());
+    await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("4.90");
+    await type(el, "amount", "3.50");
+
+    await checkQrReturnToPay(el);
+  });
+
+  it("scanning from the full Pay form retires the camera before the equipment pick", async () => {
+    const camera = cameraShowing(null);
+    const media = vi.spyOn(navigator.mediaDevices, "getUserMedia").mockResolvedValue(camera.stream);
+    const push = vi.spyOn(history, "pushState");
+    const replace = vi.spyOn(history, "replaceState");
+    onTestFinished(() => {
+      camera.stop();
+      media.mockRestore();
+      push.mockRestore();
+      replace.mockRestore();
+    });
+    const setDeviceEquipment = vi.fn().mockResolvedValue(equipmentWith(THIRD_READER));
+    const el = await openRow(
+      partPaid,
+      onPhone({
+        getDeviceEquipment: vi.fn().mockResolvedValue({
+          roles: [
+            roleOf("receipt", BAR_PRINTER, [BAR_PRINTER]),
+            roleOf("card_terminal", SECOND_READER, [SECOND_READER, THIRD_READER]),
+          ],
+        }),
+        setDeviceEquipment,
+      }),
+    );
+    await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("4.90");
+    await type(el, "amount", "3.50");
+    const payPath = location.pathname;
+    push.mockClear();
+    await openPayQr(el);
+    expect(push).toHaveBeenCalledOnce();
+    expect(location.pathname).toBe(payPath.replace(/pay$/, "qr"));
+    let stickerPath = "";
+    dialog(el)!.addEventListener("pay-equipment-sticker", () => (stickerPath = location.pathname), {
+      once: true,
+      capture: true,
+    });
+    replace.mockClear();
+    camera.show(formatEquipmentCode("reader", READER_ID));
+    await vi.waitFor(() => expect(setDeviceEquipment).toHaveBeenCalledOnce(), { timeout: 10_000 });
+    expect(
+      replace.mock.calls.map(([, , url]) => new URL(String(url), location.href).pathname),
+    ).toEqual([payPath]);
+    expect(stickerPath).toBe(payPath);
+
+    history.back();
+    const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    await expect.poll(() => question.open).toBe(true);
+    question.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+    await expect.poll(() => question.open).toBe(false);
+    expect(location.pathname).toBe(payPath);
+    expect(inDialog(el, '[name="amount"]')).toHaveProperty("value", "3.50");
+
+    await press(el, "[data-pay-close]");
+    await discardUnsavedLeave(el);
+    await expect.poll(() => dialog(el)).toBeNull();
+    expect(location.pathname).toBe(payPath.replace(/\/payment\/pay$/, ""));
+    expectEmptied(el);
+  });
+
+  it("retires the camera when the full Pay confirmation is withdrawn", async () => {
+    const media = vi
+      .spyOn(navigator.mediaDevices, "getUserMedia")
+      .mockReturnValue(new Promise(() => {}));
+    onTestFinished(() => media.mockRestore());
+    const el = await openRow(partPaid, onPhone());
+    await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("4.90");
+    const payPath = location.pathname;
+    await type(el, "amount", "4.90");
+    await choosePayMethod(el, "cash");
+    await type(el, "tendered", "4.90");
+    await press(el, "[data-pay-continue]");
+    await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+    await openPayQr(el);
+    expect(location.pathname).toBe(payPath.replace(/pay$/, "qr"));
+
+    dialog(el)!.preview = null;
+
+    await expect.poll(() => payScanner(el)).toBeNull();
+    expect(location.pathname).toBe(payPath);
+    expect(inDialog(el, "[data-pay-way]")).not.toBeNull();
   });
 
   it("docks the part-paid Counter order loaded from Find a bill on a wide till", async () => {

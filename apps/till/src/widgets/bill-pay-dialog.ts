@@ -352,6 +352,10 @@ export class TillBillPayDialog extends LitElement {
   @state() private nextOffered = false;
   @state() private splitShown: SplitOpening | null = null;
   @property({ attribute: false }) payHistory?: PayHistory;
+  @property({ attribute: false }) qrHistory?: Pick<
+    PayHistory,
+    "enterPayChild" | "backFromPayChild" | "retirePayChild"
+  >;
   @property({ type: Boolean }) counterPay = false;
   /** Back from Split equally shows the ways, the share still chosen. */
   @state() private shareWays = false;
@@ -629,8 +633,8 @@ export class TillBillPayDialog extends LitElement {
       this.#accept(this.taken);
     }
     if (changed.has("preview") && this.preview === null) {
-      if (this.scanning === "qr") this.scanning = false;
       this.payHistory?.retirePayChild("confirm");
+      if (this.scanning === "qr") this.#finishScan();
     }
     if (changed.has("refunded") && this.refunded !== null) {
       if (this.refunded.state === "completed") this.#endRun();
@@ -1009,6 +1013,7 @@ export class TillBillPayDialog extends LitElement {
     if (!this.askingSecondCard) return;
     this.askingSecondCard = false;
     this.payHistory?.retirePayChild("second-card");
+    if (this.scanning === "qr") this.#finishScan();
   }
 
   #cardInProgress(): boolean {
@@ -1615,7 +1620,8 @@ export class TillBillPayDialog extends LitElement {
 
   #backFromChild(phase: PayChild): void {
     if (!this.isConnected || !this.#active || this.busy || this.confirmationLocked) return;
-    if (!this.payHistory?.backFromPayChild(phase))
+    const history = phase === "qr" ? this.#cameraHistory : this.payHistory;
+    if (!history?.backFromPayChild(phase))
       void this.requestPayChildBack(phase, () => this.leavePayChild(phase));
   }
 
@@ -2202,8 +2208,10 @@ export class TillBillPayDialog extends LitElement {
     );
   }
 
-  /** A handheld's reader and printer row; its events bubble out to the app unchanged. A till
-   * shows only a sticker's notice there. */
+  get #cameraHistory() {
+    return this.payHistory ?? this.qrHistory;
+  }
+
   #equipmentRow(cardRequired: boolean): TemplateResult | typeof nothing {
     if (!this.handheld) return this.#notice();
     return html`${this.#notice(true)}${payEquipmentRow(
@@ -2213,7 +2221,7 @@ export class TillBillPayDialog extends LitElement {
       (open) => (this.rowOpen = open),
       () =>
         (this.scanning =
-          this.#separatePay && this.payHistory?.enterPayChild("qr") ? "qr" : "untracked"),
+          this.#separatePay && this.#cameraHistory?.enterPayChild("qr") ? "qr" : "untracked"),
     )}`;
   }
 
@@ -2224,8 +2232,7 @@ export class TillBillPayDialog extends LitElement {
 
   #finishScan(): void {
     if (this.scanning === "qr") {
-      // Equipment picks belong to the confirmation the camera was opened from.
-      this.payHistory?.retirePayChild("qr");
+      this.#cameraHistory?.retirePayChild("qr");
       this.leavePayChild("qr");
     } else this.scanning = false;
   }

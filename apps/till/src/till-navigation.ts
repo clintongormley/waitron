@@ -392,7 +392,7 @@ export class TillNavigation {
           : phase === "confirm"
             ? from === "cash" || from === "other-card"
             : phase === "qr"
-              ? from === "confirm"
+              ? from === "confirm" || from === "pay" || from === "second-card"
               : from === "pay" ||
                 from === "share" ||
                 from === "items-review" ||
