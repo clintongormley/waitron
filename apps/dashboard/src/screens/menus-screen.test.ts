@@ -21,6 +21,7 @@ import {
   menuDocument,
   menuReadFixture,
   mountWidget,
+  paletteFill,
 } from "../widgets/test-helpers.js";
 import {
   chooseOption,
@@ -9397,21 +9398,23 @@ describe("colour swatches on the Structure tab", () => {
             item.id === "p-burger" ? { ...item, categoryId: null, color: null } : item,
           ),
         ),
-      getMenuSettings: vi.fn().mockResolvedValue({ defaultColor: "#b12525" }),
+      getMenuSettings: vi.fn().mockResolvedValue({ defaultColor: "red" }),
     });
     const el = await mountLunch(client);
     await settleStructure(el);
     const burgerChip = () =>
       inStructure(el, '[data-test="color-m-burger"] [part~="color-swatch"]')!;
-    expect(getComputedStyle(burgerChip()).backgroundColor).toBe("rgb(177, 37, 37)");
+    expect(getComputedStyle(burgerChip()).backgroundColor).toBe(paletteFill(el.shadowRoot!, "red"));
 
     client.getMenuSettings.mockResolvedValue({
-      defaultColor: "#256bb1",
+      defaultColor: "blue",
     });
     live.invalidate([{ type: "settings.menu" }]);
     await vi.waitFor(async () => {
       await settleStructure(el);
-      expect(getComputedStyle(burgerChip()).backgroundColor).toBe("rgb(37, 107, 177)");
+      expect(getComputedStyle(burgerChip()).backgroundColor).toBe(
+        paletteFill(el.shadowRoot!, "blue"),
+      );
     });
   });
 });
