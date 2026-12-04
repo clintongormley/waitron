@@ -4553,12 +4553,13 @@ async function bootServer(
   // A mirror's ambient administrator session must stay off the staff entrance.
   const staffAdmitted = () => cloudConnection?.staffAdmitted() ?? Promise.resolve(false);
   const staffConfigured = config.staff !== undefined && config.environment !== "production";
+  const startStaff = () => startStaffListener(config, app, log, staffAdmitted, staffPageGates);
   let staffListener =
     !isMirror &&
     cloudConnection &&
     staffConfigured &&
     existsSync(join(config.stateDir, CLOUD_STAFF_CERT_FILE))
-      ? startStaffListener(config, app, log, staffAdmitted, staffPageGates)
+      ? startStaff()
       : undefined;
   undoOnFailure.push(async () => {
     await staffListener?.close();
@@ -4866,14 +4867,7 @@ async function bootServer(
                   if (staffListener?.isListening()) staffListener.checkNow();
                   else {
                     await staffListener?.close();
-                    if (!signal.aborted && cloudPrimary())
-                      staffListener = startStaffListener(
-                        config,
-                        app,
-                        log,
-                        staffAdmitted,
-                        staffPageGates,
-                      );
+                    if (!signal.aborted && cloudPrimary()) staffListener = startStaff();
                   }
                 }
                 if (customerListener?.isListening()) customerListener.checkNow();
