@@ -3,6 +3,7 @@ import type { StringKey } from "../i18n/strings.js";
 import type { ComboboxOption } from "@waitron/ui";
 import type {
   DeviceEquipment,
+  EquipmentRole,
   EquipmentChange,
   EquipmentItem,
   RoleEquipment,
@@ -17,6 +18,12 @@ export function optionLabel(item: EquipmentItem): string {
   return item.kind === "a4" ? fill(t("equipment.option_a4"), { item: item.name }) : item.name;
 }
 
+/** "None" for a role; some languages give printers and other equipment different words. */
+export function noneFor(role: EquipmentRole): string {
+  const printer = role === "receipt" || role === "payment_slip" || role === "invoice";
+  return t(printer ? "equipment.none_printer" : "equipment.none");
+}
+
 export function inheritEquipmentOption(equipment: RoleEquipment): ComboboxOption {
   const item = equipment.default;
   // An unclaimed reader still names the reader staff can claim through Inherit.
@@ -26,7 +33,7 @@ export function inheritEquipmentOption(equipment: RoleEquipment): ComboboxOption
       : item?.heldBy
         ? undefined
         : item?.name;
-  const valueLabel = name ?? t("equipment.none");
+  const valueLabel = name ?? noneFor(equipment.role);
   return {
     value: "",
     inherited: true,

@@ -34,7 +34,13 @@ import type { DeviceEquipment, EquipmentItem, StaffNotice } from "../src/api/dev
 import type { ZoneOffers } from "../src/api/menu-api.js";
 import { deviceZonesFixture } from "./device-zones.js";
 
-export { BAR_PRINTER, SECOND_READER, equipmentItem, roleOf } from "./pay-equipment-fixtures.js";
+export {
+  BAR_PRINTER,
+  SECOND_READER,
+  equipmentItem,
+  receiptPrinterEquipment,
+  roleOf,
+} from "./pay-equipment-fixtures.js";
 
 export const diskFullNotice: StaffNotice = {
   owner: "box",
@@ -423,7 +429,11 @@ export const shownBalance = (el: TillApp) => {
   return {
     total: text(inDialog(el, "[data-pay-total] dd")),
     received: text(inDialog(el, "[data-pay-received] dd")),
-    reserved: text(inDialog(el, "[data-pay-reserved] dd")),
+    // Pay leaves the card-in-progress line out while no card holds anything.
+    reserved:
+      inDialog(el, "[data-pay-reserved]") === null
+        ? money("0.00")
+        : text(inDialog(el, "[data-pay-reserved] dd")),
     outstanding: text(inDialog(el, "[data-pay-outstanding] dd")),
   };
 };

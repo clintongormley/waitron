@@ -19990,7 +19990,9 @@ export class TillApp extends LitElement {
     void this.#documentDelivery.refreshReceiptPrint();
     if (
       settlement?.surface === "table" &&
-      (settlement.paid != null || (this.handheldMode && this.result?.invoiceType !== "F1"))
+      (settlement.paid != null ||
+        settlement.returnTo !== undefined ||
+        (this.handheldMode && this.result?.invoiceType !== "F1"))
     )
       void this.#settlement.readBills();
   }

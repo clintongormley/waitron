@@ -772,7 +772,7 @@ export class TillDocumentDelivery {
     } catch (error) {
       if (this.#ticketIsCurrent(target, session, visit)) {
         const code = (error as { code?: string } | undefined)?.code;
-        // The code's own text speaks of a copy; this is the original, worded as the panel words it.
+        // The code's own text speaks of a copy; this is the original.
         this.callbacks.reportError(
           code === "storage.disk_full"
             ? { code }

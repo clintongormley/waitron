@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, test } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import { cleanup, host, mount } from "../test-helpers.js";
 import "./wt-button.js";
+
+declare module "vitest/browser" {
+  interface BrowserCommands {
+    emulateReducedMotion: (reducedMotion: "reduce" | "no-preference" | null) => Promise<void>;
+  }
+}
 
 afterEach(cleanup);
 
@@ -328,17 +334,129 @@ test.each([
   ["primary", "rgb(41, 42, 43)", "rgb(51, 52, 53)"],
   ["danger", "rgb(61, 62, 63)", "rgb(71, 72, 73)"],
 ] as const)(
-  "a loading %s button keeps its own colours, faded, even when also disabled",
+  "a loading %s button keeps its own colours, unfaded, even when also disabled",
   async (variant, background, text) => {
     const loading = await mount(`<wt-button variant="${variant}" loading>x</wt-button>`);
     paintDistinctColourTokens();
-    expect(paint(loading)).toEqual({ background, text, opacity: "0.3" });
+    expect(paint(loading)).toEqual({ background, text, opacity: "1" });
 
     const both = await mount(`<wt-button variant="${variant}" loading disabled>x</wt-button>`);
     paintDistinctColourTokens();
-    expect(paint(both)).toEqual({ background, text, opacity: "0.3" });
+    expect(paint(both)).toEqual({ background, text, opacity: "1" });
   },
 );
+
+describe("a button at work (till spec §7.17, picture cf 5)", () => {
+  type Button = HTMLElement & { loading: boolean; updateComplete: Promise<unknown> };
+
+  function fullPaint(el: Element): Record<string, string> {
+    const style = getComputedStyle(el.shadowRoot!.querySelector("button")!);
+    return {
+      background: style.backgroundColor,
+      text: style.color,
+      border: `${style.borderTopColor} ${style.borderRightColor} ${style.borderBottomColor} ${style.borderLeftColor}`,
+      opacity: style.opacity,
+    };
+  }
+
+  function ring(el: Element): HTMLElement {
+    const spinner = el.shadowRoot!.querySelector("wt-spinner")!;
+    return spinner.shadowRoot!.querySelector(".ring")!;
+  }
+
+  async function atWork(markup: string): Promise<Button> {
+    const el = (await mount(markup)) as Button;
+    const spinner = el.shadowRoot!.querySelector("wt-spinner") as Button | null;
+    await spinner?.updateComplete;
+    return el;
+  }
+
+  test.each(["primary", "secondary", "danger", "ghost", "link"] as const)(
+    "a %s button keeps its idle background, text and border colours, unfaded",
+    async (variant) => {
+      paintDistinctColourTokens();
+      host.style.setProperty("--wt-color-border", "rgb(121, 122, 123)");
+      host.style.setProperty("--wt-color-text", "rgb(131, 132, 133)");
+      host.style.setProperty("--wt-color-primary-text", "rgb(141, 142, 143)");
+      host.style.setProperty("--wt-color-surface", "rgb(151, 152, 153)");
+      const idle = (await mount(`<wt-button variant="${variant}">Send</wt-button>`)) as Button;
+      const resting = fullPaint(idle);
+      idle.loading = true;
+      await idle.updateComplete;
+      expect(fullPaint(idle)).toEqual(resting);
+      expect(resting.opacity).toBe("1");
+    },
+  );
+
+  test.each(["primary", "secondary", "danger"] as const)(
+    "a %s button's spinner is an 18px ring in its own text colour, with a fainter track",
+    async (variant) => {
+      paintDistinctColourTokens();
+      const el = await atWork(`<wt-button variant="${variant}" loading>Send</wt-button>`);
+      const text = getComputedStyle(el.shadowRoot!.querySelector("button")!).color;
+      const channels = (colour: string): number[] =>
+        colour.startsWith("color(srgb")
+          ? colour.match(/[\d.]+/g)!.map(Number)
+          : [...colour.match(/\d+/g)!.map((n) => Number(n) / 255), 1];
+      const [r, g, b] = channels(text);
+      const style = getComputedStyle(ring(el));
+      expect(ring(el).getBoundingClientRect().width).toBe(18);
+      expect(ring(el).getBoundingClientRect().height).toBe(18);
+      expect(style.borderTopColor).toBe(text);
+      for (const side of [style.borderRightColor, style.borderBottomColor, style.borderLeftColor]) {
+        const [sr, sg, sb, alpha] = channels(side);
+        expect([sr, sg, sb]).toEqual([
+          expect.closeTo(r!, 5),
+          expect.closeTo(g!, 5),
+          expect.closeTo(b!, 5),
+        ]);
+        expect(alpha).toBeCloseTo(0.4, 5);
+      }
+      expect(style.borderTopWidth).toBe("2px");
+      expect(style.borderRadius).toBe("50%");
+    },
+  );
+
+  test("the spinner sits 10px before the button's unchanged words", async () => {
+    const el = await atWork("<wt-button loading><span>Send 5 to the kitchen</span></wt-button>");
+    const words = el.querySelector("span")!;
+    const gap = words.getBoundingClientRect().left - ring(el).getBoundingClientRect().right;
+    expect(gap).toBe(10);
+    expect(words.textContent).toBe("Send 5 to the kitchen");
+  });
+
+  test("in a narrow button whose words wrap, the spinner stays an 18px circle", async () => {
+    const el = await atWork(
+      '<wt-button loading style="width: 120px">Marcar como no disponible</wt-button>',
+    );
+    const box = ring(el).getBoundingClientRect();
+    expect({ width: box.width, height: box.height }).toEqual({ width: 18, height: 18 });
+  });
+
+  test("under reduced motion the spinner is the same ring, standing still", async () => {
+    const el = await atWork('<wt-button variant="primary" loading>Send</wt-button>');
+    const shape = (): Record<string, string> => {
+      const style = getComputedStyle(ring(el));
+      return {
+        width: style.width,
+        height: style.height,
+        radius: style.borderRadius,
+        edge: style.borderTopWidth,
+        colours: `${style.borderTopColor} ${style.borderRightColor} ${style.borderBottomColor} ${style.borderLeftColor}`,
+      };
+    };
+    const moving = shape();
+    expect(getComputedStyle(ring(el)).animationName).not.toBe("none");
+    await commands.emulateReducedMotion("reduce");
+    try {
+      expect(shape()).toEqual(moving);
+      expect(getComputedStyle(ring(el)).animationName).toBe("none");
+      expect(ring(el).getAnimations()).toHaveLength(0);
+    } finally {
+      await commands.emulateReducedMotion(null);
+    }
+  });
+});
 
 test("a primary button takes its colour back when disabled is removed", async () => {
   const el = (await mount('<wt-button variant="primary" disabled>x</wt-button>')) as HTMLElement & {

@@ -1,7 +1,7 @@
 import { INVOICE_SCREEN } from "../../test/invoice-screen.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./test-helpers.js";
 import type { TillSettlementDocumentDialog } from "./settlement-document-dialog.js";
 import { invoiceOf } from "../../test/bill-pay-app.js";
 import "./settlement-document-dialog.js";
@@ -9,7 +9,6 @@ import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import type { InvoiceDeliveryAttempt, OriginalReceiptPrint } from "../api/invoice-delivery-api.js";
 import type { RoleEquipment } from "../api/device-session-api.js";
-import { codeMessage } from "../i18n/codes.js";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
 
 const originalLocale = currentLocale();
@@ -205,6 +204,7 @@ it("keeps failed F2 original recovery in the document choice", async () => {
 });
 
 it("waits for an F2 email original before offering a paper copy", async () => {
+  const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
   const attempt = {
     id: "email-original",
     medium: "email" as const,
@@ -221,7 +221,9 @@ it("waits for an F2 email original before offering a paper copy", async () => {
     "till-settlement-document-dialog",
     {
       result: { ...invoiceOf("30.00"), invoiceType: "F2" },
+      invoicePrintersEnabled: true,
       originalReceiptPrint: { status: "not_queued" },
+      receiptEquipment: roleOf("receipt", bar, [bar]),
       deliveries: {
         current: attempt,
         history: [attempt],
@@ -356,14 +358,15 @@ it.each(["queued", "failed"] as const)(
   },
 );
 
-describe("why the receipt Print button is greyed", () => {
+describe("why the receipt Print button is greyed or left out", () => {
   const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
   const off = equipmentItem("bar", "Bar", { kind: "receipt", available: false });
   const patio = equipmentItem("patio", "Patio", { kind: "receipt" });
   const copy = { status: "done", jobId: "original", canRetry: false } as const;
   const mount = (
-    receiptEquipment: RoleEquipment,
+    receiptEquipment: RoleEquipment | undefined,
     originalReceiptPrint: OriginalReceiptPrint = { status: "not_queued" },
+    extra: Record<string, unknown> = {},
   ) =>
     mountWidget<TillSettlementDocumentDialog>("till-settlement-document-dialog", {
       result: { ...invoiceOf("30.00"), invoiceType: "F2" },
@@ -371,31 +374,44 @@ describe("why the receipt Print button is greyed", () => {
       originalReceiptAvailable: true,
       originalReceiptPrint,
       receiptEquipment,
+      ...extra,
     });
+  const paid = { paid: { amount: "30.00", method: "cash", change: null, tip: "0.00" } };
+  const openReceiptDetails = async (el: TillSettlementDocumentDialog) => {
+    el.shadowRoot!.querySelector<HTMLElement>("[data-paid-delivery]")!.click();
+    await el.updateComplete;
+  };
   const line = (el: TillSettlementDocumentDialog, key: string) =>
     el.shadowRoot!.querySelector(`[data-test=${key}]`)?.textContent?.trim();
   const lines = (el: TillSettlementDocumentDialog) =>
-    ["receipt-no-printer", "receipt-printer-off", "receipt-no-printers"].flatMap((key) => {
+    [
+      "receipt-no-printer",
+      "receipt-printer-off",
+      "receipt-no-printers",
+      "receipt-printers-unread",
+    ].flatMap((key) => {
       const words = line(el, key);
       return words === undefined ? [] : [[key, words]];
     });
-  const disabled = (el: TillSettlementDocumentDialog) =>
-    el
-      .shadowRoot!.querySelector("[data-test=print-receipt], [data-test=reprint]")!
-      .hasAttribute("disabled");
+  const printButton = (el: TillSettlementDocumentDialog) => {
+    const button = el.shadowRoot!.querySelector("[data-test=print-receipt], [data-test=reprint]");
+    return button === null ? "absent" : button.hasAttribute("disabled") ? "greyed" : "enabled";
+  };
 
   it.each([
     [
       "no printer set, for a copy",
       roleOf("receipt", null, [bar]),
       copy,
+      "absent",
       "receipt-no-printer",
-      () => codeMessage("receipt.no_printer"),
+      () => t("document.no_receipt_printer_assigned_copy"),
     ],
     [
       "a switched-off printer, for a copy",
       roleOf("receipt", off, [patio]),
       copy,
+      "greyed",
       "receipt-printer-off",
       () => t("document.printer_off_choose_other").replace("{item}", "Bar"),
     ],
@@ -403,6 +419,7 @@ describe("why the receipt Print button is greyed", () => {
       "no receipt printer listed",
       roleOf("receipt", null, []),
       undefined,
+      "absent",
       "receipt-no-printers",
       () => t("document.no_printers_note"),
     ],
@@ -410,12 +427,13 @@ describe("why the receipt Print button is greyed", () => {
       "its only receipt printer switched off, for a copy",
       roleOf("receipt", off, []),
       copy,
+      "greyed",
       "receipt-printer-off",
       () => t("document.printer_off_no_other").replace("{item}", "Bar"),
     ],
-  ] as const)("says why with %s", async (_name, receiptEquipment, print, key, words) => {
+  ] as const)("says why with %s", async (_name, receiptEquipment, print, button, key, words) => {
     const { el } = await mount(receiptEquipment, print);
-    expect(disabled(el)).toBe(true);
+    expect(printButton(el)).toBe(button);
     expect(lines(el)).toEqual([[key, words()]]);
     el.invoicePrinterLoading = true;
     await el.updateComplete;
@@ -423,16 +441,131 @@ describe("why the receipt Print button is greyed", () => {
     el.invoicePrinterLoading = false;
     el.invoicePrinterReadFailed = true;
     await el.updateComplete;
-    expect(lines(el)).toEqual([]);
+    expect(lines(el)).toEqual([["receipt-printers-unread", t("document.printer_read_failed")]]);
+    expect(el.shadowRoot!.querySelectorAll("[data-test=invoice-printer-read-retry]")).toHaveLength(
+      1,
+    );
     el.invoicePrinterReadFailed = false;
     el.invoicePrinterBlocked = true;
     await el.updateComplete;
     expect(lines(el)).toEqual([]);
   });
 
+  for (const language of ["en", "es-ES"] as const)
+    it.each([
+      ["an original, another printer listed", roleOf("receipt", null, [bar]), undefined],
+      ["a copy, another printer listed", roleOf("receipt", null, [bar]), copy],
+      ["an original, none listed", roleOf("receipt", null, []), undefined],
+      ["a copy, none listed", roleOf("receipt", null, []), copy],
+    ] as const)(
+      `leaves out the Print button with no receipt printer, keeping the reason (%s, ${language})`,
+      async (_name, receiptEquipment, print) => {
+        setLocale(language);
+        const { el } = await mount(receiptEquipment, print);
+        expect(printButton(el)).toBe("absent");
+        const label = print === undefined ? "invoice.print_on" : "invoice.print_on_copy";
+        expect(el.shadowRoot!.textContent).not.toContain(
+          t(label).replace("{printer}", t("equipment.none_printer")),
+        );
+        expect(
+          el.shadowRoot!.querySelectorAll(
+            "[data-test=receipt-no-printer], [data-test=receipt-no-printers], [data-settlement-closing=no-printer]",
+          ),
+        ).toHaveLength(1);
+      },
+    );
+
+  for (const language of ["en", "es-ES"] as const)
+    it(`says why nothing prints in the Paid screen's receipt details, which have no closing line (${language})`, async () => {
+      setLocale(language);
+      const { el } = await mount(roleOf("receipt", null, [bar]), undefined, paid);
+      await openReceiptDetails(el);
+      expect(printButton(el)).toBe("absent");
+      expect(el.shadowRoot!.querySelector("[data-settlement-closing]")).toBeNull();
+      expect(lines(el)).toEqual([
+        ["receipt-no-printer", t("document.no_receipt_printer_assigned")],
+      ]);
+    });
+
+  for (const language of ["en", "es-ES"] as const)
+    it(`says once why an original's assigned printer prints nothing in the Paid screen's receipt details, greying its named button (${language})`, async () => {
+      setLocale(language);
+      const { el } = await mount(roleOf("receipt", off, [patio]), undefined, paid);
+      await openReceiptDetails(el);
+      const words = t("document.printer_off_choose_other").replace("{item}", "Bar");
+      expect(printButton(el)).toBe("greyed");
+      expect(el.shadowRoot!.querySelector("[data-test=print-receipt]")!.textContent!.trim()).toBe(
+        t("invoice.print_on").replace("{printer}", "Bar"),
+      );
+      expect(lines(el)).toEqual([["receipt-printer-off", words]]);
+      expect(el.shadowRoot!.textContent!.split(words)).toHaveLength(2);
+    });
+
+  for (const language of ["en", "es-ES"] as const)
+    for (const [screen, extra, reach] of [
+      ["the Customer document window", {}, async () => {}],
+      ["the Paid screen's receipt details", paid, openReceiptDetails],
+    ] as const)
+      it.each([
+        ["still being read", "invoicePrinterLoading", "login.loading", 0],
+        ["unread after a failure", "invoicePrinterReadFailed", "document.printer_read_failed", 1],
+      ] as const)(
+        `says once that the receipt printers are %s with the printer list open, and with it closed only after a failure, beside one Refresh button, in ${screen} (${language})`,
+        async (_name, flag, key, closed) => {
+          setLocale(language);
+          const { el } = await mount(undefined, undefined, extra);
+          await reach(el);
+          const times = () => el.shadowRoot!.textContent!.split(t(key)).length - 1;
+          const refreshes = () =>
+            el.shadowRoot!.querySelectorAll<HTMLElement>("[data-test=invoice-printer-read-retry]");
+          expect(times()).toBe(0);
+          el[flag] = true;
+          await el.updateComplete;
+          expect(printButton(el)).toBe("absent");
+          expect(times()).toBe(closed);
+          expect(refreshes()).toHaveLength(closed);
+          if (closed === 1) {
+            expect(refreshes()[0]!.textContent!.trim()).toBe(t("hours.refresh"));
+            const reads = vi.fn();
+            el.addEventListener("invoice-printer-open", reads);
+            refreshes()[0]!.click();
+            await el.updateComplete;
+            expect(reads).toHaveBeenCalledOnce();
+            el.invoicePrinterLoading = true;
+            await el.updateComplete;
+            expect(times()).toBe(1);
+            expect(refreshes()).toHaveLength(1);
+            expect(refreshes()[0]!.hasAttribute("disabled")).toBe(true);
+            el.invoicePrinterLoading = false;
+            await el.updateComplete;
+          }
+          el.shadowRoot!.querySelector<HTMLElement>("[data-test=invoice-printer-toggle]")!.click();
+          await el.updateComplete;
+          expect(times()).toBe(1);
+          expect(refreshes()).toHaveLength(1);
+          el[flag] = false;
+          el.receiptEquipment = roleOf("receipt", bar, [bar]);
+          await el.updateComplete;
+          expect(printButton(el)).toBe("enabled");
+        },
+      );
+
+  for (const language of ["en", "es-ES"] as const)
+    it(`says a failed reread beside the closing line when the device had no receipt printer (${language})`, async () => {
+      setLocale(language);
+      const { el } = await mount(roleOf("receipt", null, [bar]));
+      el.invoicePrinterReadFailed = true;
+      await el.updateComplete;
+      expect(line(el, "receipt-printers-unread")).toBe(t("document.printer_read_failed"));
+      expect(el.shadowRoot!.querySelector("[data-settlement-closing=no-printer]")).not.toBeNull();
+      expect(
+        el.shadowRoot!.querySelectorAll("[data-test=invoice-printer-read-retry]"),
+      ).toHaveLength(1);
+    });
+
   it("says nothing with a printer that is switched on", async () => {
     const { el } = await mount(roleOf("receipt", bar, [bar]));
-    expect(disabled(el)).toBe(false);
+    expect(printButton(el)).toBe("enabled");
     expect(lines(el)).toEqual([]);
   });
 
@@ -846,7 +979,7 @@ describe("one line about the receipt printer while the original is unsent", () =
     es: [
       es["document.printer_off_choose_other"].replace("{item}", "Bar"),
       es["document.printer_off_no_other"].replace("{item}", "Bar"),
-      es["document.no_receipt_printer"],
+      es["document.no_receipt_printer_assigned"],
     ],
   };
   const chooseAbove = { en: "Choose one above", es: "Elige una arriba" };
@@ -1105,4 +1238,50 @@ describe("delivery after payment", () => {
     await expect.element(failed, { timeout: 2000 }).toBeVisible();
     expect(close).not.toHaveBeenCalled();
   });
+});
+
+it("on a phone on its side, lets the window's last line scroll clear of the Done bar", async () => {
+  await pageAt(844, 390);
+  try {
+    const { el } = await mountWidget<TillSettlementDocumentDialog>(
+      "till-settlement-document-dialog",
+      {
+        result: { ...invoiceOf("80.52"), invoiceType: "F2" },
+        cashChange: "9.48",
+        invoicePrintersEnabled: true,
+        originalReceiptAvailable: true,
+        originalReceiptPrint: { status: "not_queued" },
+        receiptEquipment: roleOf("receipt", null, []),
+        deliveries: {
+          current: null,
+          history: [],
+          originalCompleted: false,
+          originalPrinterId: null,
+          actions: {
+            print: null,
+            receiptInstead: null,
+            retryOriginal: null,
+            email: { designation: "original" },
+          },
+        },
+      },
+    );
+    const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+    await dialog.updateComplete;
+    const body = dialog.shadowRoot!.querySelector<HTMLElement>(".body")!;
+    const foot = dialog.shadowRoot!.querySelector<HTMLElement>(".footer")!;
+    body.scrollTop = body.scrollHeight;
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const shown = [...el.shadowRoot!.children, ...dialog.children].filter(
+      (child): child is HTMLElement =>
+        child instanceof HTMLElement &&
+        child.slot !== "footer" &&
+        child.closest("wt-dialog") === dialog &&
+        child.getBoundingClientRect().height > 0,
+    );
+    const lowest = Math.max(...shown.map((child) => child.getBoundingClientRect().bottom));
+    expect(lowest).toBeLessThanOrEqual(foot.getBoundingClientRect().top + 0.5);
+  } finally {
+    await resetPage();
+  }
 });

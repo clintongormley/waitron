@@ -2307,6 +2307,34 @@ it.each(["List", "Tree"] as const)(
   },
 );
 
+it("keeps a mark button the same width while it works", async () => {
+  const viewport = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...viewport));
+  await page.viewport(1280, 800);
+  const api = bulkApi();
+  const saved = pendingAvailability();
+  api.setProductsAvailability.mockReturnValue(saved.promise);
+  const el = await mountBrowser({ api: api as unknown as DashboardApi });
+  await selectKeys(el, ["bread"]);
+  await document.fonts.ready;
+  await new Promise(requestAnimationFrame);
+  const button = bulkButton(el, "unavailable")!;
+  const idle = button.getBoundingClientRect().width;
+  await userEvent.click(button);
+  await el.updateComplete;
+  expect(button.loading).toBe(true);
+  await button.updateComplete;
+  await new Promise(requestAnimationFrame);
+  const working = button.getBoundingClientRect().width;
+  expect({ idle, working, apart: Math.abs(working - idle) <= 0.5 }).toEqual({
+    idle,
+    working,
+    apart: true,
+  });
+  saved.resolve();
+  await vi.waitFor(() => expect(button.loading).toBe(false));
+});
+
 it("enables mixed availability ticks on a Spanish phone and skips an inactive-only category", async () => {
   const viewport = [innerWidth, innerHeight] as const;
   onTestFinished(async () => {

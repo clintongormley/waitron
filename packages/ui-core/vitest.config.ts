@@ -5,9 +5,14 @@ import { parkPointerCommands } from "./src/vitest-park-pointer.js";
 
 type ColorScheme = "light" | "dark" | null;
 type ForcedColors = "active" | "none" | null;
+type ReducedMotion = "reduce" | "no-preference" | null;
 
 interface PlaywrightPage {
-  emulateMedia(options: { colorScheme?: ColorScheme; forcedColors?: ForcedColors }): Promise<void>;
+  emulateMedia(options: {
+    colorScheme?: ColorScheme;
+    forcedColors?: ForcedColors;
+    reducedMotion?: ReducedMotion;
+  }): Promise<void>;
   context(): {
     newCDPSession(page: PlaywrightPage): Promise<{
       send(method: string, params?: object): Promise<unknown>;
@@ -36,6 +41,14 @@ const emulateColorScheme: BrowserCommand<[colorScheme: ColorScheme]> = async (
 ) => {
   const { page } = context as unknown as { page: PlaywrightPage };
   await page.emulateMedia({ colorScheme });
+};
+
+const emulateReducedMotion: BrowserCommand<[reducedMotion: ReducedMotion]> = async (
+  context,
+  reducedMotion,
+) => {
+  const { page } = context as unknown as { page: PlaywrightPage };
+  await page.emulateMedia({ reducedMotion });
 };
 
 const emulateForcedColors: BrowserCommand<[forcedColors: ForcedColors]> = async (
@@ -102,6 +115,7 @@ export default defineConfig({
       commands: {
         emulateColorScheme,
         emulateForcedColors,
+        emulateReducedMotion,
         forceAutofillPseudoState,
         ...parkPointerCommands,
       },

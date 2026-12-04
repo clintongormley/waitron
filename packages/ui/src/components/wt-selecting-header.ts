@@ -138,9 +138,13 @@ export class WtSelectingHeader extends LitElement {
         --wt-action-background: transparent;
       }
 
+      /* Loading replaces this padding with wt-button's spinner and its gap; keep them in step. */
       .actions > wt-button[data-can-load]:not([loading]) {
         --wt-action-padding: 0
-          calc(var(--wt-space-3) + (var(--wt-font-size-sm) + var(--wt-space-2)) / 2);
+          calc(
+            var(--wt-space-3) +
+              (var(--wt-font-size-lg) + var(--wt-space-2) + var(--wt-space-1) / 2) / 2
+          );
       }
 
       wt-row-actions::part(trigger) {

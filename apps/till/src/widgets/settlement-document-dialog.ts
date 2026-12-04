@@ -143,9 +143,12 @@ export class TillSettlementDocumentDialog extends TillTicketView {
   }
 
   protected override renderReceiptPrinterNote(designation: "original" | "duplicate") {
-    return designation === "original" && this.#closingState() !== null
-      ? nothing
-      : super.renderReceiptPrinterNote(designation);
+    const closingSaysWhy =
+      designation === "original" &&
+      this.paid === null &&
+      !this.invoicePrinterReadFailed &&
+      this.#closingState() !== null;
+    return closingSaysWhy ? nothing : super.renderReceiptPrinterNote(designation);
   }
 
   protected override closingQueuesOriginal(): boolean {
@@ -444,13 +447,15 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         receipt
           ? designation === null || !this.canPrintReceipt
             ? nothing
-            : html`<wt-button
-                  data-test=${designation === "original" ? "print-receipt" : "reprint"}
-                  variant="primary"
-                  ?disabled=${!printer?.available || this.invoicePrinterLoading || this.invoicePrinterBlocked || this.originalReceiptBusy || this.deliveryBusy}
-                  @click=${() => this.dispatchEvent(new CustomEvent(designation === "original" ? "print-receipt" : "reprint", { bubbles: true, composed: true }))}
-                  >${t(designation === "original" ? "invoice.print_on" : "invoice.print_on_copy").replace("{printer}", () => printer?.name ?? t("equipment.none"))}</wt-button
-                >${this.renderReceiptPrinterNote(designation)}`
+            : printer == null
+              ? this.renderReceiptPrinterNote(designation)
+              : html`<wt-button
+                    data-test=${designation === "original" ? "print-receipt" : "reprint"}
+                    variant="primary"
+                    ?disabled=${!printer.available || this.invoicePrinterLoading || this.invoicePrinterBlocked || this.originalReceiptBusy || this.deliveryBusy}
+                    @click=${() => this.dispatchEvent(new CustomEvent(designation === "original" ? "print-receipt" : "reprint", { bubbles: true, composed: true }))}
+                    >${t(designation === "original" ? "invoice.print_on" : "invoice.print_on_copy").replace("{printer}", () => printer.name)}</wt-button
+                  >${this.renderReceiptPrinterNote(designation)}`
           : this.savedA4Retry === undefined
             ? this.renderInvoicePrint()
             : nothing

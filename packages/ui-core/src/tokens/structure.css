@@ -168,6 +168,8 @@
   --wt-color-veil: color-mix(in srgb, var(--wt-color-bg) 70%, transparent);
   --wt-color-veil-solid: color-mix(in srgb, var(--wt-color-bg) 85%, transparent);
   --wt-blur-veil: 4px;
+  /* currentColor resolves where the token is read, so the track follows each spinner's own text. */
+  --wt-color-spinner-track: color-mix(in srgb, currentColor 40%, transparent);
 
   --wt-focus-ring: 2px solid var(--wt-color-focus);
   --wt-focus-offset: 2px;

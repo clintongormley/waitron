@@ -22,6 +22,14 @@ export function overpaidOf(balance: Pick<BillBalance, "overpaid"> | null): strin
   return over === undefined || compareDecimal(decimal(over), decimal("0")) <= 0 ? null : over;
 }
 
+/** What cards still in progress hold of the bill, or null when they hold nothing. */
+export function reservedOf(balance: Pick<BillBalance, "reserved"> | null): string | null {
+  const reserved = balance?.reserved;
+  return reserved === undefined || compareDecimal(decimal(reserved), decimal("0")) === 0
+    ? null
+    : reserved;
+}
+
 /** Whether `asked` gives back no more than `balance` was paid over its total, which the server
  * gives back with no approver's PIN unless tips it gave back earlier used up the excess
  * (`refundPermission`, apps/server/src/bill-overpaid.ts). */

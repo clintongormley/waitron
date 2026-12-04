@@ -635,13 +635,19 @@ export const en = {
   "document.printer_read_failed": "Could not read the receipt printers. Refresh to try again.",
   "document.no_printers": "No receipt printers are available. Refresh after changing Equipment.",
   "document.no_receipt_printer":
-    "This device has no receipt printer switched on. Choose one in Equipment, then try again.",
+    "No receipt printer is assigned and switched on for this device. Choose one in Equipment, then try again.",
   "document.no_printers_note":
     "No receipt printer is available to this device. Print the receipt from another device.",
   "document.printer_off_no_other":
     "{item} is switched off, and this device has no other receipt printer. Print from another device.",
   "document.printer_off_choose_other":
-    "{item} is switched off: unless you choose another, no ticket will print",
+    "{item} is switched off: unless you choose another, no ticket will print.",
+  "document.no_receipt_printer_assigned":
+    "No receipt printer is assigned to this device. Choose one in Equipment, then try again.",
+  "document.no_receipt_printer_assigned_copy":
+    "No receipt printer is assigned to this device. Choose one in Equipment, or print the copy from another device.",
+  "document.no_receipt_printer_assigned_invoice":
+    "No receipt printer is assigned to this device to print the invoice on. Choose one in Equipment, then try again.",
   "action.reprint": "Reprint",
   "action.print_receipt": "Print receipt",
   "action.open_drawer": "Open drawer",
@@ -1254,6 +1260,7 @@ export const en = {
   "equipment.invoice": "Invoice printer",
   "equipment.option_a4": "{item} · A4",
   "equipment.none": "None",
+  "equipment.none_printer": "None",
   "equipment.free_to_choose": "Free to choose",
   "inherit.value": "Inherit: {value}",
   "inherit.suffix": "inherited",
@@ -2608,7 +2615,8 @@ export const en = {
   "paid.invoice_at_end": "Full invoice at the end, with the bill",
   "paid.own_receipt_sent": "Own receipt sent to {printer}",
   "paid.own_receipt_no_printer":
-    "Own receipt not printed: no receipt printer is switched on for this device",
+    "Own receipt not printed: no receipt printer is assigned to this device",
+  "paid.own_receipt_printer_off": "Own receipt not printed: {printer} is switched off",
   "paid.own_receipt_after_card": "Own receipt prints when the card goes through",
   "bill_pay.unconfirmed":
     "This payment could not be confirmed. Check again continues this same payment: if it was not recorded, it may charge the card or record the cash payment.",
@@ -3717,13 +3725,19 @@ export const es: Record<StringKey, string> = {
   "document.no_printers":
     "No hay impresoras de tickets disponibles. Actualiza después de cambiar el equipo.",
   "document.no_receipt_printer":
-    "Este dispositivo no tiene ninguna impresora de tickets activada. Elige una en Equipo e inténtalo de nuevo.",
+    "Este dispositivo no tiene ninguna impresora de tickets asignada y activada. Elige una en Equipo e inténtalo de nuevo.",
   "document.no_printers_note":
     "Este dispositivo no tiene ninguna impresora de tickets disponible. Imprime el ticket desde otro dispositivo.",
   "document.printer_off_no_other":
     "{item} está desactivada y este dispositivo no tiene otra impresora de tickets. Imprime desde otro dispositivo.",
   "document.printer_off_choose_other":
-    "{item} está desactivada: si no eliges otra, no se imprimirá el ticket",
+    "{item} está desactivada: si no eliges otra, no se imprimirá el ticket.",
+  "document.no_receipt_printer_assigned":
+    "Este dispositivo no tiene ninguna impresora de tickets asignada. Elige una en Equipo e inténtalo de nuevo.",
+  "document.no_receipt_printer_assigned_copy":
+    "Este dispositivo no tiene ninguna impresora de tickets asignada. Elige una en Equipo o imprime la copia desde otro dispositivo.",
+  "document.no_receipt_printer_assigned_invoice":
+    "Este dispositivo no tiene ninguna impresora de tickets asignada para imprimir la factura. Elige una en Equipo e inténtalo de nuevo.",
   "action.reprint": "Reimprimir",
   "action.print_receipt": "Imprimir ticket",
   "action.open_drawer": "Abrir cajón",
@@ -4325,6 +4339,7 @@ export const es: Record<StringKey, string> = {
   "equipment.invoice": "Impresora de facturas",
   "equipment.option_a4": "{item} · A4",
   "equipment.none": "Ninguno",
+  "equipment.none_printer": "Ninguna",
   "equipment.free_to_choose": "Disponible para elegir",
   "inherit.value": "Heredar: {value}",
   "inherit.suffix": "heredado",
@@ -5666,7 +5681,8 @@ export const es: Record<StringKey, string> = {
   "paid.invoice_at_end": "Factura completa al final, con la cuenta",
   "paid.own_receipt_sent": "Ticket propio enviado a {printer}",
   "paid.own_receipt_no_printer":
-    "Ticket propio sin imprimir: este dispositivo no tiene ninguna impresora de tickets encendida",
+    "Ticket propio sin imprimir: este dispositivo no tiene ninguna impresora de tickets asignada",
+  "paid.own_receipt_printer_off": "Ticket propio sin imprimir: {printer} está desactivada",
   "paid.own_receipt_after_card": "El ticket propio se imprime cuando se acepte la tarjeta",
   "bill_pay.unconfirmed":
     "No se ha podido confirmar este cobro. Comprobar de nuevo continúa ese mismo cobro: si no estaba registrado, puede cobrar la tarjeta o registrar el efectivo.",
