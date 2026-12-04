@@ -108,6 +108,7 @@ export class TillPassScreen extends LitElement {
   constructor() {
     super();
     new ContentLanguageController(this);
+    new TickingClock(this, REFRESH_MS, undefined, { onTick: () => void this.#refresh() });
   }
 
   static override styles = [
@@ -202,7 +203,6 @@ export class TillPassScreen extends LitElement {
   #lastGoodAt = new Date();
   @property({ attribute: false }) live?: TillLiveConnection;
   #liveRefresh?: { stop(): void };
-  #refreshTimer?: ReturnType<typeof setInterval>;
   readonly #refreshReads = new Set<AbortController>();
   #request = 0;
   #appliedRequest = 0;
@@ -243,7 +243,6 @@ export class TillPassScreen extends LitElement {
       if (board) this.#adoptBoard(board);
       else void this.#reload(undefined, true);
     } else void this.#loadChoice();
-    this.#refreshTimer = setInterval(() => void this.#refresh(), REFRESH_MS);
     this.#liveRefresh = queuedLiveRefresh(this.live, {
       types: TILL_LIVE_TYPES.pass!,
       run: () => this.#refresh(),
@@ -252,7 +251,6 @@ export class TillPassScreen extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    clearInterval(this.#refreshTimer);
     this.#liveRefresh?.stop();
     for (const read of this.#refreshReads) read.abort();
     this.#refreshReads.clear();

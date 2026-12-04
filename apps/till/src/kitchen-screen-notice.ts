@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
+import { TickingClock } from "@waitron/ui";
 import { t } from "./i18n/t.js";
 import type { TillApi } from "./api/client.js";
 import type { KitchenScreenKind, ResolvedKitchenScreen } from "./api/device-session-api.js";
@@ -75,25 +76,19 @@ export class TillKitchenScreenNotice extends LitElement {
   @property({ attribute: false }) api?: Pick<TillApi, "getDeviceIdentity">;
   @property({ attribute: false }) notice: KitchenScreenNotice = { kind: "none" };
 
-  #timer?: ReturnType<typeof setInterval>;
   #request = 0;
   #applied = 0;
   /** Reads numbered up to here were sent before the last event, which answered them. */
   #answered = 0;
 
+  constructor() {
+    super();
+    new TickingClock(this, REFRESH_MS, undefined, { onTick: () => void this.#check() });
+  }
+
   /** Light DOM: the card host styles the notice. */
   protected override createRenderRoot(): HTMLElement {
     return this;
-  }
-
-  override connectedCallback(): void {
-    super.connectedCallback();
-    this.#timer = setInterval(() => void this.#check(), REFRESH_MS);
-  }
-
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    clearInterval(this.#timer);
   }
 
   async #check(): Promise<void> {

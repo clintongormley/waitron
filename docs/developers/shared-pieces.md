@@ -113,9 +113,12 @@ see [Primitives](design-system.md#primitives).
   [Source](../../packages/ui/src/gestures.ts)
 - `rowActivate` and `rowActivateStyles` make a row of a plain table open from a click anywhere on it, keeping the row's own controls; `clickRowFromCell` does the same for the blank space of a cell layered above the row's button. [Source](../../packages/ui/src/row-activate.ts)
 - `popupPlacement` calculates where to put an anchored pop-up and how much height it can use. Open **Team actions**.
-- `TickingClock` refreshes a view that displays changing times. It starts when the view connects
-  and stops when it disconnects. Use `{ startOnConnect: false }` with `start()` and `stop()` when
-  a connected view controls when it needs ticks. [Source](../../packages/ui/src/ticking-clock.ts)
+- `TickingClock` starts a timer when a view connects and stops it when the view disconnects. It
+  redraws the view by default. Give it `onTick` to run a task on each tick, as Pass and Station do
+  to refresh their boards. Use `{ startOnConnect: false }` with `start()` and `stop()` when the view
+  controls when it needs ticks. For a timer that also follows live events, use `liveGate`. Use
+  `queuedLiveRefresh` when live events must queue behind an in-flight read.
+  [TickingClock](../../packages/ui/src/ticking-clock.ts), [live refresh](../../apps/till/src/state/live-gate.ts)
 - `subscribeLocalDay` updates relative date labels at local midnight and catches up when a tab becomes visible. [Source](../../packages/shared/src/date-time.ts)
 - `watchFirstRead` stages loading feedback and `firstReadNotice` displays it. `readStateCopy` supplies the waiting and retry wording. Each screen supplies its failure message. [Timer](../../packages/ui/src/first-read.ts), [notice](../../packages/ui/src/first-read-notice.ts), [wording](../../packages/ui/src/i18n/read-state-strings.ts)
 

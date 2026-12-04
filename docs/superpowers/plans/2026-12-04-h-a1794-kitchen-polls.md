@@ -21,7 +21,7 @@ with the two screens. The notice keeps its existing read ordering and events.
 
 **Tests and finish.**
 
-- [ ] Add `scripts/no-new-till-intervals.test.ts`. With `sourceFilesIn`, count direct `setInterval(`
+- [ ] Extend `scripts/shared-display-clocks.test.ts`. With `sourceFilesIn`, count direct `setInterval(`
   calls in Till `.ts` files, excluding tests, declarations and `testing/`. Allow at most one
   current call each in `till-app.ts`, `api/battery-report.ts`, `screens/till-enrol-screen.ts` and
   `state/live-gate.ts`. The list shrinks when an exception goes away. The before-change failure

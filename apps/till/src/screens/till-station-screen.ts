@@ -4,7 +4,7 @@ import { LitElement, type PropertyValues, type TemplateResult, html, nothing } f
 import { kitchenScreenLayout } from "./kitchen-screen-layout.js";
 import { kitchenHelpStyles } from "../widgets/help-badge.js";
 import { customElement, property, state } from "lit/decorators.js";
-import { UrlStateController, baseStyles } from "@waitron/ui";
+import { TickingClock, UrlStateController, baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { tillPath } from "../navigation.js";
 import { t } from "../i18n/t.js";
@@ -159,7 +159,6 @@ export class TillStationScreen extends LitElement {
   #initialConsumed = false;
   @property({ attribute: false }) live?: TillLiveConnection;
   #liveRefresh?: { stop(): void };
-  #refreshTimer?: ReturnType<typeof setInterval>;
   readonly #refreshReads = new Set<AbortController>();
   /**
    * Notices this screen has acknowledged, filtered out of every answer until one arrives without them:
@@ -295,6 +294,11 @@ export class TillStationScreen extends LitElement {
     }
   }
 
+  constructor() {
+    super();
+    new TickingClock(this, REFRESH_MS, undefined, { onTick: () => void this.#refresh() });
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
     if (this.deviceMode) {
@@ -302,7 +306,6 @@ export class TillStationScreen extends LitElement {
     } else {
       void this.#load();
     }
-    this.#refreshTimer = setInterval(() => void this.#refresh(), REFRESH_MS);
     this.#liveRefresh = queuedLiveRefresh(this.live, {
       types: TILL_LIVE_TYPES.station!,
       run: () => this.#refresh(),
@@ -316,7 +319,6 @@ export class TillStationScreen extends LitElement {
     this.#moveOpening = false;
     this.moving = null;
     this.#collecting.clear();
-    clearInterval(this.#refreshTimer);
     this.#liveRefresh?.stop();
     for (const read of this.#refreshReads) read.abort();
     this.#refreshReads.clear();
