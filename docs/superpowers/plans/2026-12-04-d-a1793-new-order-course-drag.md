@@ -17,6 +17,9 @@ keyboard move, timing and drop paths.
       the finger and clears the line below. In a separate cancellation case, check that returning to
       the source clears the line. Drag below a valid group again and press
       Escape while the line is visible. Assert the copy, gap and line clear and the order stays put.
+      Keep the sent-order checks for lettering, size, tilt and cleanup unchanged. The New order
+      case checks its own gap, line, long-course clearance and cancellation, and checks that its
+      copy clears the dishes under a hovered heading.
 - [ ] Run `pnpm --filter @waitron/till exec vitest run src/screens/till-table-order-screen.new-order.test.ts`.
       The title-copy assertion should fail on current main.
 - [ ] Extract the copy and styling from `apps/till/src/widgets/sent-heading-drag.ts` and
@@ -36,6 +39,9 @@ keyboard move, timing and drop paths.
       preview. Draw the line at the next group's top edge or the last group's bottom edge. Keep the
       copy clear of the hovered group's dishes while the pointer is over its heading. Over its dishes,
       keep the copy by the pointer and raise it just enough to expose the line if the copy covers it.
+      As cleared by the watcher at 20:55 on 4 December, redraw in `hostUpdated` while any drag is
+      held. Keep the public `dragging` flag for dish drags so the New course box and row drag marks
+      stay off during course drags.
 - [ ] Rerun the same browser file, `till-table-order-screen.drag.test.ts`, `.drag.a11y.test.ts`,
       `.grip-drag.test.ts`, `sent-orders.reorder.test.ts` and `.reorder.a11y.test.ts`, then typecheck
       Till. Update `docs/developers/design-system.md` and `shared-pieces.md`. Tell staff to let go at
