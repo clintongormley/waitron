@@ -3,6 +3,7 @@ import type { TillLiveConnection } from "../api/live-connection.js";
 import type { CounterWaitingOrder } from "../api/orders-api.js";
 import { fill, t } from "../i18n/t.js";
 import type { CounterPaidCard } from "../widgets/items-paid.js";
+import type { HandOverRefusal } from "./counter-hand-over.js";
 import { watchCounterOrders } from "./counter-ready.js";
 import type { PaidDishes, PaidItems, readItemsSource } from "./items-paid.js";
 import type { SettlementDocument } from "./till-app-types.js";
@@ -24,7 +25,7 @@ interface CounterPaidActions {
   refreshWaiting(): Promise<void>;
   readSource(id: string): Promise<Remaining>;
   live(): TillLiveConnection | undefined;
-  handOver(id: string): Promise<true | string | undefined>;
+  handOver(id: string): Promise<true | HandOverRefusal | undefined>;
 }
 
 interface Visit {
@@ -33,7 +34,7 @@ interface Visit {
   number: number;
   sourceNumber?: number;
   collected: boolean;
-  handOverError?: string;
+  handOverError?: HandOverRefusal;
   read: number;
   remaining?: Remaining;
 }
@@ -117,7 +118,7 @@ export class CounterPaidSettlement implements ReactiveController {
     )
       return;
     visit.collected ||= collected === true;
-    visit.handOverError = typeof collected === "string" ? collected : undefined;
+    visit.handOverError = collected === true ? undefined : collected;
     this.host.requestUpdate();
   }
 

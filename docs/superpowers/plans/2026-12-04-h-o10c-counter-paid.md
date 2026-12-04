@@ -35,7 +35,7 @@ paid dishes and order number during this visit.
    hand-over elsewhere to O10d because Waiting omits both collected and unticketed settled orders.
 4. Reuse `widgets/settlement-document-dialog.ts` and its `till-paid-screen` in a named Counter
    order-pane slot in `screens/till-counter-screen.ts`. The watcher’s 12:30 review decision keeps
-   the till bar available and closes Paid before Find a bill, a zone change or a tab change.
+   the till bar available. Close Paid when opening another screen, changing zone or switching tab.
    Replace the basket, total and payment cells while Paid is shown. Focus the Paid header on entry
    and wire Counter Back through its normal navigation and Escape handling. Reuse `paidCard` and
    `remainingDishes` in `widgets/items-paid.ts` with Counter order labels and a source-read retry.

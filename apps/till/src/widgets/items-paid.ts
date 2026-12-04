@@ -2,11 +2,13 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { decimal, formatMoney, sumDecimals } from "@waitron/shared";
 import { formatDecimalInput } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dish-pick-row.js";
+import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { billLabel } from "../state/bill-state.js";
 import { payLines } from "../state/bill-payment.js";
 import { payPortionGroups, type PaidDishes, type PaidItems } from "../state/items-paid.js";
 import type { PayLine } from "./bill-pay-dialog.js";
+import type { HandOverRefusal } from "../state/counter-hand-over.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
 import { counterHandOverButton } from "./counter-waiting.js";
 import type { PaidTable } from "../state/paid-settlement.js";
@@ -124,7 +126,7 @@ export interface CounterPaidCard {
   sourceNumber: number | undefined;
   collected: boolean;
   waitingForHandOver: boolean;
-  handOverError?: string;
+  handOverError?: HandOverRefusal;
   handOver?: () => void;
 }
 
@@ -139,14 +141,16 @@ export function counterItemsPaid(
     counter.sourceNumber === undefined || counter.sourceNumber === counter.number
       ? ""
       : ` ${fill(t("order.was_numbers"), { numbers: String(counter.sourceNumber) })}`;
+  const error = counter.handOverError;
+  const refusal = typeof error === "string" ? t(error) : error && codeMessage(error.code);
   const handOver =
-    counter.collected || counter.waitingForHandOver || counter.handOverError !== undefined
+    counter.collected || counter.waitingForHandOver || refusal !== undefined
       ? html`<div data-paid-hand-over ?data-collected=${counter.collected}>
           ${
             counter.collected
               ? html`<wt-icon name="check" aria-hidden="true"></wt-icon>${t("waiting.hand_over")}`
-              : html`<span role=${counter.handOverError === undefined ? nothing : "alert"}>
-                    ${counter.handOverError ?? t("paid.not_handed_over")}
+              : html`<span role=${refusal === undefined ? nothing : "alert"}>
+                    ${refusal ?? t("paid.not_handed_over")}
                   </span>
                   ${counter.handOver === undefined ? nothing : counterHandOverButton(order, "secondary", counter.handOver)}`
           }

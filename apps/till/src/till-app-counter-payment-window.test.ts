@@ -1393,12 +1393,17 @@ it("Items shows no receipt warning on a sent Counter order with no receipt", asy
   expect(inDialog(el, "[data-pay-own-bill]")).toBeNull();
 });
 
-it.each(["cash", "late card", "find a bill", "no kitchen ticket"])(
+it.each(["cash", "late card", "find a bill", "schedule", "floor", "no kitchen ticket"])(
   "Counter Items Paid after %s",
   async (method) => {
     const late = method === "late card";
     const noTicket = method === "no kitchen ticket";
-    const findBill = method === "find a bill";
+    const destination =
+      method === "find a bill"
+        ? "find-bill"
+        : method === "schedule" || method === "floor"
+          ? method
+          : undefined;
     if (late) {
       const { innerWidth, innerHeight } = window;
       onTestFinished(() => page.viewport(innerWidth, innerHeight));
@@ -1429,7 +1434,7 @@ it.each(["cash", "late card", "find a bill", "no kitchen ticket"])(
         cardProvider: late ? "sumup_cloud" : "none",
         activeReaders: [{ id: "r2", name: "Reader 2", provider: "sumup_cloud" }],
         defaultReaderId: "r2",
-        capabilities: [...till.capabilities, "integrated-card-payment"],
+        capabilities: [...till.capabilities, "integrated-card-payment", "show-schedule"],
       }),
       getDeviceEquipment: vi.fn().mockResolvedValue({
         roles: [
@@ -1542,9 +1547,14 @@ it.each(["cash", "late card", "find a bill", "no kitchen ticket"])(
       [8, "settled", "30.00"],
     ]);
     expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-paid", { ifOwed: true });
-    if (findBill) {
-      emit(shell(el), "find-bill");
-      await expect.poll(() => location.pathname).toContain("find-bill");
+    if (destination !== undefined) {
+      if (destination === "floor") emit(shell(el), "screen-select", { screen: "floor" });
+      else emit(shell(el), destination === "find-bill" ? "find-bill" : "show-schedule");
+      await expect.poll(() => location.pathname).toContain(destination);
+      expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
+      history.back();
+      await expect.poll(() => location.pathname).not.toContain(destination);
+      expect(location.pathname).not.toContain("/receipt");
       expect(paidScreen()).toBeUndefined();
       expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-paid", { ifOwed: true });
       return;
@@ -1556,6 +1566,13 @@ it.each(["cash", "late card", "find a bill", "no kitchen ticket"])(
       await expect
         .poll(() => text(paidScreen()?.querySelector("[data-paid-hand-over] [role=alert]")))
         .toContain("out of disk space");
+      setLocale("es-ES");
+      await expect.poll(() => paidScreen()?.backToTable).toBe("Volver al N.º 7");
+      expect(text(paidScreen()?.querySelector("[data-paid-hand-over] [role=alert]"))).toContain(
+        "no tiene espacio en disco",
+      );
+      setLocale("en");
+      await flush(el);
     }
     if (late) {
       await userEvent.click(
@@ -1576,11 +1593,13 @@ it.each(["cash", "late card", "find a bill", "no kitchen ticket"])(
       await press(el, "[data-pay-continue]");
       await expect.poll(() => paidScreen()?.subtitle).toBe("No. 7 · all paid");
       expect(api.takeBillPayment).toHaveBeenCalledOnce();
+      expect(paidScreen()?.next).toBe("Back to Counter");
       await userEvent.click(
         paidScreen()!.shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!,
       );
       await expect.poll(() => paidScreen()).toBeUndefined();
       expect(location.pathname).not.toContain("/collect/");
+      expect(api.printReceipt).toHaveBeenCalledTimes(2);
       expect(api.printReceipt).toHaveBeenNthCalledWith(2, "placed-order", { ifOwed: true });
     }
   },

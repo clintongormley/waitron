@@ -62,7 +62,7 @@ it.each(["available", "handed over", "refused"] as const)(
       sourceNumber: 7,
       collected: state === "handed over",
       waitingForHandOver: true,
-      handOverError: state === "refused" ? "Could not hand the order over" : undefined,
+      handOverError: state === "refused" ? "waiting.hand_over_error" : undefined,
       handOver,
     });
     render(html`${card}`, host);
