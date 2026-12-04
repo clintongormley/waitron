@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { and, eq, isNull } from "drizzle-orm";
+import { invoiceSeries } from "@waitron/db";
 import { describe, expect, it, vi } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -300,6 +302,38 @@ describe("a payer's own receipt naming its own invoice", () => {
         app,
       ),
     );
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(await paymentRow(billId)).toMatchObject({
+      invoiceType: "F1",
+      recipientTaxId: "12345678Z",
+    });
+  });
+
+  // Last in the file: it retires the venue's full series, which cannot be brought back.
+  it("a full invoice to Acme is refused before any payment, in cash and on the reader, while the box has no full series, and taken once it has one", async () => {
+    const billId = await seated("Tasting menu");
+    const toAcme = { ownReceipt: true, invoice: { invoiceType: "F1", recipient: ACME } };
+    const full = and(
+      eq(invoiceSeries.nodeId, venue().cfg.nodeId),
+      eq(invoiceSeries.purpose, "full"),
+      isNull(invoiceSeries.retiredAt),
+    );
+    await venue().db.update(invoiceSeries).set({ retiredAt: new Date() }).where(full);
+    const collects = venue().card.collectCalls.length;
+
+    const inCash = await cash(billId, "30.00", toAcme);
+    const onReader = await readerCard(billId, "30.00", toAcme);
+
+    expect(inCash.json).toMatchObject({ code: "series.no_full_for_node" });
+    expect(onReader.json).toMatchObject({ code: "series.no_full_for_node" });
+    expect(venue().card.collectCalls).toHaveLength(collects);
+    expect(await paymentRows(venue(), billId)).toEqual([]);
+
+    await venue()
+      .db.insert(invoiceSeries)
+      .values({ nodeId: venue().cfg.nodeId, code: "FULL-AGAIN", purpose: "full" });
+    const paid = await cash(billId, "30.00", toAcme);
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
     expect(await paymentRow(billId)).toMatchObject({

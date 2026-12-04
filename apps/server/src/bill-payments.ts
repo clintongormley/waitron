@@ -48,7 +48,7 @@ import {
 import type { TillSaleResult } from "./till-sale.js";
 import { billPaymentFingerprint } from "./bill-payment-fingerprint.js";
 import { parseSetMenuWireLines } from "./set-menu-wire-lines.js";
-import { paymentInvoiceColumns, refuseTicketOverLimit } from "./bill-payment-invoice.js";
+import { paymentInvoiceColumns } from "./bill-payment-invoice.js";
 import { refuseUnavailableFullInvoice } from "./working-order-invoice.js";
 import { saveHeldOrderIn } from "./working-order-held-write.js";
 import { refusePaymentInFlight, refuseRefundInProgress } from "./working-order-edit-state.js";
@@ -658,12 +658,19 @@ export async function beginBillPayment(
   const covers = coversBill(payable, funds, allocation.applied);
   // Refused before any card is charged: the payment would issue the bill's invoice.
   if (covers) await checkCoveringPayment(tx, workingOrderId, advances, figures);
+  // Checked even when it covers the bill: money pending on another reader may yet be declined.
   const ownInvoice =
     req.ownReceipt === true
-      ? await paymentInvoiceColumns(tx, deps.backend, cfg, workingOrderId, req, operator.personId)
+      ? await paymentInvoiceColumns(
+          tx,
+          deps.backend,
+          cfg,
+          workingOrderId,
+          req,
+          operator.personId,
+          allocation.applied,
+        )
       : {};
-  // Not exempt when it covers the bill: money pending on another reader may yet be declined.
-  if (req.ownReceipt === true) refuseTicketOverLimit(cfg, ownInvoice, allocation.applied);
   // A reserved card may finish on recovery, so save the language once the bill is covered.
   if (req.receiptLanguage !== undefined && covers)
     await storeSentReceiptLanguage(tx, workingOrderId, payable, req.receiptLanguage);

@@ -1,9 +1,8 @@
-import { refuseOverSimplifiedLimit } from "@waitron/core";
 import type { billPayments, Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import type { Decimal } from "@waitron/shared";
 import type { BillPaymentRequest } from "./bill-payment-types.js";
-import type { OrderInvoiceChoice } from "./invoice-selection.js";
+import { selectOrderInvoice, type OrderInvoiceChoice } from "./invoice-selection.js";
 import { itemsInvoiceColumns } from "./pay-for-items-invoice.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import {
@@ -13,7 +12,9 @@ import {
 } from "./working-order-invoice.js";
 
 /** The invoice choice a payment with its own receipt stores: the payer's, else the bill's as it
- * stands. */
+ * stands. Selected for `applied` as its advance will be ({@link paymentInvoiceChoice}), so a ticket
+ * over the simplified-invoice limit, or a type the box has no live series for, is refused before
+ * any money is taken. */
 export async function paymentInvoiceColumns(
   tx: Transaction,
   backend: Pick<FiscalBackend, "recipientNameMaxLength">,
@@ -21,23 +22,26 @@ export async function paymentInvoiceColumns(
   billId: string,
   req: Pick<BillPaymentRequest, "invoice" | "invoiceEmailAvailable">,
   personId: string,
-): Promise<InvoiceChoiceColumns> {
-  if (req.invoice === undefined)
-    return ownReceiptInvoiceColumns(await readInvoiceChoiceColumns(tx, billId));
-  return itemsInvoiceColumns(tx, backend, cfg, billId, req.invoice, {
-    personId,
-    emailAvailable: req.invoiceEmailAvailable === true,
-  });
-}
-
-/** Refuses a ticket for `applied` over the simplified-invoice limit, as its advance would issue one. */
-export function refuseTicketOverLimit(
-  cfg: Pick<DeviceRequestConfig, "simplifiedInvoiceLimit">,
-  columns: Pick<InvoiceChoiceColumns, "recipientTaxId">,
   applied: Decimal,
-): void {
-  if (columns.recipientTaxId == null)
-    refuseOverSimplifiedLimit(cfg.simplifiedInvoiceLimit, applied);
+): Promise<InvoiceChoiceColumns> {
+  const columns =
+    req.invoice === undefined
+      ? ownReceiptInvoiceColumns(await readInvoiceChoiceColumns(tx, billId))
+      : await itemsInvoiceColumns(tx, backend, cfg, billId, req.invoice, {
+          personId,
+          emailAvailable: req.invoiceEmailAvailable === true,
+        });
+  await selectOrderInvoice(tx, backend, cfg, billId, applied, {
+    invoiceType: columns.invoiceType!,
+    recipientTaxId: columns.recipientTaxId ?? null,
+    recipientIdentifierType: columns.recipientIdentifierType ?? null,
+    recipientIdentifierCountryCode: columns.recipientIdentifierCountryCode ?? null,
+    recipientLegalName: columns.recipientLegalName ?? null,
+    recipientAddress: columns.recipientAddress ?? null,
+    recipientCountryCode: columns.recipientCountryCode ?? null,
+    receiptLocale: null,
+  });
+  return columns;
 }
 
 /** The invoice an own-receipt payment's advance is issued as: the choice stored on its row. */
