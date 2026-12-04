@@ -18,7 +18,7 @@ import {
   inDialog,
   line,
   lock,
-  partPaid,
+  partPaymentApi,
   paidScreen,
   paymentOf,
   press,
@@ -81,7 +81,7 @@ async function mountApp(overrides: Record<string, unknown> = {}): Promise<TillAp
 
 /** Pay's confirmation of a 30.00 part payment on `bill`, its payer answered Yes. */
 async function askedYes(bill: Partial<PartyBill> = {}, overrides: Record<string, unknown> = {}) {
-  const el = await mountApp({ ...partPaid(bill), ...overrides });
+  const el = await mountApp({ ...partPaymentApi(bill), ...overrides });
   await toTake(el);
   await answerOwnReceipt(el, "yes");
   return el;
@@ -283,7 +283,7 @@ describe("till-app: a part payer's own full invoice", () => {
     const onReader = (state: "failed" | "received") =>
       takenOf({ method: "card", applied: "30.00", tendered: null, change: null, state }, {});
     const el = await mountApp({
-      ...partPaid(),
+      ...partPaymentApi(),
       getTill: vi.fn().mockResolvedValue({
         ...ordering,
         cardProvider: "stripe_terminal",
@@ -341,7 +341,7 @@ describe("till-app: a part payer's own full invoice", () => {
   async function cardAskedYes(bill: Partial<PartyBill> = {}): Promise<TillApp> {
     const reader = { id: "5b1c3a52-0000-4000-8000-000000000001", name: "Barra reader" };
     const el = await mountApp({
-      ...partPaid(bill),
+      ...partPaymentApi(bill),
       getTill: vi.fn().mockResolvedValue({
         ...ordering,
         cardProvider: "stripe_terminal",

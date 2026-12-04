@@ -824,7 +824,7 @@ export async function openDeviceSheet(el: TillApp): Promise<TillDeviceSheet> {
 }
 
 /** A part payment of 30.00 in cash on `bill`, which the box takes, leaving 90.00 owed. */
-export function partPaid(bill: Partial<PartyBill> = {}): Record<string, unknown> {
+export function partPaymentApi(bill: Partial<PartyBill> = {}): Record<string, unknown> {
   return {
     previewBillPayment: vi.fn().mockResolvedValue(cash("30.00", "0.00")),
     takeBillPayment: vi
