@@ -717,8 +717,7 @@ It draws a `--wt-color-field-line` border at rest, on `--wt-color-surface`, and 
 `--wt-tap-min` high. The magnifying glass takes `--wt-color-text-muted` at rest and
 `--wt-color-text` on focus. The hint names what you can search and gives the field its accessible
 name. The hint and typed text start at 16 px at the default scale. Once you type, ✕ clears
-the field. Focus thickens the border and paints it in the primary colour. Table search also
-shows the focus ring.
+the field. Focus shows the usual focus ring.
 
 The closed pick-several field (`option-pick-A.png`): the shared dropdown's usual grey field and
 label; the value line lists the picked names in the list's own order, joined by the language's list

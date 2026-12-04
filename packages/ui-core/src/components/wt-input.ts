@@ -124,7 +124,10 @@ export class WtInput extends LitElement {
 
       :host([variant="outlined"]) .field[data-search] {
         --wt-field-box-fill: var(--wt-color-surface);
-        --wt-text-control-font-size: var(--wt-search-text-font-size);
+      }
+
+      .field[data-search] .field-control {
+        font-size: max(var(--wt-search-min-text-size), var(--wt-text-control-font-size));
       }
 
       :host([variant="outlined"])

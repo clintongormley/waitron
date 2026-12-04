@@ -149,7 +149,7 @@ test("the outlined search magnifier grows with browser text size", async () => {
   }
 });
 
-test("disabled outlined search keeps its dashed resting border", async () => {
+test("disabled outlined search keeps the regular disabled outline", async () => {
   const el = await mount(
     '<wt-input type="search" variant="outlined" placeholder="Find drinks" clear-label="Clear search" disabled></wt-input>',
   );
