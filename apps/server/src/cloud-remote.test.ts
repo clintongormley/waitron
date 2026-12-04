@@ -62,6 +62,29 @@ it("staff key remains private on the venue and repeated requests retain its iden
     await rm(root, { recursive: true, force: true });
   }
 });
+it("a staff certificate request names a hostname over 64 characters only as its DNS name", async () => {
+  const root = await mkdtemp(join(tmpdir(), "waitron-cloud-long-"));
+  try {
+    for (const length of [64, 65]) {
+      const hostname = "a".repeat(length - 17) + ".sol.example.test";
+      expect(hostname).toHaveLength(length);
+      const csr = forge.pki.certificationRequestFromPem(await createStaffCsr(root, hostname));
+      expect(csr.verify()).toBe(true);
+      expect(csr.subject.getField("CN")?.value).toBe(length === 64 ? hostname : undefined);
+      expect(csr.subject.attributes).toHaveLength(length === 64 ? 1 : 0);
+      const extension = csr.getAttribute({ name: "extensionRequest" }) as unknown as {
+        extensions: { name: string; altNames: { type: number; value: string }[] }[];
+      };
+      expect(extension.extensions).toMatchObject([
+        { name: "subjectAltName", altNames: [{ type: 2, value: hostname }] },
+      ]);
+      expect(extension.extensions[0]!.altNames).toHaveLength(1);
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 it("certificate installation verifies the venue key and hostname before replacing a valid chain", async () => {
   const { installStaffCertificate } = await import("./cloud-remote.js");
   const root = await mkdtemp(join(tmpdir(), "waitron-cloud-cert-"));
