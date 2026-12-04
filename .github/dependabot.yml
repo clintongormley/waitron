@@ -26,7 +26,7 @@ updates:
       npm-minor-and-patch:
         applies-to: version-updates
         update-types: [minor, patch]
-        # Arrives alone, because its lockfile needs a hand repair: docs/backlog/dependencies.md
+        # Arrives alone, because its lockfile may need a hand repair: docs/backlog/dependencies.md
         # → @napi-rs/canvas comes alone.
         exclude-patterns: ["@napi-rs/canvas"]
 
