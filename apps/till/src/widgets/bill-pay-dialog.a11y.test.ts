@@ -45,7 +45,7 @@ const pressed = async (el: TillBillPayDialog, selector: string) => {
 
 async function typed(el: TillBillPayDialog, name: string, value: string): Promise<void> {
   const input = el
-    .shadowRoot!.querySelector(`wt-input[name="${name}"]`)!
+    .shadowRoot!.querySelector(`:is(wt-input, wt-price-input, wt-number-stepper)[name="${name}"]`)!
     .shadowRoot!.querySelector("input")!;
   input.value = value;
   input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
@@ -199,7 +199,7 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
             expect(box.top).toBeGreaterThanOrEqual(boxes[index]!.bottom);
           }
           await pressed(el, "[data-quiet-pay-tip]");
-          const tipField = el.shadowRoot!.querySelector('wt-input[name="cardTip"]')!;
+          const tipField = el.shadowRoot!.querySelector('wt-price-input[name="cardTip"]')!;
           const remove = el.shadowRoot!.querySelector("[data-clear-card-tip]")!;
           expect(remove.shadowRoot!.querySelector("button")!.disabled).toBe(true);
           const tipFieldTop = tipField.getBoundingClientRect().top;

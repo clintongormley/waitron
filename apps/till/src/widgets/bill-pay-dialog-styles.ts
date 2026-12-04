@@ -7,6 +7,17 @@ export const billPayDialogStyles = css`
     gap: var(--wt-space-4);
   }
 
+  .pay-amount-entry {
+    display: grid;
+    gap: var(--wt-space-2);
+    min-width: 0;
+  }
+
+  .pay-amount-entry[data-selected] > wt-price-input:not(:focus-within, [disabled])::part(field) {
+    outline: var(--wt-focus-ring);
+    outline-offset: var(--wt-focus-offset);
+  }
+
   p {
     margin: 0;
   }

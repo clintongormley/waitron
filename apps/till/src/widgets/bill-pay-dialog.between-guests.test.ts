@@ -184,7 +184,7 @@ async function takeAmount(
 ): Promise<void> {
   await choose(el, "contribution");
   const input = root(el)
-    .querySelector('wt-input[name="amount"]')!
+    .querySelector('wt-price-input[name="amount"]')!
     .shadowRoot!.querySelector("input")!;
   input.value = "20.00";
   input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
@@ -290,7 +290,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
 
     expect(paid(el)).toBeNull();
     expect(payTopBar(el).heading).toBe("Guest 2 of 3");
-    expect(root(el).querySelector('wt-input[name="people"]')).toBeNull();
+    expect(root(el).querySelector('wt-number-stepper[name="people"]')).toBeNull();
     await expect.poll(() => quotes.at(-1)?.asked.choice).toEqual({ kind: "share", shareOf: 2 });
   });
 
@@ -703,7 +703,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
         await settle(el);
       } else {
         const input = root(el)
-          .querySelector('wt-input[name="amount"]')!
+          .querySelector('wt-price-input[name="amount"]')!
           .shadowRoot!.querySelector("input")!;
         input.value = "20.00";
         input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));

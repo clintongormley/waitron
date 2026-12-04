@@ -57,7 +57,8 @@ const question = (el: TillBillPayDialog) =>
   screen(el)!.shadowRoot!.querySelector("[data-split-question]")!.textContent!.trim();
 const payTopBar = (el: TillBillPayDialog) =>
   root(el).querySelector<WtTopBar>("[data-quiet-pay] wt-top-bar")!;
-const peopleField = (el: TillBillPayDialog) => root(el).querySelector('wt-input[name="people"]');
+const peopleField = (el: TillBillPayDialog) =>
+  root(el).querySelector('wt-number-stepper[name="people"]');
 const amount = (el: TillBillPayDialog) =>
   root(el).querySelector("[data-quiet-pay-amount]")!.textContent!.trim();
 
@@ -732,7 +733,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     el.quoteContext = "table bill";
     await choose(el, "contribution");
     const input = root(el)
-      .querySelector('wt-input[name="amount"]')!
+      .querySelector('wt-price-input[name="amount"]')!
       .shadowRoot!.querySelector("input")!;
     input.value = "20.00";
     input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));

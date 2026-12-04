@@ -576,7 +576,7 @@ const field = (el: TillBillPayDialog, name: string) =>
       updateComplete: Promise<unknown>;
       value: string;
     }
-  >(`wt-input[name="${name}"]`);
+  >(`:is(wt-input, wt-price-input, wt-number-stepper)[name="${name}"]:not([data-cash-pay] *)`);
 const actions = (el: TillBillPayDialog) =>
   root(el).querySelector<HTMLElement & { error: string }>("wt-form-actions")!;
 const button = (el: TillBillPayDialog, selector: string) =>
@@ -1150,6 +1150,54 @@ describe("till-bill-pay-dialog: paying for items", () => {
 });
 
 describe("till-bill-pay-dialog: contributing and splitting equally", () => {
+  it("routes the single Pay keypad to the contribution and then to the selected card tip", async () => {
+    const el = await mount({ way: "contribution", takesCash: false });
+    const asked = capture<PayRequest>(el, "bill-pay-preview");
+    const press = async (key: string) => {
+      const pads = root(el).querySelectorAll("till-numeric-pad");
+      expect(pads).toHaveLength(1);
+      const button = pads[0]!.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!;
+      await userEvent.click(button);
+      await el.updateComplete;
+    };
+
+    await press("0");
+    expect(button(el, "[data-pay-continue]").disabled).toBe(true);
+    await press("backspace");
+    await press("4");
+    await press("0");
+    field(el, "cardTip")!.shadowRoot!.querySelector("input")!.focus();
+    await el.updateComplete;
+    await press("1");
+    await press("0");
+    await click(el, "[data-pay-continue]");
+
+    expect(asked).toMatchObject([
+      {
+        choice: { kind: "contribution", amount: "40" },
+        pay: { method: "card", addedTip: "10" },
+      },
+    ]);
+  });
+
+  it("uses the stepped People count in the Counter share request", async () => {
+    const el = await mount({ way: "share", counter: true, takesCash: false });
+    const asked = capture<PayRequest>(el, "bill-pay-preview");
+    const people = root(el).querySelector<HTMLElementTagNameMap["wt-number-stepper"]>(
+      'wt-number-stepper[name="people"]',
+    );
+    expect(people?.value).toBe("");
+    expect(quantityButton(people!, -1).disabled).toBe(true);
+    quantityButton(people!, 1).click();
+    await el.updateComplete;
+    expect(people!.value).toBe("1");
+    expect(quantityButton(people!, -1).disabled).toBe(true);
+    quantityButton(people!, 1).click();
+    await el.updateComplete;
+    await click(el, "[data-pay-continue]");
+    expect(asked[0]?.choice).toEqual({ kind: "share", shareOf: 2 });
+  });
+
   it("asks for a contribution of the amount typed, read with a decimal comma", async () => {
     const el = await mount({ way: "contribution" });
     const asked = capture<PayRequest>(el, "bill-pay-preview");

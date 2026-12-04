@@ -1968,7 +1968,7 @@ it("replaces stale Counter Cash on Forward and skips its duplicate Pay entry", a
   await expect.poll(() => replace.mock.calls.length).toBe(1);
   expect(location.pathname).toBe(payPath);
   expect(inDialog(el, "[data-cash-pay]")).toBeNull();
-  expect(inDialog(el, 'wt-input[name="amount"]')).toHaveProperty("value", "20");
+  expect(inDialog(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "20");
   history.back();
   await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(true);
   el.shadowRoot!.querySelector("wt-unsaved-changes")!

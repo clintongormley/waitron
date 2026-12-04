@@ -161,7 +161,7 @@ it("leaves a tip typed for the card on Pay out of Cash", async () => {
   await expect.poll(() => seen.length).toBe(1);
   find(el, "[data-quiet-pay-tip]")!.click();
   await el.updateComplete;
-  const tip = find(el, 'wt-input[name="cardTip"]')!.shadowRoot!.querySelector("input")!;
+  const tip = find(el, 'wt-price-input[name="cardTip"]')!.shadowRoot!.querySelector("input")!;
   tip.value = "5";
   tip.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   await el.updateComplete;
@@ -383,7 +383,7 @@ it("goes back to Pay with the way to pay kept", async () => {
   const seen = reads(el);
   find(el, '[data-quiet-pay-way="contribution"]')!.click();
   await el.updateComplete;
-  const amount = find(el, 'wt-input[name="amount"]')!.shadowRoot!.querySelector("input")!;
+  const amount = find(el, 'wt-price-input[name="amount"]')!.shadowRoot!.querySelector("input")!;
   amount.value = "40";
   amount.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   await el.updateComplete;
@@ -402,7 +402,9 @@ it("goes back to Pay with the way to pay kept", async () => {
   expect(
     find<HTMLElement & { selected: boolean }>(el, '[data-quiet-pay-way="contribution"]')!.selected,
   ).toBe(true);
-  expect(find<HTMLElement & { value: string }>(el, 'wt-input[name="amount"]')!.value).toBe("40");
+  expect(find<HTMLElement & { value: string }>(el, 'wt-price-input[name="amount"]')!.value).toBe(
+    "40",
+  );
 });
 
 it("types Spanish cash from a till's keyboard without marking an unfinished decimal wrong", async () => {
@@ -469,7 +471,7 @@ it("opens Cash with nothing chosen after cash was chosen for another way to pay"
   await el.updateComplete;
   find(el, '[data-quiet-pay-way="contribution"]')!.click();
   await el.updateComplete;
-  const amount = find(el, 'wt-input[name="amount"]')!.shadowRoot!.querySelector("input")!;
+  const amount = find(el, 'wt-price-input[name="amount"]')!.shadowRoot!.querySelector("input")!;
   amount.value = "40";
   amount.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   await el.updateComplete;

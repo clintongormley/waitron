@@ -563,12 +563,13 @@ export const cashError = (el: TillApp) =>
   (inDialog(el, "[data-cash-pay] #cash-error")?.textContent ?? "").trim();
 
 export async function type(el: TillApp, name: string, value: string): Promise<void> {
-  if (inDialog(el, `wt-input[name="${name}"]`) === null) {
+  const selector = `:is(wt-input, wt-price-input, wt-number-stepper)[name="${name}"]:not([data-cash-pay] *)`;
+  if (inDialog(el, selector) === null) {
     if (name === "tendered") return typeCash(el, value);
     if (name === "cardTip") await press(el, "[data-quiet-pay-tip]");
     if (name === "externalRef") await press(el, "[data-quiet-pay-manual]");
   }
-  const input = inDialog(el, `wt-input[name="${name}"]`)!.shadowRoot!.querySelector("input")!;
+  const input = inDialog(el, selector)!.shadowRoot!.querySelector("input")!;
   input.value = value;
   input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   await flush(el);
@@ -579,7 +580,7 @@ const payDialog = (el: TillApp | TillBillPayDialog): TillBillPayDialog =>
 
 const shareField = (el: TillApp | TillBillPayDialog) =>
   payDialog(el).shadowRoot!.querySelector<HTMLElement & { value: string }>(
-    'wt-input[name="people"]',
+    'wt-number-stepper[name="people"]',
   );
 
 const splitScreen = (el: TillApp | TillBillPayDialog) =>

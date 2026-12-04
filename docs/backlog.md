@@ -1595,8 +1595,8 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   one shared tick list. Retire the unused allergen picker. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-7--search-boxes-and-pick-several-lists-a1806).
 - **A1807. One of each, round 8: number, money, percentage and time entry** (owner, 2026-12-02).
-  The till’s shared keypad has 1 2 3 on top. Pay's remaining amount fields,
-  adjustments, refunds and the other typed-amount screens still need the keypad. Lane E;
+  The till’s shared keypad has 1 2 3 on top and follows the selected amount on Pay. Adjustments,
+  refunds and the other typed-amount screens still need the keypad. Lane E;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-8--number-money-percentage-and-time-of-day-entry-a1807).
 - **A1809. One of each, round 9: colour pickers** (owner, 2026-12-02). Menus
   use the shared list for sections, menu roots and folder placements. Categories, the venue default

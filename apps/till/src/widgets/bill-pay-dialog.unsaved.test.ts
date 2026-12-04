@@ -430,7 +430,7 @@ it.each(["clean", "edited"])(
       .not.toBeNull();
     expect((await question(app)).open).toBe(false);
     expect(app.closes).toBe(0);
-    expect(form.shadowRoot!.querySelector("wt-input[name=amount]")).toHaveProperty(
+    expect(form.shadowRoot!.querySelector("wt-price-input[name=amount]")).toHaveProperty(
       "value",
       "12.00",
     );
@@ -516,7 +516,7 @@ it.each(["untouched", "typed"])(
 
     await expect.poll(() => form.shadowRoot!.querySelector("[data-cash-pay]")).toBeNull();
     expect((await question(app)).open).toBe(false);
-    expect(form.shadowRoot!.querySelector("wt-input[name=amount]")).toHaveProperty(
+    expect(form.shadowRoot!.querySelector("wt-price-input[name=amount]")).toHaveProperty(
       "value",
       "12.00",
     );
