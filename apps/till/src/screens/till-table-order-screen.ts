@@ -134,6 +134,7 @@ import { scrollAreaOf } from "../widgets/row-text.js";
 import { DraftDrag } from "./draft-drag.js";
 import { DraftSelecting, draftSelectingStyles } from "./draft-selecting.js";
 import { DraftMove } from "./draft-move.js";
+import { draftTitle } from "./draft-title.js";
 import { renderSelectionFoot } from "../widgets/selection-foot.js";
 import { OrderSelection } from "../state/order-selection.js";
 import "@waitron/ui/src/components/wt-selecting-header.js";
@@ -2520,16 +2521,13 @@ export class TillTableOrderScreen extends LitElement {
         ${this.#setMenuViewSwitch()} ${keyed(this.#showingSetMenuBill, this.#setMenuRows(draft))}
         <div class="set-menu-courses" ?hidden=${this.#showingSetMenuBill}>
           ${this.#sentOrders()}
-          <div class="draft-head">
-            <h2
-              class="draft-title"
-              id="draft-title"
-              tabindex="-1"
-              ?data-pay-first=${this.tablePayFirst}
-            >
-              ${t(this.tablePayFirst ? "table.draft_not_sent" : "table.draft_title")}
-            </h2>
-          </div>
+          ${
+            !this.tablePayFirst && (draft?.lineCount ?? 0) > 0
+              ? nothing
+              : html`<div class="draft-head" ?data-names-only=${!this.tablePayFirst}>
+                  ${draftTitle(this.tablePayFirst)}
+                </div>`
+          }
           ${this.#roundControl(draft)} ${this.#otherDraftPanels(draft)}
           ${this.#retainedDraftPanel()}
         </div>
@@ -3854,7 +3852,8 @@ export class TillTableOrderScreen extends LitElement {
   #draftSections(store: WorkingOrderStore): TemplateResult {
     const layout = this.#draftLayout(store);
     const names = draftNames(store, layout, this.groups);
-    return html`<div class="draft-sections" data-draft-sections>
+    return html`<div class="draft-sections" data-draft-sections ?data-ruled=${this.tablePayFirst}>
+      ${this.tablePayFirst ? nothing : draftTitle(false)}
       ${repeat(
         layout,
         (group) => group.key,

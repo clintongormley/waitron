@@ -406,8 +406,7 @@ person sending is not a manager, the till asks for a manager's PIN after **Stati
 
 For a new venue in Spain, Drinks, Sharing plates, Starters and Coffee fire right away by default.
 Mains and Desserts start held for later. Choose the course on each product, then arrange the
-table’s dishes in **New order** before
-sending them. At the counter, sending fires all the dishes together.
+table’s new dishes before sending them. At the counter, sending fires all the dishes together.
 
 Request held food from the table's order screen. Station queues and the pass show held courses and groups
 without a Fire button. On a station queue, held dishes stay dimmed and cannot be advanced by

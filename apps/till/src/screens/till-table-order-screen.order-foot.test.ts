@@ -412,7 +412,11 @@ describe("the selection foot shows only with a ticked new dish", () => {
 
 describe("the dock stays at the window's bottom", () => {
   const one = [{ product: beer, quantity: "1" }];
-  const long = dishes.map((product) => ({ product, quantity: "1", noMerge: true as const }));
+  const long = [...dishes, ...dishes].map((product) => ({
+    product,
+    quantity: "1",
+    noMerge: true as const,
+  }));
 
   /** Scrolled to the order's top and its end, the dock's bottom is the window's. Side by side the
    * order scrolls in its own pane and the window does not scroll. */
@@ -502,7 +506,7 @@ describe("Order opens with its order clear of the dock", () => {
   it("on a short phone, scrolls the order below Back when its first row would be under the dock", async () => {
     const { el, host } = await mount({ products: dishes, menus: menuOf(dishes) });
     host.style.width = "390px";
-    host.style.height = "290px";
+    host.style.height = "245px";
     host.style.overflowY = "auto";
     await resized(el);
     await tap(el, dishes[0]!.name);
@@ -530,7 +534,7 @@ describe("Order opens with its order clear of the dock", () => {
       });
       host.style.setProperty("--wt-font-family", PHONE_FONT);
       host.style.width = "390px";
-      host.style.height = "450px";
+      host.style.height = "410px";
       host.style.overflowY = "auto";
       await resized(el);
       await tap(el, dishes[0]!.name);

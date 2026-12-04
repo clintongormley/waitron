@@ -180,8 +180,8 @@ and **Coffee**, in that order. Their names follow the working language. Assign t
 your products, or edit the list to suit your service.
 
 Use the **Course** field under **Prep station**, in **Details**, to choose the course for new dishes. It saves
-with the product. At a table, **New order** shows the dishes under course headings, each saying
-whether it **sends now** or is **held · fire later**. Tick dishes and use **Move** to put them
+with the product. At a table, new dishes sit under course headings, each saying
+whether it **sends now** or is **held · fire later**. Hold a dish to choose it, tap others, and use **Move** to put them
 in another course, or **+ New course** to hold them in a new course. You can change an
 unsent dish's course before sending it.
 

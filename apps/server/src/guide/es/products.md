@@ -192,9 +192,9 @@ principales**, **Postres** y **Café**, en ese orden. Los nombres siguen el idio
 trabajo. Asigna estos órdenes de plato a tus productos o adapta la lista a tu servicio.
 
 Usa el campo **Orden de plato**, en **Estación de preparación** dentro de **Detalles**, para
-elegir el de los platos nuevos. Se guarda con el producto. En una mesa, organiza los platos en
-**Nuevo pedido**, donde aparecen bajo títulos de orden de plato que indican si **sale ya** o está
-**en espera**. Marca platos y usa **Mover** para pasarlos a otro orden de plato, o
+elegir el de los platos nuevos. Se guarda con el producto. En una mesa, los platos nuevos
+aparecen bajo títulos de orden de plato que indican si **sale ya** o está
+**en espera**. Mantén pulsado un plato para elegirlo, toca otros y usa **Mover** para pasarlos a otro orden de plato, o
 **+ Nuevo orden del plato** para dejarlos en espera en uno nuevo. Antes de enviar un plato,
 puedes cambiar su orden de plato.
 

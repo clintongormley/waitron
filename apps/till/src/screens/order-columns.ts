@@ -588,7 +588,7 @@ export class OrderOpeningPlace implements ReactiveController {
     const root = this.host.renderRoot;
     const entries = newRows(root);
     if (entries.length === 0 && !this.short.matches) return 0;
-    const heading = root.querySelector(".draft-head");
+    const heading = root.querySelector("#draft-title");
     if (entries.length > 0 && heading !== null) {
       const top = heading.getBoundingClientRect().top - pane.getBoundingClientRect().top;
       if (Math.max(...entries.map((row) => footOffset(pane, row))) - top <= 0) return top;

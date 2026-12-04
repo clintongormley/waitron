@@ -137,10 +137,7 @@ export class DraftMove {
         data-draft-move-to=${key}
         @click=${() => this.#move(store, place, opening)}
       >
-        <wt-menu-row
-          label=${name?.name ?? fallback}
-          value=${name?.markLabel ?? ""}
-        ></wt-menu-row>
+        <wt-menu-row label=${name?.name ?? fallback} value=${name?.markLabel ?? ""}></wt-menu-row>
       </button>`;
     };
     return html`<till-draft-move-sheet

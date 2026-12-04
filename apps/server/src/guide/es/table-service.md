@@ -694,11 +694,11 @@ sirve toda la cantidad.
 
 En una mesa o en el mostrador puedes añadir hasta 99 porciones de un mismo plato cada vez.
 
-En una mesa, toca un plato de **Nuevo pedido** para abrirlo en su sitio, con su descripción, sus
+En una mesa, toca un plato nuevo del pedido para abrirlo en su sitio, con su descripción, sus
 alérgenos y sus etiquetas dietéticas: − y + cambian cuántos,
 **Opciones** abre la pantalla del plato con lo que se eligió, y **Nota** la abre en su nota. Con 1, − es una papelera que quita el
 plato. Vuelve a tocarlo para cerrarlo. Un plato al peso, o de un menú, no tiene − ni +: usa
-**Opciones**. Para quitar platos, márcalos y toca la papelera del pie, o arrastra un plato a la
+**Opciones**. Para quitar platos, mantén pulsado uno para elegirlo, toca los demás y luego la papelera del pie, o arrastra un plato a la
 zona roja **Quitar** del pie. Toca **Deshacer** antes de 5 segundos para recuperarlos.
 
 Usa **Nota para la cocina** en las opciones del plato para dar indicaciones como «Salsa aparte».
@@ -734,20 +734,20 @@ En un móvil, o en cualquier pantalla de mesa o de Mostrador de menos de 720 px 
 **Carta**, abajo en **Pedido**, para abrir la carta sobre el pedido. Una mesa se abre en **Carta** hasta que se ha
 enviado algo de la cuenta en pantalla, y desde entonces en **Pedido**.
 
-En **Carta**, un número sobre un plato indica cuántos hay de él en tu **Nuevo pedido**. El botón
+En **Carta**, un número sobre un plato indica cuántos hay de él entre tus platos nuevos. El botón
 **Pedido**, abajo, indica cuántos platos nuevos tienes y cuánto suben la cuenta, como **Pedido 5
 nuevos · +36,50 €**: tócalo para ver el pedido y enviarlo desde allí.
 
 En **Pedido**, la parte de abajo de la pantalla mantiene **Carta**, **Cobrar** con el importe de la
 cuenta y **Enviar** con el número de platos que enviará, como **Enviar 5**. Cada título de orden del
-plato en **Nuevo pedido** lleva una etiqueta: **sale ya** va a cocina al enviar y **en espera**
+plato sobre tus platos nuevos lleva una etiqueta: **sale ya** va a cocina al enviar y **en espera**
 espera hasta que lo marches. En cualquier ronda, envía Pica pica y Platos principales juntos para
 que salga primero el Pica pica. En la demostración española, las Bebidas van directamente a su
 estación y puedes servirlas en cualquier momento. Cuando marques el Pica pica como servido, pulsa
 **Marchar** para enviar los principales en espera. Los principales que añadas después pueden salir ya.
 Para cambiar cuándo va a cocina un orden del plato nuevo, toca su etiqueta **sale ya** o **en espera**.
 Si pones en espera el orden automático, las bebidas siguen yendo directamente a su estación.
-Para enviar un plato antes que los demás principales, márcalo, pulsa **Mover**, elige
+Para enviar un plato antes que los demás principales, mantenlo pulsado, pulsa **Mover**, elige
 **+ Nuevo orden del plato** y arrastra los puntos de su título por encima de los demás principales.
 También puedes seleccionar los puntos con el teclado y pulsar la flecha arriba o abajo. Los órdenes
 del plato en espera se marchan en el orden que ves. Toca la etiqueta de cada uno para elegir cuál
@@ -757,13 +757,14 @@ Después de enviarlo todo, el terminal de camarero se queda en la mesa hasta que
 En una pantalla más ancha, el pedido ocupa su propia
 columna a la derecha de la carta.
 
-En un móvil o una tableta, para mover un plato de **Nuevo pedido**, coge su fila por los puntos
+En un móvil o una tableta, para mover un plato nuevo, coge su fila por los puntos
 de su borde izquierdo y arrástrala a otro orden del plato, a uno en espera ya enviado o a
 **+ Nuevo orden del plato**, que aparece al final mientras arrastras. Levanta el dedo cuando se
 ilumine el destino. Mantén el plato cerca del borde superior o inferior de la lista visible para
 desplazarla mientras lo arrastras.
 
-Marca o mantén pulsado un plato de **Nuevo pedido** para elegirlo y toca otros para añadirlos. Toca
+Mantén pulsado un plato nuevo para elegirlo y toca otros para añadirlos. Con un teclado, pulsa
+Tab para llegar a la casilla del plato y Espacio para marcarla. Toca
 la casilla a la izquierda del nombre de un orden del plato para elegir todos sus platos. Si ya están
 todos marcados, tócala para desmarcarlos. **Enviar estos 2 ya**, con el número que has elegido, envía
 solo esos; **Mover** los mueve y la papelera los quita. **Cancelar** deja de elegir. En una zona con
@@ -785,7 +786,7 @@ en las demás cartas disponibles ahora. Borra la búsqueda para volver a donde e
 Toca una sección para abrirla. Encima de sus platos, la ruta muestra dónde estás: toca la casa para
 volver al principio de la carta, o el nombre de una sección para volver a ella.
 
-Un número en la esquina de un plato indica cuántos hay de él en tu **Nuevo pedido** en una mesa, o
+Un número en la esquina de un plato indica cuántos hay de él entre tus platos nuevos en una mesa, o
 en la cesta en el **Mostrador**.
 
 **Lo último añadido**, abajo, muestra el último plato que has añadido en una pantalla de mesa o de
@@ -929,12 +930,12 @@ emitido también muestra cuánto se ha recibido y cuánto queda. El pie no tiene
 cuenta ya espera en su mesa. En un terminal de camarero, si se cobra una cuenta con factura simplificada y quedan otras,
 **Volver a la mesa** abre la primera cuenta pendiente.
 
-Waitron no cobra una cuenta con platos sin enviar. Mientras la cuenta en pantalla tiene platos en tu
-**Nuevo pedido**, o se muestran platos sin enviar de otra persona para ella con su botón
+Waitron no cobra una cuenta con platos sin enviar. Mientras la cuenta en pantalla tiene tus platos
+nuevos, o se muestran platos sin enviar de otra persona para ella con su botón
 **Tomar el pedido**, un toque en **Cobrar** o en cualquier otro botón que empieza un cobro no
 empieza ningún cobro y explica por qué, por ejemplo **Cuenta 1. Envía o quita los platos sin
-enviar antes de cobrar.** Envía o quita tus propios platos. Para quitarlos, márcalos en **Nuevo
-pedido** y toca **Quitar** o la papelera. Para los de otra persona, toca primero
+enviar antes de cobrar.** Envía o quita tus propios platos. Para quitarlos, mantén pulsado uno de tus platos
+nuevos, toca los demás y luego la papelera. Para los de otra persona, toca primero
 **Tomar el pedido** y después envíalos o quítalos. Los platos sin enviar de otra cuenta de la mesa
 no frenan esta. Si se envió un cobro de esta cuenta y su resultado no se ha confirmado, **Cobrar**
 sigue abriéndolo, para que puedas saber si se

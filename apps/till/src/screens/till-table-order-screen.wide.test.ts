@@ -1295,7 +1295,7 @@ describe.each(kinds)("the side-by-side order's selection foot and opening on %s"
       await scrollSettled(pane(el));
       const area = pane(el);
       expect(area.scrollTop).toBeGreaterThan(0);
-      const heading = root(el).querySelector(".draft-head")!.getBoundingClientRect();
+      const heading = root(el).querySelector("#draft-title")!.getBoundingClientRect();
       const headingOffset = heading.top - area.getBoundingClientRect().top;
       expect(headingOffset).toBeGreaterThanOrEqual(-1);
       if (headingOffset > 1) {
@@ -1461,7 +1461,7 @@ describe.each(kinds)("the side-by-side order's selection foot and opening on %s"
     const priced = partyBill("wo-4", 1, "47.00", { setMenus: setMenuState });
     const fresh = dishesOf(2);
     const { el } = await inWideShell(1280, 800, {
-      ...order(9, 0),
+      ...order(11, 0),
       products: fresh,
       menus: menuOf(fresh),
       bills: [plain],
@@ -1476,6 +1476,7 @@ describe.each(kinds)("the side-by-side order's selection foot and opening on %s"
       await drawn(el);
       await scrollSettled(pane(el));
       expect(views()).toBeNull();
+      expect(pane(el).scrollTop).toBeGreaterThan(0);
       el.bills = [priced];
       await drawn(el);
       expect(views()?.checkVisibility()).toBe(true);

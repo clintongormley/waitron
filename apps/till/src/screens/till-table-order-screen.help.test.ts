@@ -123,16 +123,24 @@ describe("Order's help badge on the foot's Send", () => {
   );
 
   it.each([
-    ["en", "Help: Send", "Hold a dish to choose some, then send just those now, move them or remove them."],
     [
-      "es",
-      "Ayuda: Enviar",
-      "Mantén pulsado un plato para elegir algunos y luego envía solo esos ya, muévelos o quítalos.",
+      "en",
+      "Help: Send",
+      "Hold a dish to choose some, then send just those now, move them or remove them.",
     ],
+    // Spanish words are read from the string tables (the English-only rule).
+    ["es", "", ""],
   ] as const)(
     "its box, named for Send, says a hold chooses some dishes (%s)",
-    async (lang, name, hold) => {
+    async (lang, english, englishHold) => {
       setLocale(lang);
+      const name = lang === "en" ? english : helpBadgeLabel(t("action.send"));
+      const hold = lang === "en" ? englishHold : helpEs["help.order.send"].split(". ").at(-1)!;
+      if (lang === "es") {
+        expect(name).not.toBe(english);
+        expect(hold).not.toContain("Hold");
+        expect(helpEs["help.order.send"].split(". ")).toHaveLength(2);
+      }
       const { el } = await mountWithLines();
       setHelpMode(true);
       const tips = el.shadowRoot!.querySelectorAll<WtHelpTooltip>(

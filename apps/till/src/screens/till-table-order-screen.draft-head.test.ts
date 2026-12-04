@@ -1,0 +1,75 @@
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { page } from "vitest/browser";
+import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { setLocale } from "../i18n/t.js";
+import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+import {
+  beer,
+  flan,
+  mount,
+  resized,
+  showView,
+  store,
+} from "./till-table-order-screen.test-helpers.js";
+
+let viewport = { width: 0, height: 0 };
+beforeEach(async () => {
+  viewport = { width: window.innerWidth, height: window.innerHeight };
+  setLocale("en");
+  await page.viewport(1280, 800);
+});
+afterEach(async () => {
+  cleanupWidgets();
+  setLocale("en");
+  await page.viewport(viewport.width, viewport.height);
+});
+
+async function withDishes(over: Partial<TillTableOrderScreen> = {}) {
+  const mounted = await mount(over);
+  store(mounted.el).addProduct(beer, "2");
+  store(mounted.el).addProduct(flan, "1");
+  await mounted.el.updateComplete;
+  await resized(mounted.el);
+  await showView(mounted.el, "order", { ifShown: true });
+  return mounted.el;
+}
+
+const q = (el: TillTableOrderScreen, selector: string) =>
+  el.shadowRoot!.querySelector<HTMLElement>(selector)!;
+
+it.each(["en", "es"] as const)(
+  "an ordinary table draws no New order heading or rule, and its first course starts the order (%s)",
+  async (lang) => {
+    setLocale(lang);
+    const el = await withDishes();
+    const pane = q(el, "[data-draft-pane]");
+    const title = q(el, "#draft-title");
+    expect(pane.getAttribute("aria-labelledby")).toBe("draft-title");
+    expect(title.textContent!.trim()).toBe(lang === "en" ? "New order" : "Nuevo pedido");
+    const drawn = title.getBoundingClientRect();
+    expect(drawn.width).toBeLessThanOrEqual(1);
+    expect(drawn.height).toBeLessThanOrEqual(1);
+    expect(getComputedStyle(q(el, "[data-draft-sections]")).borderTopWidth).toBe("0px");
+    title.focus();
+    expect(el.shadowRoot!.activeElement).toBe(title);
+    const top = pane.getBoundingClientRect().top + parseFloat(getComputedStyle(pane).paddingTop);
+    const course = q(el, "[data-draft-group] [data-draft-group-name]").getBoundingClientRect();
+    expect(course.top).toBeCloseTo(top, 0);
+  },
+);
+
+it("with nothing sent, the sent-orders holder draws nothing and takes no gap", async () => {
+  const el = await withDishes();
+  const holder = q(el, "[data-sent-orders]");
+  expect(getComputedStyle(holder).display).toBe("none");
+  expect(holder.getBoundingClientRect().height).toBe(0);
+});
+
+it("a pay-first table keeps its Not sent heading drawn", async () => {
+  const el = await withDishes({ tablePayFirst: true });
+  const title = q(el, "#draft-title");
+  expect(title.textContent!.trim()).toBe("New · Not sent");
+  expect(title.checkVisibility()).toBe(true);
+  expect(title.getBoundingClientRect().width).toBeGreaterThan(1);
+  expect(title.getBoundingClientRect().height).toBeGreaterThan(1);
+});

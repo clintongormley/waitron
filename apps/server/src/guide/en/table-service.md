@@ -647,11 +647,11 @@ then choose **Add**. For example, 250 ml goes on one line. Before sending, tap i
 
 At a table or at the counter you can add up to 99 portions of one dish at a time.
 
-At a table, tap a dish in **New order** to open it in place, with its description, allergens and
+At a table, tap a new dish on the order to open it in place, with its description, allergens and
 diet labels: − and + change how many, **Options**
 opens the dish's own screen with its choices made, and **Note** opens it at its note. At 1, − is a bin that takes the dish off.
 Tap it again to close it. A weighed dish, or one in a set menu, has no − and +: use **Options**. To
-take dishes off, tick them and tap the bin at the foot, or drag a dish onto the red **Remove** area
+take dishes off, hold one to choose it, tap any others, then tap the bin at the foot, or drag a dish onto the red **Remove** area
 at the foot. Tap **Undo** within 5 seconds to put the dishes back.
 
 Use **Note for the kitchen** in the dish’s options for instructions such as “Sauce on the side”.
@@ -685,19 +685,19 @@ On a phone, or any table or Counter screen narrower than 720 px, tap **Menu** at
 **Order** to bring the menu up over the order. A table opens on **Menu** until something has been sent on the
 bill on screen, then on **Order**.
 
-On **Menu**, a number on a dish says how many of it are in your **New order**. The **Order** button
+On **Menu**, a number on a dish says how many of it are among your new dishes. The **Order** button
 at the bottom says how many new dishes you have and how much they add to the bill, such as **Order 5
 new · +€36.50**: tap it to see the order and send it from there.
 
 On **Order**, the bottom of the screen keeps **Menu**, **Pay** with the bill's amount, and **Send**
-with the number of dishes it will send, such as **Send 5**. Each course heading in **New order**
+with the number of dishes it will send, such as **Send 5**. Each course heading over your new dishes
 has a pill: **sends now** goes to the kitchen when you send, and **held · fire later** waits until
 you fire it. On any round, send sharing plates and mains together to start the sharing plates and
 hold the mains. In the Spanish demo, Drinks go straight to their station and you can serve them
 at any point. Once you mark the sharing plates served, tap **Fire** for the held mains. New mains
 can then send now. To change when a new course goes to the kitchen, tap its **sends now** or
 **held · fire later** pill. If you hold the automatic course, Drinks still go straight to their
-station. To send one dish before the other mains, tick it, tap **Move**, choose **+ New course**,
+station. To send one dish before the other mains, hold it, tap **Move**, choose **+ New course**,
 then drag the dots on its heading above the other mains. You can also focus the dots and press the
 Up or Down arrow. The order you see is the order for firing held courses. Tap the timing pill on
 each course to choose which waits. After you send everything, a handheld stays on the table until
@@ -705,12 +705,13 @@ you tap **Floor**.
 
 On a wider screen, the order sits in its own column to the right of the menu.
 
-On a phone or tablet, to move a dish in **New order**, take its row by the dots at its left edge
+On a phone or tablet, to move a new dish, take its row by the dots at its left edge
 and drag it onto another course, onto a held course already sent, or onto **+ New course**, which
 appears at the end as you drag. Lift your finger when the target lights up. Hold the dish near the
 top or bottom of the visible list to scroll while you drag.
 
-Tick or hold a dish in **New order** to choose it, then tap others to add them. Tap the box to the
+Hold a new dish to choose it, then tap others to add them. With a keyboard, press Tab to reach
+the dish's box and Space to tick it. Tap the box to the
 left of a course name to choose all its dishes. Tap a fully ticked course box to clear that course.
 **Send these 2 now**, with the number you chose, sends just those; **Move** moves them and the bin
 removes them. **Cancel** stops choosing. In a zone with **Pay before sending** on, ticking a dish
@@ -731,7 +732,7 @@ on now. Clear the search to go back to where you were.
 Tap a section to open it. Above its dishes, the path shows where you are: tap the house to go back
 to the start of the menu, or a section's name to go back to that section.
 
-A number on a dish's corner says how many of it are in your **New order** at a table, or in the
+A number on a dish's corner says how many of it are among your new dishes at a table, or in the
 basket at the **Counter**.
 
 **Last added**, at the bottom, shows the dish you added last on a table or Counter screen narrower
@@ -867,11 +868,11 @@ received and what remains. The foot has no **Park**: a table's bill already wait
 handheld, when a bill is paid with a simplified invoice and others are not, **Back to the table**
 opens the first unpaid bill.
 
-Waitron takes no payment for a bill with dishes not yet sent. While the bill on screen has dishes in
-your **New order**, or another person's unsent dishes for it are shown with their **Take over
+Waitron takes no payment for a bill with dishes not yet sent. While the bill on screen has your
+new dishes, or another person's unsent dishes for it are shown with their **Take over
 draft** button, a tap on **Pay** or any other button that starts a payment starts no payment and
 says why, such as **Bill 1. Send or remove the unsent dishes before paying.** Send or
-remove your own dishes. To remove them, select the dishes in **New order** and tap **Remove** or
+remove your own dishes. To remove them, hold one of your new dishes, tap any others, then tap
 the bin. For someone else's, tap **Take over draft** first, then send or remove them.
 Unsent dishes on another bill at the table do not hold this one back. If a payment of this bill was
 sent and its result is unconfirmed, **Pay** still reopens
