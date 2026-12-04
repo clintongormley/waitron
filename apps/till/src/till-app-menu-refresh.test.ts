@@ -2851,6 +2851,10 @@ it.each(["counter", "table"] as const)(
 it.each(["counter", "table"] as const)(
   "A738 %s receipt status follows the existing equipment poll",
   async (kind) => {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    onTestFinished(() => page.viewport(width, height));
+    await page.viewport(1280, 800);
     let available = false;
     const read = vi.fn(async (): Promise<DeviceEquipment> => ({
       roles: (["receipt", "payment_slip", "cash_drawer", "invoice", "card_terminal"] as const).map(
