@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { es } from "../i18n/strings.js";
@@ -48,6 +48,8 @@ const row = (el: TillPresentedPayDialog) =>
   root(el).querySelector<HTMLElement & { open: boolean; updateComplete: Promise<unknown> }>(
     "till-pay-equipment",
   );
+const radio = (el: TillPresentedPayDialog, method: string) =>
+  root(el).querySelector<HTMLInputElement>(`input[name="method"][value="${method}"]`)!;
 const methods = (el: TillPresentedPayDialog) =>
   [...root(el).querySelectorAll<HTMLInputElement>('input[name="method"]')].map(
     (radio) => radio.value,
@@ -60,13 +62,24 @@ async function type(el: TillPresentedPayDialog, name: string, value: string): Pr
   await el.updateComplete;
 }
 
+/** A pointer tap on the method: a script's `click()` on Cash only selects it, as an arrow key does. */
 async function pick(el: TillPresentedPayDialog, method: string): Promise<void> {
-  root(el).querySelector<HTMLInputElement>(`input[name="method"][value="${method}"]`)!.click();
+  await userEvent.click(radio(el, method));
   await el.updateComplete;
 }
 
 async function take(el: TillPresentedPayDialog): Promise<void> {
   charge(el).click();
+  await el.updateComplete;
+}
+
+const foot = (el: TillPresentedPayDialog) =>
+  root(el).querySelector<HTMLElement & { disabled: boolean; loading: boolean }>(
+    "[data-cash-pay] [data-pay-continue]",
+  )!;
+
+async function pressFoot(el: TillPresentedPayDialog): Promise<void> {
+  foot(el).click();
   await el.updateComplete;
 }
 
@@ -178,7 +191,8 @@ describe("till-presented-pay-dialog: by card on the reader", () => {
     expect(paid).toEqual([]);
 
     await pick(el, "cash");
-    expect(charge(el).disabled).toBe(false);
+    await type(el, "tendered", "70");
+    expect(foot(el).disabled).toBe(false);
   });
 
   it("before the equipment is read, disables Take payment on Card without opening the row", async () => {
@@ -263,11 +277,13 @@ describe("till-presented-pay-dialog: by card on the reader", () => {
 
     await pick(el, "cash");
     await type(el, "tendered", "70");
-    expect(charge(el).disabled).toBe(true);
+    expect(foot(el).disabled).toBe(true);
+    await pressFoot(el);
+    expect(paid).toEqual([]);
 
     el.equipmentBusy = false;
     await el.updateComplete;
-    expect(charge(el).disabled).toBe(false);
+    expect(foot(el).disabled).toBe(false);
   });
 
   it("lets the row's own events out", async () => {
@@ -309,10 +325,8 @@ describe("till-presented-pay-dialog: the row's QR", () => {
     expect(methods(el)).toEqual([]);
   });
 
-  it("Back brings back the method and the cash handed over", async () => {
-    const el = await scanning();
-    await pick(el, "cash");
-    await type(el, "tendered", "70");
+  it("Back brings back the method chosen", async () => {
+    const el = await scanning({ takesReaderCard: false });
     await pressQr(el);
 
     root(el).querySelector<HTMLElement>("[data-pay-scan-back]")!.click();
@@ -322,7 +336,13 @@ describe("till-presented-pay-dialog: the row's QR", () => {
     expect(root(el).querySelector<HTMLInputElement>('input[name="method"]:checked')!.value).toBe(
       "cash",
     );
-    expect(field(el, "tendered")!.value).toBe("70");
+  });
+
+  it("the Cash screen offers no QR", async () => {
+    const el = await scanning();
+    await pick(el, "cash");
+    expect(root(el).querySelector("[data-cash-pay]")).not.toBeNull();
+    expect(row(el)).toBeNull();
   });
 
   it("Back keeps another machine's operation number", async () => {
@@ -342,8 +362,8 @@ describe("till-presented-pay-dialog: the row's QR", () => {
 
   it("a sticker read sends its kind and id, and the form comes back", async () => {
     const el = await scanning();
-    await pick(el, "cash");
-    await type(el, "tendered", "70");
+    await pick(el, "manual");
+    await type(el, "externalRef", "operation-17");
     await pressQr(el);
     const stickers = capture<unknown>(el, "pay-equipment-sticker");
 
@@ -358,7 +378,7 @@ describe("till-presented-pay-dialog: the row's QR", () => {
 
     expect(stickers).toEqual([{ kind: "printer", id: "p1" }]);
     expect(scanner(el)).toBeNull();
-    expect(field(el, "tendered")!.value).toBe("70");
+    expect(field(el, "externalRef")!.value).toBe("operation-17");
   });
 
   it("the locked sheet offers no QR", async () => {
@@ -378,25 +398,28 @@ describe("till-presented-pay-dialog: in cash and on another machine", () => {
     const paid = capture<PresentedPayDetail>(el, "presented-pay");
     await pick(el, "cash");
 
-    expect(field(el, "tendered")!.required).toBe(true);
-    expect(text(charge(el))).toBe("Cobrar");
-    await take(el);
+    expect(text(foot(el))).toBe("Cobrar");
+    expect(foot(el).disabled).toBe(true);
+    await pressFoot(el);
     expect(paid).toEqual([]);
-    expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_invalid"));
-    expect(actions(el).error).toBe(t("form.fix_fields"));
-    expect(charge(el).disabled).toBe(true);
 
+    await type(el, "tendered", "0");
+    expect(foot(el).disabled).toBe(true);
+    await pressFoot(el);
+    expect(paid).toEqual([]);
     await type(el, "tendered", "50");
     expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_short"));
+    expect(foot(el).disabled).toBe(true);
     await type(el, "tendered", "70,00");
     expect(field(el, "tendered")!.error).toBe("");
-    await take(el);
+    await pressFoot(el);
     expect(paid).toEqual([{ method: "cash", tendered: "70.00" }]);
   });
 
   it("Enter in the cash field takes the payment", async () => {
     const el = await mount({ takesReaderCard: false });
     const paid = capture<PresentedPayDetail>(el, "presented-pay");
+    await take(el);
     await type(el, "tendered", "70");
     field(el, "tendered")!
       .shadowRoot!.querySelector("input")!
@@ -405,19 +428,38 @@ describe("till-presented-pay-dialog: in cash and on another machine", () => {
     expect(paid).toEqual([{ method: "cash", tendered: "70" }]);
   });
 
+  it("Enter on the Cash screen's keypad sends nothing while the cash is short or empty", async () => {
+    const el = await mount({ takesReaderCard: false });
+    const paid = capture<PresentedPayDetail>(el, "presented-pay");
+    await take(el);
+    const enter = async () => {
+      (document.activeElement as HTMLElement | null)?.blur();
+      await userEvent.keyboard("{Enter}");
+      await el.updateComplete;
+    };
+    await enter();
+    expect(paid).toEqual([]);
+    await type(el, "tendered", "50");
+    await enter();
+    expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_short"));
+    expect(paid).toEqual([]);
+  });
+
   it("with no amount yet, cash checks only the cash handed over", async () => {
     const el = await mount({ amount: "", takesReaderCard: false });
     const paid = capture<PresentedPayDetail>(el, "presented-pay");
-    await type(el, "tendered", "70");
     await take(el);
+    await type(el, "tendered", "70");
+    await pressFoot(el);
     expect(paid).toEqual([{ method: "cash", tendered: "70" }]);
   });
 
   it("takes exactly the bill in cash", async () => {
     const el = await mount({ takesReaderCard: false });
     const paid = capture<PresentedPayDetail>(el, "presented-pay");
-    await type(el, "tendered", "62,40");
     await take(el);
+    await type(el, "tendered", "62,40");
+    await pressFoot(el);
     expect(paid).toEqual([{ method: "cash", tendered: "62.40" }]);
   });
 
@@ -450,7 +492,7 @@ describe("till-presented-pay-dialog: in cash and on another machine", () => {
     expect(root(el).querySelector('[name="printSlip"]')).toBeNull();
     await type(el, "tendered", "70");
     const paid = capture<PresentedPayDetail>(el, "presented-pay");
-    await take(el);
+    await pressFoot(el);
     expect(paid).toEqual([{ method: "cash", tendered: "70" }]);
   });
 
@@ -496,16 +538,19 @@ describe("till-presented-pay-dialog: refusals, busy and closing", () => {
   });
 
   it("a refusal naming the cash field shows under it, and goes once the field changes", async () => {
-    const el = await mount({
-      takesReaderCard: false,
-      refusal: { code: "management.request_invalid", field: "tendered" },
-    });
-    expect(field(el, "tendered")!.error).toBe(codeMessage("management.request_invalid"));
-    expect(actions(el).error).toBe(t("form.fix_fields"));
-
+    const el = await mount({ takesReaderCard: false });
+    await take(el);
     await type(el, "tendered", "70");
+    el.refusal = { code: "management.request_invalid", field: "tendered" };
+    await el.updateComplete;
+    const cashActions = () =>
+      root(el).querySelector<HTMLElement & { error: string }>("[data-cash-pay] wt-form-actions")!;
+    expect(field(el, "tendered")!.error).toBe(codeMessage("management.request_invalid"));
+    expect(cashActions().error).toBe(t("form.fix_fields"));
+
+    await type(el, "tendered", "80");
     expect(field(el, "tendered")!.error).toBe("");
-    expect(actions(el).error).toBe("");
+    expect(cashActions().error).toBe("");
   });
 
   it("a refusal naming the operation number shows under it on Other card machine", async () => {
@@ -846,11 +891,11 @@ describe("till-presented-pay-dialog: the card at the table (A796)", () => {
     const el = await mount();
     await pick(el, "cash");
     await type(el, "tendered", "70");
-    await take(el);
+    await pressFoot(el);
     el.busy = true;
     await el.updateComplete;
     expect(waiting(el)).toBeNull();
-    expect(charge(el).loading).toBe(true);
+    expect(foot(el).loading).toBe(true);
   });
 });
 
@@ -979,5 +1024,260 @@ describe("till-presented-pay-dialog: Close as deferred payment", () => {
     deferred(busy)!.click();
     await busy.updateComplete;
     expect(pressed).toEqual([]);
+  });
+});
+
+describe("till-presented-pay-dialog: the Cash screen", () => {
+  const cashPay = (el: TillPresentedPayDialog) => root(el).querySelector("[data-cash-pay]");
+  const tiles = (el: TillPresentedPayDialog) => [
+    ...root(el).querySelectorAll<HTMLElement & { label: string; selected: boolean }>(
+      "[data-cash-tile]",
+    ),
+  ];
+  async function openCash(el: TillPresentedPayDialog): Promise<void> {
+    await pick(el, "cash");
+    await el.updateComplete;
+  }
+
+  async function pressKeys(el: TillPresentedPayDialog, keys: string[]): Promise<void> {
+    const pad = root(el).querySelector("till-numeric-pad")!;
+    for (const key of keys) {
+      pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+      await el.updateComplete;
+    }
+  }
+
+  it("Cash opens the screen at the bill's amount, with nothing chosen", async () => {
+    const el = await mount({ amount: "80.52", billName: "Bill 1" });
+    await openCash(el);
+
+    expect(
+      root(el).querySelector<HTMLElement & { fullScreen: boolean }>("wt-dialog")!.fullScreen,
+    ).toBe(true);
+    const bar = root(el).querySelector<
+      HTMLElement & { heading: string; subtitle: string; backLabel: string }
+    >("[data-cash-pay] wt-top-bar")!;
+    expect([bar.heading, bar.subtitle, bar.backLabel]).toEqual([
+      t("tender.cash"),
+      "Bill 1",
+      t("action.pay"),
+    ]);
+    expect(text(root(el).querySelector("[data-quiet-pay-amount]"))).toBe(money("80.52"));
+    expect(tiles(el).map((each) => each.label.replace(/\s+/g, " "))).toEqual([
+      t("bill_pay.cash_exact"),
+      "85 €",
+      "90 €",
+      "100 €",
+    ]);
+    expect(tiles(el).some((each) => each.selected)).toBe(false);
+    expect(text(root(el).querySelector("[data-cash-change]"))).toBe(`${t("bill_pay.change")} –`);
+    expect(foot(el).disabled).toBe(true);
+    expect(root(el).querySelector('input[name="method"]')).toBeNull();
+  });
+
+  it("refuses €50 for €80.52 on the screen and takes nothing", async () => {
+    const el = await mount({ amount: "80.52" });
+    const paid = capture<PresentedPayDetail>(el, "presented-pay");
+    await openCash(el);
+    await pressKeys(el, ["5", "0"]);
+
+    expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_short"));
+    expect(
+      root(el).querySelector<HTMLElement & { error: string }>("[data-cash-pay] wt-form-actions")!
+        .error,
+    ).toBe(t("form.fix_fields"));
+    expect(text(root(el).querySelector("[data-cash-change]"))).toBe(`${t("bill_pay.change")} –`);
+    expect(foot(el).disabled).toBe(true);
+    foot(el).click();
+    await el.updateComplete;
+    expect(paid).toEqual([]);
+  });
+
+  it("€90 shows the change and one press takes it with the cash handed over", async () => {
+    const el = await mount({ amount: "80.52" });
+    const paid = capture<PresentedPayDetail>(el, "presented-pay");
+    await openCash(el);
+    tiles(el)
+      .find((each) => each.label.replace(/\s+/g, " ") === "90 €")!
+      .click();
+    await el.updateComplete;
+
+    expect(text(root(el).querySelector("[data-cash-change]"))).toBe(
+      `${t("bill_pay.change")} ${money("9.48")}`,
+    );
+    expect(text(foot(el))).toBe(
+      t("bill_pay.cash_took")
+        .replace("{tendered}", money("90.00"))
+        .replace("{change}", money("9.48")),
+    );
+    expect(foot(el).disabled).toBe(false);
+    foot(el).click();
+    await el.updateComplete;
+    expect(paid).toEqual([{ method: "cash", tendered: "90.00" }]);
+  });
+
+  it("a press that lands before the keypad's change is drawn checks the cash it sends", async () => {
+    const el = await mount({ amount: "80.52" });
+    const paid = capture<PresentedPayDetail>(el, "presented-pay");
+    await openCash(el);
+    await pressKeys(el, ["9", "0"]);
+    expect(foot(el).disabled).toBe(false);
+
+    const pad = root(el).querySelector("till-numeric-pad")!;
+    pad.shadowRoot!.querySelector<HTMLElement>('[data-key="backspace"]')!.click();
+    foot(el).click();
+    await el.updateComplete;
+    expect(paid).toEqual([]);
+    expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_short"));
+  });
+
+  it("Exact reads no change and takes the bill's amount", async () => {
+    const el = await mount({ amount: "80.52" });
+    const paid = capture<PresentedPayDetail>(el, "presented-pay");
+    await openCash(el);
+    tiles(el)[0]!.click();
+    await el.updateComplete;
+
+    expect(text(foot(el))).toBe(
+      t("bill_pay.cash_took_exact").replace("{tendered}", money("80.52")),
+    );
+    foot(el).click();
+    await el.updateComplete;
+    expect(paid).toEqual([{ method: "cash", tendered: "80.52" }]);
+  });
+
+  it("the arrow keys move through the methods like any radios, and open no Cash screen", async () => {
+    const el = await mount();
+    await pick(el, "card");
+    await userEvent.keyboard("{ArrowRight}");
+    await el.updateComplete;
+    expect(cashPay(el)).toBeNull();
+    expect(radio(el, "cash").checked).toBe(true);
+
+    await userEvent.keyboard("{ArrowDown}");
+    await el.updateComplete;
+    expect(cashPay(el)).toBeNull();
+    expect(radio(el, "manual").checked).toBe(true);
+    expect(field(el, "externalRef")).not.toBeNull();
+  });
+
+  it("Take payment on Cash chosen with the arrow keys opens the Cash screen", async () => {
+    const el = await mount();
+    await pick(el, "card");
+    await userEvent.keyboard("{ArrowRight}");
+    await el.updateComplete;
+    await take(el);
+    expect(cashPay(el)).not.toBeNull();
+  });
+
+  it("after a declined card, Cash chosen with the arrow keys leaves Take payment working", async () => {
+    const el = await mount();
+    await take(el);
+    el.busy = true;
+    await el.updateComplete;
+    el.busy = false;
+    el.refusal = { code: "declined" };
+    await el.updateComplete;
+    radio(el, "card").focus();
+    await userEvent.keyboard("{ArrowRight}");
+    await el.updateComplete;
+
+    expect(radio(el, "cash").checked).toBe(true);
+    expect(charge(el).disabled).toBe(false);
+    expect(actions(el).error).not.toContain(t("form.fix_fields"));
+  });
+
+  it("a tap on Cash already chosen opens the Cash screen", async () => {
+    const el = await mount({ takesReaderCard: false });
+    expect(radio(el, "cash").checked).toBe(true);
+    await pick(el, "cash");
+    expect(cashPay(el)).not.toBeNull();
+  });
+
+  it("a tap on the word Cash opens the Cash screen", async () => {
+    const el = await mount();
+    await userEvent.click(radio(el, "cash").nextElementSibling!);
+    await el.updateComplete;
+    expect(cashPay(el)).not.toBeNull();
+
+    root(el)
+      .querySelector("[data-cash-pay] wt-top-bar")!
+      .dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(cashPay(el)).toBeNull();
+    expect(radio(el, "card").checked).toBe(true);
+  });
+
+  it("a tap on the word Cash opens nothing while another method's payment is out", async () => {
+    const el = await mount();
+    await pick(el, "manual");
+    await take(el);
+    el.busy = true;
+    await el.updateComplete;
+    radio(el, "cash").nextElementSibling!.dispatchEvent(
+      new MouseEvent("click", { detail: 1, bubbles: true, composed: true }),
+    );
+    el.busy = false;
+    await el.updateComplete;
+    expect(cashPay(el)).toBeNull();
+    expect(radio(el, "manual").checked).toBe(true);
+  });
+
+  it("a tap on the word Cash on the locked sheet opens nothing, then or once unlocked", async () => {
+    const el = await mount({
+      confirmation: { tender: { method: "cash", amount: "70.00" }, outstanding: "62.40" },
+    });
+    radio(el, "cash").nextElementSibling!.dispatchEvent(
+      new MouseEvent("click", { detail: 1, bubbles: true, composed: true }),
+    );
+    el.confirmation = undefined;
+    await el.updateComplete;
+    expect(cashPay(el)).toBeNull();
+  });
+
+  it("closes when the profile stops taking cash and nothing else is offered", async () => {
+    const el = await mount({ takesReaderCard: false, takesManualCard: false });
+    await take(el);
+    await type(el, "tendered", "90");
+    el.takesCash = false;
+    await el.updateComplete;
+
+    expect(cashPay(el)).toBeNull();
+    expect(text(root(el).querySelector("[data-pay-no-method]"))).toBe(t("bill_pay.no_method"));
+    expect(charge(el).disabled).toBe(true);
+  });
+
+  it("stays while a cash payment is out, even if the profile stops taking cash", async () => {
+    const el = await mount();
+    const paid = capture<PresentedPayDetail>(el, "presented-pay");
+    await pick(el, "cash");
+    await type(el, "tendered", "90");
+    await pressFoot(el);
+    expect(paid).toEqual([{ method: "cash", tendered: "90" }]);
+    el.busy = true;
+    await el.updateComplete;
+    el.takesCash = false;
+    await el.updateComplete;
+    expect(cashPay(el)).not.toBeNull();
+    expect(foot(el).loading).toBe(true);
+
+    el.busy = false;
+    await el.updateComplete;
+    expect(cashPay(el)).toBeNull();
+    expect(radio(el, "card").checked).toBe(true);
+  });
+
+  it("Back returns to the sheet on the method chosen before Cash", async () => {
+    const el = await mount({ amount: "80.52" });
+    await openCash(el);
+    root(el)
+      .querySelector("[data-cash-pay] wt-top-bar")!
+      .dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
+    await el.updateComplete;
+
+    expect(cashPay(el)).toBeNull();
+    expect(root(el).querySelector<HTMLInputElement>('input[name="method"]:checked')!.value).toBe(
+      "card",
+    );
   });
 });

@@ -1379,7 +1379,10 @@ press **Take payment**. If the bill changed meanwhile, the screen shows the new 
 nothing; check them and press again. From the confirmation, use **Back** to return to **Cash** or
 **Other card machine**. Use **Back** again to return to the dish review, **Pay** or the same
 guest's share, wherever you chose the method. If you edited the payment details, choose
-**Discard changes** to go back and keep the choices you made before choosing the method.
+**Discard changes** to go back and keep the choices you made before choosing the method. On a bill
+already presented, **Cash** opens the same screen for the whole bill, and its one press takes the
+payment with no tip from the change. **Back** there returns to the previous screen at once and
+takes nothing.
 
 **Card and reader.** The contactless icon at the top of Pay opens **Equipment**. Scan the Waitron
 labels of the reader and printers you are using with the camera, one after another, or choose them

@@ -1475,7 +1475,10 @@ de nuevo y pulsa **Cobrar**. Si la cuenta ha cambiado entretanto, la pantalla mu
 importes y no cobra nada; revísalos y vuelve a pulsar. Desde la confirmación, pulsa **Atrás** para
 volver a **Efectivo** u **Otro datáfono**. Pulsa **Atrás** otra vez para volver a la revisión de los
 platos, a **Cobrar** o a la parte del mismo comensal, según dónde elegiste el método. Si cambiaste
-los datos del cobro, elige **Descartar cambios** para volver y conservar la selección anterior.
+los datos del cobro, elige **Descartar cambios** para volver y conservar la selección anterior. En
+una cuenta ya presentada, **Efectivo** abre la misma pantalla para toda la cuenta, y esa sola
+pulsación cobra el pago sin propina del cambio. **Atrás** vuelve allí a la pantalla anterior al
+momento y no cobra nada.
 
 **Tarjeta y lector.** El icono sin contacto de la parte superior de Cobrar abre **Equipo**. Escanea
 con la cámara las etiquetas de Waitron del lector y las impresoras que vas a usar, una tras otra, o
