@@ -23,7 +23,7 @@ import {
   refuseCreditReplacementTarget,
   requireTaxpayerDomicile,
 } from "./correction-eligibility.js";
-import { replacementOrSelf } from "./correction-target.js";
+import { latestVersionOf, replacementOrSelf } from "./correction-target.js";
 
 export interface RecordReplacementInput {
   origin: SaleOrigin;
@@ -60,12 +60,6 @@ export async function recordReplacement(
       locale: sales.locale,
       invoiceLocales: sales.invoiceLocales,
       total: sales.total,
-      counterpartyTaxId: sales.counterpartyTaxId,
-      counterpartyLegalName: sales.counterpartyLegalName,
-      counterpartyCountryCode: sales.counterpartyCountryCode,
-      counterpartyIdentifierType: sales.counterpartyIdentifierType,
-      counterpartyIdentifierCountryCode: sales.counterpartyIdentifierCountryCode,
-      counterpartyAddress: sales.counterpartyAddress,
       vatBreakdown: sales.vatBreakdown,
       correctsSaleId: sales.correctsSaleId,
     })
@@ -75,6 +69,23 @@ export async function recordReplacement(
   if (original === undefined) {
     throw new AppError("sale.not_found", { saleId: input.correctsSaleId });
   }
+
+  // A fix of the customer's details restates the original; the replacement names the customer
+  // as the latest version does, whether or not AEAT accepted that version.
+  const sourceId = await latestVersionOf(tx, input.correctsSaleId);
+  const customer = (
+    await tx
+      .select({
+        counterpartyTaxId: sales.counterpartyTaxId,
+        counterpartyLegalName: sales.counterpartyLegalName,
+        counterpartyCountryCode: sales.counterpartyCountryCode,
+        counterpartyIdentifierType: sales.counterpartyIdentifierType,
+        counterpartyIdentifierCountryCode: sales.counterpartyIdentifierCountryCode,
+        counterpartyAddress: sales.counterpartyAddress,
+      })
+      .from(sales)
+      .where(eq(sales.id, sourceId))
+  )[0]!;
 
   const [voided] = await tx
     .select({ saleId: saleVoids.saleId })
@@ -92,7 +103,7 @@ export async function recordReplacement(
     tx,
     input.seriesId,
     input.nodeId,
-    original.counterpartyTaxId === null ? "corrective" : "full_corrective",
+    customer.counterpartyTaxId === null ? "corrective" : "full_corrective",
   );
 
   const authorization =
@@ -138,7 +149,7 @@ export async function recordReplacement(
     pending.push({ error: now.warning, severity: "warning" });
   }
 
-  const counterparty = storedCounterparty(original);
+  const counterparty = storedCounterparty(customer);
   // The replacement is a new invoice issued today, so it names the business's address as it is now.
   const taxpayerDomicile = counterparty === null ? null : await requireTaxpayerDomicile(tx);
 
@@ -162,12 +173,12 @@ export async function recordReplacement(
     replacesOriginal: true,
     correctionReason: "other",
     supplyDay: input.operationDate ?? null,
-    counterpartyTaxId: original.counterpartyTaxId,
-    counterpartyLegalName: original.counterpartyLegalName,
-    counterpartyCountryCode: original.counterpartyCountryCode,
-    counterpartyIdentifierType: original.counterpartyIdentifierType,
-    counterpartyIdentifierCountryCode: original.counterpartyIdentifierCountryCode,
-    counterpartyAddress: original.counterpartyAddress,
+    counterpartyTaxId: customer.counterpartyTaxId,
+    counterpartyLegalName: customer.counterpartyLegalName,
+    counterpartyCountryCode: customer.counterpartyCountryCode,
+    counterpartyIdentifierType: customer.counterpartyIdentifierType,
+    counterpartyIdentifierCountryCode: customer.counterpartyIdentifierCountryCode,
+    counterpartyAddress: customer.counterpartyAddress,
     taxpayerDomicile,
     authorizedBy: authorization.authorizedBy,
   });
@@ -220,6 +231,7 @@ export async function recordReplacement(
       correctsSaleId: input.correctsSaleId,
       reason: "other",
       replaces: true,
+      ...(sourceId !== input.correctsSaleId && { customerChange: true as const }),
       ...(input.operationDate === undefined ? {} : { operationDate: input.operationDate }),
     },
   );

@@ -204,6 +204,17 @@ describe("pendingCount", () => {
     expect(await backend.pendingCount(NODE_A)).toBe(1);
   });
 
+  it("drops when a record is refused, which stores the record as refused", async () => {
+    const ref = await suite.db.transaction((tx) => backend.recordSale(tx, saleOn(NODE_A, 1)));
+    await suite.db.transaction((tx) => backend.recordSale(tx, saleOn(NODE_A, 2)));
+    await backend.refuse(ref.recordId);
+    expect(await backend.pendingCount(NODE_A)).toBe(1);
+    expect((await backend.recordsFor(NODE_A)).map((record) => record.state)).toEqual([
+      "refused",
+      "pending",
+    ]);
+  });
+
   it("is scoped to one node", async () => {
     await suite.db.transaction((tx) => backend.registerNode(tx, NODE_B));
     await suite.db.transaction((tx) => backend.recordSale(tx, saleOn(NODE_A, 1)));

@@ -1,9 +1,10 @@
 import { seriesWithNextNumber } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { Hono } from "hono";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { recordCorrection, recordSale } from "@waitron/core";
+import { recordCorrection, recordCustomerCorrection, recordSale } from "@waitron/core";
+import { validate } from "@waitron/verifactu";
 import {
   invoiceSeries,
   saleLines,
@@ -38,6 +39,7 @@ import {
   recordCaseEvent,
 } from "./filing-cases.js";
 import { readFilingOverview } from "./filing-overview.js";
+import { decodeRegistroRow, fromRegistroRow } from "./registro-row.js";
 import { FISCAL_PERMISSIONS } from "./permissions.js";
 import { putRightFor } from "./put-right.js";
 import type { RemedyPolicy } from "./record-remedy.js";
@@ -507,6 +509,54 @@ it("replaces a full invoice with an R4 'S' naming the same customer by default, 
       remedyRegistroId: result.registroId,
     },
   ]);
+  expect((await withTransaction(suite.db, (tx) => verifyChain(tx, node.nodeId))).issues).toEqual(
+    [],
+  );
+});
+
+it("replaces a full invoice whose customer was corrected after the refusal, naming the corrected customer", async () => {
+  const original = await refusedOriginal(undefined, { customer: CUSTOMER });
+  const corrected = { ...CUSTOMER, legalName: "Cliente Corregido SL" };
+  await withTransaction(suite.db, (tx) =>
+    recordCustomerCorrection(tx, backend(), {
+      origin: deviceOrigin(node.deviceId),
+      operationDescription: "Food and drink",
+      nodeId: node.nodeId,
+      seriesId: seriesId(fullCorrectiveId),
+      correctsSaleId: original.saleId,
+      counterparty: corrected,
+      recipientAddress: "4 Main Street, 28013 Madrid, Spain",
+      authz: { managementSessionId: token },
+      clock: generation.clock,
+    }),
+  );
+  const res = await send({
+    ...body,
+    caseRegistroId: original.caseRegistroId,
+    registroId: original.registroId,
+  });
+  expect(res.status).toBe(200);
+  const result = (await res.json()) as { saleId: string; registroId: string };
+  const after = await snapshot();
+  const replacement = after.records.at(-1)!;
+  expect(replacement).toMatchObject({
+    id: result.registroId,
+    tipoFactura: "R4",
+    tipoRectificativa: "S",
+    destinatarios: {
+      IDDestinatario: [{ NombreRazon: "Cliente Corregido SL", NIF: CUSTOMER.taxId }],
+    },
+  });
+  expect(after.sales.find((row) => row.id === result.saleId)).toMatchObject({
+    correctsSaleId: original.saleId,
+    replacesOriginal: true,
+    counterpartyLegalName: "Cliente Corregido SL",
+    counterpartyAddress: "4 Main Street, 28013 Madrid, Spain",
+  });
+  const { rows } = await suite.db.execute<Record<string, unknown>>(
+    sql`select * from verifactu_records where id = ${result.registroId}`,
+  );
+  expect(validate(fromRegistroRow(decodeRegistroRow(rows[0]!)), { now: TODAY })).toEqual([]);
   expect((await withTransaction(suite.db, (tx) => verifyChain(tx, node.nodeId))).issues).toEqual(
     [],
   );

@@ -415,6 +415,63 @@ describe("recordCustomerCorrection", () => {
     },
   );
 
+  it.each([
+    ["while the fix waits", false],
+    ["after the fix's own record was refused", true],
+  ] as const)(
+    "a replacement carries the customer as an earlier fix corrected them, %s",
+    async (_name, refuseFix) => {
+      const invoiceId = await sellFull();
+      const { fiscal } = await fix(invoiceId);
+      if (refuseFix) await backend.refuse(fiscal.recordId);
+      backend.requests.length = 0;
+
+      const { saleId: replacementId } = await replace(invoiceId);
+
+      expect(await stored(replacementId)).toMatchObject({
+        counterpartyTaxId: ANA.taxId,
+        counterpartyLegalName: "Ana Garcia Lopez",
+        counterpartyCountryCode: "ES",
+        counterpartyAddress: "4 Main Street, 28013 Madrid, Spain",
+      });
+      expect(backend.requests[0]!.sale.counterparty).toEqual({
+        ...ANA,
+        legalName: "Ana Garcia Lopez",
+      });
+      expect(backend.requests[0]!.correction).toMatchObject({
+        correctsSaleId: invoiceId,
+        replaces: true,
+        customerChange: true,
+      });
+
+      backend.requests.length = 0;
+      const { saleId: laterId } = await takeOffByDifferences(invoiceId);
+
+      expect(await stored(laterId)).toMatchObject({
+        correctsSaleId: replacementId,
+        counterpartyLegalName: "Ana Garcia Lopez",
+        counterpartyAddress: "4 Main Street, 28013 Madrid, Spain",
+      });
+      expect(backend.requests[0]!.sale.counterparty).toEqual({
+        ...ANA,
+        legalName: "Ana Garcia Lopez",
+      });
+    },
+  );
+
+  it("a replacement of an F1 no fix touched tells the backend of no customer change", async () => {
+    const invoiceId = await sellFull();
+    backend.requests.length = 0;
+
+    const { saleId: replacementId } = await replace(invoiceId);
+
+    expect(await stored(replacementId)).toMatchObject({
+      counterpartyLegalName: "Ana Garcia",
+      counterpartyAddress: ANA_ADDRESS,
+    });
+    expect(backend.requests[0]!.correction).not.toHaveProperty("customerChange");
+  });
+
   it("a second fix of a replaced F1 names the first", async () => {
     const invoiceId = await sellFull();
     const { saleId: replacementId } = await replace(invoiceId);

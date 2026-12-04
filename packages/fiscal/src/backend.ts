@@ -86,7 +86,12 @@ export type CorrectionRequest = {
   rectifiesSaleId?: SaleId;
   operationDate?: string;
 } & (
-  | { replaces?: true; restatement?: never; customerChange?: never }
+  | {
+      replaces?: true;
+      restatement?: never;
+      /** The replacement's `sale.counterparty` is not the customer the original was filed with. */
+      customerChange?: true;
+    }
   | {
       replaces?: never;
       restatement: { replaced: FiledVersionFigures; restated: FiledVersionFigures };
