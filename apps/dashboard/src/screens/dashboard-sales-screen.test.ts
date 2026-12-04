@@ -121,12 +121,16 @@ function setDate(el: SalesScreen, test: string, value: string): void {
     new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
   );
 }
-function reportRoot(root: ShadowRoot, report: "tender" | "vat"): ShadowRoot {
+function reportRoot(root: ShadowRoot, report: "tender" | "vat" | "department"): ShadowRoot {
   return root.querySelector(`wt-data-table[data-test=${report}-table]`)!.shadowRoot!;
 }
 afterEach(() => {
   cleanupWidgets();
-  for (const key of ["waitron.sales.tender", "waitron.sales.vat"]) {
+  for (const key of [
+    "waitron.sales.tender",
+    "waitron.sales.vat",
+    "waitron.sales.outside-payments",
+  ]) {
     localStorage.removeItem(`${key}:columns`);
     sessionStorage.removeItem(key);
   }
@@ -139,49 +143,72 @@ describe("dashboard-sales-screen", () => {
     "shows recorded outside payment details without changing totals (%s)",
     async (locale) => {
       setLocale(locale);
+      const payment = {
+        id: "p1",
+        workingOrderId: "bill-1",
+        orderNumber: 77,
+        saleId: "sale-1",
+        invoiceNumber: "A/1",
+        nodeId: "box-1",
+        amount: "12.34",
+        refunded: "3.03",
+        settledAt: "2026-11-03T12:00:00.000Z",
+        externalProvider: "other",
+        externalMachine: "Backup 001",
+        externalRef: "00042",
+        state: "partially_refunded",
+      } satisfies DailyCloseDto["outsidePayments"][number];
       const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
         api: stubApi({
           getDailyClose: vi.fn().mockResolvedValue({
             ...close,
             outsidePayments: [
-              {
-                id: "p1",
-                workingOrderId: "bill-1",
-                orderNumber: 77,
-                saleId: "sale-1",
-                invoiceNumber: "A/1",
-                nodeId: "box-1",
-                amount: "12.34",
-                refunded: "3.03",
-                settledAt: "2026-11-03T12:00:00.000Z",
-                externalProvider: "other",
-                externalMachine: "Backup 001",
-                externalRef: "00042",
-                state: "partially_refunded",
-              },
+              { ...payment, id: "p2", amount: "10002.34", orderNumber: 78, refunded: "0.00" },
+              payment,
             ],
           }),
         }),
       });
       await flush(el);
       const root = el.shadowRoot!;
-      const details = root.querySelector('[data-test="outside-payments"]');
-      expect(details).not.toBeNull();
-      const text = details!.textContent!;
+      const details = root.querySelector('wt-data-table[data-test="outside-payments"]')?.shadowRoot;
+      expect(details).toBeDefined();
+      const row = details!.querySelector('[data-row-key="p1"]')!;
+      expect(
+        [...details!.querySelectorAll("thead th[data-numeric]")].map((cell) =>
+          cell.getAttribute("part"),
+        ),
+      ).toEqual(["column-amount", "column-refunded"]);
+      expect(row.querySelectorAll("td[data-numeric]")).toHaveLength(2);
+      const text = row.textContent!;
       for (const value of ["#77", "A/1", "Backup 001", "00042", "12.34", "3.03"]) {
         expect(text.replaceAll(",", ".")).toContain(value);
       }
       expect(text).toContain("13:00");
-      expect(details!.querySelector("thead th:last-child")!.textContent).toBe(
+      expect(details!.querySelector("thead th:last-child button")!.textContent!.trim()).toBe(
         locale === "en-GB" ? "Successful refunds" : "Reembolsos completados",
       );
-      expect(details!.querySelector("th[scope=row]")!.getAttribute("title")).toBe("bill-1");
+      expect(row.querySelector('th[scope="row"] [title="bill-1"]')).not.toBeNull();
       expect(text).toContain(
         locale === "en-GB" ? "Paid outside Waitron" : "Cobrado fuera de Waitron",
       );
       expect(text).toContain(
         locale === "en-GB" ? "Partially refunded" : "Reembolsado parcialmente",
       );
+      const paymentKeys = () =>
+        [...details!.querySelectorAll("[data-row-key]")].map((row) =>
+          row.getAttribute("data-row-key"),
+        );
+      expect(paymentKeys()).toEqual(["p2", "p1"]);
+      await userEvent.click(page.elementLocator(details!.querySelector('[data-sort="amount"]')!));
+      expect(paymentKeys()).toEqual(["p1", "p2"]);
+      await userEvent.click(page.elementLocator(details!.querySelector(".columns-trigger")!));
+      expect(details!.querySelector("[data-column=amount], [data-column=refunded]")).toBeNull();
+      expect(
+        details!.querySelector(
+          `[aria-label="${t("table.hide_column")} ${t("sales.outside_source")}"]`,
+        ),
+      ).not.toBeNull();
       expect(
         reportRoot(root, "tender")
           .querySelector("tfoot td:nth-last-child(2)")!
@@ -213,7 +240,7 @@ describe("dashboard-sales-screen", () => {
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
     await flush(el);
     const root = el.shadowRoot!;
-    const row = root.querySelector('[data-test="department-row-dining"]');
+    const row = reportRoot(root, "department").querySelector('[data-row-key="dining"]');
     expect(row).not.toBeNull();
     expect([...row!.querySelectorAll("td")].map((td) => td.textContent?.trim())).toEqual([
       "€80.00",

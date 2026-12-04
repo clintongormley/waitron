@@ -2709,7 +2709,7 @@ Set `report` for one-line report rows at `--wt-tap-min` height. Mark numeric col
 `numeric: true` to align the headings and values to the right and give digits equal width.
 Sort on the raw number, even when the displayed value contains a currency sign or thousands
 separator. In a flat report without a row click action, use `rowHeader: true` for the column
-that names each row.
+that names each row. Give the same report a separate `viewKey` on each screen that shows it.
 
 Give a flat report without row selection or row controls `totalsRows` to show the report's supplied
 totals below the detail. Each row has a `label` for the first column and `cells` keyed by column.

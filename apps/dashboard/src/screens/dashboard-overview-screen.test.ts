@@ -1,11 +1,11 @@
 import { useLocale } from "../testing/locale-setup.js";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { DashboardApi } from "../api/client.js";
 import type { OverdueOrder, SalesOverview } from "../api/reporting-api.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import { OverviewScreen } from "./dashboard-overview-screen.js";
 
 useLocale("es-ES");
@@ -43,7 +43,7 @@ const overdueOrders: OverdueOrder[] = [
     orderNumber: 101,
     tableLabel: "T4",
     stationName: "Grill",
-    ageMinutes: 22,
+    ageMinutes: 2,
     band: "forgotten",
   },
   {
@@ -67,9 +67,17 @@ async function flush(el: OverviewScreen): Promise<void> {
   await new Promise((r) => setTimeout(r, 0));
   await el.updateComplete;
 }
+function overdueRows(root: ShadowRoot): NodeListOf<Element> | undefined {
+  return root
+    .querySelector('wt-data-table[data-test="overdue-table"]')
+    ?.shadowRoot?.querySelectorAll("[data-row-key]");
+}
+
 afterEach(() => {
   cleanupWidgets();
-  // restore the shipped default (a test switches it)
+  for (const key of ["waitron.overview.departments", "waitron.overview.overdue-orders"]) {
+    sessionStorage.removeItem(key);
+  }
 });
 
 describe("dashboard-overview-screen", () => {
@@ -130,26 +138,36 @@ describe("dashboard-overview-screen", () => {
       const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", { api });
       await flush(el);
       const root = el.shadowRoot!;
+      const table = root.querySelector('wt-data-table[data-test="department-table"]')?.shadowRoot;
+      expect(table).toBeDefined();
+      const keys = () =>
+        [...table!.querySelectorAll("[data-row-key]")].map((row) =>
+          row.getAttribute("data-row-key"),
+        );
+      expect(keys()).toEqual(["old-bar", "restaurant", "unallocated"]);
+      const bills = page.elementLocator(table!.querySelector('[data-sort="bills"]')!);
+      await userEvent.click(bills);
+      expect(keys()).toEqual(["restaurant", "old-bar", "unallocated"]);
+      await userEvent.click(bills);
+      expect(keys()).toEqual(["old-bar", "restaurant", "unallocated"]);
+      await userEvent.click(page.elementLocator(table!.querySelector(".columns-trigger")!));
       expect(
-        [...root.querySelectorAll('[data-test^="department-row-"]')].map((row) =>
-          row.getAttribute("data-test"),
-        ),
-      ).toEqual([
-        "department-row-old-bar",
-        "department-row-restaurant",
-        "department-row-unallocated",
-      ]);
+        table!.querySelector(`[aria-label="${t("table.hide_column")} ${t("reports.cash")}"]`),
+      ).not.toBeNull();
       expect(root.querySelector('[data-test="departments-empty"]')).toBeNull();
-      const row = root.querySelector('[data-test="department-row-unallocated"]');
+      const row = table!.querySelector('[data-row-key="unallocated"]');
       expect(row).not.toBeNull();
-      const values = [...row!.querySelectorAll("td")].map((td) => td.textContent?.trim());
+      expect(table!.querySelectorAll("thead th[data-numeric]")).toHaveLength(4);
+      const values = [...row!.querySelectorAll("td[data-numeric]")].map((td) =>
+        td.textContent?.trim(),
+      );
       expect(values).toEqual(
         locale === "en-GB"
           ? ["€10.00", "€20.00", "€30.00", "2 · €60.00"]
           : ["10,00 €", "20,00 €", "30,00 €", "2 · 60,00 €"],
       );
       expect(row!.textContent).toContain(locale === "en-GB" ? "Unallocated" : "Sin asignar");
-      expect(root.querySelector('[data-test="department-row-old-bar"]')!.textContent).toContain(
+      expect(table!.querySelector('[data-row-key="old-bar"]')!.textContent).toContain(
         locale === "en-GB" ? "Inactive" : "Inactivo",
       );
       expect(root.querySelector('[data-test="department-note"]')!.textContent).toContain(
@@ -168,7 +186,6 @@ describe("dashboard-overview-screen", () => {
     );
     const root = el.shadowRoot!;
     expect(root.querySelector('[data-test="department-table"]')).toBeNull();
-    expect(root.querySelector(".department-takings")).toBeNull();
     expect(root.querySelector("[data-test=gross-total]")!.textContent).toBe("1279,50\u00a0€");
     expect(root.querySelector("[data-test=tender-total]")!.textContent).toBe("1234,50\u00a0€");
     expect(root.querySelector("[data-test=tip-total]")!.textContent).toBe("45,00\u00a0€");
@@ -313,22 +330,38 @@ describe("dashboard-overview-screen — overdue orders (KDS order-timing alerts)
     );
     expect(root.querySelector("[data-test=overdue-empty]")).toBeNull();
 
-    const rows = [...root.querySelectorAll("[data-test^=overdue-row-]")];
-    expect(rows).toHaveLength(2);
-    // Worst-first, preserved AS THE SERVER SENT IT — row 0 is the "forgotten" order (o-1), even
-    // though it has a lower orderNumber than row 1; the screen must not re-sort by age or number.
+    const card = root.querySelector("wt-card[data-test=overdue]")!;
+    expect(card.querySelector("h2")?.textContent).toBe("Orders taking too long");
+    const rows = [...(overdueRows(root) ?? [])];
+    expect(rows.map((row) => row.getAttribute("data-row-key"))).toEqual(["o-1", "o-2"]);
+    // A forgotten order can be younger when stations use different thresholds.
     expect(rows[0]!.textContent).toContain("T4");
     expect(rows[0]!.textContent).toContain("Grill");
-    expect(rows[0]!.textContent).toContain("22");
-    expect(rows[0]!.querySelector("[data-test=overdue-band]")!.textContent).toContain("Forgotten");
+    expect(rows[0]!.querySelector("[data-numeric]")!.textContent!.trim()).toBe("2");
+    expect(rows[0]!.lastElementChild!.textContent).toContain("Forgotten");
     // A bare walk-up (no table) renders the em-dash placeholder.
     expect(rows[1]!.textContent).toContain("—");
     expect(rows[1]!.textContent).toContain("Bar");
     expect(rows[1]!.textContent).toContain("11");
-    expect(rows[1]!.querySelector("[data-test=overdue-band]")!.textContent).toContain("Overdue");
+    expect(rows[1]!.lastElementChild!.textContent).toContain("Overdue");
+    const table = card.querySelector('wt-data-table[data-test="overdue-table"]')!.shadowRoot!;
+    const age = page.elementLocator(table.querySelector('[data-sort="age"]')!);
+    await userEvent.click(age);
+    expect(overdueRows(root)?.[0]?.getAttribute("data-row-key")).toBe("o-1");
+    await userEvent.click(age);
+    expect([...overdueRows(root)!].map((row) => row.getAttribute("data-row-key"))).toEqual([
+      "o-2",
+      "o-1",
+    ]);
+    await userEvent.click(page.elementLocator(table.querySelector(".columns-trigger")!));
+    expect(
+      [...table.querySelectorAll("[data-column]")].map((input) =>
+        input.getAttribute("data-column"),
+      ),
+    ).toEqual(["station", "band"]);
   });
 
-  it("calls an overdue order «con retraso» in Spanish", async () => {
+  it("shows overdue orders in Spanish and sorts Status by urgency", async () => {
     setLocale("es-ES");
     const api = stubApi({ getOverdueOrders: vi.fn().mockResolvedValue({ orders: overdueOrders }) });
     const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", { api });
@@ -337,9 +370,11 @@ describe("dashboard-overview-screen — overdue orders (KDS order-timing alerts)
     expect(root.querySelector("[data-test=overdue-count]")!.textContent).toBe(
       "2 pedidos con retraso",
     );
-    expect(
-      root.querySelector("[data-test=overdue-row-1] [data-test=overdue-band]")!.textContent,
-    ).toBe("Con retraso");
+    const status = root
+      .querySelector("[data-test=overdue-table]")!
+      .shadowRoot!.querySelector('[data-sort="band"]')!;
+    await userEvent.click(page.elementLocator(status));
+    expect(overdueRows(root)?.[1]?.lastElementChild?.textContent?.trim()).toBe("Con retraso");
   });
 
   it("says no order is «con retraso» in Spanish when none is overdue", async () => {
@@ -462,7 +497,7 @@ describe("dashboard-overview-screen — overdue orders (KDS order-timing alerts)
     try {
       const getOverdueOrders = vi
         .fn()
-        .mockResolvedValueOnce({ orders: [] }) // the initial connect-time load succeeds
+        .mockResolvedValueOnce({ orders: overdueOrders }) // the initial connect-time load succeeds
         .mockRejectedValueOnce({ code: "server.internal" }) // the first poll tick fails
         .mockResolvedValue({ orders: [] }); // every poll tick after that recovers
       const api = stubApi({ getOverdueOrders });
@@ -476,6 +511,7 @@ describe("dashboard-overview-screen — overdue orders (KDS order-timing alerts)
       await vi.advanceTimersByTimeAsync(30_000); // first tick: fails
       expect(state().overdueErrorKey).toBe("server.internal");
       expect(root.querySelector("[data-test=overdue-error]")).not.toBeNull();
+      expect(overdueRows(root)).toHaveLength(2);
       // An OVERDUE failure never touches the overview's OWN field, and never shows the top banner
       // (that banner is reserved for `overviewErrorKey`).
       expect(state().overviewErrorKey).toBeNull();
@@ -512,7 +548,7 @@ describe("dashboard-overview-screen — overdue orders (KDS order-timing alerts)
       // have been cleared here.
       expect(state().overviewErrorKey).toBe("server.internal");
       expect(root.querySelector("[data-test=error]")).not.toBeNull();
-      expect(root.querySelectorAll("[data-test^=overdue-row-]")).toHaveLength(2);
+      expect(overdueRows(root)).toHaveLength(2);
     } finally {
       vi.useRealTimers();
     }
@@ -553,7 +589,7 @@ describe("dashboard-overview-screen — overdue orders (KDS order-timing alerts)
     const root = el.shadowRoot!;
     // The overdue tile still renders its full list, even though the sales overview failed — and
     // carries no error note of its own, since ITS fetch succeeded.
-    expect(root.querySelectorAll("[data-test^=overdue-row-]")).toHaveLength(2);
+    expect(overdueRows(root)).toHaveLength(2);
     expect(root.querySelector("[data-test=overdue-empty]")).toBeNull();
     expect(root.querySelector("[data-test=overdue-error]")).toBeNull();
     // The sales-overview cards never got data to show — but the OVERALL screen doesn't crash and

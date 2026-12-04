@@ -1,14 +1,12 @@
-import {
-  renderDepartmentTakings,
-  departmentTakingsStyles,
-} from "../widgets/department-takings-table.js";
+import { renderDepartmentTakings } from "../widgets/department-takings-table.js";
 import { ContentLanguageController } from "@waitron/ui";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, pageTitleStyles } from "@waitron/ui";
-import { formatMoney, formatRelativeDay } from "@waitron/shared";
+import { baseStyles, pageTitleStyles, type DataTableColumn } from "@waitron/ui";
+import { BAND_RANK, formatMoney, formatRelativeDay } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-card.js";
+import "@waitron/ui/src/components/wt-data-table.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { countOf } from "../widgets/count-text.js";
@@ -36,7 +34,6 @@ export class OverviewScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
-    departmentTakingsStyles,
     metricStyles,
     topSellersStyles,
     css`
@@ -249,7 +246,7 @@ export class OverviewScreen extends LitElement {
           )}
         </wt-card>
       </div>
-      ${renderDepartmentTakings(overview.departmentTakings)}
+      ${renderDepartmentTakings(overview.departmentTakings, "waitron.overview.departments")}
       <wt-card class="top-sellers" data-test="top-sellers">
         <h2 slot="header">${t("overview.top_sellers_title")}</h2>
         ${renderTopSellers(overview.topSellers, this.#topSellerLabels())}
@@ -269,11 +266,7 @@ export class OverviewScreen extends LitElement {
     };
   }
 
-  /**
-   * `orders` is rendered in the order the server sent it: the route already sorts worst-first, and
-   * re-sorting here could disagree with it on ties. `errorKey` gets its own note, never the calm
-   * zero-state, which would read as false reassurance; a last-known list keeps rendering beside it.
-   */
+  // Keep the server’s worst-first order until the user sorts.
   #renderOverdue(orders: OverdueOrder[] | null, errorKey: string | null): TemplateResult {
     return html`
       <wt-card data-test="overdue">
@@ -294,42 +287,63 @@ export class OverviewScreen extends LitElement {
     if (orders.length === 0) {
       return html`<p class="muted" data-test="overdue-empty">${t("overview.overdue_none")}</p>`;
     }
+    const tableLabel = (order: OverdueOrder) =>
+      order.counter
+        ? [t("orders.counter"), order.tableLabel].filter(Boolean).join(" · ")
+        : order.tableLabel;
+    const columns: DataTableColumn<OverdueOrder>[] = [
+      {
+        key: "table",
+        label: t("overview.overdue_col_table"),
+        rowHeader: true,
+        cell: (order) => tableLabel(order) ?? "—",
+        sortValue: tableLabel,
+      },
+      {
+        key: "station",
+        label: t("overview.overdue_col_station"),
+        choosable: "shown",
+        cell: (order) => order.stationName,
+        sortValue: (order) => order.stationName,
+      },
+      {
+        key: "age",
+        label: t("overview.overdue_col_minutes"),
+        numeric: true,
+        cell: (order) => order.ageMinutes,
+        sortValue: (order) => order.ageMinutes,
+      },
+      {
+        key: "band",
+        label: t("overview.overdue_col_band"),
+        choosable: "shown",
+        cell: (order) =>
+          order.band === "forgotten" ? t("overview.band_forgotten") : t("overview.band_overdue"),
+        sortValue: (order) => -BAND_RANK[order.band],
+      },
+    ];
     return html`
       <p data-test="overdue-count">${countOf("overview.overdue_count", orders.length)}</p>
-      <table data-test="overdue-table">
-        <thead>
-          <tr>
-            <th scope="col">${t("overview.overdue_col_table")}</th>
-            <th scope="col">${t("overview.overdue_col_station")}</th>
-            <th scope="col" class="num">${t("overview.overdue_col_minutes")}</th>
-            <th scope="col">${t("overview.overdue_col_band")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${orders.map(
-            (order, i) => html`
-              <tr data-test=${`overdue-row-${i}`}>
-                <td>
-                  ${
-                    order.counter
-                      ? [t("orders.counter"), order.tableLabel].filter(Boolean).join(" · ")
-                      : (order.tableLabel ?? "—")
-                  }
-                </td>
-                <td>${order.stationName}</td>
-                <td class="num">${order.ageMinutes}</td>
-                <td data-test="overdue-band">${this.#bandLabel(order.band)}</td>
-              </tr>
-            `,
-          )}
-        </tbody>
-      </table>
+      <wt-data-table
+        report
+        data-test="overdue-table"
+        aria-label=${t("overview.overdue_title")}
+        viewKey="waitron.overview.overdue-orders"
+        customiseColumnsLabel=${t("table.customise_columns")}
+        customiseLabel=${t("table.customise")}
+        restoreColumnsLabel=${t("table.restore_columns")}
+        doneLabel=${t("table.done")}
+        moveColumnLabel=${t("table.move_column")}
+        showColumnLabel=${t("table.show_column")}
+        hideColumnLabel=${t("table.hide_column")}
+        alwaysShownColumnLabel=${t("table.column_always_shown")}
+        lastShownColumnLabel=${t("table.column_last_shown")}
+        columnPositionLabel=${t("table.column_position")}
+        .rows=${orders}
+        .columns=${columns}
+        .rowKey=${(order: OverdueOrder) => order.orderId}
+      ></wt-data-table>
     `;
-  }
-
-  /** The route returns only `overdue` and `forgotten` orders. */
-  #bandLabel(band: OverdueOrder["band"]): string {
-    return band === "forgotten" ? t("overview.band_forgotten") : t("overview.band_overdue");
   }
 }
 

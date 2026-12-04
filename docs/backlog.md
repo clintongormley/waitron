@@ -1578,9 +1578,11 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-11--delete-questions-date-filters-a-field-per-language-printer-choosers-a1812).
 - **A1815. One of each, round 12: report tables** (owner, 2026-12-02). Every report table is the
   shared table's card, with numbers right-aligned in even-width digits and bold totals under a dark line.
-  Tender by device and VAT by rate use the shared card. Move the remaining hand-made report tables
-  onto `wt-data-table` and adopt numeric columns in existing tables, starting with Orders. On a
-  list with Filters, show each chosen filter as a tag with ✕ and Clear all. Lane item;
+  Tender by device, VAT by rate, By department, Other card machines and Orders taking too long
+  use the shared card. Move Top sellers, Sales by category, Planned vs actual and the remaining
+  Adjustment report tables onto `wt-data-table`. Adopt numeric columns in existing tables,
+  starting with Orders. On a list with Filters, show each chosen filter as a tag with ✕ and Clear
+  all. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-12--report-tables-a1815).
 - **A1817. One of each, round 13: features built twice** (owner, 2026-12-02). Move the remaining
   plain pages onto the shared card (including trust, connection, the till's offline
