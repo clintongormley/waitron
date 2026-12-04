@@ -174,85 +174,74 @@ describe("server health recovery", () => {
     },
   );
 
-  it.each([
-    [78_755, 12, 13],
-    [85_757, 13, 14],
-  ])(
-    "defers the queue alarm when a new assignment can fill the gap in a %i ms old %i/%i reading",
-    async (age, serverRunning, slots) => {
-      const f = fixture(),
-        reports = [];
-      f.options.capacity = { observedAt: now - age, slots, serverRunning };
-      sibling(f, { status: "in_progress", runner_id: 8, started_at: date(0.5) });
-      await health.healthCommand("check", f.options, { report: (line) => reports.push(line) });
-      expect(reports.join("\n")).toContain("Server runner capacity may have changed");
-      expect(reports.join("\n")).toContain("Runs 12 are still waiting");
-      expect(f.calls.every(([, options]) => !options.method)).toBe(true);
+  it("defers the incident's queue alarm while that run is picking up jobs", async () => {
+    const f = fixture(),
+      reports = [];
+    f.options.now = Date.parse("2026-12-04T06:13:02.901Z");
+    const observedAt = Date.parse("2026-12-04T06:12:56.144Z");
+    f.options.capacity = { observedAt, slots: 12, serverRunning: 10, serverWaiting: 13 };
+    f.job.started_at = "2026-12-04T06:02:34Z";
+    sibling(f, { status: "in_progress", runner_id: 4, started_at: "2026-12-04T06:12:45Z" });
+    await health.healthCommand("check", f.options, { report: (line) => reports.push(line) });
+    expect(reports.join("\n")).toMatch(/recent server pickup.*12/i);
+    expect(f.calls.every(([, options]) => !options.method)).toBe(true);
+  });
+
+  it.each(["no pickup", "pickup five minutes ago", "recent completion of an older pickup"])(
+    "alarms when the pool has room and the waiting run has %s",
+    async (activity) => {
+      const f = fixture();
+      f.options.capacity = { observedAt: now, slots: 12, serverRunning: 10 };
+      if (activity === "pickup five minutes ago")
+        sibling(f, { status: "in_progress", runner_id: 8, started_at: date(5) });
+      if (activity === "recent completion of an older pickup")
+        sibling(f, {
+          status: "completed",
+          runner_id: 8,
+          started_at: date(6),
+          completed_at: date(1),
+        });
+      await expect(health.healthCommand("check", f.options, { report: () => {} })).rejects.toThrow(
+        /SERVER STUCK: runs 12 have jobs waiting/,
+      );
     },
   );
 
-  it("alarms when the older capacity reading shows room and no new assignments fill it", async () => {
-    const f = fixture();
-    const check = () => health.healthCommand("check", f.options, { report: () => {} });
-    f.options.capacity = { observedAt: now - 85_757, slots: 14, serverRunning: 0 };
-    await expect(check()).rejects.toThrow(/SERVER STUCK.*12/);
-    sibling(f, { status: "in_progress", runner_id: 8, started_at: date(0.5) });
-    await expect(check()).rejects.toThrow(/SERVER STUCK.*12/);
-  });
-
-  it.each([10, 60])("alarms after a %i minute wait despite a later assignment", async (minutes) => {
-    const f = fixture();
-    f.job.started_at = date(minutes);
-    f.options.capacity = { observedAt: now - 240_000, slots: 14, serverRunning: 13 };
-    replyJobs(f, [
-      f.job,
-      { ...f.job, id: 124, started_at: date(6) },
-      { ...f.job, id: 125, status: "in_progress", runner_id: 8, started_at: date(1) },
-    ]);
-    await expect(health.healthCommand("check", f.options, { report: () => {} })).rejects.toThrow(
-      /SERVER STUCK.*12/,
-    );
-  });
-
-  it("keeps reporting the same unassigned job through other server progress", async () => {
+  it("clears the queue alarm when the waiting job itself has an assigned runner", async () => {
     const f = fixture(),
       reports = [];
-    const request = f.request;
-    f.options.request = (path, options) =>
-      path.includes("status=completed")
-        ? {
-            total_count: 1,
-            workflow_runs: [{ ...f.run, id: 14, updated_at: date(1) }],
-          }
-        : path.includes("/runs/14/attempts/1/jobs?")
-          ? {
-              total_count: 1,
-              jobs: [
-                {
-                  ...f.job,
-                  id: 140,
-                  run_id: 14,
-                  labels: ["self-hosted", "dt-42-14-1-lint-1"],
-                  status: "completed",
-                  runner_id: 9,
-                  completed_at: date(1),
-                },
-              ],
-            }
-          : request(path, options);
-    const check = () =>
-      health.healthCommand("check", f.options, { report: (line) => reports.push(line) });
-    await check();
-    f.options.capacity = { observedAt: now, slots: 6, serverRunning: 5, serverWaiting: 1 };
-    await expect(check()).rejects.toThrow(/SERVER STUCK.*12/);
-    f.options.request = request;
-    sibling(f, { status: "in_progress", runner_id: 8, started_at: date(1) });
-    await expect(check()).rejects.toThrow(/SERVER STUCK.*12/);
+    f.options.capacity = { observedAt: now, slots: 12, serverRunning: 10 };
     f.job.runner_id = 7;
-    sibling(f, { status: "in_progress", runner_id: 8, started_at: date(1) });
-    await check();
-    expect(reports.join("\n")).toContain("No stalled");
-    expect(f.calls.every(([, options]) => !options.method)).toBe(true);
+    await health.healthCommand("check", f.options, { report: (line) => reports.push(line) });
+    expect(reports.join("\n")).toContain("No stalled server queue needs attention.");
+  });
+
+  it("alarms only for the waiting run with no recent server pickup", async () => {
+    const f = fixture(),
+      reports = [];
+    f.options.capacity = { observedAt: now - 60_000, slots: 12, serverRunning: 11 };
+    const noPickup = {
+      ...f.job,
+      id: 125,
+      run_id: 13,
+      labels: ["self-hosted", "dt-42-13-1-lint-1"],
+    };
+    f.options.request = (path, options) => {
+      if (path.includes("status=in_progress"))
+        return { total_count: 2, workflow_runs: [f.run, { ...f.run, id: 13 }] };
+      if (path.includes("/runs/13/attempts/1/jobs?")) return { total_count: 1, jobs: [noPickup] };
+      return f.request(path, options);
+    };
+    sibling(f, {
+      status: "completed",
+      runner_id: 8,
+      started_at: date(0.5),
+      completed_at: date(0.25),
+    });
+    await expect(
+      health.healthCommand("check", f.options, { report: (line) => reports.push(line) }),
+    ).rejects.toThrow(/SERVER STUCK: runs 13 have jobs waiting/);
+    expect(reports.join("\n")).toMatch(/recent server pickup.*12/i);
   });
   it.each([
     ["changes", "success", 7, true],

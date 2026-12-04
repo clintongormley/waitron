@@ -467,18 +467,16 @@ owned unavailable-label PR drill; rerunning an unrelated failing job is not that
 
 The following `check` command reads the queue without changing runs. A server job waiting five
 minutes without a runner raises `SERVER STUCK` unless a capacity observation less than five minutes
-old shows a full pool. If still-assigned server jobs that started after the observation could account
-for its reported free slots, the check can also defer the alarm until the oldest waiting job reaches
-ten minutes. In both cases the check reports which runs are still waiting. When the newer assignments
-defer the alarm, the log says capacity may have changed.
+old shows a full pool or the same run started a server job within the last five minutes. The check
+reports waiting runs with recent pickups separately from the runs named in the alarm.
 When `check` finds a waiting job old enough to raise the alarm, it reads the current capacity
 variable with the same dedicated read credential as planner recovery. It falls back to the
 workflow snapshot if that read is unavailable. On an alarm, the job log and step summary include the
 controller's occupied and promised counts and the UTC time it read them, when the chosen observation carries
 `serverOccupied`, `serverPromised` and `serverOccupancyObservedAt` (Unix milliseconds). With an older
 publisher, the alert says the breakdown is unavailable. The observed total and age still appear
-in the capacity line. A snapshot with zero slots never suppresses
-the alarm. The machine-local stall watcher reports failed health workflows for intervention.
+in the capacity line. A snapshot with zero slots cannot establish that the pool is full. The
+machine-local stall watcher reports failed health workflows for intervention.
 `check` accepts a short queued workflow list after its existing reread and
 logs `Queued workflow discovery count shortfall` with counts and IDs. Running lists and job
 lists stay strict. A partial no-stall answer stays green, says that unread runs may hold
@@ -492,8 +490,7 @@ Each GET attempt has a 15-second limit. On HTTP 5xx, standalone health commands 
 and job inventory pages up to twice, one second apart. If the inventory is still unreadable,
 the log and step summary report `GitHub unreadable` with the page and status. The queue check
 and planner recovery treat an unreadable job list as unknown and continue with readable runs.
-The queue check names unreadable runs in its alarm. The turnover check counts newer job starts
-from the job lists it could read.
+The queue check names unreadable runs in its alarm and checks for recent pickups in readable runs.
 An unreadable workflow list ends the scan, and the idle probe requires readable inventory.
 A read failure during post-cancellation verification still reports that a person must intervene.
 Routing and other GETs keep one retry on HTTP 5xx.
