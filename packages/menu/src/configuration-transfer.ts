@@ -3,7 +3,6 @@ import {
   type ContentLanguages,
   stringToBasisPoints,
   colorOrNull,
-  isCalendarColour,
   HOME_ORDERS,
   CUSTOMER_MENU_PHOTO_SIZES,
   CUSTOMER_MENU_FONT_HASH,
@@ -48,13 +47,11 @@ function isActive(row: Record<string, unknown>): boolean {
   return row.active === 1;
 }
 
-/** Screens paint a stored colour into a style attribute, so only the spelling a save stores may come
- * in. */
-function checkColors(rows: Rows | undefined, table: string, column = "color"): void {
+function checkColors(rows: Rows | undefined, table: string): void {
   for (const row of rows ?? [])
-    if (row[column] !== undefined)
-      colorOrNull(row[column], () => {
-        throw new AppError("setup.request_invalid", { field: `${table}.${column}` });
+    if (row.color !== undefined)
+      colorOrNull(row.color, () => {
+        throw new AppError("setup.request_invalid", { field: `${table}.color` });
       });
 }
 
@@ -359,9 +356,7 @@ export function validateMenuConfiguration(
         if (row[column] != null)
           throw new AppError("setup.request_invalid", { field: `products.${column}` });
   checkColors(tables.categories, "categories");
-  for (const { color } of tables.sections ?? [])
-    if (color !== undefined && color !== null && !isCalendarColour(color))
-      throw new AppError("setup.request_invalid", { field: "sections.color" });
+  checkColors(tables.sections, "sections");
   checkSectionMemberRows(tables.section_members, tables.sections, tables.menus);
   checkMenuShells(tables);
   const parentOf = new Map((tables.categories ?? []).map((row) => [row.id, row.parent_id ?? null]));

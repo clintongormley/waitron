@@ -15,7 +15,7 @@ beforeEach(async () => {
 
 describe("the venue's new-product defaults", () => {
   it("saves product defaults in the menu document with advancing revisions", async () => {
-    await withTransaction(suite.db, (tx) => menuModule.saveMenuDefaultColor(tx, "#abcdef"));
+    await withTransaction(suite.db, (tx) => menuModule.saveMenuDefaultColor(tx, "cyan"));
     expect(
       await suite.db
         .select({
@@ -33,7 +33,7 @@ describe("the venue's new-product defaults", () => {
         revision: 1,
         doc: {
           defaultTakeawayVatRate: null,
-          defaultColor: "#abcdef",
+          defaultColor: "cyan",
           starterUnitsCreated: false,
         },
       },
@@ -51,7 +51,7 @@ describe("the venue's new-product defaults", () => {
         revision: 2,
         doc: {
           defaultTakeawayVatRate: "4.00",
-          defaultColor: "#abcdef",
+          defaultColor: "cyan",
           starterUnitsCreated: false,
         },
       },
@@ -107,12 +107,12 @@ describe("the venue's default takeaway rate for new products", () => {
 
   it("keeps the colour when it saves the rate", async () => {
     await withTransaction(suite.db, async (tx) => {
-      await menuModule.saveMenuDefaultColor(tx, "#abcdef");
+      await menuModule.saveMenuDefaultColor(tx, "cyan");
       await menuModule.saveMenuDefaultTakeawayVatRate(tx, "21.00", null);
     });
     expect(await menuModule.readMenuSettings(suite.db)).toEqual({
       defaultTakeawayVatRate: "21.00",
-      defaultColor: "#abcdef",
+      defaultColor: "cyan",
     });
   });
 
@@ -138,25 +138,25 @@ describe("the venue's default takeaway rate for new products", () => {
 describe("the venue's default colour", () => {
   it("saves the colour and answers it, whichever colour is saved last", async () => {
     expect(
-      await withTransaction(suite.db, (tx) => menuModule.saveMenuDefaultColor(tx, "#b12525")),
+      await withTransaction(suite.db, (tx) => menuModule.saveMenuDefaultColor(tx, "red")),
     ).toEqual({
       defaultTakeawayVatRate: "10.00",
-      defaultColor: "#b12525",
+      defaultColor: "red",
     });
     expect(await menuModule.readMenuSettings(suite.db)).toEqual({
       defaultTakeawayVatRate: "10.00",
-      defaultColor: "#b12525",
+      defaultColor: "red",
     });
 
-    await withTransaction(suite.db, (tx) => menuModule.saveMenuDefaultColor(tx, "#25b125"));
+    await withTransaction(suite.db, (tx) => menuModule.saveMenuDefaultColor(tx, "green"));
     expect(await menuModule.readMenuSettings(suite.db)).toEqual({
       defaultTakeawayVatRate: "10.00",
-      defaultColor: "#25b125",
+      defaultColor: "green",
     });
   });
 
   it("clears the colour when saved as null", async () => {
-    await withTransaction(suite.db, (tx) => menuModule.saveMenuDefaultColor(tx, "#b12525"));
+    await withTransaction(suite.db, (tx) => menuModule.saveMenuDefaultColor(tx, "red"));
     await withTransaction(suite.db, (tx) => menuModule.saveMenuDefaultColor(tx, null));
     expect(await menuModule.readMenuSettings(suite.db)).toEqual({
       defaultTakeawayVatRate: "10.00",
@@ -164,16 +164,16 @@ describe("the venue's default colour", () => {
     });
   });
 
-  it.each(["#ABCDEF", "#abc", "red", 123, {}, undefined])(
+  it.each(["#ABCDEF", "#abc", "#b12525", "chartreuse", 123, {}, undefined])(
     "refuses %j without changing the stored colour",
     async (value) => {
-      await withTransaction(suite.db, (tx) => menuModule.saveMenuDefaultColor(tx, "#b12525"));
+      await withTransaction(suite.db, (tx) => menuModule.saveMenuDefaultColor(tx, "red"));
       await expect(
         withTransaction(suite.db, (tx) => menuModule.saveMenuDefaultColor(tx, value)),
       ).rejects.toMatchObject({ code: "category.invalid", params: { field: "color" } });
       expect(await menuModule.readMenuSettings(suite.db)).toEqual({
         defaultTakeawayVatRate: "10.00",
-        defaultColor: "#b12525",
+        defaultColor: "red",
       });
     },
   );
@@ -193,7 +193,7 @@ it.each([
   [{ ...menuDoc, defaultTakeawayVatRate: 4 }, "defaultTakeawayVatRate"],
   [{ ...menuDoc, defaultTakeawayVatRate: "4" }, "defaultTakeawayVatRate"],
   [{ ...menuDoc, defaultTakeawayVatRate: "" }, "defaultTakeawayVatRate"],
-  [{ ...menuDoc, defaultColor: "red" }, "defaultColor"],
+  [{ ...menuDoc, defaultColor: "#b12525" }, "defaultColor"],
   [{ ...menuDoc, defaultColor: "#ABCDEF" }, "defaultColor"],
   [{ ...menuDoc, starterUnitsCreated: 1 }, "starterUnitsCreated"],
   [{ ...menuDoc, x: true }, "x"],
@@ -203,7 +203,7 @@ it.each([
 it("accepts a complete menu document", () => {
   const doc = {
     defaultTakeawayVatRate: "4.00",
-    defaultColor: "#abcdef",
+    defaultColor: "cyan",
     starterUnitsCreated: true,
   };
   expect(menuModule.MENU_SETTINGS.parse(doc)).toEqual({ ok: true, doc });

@@ -495,6 +495,7 @@ export class ProductEditorDialog implements ReactiveController {
         .fieldErrors=${this.#fieldErrors}
         .units=${choices.units}
         .categories=${categories}
+        .colourPeers=${choices.products}
         .extraLists=${choices.extraLists}
         .optionLists=${choices.optionLists}
         .courses=${choices.courses}

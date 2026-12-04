@@ -301,7 +301,7 @@ describe("buildMenuDocument", () => {
     const lager = await app((tx) => offerOf(tx, f.lunch, f.lager));
     const soup = await app((tx) => offerOf(tx, f.lunch, f.soup));
     expect(document).toMatchObject({
-      format: 8,
+      format: 9,
       menuNames: {},
       menuId: f.lunch,
       menuName: "Lunch Menu",
@@ -490,24 +490,24 @@ describe("each offer's colour", () => {
   it("gives each offer its product's effective colour", async () => {
     const f = await menusFixture(fx.db);
     expect(await offerFor(f.lunch, f.lemonade)).toHaveProperty("color", null);
-    await app((tx) => updateCategory(tx, f.softDrinks, { color: "#256bb1" }));
-    expect(await offerFor(f.lunch, f.lemonade)).toHaveProperty("color", "#256bb1");
-    await app((tx) => updateProduct(tx, f.lemonade, { color: "#b12525" }));
+    await app((tx) => updateCategory(tx, f.softDrinks, { color: "blue" }));
+    expect(await offerFor(f.lunch, f.lemonade)).toHaveProperty("color", "blue");
+    await app((tx) => updateProduct(tx, f.lemonade, { color: "red" }));
     const lemonade = await offerFor(f.lunch, f.lemonade);
-    expect(lemonade).toHaveProperty("color", "#b12525");
+    expect(lemonade).toHaveProperty("color", "red");
     expect(lemonade.variants[0]).not.toHaveProperty("color");
     await app(async (tx) => {
       await updateCategory(tx, f.coldDrinks, { parentId: f.softDrinks });
       const soups = await createCategory(tx, { name: "Soups", parentId: f.coldDrinks });
       await updateProduct(tx, f.soup, { categoryId: soups.id });
     });
-    expect(await offerFor(f.lunch, f.soup)).toHaveProperty("color", "#256bb1");
+    expect(await offerFor(f.lunch, f.soup)).toHaveProperty("color", "blue");
   });
 
   it("freezes the venue default on an offered product with nothing coloured above it", async () => {
     const f = await menusFixture(fx.db);
-    await app((tx) => settings.saveMenuDefaultColor(tx, "#777777"));
-    expect(await offerFor(f.lunch, f.lemonade)).toHaveProperty("color", "#777777");
+    await app((tx) => settings.saveMenuDefaultColor(tx, "grey"));
+    expect(await offerFor(f.lunch, f.lemonade)).toHaveProperty("color", "grey");
   });
 
   it("reads the venue default only for a menu that offers products", async () => {
@@ -526,11 +526,11 @@ describe("each offer's colour", () => {
     const f = await menusFixture(fx.db);
     await app(async (tx) => {
       await updateMenuDetails(tx, f.drinksMenu, { color: "red" });
-      await updateProduct(tx, f.lemonade, { color: "#25b125" });
+      await updateProduct(tx, f.lemonade, { color: "green" });
     });
     const document = await build(f.lunch);
     expect(document.root.members[0]).toMatchObject({ sectionId: f.drinks, color: "red" });
-    expect(offersOf(document, f.lemonade)).toMatchObject([{ color: "#25b125" }]);
+    expect(offersOf(document, f.lemonade)).toMatchObject([{ color: "green" }]);
     expect(offersOf(document, f.lager)).toMatchObject([{ color: null }]);
   });
 
@@ -538,10 +538,10 @@ describe("each offer's colour", () => {
     const f = await menusFixture(fx.db);
     await app(async (tx) => {
       await addMember(tx, f.lunchRoot, product(f.lemonade));
-      await updateCategory(tx, f.softDrinks, { color: "#256bb1" });
+      await updateCategory(tx, f.softDrinks, { color: "blue" });
     });
-    expect(await offerFor(f.lunch, f.lemonade)).toHaveProperty("color", "#256bb1");
-    expect(await offerFor(f.dinner, f.lemonade)).toHaveProperty("color", "#256bb1");
+    expect(await offerFor(f.lunch, f.lemonade)).toHaveProperty("color", "blue");
+    expect(await offerFor(f.dinner, f.lemonade)).toHaveProperty("color", "blue");
   });
 });
 
@@ -579,16 +579,16 @@ describe("readDishFacts", () => {
   });
 
   it("reads each product's effective colour, a variant's as its parent's whatever its row holds", async () => {
-    const drinks = await app((tx) => createCategory(tx, { name: "Drinks", color: "#256bb1" }));
+    const drinks = await app((tx) => createCategory(tx, { name: "Drinks", color: "blue" }));
     await app((tx) => updateProduct(tx, productId, { categoryId: drinks.id }));
-    await fx.db.update(products).set({ color: "#b12525" }).where(eq(products.id, variantId));
+    await fx.db.update(products).set({ color: "red" }).where(eq(products.id, variantId));
     const unknown = crypto.randomUUID();
     const effectiveColors = async (tx: Transaction, ids: string[]) =>
       new Map([...(await readDishFacts(tx, ids, null))].map(([id, facts]) => [id, facts.color]));
     expect(await app((tx) => effectiveColors(tx, [productId, variantId, unknown]))).toEqual(
       new Map([
-        [productId, "#256bb1"],
-        [variantId, "#256bb1"],
+        [productId, "blue"],
+        [variantId, "blue"],
       ]),
     );
     expect(await app((tx) => effectiveColors(tx, []))).toEqual(new Map());
@@ -597,16 +597,16 @@ describe("readDishFacts", () => {
   it("gives a product with nothing coloured above it the venue default, and a variant its parent's", async () => {
     const colors = () =>
       app(async (tx) => {
-        const facts = await readDishFacts(tx, [productId, variantId], "#777777");
+        const facts = await readDishFacts(tx, [productId, variantId], "grey");
         return [facts.get(productId)!.color, facts.get(variantId)!.color];
       });
-    expect(await colors()).toEqual(["#777777", "#777777"]);
+    expect(await colors()).toEqual(["grey", "grey"]);
     const plain = await app((tx) => createCategory(tx, { name: "Plain", color: null }));
     await app((tx) => updateProduct(tx, productId, { categoryId: plain.id }));
-    expect(await colors()).toEqual(["#777777", "#777777"]);
-    const drinks = await app((tx) => createCategory(tx, { name: "Drinks", color: "#256bb1" }));
+    expect(await colors()).toEqual(["grey", "grey"]);
+    const drinks = await app((tx) => createCategory(tx, { name: "Drinks", color: "blue" }));
     await app((tx) => updateProduct(tx, productId, { categoryId: drinks.id }));
-    expect(await colors()).toEqual(["#256bb1", "#256bb1"]);
+    expect(await colors()).toEqual(["blue", "blue"]);
   });
 
   it("reads the category tree once and the products once per batch, with no separate colour read", async () => {

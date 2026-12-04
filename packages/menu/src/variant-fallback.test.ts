@@ -122,7 +122,7 @@ beforeEach(async () => {
       .update(products)
       .set({
         courseId: course!.id,
-        color: "#256bb1",
+        color: "blue",
       })
       .where(eq(products.id, parent.id));
     // Every inherited field null — dietary declarations as an EXPLICIT null, which is what makes
@@ -154,7 +154,7 @@ beforeEach(async () => {
         courseId: ownCourse!.id,
         allergens: W175_PUBLISHED_ALLERGENS,
         dietOverride: W175_DIET_OVERRIDE,
-        color: "#b12525",
+        color: "red",
         variantOrder: 1,
       })
       .returning({ id: products.id });

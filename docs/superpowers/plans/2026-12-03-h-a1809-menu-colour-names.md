@@ -19,6 +19,7 @@ After a second venue reset, staff can set a named colour or follow the category 
 - Reuse the chooser in Dashboard category and product editors, with their peer names and existing error focus. Wire theme tokens through Shared's `tileFill`, UI's `menu-tile-styles.ts`, Till's tiles, Dashboard's product media and device preview. Retire the menu grid. Keep hex validation for brand and page colours. Run `rg -n 'isStoredColor|isHexColor|background:\$\{'` on menu and painter paths and include the results in the PR. Hex checks and raw hex paint there should serve only brand and page colours.
 - Let Menu own colour inheritance and delayed publication, and `tileFill` own neutral fallback and plain sections. Test theme token pairing once and keep the till's 3:1 sold-out stripe check for all 16 names in both themes. The theme already checks palette text contrast. Test colour-only Save and product error focus at their editors. This slice carries the bulk of the roughly 70 hex-using test files. Update the Products guides and developer docs.
 - Size and time. About 250–350 production and 350–500 test lines, plus generated migration files. Stop at three hours and report what is usable, what remains, and the simplest cut. Checkpoint passing storage, readers and fixtures if the editor work remains.
+  As built, production added 295 lines and removed 182. Tests and their support added 882 and removed 719, mostly by switching existing fixtures and assertions from hex codes to palette names. The watcher accepted the test size on 4 December 2026 at 18:55.
 
 ## Both PRs
 

@@ -54,7 +54,7 @@ class ProductFormsApp extends LitElement {
         : html`<dashboard-category-color-form
             .open=${this.open}
             heading="Category colour"
-            .color=${"#b12525"}
+            .color=${"red"}
             @wt-cancel=${this.cancel}
             @wt-choose=${(event: CustomEvent<{ color: string | null }>) =>
               this.chosen.push(event.detail.color)}
@@ -244,23 +244,36 @@ async function mountCategoryColor() {
   const category = app.shadowRoot!.querySelector("dashboard-category-color-form")!;
   await category.updateComplete;
   await category.shadowRoot!.querySelector("wt-modal")!.updateComplete;
-  expect(
-    category.shadowRoot!.querySelector('[data-color="#b12525"]')!.getAttribute("aria-checked"),
-  ).toBe("true");
-  return { app, category };
+  const chooser = category.shadowRoot!.querySelector("wt-colour-chooser")!;
+  expect(chooser.value).toBe("red");
+  return { app, category, chooser };
 }
-function chooseColor(form: HTMLElement, color: string) {
-  form.shadowRoot!.querySelector<HTMLElement>(`[data-color="${color}"]`)!.click();
-}
-it("category colour choices submit immediately and Cancel remains direct without a second warning", async () => {
-  const { app, category } = await mountCategoryColor();
-  chooseColor(category, "#256bb1");
+it("keeps a colour change as a draft until Save and discards it on Cancel", async () => {
+  const { app, category, chooser } = await mountCategoryColor();
+  chooser.show();
+  chooser.shadowRoot!.querySelector<HTMLElement>('[data-value="blue"]')!.click();
   await category.updateComplete;
-  expect(app.chosen).toEqual(["#256bb1"]);
-  expect(app.leave.coordinator.isDirty()).toBe(false);
+  expect(app.chosen).toEqual([]);
+  expect(app.leave.coordinator.isDirty()).toBe(true);
   cancel(category);
   await expect.poll(() => app.cancelled).toBe(1);
   expect((await question(app)).open).toBe(false);
+  expect(app.chosen).toEqual([]);
+});
+
+it("asks before Escape discards a changed category colour", async () => {
+  const { app, category, chooser } = await mountCategoryColor();
+  chooser.show();
+  chooser.shadowRoot!.querySelector<HTMLElement>('[data-value="blue"]')!.click();
+  await category.updateComplete;
+  await userEvent.keyboard("{Escape}");
+
+  const prompt = await question(app);
+  await expect.poll(() => prompt.open).toBe(true);
+  expect(app.cancelled).toBe(0);
+  prompt.shadowRoot!.querySelector<HTMLElement>('[data-choice="discard"]')!.click();
+  await expect.poll(() => app.cancelled).toBe(1);
+  expect(app.chosen).toEqual([]);
 });
 it("a Unit put back after a detached update still asks before Escape discards an edit", async () => {
   const { app, form } = await mount();

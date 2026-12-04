@@ -65,10 +65,10 @@ Product and single-variant saves scan the active names in the same parent scope 
 `foldName` results. A whole-family save compares the submitted variant names directly.
 Configuration imports compare names directly too, grouping products separately from each
 product's variants (`validateMenuConfiguration`, `packages/menu/src/configuration-transfer.ts`).
-An import refuses an `active` value other than 0 or 1, a category or product name that is not
-text, a product or category colour other than null or lowercase `#rrggbb`, or a variant that
-stores its own category or colour. It also checks that a section or folder colour is null or a
-palette name. The refusal is `setup.request_invalid` with the field that failed.
+An import requires text for each category and product name. If it supplies `active`, the value must
+be 0 or 1. Any product, category, section or folder colour it supplies must be a palette name or
+null. It refuses a variant that stores its own category or colour. The refusal is
+`setup.request_invalid` with the field that failed.
 
 You store one allergen declaration. Saving sorts cereal and nut kinds and removes repeats;
 `null` means you have not reviewed it, while `{}` means you reviewed it and declared none.
@@ -592,14 +592,13 @@ Open the pencil-marked thumbnail beside Name to choose a product's colour. **Inh
 colour it would take from its current category or the venue default. Choose a palette swatch to
 give the product its own colour. A category's colour chooser also shows the inherited colour in
 its **Inherit** choice.
-A product or category colour is lowercase `#rrggbb`, or null for none. A save refuses anything else, an empty string
-included, as `product.invalid` with `field: "color"`; a default colour is refused as
-`category.invalid` with `field: "color"` (`saveMenuDefaultColor`,
-`packages/menu/src/settings.ts`). A configuration import refuses the whole
-bundle when a product's or category's colour or the default is anything else,
-as `setup.request_invalid` with `field` set to `products.color`, `categories.color`
-(`validateMenuConfiguration`, `packages/menu/src/configuration-transfer.ts`)
-or `settings.menu.defaultColor` (`checkImportedSettings`, `packages/provisioning/src/settings-transfer.ts`). A category's colour is set from the colour
+A product, category or venue default stores a palette name or null. An invalid product colour
+returns `product.invalid`. An invalid category or venue default returns `category.invalid`.
+Both refusals set `field: "color"`. A configuration import refuses the bundle with
+`setup.request_invalid` and names `products.color`, `categories.color` or
+`settings.menu.defaultColor` as the field.
+
+A category's colour is set from the colour
 square before its name in the Products tree, or from the one in the box that names or renames it
 ([product-categories.md](product-categories.md)). The default is set from the square before
 All products, the tree's first row, whose chooser is headed "Colour of All products"; at phone
@@ -627,13 +626,10 @@ tiles plain, and products keep their own colours. A new top-level section starts
 named colour unused by the menu's own top-level sections. A nested section starts with no colour
 (`firstUnusedCalendarColour`, called from `apps/dashboard/src/screens/menus-screen.ts`).
 
-On the till (`apps/till/src/widgets/menu-tiles.ts`), a product tile with a colour fills with it,
-and its labels switch to black or white,
-whichever reads better on that colour (`readableTextColor`, `packages/ui/src/category-color.ts`). A
-tile with no colour, or with a value that is not a lowercase `#rrggbb` colour, keeps the plain look.
-The dashboard does the same with such a value: the swatches in the Products
-tree and a menu's Structure tree draw it as no colour, and the colour chooser's "Use category
-colour" choice says the category has none (`apps/dashboard/src/widgets/color-field.ts`).
+The till and Dashboard Device Home Page preview use the theme's paired fill and text colours for
+each palette name (`packages/ui/src/menu-tile-styles.ts`). The tile stays plain when a product has
+no colour of its own or to inherit. The Products and Structure trees draw an empty swatch when
+there is no colour to show.
 
 A sold-out till tile, painted or not, is filled `--wt-color-surface-sunken` at full strength
 instead of taking `wt-button`'s usual disabled fade — the light grey of `--wt-color-border` in the
@@ -643,21 +639,12 @@ its colour as a stripe along its left edge, `--wt-space-1` wide, with a one-pixe
 line on the tile's side of the stripe (W92a, A292). Both are inset shadows, which take no layout
 width, so the labels stay centred; a shadow's offset is physical, so the stripe would stay on the
 left in a right-to-left language, and the till has none (`menus`,
-`apps/till/src/i18n/strings.ts`). The button opens information by tap or Enter; Add stays disabled while the dish cannot be sold. The "tile
-colours" cases in `apps/till/src/widgets/menu-browser.test.ts` work out each label's contrast as it
-is seen, the button's opacity included, and hold it at 4.5:1 or more in both themes; they also pin
-the fill, the stripe's colour and width, that each sold-out tile's name and label block are centred
-within 1px of its button's centre, that in the dark theme the fill is no lighter than the page, the
-sold-out state and the language of "Sold out". One case mounts a sold-out tile in each of the 24
-`CATEGORY_PALETTE` colours in both themes and requires each stripe to reach 3:1 against the tile's
-fill or, where it does not, the line beside it to reach 3:1 against both the fill and the stripe.
-Measured in Chromium on 2026-10-06, the stripe alone falls short for 19 colours in the light theme
-(lowest 1.02:1) and 2 in the dark (lowest 2.03:1), and for those colours the line's lowest is
-4.23:1 in the light theme and 5.72:1 in the dark; with the line deleted that case failed in both
-themes, naming those 21 colours. axe does not check any of this: the case "home, with a plain and
-two painted (dark and pale) sold-out tiles and a weighed product's tile, has no violations" in
-`menu-browser.a11y.test.ts` passed on the old fade, under which the painted tiles' labels read at
-2.16:1 to 3.49:1.
+`apps/till/src/i18n/strings.ts`). The button opens information by tap or Enter. Add stays disabled
+while the dish cannot be sold.
+
+The tile colour cases in `apps/till/src/widgets/menu-browser.test.ts` check the theme's fill and
+text pairing, and the sold-out stripe in both themes. They require a 3:1 contrast for each palette
+colour against the sold-out fill, or a line with 3:1 contrast against both the fill and the stripe.
 
 ## Variants
 

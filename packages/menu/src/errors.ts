@@ -8,7 +8,6 @@ import type { MemberRef, OvertakenEdition } from "@waitron/shared";
 declare module "@waitron/shared" {
   interface ErrorParams {
     "category.not_found": { categoryId: string };
-    /** A category's name is blank once trimmed, or its colour is not lowercase `#rrggbb` or null. */
     "category.invalid": { field: "name" | "color" };
     "category.parent_cycle": Record<string, never>;
     /** Another category with the same parent already has this name, ignoring case and surrounding

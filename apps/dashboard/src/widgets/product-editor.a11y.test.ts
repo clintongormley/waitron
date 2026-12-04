@@ -194,7 +194,7 @@ describe.each(["light", "dark"] as const)("product editor accessibility (%s)", (
                           : state === "photo-inherited"
                             ? variantPage
                             : state === "color-own"
-                              ? { ...coffee, color: "#b12525" }
+                              ? { ...coffee, color: "red" }
                               : state === "color-category-none"
                                 ? { ...coffee, primaryCategoryId: "food" }
                                 : coffee,
@@ -205,7 +205,7 @@ describe.each(["light", "dark"] as const)("product editor accessibility (%s)", (
             id: "drinks",
             name: "Drinks",
             parentId: null,
-            color: state.startsWith("color") ? "#25b125" : null,
+            color: state.startsWith("color") ? "green" : null,
           },
           { id: "food", name: "Food", parentId: null, color: null },
           { id: "wine", name: "Wine", parentId: "drinks", color: null },
@@ -318,17 +318,16 @@ describe.each(["light", "dark"] as const)("product editor accessibility (%s)", (
       expect(price.shadowRoot!.querySelector("span.unit")).not.toBeNull();
     }
     if (state.startsWith("color")) {
-      const group = el.shadowRoot!.querySelector("fieldset.color")!;
-      const none = group.querySelector('[data-color=""]')!;
-      expect(none.querySelector(".chip") !== null).toBe(state !== "color-category-none");
-      expect(none.querySelector(".note")).toBeNull();
-      if (state === "color-own")
-        expect(group.querySelector('[data-color="#b12525"]')!.getAttribute("aria-checked")).toBe(
-          "true",
-        );
-      expect(group.querySelector("#product-color-error")!.textContent!.trim() !== "").toBe(
-        state === "color-refused",
-      );
+      const chooser = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-colour-chooser"]>(
+        "wt-colour-chooser[name=product-color]",
+      )!;
+      const inherit = chooser.shadowRoot!.querySelector('[data-value=""]')!;
+      expect(
+        inherit.querySelector(".swatch")!.getAttribute("style")?.includes("--wt-color-palette-") ??
+          false,
+      ).toBe(state !== "color-category-none");
+      if (state === "color-own") expect(chooser.value).toBe("red");
+      expect(chooser.error !== "").toBe(state === "color-refused");
     }
     if (state.startsWith("takeaway")) {
       // Without these the scan could pass on an editor that drew no takeaway field or no refusal.

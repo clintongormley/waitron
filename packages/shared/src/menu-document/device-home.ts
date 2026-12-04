@@ -1,4 +1,4 @@
-import { isStoredColor } from "./color-inheritance.js";
+import { isCalendarColour, type CalendarColour } from "../calendar-colours.js";
 import type { DocumentMember, HomeOrder } from "./menu-document-types.js";
 
 /**
@@ -23,10 +23,10 @@ export function arrangeHome(
   return { blocks, divider: blocks.length === 2 };
 }
 
-export type TileFill = { kind: "color"; color: string } | { kind: "neutral" };
+export type TileFill = { kind: "color"; color: CalendarColour } | { kind: "neutral" };
 
 export function tileFill(color: string | null | undefined): TileFill {
-  return isStoredColor(color) ? { kind: "color", color } : { kind: "neutral" };
+  return isCalendarColour(color) ? { kind: "color", color } : { kind: "neutral" };
 }
 
 type DocumentSection = Extract<DocumentMember, { kind: "section" }>;

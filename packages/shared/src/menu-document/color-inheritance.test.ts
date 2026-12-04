@@ -10,19 +10,19 @@ import {
 
 const tree = (entries: [string, ColorNode][]) => new Map(entries);
 const drinks = tree([
-  ["drinks", { parentId: null, color: "#256bb1" }],
+  ["drinks", { parentId: null, color: "blue" }],
   ["soft", { parentId: "drinks", color: null }],
   ["cold", { parentId: "soft", color: null }],
-  ["juice", { parentId: "soft", color: "#25b125" }],
+  ["juice", { parentId: "soft", color: "green" }],
 ]);
 
 describe("effectiveColor", () => {
   it("takes the product's own colour over its category's", () =>
-    expect(effectiveColor("#b12525", "juice", drinks, null)).toBe("#b12525"));
+    expect(effectiveColor("red", "juice", drinks, null)).toBe("red"));
   it("takes the main category's colour when the product has none", () =>
-    expect(effectiveColor(null, "juice", drinks, null)).toBe("#25b125"));
+    expect(effectiveColor(null, "juice", drinks, null)).toBe("green"));
   it("takes the nearest coloured category above an uncoloured one, two levels up", () =>
-    expect(effectiveColor(null, "cold", drinks, null)).toBe("#256bb1"));
+    expect(effectiveColor(null, "cold", drinks, null)).toBe("blue"));
   it("is null for an uncategorised product and when nothing above is coloured", () => {
     expect(effectiveColor(null, null, drinks, null)).toBeNull();
     expect(categoryColor("a", tree([["a", { parentId: null, color: null }]]), null)).toBeNull();
@@ -38,7 +38,7 @@ describe("effectiveColor", () => {
 });
 
 describe("the venue default at the end of the walk", () => {
-  const fallback = "#777777";
+  const fallback = "grey";
   it("is an uncategorised product's colour", () =>
     expect(effectiveColor(null, null, drinks, fallback)).toBe(fallback));
   it("is the colour of a category with nothing coloured above it", () =>
@@ -55,21 +55,21 @@ describe("the venue default at the end of the walk", () => {
     expect(categoryColor("a", loop, fallback)).toBe(fallback);
   });
   it("loses to the product's own colour and to a coloured category above", () => {
-    expect(effectiveColor("#b12525", null, drinks, fallback)).toBe("#b12525");
-    expect(effectiveColor(null, "cold", drinks, fallback)).toBe("#256bb1");
+    expect(effectiveColor("red", null, drinks, fallback)).toBe("red");
+    expect(effectiveColor(null, "cold", drinks, fallback)).toBe("blue");
   });
 });
 
 describe("categoryColorSource", () => {
-  const fallback = "#777777";
+  const fallback = "grey";
   it("names the category itself when it has a colour of its own", () =>
     expect(categoryColorSource("juice", drinks, fallback)).toEqual({
-      color: "#25b125",
+      color: "green",
       categoryId: "juice",
     }));
   it("names the nearest coloured category above an uncoloured one", () =>
     expect(categoryColorSource("cold", drinks, fallback)).toEqual({
-      color: "#256bb1",
+      color: "blue",
       categoryId: "drinks",
     }));
   it("names no category when the colour is the fallback", () => {
@@ -124,10 +124,10 @@ describe("colorOrNull", () => {
   };
   it("passes null and a stored colour through", () => {
     expect(colorOrNull(null, refuse)).toBeNull();
-    expect(colorOrNull("#b12525", refuse)).toBe("#b12525");
+    expect(colorOrNull("red", refuse)).toBe("red");
   });
   it("hands anything else to the caller's refusal", () => {
-    for (const value of ["#B12525", "red", undefined, 5])
+    for (const value of ["#b12525", "chartreuse", undefined, 5])
       expect(() => colorOrNull(value, refuse)).toThrow("refused");
   });
 });

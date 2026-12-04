@@ -1,4 +1,5 @@
 import { typedTextBox } from "@waitron/ui/src/test-helpers.js";
+import { calendarColourName } from "@waitron/dashboard-kit";
 import { allergensFromChoices } from "./allergen-choices.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -13,6 +14,7 @@ import {
 import { DASHBOARD_ICONS } from "../icons.js";
 import {
   cleanupWidgets,
+  paletteFill,
   closeReportsDelivered,
   mountWidget,
   reattachAfterDetachedUpdate,
@@ -2675,9 +2677,9 @@ it("offers No category as the main category, and saves it as none", async () => 
 // "wine" has no colour of its own and takes its parent's, so a chooser that read only the main
 // category's own colour would say "no colour" here.
 const colouredCategories: CategorySummary[] = [
-  { id: "drinks", name: "Drinks", parentId: null, color: "#25b125" },
+  { id: "drinks", name: "Drinks", parentId: null, color: "green" },
   { id: "wine", name: "Wine", parentId: "drinks", color: null },
-  { id: "snacks", name: "Appetisers", parentId: null, color: "#256bb1" },
+  { id: "snacks", name: "Appetisers", parentId: null, color: "blue" },
   { id: "plates", name: "Plates", parentId: null, color: null },
 ];
 async function mountColoured(value: Partial<ProductEditorDraft> = {}) {
@@ -2691,13 +2693,22 @@ async function mountColoured(value: Partial<ProductEditorDraft> = {}) {
     })
   ).el;
 }
+function colourChooser(el: ProductEditor) {
+  return el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-colour-chooser"]>(
+    "wt-colour-chooser[name=product-color]",
+  )!;
+}
 function useCategory(el: ProductEditor) {
-  return el.shadowRoot!.querySelector<HTMLButtonElement>('fieldset.color [data-color=""]')!;
+  return colourSwatch(el, "");
 }
 function colourSwatch(el: ProductEditor, color: string) {
-  return el.shadowRoot!.querySelector<HTMLButtonElement>(`fieldset.color [data-color="${color}"]`)!;
+  return colourChooser(el).shadowRoot!.querySelector<HTMLButtonElement>(`[data-value="${color}"]`)!;
 }
-
+function chooseEditorColour(el: ProductEditor, color: string) {
+  appearance(el).openPanel();
+  colourChooser(el).show();
+  colourSwatch(el, color).click();
+}
 it("A647 keeps colour controls in the thumbnail panel and previews the draft before saving", async () => {
   const el = await mountColoured();
   const appearance = el.shadowRoot!.querySelector<
@@ -2705,18 +2716,18 @@ it("A647 keeps colour controls in the thumbnail panel and previews the draft bef
   >("dashboard-product-appearance");
   expect(appearance).not.toBeNull();
   await appearance!.updateComplete;
-  const colour = el.shadowRoot!.querySelector("fieldset.color")!;
+  const colour = colourChooser(el);
   expect(el.shadowRoot!.querySelector('[data-section="name"]')!.contains(colour)).toBe(true);
   expect(colour.checkVisibility()).toBe(false);
   appearance!.shadowRoot!.querySelector<HTMLButtonElement>(".thumb")!.click();
   expect(colour.checkVisibility()).toBe(true);
-  colourSwatch(el, "#256bb1").click();
+  chooseEditorColour(el, "blue");
   await el.updateComplete;
   await appearance!.updateComplete;
   expect(getComputedStyle(appearance!.shadowRoot!.querySelector(".thumb")!).backgroundColor).toBe(
-    "rgb(37, 107, 177)",
+    paletteFill(el.shadowRoot!, "blue"),
   );
-  expect(el.currentValue.color).toBe("#256bb1");
+  expect(el.currentValue.color).toBe("blue");
 });
 function submittedValue(el: ProductEditor): ProductEditorDraft {
   const submit = vi.fn();
@@ -2726,55 +2737,64 @@ function submittedValue(el: ProductEditor): ProductEditorDraft {
   return submit.mock.calls[0]![0].detail.value;
 }
 
-it("puts the colour chooser after Name on a product of its own, its custom input named product-color", async () => {
+it("keeps the only colour control in the product appearance pop-up", async () => {
   const el = await mountColoured();
-  const group = el.shadowRoot!.querySelector("fieldset.color")!;
-  expect(group.querySelector('input[type="color"]')!.getAttribute("name")).toBe("product-color");
-  const name = el.shadowRoot!.querySelector('[data-section="name"]')!;
-  expect(name.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(name.contains(group)).toBe(true);
+  const chooser = colourChooser(el);
+  expect(chooser.name).toBe("product-color");
+  expect(appearance(el).contains(chooser)).toBe(true);
   appearance(el).openPanel();
+  chooser.show();
   await expect
     .element(page.elementLocator(useCategory(el)))
     .toHaveAccessibleName(t("inherit.label"));
 });
 
-it("draws the Custom colour input on the same line as its label, after the word", async () => {
-  const el = await mountColoured();
-  el.shadowRoot!.querySelector("dashboard-product-appearance")!.openPanel();
-  const label = el.shadowRoot!.querySelector<HTMLLabelElement>("fieldset.color label.custom")!;
-  const input = label.querySelector("input")!.getBoundingClientRect();
-  const words = document.createRange();
-  words.selectNodeContents(
-    [...label.childNodes].find(
-      (node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() !== "",
-    )!,
-  );
-  const text = words.getBoundingClientRect();
-  expect(input.left).toBeGreaterThanOrEqual(text.right);
-  expect(input.top).toBeLessThan(text.bottom);
-  expect(input.bottom).toBeGreaterThan(text.top);
+it("keeps the phone colour list inside the product editor body above Save", async () => {
+  const { innerWidth, innerHeight } = window;
+  await page.viewport(390, 844);
+  try {
+    const el = await mountColoured();
+    el.style.setProperty("--wt-colour-chooser-single-column", "1");
+    const body = el.shadowRoot!.querySelector("wt-modal")!.shadowRoot!.querySelector(".body")!;
+    const field = colourChooser(el);
+    const panel = field.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+    appearance(el).openPanel();
+    field.show();
+    await field.updateComplete;
+
+    const list = panel.getBoundingClientRect();
+    const bounds = body.getBoundingClientRect();
+    expect(list.height).toBeGreaterThan(0);
+    expect(list.top).toBeGreaterThanOrEqual(bounds.top);
+    expect(list.bottom).toBeLessThanOrEqual(bounds.bottom);
+  } finally {
+    await page.viewport(innerWidth, innerHeight);
+  }
 });
 
 it("describes Inherit by the draft category's colour, and follows a category chosen since", async () => {
   const el = await mountColoured();
-  const describes = (text: string) =>
-    expect.element(page.elementLocator(useCategory(el))).toHaveAccessibleDescription(text);
-  await describes("#25b125");
-  expect(getComputedStyle(useCategory(el).querySelector(".chip")!).backgroundColor).toBe(
-    "rgb(37, 177, 37)",
+  const describes = async (label: string) => {
+    await colourChooser(el).updateComplete;
+    expect(colourChooser(el).shadowRoot!.querySelector(".value")!.textContent).toContain(label);
+  };
+  await describes(calendarColourName("green"));
+  expect(useCategory(el).querySelector(".swatch")!.getAttribute("style")).toContain(
+    "--wt-color-palette-green",
   );
   await pickIn(el, "primary", { value: "snacks" });
-  await describes("#256bb1");
+  await describes(calendarColourName("blue"));
   await pickIn(el, "primary", { value: "plates" });
-  await describes("");
-  expect(useCategory(el).querySelector(".note, .chip")).toBeNull();
+  await describes(t("inherit.label"));
+  expect(useCategory(el).querySelector(".swatch")!.getAttribute("style")).not.toContain(
+    "--wt-color-palette-",
+  );
   // A category recoloured while the editor is open arrives as a new list.
   el.categories = colouredCategories.map((category) =>
-    category.id === "plates" ? { ...category, color: "#7a25b1" } : category,
+    category.id === "plates" ? { ...category, color: "purple" } : category,
   );
   await el.updateComplete;
-  await describes("#7a25b1");
+  await describes(calendarColourName("purple"));
 });
 
 it("describes the inherited choice by the venue default when the product has no category", async () => {
@@ -2784,11 +2804,13 @@ it("describes the inherited choice by the venue default when the product has no 
     locales: ["en"],
     units: [unit],
     categories: colouredCategories,
-    defaultColor: "#b12525",
+    defaultColor: "red",
   });
-  await expect.element(page.elementLocator(useCategory(el))).toHaveAccessibleDescription("#b12525");
-  expect(getComputedStyle(useCategory(el).querySelector(".chip")!).backgroundColor).toBe(
-    "rgb(177, 37, 37)",
+  expect(colourChooser(el).shadowRoot!.querySelector(".value")!.textContent).toContain(
+    calendarColourName("red"),
+  );
+  expect(useCategory(el).querySelector(".swatch")!.getAttribute("style")).toContain(
+    "--wt-color-palette-red",
   );
 });
 
@@ -2811,9 +2833,10 @@ it.each([
           locales: ["en"],
           units: [unit],
           categories: colouredCategories,
-          defaultColor: "#b12525",
+          defaultColor: "red",
         });
         appearance(el).openPanel();
+        colourChooser(el).show();
         await expect.element(page.elementLocator(useCategory(el))).toHaveAccessibleName(label);
         await pickIn(el, "primary", { value: "wine" });
         await expect.element(page.elementLocator(useCategory(el))).toHaveAccessibleName(label);
@@ -2828,17 +2851,17 @@ it.each([
 it("saves a chosen swatch as the product's own colour", async () => {
   const el = await mountColoured();
   expect(useCategory(el).getAttribute("aria-checked")).toBe("true");
-  colourSwatch(el, "#b12525").click();
+  chooseEditorColour(el, "red");
   await el.updateComplete;
-  expect(colourSwatch(el, "#b12525").getAttribute("aria-checked")).toBe("true");
-  expect(submittedValue(el).color).toBe("#b12525");
+  expect(colourSwatch(el, "red").getAttribute("aria-checked")).toBe("true");
+  expect(submittedValue(el).color).toBe("red");
 });
 
 it("opens with the product's own colour chosen, and Inherit saves null", async () => {
-  const el = await mountColoured({ color: "#b12525" });
-  expect(colourSwatch(el, "#b12525").getAttribute("aria-checked")).toBe("true");
+  const el = await mountColoured({ color: "red" });
+  expect(colourSwatch(el, "red").getAttribute("aria-checked")).toBe("true");
   expect(useCategory(el).getAttribute("aria-checked")).toBe("false");
-  useCategory(el).click();
+  chooseEditorColour(el, "");
   await el.updateComplete;
   expect(useCategory(el).getAttribute("aria-checked")).toBe("true");
   expect(submittedValue(el).color).toBeNull();
@@ -2848,30 +2871,31 @@ it("holds the colour chooser while a save is in flight", async () => {
   const el = await mountColoured();
   el.busy = true;
   await el.updateComplete;
-  expect(useCategory(el).disabled).toBe(true);
-  expect(colourSwatch(el, "#b12525").disabled).toBe(true);
+  expect(colourChooser(el).disabled).toBe(true);
 });
 
 it("keeps the product's own colour through a category change, and Inherit then takes the new category's", async () => {
-  const el = await mountColoured({ color: "#b12525" });
+  const el = await mountColoured({ color: "red" });
   await pickIn(el, "primary", { value: "snacks" });
-  expect(colourSwatch(el, "#b12525").getAttribute("aria-checked")).toBe("true");
-  expect(submittedValue(el).color).toBe("#b12525");
+  expect(colourSwatch(el, "red").getAttribute("aria-checked")).toBe("true");
+  expect(submittedValue(el).color).toBe("red");
   // The screen's save cycle, which lets the form send again.
   el.busy = true;
   await el.updateComplete;
   el.busy = false;
   await el.updateComplete;
-  useCategory(el).click();
+  chooseEditorColour(el, "");
   await el.updateComplete;
-  await expect.element(page.elementLocator(useCategory(el))).toHaveAccessibleDescription("#256bb1");
+  expect(colourChooser(el).shadowRoot!.querySelector(".value")!.textContent).toContain(
+    calendarColourName("blue"),
+  );
   expect(submittedValue(el).color).toBeNull();
 });
 
 it("shows no colour chooser on a variant's page, and saves no colour of its own", async () => {
   // A colour left stored on the variant: the server refuses a variant body that carries one.
-  const el = await mountVariant({ ...glass, color: "#b12525" });
-  expect(el.shadowRoot!.querySelector("fieldset.color")).toBeNull();
+  const el = await mountVariant({ ...glass, color: "red" });
+  expect(el.shadowRoot!.querySelector("wt-colour-chooser")).toBeNull();
   expect(el.shadowRoot!.querySelector('[name="product-color"]')).toBeNull();
   await edit(el);
   expect(submittedValue(el).color).toBeNull();
@@ -2882,14 +2906,17 @@ it("shows a refused colour under the chooser, puts focus there, and drops it onc
   const el = await mountColoured();
   el.fieldErrors = { [productEditorField("color", "en")!]: "That colour is refused" };
   await el.updateComplete;
-  const message = () =>
-    el.shadowRoot!.querySelector("fieldset.color #product-color-error")!.textContent!.trim();
+  const message = () => colourChooser(el).error;
   expect(message()).toBe("That colour is refused");
   expect(await bottomOf(el)).toBe(t("form.fix_fields"));
-  const custom = el.shadowRoot!.querySelector<HTMLInputElement>('input[name="product-color"]')!;
-  expect(custom.getAttribute("aria-invalid")).toBe("true");
-  await expect.poll(() => el.shadowRoot!.activeElement).toBe(custom);
-  colourSwatch(el, "#256bb1").click();
+  const field = colourChooser(el);
+  expect(field.shadowRoot!.querySelector('[role="combobox"]')!.getAttribute("aria-invalid")).toBe(
+    "true",
+  );
+  await expect
+    .poll(() => field.shadowRoot!.activeElement)
+    .toBe(field.shadowRoot!.querySelector('[role="combobox"]'));
+  chooseEditorColour(el, "blue");
   await el.updateComplete;
   expect(message()).toBe("");
   expect(await bottomOf(el)).toBe("");
@@ -2903,7 +2930,7 @@ const tree: CategorySummary[] = [
   { id: "c-plates", name: "Plates", parentId: null, color: null },
   { id: "a-soft", name: "Soft drinks", parentId: "drinks", color: null },
   { id: "cocktails", name: "Cocktails", parentId: "b-alcohol", color: null },
-  { id: "drinks", name: "Drinks", parentId: null, color: "#226644" },
+  { id: "drinks", name: "Drinks", parentId: null, color: "teal" },
   { id: "b-alcohol", name: "Drinks with alcohol", parentId: "drinks", color: null },
   { id: "z-snacks", name: "Appetisers", parentId: null, color: null },
 ];
@@ -2949,7 +2976,7 @@ it("shows the product's category between Name and Available with its inherited c
     category.compareDocumentPosition(available) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
   const chip = category.querySelector<HTMLElement>(".chip")!;
-  expect(getComputedStyle(chip).backgroundColor).toBe("rgb(34, 102, 68)");
+  expect(getComputedStyle(chip).backgroundColor).toBe(paletteFill(el.shadowRoot!, "teal"));
   expect(el.shadowRoot!.querySelectorAll('wt-combobox[name="primary"]')).toHaveLength(1);
 });
 
@@ -6916,7 +6943,7 @@ it("shows a refused colour even when another refused field takes focus first", a
   el.fieldErrors = { name: "Refused name", "product-color": "Refused colour" };
   await el.updateComplete;
   await expect.poll(() => el.shadowRoot!.activeElement?.getAttribute("name")).toBe("name");
-  const error = el.shadowRoot!.querySelector<HTMLElement>("#product-color-error")!;
+  const error = colourChooser(el).shadowRoot!.querySelector<HTMLElement>("[data-error]")!;
   expect(error.textContent!.trim()).toBe("Refused colour");
   expect(error.checkVisibility()).toBe(true);
 });

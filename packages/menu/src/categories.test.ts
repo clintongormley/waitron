@@ -159,28 +159,28 @@ describe("category authoring", () => {
   it("stores a category's colour on create and returns it from every read", async () => {
     const { app, food } = await fixture();
     const red = await app((tx) =>
-      createCategory(tx, { name: "Starters", parentId: food.id, color: "#b12525" }),
+      createCategory(tx, { name: "Starters", parentId: food.id, color: "red" }),
     );
-    expect(red).toEqual({ id: red.id, name: "Starters", parentId: food.id, color: "#b12525" });
+    expect(red).toEqual({ id: red.id, name: "Starters", parentId: food.id, color: "red" });
     expect(await app((tx) => readCategory(tx, red.id))).toEqual(red);
     expect((await app((tx) => listCategories(tx))).find((c) => c.id === red.id)).toEqual(red);
   });
   it("changes, keeps and clears a category's colour, leaving its name and parent", async () => {
     const { app, food } = await fixture();
     const child = await app((tx) =>
-      createCategory(tx, { name: "Starters", parentId: food.id, color: "#b12525" }),
+      createCategory(tx, { name: "Starters", parentId: food.id, color: "red" }),
     );
-    expect(await app((tx) => updateCategory(tx, child.id, { color: "#256bb1" }))).toEqual({
+    expect(await app((tx) => updateCategory(tx, child.id, { color: "blue" }))).toEqual({
       id: child.id,
       name: "Starters",
       parentId: food.id,
-      color: "#256bb1",
+      color: "blue",
     });
     expect(await app((tx) => updateCategory(tx, child.id, { name: "X" }))).toEqual({
       id: child.id,
       name: "X",
       parentId: food.id,
-      color: "#256bb1",
+      color: "blue",
     });
     expect(await app((tx) => updateCategory(tx, child.id, { color: null }))).toEqual({
       id: child.id,
@@ -193,21 +193,21 @@ describe("category authoring", () => {
   it("keeps a category's colour when it is moved", async () => {
     const { app, food, drinks } = await fixture();
     const child = await app((tx) =>
-      createCategory(tx, { name: "Starters", parentId: food.id, color: "#b12525" }),
+      createCategory(tx, { name: "Starters", parentId: food.id, color: "red" }),
     );
     await app((tx) => moveProductItems(tx, { productIds: [], categoryIds: [child.id] }, drinks.id));
     expect(await app((tx) => readCategory(tx, child.id))).toEqual({
       id: child.id,
       name: "Starters",
       parentId: drinks.id,
-      color: "#b12525",
+      color: "red",
     });
   });
-  it.each(["#B12525", "red", 5, ""])(
+  it.each(["#B12525", "#b12525", "chartreuse", 5, ""])(
     "refuses the colour %j as category.invalid on color, on create and on update",
     async (color) => {
       const { app, food } = await fixture();
-      await app((tx) => updateCategory(tx, food.id, { color: "#b12525" }));
+      await app((tx) => updateCategory(tx, food.id, { color: "red" }));
       const bad = color as unknown as string;
       await expect(
         app((tx) => createCategory(tx, { name: "Starters", color: bad })),
@@ -216,7 +216,7 @@ describe("category authoring", () => {
         code: "category.invalid",
         params: { field: "color" },
       });
-      expect(await app((tx) => readCategory(tx, food.id))).toMatchObject({ color: "#b12525" });
+      expect(await app((tx) => readCategory(tx, food.id))).toMatchObject({ color: "red" });
       expect((await app((tx) => listCategories(tx))).map((c) => c.name)).not.toContain("Starters");
     },
   );

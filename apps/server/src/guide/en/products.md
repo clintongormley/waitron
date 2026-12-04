@@ -73,8 +73,9 @@ it is ordered as its product is. The Products list shows
 **Standalone ordering by** in **Filters** to find products by this setting.
 
 Choose the pencil-marked thumbnail beside Name to open the image and colour pop-up. The square
-previews a colour change before you save. For black, choose the **Black** swatch. Press Escape to close
-the pop-up and return to the thumbnail.
+previews a colour change before you save. Open **Colour** to see the named palette and which products
+already use each colour. Choose **Inherit** to follow the category or venue colour. Press Escape to
+close the pop-up and return to the thumbnail.
 
 ## Choose a selling unit {#selling-unit}
 
@@ -154,9 +155,9 @@ Choose **Delete** and confirm to remove a category, even if it is empty. If it h
 choose whether to keep or delete them. Check where the contents will move if you keep them.
 Products you ticked yourself are deleted with either choice.
 
-While you add or rename a category, choose the square beside its name to set its colour.
-Pick **Inherit** to follow the colour shown in that choice. Pick a swatch to fix the colour here,
-even if it matches the inherited colour.
+Choose a category's colour square, pick a named colour or **Inherit**, and choose **Save**.
+Use the square beside the name when you add or rename a category. Choose the square beside
+**All products** to set the venue's default colour.
 
 Where the dish is made is set in the routing grid, on the **Routes** tab of **Prep
 stations**. The product's own row decides first, then its category's row and each parent

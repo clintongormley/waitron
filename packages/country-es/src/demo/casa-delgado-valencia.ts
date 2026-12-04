@@ -177,7 +177,7 @@ const REGIONAL_SECTION = {
     es: "Especialidades de la huerta",
     "ca-ES-valencia": "Especialitats de l'Horta",
   },
-  color: "#b46b35",
+  color: "lime",
   station: "kitchen",
   sectionImage: "section-valencia.png",
   products: REGIONAL_DISHES,

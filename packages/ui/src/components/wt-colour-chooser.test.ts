@@ -757,6 +757,32 @@ describe("keys on the closed trigger", () => {
 });
 
 describe("position", () => {
+  test("a nested phone palette stays within the modal without growing its parent pop-up", async () => {
+    await atViewport(390, 844, async () => {
+      const { el, panel } = await mountSixteen();
+      const modal = document.createElement("wt-modal");
+      modal.heading = "Edit product";
+      const parentPopup = document.createElement("div");
+      parentPopup.setAttribute("popover", "auto");
+      parentPopup.style.cssText =
+        "position: fixed; inset: 140px auto auto 16px; margin: 0; overflow: auto; width: 340px";
+      el.replaceWith(modal);
+      modal.append(parentPopup);
+      parentPopup.append(el);
+      modal.open = true;
+      await modal.updateComplete;
+      parentPopup.showPopover();
+      const parentHeight = parentPopup.getBoundingClientRect().height;
+
+      await openByClick(el);
+      const body = modal.shadowRoot!.querySelector('[part="body"]')!.getBoundingClientRect();
+      const bounds = panel.getBoundingClientRect();
+      expect(bounds.top).toBeGreaterThanOrEqual(body.top);
+      expect(bounds.bottom).toBeLessThanOrEqual(body.bottom);
+      expect(parentPopup.getBoundingClientRect().height).toBe(parentHeight);
+    });
+  });
+
   test("the open palette follows its field, then returns focus when the field scrolls out of sight", async () => {
     const { el, trigger, panel, root, tile } = await mountChooser();
     const form = document.createElement("div");
@@ -1048,14 +1074,16 @@ describe("columns", () => {
   }
 
   test.each([
-    [390, 1],
-    [1280, 2],
-  ])("at %ipx, choices stay accessible above compact dialog actions", async (width, count) => {
+    [390, 1, false],
+    [1280, 2, false],
+    [1280, 2, true],
+  ])("%ipx, %i columns above actions, reserve space %s", async (width, count, grow) => {
     await atViewport(width, 700, async () => {
       const choices = sixteen("es").map((choice) =>
         choice.value === "amber" ? { ...choice, usedBy: ["Workshop coordinator"] } : choice,
       );
       const { el, panel, tile, tiles, root } = await mountSixteen(choices, "red");
+      if (grow) el.style.setProperty("--wt-colour-chooser-reserve-room", "1");
       const modal = document.createElement("wt-modal");
       modal.size = "compact";
       modal.heading = "Edit staff role";
@@ -1073,7 +1101,8 @@ describe("columns", () => {
       const closedHeight = dialog.getBoundingClientRect().height;
       hostSetsValue(el);
       await openByClick(el);
-      if (count === 1) expect(dialog.getBoundingClientRect().height).toBeGreaterThan(closedHeight);
+      if (count === 1 || grow)
+        expect(dialog.getBoundingClientRect().height).toBeGreaterThan(closedHeight);
       else expect(dialog.getBoundingClientRect().height).toBeCloseTo(closedHeight, 0);
       expect(columns(el)).toBe(count);
       expectNamesOnOneLine(tiles());

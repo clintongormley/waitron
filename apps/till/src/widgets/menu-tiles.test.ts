@@ -73,9 +73,9 @@ const emptied: DocumentMember = {
 };
 
 const bravas = product("bravas", "Bravas");
-const croquettes = product("croq", "Croquettes", { color: "#256bb1" });
+const croquettes = product("croq", "Croquettes", { color: "blue" });
 const gone = product("gone", "Squid", { available: false });
-const paintedGone = product("pgone", "Prawns", { available: false, color: "#256bb1" });
+const paintedGone = product("pgone", "Prawns", { available: false, color: "blue" });
 const manchego = product("manchego", "Manchego");
 
 const menu: TillZoneMenu = {
@@ -261,7 +261,7 @@ describe("menu tiles", () => {
     );
     // The dish beside it keeps its venue colour.
     expect(getComputedStyle(face(tile(el, "Croquettes"))).backgroundColor).toBe(
-      "rgb(37, 107, 177)",
+      resolved(section, "backgroundColor", "var(--wt-color-palette-blue)"),
     );
   });
 
@@ -853,7 +853,9 @@ describe("menu tiles", () => {
       expect(look.color, name).toBe(resolved(sold, "color", "var(--wt-color-text)"));
     }
     expect(getComputedStyle(face(tile(el, "Squid"))).boxShadow).toBe("none");
-    expect(getComputedStyle(face(tile(el, "Prawns"))).boxShadow).toContain("rgb(37, 107, 177)");
+    expect(getComputedStyle(face(tile(el, "Prawns"))).boxShadow).toContain(
+      resolved(tile(el, "Prawns"), "backgroundColor", "var(--wt-color-palette-blue)"),
+    );
     const filtered = tile(el, "Cheeses");
     expect(filtered.hasAttribute("data-filtered")).toBe(true);
     expect(face(filtered).disabled).toBe(true);

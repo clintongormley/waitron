@@ -47,7 +47,7 @@ import {
   FOLLOWING_FOLDER,
   folderPresentation,
 } from "@waitron/menu/src/include-folder-presentation.js";
-import type { MemberRef, Presentation } from "@waitron/shared";
+import type { CalendarColour, MemberRef, Presentation } from "@waitron/shared";
 import { structureRowStyles, sectionCountNote } from "./menu-structure-row-presentation.js";
 import {
   structurePriceCell,
@@ -261,7 +261,7 @@ export class MenuStructureTable extends LitElement {
   @property({ attribute: false }) menus: MenuSummary[] = [];
   @property({ attribute: false }) placeableSetMenus: readonly { id: string }[] = [];
   @property({ attribute: false }) categories: CategorySummary[] = [];
-  @property({ attribute: false }) defaultColor: string | null = null;
+  @property({ attribute: false }) defaultColor: CalendarColour | null = null;
   @property({ attribute: false }) pricing?: StructurePricing;
   @property({ attribute: false }) rowErrors: ReadonlyMap<string, string> = new Map();
   @property({ attribute: false }) menuImage: string | null = null;

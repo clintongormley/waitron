@@ -540,7 +540,7 @@ export function menuDocument(
   };
   walk(members);
   return {
-    format: 8,
+    format: 9,
     menuNames: {},
     menuId: "menu-lunch",
     menuName,
@@ -671,6 +671,10 @@ export function computedColour(root: ShadowRoot, value: string): string {
   const colour = getComputedStyle(probe).color;
   probe.remove();
   return colour;
+}
+
+export function paletteFill(root: ShadowRoot, colour: string): string {
+  return computedColour(root, `var(--wt-color-palette-${colour})`);
 }
 
 type LogoShape = "source" | "square" | "till" | "display";

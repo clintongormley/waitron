@@ -1,3 +1,4 @@
+import { CALENDAR_COLOURS } from "@waitron/shared";
 import { venueMenus } from "../../src/testing/venue-menus.js";
 /**
  * `seedMenus`: the demo menus, each category routed to its preparation station, the
@@ -59,7 +60,7 @@ describe("seedMenus", () => {
       menu.categories.map((category) => category.categoryName?.en ?? category.name.en),
     );
     expect(rows.map((row) => row.name).sort()).toEqual(expected.sort());
-    for (const row of rows) expect(row.color, row.name).toMatch(/^#[0-9a-f]{6}$/);
+    for (const row of rows) expect(CALENDAR_COLOURS, row.name).toContain(row.color);
     expect(new Set(rows.map((row) => row.color)).size).toBe(rows.length);
   });
 

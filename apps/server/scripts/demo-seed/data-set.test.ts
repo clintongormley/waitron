@@ -12,6 +12,7 @@ const catalan = (
   ) as { plain: Record<string, string> }
 ).plain;
 import { describe, expect, it } from "vitest";
+import { CALENDAR_COLOURS } from "@waitron/shared";
 import { resolveFiscalJurisdiction } from "@waitron/country";
 import type { CountryDemoIdentity, CountryPack, DemoPlainText } from "@waitron/country";
 import { COUNTRY_PACKS, VENUE_SETUP_COUNTRY_PACKS, getCountryPack } from "@waitron/country-packs";
@@ -84,15 +85,15 @@ describe("demo data sets", () => {
     expect(demoPlainText(set.stations.kitchen, set, locale)).toBe(set.stations.kitchen[locale]);
   });
 
-  it("gives every country pack distinct lowercase hex colours for its top-level categories", () => {
+  it("gives every country pack distinct named colours for its top-level categories", () => {
     for (const pack of COUNTRY_PACKS.filter((pack) => pack.demo !== undefined)) {
       const set = demoDataSetFor(pack.demo!);
       const categories = [set.menus.restaurant, set.menus.deli, set.menus.lunch].flatMap(
         (menu) => menu.categories,
       );
       for (const category of categories)
-        expect(category.color, `${pack.countryCode}: ${category.name.en}`).toMatch(
-          /^#[0-9a-f]{6}$/,
+        expect(CALENDAR_COLOURS, `${pack.countryCode}: ${category.name.en}`).toContain(
+          category.color,
         );
       expect(new Set(categories.map((category) => category.color)).size).toBe(categories.length);
     }

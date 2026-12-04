@@ -18,7 +18,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "./image-upload.js";
 import "@waitron/ui/src/components/wt-colour-chooser.js";
-import { menuColourChoices } from "./menu-colour-choices.js";
+import { menuColourChoices, menuColourUsedByLabel } from "./menu-colour-choices.js";
 import { textField, optionalTextFields } from "./form-fields.js";
 import type { ImageUploader } from "./image-upload.js";
 import type { SectionDetails, SectionInput } from "../api/client.js";
@@ -299,6 +299,7 @@ export class SectionDetailsForm extends LitElement {
           label=${t("editor.color")}
           .value=${this.color ?? ""}
           .choices=${menuColourChoices(this.colourUsers)}
+          .usedByLabel=${menuColourUsedByLabel}
           .disabled=${this.busy}
           .error=${errors.color ?? ""}
           @wt-change=${(event: CustomEvent<{ value: string }>) => {

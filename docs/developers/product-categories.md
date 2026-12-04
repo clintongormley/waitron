@@ -461,14 +461,15 @@ A variant is routed by its product's category, and a variant still storing a del
 
 These routes require a management session with `menu.manage`, the menu write permission
 in `apps/server/src/menu-api.ts`. A category is `{ id, name, parentId, color }`, where `name`
-is a trimmed plain string, `parentId` is an ID or null, and `color` is a lowercase `#rrggbb` or
-null. A blank name is `category.invalid` (400); a non-string name is `management.request_invalid`
-(400). A `color` that is neither a string nor null is `management.request_invalid` with
-`field: "color"`, and a string that is not lowercase `#rrggbb`, an empty one included, is
-`category.invalid` with `field: "color"`. A create without `color` stores none; an update without
-it keeps the current one; `null` clears it. A configuration import refuses a bundle holding a
-category colour that is neither null nor lowercase `#rrggbb`, as `setup.request_invalid` with
-`field: "categories.color"`.
+is a trimmed plain string, `parentId` is an ID or null, and `color` is a palette name or null.
+A blank name returns `category.invalid` (400). A non-string name returns
+`management.request_invalid` (400). A colour value of the wrong type returns
+`management.request_invalid` with `field: "color"`. An unknown palette name or empty string
+returns `category.invalid` with the same field.
+
+Omit `color` on create to store no colour. Omit it on update to keep the current colour, or
+send `null` to clear it. A configuration import with an invalid category colour returns
+`setup.request_invalid` with `field: "categories.color"`.
 
 | Route | Body or response |
 | --- | --- |

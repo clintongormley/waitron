@@ -1,6 +1,6 @@
 import { css, html, nothing } from "lit";
-import { isStoredColor } from "@waitron/shared";
-import type { ComboboxOption } from "@waitron/ui";
+import { isCalendarColour } from "@waitron/shared";
+import { CALENDAR_COLOUR_TOKENS, type ComboboxOption } from "@waitron/ui";
 import type { CategorySummary } from "../api/catalog-api.js";
 import { byLabel, categoryPath } from "./category-form.js";
 import { t } from "../i18n/t.js";
@@ -17,6 +17,7 @@ export const classificationFieldStyles = css`
     overflow-wrap: anywhere;
   }
   .chip[slot="value-prefix"] {
+    background: var(--category-path-colour);
     display: inline-block;
     vertical-align: middle;
     margin-inline-end: var(--wt-space-2);
@@ -123,12 +124,12 @@ export function categoryPathField(options: CategoryPathFieldOptions) {
       options.add?.(event.detail.text);
     }}
     >${
-      isStoredColor(options.color)
+      isCalendarColour(options.color)
         ? html`<span
             slot="value-prefix"
             class="chip"
             aria-hidden="true"
-            style=${`background:${options.color}`}
+            style=${`--category-path-colour:${CALENDAR_COLOUR_TOKENS[options.color].fill}`}
           ></span>`
         : nothing
     }</wt-combobox

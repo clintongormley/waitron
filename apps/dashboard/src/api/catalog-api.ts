@@ -1,6 +1,7 @@
 import type { DashboardRequest } from "@waitron/dashboard-kit";
 import type { DeclarationMenu, ProductItemsChange, ExtraOfferUsage } from "@waitron/menu";
 import type {
+  CalendarColour,
   ProductEditorSaveBody,
   Product,
   ProductEditorValue,
@@ -29,13 +30,13 @@ export interface CategorySummary {
   id: string;
   name: string;
   parentId: string | null;
-  color: string | null;
+  color: CalendarColour | null;
 }
 
 export interface CategoryInput {
   name: string;
   parentId?: string | null;
-  color?: string | null;
+  color?: CalendarColour | null;
 }
 
 export interface ProductSelection {

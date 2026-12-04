@@ -77,8 +77,9 @@ muestra **Solo el personal** o **No se vende por separado** junto al nombre cuan
 Usa **Pedir por separado** en **Filtros** para buscar productos según este ajuste.
 
 Elige la miniatura marcada con un lápiz junto a Nombre para abrir la ventana emergente de imagen y
-color. El cuadrado muestra el cambio de color antes de guardar. Para usar el negro, elige la muestra
-**Negro**. Pulsa Escape para cerrar la ventana emergente y volver a la miniatura.
+color. El cuadrado muestra el cambio de color antes de guardar. Abre **Color** para ver la paleta y
+qué productos usan cada color. Elige **Heredar** para seguir el color de la categoría o del local.
+Pulsa Escape para cerrar la ventana emergente y volver a la miniatura.
 
 ## Elige una unidad de venta {#selling-unit}
 
@@ -164,9 +165,9 @@ Elige **Eliminar** y confirma para borrar una categoría, aunque esté vacía. S
 elige si quieres conservarlo o eliminarlo. Comprueba adónde se moverá si lo conservas. Los
 productos que hayas marcado se eliminan con cualquiera de las dos opciones.
 
-Mientras añades una categoría o le cambias el nombre, elige el cuadrado junto al nombre para fijar su
-color. Elige **Heredar** para usar el color que aparece en esa opción. Elige una muestra para fijar
-un color propio, aunque coincida con el heredado.
+Elige el cuadrado de color de una categoría, selecciona un color de la paleta o **Heredar** y pulsa
+**Guardar**. Usa el cuadrado junto al nombre al añadir o renombrar una categoría. Elige el cuadrado
+junto a **Todos los productos** para fijar el color predeterminado del local.
 
 Dónde se prepara el plato se decide en la cuadrícula de rutas, en la pestaña **Rutas** de **Estaciones
 de preparación**. Decide primero la fila del propio producto, después la fila de su categoría y la de

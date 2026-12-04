@@ -40,7 +40,7 @@ const lager = {
   kitchenName: "LAG",
   categoryId: null,
   active: true,
-  color: "#b12525",
+  color: "red",
   variants: [],
 } as unknown as Product;
 

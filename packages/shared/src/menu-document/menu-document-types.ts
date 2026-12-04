@@ -44,7 +44,7 @@ export type FrozenOffer = Omit<
     description: Record<string, string> | null;
     /** The product's effective colour (color-inheritance.ts), frozen when the version is built;
      * null draws the neutral tile. */
-    color?: string | null;
+    color?: CalendarColour | null;
     variants: FrozenOfferVariant[];
     placements: string[][];
     offeredModifiers: FrozenOfferedModifier[];
@@ -106,7 +106,7 @@ type MenuPriceOrigin =
   { kind: "product" } | { kind: "this_menu" } | { kind: "included_menu"; id: string; name: string };
 
 export interface MenuDocument {
-  format: 8;
+  format: 9;
   /** Direct active inclusions' working hashes. */
   includedMenuHashes?: Record<string, string>;
   menuId: string;
@@ -156,7 +156,7 @@ export interface LiveOffer extends Omit<MenuOffer, "ordering" | "combined">, Pub
   image: string | null;
   /** The product's effective colour (color-inheritance.ts), frozen when the version is built;
    * null draws the neutral tile. */
-  color?: string | null;
+  color?: CalendarColour | null;
   description: Record<string, string> | null;
   offeredModifiers: LiveOfferedModifier[];
 }

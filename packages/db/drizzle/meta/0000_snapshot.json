@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "7ec88bb8-8266-43f5-95c8-57ec177a3da1",
+  "id": "b93c7417-1cf0-4bb7-986d-2fa4d7f66041",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -8086,7 +8086,12 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "categories_color_ck": {
+          "name": "categories_color_ck",
+          "value": "\"categories\".\"color\" in ('red', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'purple', 'magenta', 'pink', 'brown', 'grey')"
+        }
+      }
     },
     "menus": {
       "name": "menus",
@@ -8529,6 +8534,10 @@
         "products_ordering_ck": {
           "name": "products_ordering_ck",
           "value": "\"products\".\"ordering\" in ('public', 'staff_only', 'not_sold_separately')"
+        },
+        "products_color_ck": {
+          "name": "products_color_ck",
+          "value": "\"products\".\"color\" in ('red', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'purple', 'magenta', 'pink', 'brown', 'grey')"
         },
         "products_unit_price_ck": {
           "name": "products_unit_price_ck",

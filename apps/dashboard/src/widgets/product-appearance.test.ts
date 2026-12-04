@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { registerIcons } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, paletteFill, mountWidget } from "./test-helpers.js";
 import "./product-editor.js";
 
 registerIcons(DASHBOARD_ICONS);
@@ -13,7 +13,7 @@ afterEach(cleanupWidgets);
 it("opens one image-and-colour panel and returns focus to the pencil thumbnail on Escape", async () => {
   const { el } = await mountWidget<HTMLElementTagNameMap["dashboard-product-appearance"]>(
     "dashboard-product-appearance",
-    { color: "#256bb1" },
+    { color: "blue" },
   );
   const control = document.createElement("button");
   control.slot = "controls";
@@ -63,15 +63,15 @@ it("keeps the appearance panel beside its thumbnail until the thumbnail scrolls 
 it("previews a changed draft colour immediately, with a photo taking precedence", async () => {
   const { el } = await mountWidget<HTMLElementTagNameMap["dashboard-product-appearance"]>(
     "dashboard-product-appearance",
-    { color: "#256bb1" },
+    { color: "blue" },
   );
   const thumb = el.shadowRoot?.querySelector(".thumb");
   expect(thumb).not.toBeNull();
   expect(thumb).not.toBeUndefined();
-  expect(getComputedStyle(thumb!).backgroundColor).toBe("rgb(37, 107, 177)");
-  el.color = "#25b125";
+  expect(getComputedStyle(thumb!).backgroundColor).toBe(paletteFill(el.shadowRoot!, "blue"));
+  el.color = "green";
   await el.updateComplete;
-  expect(getComputedStyle(thumb!).backgroundColor).toBe("rgb(37, 177, 37)");
+  expect(getComputedStyle(thumb!).backgroundColor).toBe(paletteFill(el.shadowRoot!, "green"));
   el.image = mediaTestReference("dish.png");
   await el.updateComplete;
   await vi.waitFor(() =>

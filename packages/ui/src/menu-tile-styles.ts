@@ -1,23 +1,13 @@
 import { css, unsafeCSS, type CSSResult } from "lit";
 import { HOME_GRID_COLUMNS, tileFill } from "@waitron/shared";
 import { visuallyHiddenStyles } from "./base-styles.js";
-import { readableTextColor } from "./category-color.js";
+import { CALENDAR_COLOUR_TOKENS } from "./calendar-colour-choices.js";
 
-const paints = new Map<string, string>();
-
-/** A painted tile's `style`, `--tile-fill` and a black or white `--tile-ink` for contrast, or
- * undefined for a colour `tileFill` leaves neutral. Worked out once per colour, not on every render
- * of every tile. */
 export function menuTilePaint(color: string | null | undefined): string | undefined {
   const fill = tileFill(color);
   if (fill.kind !== "color") return undefined;
-  let paint = paints.get(fill.color);
-  if (paint === undefined)
-    paints.set(
-      fill.color,
-      (paint = `--tile-fill:${fill.color};--tile-ink:${readableTextColor(fill.color)}`),
-    );
-  return paint;
+  const { fill: background, onFill } = CALENDAR_COLOUR_TOKENS[fill.color];
+  return `--tile-fill:${background};--tile-ink:${onFill}`;
 }
 
 /** A dish name's size on a phone, 15 px as drawn: no font-size token holds it. The till's menu path

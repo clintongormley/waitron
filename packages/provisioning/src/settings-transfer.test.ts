@@ -155,7 +155,7 @@ it("keeps the box's business day setting across configuration imports", async ()
 it("round-trips the saved menu document with its starter-unit history", async () => {
   const doc = {
     defaultTakeawayVatRate: "4.00",
-    defaultColor: "#b12525",
+    defaultColor: "red" as const,
     starterUnitsCreated: true,
   };
   await withTransaction(suite.db, (tx) =>
@@ -166,7 +166,7 @@ it("round-trips the saved menu document with its starter-unit history", async ()
   await withTransaction(suite.db, (tx) => importSettingsDocuments(tx, exported, ALL_MODULES));
   expect(await readSettings(suite.db, MENU_SETTINGS)).toEqual({ doc, revision: 1 });
 });
-it.each(["#b12525", null])("imports the menu default colour %s", (defaultColor) => {
+it.each(["red", null])("imports the menu default colour %s", (defaultColor) => {
   const doc = {
     defaultTakeawayVatRate: null,
     defaultColor,
@@ -184,7 +184,7 @@ it("refuses a menu colour no save would store", () => {
           version: 1,
           doc: {
             defaultTakeawayVatRate: null,
-            defaultColor: "#ABCDEF",
+            defaultColor: "#b12525",
             starterUnitsCreated: true,
           },
         },

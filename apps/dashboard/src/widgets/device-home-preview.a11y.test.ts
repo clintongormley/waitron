@@ -39,8 +39,8 @@ function lunch(): MenuDocument {
     ],
     { "p-beer": "Beer", "p-lemonade": "Lemonade", "p-ham": "Ham", "p-water": "Water" },
   );
-  document.offers["mi-lemonade"]!.color = "#256bb1";
-  document.offers["mi-ham"]!.color = "#f5e663";
+  document.offers["mi-lemonade"]!.color = "blue";
+  document.offers["mi-ham"]!.color = "yellow";
   return {
     ...document,
     home: {

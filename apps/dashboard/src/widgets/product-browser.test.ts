@@ -5,7 +5,13 @@ import { registerIcons } from "@waitron/ui";
 import { chooseOption, chooseOptions } from "@waitron/ui/src/test-helpers.js";
 import { TEXT_130_SHEET } from "@waitron/ui/test/venue-theme-fixture.js";
 import { DASHBOARD_ICONS } from "../icons.js";
-import { cleanupWidgets, dialogClosed, dialogMessageOf, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  paletteFill,
+  dialogClosed,
+  dialogMessageOf,
+  mountWidget,
+} from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { en, es } from "../i18n/strings.js";
@@ -1680,10 +1686,16 @@ function chooserCloseReported(el: ProductBrowser): Promise<unknown> {
 function chooserClosed(el: ProductBrowser) {
   return !el.shadowRoot!.querySelector("dashboard-category-color-form")!.open;
 }
+function colourField(form: HTMLElementTagNameMap["dashboard-category-color-form"]) {
+  return form.shadowRoot!.querySelector("wt-colour-chooser")!;
+}
 async function choose(el: ProductBrowser, color: string) {
-  (await colorChooser(el))
-    .shadowRoot!.querySelector<HTMLElement>(`[data-color="${color}"]`)!
-    .click();
+  const form = await colorChooser(el);
+  const field = colourField(form);
+  field.show();
+  field.shadowRoot!.querySelector<HTMLElement>(`[data-value="${color}"]`)!.click();
+  await form.updateComplete;
+  form.shadowRoot!.querySelector<HTMLElement>('[data-test="save"]')!.click();
   await el.updateComplete;
 }
 async function rowChip(el: ProductBrowser, id: string) {
@@ -1703,10 +1715,10 @@ async function boxChip(el: ProductBrowser) {
 }
 
 it.each([
-  ["rename-b", "#b12525", "#777777", "rgb(177, 37, 37)", true],
-  ["add-category-b", "#b12525", "#777777", "rgb(177, 37, 37)", true],
-  ["rename-d", null, "#777777", "rgb(119, 119, 119)", false],
-  ["add-category-root", null, "#777777", "rgb(119, 119, 119)", false],
+  ["rename-b", "red", "grey", "red", true],
+  ["add-category-b", "red", "grey", "red", true],
+  ["rename-d", null, "grey", "grey", false],
+  ["add-category-root", null, "grey", "grey", false],
 ] as const)(
   "keeps the inherited colour painted while typing a category name (%s)",
   async (action, parentColor, defaultColor, painted, nested) => {
@@ -1719,14 +1731,14 @@ it.each([
     const box = await nameBox(el);
     await userEvent.keyboard("Beverages");
     const chip = await boxChip(el);
-    expect(getComputedStyle(chip).backgroundColor).toBe(painted);
+    expect(getComputedStyle(chip).backgroundColor).toBe(paletteFill(el.shadowRoot!, painted));
     expect(getComputedStyle(chip).borderTopStyle).toBe("solid");
     expect(box.shadowRoot!.querySelector("input")!.value).toBe("Beverages");
     await userEvent.click(await boxSquare(el));
     const form = await colorChooser(el);
-    expect(form.shadowRoot!.querySelector('[data-color=""]')!.getAttribute("aria-checked")).toBe(
-      "true",
-    );
+    expect(
+      colourField(form).shadowRoot!.querySelector('[data-value=""]')!.getAttribute("aria-checked"),
+    ).toBe("true");
     const closed = chooserCloseReported(el);
     await userEvent.keyboard("{Escape}");
     await closed;
@@ -1746,24 +1758,30 @@ it.each([
 it("previews inheritance after clearing a category's own colour while renaming", async () => {
   const el = await mountBrowser({
     categories: [
-      { ...CATEGORIES[0]!, color: "#b12525" },
-      { ...CATEGORIES[1]!, color: "#256bb1" },
+      { ...CATEGORIES[0]!, color: "red" },
+      { ...CATEGORIES[1]!, color: "blue" },
       CATEGORIES[2]!,
     ],
-    defaultColor: "#777777",
+    defaultColor: "grey",
   });
   await toggleCategory(el, "d");
   await menuAction(el, "rename-b");
   await nameBox(el);
-  expect(getComputedStyle(await boxChip(el)).backgroundColor).toBe("rgb(37, 107, 177)");
+  expect(getComputedStyle(await boxChip(el)).backgroundColor).toBe(
+    paletteFill(el.shadowRoot!, "blue"),
+  );
   expect(getComputedStyle(await boxChip(el)).borderTopStyle).toBe("solid");
   await userEvent.click(await boxSquare(el));
-  const inherit = (await colorChooser(el)).shadowRoot!.querySelector('[data-color=""] .chip')!;
+  const inherit = colourField(await colorChooser(el)).shadowRoot!.querySelector(
+    '[data-value=""] .swatch',
+  )!;
   expect(inherit).not.toBeNull();
-  expect(getComputedStyle(inherit).backgroundColor).toBe("rgb(177, 37, 37)");
+  expect(getComputedStyle(inherit).backgroundColor).toBe(paletteFill(el.shadowRoot!, "red"));
   await choose(el, "");
   await nameBox(el);
-  expect(getComputedStyle(await boxChip(el)).backgroundColor).toBe("rgb(177, 37, 37)");
+  expect(getComputedStyle(await boxChip(el)).backgroundColor).toBe(
+    paletteFill(el.shadowRoot!, "red"),
+  );
   expect(getComputedStyle(await boxChip(el)).borderTopStyle).toBe("solid");
   await userEvent.keyboard("Lager{Enter}");
   expect(vi.mocked(el.api.updateCategory).mock.calls).toStrictEqual([
@@ -1779,7 +1797,7 @@ it.each([
   async (locale, heading) => {
     setLocale(locale);
     const el = await mountBrowser({
-      categories: [{ ...folder("d", "Drinks", null), color: "#b12525" }, ...CATEGORIES.slice(1)],
+      categories: [{ ...folder("d", "Drinks", null), color: "red" }, ...CATEGORIES.slice(1)],
     });
     let finish!: (value: CategorySummary) => void;
     vi.mocked(el.api.updateCategory).mockImplementationOnce(
@@ -1789,20 +1807,22 @@ it.each([
     const form = await colorChooser(el);
     expect(form.shadowRoot!.querySelector("wt-modal")!.heading).toBe(heading);
     expect(
-      form.shadowRoot!.querySelector('[data-color="#b12525"]')!.getAttribute("aria-checked"),
+      colourField(form)
+        .shadowRoot!.querySelector('[data-value="red"]')!
+        .getAttribute("aria-checked"),
     ).toBe("true");
-    await choose(el, "#256bb1");
-    expect(vi.mocked(el.api.updateCategory).mock.calls).toStrictEqual([
-      ["d", { color: "#256bb1" }],
-    ]);
+    await choose(el, "blue");
+    expect(vi.mocked(el.api.updateCategory).mock.calls).toStrictEqual([["d", { color: "blue" }]]);
     await form.updateComplete;
     expect(form.busy).toBe(true);
     expect(chooserClosed(el)).toBe(false);
-    finish({ ...folder("d", "Drinks", null), color: "#256bb1" });
+    finish({ ...folder("d", "Drinks", null), color: "blue" });
     await vi.waitFor(() => expect(chooserClosed(el)).toBe(true));
-    el.categories = [{ ...folder("d", "Drinks", null), color: "#256bb1" }, ...CATEGORIES.slice(1)];
+    el.categories = [{ ...folder("d", "Drinks", null), color: "blue" }, ...CATEGORIES.slice(1)];
     await el.updateComplete;
-    expect(getComputedStyle(await rowChip(el, "d")).backgroundColor).toBe("rgb(37, 107, 177)");
+    expect(getComputedStyle(await rowChip(el, "d")).backgroundColor).toBe(
+      paletteFill(el.shadowRoot!, "blue"),
+    );
   },
 );
 it("names a category holding placeholder and replacement-pattern text in its colour chooser's heading as it is", async () => {
@@ -1816,7 +1836,7 @@ it("names a category holding placeholder and replacement-pattern text in its col
 });
 it("sends a null colour when Inherit is chosen from a row's square", async () => {
   const el = await mountBrowser({
-    categories: [{ ...folder("d", "Drinks", null), color: "#b12525" }, ...CATEGORIES.slice(1)],
+    categories: [{ ...folder("d", "Drinks", null), color: "red" }, ...CATEGORIES.slice(1)],
   });
   await menuAction(el, "color-d");
   await choose(el, "");
@@ -1830,13 +1850,9 @@ it("keeps a refused colour in the chooser, under it, with the form's message in 
     params: { field: "color" },
   });
   await menuAction(el, "color-f");
-  await choose(el, "#256bb1");
+  await choose(el, "blue");
   const form = await colorChooser(el);
-  await vi.waitFor(() =>
-    expect(form.shadowRoot!.querySelector("#category-color-error")!.textContent!.trim()).toBe(
-      en["editor.field_rejected"],
-    ),
-  );
+  await vi.waitFor(() => expect(colourField(form).error).toBe(en["editor.field_rejected"]));
   expect(await dialogMessageOf(form.shadowRoot!.querySelector("wt-modal")!)).toBe(
     en["form.fix_fields"],
   );
@@ -1858,50 +1874,52 @@ it("sends nothing when a row's colour chooser is left with Esc or Cancel", async
 });
 it("opens an uncoloured category's chooser on Inherit and can fix the same colour", async () => {
   const el = await mountBrowser({
-    categories: [{ ...folder("d", "Drinks", null), color: "#b12525" }, ...CATEGORIES.slice(1)],
+    categories: [{ ...folder("d", "Drinks", null), color: "red" }, ...CATEGORIES.slice(1)],
   });
   await toggleCategory(el, "d");
   expect((await rowChip(el, "b")).getAttribute("part")).toBe("color-swatch inherited");
   await menuAction(el, "color-b");
   const form = await colorChooser(el);
   const checked = (color: string) =>
-    form.shadowRoot!.querySelector(`[data-color="${color}"]`)!.getAttribute("aria-checked");
-  const inherit = form.shadowRoot!.querySelector('[data-color=""]')!;
-  expect(inherit.querySelector("#category-color-none-label")?.textContent?.trim()).toBe(
-    en["inherit.label"],
-  );
-  expect(getComputedStyle(inherit.querySelector(".chip")!).backgroundColor).toBe(
-    "rgb(177, 37, 37)",
+    colourField(form)
+      .shadowRoot!.querySelector(`[data-value="${color}"]`)!
+      .getAttribute("aria-checked");
+  const inherit = colourField(form).shadowRoot!.querySelector('[data-value=""]')!;
+  expect(inherit.querySelector(".colour-name")?.textContent?.trim()).toBe(en["inherit.label"]);
+  expect(getComputedStyle(inherit.querySelector(".swatch")!).backgroundColor).toBe(
+    paletteFill(el.shadowRoot!, "red"),
   );
   expect(checked("")).toBe("true");
-  expect(checked("#b12525")).toBe("false");
+  expect(checked("red")).toBe("false");
   const closed = chooserCloseReported(el);
   await userEvent.keyboard("{Escape}");
   await closed;
   await vi.waitFor(() => expect(chooserClosed(el)).toBe(true));
   expect(el.api.updateCategory).not.toHaveBeenCalled();
   await menuAction(el, "color-b");
-  await choose(el, "#b12525");
-  expect(vi.mocked(el.api.updateCategory).mock.calls).toStrictEqual([["b", { color: "#b12525" }]]);
+  await choose(el, "red");
+  expect(vi.mocked(el.api.updateCategory).mock.calls).toStrictEqual([["b", { color: "red" }]]);
 });
 it("shows the parent's colour in Inherit for a category with its own colour", async () => {
   const el = await mountBrowser({
     categories: [
-      { ...CATEGORIES[0]!, color: "#b12525" },
-      { ...CATEGORIES[1]!, color: "#256bb1" },
+      { ...CATEGORIES[0]!, color: "red" },
+      { ...CATEGORIES[1]!, color: "blue" },
       CATEGORIES[2]!,
     ],
   });
   await toggleCategory(el, "d");
   await menuAction(el, "color-b");
   const form = await colorChooser(el);
-  const inherit = form.shadowRoot!.querySelector('[data-color=""]')!;
-  expect(getComputedStyle(inherit.querySelector(".chip")!).backgroundColor).toBe(
-    "rgb(177, 37, 37)",
+  const inherit = colourField(form).shadowRoot!.querySelector('[data-value=""]')!;
+  expect(getComputedStyle(inherit.querySelector(".swatch")!).backgroundColor).toBe(
+    paletteFill(el.shadowRoot!, "red"),
   );
   expect(inherit.getAttribute("aria-checked")).toBe("false");
   expect(
-    form.shadowRoot!.querySelector('[data-color="#256bb1"]')!.getAttribute("aria-checked"),
+    colourField(form)
+      .shadowRoot!.querySelector('[data-value="blue"]')!
+      .getAttribute("aria-checked"),
   ).toBe("true");
 });
 
@@ -1912,8 +1930,8 @@ it.each([
   "opens the venue default's colour chooser from All products' square, and a swatch saves the default (%s)",
   async (locale, heading) => {
     setLocale(locale);
-    const el = await mountBrowser({ defaultColor: "#b12525" });
-    let finish!: (value: { defaultTakeawayVatRate: "10.00"; defaultColor: string }) => void;
+    const el = await mountBrowser({ defaultColor: "red" });
+    let finish!: (value: { defaultTakeawayVatRate: "10.00"; defaultColor: "blue" }) => void;
     vi.mocked(el.api.saveMenuDefaultColor).mockImplementationOnce(
       () => new Promise((resolve) => (finish = resolve)),
     );
@@ -1921,26 +1939,28 @@ it.each([
     const form = await colorChooser(el);
     expect(form.shadowRoot!.querySelector("wt-modal")!.heading).toBe(heading);
     expect(
-      form.shadowRoot!.querySelector('[data-color="#b12525"]')!.getAttribute("aria-checked"),
+      colourField(form)
+        .shadowRoot!.querySelector('[data-value="red"]')!
+        .getAttribute("aria-checked"),
     ).toBe("true");
-    await choose(el, "#256bb1");
+    await choose(el, "blue");
     await form.updateComplete;
     expect(form.busy).toBe(true);
     // A second choice while the first is in flight is not sent.
-    form.dispatchEvent(new CustomEvent("wt-choose", { detail: { color: "#25b125" } }));
+    form.dispatchEvent(new CustomEvent("wt-choose", { detail: { color: "green" } }));
     await el.updateComplete;
-    expect(vi.mocked(el.api.saveMenuDefaultColor).mock.calls).toStrictEqual([["#256bb1"]]);
+    expect(vi.mocked(el.api.saveMenuDefaultColor).mock.calls).toStrictEqual([["blue"]]);
     expect(chooserClosed(el)).toBe(false);
     finish({
       defaultTakeawayVatRate: "10.00",
-      defaultColor: "#256bb1",
+      defaultColor: "blue",
     });
     await vi.waitFor(() => expect(chooserClosed(el)).toBe(true));
     expect(el.api.updateCategory).not.toHaveBeenCalled();
   },
 );
 it("sends a null default when No colour is chosen from All products' square", async () => {
-  const el = await mountBrowser({ defaultColor: "#b12525" });
+  const el = await mountBrowser({ defaultColor: "red" });
   await menuAction(el, "color-root");
   await choose(el, "");
   await vi.waitFor(() => expect(chooserClosed(el)).toBe(true));
@@ -1953,13 +1973,9 @@ it("keeps a refused default colour in the chooser, under it, with the form's mes
     params: { field: "color" },
   });
   await menuAction(el, "color-root");
-  await choose(el, "#256bb1");
+  await choose(el, "blue");
   const form = await colorChooser(el);
-  await vi.waitFor(() =>
-    expect(form.shadowRoot!.querySelector("#category-color-error")!.textContent!.trim()).toBe(
-      en["editor.field_rejected"],
-    ),
-  );
+  await vi.waitFor(() => expect(colourField(form).error).toBe(en["editor.field_rejected"]));
   expect(await dialogMessageOf(form.shadowRoot!.querySelector("wt-modal")!)).toBe(
     en["form.fix_fields"],
   );
@@ -1967,8 +1983,10 @@ it("keeps a refused default colour in the chooser, under it, with the form's mes
   expect(chooserClosed(el)).toBe(false);
 });
 it("passes the venue default to the list, so All products' square shows it", async () => {
-  const el = await mountBrowser({ defaultColor: "#b12525" });
-  expect(getComputedStyle(await rowChip(el, "root")).backgroundColor).toBe("rgb(177, 37, 37)");
+  const el = await mountBrowser({ defaultColor: "red" });
+  expect(getComputedStyle(await rowChip(el, "root")).backgroundColor).toBe(
+    paletteFill(el.shadowRoot!, "red"),
+  );
 });
 it("keeps a move made while a category's colour chooser is open: the colour goes alone", async () => {
   const el = await mountBrowser();
@@ -1980,9 +1998,9 @@ it("keeps a move made while a category's colour chooser is open: the colour goes
     folder("b", "Beer", "f"),
     folder("f", "Food", null),
   ];
-  await choose(el, "#256bb1");
+  await choose(el, "blue");
   await vi.waitFor(() => expect(el.api.updateCategory).toHaveBeenCalledOnce());
-  expect(vi.mocked(el.api.updateCategory).mock.calls).toStrictEqual([["b", { color: "#256bb1" }]]);
+  expect(vi.mocked(el.api.updateCategory).mock.calls).toStrictEqual([["b", { color: "blue" }]]);
 });
 it.each([
   ["en-GB", "New category's colour"],
@@ -1998,20 +2016,22 @@ it.each([
     await userEvent.click(await boxSquare(el));
     const form = await colorChooser(el);
     expect(form.shadowRoot!.querySelector("wt-modal")!.heading).toBe(heading);
-    expect(form.shadowRoot!.querySelector('[data-color=""]')!.getAttribute("aria-checked")).toBe(
-      "true",
-    );
-    await choose(el, "#256bb1");
+    expect(
+      colourField(form).shadowRoot!.querySelector('[data-value=""]')!.getAttribute("aria-checked"),
+    ).toBe("true");
+    await choose(el, "blue");
     await vi.waitFor(() => expect(chooserClosed(el)).toBe(true));
     expect(await nameBox(el)).toBe(box);
     expect(box.value).toBe("Juice");
-    expect(getComputedStyle(await boxChip(el)).backgroundColor).toBe("rgb(37, 107, 177)");
+    expect(getComputedStyle(await boxChip(el)).backgroundColor).toBe(
+      paletteFill(el.shadowRoot!, "blue"),
+    );
     expect(el.api.createCategory).not.toHaveBeenCalled();
     expect(el.api.updateCategory).not.toHaveBeenCalled();
     await userEvent.keyboard("{Enter}");
     await vi.waitFor(() => expect(el.api.createCategory).toHaveBeenCalledOnce());
     expect(vi.mocked(el.api.createCategory).mock.calls).toStrictEqual([
-      [{ name: "Juice", parentId: "d", color: "#256bb1" }],
+      [{ name: "Juice", parentId: "d", color: "blue" }],
     ]);
   },
 );
@@ -2059,7 +2079,7 @@ it("drops a colour chosen in a box that is then left with Esc", async () => {
   await menuAction(el, "add-category-d");
   await nameBox(el);
   await userEvent.click(await boxSquare(el));
-  await choose(el, "#256bb1");
+  await choose(el, "blue");
   await vi.waitFor(() => expect(chooserClosed(el)).toBe(true));
   await nameBox(el);
   await userEvent.keyboard("{Escape}");
@@ -2075,15 +2095,17 @@ it("drops a colour chosen in a box that is then left with Esc", async () => {
 });
 it("sends a rename's colour with its name only when the box changed it", async () => {
   const el = await mountBrowser({
-    categories: [{ ...folder("d", "Drinks", null), color: "#b12525" }, ...CATEGORIES.slice(1)],
+    categories: [{ ...folder("d", "Drinks", null), color: "red" }, ...CATEGORIES.slice(1)],
   });
   await menuAction(el, "rename-d");
   await nameBox(el);
-  expect(getComputedStyle(await boxChip(el)).backgroundColor).toBe("rgb(177, 37, 37)");
+  expect(getComputedStyle(await boxChip(el)).backgroundColor).toBe(
+    paletteFill(el.shadowRoot!, "red"),
+  );
   await userEvent.click(await boxSquare(el));
   const form = await colorChooser(el);
   expect(form.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Colour of Drinks");
-  await choose(el, "#256bb1");
+  await choose(el, "blue");
   await vi.waitFor(() => expect(chooserClosed(el)).toBe(true));
   await nameBox(el);
   await userEvent.keyboard("{Enter}");
@@ -2092,13 +2114,18 @@ it("sends a rename's colour with its name only when the box changed it", async (
   await menuAction(el, "rename-d");
   await nameBox(el);
   await userEvent.click(await boxSquare(el));
-  await choose(el, "#b12525");
+  const unchanged = await colorChooser(el);
+  expect(
+    unchanged.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="save"]')!
+      .disabled,
+  ).toBe(true);
+  await userEvent.keyboard("{Escape}");
   await vi.waitFor(() => expect(chooserClosed(el)).toBe(true));
   await nameBox(el);
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(el.api.updateCategory).toHaveBeenCalledTimes(2));
   expect(vi.mocked(el.api.updateCategory).mock.calls).toStrictEqual([
-    ["d", { name: "Drinks", color: "#256bb1" }],
+    ["d", { name: "Drinks", color: "blue" }],
     ["d", { name: "Drinks" }],
   ]);
 });

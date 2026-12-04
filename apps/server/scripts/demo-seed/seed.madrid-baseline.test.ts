@@ -659,6 +659,27 @@ const byName = <T>(tables: Record<string, T>) =>
   Object.fromEntries(Object.entries(tables).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 afterEach(() => vi.useRealTimers());
+const namedDemoColours = new Map<string, string>([
+  ["#f2b6c6", "pink"],
+  ["#f5da83", "yellow"],
+  ["#b5d6a7", "green"],
+  ["#ffa987", "orange"],
+  ["#b9c5ef", "indigo"],
+  ["#d9b6e6", "purple"],
+  ["#f1bcb3", "red"],
+  ["#9fd5cb", "teal"],
+  ["#dfc395", "amber"],
+  ["#add7ef", "sky"],
+  ["#d2c0ad", "brown"],
+  ["#c7df92", "lime"],
+  ["#c6cbed", "blue"],
+  ["#abcced", "cyan"],
+]);
+function namedDemoColour(value: unknown): unknown {
+  return typeof value === "string" ? (namedDemoColours.get(value) ?? value) : value;
+}
+const historicalDemoColours = new Map([...namedDemoColours].map(([hex, name]) => [name, hex]));
+
 for (const locale of ["en", "es"] as const) {
   it(`preserves every Madrid seed row (${locale})`, async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-08T10:00:00.000Z") });
@@ -876,7 +897,11 @@ for (const locale of ["en", "es"] as const) {
       for (const row of Object.values(target.rows)) {
         const detail: Record<string, unknown> = { [key]: row.id };
         for (const field of fields) {
-          detail[field] = row[field];
+          const value = row[field];
+          detail[field] =
+            field === "color" && typeof value === "string"
+              ? (historicalDemoColours.get(value) ?? value)
+              : value;
           delete row[field];
         }
         if (side === "menu_details") {
@@ -1817,13 +1842,14 @@ for (const locale of ["en", "es"] as const) {
           offers: Record<
             string,
             Classed & {
+              color?: unknown;
               dietDerivation?: unknown;
               variants: (Classed & { dietDerivation?: unknown })[];
               offeredModifiers: ({ kind: "extras"; items: Classed[] } | { kind: "options" })[];
             }
           >;
         };
-        document.format = 8;
+        document.format = 9;
         document.menuNames = menuNames.get(row.menu_id);
         if ("handheld" in document.home) {
           expect(document.home.handheld.order).toBe(document.home.till.order);
@@ -1831,6 +1857,7 @@ for (const locale of ["en", "es"] as const) {
         }
         for (const offer of Object.values(document.offers)) {
           delete offer.dietDerivation;
+          if (offer.color !== undefined) offer.color = namedDemoColour(offer.color);
           for (const variant of offer.variants) delete variant.dietDerivation;
           for (const copy of [
             offer,
@@ -3351,6 +3378,8 @@ for (const locale of ["en", "es"] as const) {
           columns: { parent_id: "parent_id", color: "color" },
         },
       ]);
+      for (const row of Object.values(expected[phase].tables.categories!.rows))
+        row.color = namedDemoColour(row.color);
       expected[phase] = madridWithDroppedColumns(expected[phase], { menus: ["version"] });
       const menus = expected[phase].tables.menus!;
       menus.columns.find((column) => column.name === "home_order")!.dflt_value = "'home_first'";

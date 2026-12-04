@@ -250,7 +250,7 @@ it("moves both captured menu settings rows and keeps the capture", () => {
       version: 1,
       revision: 1,
       doc: {
-        defaultColor: "#abcced",
+        defaultColor: "cyan",
         starterUnitsCreated: true,
         defaultTakeawayVatRate: null,
       },
@@ -261,7 +261,7 @@ it("moves both captured menu settings rows and keeps the capture", () => {
       version: 1,
       revision: 1,
       doc: {
-        defaultColor: "#abcced",
+        defaultColor: "cyan",
         starterUnitsCreated: true,
         defaultTakeawayVatRate: null,
       },

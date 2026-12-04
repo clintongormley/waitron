@@ -2504,13 +2504,13 @@ describe("mountMenuApi — products", () => {
           color: string | null;
         }[]
       ).find((product) => product.id === parentId)!.color;
-    expect((await saveEditorFixture(app, parentId, { color: "#256bb1" })).status).toBe(200);
-    expect(await listedColor()).toBe("#256bb1");
+    expect((await saveEditorFixture(app, parentId, { color: "blue" })).status).toBe(200);
+    expect(await listedColor()).toBe("blue");
     const recoloured = await send(app, "PATCH", `/management-api/categories/${categoryId}`, {
-      body: { color: "#b12525" },
+      body: { color: "red" },
     });
     expect(recoloured.status).toBe(200);
-    expect(await listedColor()).toBe("#256bb1");
+    expect(await listedColor()).toBe("blue");
     expect((await saveEditorFixture(app, parentId, { color: null })).status).toBe(200);
     expect(await listedColor()).toBeNull();
   });
@@ -5574,23 +5574,23 @@ it("authors a hierarchy and requires a session to read it", async () => {
 it("creates a category holding its colour, and refuses a colour of the wrong type or spelling", async () => {
   const app = mountApp("en-GB");
   const created = await send(app, "POST", "/management-api/categories", {
-    body: { name: "Food", color: "#b12525" },
+    body: { name: "Food", color: "red" },
   });
   expect(created.status).toBe(201);
   const category = (await created.json()) as { id: string };
-  expect(category).toEqual({ id: category.id, name: "Food", parentId: null, color: "#b12525" });
+  expect(category).toEqual({ id: category.id, name: "Food", parentId: null, color: "red" });
   const path = `/management-api/categories/${category.id}`;
   const wrongType = await send(app, "PATCH", path, { body: { color: 5 } });
   expect(wrongType.status).toBe(400);
   expect(await wrongType.json()).toMatchObject({
     error: { code: "management.request_invalid", params: { field: "color" } },
   });
-  const wrongSpelling = await send(app, "PATCH", path, { body: { color: "#ZZZZZZ" } });
+  const wrongSpelling = await send(app, "PATCH", path, { body: { color: "redd" } });
   expect(wrongSpelling.status).toBe(400);
   expect(await wrongSpelling.json()).toMatchObject({
     error: { code: "category.invalid", params: { field: "color" } },
   });
-  expect(await (await send(app, "GET", path)).json()).toMatchObject({ color: "#b12525" });
+  expect(await (await send(app, "GET", path)).json()).toMatchObject({ color: "red" });
 });
 
 // A menu price is a plain decimal the product editor would accept (`isProductPrice`,
@@ -7245,17 +7245,17 @@ describe("menu settings routes", () => {
   it("saves, reloads and clears the venue default colour", async () => {
     const app = mountWithVenueDefaults();
     const saved = await send(app, "PUT", "/management-api/menu-settings/default-color", {
-      body: { color: "#b12525" },
+      body: { color: "red" },
     });
     expect(saved.status).toBe(200);
     expect(await saved.json()).toEqual({
       defaultTakeawayVatRate: "10.00",
-      defaultColor: "#b12525",
+      defaultColor: "red",
     });
     const loaded = await send(app, "GET", "/management-api/menu-settings");
     expect(await loaded.json()).toEqual({
       defaultTakeawayVatRate: "10.00",
-      defaultColor: "#b12525",
+      defaultColor: "red",
       takeawayVat: true,
       vatRates: SPAIN_PICKABLE,
       dineInVatRate: "10.00",
@@ -7289,10 +7289,10 @@ describe("menu settings routes", () => {
     });
   });
 
-  it("refuses a default colour that is not lowercase #rrggbb", async () => {
+  it("refuses a hex code for the venue default colour", async () => {
     const app = mountApp();
     const response = await send(app, "PUT", "/management-api/menu-settings/default-color", {
-      body: { color: "#ABCDEF" },
+      body: { color: "#b12525" },
     });
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({
@@ -7314,7 +7314,7 @@ describe("menu settings routes", () => {
   it("refuses an unauthenticated or staff default colour save", async () => {
     const app = mountApp();
     const path = "/management-api/menu-settings/default-color";
-    const body = { color: "#b12525" };
+    const body = { color: "red" };
     const anonymous = await send(app, "PUT", path, { cookie: null, body });
     expect(anonymous.status).toBe(401);
     expect(await anonymous.json()).toMatchObject({

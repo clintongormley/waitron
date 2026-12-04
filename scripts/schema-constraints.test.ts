@@ -784,6 +784,8 @@ const EXPECTED_CHECK_CONSTRAINTS = [
   "menus_set_offline_ck",
   "products_name_ck",
   "products_ordering_ck",
+  "products_color_ck",
+  "categories_color_ck",
   "products_unit_price_ck",
   "products_top_level_owns_ck",
   "purchase_invoice_vat_rate_ck",

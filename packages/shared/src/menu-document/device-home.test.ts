@@ -66,11 +66,11 @@ describe("arrangeHome", () => {
 
 describe("tileFill", () => {
   it("paints a stored colour and otherwise uses the neutral fill", () => {
-    expect(tileFill("#256bb1")).toEqual({ kind: "color", color: "#256bb1" });
+    expect(tileFill("blue")).toEqual({ kind: "color", color: "blue" });
     expect(tileFill(null)).toEqual({ kind: "neutral" });
   });
   it("draws a malformed colour neutral, because it would land in a style attribute", () => {
-    for (const color of ["red", "#B12525", "#b12", "x;background:url(y)"])
+    for (const color of ["chartreuse", "#256bb1", "#b12", "x;background:url(y)"])
       expect(tileFill(color)).toEqual({ kind: "neutral" });
   });
 });
@@ -334,7 +334,7 @@ it("imports and re-exports nothing but the colour rule and the document types, s
     eager: true,
   })["./device-home.ts"]!;
   expect(importedSpecifiers(source)).toEqual([
-    "./color-inheritance.js",
+    "../calendar-colours.js",
     "type ./menu-document-types.js",
   ]);
   expect(source).not.toMatch(/^import\s+"/m);

@@ -10,12 +10,12 @@ import {
   type LeaveCoordinator,
   type LeaveReason,
 } from "@waitron/ui";
-import { categoryColor } from "@waitron/shared";
+import { categoryColor, type CalendarColour } from "@waitron/shared";
 import type { CategoryInput, CategorySummary } from "../api/catalog-api.js";
 import { t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { categoryTree } from "./classification-fields.js";
-import { colorField, colorFieldStyles } from "./color-field.js";
+import { menuColourField, menuColourUsers } from "./menu-colour-choices.js";
 import { sameValue } from "./product-editor-model.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -35,7 +35,6 @@ export class CategoryCreateForm extends LitElement {
 
   static override styles = [
     baseStyles,
-    colorFieldStyles,
     css`
       .fields {
         display: grid;
@@ -49,7 +48,7 @@ export class CategoryCreateForm extends LitElement {
   @property() seed = "";
   @property({ attribute: false }) parentId: string | null = null;
   @property({ attribute: false }) categories: readonly CategorySummary[] = [];
-  @property({ attribute: false }) defaultColor: string | null = null;
+  @property({ attribute: false }) defaultColor: CalendarColour | null = null;
   @property({ attribute: false }) draftParent?: object;
   @property({ attribute: false }) fieldErrors: Record<string, string> = {};
   @state() private draft: CategoryDraft = { name: "", parentId: null, color: null };
@@ -194,13 +193,13 @@ export class CategoryCreateForm extends LitElement {
             this.#change({ parentId: event.detail.value || null }, "parent");
           }}
         ></wt-combobox>
-        ${colorField({
+        ${menuColourField({
           color: this.draft.color,
-          noneChoice: { label: t("inherit.label"), chip: inheritedColor },
+          inheritedColor,
+          users: menuColourUsers(this.categories),
           busy: this.busy,
           error: errors.color ?? "",
           name: "color",
-          errorId: "category-color-error",
           change: (color) => this.#change({ color }, "color"),
         })}
       </div>

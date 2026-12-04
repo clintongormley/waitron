@@ -320,7 +320,7 @@ it("refuses a main category on a variant, which always has its parent's", () => 
   );
 });
 it("takes a product's own colour, and reads an absent or null one as none", () => {
-  expect(parse({ ...input, color: "#b12525" })).toEqual({ ...input, color: "#b12525" });
+  expect(parse({ ...input, color: "red" })).toEqual({ ...input, color: "red" });
   expect(parse({ ...input, color: null })).toEqual({ ...input, color: null });
   const withoutColor: Partial<ProductEditorInput> = { ...input };
   delete withoutColor.color;
@@ -328,13 +328,16 @@ it("takes a product's own colour, and reads an absent or null one as none", () =
 });
 // An empty or blank colour is refused, never read as "no colour", as categories and sections
 // refuse it.
-it.each(["", "  ", "#B12525", "red", 5])("refuses the colour %j, naming the field", (color) => {
-  expect(() => parse({ ...input, color })).toThrow(
-    expect.objectContaining({ code: "product.invalid", params: { field: "color" } }),
-  );
-});
+it.each(["", "  ", "#B12525", "#b12525", "chartreuse", 5])(
+  "refuses the colour %j, naming the field",
+  (color) => {
+    expect(() => parse({ ...input, color })).toThrow(
+      expect.objectContaining({ code: "product.invalid", params: { field: "color" } }),
+    );
+  },
+);
 it("refuses a colour on a variant, which always has its parent's, and takes a null one", () => {
-  expect(() => parseVariant({ ...inheriting, color: "#b12525" })).toThrow(
+  expect(() => parseVariant({ ...inheriting, color: "red" })).toThrow(
     expect.objectContaining({ code: "product.invalid", params: { field: "color" } }),
   );
   expect(parseVariant({ ...inheriting, color: null })).toEqual({ ...inheriting, color: null });

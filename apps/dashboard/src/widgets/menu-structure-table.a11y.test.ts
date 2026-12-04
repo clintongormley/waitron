@@ -122,7 +122,7 @@ describe.each(["light", "dark"] as const)("menu structure table (%s)", (theme) =
         menuName: "Lunch Menu",
         current: state === "current" ? ["m-drinks", "m-beer"] : [],
         busy: state === "busy",
-        menuColor: state === "coloured root" ? "#aabbcc" : null,
+        menuColor: state === "coloured root" ? "sky" : null,
       },
       theme,
     );
@@ -162,7 +162,9 @@ describe.each(["light", "dark"] as const)("menu structure table (%s)", (theme) =
     }
     if (state === "coloured root") {
       const swatch = inTable('tr[data-row-key="root"] [part~="color-swatch"]');
-      expect(swatch.style.getPropertyValue("--product-media-color")).toBe("#aabbcc");
+      expect(swatch.style.getPropertyValue("--product-media-color")).toBe(
+        "var(--wt-color-palette-sky)",
+      );
       expect(inTable('[data-test="count-root"]').textContent!.trim()).toBe(
         `${t("menus.section_count").replace("{count}", "3")}, ${t("folders.product_count").replace("{count}", "3")}`,
       );
@@ -267,11 +269,11 @@ describe.each(["light", "dark"] as const)("menu structure table (%s)", (theme) =
 
   it("renders accessibly with colour swatches, a product's own, its category's and none, and a section's", async () => {
     const categories: CategorySummary[] = [
-      { id: "c-drinks", name: "Drinks", parentId: null, color: "#256bb1" },
+      { id: "c-drinks", name: "Drinks", parentId: null, color: "blue" },
     ];
     const painted = [
       { ...product("p-lager", "Lager"), color: null, categoryId: "c-drinks" },
-      { ...product("p-burger", "Burger", "burger.webp"), color: "#b12525", categoryId: null },
+      { ...product("p-burger", "Burger", "burger.webp"), color: "red", categoryId: null },
       { ...product("p-rioja", "Rioja"), color: null, categoryId: null },
     ] as Product[];
     const paintedNodes = nodes.map<MenuStructureNode>((node) =>

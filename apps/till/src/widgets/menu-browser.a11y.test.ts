@@ -121,10 +121,10 @@ const products = [
       hardwareUnit: "kg" as const,
     },
   },
-  { ...product("blue", "Blue"), color: "#256bb1" },
-  { ...product("pink", "Pink"), color: "#edabab" },
-  { ...product("bluegone", "Blue gone", false), color: "#256bb1" },
-  { ...product("pinkgone", "Pink gone", false), color: "#edabab" },
+  { ...product("blue", "Blue"), color: "blue" },
+  { ...product("pink", "Pink"), color: "pink" },
+  { ...product("bluegone", "Blue gone", false), color: "blue" },
+  { ...product("pinkgone", "Pink gone", false), color: "pink" },
 ];
 
 async function mount(theme: Theme, props: Partial<TillMenuBrowser> = {}) {

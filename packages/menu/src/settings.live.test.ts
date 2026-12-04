@@ -22,10 +22,10 @@ it("announces each saved default colour to live subscribers, so open screens rep
     announced.push(...change.resources.filter(({ type }) => type === "settings.menu"));
   });
   try {
-    await withTransaction(fx.db, (tx) => saveMenuDefaultColor(tx, "#b12525"));
+    await withTransaction(fx.db, (tx) => saveMenuDefaultColor(tx, "red"));
     const afterFirst = announced.length;
     expect(afterFirst).toBeGreaterThan(0);
-    await withTransaction(fx.db, (tx) => saveMenuDefaultColor(tx, "#256bb1"));
+    await withTransaction(fx.db, (tx) => saveMenuDefaultColor(tx, "blue"));
     expect(announced.length).toBeGreaterThan(afterFirst);
     for (const identity of announced) expect(identity).toEqual({ type: "settings.menu" });
   } finally {

@@ -2410,13 +2410,13 @@ it("reads the new-product default through the menu settings route", async () => 
 });
 
 it("saves the venue default colour through its own menu settings route", async () => {
-  const config = { defaultColor: "#b12525" };
+  const config = { defaultColor: "red" };
   const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(config));
   const api = new DashboardApi("", fetchImpl);
-  expect(await api.saveMenuDefaultColor("#b12525")).toEqual(config);
+  expect(await api.saveMenuDefaultColor("red")).toEqual(config);
   expect(await api.saveMenuDefaultColor(null)).toEqual(config);
   expect(callsOf(fetchImpl)).toEqual([
-    ["/management-api/menu-settings/default-color", "PUT", { color: "#b12525" }],
+    ["/management-api/menu-settings/default-color", "PUT", { color: "red" }],
     ["/management-api/menu-settings/default-color", "PUT", { color: null }],
   ]);
 });

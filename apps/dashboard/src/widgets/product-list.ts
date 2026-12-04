@@ -15,7 +15,8 @@ import {
   formatMoney,
   categoryColorSource,
   createLabelComparator,
-  isStoredColor,
+  isCalendarColour,
+  type CalendarColour,
   PRODUCT_ORDERINGS,
   type ProductOrdering,
 } from "@waitron/shared";
@@ -183,7 +184,7 @@ export class ProductList extends LitElement {
   @property({ attribute: false }) availabilityPending: ReadonlyMap<string, boolean> = new Map();
   @property({ attribute: false }) courses: Course[] = [];
   @property({ attribute: false }) categories: CategorySummary[] = [];
-  @property({ attribute: false }) defaultColor: string | null = null;
+  @property({ attribute: false }) defaultColor: CalendarColour | null = null;
   /** Whether the venue's region charges a separate class taken away. */
   @property({ attribute: false }) takeawayVat = false;
   @property({ attribute: false }) unroutedFolderIds: string[] = [];
@@ -549,7 +550,7 @@ export class ProductList extends LitElement {
     const inherited = this.#inheritedColor(parentId);
     const color = this.nameColor ?? inherited.color;
     const from =
-      this.nameColor === null && isStoredColor(color) ? inherited.inheritedFrom : undefined;
+      this.nameColor === null && isCalendarColour(color) ? inherited.inheritedFrom : undefined;
     return html`<span part="folder-frame naming-frame"
       ><button
         part="swatch-button"
@@ -1380,7 +1381,7 @@ export class ProductList extends LitElement {
     event: string,
     detail: unknown,
   ) {
-    const inherited = inheritedFrom !== undefined && isStoredColor(color);
+    const inherited = inheritedFrom !== undefined && isCalendarColour(color);
     return html`<span part="folder-frame"
       ><button
         part="swatch-button"

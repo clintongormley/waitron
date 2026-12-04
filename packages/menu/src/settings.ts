@@ -1,5 +1,5 @@
 import type { Transaction, VenueSettings } from "@waitron/db";
-import { AppError, colorOrNull, isStoredColor } from "@waitron/shared";
+import { AppError, colorOrNull, isCalendarColour, type CalendarColour } from "@waitron/shared";
 import { defineSettingsDocument, readSettings, saveSettings } from "@waitron/db";
 import type { AreaVatRates } from "@waitron/country-packs";
 import { readVenueVatRates } from "./takeaway-vat-rates.js";
@@ -38,7 +38,7 @@ export const MENU_SETTINGS = defineSettingsDocument<MenuSettings>({
         !RATE_SPELLING.test(value.defaultTakeawayVatRate))
     )
       return { ok: false, field: "defaultTakeawayVatRate" };
-    if (value.defaultColor !== null && !isStoredColor(value.defaultColor))
+    if (value.defaultColor !== null && !isCalendarColour(value.defaultColor))
       return { ok: false, field: "defaultColor" };
     if (typeof value.starterUnitsCreated !== "boolean")
       return { ok: false, field: "starterUnitsCreated" };
@@ -46,7 +46,7 @@ export const MENU_SETTINGS = defineSettingsDocument<MenuSettings>({
       ok: true,
       doc: {
         defaultTakeawayVatRate: value.defaultTakeawayVatRate as string | null,
-        defaultColor: value.defaultColor as string | null,
+        defaultColor: value.defaultColor,
         starterUnitsCreated: value.starterUnitsCreated,
       },
     };
@@ -63,7 +63,7 @@ export async function readMenuSettings(
 }
 
 /** The venue's default colour alone, which reads no VAT rates. */
-export async function readMenuDefaultColor(tx: Transaction): Promise<string | null> {
+export async function readMenuDefaultColor(tx: Transaction): Promise<CalendarColour | null> {
   return (await readSettings(tx, MENU_SETTINGS)).doc.defaultColor;
 }
 

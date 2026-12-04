@@ -133,7 +133,7 @@ const REGIONAL_SECTION = {
     es: "Especialidades de la casa",
     ca: "Especialitats de la casa",
   },
-  color: "#8d5678",
+  color: "magenta",
   station: "kitchen",
   sectionImage: "section-catalonia.png",
   products: REGIONAL_DISHES,
