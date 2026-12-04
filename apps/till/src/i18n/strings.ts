@@ -1044,7 +1044,6 @@ export const en = {
   "find_page.joined_deferred": "deferred payment",
   "find_page.joined_other": "other",
   "find_page.joined_card_digits": "card ··{last4}",
-  "find_page.days_chip": "{dates}, choose the days",
   // Placing and prep
   "action.place": "Send",
   "action.send_to_prep": "Send to prep",
@@ -4136,7 +4135,6 @@ export const es: Record<StringKey, string> = {
   "find_page.joined_deferred": "pago aplazado",
   "find_page.joined_other": "otro",
   "find_page.joined_card_digits": "tarjeta ··{last4}",
-  "find_page.days_chip": "{dates}, elegir los días",
   "action.place": "Enviar",
   "action.send_to_prep": "Enviar a la estación",
   "kitchen_screen.station": "Pantalla de estación",

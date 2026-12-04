@@ -90,13 +90,84 @@ async function mount(api: Partial<DashboardApi>, props: Partial<TaxOfficeScreen>
 }
 
 const table = (el: TaxOfficeScreen) => el.shadowRoot!.querySelector("wt-data-table")!;
+const dateFilter = (el: TaxOfficeScreen, range: "issued" | "operation") =>
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-date-range-filter"]>(
+    `wt-date-range-filter[data-range="${range}"]`,
+  )!;
 const field = (el: TaxOfficeScreen, name: string) =>
-  el.shadowRoot!.querySelector<HTMLElement & { error: string; value: string }>(`[name="${name}"]`)!;
+  (el.shadowRoot!.querySelector(`[name="${name}"]`) ??
+    dateFilter(
+      el,
+      name.startsWith("operation") ? "operation" : "issued",
+    )?.shadowRoot!.querySelector(`[name="${name}"]`)) as HTMLElement & {
+    error: string;
+    value: string;
+  };
+async function chooseDate(el: TaxOfficeScreen, range: "issued" | "operation", key: string) {
+  const chip = dateFilter(el, range);
+  const menu = chip.shadowRoot!.querySelector("wt-row-actions")!;
+  await menu.updateComplete;
+  await userEvent.click(menu.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
+  await userEvent.click(menu.querySelector<HTMLElement>(`[data-choice="${key}"]`)!);
+  await chip.updateComplete;
+}
 const tableText = async (el: TaxOfficeScreen) => {
   await table(el).updateComplete;
   return table(el).shadowRoot!.textContent!.replace(/\s+/g, " ");
 };
 const lastQuery = (list: ReturnType<typeof vi.fn>) => list.mock.calls.at(-1)![0] as TaxOfficeQuery;
+
+it("offers distinct Issued and Operation preset menus before showing custom dates", async () => {
+  vi.setSystemTime(new Date(2028, 0, 15, 12));
+  const listTaxOfficeInvoices = vi.fn().mockResolvedValue(page([]));
+  const el = await mount({ listTaxOfficeInvoices });
+  const issued = dateFilter(el, "issued");
+  const operation = dateFilter(el, "operation");
+  expect(issued?.getAttribute("heading")).toBe("Issued");
+  expect(operation?.getAttribute("heading")).toBe("Operation");
+  expect(issued?.shadowRoot?.querySelector("wt-input")).toBeNull();
+  expect(operation?.shadowRoot?.querySelector("wt-input")).toBeNull();
+  await chooseDate(el, "issued", "last-month");
+  expect(lastQuery(listTaxOfficeInvoices)).toEqual({ from: "2027-12-01", to: "2027-12-31" });
+  await chooseDate(el, "operation", "this-month");
+  expect(lastQuery(listTaxOfficeInvoices)).toEqual({
+    from: "2027-12-01",
+    to: "2027-12-31",
+    operationFrom: "2028-01-01",
+    operationTo: "2028-01-31",
+  });
+  await chooseDate(el, "operation", "any");
+  expect(lastQuery(listTaxOfficeInvoices)).toEqual({ from: "2027-12-01", to: "2027-12-31" });
+  expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(4);
+});
+
+it("restores preset and one-sided operation dates when going back", async () => {
+  vi.setSystemTime(new Date(2028, 0, 15, 12));
+  history.replaceState(null, "", "/invoices/from/2028-01-01/to/2028-01-31/operation-to/2028-01-04");
+  const listTaxOfficeInvoices = vi.fn().mockResolvedValue(page([]));
+  const el = await mount({ listTaxOfficeInvoices });
+  const operation = dateFilter(el, "operation");
+  const trigger = () =>
+    operation.shadowRoot!.querySelector('[slot="trigger"]')!.textContent!.trim();
+  expect(trigger()).toBe("Operation: Until 4 Jan 2028");
+  await chooseDate(el, "issued", "last-month");
+  await chooseDate(el, "operation", "any");
+  const back = new Promise((resolve) =>
+    window.addEventListener("popstate", resolve, { once: true }),
+  );
+  history.go(-2);
+  await back;
+  await vi.waitFor(() => {
+    expect(dateFilter(el, "issued").chosen).toBe("this-month");
+    expect(operation.chosen).toBe("custom");
+    expect(trigger()).toBe("Operation: Until 4 Jan 2028");
+    expect(lastQuery(listTaxOfficeInvoices)).toEqual({
+      from: "2028-01-01",
+      to: "2028-01-31",
+      operationTo: "2028-01-04",
+    });
+  });
+});
 
 it("lists the route's rows, one line per VAT rate, with the kind, customer and total", async () => {
   const listTaxOfficeInvoices = vi.fn().mockResolvedValue(page([invoice(), twoRates]));
@@ -214,6 +285,8 @@ it("defaults the issue range to the current month", async () => {
   await vi.waitFor(() => expect(listTaxOfficeInvoices).toHaveBeenCalled());
 
   expect(listTaxOfficeInvoices.mock.calls[0]![0]).toEqual({ from: "2028-02-01", to: "2028-02-29" });
+  expect(dateFilter(el, "issued").chosen).toBe("this-month");
+  await chooseDate(el, "issued", "custom");
   expect(field(el, "from").value).toBe("2028-02-01");
   expect(field(el, "to").value).toBe("2028-02-29");
 });
@@ -280,6 +353,8 @@ it("sends the issue range, the operation range and the kind as their query param
       new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
     );
 
+  await chooseDate(el, "issued", "custom");
+  await chooseDate(el, "operation", "custom");
   change("from", "2026-10-01");
   change("to", "2026-10-31");
   change("operationFrom", "2026-09-01");
@@ -362,6 +437,7 @@ it("reads the next page with the listed rows' filter while a new range is half t
     .mockResolvedValueOnce(page([invoice({ id: "sale-0", number: "A/11" })]));
   const el = await mount({ listTaxOfficeInvoices });
   await vi.waitFor(() => expect(table(el).rows).toHaveLength(1));
+  await chooseDate(el, "issued", "custom");
   field(el, "from").dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "" }, bubbles: true, composed: true }),
   );
@@ -1143,6 +1219,7 @@ it.each(["from", "to"] as const)(
     const listTaxOfficeInvoices = vi.fn().mockResolvedValue(page([invoice()]));
     const el = await mount({ listTaxOfficeInvoices });
     await vi.waitFor(() => expect(table(el).rows).toHaveLength(1));
+    await chooseDate(el, "issued", "custom");
     const change = (value: string) =>
       field(el, name).dispatchEvent(
         new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),

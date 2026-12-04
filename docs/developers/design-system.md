@@ -999,6 +999,14 @@ status. Use `errorMessage` for a plain error that takes priority over `readError
 Use `emptyReadMessage` for the empty list sentence. Keep it centred inside the existing frame.
 A separate heading or toolbar can keep its Add button.
 
+### Date range filters
+
+Use `wt-date-range-filter` for preset date ranges. Give each filter a heading that names
+what its dates apply to. The chip opens an anchored menu on the dashboard and a sheet when
+you set `bottom-sheet` on the till. **From / To** shows the two date fields beside each other
+and puts the chosen range on the chip. The screen owns the dates behind each preset, decides
+which bounds are required and applies the filter when it gets `wt-date-preset` or `wt-date-edit`.
+
 ### Full-screen panels and payment controls
 
 Use `wt-full-screen-panel` when your actions need to stay visible while the details scroll. Give

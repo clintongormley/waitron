@@ -26,6 +26,7 @@ see [Primitives](design-system.md#primitives).
 ## Fields and forms
 
 - `wt-input` takes a single line of text. See **Weight (kg)** and **Password** in **Ticket**.
+- `wt-date-range-filter` lets you pick a named date range or show its From and To fields. See **Dates** below **Kitchen**.
 - `wt-textarea` takes several lines of text. See **Description** and **Kitchen note** below **Kitchen**.
 - `wt-price-input` takes money or a decimal with a fixed unit. See **Price (comma decimal)**, **Price by weight** and **VAT rate**.
 - `amountEntry` pairs the till’s amount field with its keypad and keeps the device keyboard shut. [Source](../../apps/till/src/widgets/till-amount-entry.ts)

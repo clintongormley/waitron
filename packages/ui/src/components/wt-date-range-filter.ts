@@ -1,0 +1,118 @@
+import { LitElement, css, html, nothing } from "lit";
+import { customElement, property } from "lit/decorators.js";
+import { formatAbsoluteDate, formatDayAndMonth, isCalendarDate } from "@waitron/shared";
+import { baseStyles } from "../base-styles.js";
+import { choiceChip, choiceChipStyles } from "./choice-chip.js";
+import { actionChoiceStyles } from "./wt-row-actions.js";
+import "./wt-input.js";
+
+export interface DateRangeField {
+  name: string;
+  label: string;
+  boundLabel?: string;
+  value: string;
+  required?: boolean;
+  error?: string;
+}
+
+@customElement("wt-date-range-filter")
+export class WtDateRangeFilter extends LitElement {
+  static override styles = [
+    baseStyles,
+    actionChoiceStyles,
+    choiceChipStyles,
+    css`
+      :host {
+        display: block;
+        min-inline-size: 0;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--wt-space-2);
+      }
+      .dates {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--wt-space-2);
+        margin-block-start: var(--wt-space-2);
+      }
+      :host([bottom-sheet]) .dates {
+        grid-template-columns: repeat(2, minmax(0, var(--wt-date-field-max-width)));
+      }
+    `,
+  ];
+
+  @property() heading = "";
+  @property() locale = "en-GB";
+  @property() chosen = "";
+  @property({ type: Boolean, attribute: "bottom-sheet" }) bottomSheet = false;
+  @property({ attribute: false }) choices: readonly { key: string; label: string }[] = [];
+  @property({ attribute: false }) from?: DateRangeField;
+  @property({ attribute: false }) to?: DateRangeField;
+
+  #rangeLabel(): string {
+    const choice = this.choices.find(({ key }) => key === this.chosen)?.label ?? "";
+    if (this.chosen !== "custom" || !this.from || !this.to) return choice;
+    const { value: from } = this.from;
+    const { value: to } = this.to;
+    if (isCalendarDate(from) && isCalendarDate(to) && from <= to) {
+      const format = from.slice(0, 4) === to.slice(0, 4) ? formatDayAndMonth : formatAbsoluteDate;
+      return `${format(from, this.locale)} – ${format(to, this.locale)}`;
+    }
+    if (from && !to && !this.to.required && isCalendarDate(from))
+      return `${this.from.boundLabel ?? this.from.label} ${formatAbsoluteDate(from, this.locale)}`;
+    if (to && !from && !this.from.required && isCalendarDate(to))
+      return `${this.to.boundLabel ?? this.to.label} ${formatAbsoluteDate(to, this.locale)}`;
+    return choice;
+  }
+
+  #field(field: DateRangeField) {
+    return html`<wt-input
+      type="date"
+      name=${field.name}
+      label=${field.label}
+      ?required=${field.required}
+      .value=${field.value}
+      .error=${field.error ?? ""}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => {
+        event.stopPropagation();
+        this.#emit("wt-date-edit", { field: field.name, value: event.detail.value });
+      }}
+    ></wt-input>`;
+  }
+
+  #emit(name: string, detail: object): void {
+    this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
+  }
+
+  override render() {
+    const range = this.#rangeLabel();
+    const label = `${this.heading}: ${range}`;
+    return html`<div class="chips">
+        ${choiceChip({
+          name: "days",
+          label,
+          heading: this.heading,
+          chosen: this.chosen,
+          choices: this.choices,
+          choose: (key) => this.#emit("wt-date-preset", { key }),
+          chipText: this.bottomSheet ? range : label,
+          sheet: this.bottomSheet,
+        })}
+        <slot></slot>
+      </div>
+      ${
+        this.chosen === "custom" && this.from && this.to
+          ? html`<div class="dates">${this.#field(this.from)}${this.#field(this.to)}</div>
+              <slot name="error"></slot>`
+          : nothing
+      }`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "wt-date-range-filter": WtDateRangeFilter;
+  }
+}

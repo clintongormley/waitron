@@ -8,24 +8,25 @@ When the tax office asks to see the venue's invoices, show them from **Invoices*
 Open **Invoices** on your own sign-in. You need an access role that includes
 **See invoices for the tax office**. At the venue it works without the internet.
 
-The list opens on this month. To find an invoice, change **Issued from** and **Issued to**, or
-narrow the list by:
+The list opens on **Issued: This month**. Open that filter to choose **Last month** or
+**From / To** and enter both issue dates. Use **Operation** to filter by the date of the sale.
+Under **From / To**, you can enter either operation date by itself. Choose **Any date** to
+clear that filter. You can also narrow the list by the following details.
 
 - **Search**: the invoice number, the customer's name or their tax ID
 - **Amount**: an invoice's total, base or VAT
 - **VAT rate**
 - **Kind**
-- **Operation from** and **Operation to**
 
 Choose an invoice's row to see it as a PDF, then print or save it from there. A cancelled
 invoice stays in the list, marked with the day it was cancelled. An invoice made from a receipt
 shows that receipt's number. If the list ends with
 **Show more invoices**, choose it to see the rest.
 
-To hand over a whole month, choose **Download** beside the dates: the box prepares one file
-holding a copy of every invoice issued in the month that **Issued from** falls in, and a
-spreadsheet of those invoices. You can leave the page while it does; a notice says when to choose
-**Save the file**, and a file not saved stays on the box for an hour.
+To hand over a whole month, choose **Download**, which names the month of the first date in the
+**Issued** range. The box prepares one file with a copy of every invoice issued that month and
+a spreadsheet of those invoices. You can leave the page while it prepares the file. A notice
+tells you when to choose **Save the file**. An unsaved file stays on the box for an hour.
 
 ## Give an inspector their own sign-in {#inspector-sign-in}
 

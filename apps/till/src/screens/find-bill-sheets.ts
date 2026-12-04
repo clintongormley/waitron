@@ -16,27 +16,6 @@ import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 
 export const findBillSheetStyles = css`
-  .chip::part(trigger) {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--wt-space-1);
-    min-height: var(--wt-tap-min);
-    padding-inline: var(--wt-space-3);
-    border: var(--wt-field-line-width) solid var(--wt-color-border);
-    border-radius: var(--wt-radius-full);
-    background: var(--wt-color-surface);
-    font-size: var(--wt-font-size-md);
-    font-weight: var(--wt-font-weight-bold);
-  }
-  .chip [slot="trigger"] {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--wt-space-1);
-  }
-  .chip [slot="trigger"] wt-icon {
-    width: var(--wt-space-4);
-    height: var(--wt-space-4);
-  }
   .strip {
     display: block;
   }
@@ -90,47 +69,6 @@ export const findBillSheetStyles = css`
     cursor: not-allowed;
   }
 `;
-
-export function findBillChip<Key extends string>(options: {
-  name: string;
-  label: string;
-  heading: string;
-  chosen: Key;
-  choices: readonly { key: Key; label: string }[];
-  choose: (key: Key) => void;
-  chipText?: string;
-}) {
-  const shown = options.choices.find((choice) => choice.key === options.chosen);
-  return html`<wt-row-actions
-    class="chip"
-    data-sheet=${options.name}
-    bottom-sheet
-    label=${options.label}
-    sheet-heading=${options.heading}
-  >
-    <span slot="trigger"
-      >${options.chipText ?? shown?.label}<wt-icon name="chevron-down" aria-hidden="true"></wt-icon
-    ></span>
-    <div role="menu" aria-label=${options.heading}>
-      ${options.choices.map(
-        (choice) =>
-          html`<button
-            type="button"
-            role="menuitemradio"
-            data-row-choice
-            data-choice=${choice.key}
-            aria-checked=${choice.key === options.chosen ? "true" : "false"}
-            @click=${() => options.choose(choice.key)}
-          >
-            <wt-menu-row
-              label=${choice.label}
-              .check=${choice.key === options.chosen}
-            ></wt-menu-row>
-          </button>`,
-      )}
-    </div>
-  </wt-row-actions>`;
-}
 
 export function findBillStrip(options: {
   name: string;
