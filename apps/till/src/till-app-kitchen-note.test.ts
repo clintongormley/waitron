@@ -1197,6 +1197,16 @@ it("keeps a failed counter note ahead of a later payment", async () => {
   await flush(el);
   expect(api.recordSale).not.toHaveBeenCalled();
 });
+it("continues payment after staff close a failed counter note", async () => {
+  const el = await mounted({ setKitchenNote: vi.fn().mockRejectedValue(new TypeError("network")) });
+  const h = await edit(el, "Unsent instruction");
+  expect(h.refusal).not.toBe("");
+  h.closeEditor();
+  await flush(el);
+  emit(counter(el), "confirm-payment", { method: "cash", amount: "10.00" });
+  await flush(el);
+  expect(api.recordSale).toHaveBeenCalledOnce();
+});
 it("keeps a newer polled instruction when an older successful save arrives", async () => {
   const pending = deferred<typeof partyNote>();
   const { el } = await mountedTable({ setKitchenNote: vi.fn().mockReturnValue(pending.promise) });

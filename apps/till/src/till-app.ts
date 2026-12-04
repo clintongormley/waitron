@@ -243,6 +243,7 @@ import { TableAllergy } from "./screens/table-allergy.js";
 import { HeldOrderMove } from "./screens/held-order-move.js";
 import { DeviceSettings } from "./screens/till-device-settings.js";
 import { ManualDrawer } from "./screens/till-manual-drawer.js";
+import { CounterKitchenNote } from "./screens/counter-kitchen-note.js";
 import { PartyKitchenNote } from "./screens/till-party-kitchen-note.js";
 import { WaitingKitchenNote } from "./screens/waiting-kitchen-note.js";
 import { tillAppStyles } from "./till-app-styles.js";
@@ -5470,7 +5471,7 @@ export class TillApp extends LitElement {
           await this.#reloadCounterOrder(id, session);
         if (
           !this.#store.persisted &&
-          (await this.#adoptCreatedCounterNote(id, basketVisit, session, "reader"))
+          (await this.#counterKitchenNote.adoptCreated(id, basketVisit, session, "reader"))
         ) {
           this.#commitBasket(payload);
           // As the server answers (`readOrderDinings`, `apps/server/src/order-dining.ts`): only a
@@ -5547,7 +5548,7 @@ export class TillApp extends LitElement {
                     ? "sale.payment_in_flight"
                     : counterError(error, "sale.error"));
       if (reachedFiscal && isNetworkFailure(error) && !this.#store.persisted)
-        await this.#adoptCreatedCounterNote(id, basketVisit, session, "reader-unconfirmed");
+        await this.#counterKitchenNote.adoptCreated(id, basketVisit, session, "reader-unconfirmed");
       if (unknown) this.#holdForCardAnswer(id, session, basketVisit, payload);
       // The first attempt is still pending at the box, so the hold waits for its answer.
       else if (!(heldByCard && isPaymentInFlight(error))) {
@@ -5862,50 +5863,6 @@ export class TillApp extends LitElement {
     if (session === this.#operatorSession) await retry();
   }
 
-  async #adoptCreatedCounterNote(
-    id: string,
-    generation: number,
-    session: number,
-    source: "park" | "reader" | "reader-unconfirmed",
-  ): Promise<boolean> {
-    const confirmed = source !== "reader-unconfirmed";
-    const current = () =>
-      this.isConnected &&
-      session === this.#operatorSession &&
-      generation === this.#store.loadGeneration &&
-      id === this.#store.id;
-    if (!current()) return false;
-    if (confirmed) this.#store.markPersisted();
-    try {
-      let order: HeldOrder | undefined;
-      if (source !== "park") {
-        try {
-          order = await this.api.retrieveWorkingOrder(id);
-        } catch {
-          // The note read can still establish that the card attempt created an order.
-        }
-        if (!current()) return false;
-        if (order !== undefined) this.#setSavedCounterFlow(order.serviceMode);
-      }
-      const note = order?.kitchenNote ?? (await this.api.getKitchenNote({ workingOrderId: id }));
-      if (!current()) return false;
-      if (note.ownerRevision !== this.#store.revision) {
-        const read = await this.#loadHeldOrder(id, () => !current());
-        if (read !== undefined) {
-          this.#commitBasket(this.#basketPayload());
-          this.errorKey = read ? "held.changed_elsewhere" : "held.reread_failed";
-        }
-        return false;
-      }
-      this.#store.markPersisted();
-      this.#store.acceptKitchenNote(note);
-      return true;
-    } catch {
-      if (confirmed && current()) this.errorKey = "table.reread_failed";
-      return false;
-    }
-  }
-
   readonly #partyKitchenNote = new PartyKitchenNote(this, {
     api: () => this.api,
     orderParty: () => this.orderParty,
@@ -5929,22 +5886,15 @@ export class TillApp extends LitElement {
     refreshWaiting: () => this.#refreshWaiting(),
   });
 
-  #counterKitchenNoteAttempt?: {
-    generation: number;
-    session: number;
-    key: string;
-    note: string | null;
-    revision: number;
-    ownerRevision: number;
-    submissionId: string;
-  };
-
-  #counterKitchenNoteSave?: {
-    generation: number;
-    session: number;
-    pending: boolean;
-    result: Promise<boolean>;
-  };
+  readonly #counterKitchenNote = new CounterKitchenNote(this, {
+    api: () => this.api,
+    store: () => this.#store,
+    operatorSession: () => this.#operatorSession,
+    loadHeldOrder: (id, left) => this.#loadHeldOrder(id, left),
+    commitBasket: () => this.#commitBasket(this.#basketPayload()),
+    setSavedCounterFlow: (mode) => this.#setSavedCounterFlow(mode),
+    reportError: (error) => (this.errorKey = error),
+  });
 
   #onCounterKitchenNote(event: CustomEvent<SaveKitchenNoteDetail>): void {
     event.stopPropagation();
@@ -5957,143 +5907,7 @@ export class TillApp extends LitElement {
       .composedPath()
       .some((node) => node instanceof HTMLElement && node.localName === "till-table-order-screen");
     if (table) void this.#partyKitchenNote.start(event.detail, editor);
-    else void this.#startCounterKitchenNote(event.detail, editor);
-  }
-
-  #startCounterKitchenNote(
-    detail: SaveKitchenNoteDetail,
-    editor?: TillOrderKitchenNote,
-  ): Promise<boolean> {
-    const generation = this.#store.loadGeneration;
-    const session = this.#operatorSession;
-    const previous = this.#counterKitchenNoteSave;
-    if (previous?.generation === generation && previous.session === session && previous.pending)
-      return previous.result;
-    const write = {
-      generation,
-      session,
-      pending: true,
-      result: this.#saveCounterKitchenNote(detail, editor),
-    };
-    this.#counterKitchenNoteSave = write;
-    void write.result.then(() => {
-      write.pending = false;
-    });
-    return write.result;
-  }
-
-  async #saveCounterKitchenNote(
-    detail: SaveKitchenNoteDetail,
-    editor?: TillOrderKitchenNote,
-  ): Promise<boolean> {
-    const store = this.#store;
-    if (
-      !store.persisted ||
-      detail.scopeKey !== store.kitchenNoteScopeKey ||
-      detail.visit !== store.loadGeneration ||
-      store.sending ||
-      store.editsLocked
-    )
-      return false;
-    if (editor?.busy) return false;
-    const generation = store.loadGeneration;
-    const session = this.#operatorSession;
-    const current = () =>
-      this.isConnected &&
-      session === this.#operatorSession &&
-      generation === store.loadGeneration &&
-      detail.scopeKey === store.kitchenNoteScopeKey;
-    const prior = this.#counterKitchenNoteAttempt;
-    const attempt =
-      prior?.generation === generation &&
-      prior.session === session &&
-      prior.key === detail.scopeKey &&
-      prior.note === detail.note &&
-      prior.revision === detail.revision
-        ? prior
-        : {
-            generation,
-            session,
-            key: detail.scopeKey,
-            note: detail.note,
-            revision: detail.revision,
-            ownerRevision: detail.scopeKey.startsWith("party:")
-              ? store.kitchenNoteOwnerRevision
-              : store.revision,
-            submissionId: crypto.randomUUID(),
-          };
-    this.#counterKitchenNoteAttempt = attempt;
-    const party = detail.scopeKey.startsWith("party:");
-    const scope = party ? { partyId: detail.scopeKey.slice(6) } : { workingOrderId: store.id };
-    if (editor) {
-      editor.refusal = "";
-    }
-    try {
-      const saved = await this.api.setKitchenNote(scope, {
-        submissionId: attempt.submissionId,
-        expectedNoteRevision: detail.revision,
-        note: detail.note,
-        ...(party
-          ? { expectedPartyRevision: attempt.ownerRevision }
-          : { expectedOrderRevision: attempt.ownerRevision, partyId: null }),
-      });
-      if (!current()) return false;
-      store.acceptKitchenNote(saved);
-      this.#counterKitchenNoteAttempt = undefined;
-      if (!store.dirty) this.#commitBasket(this.#basketPayload());
-      return true;
-    } catch (error) {
-      if (!current()) return false;
-      const code = (error as { code?: string }).code;
-      if (
-        ["kitchen_note.out_of_date", "working_order.out_of_date", "party.out_of_date"].includes(
-          code ?? "",
-        )
-      ) {
-        try {
-          const latest = await this.api.getKitchenNote(scope);
-          if (!current()) return false;
-          if ("workingOrderId" in latest.scope && latest.ownerRevision !== store.revision) {
-            if ((await this.#loadHeldOrder(store.id, () => !current())) === undefined) return false;
-            this.#commitBasket(this.#basketPayload());
-          } else store.acceptKitchenNote(latest);
-          editor?.closeEditor();
-          this.errorKey = "held.changed_elsewhere";
-          this.#counterKitchenNoteAttempt = undefined;
-        } catch {
-          if (current() && editor) editor.refusal = codeMessage(code!);
-        }
-      } else if (editor) editor.refusal = codeMessage(code ?? "server.internal");
-      return false;
-    }
-  }
-
-  async #flushCounterKitchenNote(): Promise<boolean> {
-    const noteSave = this.#counterKitchenNoteSave;
-    const generation = this.#store.loadGeneration;
-    const noteSession = this.#operatorSession;
-    if (noteSave?.generation === generation && noteSave.session === noteSession) {
-      if (
-        !(await noteSave.result) ||
-        generation !== this.#store.loadGeneration ||
-        noteSession !== this.#operatorSession
-      )
-        return false;
-    }
-    if (this.#store.persisted && this.#store.kitchenNoteDirty) {
-      if (
-        !(await this.#startCounterKitchenNote({
-          scopeKey: this.#store.kitchenNoteScopeKey,
-          revision: this.#store.kitchenNoteRevision,
-          visit: generation,
-          note: this.#store.kitchenNote,
-        }))
-      )
-        return false;
-      if (generation !== this.#store.loadGeneration || noteSession !== this.#operatorSession)
-        return false;
-    }
-    return true;
+    else void this.#counterKitchenNote.start(event.detail, editor);
   }
 
   async #counterPaymentLines(
@@ -6102,7 +5916,7 @@ export class TillApp extends LitElement {
     edited: boolean,
     toF2: boolean,
   ): Promise<SaleLine[] | undefined> {
-    if (!(await this.#flushCounterKitchenNote())) return undefined;
+    if (!(await this.#counterKitchenNote.flush())) return undefined;
     if (toF2 && !(await nothingToPay.saveReceiptForNothing(this.#nothingToPay()))) return undefined;
     return edited ? lines.flatMap((wire, index) => portionWireLines(rows[index]!, wire)) : lines;
   }
@@ -6177,7 +5991,7 @@ export class TillApp extends LitElement {
     lateSend?: LateSend,
     closedZoneId?: string,
   ): Promise<boolean> {
-    if (!(await this.#flushCounterKitchenNote())) return false;
+    if (!(await this.#counterKitchenNote.flush())) return false;
     if (!(this.#store.persisted && this.#store.dirty)) return true;
     if (this.#refuseUnreadBasket(false)) return false;
     const session = this.#operatorSession;
@@ -6448,7 +6262,9 @@ export class TillApp extends LitElement {
           if (parked.behind) {
             if (!(await this.#saveOverReplay(id, lines, rows, label, lateSend, closedZoneId)))
               return;
-          } else if (!(await this.#adoptCreatedCounterNote(id, basketVisit, session, "park")))
+          } else if (
+            !(await this.#counterKitchenNote.adoptCreated(id, basketVisit, session, "park"))
+          )
             return this.#holdUnreadCustomLine(id, session, basketVisit);
           this.#commitBasket(payload);
           if (!(await this.#readCustomLineIds(id, session))) return;
@@ -7444,7 +7260,7 @@ export class TillApp extends LitElement {
     let inactiveChoice = false;
     try {
       if (this.#store.persisted) {
-        if (!(await this.#flushCounterKitchenNote()) || session !== this.#operatorSession) return;
+        if (!(await this.#counterKitchenNote.flush()) || session !== this.#operatorSession) return;
         const expectedEdit = this.#counterExpectedEdit(id);
         const rename =
           label !== undefined &&
@@ -21333,11 +21149,9 @@ export class TillApp extends LitElement {
               )
           ) {
             this.#partyKitchenNote.close();
-          } else if (
-            event.detail.scopeKey === this.#store.kitchenNoteScopeKey &&
-            event.detail.visit === this.#store.loadGeneration
-          )
-            this.#counterKitchenNoteSave = undefined;
+          } else {
+            this.#counterKitchenNote.close(event.detail.scopeKey, event.detail.visit);
+          }
         }}
         @confirm-payment=${(event: Event) => void this.#onConfirmPayment(event)}
         @choose-invoice=${(event: Event) =>
