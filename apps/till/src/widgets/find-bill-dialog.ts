@@ -25,6 +25,9 @@ import type { StringKey } from "../i18n/strings.js";
 import { codeMessage } from "../i18n/codes.js";
 import { trackDialog } from "./track-dialog.js";
 
+/** What the collection window closed to: a receipt to make a full invoice, or the pay-later window. */
+export type FindBillCloseDetail = { saleId: string } | { deferred: true };
+
 export interface FindBillPayDetail {
   workingOrderId: string;
   tender: Tender;
@@ -193,8 +196,7 @@ export class TillFindBillDialog extends LitElement {
     this.active = false;
     this.#scope?.dispose();
     this.#scope = undefined;
-    const saleId = this.#fullInvoice;
-    this.#emit("find-bill-close", saleId === undefined ? undefined : { saleId });
+    this.#emit("find-bill-close", this.#closingTo);
   }
 
   closeSaved(): void {
@@ -204,16 +206,16 @@ export class TillFindBillDialog extends LitElement {
     this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.closeAfter("saved");
   }
 
-  /** Set by Full invoice instead: the receipt the close asks the till to open. */
-  #fullInvoice: string | undefined;
+  /** Set by Full invoice instead or Close as deferred payment: what the close asks the till to open. */
+  #closingTo: FindBillCloseDetail | undefined;
 
-  #back(fullInvoice?: string): void {
+  #back(closingTo?: FindBillCloseDetail): void {
     if (!this.isConnected || !this.active || this.busy || this.unconfirmed) return;
-    this.#fullInvoice = fullInvoice;
+    this.#closingTo = closingTo;
     void this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!
       .requestClose("navigation")
       .then((closed) => {
-        if (!closed) this.#fullInvoice = undefined;
+        if (!closed) this.#closingTo = undefined;
       });
   }
 
@@ -291,6 +293,7 @@ export class TillFindBillDialog extends LitElement {
     if (bill === null) return nothing;
     const amount = formatMoney(bill.stillOwed, currentLocale());
     const methods = this.#methods();
+    const saleId = bill.receiptSaleId;
     return html`<wt-dialog
       ${trackDialog()}
       .open=${this.active}
@@ -306,15 +309,27 @@ export class TillFindBillDialog extends LitElement {
           ><strong>${t("find_bill.owes").replace("{amount}", amount)}</strong>
         </div>
         ${
-          bill.receiptSaleId === undefined
+          saleId === undefined
             ? nothing
             : html`<wt-button
                 data-full-invoice-instead
                 variant="ghost"
                 align="start"
                 .disabled=${this.busy || this.unconfirmed}
-                @click=${() => this.#back(bill.receiptSaleId)}
+                @click=${() => this.#back({ saleId })}
                 >${t("invoice.full_instead")}</wt-button
+              >`
+        }
+        ${
+          bill.deferred === undefined
+            ? nothing
+            : html`<wt-button
+                data-close-deferred
+                variant="ghost"
+                align="start"
+                .disabled=${this.busy || this.unconfirmed}
+                @click=${() => this.#back({ deferred: true })}
+                >${t("deferred_close.title")}</wt-button
               >`
         }
         ${methods.length === 0 ? nothing : this.#methodFields(methods, amount)}

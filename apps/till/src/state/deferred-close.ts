@@ -1,5 +1,7 @@
 import { compareDecimal, decimal, addDecimal, subtractDecimal, sumDecimals } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
+import type { FoundBillClose } from "../api/find-bill-api.js";
+import type { BillRow } from "../api/find-bill-types.js";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import type { CurrentOrderRow } from "../api/kitchen-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
@@ -142,6 +144,29 @@ export type DeferredBill = Pick<
   | "invoiceDelivery"
 >;
 
+/** Find a bill's offer, from the bill's single read: a bill whose guests left without paying. */
+export function foundDeferredBill(input: {
+  row: BillRow & { close: FoundBillClose | null };
+  capabilities: readonly CapabilityFlag[];
+  /** A whole payment of the bill is still unanswered. */
+  unanswered: boolean;
+}): DeferredBill | undefined {
+  const { row } = input;
+  if (
+    row.collectionStatus !== "left_without_paying" ||
+    row.close === null ||
+    !input.capabilities.includes("close-deferred") ||
+    compareDecimal(decimal(row.stillOwed), decimal("0")) <= 0 ||
+    input.unanswered
+  )
+    return undefined;
+  return {
+    workingOrderId: row.workingOrderId,
+    ...(row.invoiceNumber === null ? {} : { invoiceNumber: row.invoiceNumber }),
+    ...row.close,
+  };
+}
+
 export interface DeferredRequestInput {
   bill: DeferredBill;
   offeredLanguages: readonly string[];
@@ -181,8 +206,11 @@ export function deferredCloseRequest(input: DeferredRequestInput): CloseDeferred
 export interface DeferredClosing {
   id: number;
   /** The Pay window it was opened from, which Cancel returns to: a table bill's, a presented
-   * bill's, or the Counter's, whose `visit` is the operator session. */
-  from: "bill" | "presented" | "counter";
+   * bill's, the Counter's or Find a bill's collection window, whose `visit` is the operator
+   * session. */
+  from: "bill" | "presented" | "counter" | "found";
+  /** Find a bill's: the edit state the bill was read with, which every confirm sends. */
+  expectedEdit?: BillEditExpected | null;
   counterPayPanel?: boolean;
   billId: string;
   visit: number;
@@ -199,7 +227,10 @@ export interface DeferredClosing {
 
 /** A deferred close window just opened on `bill`: idle, with nothing sent. */
 export function openedDeferred(
-  open: Pick<DeferredClosing, "id" | "from" | "counterPayPanel" | "visit" | "label" | "bill">,
+  open: Pick<
+    DeferredClosing,
+    "id" | "from" | "counterPayPanel" | "visit" | "label" | "bill" | "expectedEdit"
+  >,
 ): DeferredClosing {
   return {
     ...open,

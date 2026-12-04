@@ -235,6 +235,8 @@ import { CounterKitchenNote } from "./screens/counter-kitchen-note.js";
 import { PartyKitchenNote } from "./screens/till-party-kitchen-note.js";
 import { WaitingKitchenNote } from "./screens/waiting-kitchen-note.js";
 import { tillAppStyles } from "./till-app-styles.js";
+import { FoundDeferredClose } from "./state/found-deferred-close.js";
+import type { FindBillCloseDetail } from "./widgets/find-bill-dialog.js";
 import {
   CopiedBillQuestion,
   type CopiedBillSurface,
@@ -337,6 +339,7 @@ import {
   deferredView,
   counterDeferredOffered,
   deferredOffered,
+  foundDeferredBill,
   openedDeferred,
   type DeferredClosing,
   type DeferredOffer,
@@ -1656,6 +1659,14 @@ export class TillApp extends LitElement {
       this.result = invoice;
       this.#showTicket(billId, true, { surface, cashChange: null });
     },
+    say: (error) => (this.errorKey = error),
+  });
+
+  readonly #foundDeferred = new FoundDeferredClose({
+    open: (open) => this.#openDeferred(open),
+    session: () => this.#operatorSession,
+    show: (ticket, open) => this.#showDeferredTicket(ticket, open),
+    reopen: (billId) => this.#onFindBillOpen(billId),
     say: (error) => (this.errorKey = error),
   });
 
@@ -5526,7 +5537,7 @@ export class TillApp extends LitElement {
     this.findBillBusy = false;
   }
 
-  async #onFindBillOpen(event: CustomEvent<{ row: BillRow }>): Promise<void> {
+  async #onFindBillOpen(workingOrderId: string): Promise<void> {
     if (this.drill?.kind !== "find-bill" || this.findBillBusy) return;
     this.#cancelFindBillRead();
     const controller = (this.#findBillRead = new AbortController());
@@ -5542,7 +5553,7 @@ export class TillApp extends LitElement {
     this.findBillBusy = true;
     this.errorKey = undefined;
     try {
-      const row = await api.getFindBill(event.detail.row.workingOrderId, {
+      const row = await api.getFindBill(workingOrderId, {
         signal: controller.signal,
       });
       if (!current()) return;
@@ -5571,6 +5582,11 @@ export class TillApp extends LitElement {
           stillOwed: pending?.outstanding ?? row.stillOwed,
           receiptSaleId:
             this.fullInvoices && row.invoiceType === "F2" && !row.reissued ? row.saleId : undefined,
+          deferred: foundDeferredBill({
+            row,
+            capabilities: this.capabilities,
+            unanswered: pending !== undefined,
+          }),
         };
         this.findBillError = pending === undefined ? undefined : "sale.unconfirmed";
         this.findingBill = true;
@@ -5935,7 +5951,8 @@ export class TillApp extends LitElement {
       .busy=${this.findBillBusy}
       .active=${this.drill?.kind === "find-bill"}
       .backKey=${this.#homeScreen() === "counter" ? "find_page.back" : "action.back"}
-      @find-bill-open=${(event: CustomEvent<{ row: BillRow }>) => void this.#onFindBillOpen(event)}
+      @find-bill-open=${(event: CustomEvent<{ row: BillRow }>) =>
+        void this.#onFindBillOpen(event.detail.row.workingOrderId)}
       @find-bill-back=${() => this.#requestLeave(() => this.#onBackToCounter(true))}
       @find-transaction-open=${(event: CustomEvent<{ row: TransactionRow }>) => void this.#onFindTransactionOpen(event)}
       @find-correction-open=${(event: CustomEvent<{ correction: OpenInvoiceCorrection }>) => void this.#onFindCorrectionOpen(event)}
@@ -7913,6 +7930,8 @@ export class TillApp extends LitElement {
         });
       return;
     }
+    if (open.from === "found")
+      return void this.#foundDeferred.cancel(open, this.#deferredSend(open));
     if (this.#hasLeftOrder(open.billId, open.visit)) return;
     if (open.reread) void this.#loadPartyBills();
     else if (open.from === "presented") void this.#openPresented(open.billId);
@@ -8016,7 +8035,8 @@ export class TillApp extends LitElement {
       this.deferredClosing = null;
       return;
     }
-    if (counter) return await this.#sendDeferred(id, this.#counterDeferredRequest(asked), send);
+    if (counter || asked.from === "found")
+      return await this.#sendDeferred(id, this.#counterDeferredRequest(asked), send);
     if (this.#unsentOnScreen(billId)) {
       event.preventDefault();
       this.deferredClosing = { ...open, refusal: billUnsentText(this.#paymentBillLabel(billId)) };
@@ -8069,25 +8089,34 @@ export class TillApp extends LitElement {
     const session = this.#operatorSession;
     const same = () => this.isConnected && this.api === api && this.#operatorSession === session;
     const counter = open.from === "counter";
+    const found = open.from === "found";
     return {
       api,
-      party: counter ? null : this.orderParty,
+      party: counter || found ? null : this.orderParty,
       sent: this.#sentNow(),
       same,
       live: () =>
         same() &&
-        !(counter ? this.#hasLeftCounterOrder(billId, visit) : this.#hasLeftOrder(billId, visit)),
+        (found
+          ? this.drill?.kind === "find-bill"
+          : !(counter
+              ? this.#hasLeftCounterOrder(billId, visit)
+              : this.#hasLeftOrder(billId, visit))),
     };
   }
 
-  /** The Counter's close: a simplified invoice, no party, and the basket's own expected edit. A
-   * send with no answer is not read back first: the next confirm sends the same content under a
-   * new id, which the server answers with the close it already made. */
+  /** The Counter's close (a simplified invoice, the basket's own expected edit) or Find a bill's
+   * (the read's expected edit), with no party. A send with no answer is not read back first: the
+   * next confirm sends the same content under a new id, which the server answers with the close
+   * it already made. */
   #counterDeferredRequest(open: DeferredClosing): CloseDeferredRequest {
     return deferredCloseRequest({
       bill: open.bill,
       offeredLanguages: this.receiptLanguages,
-      expectedEdit: this.#counterExpectedEdit(open.billId),
+      expectedEdit:
+        open.from === "found"
+          ? (open.expectedEdit ?? null)
+          : this.#counterExpectedEdit(open.billId),
       party: null,
     });
   }
@@ -8131,6 +8160,7 @@ export class TillApp extends LitElement {
     const { api, party, live } = send;
     const { billId, visit } = open;
     if (open.from === "counter") return await this.#onCounterDeferredClosed(open, send);
+    if (open.from === "found") return await this.#foundDeferred.closed(open, send);
     let unread = false;
     let ticket: TillSaleResult | undefined;
     try {
@@ -8181,7 +8211,7 @@ export class TillApp extends LitElement {
         () => this.drill === origin,
       );
     this.result = ticket;
-    const surface = open.from === "counter" ? "counter" : "table";
+    const surface = open.from === "counter" || open.from === "found" ? "counter" : "table";
     this.#showTicket(open.billId, open.bill.invoiceNumber === undefined, {
       surface,
       cashChange: null,
@@ -8246,6 +8276,7 @@ export class TillApp extends LitElement {
     const open = this.#deferredNow(id);
     const checking =
       open !== null &&
+      open.from !== "found" &&
       this.#billDiscounts.ask(error, {
         counter: open.from === "counter",
         close: () => (this.deferredClosing = null),
@@ -8257,9 +8288,18 @@ export class TillApp extends LitElement {
     if (checking) return void (await checking);
     if (
       open &&
-      this.#copiedBills.refused(error, open.billId, open.from === "counter" ? "counter" : "table")
+      this.#copiedBills.refused(
+        error,
+        open.billId,
+        open.from === "counter" || open.from === "found" ? open.from : "table",
+      )
     )
       return void (this.deferredClosing = null);
+    if (open?.from === "found") {
+      this.deferredClosing = null;
+      this.errorKey = { code, ...words };
+      return;
+    }
     if (open?.from === "counter") {
       // The Counter's bill is not read back into the window: it closes, the screen says why, and
       // the basket is read again ({@link #rereadCounterDeferred}).
@@ -19304,8 +19344,11 @@ export class TillApp extends LitElement {
               ? "sale.unconfirmed"
               : undefined;
         }}
-        @find-bill-close=${(event: CustomEvent<{ saleId: string } | null>) => {
+        @find-bill-close=${(event: CustomEvent<FindBillCloseDetail | null>) => {
+          const [bill, edit] = [this.collectionBill, this.#collectionObservation?.expectedEdit];
           this.#navigation.dismissPay("counter");
+          if (event.detail && "deferred" in event.detail)
+            return this.#foundDeferred.open(bill, edit);
           const sale = event.detail && { ...event.detail, workingOrderId: null, refundId: null };
           if (sale) void this.#openHistoricalReceipt(sale);
         }}

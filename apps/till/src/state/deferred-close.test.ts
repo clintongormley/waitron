@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { balanceOf, billOf, paymentOf } from "../../test/bill-pay-app.js";
+import { billRow } from "../../test/find-bill-fixtures.js";
 import type { BillRefundView } from "../api/payments-api.js";
 import {
   type DeferredDishRow,
@@ -8,6 +9,7 @@ import {
   deferredCloseRequest,
   deferredGoneReason,
   deferredOffered,
+  foundDeferredBill,
   openedDeferred,
   paymentsHoldMoney,
 } from "./deferred-close.js";
@@ -337,5 +339,51 @@ describe("openedDeferred", () => {
       reread: false,
       sent: [],
     });
+  });
+});
+
+describe("foundDeferredBill", () => {
+  it("offers a left-unpaid issued bill from its single read, and each condition hides it", () => {
+    const close = {
+      revision: 8,
+      total: "120.00",
+      invoiceType: "F1" as const,
+      recipient: {
+        taxId: "B12345678",
+        legalName: "Acme SL",
+        address: "C/ Mayor 1",
+        countryCode: "ES",
+      },
+      receiptLanguage: "ca",
+    };
+    const found = (
+      over: Partial<Parameters<typeof foundDeferredBill>[0]> = {},
+      row: Partial<Parameters<typeof foundDeferredBill>[0]["row"]> = {},
+    ) =>
+      foundDeferredBill({
+        row: {
+          ...billRow({
+            workingOrderId: "wo-4",
+            invoiceNumber: "FS/160",
+            collectionStatus: "left_without_paying",
+            stillOwed: "120.00",
+          }),
+          close,
+          ...row,
+        },
+        capabilities: ["close-deferred"],
+        unanswered: false,
+        ...over,
+      });
+    expect(found()).toEqual({ workingOrderId: "wo-4", invoiceNumber: "FS/160", ...close });
+    expect(found({}, { invoiceNumber: null })).toEqual({ workingOrderId: "wo-4", ...close });
+    const hidden: [string, ReturnType<typeof foundDeferredBill>][] = [
+      ["waiting for payment", found({}, { collectionStatus: "waiting_for_payment" })],
+      ["no close facts", found({}, { close: null })],
+      ["no capability", found({ capabilities: [] })],
+      ["nothing owed", found({}, { stillOwed: "0.00" })],
+      ["an unanswered whole payment", found({ unanswered: true })],
+    ];
+    for (const [name, actual] of hidden) expect([name, actual]).toEqual([name, undefined]);
   });
 });

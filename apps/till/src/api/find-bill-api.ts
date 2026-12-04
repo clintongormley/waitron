@@ -30,6 +30,7 @@ import type {
   TenderRefundAcknowledgment,
 } from "./tender-refund-types.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
+import type { DeferredBill } from "../state/deferred-close.js";
 
 /** What a close as a deferred payment repeats of an issued bill; null while it has no invoice. */
 export type FoundBillClose = Pick<
@@ -78,6 +79,8 @@ export interface BillLookupRow {
   /** The bill's receipt, set only while staff may make it a full invoice: full invoices are on and
    * the receipt has not been made one. */
   receiptSaleId?: string | undefined;
+  /** What a close as a deferred payment repeats, set only while the bill is offered that way. */
+  deferred?: DeferredBill | undefined;
 }
 
 export class FindBillApi extends DrawerApi {

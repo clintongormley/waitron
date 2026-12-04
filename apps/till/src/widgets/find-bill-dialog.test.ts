@@ -145,6 +145,22 @@ describe("Find a bill", () => {
     expect(changes).toHaveBeenCalledTimes(1);
   });
 
+  it("offers Close as deferred payment only for a bill that can close that way, closing to it", async () => {
+    const plain = await mount();
+    expect(plain.shadowRoot!.querySelector("[data-close-deferred]")).toBeNull();
+    cleanupWidgets();
+    const deferred = { workingOrderId: "wo-1", revision: 8, total: "30.00" } as const;
+    const el = await mount({ ...debt, deferred: deferred as BillLookupRow["deferred"] });
+    const button = el.shadowRoot!.querySelector<HTMLElement>("[data-close-deferred]")!;
+    expect(button.textContent!.trim()).toBe(t("deferred_close.title"));
+    const closed: unknown[] = [];
+    el.addEventListener("find-bill-close", (event) => closed.push((event as CustomEvent).detail));
+    await click(el, "[data-close-deferred]");
+    await vi.waitFor(() => expect(closed).toEqual([{ deferred: true }]));
+    await click(el, "[data-close-deferred]");
+    expect(closed).toEqual([{ deferred: true }]);
+  });
+
   it.each([
     [
       "en",
