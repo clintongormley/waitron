@@ -404,7 +404,7 @@ it("puts a refused correction reason beside the reason field and leaves the form
   expect(sent).toHaveLength(1);
 });
 
-it("blocks a correction until staff reopen the day after its record changes", async () => {
+it("blocks an open correction when the day's record changes", async () => {
   let revision = "day-current";
   const { el, sent, liveData } = await mount({
     live: true,
