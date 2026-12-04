@@ -126,10 +126,16 @@ export class ThemesCard extends LitElement {
       wt-data-table::part(name-cell) {
         display: inline-flex;
         flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-1) var(--wt-space-2);
+        align-items: baseline;
+        column-gap: var(--wt-space-2);
+        /* Adds back the badge's negative block margin, so a badge under the name sits a full gap below it. */
+        row-gap: calc(var(--wt-space-2) + var(--wt-space-1));
         min-width: 0;
         max-width: 100%;
+      }
+      wt-data-table::part(row-badge) {
+        /* Cancels the badge's block padding so it does not make its line or row taller. */
+        margin-block: calc(-1 * var(--wt-space-1));
       }
       wt-data-table::part(name) {
         min-width: 0;
@@ -138,7 +144,9 @@ export class ThemesCard extends LitElement {
       wt-data-table::part(tags) {
         display: inline-flex;
         flex-wrap: wrap;
-        gap: var(--wt-space-1);
+        column-gap: var(--wt-space-1);
+        /* Adds back both badges' negative block margins, so wrapped badges keep a gap between. */
+        row-gap: calc(3 * var(--wt-space-1));
       }
     `,
   ];
@@ -203,11 +211,11 @@ export class ThemesCard extends LitElement {
           html`<span part="name-cell"
             ><span part="name" data-test=${`theme-row-${row.key}`}>${row.name}</span>${
               row.builtIn
-                ? html`<wt-lozenge part="tag built-in" tone="neutral" data-test="tag-built-in"
+                ? html`<wt-lozenge part="row-badge" tone="neutral" data-test="tag-built-in"
                     >${t("appearance.built_in")}</wt-lozenge
                   >`
                 : nothing
-            }${statusColumn ? nothing : this.#status(row)}</span
+            }${statusColumn ? nothing : this.#status(row, true)}</span
           >`,
       },
     ];
@@ -431,23 +439,24 @@ export class ThemesCard extends LitElement {
       ></wt-delete-dialog>`;
   }
 
-  #status(row: Row): TemplateResult | typeof nothing {
+  #status(row: Row, afterName = false): TemplateResult | typeof nothing {
     const tags: TemplateResult[] = [];
     if (row.inUse) {
       tags.push(
-        html`<wt-lozenge part="tag in-use" tone="current" data-test="tag-in-use"
+        html`<wt-lozenge part="row-badge" tone="current" data-test="tag-in-use"
           >${t("appearance.in_use")}</wt-lozenge
         >`,
       );
     }
     if (row.warnings > 0) {
       tags.push(
-        html`<wt-lozenge part="tag hard-to-read" tone="warning" data-test="tag-hard-to-read"
+        html`<wt-lozenge part="row-badge" tone="warning" data-test="tag-hard-to-read"
           >${countOf("appearance.hard_to_read_count", row.warnings)}</wt-lozenge
         >`,
       );
     }
-    return tags.length === 0 ? nothing : html`<span part="tags">${tags}</span>`;
+    if (tags.length === 0) return nothing;
+    return afterName ? html`${tags}` : html`<span part="tags">${tags}</span>`;
   }
 
   override render() {
