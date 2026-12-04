@@ -185,6 +185,15 @@ describe.each([
     ).toEqual(["none", "off", "false"]);
   });
 
+  it("shows the number before the identifier type", async () => {
+    const { el } = await mount(async () => THREE);
+    const fields = el.shadowRoot!.querySelectorAll(".fields [name]");
+    expect(Array.from(fields, (field) => field.getAttribute("name"))).toEqual([
+      "taxId",
+      "identifierType",
+    ]);
+  });
+
   it("keeps Find quiet and disabled while the field is empty, and primary once it has text", async () => {
     const { el } = await mount(async () => THREE);
     expect(findButton(el).disabled).toBe(true);
@@ -210,9 +219,9 @@ describe.each([
     },
   );
 
-  it("marks an invalid value only once Find is pressed, sends nothing, and clears the mark once fixed", async () => {
+  it("marks a bad check digit only once Find is pressed, sends nothing, and clears the mark once fixed", async () => {
     const { el, find } = await mount(async () => THREE);
-    await type(el, "12/34");
+    await type(el, "B12345678");
     expect(taxField(el).error).toBe("");
     expect(await bottomLine(el)).toBeNull();
     expect(findButton(el).disabled).toBe(false);
@@ -435,7 +444,7 @@ describe.each([
       expect(heard).toHaveLength(1);
       expect(heard[0]!.bubbles).toBe(true);
       expect(heard[0]!.composed).toBe(true);
-      await type(el, "12345678");
+      await type(el, "01234567L");
       expect(await bottomLine(el)).toBeNull();
       expect(el.shadowRoot!.querySelector("[data-test=admin-sign-in]")).toBeNull();
       expect(find).toHaveBeenCalledOnce();

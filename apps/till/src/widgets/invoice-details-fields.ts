@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
-import { focusFirstInvalid, submitOnEnter, draftScopeFor } from "@waitron/ui";
+import { FormFeedback, submitOnEnter, draftScopeFor } from "@waitron/ui";
 import type {
   AddressChosenDetail,
   AddressLookupProvider,
@@ -31,7 +31,7 @@ import {
   type RecipientIdentifierType,
 } from "@waitron/country-packs";
 import { isValidEmail } from "@waitron/shared";
-import "@waitron/ui/src/components/wt-input.js";
+import { invoiceIdentifierFields } from "@waitron/ui/src/invoice-identifier-fields.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-address-lookup.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
@@ -239,7 +239,7 @@ export class TillInvoiceDetailsFields extends LitElement {
   @state() private addressAttribution?: { text: string };
   #availabilityRequest?: AbortController;
   #addressRequest?: AbortController;
-  @state() private attempted = false;
+  readonly #feedback = new FormFeedback(this);
   @state() private countryCode = "ES";
   @state() private identifierType: RecipientIdentifierType = "tax-number";
   @state() private identifierCountryCode = "";
@@ -299,7 +299,7 @@ export class TillInvoiceDetailsFields extends LitElement {
 
   /** A check found an invalid field that is still invalid. */
   get failed(): boolean {
-    return this.attempted && Object.values(this.#errors()).some(Boolean);
+    return this.#feedback.attempted && Object.values(this.#errors()).some(Boolean);
   }
 
   #value(): RecipientDraft {
@@ -357,9 +357,9 @@ export class TillInvoiceDetailsFields extends LitElement {
    */
   check(): InvoiceDetails | undefined {
     if (!this.isConnected || !this.#active) return undefined;
-    this.attempted = true;
+    this.#feedback.press();
     if (Object.values(this.#errors()).some(Boolean)) {
-      void this.updateComplete.then(() => focusFirstInvalid(this));
+      void this.#feedback.focus(this);
       return undefined;
     }
     const identifier = this.#identifierResult();
@@ -710,7 +710,9 @@ export class TillInvoiceDetailsFields extends LitElement {
   }
 
   #fieldError(field: string, localError: string): string {
-    return (this.attempted && localError) || (this.refusalField === field ? this.refusal : "");
+    return (
+      (this.#feedback.attempted && localError) || (this.refusalField === field ? this.refusal : "")
+    );
   }
 
   #enter(event: KeyboardEvent): void {
@@ -771,42 +773,24 @@ export class TillInvoiceDetailsFields extends LitElement {
 
   override render() {
     const errors = this.#errors();
-    return html`<wt-input
-        name="taxId"
-        autocapitalize="none"
-        autocorrect="off"
-        spellcheck="false"
-        required
-        autocomplete="off"
-        .label=${t(this.identifierType === "tax-number" ? "invoice.tax_id" : "invoice.document_number")}
-        .value=${live(this.taxId)}
-        .error=${this.#fieldError("taxId", errors.taxId)}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("taxId", event)}
-        @keydown=${(event: KeyboardEvent) => this.#enter(event)}
-      ></wt-input>
-      <wt-combobox
-        name="identifierType"
-        search="never"
-        required
-        .label=${t("invoice.identifier_type")}
-        .value=${this.identifierType}
-        .options=${(["tax-number", "vat-number", "passport", "residence-country-id", "residence-certificate", "other-document"] as const).map((value) => ({ value, label: t(`invoice.identifier.${value}`) }))}
-        .error=${this.#fieldError("identifierType", errors.identifierType)}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("identifierType", event)}
-      ></wt-combobox>
-      ${
-        this.identifierType === "tax-number"
-          ? nothing
-          : html`<wt-combobox
-              name="identifierCountryCode"
-              required
-              .label=${t("invoice.identifier_country")}
-              .value=${this.identifierCountryCode}
-              .options=${RECIPIENT_IDENTIFIER_POLICY.documentCountryCodes.map((value) => ({ value, label: documentCountryNameFor(value, currentLocale()) }))}
-              .error=${this.#fieldError("identifierCountryCode", errors.identifierCountryCode)}
-              @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("identifierCountryCode", event)}
-            ></wt-combobox>`
-      }
+    return html`${invoiceIdentifierFields({
+        values: this.#value(),
+        numberLabel: t(
+          this.identifierType === "tax-number" ? "invoice.tax_id" : "invoice.document_number",
+        ),
+        typeLabel: t("invoice.identifier_type"),
+        countryLabel: t("invoice.identifier_country"),
+        // This parameter rejects a shared choice that the country package retires.
+        documentLabel: (type: RecipientIdentifierType) => t(`invoice.identifier.${type}`),
+        countryOptions: () =>
+          RECIPIENT_IDENTIFIER_POLICY.documentCountryCodes.map((value) => ({
+            value,
+            label: documentCountryNameFor(value, currentLocale()),
+          })),
+        error: (field) => this.#fieldError(field, errors[field]),
+        change: (field, event) => this.#change(field, event),
+        numberKeydown: (event) => this.#enter(event),
+      })}
       <wt-input
         name="legalName"
         required
@@ -856,7 +840,7 @@ export class TillInvoiceDetailsFields extends LitElement {
           autocomplete="off"
           .label=${t("invoice.postal_code")}
           .value=${live(this.postalCode)}
-          .error=${this.attempted ? errors.postalCode : ""}
+          .error=${this.#feedback.attempted ? errors.postalCode : ""}
           @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("postalCode", event)}
           @keydown=${(event: KeyboardEvent) => this.#enter(event)}
         ></wt-input>
@@ -866,7 +850,7 @@ export class TillInvoiceDetailsFields extends LitElement {
           autocomplete="off"
           .label=${t("invoice.locality")}
           .value=${live(this.locality)}
-          .error=${this.attempted ? errors.locality : ""}
+          .error=${this.#feedback.attempted ? errors.locality : ""}
           @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("locality", event)}
           @keydown=${(event: KeyboardEvent) => this.#enter(event)}
         ></wt-input>
@@ -877,7 +861,7 @@ export class TillInvoiceDetailsFields extends LitElement {
         autocomplete="off"
         .label=${t("invoice.province")}
         .value=${live(this.province)}
-        .error=${this.attempted ? errors.province : ""}
+        .error=${this.#feedback.attempted ? errors.province : ""}
         @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("province", event)}
         @keydown=${(event: KeyboardEvent) => this.#enter(event)}
       ></wt-input>

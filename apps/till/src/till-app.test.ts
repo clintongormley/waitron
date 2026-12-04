@@ -21986,7 +21986,7 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
 
         expect(el.shadowRoot!.querySelector("till-payments-paused-dialog")).toBeNull();
         await vi.waitFor(() => expect(retrievePlacedOrder).toHaveBeenCalledTimes(loadsBefore + 1));
-        expect(c.store.id).toBe("wo-sent");
+        await vi.waitFor(() => expect(c.store.id).toBe("wo-sent"));
       } finally {
         vi.useRealTimers();
       }

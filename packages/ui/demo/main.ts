@@ -1,4 +1,5 @@
-import { html } from "lit";
+import { html, render } from "lit";
+import { invoiceIdentifierFields } from "../src/invoice-identifier-fields.js";
 import {
   DROPDOWN_ICONS,
   applyTokens,
@@ -396,6 +397,9 @@ const panel = (theme: "light" | "dark") => `
     </div>
     <wt-report-dialog></wt-report-dialog>
     <wt-invoice-email-dialog></wt-invoice-email-dialog>
+    <wt-disclosure heading="Invoice identifier">
+      <div class="invoice-identifier"></div>
+    </wt-disclosure>
     <wt-dialog heading="Void sale">
       This creates a corrective record.
       <wt-button slot="footer" variant="danger">Void</wt-button>
@@ -440,6 +444,37 @@ app.innerHTML = `<div class="panels">${panel("light")}${panel("dark")}</div>`;
 
 for (const el of app.querySelectorAll<HTMLElement>(".panel")) {
   applyTokens(el);
+  const identifier = el.querySelector<HTMLElement>(".invoice-identifier")!;
+  const values: Parameters<typeof invoiceIdentifierFields>[0]["values"] = {
+    taxId: "",
+    identifierType: "tax-number",
+    identifierCountryCode: "",
+  };
+  const drawIdentifier = () =>
+    render(
+      invoiceIdentifierFields({
+        values,
+        numberLabel:
+          values.identifierType === "tax-number" ? "Customer NIF, NIE or CIF" : "Document number",
+        typeLabel: "Identifier type",
+        countryLabel: "Issuing country",
+        documentLabel: (type) =>
+          type === "tax-number" ? "Spanish tax ID" : type.replaceAll("-", " "),
+        countryOptions: () => [
+          { value: "FR", label: "France" },
+          { value: "ES", label: "Spain" },
+        ],
+        error: () => "",
+        change: (field, event) => {
+          if (field === "identifierType")
+            values.identifierType = event.detail.value as typeof values.identifierType;
+          else values[field] = event.detail.value;
+          drawIdentifier();
+        },
+      }),
+      identifier,
+    );
+  drawIdentifier();
   const invoiceEmail = el.querySelector("wt-invoice-email-dialog")!;
   invoiceEmail.labels = {
     heading: "Send by email",

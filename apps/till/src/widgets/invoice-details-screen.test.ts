@@ -125,6 +125,26 @@ it("marks every field a Spanish address needs as required", async () => {
     expect(named(el, name)!.required, name).toBe(true);
 });
 
+it("saves the invoice choice when Enter is pressed in the number field", async () => {
+  const el = await mount();
+  const sent = confirmations(el);
+  await fillValid(el);
+  const number = named<HTMLElementTagNameMap["wt-input"]>(el, "taxId")!;
+  await userEvent.click(page.elementLocator(number.shadowRoot!.querySelector("input")!));
+  await userEvent.keyboard("{Enter}");
+  expect(sent).toEqual([
+    {
+      invoiceType: "F1",
+      recipient: {
+        taxId: "12345678Z",
+        legalName: "Ana Garcia",
+        address: "1 Main Street, 28013 Madrid, Madrid",
+        countryCode: "ES",
+      },
+    },
+  ]);
+});
+
 it("keeps Use full invoice quiet and disabled while unchanged and after a failed press until fixed, but not after a server refusal", async () => {
   const el = await mount();
   expect(await saveState(el)).toEqual({ variant: "secondary", disabled: true });

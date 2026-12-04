@@ -167,17 +167,6 @@ describe("the invoice customer search", () => {
     });
   });
 
-  it("removes one leading ES from the typed number, and only one", async () => {
-    const response = await ask(withTaxId(SEARCH, "ESES12345678Z"), fixture.venue.adminDashboard);
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ taxId: "ES12345678Z", invoices: [] });
-    await refused(
-      await ask(withTaxId(DOWNLOAD, "ESES12345678Z"), fixture.venue.adminDashboard),
-      404,
-      { code: "invoice_customer.not_found", params: {} },
-    );
-  });
-
   it("downloads the invoices its search listed when sent the same text", async () => {
     for (const typed of ["es 12345678z", "ES12345678Z", "12.345.678-Z", "es b76543214"]) {
       const found = (await (
@@ -251,7 +240,7 @@ describe("both routes", () => {
       },
     );
 
-    it.each(["", "?taxId=ES", "?taxId=12345678%C3%91"])(
+    it.each(["", "?taxId=ES", "?taxId=12345678%C3%91", "?taxId=B12345678", "?taxId=ESES12345678Z"])(
       `refuses an administrator's tax number %s at ${route}, keeping it out of the log`,
       async (query) => {
         await refused(await ask(`${route}${query}`, fixture.venue.adminDashboard), 400, {

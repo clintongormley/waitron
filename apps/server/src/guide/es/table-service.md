@@ -247,10 +247,11 @@ de tickets, la factura se imprime al elegir **Imprimir la cuenta**; si no, se im
 la ventana posterior al cobro. Si la pantalla dice que no se ofrece el correo, añade un correo de contacto en la
 pestaña **Recibos** del departamento en **Departamentos y zonas**, en el panel.
 
-Elige **NIF español** para un NIF, NIE o CIF. Para un pasaporte u otro documento aceptado,
-elige su **Tipo de identificador**, **País emisor** y **Número de documento**. Introduce el número
-tal como aparece. Puedes usar un pasaporte con una dirección española: el país emisor pertenece
-al documento, independientemente de dónde viva el cliente. **Atrás**, arriba, sale sin guardar.
+Introduce el NIF, NIE o CIF del cliente en el primer campo y mantén **NIF español**. Para un
+pasaporte u otro documento aceptado, elige su **Tipo de identificador** y **País emisor**.
+En **Número de documento**, escribe el número tal como aparece en el documento. Puedes usar un
+pasaporte con una dirección española. El país emisor pertenece al documento, independientemente
+de dónde viva el cliente. **Atrás**, arriba, sale sin guardar.
 
 Elige el país de la dirección e introduce la calle y el número y la ciudad. Una dirección
 española también necesita un código postal válido de cinco cifras y la provincia; ambos son

@@ -1584,8 +1584,7 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   and the print agent's setup page onto the shared card.
   My hours and its day view are shared by the till and dashboard. Share Fix my hours, Check your
   times, To approve and the day editor next. On the till a dish's allergens are icons only, with a
-  chevron that lists them one per line. Share the tax number fields across both apps and use the
-  till's full check in customer lookup. Lane item;
+  chevron that lists them one per line. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-13--features-built-twice-a1817).
 - **A1308 closeout.** The 174 tables comprise 144 of the 145 planned tables, 24 later feature
   tables and six retained by recorded decisions. A1325 retired the planned `daily_closes` table.

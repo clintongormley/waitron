@@ -1,16 +1,15 @@
-import type { RecipientIdentifierType } from "@waitron/country-packs";
-import { storedRecipientIdentifier } from "./invoice-selection.js";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { formatInvoiceNumber } from "@waitron/core";
+import { normaliseInvoiceTaxId, type RecipientIdentifierType } from "@waitron/country-packs";
 import { invoiceDeliveries, invoiceSeries, sales } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { jsonFile, type PersonalDataFile } from "@waitron/module";
 import { centsToDecimal, saleId as brandSaleId } from "@waitron/shared";
 import { readInvoiceDocument } from "./invoice-document.js";
-import { normaliseInvoiceTaxId } from "./invoice-customer-tax-id.js";
 import { renderInvoicePdf } from "./invoice-pdf.js";
+import { storedRecipientIdentifier } from "./invoice-selection.js";
 import { invoicePdfFileName } from "./orders-invoice-pdf.js";
 import type { Logger } from "./logger.js";
 import { SALE_LOOKUP_CHUNK } from "./personal-data-actions.js";
