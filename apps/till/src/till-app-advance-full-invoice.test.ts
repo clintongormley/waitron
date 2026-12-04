@@ -245,7 +245,7 @@ describe("till-app: a part payer's own full invoice", () => {
   });
 
   it("a delivery-options answer that arrives after the payer changes Yes to No opens no screen", async () => {
-    let answerOptions = (_options: { printers: [] }) => undefined as void;
+    let answerOptions: (options: { printers: [] }) => void = () => undefined;
     const el = await askedYes(
       {},
       {
