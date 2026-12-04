@@ -41,6 +41,9 @@ the design system. Follow the controls and behaviour at the new base when matchi
   assignment checks. The printer-wiring fixtures now use POS profiles (`formFactor: "pos"`). Keep
   `equipment-profile-picker.ts`'s shared-display exclusion and carry forward the guide edits for
   the address disclosure, port and preview time.
+- At each cut, check main for A1799's shared read states, A1802's status badges and A1812's printer
+  option line. Use the existing table empty state and target picker until their shared replacements
+  are available. Follow the normal rebase rule if the later landing overlaps.
 
 ## Shared build and finish requirements
 
@@ -62,16 +65,16 @@ the design system. Follow the controls and behaviour at the new base when matchi
   with each screen slice. Preserve existing behavioural assertions when UI names and positions
   change.
 - Estimates count authored product and test lines. Count moved lines as additions and removals in
-  the PR and name the generated changes. PRs 1a, 1b and 6 expect roughly 25–35 generated lines
+  the PR and name the generated changes. PRs 1b, 2 and 6 expect roughly 25–40 generated lines
   combined in the core SQL and snapshot. Confirm the true size after regeneration. Every printer
   read identifies its kind or states why it needs both. Rebuild core with
   `pnpm --filter @waitron/server migration-baseline rebuild --set core`. Start the schema PR
   descriptions with the venue reset. Run `schema-constraints`, `append-only-triggers`,
   `behavioural-triggers`, `starting-migrations` and the unchanged fiscal `inmutabilidad` suites. Use
   the existing error registries and EN/ES messages.
-- Use signed-off commits and normal hooks. Run `finish-branch` after focused checks. Carry the A1776
-  queue's two parallel Claude run-it reads through both schema cuts of PR1 and PR6, with one for the
-  other slices. Let the usual push hook and current-head CI provide their own checks. Keep each
+- Use signed-off commits and normal hooks. Run `finish-branch` after focused checks. PR1a keeps two
+  parallel Claude run-it reads because it changes agent reports across packages. The three schema
+  cuts also take two reads. Let the usual push hook and current-head CI provide their own checks. Keep each
   slice within three hours to open its PR. Take material changes or growth beyond the runbook’s
   threshold back to the watcher. Update live backlog wording only when the slice changes the
   behaviour it describes.
@@ -79,9 +82,10 @@ the design system. Follow the controls and behaviour at the new base when matchi
   `printing-api.ts`, including in PRs 1a, 1b, 3 or 5 if they add one. Rough move estimates from the
   current rendering blocks are 45 lines in PR1a, 35 in PR1b, 180 in PR2, 60 in PR3, 150 in PR4,
   80 in PR5, 300 in PR6 and 240 in PR7. Count each on both sides of the diff.
-- For each of PRs 1a and 1b, add that cut's nullable `TEXT` column to the in-memory expected
-  `print_jobs` schema in `apps/server/scripts/demo-seed/seed.madrid-baseline.test.ts`. Insert it in
-  schema order in the existing `printJobsTable` transform with `notnull: 0`, `dflt_value: null` and
+- In PR1b put `printout_kind` after `tender_refund_id`. In PR2 put `last_delivery_failure` after
+  `printout_kind`. Append each cut's nullable `TEXT` column to the in-memory expected `print_jobs`
+  schema in the existing `printJobsTable` transform in
+  `apps/server/scripts/demo-seed/seed.madrid-baseline.test.ts`, with `notnull: 0`, `dflt_value: null` and
   `pk: 0`. Set the expected value to `null` on any captured rows. The English and Spanish captures
   have zero `print_jobs` rows in `before`, `provisioned` and `seeded`. The column comparison applies
   to every phase. Keep
@@ -92,8 +96,7 @@ the design system. Follow the controls and behaviour at the new base when matchi
 
 ## PR 1a · Explain why a print failed
 
-**Decision 13. About 220 product lines and 140 test lines, including Madrid, plus the generated
-baseline.**
+**Decision 13. About 175 product lines and 115 test lines.**
 
 - In `packages/print-agent/src/{transport,agent,client}.ts`, use the existing result request. Send
   one of `print_job.could_not_connect`, `print_job.connection_refused`,
@@ -111,16 +114,9 @@ baseline.**
   readable EN/ES wording, including `restart`, `timeout`, disabled, deleted, moved, switched,
   superseded receipt and drawer outcomes. Use the existing page failure mapping for office jobs and
   the safe catch-all for an unknown reason on either surface.
-- Save the reason and server result time in one nullable `lastDeliveryFailure` field
-  (`last_delivery_failure`, JSON in `TEXT`) in `packages/db/src/schema/print-jobs.ts`. Only an
-  accepted failed result from `reportPrintJob` or the invoice receipt claim writes it. The stamp
-  is when the server accepts the result. PR2 orders it against `deliveredAt` on the same clock.
-  A retry overwrites `claimedAt` before it has a result, and exhaustion clears `nextAttemptAt`.
-  Server actions can replace `lastError` with their own reason, such as a move, so reading that
-  field for connection status would lose the last delivery result. Moves, deletes, restarts,
-  claim timeouts and drawer expiry leave the delivery result alone. Use the same classifier in
-  the send catch in `runtime.ts`. `demo-printer.ts` claims and reports success through
-  `invoice-print.ts`.
+  Store the reason in `lastError`, which stays the source of the row and preview status. A move
+  still replaces that reason with the move outcome. Use the same classifier in the send catch in
+  `runtime.ts`. `demo-printer.ts` claims and reports success through `invoice-print.ts`.
 - In `apps/dashboard/src/widgets/{printer-job-status,print-job-preview}.ts`, `i18n/{strings,codes}.ts`
   and the queue's status cell, render the same localized failure reason in the row and preview.
   Extract the touched status cell into `apps/dashboard/src/screens/printer-queue-view.ts`. Put the
@@ -132,12 +128,11 @@ baseline.**
   failure, post-connect timeout and the result body. `runtime.retry.test.ts`, server
   `print-api.test.ts` and `invoice-print-api.test.ts` pin unknown-report catch-all storage, log-only
   detail, claim authentication, a classified invoice job failure with its delivery code intact,
-  idempotent reports and retry and drawer rules. Verify moves and server-ended jobs leave the
-  accepted result stamp alone. In `printers-screen.test.ts` and `print-job-preview.test.ts`, assert
+  idempotent reports and retry and drawer rules. In `printers-screen.test.ts` and
+  `print-job-preview.test.ts`, assert
   safe status text, including hold and uncertainty, and the printer and attempt count in the queue.
-  Keep the server preview cases for paper content. Run the Madrid comparison for
-  `last_delivery_failure` and `scripts/alert-codes.test.ts` and `scripts/errors-reachable.test.ts`
-  for the registry change.
+  Keep the server preview cases for paper content. Run `scripts/alert-codes.test.ts` and
+  `scripts/errors-reachable.test.ts` for the registry change.
 - **Finish.** Staff can read why a send failed in the queue and preview. Compare p4's failure
   wording and status treatment. Patch `print-queue` in both guides.
 
@@ -147,12 +142,19 @@ baseline.**
 baseline.**
 
 - In `packages/db/src/schema/print-jobs.ts` and `packages/printing/src/outbox.ts`, add nullable enum
-  `printoutKind` (`printout_kind`, `TEXT`) and copy it on `resendPrintJob`. Stamp unlinked jobs at
+  `printoutKind` (`printout_kind`, `TEXT`), bind it with `enumCheck` in
+  `print_jobs_printout_kind_ck` and copy it on `resendPrintJob`. Stamp unlinked jobs at
   their enqueue calls in `payment-slip-print.ts`, `receipt-print.ts` (collection),
   `print-printers-routes.ts` (tests and equipment labels), `report-api.ts`, `drawer-api.ts` and
   `kitchen-ticket-{corrections,moves}.ts` (unlinked notices). Derive other labels from drawer
   `kind`, A4 `pageDocument`, `saleId`, `tenderRefundId` and `kitchen_print_jobs` on
   `coalesce(resendOf, id)`.
+- Store only kinds the enqueue call can name directly. Use `payment_slip` (Payment slip / Resguardo
+  de pago), `collection_receipt` (Collection receipt / Recibo de recogida), `width_test` (Width test /
+  Prueba de ancho), `test_page` (Test page / Página de prueba), `sample_receipt` (Sample receipt /
+  Recibo de muestra), `equipment_label` (QR label / Etiqueta QR), `report` (Report / Informe),
+  `drawer_close` (Drawer close / Cierre de caja) and `kitchen_notice` (Kitchen notice / Aviso de
+  cocina). Use the existing drawer kind for Cash drawer / Cajón de efectivo.
 - In `apps/server/src/print-jobs-routes.ts` and a focused `print-job-labels.ts`, batch label facts
   from linked orders and the sale’s saved label. Use `deliversAsFullInvoice` with
   `counterpartyTaxId` and the `formatInvoiceNumber` call in `invoice-document.ts`. Keep one row per
@@ -162,8 +164,8 @@ baseline.**
 - **Red then green.** Exercise real enqueue labels, copied labels and one-row kitchen resend in
   `print-api.test.ts` and `print-job-reprint.test.ts`. Pin invoice numbers on roll and A4. In
   `printers-screen.test.ts` and `print-job-preview.test.ts`, assert names for linked, unlinked and
-  unidentified printouts alongside the existing status. Run the Madrid comparison for `printout_kind`
-  with PR1a's `last_delivery_failure` expectation still in place.
+  unidentified printouts alongside the existing status. Run the Madrid comparison for
+  `printout_kind` and verify the enum CHECK rejects an unknown kind in `schema-constraints`.
 - **Finish.** Staff can identify which printout a queue row describes. Compare p4's Printout cell
   and patch `print-queue` in both guides. Keep the re-layout backlog open. The enum identifies the
   kind, and re-layout still needs the versioned source document and builders described in
@@ -171,10 +173,18 @@ baseline.**
 
 ## PR 2 · Show which printers need attention
 
-**Decisions 1–12 and 31. About 330 product lines and 210 test lines.**
+**Decisions 1–12 and 31. About 375 product lines and 235 test lines, including Madrid, plus the
+generated baseline.**
 
+- Save the reason and server result time in one nullable `lastDeliveryFailure` field
+  (`last_delivery_failure`, JSON in `TEXT`) in `packages/db/src/schema/print-jobs.ts`. Only an
+  accepted failed result from `reportPrintJob` or the invoice receipt claim writes it. Stamp it
+  when the server accepts the result, on the same clock as `deliveredAt`. A retry overwrites
+  `claimedAt` before it has a result and exhaustion clears `nextAttemptAt`. Server actions can
+  replace `lastError` with their own reason. Moves, deletes, restarts, claim timeouts and drawer
+  expiry leave the delivery result alone.
 - Extend `apps/server/src/printer-job-summaries.ts` and its receipt and opt-in A4 consumers in
-  `print-printers-routes.ts` and `page-printers-api.ts`. Compare PR1a's `lastDeliveryFailure` with
+  `print-printers-routes.ts` and `page-printers-api.ts`. Compare `lastDeliveryFailure` with
   successful document results by their server result times and choose a deterministic winner on a
   tie. The network connection failures are `print_job.could_not_connect`,
   `print_job.connection_refused` and `print_job.stopped_answering`. A queued job has no result. A
@@ -200,13 +210,15 @@ baseline.**
   `printers-screen.ts` and `i18n/strings.ts`, set the Printers title and lead, move Add beside the
   title and reorder the existing `wt-tabs`. Update the Add opener lookup when the button leaves
   the tabs' actions slot. Keep `wt-tab-change`, the no-active-agent default and direct tab links.
-  Put Name and Status first and use the table’s empty state.
+  Put Name and Status first. Use the table’s empty sentence and the page’s Add action, following
+  A1799 round 2. Show that version beside p9, whose frame shows an icon and repeats Add.
 - **Red then green.** In server `print-api.test.ts`, `page-printers-api.test.ts` and
   `print-api.printer-wiring.test.ts`, test a recent retry failure on an older job after a newer job
   printed, a move of the latest failed job leaving that connection warning in place, the next
   successful print clearing it, expired local reports, and an A4 hold disappearing when the job
   ends. Assert an unrelated print clears the connection warning while the existing alert still
-  counts the earlier unprinted ticket. A drawer pulse leaves the connection warning in place. Use
+  counts the earlier unprinted ticket. A drawer pulse leaves the connection warning in place. Run
+  the Madrid comparison with both nullable columns. Use
   the real-agent cases in `print-agent-e2e.test.ts` and `page-print-agent-e2e.test.ts` for receipt
   and office qualification. In dashboard `printers-screen.test.ts`, `printers-screen.search.test.ts`
   and `printers-screen.a11y.test.ts`, assert the explicit tab beats the default, Add is reachable
@@ -241,8 +253,8 @@ baseline.**
   existing failed-job resend. Require `endMovedPrintJob` to return true before resending a waiting
   job. Use `withRecoverableWrite` from `@waitron/db` for each job, following its use in
   `optional-document.ts`. Named eligibility refusals such as `print_job.not_resendable` undo that
-  job’s partial writes and count as skipped. An unexpected failure to end a rechecked job or a
-  storage failure aborts the transaction. Preserve original and copy rules, invoice claim
+  job’s partial writes and count as skipped. Rethrow every other error from the recovery callback so
+  an unexpected end or storage failure aborts the transaction. Preserve original and copy rules, invoice claim
   ownership, transport retries and drawer rules.
 - Extend `apps/dashboard/src/screens/printer-queue-view.ts` in place. Reuse
   `widgets/print-job-reprint-dialog.ts` for the target picker and add the call to
@@ -273,9 +285,10 @@ baseline.**
   the host as text. Use PR2’s local reporting agent IDs, last delivering agent for raw network
   printers and registered A4 agent. Preserve distinct office queues sharing a host and do not infer
   reach from an announced name. Reuse the existing Bluetooth unavailable reasons. Put the secondary
-  Add an agent action beside the shared table search. Use the same token-based pill for Main and
-  the printer kinds in PR5. Put the explanation, headings, pill text and next steps in
-  `i18n/strings.ts`.
+  Add an agent action beside the shared table search. Use the shared badge for Main when A1802
+  supplies its current/in-use meaning. Keep Main as text until then. PR5 follows the same rule for
+  printer kinds, using the neutral meaning. Put the explanation, headings, labels and next steps
+  in `i18n/strings.ts`.
 - **Red then green.** In `printers-screen.test.ts`, use different current, spare and independent
   agents, matching local reports, a network printer last delivered by a different agent and two A4
   queues on the same host. Assert readable names under the right agents, a plain host with no raw
@@ -339,17 +352,18 @@ baseline.**
 
 - Move the wizard out of `apps/dashboard/src/screens/printers-screen.ts` into
   `printer-calibration.ts`. Use `printer-edit-form.ts` for shared portable and drawer questions and
-  `wt-segmented-control` with `equal-width`. Set `--wt-segmented-selected-fill` to
-  `--wt-color-primary` and `--wt-segmented-selected-ink` to `--wt-color-on-primary` for the specified
-  selected look. Reuse `SETTING_WIDTHS`, the existing ruler and QR choices in `wt-disclosure`,
+  `wt-segmented-control` with `equal-width`. Use the shared selected text-colour fill from the
+  owner's A1811 round 10 decision. Show it beside the earlier primary-colour c4/c7 frames. Reuse
+  `SETTING_WIDTHS`, the existing ruler and QR choices in `wt-disclosure`,
   sample and drawer requests, URL step handling and the draft scope. Use saved paper settings for
   initial field values and start new printers on No for portable. Preserve saved answers when
   recalibrating. Keep the dashboard's `wt-modal`, `wt-form-actions` and draft leave checks. For the
-  handoff, keep the selected printer and close the details modal through `open = false`. Wait for
-  its `wt-close` before opening calibration, following `#closeModal` in `printers-screen.ts`. The
-  details dismiss handler clears the printer address, so the handoff uses the programmatic close
-  path. Save and accepted Cancel or Escape wait for calibration to close, then reopen details and
-  return focus to Calibrate printer. Keep the details opener for its final close. A direct
+  handoff, keep the selected printer and bind the details modal's `open` to both the selection and
+  whether details are suspended for calibration. Set that state before waiting for `wt-close` and
+  then open calibration. The details dismiss handler clears the printer address, so the handoff uses
+  the programmatic close path. After Save or accepted Cancel or Escape, wait for calibration to
+  close and clear the suspension to reopen details. Return focus to Calibrate printer and keep the
+  details opener for its final close. A direct
   calibration link returns to details, and Add returns to the list. Step Back stays in the wizard.
   Keep width and sample requests secondary and the drawer result a human answer. “Stayed closed”
   shows the checks and still allows Save under the normal draft rules.
