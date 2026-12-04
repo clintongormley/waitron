@@ -127,6 +127,12 @@ it("keeps Pay available while a partly paid order's balance loads", async () => 
   );
   expect(tender.shadowRoot!.querySelector("[data-counter-pay]")).not.toBeNull();
   expect(el.shadowRoot!.querySelector("[data-counter-bill-payments]")).toBeNull();
+
+  el.overpaidBalance = { ...el.overpaidBalance, reserved: "1.00", outstanding: "1.80" };
+  el.store.addProduct(dish, "1");
+  await el.updateComplete;
+  await tender.updateComplete;
+  expect(tender.shadowRoot!.querySelector("[data-counter-pay]")?.textContent).toContain("9,60");
 });
 
 it("shows one live Counter balance while hiding settlement through the next balance read", async () => {

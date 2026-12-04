@@ -178,6 +178,7 @@ import {
   emptyOpenBill,
   finishBlocker,
   overpaidOf,
+  reservedOf,
   owing,
   paidInPart,
   printBillOffered,
@@ -4296,6 +4297,7 @@ export class TillTableOrderScreen extends LitElement {
 
   #draftBillDue(draft: WorkingOrderStore | null): Decimal | undefined {
     const balance = this.#balanceShown();
+    if (reservedOf(balance) !== null) return;
     return draftBillDue(balance, this.#draftBillTotal(draft, balance));
   }
 

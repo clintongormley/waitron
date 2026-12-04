@@ -934,9 +934,9 @@ importe en lugar de **Cobrar**. Cuando más de una cuenta de la mesa debe dinero
 platos sin enviar de cualquiera de sus cuentas. Abre **Cobrar** para elegir el idioma del ticket
 o una factura completa. Para introducir los datos antes de cobrar, elige **Factura completa** en
 **⋮** junto a la cuenta. Si ya has cobrado algo, consulta **Pagado** y **Queda por pagar** debajo
-del pedido. El total incluye los platos de **Nuevo pedido**. Si se había pagado de más,
-**Cobrar** vuelve a aparecer cuando queda dinero por pagar. Envíalos o quítalos antes de elegir
-**Devolver** o **Dejar de propina** en una cuenta pagada de más. El pie no tiene **Aparcar**: la
+del pedido. El total incluye los platos de **Nuevo pedido**. Envíalos o quítalos antes de elegir
+**Devolver** o **Dejar de propina** en una cuenta pagada de más. Si se había pagado de más,
+**Cobrar** vuelve a aparecer cuando queda dinero por pagar. El pie no tiene **Aparcar**: la
 cuenta ya espera en su mesa. En un terminal de camarero, si se cobra una cuenta con factura simplificada y quedan otras,
 **Volver a la mesa** abre la primera cuenta pendiente.
 

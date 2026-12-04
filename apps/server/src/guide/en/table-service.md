@@ -871,11 +871,10 @@ this table** above the foot shows what the whole table owes, dishes not yet sent
 bills included. Open **Pay** to choose a receipt language or a full invoice. To enter invoice
 details before paying, choose **Full invoice** from the bill's **⋮**. On a bill that has taken a
 payment, check **Paid** and **Still to pay** below the order. The total includes dishes in
-**New order**. If the bill was overpaid, **Pay** returns when there is money still to pay.
-Send or remove those dishes before choosing **Refund** or **Keep as tip** on an
-overpaid bill. The foot has no **Park**: a table's bill already waits at its table. On a
-handheld, when a bill is paid with a simplified invoice and others are not, **Back to the table**
-opens the first unpaid bill.
+**New order**. Send or remove those dishes before choosing **Refund** or **Keep as tip** on an
+overpaid bill. If the bill was overpaid, **Pay** returns when there is money still to pay.
+The foot has no **Park** because the bill already waits at the table. On a handheld, when a bill is
+paid with a simplified invoice and others are not, **Back to the table** opens the first unpaid bill.
 
 Waitron takes no payment for a bill with dishes not yet sent. While the bill on screen has your
 new dishes, or another person's unsent dishes for it are shown with their **Take over

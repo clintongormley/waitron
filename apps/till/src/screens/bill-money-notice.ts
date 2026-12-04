@@ -40,7 +40,7 @@ function outstandingAt(balance: BillBalance, total: string): Decimal {
   );
 }
 
-/** Use the edited balance for Pay when money has been received and no card is still in progress. */
+/** Use the edited balance for Pay when there is money received or reserved. */
 export function draftBillDue(
   balance: BillBalance | null | undefined,
   draftTotal: string | null | undefined,
@@ -48,8 +48,7 @@ export function draftBillDue(
   if (
     balance == null ||
     draftTotal == null ||
-    isZeroDecimal(decimal(balance.received)) ||
-    !isZeroDecimal(decimal(balance.reserved))
+    (isZeroDecimal(decimal(balance.received)) && isZeroDecimal(decimal(balance.reserved)))
   )
     return undefined;
   return outstandingAt(balance, draftTotal);
