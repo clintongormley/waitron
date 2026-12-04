@@ -7552,6 +7552,7 @@ export class TillApp extends LitElement {
         .ownReceiptOffered=${open.printed !== true}
         .invoiceChoiceOffered=${choice.offered}
         .invoice=${choice.invoice}
+        .savedInvoice=${choice.saved}
         @pay-choose-invoice=${() => this.#onPayChooseInvoice(open)}
         .receiptLanguage=${this.#payReceiptLanguage(open)}
         @pay-choose-receipt-language=${() => this.#onPayChooseReceiptLanguage(open)}
@@ -7666,8 +7667,8 @@ export class TillApp extends LitElement {
     );
   }
 
-  #payInvoiceChoice(open: BillPaying): ReturnType<typeof payInvoice.payInvoiceChoiceFor> {
-    return payInvoice.payInvoiceChoiceFor(open, {
+  #payInvoiceChoice(open: BillPaying) {
+    const facts = {
       ...this.#payInvoiceFacts(),
       fullInvoices: this.fullInvoices,
       partyOpen: this.orderParty?.id !== undefined,
@@ -7675,7 +7676,9 @@ export class TillApp extends LitElement {
       equipment: this.deviceEquipment,
       limit: this.#simplifiedInvoiceLimit,
       printsReceipts: this.#mayPrintReceipt,
-    });
+    };
+    const saved = payInvoice.paySavedInvoice(open, facts);
+    return { ...payInvoice.payInvoiceChoiceFor(open, facts), saved };
   }
 
   readonly #payPrinter = new PayInvoicePrinter(this, this.#store, {

@@ -194,6 +194,38 @@ describe("sharePaidScreen", () => {
     ).toBe("Factura propia enviada a Oficina");
   });
 
+  const notPrinted = "Own invoice not printed: no receipt printer is assigned to this device";
+  const barOff = "Own invoice not printed: Bar is switched off";
+  const onBar = { by: "print", printer: "Bar", printerId: BAR_PRINTER.id } as const;
+  it.each([
+    ["no saved delivery, its receipt printer on", printers(true), null, "Own invoice sent to Bar"],
+    ["no saved delivery, its receipt printer off", printers(false), null, barOff],
+    ["no saved delivery, no receipt printer", printers(null), null, notPrinted],
+    ["the bill's delivery on its receipt printer, switched off", printers(false), onBar, barOff],
+    [
+      "the bill's delivery on its receipt printer, switched on",
+      printers(true),
+      onBar,
+      "Own invoice sent to Bar",
+    ],
+  ] as const)(
+    "on a full-invoice bill, says where an own invoice went with %s",
+    (_, equipment, invoiceDelivery, line) => {
+      const over = { fullInvoice: true, invoiceDelivery };
+      expect(shown({ ownReceipt: true, equipment }, over).receiptLine).toBe(line);
+    },
+  );
+
+  it("on a full-invoice bill with no saved delivery, says the own invoice waits for the card, in Spanish too", () => {
+    const pending = { ownReceipt: true, taken: { pending: "24.44" } };
+    const over = { fullInvoice: true, invoiceDelivery: null };
+    expect(shown(pending, over).receiptLine).toBe("Own invoice is sent when the card goes through");
+    setLocale("es");
+    expect(shown({ ownReceipt: true, equipment: printers(false) }, over).receiptLine).toBe(
+      "Factura propia sin imprimir: Bar está desactivada",
+    );
+  });
+
   it("names the printer the device has when the guest's card goes through", () => {
     const taken: ShareTaken = { pending: "24.44" };
     const run = recorded({ ownReceipt: true, taken });

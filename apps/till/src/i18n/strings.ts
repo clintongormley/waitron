@@ -2633,6 +2633,9 @@ export const en = {
   "paid.own_invoice_a4": "Own invoice printed on A4",
   "paid.own_invoice_emailed": "Own invoice emailed to {address}",
   "paid.own_invoice_after_card": "Own invoice is sent when the card goes through",
+  "paid.own_invoice_no_printer":
+    "Own invoice not printed: no receipt printer is assigned to this device",
+  "paid.own_invoice_printer_off": "Own invoice not printed: {printer} is switched off",
   "bill_pay.unconfirmed":
     "This payment could not be confirmed. Check again continues this same payment: if it was not recorded, it may charge the card or record the cash payment.",
   "bill_pay.unconfirmed_elsewhere":
@@ -5710,6 +5713,9 @@ export const es: Record<StringKey, string> = {
   "paid.own_invoice_a4": "Factura propia impresa en A4",
   "paid.own_invoice_emailed": "Factura propia enviada por correo a {address}",
   "paid.own_invoice_after_card": "La factura propia se envía cuando se acepte la tarjeta",
+  "paid.own_invoice_no_printer":
+    "Factura propia sin imprimir: este dispositivo no tiene ninguna impresora de tickets asignada",
+  "paid.own_invoice_printer_off": "Factura propia sin imprimir: {printer} está desactivada",
   "bill_pay.unconfirmed":
     "No se ha podido confirmar este cobro. Comprobar de nuevo continúa ese mismo cobro: si no estaba registrado, puede cobrar la tarjeta o registrar el efectivo.",
   "bill_pay.unconfirmed_elsewhere":

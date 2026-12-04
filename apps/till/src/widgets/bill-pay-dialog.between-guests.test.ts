@@ -256,7 +256,7 @@ describe("till-bill-pay-dialog: Paid after An amount", () => {
     async (delivery, line) => {
       const { el, quotes } = await started(false, {
         equipment: { roles: [roleOf("receipt", equipmentItem("printer-1", "Bar"), [])] },
-        invoice: { name: "Acme SL", delivery, receiptAllowed: true },
+        savedInvoice: { name: "Acme SL", delivery, receiptAllowed: true },
       });
       await takeAmount(el, quotes, "p1", { hasTicket: true });
       expect(paid(el)?.receiptLine).toBe(line);
@@ -439,9 +439,11 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
     expect(paid(asked.el)!.receiptLine).toBe("Own receipt sent to Bar");
     cleanupWidgets();
 
+    const acme = { name: "Acme SL", delivery: null, receiptAllowed: false };
     const invoiced = await started(false, {
       invoiceChoiceOffered: true,
-      invoice: { name: "Acme SL", delivery: null, receiptAllowed: false },
+      invoice: acme,
+      savedInvoice: acme,
     });
     await firstPaid(invoiced.el, invoiced.quotes);
     expect(paid(invoiced.el)!.receiptLine).toBe("Full invoice at the end, with the bill");

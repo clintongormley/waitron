@@ -67,7 +67,8 @@ export function paidFeedback(
 /** Only what the till knows: the server issues an own receipt once the card is received, and
  * queues it on the device's receipt printer only if that printer is switched on then. If the
  * device's equipment was not read when the payment was received, it says nothing. On a bill set
- * for a full invoice with a delivery, the own invoice goes that way instead. */
+ * for a full invoice, the own invoice goes the bill's invoice's way, which is that printer when it
+ * names none or names it. */
 export function receiptLine(
   share: Pick<PaidShare, "ownReceipt" | "printer" | "state">,
   fullInvoice: boolean,
@@ -75,7 +76,12 @@ export function receiptLine(
 ): string {
   if (share.ownReceipt !== true)
     return t(fullInvoice ? "paid.invoice_at_end" : "paid.receipt_at_end");
-  if (delivery !== null) {
+  const printer = share.printer;
+  const off =
+    printer?.kind === "switched_off" &&
+    delivery?.by === "print" &&
+    delivery.printerId === printer.id;
+  if (delivery !== null && !off) {
     if (share.state === "card") return t("paid.own_invoice_after_card");
     if (delivery.by === "email")
       return fill(t("paid.own_invoice_emailed"), { address: delivery.address });
@@ -83,14 +89,14 @@ export function receiptLine(
       ? t("paid.own_invoice_a4")
       : fill(t("paid.own_invoice_sent"), { printer: delivery.printer });
   }
-  const printer = share.printer;
   if (printer === undefined) return "";
+  const own = fullInvoice ? "paid.own_invoice" : "paid.own_receipt";
   if (printer.kind === "switched_off")
-    return fill(t("paid.own_receipt_printer_off"), { printer: printer.name });
-  if (printer.kind !== "ready") return t("paid.own_receipt_no_printer");
+    return fill(t(`${own}_printer_off`), { printer: printer.name });
+  if (printer.kind !== "ready") return t(`${own}_no_printer`);
   return share.state === "card"
-    ? t("paid.own_receipt_after_card")
-    : fill(t("paid.own_receipt_sent"), { printer: printer.name });
+    ? t(`${own}_after_card`)
+    : fill(t(`${own}_sent`), { printer: printer.name });
 }
 
 /** The screen after one guest of Split equally pays, or leaves a card at the reader, while guests are left to pay. */

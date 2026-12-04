@@ -4185,7 +4185,7 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
       setLocale(locale);
       try {
         const el = await confirming({ kind: "contribution", amount: "30.00" }, "30.00", {
-          invoice: {
+          savedInvoice: {
             name: "Acme SL",
             delivery: { by: "email", address: "acme@example.es" },
             receiptAllowed: true,

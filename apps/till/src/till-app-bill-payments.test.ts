@@ -73,6 +73,7 @@ import {
   diskFullNotice,
   pollDiskNotice,
   roleOf,
+  BAR_PRINTER,
   splitAmong,
   pressPayDish,
   typeCash,
@@ -10657,14 +10658,29 @@ describe("till-app: a part payer's own receipt", () => {
   });
 
   it("asks on a bill set for a full invoice, and Yes sends ownReceipt", async () => {
-    const { el } = await mountApp(partPaid({ invoiceType: "F1", recipient: acme }));
+    const own = paymentOf({ applied: "30.00", tendered: "30.00", hasTicket: true });
+    const { el } = await mountApp({
+      ...partPaid({ invoiceType: "F1", recipient: acme }),
+      takeBillPayment: vi
+        .fn()
+        .mockResolvedValue(
+          takenOf(own, { received: "30.00", outstanding: "90.00", payments: [own] }),
+        ),
+      getDeviceEquipment: vi.fn().mockResolvedValue({
+        roles: [roleOf("receipt", BAR_PRINTER, [BAR_PRINTER])],
+      }),
+    });
     await toTake(el);
 
+    expect(text(inDialog(el, "[data-pay-own-receipt] legend"))).toBe(
+      `${t("bill_pay.own_invoice")}\u2060*`,
+    );
     await answerOwnReceipt(el, "yes");
     await press(el, "[data-pay-confirm]");
 
     expect(sent()).toHaveLength(1);
     expect(sent()[0]).toMatchObject({ ownReceipt: true });
+    expect(paidScreen(el)?.receiptLine).toBe("Own invoice sent to Barra");
   });
 });
 

@@ -9093,6 +9093,8 @@ describe("a parked counter bill from Find a bill", () => {
     row: BillRow,
     device: Record<string, unknown>,
     payments: BillPaymentView[] = [],
+    order: Record<string, unknown> = {},
+    over: Record<string, unknown> = {},
   ) {
     const { el } = await mountApp({
       ...device,
@@ -9120,6 +9122,7 @@ describe("a parked counter bill from Find a bill", () => {
             product: draughtBeer,
           },
         ],
+        ...order,
       }),
       getTabLines: vi.fn().mockResolvedValue({
         revision: 1,
@@ -9152,6 +9155,7 @@ describe("a parked counter bill from Find a bill", () => {
         .fn()
         .mockResolvedValue({ status: "done", jobId: "job-1", canRetry: false }),
       getInvoiceDeliveries: vi.fn().mockResolvedValue(null),
+      ...over,
     });
     await flush(el);
     emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
@@ -9476,6 +9480,54 @@ describe("a parked counter bill from Find a bill", () => {
     } finally {
       await page.viewport(viewport.width, viewport.height);
     }
+  });
+
+  it("on a till, asks a part payer of a bill saved as a full invoice for a receipt or invoice, and and Yes takes it", async () => {
+    const el = await openRow(
+      partPaid,
+      noCounterTill,
+      [],
+      {
+        invoiceType: "F1",
+        recipient: { taxId: "B12345678", legalName: "Acme SL" },
+        invoiceDelivery: { medium: "email", recipient: "acme@example.es" },
+      },
+      {
+        previewBillPayment: vi.fn().mockResolvedValue(cash("2.00", "0.00")),
+        takeBillPayment: vi.fn().mockResolvedValue(
+          takenOf(
+            { applied: "2.00", tendered: "2.00", hasTicket: true },
+            {
+              workingOrderId: "wo-parked",
+              total: "9.90",
+              received: "7.00",
+              outstanding: "2.90",
+              payments: [
+                paymentOf({ id: "pay-0", applied: "5.00", tendered: "5.00" }),
+                paymentOf({ applied: "2.00", tendered: "2.00", hasTicket: true }),
+              ],
+            },
+          ),
+        ),
+      },
+    );
+    await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+    await type(el, "amount", "2");
+    await type(el, "tendered", "2");
+    await press(el, "[data-pay-continue]");
+
+    expect(text(inDialog(el, "[data-pay-own-receipt] legend"))).toBe(
+      `${t("bill_pay.own_invoice")}\u2060*`,
+    );
+    await answerOwnReceipt(el, "yes");
+    await press(el, "[data-pay-confirm]");
+
+    expect(sent()[0]).toMatchObject({ ownReceipt: true });
+    await flush(el);
+    expect(paidScreen(el)).toBeNull();
+    expect(text(dialog(el)!.shadowRoot!.querySelector("[data-pay-taken]"))).toBe(
+      t("bill_pay.taken"),
+    );
   });
 
   it.each(devices)("on %s, a part-paid bill still opens on a contribution", async (_, device) => {

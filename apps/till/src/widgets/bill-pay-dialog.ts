@@ -221,6 +221,8 @@ export class TillBillPayDialog extends LitElement {
   /** Pay offers Full invoice instead, or shows {@link invoice} once one is saved. */
   @property({ type: Boolean }) invoiceChoiceOffered = false;
   @property({ attribute: false }) invoice: PayInvoice | null = null;
+  /** The full invoice the bill holds, offered or not: what a payer's own one is and how it goes. */
+  @property({ attribute: false }) savedInvoice: PayInvoice | null = null;
   /** Pay for items' choice where the box says the items start as a full invoice; null elsewhere. */
   @property({ attribute: false }) itemsInvoice: PayItemsInvoice | null = null;
   /** The customer a printed bill's full invoice names; null for a receipt or a bill not printed. */
@@ -1519,8 +1521,8 @@ export class TillBillPayDialog extends LitElement {
       billName: this.billName,
       place: this.openingBack || this.tableName || t("action.back"),
       back: this.#paidStep ? () => this.#backFromChild("paid") : undefined,
-      fullInvoice: this.invoice !== null,
-      invoiceDelivery: this.invoice?.delivery ?? null,
+      fullInvoice: this.savedInvoice !== null,
+      invoiceDelivery: this.savedInvoice?.delivery ?? null,
       notices: this.#notices(),
       close: () => this.#requestClose(),
     };
@@ -2350,7 +2352,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #ownReceiptChoice(): TemplateResult {
-    const key = this.invoice === null ? "bill_pay.own_receipt" : "bill_pay.own_invoice";
+    const key = this.savedInvoice === null ? "bill_pay.own_receipt" : "bill_pay.own_invoice";
     const answers = [
       { value: "yes", answer: true, label: t(`${key}_yes`) },
       { value: "no", answer: false, label: t(`${key}_no`) },

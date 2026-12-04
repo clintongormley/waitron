@@ -1476,8 +1476,8 @@ pregúntale si quiere su propio ticket por ese importe. En la primera pantalla d
 **Cobrar**, responde antes de elegir **Cobrar** o **Efectivo**. Si la pregunta aparece en la
 confirmación, responde antes de cobrar. **Sí** imprime un ticket separado para ese pago. En una
 cuenta con factura completa, **Sí** le da una factura completa por ese importe a nombre del cliente
-de la cuenta, enviada como esté previsto enviar la factura de la cuenta. **No** lo incluye en el
-ticket o la factura final de la cuenta.
+de la cuenta, enviada como la factura de la cuenta. **No** lo incluye en el ticket o la factura
+final de la cuenta.
 Para ver dónde se descontó un pago parcial, abre el ticket de ese pago en **Buscar cuenta**.
 
 **Efectivo y cambio.** Elige **Efectivo** y toca lo que te ha entregado el cliente, **Exacto** o un
