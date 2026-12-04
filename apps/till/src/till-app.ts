@@ -341,6 +341,7 @@ import {
   deferredOffered,
   foundDeferredOffer,
   openedDeferred,
+  sentClosure,
   type DeferredClosing,
   type DeferredOffer,
 } from "./state/deferred-close.js";
@@ -8227,14 +8228,9 @@ export class TillApp extends LitElement {
   async #rereadCounterDeferred(open: DeferredClosing, send: DeferredSend): Promise<void> {
     if ((await this.#reloadCounterOrder(open.billId, open.visit)) !== "gone" || !send.live())
       return;
-    let closure: CloseDeferredResult | null = null;
-    try {
-      ({ closure } = await send.api.getDeferredClosure(open.billId));
-    } catch {
-      // The order is gone either way.
-    }
+    const closure = await sentClosure(send.api, open.billId, () => open.sent);
     if (!send.live()) return;
-    if (closure !== null && open.sent.includes(closure.submissionId.toLowerCase())) {
+    if (closure !== null) {
       this.errorKey = undefined;
       return await this.#onCounterDeferredClosed(open, send);
     }
@@ -8249,17 +8245,13 @@ export class TillApp extends LitElement {
   async #onDeferredFound(id: number, send: DeferredSend): Promise<void> {
     const open = this.#deferredNow(id);
     if (open === null) return;
-    let closure: CloseDeferredResult | null = null;
-    try {
-      ({ closure } = await send.api.getDeferredClosure(open.billId));
-    } catch {
-      // A load failure: the re-read already shows the bill closed this way.
-    }
-    const now = this.#deferredNow(id);
-    if (now === null) return;
-    const ours = closure?.submissionId.toLowerCase();
-    if (closure !== null && ours !== undefined && now.sent.includes(ours))
-      return await this.#onDeferredClosed(id, closure, send);
+    const closure = await sentClosure(
+      send.api,
+      open.billId,
+      () => this.#deferredNow(id)?.sent ?? [],
+    );
+    if (this.#deferredNow(id) === null) return;
+    if (closure !== null) return await this.#onDeferredClosed(id, closure, send);
     this.deferredClosing = null;
     if (send.live()) this.errorKey = "deferred_close.already_closed";
   }

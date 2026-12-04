@@ -5,7 +5,7 @@ import type { BillRow } from "../api/find-bill-types.js";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import type { CurrentOrderRow } from "../api/kitchen-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
-import type { CloseDeferredRequest } from "../api/deferred-close-types.js";
+import type { CloseDeferredRequest, CloseDeferredResult } from "../api/deferred-close-types.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { CapabilityFlag } from "../layout.js";
@@ -229,6 +229,22 @@ export interface DeferredClosing {
   reread: boolean;
   /** Every submission id this window has sent. */
   sent: string[];
+}
+
+/** The bill's deferred close when one of `sent()`'s submissions made it; null for any other, for
+ * none, or when the closure cannot be read. `sent` is read once the closure is. */
+export async function sentClosure(
+  api: { getDeferredClosure(billId: string): Promise<{ closure: CloseDeferredResult | null }> },
+  billId: string,
+  sent: () => readonly string[],
+): Promise<CloseDeferredResult | null> {
+  let closure: CloseDeferredResult | null;
+  try {
+    ({ closure } = await api.getDeferredClosure(billId));
+  } catch {
+    return null;
+  }
+  return closure !== null && sent().includes(closure.submissionId.toLowerCase()) ? closure : null;
 }
 
 /** A deferred close window just opened on `bill`: idle, with nothing sent. */

@@ -1,7 +1,6 @@
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { TillSaleResult } from "../api/payments-api.js";
-import type { CloseDeferredResult } from "../api/deferred-close-types.js";
-import type { DeferredClosing } from "./deferred-close.js";
+import { sentClosure, type DeferredClosing } from "./deferred-close.js";
 import type { DeferredSend } from "./till-app-types.js";
 
 export interface FoundDeferredPorts {
@@ -51,15 +50,9 @@ export class FoundDeferredClose {
   async cancel(open: DeferredClosing, send: DeferredSend): Promise<void> {
     if (!send.live()) return;
     if (open.reread) {
-      let closure: CloseDeferredResult | null = null;
-      try {
-        ({ closure } = await send.api.getDeferredClosure(open.billId));
-      } catch {
-        // Read the bill instead.
-      }
+      const closure = await sentClosure(send.api, open.billId, () => open.sent);
       if (!send.live()) return;
-      if (closure !== null && open.sent.includes(closure.submissionId.toLowerCase()))
-        return await this.closed(open, send);
+      if (closure !== null) return await this.closed(open, send);
     }
     await this.#ports.reopen(open.billId);
   }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { balanceOf, billOf, paymentOf } from "../../test/bill-pay-app.js";
 import { billRow } from "../../test/find-bill-fixtures.js";
 import type { BillRefundView } from "../api/payments-api.js";
+import type { CloseDeferredResult } from "../api/deferred-close-types.js";
 import {
   type DeferredDishRow,
   type DeferredOfferInput,
@@ -12,6 +13,7 @@ import {
   foundDeferredOffer,
   openedDeferred,
   paymentsHoldMoney,
+  sentClosure,
 } from "./deferred-close.js";
 
 const dish = (over: Partial<DeferredDishRow> = {}): DeferredDishRow => ({
@@ -394,5 +396,37 @@ describe("foundDeferredOffer", () => {
       ["an unanswered whole payment", found({ unanswered: true })],
     ];
     for (const [name, actual] of hidden) expect([name, actual]).toEqual([name, undefined]);
+  });
+});
+
+describe("sentClosure", () => {
+  const closure = { submissionId: "AB-1", workingOrderId: "wo-4" } as CloseDeferredResult;
+  const reading = (answer: Promise<{ closure: CloseDeferredResult | null }>) => ({
+    getDeferredClosure: (billId: string) => {
+      expect(billId).toBe("wo-4");
+      return answer;
+    },
+  });
+
+  it("is the closure when a submission this window sent made it", async () => {
+    let sent: string[] = [];
+    const read = sentClosure(reading(Promise.resolve({ closure })), "wo-4", () => sent);
+    sent = ["ab-1"];
+    await expect(read).resolves.toBe(closure);
+  });
+
+  it("is null for another's closure, no closure or a read that fails", async () => {
+    const sent = () => ["ab-2"];
+    await expect(sentClosure(reading(Promise.resolve({ closure })), "wo-4", sent)).resolves.toBe(
+      null,
+    );
+    await expect(
+      sentClosure(reading(Promise.resolve({ closure: null })), "wo-4", () => ["ab-1"]),
+    ).resolves.toBe(null);
+    await expect(
+      sentClosure(reading(Promise.reject(new TypeError("Failed to fetch"))), "wo-4", () => [
+        "ab-1",
+      ]),
+    ).resolves.toBe(null);
   });
 });
