@@ -20,13 +20,17 @@ docked Counter Pay remain open work.
    review. Reopen, make Items unavailable as the existing barred-Items case does, and check the
    acknowledgment closes at `/payment/pay`. At the table, remove the picked line while the
    acknowledgment is open and check it closes at `/payment/items` with focus on the Items header.
-   Watch those retirement checks fail. Check the next Back skips the retired entries.
+   Watch those retirement checks fail. Check the next Back skips the retired entries. The table
+   file covers the Back controls, Forward and review closing when a dish goes. The Counter file
+   covers its Back step and review closing when Items becomes unavailable.
 3. In `apps/till/src/till-navigation.ts`, add `items-review` to the exception for
    `refund-acknowledgment` alone. In `apps/till/src/widgets/bill-pay-dialog.ts`, let
    `canTrackRefundAcknowledgment` admit an open, separate dish review. Widen the existing Items
    and review retirement conditions to recognize review under the acknowledgment. Reuse
-   `retirePayChild` and its close event. In `apps/till/src/till-app.ts`, restore focus to the
-   Items header when the trigger has gone. Keep both files within their recorded limits.
+   `retirePayChild` and its close event. Change the widget conditions in place at its 2,500-line
+   limit. In `apps/till/src/till-app.ts`, replace the `const target` selection and `target?.focus()`
+   in `#closeBillRefundAcknowledgment` with the same selection plus a top-bar fallback and immediate
+   focus. Keep the replacement within the two lines available at the checked base.
 4. Rerun both changed browser files and the existing payment acknowledgment cases. Run Till
    typecheck and `scripts/product-file-size.test.ts` and `scripts/no-history-length.test.ts`.
    Record Back through dish review at phone width and keep the recording in Lane K receipts.
