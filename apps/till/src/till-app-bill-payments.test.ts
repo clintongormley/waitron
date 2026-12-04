@@ -8397,7 +8397,7 @@ describe("till-app: giving back a bill payment", () => {
     expect(getTenderRefundAcknowledgment).toHaveBeenCalledTimes(3);
   });
 
-  it("Back from a refund acknowledgment returns to the same guest's share", async () => {
+  it("Back from a refund acknowledgment returns to the share form", async () => {
     const refund = refundOf({ appliedAmount: "20.00" });
     const el = await askRefund(
       {
