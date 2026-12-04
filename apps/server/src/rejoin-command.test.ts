@@ -611,6 +611,11 @@ describe("waitron-rejoin rejoin — default wiring", () => {
         } else {
           await writeFile(resetMarker, "reset marker");
           await writeFile(backupNote, "backup note");
+          await publishRestoreFlow(
+            stateDir,
+            { version: 1, phase: "first-start", firstStart: { source: "archive" } },
+            async () => {},
+          );
         }
         const sourceManifest = vi
           .spyOn(migrations, "manifestSets")
@@ -656,6 +661,7 @@ describe("waitron-rejoin rejoin — default wiring", () => {
           expect(await readFile(tradingEnv, "utf8")).toBe(trading);
           expect(await readFile(resetMarker, "utf8")).toBe("reset marker");
           expect(await readFile(backupNote, "utf8")).toBe("backup note");
+          expect(await readFile(join(stateDir, RESTORE_RECORD), "utf8")).toContain("first-start");
         }
       } finally {
         await rm(stateDir, { recursive: true, force: true });
