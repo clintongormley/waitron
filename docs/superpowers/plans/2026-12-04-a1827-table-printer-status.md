@@ -32,20 +32,23 @@ Get Claude review and watcher clearance before building. [Counter plan](2026-12-
 
 3. **Keep the layout checks and update the guidance.** Set the printer fixture in
    `apps/till/src/screens/till-table-order-screen.menu-sheet.test.ts` to unavailable. Keep its
-   800 px wrapped and 1280 px single-row assertions. In `apps/server/src/guide/en/table-service.md`
-   and `apps/server/src/guide/es/table-service.md` (`#equipment`), direct staff who see a printer
-   warning to check this device's receipt-printer assignment in **Equipment** / **Equipo**. Update
-   the existing “Counter orders use the table ticket's dish rows and action bar” status in
-   `docs/backlog.md` and the Table status wording in
-   `docs/developers/design-system.md` under “Counter basket and payment space” and in the narrow
-   menu header paragraph.
+   800 px wrapped and 1280 px single-row assertions. In
+   `apps/till/src/screens/till-table-order-screen.action-panel-layout.test.ts`, start the cover
+   case with a short unavailable printer name and then switch to the long unavailable name. Keep
+   the assertions that the cover and menu box move together when the warning wraps. In both
+   `apps/server/src/guide/{en,es}/table-service.md` equipment sections, tell staff to choose a
+   printer in **Equipment** if none is set, and to check the named printer or choose another if
+   it is unavailable. Update the existing “Counter orders use the table ticket's dish rows and
+   action bar” status in `docs/backlog.md`. In `docs/developers/design-system.md`, update the
+   Table status wording under “Counter basket and payment space” and in the narrow menu header
+   paragraph.
 
-4. **Verify and show the result.** Confirm passing test counts below, including the unchanged
-   action-panel suite's wrap check with a long unavailable warning. Record the changed expectations
-   and fixture in the PR. In English and Spanish, light and dark, capture matching 1280 px Table
-   before and after pictures with an available printer. Check that the warning still appears on
-   wide Table. At 390 px, check that the Table menu shows the closed-zone line when the zone is
-   closed. Send the pictures through the watcher for owner review.
+4. **Verify and show the result.** Confirm passing test counts below. The full Till suite runs in
+   PR CI. Record the changed expectations and fixtures in the PR. Capture matching 1280 px Table
+   before and after pictures with an available printer in English and Spanish, light and dark.
+   Check that the warning still appears on wide Table. At 390 px, check that the Table menu shows
+   the closed-zone line when the zone is closed. Send the pictures through the watcher for owner
+   review.
 
    ```sh
    pnpm --filter @waitron/till exec vitest run src/screens/till-counter-cleanup.layout.test.ts src/till-app-menu-refresh.test.ts \
@@ -54,5 +57,5 @@ Get Claude review and watcher clearance before building. [Counter plan](2026-12-
    pnpm exec vitest run scripts/guide-links.test.ts
    ```
 
-Estimate about 3 product lines added and 4 removed, 3 test lines added and 7 removed, and 10 lines
+Estimate about 3 product lines added and 4 removed, 4 test lines added and 8 removed, and 10 lines
 of guide, design and backlog edits.
