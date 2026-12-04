@@ -111,7 +111,7 @@ export const CORE_OWN_CLASSIFICATION: readonly ClassifiedTable[] = [
   appendOnly(
     "copied_bill_answers",
     "ledger",
-    "each copied bill's answer to whether its table paid, and who gave it; never corrected",
+    "each copied bill's answer to whether its table paid; never corrected",
   ),
   appendOnly(
     "returned_sale_bills",
