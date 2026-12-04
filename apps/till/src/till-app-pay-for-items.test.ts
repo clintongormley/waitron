@@ -283,6 +283,120 @@ describe("till-app: Pay for items on a bill of their own", () => {
     },
   );
 
+  type RefundAcknowledgment = Awaited<ReturnType<TillApi["getTenderRefundAcknowledgment"]>>;
+
+  async function reviewWithPendingAcknowledgment() {
+    const reply = deferred<RefundAcknowledgment>();
+    const getTenderRefundAcknowledgment = vi.fn<TillApi["getTenderRefundAcknowledgment"]>();
+    getTenderRefundAcknowledgment.mockReturnValueOnce(reply.promise);
+    const review = await reviewWithRefund({ getTenderRefundAcknowledgment });
+    const receipt = await completedBillRefund().getTenderRefundAcknowledgment("refund-1");
+    return { ...review, reply, receipt, getTenderRefundAcknowledgment };
+  }
+
+  function watchHistoryWrites() {
+    const push = vi.spyOn(history, "pushState");
+    const replace = vi.spyOn(history, "replaceState");
+    onTestFinished(() => {
+      push.mockRestore();
+      replace.mockRestore();
+    });
+    return { push, replace };
+  }
+
+  async function backToItems(el: TillApp, orderPath: string) {
+    history.back();
+    await expect.poll(() => inDialog(el, "[data-items-continue]")).not.toBeNull();
+    expect(location.pathname).toBe(`${orderPath}/payment/items`);
+  }
+
+  function expectItemsWithoutAcknowledgmentError(el: TillApp, orderPath: string) {
+    expect(location.pathname).toBe(`${orderPath}/payment/items`);
+    expect(payDishCheckbox(dialog(el)!, 4).checked).toBe(true);
+    expect(inDialog(el, "wt-form-actions")!.error).not.toContain(t("refund_ack.load_failed"));
+  }
+
+  it("ignores a successful acknowledgment reply after Back from dish review", async () => {
+    const { el, orderPath, link, acknowledgment, reply, receipt, getTenderRefundAcknowledgment } =
+      await reviewWithPendingAcknowledgment();
+    await press(el, link);
+    expect(getTenderRefundAcknowledgment).toHaveBeenCalledExactlyOnceWith("refund-1");
+    await backToItems(el, orderPath);
+    const { push, replace } = watchHistoryWrites();
+
+    reply.resolve(receipt);
+    await flush(el);
+
+    expect(acknowledgment()).toBeNull();
+    expectItemsWithoutAcknowledgmentError(el, orderPath);
+    expect(push).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("ignores a failed acknowledgment reply after Back from dish review", async () => {
+    const { el, orderPath, link, acknowledgment, reply, getTenderRefundAcknowledgment } =
+      await reviewWithPendingAcknowledgment();
+    await press(el, link);
+    expect(getTenderRefundAcknowledgment).toHaveBeenCalledExactlyOnceWith("refund-1");
+    await backToItems(el, orderPath);
+    const { push, replace } = watchHistoryWrites();
+
+    reply.reject(new Error("Acknowledgment read failed"));
+    await flush(el);
+
+    expect(acknowledgment()).toBeNull();
+    expectItemsWithoutAcknowledgmentError(el, orderPath);
+    expect(push).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("opens a fresh acknowledgment when you return to the same dish review", async () => {
+    const { el, orderPath, link, acknowledgment, reply, receipt, getTenderRefundAcknowledgment } =
+      await reviewWithPendingAcknowledgment();
+    const fresh = deferred<RefundAcknowledgment>();
+    getTenderRefundAcknowledgment.mockReturnValue(fresh.promise);
+    await press(el, link);
+    await backToItems(el, orderPath);
+    await reviewItems(el);
+    expect(location.pathname).toBe(`${orderPath}/payment/items-review`);
+
+    await press(el, link);
+    expect(getTenderRefundAcknowledgment.mock.calls).toEqual([["refund-1"], ["refund-1"]]);
+    reply.resolve(receipt);
+    await flush(el);
+    expect(acknowledgment()).toBeNull();
+    await press(el, link);
+    expect(getTenderRefundAcknowledgment).toHaveBeenCalledTimes(2);
+
+    fresh.resolve(receipt);
+    await expect.poll(acknowledgment).not.toBeNull();
+    expect(location.pathname).toBe(`${orderPath}/payment/refund-acknowledgment`);
+    history.back();
+    await expect.poll(acknowledgment).toBeNull();
+    expect(location.pathname).toBe(`${orderPath}/payment/items-review`);
+  });
+
+  it("ignores an acknowledgment reply after Back from Cash confirmation", async () => {
+    const { el, orderPath, link, acknowledgment, reply, receipt, getTenderRefundAcknowledgment } =
+      await reviewWithPendingAcknowledgment();
+    await type(el, "tendered", "20");
+    await press(el, "[data-pay-continue]");
+    await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+    expect(location.pathname).toBe(`${orderPath}/payment/confirm`);
+    await press(el, link);
+    expect(getTenderRefundAcknowledgment).toHaveBeenCalledExactlyOnceWith("refund-1");
+
+    history.back();
+    await expect.poll(() => inDialog(el, "[data-cash-pay]")).not.toBeNull();
+    expect(location.pathname).toBe(`${orderPath}/payment/cash`);
+    reply.resolve(receipt);
+    await flush(el);
+
+    expect(acknowledgment()).toBeNull();
+    expect(inDialog(el, "[data-cash-pay]")).not.toBeNull();
+    expect(location.pathname).toBe(`${orderPath}/payment/cash`);
+  });
+
   it("closes the acknowledgment if the dish in table review disappears", async () => {
     const { el, orderPath, acknowledgment, open } = await reviewWithRefund();
     await open();
@@ -3009,6 +3123,35 @@ describe("till-app: a bill paid more than it comes to", () => {
       )!;
     expect(giving).not.toBeNull();
     expect(giving.suggested).toBe("5.00");
+  });
+
+  it("opens an earlier refund acknowledgment from Give back without a Pay step", async () => {
+    const refund = completedBillRefund(overpaidBalance);
+    const balance = await refund.getBillBalance("wo-4");
+    const { el } = await mountApp({
+      getPartyBills: vi.fn().mockResolvedValue([overpaidRow]),
+      getBillBalance: vi.fn().mockResolvedValue({
+        ...balance,
+        payments: [
+          { ...balance.payments[0]!, applied: "9.00", tendered: "9.00", left: "8.00" },
+          paymentOf({ id: "pay-2", applied: "7.00", tendered: "7.00" }),
+        ],
+      }),
+      getTenderRefundAcknowledgment: refund.getTenderRefundAcknowledgment,
+    });
+    const order = await openTable(el);
+    await flush(el);
+    const orderPath = location.pathname;
+    order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!.click();
+    await expect.poll(() => inDialog(el, '[data-payment-refund="pay-2"]')).not.toBeNull();
+    expect(location.pathname).toBe(orderPath);
+
+    await press(el, '[data-payment-refund-ack="refund-1"]');
+    expect(refund.getTenderRefundAcknowledgment).toHaveBeenCalledExactlyOnceWith("refund-1");
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("till-refund-acknowledgment"))
+      .not.toBeNull();
+    expect(location.pathname).toBe(orderPath);
   });
 });
 
