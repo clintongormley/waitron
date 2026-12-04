@@ -1452,9 +1452,7 @@ export class TillBillPayDialog extends LitElement {
         this.#changedDraft();
         this.#changed("amount");
       },
-      receipt: (own) => {
-        this.ownReceipt = own;
-      },
+      receipt: (own) => (this.ownReceipt = own),
       review: () => {
         this.amountStep = "amount-review";
         this.payHistory?.enterPayChild("amount-review");
@@ -2389,7 +2387,6 @@ export class TillBillPayDialog extends LitElement {
     } satisfies BillPayConfirmDetail);
   }
 
-  /** Asked of a part payment that leaves something owed; a resend keeps what was sent. */
   #ownReceiptAsked(preview: AllocationPreview): boolean {
     return (
       offersOwnReceipt(this, preview.applied) &&
