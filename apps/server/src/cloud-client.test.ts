@@ -591,13 +591,16 @@ it("keeps the existing Cloud pairing when Start again follows a lost completion 
       ),
     ).rejects.toMatchObject({ code: "cloud.unavailable" });
 
-    const savedPairing = {
+    expect(await client.start(true)).toMatchObject({
       state: "complete",
       requestId,
       registration: { installationId: f.installationId },
-    };
-    expect(await client.start(true)).toMatchObject(savedPairing);
-    expect(await createCloudConnection(f.options).status()).toMatchObject(savedPairing);
+    });
+    expect(await createCloudConnection(f.options).status()).toMatchObject({
+      state: "complete",
+      requestId,
+      registration: { installationId: f.installationId },
+    });
     expect(f.requests.map((request) => request[2])).toEqual([
       "start",
       "status",
