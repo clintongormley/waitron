@@ -139,10 +139,18 @@ describe("the server's pages' word for the Waitron machine", () => {
 
 // The continuous copy's place is "your backup location" (owner, 2026-12-02): "bucket" appears only
 // in the field's name. Same texts, same limits as above.
+function saysBucket(text: string): boolean {
+  return /\bbuckets?\b/i.test(text.replace(/\b(bucket name|nombre del bucket)\b/gi, ""));
+}
+
 describe("the server's pages' word for the backup location", () => {
   it("says bucket only in the field's name", () => {
-    const saysBucket = (text: string) =>
-      /\bbuckets?\b/i.test(text.replace(/\b(bucket name|nombre del bucket)\b/gi, ""));
     expect(allTexts().filter(([, text]) => saysBucket(text))).toEqual([]);
+  });
+
+  it("still sees bucket beside the field's name, or where the name runs on into a longer word", () => {
+    expect(saysBucket("Bucket name for your bucket")).toBe(true);
+    expect(saysBucket("The bucket namespace needs attention.")).toBe(true);
+    expect(saysBucket("Check the bucket name; revisa el nombre del bucket.")).toBe(false);
   });
 });

@@ -107,7 +107,9 @@ unchanged or "Bucket name" (`stream.form.bucket`, `stream.form.bucket_required`,
 string naming the field passes without editing the guard. Weaker than its name in the same ways those
 guards already are (it reads the tables they read, not rendered screens). Proved by putting one
 "bucket" back and watching it fail; no permanent self-mutation test. A CLAUDE.md line is not added:
-the rule is the owner's wording decision, and the guard names it.
+the rule is the owner's wording decision, and the guard names it. (2026-12-04: finish-branch's
+convention review asked for one beside the "box" rule, its sibling, and it was added, with a section
+in `docs/developers/conventions-ui.md`.)
 
 ## Tasks (one pull request, wording only, no database change)
 

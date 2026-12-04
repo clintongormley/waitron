@@ -64,23 +64,17 @@ function escaped(phrase: string): RegExp {
 }
 
 // "Bucket" is the storage provider's word: a page says it only to name the field a person fills in
-// (owner, 2026-12-02, A1796). Section anchors keep their old ids.
+// (owner, 2026-12-02, A1796). Section anchors and link targets keep their old ids.
 function bucketLines(text: string): string[] {
   return hits(
     text
       .replace(/\{#[^}]*\}|\]\([^)]*\)/g, "~")
-      .replace(/bucket\s+name|nombre\s+del\s+bucket/gi, "~"),
+      .replace(/\b(bucket\s+name|nombre\s+del\s+bucket)\b/gi, "~"),
     /bucket/i,
   );
 }
 
 describe("the user guides call the Waitron machine the box", () => {
-  it.each(
-    ["en", "es"].flatMap((lang) => pages(lang).map(([file, text]) => [`${lang}/${file}`, text])),
-  )("%s says bucket only for the bucket name", (_file, text) => {
-    expect(bucketLines(text)).toEqual([]);
-  });
-
   it.each(pages("en"))("en/%s says box, not server", (_file, text) => {
     expect(serverLines(text)).toEqual([]);
   });
@@ -104,5 +98,23 @@ describe("the user guides call the Waitron machine the box", () => {
     const es = new Map(pages("es"));
     for (const [file, phrases] of Object.entries(OTHER_EQUIPOS))
       for (const phrase of phrases) expect(es.get(file), phrase).toMatch(escaped(phrase));
+  });
+});
+
+describe("the user guides' word for the backup location", () => {
+  it.each(
+    ["en", "es"].flatMap((lang) => pages(lang).map(([file, text]) => [`${lang}/${file}`, text])),
+  )("%s says bucket only for the bucket name", (_file, text) => {
+    expect(bucketLines(text)).toEqual([]);
+  });
+
+  it("still sees bucket beside the field's name, or in a longer word", () => {
+    expect(bucketLines("Type the **Bucket name** of your bucket.")).not.toEqual([]);
+    expect(bucketLines("The bucket namespace needs attention.")).not.toEqual([]);
+    expect(bucketLines("Your S3bucket is full.")).not.toEqual([]);
+    expect(
+      bucketLines("See [Backups](backups.md#bucket-copy) for your bucket (soon)."),
+    ).not.toEqual([]);
+    expect(bucketLines("Type the **Bucket name** in the bucket\nname field.")).toEqual([]);
   });
 });
