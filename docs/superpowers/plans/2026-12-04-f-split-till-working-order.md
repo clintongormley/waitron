@@ -11,6 +11,9 @@ line definitions and helpers account for about 225 lines, and course placement a
 Expect about +300/−265 production lines, a store of roughly 990 lines, and no test or support edits.
 Allow up to one hour to open the PR. These two moves retire one cap. Draft syncing is a separate cut.
 
+Claude reviewed the plan. The watcher cleared the revised plan on 4 December 2026 at 08:10
+for a one-hour build under the owner’s 1 December go-ahead for the till split.
+
 - [ ] Move `SelectedExtra`, `NotOfferedExtra`, `LineSelection`, `OrderLine` and the functions from
   `newLine` through `replaceLineSelection` to `apps/till/src/state/working-order-lines.ts`.
   Move the bodies as written. Export `newLine`, `copyLine`, `mergeTarget`, `reloadedLine`,
