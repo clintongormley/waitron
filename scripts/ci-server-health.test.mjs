@@ -140,7 +140,12 @@ describe("server health recovery", () => {
   it.each([
     ["13 runners already busy", {}, {}, true],
     ["older publisher with 13 runners busy", {}, { serverOccupancyObservedAt: undefined }, true],
-    ["13 running jobs on 12 distinct runners", { runner_id: 211 }, {}, false],
+    [
+      "13 running jobs on 12 distinct runners",
+      { runner_id: 211 },
+      { serverRunning: 12, serverOccupied: 12 },
+      false,
+    ],
     ["one job completed before its read", { status: "completed" }, {}, false],
     [
       "only one runner started after the controller counted 11 of 13",
