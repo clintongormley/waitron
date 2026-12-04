@@ -28,6 +28,7 @@ import type { ReceiptDocumentInput } from "./receipt-document.js";
 import { receiptLines } from "./receipt-adjustments.js";
 import { markGivenBackInPart } from "./corrective-lines-in-part.js";
 import { withPrintedParts } from "./printed-set-menu-parts.js";
+import { readVersionLines } from "./restated-receipt-lines.js";
 import { readReceiptOrder } from "./receipt-order.js";
 import { readAdvanceOrderLabel } from "./advance-order-label.js";
 import { readReceiptGuests } from "./receipt-guests.js";
@@ -72,55 +73,9 @@ async function readDocument(
   if (issued === undefined) throw new AppError("invoice_delivery.not_found", {});
   const { sale } = issued;
   if (!admits(sale)) throw new AppError("invoice_delivery.full_invoice_required", {});
-  const rows = withPrintedParts(
-    await tx.select().from(saleLines).where(eq(saleLines.saleId, saleId)).orderBy(saleLines.lineNo),
+  const { restated, lines } = await readVersionLines(tx, sale, (printed) =>
+    documentLines(tx, printed),
   );
-  const byId = new Map(rows.map((row) => [row.id, row.lineNo]));
-  // `receiptLines` adds the lines that take an advance off, naming each advance.
-  const dishes = rows.filter((row) => row.advanceRole !== "deduction");
-  const orderLines =
-    sale.workingOrderId === null
-      ? []
-      : await tx
-          .select({ id: workingOrderLines.id, lineNo: workingOrderLines.lineNo })
-          .from(workingOrderLines)
-          .where(eq(workingOrderLines.workingOrderId, sale.workingOrderId));
-  const orderIds = new Map(orderLines.map((row) => [row.lineNo, row.id]));
-  // Draft ids locate saved adjustments; names and price figures come from sale snapshots.
-  const answered = await receiptLines(
-    tx,
-    sale.workingOrderId,
-    {
-      lines: dishes.map((row) => ({
-        lineNo: row.lineNo,
-        descriptions: row.descriptions,
-        variantDescriptions: row.variantDescriptions,
-        variantName: row.variantName,
-        optionSnapshots: row.optionSnapshots,
-        unitName: row.unitName,
-        unitPrecision: row.unitPrecision,
-        quantity: thousandthsToDecimal(row.quantity),
-        priceQuantity: thousandthsToDecimal(row.priceQuantity),
-        // `receiptLines` adds a divided set menu's part back.
-        lineGross: centsToDecimal((row.lineGross ?? row.lineTotal) - (row.setMenuPart ?? 0)),
-        parentLineNo: row.parentLineId === null ? null : byId.get(row.parentLineId),
-        setMenuRole: row.setMenuRole,
-      })),
-    },
-    dishes.map((row) => ({
-      id: orderIds.get(row.lineNo) ?? row.id,
-      // A correction's lines take none: the bill's comps and discounts were made on the original's.
-      listUnitGross:
-        sale.correctsSaleId !== null || row.listUnitPriceGross === null
-          ? null
-          : centsToDecimal(row.listUnitPriceGross),
-    })),
-    saleId,
-  );
-  const lines = {
-    ...answered,
-    lines: await markGivenBackInPart(tx, sale, dishes, answered.lines),
-  };
   const filed = await backend.filedReceiptFor(tx, brandSaleId(saleId));
   const taxpayer = filed?.issuer === undefined ? await readTaxpayer(tx) : null;
   if (filed?.issuer === undefined && taxpayer === null) throw new Error("Invoice has no taxpayer");
@@ -179,11 +134,68 @@ async function readDocument(
       invoiceNumber: formatInvoiceNumber(issued.code, sale.invoiceNumber),
       issuedAt: new Date(sale.issuedAt).toISOString(),
       issuedOffsetMinutes: sale.issuedOffsetMinutes,
-      total: centsToDecimal(sale.total),
-      vatBreakdown: sale.vatBreakdown,
+      total: restated?.total ?? centsToDecimal(sale.total),
+      vatBreakdown: restated?.vatBreakdown ?? sale.vatBreakdown,
       ...lines,
       ...(await readSalePayments(tx, sale, issued.settlementId !== null)),
       ...receiptQr(backend, filed?.verificationUrl),
     },
+  };
+}
+
+/** The lines `sale`'s A4 document prints of its own rows, and the rows that are not advances. */
+async function documentLines(tx: Transaction, sale: typeof sales.$inferSelect) {
+  const rows = withPrintedParts(
+    await tx
+      .select()
+      .from(saleLines)
+      .where(eq(saleLines.saleId, sale.id))
+      .orderBy(saleLines.lineNo),
+  );
+  const byId = new Map(rows.map((row) => [row.id, row.lineNo]));
+  // `receiptLines` adds the lines that take an advance off, naming each advance.
+  const dishes = rows.filter((row) => row.advanceRole !== "deduction");
+  const orderLines =
+    sale.workingOrderId === null
+      ? []
+      : await tx
+          .select({ id: workingOrderLines.id, lineNo: workingOrderLines.lineNo })
+          .from(workingOrderLines)
+          .where(eq(workingOrderLines.workingOrderId, sale.workingOrderId));
+  const orderIds = new Map(orderLines.map((row) => [row.lineNo, row.id]));
+  // Draft ids locate saved adjustments; names and price figures come from sale snapshots.
+  const answered = await receiptLines(
+    tx,
+    sale.workingOrderId,
+    {
+      lines: dishes.map((row) => ({
+        lineNo: row.lineNo,
+        descriptions: row.descriptions,
+        variantDescriptions: row.variantDescriptions,
+        variantName: row.variantName,
+        optionSnapshots: row.optionSnapshots,
+        unitName: row.unitName,
+        unitPrecision: row.unitPrecision,
+        quantity: thousandthsToDecimal(row.quantity),
+        priceQuantity: thousandthsToDecimal(row.priceQuantity),
+        // `receiptLines` adds a divided set menu's part back.
+        lineGross: centsToDecimal((row.lineGross ?? row.lineTotal) - (row.setMenuPart ?? 0)),
+        parentLineNo: row.parentLineId === null ? null : byId.get(row.parentLineId),
+        setMenuRole: row.setMenuRole,
+      })),
+    },
+    dishes.map((row) => ({
+      id: orderIds.get(row.lineNo) ?? row.id,
+      // A correction's lines take none: the bill's comps and discounts were made on the original's.
+      listUnitGross:
+        sale.correctsSaleId !== null || row.listUnitPriceGross === null
+          ? null
+          : centsToDecimal(row.listUnitPriceGross),
+    })),
+    sale.id,
+  );
+  return {
+    dishes,
+    lines: { ...answered, lines: await markGivenBackInPart(tx, sale, dishes, answered.lines) },
   };
 }
