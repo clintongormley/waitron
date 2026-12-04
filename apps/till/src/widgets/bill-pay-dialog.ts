@@ -67,6 +67,7 @@ import {
   cardWaitingView,
   readerStopControl,
   readerStopPending,
+  secondCardQuestion,
   sentCard,
   type BillReaderStopStatus,
   type ReaderStopControl,
@@ -379,7 +380,10 @@ export class TillBillPayDialog extends LitElement {
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
     if (!this.isConnected || !this.#active || this.busy) return false;
     const child =
-      this.#tenderChild() ?? (this.#opening && this.#separatePay ? this.#itemsChild() : undefined);
+      this.#separatePay && this.askingSecondCard
+        ? "second-card"
+        : (this.#tenderChild() ??
+          (this.#opening && this.#separatePay ? this.#itemsChild() : undefined));
     if (reason === "escape" && child) {
       this.#backFromChild(this.preview === null ? child : "confirm");
       return false;
@@ -504,7 +508,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #changedDraft(): void {
-    this.askingSecondCard = false;
+    this.#retireSecondCard();
     this.#entry?.changed();
     this.#manual?.changed();
     this.#tip?.changed();
@@ -978,6 +982,7 @@ export class TillBillPayDialog extends LitElement {
     }
     if (this.method !== "cash" && !this.confirmationLocked && this.#cardInProgress()) {
       this.askingSecondCard = true;
+      if (this.#separatePay) this.payHistory?.enterPayChild("second-card");
       await this.#focusButton("[data-pay-card-ask-take]");
       return;
     }
@@ -993,9 +998,10 @@ export class TillBillPayDialog extends LitElement {
     button?.shadowRoot?.querySelector("button")?.focus();
   }
 
-  async #backFromSecondCard(): Promise<void> {
+  #retireSecondCard(): void {
+    if (!this.askingSecondCard) return;
     this.askingSecondCard = false;
-    await this.#focusButton("[data-quiet-pay-card], [data-pay-continue]");
+    this.payHistory?.retirePayChild("second-card");
   }
 
   #cardInProgress(): boolean {
@@ -1005,7 +1011,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #send(): void {
-    this.askingSecondCard = false;
+    this.#retireSecondCard();
     this.#noTip();
     this.#cashPressed = this.#opening && this.#cashTakes();
     if (this.#opening && (!this.quietEntry || this.#cashPressed)) {
@@ -1019,30 +1025,6 @@ export class TillBillPayDialog extends LitElement {
   #takeSecondCard(): void {
     if (!this.isConnected || !this.#active || this.busy || !this.askingSecondCard) return;
     this.#send();
-  }
-
-  #secondCardAsk(): TemplateResult {
-    return html`<div class="tone" role="alert" data-pay-card-ask>
-      <p class="tone-body">${t("bill_pay.card_in_progress_ask")}</p>
-      <div class="ask-actions">
-        <wt-button
-          variant="secondary"
-          data-pay-card-ask-back
-          .disabled=${this.busy}
-          @click=${() => void this.#backFromSecondCard()}
-        >
-          ${t("action.back")}
-        </wt-button>
-        <wt-button
-          variant="primary"
-          data-pay-card-ask-take
-          .disabled=${this.busy}
-          @click=${() => this.#takeSecondCard()}
-        >
-          ${t("bill_pay.card_in_progress_take")}
-        </wt-button>
-      </div>
-    </div>`;
   }
 
   get #opening(): boolean {
@@ -1633,6 +1615,11 @@ export class TillBillPayDialog extends LitElement {
   }
 
   leavePayChild(phase: PayChild): void {
+    if (phase === "second-card") {
+      this.askingSecondCard = false;
+      void this.#focusButton("[data-quiet-pay-card], [data-pay-continue]");
+      return;
+    }
     if (phase === "items" || phase === "items-review") {
       this.itemsReview = false;
       if (phase === "items-review") {
@@ -2027,7 +2014,15 @@ export class TillBillPayDialog extends LitElement {
       </fieldset>
       <p class="scope" data-pay-scope>${this.#scope()}</p>
       ${this.#deferred()} ${this.#wayFields(errors)} ${this.#methodFields(errors)}
-      ${this.askingSecondCard ? this.#secondCardAsk() : nothing}
+      ${
+        this.askingSecondCard
+          ? secondCardQuestion(
+              this.busy,
+              () => this.#backFromChild("second-card"),
+              () => this.#takeSecondCard(),
+            )
+          : nothing
+      }
       ${this.#methods().length === 0 ? this.#notice() : nothing}`;
     const actions = html`<wt-form-actions slot="footer" .error=${bottom}
       >${recoveryLink(this.#shownRefusal)}

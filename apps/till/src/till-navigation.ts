@@ -19,7 +19,7 @@ export interface TableAddress {
 
 type Position = { epoch: string; index: number };
 type RoutePosition = Position & { route: string };
-export type PayChild = "items" | "items-review" | "cash" | "other-card" | "confirm";
+export type PayChild = "items" | "items-review" | "cash" | "other-card" | "confirm" | "second-card";
 type PayParent = [index: number, phase: PayPhase];
 type PayPhase = "pay" | "share" | PayChild | "split" | "receipt";
 
@@ -29,7 +29,8 @@ function isPayChild(phase: string | null | undefined): phase is PayChild {
     phase === "items-review" ||
     phase === "cash" ||
     phase === "other-card" ||
-    phase === "confirm"
+    phase === "confirm" ||
+    phase === "second-card"
   );
 }
 type PayStep = RoutePosition & {
@@ -388,7 +389,10 @@ export class TillNavigation {
           ? from === "items"
           : phase === "confirm"
             ? from === "cash" || from === "other-card"
-            : from === "pay" || from === "share" || from === "items-review";
+            : from === "pay" ||
+              from === "share" ||
+              from === "items-review" ||
+              (phase === "second-card" && from === "other-card");
     if (allowed) this.#writePay(phase, pay.parent, false, pay.counterBill);
   }
 
