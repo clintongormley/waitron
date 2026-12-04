@@ -38,10 +38,9 @@ import {
   withHeadingHelp,
 } from "./wt-data-table-heading.js";
 import {
-  TableLoading,
+  TableReadState,
   tableMessage,
   tableMessageStyles,
-  tableReadError,
   type TableReadError,
 } from "./wt-data-table-message.js";
 import { FilterExpansion, visibleTree } from "./wt-data-table-filter-expansion.js";
@@ -837,7 +836,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
   @property() emptyMessage = "No results";
   @property() errorMessage = "";
   @property({ attribute: false }) readError?: TableReadError;
-  readonly #tableLoading = new TableLoading(this);
+  readonly #readState = new TableReadState(this);
   @property() collapseLabel = "Collapse";
   @property() expandLabel = "Expand";
   /** Names each row's tree toggle, in place of `collapseLabel` and `expandLabel`, so a toggle can
@@ -1360,10 +1359,17 @@ export class WtDataTable<Row = unknown> extends LitElement {
       (this.serverPaging === undefined &&
         ((this.rows.length === 0 && !this.keepToolbarWhenEmpty && !this.#hasSlottedFilters()) ||
           this.loading ||
-          this.readError !== undefined ||
           this.errorMessage !== ""))
     )
       this.filtersOpen = false;
+    else if (
+      this.filtersOpen &&
+      this.serverPaging === undefined &&
+      changed.has("readError") &&
+      !changed.get("readError") &&
+      this.readError
+    )
+      this.#closeFilters();
     if (!this.#offersChooser()) this.chooserOpen = false;
     if (
       this.#columnDrag &&
@@ -3015,7 +3021,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
   #withToolbar(content: unknown) {
     const notice =
       this.readError && !this.loading && !this.errorMessage
-        ? tableReadError(this.readError)
+        ? this.#readState.error(this.readError)
         : nothing;
     return html`${this.#renderToolbar()}<slot name="toolbar-bottom"></slot>${notice}${
         this.#hasFilters()
@@ -3183,7 +3189,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
 
   override render() {
     if (this.loading) {
-      const message = this.#tableLoading.render(this.loadingMessage);
+      const message = this.#readState.render(this.loadingMessage);
       return this.serverPaging === undefined ? message : this.#withToolbar(message);
     }
     if (this.errorMessage !== "") {
@@ -3201,7 +3207,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
         this.#hasSlottedFilters()
         ? this.#withToolbar(empty)
         : this.readError
-          ? tableReadError(this.readError)
+          ? this.#readState.error(this.readError)
           : empty;
     }
 
@@ -3209,7 +3215,9 @@ export class WtDataTable<Row = unknown> extends LitElement {
     const treeVisible = isTree ? this.#treeShown().shown : undefined;
     const renderedCount = isTree ? treeVisible!.rows.length : visible.length;
     if (renderedCount === 0 && !(showTotals && this.rows.length === 0))
-      return this.#withToolbar(tableMessage(this.noMatchesMessage, "no-matches-action"));
+      return this.#withToolbar(
+        this.readError ? nothing : tableMessage(this.noMatchesMessage, "no-matches-action"),
+      );
 
     const preferred = this.#shownColumns();
     const hidden = this.layoutHiddenColumns;

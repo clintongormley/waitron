@@ -1,31 +1,24 @@
-import { css, html, nothing, type ReactiveController, type ReactiveControllerHost } from "lit";
+import { css, html, nothing, type ReactiveController, type LitElement } from "lit";
 import { emptyReadMessage, emptyReadMessageStyles } from "../empty-read-message.js";
 import { watchFirstRead, type FirstReadView } from "../first-read.js";
 import { firstReadNotice, firstReadNoticeStyles, listReadShapes } from "../first-read-notice.js";
 import { readStateCopy } from "../i18n/read-state-strings.js";
+import type { WtButton } from "./wt-button.js";
 
 export type TableReadError = { message: string; retry: () => void };
 
-export function tableReadError({ message, retry }: TableReadError) {
-  return firstReadNotice(
-    { failed: message },
-    readStateCopy(document.documentElement.lang),
-    retry,
-    true,
-  );
-}
-
-export class TableLoading implements ReactiveController {
+export class TableReadState implements ReactiveController {
   #view: FirstReadView = "quiet";
   #stop?: () => void;
+  #retryFocused = false;
 
-  constructor(private readonly host: ReactiveControllerHost & HTMLElement & { loading: boolean }) {
+  constructor(private readonly host: LitElement & { loading: boolean }) {
     host.addController(this);
   }
 
   hostUpdate(): void {
     if (!this.host.isConnected || !this.host.loading) {
-      this.hostDisconnected();
+      this.#stopLoading();
     } else {
       this.#stop ??= watchFirstRead((view) => {
         this.#view = view;
@@ -35,9 +28,36 @@ export class TableLoading implements ReactiveController {
   }
 
   hostDisconnected(): void {
+    this.#stopLoading();
+    this.#retryFocused = false;
+  }
+
+  #stopLoading(): void {
     this.#stop?.();
     this.#stop = undefined;
     this.#view = "quiet";
+  }
+
+  hostUpdated(): void {
+    if (!this.#retryFocused || this.host.loading) return;
+    this.#retryFocused = false;
+    const button = this.host.renderRoot.querySelector<WtButton>("[data-first-read-retry]");
+    void button?.updateComplete.then(() => {
+      if (button.isConnected && document.activeElement === document.body) button.focus();
+    });
+  }
+
+  error({ message, retry }: TableReadError) {
+    return firstReadNotice(
+      { failed: message },
+      readStateCopy(document.documentElement.lang),
+      () => {
+        this.#retryFocused =
+          this.host.shadowRoot?.activeElement?.hasAttribute("data-first-read-retry") ?? false;
+        retry();
+      },
+      true,
+    );
   }
 
   render(message: string) {

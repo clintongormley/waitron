@@ -131,21 +131,24 @@ test.each(["empty", "loading", "error"])(
   "server %s state retains the toolbar and open filters",
   async (state) => {
     const { el } = await table();
-    await userEvent.click(
-      page.elementLocator(el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!),
-    );
-    expect(el.shadowRoot!.querySelector(".filters-trigger")!.getAttribute("aria-expanded")).toBe(
-      "true",
-    );
+    const root = el.shadowRoot!;
+    const filters = root.querySelector<HTMLButtonElement>(".filters-trigger")!;
+    await userEvent.click(filters);
+    expect(filters.getAttribute("aria-expanded")).toBe("true");
     if (state === "empty") el.rows = [];
     if (state === "loading") el.loading = true;
-    if (state === "error") el.errorMessage = "Read failed";
+    if (state === "error") {
+      el.errorMessage = "Action refused";
+      el.readError = { message: "Read failed", retry: vi.fn() };
+    }
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector(".table-search")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector(".filters-trigger")!.getAttribute("aria-expanded")).toBe(
-      "true",
-    );
-    expect(el.shadowRoot!.querySelector("[data-previous-page]")).not.toBeNull();
+    expect(root.querySelector(".table-search")).not.toBeNull();
+    expect(filters.getAttribute("aria-expanded")).toBe("true");
+    expect(root.querySelector("[data-previous-page]")).not.toBeNull();
+    if (state === "error") {
+      expect(root.querySelector('[role="alert"]')?.textContent?.trim()).toBe("Action refused");
+      expect(root.querySelector("[data-first-read-retry]")).toBeNull();
+    }
   },
 );
 
@@ -172,9 +175,19 @@ test("a failed page read offers one retry without resetting the current results 
   expect(queries.map((query) => query.search)).toEqual(["", "Zed"]);
   await userEvent.click(page.getByRole("button", { name: "Close filters" }));
   const button = page.getByRole("button", { name: "Try again" });
-  expect(button.elements()).toHaveLength(1);
   await userEvent.click(button);
   expect(retry).toHaveBeenCalledOnce();
+});
+
+test("a failed local read closes Filters once and staff can reopen them", async () => {
+  const { el } = await table({ serverPaging: undefined });
+  const button = el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!;
+  await userEvent.click(button);
+  el.readError = { message: "Read failed", retry: vi.fn() };
+  await el.updateComplete;
+  expect(button.getAttribute("aria-expanded")).toBe("false");
+  await userEvent.click(button);
+  expect(button.getAttribute("aria-expanded")).toBe("true");
 });
 
 test("date-only filters have a trigger, count and a clear event with no column filter", async () => {

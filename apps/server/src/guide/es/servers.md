@@ -7,8 +7,6 @@ Chrome pregunte si puede acceder a los dispositivos de tu red local, permítelo.
 el dispositivo, como Google VPN, puede impedir que abra `waitron.local`: desactiva la VPN en los
 dispositivos que usan la caja.
 
-Si no se pudo cargar la lista en **Sistema → Servidores**, elige **Reintentar** para volver a cargarla.
-
 ## Cuando abres el servidor de reserva {#spare}
 
 Si ves **Este es el servidor de reserva del local**, abre el servidor principal para llegar a las
@@ -101,6 +99,8 @@ deja de esperarlo en cada inicio, y puedes guardar tu ubicación de la copia de 
 volver a usar esa máquina, restablécela desde un terminal y añádela como un nuevo servidor de
 reserva. El servidor principal anterior del que este tomó el relevo se borra desde su fila
 ([más información](servers.md#old-box-returns)).
+
+Si la lista no se carga después de retirar un servidor, elige **Reintentar** para ver su estado actual antes de hacer otro cambio.
 
 ## Restablecer un servidor en modo Demostración o Preparación {#reset-this-box}
 

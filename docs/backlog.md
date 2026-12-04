@@ -1568,7 +1568,6 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   Shared tables show the loading shapes, and Servers offers Try again after a failed list read.
   Convert the other screen failures and empty lists in the remaining adoption slices.
   Till Floor, Close drawer and Floor plans use the shared states. The shared table uses the common empty state.
-  The table loading and retry states and the remaining screen conversions are open.
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-2--loading-couldnt-load-nothing-here-a1799),
   [plan](superpowers/plans/2026-12-02-a1799-load-empty-error.md).
 - **A1801. One of each, round 3: how dates and times read** (owner, 2026-12-02). "Today 13:09",
