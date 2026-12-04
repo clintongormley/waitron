@@ -1,6 +1,8 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import type { StringKey } from "../i18n/strings.js";
+import type { RefundNotice } from "./bill-pay-dialog.js";
 import { paymentSlipButton, type PaymentSlipAction } from "./pay-equipment.js";
 
 /** The payment just taken: the change it handed back, null for a card; for a card still at the
@@ -69,4 +71,27 @@ function takenText(taken: PayTaken, itemsWaiting: boolean): string {
   return taken.change === null || compareDecimal(decimal(taken.change), decimal("0")) === 0
     ? t("bill_pay.taken")
     : t("bill_pay.taken_change").replace("{amount}", () => money(taken.change!));
+}
+
+export function refundNotice(refunded: RefundNotice | null): TemplateResult | typeof nothing {
+  return refunded === null
+    ? nothing
+    : html`<p class="taken" role="status" data-pay-refunded>${refundedText(refunded)}</p>`;
+}
+
+function refundedText(refunded: RefundNotice): string {
+  const key: StringKey =
+    refunded.state === "failed"
+      ? "bill_refund.failed"
+      : refunded.state === "pending"
+        ? "bill_refund.pending"
+        : refunded.method === "cash"
+          ? "bill_refund.done_cash"
+          : refunded.terminal
+            ? "bill_refund.done_terminal"
+            : "bill_refund.done_card";
+  const message = t(key).replace("{amount}", () => formatMoney(refunded.amount, currentLocale()));
+  return refunded.state === "failed" && refunded.refusalReason === "provider_balance_unavailable"
+    ? `${message} ${t("refund.provider_balance_unavailable")}`
+    : message;
 }
