@@ -780,7 +780,7 @@ it("Move opens a sheet headed Move to: one row per course, its pill word at the 
     ["new:2", "No course · 3", "held · fire later"],
     ["join:g3", "No course · Joins Group 3", "held · fire later"],
     ["join:g4", "Joins Group 4", ""],
-    ["new", "+ New course", ""],
+    ["new", "New course", ""],
   ]);
   await userEvent.click(q(el, '[data-draft-move-to="new:2"]'));
   await el.updateComplete;
@@ -793,6 +793,29 @@ it("Move opens a sheet headed Move to: one row per course, its pill word at the 
   ]);
   await moveSheetShown(el.shadowRoot!, false);
   expect(header(el).open).toBe(false);
+});
+
+it("Move to's New course row is teal with the plus icon before its words, as the bills sheet's New bill is; a course row is not", async () => {
+  const { el } = await open();
+  await selectTwo(el);
+  await userEvent.click(move(el));
+  await el.updateComplete;
+  await moveSheetShown(el.shadowRoot!);
+  const choice = q(el, '[data-draft-move-to="new"]');
+  const label = (of: HTMLElement) =>
+    getComputedStyle(of.querySelector("wt-menu-row")!.shadowRoot!.querySelector(".label")!);
+  expect(choice.querySelector("wt-menu-row")!.label).toBe("New course");
+  expect(label(choice).color).toBe(colourOf(el, "--wt-color-primary-text"));
+  const icon = choice.querySelector<HTMLElement>(":scope > wt-icon")!;
+  expect(icon.getAttribute("name")).toBe("plus");
+  expect(icon.getAttribute("aria-hidden")).toBe("true");
+  expect(getComputedStyle(icon).color).toBe(colourOf(el, "--wt-color-primary"));
+  expect(icon.getBoundingClientRect().right).toBeLessThanOrEqual(
+    choice.querySelector("wt-menu-row")!.shadowRoot!.querySelector(".label")!.getBoundingClientRect()
+      .left,
+  );
+  const course = q(el, '[data-draft-move-to="fire"]');
+  expect(label(course).color).toBe(colourOf(el, "--wt-color-text"));
 });
 
 it("a bill print in progress greys the foot and keeps the ticks", async () => {

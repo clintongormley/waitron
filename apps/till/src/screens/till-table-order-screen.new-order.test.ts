@@ -229,7 +229,7 @@ describe("New order: stored placement and selection", () => {
       "Joins Group 7",
     );
     expect(moveChoiceText(root(el).querySelector('[data-draft-move-to="new"]')!)).toBe(
-      "+ New course",
+      "New course",
     );
   });
 
@@ -1036,7 +1036,7 @@ describe("New order: course headings", () => {
       ["fire", "Mains · 1 · sends now"],
       ["new:1", "Mains · 2 · held · fire later"],
       ["new:2", "Mains · 3 · held · fire later"],
-      ["new", "+ New course"],
+      ["new", "New course"],
     ]);
   });
 

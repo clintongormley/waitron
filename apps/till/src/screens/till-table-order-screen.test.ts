@@ -2013,7 +2013,7 @@ describe("till-table-order-screen", () => {
       ]);
       expect(moveChoiceText(targets[1]!)).toBe("Joins Group 3");
       expect(moveChoiceText(targets[3]!)).toBe("Joins Group 5");
-      expect(moveChoiceText(targets[4]!)).toBe(`+ ${t("table.new_course")}`);
+      expect(moveChoiceText(targets[4]!)).toBe(t("table.new_course"));
       await userEvent.click(targets[3]!);
       await el.updateComplete;
       expect(dialog.open).toBe(false);

@@ -1,4 +1,4 @@
-import { type ReactiveControllerHost, type TemplateResult, html } from "lit";
+import { type ReactiveControllerHost, type TemplateResult, css, html, nothing } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import type { TillApi } from "../api/client.js";
 import type { OrderGroup } from "../api/kitchen-api.js";
@@ -142,6 +142,7 @@ export class DraftMove {
         data-draft-move-to=${key}
         @click=${() => this.#move(store, place, opening)}
       >
+        ${place === "new" ? html`<wt-icon name="plus" size="lg" aria-hidden="true"></wt-icon>` : nothing}
         <wt-menu-row label=${name?.name ?? fallback} value=${name?.markLabel ?? ""}></wt-menu-row>
       </button>`;
     };
@@ -176,7 +177,30 @@ export class DraftMove {
             { kind: "join", groupId: group.id },
           ),
         )}
-      ${option("new", `+ ${t("table.new_course")}`, "new")}
+      ${option("new", t("table.new_course"), "new")}
     </wt-step-sheet>`;
   }
 }
+
+/** The Move to sheet's rows, as the bills sheet's: New course teal, its plus before its words. */
+export const draftMoveStyles = css`
+  [data-row-choice][data-draft-move-to] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0;
+  }
+  [data-row-choice][data-draft-move-to] > wt-menu-row {
+    grid-column: 2;
+    color: inherit;
+  }
+  [data-row-choice][data-draft-move-to="new"] {
+    color: var(--wt-color-primary-text);
+  }
+  [data-row-choice][data-draft-move-to] > wt-icon {
+    --wt-action-native-icon-color: var(--wt-color-primary);
+    margin-inline-start: var(--wt-menu-row-padding-start);
+    color: var(--wt-action-native-icon-color);
+    inline-size: max(calc(var(--wt-space-4) + var(--wt-space-1)), var(--wt-font-size-lg));
+    block-size: max(calc(var(--wt-space-4) + var(--wt-space-1)), var(--wt-font-size-lg));
+  }
+`;

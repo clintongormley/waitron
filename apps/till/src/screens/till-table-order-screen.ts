@@ -133,7 +133,7 @@ import { OpenDraftRow, draftSlotStyles } from "../widgets/draft-row-open.js";
 import { scrollAreaOf } from "../widgets/row-text.js";
 import { DraftDrag } from "./draft-drag.js";
 import { DraftSelecting, draftSelectingStyles } from "./draft-selecting.js";
-import { DraftMove } from "./draft-move.js";
+import { DraftMove, draftMoveStyles } from "./draft-move.js";
 import { draftTitle } from "./draft-title.js";
 import { renderSelectionFoot } from "../widgets/selection-foot.js";
 import { OrderSelection } from "../state/order-selection.js";
@@ -709,6 +709,7 @@ export class TillTableOrderScreen extends LitElement {
     floorChipStyles,
     draftSlotStyles,
     draftNewCourseStyles,
+    draftMoveStyles,
     draftCourseHeadingStyles,
     tableOrderDetailStyles,
     baseStyles,

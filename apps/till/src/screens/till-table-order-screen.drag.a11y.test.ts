@@ -137,7 +137,7 @@ describe.each(["en", "es"] as const)("unsent gestures %s", (locale) => {
           '[data-draft-move-to="new"]',
         )!;
         expect(moveChoiceText(action)).toBe(
-          locale === "en" ? "+ New course" : "+ Nuevo orden del plato",
+          locale === "en" ? "New course" : "Nuevo orden del plato",
         );
         expect(action.checkVisibility()).toBe(true);
         for (const control of [action]) {
