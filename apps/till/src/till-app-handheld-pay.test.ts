@@ -441,6 +441,137 @@ describe("till-app: paying a table from a handheld", () => {
     expect(inDialog(el, "[data-quiet-pay-cash]")).not.toBeNull();
   });
 
+  async function cashConfirmationForQr(overrides: Record<string, unknown> = {}) {
+    const previewBillPayment = vi.fn(async (_id: string, request: BillPaymentAsk) =>
+      request.method === "cash"
+        ? { ...cash("40.00", request.addedTip ? "0.00" : "10.00"), tip: request.addedTip ?? "0.00" }
+        : { ...wholeCard, applied: "40.00", charged: "40.00" },
+    );
+    const { el } = await mountApp(
+      onPhone({ previewBillPayment, ...overrides }, { tipsEnabled: true }),
+    );
+    await pressPaySheet(el, await openPhoneTable(el));
+    await choosePayWay(el, "share");
+    await splitAmong(el, 3);
+    await expect.poll(() => inDialog(el, "[data-pay-own-receipt]")).not.toBeNull();
+    await answerOwnReceipt(el, "no", { ifUnanswered: true });
+    await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
+    await type(el, "tendered", "50");
+    await press(el, "[data-pay-continue]");
+    await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+    const confirmPath = location.pathname;
+    expect(confirmPath).toMatch(/^\/pos\/.*\/payment\/confirm$/);
+    inDialog(el, 'input[name="leaveTip"][value="all"]')!.click();
+    await expect.poll(() => dialog(el)?.preview?.tip).toBe("10.00");
+    await expect.poll(() => inDialog(el, "[data-pay-confirm]")?.disabled).toBe(false);
+
+    const scanner = () => inDialog(el, "till-equipment-scanner");
+    const openQr = async () => {
+      const row = inDialog(el, "till-pay-equipment") as TillPayEquipment;
+      await row.updateComplete;
+      await userEvent.click(row.shadowRoot!.querySelector<HTMLElement>("[data-pay-qr]")!);
+      await expect.poll(scanner).not.toBeNull();
+    };
+    return { el, confirmPath, openQr, scanner };
+  }
+
+  it("Back closes only the QR camera above Cash confirmation", async () => {
+    const media = vi
+      .spyOn(navigator.mediaDevices, "getUserMedia")
+      .mockReturnValue(new Promise(() => {}));
+    const push = vi.spyOn(history, "pushState");
+    const replace = vi.spyOn(history, "replaceState");
+    onTestFinished(() => {
+      media.mockRestore();
+      push.mockRestore();
+      replace.mockRestore();
+    });
+    const { el, confirmPath, openQr, scanner } = await cashConfirmationForQr();
+    const confirmedTip = text(inDialog(el, "[data-pay-tip] dd"));
+    for (const close of [
+      () => history.back(),
+      () => userEvent.keyboard("{Escape}"),
+      () => press(el, "[data-pay-scan-back]"),
+    ]) {
+      push.mockClear();
+      await openQr();
+      expect(push).toHaveBeenCalledOnce();
+      expect(location.pathname).toBe(confirmPath.replace(/confirm$/, "qr"));
+      await close();
+      await expect.poll(scanner).toBeNull();
+      expect(location.pathname).toBe(confirmPath);
+      expect(text(inDialog(el, "[data-pay-tip] dd"))).toBe(confirmedTip);
+      expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+    }
+    replace.mockClear();
+    history.forward();
+    await expect.poll(() => replace.mock.calls.length).toBe(1);
+    expect(location.pathname).toBe(confirmPath);
+    expect(scanner()).toBeNull();
+  });
+
+  it("a scan removes the QR step before Back from confirmation", async () => {
+    const camera = cameraShowing(null);
+    const media = vi.spyOn(navigator.mediaDevices, "getUserMedia").mockResolvedValue(camera.stream);
+    const replace = vi.spyOn(history, "replaceState");
+    onTestFinished(() => {
+      camera.stop();
+      media.mockRestore();
+      replace.mockRestore();
+    });
+    let pickPath = "";
+    const setDeviceEquipment = vi.fn(async (_change: EquipmentChange) => {
+      pickPath = location.pathname;
+      return equipmentWith(THIRD_READER);
+    });
+    const { el, confirmPath, openQr, scanner } = await cashConfirmationForQr({
+      getDeviceEquipment: vi.fn().mockResolvedValue({
+        roles: [
+          roleOf("receipt", BAR_PRINTER, [BAR_PRINTER]),
+          roleOf("card_terminal", SECOND_READER, [SECOND_READER, THIRD_READER]),
+        ],
+      }),
+      setDeviceEquipment,
+    });
+
+    await openQr();
+    replace.mockClear();
+    camera.show(formatEquipmentCode("reader", READER_ID));
+    await vi.waitFor(() => expect(setDeviceEquipment).toHaveBeenCalledOnce(), { timeout: 10_000 });
+    await expect.poll(scanner).toBeNull();
+    expect(
+      replace.mock.calls.map(([, , url]) => new URL(String(url), location.href).pathname),
+    ).toContain(confirmPath);
+    expect(pickPath).toBe(confirmPath);
+    expect(setDeviceEquipment.mock.calls[0]?.[0]).toEqual({
+      kind: "reader",
+      selection: { id: READER_ID },
+      via: "scan",
+    });
+
+    history.back();
+    await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(true);
+    await discardUnsavedLeave(el);
+    await expect.poll(() => inDialog(el, "[data-cash-pay]")).not.toBeNull();
+    expect(location.pathname).toBe(confirmPath.replace(/confirm$/, "cash"));
+    expect(setDeviceEquipment).toHaveBeenCalledOnce();
+  });
+
+  it("the camera closes when its confirmation goes away", async () => {
+    const media = vi
+      .spyOn(navigator.mediaDevices, "getUserMedia")
+      .mockReturnValue(new Promise(() => {}));
+    onTestFinished(() => media.mockRestore());
+    const { el, confirmPath, openQr, scanner } = await cashConfirmationForQr();
+    await openQr();
+
+    dialog(el)!.preview = null;
+
+    await expect.poll(scanner).toBeNull();
+    expect(inDialog(el, "[data-cash-pay]")).not.toBeNull();
+    expect(location.pathname).toBe(confirmPath.replace(/confirm$/, "cash"));
+  });
+
   it("browser Back from confirmation returns through Other card machine to the same share", async () => {
     const { el } = await mountApp(
       onPhone({

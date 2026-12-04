@@ -7188,7 +7188,10 @@ Back and Escape take you from review to Items and then Pay, keeping your picks. 
 question on an edited payment method keeps the choices on the screen beneath it. In those same
 Pay windows, the second-card question adds `/payment/second-card`. Back and Escape return
 to the same form with its choices intact. **Take another** removes the question’s step before
-continuing the payment. After payment, the receipt takes the current payment entry and Back
+continuing the payment. QR opened from a confirmation that has its own step adds
+`/payment/qr`. Back, Escape and the camera’s Back button return to that confirmation with the
+tip still selected. A scan removes the camera’s step before sending the equipment pick.
+After payment, the receipt takes the current payment entry and Back
 skips the payment screens. Reloading a table payment address opens the bill.
 At the Counter, sending an order or opening one from Waiting adds a collect step. A separate Pay
 window adds the next step. Back returns to the order, then to the Counter you came from. The sent

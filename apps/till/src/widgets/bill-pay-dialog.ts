@@ -13,7 +13,7 @@ import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js
 import type { TablePayQuote, TablePayQuoteRequest } from "../state/table-pay-quote.js";
 import type { PaymentSlipAction } from "./pay-equipment.js";
 import { partPaidScreen, partPaidStyles } from "./part-paid.js";
-import { paymentTaken, uncertainPayment, type PayTaken } from "./payment-taken.js";
+import { paymentTaken, refundNotice, uncertainPayment, type PayTaken } from "./payment-taken.js";
 import {
   outsideCardFields,
   outsideCardValues,
@@ -46,7 +46,6 @@ import {
   bottomMessage,
   submitOnEnter,
   leaveCoordinatorFor,
-  type WtButton,
   type WtDialog,
   type DraftScope,
   type LeaveCoordinator,
@@ -56,6 +55,7 @@ import {
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
 import {
+  payEquipmentRow,
   payNotice,
   payNoticeStyles,
   payScanView,
@@ -346,7 +346,7 @@ export class TillBillPayDialog extends LitElement {
   #lastItemsQuote: TablePayQuote | null = null;
   #quoteTimer?: ReturnType<typeof setTimeout>;
   /** The row's QR has put the camera in place of the body. */
-  @state() private scanning = false;
+  @state() private scanning: false | "untracked" | "qr" = false;
   /** After a payment that leaves money owing: a handheld's sheet offers the next guest in place of
    * the form, and on a phone or a till a guest's equal share shows Paid. */
   @state() private nextOffered = false;
@@ -379,6 +379,10 @@ export class TillBillPayDialog extends LitElement {
   #sent: SentCard | null = null;
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
     if (!this.isConnected || !this.#active || this.busy) return false;
+    if (reason === "escape" && this.#separatePay && this.scanning === "qr") {
+      this.#backFromChild("qr");
+      return false;
+    }
     const child =
       this.#separatePay && this.askingSecondCard
         ? "second-card"
@@ -624,7 +628,10 @@ export class TillBillPayDialog extends LitElement {
       this.#receiptPrinterForTaken = this.#printer() ?? undefined;
       this.#accept(this.taken);
     }
-    if (changed.has("preview") && this.preview === null) this.payHistory?.retirePayChild("confirm");
+    if (changed.has("preview") && this.preview === null) {
+      if (this.scanning === "qr") this.scanning = false;
+      this.payHistory?.retirePayChild("confirm");
+    }
     if (changed.has("refunded") && this.refunded !== null) {
       if (this.refunded.state === "completed") this.#endRun();
     }
@@ -989,11 +996,11 @@ export class TillBillPayDialog extends LitElement {
     this.#send();
   }
 
-  async #focusButton(selector: string): Promise<void> {
+  async #focusButton(selector: string, child = "wt-button"): Promise<void> {
     await this.updateComplete;
-    const host = this.shadowRoot!.querySelector<WtButton>(selector);
+    const host = this.shadowRoot!.querySelector<LitElement>(selector);
     await host?.updateComplete;
-    const button = host?.shadowRoot?.querySelector("wt-button") ?? host;
+    const button = host?.shadowRoot?.querySelector<LitElement>(child) ?? host;
     await button?.updateComplete;
     button?.shadowRoot?.querySelector("button")?.focus();
   }
@@ -1143,7 +1150,12 @@ export class TillBillPayDialog extends LitElement {
       : this.showsRefundAcknowledgment
         ? { body: html`<slot name="refund-acknowledgment"></slot>`, actions: nothing }
         : this.scanning
-          ? payScanView(this, () => (this.scanning = false), this.handheld ? this.notice : null)
+          ? payScanView(
+              this,
+              () => this.#backFromScan(),
+              this.handheld ? this.notice : null,
+              () => this.#finishScan(),
+            )
           : this.#body();
     return html`<wt-dialog
       ${trackDialog()}
@@ -1582,7 +1594,7 @@ export class TillBillPayDialog extends LitElement {
 
   payChildNeedsLeave(phase: PayChild): boolean {
     return (
-      (phase !== "confirm" && this.preview !== null) ||
+      (phase !== "qr" && phase !== "confirm" && this.preview !== null) ||
       (this.#childDraft(phase)?.isDirty() ?? false)
     );
   }
@@ -1594,7 +1606,7 @@ export class TillBillPayDialog extends LitElement {
   ) {
     if (!this.isConnected || !this.#active || this.busy || this.confirmationLocked)
       return "kept" as const;
-    if (phase !== "confirm" && this.preview !== null) {
+    if (phase !== "qr" && phase !== "confirm" && this.preview !== null) {
       this.#backFromChild("confirm");
       return "kept" as const;
     }
@@ -1615,6 +1627,11 @@ export class TillBillPayDialog extends LitElement {
   }
 
   leavePayChild(phase: PayChild): void {
+    if (phase === "qr") {
+      this.scanning = false;
+      void this.#focusButton("till-pay-equipment", "[data-pay-qr]");
+      return;
+    }
     if (phase === "second-card") {
       this.askingSecondCard = false;
       void this.#focusButton("[data-quiet-pay-card], [data-pay-continue]");
@@ -1665,7 +1682,7 @@ export class TillBillPayDialog extends LitElement {
     withList = false,
   ): TemplateResult {
     return html`${payCreditNotice(this.credited)} ${payCaptureWarning(this.balance?.captureWarning)}
-    ${this.#refundNotice()} ${between} ${notice ? this.#notice(withList) : nothing}`;
+    ${refundNotice(this.refunded)} ${between} ${notice ? this.#notice(withList) : nothing}`;
   }
 
   /** Every figure is the box's. A read refused for anything but short cash, or one that failed
@@ -1767,17 +1784,9 @@ export class TillBillPayDialog extends LitElement {
       this.#takenForItems && this.balance?.beingPaidOn !== undefined,
     );
     const body = html`${billPayBalance(this.balance)}
-    ${payCaptureWarning(this.balance?.captureWarning)} ${taken} ${this.#refundNotice()}
+    ${payCaptureWarning(this.balance?.captureWarning)} ${taken} ${refundNotice(this.refunded)}
     ${this.#payments()} ${step.body}`;
     return { body, actions: step.actions };
-  }
-
-  #refundNotice(): TemplateResult | typeof nothing {
-    return this.refunded === null
-      ? nothing
-      : html`<p class="taken" role="status" data-pay-refunded>
-          ${this.#refundedText(this.refunded)}
-        </p>`;
   }
 
   #nextActions(): SheetView {
@@ -1822,23 +1831,6 @@ export class TillBillPayDialog extends LitElement {
 
   async #focusInvalid(): Promise<void> {
     await this.#feedback.focus(this.shadowRoot!);
-  }
-
-  #refundedText(refunded: RefundNotice): string {
-    const key: StringKey =
-      refunded.state === "failed"
-        ? "bill_refund.failed"
-        : refunded.state === "pending"
-          ? "bill_refund.pending"
-          : refunded.method === "cash"
-            ? "bill_refund.done_cash"
-            : refunded.terminal
-              ? "bill_refund.done_terminal"
-              : "bill_refund.done_card";
-    const message = t(key).replace("{amount}", () => this.#money(refunded.amount));
-    return refunded.state === "failed" && refunded.refusalReason === "provider_balance_unavailable"
-      ? `${message} ${t("refund.provider_balance_unavailable")}`
-      : message;
   }
 
   #payments(): TemplateResult | typeof nothing {
@@ -2214,22 +2206,27 @@ export class TillBillPayDialog extends LitElement {
    * shows only a sticker's notice there. */
   #equipmentRow(cardRequired: boolean): TemplateResult | typeof nothing {
     if (!this.handheld) return this.#notice();
-    return html`${this.#notice(true)}<till-pay-equipment
-        .equipment=${this.equipment}
-        .cardRequired=${cardRequired}
-        .open=${this.rowOpen}
-        .saving=${this.equipmentSaving}
-        .fieldErrors=${this.equipmentErrors}
-        .readerReason=${this.readerReason}
-        .readerHint=${this.readerHint}
-        .canScan=${this.canScan}
-        .askNfc=${this.nfcPermission === "prompt"}
-        .disabled=${this.busy || this.confirmationLocked}
-        .fixedReader=${this.fixedReader}
-        @pay-equipment-toggle=${(event: CustomEvent<{ open: boolean }>) =>
-          (this.rowOpen = event.detail.open)}
-        @pay-equipment-qr=${() => (this.scanning = true)}
-      ></till-pay-equipment>`;
+    return html`${this.#notice(true)}${payEquipmentRow(
+      this,
+      cardRequired,
+      this.rowOpen,
+      (open) => (this.rowOpen = open),
+      () =>
+        (this.scanning =
+          this.#separatePay && this.payHistory?.enterPayChild("qr") ? "qr" : "untracked"),
+    )}`;
+  }
+
+  #backFromScan(): void {
+    if (this.scanning === "qr") this.#backFromChild("qr");
+    else this.scanning = false;
+  }
+
+  #finishScan(): void {
+    if (this.scanning === "qr") {
+      this.payHistory?.retirePayChild("qr");
+      this.leavePayChild("qr");
+    } else this.scanning = false;
   }
 
   /** `withList` where the list it links to is drawn: the opening Pay's device sheet, or the

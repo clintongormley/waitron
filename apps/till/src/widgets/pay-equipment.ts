@@ -8,6 +8,7 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "./equipment-scanner.js";
+import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 import { optionLabel } from "./equipment-labels.js";
 import { carriedText, t } from "../i18n/t.js";
 import type { DeviceEquipment, EquipmentItem, EquipmentRole } from "../api/device-session-api.js";
@@ -122,13 +123,14 @@ export function payScanView(
   host: HTMLElement,
   back: () => void,
   notice: PayNotice | null,
+  scanned = back,
 ): SheetView {
   const body = html`<p data-pay-scan-heading><b>${t("equipment.scan_qr")}</b></p>
     <till-equipment-scanner
       kind="any"
       @equipment-scanned=${(event: CustomEvent<EquipmentCode>) => {
         event.stopPropagation();
-        back();
+        scanned();
         host.dispatchEvent(
           new CustomEvent<EquipmentCode>("pay-equipment-sticker", {
             detail: { kind: event.detail.kind, id: event.detail.id },
@@ -147,6 +149,44 @@ export function payScanView(
       </wt-button>
     </wt-form-actions>`,
   };
+}
+
+type EquipmentRowSource = Pick<
+  TillBillPayDialog,
+  | "equipment"
+  | "equipmentSaving"
+  | "equipmentErrors"
+  | "readerReason"
+  | "readerHint"
+  | "canScan"
+  | "nfcPermission"
+  | "busy"
+  | "confirmationLocked"
+  | "fixedReader"
+>;
+
+export function payEquipmentRow(
+  source: EquipmentRowSource,
+  cardRequired: boolean,
+  open: boolean,
+  toggle: (open: boolean) => void,
+  startScan: () => void,
+): TemplateResult {
+  return html`<till-pay-equipment
+    .equipment=${source.equipment}
+    .cardRequired=${cardRequired}
+    .open=${open}
+    .saving=${source.equipmentSaving}
+    .fieldErrors=${source.equipmentErrors}
+    .readerReason=${source.readerReason}
+    .readerHint=${source.readerHint}
+    .canScan=${source.canScan}
+    .askNfc=${source.nfcPermission === "prompt"}
+    .disabled=${source.busy || source.confirmationLocked}
+    .fixedReader=${source.fixedReader}
+    @pay-equipment-toggle=${(event: CustomEvent<{ open: boolean }>) => toggle(event.detail.open)}
+    @pay-equipment-qr=${startScan}
+  ></till-pay-equipment>`;
 }
 
 /**

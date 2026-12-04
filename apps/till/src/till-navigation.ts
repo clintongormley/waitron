@@ -19,7 +19,8 @@ export interface TableAddress {
 
 type Position = { epoch: string; index: number };
 type RoutePosition = Position & { route: string };
-export type PayChild = "items" | "items-review" | "cash" | "other-card" | "confirm" | "second-card";
+export type PayChild =
+  "items" | "items-review" | "cash" | "other-card" | "confirm" | "second-card" | "qr";
 type PayParent = [index: number, phase: PayPhase];
 type PayPhase = "pay" | "share" | PayChild | "split" | "receipt";
 
@@ -30,7 +31,8 @@ function isPayChild(phase: string | null | undefined): phase is PayChild {
     phase === "cash" ||
     phase === "other-card" ||
     phase === "confirm" ||
-    phase === "second-card"
+    phase === "second-card" ||
+    phase === "qr"
   );
 }
 type PayStep = RoutePosition & {
@@ -378,9 +380,9 @@ export class TillNavigation {
     if (pay?.phase === "split") this.#writePay("share", pay.parent, false, pay.counterBill);
   }
 
-  enterPayChild(phase: PayChild): void {
+  enterPayChild(phase: PayChild): boolean {
     const pay = this.#currentPay();
-    if (!pay) return;
+    if (!pay) return false;
     const from = pay.phase;
     const allowed =
       phase === "items"
@@ -389,11 +391,14 @@ export class TillNavigation {
           ? from === "items"
           : phase === "confirm"
             ? from === "cash" || from === "other-card"
-            : from === "pay" ||
-              from === "share" ||
-              from === "items-review" ||
-              (phase === "second-card" && from === "other-card");
+            : phase === "qr"
+              ? from === "confirm"
+              : from === "pay" ||
+                from === "share" ||
+                from === "items-review" ||
+                (phase === "second-card" && from === "other-card");
     if (allowed) this.#writePay(phase, pay.parent, false, pay.counterBill);
+    return allowed;
   }
 
   backFromPayChild(phase: PayChild): boolean {
