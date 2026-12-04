@@ -1924,6 +1924,8 @@ describe("POST /api/drawer/open — manual opens always require authorization", 
         pageLanguage: null,
         pageDesignation: null,
         printoutKind: null,
+        lastDeliveryFailure: null,
+        lastDeliveryFailureAt: null,
       });
       expect(Object.keys(jobs[0]!).sort()).toEqual(
         [
@@ -1942,6 +1944,8 @@ describe("POST /api/drawer/open — manual opens always require authorization", 
           "claimTokenHash",
           "printerHold",
           "printoutKind",
+          "lastDeliveryFailure",
+          "lastDeliveryFailureAt",
           "claimedAt",
           "lastError",
           "createdAt",
