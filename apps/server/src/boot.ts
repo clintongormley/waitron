@@ -2900,7 +2900,7 @@ async function bootServer(
         config,
         cloudConnection,
         () => holders.mode.current === "mirror" && !fenced,
-        async () => spareFollow?.readCloudVenueId(),
+        spareFollow,
       ),
     },
     log,

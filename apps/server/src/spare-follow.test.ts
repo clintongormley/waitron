@@ -137,6 +137,7 @@ it("keeps the mirror's nominated keys across restarts and withholds them after i
   await writeFile(join(tunnelControlDir, "public-key"), tunnelKey);
   let isMirror = true;
   let leaveMirrorDuringRead = false;
+  let copyUnavailable = false;
   const readVenueId = async () => {
     if (leaveMirrorDuringRead) isMirror = false;
     return venueId;
@@ -155,7 +156,7 @@ it("keeps the mirror's nominated keys across restarts and withholds them after i
         forgetVenueId: async () => {},
       }),
       () => isMirror,
-      readVenueId,
+      { readCloudVenueId: async () => (copyUnavailable ? undefined : readVenueId()) },
     )!(binding, main.nodeId);
   const first = await read();
   expect(first).toEqual({
@@ -191,6 +192,11 @@ it("keeps the mirror's nominated keys across restarts and withholds them after i
   await rm(connectionFile);
   leaveMirrorDuringRead = true;
   expect(await read()).toBeUndefined();
+
+  isMirror = true;
+  copyUnavailable = true;
+  await withNodeTransaction(deps.node, (tx) => deletePairLinkTx(tx, spare.nodeId));
+  await expect(read()).resolves.toBeUndefined();
 });
 
 it("saves and renews only the live Cloud pair", async () => {
@@ -317,23 +323,17 @@ it("nominates a joined spare when Cloud pairing reaches its followed copy", asyn
   const tunnelKey = randomBytes(32).toString("base64");
   await writeFile(join(dir, "public-key"), tunnelKey);
   const store = createMemoryObjectStore();
-  await store.put(
-    "current.json",
-    new TextEncoder().encode(
-      JSON.stringify(
-        signPointer(
-          {
-            streamId: "venue-1",
-            term: 1,
-            nodeId: main.nodeId,
-            generation,
-            writtenAt: "2026-11-14T12:00:00.000Z",
-          },
-          main.privateKey,
-        ),
-      ),
-    ),
+  const pointer = signPointer(
+    {
+      streamId: "venue-1",
+      term: 1,
+      nodeId: main.nodeId,
+      generation,
+      writtenAt: "2026-11-14T12:00:00.000Z",
+    },
+    main.privateKey,
   );
+  await store.put("current.json", new TextEncoder().encode(JSON.stringify(pointer)));
   const follower = (running = startSpareFollow({
     ...deps,
     mirror: true,
@@ -363,28 +363,18 @@ it("nominates a joined spare when Cloud pairing reaches its followed copy", asyn
         { stateDir: dir, tunnelControlDir: dir, environment: "preproduction" },
         mirrorCloud,
         () => true,
-        follower.readCloudVenueId,
+        follower,
       ),
     },
     deps.log,
   );
   const ask = async () => {
     const nonce = randomUUID();
+    const query = { ...binding, purpose: "cloud-emergency-spare", nonce, atMs: Date.now() };
     const response = await app.request("/api/node/peer-status", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(
-        signEnvelope(
-          "query",
-          {
-            ...binding,
-            purpose: "cloud-emergency-spare",
-            nonce,
-            atMs: Date.now(),
-          },
-          main,
-        ),
-      ),
+      body: JSON.stringify(signEnvelope("query", query, main)),
     });
     expect(response.status).toBe(200);
     const signed = verifyEnvelope<PeerStatusBody>(await response.json(), "status", (id) =>
