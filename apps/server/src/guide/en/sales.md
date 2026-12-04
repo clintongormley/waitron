@@ -10,6 +10,7 @@ Choose a column heading to sort **By department**, **Tender by device**, **VAT b
 **By department**, **Orders taking too long** and **Top sellers** the same way.
 
 Use **Customise columns** where it appears to choose which details to show and change their order.
+To see the best sellers by quantity again, sort **Qty** from highest to lowest.
 
 ## Find and reprint a drawer close {#drawer-close-history}
 

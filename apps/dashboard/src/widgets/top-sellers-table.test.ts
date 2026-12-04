@@ -123,6 +123,8 @@ it("sorts totals numerically, keeping variants below their product in the origin
           ],
         },
         { name: "Tea", quantity: "1", total: "90.00", variants: [] },
+        { name: "Cake", quantity: "0", total: "-3.00", variants: [] },
+        { name: "Juice", quantity: "0", total: "-10.00", variants: [] },
       ],
       labels,
     ),
@@ -135,5 +137,5 @@ it("sorts totals numerically, keeping variants below their product in the origin
   await userEvent.click(page.elementLocator(root.querySelector('[data-sort="total"]')!));
   expect(
     [...root.querySelectorAll("tbody [role=rowheader]")].map((cell) => cell.textContent!.trim()),
-  ).toEqual(["Tea", "Wine", "Wine, Glass", "Wine, Bottle"]);
+  ).toEqual(["Juice", "Cake", "Tea", "Wine", "Wine, Glass", "Wine, Bottle"]);
 });

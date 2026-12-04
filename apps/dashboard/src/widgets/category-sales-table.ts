@@ -103,7 +103,7 @@ export function renderCategorySales(report: CategorySalesDto): TemplateResult {
       wrap-to-fit
       hide-tree-spacer
       data-test="category-table"
-      aria-label=${t("sales.category")}
+      aria-label=${t("sales.category_report")}
       .rows=${report.tree.flatMap((node) => categoryRows(node, null, []))}
       .columns=${columns}
       .rowKey=${(row: CategoryRow) => row.key}

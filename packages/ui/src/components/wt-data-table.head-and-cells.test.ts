@@ -132,6 +132,7 @@ test("keeps a tree report total below sorted branches and exposes their row head
     totalsRows: [{ label: "Total", cells: { amount: html`<span>12</span>` } }],
   });
   const root = el.shadowRoot!;
+  expect(root.querySelector('[data-row-key="food"]')?.hasAttribute("aria-expanded")).toBe(false);
   expect(root.querySelector("tfoot span")?.textContent).toBe("12");
   await userEvent.click(page.elementLocator(root.querySelector('[data-sort="name"]')!));
   expect(

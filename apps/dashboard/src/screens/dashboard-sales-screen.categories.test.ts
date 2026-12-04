@@ -583,6 +583,9 @@ describe("dashboard-sales-screen — category report", () => {
     const table = q(el, "category-table");
     expect(table?.localName).toBe("wt-data-table");
     const root = table!.shadowRoot!;
+    expect(root.querySelector('[role="treegrid"]')?.getAttribute("aria-label")).toBe(
+      "Ventas por categoría",
+    );
     await userEvent.click(page.elementLocator(root.querySelector('[data-sort="gross"]')!));
     await userEvent.click(page.elementLocator(root.querySelector('[data-sort="gross"]')!));
     const names = [...root.querySelectorAll("[data-test=category-label]")].map(

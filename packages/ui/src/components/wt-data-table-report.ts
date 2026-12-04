@@ -1,5 +1,4 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { html as staticHtml, literal } from "lit/static-html.js";
 import type { DataTableColumn } from "./wt-data-table.js";
 
 export interface DataTableTotalsRow {
@@ -83,19 +82,38 @@ export function renderTableCell<Row>(
   openFromPinnedCell: ((event: Event) => void) | undefined,
   treeSpan?: number,
 ) {
-  const tag = column.rowHeader ? literal`th` : literal`td`;
-  return staticHtml`<${tag}
-    scope=${column.rowHeader ? "row" : nothing}
-    role=${treeSpan === undefined ? nothing : column.rowHeader ? "rowheader" : "gridcell"}
-    colspan=${treeSpan === undefined || treeSpan === 1 ? nothing : treeSpan}
-    part=${part || nothing}
-    data-align=${column.numeric ? "end" : (column.align ?? "start")}
-    ?data-numeric=${column.numeric}
-    data-pinned=${column.pinned ?? nothing}
-    data-actions=${column.key === "actions" ? "" : nothing}
-    data-row-activate=${column.activatesRow === false ? "false" : nothing}
-    @click=${openFromPinnedCell ?? nothing}
-  >
-    ${content}
-  </${tag}>`;
+  const tree = treeSpan !== undefined;
+  const span = tree && treeSpan > 1 ? treeSpan : nothing;
+  const align = column.numeric ? "end" : (column.align ?? "start");
+  const pinned = column.pinned ?? nothing;
+  const actions = column.key === "actions" ? "" : nothing;
+  const activatesRow = column.activatesRow === false ? "false" : nothing;
+  return column.rowHeader
+    ? html`<th
+        scope="row"
+        role=${tree ? "rowheader" : nothing}
+        colspan=${span}
+        part=${part || nothing}
+        data-align=${align}
+        ?data-numeric=${column.numeric}
+        data-pinned=${pinned}
+        data-actions=${actions}
+        data-row-activate=${activatesRow}
+        @click=${openFromPinnedCell ?? nothing}
+      >
+        ${content}
+      </th>`
+    : html`<td
+        role=${tree ? "gridcell" : nothing}
+        colspan=${span}
+        part=${part || nothing}
+        data-align=${align}
+        ?data-numeric=${column.numeric}
+        data-pinned=${pinned}
+        data-actions=${actions}
+        data-row-activate=${activatesRow}
+        @click=${openFromPinnedCell ?? nothing}
+      >
+        ${content}
+      </td>`;
 }
