@@ -903,18 +903,22 @@ describe("New order: course headings", () => {
       expect(root(el).elementFromPoint(x, point(grip).y)).toBe(grip);
     }
     const first = heading(el, "fire").getBoundingClientRect();
-    const at = { x: first.x + first.width / 2, y: first.y + 2 };
+    const at = { x: first.x + first.width / 2, y: first.y + 6 };
     pointer(grip!, "pointerdown", point(grip!));
     pointer(window, "pointermove", at);
     const copy = root(el).querySelector(".drag-copy")!;
     expect(copy?.textContent).toBe("Mains");
-    expect.soft(copy.getBoundingClientRect().top).toBeGreaterThanOrEqual(first.top + 10);
-    expect(copy.getBoundingClientRect().bottom).toBeLessThan(point(rowTicks(el, "fire")[0]!).y);
+    const target = group(el, "fire")!;
+    const lineBottom = target.getBoundingClientRect().top + 2;
+    expect.soft(copy.getBoundingClientRect().top - lineBottom).toBeCloseTo(10, 0);
+    const firstTickBox = rowTicks(el, "fire")[0]!.querySelector(".draft-select-box")!;
+    expect(
+      firstTickBox.getBoundingClientRect().top - copy.getBoundingClientRect().bottom,
+    ).toBeGreaterThanOrEqual(8);
     const source = grip.parentElement!;
     expect.soft(getComputedStyle(source, "::before").borderTopStyle).toBe("dashed");
     expect.soft(getComputedStyle(grip).opacity).toBe("0");
     expect(getComputedStyle(rowTicks(el, "new:1")[0]!).visibility).toBe("visible");
-    const target = group(el, "fire")!;
     expect(target.dataset.dropPosition).toBe("before");
     expect(getComputedStyle(target).position).toBe("relative");
     expect(getComputedStyle(target, "::after").borderTopStyle).toBe("dashed");

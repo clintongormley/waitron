@@ -55,11 +55,11 @@ export class CourseHeadingDragPaint {
       this.#source = heading;
       this.#copy = createDragCopy(root, title.textContent!.trim(), { grip: false });
       const { color, font, letterSpacing, textTransform } = getComputedStyle(title);
-      const height = `${heading.clientHeight}px`;
-      Object.assign(this.#copy.style, { color, font, letterSpacing, textTransform, height });
+      Object.assign(this.#copy.style, { color, font, letterSpacing, textTransform });
       heading.setAttribute("data-course-drag-source", "");
     }
     const copy = this.#copy!;
+    if (copy.style.height === "") copy.style.height = `${heading.clientHeight}px`;
     const box = group.getBoundingClientRect();
     const inset = Number.parseFloat(getComputedStyle(copy).getPropertyValue("--wt-space-3"));
     const width = box.width - 2 * inset;
@@ -75,10 +75,11 @@ export class CourseHeadingDragPaint {
     }
   }
 
-  keepBelow(edge: number): void {
+  placeTitleBelow(edge: number): void {
     const copy = this.#copy!;
-    const overlap = edge - copy.getBoundingClientRect().top;
-    if (overlap > 0) copy.style.top = `calc(${copy.style.top} + ${overlap}px)`;
+    copy.style.height = "";
+    const offset = edge - copy.getBoundingClientRect().top;
+    copy.style.top = `calc(${copy.style.top} + ${offset}px)`;
   }
 
   clear(): void {

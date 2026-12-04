@@ -310,11 +310,11 @@ export class DraftDrag implements ReactiveController {
         const tokens = getComputedStyle(target.marker);
         const width = Number.parseFloat(tokens.getPropertyValue("--wt-field-line-width-active"));
         const lineTop = target.edge === "before" ? top : bottom - width;
-        if (target.dishesTop !== undefined) this.#coursePaint.keepAbove(target.dishesTop);
         if (target.dishesTop !== undefined && target.edge === "before" && this.#at.y >= top) {
           const gap = Number.parseFloat(tokens.getPropertyValue("--wt-space-2"));
-          this.#coursePaint.keepBelow(lineTop + width * 2 + gap);
+          this.#coursePaint.placeTitleBelow(lineTop + width * 2 + gap);
         } else {
+          if (target.dishesTop !== undefined) this.#coursePaint.keepAbove(target.dishesTop);
           this.#coursePaint.keepAbove(lineTop, lineTop + width);
         }
       }
