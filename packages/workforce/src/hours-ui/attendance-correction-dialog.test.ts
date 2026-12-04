@@ -230,6 +230,23 @@ it("keeps an unfinished clock-in alongside the worker's requested missing clock-
   expect(sent.map((event) => event.detail.changes)).toEqual([[change]]);
 });
 
+it("keeps an amended overnight clock-out on the day after the shift starts", async () => {
+  const day = dayWithShifts();
+  const end = "2026-01-05T22:30:00.000Z";
+  day.record.entries[3]!.entry.eventAt = end;
+  day.record.sessions[1]!.endedAt = end;
+  const { el } = await mount({ workerDay: day, initialChanges: [] });
+  const sent = watch(el);
+  await fill(el, "attendanceTime0", "00:45");
+  const date = field(el, "attendanceDate0") as HTMLElementTagNameMap["wt-input"];
+  expect(date.value).toBe("2026-01-06");
+  await fill(el, "attendanceReason", "Finished after midnight");
+  await userEvent.click(save(el));
+  expect(sent.map((event) => event.detail.changes)).toEqual([
+    [{ target: { entryId: "time-3" }, at: "2026-01-05T23:45:00.000Z", offsetMinutes: 60 }],
+  ]);
+});
+
 describe("attendance correction time and reason", () => {
   it("recovery keeps the draft blocked while offering reads and only an explicit known-absent retry", async () => {
     const { el } = await mount({ blocked: true, recovery: "uncertain" });
