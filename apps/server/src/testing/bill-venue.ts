@@ -53,6 +53,7 @@ import { DEVICE_COOKIE } from "../device-session.js";
 import type { Logger } from "../logger.js";
 import { ALL_MODULES, VENUE_SERVICE } from "../modules.js";
 import { createTable } from "./live-table.js";
+import { floorLabelSuffix } from "./floor-label.js";
 import type { DeviceRequestConfig } from "../trading-context.js";
 import { mountTillApi } from "../till-api.js";
 import { systemClock } from "../till-backend.js";
@@ -378,7 +379,7 @@ export async function provisionBillVenue(
 export function tabWith(venue: BillVenue, ...names: string[]): Promise<string> {
   return withTransaction(venue.db, async (tx) => {
     const table = await createTable(tx, {
-      label: `M-${randomUUID().slice(0, 8)}`,
+      label: `M-${floorLabelSuffix()}`,
       zoneId: venue.zoneId,
     });
     const { tabId } = await openPartyTab(tx, venue.cfg, {
@@ -396,7 +397,7 @@ export function tabWith(venue: BillVenue, ...names: string[]): Promise<string> {
 export function groupedTabWith(venue: BillVenue, ...names: string[]): Promise<string> {
   return withTransaction(venue.db, async (tx) => {
     const table = await createTable(tx, {
-      label: `M-${randomUUID().slice(0, 8)}`,
+      label: `M-${floorLabelSuffix()}`,
       zoneId: venue.zoneId,
     });
     const { tabId } = await openPartyTab(tx, venue.cfg, { tableId: table.id });
@@ -666,7 +667,7 @@ async function seatedWithRelease(
   release: "fire" | "hold",
 ): Promise<{ partyId: string; tabId: string; tableId: string; revision: number }> {
   const { id: tableId } = await withTransaction(venue.db, (tx) =>
-    createTable(tx, { label: `Mesa ${randomUUID().slice(0, 8)}`, zoneId: venue.zoneId }),
+    createTable(tx, { label: `Mesa s${floorLabelSuffix()}`, zoneId: venue.zoneId }),
   );
   const seated = await send(venue.app, venue.cookie, "POST", `/api/tables/${tableId}/seat`, {});
   if (seated.status !== 200) throw new Error(`seatedWith: seating answered ${seated.status}`);

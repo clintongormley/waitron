@@ -6184,16 +6184,15 @@ describe("the document choice on a handheld", () => {
       );
 
       documentsBack(el).click();
-      await flush(el);
-
-      expect(tableOrder(el).orderId).toBe("wo-5");
-      expect(tableOrder(el).lines).toEqual(nextLines);
+      await expect.poll(() => tableOrder(el).orderId).toBe("wo-5");
+      await expect.poll(() => tableOrder(el).lines).toEqual(nextLines);
 
       answerFloor([heldTable({ billCount: 3, outstanding: "50.00" })]);
-      await flush(el);
+      await expect
+        .poll(() => text(inOrder(tableOrder(el), "[data-party-outstanding]")))
+        .toBe(money("50.00"));
 
       expect(tableOrder(el).lines).toEqual(nextLines);
-      expect(text(inOrder(tableOrder(el), "[data-party-outstanding]"))).toBe(money("50.00"));
       expect(vi.mocked(api.getTabLines).mock.calls.filter(([id]) => id === "wo-5")).toHaveLength(1);
     });
 

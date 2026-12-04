@@ -51,24 +51,6 @@ async function untilWriting(target: string) {
   });
 }
 
-async function timerGap(copy: () => Promise<void>) {
-  let last = performance.now();
-  let longest = 0;
-  const timer = setInterval(() => {
-    const now = performance.now();
-    longest = Math.max(longest, now - last);
-    last = now;
-  }, 20);
-  try {
-    await delay(25);
-    await copy();
-    await delay(25);
-    return longest;
-  } finally {
-    clearInterval(timer);
-  }
-}
-
 describe("archiveInWorker", () => {
   it("copies every table like the main-thread copy, including committed WAL rows", async () => {
     const { db, source, target } = fixture();
@@ -84,18 +66,36 @@ describe("archiveInWorker", () => {
     expect(existsSync(`${target}.partial`)).toBe(false);
   });
 
-  it("keeps the main thread's 20 ms timer gaps below 50 ms during a 100 MB copy", async () => {
-    const { source, target } = fixture(true);
-    expect(await timerGap(() => archiveInWorker(source, target))).toBeLessThan(50);
-  });
+  it("runs the archive in a worker while a timer can fire on the main thread", async () => {
+    const { source, target } = fixture();
+    const gate = new Int32Array(new SharedArrayBuffer(4));
+    const { promise: waiting, resolve: workerWaiting } = Promise.withResolvers<"worker">();
+    const { Worker } = await vi.importActual<typeof threads>("node:worker_threads");
+    vi.mocked(threads.Worker).mockImplementationOnce(function (script, options) {
+      const worker = new Worker(
+        `{
+          const { parentPort, workerData } = require("node:worker_threads");
+          parentPort.postMessage("waiting");
+          Atomics.wait(workerData.gate, 0, 0);
+        }
+        ${String(script)}`,
+        { ...options, workerData: { ...options?.workerData, gate } },
+      );
+      worker.once("message", () => workerWaiting("worker"));
+      return worker;
+    });
 
-  it("the same main-thread copy stalls the timer beyond 50 ms", async () => {
-    const { db, target } = fixture(true);
-    expect(
-      await timerGap(() =>
-        archiveTo(drizzleNodeSqlite(connectionPair(db, db), { schema: {} }), target),
-      ),
-    ).toBeGreaterThan(50);
+    const copy = archiveInWorker(source, target);
+    try {
+      expect(await Promise.race([waiting, copy.then(() => "published")])).toBe("worker");
+      await delay(20);
+      expect(existsSync(target)).toBe(false);
+    } finally {
+      Atomics.store(gate, 0, 1);
+      Atomics.notify(gate, 0);
+      await copy;
+    }
+    expect(rows(target)).toContainEqual({ name: "sales", rows: [{ id: 1, total: 250 }] });
   });
 
   it("creates an owner-only working file, publishes only the completed copy, and permits sales", async () => {
