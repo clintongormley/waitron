@@ -207,6 +207,36 @@ describe("a refusal's own reads have a time limit", () => {
       return { el, rows, before };
     }
 
+    it("refreshes the reopened panel after the till is removed during its source read", async () => {
+      const { el, rows } = await reopenedOverAHungRead();
+      const parent = el.parentNode!;
+      const next = el.nextSibling;
+      el.remove();
+      await flush(el, 6);
+      parent.insertBefore(el, next);
+      await flush(el, 6);
+
+      rows.calls[0]!.answer(rowsAt(8, "25.00"));
+      await flush(el);
+      expect(takes(el)).toContain("20.00");
+      expect(takes(el)).not.toContain("25.00");
+
+      expect(rows.calls).toHaveLength(2);
+      rows.calls[1]!.answer(rowsAt(9, "30.00"));
+      await flush(el);
+      expect(takes(el)).toContain("30.00");
+
+      api.getPartyBills!.mockResolvedValue(listAt("40.00", 2));
+      await timedRead(el);
+      expect(rows.calls).toHaveLength(3);
+      rows.calls[2]!.answer(rowsAt(10, "40.00"));
+      await flush(el);
+      expect(takes(el)).toContain("40.00");
+
+      api.splitTable!.mockReset().mockResolvedValue({ partyId: "v-split", billIds: ["b2"] });
+      await expectPressCarriesTheRows(el, { "40.00": 10 });
+    });
+
     it("never answering: the foot stops saying the table was reloaded at the limit, and not before", async () => {
       const { el, before } = await reopenedOverAHungRead();
       await vi.advanceTimersByTimeAsync(LIMIT - 1);

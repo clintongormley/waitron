@@ -15,15 +15,15 @@ import {
   type HistoricalReceipt,
 } from "./screens/till-document-delivery.js";
 import { queuedLiveRefresh } from "./state/live-gate.js";
+import { TillTableSplit } from "./state/till-table-split.js";
 import { KitchenEntryCountRead } from "./state/kitchen-entry-counts.js";
 import { errorText } from "./widgets/counter-error-message.js";
 import type { AllergyCommand, PartyAllergyRead } from "@waitron/module";
 import "./widgets/party-allergy-dialog.js";
 import type { BillUnsent } from "./api/payments-api.js";
-import type { BillEditExpected, BillEditState } from "./api/order-types.js";
+import type { BillEditExpected } from "./api/order-types.js";
 import { billHasUnsent, billUnsentText } from "./state/bill-unsent.js";
 import { afterLeaving, type LeftBill } from "./state/foot-amounts.js";
-import { refusedSplitSide, selectedBills } from "./state/split-selection.js";
 import type { CounterError } from "./state/counter-error.js";
 import {
   billWriteError,
@@ -45,7 +45,6 @@ import {
   STORED_WAY_CHANGED,
   BILL_LEFT_REFUSALS,
   DESTINATION_REFUSALS,
-  SPLIT_BILL_REFUSALS,
 } from "./state/table-refusals.js";
 import {
   APPROVER_REFUSALS,
@@ -220,7 +219,6 @@ import {
   settledWithin,
   type AnsweredAllergy,
   type DraftFollowUp,
-  type DraftReadBounds,
   type DraftRefused,
   type DraftSaveOutcome,
   type RetainedDraftCandidate,
@@ -245,7 +243,6 @@ import {
 import {
   dishesKey,
   PRESENTED_CARD_REFUSALS,
-  guestField,
   heldOrderLoadRefusal,
   sameFinishContext,
   READER_REFUSED_BEFORE_LOOKUP,
@@ -516,8 +513,6 @@ import type {
   MoveDishesDetail,
   TableRelocationOpenDetail,
   SplitRefusal,
-  SplitRefusalDeclinedDetail,
-  SplitTableDetail,
 } from "./screens/till-table-order-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import { CounterListRefresh } from "./screens/counter-list-refresh.js";
@@ -541,7 +536,6 @@ import {
   shownBills,
   stillOwed,
   stillToPay,
-  billsSeen,
   storedInvoiceOf,
   counterPaymentWindow,
   unservedAfterServe,
@@ -574,7 +568,6 @@ import type {
 } from "./api/orders-api.js";
 import {
   seatTableRequest,
-  type SplitSelection,
   type EndMealRequest,
   type MealEndUnservedDish,
   type FloorZone,
@@ -711,8 +704,6 @@ import type {
   ServedCommand,
   PaidTicketContext,
   SettlementDocument,
-  SplitRefusalReads,
-  SplitSent,
   TableRelocation,
   UnansweredPrint,
   WholePayment,
@@ -726,11 +717,6 @@ const NO_PARTY_DRAFTS: readonly PartyDraft[] = Object.freeze([]);
  * bill's refresh waits this long for a save that is out, so one with no answer holds up what follows
  * the refresh, such as the tables after Move guests, by no more than a floor poll's limit. */
 const FLOOR_POLL_LIMIT_MS = 25_000;
-/** A refusal's reads hold a waiter at a closed panel with nothing said, and failing one costs no more
- * than the last answer kept, so they take a floor poll's limit rather than a request's. */
-const SPLIT_REFUSAL_READ_LIMIT_MS = FLOOR_POLL_LIMIT_MS;
-/** Why a refused press's reads ended when the till left the page: they run again once it is back. */
-const SPLIT_READS_OFF_PAGE = "off the page";
 const PENDING_REREAD_MS = 5_000;
 /** How long a sign-out waits for the request for the owed receipt before ending the server session,
  * which would refuse the request if it arrived first. */
@@ -1316,9 +1302,7 @@ export class TillApp extends LitElement {
     void this.sessionActivity.start();
     this.#syncDepartmentTransfers();
     this.#equipmentFlow.syncNfc();
-    const putBack = this.#splitReadsOnPutBack;
-    this.#splitReadsOnPutBack = undefined;
-    putBack?.();
+    this.#tableSplit.resumeRefusalReads();
   }
 
   override disconnectedCallback(): void {
@@ -1362,7 +1346,7 @@ export class TillApp extends LitElement {
     this.#stopSignInRead();
     this.#stopOpeningMenuRead();
     this.#stopFloorPoll();
-    this.#endSplitRefusalReads(SPLIT_READS_OFF_PAGE);
+    this.#tableSplit.endOffPage();
     this.#draftSync?.drop();
     this.#counterListRefresh.abandonListRefreshes();
     this.#contentLanguageGeneration++;
@@ -1880,6 +1864,54 @@ export class TillApp extends LitElement {
   #draftReady = false;
   /** The party whose groups {@link tabGroups} holds, once a read of them has finished. */
   #groupsReadFor: string | null = null;
+  // A refusal waits for floor reads, so give them the same deadline as a floor poll.
+  readonly #tableSplit = new TillTableSplit(FLOOR_POLL_LIMIT_MS, {
+    api: () => this.api,
+    isConnected: () => this.isConnected,
+    orderParty: () => this.orderParty,
+    partyBills: () => this.partyBills,
+    tables: () => this.tables,
+    tableMenus: () => this.tableMenus,
+    checkTimeOffered: () => this.checkTimeOffered,
+    activeTabId: () => this.activeTabId,
+    activeTableId: () => this.activeTableId,
+    orderVisit: () => this.#orderVisit,
+    operatorSession: () => this.#operatorSession,
+    sessionPersonId: () => this.#sessionPersonId,
+    draftSync: () => this.#draftSync,
+    splitRead: () => this.splitRead,
+    splitRefusal: () => this.splitRefusal,
+    floorCarried: () => this.floorCarried,
+    setActiveTabId: (value) => (this.activeTabId = value),
+    setActiveTableId: (value) => (this.activeTableId = value),
+    setSplitRead: (value) => (this.splitRead = value),
+    setSplitRefusal: (value) => (this.splitRefusal = value),
+    setSplitRowsUnread: (value) => (this.splitRowsUnread = value),
+    setErrorKey: (value) => (this.errorKey = value),
+    setFloorCarried: (value) => (this.floorCarried = value),
+    setBillGone: (value) => (this.billGone = value),
+    setBillAfterSplit: (value) => (this.#billAfterSplit = value),
+    partyComposition: (...args) => this.#partyComposition(...args),
+    billCompositionCurrent: (...args) => this.#billCompositionCurrent(...args),
+    billCompositionUnchanged: (...args) => this.#billCompositionUnchanged(...args),
+    billEditIfReady: (...args) => this.#billEditIfReady(...args),
+    billChoiceMatches: (...args) => this.#billChoiceMatches(...args),
+    ownBillsChange: (...args) => this.#ownBillsChange(...args),
+    askDifferentPeople: (...args) => this.#askDifferentPeople(...args),
+    hasLeftParty: (...args) => this.#hasLeftParty(...args),
+    refusedBill: (...args) => this.#refusedBill(...args),
+    onPartyOutOfDate: (...args) => this.#onPartyOutOfDate(...args),
+    reloadTables: (...args) => this.#reloadTables(...args),
+    rememberOrderParty: (...args) => this.#rememberOrderParty(...args),
+    loadPartyBills: (...args) => this.#loadPartyBills(...args),
+    loadLinesAndBills: (...args) => this.#loadLinesAndBills(...args),
+    followBillsRead: (...args) => this.#followBillsRead(...args),
+    refreshBillDraft: (...args) => this.#refreshBillDraft(...args),
+    scheduleBillDraftRefresh: (...args) => this.#scheduleBillDraftRefresh(...args),
+    chooseBill: (...args) => this.#chooseBill(...args),
+    copiedBillRefused: (error, billId) => this.#copiedBills.refused(error, billId),
+    askBillDiscounts: (error, request) => this.#billDiscounts.ask(error, request),
+  });
   readonly #menuOffers = new TillMenuOffers({
     api: () => this.api,
     operatorSession: () => this.#operatorSession,
@@ -2005,7 +2037,7 @@ export class TillApp extends LitElement {
   set #orderVisit(visit: number) {
     this.#orderVisitNumber = visit;
     this.#stopOpeningMenuRead();
-    this.#endSplitRefusalReads();
+    this.#tableSplit.endSplitRefusalReads();
     this.#closeLateSend();
     this.lateSendApproval = null;
   }
@@ -2347,9 +2379,7 @@ export class TillApp extends LitElement {
   } | null = null;
   @state() private splitRefusal: SplitRefusal | null = null;
   @state() private splitRowsUnread: SplitRefusal | null = null;
-  /** The panel's rows and the revision a press sends with them: one answer, written in one place,
-   * {@link #readSplitSources}. Null until a panel's first read answers; "failed" only while no read
-   * has answered. */
+  /** Rows and their press revision. "failed" means there is no answer to keep. */
   @state() private splitRead: SplitSources | "failed" | null = null;
   @state() private editDeadEnds: {
     answer: DeadEndAnswer;
@@ -3169,16 +3199,10 @@ export class TillApp extends LitElement {
       this.settlementDocument,
       this.ticketWorkingOrderId,
     );
-    // A screen out of the page cannot say it left the panel: its event no longer reaches this app.
-    // Unless it holds a refusal: that waits for it to be put back, when the panel reopens.
-    if (
-      this.#splitPanel?.screen.isConnected === false &&
-      this.#splitPanel.prompt !== this.splitRefusal?.prompt
-    )
-      this.#leaveSplitRead();
+    this.#tableSplit.leaveDisconnectedPanel();
     if (changed.has("splitRefusal") && this.splitRefusal !== null)
-      void this.#watchReopenedSplit(this.splitRefusal);
-    if (changed.has("orderParty") || changed.has("partyBills")) this.#followSplitSeen();
+      void this.#tableSplit.watchReopenedSplit(this.splitRefusal);
+    if (changed.has("orderParty") || changed.has("partyBills")) this.#tableSplit.followSplitSeen();
     if (changed.has("staffNotices")) void this.#repositionOrderMenusAfterNotice();
     this.#heldOrderMove.closeStale();
     this.#tableAllergy.sync();
@@ -3210,12 +3234,7 @@ export class TillApp extends LitElement {
     if (this.billEditConflicts?.current() === false) this.billEditConflicts = null;
     const answered = this.#mealEndOnScreen();
     if (answered !== undefined) answered.seen = true;
-    if (this.#splitReadParty !== undefined && this.#splitReadParty !== this.orderParty?.id) {
-      this.#leaveSplitRead();
-      this.#splitReadParty = undefined;
-      this.#splitReadAgainst = undefined;
-      this.splitRead = null;
-    }
+    this.#tableSplit.resetReadIfPartyChanged();
     const paying = this.billPaying;
     if (
       paying?.refusal != null &&
@@ -3293,7 +3312,7 @@ export class TillApp extends LitElement {
         },
       );
       this.#stopFloorPoll();
-      this.#endSplitRefusalReads();
+      this.#tableSplit.endSplitRefusalReads();
     }
     if (changed.has("api") || changed.has("operatorName") || changed.has("permissions"))
       this.#syncDepartmentTransfers();
@@ -9307,7 +9326,7 @@ export class TillApp extends LitElement {
     const read = ++this.#tabLinesRead;
     this.#tabLinesLoad = read;
     this.#tabLinesCurrent = read;
-    const refusal = this.#splitRefusalReading;
+    const refusal = this.#tableSplit.splitRefusalReading;
     const partyId = this.orderParty?.id ?? null;
     const groupsRead = ++this.#groupsRead;
     if (this.activeTabId === undefined) {
@@ -9324,7 +9343,7 @@ export class TillApp extends LitElement {
     const orders = this.#readCurrentOrders(splitRead);
     try {
       const billId = this.activeTabId;
-      const tab = await this.#splitRefusalRead(
+      const tab = await this.#tableSplit.splitRefusalRead(
         () => this.api.getTabLines(billId),
         undefined,
         splitRead,
@@ -9373,7 +9392,7 @@ export class TillApp extends LitElement {
     const party = this.orderParty;
     if (party === null) return null;
     try {
-      return await this.#splitRefusalRead(
+      return await this.#tableSplit.splitRefusalRead(
         () => this.api.readCurrentOrders(party.id),
         undefined,
         splitRead,
@@ -9408,7 +9427,7 @@ export class TillApp extends LitElement {
     const party = this.orderParty;
     if (party === null) return { groups: [], ...emptyPrintStatus };
     try {
-      return await this.#splitRefusalRead(
+      return await this.#tableSplit.splitRefusalRead(
         () => this.api.listGroups(party.id),
         undefined,
         splitRead,
@@ -9715,7 +9734,7 @@ export class TillApp extends LitElement {
         if (this.#menuOffers.tableMenuPending) this.#menuOffers.followTableMenu();
       }
     });
-    return { sync, read: await sync.load(this.#draftReadBounds(splitRead)) };
+    return { sync, read: await sync.load(this.#tableSplit.draftReadBounds(splitRead)) };
   }
 
   #syncDraftBillStatus(): void {
@@ -9753,7 +9772,8 @@ export class TillApp extends LitElement {
     if (opened.read) this.#clearUnlistedDraftStations();
     this.requestUpdate();
     // Split a table's panel reads this in the background, and the next timed read tries again.
-    if (!opened.read && this.#splitPanel === undefined) this.errorKey = "table.draft_read_failed";
+    if (!opened.read && this.#tableSplit.panel === undefined)
+      this.errorKey = "table.draft_read_failed";
     else if (opened.read) this.#menuOffers.reconcileDraft();
   }
 
@@ -9794,7 +9814,7 @@ export class TillApp extends LitElement {
         if (
           this.isConnected &&
           (this.#draftSync !== undefined ||
-            this.#splitPanel !== undefined ||
+            this.#tableSplit.panel !== undefined ||
             (this.billPaying?.surface === "table" && this.billPaying.billId === this.activeTabId))
         )
           this.#scheduleBillDraftRefresh();
@@ -9843,7 +9863,7 @@ export class TillApp extends LitElement {
     const paying = this.billPaying;
     const partyId =
       this.#draftSync?.partyId ??
-      this.#splitPanel?.partyId ??
+      this.#tableSplit.panel?.partyId ??
       (paying?.surface === "table" && paying.billId === this.activeTabId
         ? this.orderParty?.id
         : undefined);
@@ -9866,7 +9886,7 @@ export class TillApp extends LitElement {
       checkFloor &&
       this.orderParty?.id === partyId &&
       this.#tableMenuActive() &&
-      this.#splitPanel?.reloading !== true &&
+      this.#tableSplit.panel?.reloading !== true &&
       (amountsChanged || this.floorReadFailed)
         ? this.#pollFloor()
         : undefined;
@@ -9903,13 +9923,6 @@ export class TillApp extends LitElement {
     }
   }
 
-  #draftReadBounds(splitRead = false): DraftReadBounds | undefined {
-    const refusal = this.#splitRefusalReading;
-    return refusal === undefined && !splitRead
-      ? undefined
-      : { limitMs: SPLIT_REFUSAL_READ_LIMIT_MS, stop: refusal?.ended.signal };
-  }
-
   async #refreshBillDraft(splitRead = false): Promise<void> {
     const sync = this.#draftSync;
     if (
@@ -9930,7 +9943,7 @@ export class TillApp extends LitElement {
     });
     try {
       const loaded = await sync.load(
-        this.#draftReadBounds(splitRead) ?? { waitLimitMs: FLOOR_POLL_LIMIT_MS },
+        this.#tableSplit.draftReadBounds(splitRead) ?? { waitLimitMs: FLOOR_POLL_LIMIT_MS },
       );
       if (
         !loaded ||
@@ -10113,7 +10126,7 @@ export class TillApp extends LitElement {
     this.splitTakeOverRefusal = null;
     const refuse = (said: CounterError) => {
       // Only the panel draws its own refusal, and it may have closed under the open dialog.
-      if (billId === undefined || this.#splitPanel === undefined) this.errorKey = said;
+      if (billId === undefined || this.#tableSplit.panel === undefined) this.errorKey = said;
       else {
         this.errorKey = undefined;
         this.splitTakeOverRefusal = errorText(
@@ -10138,7 +10151,8 @@ export class TillApp extends LitElement {
           : await sync.takeOverOn(billId, draftId, revision);
       if (sync !== this.#draftSync) return;
       if (outcome === "taken" || (typeof outcome === "object" && "taken" in outcome)) {
-        if (billId !== undefined && prompt !== undefined) this.#observeAnew(prompt, billId);
+        if (billId !== undefined && prompt !== undefined)
+          this.#tableSplit.observeAnew(prompt, billId);
         return;
       }
       if (outcome === "unsaved") refuse(this.errorKey ?? "table.error");
@@ -10198,7 +10212,7 @@ export class TillApp extends LitElement {
   }
 
   async #reloadOrder(): Promise<void> {
-    const refusal = this.#splitRefusalReading;
+    const refusal = this.#tableSplit.splitRefusalReading;
     await this.#reloadTables();
     if (refusal?.ended.signal.aborted) return;
     this.#rememberOrderParty();
@@ -10243,9 +10257,9 @@ export class TillApp extends LitElement {
       this.partyBills = [];
       return { read, partyId: null, bills: [] };
     }
-    const refusal = this.#splitRefusalReading;
+    const refusal = this.#tableSplit.splitRefusalReading;
     try {
-      const bills = await this.#splitRefusalRead(
+      const bills = await this.#tableSplit.splitRefusalRead(
         () => this.api.getPartyBills(party.id),
         undefined,
         splitRead,
@@ -10258,7 +10272,7 @@ export class TillApp extends LitElement {
         this.partyBills = bills;
         this.#settlement.billsRead(settlement, "ready");
         if (this.activeTabId !== undefined) this.#refreshOpenPayLines(this.activeTabId);
-        this.#followSplitBills(bills);
+        this.#tableSplit.followSplitBills(bills);
         this.#syncDraftBillStatus();
         if (this.#draftSync?.store.lines.some((line) => line.setMenuId !== undefined)) {
           this.#menuOffers.reshowDraftOffers();
@@ -10274,9 +10288,9 @@ export class TillApp extends LitElement {
       if (
         read === this.#partyBillsRead &&
         !retainOnFailure &&
-        this.#splitPanel === undefined &&
+        this.#tableSplit.panel === undefined &&
         refusal === undefined &&
-        this.#splitRefusalReading === undefined
+        this.#tableSplit.splitRefusalReading === undefined
       )
         this.partyBills = [];
       return { read, partyId: party.id, bills: null };
@@ -12907,18 +12921,22 @@ export class TillApp extends LitElement {
    * empties the floor. */
   async #reloadTables(splitRead = false): Promise<void> {
     const read = this.#startTablesRead();
-    const refusal = this.#splitRefusalReading;
+    const refusal = this.#tableSplit.splitRefusalReading;
     try {
       this.#applyTables(
         read,
-        await this.#splitRefusalRead(() => this.api.getTablesState(), undefined, splitRead),
+        await this.#tableSplit.splitRefusalRead(
+          () => this.api.getTablesState(),
+          undefined,
+          splitRead,
+        ),
       );
     } catch {
       // Split a table's panel names its tables from the floor, as it joins its rows with the bills.
       if (
-        this.#splitPanel === undefined &&
+        this.#tableSplit.panel === undefined &&
         refusal === undefined &&
-        this.#splitRefusalReading === undefined
+        this.#tableSplit.splitRefusalReading === undefined
       ) {
         this.#applyTables(read, [], false);
         this.floorReadFailed = true;
@@ -13131,716 +13149,6 @@ export class TillApp extends LitElement {
     await this.#reloadTables();
     this.#rememberOrderParty();
     await this.#followActionBills(result.billIds, sent);
-  }
-
-  readonly #splitTablePrompts = new WeakMap<object, PartyComposition | null>();
-  /** Each selected bill's edit state when it joined the selection, or null if it had none then. */
-  readonly #splitObservations = new WeakMap<object, Map<string, BillEditExpected | null>>();
-  /** The edit state a refused press was told, for a bill whose drafts have not been read. */
-  readonly #splitToldEdits = new WeakMap<object, Map<string, BillEditExpected>>();
-  /** A refusal that named someone else's edit, which a press does not send over (D4), and the
-   * state this till knew when it came. */
-  readonly #splitToldHolders = new WeakMap<
-    object,
-    Map<string, { name: string; edit: BillEditExpected; before: BillEditExpected | null }>
-  >();
-  /** Which screen a panel opened on: its send event's path is gone by the time a refusal answers. */
-  readonly #splitScreens = new WeakMap<object, TillTableOrderScreen>();
-  #splitRefusalSaid?: CounterError;
-  /** The latest refused press's reads. They end with its visit or at the next press, and a read
-   * started as one of them keeps that record, so what happens to it never reaches a later read. */
-  #splitRefusalReads?: SplitRefusalReads;
-
-  /** The refused press whose reads this screen is waiting on, if it is still looking at that party. */
-  get #splitRefusalReading(): SplitRefusalReads | undefined {
-    const reads = this.#splitRefusalReads;
-    return reads !== undefined &&
-      reads.partyId === this.orderParty?.id &&
-      (reads.running > 0 || reads.rowsOwed)
-      ? reads
-      : undefined;
-  }
-
-  #endSplitRefusalReads(reason?: string): void {
-    this.#splitRefusalReads?.ended.abort(reason);
-    this.#splitRefusalReads = undefined;
-  }
-
-  /** A refused press's reads that the till leaving the page ended, to run again once it is back. */
-  #splitReadsOnPutBack?: () => void;
-
-  /** A press's refusal reads and what they say. Ended by the till leaving the page, they start again
-   * once it is back, since the waiter may still be looking at that order. */
-  async #pressRefusalReads<T>(
-    partyId: string,
-    reads: (live: () => boolean) => Promise<T>,
-  ): Promise<T | undefined> {
-    let offPage = false;
-    const said = await this.#whileSplitRefusalReads(partyId, async (ended) => {
-      const result = await reads(() => !ended.aborted);
-      offPage = ended.reason === SPLIT_READS_OFF_PAGE;
-      return result;
-    });
-    if (!offPage) return said;
-    if (this.isConnected) return this.#pressRefusalReads(partyId, reads);
-    return new Promise((resolve) => {
-      this.#splitReadsOnPutBack = () => resolve(this.#pressRefusalReads(partyId, reads));
-    });
-  }
-
-  #splitRefusalReadsFor(partyId: string): SplitRefusalReads {
-    if (this.#splitRefusalReads?.partyId === partyId) return this.#splitRefusalReads;
-    this.#endSplitRefusalReads();
-    return (this.#splitRefusalReads = {
-      partyId,
-      running: 0,
-      rowsOwed: false,
-      ended: new AbortController(),
-    });
-  }
-
-  async #whileSplitRefusalReads<T>(
-    partyId: string,
-    reads: (ended: AbortSignal) => Promise<T>,
-  ): Promise<T> {
-    const own = this.#splitRefusalReadsFor(partyId);
-    own.running++;
-    try {
-      return await reads(own.ended.signal);
-    } finally {
-      own.running--;
-    }
-  }
-
-  /** A read still out at the limit counts as failed; its later answer cannot replace state. */
-  async #splitRefusalRead<T>(
-    read: (signal?: AbortSignal) => Promise<T>,
-    stop?: AbortSignal,
-    splitRead = false,
-  ): Promise<T> {
-    const bounds = this.#draftReadBounds(splitRead);
-    if (bounds === undefined && stop === undefined) return read();
-    const stopped =
-      stop === undefined
-        ? bounds?.stop
-        : bounds?.stop === undefined
-          ? stop
-          : AbortSignal.any([stop, bounds.stop]);
-    const limit = limited(SPLIT_REFUSAL_READ_LIMIT_MS, stopped);
-    try {
-      return await Promise.race([
-        read(limit.signal),
-        pause(limit.signal).then(() => {
-          throw new DOMException("A split read ended", "AbortError");
-        }),
-      ]);
-    } finally {
-      limit.done();
-    }
-  }
-
-  #onSplitTableOpen(event: Event): void {
-    const { prompt } = (event as CustomEvent<{ prompt: object }>).detail;
-    this.#splitTablePrompts.set(prompt, this.#partyComposition([]));
-    this.#openSplitRead(event, prompt);
-  }
-
-  #onSplitTableObserve(event: Event): void {
-    const { prompt, billIds } = (event as CustomEvent<{ prompt: object; billIds: string[] }>)
-      .detail;
-    const kept = this.#splitObservations.get(prompt);
-    this.#splitObservations.set(
-      prompt,
-      new Map(
-        billIds.map((id) => [
-          id,
-          kept?.has(id) === true ? kept.get(id)! : this.#billEditIfReady(id),
-        ]),
-      ),
-    );
-  }
-
-  /** The waiter has just acted on this state or been stopped to look at it, so the next press
-   * compares against it. */
-  #observeAnew(prompt: object, billId: string): void {
-    const observed = this.#splitObservations.get(prompt);
-    if (observed?.has(billId) === true) observed.set(billId, this.#billEditIfReady(billId));
-  }
-
-  /** The first selected bill whose edit state is not what it was when the waiter ticked it. One
-   * with none then has changed once its state arrives, and not while it has not. */
-  #splitBillChanged(observed: Map<string, BillEditExpected | null>, ids: string[]) {
-    return ids.find((id) => {
-      const seen = observed.get(id);
-      if (seen === null) return this.#billEditIfReady(id) !== null;
-      return seen !== undefined && !this.#billChoiceMatches(seen);
-    });
-  }
-
-  /** What a press names for a selected bill. With nothing known, the state of a bill nobody has
-   * edited: the server refuses it if the bill's is another. */
-  #splitPressEdit(
-    prompt: object,
-    observed: Map<string, BillEditExpected | null>,
-    billId: string,
-  ): BillEditExpected {
-    return (
-      observed.get(billId) ??
-      this.#splitToldEdits.get(prompt)?.get(billId) ?? {
-        billId,
-        editorVersion: 0,
-        draftId: null,
-        draftRevision: null,
-      }
-    );
-  }
-
-  #noteSplitToldEdit(prompt: object | undefined, edit: BillEditState | undefined): void {
-    if (prompt === undefined || edit === undefined) return;
-    const expected: BillEditExpected = {
-      billId: edit.billId,
-      editorVersion: edit.editorVersion,
-      draftId: edit.draftId,
-      draftRevision: edit.draftRevision,
-    };
-    const told = this.#splitToldEdits.get(prompt) ?? new Map<string, BillEditExpected>();
-    const holders =
-      this.#splitToldHolders.get(prompt) ??
-      new Map<string, { name: string; edit: BillEditExpected; before: BillEditExpected | null }>();
-    this.#splitToldEdits.set(prompt, told);
-    this.#splitToldHolders.set(prompt, holders);
-    if (edit.editorId == null || edit.editorId === this.#sessionPersonId) {
-      told.set(edit.billId, expected);
-      holders.delete(edit.billId);
-    } else {
-      told.delete(edit.billId);
-      holders.set(edit.billId, {
-        name: edit.editorName ?? "",
-        edit: expected,
-        before: this.#billEditIfReady(edit.billId),
-      });
-    }
-  }
-
-  /** The holder a refusal named on a selected bill, until a read brings a state newer than it. */
-  #splitToldHolder(prompt: object, ids: string[]): string | undefined {
-    const holders = this.#splitToldHolders.get(prompt);
-    const same = (a: BillEditExpected | null, b: BillEditExpected | null) =>
-      a === b ||
-      (a !== null &&
-        b !== null &&
-        a.editorVersion === b.editorVersion &&
-        a.draftId === b.draftId &&
-        a.draftRevision === b.draftRevision);
-    for (const id of ids) {
-      const holder = holders?.get(id);
-      const now = this.#billEditIfReady(id);
-      if (holder !== undefined && (same(now, holder.before) || same(now, holder.edit)))
-        return holder.name;
-    }
-    return undefined;
-  }
-
-  #splitPanel?: {
-    prompt: object;
-    partyId: string;
-    screen: TillTableOrderScreen;
-    reloading?: boolean;
-  };
-  /** Whose answer {@link splitRead} may hold, which outlives the panel for a refusal's reopen. */
-  #splitReadParty?: string;
-  /** What this till knew when the last sources read started, or nothing if that read failed or was
-   * dropped. Outlives the panel: what is read while it is closed must not count as seen. */
-  #splitReadAgainst?: { bills: string; revision: number | undefined };
-  #splitReadGeneration = 0;
-  #splitReadAbort?: AbortController;
-
-  #openSplitRead(event: Event, prompt: object): void {
-    const party = this.orderParty;
-    this.#leaveSplitRead();
-    this.splitRead = null;
-    const screen = event.composedPath()[0] as TillTableOrderScreen;
-    // The screen draws its new step before this app's next update reaches it, and what it draws
-    // from an earlier answer would stay on the panel.
-    screen.splitRead = null;
-    if (party === null) return;
-    this.#splitScreens.set(prompt, screen);
-    this.#watchSplitPanel(prompt, party.id, screen);
-    void this.#readSplitSources(party.id);
-  }
-
-  #watchSplitPanel(prompt: object, partyId: string, screen: TillTableOrderScreen): void {
-    this.#splitPanel = { prompt, partyId, screen };
-    this.#splitReadParty = partyId;
-    if (this.#draftSync === undefined) this.#scheduleBillDraftRefresh();
-  }
-
-  /** Sending closed the panel, and with it the watch. Waits for the screen's answer: if it declines,
-   * whatever panel it has open keeps its own watch. */
-  async #watchReopenedSplit(refusal: SplitRefusal): Promise<void> {
-    const prompt = refusal.prompt;
-    const screen = prompt === undefined ? undefined : this.#splitScreens.get(prompt);
-    if (prompt === undefined || screen === undefined) return;
-    await screen.updateComplete;
-    const partyId = this.orderParty?.id;
-    if (refusal !== this.splitRefusal || partyId === undefined) return;
-    this.#watchSplitPanel(prompt, partyId, screen);
-    const said = this.#splitRefusalSaid;
-    const refusedAsStale =
-      typeof said === "object" &&
-      ("partyChanged" in said || ("code" in said && said.code === "party.out_of_date"));
-    const read = refusedAsStale || this.#splitSeenMoved();
-    this.#splitRefusalReadsFor(partyId).rowsOwed =
-      read && typeof said === "object" && "partyChanged" in said;
-    if (read) await this.#whileSplitRefusalReads(partyId, () => this.#readSplitSources(partyId));
-  }
-
-  /** Whether this till has been told anything the rows on the panel may not show. */
-  #splitSeenMoved(): boolean {
-    const against = this.#splitReadAgainst;
-    if (against?.bills !== billsSeen(this.partyBills)) return true;
-    const revision = this.orderParty?.revision;
-    const rows = this.splitRead;
-    return (
-      revision !== against.revision &&
-      (rows === null || rows === "failed" || rows.partyRevision !== revision)
-    );
-  }
-
-  /** Only ever starts a read: {@link splitRead} is the one thing a press sends, and only a read's
-   * answer writes it. */
-  #followSplitSeen(): void {
-    const panel = this.#splitPanel;
-    if (panel !== undefined && this.orderParty?.id === panel.partyId && this.#splitSeenMoved())
-      void this.#readSplitSources(panel.partyId);
-  }
-
-  #onSplitRefusalDeclined(event: Event): void {
-    const { refusal } = (event as CustomEvent<SplitRefusalDeclinedDetail>).detail;
-    if (refusal !== this.splitRefusal) return;
-    this.splitRefusal = null;
-    this.errorKey = this.#splitRefusalSaid;
-    if (refusal.prompt !== undefined && this.#splitPanel?.prompt === refusal.prompt)
-      this.#leaveSplitRead();
-  }
-
-  async #readSplitSources(partyId: string): Promise<void> {
-    this.#splitReadAbort?.abort();
-    const controller = (this.#splitReadAbort = new AbortController());
-    const generation = ++this.#splitReadGeneration;
-    this.#splitReadAgainst = {
-      bills: billsSeen(this.partyBills),
-      revision: this.orderParty?.revision,
-    };
-    try {
-      const read = await this.#splitRefusalRead(
-        (signal) => this.api.getSplitSources(partyId, { signal }),
-        controller.signal,
-      );
-      if (generation === this.#splitReadGeneration) {
-        this.#splitReadAbort = undefined;
-        this.splitRead = read;
-        this.#settleSplitRows();
-        this.splitRowsUnread = null;
-        this.#followSplitAnswer(read);
-      }
-    } catch {
-      if (generation === this.#splitReadGeneration) {
-        this.#splitReadAbort = undefined;
-        this.#splitReadAgainst = undefined;
-        if (this.splitRead === null) this.splitRead = "failed";
-        if (this.#splitRefusalReads?.rowsOwed === true) this.splitRowsUnread = this.splitRefusal;
-        this.#settleSplitRows();
-      }
-    }
-  }
-
-  #settleSplitRows(): void {
-    if (this.#splitRefusalReads !== undefined) this.#splitRefusalReads.rowsOwed = false;
-  }
-
-  #leaveSplitRead(): void {
-    this.#splitPanel = undefined;
-    this.#settleSplitRows();
-    this.#splitReadGeneration++;
-    if (this.#splitReadAbort !== undefined) this.#splitReadAgainst = undefined;
-    this.#splitReadAbort?.abort();
-    this.#splitReadAbort = undefined;
-  }
-
-  #followSplitBills(bills: readonly PartyBill[]): void {
-    this.#followSplitSeen();
-    if (
-      this.#splitPanel !== undefined &&
-      this.activeTabId === undefined &&
-      billToShow(undefined, bills) !== undefined
-    )
-      void this.#reloadSplitParty();
-  }
-
-  /** An answer can be newer than the bills list, whose rows the panel's are joined with. */
-  #followSplitAnswer(read: SplitSources): void {
-    const known = new Set(this.partyBills.map((bill) => bill.workingOrderId));
-    if (
-      read.bills.some(({ billId }) => !known.has(billId)) ||
-      (this.activeTabId === undefined && read.bills.length > 0)
-    )
-      void this.#reloadSplitParty();
-  }
-
-  /** A party with no sync stops being a special case the moment it has a bill: this makes the sync
-   * and brings the drafts, so that bill's rows are drawn as any other's (D14). A background read,
-   * so a failure leaves the rows alone and the timer's next read comes back here. */
-  async #reloadSplitParty(): Promise<void> {
-    const panel = this.#splitPanel;
-    if (panel === undefined || panel.reloading === true) return;
-    panel.reloading = true;
-    const visit = this.#orderVisit;
-    try {
-      // A panel closed during these reads leaves a party that still needs its bill and sync. A
-      // split's own reads can overtake them, which is why it asks for the bill too (#followSplit).
-      await this.#reloadTables(true);
-      if (visit !== this.#orderVisit) return;
-      this.#rememberOrderParty();
-      const before = this.partyBills;
-      const answer = await this.#loadPartyBills(undefined, false, true, true);
-      if (visit !== this.#orderVisit) return;
-      await this.#followBillsRead(answer, before, true, true);
-    } finally {
-      panel.reloading = false;
-    }
-  }
-
-  /** What a press needs of its panel. While the panel is open or a refusal has brought it back, the
-   * visit, the bill on screen and its sync may have moved under it, and the press names its own bills.
-   * A prompt carried anywhere else keeps what it opened with, for the comparison to refuse. */
-  #splitPress(prompt: object, partyRevision: number): PartyComposition | null | undefined {
-    const opened = this.#splitTablePrompts.get(prompt);
-    if (opened == null) return opened;
-    const revisions = { ...opened.revisions, expectedPartyRevision: partyRevision };
-    return this.#splitPanel?.prompt === prompt
-      ? {
-          ...opened,
-          revisions,
-          visit: this.#orderVisit,
-          sync: this.#draftSync,
-          billId: this.activeTabId,
-        }
-      : { ...opened, revisions };
-  }
-
-  /** A party gaining its first bill, or the bill on screen its first draft, moves these behind a
-   * press, which names its own bills. A press made before the draft knew nothing of it, so its
-   * arrival is not a change here: D20's comparison judges the edit state it brings. */
-  #withFirstBill(asked: PartyComposition): PartyComposition {
-    if (asked.billId === undefined)
-      return { ...asked, sync: this.#draftSync, billId: this.activeTabId };
-    return asked.sync === undefined ? { ...asked, sync: this.#draftSync } : asked;
-  }
-
-  async #onSplitTable(event: Event, confirmed?: PartyComposition): Promise<void> {
-    const { tableId, selection, guestCounts, prompt, partyRevision } = (
-      event as CustomEvent<SplitTableDetail>
-    ).detail;
-    const party = this.orderParty;
-    if (party === null) return;
-    this.#endSplitRefusalReads();
-    const looseIds = selection.loose.map((source) => source.billId);
-    const selected = [...new Set([...selection.wholeBillIds, ...looseIds])].sort();
-    const observed =
-      prompt === undefined
-        ? undefined
-        : (this.#splitObservations.get(prompt) ?? new Map<string, BillEditExpected | null>());
-    const asked =
-      confirmed ??
-      (prompt === undefined
-        ? this.#partyComposition([...selection.wholeBillIds, ...looseIds])
-        : this.#splitPress(prompt, partyRevision));
-    if (asked == null) {
-      this.errorKey = { code: "draft.out_of_date" };
-      return;
-    }
-    if (!this.#billCompositionUnchanged(this.#withFirstBill(asked))) return;
-    const stopIfChanged = async (): Promise<boolean> => {
-      const changed =
-        observed === undefined ? undefined : this.#splitBillChanged(observed, selected);
-      if (changed === undefined) return false;
-      await this.#pressRefusalReads(party.id, (live) =>
-        this.#onSplitBillChanged(
-          { tableId, guestCounts, prompt, selection },
-          party.id,
-          changed,
-          "draft.out_of_date",
-          live,
-        ),
-      );
-      return true;
-    };
-    if (await stopIfChanged()) return;
-    const holder = prompt === undefined ? undefined : this.#splitToldHolder(prompt, selected);
-    if (holder !== undefined) {
-      const said = { splitTaken: holder };
-      this.#saySplitRefused({ tableId, guestCounts, prompt, selection }, said, said);
-      return;
-    }
-    if (
-      confirmed === undefined &&
-      looseIds.length > 0 &&
-      (await this.#askDifferentPeople(
-        () => this.#ownBillsChange(() => this.#onSplitTable(event, asked)),
-        looseIds,
-        () => this.#saySplitRefused({ tableId, guestCounts, prompt, selection }),
-      ))
-    )
-      return;
-    if (!this.#billCompositionUnchanged(this.#withFirstBill(asked)) || (await stopIfChanged()))
-      return;
-    const sent = asked.sent;
-    const visit = this.#orderVisit;
-    this.errorKey = undefined;
-    this.splitRefusal = null;
-    try {
-      const answer = await asked.api.splitTable(
-        party.id,
-        tableId,
-        selection,
-        asked.revisions.expectedPartyRevision!,
-        observed === undefined
-          ? asked.expectedEdits
-          : selected.map((id) => this.#splitPressEdit(prompt!, observed, id)),
-        guestCounts,
-      );
-      this.floorCarried = carryRevisions(this.floorCarried, answer.zoneRevisions);
-    } catch (error) {
-      const here = () =>
-        this.api === asked.api && visit === this.#orderVisit && !this.#hasLeftParty(party.id, sent);
-      if (!here()) return;
-      const went = await this.#pressRefusalReads(party.id, (live) =>
-        this.#onSplitRefused(
-          error,
-          { tableId, guestCounts, prompt, selection },
-          party.id,
-          () => here() && live(),
-        ),
-      );
-      if (went !== true) return;
-    }
-    await this.#followSplit(asked, party, tableId, selection);
-  }
-
-  /** D17: the till stays with the staying party at its other table. */
-  async #followSplit(
-    asked: PartyComposition,
-    party: TableParty,
-    tableId: string,
-    selection: SplitSelection,
-  ): Promise<void> {
-    const looseIds = selection.loose.map((source) => source.billId);
-    const live = () => this.#billCompositionCurrent(this.#withFirstBill(asked));
-    const sent = asked.sent;
-    if (!live()) return;
-    if (this.activeTableId === tableId)
-      this.activeTableId = party.tableIds.find((id) => id !== tableId);
-    await this.#reloadTables(true);
-    if (!live()) return;
-    this.#rememberOrderParty();
-    const shown = this.activeTabId;
-    if (shown === undefined) this.#billAfterSplit = { partyId: party.id, visit: this.#orderVisit };
-    const leftWhole = shown !== undefined && selection.wholeBillIds.includes(shown);
-    let paidUnseen = false;
-    if (leftWhole || (shown !== undefined && looseIds.includes(shown))) {
-      const known = this.partyBills;
-      const { bills: read } = await this.#loadPartyBills(undefined, false, false, true);
-      if (!live()) return;
-      paidUnseen = !leftWhole && read === null;
-      const remaining = read?.find((bill) => bill.workingOrderId === shown);
-      // A bill just left paid counts as gone: `GET lines` refuses it, so its list would be empty.
-      if (leftWhole || (remaining !== undefined && !owing(remaining))) {
-        this.billGone = null;
-        const next = billToShow(
-          undefined,
-          read ?? known.filter((bill) => !selection.wholeBillIds.includes(bill.workingOrderId)),
-        );
-        if (next !== undefined) this.#chooseBill(next);
-        else {
-          this.activeTabId = undefined;
-          if (read === null) this.#billAfterSplit = { partyId: party.id, visit: this.#orderVisit };
-        }
-      }
-    }
-    const [, { bills: reread }] = await this.#loadLinesAndBills(undefined, true, true);
-    if (paidUnseen && live()) {
-      if (reread === null)
-        this.#billAfterSplit = { partyId: party.id, visit: this.#orderVisit, billId: shown };
-      const remaining = reread?.find((bill) => bill.workingOrderId === shown);
-      const next = billToShow(undefined, reread ?? []);
-      if (remaining !== undefined && !owing(remaining) && next !== undefined && next !== shown) {
-        this.billGone = null;
-        this.#chooseBill(next);
-        await this.#loadLinesAndBills(undefined, true, true);
-      }
-    }
-    if (
-      this.api === asked.api &&
-      asked.session === this.#operatorSession &&
-      !this.#hasLeftParty(party.id, sent)
-    )
-      await this.#refreshBillDraft(true);
-  }
-
-  /** D16: works out what to say, runs the row's reads, and only then says it. Answers true when the
-   * reply was lost and the split went through. */
-  async #onSplitRefused(
-    error: unknown,
-    sent: SplitSent,
-    partyId: string,
-    here: () => boolean,
-  ): Promise<boolean> {
-    const refused = error as
-      | {
-          code?: string;
-          field?: string;
-          billId?: unknown;
-          tabId?: unknown;
-          excess?: unknown;
-          edit?: BillEditState;
-        }
-      | undefined;
-    const code = refused?.code;
-    const say = (said: CounterError, banner = said) => {
-      if (here()) this.#saySplitRefused(sent, said, banner);
-    };
-    const side = refusedSplitSide(refused);
-    if (side !== undefined) {
-      this.#saySplitRefused(sent, "seat.guest_count_invalid", "seat.guest_count_invalid", side);
-      return false;
-    }
-    if (code === undefined) {
-      await this.#reloadTables();
-      if (!here()) return false;
-      const row = this.tables.find((table) => table.id === sent.tableId);
-      if (row !== undefined && row.party?.id !== partyId) return true;
-      this.#rememberOrderParty();
-      await this.#loadLinesAndBills();
-      say("table.error");
-      return false;
-    }
-    if (code === "party.out_of_date") {
-      await this.#onPartyOutOfDate(error, here, (said) => say(said));
-      return false;
-    }
-    if (code === "draft.out_of_date" || code === "draft.taken_over") {
-      this.#noteSplitToldEdit(sent.prompt, refused?.edit);
-      await this.#onSplitBillChanged(sent, partyId, refused?.billId, code, here);
-      return false;
-    }
-    if (this.#copiedBills.refused(error, this.activeTabId)) {
-      if (here()) this.#saySplitRefused(sent);
-      return false;
-    }
-    const rereadBills = async () => {
-      await this.#loadPartyBills();
-      if (here()) await this.#readSplitSources(partyId);
-    };
-    const checking = this.#billDiscounts.ask(error, {
-      counter: false,
-      wording: checkWording("split"),
-      reread: rereadBills,
-      closed: () => here() && this.#saySplitRefused(sent),
-    });
-    if (checking) {
-      await checking;
-      return false;
-    }
-    if (code === "tab.not_open" || code === "tab.line_not_found") {
-      const bill = this.partyBills.find((each) => each.workingOrderId === refused?.tabId);
-      await rereadBills();
-      const banner = tableWriteError(error);
-      say(bill === undefined ? banner : { splitChanged: billLabel(bill) }, banner);
-      return false;
-    }
-    if (SPLIT_BILL_REFUSALS.has(code)) {
-      const named = this.#refusedBill(error, selectedBills(sent.selection), SPLIT_BILL_REFUSALS);
-      const said = billWriteError(error);
-      await rereadBills();
-      say(
-        typeof said === "object" && "excess" in said
-          ? {
-              ...said,
-              ...refusedBillIn(error),
-              ...(named === undefined ? {} : { bill: named }),
-              split: true,
-            }
-          : typeof said === "object" && "code" in said && named !== undefined
-            ? { ...said, bill: named }
-            : said,
-      );
-      return false;
-    }
-    say(tableWriteError(error));
-    return false;
-  }
-
-  /** The banner only when no panel can come back: a party on one table is never offered one. */
-  #saySplitRefused(
-    sent: SplitSent,
-    said?: CounterError,
-    banner = said,
-    side?: "staying" | "leaving",
-  ): void {
-    const { tableId, guestCounts, prompt, selection } = sent;
-    const party = this.orderParty;
-    if (party === null || party.tableIds.length < 2 || !party.tableIds.includes(tableId)) {
-      this.errorKey = banner;
-      return;
-    }
-    if (prompt !== undefined && said !== undefined && side === undefined)
-      this.#splitObservations.delete(prompt);
-    this.errorKey = undefined;
-    this.#splitRefusalSaid = said;
-    const counts = {
-      tableId,
-      selection,
-      staying: guestField(guestCounts.staying),
-      leaving: guestField(guestCounts.leaving),
-      ...(prompt === undefined ? {} : { prompt }),
-    };
-    this.splitRefusal =
-      side !== undefined
-        ? { ...counts, field: side, message: t("seat.guest_count_invalid") }
-        : {
-            ...counts,
-            message:
-              said === undefined
-                ? null
-                : errorText(
-                    said,
-                    this.tableMenus,
-                    this.tables,
-                    undefined,
-                    this.checkTimeOffered,
-                    "panel",
-                  ),
-          };
-  }
-
-  /** D16: nothing was sent or the server refused, so the drafts are read again and the panel reopens
-   * with its ticks. The waiter is now looking at the new state, so a retry compares against that. */
-  async #onSplitBillChanged(
-    sent: SplitSent,
-    partyId: string,
-    billId: unknown,
-    code: "draft.out_of_date" | "draft.taken_over",
-    live: () => boolean,
-  ): Promise<void> {
-    const visit = this.#orderVisit;
-    const bill = this.partyBills.find((each) => each.workingOrderId === billId);
-    this.errorKey = undefined;
-    this.splitRefusal = null;
-    await this.#refreshBillDraft();
-    if (!live() || visit !== this.#orderVisit || this.orderParty?.id !== partyId) return;
-    if (bill === undefined) this.errorKey = { code };
-    else this.#saySplitRefused(sent, { splitChanged: billLabel(bill) }, { code });
   }
 
   /** A refusal of the name itself goes back to the screen's field, unless the waiter has left the
@@ -17498,7 +16806,11 @@ export class TillApp extends LitElement {
     };
     this.billPaying = open;
     if (!refunding) this.#navigation.openPay(billId, open.surface);
-    if (open.surface === "table" && this.#draftSync === undefined && this.#splitPanel === undefined)
+    if (
+      open.surface === "table" &&
+      this.#draftSync === undefined &&
+      this.#tableSplit.panel === undefined
+    )
       this.#scheduleBillDraftRefresh();
     void this.#equipmentFlow.readForSheet(() => {
       const now = this.#billPayingNow(open.id);
@@ -19077,21 +18389,12 @@ export class TillApp extends LitElement {
       await this.api.putLocale(code);
       // The preference is saved. A detached till must leave the shared locale alone.
       if (!this.isConnected) return;
-      if (session === this.#operatorSession) this.#dropSplitRefusalForLanguage(refusalAsked);
+      if (session === this.#operatorSession)
+        this.#tableSplit.dropSplitRefusalForLanguage(refusalAsked);
       setLocale(code);
     } catch (error) {
       this.errorKey = counterError(error, "locale.save_failed");
     }
-  }
-
-  /** A new language draws a new screen, which reopens no panel for a refusal it is handed at birth.
-   * One held when the language was chosen goes silently; one that landed since has only flashed by,
-   * so the banner keeps it. */
-  #dropSplitRefusalForLanguage(asked: SplitRefusal | null): void {
-    const refusal = this.splitRefusal;
-    if (refusal === null) return;
-    if (refusal !== asked) this.errorKey = this.#splitRefusalSaid;
-    this.splitRefusal = null;
   }
 
   /** The front-door screens are handled ahead of this in {@link render}, and guarded here too so the
@@ -20130,16 +19433,16 @@ export class TillApp extends LitElement {
           } else void this.#heldOrderMove.move(event, held);
         }}
         @join-tables=${(event: Event) => void this.#ownBillsChange(() => this.#onJoinTables(event))}
-        @split-table-open=${(event: Event) => this.#onSplitTableOpen(event)}
-        @split-table-observe=${(event: Event) => this.#onSplitTableObserve(event)}
+        @split-table-open=${(event: Event) => this.#tableSplit.onSplitTableOpen(event)}
+        @split-table-observe=${(event: Event) => this.#tableSplit.onSplitTableObserve(event)}
         @split-table-stopped=${(event: Event) => {
           const { prompt, billId } = (event as CustomEvent<{ prompt: object; billId: string }>)
             .detail;
-          this.#observeAnew(prompt, billId);
+          this.#tableSplit.observeAnew(prompt, billId);
         }}
-        @split-table-leave=${() => this.#leaveSplitRead()}
-        @split-table=${(event: Event) => void this.#ownBillsChange(() => this.#onSplitTable(event))}
-        @split-refusal-declined=${(event: Event) => this.#onSplitRefusalDeclined(event)}
+        @split-table-leave=${() => this.#tableSplit.leaveSplitRead()}
+        @split-table=${(event: Event) => void this.#ownBillsChange(() => this.#tableSplit.onSplitTable(event))}
+        @split-refusal-declined=${(event: Event) => this.#tableSplit.onSplitRefusalDeclined(event)}
         @name-party=${(event: Event) => void this.#onNameParty(event)}
         @name-bill=${(event: Event) => void this.#onNameBill(event)}
         @guests-party=${(event: Event) => void this.#onGuestsParty(event)}
