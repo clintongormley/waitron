@@ -1339,13 +1339,13 @@ it("says what can still go back from a payment on account's own ticket, naming i
     "Este ticket A/12 es un pago a cuenta, así que ahora no se puede devolver desde él dinero de platos o por cortesía. Lo pagado de más, si lo hay, sí se puede devolver.",
   );
   expect(codeMessage("bill.refund_of_advance", "en", ticket)).toBe(
-    "This payment was taken on account and has its own ticket A/12, so it is not refunded from the bill.",
+    "This payment was taken on account and has its own ticket or invoice A/12, so it is not refunded from the bill.",
   );
   expect(codeMessage("bill.refund_of_advance", "es", ticket)).toBe(
-    "Este pago se cobró a cuenta y tiene su propio ticket A/12, así que no se devuelve desde la cuenta.",
+    "Este pago se cobró a cuenta y tiene su propio ticket o factura A/12, así que no se devuelve desde la cuenta.",
   );
   expect(codeMessage("bill.refund_of_advance", "en")).toMatch(
-    /^This payment was taken on account and has its own ticket, so /,
+    /^This payment was taken on account and has its own ticket or invoice, so /,
   );
   expect(codeMessage("tender.refund_of_advance", "en")).toMatch(
     /^This ticket is a payment on account, so /,
@@ -1787,23 +1787,23 @@ it("words Finish table's tab.free_item_with_dish with an unknown reason as the g
 
 it("words bill.below_advances with the advances' amount, and without it when none came", () => {
   expect(codeMessage("bill.below_advances", "en", { advances: "15.00" })).toBe(
-    `Part of this bill was paid with its own receipt (${formatMoney("15.00", "en")}), so it cannot come to less than that.`,
+    `Part of this bill was paid with its own receipt or invoice (${formatMoney("15.00", "en")}), so it cannot come to less than that.`,
   );
   expect(codeMessage("bill.below_advances", "es", { advances: "15.00" })).toContain(
     `(${formatMoney("15.00", "es")})`,
   );
   expect(codeMessage("bill.below_advances", "en")).toBe(
-    "Part of this bill was paid with its own receipt, so it cannot come to less than that.",
+    "Part of this bill was paid with its own receipt or invoice, so it cannot come to less than that.",
   );
 });
 
 it("words bill.below_advances met seating a Counter order with what to give back, and without it", () => {
   const seating = { reason: "seating", advances: "20.00", excess: "6.00" };
   expect(codeMessage("bill.below_advances", "en", seating)).toBe(
-    `${formatMoney("20.00", "en")} of this order was paid with its own receipt, and at the table its set menus would bring it below that. First refund ${formatMoney("6.00", "en")} from that receipt, or keep the order at the Counter.`,
+    `${formatMoney("20.00", "en")} of this order was paid with its own receipt or invoice, and at the table its set menus would bring it below that. First refund ${formatMoney("6.00", "en")} from that receipt or invoice, or keep the order at the Counter.`,
   );
   expect(codeMessage("bill.below_advances", "es", seating)).toBe(
-    `${formatMoney("20.00", "es")} de este pedido se pagaron con su propio ticket, y en la mesa sus menús lo dejarían por debajo. Devuelve antes ${formatMoney("6.00", "es")} de ese ticket con Devolución, o deja el pedido en el mostrador.`,
+    `${formatMoney("20.00", "es")} de este pedido se pagaron con su propio ticket o factura, y en la mesa sus menús lo dejarían por debajo. Devuelve antes ${formatMoney("6.00", "es")} de ese ticket o factura con Devolución, o deja el pedido en el mostrador.`,
   );
   for (const params of [
     { reason: "seating" },
@@ -1812,10 +1812,10 @@ it("words bill.below_advances met seating a Counter order with what to give back
     { reason: "seating", advances: 20, excess: 6 },
   ]) {
     expect(codeMessage("bill.below_advances", "en", params)).toBe(
-      "Part of this order was paid with its own receipt, and at the table its set menus would bring it below that. First refund money from that receipt, or keep the order at the Counter.",
+      "Part of this order was paid with its own receipt or invoice, and at the table its set menus would bring it below that. First refund money from that receipt or invoice, or keep the order at the Counter.",
     );
     expect(codeMessage("bill.below_advances", "es", params)).toBe(
-      "Parte de este pedido se pagó con su propio ticket, y en la mesa sus menús lo dejarían por debajo. Devuelve antes dinero de ese ticket con Devolución, o deja el pedido en el mostrador.",
+      "Parte de este pedido se pagó con su propio ticket o factura, y en la mesa sus menús lo dejarían por debajo. Devuelve antes dinero de ese ticket o factura con Devolución, o deja el pedido en el mostrador.",
     );
   }
 });

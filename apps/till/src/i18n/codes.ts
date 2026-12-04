@@ -617,8 +617,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "La cuenta quedaría por debajo de lo que ya se ha pagado.",
   },
   "bill.below_advances": {
-    en: "Part of this bill was paid with its own receipt ({advances}), so it cannot come to less than that.",
-    es: "Parte de esta cuenta se pagó con su propio ticket ({advances}), así que no puede quedar por menos de eso.",
+    en: "Part of this bill was paid with its own receipt or invoice ({advances}), so it cannot come to less than that.",
+    es: "Parte de esta cuenta se pagó con su propio ticket o factura ({advances}), así que no puede quedar por menos de eso.",
   },
   "bill.all_items_chosen": {
     en: "These are all the items on this bill.",
@@ -746,8 +746,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Este ticket{invoiceNumber} es un pago a cuenta, así que ahora no se puede devolver desde él dinero de platos o por cortesía. Lo pagado de más, si lo hay, sí se puede devolver.",
   },
   "bill.refund_of_advance": {
-    en: "This payment was taken on account and has its own ticket{invoiceNumber}, so it is not refunded from the bill.",
-    es: "Este pago se cobró a cuenta y tiene su propio ticket{invoiceNumber}, así que no se devuelve desde la cuenta.",
+    en: "This payment was taken on account and has its own ticket or invoice{invoiceNumber}, so it is not refunded from the bill.",
+    es: "Este pago se cobró a cuenta y tiene su propio ticket o factura{invoiceNumber}, así que no se devuelve desde la cuenta.",
   },
   "advance.taken_off_final_invoice": {
     en: "This payment on account was already taken off the table's bill{invoiceNumber}, so dishes or goodwill cannot be refunded from this ticket yet. First open Refund on {receipt}: it refunds money paid on {it}. Once nothing paid on {it} is left, Refund on this ticket refunds the rest.",
@@ -1359,12 +1359,12 @@ const DINING_FIXED: Record<string, { en: string; es: string }> = {
 
 /** A `bill.below_advances` met seating a Counter order, whose set menus lower its total. */
 const SEATED_BELOW_ADVANCES = {
-  en: "{advances} of this order was paid with its own receipt, and at the table its set menus would bring it below that. First refund {excess} from that receipt, or keep the order at the Counter.",
-  es: "{advances} de este pedido se pagaron con su propio ticket, y en la mesa sus menús lo dejarían por debajo. Devuelve antes {excess} de ese ticket con Devolución, o deja el pedido en el mostrador.",
+  en: "{advances} of this order was paid with its own receipt or invoice, and at the table its set menus would bring it below that. First refund {excess} from that receipt or invoice, or keep the order at the Counter.",
+  es: "{advances} de este pedido se pagaron con su propio ticket o factura, y en la mesa sus menús lo dejarían por debajo. Devuelve antes {excess} de ese ticket o factura con Devolución, o deja el pedido en el mostrador.",
 };
 const SEATED_BELOW_ADVANCES_UNPRICED = {
-  en: "Part of this order was paid with its own receipt, and at the table its set menus would bring it below that. First refund money from that receipt, or keep the order at the Counter.",
-  es: "Parte de este pedido se pagó con su propio ticket, y en la mesa sus menús lo dejarían por debajo. Devuelve antes dinero de ese ticket con Devolución, o deja el pedido en el mostrador.",
+  en: "Part of this order was paid with its own receipt or invoice, and at the table its set menus would bring it below that. First refund money from that receipt or invoice, or keep the order at the Counter.",
+  es: "Parte de este pedido se pagó con su propio ticket o factura, y en la mesa sus menús lo dejarían por debajo. Devuelve antes dinero de ese ticket o factura con Devolución, o deja el pedido en el mostrador.",
 };
 
 const NAMED_STATION_MESSAGES = {

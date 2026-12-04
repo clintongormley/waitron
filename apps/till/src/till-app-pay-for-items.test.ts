@@ -1041,7 +1041,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
     await expect.poll(() => inDialog(el, "[data-items-continue]")?.disabled).toBe(true);
     await expect.poll(() => formError(el)).not.toBe("");
     expect(formError(el)).toBe(codeMessage("bill.below_advances", "en", { advances: "15.00" }));
-    expect(formError(el)).toContain(`its own receipt (${money("15.00")})`);
+    expect(formError(el)).toContain(`its own receipt or invoice (${money("15.00")})`);
   });
 
   it("a cancelled set-menu dish still charged, chosen alone, says to choose its set menu too", async () => {
