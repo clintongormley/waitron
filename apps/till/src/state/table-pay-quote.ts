@@ -5,6 +5,7 @@ import type { ItemsInvoice } from "../api/item-payment-types.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
 import type { StoredInvoice } from "./held-invoice.js";
 import type * as PayDialog from "../widgets/bill-pay-dialog.js";
+import { t } from "../i18n/t.js";
 import { cashShort, refusalOf } from "./bill-payment.js";
 import { counterItemsEditFor, itemsRefusal, previewEdit, previewPayment } from "./pay-for-items.js";
 import type { BillNotice } from "./reopened-bill.js";
@@ -66,6 +67,7 @@ export function counterZeroPay(
   show: (pay: BillPaying) => void,
   send: () => ReturnType<TillApi["closeZeroBill"]>,
   paid: (receipt: Awaited<ReturnType<TillApi["closeZeroBill"]>>) => Promise<void>,
+  reread: () => Promise<BillBalance | undefined>,
 ): (() => Promise<void>) | undefined {
   const eligible = ({ counterPayPanel, printed, balance }: BillPaying) =>
     counterPayPanel === true &&
@@ -84,7 +86,13 @@ export function counterZeroPay(
       if (current() !== null) await paid(receipt);
     } catch (error) {
       const left = current();
-      if (left !== null) show({ ...left, busy: false, refusal: refusalOf(error) });
+      if (left === null) return;
+      const refusal = refusalOf(error);
+      if (refusal.code === "network") refusal.text = t("deferred_close.unanswered");
+      if (refusal.code === "management.request_invalid" && refusal.field === "amount") {
+        show({ ...left, balance: null, busy: false, refusal: { code: "bill.allocation_changed" } });
+        void reread();
+      } else show({ ...left, busy: false, refusal });
     }
   };
 }

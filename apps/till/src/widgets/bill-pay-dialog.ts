@@ -271,6 +271,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) zeroClose?: () => Promise<void>;
   @property({ type: Boolean }) quiet = false;
   @property() billName = "";
+  /** The inputs of the device sheet, or of a handheld's reader and printer row. */
   @property({ attribute: false }) equipment: DeviceEquipment | null = null;
   @property({ attribute: false }) equipmentSaving: { role: EquipmentRole; id: string } | null =
     null;

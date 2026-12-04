@@ -7569,6 +7569,7 @@ export class TillApp extends LitElement {
               receiptLanguage: this.#chosenReceiptLanguage(open.billId),
             }),
           (receipt) => this.#showPaidTicket(open, receipt, null, {}),
+          () => this.#rereadBillPaying(open.id, open.billId),
         )}
         .paymentSlip=${this.#paymentSlip(open.taken?.slipBillId ?? open.billId, open.taken?.pending === undefined ? open.taken?.slipPaymentId : undefined)}
         .refunded=${open.refunded}
@@ -16861,9 +16862,7 @@ export class TillApp extends LitElement {
     return this.billPaying?.id === id ? this.billPaying : null;
   }
 
-  /** The bill's balance read again into the dialog `id` and the screen, and returned. A failed read
-   * says so above the dialog's action unless it already shows a refusal. Given `order`, a read that
-   * frees the bill reads the order's amounts again too. */
+  /** Keeps an existing refusal and rereads the `order` if it frees a payment. */
   async #rereadBillPaying(
     id: number,
     billId: string,
@@ -17624,6 +17623,7 @@ export class TillApp extends LitElement {
     this.#rereadWaitingFor(open);
   }
 
+  /** A Counter order's `visit` supplies the operator session for this refresh. */
   #rereadWaitingFor(open: PayingOrder): void {
     if (open.surface === "counter" && this.counterWaiting.some((row) => row.id === open.billId))
       void this.#refreshListsAfterWrite(open.visit, [["waiting", "refresh.waiting_after_sale"]]);

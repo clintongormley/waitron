@@ -82,17 +82,14 @@ function counterPaidScreen(el: TillApp) {
 async function openSetMenuPay({
   method = "cash",
   balance = {},
-  refusal,
 }: {
   method?: "cash" | "manual" | "reader";
   balance?: Parameters<typeof balanceOf>[0];
-  refusal?: string;
 } = {}) {
   const dish = { ...product, unitPrice: "0.00" };
   const id = "free-menu";
   const receipt = { ...invoiceOf("0.00"), tender: { method: "unpaid" }, payments: [] };
   const closeZeroBill = vi.fn().mockResolvedValue(receipt);
-  if (refusal !== undefined) closeZeroBill.mockRejectedValue({ code: refusal });
   const api = stubApi({
     closeZeroBill,
     getTill: vi.fn().mockResolvedValue({
@@ -147,7 +144,7 @@ async function openSetMenuPay({
   await userEvent.click(tender.shadowRoot!.querySelector("[data-counter-pay]")!);
   await expect.poll(() => dialog(el)?.balance?.workingOrderId).toBe(id);
   const confirm = page.getByRole("button", { name: t("action.confirm_payment"), exact: true });
-  return { el, confirm, id, closeZeroBill, receipt };
+  return { api, el, confirm, id, closeZeroBill, receipt };
 }
 
 it.each(["cash", "manual", "reader"] as const)(
@@ -156,7 +153,9 @@ it.each(["cash", "manual", "reader"] as const)(
     const { el, confirm, id, closeZeroBill, receipt } = await openSetMenuPay({ method });
     await expect.element(confirm, { timeout: 1000 }).toBeEnabled();
     expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("0.00"));
-    await confirm.click();
+    const button = confirm.element() as HTMLButtonElement;
+    button.click();
+    button.click();
     const document = () => el.shadowRoot!.querySelector("till-settlement-document-dialog");
     await expect.poll(() => document()?.result).toEqual(receipt);
     expect(closeZeroBill).toHaveBeenCalledExactlyOnceWith(
@@ -177,12 +176,30 @@ it("offers no zero close for a Counter set menu with payment history", async () 
   expect(confirm.query()).toBeNull();
 });
 
-it("keeps a refused zero close on the same Counter bill", async () => {
-  const { el, confirm, id } = await openSetMenuPay({ refusal: "clock.unconfirmed" });
+it.each([
+  [{ code: "clock.unconfirmed" }, "sale.clock_unconfirmed"],
+  [new TypeError("Network request failed"), "deferred_close.unanswered"],
+] as const)("keeps a refused zero close on the same bill with %s", async (refusal, message) => {
+  const { el, confirm, id, closeZeroBill } = await openSetMenuPay();
+  closeZeroBill.mockRejectedValue(refusal);
   await confirm.click();
-  await expect.element(page.getByText(t("sale.clock_unconfirmed"), { exact: true })).toBeVisible();
+  await expect
+    .element(page.getByText(t(message), { exact: true }), { timeout: 1000 })
+    .toBeVisible();
   expect(dialog(el)?.balance?.workingOrderId).toBe(id);
   await expect.element(confirm).toBeEnabled();
+});
+
+it("reads the new amount when the box refuses the zero close because the bill changed", async () => {
+  const { el, api, confirm, id, closeZeroBill } = await openSetMenuPay();
+  vi.mocked(api.getBillBalance).mockResolvedValue(
+    balanceOf({ workingOrderId: id, total: "4.00", outstanding: "4.00" }),
+  );
+  vi.mocked(api.previewBillPayment).mockResolvedValue(cash("4.00", "0.00"));
+  closeZeroBill.mockRejectedValue({ code: "management.request_invalid", field: "amount" });
+  await confirm.click();
+  await expect.poll(() => text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("4.00"));
+  expect(confirm.query()).toBeNull();
 });
 
 it("persists the first Counter payment before opening the window, then offers the remaining tender", async () => {

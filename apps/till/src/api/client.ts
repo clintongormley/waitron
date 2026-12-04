@@ -607,7 +607,6 @@ export class TillApi extends FindBillApi {
       tender.receiptLanguage,
       tender.shownInvoice,
       basket === undefined ? null : basketFields,
-      options.closeZero,
     ]);
     const pending = this.#unansweredWholeBills.get(id);
     const matched =
