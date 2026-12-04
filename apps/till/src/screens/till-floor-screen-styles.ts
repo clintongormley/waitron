@@ -182,11 +182,6 @@ export const tillFloorScreenStyles = css`
     font-weight: var(--wt-font-weight-bold);
   }
 
-  .badge.to-serve {
-    background: var(--wt-color-surface-raised);
-    color: var(--wt-color-text);
-  }
-
   /* Mirrors @waitron/ui's wt-table-token .badge.reserved. */
   .badge.reserved {
     background: var(--wt-color-table-reserved);

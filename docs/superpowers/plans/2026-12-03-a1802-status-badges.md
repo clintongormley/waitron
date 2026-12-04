@@ -32,6 +32,9 @@ its three users and the catalogue line keep working.
   (watcher, 01:01), held at 4.5:1 or more.
 - Fully rounded, `--wt-font-size-sm` at `--wt-font-weight-bold` (600), `--wt-space-1` above and below, `--wt-space-2` at the sides, no border, no icon, never
   wrapping (ellipsis, as today).
+  _2026-12-03: one exception. Find a bill's document kind sets `wt-lozenge`'s `wrap`, because at
+  320 px with text at 130% the Spanish "Ticket rectificativo por sustitución" needs 281 px and has
+  234. Every other badge stays on one line._
 - The `color` property (a category hex) goes: no screen passes one (`rg 'wt-lozenge' apps packages`
   shows `reason-tables.ts:142` and `option-list-form.ts:660`, neither with `color`; the
   `product-editor.ts:32` import is unused and goes too). `design-system.md`'s colour paragraph

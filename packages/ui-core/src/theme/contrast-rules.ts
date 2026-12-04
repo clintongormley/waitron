@@ -26,6 +26,7 @@ export type ContrastGroupId =
   | "calm-fill"
   | "ready-text"
   | "tab-tints"
+  | "status-badges"
   | "station-text"
   | "station-dots"
   | "station-focus"
@@ -246,6 +247,17 @@ export const CONTRAST_GROUPS: readonly ContrastGroup[] = [
     ],
     ["at-least", 3, TAB_TINTS.map(([tint, bar]) => [bar, tint] as const)],
   ),
+  group("status-badges", MODES, [
+    "at-least",
+    4.5,
+    [
+      ["text", "badge-neutral-tint"],
+      // The "current" badge, primary-text on surface-lifted, is held by the primary-text group.
+      ["badge-success-text", "tab-ready-tint"],
+      ["warning", "notice-warning-tint"],
+      ["danger", "notice-danger-tint"],
+    ],
+  ]),
   group("station-text", MODES, [
     "at-least",
     4.5,

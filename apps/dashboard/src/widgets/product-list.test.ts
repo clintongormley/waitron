@@ -1068,7 +1068,7 @@ describe("product-list", () => {
     expect(table.isExpanded("folder:d")).toBe(true);
   });
 
-  it("shows a red outlined Unavailable label with text", async () => {
+  it("shows a neutral Unavailable badge with text", async () => {
     const { el } = await mountWidget<ProductList>("dashboard-product-list", {
       products: [
         product({ id: "a-on", name: "A", active: true }),
@@ -1076,16 +1076,106 @@ describe("product-list", () => {
         product({ id: "c-off", name: "C", active: false }),
       ],
     });
-    el.style.setProperty("--wt-color-danger", "rgb(16, 17, 18)");
-
-    const badges = (await tableRoot(el)).querySelectorAll<HTMLElement>(
+    const badges = (await tableRoot(el)).querySelectorAll<HTMLElement & { tone?: string }>(
       "[data-test=availability-badge]",
     );
     expect(badges.length).toBe(1);
-    expect(getComputedStyle(badges[0]!).borderTopColor).toBe("rgb(16, 17, 18)");
-    expect(getComputedStyle(badges[0]!).color).toBe("rgb(16, 17, 18)");
+    expect([badges[0]!.localName, badges[0]!.tone]).toEqual(["wt-lozenge", "neutral"]);
     expect(badges[0]!.getAttribute("data-state")).toBe("unavailable");
     expect(badges[0]!.textContent!.trim().length).toBeGreaterThan(0);
+  });
+
+  it("puts the Unavailable badge 8 px after the name without lowering the name's line on desktop", async () => {
+    await page.viewport(1440, 844);
+    const { el, root } = await mountTree({
+      view: "list",
+      reordering: false,
+      categories: [drinks, food],
+      products: [
+        product({ id: "bread", name: "Bread", primaryCategoryId: null }),
+        product({ id: "lentils", name: "Lentils", primaryCategoryId: null, available: false }),
+        product({ id: "olives", name: "Olives", primaryCategoryId: null }),
+      ],
+    });
+    el.parentElement!.style.width = "1058px";
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    const nameBox = (key: string) =>
+      root
+        .querySelector(`tr[data-row-key="${key}"] [part~="product-name"]`)!
+        .getBoundingClientRect();
+    const rowBox = (key: string) =>
+      root.querySelector(`tr[data-row-key="${key}"]`)!.getBoundingClientRect();
+    const badge = root
+      .querySelector('tr[data-row-key="lentils"] [data-test="availability-badge"]')!
+      .getBoundingClientRect();
+    expect(Math.abs(badge.left - nameBox("lentils").right - 8)).toBeLessThanOrEqual(0.5);
+    for (const plain of ["bread", "olives"]) {
+      const offset = (key: string) => nameBox(key).top - rowBox(key).top;
+      expect(Math.abs(offset("lentils") - offset(plain)), plain).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(rowBox("lentils").height - rowBox(plain).height), plain).toBeLessThanOrEqual(
+        0.5,
+      );
+    }
+  });
+
+  it("starts a wrapped Unavailable badge flush under a long name in a narrow desktop column, clear of it", async () => {
+    await page.viewport(1440, 844);
+    const { el, root, table } = await mountTree({
+      view: "tree",
+      categories: [],
+      products: [
+        product({
+          id: "stew",
+          name: "Lentils stewed slowly with chorizo, black pudding and smoked paprika",
+          primaryCategoryId: null,
+          available: false,
+          variants: [
+            {
+              ...bunVariant,
+              id: "bowl",
+              name: "Large bowl with extra bread and a side of pickled guindilla peppers",
+              available: false,
+            },
+          ],
+        }),
+      ],
+    });
+    el.parentElement!.style.width = "441px";
+    await vi.waitFor(() => expect(table.hasAttribute("narrow")).toBe(true));
+    expect(table.hasAttribute("data-phone")).toBe(false);
+    root.querySelector<HTMLElement>('tr[data-row-key="stew"] .tree-toggle')!.click();
+    await table.updateComplete;
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    const badgeIn = (key: string) =>
+      root
+        .querySelector(`tr[data-row-key="${key}"] [data-test="availability-badge"]`)!
+        .getBoundingClientRect();
+    const productName = root
+      .querySelector('tr[data-row-key="stew"] [part~="product-name"]')!
+      .getBoundingClientRect();
+    const productBadge = badgeIn("stew");
+    expect(Math.abs(productBadge.left - productName.left)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(productBadge.top - productName.bottom - 8)).toBeLessThanOrEqual(0.5);
+
+    const variantWords = document.createRange();
+    variantWords.selectNodeContents(
+      [...root.querySelector('tr[data-row-key="stew:bowl"] [part~="variant-name"]')!.childNodes]
+        .flatMap((node) => [node, ...node.childNodes])
+        .find((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.includes("bowl"))!,
+    );
+    const variantLines = [...variantWords.getClientRects()];
+    const variantBadge = badgeIn("stew:bowl");
+    expect(variantLines.length).toBeGreaterThan(1);
+    expect(
+      Math.abs(variantBadge.left - Math.min(...variantLines.map(({ left }) => left))),
+    ).toBeLessThanOrEqual(0.5);
+    expect(variantBadge.top).toBeGreaterThanOrEqual(
+      Math.max(...variantLines.map(({ bottom }) => bottom)),
+    );
   });
 
   it("hides deleted parents and variants and reads each listed variant's own Availability", async () => {
@@ -1422,11 +1512,11 @@ describe("product-list", () => {
     expect(parseFloat(frame.width)).toBeGreaterThan(0);
     expect(frame.width).toBe(frame.height);
     expect(parseFloat(frame.borderTopWidth)).toBeGreaterThan(0);
-    for (const test of [
+    const unavailable = root.querySelector<HTMLElement & { tone?: string }>(
       '[data-test=availability-badge][data-state="unavailable"]',
-      "[data-test=ordering-badge]",
-      "[data-test=allergen-state]",
-    ]) {
+    )!;
+    expect([unavailable.localName, unavailable.tone]).toEqual(["wt-lozenge", "neutral"]);
+    for (const test of ["[data-test=ordering-badge]", "[data-test=allergen-state]"]) {
       const badge = getComputedStyle(root.querySelector<HTMLElement>(test)!);
       expect(badge.display, test).toBe("inline-flex");
       expect(parseFloat(badge.borderTopWidth), test).toBeGreaterThan(0);
@@ -1639,7 +1729,10 @@ describe("product-list", () => {
       const label = ham.querySelector('[data-test="availability-badge"]')!;
       const category = ham.querySelector('[part~="phone-category"]')!;
       const labelBox = label.getBoundingClientRect();
-      const danger = getComputedStyle(label).color;
+      const probe = ham.appendChild(document.createElement("span"));
+      probe.style.color = "var(--wt-color-danger)";
+      const danger = getComputedStyle(probe).color;
+      probe.remove();
       expect.soft(getComputedStyle(label).borderTopWidth).toBe("0px");
       const labelText = document.createRange();
       labelText.selectNodeContents(label);
@@ -1846,7 +1939,7 @@ describe("product-list", () => {
     },
   );
 
-  it("keeps the desktop availability label outlined when only the scrolling area is phone-sized", async () => {
+  it("keeps the desktop availability badge padded when only the scrolling area is phone-sized", async () => {
     const { el, root, table } = await mountTree({
       view: "list",
       products: [product({ id: "ham", name: "Cabrales", available: false })],
@@ -1855,7 +1948,29 @@ describe("product-list", () => {
     await vi.waitFor(() => expect(table.hasAttribute("narrow")).toBe(true));
     expect(table.hasAttribute("data-phone")).toBe(false);
     const label = root.querySelector('[data-test="availability-badge"]')!;
-    expect(getComputedStyle(label).borderTopWidth).toBe("1px");
+    expect(
+      parseFloat(getComputedStyle(label.shadowRoot!.querySelector("span")!).paddingLeft),
+    ).toBeGreaterThan(0);
+  });
+
+  it("draws the availability badge as plain text on a phone", async () => {
+    await page.viewport(390, 844);
+    const { el, root, table } = await mountTree({
+      view: "list",
+      products: [product({ id: "ham", name: "Cabrales", available: false })],
+    });
+    el.parentElement!.style.width = "374px";
+    await vi.waitFor(() => expect(table.hasAttribute("data-phone")).toBe(true));
+    const label = root.querySelector<HTMLElement & { tone?: string }>(
+      '[data-test="availability-badge"]',
+    )!;
+    expect([label.localName, label.tone]).toEqual(["wt-lozenge", "neutral"]);
+    const words = getComputedStyle(label.shadowRoot!.querySelector("span")!);
+    expect([words.paddingLeft, words.paddingTop, words.borderTopWidth]).toEqual([
+      "0px",
+      "0px",
+      "0px",
+    ]);
   });
 
   it("names a stored unit with no translated abbreviation by its staff abbreviation, and a variant by its product's unit", async () => {

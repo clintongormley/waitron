@@ -638,6 +638,12 @@ const STATION_FILLS = [
   "brown",
 ].map((colour) => `--wt-color-station-${colour}`);
 
+describe.each(["light", "dark"] as const)("status badge colours (%s)", (theme) => {
+  test("each badge's words read at 4.5:1 on its ground", () => {
+    expect(failures("status-badges", theme, mount(theme))).toEqual([]);
+  });
+});
+
 describe.each(["light", "dark"] as const)("station colours (%s)", (theme) => {
   test("each fill keeps the text, muted text, warning and danger colours at 4.5:1 or more", () => {
     expect(failures("station-text", theme, mount(theme))).toEqual([]);

@@ -9,6 +9,7 @@ import type { TransactionRow } from "../api/find-bill-types.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-lozenge.js";
 
 const label = (key: string) => t(`find_page.${key}` as StringKey);
 
@@ -81,7 +82,10 @@ export function findBillRow(
   options: { timeZone: string; disabled: boolean; open: () => void },
 ) {
   const where = place(row);
-  const icon = wayIcon(row);
+  const iconName = wayIcon(row);
+  const icon = iconName
+    ? html`<wt-icon name=${iconName} size="lg" aria-hidden="true"></wt-icon>`
+    : nothing;
   const amount = formatMoney(row.amount, currentLocale()).replace("-", "\u2212");
   return html`<button
     type="button"
@@ -95,9 +99,17 @@ export function findBillRow(
     <span class="amount" data-amount
       >${row.amountMatch === "amount" ? html`<span class="hl">${amount}</span>` : amount}</span
     >
+    ${
+      row.type === "sale"
+        ? nothing
+        : html`<span class="kind" data-kind
+            >${icon}<wt-lozenge data-tag wrap tone=${row.type === "refund" ? "danger" : "neutral"}
+              >${label(row.type)}</wt-lozenge
+            ></span
+          >`
+    }
     <span class="way" data-way>
-      ${icon ? html`<wt-icon name=${icon} size="lg" aria-hidden="true"></wt-icon>` : nothing}
-      ${row.type === "sale" ? nothing : html`<span class="tag" data-tag>${label(row.type)}</span>`}
+      ${row.type === "sale" ? icon : nothing}
       <span class="detail">${detail(row, where)}</span>
     </span>
     <span class="number" data-number>${receiptNumber(row.invoiceNumber)}</span>
@@ -158,6 +170,14 @@ export const findBillRowStyles = css`
     background: var(--wt-color-surface-lifted);
     color: var(--wt-color-text);
   }
+  /* The kind takes its own line across the number's column too: a phone's middle column is narrower than the longest kinds. */
+  .kind {
+    grid-column: 2 / -1;
+    display: flex;
+    align-items: center;
+    gap: var(--wt-space-1);
+    min-inline-size: 0;
+  }
   .way {
     grid-column: 2;
     display: flex;
@@ -168,21 +188,13 @@ export const findBillRowStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
+  .kind wt-icon,
   .way wt-icon {
     flex: none;
   }
   .detail {
     min-inline-size: 0;
     overflow-wrap: anywhere;
-  }
-  .tag {
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
-    padding: calc(var(--wt-space-1) / 4) calc(var(--wt-space-1) + var(--wt-space-1) / 2);
-    border-radius: var(--wt-radius-full);
-    background: var(--wt-color-surface-sunken);
-    color: var(--wt-color-text);
-    font-weight: var(--wt-font-weight-bold);
   }
   .number {
     grid-column: 3;

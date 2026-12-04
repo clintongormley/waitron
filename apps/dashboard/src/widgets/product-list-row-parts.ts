@@ -2,6 +2,7 @@ import { css, html, nothing } from "lit";
 import type { Product } from "../api/client.js";
 import { t } from "../i18n/t.js";
 import { countOf } from "./count-text.js";
+import "@waitron/ui/src/components/wt-lozenge.js";
 
 export const productRowStyles = css`
   wt-data-table::part(thumb-frame),
@@ -40,11 +41,17 @@ export const productRowStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
-  wt-data-table::part(unavailable-label) {
-    border-color: var(--wt-color-danger);
-    color: var(--wt-color-danger);
-    margin-inline-start: var(--wt-space-1);
-    font-size: var(--wt-font-size-sm);
+  wt-data-table:not([data-phone])::part(name-and-status) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--wt-space-2);
+    /* Adds back the badge's negative block margin, so a wrapped badge sits a full gap below. */
+    row-gap: calc(var(--wt-space-2) + var(--wt-space-1));
+  }
+  wt-data-table:not([data-phone])::part(unavailable-label) {
+    /* Cancels the badge's block padding so it does not make the name's line taller. */
+    margin-block: calc(-1 * var(--wt-space-1));
   }
   wt-data-table::part(product-name),
   wt-data-table::part(variant-name) {
@@ -70,13 +77,7 @@ export const productRowStyles = css`
     text-indent: calc(var(--wt-space-2) - var(--wt-table-cell-padding-inline));
   }
   wt-data-table[data-phone]::part(unavailable-label) {
-    display: inline;
-    border: 0;
-    padding: 0;
-    margin-inline-start: 0;
-  }
-  wt-data-table[data-phone][data-list]::part(unavailable-label) {
-    display: inline-block;
+    --wt-lozenge-plain: true;
     max-inline-size: 100%;
   }
   wt-data-table::part(phone-row-labels) {
@@ -178,11 +179,11 @@ export function productDetailText(text: string) {
 export function unavailableLabel(available: boolean) {
   return available
     ? nothing
-    : html`<span
-        part="badge unavailable-label"
+    : html`<wt-lozenge
+        part="unavailable-label"
         data-test="availability-badge"
         data-state="unavailable"
-        >${t("product.unavailable_badge")}</span
+        >${t("product.unavailable_badge")}</wt-lozenge
       >`;
 }
 

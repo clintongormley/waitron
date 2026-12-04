@@ -1217,8 +1217,12 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-3--how-dates-and-times-read-a1801),
   [plan](superpowers/plans/2026-12-02-a1801-date-time.md).
 - **A1802. One of each, round 4: status badges** (owner, 2026-12-02). One badge, a soft tint with
-  coloured text and no border, in five meanings; count badges unchanged. Lane item;
-  [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-4--status-badges-a1802).
+  coloured text and no border, in five meanings; count badges unchanged. The till floor card's
+  "to serve", Find a bill's labels, Products' Unavailable, the cancel and discount reasons' "Note
+  required" and an option's "Unavailable" use it, and a guard refuses new hand-made badges. My hours,
+  Appearance, Purchases, Products' ordering mark, Rota and Setup's mode pill move in PR 2. Lane item;
+  [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-4--status-badges-a1802),
+  [plan](superpowers/plans/2026-12-03-a1802-status-badges.md).
 - **A1806. One of each, round 7: search boxes and pick-several lists** (owner, 2026-12-02). Every
   closed pick-several field shows the names ("Manager, Staff +1"); Add products and its twins use
   one shared tick list. Retire the unused allergen picker. Lane item;

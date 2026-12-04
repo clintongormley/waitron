@@ -88,9 +88,6 @@ test("picks the better of black and white even where the two contrast almost equ
 });
 
 test("isHexColor rejects a hex colour with anything before or after it", () => {
-  // wt-lozenge interpolates an accepted value straight into an inline style
-  // (src/components/wt-lozenge.ts, the `colored` branch), so a match inside a longer string would
-  // carry whatever else the string holds into that attribute.
   expect(isHexColor("#dd9e5f;color:red")).toBe(false);
   expect(isHexColor("#dd9e5fff")).toBe(false);
   expect(isHexColor("#dd9e5f ")).toBe(false);

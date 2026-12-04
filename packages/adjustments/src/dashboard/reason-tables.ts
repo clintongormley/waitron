@@ -63,6 +63,22 @@ export const reasonTableStyles = css`
   .name-cell {
     overflow-wrap: anywhere;
   }
+  .reason-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--wt-space-2);
+    /* Adds back the badge's negative block margin, so a wrapped badge sits a full gap below. */
+    row-gap: calc(var(--wt-space-2) + var(--wt-space-1));
+  }
+  .reason-name wt-lozenge {
+    /* Cancels the badge's block padding so it does not make the name's line taller. */
+    margin-block: calc(-1 * var(--wt-space-1));
+  }
+  .reason-name + .reason-detail {
+    /* Room for the badge's negative block margin, given in every row so a badged row is no taller. */
+    margin-top: var(--wt-space-1);
+  }
   .approval-column {
     width: 260px;
   }
@@ -148,8 +164,10 @@ export function reasonTable({
           disabled: busy,
           test: `open-${reason.id}`,
         })}
-        <strong>${reason.name}</strong>
-        ${reason.noteRequired ? html`<wt-lozenge>${t("adjustments.note_required")}</wt-lozenge>` : nothing}
+        <div class="reason-name">
+          <strong>${reason.name}</strong>
+          ${reason.noteRequired ? html`<wt-lozenge>${t("adjustments.note_required")}</wt-lozenge>` : nothing}
+        </div>
         ${
           discount
             ? html`<div class="reason-detail">${methods(reason)}</div>
