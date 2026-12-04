@@ -195,12 +195,10 @@ or takes its final payment. The saved choice lets the bill grow above the simpli
 or printing it with **Print the bill** issues the invoice; recording an unpaid departure also issues
 it, leaving the amount unpaid. A bill still open when the business day ends is issued then.
 
-Open **Full invoice** from the payment area below the order or from **⋮** beside the bill switcher.
-Both open the same screen for the bill until you collect full payment or issue its invoice.
-On **Pay**, **Full invoice instead** opens it too; once a customer is saved, Pay shows their name
-with **Change**. Once a customer is chosen, their name and identifier show under
-the payment area's **Full invoice**. Merging bills, or moving every dish to another bill, asks
-before a full invoice's customer would change.
+At a table, open **Full invoice** from **⋮** beside the bill switcher. You can also choose
+**Full invoice instead** in **Pay**. After you save a customer, Pay shows their name with **Change**.
+When you merge bills or move every dish to another bill, Waitron asks before changing the customer
+on a full invoice.
 
 When a customer who was given a receipt asks for a full invoice afterwards, open the receipt in
 **Find a bill** and choose **Make it a full invoice**. Enter the customer's details, choose how
@@ -230,10 +228,10 @@ one and check the filled address before saving. You can also enter the whole add
 When suggestions are on, Waitron Cloud sends the street text it searches for and any suggestion
 you choose to Google Maps.
 
-At the counter, choose **Full invoice**, or **Full invoice instead** on **Pay**. If the order is over
-the simplified-invoice limit, **Pay**, **Send** and **Park** say so: choose **Full invoice** in that
-message, enter the customer, then press the same button again. Paying the order in full issues the
-invoice. Placing a counter order alone does not issue an invoice.
+At the Counter, choose **Full invoice** from **⋮** on the order ticket, or choose **Full invoice
+instead** in **Pay**. If the order is over the simplified-invoice limit, **Pay**, **Send** and
+**Park** show a message. Choose **Full invoice** there, enter the customer, then press the same
+button again. Paying the order in full issues the invoice.
 
 Under **Send the invoice**, choose **Print it** or **Email it**; when email isn't offered, only
 **Printer** shows. **Printer** lists your device's A4 printers, then its receipt printers, by

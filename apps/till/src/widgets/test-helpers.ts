@@ -52,6 +52,25 @@ export async function showCounterMenu(screen: HTMLElement): Promise<void> {
   if (menu) await userEvent.click(menu);
 }
 
+export function counterTicketMenu(screen: HTMLElement) {
+  return screen
+    .shadowRoot!.querySelector("till-basket")!
+    .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+      "wt-row-actions.bill-actions",
+    )!;
+}
+
+export function counterInvoiceAction(screen: HTMLElement): HTMLButtonElement | null {
+  return counterTicketMenu(screen).querySelector('[data-action="full-invoice"]');
+}
+
+export async function chooseCounterInvoice(screen: HTMLElement): Promise<void> {
+  const menu = counterTicketMenu(screen);
+  await menu.updateComplete;
+  await userEvent.click(menu.shadowRoot!.querySelector('button[part="trigger"]')!);
+  await userEvent.click(counterInvoiceAction(screen)!);
+}
+
 export const quantityButton = (stepper: Element, step: -1 | 1 = 1) =>
   stepper.shadowRoot!.querySelector<HTMLButtonElement>(`button[data-step="${step}"]`)!;
 

@@ -210,13 +210,10 @@ la cuenta o al imprimirla con **Imprimir la cuenta** se emite la factura; al reg
 ido sin pagar también se emite y queda pendiente de pago. Una cuenta que sigue abierta al terminar
 el día de trabajo se emite entonces.
 
-Abre **Factura completa** desde la zona de cobro, debajo del pedido, o desde **⋮** junto al selector
-de cuentas. Ambas opciones abren la misma pantalla para la cuenta hasta que cobres
-la cuenta entera o se emita su factura. En **Cobrar**, **Factura completa en su lugar** también
-la abre; cuando ya has guardado un cliente, Cobrar muestra su nombre con **Cambiar**. Cuando ya has elegido
-un cliente, su nombre y su identificador aparecen debajo de **Factura completa**, en la zona de
-cobro. Al juntar cuentas, o al mover todos los platos a otra cuenta, la caja pregunta antes de
-cambiar el cliente de una factura completa.
+En una mesa, abre **Factura completa** desde **⋮** junto al selector de cuentas. También puedes
+elegir **Factura completa en su lugar** en **Cobrar**. Tras guardar un cliente, Cobrar muestra
+su nombre con **Cambiar**. Al juntar cuentas o mover todos los platos a otra cuenta, Waitron
+pregunta antes de cambiar el cliente de una factura completa.
 
 Cuando un cliente al que se dio un ticket pide después una factura completa, abre el ticket en
 **Buscar cuenta** y elige **Pasar a factura completa**. Introduce los datos del cliente, elige cómo
@@ -229,10 +226,10 @@ devolución posterior va en la factura completa.
 factura completa salvo que se reabra con **Reabrir cuenta**; una cuenta con un pago también sigue
 siéndolo, aunque un pago parcial con su propio ticket no cuenta.
 
-En el mostrador, elige **Factura completa**, o **Factura completa en su lugar** en **Cobrar**. Si el
-pedido supera el límite de factura simplificada, **Cobrar**, **Enviar** y **Aparcar** lo avisan: elige
-**Factura completa** en ese aviso, introduce los datos del cliente y vuelve a pulsar el mismo botón. Al
-cobrar todo el pedido se emite la factura. Tramitar un pedido de mostrador por sí solo no emite una factura.
+En el mostrador, elige **Factura completa** desde **⋮** en el pedido o **Factura completa en su
+lugar** en **Cobrar**. Si el pedido supera el límite de factura simplificada, **Cobrar**, **Enviar**
+y **Aparcar** muestran un aviso. Elige **Factura completa** en el aviso, introduce los datos del
+cliente y vuelve a pulsar el mismo botón. Al cobrar todo el pedido se emite la factura.
 
 En **Enviar la factura**, elige **Imprimirla** o **Enviarla por correo**; si no se ofrece el
 correo, solo aparece **Impresora**. **Impresora** muestra por su nombre las impresoras A4 de tu

@@ -4332,9 +4332,7 @@ export class TillTableOrderScreen extends LitElement {
           .sendingTender=${this.sendingTender}
           .busy=${this.busy}
           .takesCash=${this.takesCash}
-          .fullInvoices=${this.fullInvoices}
           .parks=${false}
-          .invoices=${false}
           .payQuiet=${this.#payQuiet("tender")}
           .confirmation=${this.paymentConfirmation}
         ></till-tender-pay>

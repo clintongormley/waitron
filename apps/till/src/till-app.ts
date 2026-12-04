@@ -2842,15 +2842,15 @@ export class TillApp extends LitElement {
     /** The bill's choice, as this screen read it on opening or last saved it, is a full invoice. */
     full: boolean;
     name: string;
-    /** What opened the screen: the ⋮, or the pay area's Full invoice. */
+    /** What opened the screen. */
     opener?: HTMLElement;
     screen?: HTMLElement;
   };
   private invoiceRecipientSaving = false;
   #invoiceRecipientLifetime = {};
   #invoiceRecipientAsk = {};
-  /** The Counter's Pay panel whose Full invoice opened the screen, absent when Pay asked. */
-  #counterInvoiceOpener?: { tender: HTMLElement; session: number };
+  /** The Counter ticket menu that opened Full invoice. */
+  #counterInvoiceOpener?: { menu: HTMLElement; session: number };
   /** The Pay window whose invoice choice opened the screen. */
   #payInvoiceFrom?: number;
   /** Null after a failed or timed-out read. */
@@ -4835,11 +4835,11 @@ export class TillApp extends LitElement {
     return refusal !== undefined;
   }
 
-  #askInvoiceRecipientForOrder(tender?: HTMLElement): void {
+  #askInvoiceRecipientForOrder(menu?: HTMLElement): void {
     if (!this.fullInvoices) return;
     const orderId = this.#store.id;
     const session = this.#operatorSession;
-    this.#counterInvoiceOpener = tender === undefined ? undefined : { tender, session };
+    this.#counterInvoiceOpener = menu === undefined ? undefined : { menu, session };
     this.invoiceRecipientOrderId = orderId;
     this.invoiceRecipientBill = undefined;
     void this.#openInvoiceRecipient(
@@ -8333,7 +8333,6 @@ export class TillApp extends LitElement {
     );
   }
 
-  /** Offered where the bill's menu or the Counter's button offers Full invoice. */
   #payInvoiceChoice(open: BillPaying): { offered: boolean; invoice: PayInvoice | null } {
     return payInvoice.payInvoiceChoiceFor(open, {
       ...this.#payInvoiceFacts(),
@@ -17274,21 +17273,16 @@ export class TillApp extends LitElement {
     });
   }
 
-  /** Full invoice is disabled while the delivery read runs, so the browser has nothing to hand
-   * focus back to. */
   #returnCounterInvoiceFocus(): void {
     if (this.#fromPay()) return this.#focusPay();
     const opener = this.#counterInvoiceOpener;
     this.#counterInvoiceOpener = undefined;
     if (opener === undefined) return;
-    const { tender, session } = opener;
-    void this.updateComplete
-      .then(() => this.renderRoot.querySelector<LitElement>("till-counter-screen")?.updateComplete)
-      .then(() => (tender as LitElement).updateComplete)
-      .then(() => {
-        if (session !== this.#operatorSession || !tender.isConnected) return;
-        tender.shadowRoot?.querySelector<HTMLElement>("[data-full-invoice]")?.focus();
-      });
+    const { menu, session } = opener;
+    void this.updateComplete.then(() => {
+      if (session !== this.#operatorSession || !menu.isConnected) return;
+      menu.shadowRoot?.querySelector<HTMLElement>('button[part="trigger"]')?.focus();
+    });
   }
 
   async #onReprintBill(event: Event): Promise<void> {
@@ -20690,7 +20684,7 @@ export class TillApp extends LitElement {
               .composedPath()
               .find(
                 (node): node is HTMLElement =>
-                  node instanceof HTMLElement && node.localName === "till-tender-pay",
+                  node instanceof HTMLElement && node.localName === "wt-row-actions",
               ),
           )}
         @choose-receipt-language=${() => {

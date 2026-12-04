@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { decimal, formatMoney } from "@waitron/shared";
+import { formatMoney } from "@waitron/shared";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { blurAll, cleanupWidgets, mountWidget, textFieldsIn } from "./test-helpers.js";
@@ -286,47 +286,6 @@ describe("till-tender-pay", () => {
     expect(query(el, ".pay")!.hasAttribute("disabled")).toBe(false);
   });
 
-  it("offers no Full invoice while full invoices are off", async () => {
-    const store = new WorkingOrderStore();
-    store.addProduct(coffee, "1");
-    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
-
-    expect(query(el, ".hold")).not.toBeNull();
-    expect(query(el, "[data-full-invoice]")).toBeNull();
-  });
-
-  it("offers Full invoice before payment and requests the choice without starting a tender", async () => {
-    const store = new WorkingOrderStore();
-    store.addProduct(coffee, "1");
-    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", {
-      store,
-      fullInvoices: true,
-    });
-    const chosen = vi.fn();
-    const payment = vi.fn();
-    el.addEventListener("choose-invoice", chosen);
-    el.addEventListener("confirm-payment", payment);
-
-    const button = query(el, "[data-full-invoice]") as HTMLElement;
-    expect(button.textContent?.trim()).toBe("Full invoice");
-    button.click();
-
-    expect(chosen).toHaveBeenCalledOnce();
-    expect(payment).not.toHaveBeenCalled();
-  });
-
-  it("offers no Full invoice on a basket of items that come to nothing", async () => {
-    const store = new WorkingOrderStore();
-    store.addProduct({ ...coffee, unitPrice: "0.00" }, "1");
-    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", {
-      store,
-      fullInvoices: true,
-    });
-
-    expect(query(el, ".pay")).not.toBeNull();
-    expect(query(el, "[data-full-invoice]")).toBeNull();
-  });
-
   describe("receipt language", () => {
     const languageButton = (el: TillTenderPay) =>
       query(el, "[data-receipt-language]") as HTMLElement | null;
@@ -375,13 +334,11 @@ describe("till-tender-pay", () => {
         store,
         mode: "ticket_then_pay",
         stage: "collect",
-        fullInvoices: true,
         receiptLanguages: ["es-ES", "ca-ES"],
         receiptLanguage: "es-ES",
       });
 
       expect(languageButton(el)!.textContent?.trim()).toBe("Receipt: Spanish");
-      expect(query(el, "[data-full-invoice]")).toBeNull();
     });
 
     it("can choose a receipt language and pay a placed set-menu order", async () => {
@@ -403,17 +360,15 @@ describe("till-tender-pay", () => {
       expect(paid).toHaveBeenCalledOnce();
     });
 
-    it("disables the language button with Full invoice while the basket is empty", async () => {
+    it("disables the language button while the basket is empty", async () => {
       const store = new WorkingOrderStore();
       const { el } = await mountWidget<TillTenderPay>("till-tender-pay", {
         store,
-        fullInvoices: true,
         receiptLanguages: ["es-ES", "ca-ES"],
         receiptLanguage: "es-ES",
       });
 
       expect(languageButton(el)!.hasAttribute("disabled")).toBe(true);
-      expect(query(el, "[data-full-invoice]")!.hasAttribute("disabled")).toBe(true);
     });
   });
 
@@ -426,8 +381,6 @@ describe("till-tender-pay", () => {
         store,
         paymentWindow,
         hasSetMenus: true,
-        billTotal: decimal("0.00"),
-        fullInvoices: true,
       });
       const paid = vi.fn();
       el.addEventListener("counter-bill-pay", paid);
@@ -436,7 +389,6 @@ describe("till-tender-pay", () => {
       expect(pay.disabled).toBe(false);
       expect(pay.variant).toBe("primary");
       expect(query(el, ".pay, .pay-card")).toBeNull();
-      expect(query(el, "[data-full-invoice]")).toBeNull();
       await userEvent.click(pay);
       expect(paid).toHaveBeenCalledOnce();
     },
@@ -451,7 +403,6 @@ describe("till-tender-pay", () => {
         stage,
         paymentWindow: true,
         hasSetMenus: true,
-        fullInvoices: true,
       });
 
       expect(query(el, "[data-counter-pay]")!.hasAttribute("disabled")).toBe(true);
@@ -2366,19 +2317,16 @@ describe("a tip checked again after the check before payment", () => {
 });
 
 describe("A803 counter unchanged", () => {
-  it("draws Hold and Full invoice, and Cash and Card primary, with the new properties left at their defaults", async () => {
+  it("draws Hold and primary Cash and Card with the default properties", async () => {
     const store = new WorkingOrderStore();
     store.addProduct(coffee, "1");
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", {
       store,
-      fullInvoices: true,
     });
 
     expect(el.parks).toBe(true);
-    expect(el.invoices).toBe(true);
     expect(el.payQuiet).toBe(false);
     expect(query(el, ".hold")).not.toBeNull();
-    expect(query(el, "[data-full-invoice]")).not.toBeNull();
     expect(query(el, ".pay")!.getAttribute("variant")).toBe("primary");
     expect(query(el, ".pay-card")!.getAttribute("variant")).toBe("primary");
   });
@@ -2391,7 +2339,6 @@ describe("A803 table pay", () => {
     return (
       await mountWidget<TillTenderPay>("till-tender-pay", {
         store,
-        fullInvoices: true,
         cardProvider: "simulator",
         ...over,
       })
@@ -2402,13 +2349,6 @@ describe("A803 table pay", () => {
     const el = await mountTable({ parks: false });
     expect(query(el, ".hold")).toBeNull();
     expect(el.shadowRoot!.textContent).not.toContain(t("action.hold"));
-    expect(query(el, "[data-full-invoice]")).not.toBeNull();
-  });
-
-  it("draws no Full invoice of its own when it does not take invoices", async () => {
-    const el = await mountTable({ invoices: false });
-    expect(query(el, "[data-full-invoice]")).toBeNull();
-    expect(query(el, ".hold")).not.toBeNull();
   });
 
   it.each([".pay", ".pay-card"])(

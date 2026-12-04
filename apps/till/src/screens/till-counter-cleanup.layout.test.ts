@@ -220,10 +220,6 @@ for (const kind of ["counter", "table"] as const) {
         { id: "receipt", name: "Front printer", available: false },
         "Receipt printer unavailable: Front printer",
       ],
-      [
-        { id: "receipt", name: "Front printer", available: true },
-        "Receipt printer available: Front printer",
-      ],
     ] as const) {
       screen.receiptEquipment = equipment;
       await el.updateComplete;
@@ -231,6 +227,11 @@ for (const kind of ["counter", "table"] as const) {
         expected,
       );
     }
+    screen.receiptEquipment = { id: "receipt", name: "Front printer", available: true };
+    await el.updateComplete;
+    const available = el.shadowRoot!.querySelector("[data-receipt-status]");
+    if (kind === "counter") expect(available).toBeNull();
+    else expect(available?.textContent?.trim()).toBe("Receipt printer available: Front printer");
     el.service = { ...shared.service, open: false };
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-service-closed]")?.textContent).toContain(

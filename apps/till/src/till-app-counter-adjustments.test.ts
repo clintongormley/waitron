@@ -7,7 +7,9 @@ import { offer as menuOffer, unit } from "../test/allergy-app-fixture.js";
 import { productUnit } from "./widgets/product-name.js";
 import {
   floorPartyBills,
+  chooseCounterInvoice,
   cleanupWidgets,
+  counterInvoiceAction,
   mountWidget,
   servedMenus,
 } from "./widgets/test-helpers.js";
@@ -1530,11 +1532,9 @@ describe("till-app: comping a stored counter order", () => {
         emailNeedsReceiptContact: false,
       }),
     });
-    const choose = counter(el)
-      .shadowRoot!.querySelector("till-tender-pay")!
-      .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-full-invoice]")!;
-    expect(choose.disabled).toBe(false);
-    await press(el, choose);
+    expect(counterInvoiceAction(counter(el))?.disabled).toBe(false);
+    await chooseCounterInvoice(counter(el));
+    await flush(el);
     const form = invoiceScreen(el)!;
     expect(invoiceDeliveryShown(form)).toBe("receipt");
   });

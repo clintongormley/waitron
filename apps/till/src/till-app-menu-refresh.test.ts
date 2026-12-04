@@ -2891,7 +2891,9 @@ it.each(["counter", "table"] as const)(
     const before = read.mock.calls.length;
     available = true;
     await poll(el);
-    await expect.poll(status).toBe("Receipt printer available: Front printer");
+    await expect
+      .poll(status)
+      .toBe(kind === "counter" ? undefined : "Receipt printer available: Front printer");
     expect(read.mock.calls.length).toBe(before + 1);
   },
 );

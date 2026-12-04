@@ -3,7 +3,7 @@ import type { BillSetMenuState } from "@waitron/shared";
 import { es } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, counterInvoiceAction, mountWidget } from "../widgets/test-helpers.js";
 import { bill } from "../../test/set-menu-widgets.js";
 import "./till-counter-screen.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
@@ -108,7 +108,7 @@ async function mountPricedMenu(price: string, payRest: string | null = null) {
   const pay = el.shadowRoot!.querySelector("till-tender-pay")!;
   await pay.updateComplete;
   expect(Number(store.total)).toBe(0);
-  return pay.shadowRoot!;
+  return { pay: pay.shadowRoot!, el };
 }
 
 it.each([
@@ -117,13 +117,33 @@ it.each([
 ] as const)(
   "offers Full invoice on a set menu at %s whose dishes add nothing: %s",
   async (price, offered) => {
-    const pay = await mountPricedMenu(price);
+    const { pay, el } = await mountPricedMenu(price);
     expect(pay.querySelector("[data-counter-pay]")!.textContent).toContain(price);
-    expect(pay.querySelector("[data-full-invoice]") !== null).toBe(offered);
+    expect(counterInvoiceAction(el) !== null).toBe(offered);
   },
 );
 
 it("keeps Full invoice on a priced set menu whatever is left to pay", async () => {
-  const pay = await mountPricedMenu("14.00", "0.00");
-  expect(pay.querySelector("[data-full-invoice]")).not.toBeNull();
+  const { el } = await mountPricedMenu("14.00", "0.00");
+  expect(counterInvoiceAction(el)).not.toBeNull();
+});
+
+it("offers Counter Full invoice only in the order controls and disables it while they are busy", async () => {
+  const { el } = await mountPricedMenu("14.00");
+  el.orderFlow = "ticket_then_pay";
+  el.stage = "collect";
+  await el.updateComplete;
+  expect(counterInvoiceAction(el)).toBeNull();
+
+  el.orderFlow = "prepay";
+  await el.updateComplete;
+  expect(counterInvoiceAction(el)?.disabled).toBe(false);
+  for (const flag of ["busy", "payHeld", "orderInFlight"] as const) {
+    el[flag] = true;
+    await el.updateComplete;
+    expect(counterInvoiceAction(el)?.disabled, flag).toBe(true);
+    el[flag] = false;
+  }
+  await el.updateComplete;
+  expect(counterInvoiceAction(el)?.disabled).toBe(false);
 });

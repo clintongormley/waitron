@@ -1,6 +1,7 @@
 import "@waitron/ui/src/components/wt-menu-row.js";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
-import { css, html } from "lit";
+import { css, html, nothing } from "lit";
+import { billActionRow } from "../screens/table-bill-controls.js";
 import { t } from "../i18n/t.js";
 
 export const billNoteMenuStyles = css`
@@ -42,6 +43,7 @@ export function billNoteMenu(
   busy: boolean,
   place: () => void,
   edit: () => void,
+  invoice?: { disabled: boolean },
 ) {
   return html`<wt-row-actions
     class="bill-actions table-action-sheet"
@@ -51,6 +53,18 @@ export function billNoteMenu(
     @wt-row-actions-toggle=${place}
   >
     <div>
+      ${
+        invoice === undefined
+          ? nothing
+          : billActionRow(
+              "invoice.full",
+              (event) =>
+                event.currentTarget?.dispatchEvent(
+                  new CustomEvent("choose-invoice", { bubbles: true, composed: true }),
+                ),
+              { action: "full-invoice", disabled: busy || invoice.disabled },
+            )
+      }
       <button
         type="button"
         data-row-choice
