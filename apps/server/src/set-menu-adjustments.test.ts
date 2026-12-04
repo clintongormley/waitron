@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { adjustmentLines, lineServiceCancellations, sales } from "@waitron/db";
+import { lineServiceCancellations, sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createAdjustmentReason } from "@waitron/adjustments";
@@ -279,24 +279,6 @@ it("a dish whose extra is comped moves alone, the extra still free (D34)", async
   ]);
 });
 
-/** Records that the Bread's comp took `reduction` off the Soup too, changing no price. */
-async function recordOnSoup(
-  { bill, soup, bread }: Awaited<ReturnType<typeof soupWithBread>>,
-  reduction: number,
-) {
-  await adjust(bill.tabId, bread, { action: "comp" });
-  await crystallised(venue, bill.tabId);
-  const [comped] = await venue.db
-    .select({ adjustmentId: adjustmentLines.adjustmentId })
-    .from(adjustmentLines)
-    .where(eq(adjustmentLines.lineId, bread));
-  await inTx(venue, (tx) =>
-    tx
-      .insert(adjustmentLines)
-      .values({ adjustmentId: comped!.adjustmentId, lineId: soup, reduction, quantity: 1000 }),
-  );
-}
-
 it.each<[string, (made: Awaited<ReturnType<typeof soupWithBread>>) => Promise<unknown>]>([
   [
     "its extra carries a service cancellation",
@@ -322,30 +304,4 @@ it.each<[string, (made: Awaited<ReturnType<typeof soupWithBread>>) => Promise<un
     params: { dishName: "Soup" },
   });
   expect(await specRows(spec, made.bill.tabId)).toEqual(before);
-});
-
-it("a set-menu dish a record took nothing off moves alone (D30)", async () => {
-  const made = await soupWithBread();
-  await recordOnSoup(made, 0);
-  await moveAlone(made.bill.partyId, made.bill.tabId, made.other, [made.soup]);
-  expect((await specRows(spec, made.other))[0]).toMatchObject({ id: made.soup, lineTotal: 600 });
-});
-
-it("the same dish moves with its set menu", async () => {
-  const { tab, other } = await twoBills();
-  const sirloin = await firstSirloin(tab.tabId);
-  const daily = sirloin.setMenuLineId!;
-  const soup = await dishAt(tab.tabId, daily, 0);
-  await adjust(tab.tabId, null, { action: "discount_percent", percentBp: 5000 });
-  await crystallised(venue, tab.tabId);
-
-  await moveAlone(tab.partyId, tab.tabId, other, [daily, soup.id, sirloin.id]);
-  const moved = await specRows(spec, other);
-  expect(moved.find(({ id }) => id === sirloin.id)).toMatchObject({
-    setMenuLineId: daily,
-    setMenuPlace: 1,
-    lineTotal: 250,
-  });
-  expect(moved.find(({ id }) => id === soup.id)).toMatchObject({ setMenuLineId: daily });
-  expect((await specRows(spec, tab.tabId)).map(({ id }) => id)).not.toContain(sirloin.id);
 });

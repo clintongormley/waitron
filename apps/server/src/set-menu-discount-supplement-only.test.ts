@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { createAdjustmentReason } from "@waitron/adjustments";
 import { adjustments } from "@waitron/db";
@@ -127,26 +127,13 @@ async function hold(ask: AdjustmentAsk) {
   expect(adjustmentIds).toEqual([]);
 }
 
-/** Previews `terms` on the line, checking it wrote nothing, then applies them; answers the preview
- * and the id of what the apply recorded. */
-async function previewThenApply(billId: string, lineId: string, terms: Terms) {
+/** Previews `terms` on the line, checking it wrote nothing, then holds them on the bill. */
+async function previewThenHold(billId: string, lineId: string, terms: Terms) {
   const ask = await askFor(billId, lineId, terms);
   const before = await specRows(spec, billId);
-  const preview = await inTx(venue, (tx) =>
-    previewAdjustment(tx, venue.cfg, ask, venue.cfg.locale),
-  );
+  await inTx(venue, (tx) => previewAdjustment(tx, venue.cfg, ask, venue.cfg.locale));
   expect(await specRows(spec, billId)).toEqual(before);
   await hold(ask);
-  // A set menu's comp or discount is held on the bill; its record is written with the invoice's
-  // lines.
-  await crystallised(venue, billId);
-  const [written] = await venue.db
-    .select({ id: adjustments.id })
-    .from(adjustments)
-    .where(and(eq(adjustments.workingOrderId, billId), eq(adjustments.lineId, lineId)))
-    .orderBy(desc(sql`${adjustments}.rowid`))
-    .limit(1);
-  return { preview, id: written!.id };
 }
 
 async function otherBill(bill: Bill): Promise<Bill> {
@@ -190,12 +177,10 @@ it("moves a Daily whose 10% fell only on the Sirloin's supplement whole when bot
 });
 
 it("previews and pays for both dishes of a Daily whose 10% fell only on the Sirloin's supplement at 4.50, the Daily going with them", async () => {
-  const { bill, soup, sirloin } = await soupAndSirloin(["Water"]);
-  const { id } = await previewThenApply(
-    bill.tabId,
-    await specLineId(spec, bill.tabId, "Daily menu"),
-    percent(1000),
-  );
+  const { bill, daily, soup, sirloin } = await soupAndSirloin(["Water"]);
+  await previewThenHold(bill.tabId, daily, percent(1000));
+  const [ten] = await held(bill.tabId);
+  expect(ten).toMatchObject({ setMenuLineId: daily, percentBp: 1000 });
   const picks = [soup, sirloin].map((lineId) => ({ lineId }));
 
   const before = await specRows(spec, bill.tabId);
@@ -220,12 +205,20 @@ it("previews and pays for both dishes of a Daily whose 10% fell only on the Sirl
   );
 
   expect(paid.payment.outcome).toBe("received");
-  expect(await total(paid.billId)).toBe(450);
+  expect(await held(bill.tabId)).toEqual([]);
   expect(await total(bill.tabId)).toBe(200);
+  expect(await specGrouping(spec, paid.billId)).toEqual({
+    rows: [
+      { what: "Soup", price: 0, in: "Daily menu 1" },
+      { what: "Sirloin", price: 450, in: "Daily menu 1" },
+      { what: "Daily menu 1", price: 0 },
+    ],
+    total: 450,
+  });
   expect(
     await venue.db
-      .select({ workingOrderId: adjustments.workingOrderId })
+      .select({ workingOrderId: adjustments.workingOrderId, percentBp: adjustments.percentBp })
       .from(adjustments)
-      .where(eq(adjustments.id, id)),
-  ).toEqual([{ workingOrderId: bill.tabId }]);
+      .where(eq(adjustments.lineId, await specLineId(spec, paid.billId, "Daily menu"))),
+  ).toEqual([{ workingOrderId: paid.billId, percentBp: 1000 }]);
 });

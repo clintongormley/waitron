@@ -265,9 +265,7 @@ async function writeWorked(
           tx,
           cfg,
           billId,
-          null,
           changed.map(({ change }) => change),
-          [],
         );
   const splitOf = new Map(splits.map(({ from, to }) => [from, to]));
   for (const { lineId, priced, split } of changed) {

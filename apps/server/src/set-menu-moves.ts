@@ -12,7 +12,8 @@ import "./errors.js";
 /**
  * Refuses moving these set-menu dishes away from their set menu when that would unfreeze them
  * (D18): `set_menu.moves_with_set_menu` for a dish whose cancel kept its charge or whose service
- * was cancelled, itself or through an extra (D30, D34).
+ * was cancelled, itself or through an extra (D30, D34), or one holding a discount given on it,
+ * which the grouping leaves in place on any bill.
  */
 export async function refuseMovingFrozenDishes(
   tx: Transaction,
@@ -46,14 +47,14 @@ export async function refuseMovingFrozenDishes(
   );
   if (cancelled !== undefined)
     throw new AppError("set_menu.moves_with_set_menu", { dishName: cancelled.name });
-  const { held } = await frozenLineIdSources(
+  const { reduced, held } = await frozenLineIdSources(
     tx,
     rows.map(({ id }) => id),
   );
   const heldDishIds = new Set(
     rows.flatMap(({ id, parentLineId }) => (held.has(id) ? [parentLineId ?? id] : [])),
   );
-  const heldDish = dishes.find(({ id }) => heldDishIds.has(id));
+  const heldDish = dishes.find(({ id }) => heldDishIds.has(id) || reduced.has(id));
   if (heldDish !== undefined)
     throw new AppError("set_menu.moves_with_set_menu", { dishName: heldDish.name });
 }

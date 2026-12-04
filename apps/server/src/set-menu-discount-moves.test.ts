@@ -494,3 +494,86 @@ it("moves a free Daily's dish alone as any 10% one, the Free staying on its bill
   expect(await total(bill.tabId)).toBe(600);
   expect(await total(target.tabId)).toBe(1400);
 });
+
+/** A Soup and Sirloin Daily that a kept-charge cancel of the Soup fixes in place, the Sirloin
+ * holding a 10% of its own when `discounted`. */
+async function keptChargeDaily(discounted: boolean) {
+  const bill: Bill = await seatWithNoAllergies(venue, await venue.table(randomUUID()));
+  await send(bill, ["Soup", "Sirloin"]);
+  const soup = await specLineId(spec, bill.tabId, "Soup");
+  const sirloin = await specLineId(spec, bill.tabId, "Sirloin");
+  await cancelSpecLineKeepingCharge(spec, bill.tabId, soup);
+  if (discounted) {
+    await discountSpecLine(spec, bill.tabId, sirloin, 1000);
+    expect(await held(bill.tabId)).toMatchObject([
+      { lineId: sirloin, setMenuLineId: null, origin: "given", percentBp: 1000 },
+    ]);
+  }
+  expect(await specGrouping(spec, bill.tabId)).toEqual({
+    rows: [
+      { what: "Soup", price: 0, in: "Daily menu 1" },
+      { what: "Sirloin", price: 500, in: "Daily menu 1" },
+      { what: "Daily menu 1", price: 1400 },
+    ],
+    total: 1900,
+  });
+  return { bill, sirloin, rows: await specRows(spec, bill.tabId), held: await held(bill.tabId) };
+}
+
+/** Expects `refused` to be refused naming the Sirloin, the bill as it was. */
+async function expectSirloinRefused(
+  daily: Awaited<ReturnType<typeof keptChargeDaily>>,
+  refused: Promise<unknown>,
+) {
+  await expect(refused).rejects.toMatchObject({
+    code: "set_menu.moves_with_set_menu",
+    params: { dishName: "Sirloin" },
+  });
+  expect(await specRows(spec, daily.bill.tabId)).toEqual(daily.rows);
+  expect(await held(daily.bill.tabId)).toEqual(daily.held);
+}
+
+it("refuses moving alone a Sirloin holding its own 10% in a Daily a kept-charge cancel fixes in place, naming it", async () => {
+  const daily = await keptChargeDaily(true);
+  const target = await otherBill(daily.bill);
+
+  await expectSirloinRefused(daily, move(daily.bill, target, [daily.sirloin]));
+  expect(await specRows(spec, target.tabId)).toEqual([]);
+});
+
+it("moves alone the same Sirloin holding no discount, into a Daily of its own at 19.00", async () => {
+  const daily = await keptChargeDaily(false);
+  const target = await otherBill(daily.bill);
+
+  await move(daily.bill, target, [daily.sirloin]);
+
+  expect(await specGrouping(spec, target.tabId)).toEqual(SIRLOIN_DAILY);
+});
+
+it("refuses paying alone for a Sirloin holding its own 10% in a Daily a kept-charge cancel fixes in place, naming it", async () => {
+  const daily = await keptChargeDaily(true);
+
+  await expectSirloinRefused(daily, preview(daily.bill, [daily.sirloin]));
+  await expectSirloinRefused(daily, payFor(daily.bill, [daily.sirloin], "4.50", "cash"));
+});
+
+it("refuses splitting a table with a Sirloin holding its own 10% in a Daily a kept-charge cancel fixes in place as a loose dish, naming it", async () => {
+  const daily = await keptChargeDaily(true);
+  const leaving = await venue.table(randomUUID());
+  await join(venue, daily.bill.partyId, leaving);
+  const command = await commandFor(venue, daily.bill.partyId);
+
+  await expectSirloinRefused(
+    daily,
+    inTx(venue, (tx) =>
+      splitTable(
+        tx,
+        venue.cfg,
+        daily.bill.partyId,
+        leaving,
+        { wholeBillIds: [], loose: [{ billId: daily.bill.tabId, lineIds: [daily.sirloin] }] },
+        command,
+      ),
+    ),
+  );
+});
