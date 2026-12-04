@@ -4337,8 +4337,15 @@ and removed its SSH rule, then Amazon refused `ec2:RunInstances` on the Debian i
 role's image rule required the owner to be Debian's account number: Amazon's permission check
 gives images from Amazon and its verified partners, Debian's among them, the owner `amazon` (its
 EC2 policy examples: "tests whether ec2:Owner is amazon"; `describe-images` shows Debian's
-`ImageOwnerAlias` as `amazon`). The rule now names `amazon`. No machine was rented. Starting the machine and everything after it
-have run only against stand-in `aws`, `ssh` and `scp` commands.
+`ImageOwnerAlias` as `amazon`). The rule then named `amazon`, and the next run, the same day at
+commit `b29e14dc70` with `--days 2 --bills-per-day 30 --seed 1 --max-hours 1.5 --measures 2`,
+went through every step: it built and measured twice (all 13 cases `same` in its compare table),
+copied the results back, deleted the machine and exited 0. Amazon records the machine starting at
+19:34:18 UTC and its deletion at 20:27:32 UTC, 53 minutes, about US$0.17 at the c7i.xlarge's
+US$0.1911 an hour, plus its disk and public address for that time. Afterwards no machine tagged
+`waitron.bench` remained, the run's key pair was gone and the security group held no rule. A
+run's failure and interruption paths (`NOT DELETED:`, giving way, Ctrl-C) have run only against
+stand-in `aws`, `ssh` and `scp` commands.
 
 **The one-time owner step**, about 10 minutes in the Waitron Dev account's console. Only an
 administrator of the account can create a role; lane G's login cannot. Roles and users (IAM) are
@@ -4369,8 +4376,8 @@ a second run and, if two start at the same moment, gives way after launching; so
 role directly, outside the script, could start several, and each would still switch itself off only
 if started the script's way. Nothing else, including the budget action that
 `waitron-cloud/docs/d618-account-setup.md` describes (it covers lane G's launcher only), limits what
-this role spends. The policy has not yet been pasted into Amazon, so whether it allows every call
-a run makes is unproved until the first run.
+this role spends. The policy allowed every call of the 4 December run that finished; the calls
+only a failed or interrupted run makes have not been tried against Amazon.
 
 Once the owner has done that, the lane, not the owner, adds this profile to the test box's
 `~/.aws/config`; no secret moves, because it uses the key the `d618-owner` profile already holds:
