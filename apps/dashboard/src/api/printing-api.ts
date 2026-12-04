@@ -177,6 +177,7 @@ export interface DiscoveredPrinter {
   alreadyRegistered: boolean;
   printerId: string | null;
   lastSeenAt: string;
+  /** Whether a fresh USB or Bluetooth agent pull reported this device as visible. */
   seenNow: boolean;
 }
 /** An office printer, as `GET /management-api/page-printers` lists it. */

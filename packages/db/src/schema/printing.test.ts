@@ -189,7 +189,7 @@ describe("printing schema (print_agents/printers/print_jobs — columns, CHECKs,
     const time = "2026-12-01T10:00:00.000Z";
     const printerId = await seedPrinter("Delivery attempts");
     const insert = (failure: string | null, at: string | null) =>
-      inTx((tx) =>
+      inTx(async (tx) =>
         tx.execute(sql`
         insert into print_jobs (
           id, printer_id, payload, created_at, last_delivery_failure, last_delivery_failure_at

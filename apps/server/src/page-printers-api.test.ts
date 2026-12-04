@@ -23,6 +23,7 @@ import { acceptPrintAgentJoinRequest } from "./join-requests.js";
 import type { Logger } from "./logger.js";
 import { createPairingMode } from "./pairing-mode.js";
 import { mountPrintApi } from "./print-api.js";
+import { createPageTestPages } from "./page-test-pages.js";
 import { readPrinterJobSummaries } from "./printer-job-summaries.js";
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 
@@ -92,7 +93,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function mountApp(): Hono {
+function mountApp(testPages = createPageTestPages()): Hono {
   const app = new Hono();
   const pairingMode = createPairingMode();
   pairingMode.open();
@@ -102,6 +103,7 @@ function mountApp(): Hono {
       db: suite.db,
       cfg,
       pairingMode,
+      testPages,
       readMembership: async () => signedMembershipDoc(1, { signerNodeId: "box", nodes: [] }),
       readInvoiceDocument: () => Promise.reject(new Error("No invoice is read here")),
       layOutSaleReceipt: () => Promise.reject(new Error("No receipt is laid out here")),
@@ -529,6 +531,25 @@ describe("page-printer management routes", () => {
     expect(ended.status).toBe(200);
     expect(await ended.json()).toContainEqual(
       expect.objectContaining({ id, pendingJobs: 0, printerHold: null }),
+    );
+  });
+
+  it("includes the hold from an office printer's test page", async () => {
+    const testPages = createPageTestPages();
+    const app = mountApp(testPages);
+    const { id, agentId } = await onePrinter(app, "10.61.7.6");
+    testPages.request(id, "es-ES");
+    const page = testPages.claim(agentId, [
+      { id, agentId, active: true, documentFormat: "application/pdf", resolutionDpi: 600 },
+    ]);
+    const claim = { deliveryId: page!.id, token: page!.token, generation: 1, holder: agentId };
+    expect(testPages.renew(claim, "cover_open")).toBe(true);
+    const response = await send(app, "GET", "/management-api/page-printers?jobSummary=1", {
+      cookie: managerCookie,
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toContainEqual(
+      expect.objectContaining({ id, printerHold: "cover_open" }),
     );
   });
 
