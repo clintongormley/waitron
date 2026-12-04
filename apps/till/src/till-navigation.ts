@@ -403,10 +403,12 @@ export class TillNavigation {
     const pay = this.#currentPay();
     if (!pay) return false;
     const from = pay.phase;
+    const acknowledgmentFromConfirmation = phase === "refund-acknowledgment" && from === "confirm";
     if (
       (phase === "refund-acknowledgment" || phase === "paid") &&
       from !== "pay" &&
-      from !== "share"
+      from !== "share" &&
+      !acknowledgmentFromConfirmation
     )
       return false;
     const allowed =
@@ -421,6 +423,7 @@ export class TillNavigation {
               : from === "pay" ||
                 from === "share" ||
                 from === "items-review" ||
+                acknowledgmentFromConfirmation ||
                 (phase === "second-card" && from === "other-card");
     if (allowed) this.#writePay(phase, pay.parent, false, pay.counterBill);
     return allowed;
@@ -466,6 +469,8 @@ export class TillNavigation {
     this.#writePay(phase, pay.parent, true, pay.counterBill);
     const step = this.#step();
     if (step) step.retiredPayParent = duplicate;
+    if (pay.phase === "refund-acknowledgment" && phase !== pay.phase)
+      this.host.renderRoot.querySelector("till-bill-pay-dialog")?.leavePayChild(pay.phase);
   }
 
   #childBack(destination: string) {
@@ -607,9 +612,15 @@ export class TillNavigation {
     const toIndex = this.#beforePayDuplicates(step.retiredPayParent, step);
     if (to.index <= toIndex) return false;
     const pay = this.#livePay;
-    if (pay?.epoch === from.epoch && pay.index === from.index && isPayChild(pay.phase)) {
-      if (this.#step()?.route === from.route) this.#livePay = { ...pay, index: to.index };
-      else if (pay.phase === "items") this.#approvedPayTraversal = "retired";
+    if (pay?.epoch === from.epoch && pay.index === from.index) {
+      if (this.#step()?.route === from.route) {
+        if (isPayChild(pay.phase)) this.#livePay = { ...pay, index: to.index };
+      } else if (
+        pay.phase === "items" ||
+        (pay.phase === "share" && this.#steps.get(toIndex)?.payment === "split")
+      ) {
+        this.#approvedPayTraversal = "retired";
+      }
     }
     history.go(toIndex - to.index);
     return true;

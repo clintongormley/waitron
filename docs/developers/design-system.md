@@ -7228,6 +7228,7 @@ Back button return to the screen beneath it with its choices intact. A scan remo
 camera’s step before sending the equipment pick.
 From a Pay form or guest's share with its own address, **View acknowledgment** adds
 `/payment/refund-acknowledgment` once the box has sent the completed refund's acknowledgment.
+Cash and Other card machine confirmations with their own address add the same step from either form.
 The full-form confirmation in separate Counter Pay adds the same step from `/payment/pay`.
 Browser Back, Escape and the acknowledgment's Back return you to the same form or confirmation
 with your choices intact and focus on **View acknowledgment**. While confirmation is locked on

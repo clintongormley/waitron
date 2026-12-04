@@ -443,8 +443,9 @@ Si el proveedor de pagos aún no puede hacer la devolución, este intento no ha 
 Puedes cerrar la ventana e iniciar una nueva devolución más tarde.
 
 Cuando termine la devolución, elige **Ver justificante** junto a ella en los pagos de la cuenta.
-En una mesa, si lo abres desde el formulario donde eliges qué pagar o desde la parte de un
-comensal, usa **Atrás**, el botón Atrás del navegador o Esc para volver a esas opciones.
+En una mesa, si lo abres desde el formulario donde eliges qué pagar, la parte de un comensal o
+una confirmación de **Efectivo** u **Otro datáfono**, usa **Atrás**, el botón Atrás del navegador
+o Esc para volver a esa pantalla.
 Si **Cobrar** se abre en una ventana aparte para una cuenta del mostrador que abriste en
 **Buscar cuenta**, usa los mismos controles para volver al importe de la confirmación del pago.
 Después de facturar, puedes abrir la devolución en **Buscar cuenta**.

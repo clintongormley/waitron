@@ -201,11 +201,9 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) balance: BillBalance | null = null;
   /** The box offers this till "Check the time": a clock refusal points at it. */
   @property({ attribute: false }) checkTimeOffered = false;
-  /** The bill's dishes. */
   @property({ attribute: false }) lines: PayLine[] = [];
   /** The way the dialog opens on; unset, Whole bill. */
   @property() way?: PayWay;
-  /** A contribution's starting amount. */
   @property() amount = "";
   /** What the last `bill-pay-preview` asked; with {@link preview}, the dialog asks for
    * confirmation. */
@@ -216,7 +214,6 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) refusal: PayRefusal | null = null;
   /** Set after each payment taken: the dialog says so and starts its form again. */
   @property({ attribute: false }) taken: PayTaken | null = null;
-  /** Set after each refund made from the bill's payments list. */
   @property({ attribute: false }) refunded: RefundNotice | null = null;
   @property({ type: Boolean }) showsRefundAcknowledgment = false;
   @property({ type: Boolean }) busy = false;
@@ -525,6 +522,7 @@ export class TillBillPayDialog extends LitElement {
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (this.#cash && !this.busy && !this.confirmationLocked && !this.takesCash) {
+      if (this.#separatePay && this.preview !== null) this.leavePayChild("confirm");
       this.#retireTender();
       if (this.#entryBaseline?.method === "cash") {
         this.#entryBaseline = { ...this.#entryBaseline, method: this.#methods()[0] ?? "card" };
@@ -533,6 +531,8 @@ export class TillBillPayDialog extends LitElement {
     }
     if (this.#beforeManual && !this.busy && !this.confirmationLocked && !this.#canKeyCard)
       this.#retireTender();
+    if (changed.has("confirmationLocked") && this.confirmationLocked && this.#tenderChild())
+      this.payHistory?.retirePayChild("refund-acknowledgment");
     if (
       changed.has("preview") &&
       this.preview !== null &&
@@ -1574,7 +1574,7 @@ export class TillBillPayDialog extends LitElement {
 
   get canTrackRefundAcknowledgment(): boolean {
     if (this.confirmationLocked || this.itemsReview || this.nextOffered) return false;
-    return this.#separatePay && (this.preview === null || this.qrHistory !== undefined);
+    return this.#separatePay && (!this.preview || !!this.qrHistory || !!this.#tenderChild());
   }
 
   #tenderChild(): "cash" | "other-card" | undefined {

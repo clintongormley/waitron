@@ -19293,9 +19293,13 @@ export class TillApp extends LitElement {
     await this.updateComplete;
     const dialog = this.shadowRoot!.querySelector("till-bill-pay-dialog");
     await dialog?.updateComplete;
-    dialog?.shadowRoot
-      ?.querySelector<HTMLElement>(`[data-payment-refund-ack="${CSS.escape(refundId)}"]`)
-      ?.focus();
+    const root = dialog?.shadowRoot;
+    const target =
+      root?.querySelector<HTMLElement>(`[data-payment-refund-ack="${CSS.escape(refundId)}"]`) ??
+      root?.querySelector<HTMLElement>(
+        'wt-price-input[name="tendered"], wt-input[name="externalRef"]',
+      );
+    target?.focus();
   }
 
   #closeBillPaying(): void {
