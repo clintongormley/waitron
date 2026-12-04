@@ -123,6 +123,9 @@ vuelve a escribir la dirección y pulsa **Comprobar y enviar**. Waitron consulta
 anterior. Si sigue sin saber qué ocurrió, solo puede enviar otra copia cuando hayan pasado 24 horas
 desde el intento anterior.
 
+Si Waitron Cloud pausa el correo de pago, revisa **No se pudo entregar** y elige
+**Reanudar envíos** cuando aparezca. El aviso te indica si solo Waitron puede reanudar los envíos.
+
 ## Comprueba el resultado de la prueba {#test-results}
 
 Una prueba aceptada significa que el servidor de correo ha recibido el mensaje. Revisa tu bandeja,

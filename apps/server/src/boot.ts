@@ -3008,9 +3008,7 @@ async function bootServer(
       }),
     );
   }
-  // The operational surface (print agents, devices, pairing, card readers) is not mounted on a
-  // read-only node at all, so even its safe-verb reads are absent, not merely its writes refused.
-  // Un-mounting at boot rather than gating per request is deliberate; see read-only-gate.ts's header.
+  // Leave operational routes unmounted on read-only nodes so their safe-verb reads are absent too.
   let paidMailRetry: PaidMailRetryDeps | undefined;
   if (!fencedOrMirror) {
     // A clock step can date new mail before start, so identify prior episodes by their row ids.
@@ -3277,8 +3275,7 @@ async function bootServer(
   );
   const settleManagementRequests = async (): Promise<void> => {
     await managementApi.settle();
-    // An answered reset's mail-settings, time-zone and privacy-page reads joined the write queue
-    // before `settle` resolved.
+    // Drain the answered reset's queued mail-settings, time-zone and privacy-page reads.
     await withTransaction(db, async () => {});
   };
   undoOnFailure.push(settleManagementRequests);
@@ -3336,12 +3333,19 @@ async function bootServer(
     app,
     {
       db,
-      // Keep the captured inbox available in Demo and development.
       resolveMode: async () =>
         captureAccountEmail ? (await resolveAccountEmail()).mode : accountMailMode(db, "status"),
       mailpit: createMailpitClient("http://127.0.0.1:8025"),
       paidMailFailures: () => cloudConnection?.paidMailFailures() ?? Promise.resolve(null),
       retry: paidMailRetry,
+      resumePaidMail:
+        paidMailRetry &&
+        cloudConnection &&
+        (async (pauseId) => {
+          await assertAccountMailPrimary();
+          if (!(await paidMail.paidRelayAllowed(db))) throw new AppError("cloud.unavailable", {});
+          return cloudConnection.resumePaidMail(pauseId);
+        }),
     },
     log,
   );

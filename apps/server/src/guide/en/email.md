@@ -108,6 +108,9 @@ the date and time shown. If Cloud cannot confirm the retry, choose **Retry email
 address and choose **Check and send**. Waitron checks the previous attempt first. If it still cannot
 confirm what happened, it can send another copy only after 24 hours from the previous attempt.
 
+If Waitron Cloud pauses paid email, review **Couldn't deliver** and choose **Resume sending**
+when it appears. If only Waitron can lift the pause, the notice tells you.
+
 ## Check the test result {#test-results}
 
 An accepted test means the mail server took the message. Check your inbox, including junk mail.

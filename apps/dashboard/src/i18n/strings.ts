@@ -1654,6 +1654,16 @@ export const en = {
   "email.unconfigured":
     "Email is not configured. Invitations and password-reset links cannot be delivered.",
   "email.empty": "No captured messages yet.",
+  "email.pause.notice":
+    "Waitron Cloud paused paid email after too many recent messages bounced or were reported as spam. Cloud cannot send paid emails such as invoices and daily sales reports during the pause.",
+  "email.pause.review":
+    "Review the delivery failures below, then choose Resume sending. Blocked addresses stay blocked.",
+  "email.pause.operator":
+    "Cloud alerts the venue owner and Waitron. Only Waitron can lift this repeat pause after reviewing it.",
+  "email.pause.resume": "Resume sending",
+  "email.pause.resumed": "Waitron Cloud resumed sending.",
+  "email.pause.failed": "Waitron Cloud could not resume sending. Try again.",
+  "email.retry.paused": "Waitron Cloud has paused paid email. The email was not sent.",
   "email.failures.title": "Couldn't deliver",
   "email.failures.no_address": "Address unavailable",
   "email.failures.empty": "No delivery failures in the last 31 days.",
@@ -6919,6 +6929,16 @@ export const es: Record<StringKey, string> = {
   "email.unconfigured":
     "El correo no está configurado. No se pueden enviar invitaciones ni enlaces para restablecer contraseñas.",
   "email.empty": "Todavía no hay mensajes guardados.",
+  "email.pause.notice":
+    "Waitron Cloud ha pausado el correo de pago porque demasiados mensajes recientes se han devuelto o se han marcado como correo no deseado. Durante la pausa, Cloud no puede enviar correos de pago, como facturas e informes diarios de ventas.",
+  "email.pause.review":
+    "Revisa los fallos de entrega de abajo y elige Reanudar envíos. Las direcciones bloqueadas seguirán bloqueadas.",
+  "email.pause.operator":
+    "Cloud avisa al titular del local y a Waitron. Al ser una pausa repetida, solo Waitron puede levantarla tras revisarla.",
+  "email.pause.resume": "Reanudar envíos",
+  "email.pause.resumed": "Waitron Cloud ha reanudado los envíos.",
+  "email.pause.failed": "Waitron Cloud no ha podido reanudar los envíos. Inténtalo de nuevo.",
+  "email.retry.paused": "Waitron Cloud ha pausado el correo de pago. El correo no se ha enviado.",
   "email.failures.title": "No se pudo entregar",
   "email.failures.no_address": "Dirección no disponible",
   "email.failures.empty": "No hay fallos de entrega en los últimos 31 días.",

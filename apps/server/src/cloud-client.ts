@@ -193,8 +193,7 @@ async function readPrivateCloudState(path: string): Promise<unknown> {
   return JSON.parse(await readFile(path, "utf8"));
 }
 
-// Start again already owns the venue folder. Keep the configured key and remove the setup draft
-// before deleting the abandoned attempt.
+// Start again owns the venue folder and clears the setup draft before deleting the attempt.
 export async function discardHeldSetupAdmin(stateDir: string): Promise<void> {
   const path = join(stateDir, CLOUD_CONNECTION_FILE);
   const state = await readPrivateCloudState(path).catch(() => undefined);
@@ -548,6 +547,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     emailRelayEnabled: services.emailRelayEnabled,
     paidEmailRelayEnabled: services.paidEmailRelayEnabled,
     paidMailFailures: services.paidMailFailures,
+    resumePaidMail: services.resumePaidMail,
     openPaidMailRetry: services.openPaidMailRetry,
     checkPaidMailRetry: services.checkPaidMailRetry,
     emailRelay: services.emailRelay,
