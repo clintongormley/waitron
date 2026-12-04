@@ -4331,8 +4331,14 @@ public repository by its sha. As written, the script:
 The script reads the pnpm version from the checked-out commit's root `package.json` on the rented
 machine. Run on 2 December 2026 in Paris, the region then used, with lane G's `d618` profile,
 which may not read machines there, it stopped at step 1 with Amazon's `UnauthorizedOperation`
-message, exit status 1, and created no result folder. Beyond that, the steps above have run only against stand-in `aws`, `ssh` and `scp`
-commands: a real run waits for the role below.
+message, exit status 1, and created no result folder. Run on 4 December 2026 in Stockholm with the
+`waitron-bench` role, it created the security group, imported and deleted its key pair, and added
+and removed its SSH rule, then Amazon refused `ec2:RunInstances` on the Debian image, because the
+role's image rule required the owner to be Debian's account number: Amazon's permission check
+gives images from Amazon and its verified partners, Debian's among them, the owner `amazon` (its
+EC2 policy examples: "tests whether ec2:Owner is amazon"; `describe-images` shows Debian's
+`ImageOwnerAlias` as `amazon`). The rule now names `amazon`. No machine was rented. Starting the machine and everything after it
+have run only against stand-in `aws`, `ssh` and `scp` commands.
 
 **The one-time owner step**, about 10 minutes in the Waitron Dev account's console. Only an
 administrator of the account can create a role; lane G's login cannot. Roles and users (IAM) are
@@ -4351,7 +4357,8 @@ stops with an instruction to create one if it finds none.
    create it.
 
 The account number in the files is not a secret. **What the role can and cannot do.** In
-Stockholm only, it can start c7i.xlarge machines from Debian's images, with gp3 disks of at most 100 GiB each
+Stockholm only, it can start c7i.xlarge machines from images published by Amazon or a partner
+it has verified (Debian's among them; the script itself uses only the one Debian image it names), with gp3 disks of at most 100 GiB each
 at the speed included in the disk's price, tagged `waitron.bench`, using only a security group and
 key pair carrying that tag, and change or delete only things carrying that tag. It can read a tagged
 machine's console output (the messages it prints while starting), which the script never does, so

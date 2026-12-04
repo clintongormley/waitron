@@ -32,7 +32,7 @@
       "Action": "ec2:RunInstances",
       "Resource": "arn:aws:ec2:eu-north-1::image/ami-*",
       "Condition": {
-        "StringEquals": { "aws:RequestedRegion": "eu-north-1", "ec2:Owner": "136693071363" }
+        "StringEquals": { "aws:RequestedRegion": "eu-north-1", "ec2:Owner": "amazon" }
       }
     },
     {
