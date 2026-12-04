@@ -1,6 +1,5 @@
 import { cloudHandoverConnection } from "./cloud-handover-connection.js";
 import {
-  CLOUD_SIGN_IN_CALLBACK,
   readCloudSignInAttempt,
   readHeldSetupAdmin,
   type CloudSignInState,
@@ -41,7 +40,7 @@ import {
 } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { AppError, readVariable } from "@waitron/shared";
+import { AppError } from "@waitron/shared";
 import {
   freshHandoverTunnelKey,
   readTunnelPublicKey,
@@ -58,6 +57,8 @@ import type {
 } from "./cloud-client-types.js";
 
 import { customerMenuAdmitted, projectCustomerMenuCloudStatus } from "./cloud-customer-menu.js";
+
+export { loadCloudOrigin, loadCloudSignInCallback } from "./cloud-origin.js";
 
 export interface CloudConnectionStatus extends Partial<Omit<CloudPairingView, "state">> {
   remoteAccessEnabled?: boolean;
@@ -83,44 +84,6 @@ const name = (v: unknown): v is string =>
   typeof v === "string" && v.trim().length > 0 && v.length <= 200;
 const record = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
-export function loadCloudOrigin(env: NodeJS.ProcessEnv): string | undefined {
-  const value = readVariable(env, "WAITRON_CLOUD_ORIGIN");
-  if (!value) return undefined;
-  try {
-    const url = new URL(value);
-    if (
-      url.origin !== value ||
-      url.username ||
-      url.password ||
-      !(
-        url.protocol === "https:" ||
-        (readVariable(env, "WAITRON_ENV") === "dev" &&
-          url.protocol === "http:" &&
-          ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname))
-      )
-    )
-      throw new Error();
-    return value;
-  } catch {
-    throw new AppError("server.config_invalid", {
-      variable: "WAITRON_CLOUD_ORIGIN",
-      reason: "secure_origin_required",
-    });
-  }
-}
-export function loadCloudSignInCallback(
-  env: NodeJS.ProcessEnv,
-  managementOrigin: string,
-): string | undefined {
-  const variable = "WAITRON_TEST_CLOUD_SIGN_IN_CALLBACK";
-  const value = readVariable(env, variable);
-  if (!value || readVariable(env, "WAITRON_ENV") === "production") return undefined;
-  const expected = `${managementOrigin}${CLOUD_SIGN_IN_CALLBACK}`;
-  if (!expected.startsWith("https://") || value !== expected)
-    throw new AppError("server.config_invalid", { variable, reason: "secure_origin_required" });
-  return value;
-}
-
 function readView(value: unknown, state: SavedCloudState): CloudPairingView {
   if (
     !record(value) ||
@@ -479,7 +442,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     const state = await read();
     if (!state?.view?.registration || state.environment !== "test" || state.lifecycle?.revoked)
       throw new AppError("cloud.binding_conflict", {});
-    await installationClient(state, save).refresh(signal);
+    await installationClient(state, save, options.onEmergencyChart).refresh(signal);
     if (state.lifecycle?.revoked) throw new AppError("cloud.binding_conflict", {});
     return state;
   }
@@ -838,7 +801,12 @@ export function createCloudConnection(options: CloudConnectionOptions) {
           }
           state = stored;
           if (!state?.view?.registration) return project(state);
-          const client = installationClient(state, save, rememberPaidEmailConfiguration);
+          const client = installationClient(
+            state,
+            save,
+            options.onEmergencyChart,
+            rememberPaidEmailConfiguration,
+          );
           await client.refresh(signal);
           if (options.tunnelDir && !state.lifecycle?.revoked && remoteAccessEnabledFor(state)) {
             const peerPublicKey = await readTunnelPublicKey(options.tunnelDir);
@@ -874,7 +842,11 @@ export function createCloudConnection(options: CloudConnectionOptions) {
           }
         };
         if (state.lifecycle?.revoked) await authorizeStop();
-        else await installationClient(state, save).revoke(authorizeStop, signal);
+        else
+          await installationClient(state, save, options.onEmergencyChart).revoke(
+            authorizeStop,
+            signal,
+          );
         state.emailRelayEnabled = false;
         state.paidEmailRelayEnabled = false;
         await save(state);
@@ -886,7 +858,11 @@ export function createCloudConnection(options: CloudConnectionOptions) {
       return run(async () => {
         const state = await read();
         if (!state?.view?.registration) throw new AppError("cloud.binding_conflict", {});
-        await installationClient(state, save).report(services, observedAt, signal);
+        await installationClient(state, save, options.onEmergencyChart).report(
+          services,
+          observedAt,
+          signal,
+        );
         return project(state);
       });
     },
@@ -995,6 +971,11 @@ export function plannedHandoverSourceReader(
   >,
 ): CloudConnection["plannedHandoverSource"] | undefined {
   if (!origin || config.environment !== "preproduction") return;
-  return createCloudConnection({ ...venue, stateDir: config.stateDir, origin, environment: "test" })
-    .plannedHandoverSource;
+  return createCloudConnection({
+    ...venue,
+    stateDir: config.stateDir,
+    origin,
+    environment: "test",
+    onEmergencyChart: undefined,
+  }).plannedHandoverSource;
 }

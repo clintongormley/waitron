@@ -41,7 +41,10 @@ export interface CloudConnectionStatus {
     registration: CloudConnectionStatus["registration"] | null;
   };
   installation?: CloudInstallation &
-    ({ state: "pending" | "active" | "unavailable" } | { state: "revoked" });
+    (
+      | { state: "pending" | "active" | "unavailable" }
+      | { state: "revoked"; emergencyChartUnconfirmed?: true }
+    );
   configured: boolean;
   isPrimary: boolean;
   state: "not_connected" | "awaiting_cloud" | "awaiting_local" | "complete";

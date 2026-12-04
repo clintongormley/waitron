@@ -58,7 +58,7 @@ export function createCloudClientServices({
           const state = await read();
           if (!state?.view?.registration || state.lifecycle?.revoked)
             throw new AppError("cloud.not_configured", {});
-          await installationClient(state, save).ensureLease(signal);
+          await installationClient(state, save, options.onEmergencyChart).ensureLease(signal);
           return state;
         },
         true,
@@ -77,8 +77,11 @@ export function createCloudClientServices({
       const state = await read();
       if (!state?.lifecycle || state.publicKey !== publicKey) return;
       const c = state.lifecycle;
-      if (refusal === "revoked") markRevoked(c);
-      else if (JSON.stringify(c.lease) === used) delete c.lease;
+      if (refusal === "revoked") {
+        // Only a lifecycle request returns the chart, so leave a renewal possible.
+        if (state.environment === "test" && options.onEmergencyChart) delete c.lease;
+        else markRevoked(c);
+      } else if (JSON.stringify(c.lease) === used) delete c.lease;
       else return;
       await save(state);
     }, true);

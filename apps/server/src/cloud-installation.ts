@@ -2,7 +2,11 @@ import { readCloudResponseBytes, signCloudPayload } from "./cloud-signed-request
 import { encodeMachine } from "@waitron/contract";
 import { randomUUID } from "node:crypto";
 import { AppError } from "@waitron/shared";
-import type { CloudRegistration, CloudInstallationCredentials } from "./cloud-client-types.js";
+import type {
+  CloudConnectionOptions,
+  CloudRegistration,
+  CloudInstallationCredentials,
+} from "./cloud-client-types.js";
 import "./errors.js";
 type Action = "renew" | "configuration" | "report" | "revoke";
 interface Envelope {
@@ -39,6 +43,7 @@ interface View extends CloudRegistration {
   services: ServiceView[];
 }
 export interface CloudInstallationState {
+  emergencyChartUnconfirmed?: true;
   tunnelConflict?: true;
   tunnelPlanRequired?: true;
   view?: View;
@@ -49,6 +54,7 @@ export interface CloudInstallationState {
 }
 export interface CloudInstallationStatus {
   state: "pending" | "active" | "unavailable" | "revoked";
+  emergencyChartUnconfirmed?: true;
   revision: number;
   lastContactAt: string | null;
   leaseExpiresAt: string | null;
@@ -182,6 +188,8 @@ export function readCloudInstallation(
   )
     unavailable();
   const result: CloudInstallationState = { unavailable: value.unavailable, revoked: value.revoked };
+  if (result.revoked && value.emergencyChartUnconfirmed === true)
+    result.emergencyChartUnconfirmed = true;
   if (value.tunnelConflict !== undefined) {
     if (value.tunnelConflict !== true) unavailable();
     result.tunnelConflict = true;
@@ -226,6 +234,7 @@ export function projectCloudInstallation(
           : leaseExpiry(c?.lease) <= Date.now()
             ? "unavailable"
             : "active",
+    ...(c?.revoked && c.emergencyChartUnconfirmed ? { emergencyChartUnconfirmed: true } : {}),
     revision: v?.revision ?? 0,
     lastContactAt: v?.lastContactAt ?? null,
     leaseExpiresAt: v?.leaseExpiresAt ?? null,
@@ -345,6 +354,7 @@ export function markRevoked(c: CloudInstallationState): void {
 export function installationClient<T extends CloudInstallationCredentials>(
   state: T,
   save: (state: T) => Promise<void>,
+  onEmergencyChart: CloudConnectionOptions["onEmergencyChart"],
   applyConfiguration?: (state: T, reply: unknown) => void,
 ) {
   const c = (state.lifecycle ??= { unavailable: false, revoked: false });
@@ -375,6 +385,11 @@ export function installationClient<T extends CloudInstallationCredentials>(
           if (value.error === "permission_denied") throw new AppError("cloud.tunnel_refused", {});
         }
         if (response.status === 403 && object(value) && value.error === "revoked") {
+          if (state.environment === "test" && onEmergencyChart && "emergencyChart" in value) {
+            // The retired lease is unusable while a failed local write awaits a retry.
+            delete c.lease;
+            if (!(await onEmergencyChart(value.emergencyChart))) c.emergencyChartUnconfirmed = true;
+          }
           markRevoked(c);
           await save(state);
           return;

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
+import { createCloudConnection } from "./cloud-client.js";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 
 const id = "a88eb60a-ab63-4b60-88a3-de6f67663735";
@@ -99,3 +100,40 @@ it("signs a separate description and retries while Cloud is missing its report",
     await cloud.close();
   }
 });
+
+it.each(["refresh", "service"] as const)(
+  "a service refusal lets %s renew to collect the chart",
+  async (caller) => {
+    const chart = Buffer.from("signed chart bytes").toString("base64url");
+    const charts: unknown[] = [];
+    const cloud = await installationFixture(undefined, {
+      staffReport: async (_claims, _saved, _request, response) => {
+        response.writeHead(403);
+        response.end(JSON.stringify({ error: "revoked" }));
+      },
+    });
+    const client = createCloudConnection({
+      ...cloud.options,
+      onEmergencyChart: async (received: unknown) => {
+        charts.push(received);
+        return true;
+      },
+    });
+    try {
+      await client.refresh();
+      const registration = (await client.errorReportRegistration())!;
+      cloud.revoke(chart);
+      await expect(client.sendStaffReport(registration, id, body)).resolves.toBe("retry");
+      if (caller === "refresh") await client.refresh();
+      else await expect(client.sendStaffReport(registration, id, body)).resolves.toBe("retry");
+      expect(cloud.requests.slice(2).map((request) => request[2])).toEqual([
+        "staff-report",
+        "renew",
+      ]);
+      expect(charts).toEqual([chart]);
+      expect((await client.status()).installation?.state).toBe("revoked");
+    } finally {
+      await cloud.close();
+    }
+  },
+);

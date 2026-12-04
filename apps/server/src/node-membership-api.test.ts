@@ -25,6 +25,8 @@ import {
   recordHandoverRestrictionTx,
 } from "@waitron/node-db";
 import { AppError } from "@waitron/shared";
+import { installationFixture } from "../test/cloud-installation-fixture.js";
+import { createCloudConnection } from "./cloud-client.js";
 import { createHandoverGate } from "./handover-gate.js";
 import {
   stepDown,
@@ -32,7 +34,11 @@ import {
   type StepDownRequest,
   type StepDownResult,
 } from "./handover-stepdown.js";
-import { mountNodeMembershipApi, type NodeMembershipApiDeps } from "./node-membership-api.js";
+import {
+  applyCloudEmergencyChart,
+  mountNodeMembershipApi,
+  type NodeMembershipApiDeps,
+} from "./node-membership-api.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
 
 const RING: KeyRing = loadKeyRing({
@@ -92,7 +98,7 @@ describe("POST /api/node/membership", () => {
     }
     const app = new Hono();
     mountNodeMembershipApi(app, deps, () => {});
-    return { db, self, peer, peerSigner, held, app, stepDown };
+    return { db, self, peer, peerSigner, held, app, stepDown, deps };
   }
 
   async function hand(app: Hono, body: unknown): Promise<{ status: number; body: unknown }> {
@@ -122,6 +128,104 @@ describe("POST /api/node/membership", () => {
     });
     expect(stepDown.mock.calls[0]![0].self).toBeDefined();
     expect(await readNodeMembership(db)).toEqual(fencing);
+  });
+
+  it("saves the Cloud chart before stepdown and repeats an interrupted stepdown", async () => {
+    const { db, deps, self, peer, peerSigner, stepDown } = await boxes();
+    const fencing = chart(5, peerSigner, [
+      [self, "sell-only"],
+      [peer, "serving-primary"],
+    ]);
+    const encoded = Buffer.from(JSON.stringify(fencing).padEnd(32768)).toString("base64url");
+    const apply = () => applyCloudEmergencyChart(deps, encoded, () => {});
+    stepDown.mockImplementationOnce(async () => {
+      expect(await readNodeMembership(db)).toEqual(fencing);
+      throw new Error("stepdown interrupted");
+    });
+    await expect(apply()).rejects.toThrow("stepdown interrupted");
+    await expect(apply()).resolves.toBe(true);
+    expect(stepDown.mock.calls[1]).toEqual([
+      { kind: "superseded", successorNodeId: peer, membershipTerm: 5 },
+    ]);
+  });
+
+  it("refuses Cloud evidence that is stale, untrusted or has the wrong standings", async () => {
+    const { db, deps, self, peer, peerSigner, held, stepDown } = await boxes();
+    const standings: [string, NodeStanding][] = [
+      [self, "sell-only"],
+      [peer, "serving-primary"],
+    ];
+    const selfSigner = {
+      nodeId: self,
+      privateKey: await readNodeIdentityKey(suite.node, RING, self),
+    };
+    const other = await seedNode(db);
+    const valid = chart(5, peerSigner, standings);
+    const currentChart = JSON.stringify(valid);
+    const invalid = [
+      chart(3, peerSigner, standings),
+      chart(5, { ...peerSigner, privateKey: generateNodeKeyPair().privateKey }, standings),
+      chart(5, selfSigner, standings),
+      chart(5, peerSigner, [
+        [self, "serving-secondary"],
+        [peer, "serving-primary"],
+      ]),
+      chart(5, peerSigner, [...standings, [other, "serving-primary"]]),
+      chart(5, peerSigner, [...standings, [other, "sell-only"], [other, "serving-secondary"]]),
+    ].map((document) => Buffer.from(JSON.stringify(document)).toString("base64url"));
+    for (const encoded of [
+      ...invalid,
+      Buffer.from(currentChart.padEnd(32769)).toString("base64url"),
+      Buffer.from(currentChart).toString("base64url") + "=",
+    ]) {
+      await expect(applyCloudEmergencyChart(deps, encoded, () => {})).resolves.toBe(false);
+      expect(await readNodeMembership(db)).toEqual(held);
+    }
+    expect(stepDown).not.toHaveBeenCalled();
+  });
+
+  it.each(["not_newer", "bad_signature"])("warns and allows reconnect after %s", async (reason) => {
+    const { db, deps, self, peer, peerSigner, held, stepDown } = await boxes();
+    const received = chart(
+      reason === "not_newer" ? 3 : 5,
+      reason === "not_newer"
+        ? peerSigner
+        : {
+            ...peerSigner,
+            privateKey: generateNodeKeyPair().privateKey,
+          },
+      [
+        [self, "sell-only"],
+        [peer, "serving-primary"],
+      ],
+    );
+    const cloud = await installationFixture();
+    const log = vi.fn();
+    try {
+      const options = {
+        ...cloud.options,
+        onEmergencyChart: (encoded: unknown) => applyCloudEmergencyChart(deps, encoded, log),
+      };
+      cloud.revoke(Buffer.from(JSON.stringify(received)).toString("base64url"));
+      const client = createCloudConnection(options);
+      expect((await client.revoke(async () => {})).installation?.state).toBe("revoked");
+      expect(log).toHaveBeenCalledWith("warn", "cloud.emergency_chart_refused", {
+        reason,
+      });
+      const restarted = createCloudConnection(options);
+      expect((await restarted.status()).installation).toMatchObject({
+        state: "revoked",
+        emergencyChartUnconfirmed: true,
+      });
+      cloud.forgetPairings();
+      const reconnected = await restarted.start(false, async () => {});
+      expect(reconnected.state).toBe("awaiting_cloud");
+      expect(reconnected.installation).toBeUndefined();
+      expect(await readNodeMembership(db)).toEqual(held);
+      expect(stepDown).not.toHaveBeenCalled();
+    } finally {
+      await cloud.close();
+    }
   });
 
   it("a newer chart that does not fence it is held, and the box keeps selling", async () => {

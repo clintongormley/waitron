@@ -291,7 +291,7 @@ import {
 } from "./handover-place-copy.js";
 import { mountHandoverSourceStartApi } from "./handover-source-start-api.js";
 import { mountHandoverStatusApi } from "./handover-status-api.js";
-import { mountNodeMembershipApi } from "./node-membership-api.js";
+import { applyCloudEmergencyChart, mountNodeMembershipApi } from "./node-membership-api.js";
 import { openStartupWait, waitForStartupBucket } from "./startup-wait.js";
 import {
   deviceClockNoticeSource,
@@ -1371,6 +1371,7 @@ async function bootServer(
             connection: createCloudConnection({
               stateDir: config.stateDir,
               origin: cloudOrigin,
+              onEmergencyChart: undefined,
               signIn: { ...cloudAccountSignIn, setup: true },
               ...cloudVenue,
               environment: "test",
@@ -2401,11 +2402,19 @@ async function bootServer(
     practiceMode: config.onboardingIntent === "demo" || config.onboardingIntent === "prepare",
     clockUnconfirmed: startClockHolds,
   };
+  const membershipDeps = {
+    db,
+    node: store.node,
+    nodeId: tradingContext.nodeId,
+    stepDown: (request: StepDownRequest) => stepDownHere(request),
+    selling: () => holders.mode.current !== "mirror" && !fenced,
+  };
   let customerListener: ReturnType<typeof startCustomerMenuListener>;
   const cloudConnection = cloudOrigin
     ? createCloudConnection({
         stateDir: config.stateDir,
         managementOrigin: config.managementOrigin,
+        onEmergencyChart: (chart) => applyCloudEmergencyChart(membershipDeps, chart, log),
         onEmergencyHintsError: (error) =>
           log("warn", "cloud.emergency_state_failed", {
             errorCode: codeOf(error),
@@ -2962,17 +2971,7 @@ async function bootServer(
       }),
     );
   }
-  mountNodeMembershipApi(
-    app,
-    {
-      db,
-      node: store.node,
-      nodeId: tradingContext.nodeId,
-      stepDown: (request) => stepDownHere(request),
-      selling: () => holders.mode.current !== "mirror" && !fenced,
-    },
-    log,
-  );
+  mountNodeMembershipApi(app, membershipDeps, log);
   // Daily attendance can run during startup. A month close needs the clock watch's anchor.
   let monthCloseClockUnconfirmed = () => true;
   if (workforceEnabled) {

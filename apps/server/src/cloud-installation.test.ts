@@ -62,6 +62,60 @@ it("refuses cross-installation replies and preserves the last configuration on o
     await f.close();
   }
 });
+it("drops the retired lease and replays the signed request after a failed chart write", async () => {
+  const f = await installationFixture();
+  const emergencyChart = Buffer.from("signed chart bytes").toString("base64url");
+  const applied: unknown[] = [];
+  const options = {
+    ...f.options,
+    onEmergencyChart: async (chart: unknown) => {
+      applied.push(chart);
+      if (applied.length === 1) throw new Error("could not write chart");
+      return true;
+    },
+  };
+  try {
+    await f.client.refresh();
+    f.revoke(emergencyChart);
+    await expect(createCloudConnection(options).refresh()).rejects.toMatchObject({
+      code: "cloud.unavailable",
+    });
+    const first = f.requests.at(-1)!;
+    expect(first[2]).toBe("configuration");
+    const saved = JSON.parse(await readFile(join(f.stateDir, "cloud/connection.json"), "utf8"));
+    expect(saved.lifecycle.lease).toBeUndefined();
+    const restarted = createCloudConnection(options);
+    const status = (await restarted.refresh()).installation;
+    expect(status?.state).toBe("revoked");
+    expect(status?.emergencyChartUnconfirmed).toBeUndefined();
+    expect(f.requests.at(-1)![4]).toBe(first[4]);
+    expect(applied).toEqual([emergencyChart, emergencyChart]);
+    const count = f.requests.length;
+    expect((await restarted.refresh()).installation?.state).toBe("revoked");
+    expect(f.requests).toHaveLength(count);
+  } finally {
+    await f.close();
+  }
+});
+
+it("settles production revocation without applying any chart", async () => {
+  const f = await installationFixture(undefined, { environment: "production" });
+  try {
+    f.revoke("c2lnbmVk");
+    const client = createCloudConnection({
+      ...f.options,
+      onEmergencyChart: async () => {
+        throw new Error("production must not apply the chart");
+      },
+    });
+    const status = (await client.refresh()).installation;
+    expect(status?.state).toBe("revoked");
+    expect(status?.emergencyChartUnconfirmed).toBeUndefined();
+  } finally {
+    await f.close();
+  }
+});
+
 it("revocation requires live authorization, survives a lost reply, and is never silently reversed", async () => {
   const f = await installationFixture();
   try {
