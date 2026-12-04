@@ -22,7 +22,7 @@ import type {
   InvoiceCorrectionFileRequest,
 } from "./invoice-correction-types.js";
 import type { PartyBill } from "./floor-api.js";
-import type { BillEditState } from "./order-types.js";
+import type { BillEditExpected, BillEditState } from "./order-types.js";
 import type {
   RefundableTender,
   TenderRefundRequest,
@@ -30,13 +30,19 @@ import type {
   TenderRefundAcknowledgment,
 } from "./tender-refund-types.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
-import type { DeferredBill } from "../state/deferred-close.js";
 
 /** What a close as a deferred payment repeats of an issued bill; null while it has no invoice. */
 export type FoundBillClose = Pick<
   PartyBill,
   "revision" | "total" | "invoiceType" | "recipient" | "invoiceDelivery"
 > & { receiptLanguage: string };
+
+/** Find a bill's close as a deferred payment: what it repeats of the bill, and the edit state the
+ * bill was read with, which every confirm sends. */
+export interface FoundDeferredOffer {
+  bill: FoundBillClose & Pick<PartyBill, "workingOrderId" | "invoiceNumber">;
+  expectedEdit: BillEditExpected | null;
+}
 
 function findBillParams(query: BillsQuery | TransactionsQuery): string {
   const params = new URLSearchParams({ q: query.q, page: String(query.page) });
@@ -80,7 +86,7 @@ export interface BillLookupRow {
    * the receipt has not been made one. */
   receiptSaleId?: string | undefined;
   /** What a close as a deferred payment repeats, set only while the bill is offered that way. */
-  deferred?: DeferredBill | undefined;
+  deferred?: FoundDeferredOffer | undefined;
 }
 
 export class FindBillApi extends DrawerApi {

@@ -9,7 +9,7 @@ import {
   deferredCloseRequest,
   deferredGoneReason,
   deferredOffered,
-  foundDeferredBill,
+  foundDeferredOffer,
   openedDeferred,
   paymentsHoldMoney,
 } from "./deferred-close.js";
@@ -342,7 +342,7 @@ describe("openedDeferred", () => {
   });
 });
 
-describe("foundDeferredBill", () => {
+describe("foundDeferredOffer", () => {
   it("offers a left-unpaid issued bill from its single read, and each condition hides it", () => {
     const close = {
       revision: 8,
@@ -356,11 +356,12 @@ describe("foundDeferredBill", () => {
       },
       receiptLanguage: "ca",
     };
+    const edit = { billId: "wo-4", editorVersion: 4, draftId: null, draftRevision: null };
     const found = (
-      over: Partial<Parameters<typeof foundDeferredBill>[0]> = {},
-      row: Partial<Parameters<typeof foundDeferredBill>[0]["row"]> = {},
+      over: Partial<Parameters<typeof foundDeferredOffer>[0]> = {},
+      row: Partial<Parameters<typeof foundDeferredOffer>[0]["row"]> = {},
     ) =>
-      foundDeferredBill({
+      foundDeferredOffer({
         row: {
           ...billRow({
             workingOrderId: "wo-4",
@@ -371,13 +372,21 @@ describe("foundDeferredBill", () => {
           close,
           ...row,
         },
+        edit,
         capabilities: ["close-deferred"],
         unanswered: false,
         ...over,
       });
-    expect(found()).toEqual({ workingOrderId: "wo-4", invoiceNumber: "FS/160", ...close });
-    expect(found({}, { invoiceNumber: null })).toEqual({ workingOrderId: "wo-4", ...close });
-    const hidden: [string, ReturnType<typeof foundDeferredBill>][] = [
+    expect(found()).toEqual({
+      bill: { workingOrderId: "wo-4", invoiceNumber: "FS/160", ...close },
+      expectedEdit: edit,
+    });
+    expect(found({ edit: null }, { invoiceNumber: null })).toEqual({
+      bill: { workingOrderId: "wo-4", ...close },
+      expectedEdit: null,
+    });
+    const hidden: [string, ReturnType<typeof foundDeferredOffer>][] = [
+      ["a table bill read with no edit state", found({ edit: undefined })],
       ["waiting for payment", found({}, { collectionStatus: "waiting_for_payment" })],
       ["no close facts", found({}, { close: null })],
       ["no capability", found({ capabilities: [] })],

@@ -1,6 +1,6 @@
 import { compareDecimal, decimal, addDecimal, subtractDecimal, sumDecimals } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
-import type { FoundBillClose } from "../api/find-bill-api.js";
+import type { FoundBillClose, FoundDeferredOffer } from "../api/find-bill-api.js";
 import type { BillRow } from "../api/find-bill-types.js";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import type { CurrentOrderRow } from "../api/kitchen-api.js";
@@ -145,25 +145,31 @@ export type DeferredBill = Pick<
 >;
 
 /** Find a bill's offer, from the bill's single read: a bill whose guests left without paying. */
-export function foundDeferredBill(input: {
+export function foundDeferredOffer(input: {
   row: BillRow & { close: FoundBillClose | null };
+  /** `foundBillEdit` of the read. */
+  edit: BillEditExpected | null | undefined;
   capabilities: readonly CapabilityFlag[];
   /** A whole payment of the bill is still unanswered. */
   unanswered: boolean;
-}): DeferredBill | undefined {
-  const { row } = input;
+}): FoundDeferredOffer | undefined {
+  const { row, edit } = input;
   if (
     row.collectionStatus !== "left_without_paying" ||
     row.close === null ||
+    edit === undefined ||
     !input.capabilities.includes("close-deferred") ||
     compareDecimal(decimal(row.stillOwed), decimal("0")) <= 0 ||
     input.unanswered
   )
     return undefined;
   return {
-    workingOrderId: row.workingOrderId,
-    ...(row.invoiceNumber === null ? {} : { invoiceNumber: row.invoiceNumber }),
-    ...row.close,
+    bill: {
+      workingOrderId: row.workingOrderId,
+      ...(row.invoiceNumber === null ? {} : { invoiceNumber: row.invoiceNumber }),
+      ...row.close,
+    },
+    expectedEdit: edit,
   };
 }
 

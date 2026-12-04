@@ -1,5 +1,4 @@
 import type { BillLookupRow } from "../api/find-bill-api.js";
-import type { BillEditExpected } from "../api/order-types.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 import type { CloseDeferredResult } from "../api/deferred-close-types.js";
 import type { DeferredClosing } from "./deferred-close.js";
@@ -24,14 +23,14 @@ export class FoundDeferredClose {
   }
 
   /** Opens the pay-later window on the collection window's bill, named as that window names it. */
-  open(bill: BillLookupRow | null, expectedEdit: BillEditExpected | null | undefined): void {
+  open(bill: BillLookupRow | null): void {
     if (bill?.deferred === undefined) return;
     this.#ports.open({
       from: "found",
-      bill: bill.deferred,
+      bill: bill.deferred.bill,
       visit: this.#ports.session(),
       label: [bill.invoiceNumber ?? bill.orderNumber, bill.label].filter(Boolean).join(" "),
-      expectedEdit: expectedEdit ?? null,
+      expectedEdit: bill.deferred.expectedEdit,
     });
   }
 

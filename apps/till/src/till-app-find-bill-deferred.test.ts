@@ -146,14 +146,17 @@ it("a confirm sends the close as the read gave it, then the documents window ope
 
 it("a refusal closes the window and the screen says why", async () => {
   const refusal = { code: "deferred_close.ineligible", reason: "prior_payment" };
-  const { el } = await closeFromFindBill({
+  const { el, api } = await closeFromFindBill({
     closeDeferred: vi.fn().mockRejectedValue(refusal),
   });
+  const partyReads = vi.mocked(api.getPartyBills).mock.calls.length;
   await confirm(el);
   await vi.waitFor(() => expect(closing(el)).toBeNull());
   expect(el.shadowRoot!.textContent).toContain(
     codeMessage("deferred_close.ineligible", undefined, { reason: "prior_payment" }),
   );
+  await flush(el, 4);
+  expect(api.getPartyBills).toHaveBeenCalledTimes(partyReads);
 });
 
 it("after no answer, the next confirm sends again and the documents window opens", async () => {
@@ -173,6 +176,29 @@ it("after no answer, the next confirm sends again and the documents window opens
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).not.toBeNull(),
   );
+});
+
+it("Cancel after no answer takes the close this window sent as its answer", async () => {
+  const closeDeferred = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+  const getDeferredClosure = vi.fn(async () => ({
+    closure: { ...closed, submissionId: closeDeferred.mock.calls[0]![1].submissionId },
+  }));
+  const { el, api } = await closeFromFindBill({ closeDeferred, getDeferredClosure });
+  await confirm(el);
+  await vi.waitFor(() => expect(closing(el)?.busy).toBe(false));
+  const window = closing(el)!;
+  const cancelled = new Promise((done) =>
+    window.addEventListener("deferred-close-cancel", done, { once: true }),
+  );
+  window.shadowRoot!.querySelector<HTMLElement>("[data-deferred-close-cancel]")!.click();
+  await cancelled;
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).not.toBeNull(),
+  );
+  expect(getDeferredClosure).toHaveBeenCalledWith("wo-9");
+  expect(api.getFiledTicket).toHaveBeenCalledWith("wo-9");
+  expect(api.getFindBill).toHaveBeenCalledTimes(1);
+  expect(closeDeferred).toHaveBeenCalledTimes(1);
 });
 
 it("Cancel returns to the collection window on the same bill", async () => {

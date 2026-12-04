@@ -149,8 +149,9 @@ describe("Find a bill", () => {
     const plain = await mount();
     expect(plain.shadowRoot!.querySelector("[data-close-deferred]")).toBeNull();
     cleanupWidgets();
-    const deferred = { workingOrderId: "wo-1", revision: 8, total: "30.00" } as const;
-    const el = await mount({ ...debt, deferred: deferred as BillLookupRow["deferred"] });
+    const bill = { workingOrderId: "wo-1", revision: 8, total: "30.00" };
+    const deferred = { bill, expectedEdit: null } as BillLookupRow["deferred"];
+    const el = await mount({ ...debt, deferred });
     const button = el.shadowRoot!.querySelector<HTMLElement>("[data-close-deferred]")!;
     expect(button.textContent!.trim()).toBe(t("deferred_close.title"));
     const closed: unknown[] = [];
