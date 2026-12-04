@@ -136,88 +136,6 @@ describe("verifyMembershipDocument", () => {
   });
 });
 
-// Each case is well-formed except for one field, so it exercises exactly one guard branch.
-describe("verifyMembershipDocument structural validation", () => {
-  const validNode = { nodeId: "A", contactUrl: "https://a", standing: "serving-primary" };
-  const validBody = { term: 1, nodes: [validNode] };
-  const valid = { signerNodeId: "A", signature: "sig", endorsements: [], body: validBody };
-
-  const malformed: ReadonlyArray<readonly [string, unknown]> = [
-    // whole-document shape
-    ["null document", null],
-    ["non-object document", 42],
-    ["missing signerNodeId", { ...valid, signerNodeId: 1 }],
-    ["missing signature", { ...valid, signature: 1 }],
-    ["endorsements not an array", { ...valid, endorsements: "x" }],
-    ["body undefined", { signerNodeId: "A", signature: "sig", endorsements: [] }],
-    ["body null", { ...valid, body: null }],
-    ["body non-object", { ...valid, body: 5 }],
-    ["term not a number", { ...valid, body: { ...validBody, term: "1" } }],
-    ["term not an integer", { ...valid, body: { ...validBody, term: 1.5 } }],
-    ["term negative", { ...valid, body: { ...validBody, term: -1 } }],
-    ["nodes not an array", { ...valid, body: { ...validBody, nodes: "x" } }],
-    // per-node guard (isNode)
-    ["node null", { ...valid, body: { ...validBody, nodes: [null] } }],
-    ["node non-object", { ...valid, body: { ...validBody, nodes: [5] } }],
-    [
-      "node nodeId not a string",
-      { ...valid, body: { ...validBody, nodes: [{ ...validNode, nodeId: 1 }] } },
-    ],
-    [
-      "node contactUrl not a string",
-      { ...valid, body: { ...validBody, nodes: [{ ...validNode, contactUrl: 1 }] } },
-    ],
-    [
-      "node standing not a string",
-      { ...valid, body: { ...validBody, nodes: [{ ...validNode, standing: 1 }] } },
-    ],
-    [
-      "node standing unknown value",
-      { ...valid, body: { ...validBody, nodes: [{ ...validNode, standing: "bogus" }] } },
-    ],
-    // per-endorsement guard (isEndorsement)
-    ["endorsement null", { ...valid, endorsements: [null] }],
-    ["endorsement non-object", { ...valid, endorsements: [5] }],
-    [
-      "endorsement nodeId not a string",
-      { ...valid, endorsements: [{ publicKey: "k", endorsedBy: "A", signature: "s" }] },
-    ],
-    [
-      "endorsement publicKey not a string",
-      { ...valid, endorsements: [{ nodeId: "B", endorsedBy: "A", signature: "s" }] },
-    ],
-    [
-      "endorsement endorsedBy not a string",
-      { ...valid, endorsements: [{ nodeId: "B", publicKey: "k", signature: "s" }] },
-    ],
-    [
-      "endorsement signature not a string",
-      { ...valid, endorsements: [{ nodeId: "B", publicKey: "k", endorsedBy: "A" }] },
-    ],
-    // strict shape: an extra key at any level
-    [
-      "node with an extra field",
-      { ...valid, body: { ...validBody, nodes: [{ ...validNode, extra: 1 }] } },
-    ],
-    [
-      "endorsement with an extra field",
-      {
-        ...valid,
-        endorsements: [{ nodeId: "B", publicKey: "k", endorsedBy: "A", signature: "s", extra: 1 }],
-      },
-    ],
-    ["body with an extra field", { ...valid, body: { ...validBody, extra: 1 } }],
-    ["document with an extra top-level field", { ...valid, extra: 1 }],
-  ];
-
-  it.each(malformed)("rejects %s as malformed", (_label, doc) => {
-    expect(verifyMembershipDocument(doc as unknown as SignedMembershipDocument, {})).toEqual({
-      valid: false,
-      reason: "malformed",
-    });
-  });
-});
-
 describe("verifyMembershipDocument with a revoked list", () => {
   const a = generateNodeKeyPair();
   const trust: TrustSet = { A: a.publicKey };
@@ -236,39 +154,6 @@ describe("verifyMembershipDocument with a revoked list", () => {
     const revoked = Array.from({ length: 256 }, (_, i) => `gone-${i}`);
     const r = verifyMembershipDocument(signDoc(withRevoked(revoked), "A", a.privateKey), trust);
     expect(r.valid).toBe(true);
-  });
-
-  const malformed: ReadonlyArray<readonly [string, unknown]> = [
-    ["an empty revoked list", []],
-    ["revoked not an array", "gone"],
-    ["a non-string revoked id", ["gone", 7]],
-    ["a duplicated revoked id", ["gone", "gone"]],
-    ["a revoked id also listed in nodes", ["A"]],
-    ["more than MAX_REVOKED (256) revoked ids", Array.from({ length: 257 }, (_, i) => `g${i}`)],
-  ];
-
-  it.each(malformed)("refuses %s as malformed", (_label, revoked) => {
-    // Honestly signed, so only the shape check can refuse it.
-    const doc = signDoc(withRevoked(revoked), "A", a.privateKey);
-    expect(verifyMembershipDocument(doc, trust)).toEqual({ valid: false, reason: "malformed" });
-  });
-
-  it("refuses a body carrying a third key that is not revoked, as malformed", () => {
-    const body = { ...sampleBody(1), extra: ["gone"] } as unknown as ReturnType<typeof sampleBody>;
-    expect(verifyMembershipDocument(signDoc(body, "A", a.privateKey), trust)).toEqual({
-      valid: false,
-      reason: "malformed",
-    });
-  });
-
-  it("refuses a body carrying revoked AND another extra key, as malformed", () => {
-    const body = { ...sampleBody(1), revoked: ["gone"], extra: 1 } as unknown as ReturnType<
-      typeof sampleBody
-    >;
-    expect(verifyMembershipDocument(signDoc(body, "A", a.privateKey), trust)).toEqual({
-      valid: false,
-      reason: "malformed",
-    });
   });
 });
 

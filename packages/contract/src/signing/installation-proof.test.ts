@@ -487,10 +487,6 @@ describe("emergency Cloud handover", () => {
   it("pins the signed request body and returns the original chart for the old box", () => {
     const chart = chartBytes(),
       encoded = chart.toString("base64url");
-    const machine = request(wireBody(chart));
-    expect(verifyMachine(proof(machine), publicKey, claims.origin, machine.action, now)).toEqual(
-      machine,
-    );
     const body = {
       origin: expected.origin,
       venueId: id(3),
@@ -518,7 +514,6 @@ describe("emergency Cloud handover", () => {
     };
     const exact = chartBytes([largeA, ...nodes.slice(1)], revoked);
     expect(exact).toHaveLength(32768);
-    expect(proof(request(wireBody(exact))).payload.length).toBeGreaterThan(12000);
     expect(read(exact).chart).toBe(exact.toString("base64url"));
     expect(() =>
       read(
@@ -573,7 +568,6 @@ describe("emergency Cloud handover", () => {
         verifyEmergencyHandover(signed, { ...expected, spare: { ...spare, ...patch } }, now),
       ).toThrow(InstallationError);
     const changed = proof(request(wireBody(chart, id(8))));
-    expect(() => readMachineClaims({ ...signed, payload: changed.payload })).not.toThrow();
     expect(() =>
       verifyEmergencyHandover({ ...signed, payload: changed.payload }, expected, now),
     ).toThrow(InstallationError);

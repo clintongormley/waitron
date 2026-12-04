@@ -1,5 +1,6 @@
 import { createPublicKey, verify, type KeyObject } from "node:crypto";
 import { canonicalize, type CanonicalValue } from "../canonicalize.js";
+import { isMembershipDocument } from "../membership-document.js";
 import {
   EMERGENCY_CHART_MAX_BYTES,
   emergencyBodyMax,
@@ -378,58 +379,25 @@ export function verifyEmergencyHandover(
     const text = new TextDecoder("utf-8", { fatal: true }).decode(
       emergencyChartBytes(request.chart),
     );
-    const chart = JSON.parse(text);
-    const { body, signerNodeId, signature, endorsements } = chart;
+    const chart: unknown = JSON.parse(text);
+    if (!isMembershipDocument(chart) || chart.signerNodeId !== spare.nodeId) return invalid();
+    const { nodes, revoked } = chart.body;
+    const standings = new Map(nodes.map((node) => [node.nodeId, node.standing]));
+    const sourceStanding = standings.get(spare.sourceNodeId);
     if (
-      Object.keys(chart).length !== 4 ||
-      signerNodeId !== spare.nodeId ||
-      Object.keys(body).length !== ("revoked" in body ? 3 : 2) ||
-      !Array.isArray(endorsements) ||
-      endorsements.length > 8 ||
-      !endorsements.every((entry: unknown) =>
-        stringFields(entry, ["nodeId", "publicKey", "endorsedBy", "signature"]),
-      ) ||
-      !Number.isInteger(body.term) ||
-      body.term < 0 ||
-      !Array.isArray(body.nodes) ||
-      body.nodes.length > 8
-    )
-      return invalid();
-    const revoked: unknown[] = "revoked" in body ? body.revoked : [];
-    if (
-      !Array.isArray(revoked) ||
-      revoked.length > 256 ||
-      !revoked.every((id) => typeof id === "string") ||
-      ("revoked" in body && revoked.length === 0) ||
-      new Set(revoked).size !== revoked.length
-    )
-      return invalid();
-    const statuses = new Map<string, string>();
-    for (const entry of body.nodes as unknown[]) {
-      if (!stringFields(entry, ["nodeId", "contactUrl", "standing"])) return invalid();
-      const { nodeId, standing } = entry;
-      if (
-        !["serving-primary", "serving-secondary", "sell-only", "evicted"].includes(standing) ||
-        statuses.has(nodeId) ||
-        revoked.includes(nodeId)
-      )
-        return invalid();
-      statuses.set(nodeId, standing);
-    }
-    const sourceStanding = statuses.get(spare.sourceNodeId);
-    if (
-      statuses.get(spare.nodeId) !== "serving-primary" ||
-      [...statuses.values()].filter((standing) => standing === "serving-primary").length !== 1 ||
+      standings.size !== nodes.length ||
+      standings.get(spare.nodeId) !== "serving-primary" ||
+      nodes.filter((node) => node.standing === "serving-primary").length !== 1 ||
       !(
         sourceStanding === "sell-only" ||
         sourceStanding === "evicted" ||
-        revoked.includes(spare.sourceNodeId)
+        revoked?.includes(spare.sourceNodeId)
       ) ||
       !verify(
         null,
-        Buffer.from(canonicalize(body as CanonicalValue)),
+        Buffer.from(canonicalize(chart.body as unknown as CanonicalValue)),
         membershipKey(spare.localPublicKey),
-        paddedBase64(signature, 64),
+        paddedBase64(chart.signature, 64),
       )
     )
       return invalid();
@@ -437,16 +405,4 @@ export function verifyEmergencyHandover(
   } catch {
     return invalid();
   }
-}
-
-function stringFields<K extends string>(
-  value: unknown,
-  fields: readonly K[],
-): value is Record<K, string> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    Object.keys(value).length === fields.length &&
-    fields.every((key) => typeof (value as Record<K, unknown>)[key] === "string")
-  );
 }

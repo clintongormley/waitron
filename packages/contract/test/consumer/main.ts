@@ -226,14 +226,19 @@ const body = {
   revoked: [id(1)],
   term: 2,
 };
-const chart = Buffer.from(
-  JSON.stringify({
-    body,
-    signerNodeId: id(6),
-    signature: sign(null, Buffer.from(JSON.stringify(body)), keys.privateKey).toString("base64"),
-    endorsements: [],
-  }),
-).toString("base64url");
+const signedChart = () =>
+  Buffer.from(
+    JSON.stringify({
+      body,
+      signerNodeId: id(6),
+      signature: sign(null, Buffer.from(JSON.stringify(body)), keys.privateKey).toString("base64"),
+      endorsements: [],
+    }),
+  );
+body.nodes[0].contactUrl += "x".repeat(32768 - signedChart().length);
+const largestChart = signedChart();
+assert.equal(largestChart.length, 32768);
+const chart = largestChart.toString("base64url");
 const handoverClaims = {
   origin,
   venueId: id(2),

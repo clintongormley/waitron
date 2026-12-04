@@ -45,3 +45,14 @@ export {
   type EmergencySpare,
 } from "./signing/emergency-handover.js";
 export { canonicalize, type CanonicalValue } from "./canonicalize.js";
+export {
+  isMembershipDocument,
+  MAX_ENDORSEMENTS as MAX_MEMBERSHIP_ENDORSEMENTS,
+  MAX_NODES as MAX_MEMBERSHIP_NODES,
+  MAX_REVOKED as MAX_MEMBERSHIP_REVOKED,
+  type Endorsement,
+  type MembershipDocumentBody,
+  type MembershipNode,
+  type NodeStanding,
+  type SignedMembershipDocument,
+} from "./membership-document.js";
