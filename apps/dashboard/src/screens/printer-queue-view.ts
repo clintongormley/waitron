@@ -1,0 +1,42 @@
+import { html, nothing } from "lit";
+import type { PrintJobRow } from "../api/printing-api.js";
+import { jobStatusName } from "../i18n/domain.js";
+import { fill, t } from "../i18n/t.js";
+import {
+  jobErrorMessage,
+  jobHasFailedSend,
+  jobStatus,
+  jobWaitMessage,
+} from "../widgets/printer-job-status.js";
+
+export function renderQueueJobStatus(job: PrintJobRow) {
+  const status = jobStatus(job);
+  const waiting = jobWaitMessage(job);
+  const error = jobErrorMessage(job);
+  const failedSend = jobHasFailedSend(job);
+  const details =
+    job.lastError === "print_job.could_not_connect"
+      ? fill("printers.job_connect_details", { printer: job.printerName })
+      : `${job.printerName}.`;
+  const tries =
+    job.attempts === 1
+      ? t("printers.job_one_try")
+      : fill("printers.job_tries", { count: String(job.attempts) });
+  return html`<span part=${`job-status job-${status}`} data-test=${`job-status-${job.id}`}
+      >${failedSend ? html`<span data-test=${`job-error-${job.id}`}>${error}</span>` : jobStatusName(status)}</span
+    >${
+      failedSend && job.attempts > 0
+        ? html`<p part="job-reason job-send-details" data-test=${`job-send-attempts-${job.id}`}>
+            ${details} ${tries}
+          </p>`
+        : nothing
+    }${
+      !failedSend && error !== undefined
+        ? html`<p part="job-reason" data-test=${`job-error-${job.id}`}>${error}</p>`
+        : nothing
+    }${
+      waiting === undefined
+        ? nothing
+        : html`<p part="job-reason" data-test=${`job-wait-${job.id}`}>${waiting}</p>`
+    }`;
+}

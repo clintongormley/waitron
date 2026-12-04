@@ -75,7 +75,36 @@ describe("NetworkTcpTransport", () => {
         target({ transport: "network_tcp", host: "127.0.0.1", port }),
         new Uint8Array([1]),
       ),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ reason: "print_job.connection_refused" });
+  });
+
+  it("reports connection failures with diagnostics", async () => {
+    const socket = new EventEmitter() as unknown as net.Socket;
+    socket.setTimeout = vi.fn().mockReturnValue(socket);
+    const connect = vi.spyOn(net, "createConnection").mockReturnValue(socket);
+    const send = () =>
+      new NetworkTcpTransport().send(
+        target({ transport: "network_tcp", host: "127.0.0.1" }),
+        new Uint8Array([1]),
+      );
+    try {
+      const unreachable = send();
+      socket.emit("error", Object.assign(new Error("No route to host"), { code: "EHOSTUNREACH" }));
+      await expect(unreachable).rejects.toMatchObject({ reason: "print_job.could_not_connect" });
+
+      const refused = send();
+      const detail = "connect ECONNREFUSED ::1:9100";
+      socket.emit(
+        "error",
+        Object.assign(new AggregateError([new Error(detail)]), { code: "ECONNREFUSED" }),
+      );
+      await expect(refused).rejects.toMatchObject({
+        reason: "print_job.connection_refused",
+        message: expect.stringContaining(detail),
+      });
+    } finally {
+      connect.mockRestore();
+    }
   });
 
   it("rejects (rather than hanging) when the printer accepts the connection but never drains", async () => {
@@ -96,7 +125,25 @@ describe("NetworkTcpTransport", () => {
         target({ transport: "network_tcp", host: "127.0.0.1", port: address.port }),
         bigPayload,
       ),
-    ).rejects.toThrow(/timed out/);
+    ).rejects.toMatchObject({
+      reason: "print_job.stopped_answering",
+      message: expect.stringMatching(/timed out/),
+    });
+  });
+
+  it("reports a failed flush when the printer resets the open connection", async () => {
+    const server = net.createServer((socket) => {
+      socket.once("data", () => socket.resetAndDestroy());
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    cleanups.push(() => new Promise<void>((resolve) => server.close(() => resolve())));
+    const { port } = server.address() as net.AddressInfo;
+    await expect(
+      new NetworkTcpTransport().send(
+        target({ transport: "network_tcp", host: "127.0.0.1", port }),
+        new Uint8Array(32 * 1024 * 1024),
+      ),
+    ).rejects.toMatchObject({ reason: "print_job.stopped_answering" });
   });
 
   it("rejects a network_tcp printer with no host rather than dialling nowhere", async () => {

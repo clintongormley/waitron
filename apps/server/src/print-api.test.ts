@@ -884,7 +884,7 @@ describe("remote agents with an aged print queue", () => {
       expect(await jobRow(pulse.jobId)).toMatchObject(
         mode === "lost report"
           ? { status: "failed", attempts: 0, last_error: "print_job.drawer_outcome_unknown" }
-          : { status: "failed", attempts: 1, last_error: "connection reset after pulse" },
+          : { status: "failed", attempts: 1, last_error: "print_job.delivery_failed" },
       );
     },
   );
@@ -929,7 +929,7 @@ describe("remote agents with an aged print queue", () => {
     expect(await jobRow(first)).toMatchObject({
       status: "failed",
       attempts: 1,
-      last_error: "paper out",
+      last_error: "print_job.delivery_failed",
     });
     const created = await send(app, "POST", "/management-api/printers", {
       cookie: managerCookie,
@@ -1057,8 +1057,9 @@ describe("mountPrintApi — agent claim + report", () => {
     expect((await jobRow(jobId)).status).toBe("queued");
   });
 
-  it("reports done → the job is done with delivered_at; failed → failed with attempts++ and last_error", async () => {
-    const app = mountApp();
+  it("stores a catch-all for an unknown result and logs its diagnostic", async () => {
+    const log = vi.fn<Logger>();
+    const app = mountApp({ log });
     const { agentId, token } = await joinAndAccept(app);
     const printerId = await createPrinterVia(app, agentId);
     const doneJob = await enqueue(printerId, new Uint8Array([1]));
@@ -1083,10 +1084,16 @@ describe("mountPrintApi — agent claim + report", () => {
     const failed = await jobRow(failJob);
     expect(failed.status).toBe("failed");
     expect(failed.attempts).toBe(1);
-    expect(failed.last_error).toBe("printer offline");
+    expect(failed.last_error).toBe("print_job.delivery_failed");
+    expect(log).toHaveBeenCalledWith("warn", "print_job.delivery_failed", {
+      jobId: failJob,
+      agentId,
+      reason: "print_job.delivery_failed",
+      diagnostic: "printer offline",
+    });
   });
 
-  it("reports failed with NO error field → 204 (last_error defaults to empty)", async () => {
+  it("stores the catch-all when a failed report has no error and an unusable diagnostic", async () => {
     const app = mountApp();
     const { agentId, token } = await joinAndAccept(app);
     const printerId = await createPrinterVia(app, agentId);
@@ -1094,18 +1101,19 @@ describe("mountPrintApi — agent claim + report", () => {
     await send(app, "POST", "/print-api/agent/jobs", { bearer: token });
     const res = await send(app, "POST", `/print-api/agent/jobs/${jobId}/result`, {
       bearer: token,
-      body: { status: "failed" },
+      body: { status: "failed", diagnostic: null },
     });
     expect(res.status).toBe(204);
     const row = await jobRow(jobId);
     expect(row.status).toBe("failed");
-    expect(row.last_error).toBe("");
+    expect(row.last_error).toBe("print_job.delivery_failed");
   });
 
   it("a report for another agent's job is an idempotent no-op (204, the job is NOT mutated)", async () => {
     // The other agent claims the job first, so only the `claimed_by` predicate, not the
     // `status = 'printing'` one, can stop this report.
-    const app = mountApp();
+    const log = vi.fn<Logger>();
+    const app = mountApp({ log });
     const mine = await joinAndAccept(app, "Mine");
     const other = await joinAndAccept(app, "Other");
     const otherPrinter = await createPrinterVia(app, other.agentId, "Other printer");
@@ -1118,11 +1126,19 @@ describe("mountPrintApi — agent claim + report", () => {
     });
     expect(res.status).toBe(204);
     expect((await jobRow(jobId)).status).toBe("printing");
+    const failed = await send(app, "POST", `/print-api/agent/jobs/${jobId}/result`, {
+      bearer: mine.token,
+      body: { status: "failed", error: "foreign printer detail" },
+    });
+    expect(failed.status).toBe(204);
+    expect((await jobRow(jobId)).status).toBe("printing");
+    expect(log).not.toHaveBeenCalled();
   });
 
   it("a duplicated failed report is idempotent — attempts is bumped ONCE (the status='printing' guard)", async () => {
     // A retried report must not burn the attempt cap faster than deliveries warrant.
-    const app = mountApp();
+    const log = vi.fn<Logger>();
+    const app = mountApp({ log });
     const { agentId, token } = await joinAndAccept(app);
     const printerId = await createPrinterVia(app, agentId);
     const jobId = await enqueue(printerId, new Uint8Array([1]));
@@ -1130,7 +1146,11 @@ describe("mountPrintApi — agent claim + report", () => {
 
     const first = await send(app, "POST", `/print-api/agent/jobs/${jobId}/result`, {
       bearer: token,
-      body: { status: "failed", error: "offline" },
+      body: {
+        status: "failed",
+        error: "print_job.could_not_connect",
+        diagnostic: "could not reach printer",
+      },
     });
     expect(first.status).toBe(204);
     const second = await send(app, "POST", `/print-api/agent/jobs/${jobId}/result`, {
@@ -1141,7 +1161,10 @@ describe("mountPrintApi — agent claim + report", () => {
     const row = await jobRow(jobId);
     expect(row.status).toBe("failed");
     expect(row.attempts).toBe(1);
-    expect(row.last_error).toBe("offline");
+    expect(row.last_error).toBe("print_job.could_not_connect");
+    expect(log.mock.calls.map(([, , fields]) => fields?.diagnostic)).toEqual([
+      "could not reach printer",
+    ]);
   });
 
   it("report screens the status (a bad/absent status → 400) and the job id shape (non-uuid → 400)", async () => {

@@ -33,7 +33,7 @@ import {
   PRINTER_DELETED,
 } from "@waitron/printing";
 import { hashDeviceToken, persons, startManagementSession } from "@waitron/identity";
-import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { MANAGEMENT_COOKIE, type Logger } from "@waitron/server-kit";
 import { createClient, createAgent, FakeSink, type InvoicePrintClaim } from "@waitron/print-agent";
 import { fakeHost } from "@waitron/print-agent/testing/fake-host.js";
 import { recordSale } from "@waitron/core";
@@ -153,7 +153,7 @@ async function issue(full = true) {
 
 const inventory = { visible: [], scanned: [], pairedBluetooth: [], bluetoothOutcomes: [] };
 const MAC = "5A:4A:45:D4:FB:BB";
-async function setup(bluetooth = false) {
+async function setup(bluetooth = false, log: Logger = () => {}) {
   const sale = await issue();
   const [node] = await suite.db.select().from(nodes);
   const secret = "synthetic-agent-secret";
@@ -205,7 +205,7 @@ async function setup(bluetooth = false) {
       venueLocale: "es-ES",
       now: () => now,
     },
-    () => {},
+    log,
   );
   const token = `${agent!.id}.${secret}`;
   const fetchImpl: typeof fetch = async (input, init) =>
@@ -325,18 +325,21 @@ describe("invoice receipt API attempt boundary", () => {
       expect(await invoiceDeliveryClaimsDue(suite.db, ctx.now())).toBe(false);
     },
   );
-  it("records a sanitised current printer failure instead of transport text", async () => {
-    const ctx = await setup();
+  it("keeps the typed receipt print reason separate from the invoice delivery code", async () => {
+    const log = vi.fn<Logger>();
+    const ctx = await setup(false, log);
     const invoiceClaim = await held(ctx);
     expect(
       (
         await ctx.result({
           status: "failed",
-          error: "customer@example.test password=secret",
+          error: "print_job.connection_refused",
+          diagnostic: "private receipt transport detail",
           invoiceClaim,
         })
       ).status,
     ).toBe(204);
+    expect(log).not.toHaveBeenCalled();
     expect(await ctx.row()).toMatchObject({
       status: "failed",
       failureCode: "transport_failed",
@@ -345,8 +348,14 @@ describe("invoice receipt API attempt boundary", () => {
     expect(await ctx.jobRow()).toMatchObject({
       status: "failed",
       attempts: MAX_DELIVERY_ATTEMPTS,
-      lastError: "transport_failed",
+      lastError: "print_job.connection_refused",
     });
+    const command = await manager(ctx);
+    const listing = await command("/management-api/print-jobs", undefined, "GET");
+    expect(listing.status).toBe(200);
+    expect(await listing.json()).toContainEqual(
+      expect.objectContaining({ id: ctx.job.jobId, attempts: 1 }),
+    );
   });
   it("blocks a generic result from completing a correlated receipt", async () => {
     const ctx = await setup();
@@ -598,13 +607,13 @@ describe("invoice receipt API attempt boundary", () => {
     ).toBe(204);
     expect(
       (await suite.db.select().from(printJobs).where(eq(printJobs.id, ordinary.jobId)))[0],
-    ).toMatchObject({ status: "failed", attempts: 1, lastError: "ordinary connection detail" });
+    ).toMatchObject({ status: "failed", attempts: 1, lastError: "print_job.delivery_failed" });
     const retried = await ctx.pull();
     expect(retried.map((job) => job.id)).toEqual([]);
     expect((await ctx.result({ status: "done" }, ordinary.jobId)).status).toBe(204);
     expect(
       (await suite.db.select().from(printJobs).where(eq(printJobs.id, ordinary.jobId)))[0],
-    ).toMatchObject({ status: "failed", attempts: 1, lastError: "ordinary connection detail" });
+    ).toMatchObject({ status: "failed", attempts: 1, lastError: "print_job.delivery_failed" });
     expect(await ctx.row()).toMatchObject({ status: "sending", reportedOutcome: null });
   });
   it("retries and completes an ordinary document without an invoice token", async () => {
@@ -625,7 +634,7 @@ describe("invoice receipt API attempt boundary", () => {
     ).toBe(204);
     expect(
       (await suite.db.select().from(printJobs).where(eq(printJobs.id, ordinary.jobId)))[0],
-    ).toMatchObject({ status: "failed", attempts: 1, lastError: "printer offline" });
+    ).toMatchObject({ status: "failed", attempts: 1, lastError: "print_job.delivery_failed" });
     vi.setSystemTime(Date.now() + 5_000);
     const retry = await ctx.pull();
     expect(retry.map((job) => job.id)).toEqual([ordinary.jobId]);
@@ -1279,7 +1288,7 @@ describe("invoice receipt terminal Bluetooth endings", () => {
     ).toEqual(unrelated);
     expect(await ctx.jobRow()).toMatchObject({
       status: "failed",
-      lastError: "transport_failed",
+      lastError: "print_job.delivery_failed",
       attempts: MAX_DELIVERY_ATTEMPTS,
       claimTokenHash: acceptedClaim,
     });

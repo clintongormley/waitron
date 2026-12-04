@@ -1491,7 +1491,7 @@ describe("createAgent — push and report", () => {
     expect(host.statuses.at(-1)?.lastJobAt).toBeTypeOf("number");
   });
 
-  it("a failed send reports failed with the error text and keeps going", async () => {
+  it("a failed send reports the catch-all code and diagnostic and keeps going", async () => {
     const transport = {
       send: vi.fn().mockRejectedValueOnce(new Error("no route")).mockResolvedValueOnce(undefined),
     };
@@ -1509,7 +1509,8 @@ describe("createAgent — push and report", () => {
     await createAgent({ host, client: c }).runOnce();
     expect(c.report).toHaveBeenNthCalledWith(1, A, "a1.s", "j1", {
       status: "failed",
-      error: "no route",
+      error: "print_job.delivery_failed",
+      diagnostic: "no route",
     });
     expect(c.report).toHaveBeenNthCalledWith(2, A, "a1.s", "j2", { status: "done" });
     expect(host.statuses.at(-1)?.lastError).toBe("no route");
@@ -1540,7 +1541,7 @@ describe("createAgent — push and report", () => {
     expect(host.statuses.at(-1)?.lastError).toBeUndefined(); // clean tick clears it
   });
 
-  it("a send that rejects with a non-Error reports that value as the error text", async () => {
+  it("a non-Error rejection reports its value as a diagnostic", async () => {
     const transport = { send: vi.fn().mockRejectedValue("printer offline") };
     const host = fakeHost({ config: CONFIG, token: "a1.s", transport });
     const c = client({
@@ -1556,7 +1557,8 @@ describe("createAgent — push and report", () => {
     await createAgent({ host, client: c }).runOnce();
     expect(c.report).toHaveBeenCalledWith(A, "a1.s", "j1", {
       status: "failed",
-      error: "printer offline",
+      error: "print_job.delivery_failed",
+      diagnostic: "printer offline",
     });
     expect(host.statuses.at(-1)?.lastError).toBe("printer offline");
   });
@@ -2645,11 +2647,13 @@ describe("createAgent — inventory, discovery and resolve", () => {
     expect(sink.written).toEqual([]); // a failed resolve never reaches the transport
     expect(c.report).toHaveBeenNthCalledWith(1, A, "a1.s", "j1", {
       status: "failed",
-      error: "device gone",
+      error: "print_job.delivery_failed",
+      diagnostic: "device gone",
     });
     expect(c.report).toHaveBeenNthCalledWith(2, A, "a1.s", "j2", {
       status: "failed",
-      error: "device gone",
+      error: "print_job.delivery_failed",
+      diagnostic: "device gone",
     }); // the loop went on to the second job
     expect(host.statuses.at(-1)?.phase).toBe("running");
     expect(host.statuses.at(-1)?.lastError).toBe("device gone");

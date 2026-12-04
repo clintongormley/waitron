@@ -90,7 +90,8 @@ sticker they tap instead.
 
 Open **Print Queue** to see why a job is waiting. To add or remove a computer that prints, see [Print agents](printers.md#print-agents). If no print agent sees a USB or Bluetooth
 printer, check the printer connection and its print agent. A connection message can appear
-alongside the last reported printing error.
+alongside the last reported printing error. For a failed send, the status names the reason, with
+the printer and the number of failed attempts below it. The preview shows the same reason.
 
 If prints take several seconds to start over Bluetooth, switch the printer off and on again.
 

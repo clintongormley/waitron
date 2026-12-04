@@ -100,7 +100,9 @@ Android, **Pegatina NFC…** escribe una pegatina a la que basta acercar el tel�
 
 Abre **Cola de impresión** para ver por qué espera un trabajo. Para añadir o eliminar un ordenador que imprime, consulta [Agentes de impresión](printers.md#print-agents). Si ningún agente ve una impresora
 USB o Bluetooth, comprueba la conexión de la impresora y su agente de impresión. El mensaje de
-conexión puede aparecer junto al último error de impresión comunicado.
+conexión puede aparecer junto al último error de impresión comunicado. Si falla el envío, el estado
+indica el motivo y, debajo, la impresora y el número de intentos fallidos. La vista previa muestra
+el mismo motivo.
 
 Si la impresora tarda varios segundos en empezar a imprimir por Bluetooth, apágala y vuelve a encenderla.
 

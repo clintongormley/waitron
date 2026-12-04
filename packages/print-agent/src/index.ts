@@ -72,11 +72,14 @@ export {
   NetworkTcpTransport,
   RoutingTransport,
   UsbTransport,
+  isPrintSendFailureCode,
+  printSendFailureCode,
 } from "./transport.js";
 export type {
   NetworkTcpOptions,
   PrintTransport,
   PrinterTarget,
+  PrintSendFailureCode,
   Transport,
   TransportAdapters,
   TransportKind,

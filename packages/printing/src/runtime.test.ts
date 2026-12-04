@@ -161,12 +161,12 @@ describe("runAgentOnce (pull → push → report)", () => {
       const failed = await jobRow(tx, downJob);
       expect(failed.status).toBe("failed");
       expect(failed.attempts).toBe(1);
-      expect(failed.lastError).toBe("printer offline");
+      expect(failed.lastError).toBe("print_job.delivery_failed");
       expect(failed.deliveredAt).toBeNull();
     });
   });
 
-  it("records a non-Error push rejection as its stringified form in last_error", async () => {
+  it("records the catch-all when the transport rejects with a non-Error value", async () => {
     await setup();
     const agentId = await seedAgent();
     await withTransaction(suite.db, async (tx) => {
@@ -182,7 +182,7 @@ describe("runAgentOnce (pull → push → report)", () => {
       expect(result).toEqual({ claimed: 1, delivered: 0, failed: 1 });
       const row = await jobRow(tx, jobId);
       expect(row.status).toBe("failed");
-      expect(row.lastError).toBe("drawer jammed");
+      expect(row.lastError).toBe("print_job.delivery_failed");
     });
   });
 

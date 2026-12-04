@@ -1814,10 +1814,15 @@ describe("printers-screen", () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
 
-    expect(text(el, "[data-test=job-status-j1]")).toBe(jobStatusName("failed", "es-ES"));
+    expect(text(el, "[data-test=job-status-j1]")).toBe(
+      codeMessage("print_job.delivery_failed", "es-ES"),
+    );
     expect(text(el, "[data-test=job-attempts-j1]")).toContain("2");
     expect(text(el, "[data-test=job-printer-j1]")).toBe("Kitchen"); // resolved from the printer list
-    expect(text(el, "[data-test=job-error-j1]")).toBe("printer offline");
+    expect(text(el, "[data-test=job-error-j1]")).toBe(codeMessage("print_job.delivery_failed"));
+    expect(text(el, "[data-test=job-send-attempts-j1]")).toBe(
+      `Kitchen. ${fill("printers.job_tries", { count: "2" })}`,
+    );
     expect(q(el, "[data-test=job-error-j2]")).toBeNull();
   });
 
@@ -4329,7 +4334,7 @@ it("steps through the sorted and filtered queue, skipping jobs without a printou
   await userEvent.click(next.shadowRoot!.querySelector("button")!);
   await flush(el);
   expect(text(el, "[data-test=preview-status]")).toBe(jobStatusName("failed"));
-  expect(text(el, "[data-test=preview-reason]")).toBe("printer offline");
+  expect(text(el, "[data-test=preview-reason]")).toBe(codeMessage("print_job.delivery_failed"));
   expect(q(el, "[data-test=preview-time]")?.getAttribute("datetime")).toBe(failed.createdAt);
   expect(q(el, "[data-test=preview-reprint]")).toBeNull();
 
@@ -6362,11 +6367,12 @@ it("offers a printout for a document beside a drawer command without a preview",
   expect(q(el, "[data-test=view-job-drawer]")).toBeNull();
 });
 
-it("distinguishes job statuses with coloured dots while preserving the status text", async () => {
+it("distinguishes job statuses with coloured dots and words the failed send", async () => {
   const allJobs = (["queued", "printing", "done", "failed"] as const).map((status) => ({
     ...jobs[0]!,
     id: status,
     status,
+    lastError: status === "failed" ? "print_job.could_not_connect" : null,
   }));
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
     api: stubApi({ listRecentJobs: vi.fn().mockResolvedValue(allJobs) }),
@@ -6374,11 +6380,16 @@ it("distinguishes job statuses with coloured dots while preserving the status te
   await flush(el);
   const colors = allJobs.map((job) => {
     const status = q(el, `[data-test=job-status-${job.id}]`)!;
-    expect(status.textContent).toBe(jobStatusName(job.status));
+    expect(status.textContent).toBe(
+      job.lastError === null ? jobStatusName(job.status) : codeMessage(job.lastError),
+    );
     return getComputedStyle(status, "::before").backgroundColor;
   });
   expect(new Set(colors).size).toBe(4);
   expect(colors).not.toContain("rgba(0, 0, 0, 0)");
+  expect(text(el, "[data-test=job-send-attempts-failed]")).toBe(
+    `${fill("printers.job_connect_details", { printer: "Kitchen" })} ${fill("printers.job_tries", { count: "2" })}`,
+  );
 });
 
 it("lines a job's status text up with the text beside it in its row", async () => {
@@ -10382,7 +10393,7 @@ describe("printers-screen Bluetooth pairing", () => {
 });
 
 describe("Bluetooth calibration transport outcomes", () => {
-  const TRANSPORT_FAILURE = "Bluetooth send failed";
+  const TRANSPORT_FAILURE = "print_job.delivery_failed";
   const bluetoothPrinter: Printer = {
     ...printers[0]!,
     id: "p5",
@@ -10439,12 +10450,12 @@ describe("Bluetooth calibration transport outcomes", () => {
     await flush(el);
 
     expect(text(el, "[data-test=calibration-job-failed]")).toBe(
-      t("printers.calibration_job_failed").replace("{reason}", TRANSPORT_FAILURE),
+      t("printers.calibration_job_failed").replace("{reason}", codeMessage(TRANSPORT_FAILURE)),
     );
     expect(q(el, "[data-test=calibration-job-failed]")!.getAttribute("role")).toBe("alert");
   });
 
-  it("shows the agent's own reason for a calibration print that failed for another cause", async () => {
+  it("uses safe wording for an unrecognised calibration failure", async () => {
     const offline = job({ id: "j9", printerId: "p1", status: "failed", lastError: "offline" });
     const { el } = await mountWith({
       listRecentJobs: vi.fn().mockResolvedValueOnce([]).mockResolvedValue([offline]),
@@ -10453,7 +10464,9 @@ describe("Bluetooth calibration transport outcomes", () => {
     q(el, "[data-test=print-ruler-p1]")!.click();
     await flush(el);
 
-    expect(text(el, "[data-test=calibration-job-failed]")).toBe("No se ha impreso: offline");
+    expect(text(el, "[data-test=calibration-job-failed]")).toBe(
+      fill("printers.calibration_job_failed", { reason: codeMessage("print_job.delivery_failed") }),
+    );
   });
 
   it("says nothing about a calibration print while it waits or once it printed, nor about one another dialog sent", async () => {
@@ -10475,7 +10488,9 @@ describe("Bluetooth calibration transport outcomes", () => {
     expect(q(el, "[data-test=calibration-job-failed]")).toBeNull();
     q(el, "[data-test=print-sample-receipt-p5]")!.click();
     await flush(el);
-    expect(text(el, "[data-test=calibration-job-failed]")).toBe("No se ha impreso: paper out");
+    expect(text(el, "[data-test=calibration-job-failed]")).toBe(
+      fill("printers.calibration_job_failed", { reason: codeMessage("print_job.delivery_failed") }),
+    );
   });
 
   it("keeps the latest calibration print when an earlier one's reply arrives after it", async () => {
@@ -10509,6 +10524,8 @@ describe("Bluetooth calibration transport outcomes", () => {
   });
 
   it("shows an earlier calibration print's reply when a later print was refused", async () => {
+    const firstReason = "print_job.connection_refused";
+    const secondReason = "print_job.stopped_answering";
     let releaseSecond!: () => void;
     const { el } = await mountWith({
       testPrint: vi
@@ -10523,14 +10540,18 @@ describe("Bluetooth calibration transport outcomes", () => {
       listRecentJobs: vi
         .fn()
         .mockResolvedValue([
-          job({ id: "j8", printerId: "p1", status: "failed", lastError: "OLD" }),
-          job({ id: "j9", printerId: "p1", status: "failed", lastError: "A-FAILED" }),
+          job({ id: "j8", printerId: "p1", status: "failed", lastError: firstReason }),
+          job({ id: "j9", printerId: "p1", status: "failed", lastError: secondReason }),
         ]),
     });
     await openPrinter(el, "p1");
     q(el, "[data-test=print-ruler-p1]")!.click();
     await flush(el);
-    expect(text(el, "[data-test=calibration-job-failed]")).toBe("No se ha impreso: OLD");
+    expect(text(el, "[data-test=calibration-job-failed]")).toBe(
+      fill("printers.calibration_job_failed", {
+        reason: codeMessage(firstReason),
+      }),
+    );
     q(el, "[data-test=print-ruler-p1]")!.click();
     await flush(el);
     q(el, "[data-test=calibration-next]")!.click();
@@ -10541,10 +10562,14 @@ describe("Bluetooth calibration transport outcomes", () => {
     releaseSecond();
     await flush(el);
 
-    expect(text(el, "[data-test=calibration-job-failed]")).toBe("No se ha impreso: A-FAILED");
+    expect(text(el, "[data-test=calibration-job-failed]")).toBe(
+      fill("printers.calibration_job_failed", {
+        reason: codeMessage(secondReason),
+      }),
+    );
   });
 
-  it("shows an agent's reason verbatim, even one holding replacement patterns", async () => {
+  it("does not show raw diagnostics with replacement patterns in calibration", async () => {
     const reason = "write failed: $& cost $$5 $' $`";
     const { el } = await mountWith({
       listRecentJobs: vi
@@ -10558,7 +10583,9 @@ describe("Bluetooth calibration transport outcomes", () => {
     q(el, "[data-test=print-ruler-p1]")!.click();
     await flush(el);
 
-    expect(text(el, "[data-test=calibration-job-failed]")).toBe(`No se ha impreso: ${reason}`);
+    expect(text(el, "[data-test=calibration-job-failed]")).toBe(
+      fill("printers.calibration_job_failed", { reason: codeMessage("print_job.delivery_failed") }),
+    );
   });
 
   it("forgets the calibration print when the dialog closes", async () => {
@@ -10669,7 +10696,9 @@ describe("Bluetooth calibration transport outcomes", () => {
               "print_job.drawer_outcome_unknown",
             );
             expect(text(el, "[data-test=job-wait-waiting]")).not.toBe("printer.not_visible");
-            expect(text(el, "[data-test=job-error-waiting]")).toBe("paper out");
+            expect(text(el, "[data-test=job-error-waiting]")).toBe(
+              codeMessage("print_job.delivery_failed"),
+            );
             expect(text(el, "[data-test=job-attempts-expired]")).toBe("0");
             expect(text(el, "[data-test=job-attempts-unknown]")).toBe("0");
             expect(q(el, "[data-test=resend-job-expired]")).toBeNull();
@@ -10683,11 +10712,19 @@ describe("Bluetooth calibration transport outcomes", () => {
     }
 
   it("shows a transport failure and its actual attempt count", async () => {
-    const { el } = await mountWith({ listRecentJobs: vi.fn().mockResolvedValue([ended, jobs[0]]) });
+    const { el } = await mountWith({
+      listRecentJobs: vi.fn().mockResolvedValue([ended, { ...jobs[0], attempts: 1 }]),
+    });
 
-    expect(text(el, "[data-test=job-error-j11]")).toBe(TRANSPORT_FAILURE);
+    expect(text(el, "[data-test=job-error-j11]")).toBe(codeMessage(TRANSPORT_FAILURE));
     expect(text(el, "[data-test=job-attempts-j11]")).toBe("5");
-    expect(text(el, "[data-test=job-attempts-j1]")).toBe("2");
+    expect(text(el, "[data-test=job-send-attempts-j11]")).toBe(
+      `Bar Bluetooth. ${fill("printers.job_tries", { count: "5" })}`,
+    );
+    expect(text(el, "[data-test=job-attempts-j1]")).toBe("1");
+    expect(text(el, "[data-test=job-send-attempts-j1]")).toBe(
+      `Kitchen. ${t("printers.job_one_try")}`,
+    );
   });
   for (const theme of ["light", "dark"] as const) {
     for (const locale of ["en", "es-ES"] as const) {
@@ -10704,7 +10741,7 @@ describe("Bluetooth calibration transport outcomes", () => {
               },
               theme,
             );
-            expect(text(el, "[data-test=job-error-j11]")).toBe(TRANSPORT_FAILURE);
+            expect(text(el, "[data-test=job-error-j11]")).toBe(codeMessage(TRANSPORT_FAILURE));
             expect(text(el, "[data-test=job-attempts-j11]")).toBe("5");
             await page.screenshot({
               path: `__screenshots__/a984-jobs-${theme}-${locale}-${width}.png`,
@@ -15258,7 +15295,7 @@ describe("searching and filtering the printer tables", () => {
             ]),
         });
         await selectTab(el, "queue");
-        await searchTable(el, "jobs-table", "printer offline");
+        await searchTable(el, "jobs-table", codeMessage("print_job.delivery_failed"));
         expect(rowKeys(el, "jobs-table")).toEqual(["j1"]);
         await searchTable(el, "jobs-table", codeMessage("printer.not_visible"));
         expect(rowKeys(el, "jobs-table")).toEqual(["j4"]);

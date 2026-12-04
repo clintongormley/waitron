@@ -1,6 +1,11 @@
 import { sql, type SQL } from "drizzle-orm";
 import { claimRows, nowIso, type Transaction } from "@waitron/db";
-import type { PrintTransport, PrinterTarget, Transport } from "@waitron/print-agent";
+import {
+  printSendFailureCode,
+  type PrintTransport,
+  type PrinterTarget,
+  type Transport,
+} from "@waitron/print-agent";
 
 /** Jobs handled per demo delivery pass. */
 export const PULL_BATCH_LIMIT = 50;
@@ -224,11 +229,10 @@ export async function runAgentOnce(deps: AgentRuntimeDeps): Promise<AgentRunResu
       // (measured 2026-09-22).
       await transport.send(target, new Uint8Array(job.payload));
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
       await reportPrintJob(tx, {
         agentId,
         jobId: job.id,
-        outcome: { status: "failed", error: message },
+        outcome: { status: "failed", error: printSendFailureCode(error) },
       });
       failed += 1;
       continue;

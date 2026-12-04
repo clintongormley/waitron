@@ -7,6 +7,10 @@ declare module "@waitron/shared" {
     "print_job.not_found": { id: string };
     /** The job is a drawer command or remains eligible for automatic delivery. */
     "print_job.not_resendable": { id: string };
+    "print_job.could_not_connect": Record<string, never>;
+    "print_job.connection_refused": Record<string, never>;
+    "print_job.stopped_answering": Record<string, never>;
+    "print_job.delivery_failed": Record<string, never>;
     /** An unsent drawer command expired; stored in print_jobs.last_error, never retried. */
     "print_job.drawer_expired": Record<string, never>;
     /** A claimed drawer has no reported outcome; repeating its pulse is forbidden. */

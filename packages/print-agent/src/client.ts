@@ -126,7 +126,9 @@ export interface PullReply {
   bluetoothCommands?: BluetoothCommand[];
 }
 
-export type JobOutcome = ({ status: "done" } | { status: "failed"; error: string }) & {
+export type JobOutcome = (
+  { status: "done" } | { status: "failed"; error: string; diagnostic?: string }
+) & {
   invoiceClaim?: InvoicePrintClaim;
 };
 
@@ -639,7 +641,11 @@ export function createClient(opts: {
         {
           method: "POST",
           headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-          body: JSON.stringify(outcome),
+          body: JSON.stringify(
+            outcome.status === "failed" && outcome.diagnostic !== undefined
+              ? { ...outcome, diagnostic: outcome.diagnostic.slice(0, MAX_OUTCOME_ERROR_LENGTH) }
+              : outcome,
+          ),
         },
         parseVoid,
       );

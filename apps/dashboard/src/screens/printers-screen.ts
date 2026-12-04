@@ -84,6 +84,7 @@ import {
   jobWaitMessage,
 } from "../widgets/printer-job-status.js";
 import { formatIsoMinute, formatRecentMinute } from "../date-utils.js";
+import { renderQueueJobStatus } from "./printer-queue-view.js";
 import { settingsCardStyles, settingsRows, type SettingsRow } from "../widgets/settings-card.js";
 import {
   printerEditForm,
@@ -470,6 +471,17 @@ export class PrintersScreen extends LitElement {
         height: var(--wt-space-2);
         border-radius: 50%;
         background: var(--wt-color-text-muted);
+      }
+      wt-data-table::part(job-failed),
+      wt-data-table::part(job-held),
+      wt-data-table::part(job-unknown) {
+        font-weight: var(--wt-font-weight-bold);
+      }
+      wt-data-table::part(job-send-details) {
+        max-width: calc(var(--wt-space-6) * 10);
+        margin-block: var(--wt-space-1) 0;
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
       }
       wt-data-table::part(job-done)::before {
         background: var(--wt-color-success);
@@ -4394,14 +4406,7 @@ export class PrintersScreen extends LitElement {
           [jobStatusName(jobStatus(j)), jobErrorMessage(j) ?? "", jobWaitMessage(j) ?? ""].join(
             " ",
           ),
-        cell: (j) => {
-          const status = jobStatus(j);
-          const waiting = jobWaitMessage(j);
-          const error = jobErrorMessage(j);
-          return html`<span part=${`job-status job-${status}`} data-test=${`job-status-${j.id}`}
-              >${jobStatusName(status)}</span
-            >${error === undefined ? nothing : html`<p part="job-reason" data-test=${`job-error-${j.id}`}>${error}</p>`}${waiting === undefined ? nothing : html`<p part="job-reason" data-test=${`job-wait-${j.id}`}>${waiting}</p>`}`;
-        },
+        cell: renderQueueJobStatus,
       },
       {
         key: "attempts",

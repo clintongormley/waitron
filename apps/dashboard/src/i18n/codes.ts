@@ -424,6 +424,22 @@ export const CODE_MESSAGES: Readonly<
     en: "No print agent currently sees this printer. Check the printer connection and print agent.",
     es: "Ningún agente de impresión ve esta impresora ahora. Comprueba la conexión de la impresora y el agente.",
   },
+  "print_job.could_not_connect": {
+    en: "Couldn't reach the printer",
+    es: "No se pudo conectar con la impresora",
+  },
+  "print_job.connection_refused": {
+    en: "The printer refused the connection",
+    es: "La impresora rechazó la conexión",
+  },
+  "print_job.stopped_answering": {
+    en: "The printer stopped answering",
+    es: "La impresora dejó de responder",
+  },
+  "print_job.delivery_failed": {
+    en: "Printing failed",
+    es: "No se ha podido imprimir",
+  },
   "print_job.drawer_expired": {
     en: "The drawer command expired before it was sent. Open the drawer again if needed.",
     es: "La orden del cajón caducó antes de enviarse. Vuelve a abrirlo si hace falta.",
