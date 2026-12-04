@@ -12,7 +12,7 @@ export const tableReportStyles = css`
   }
 
   :host([report]) [data-numeric] {
-    white-space: nowrap;
+    text-wrap: nowrap;
   }
 
   :host([report]) :is(tbody, tfoot) tr {
