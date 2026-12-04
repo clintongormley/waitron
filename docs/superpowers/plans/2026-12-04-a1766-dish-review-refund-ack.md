@@ -1,34 +1,38 @@
 # A1766 slice 3l. Back from a refund acknowledgment to dish review
 
-When you open **View acknowledgment** while reviewing dishes in Pay, browser Back, Escape and
-**Back** return you to the same dish review, with the dishes you picked and focus on **View
-acknowledgment**. If the picked dishes change while the acknowledgment is open and the review
-closes, you return to the dish list. [Design decisions 7–12](../specs/2026-12-01-till-browser-back-design.md#decisions)
-cover nested views. Acknowledgments from other untracked payment screens and docked Counter Pay
-remain open work.
+When you open **View acknowledgment** while reviewing dishes at a table or in separate Counter
+Pay, browser Back, Escape and **Back** return you to the same review, with the dishes you picked
+and focus on **View acknowledgment**. If the review closes while the acknowledgment is visible,
+you return to the dish list or Pay, whichever is still available.
+[Design decisions 7–12](../specs/2026-12-01-till-browser-back-design.md#decisions) cover nested
+views. Other untracked acknowledgment screens, a reply still loading when you leave review, and
+docked Counter Pay remain open work.
 
-1. In `apps/till/src/till-app-pay-for-items.test.ts`, reuse the handheld table’s `wo-4` dish review
-   setup and give its existing payment a completed refund. Open the acknowledgment from the review
-   of Tarta (dish 4). Spy on `history.pushState` and check for one `/payment/refund-acknowledgment`
-   step. Watch this fail first. Reopen for browser Back, Escape and the acknowledgment’s **Back**.
-   Check `/payment/items-review`, the same dish and amount, focus on **View acknowledgment** and
-   no discard question. Forward replaces the closed acknowledgment’s entry with dish review.
-2. In `apps/till/src/till-navigation.ts`, let `enterPayChild` take `refund-acknowledgment` from
-   `items-review`. In `apps/till/src/widgets/bill-pay-dialog.ts`, let `canTrackRefundAcknowledgment`
-   admit a separate dish review. The navigator checks the actual parent address, and the existing
-   acknowledgment exit and focus handling serve all three Back controls.
-3. In the same Chromium file, remove the picked line while the acknowledgment is open. First see
-   the stale acknowledgment or address. In the widget’s existing review-retirement conditions,
-   recognize the underlying review while its acknowledgment covers it. Reuse
-   `retirePayChild("items-review", "items")` to dismiss the acknowledgment and replace its
-   address, then check Back skips the retired review. If the review loses eligibility to show
-   Items altogether, use the existing retirement to Pay. Keep the widget at or below 2,500 lines.
-4. Rerun the changed browser file, the existing Counter dish-review and acknowledgment cases,
-   Till typecheck, and `scripts/product-file-size.test.ts` and `scripts/no-history-length.test.ts`.
-   Record Back through dish review at phone width. Update the acknowledgment paragraph in
-   `docs/developers/design-system.md`, the English and Spanish `table-service.md` guides under
-   `apps/server/src/guide/`, and the A1766 entry in `docs/backlog.md`. Run `guide-content.test.ts`
-   for the guide changes.
+1. In `apps/till/src/till-app-pay-for-items.test.ts`, reuse the phone-width table’s `wo-4` dish
+   review setup and seed a completed refund, sharing the fixture with the Counter case through
+   `apps/till/test/bill-pay-app.ts`. Open the acknowledgment from review of Tarta (dish 4). Spy on
+   `history.pushState` and watch the check for one `/payment/refund-acknowledgment` step fail first.
+   Reopen for browser Back, Escape and the acknowledgment’s **Back**. Check `/payment/items-review`,
+   the same dish and amount, focus on **View acknowledgment** and no discard question. Forward
+   replaces the closed acknowledgment’s entry with dish review.
+2. In `apps/till/src/till-app-counter-payment-window.test.ts`, reuse `sentWaitingOrder` to open a
+   completed refund’s acknowledgment over separate Counter dish review. Back returns to the
+   review. Reopen, make Items unavailable as the existing barred-Items case does, and check the
+   acknowledgment closes at `/payment/pay`. At the table, remove the picked line while the
+   acknowledgment is open and check it closes at `/payment/items` with focus on the Items header.
+   Watch those retirement checks fail. Check the next Back skips the retired entries.
+3. In `apps/till/src/till-navigation.ts`, add `items-review` to the exception for
+   `refund-acknowledgment` alone. In `apps/till/src/widgets/bill-pay-dialog.ts`, let
+   `canTrackRefundAcknowledgment` admit an open, separate dish review. Widen the existing Items
+   and review retirement conditions to recognize review under the acknowledgment. Reuse
+   `retirePayChild` and its close event. In `apps/till/src/till-app.ts`, restore focus to the
+   Items header when the trigger has gone. Keep both files within their recorded limits.
+4. Rerun both changed browser files and the existing payment acknowledgment cases. Run Till
+   typecheck and `scripts/product-file-size.test.ts` and `scripts/no-history-length.test.ts`.
+   Record Back through dish review at phone width and keep the recording in Lane K receipts.
+   Update the acknowledgment paragraph in `docs/developers/design-system.md` and the English and
+   Spanish `table-service.md` guides under `apps/server/src/guide/` for the newly covered screens.
+   Run the guide checks and update `docs/backlog.md` for the work still open.
 
-Budget three hours to open the PR. Estimate code **+6–15 / −6–15**, tests **+55–85 / −0–3** and
-other docs **+5–10 / −3–7**. The payment and refund calls stay as they are.
+Budget three hours to open the PR. Estimate code **+10–19 / −9–18**, tests and support
+**+85–115 / −0–3**, and other docs **+5–10 / −3–7**. The payment and refund calls stay as they are.
