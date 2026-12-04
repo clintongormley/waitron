@@ -488,8 +488,12 @@ visible. The explicit general `recover` helper remains manual. Non-planner healt
 report a stop for a person to resolve.
 
 The health reader requests job inventories in pages of 30 and run inventories in pages of 100.
-GET failures reporting HTTP 5xx get two 15-second attempts, one second apart. Writes and
-JSON parse errors are not retried; the final request error remains visible.
+Each GET attempt has a 15-second limit. On HTTP 5xx, standalone health commands retry workflow
+and job inventory pages up to twice, one second apart. If the inventory is still unreadable,
+the log reports `GitHub unreadable` with the page and status. An unreadable inventory supplies
+no queue verdict or basis for recovery. A read failure during post-cancellation verification
+still reports that a person must intervene. Routing and other GETs keep one retry on HTTP 5xx.
+Writes and JSON parse errors are never retried, and the final error remains visible.
 The router's explicit blind decisions and a failed routing-module fetch log
 `CI_ROUTE_BLIND run=ID attempt=N` once. Use those lines to count reported blind choices after deployment. The workflow-module
 fetch also retries once after one second. A routing step that crashes or reaches its existing

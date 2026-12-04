@@ -1500,6 +1500,43 @@ describe("scheduled PR planner recovery", () => {
     return f;
   }
 
+  it.each([
+    { command: "recover-planners", failures: 3 },
+    { command: "check", failures: 3 },
+    { command: "check", failures: 2 },
+  ])("handles $failures GitHub 502 replies in $command", async ({ command, failures }) => {
+    const f = planner(),
+      reports = [];
+    const endpoint = "/repos/fixture/waitron/actions/runs/12/attempts/1/jobs?per_page=30&page=1";
+    let attempts = 0;
+    const request = (path, options) => {
+      if (path !== endpoint) return f.options.request(path, options);
+      return health.githubRequest(path, options, () => {
+        attempts++;
+        if (attempts <= failures)
+          throw Object.assign(new Error("Bad Gateway"), { stderr: "gh: Bad Gateway (HTTP 502)" });
+        return JSON.stringify({ total_count: 1, jobs: [f.job] });
+      });
+    };
+    const check = health.healthCommand(
+      command,
+      { ...f.options, request },
+      {
+        report: (line) => reports.push(line),
+      },
+    );
+    if (failures === 2) {
+      await expect(check).rejects.toThrow("SERVER STUCK: runs 12");
+    } else {
+      await check;
+      expect(reports.join("\n")).toContain(`GitHub unreadable: ${endpoint}`);
+      expect(reports.join("\n")).toContain("HTTP 502");
+      expect(reports.join("\n")).not.toMatch(/SERVER STUCK|No stalled server queue/);
+    }
+    expect(attempts).toBe(3);
+    expect(f.calls.filter(([, options]) => options?.method === "POST")).toEqual([]);
+  });
+
   it.each(["full", "free", "read refused"])(
     "uses current capacity for planner rescue when the read is %s",
     async (capacity) => {

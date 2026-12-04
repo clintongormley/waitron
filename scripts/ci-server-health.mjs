@@ -131,7 +131,7 @@ function owned(run, repositoryId) {
 async function runJobs(options, run, attempt = run.run_attempt) {
   const { request, repository } = options;
   const jobs = await inventory(
-    request,
+    options.requestInventory ?? request,
     `/repos/${repository}/actions/runs/${run.id}/attempts/${attempt}/jobs`,
     "jobs",
     undefined,
@@ -194,7 +194,7 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
     for (const run of await readInventory(
       () =>
         inventory(
-          request,
+          options.requestInventory ?? request,
           `/repos/${repository}/actions/workflows/ci.yml/runs?status=${status}`,
           "workflow_runs",
           undefined,
@@ -720,7 +720,7 @@ export async function recoverServer(options) {
 async function completedServerTraffic(options) {
   const { request, repository, repositoryId, now = Date.now() } = options;
   const runs = await inventory(
-    request,
+    options.requestInventory ?? request,
     `/repos/${repository}/actions/workflows/ci.yml/runs?status=completed`,
     "workflow_runs",
     100,
@@ -741,7 +741,14 @@ export async function needsServerProbe(options) {
   return !(await serverHealth(options)).recent && !(await completedServerTraffic(options));
 }
 
-export async function healthCommand(command, options, { report, output, refreshCapacity }) {
+export async function healthCommand(command, requestOptions, { report, output, refreshCapacity }) {
+  const options =
+    command === "route"
+      ? requestOptions
+      : {
+          ...requestOptions,
+          requestInventory: (path) => requestOptions.request(path, { healthInventory: true }),
+        };
   try {
     if (command === "route") {
       let answer;
@@ -852,7 +859,11 @@ export async function healthCommand(command, options, { report, output, refreshC
   }
 }
 
-export function githubRequest(path, { method = "GET", body, token } = {}, execute = execFileSync) {
+export function githubRequest(
+  path,
+  { method = "GET", body, token, healthInventory = false } = {},
+  execute = execFileSync,
+) {
   const args = ["api", path, "--method", method];
   if (body !== undefined) args.push("--input", "-");
   const options = {
@@ -862,18 +873,20 @@ export function githubRequest(path, { method = "GET", body, token } = {}, execut
     input: body === undefined ? undefined : JSON.stringify(body),
     ...(token ? { env: { ...process.env, GH_TOKEN: token } } : {}),
   };
+  const retries = healthInventory ? 2 : 1;
   let result;
   for (let attempt = 0; ; attempt++) {
     try {
       result = execute("gh", args, options);
       break;
     } catch (error) {
-      if (
-        method !== "GET" ||
-        attempt ||
-        !/\bHTTP 5\d\d\b/.test(String(error.stderr ?? error.message))
-      )
+      const status = /\bHTTP 5\d\d\b/.exec(String(error.stderr ?? error.message))?.[0];
+      if (method !== "GET" || !status) throw error;
+      if (attempt === retries) {
+        if (healthInventory)
+          throw new InventoryUnavailable(`GitHub unreadable: ${path} (${status})`);
         throw error;
+      }
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000);
     }
   }
