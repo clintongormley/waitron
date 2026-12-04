@@ -120,11 +120,12 @@ so can a receipt still unpaid or closed as a deferred payment: what is owed stay
 a later payment settles the receipt, and the accountant's deferred sheet names the full invoice
 beside the receipt.
 
-On a bill set for a full invoice, a payer who wants their own receipt gets a full invoice to the bill's
-customer, sent the way the bill's invoice is set to go (`issueAdvance`, `apps/server/src/bill-advances.ts`).
+After **Yes**, Pay shows that payer's own invoice line, starting from the bill's choice: a payer can
+take a ticket, or a full invoice to any customer, sent the way they choose. The payment row keeps
+that choice, and the advance is issued from it (`issueAdvance`, `apps/server/src/bill-advances.ts`;
+[piece 1b plan](../superpowers/plans/2026-12-02-advance-full-invoice.md)).
 
-To build: a ticket, or a full invoice to another customer, for one payer when paying
-([piece 1b plan](../superpowers/plans/2026-12-02-advance-full-invoice.md), PR B), and an advance paid before the
+To build: an advance paid before the
 day, such as a company's €1,000 for its staff dinner, where staff record the transfer against the
 booking, or the booking takes the payment, and Waitron issues the company a full invoice for the
 advance and deducts it on the night (piece 4). Where the company can pay afterwards instead, the dinner can
@@ -132,7 +133,7 @@ be closed as a deferred payment (`POST /api/working-orders/:id/close-deferred`,
 `apps/server/src/deferred-close-api.ts`), which issues the invoice on the night, so no advance
 arises (owner, 2026-11-18). A walkout's ticket is for the full amount, with everything still owed.
 
-Owner, 2026-11-19 (decision D1 and the 20:30 answers): a part payment during the meal is an advance, with its own invoice and VAT, only when its payer wants their own receipt, and the final ticket takes it off; the adviser is still to confirm the details. The till's advance ticket is built, and since TILL-REDESIGN-FISCAL PR 7b its ticket can be made a full invoice in Find a bill until the table's bill takes it off; left are an advance issued as a full invoice when it is paid and an advance paid before the day. Fiscal: the owner lands it.
+Owner, 2026-11-19 (decision D1 and the 20:30 answers): a part payment during the meal is an advance, with its own invoice and VAT, only when its payer wants their own receipt, and the final ticket takes it off; the adviser is still to confirm the details. The till's advance ticket is built, and since TILL-REDESIGN-FISCAL PR 7b its ticket can be made a full invoice in Find a bill until the table's bill takes it off; left is an advance paid before the day. Fiscal: the owner lands it.
 
 ## Adviser confirmation: supplier invoice numbers by issue year
 
