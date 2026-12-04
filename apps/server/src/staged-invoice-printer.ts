@@ -1,12 +1,9 @@
 import "./errors.js";
 import { and, eq } from "drizzle-orm";
 import {
-  billAdvances,
-  billPayments,
   isReceiptPrinter,
   printers,
   sales,
-  workingOrders,
   type StagedInvoiceDelivery,
   type Transaction,
 } from "@waitron/db";
@@ -15,7 +12,8 @@ import { readInvoicePrinterChoices } from "./document-printer-offers.js";
 import {
   printerLookup,
   resolveInvoicePrinter,
-  saleDelivery,
+  joinSaleDelivery,
+  SALE_DELIVERY,
   type DevicePrinter,
   type InvoiceFallback,
   type PrinterLookup,
@@ -120,24 +118,20 @@ export async function usedSaleInvoiceDelivery(
   tx: Transaction,
   saleId: string,
 ): Promise<{ used: UsedInvoiceDelivery; operatorId: string | null } | null> {
-  const [sale] = await tx
-    .select({
-      recipient: sales.counterpartyTaxId,
-      operatorId: sales.operatorId,
-      deviceId: sales.deviceId,
-      workingOrderId: sales.workingOrderId,
-      billDelivery: workingOrders.invoiceDelivery,
-      paymentDelivery: billPayments.invoiceDelivery,
-    })
-    .from(sales)
-    .leftJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
-    .leftJoin(billAdvances, eq(billAdvances.advanceSaleId, sales.id))
-    .leftJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
-    .where(eq(sales.id, saleId));
-  const delivery = sale === undefined ? null : saleDelivery(sale);
-  if (sale?.recipient == null || delivery === null) return null;
+  const [sale] = await joinSaleDelivery(
+    tx
+      .select({
+        recipient: sales.counterpartyTaxId,
+        operatorId: sales.operatorId,
+        deviceId: sales.deviceId,
+        delivery: SALE_DELIVERY,
+      })
+      .from(sales)
+      .$dynamic(),
+  ).where(eq(sales.id, saleId));
+  if (sale?.recipient == null || sale.delivery === null) return null;
   return {
-    used: await usedInvoiceDelivery(tx, delivery, sale.deviceId),
+    used: await usedInvoiceDelivery(tx, sale.delivery, sale.deviceId),
     operatorId: sale.operatorId,
   };
 }

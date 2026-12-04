@@ -17,7 +17,6 @@ import { alias } from "drizzle-orm/sqlite-core";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import {
   billAdvances,
-  billPayments,
   invoiceDeliveries,
   invoiceSeries,
   isReceiptPrinter,
@@ -28,7 +27,6 @@ import {
   saleVoids,
   unpaidDepartures,
   withTransaction,
-  workingOrders,
 } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import {
@@ -47,7 +45,8 @@ import {
   enqueueOriginalReceipt,
   printerLookup,
   resolveInvoicePrinter,
-  saleDelivery,
+  joinSaleDelivery,
+  SALE_DELIVERY,
 } from "./receipt-print.js";
 import type { LayOutSaleReceipt } from "./receipt-print.js";
 import type { FiscalBackend } from "@waitron/fiscal";
@@ -245,17 +244,8 @@ function hasOriginalJob(q: Transaction, saleId: SQLiteColumn): SQL {
  * and have no original job: a bill's invoice, or an advance's own receipt or invoice. `workingOrderId` is null
  * for an advance.
  */
-export async function owedSales(q: Transaction, nodeId: string, now: Date, saleId?: string) {
-  const rows = await owedSalesQuery(q, nodeId, now, saleId);
-  return rows.map(({ billDelivery, paymentDelivery, ...row }) => ({
-    ...row,
-    delivery: saleDelivery({ workingOrderId: row.workingOrderId, billDelivery, paymentDelivery }),
-  }));
-}
-
-/** {@link owedSales}'s read, before each sale's delivery is picked. */
-export function owedSalesQuery(q: Transaction, nodeId: string, now: Date, saleId?: string) {
-  return (
+export function owedSales(q: Transaction, nodeId: string, now: Date, saleId?: string) {
+  return joinSaleDelivery(
     q
       .select({
         saleId: sql<string>`${sales.id}`,
@@ -263,25 +253,21 @@ export function owedSalesQuery(q: Transaction, nodeId: string, now: Date, saleId
         workingOrderId: sql<string | null>`${sales.workingOrderId}`,
         issuedAt: sql<string>`${sales.issuedAt}`,
         recipient: sql<string | null>`${sales.counterpartyTaxId}`,
-        billDelivery: workingOrders.invoiceDelivery,
-        paymentDelivery: billPayments.invoiceDelivery,
+        delivery: SALE_DELIVERY,
       })
       // A one-sale read goes by its id; the day's read names its index as `givenUpOriginals` does.
       .from(saleId === undefined ? sql`${sales} indexed by sales_issued_idx` : sales)
-      .leftJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
-      .leftJoin(billAdvances, eq(billAdvances.advanceSaleId, sales.id))
-      .leftJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
-      .where(
-        and(
-          gte(sales.issuedAt, new Date(now.getTime() - OWED_FOR_MS).toISOString()),
-          saleId === undefined ? undefined : eq(sales.id, saleId),
-          eq(sales.source, "device"),
-          or(isNotNull(sales.workingOrderId), isNotNull(billAdvances.advanceSaleId)),
-          thisInstallation(nodeId),
-          not(hasOriginalJob(q, sales.id)),
-          stillOwed(q, sales.id),
-        ),
-      )
+      .$dynamic(),
+  ).where(
+    and(
+      gte(sales.issuedAt, new Date(now.getTime() - OWED_FOR_MS).toISOString()),
+      saleId === undefined ? undefined : eq(sales.id, saleId),
+      eq(sales.source, "device"),
+      or(isNotNull(sales.workingOrderId), isNotNull(billAdvances.advanceSaleId)),
+      thisInstallation(nodeId),
+      not(hasOriginalJob(q, sales.id)),
+      stillOwed(q, sales.id),
+    ),
   );
 }
 
