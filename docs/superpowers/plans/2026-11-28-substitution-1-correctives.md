@@ -687,6 +687,11 @@ existing labels were).
 - [ ] **Step 3:** print `corrects.rectificationAmount` where `:182` prints "0.00".
 - [ ] **Step 4:** pass. **Step 5:** commit.
 
+_2026-12-04, as built in PR 2b:_ on a receipt a reduction prints after the bill's own discounts, with
+its rate letter, and one that charged nothing is left off; on a full invoice it ends the last table as
+a discount row at its rate, and one whose base is zero is left off. A receipt row whose rate has no
+VAT row (a restatement took that rate to zero) prints its rate where the letter goes.
+
 ### Task 10: the tax-office list and the accountant sheet
 
 **Files:** `apps/server/src/tax-office-list.ts` (the select `:128`, the filters `:103-106`, the
