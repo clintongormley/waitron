@@ -1,5 +1,5 @@
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { LitElement, html, type PropertyValues } from "lit";
+import { LitElement, css, html, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
@@ -26,7 +26,14 @@ export class CategoryColorForm extends LitElement {
     new LocaleChangeController(this);
   }
 
-  static override styles = [baseStyles];
+  static override styles = [
+    baseStyles,
+    css`
+      wt-colour-chooser {
+        --wt-colour-chooser-reserve-room: 1;
+      }
+    `,
+  ];
   @property({ type: Boolean }) open = false;
   @property({ type: Boolean }) busy = false;
   @property() heading = "";

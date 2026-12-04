@@ -305,12 +305,14 @@ export class WtColourChooser extends LitElement {
   private positionPopup(keepRoom = false): void {
     const popup = this.popup!;
     const scrollTop = popup.scrollTop;
-    const singleColumn =
-      getComputedStyle(this).getPropertyValue("--wt-colour-chooser-single-column").trim() === "1";
+    const style = getComputedStyle(this);
+    const singleColumn = style.getPropertyValue("--wt-colour-chooser-single-column").trim() === "1";
     const changedColumns = popup.hasAttribute("data-phone") !== singleColumn;
     popup.toggleAttribute("data-phone", singleColumn);
     const nearestBox = scrollingBox(this);
-    const dialogBody = nearestBox?.closest("dialog") ? nearestBox : null;
+    let dialogBody = nearestBox;
+    while (dialogBody && (!dialogBody.closest("dialog") || dialogBody.matches(":popover-open")))
+      dialogBody = scrollingBox(dialogBody);
     if (this.popupBox !== dialogBody) {
       this.releasePopupRoom();
       this.popupBox = dialogBody;
@@ -325,7 +327,11 @@ export class WtColourChooser extends LitElement {
     const gap = dialogBody ? 4 : 0;
     let placement = this.placementIn(dialogBody, naturalHeight, gap);
     if (!keepRoom) {
-      if (dialogBody && singleColumn) {
+      if (
+        dialogBody &&
+        dialogBody === nearestBox &&
+        (singleColumn || style.getPropertyValue("--wt-colour-chooser-reserve-room").trim() === "1")
+      ) {
         // A compact dialog can grow below its field. Leave only the space the list can use.
         this.popupRoom.style.blockSize = `${naturalHeight + gap}px`;
         placement = this.placementIn(dialogBody, naturalHeight, gap);

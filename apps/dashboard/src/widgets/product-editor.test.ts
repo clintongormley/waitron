@@ -2748,6 +2748,29 @@ it("keeps the only colour control in the product appearance pop-up", async () =>
     .toHaveAccessibleName(t("inherit.label"));
 });
 
+it("keeps the phone colour list inside the product editor body above Save", async () => {
+  const { innerWidth, innerHeight } = window;
+  await page.viewport(390, 844);
+  try {
+    const el = await mountColoured();
+    el.style.setProperty("--wt-colour-chooser-single-column", "1");
+    const body = el.shadowRoot!.querySelector("wt-modal")!.shadowRoot!.querySelector(".body")!;
+    const field = colourChooser(el);
+    const panel = field.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+    appearance(el).openPanel();
+    field.show();
+    await field.updateComplete;
+
+    const list = panel.getBoundingClientRect();
+    const bounds = body.getBoundingClientRect();
+    expect(list.height).toBeGreaterThan(0);
+    expect(list.top).toBeGreaterThanOrEqual(bounds.top);
+    expect(list.bottom).toBeLessThanOrEqual(bounds.bottom);
+  } finally {
+    await page.viewport(innerWidth, innerHeight);
+  }
+});
+
 it("describes Inherit by the draft category's colour, and follows a category chosen since", async () => {
   const el = await mountColoured();
   const describes = async (label: string) => {

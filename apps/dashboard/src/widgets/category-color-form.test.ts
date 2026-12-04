@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
   closeReportsDelivered,
@@ -51,6 +51,38 @@ it("opens a compact modal holding its colour, with Save quiet until it changes",
   expect(action(el, "save").disabled).toBe(true);
   expect(action(el, "cancel").textContent!.trim()).toBe(t("action.cancel"));
 });
+
+it.each([undefined, null] as const)(
+  "makes room for the desktop palette below the field (inherited colour %s)",
+  async (inheritedColor) => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(1280, 844);
+    try {
+      const el = await colorForm({ inheritedColor });
+      await modal(el).updateComplete;
+      const dialog = modal(el).shadowRoot!.querySelector("dialog")!;
+      const closedHeight = dialog.getBoundingClientRect().height;
+      const field = chooser(el);
+      const panel = field.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+      const trigger = field.shadowRoot!.querySelector("button")!;
+      field.show();
+      await field.updateComplete;
+
+      expect(panel.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        trigger.getBoundingClientRect().bottom,
+      );
+      expect(panel.clientHeight).toBe(panel.scrollHeight);
+      expect(panel.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        action(el, "save").getBoundingClientRect().top,
+      );
+
+      field.hide();
+      await expect.poll(() => dialog.getBoundingClientRect().height).toBe(closedHeight);
+    } finally {
+      await page.viewport(innerWidth, innerHeight);
+    }
+  },
+);
 
 it("saves only the chosen colour and only after Save", async () => {
   const el = await colorForm();
