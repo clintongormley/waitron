@@ -687,6 +687,12 @@ existing labels were).
 - [ ] **Step 3:** print `corrects.rectificationAmount` where `:182` prints "0.00".
 - [ ] **Step 4:** pass. **Step 5:** commit.
 
+_2026-12-04, as built in PR 2b:_ on a receipt a reduction prints after the bill's own discounts, with
+its rate letter, and one that charged nothing is left off; on a full invoice it is a discount row at its
+rate after the bill's own discounts, before any advance taken off (opening a table when none is printed
+yet), and one whose base is zero is left off. A receipt row whose rate has no
+VAT row (a restatement took that rate to zero) prints its rate where the letter goes.
+
 ### Task 10: the tax-office list and the accountant sheet
 
 **Files:** `apps/server/src/tax-office-list.ts` (the select `:128`, the filters `:103-106`, the
@@ -743,6 +749,19 @@ refusal is put right is replaced at its first figures, and a later restatement t
 against the real migrations: the replacement stored 900 cents, as the original, and the next restatement
 refused `sale.correction_history_unusable`. Say what the
 replacement of a restated receipt files before this PR switches restatements on.
+
+**Open for this PR's plan (PR 2b's two Codex reviews, 2026-12-04, each by experiment).** (1) The
+emailed receipt (`readReceiptEmailDocument`, `apps/server/src/invoice-document.ts`) and the PDF
+download when it has no ticket drawing (`apps/server/src/orders-invoice-pdf.ts:121`) build the A4
+page, which for a stored restatement printed the change as the bill's total (`TOTAL -€4.63` where the
+roll paper printed 10.04) and 0.00 as the amount of the correction. This PR does not switch
+restatements on for receipts while those print that way: Task 14's A4 work comes first, or this PR
+makes those two paths read the corrected bill. (2) The Give back route spreads goodwill naming no dish
+over the dishes (`allocateCorrectionAmounts`, `packages/core/src/correction-allocation.ts`, through
+`previewCorrectionAmounts`, which `apps/server/src/invoice-corrections.ts` calls): on a 9.00 bill,
+2.00 goodwill came out as Discount -0.67 under Beer and -1.33 under Chips, not the one Reduction -2.00
+that Task 8b's cases (seeded through core) and PR 2b's samples print. Say which the paper shows, and
+test the printed row through the route.
 
 ### Task 12: core decides
 

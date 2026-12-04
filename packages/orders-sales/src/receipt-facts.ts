@@ -30,6 +30,7 @@ import {
   type GroupDiscount,
 } from "./receipt-figures.js";
 import { receiptDayNumeric } from "./receipt-dates.js";
+import { formatVatRate } from "./receipt-money.js";
 import { printsAsFullInvoice, type DatedInvoice } from "./invoice-typing.js";
 import {
   groupByParent,
@@ -95,9 +96,9 @@ export interface ReceiptDocumentInput {
 
 export const CONTACT_SEPARATOR = " · ";
 
-/** A row of a full invoice's table, before VAT. Amounts are what the row adds: a discount's are
- *  negative. A set menu's covered dish has no money figures, and a divided set menu's own row
- *  is a heading with no rate either. */
+/** A row of a full invoice's table, before VAT. Amounts are what the row adds. A set menu's
+ *  covered dish has no money figures, and a divided set menu's own row is a heading with no rate
+ *  either. */
 export interface FiledFigureRow {
   kind: "line" | "option" | "answer" | "discount" | "advance";
   units: string;
@@ -146,8 +147,8 @@ export interface WithVatFigures {
 export type FigureSection =
   | { kind: "filed"; rows: FiledFigureRow[] }
   | { kind: "withVat"; group: WithVatFigures }
-  /** Whole-bill adjustments on a receipt with no filed table; amounts negative. */
-  | { kind: "takenOff"; rows: { item: string; amount: Decimal }[] };
+  /** Whole-bill adjustments and a restatement's reductions on a receipt with no filed table. */
+  | { kind: "takenOff"; rows: { item: string; amount: Decimal; rateLetter: string }[] };
 
 export interface ReceiptFigures {
   simplified: boolean;
@@ -271,11 +272,20 @@ export function receiptFigures({
   const letters = simplified ? rateLetters(result.vatBreakdown) : null;
   const rateLetter = (rate: string): string | undefined =>
     letters === null ? undefined : [...letters].find(([seen]) => sameRate(seen, rate))?.[1];
+  const oneRate = rateLetters(result.vatBreakdown) === null;
+  // A rate with no VAT row (a restatement took its balance to zero) has no letter: the row names it.
+  const rateMark = (rate: string): string =>
+    rateLetter(rate) ??
+    (oneRate && result.vatBreakdown.some((row) => sameRate(row.rate, rate))
+      ? ""
+      : formatVatRate(rate, locale));
   // A divided set menu's own row has no rate of its own on the ticket: its dishes carry them.
   const letter = (line: TillSaleLine): string =>
-    (line.vatRate === undefined || (line.setMenuRole === "set_menu" && isDividedSetMenu(line))
-      ? undefined
-      : rateLetter(line.vatRate)) ?? "";
+    !simplified ||
+    line.vatRate === undefined ||
+    (line.setMenuRole === "set_menu" && isDividedSetMenu(line))
+      ? ""
+      : rateMark(line.vatRate);
   const sharedLetter = (covered: readonly TillSaleLine[]): string => {
     const [first, ...rest] = covered.map(letter);
     return rest.every((one) => one === first) ? first! : "";
@@ -508,13 +518,41 @@ export function receiptFigures({
   for (const discount of discounts.atEnd) {
     lastRows?.push(discountRow(discount, 0, withVat.atEnd(discount.rate)));
   }
-  if (!anyFiled && billAdjustments.length > 0) {
+  const reductions = result.reductions ?? [];
+  if (anyFiled) {
+    // With no table printed yet, the reductions open one, which an advance after them joins.
+    const endRows = lastRows ?? tableRows;
+    for (const reduction of reductions) {
+      // A rate's VAT can move by a rounding cent while its base does not.
+      if (isZeroDecimal(decimal(reduction.base))) continue;
+      endRows.push({
+        kind: "discount",
+        units: "",
+        item: label.reduction,
+        indent: 0,
+        amountExVat: negateDecimal(decimal(reduction.base)),
+        rate: decimal(reduction.rate),
+        chargedWithVat: negateDecimal(decimal(reduction.gross)),
+      });
+    }
+  } else if (billAdjustments.length > 0 || reductions.length > 0) {
     sections.push({
       kind: "takenOff",
-      rows: billAdjustments.map((adjustment) => ({
-        item: adjustmentLabel(adjustment, locale, label),
-        amount: negateDecimal(decimal(adjustment.amount)),
-      })),
+      rows: [
+        ...billAdjustments.map((adjustment) => ({
+          item: adjustmentLabel(adjustment, locale, label),
+          amount: negateDecimal(decimal(adjustment.amount)),
+          rateLetter: "",
+        })),
+        // A rate's base can move by a rounding cent while what it charged does not.
+        ...reductions
+          .filter((reduction) => !isZeroDecimal(decimal(reduction.gross)))
+          .map((reduction) => ({
+            item: label.reduction,
+            amount: negateDecimal(decimal(reduction.gross)),
+            rateLetter: rateMark(reduction.rate),
+          })),
+      ],
     });
   }
   for (const print of advances) print();

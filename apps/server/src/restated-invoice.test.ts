@@ -13,6 +13,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { receiptLabelsFor } from "@waitron/country-packs";
 import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
@@ -1059,6 +1060,70 @@ describe("readTransactionReceipt of a restatement", () => {
     ]);
     expect(result.lines[1]!.net).toMatchObject({ base: "0.00", tax: "0.00" });
     expect(result.vatBreakdown).toEqual([{ rate: "21.00", base: "3.00", tax: "0.63" }]);
+  });
+
+  /** A meal (10.00 at 10%), bread (1.04 at 4%) and a drink (3.63 at 21%), restated with 1.00 back
+   * at 10% and all 3.63 at 21% naming no line, so nothing is left at 21%. */
+  async function restatedAway(full: boolean) {
+    const invoice = await issue(
+      [
+        line(1, "Meal", "1", "9.09", "10.00", "9.09", "10.00"),
+        line(2, "Bread", "1", "1.00", "4.00", "1.00", "1.04"),
+        line(3, "Drink", "1", "3.00", "21.00", "3.00", "3.63"),
+      ],
+      "14.67",
+      full,
+    );
+    const restated = await goodwill(invoice, "-4.63", [
+      line(1, "Goodwill", "-1", "3.00", "21.00", "-3.00", "-3.63"),
+      line(2, "Goodwill", "-1", "0.91", "10.00", "-0.91", "-1.00"),
+    ]);
+    const result = await withTransaction(v.db, (tx) =>
+      readTransactionReceipt(v.backend, tx, v.cfg, restated),
+    );
+    return receiptFigures({
+      result,
+      issuer: result.issuer!,
+      receipt: result.receiptTrim,
+      invoiceLocale: result.locale,
+      namesLocale: result.namesLocale,
+    });
+  }
+
+  it("names on a receipt the rate of a dish and a reduction that left nothing at its rate, the others by their letters", async () => {
+    const figures = await restatedAway(false);
+    const label = receiptLabelsFor("en-GB");
+    expect(figures.vat.map(({ rate, letter }) => [rate, letter])).toEqual([
+      ["10.00", "A"],
+      ["4.00", "B"],
+    ]);
+    expect(
+      figures.sections.flatMap((section) => (section.kind === "takenOff" ? section.rows : [])),
+    ).toEqual([
+      { item: label.reduction, amount: "-1.00", rateLetter: "A" },
+      { item: label.reduction, amount: "-3.63", rateLetter: "21%" },
+    ]);
+    expect(
+      figures.sections.flatMap((section) =>
+        section.kind === "withVat" ? [[section.group.item, section.group.rateLetter]] : [],
+      ),
+    ).toEqual([
+      ["Meal", "A"],
+      ["Bread", "B"],
+      ["Drink", "21%"],
+    ]);
+  });
+
+  it("states on a full invoice the rate of a reduction that left nothing at its rate", async () => {
+    const figures = await restatedAway(true);
+    expect(figures.vat.map(({ rate }) => rate)).toEqual(["10.00", "4.00"]);
+    const rows = figures.sections.flatMap((section) =>
+      section.kind === "filed" ? section.rows.filter((row) => row.kind === "discount") : [],
+    );
+    expect(rows.map(({ item, amountExVat, rate }) => [item, amountExVat, rate])).toEqual([
+      [receiptLabelsFor("en-GB").reduction, "-0.91", "10.00"],
+      [receiptLabelsFor("en-GB").reduction, "-3.00", "21.00"],
+    ]);
   });
 
   it("prints a correction by differences' own rows, as before", async () => {
