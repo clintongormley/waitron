@@ -63,8 +63,9 @@ describe("folderOverridesFrom", () => {
   const languages = ["en", "es"];
 
   it("fixes differing names and photos and carries an explicit colour", () => {
-    const { color: _ownColour, ...following } = own;
-    expect(folderOverridesFrom(own, following, languages, {})).toEqual({});
+    expect(folderOverridesFrom(own, { image: own.image, names: own.names }, languages, {})).toEqual(
+      {},
+    );
     expect(
       folderOverridesFrom(
         own,
