@@ -1524,7 +1524,9 @@ describe("product-list", () => {
       "[data-test=ordering-badge]",
     )!;
     expect([ordering.localName, ordering.tone]).toEqual(["wt-lozenge", "neutral"]);
-    const allergens = getComputedStyle(root.querySelector<HTMLElement>("[data-test=allergen-state]")!);
+    const allergens = getComputedStyle(
+      root.querySelector<HTMLElement>("[data-test=allergen-state]")!,
+    );
     expect(allergens.display).toBe("inline-flex");
     expect(parseFloat(allergens.borderTopWidth)).toBeGreaterThan(0);
     expect(parseFloat(allergens.paddingLeft)).toBeGreaterThan(0);
