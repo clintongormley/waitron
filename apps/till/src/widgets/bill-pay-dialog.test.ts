@@ -341,6 +341,8 @@ it("puts the keypad under a newly opened tip and explains an invalid tip on Pay"
     amount: "20",
     cardReader: "simulator",
   });
+  await showCardQuote(el, "20.00");
+  expect(button(el, "[data-quiet-pay-card]").disabled).toBe(false);
   await click(el, "[data-quiet-pay-tip]");
   await type(el, "cardTip", "0.001");
 
