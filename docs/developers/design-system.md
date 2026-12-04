@@ -7193,6 +7193,10 @@ including the part-paid form opened from Find a bill. The camera adds the same s
 second-card question or from a confirmation with its own step. Back, Escape and the camera’s
 Back button return to the screen beneath it with its choices intact. A scan removes the
 camera’s step before sending the equipment pick.
+From a Pay form or guest's share with its own address, **View acknowledgment** adds
+`/payment/refund-acknowledgment` once the box has sent the completed refund's acknowledgment.
+Browser Back, Escape and the acknowledgment's Back return you to the same form with its choices
+intact. Your focus returns to **View acknowledgment**.
 After payment, the receipt takes the current payment entry and Back
 skips the payment screens. Reloading a table payment address opens the bill.
 At the Counter, sending an order or opening one from Waiting adds a collect step. A separate Pay

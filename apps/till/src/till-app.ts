@@ -8776,6 +8776,7 @@ export class TillApp extends LitElement {
           if (this.billPaying !== null) this.#navigation.dismissPay(this.billPaying.surface);
         }}
         @bill-refund=${(event: Event) => this.#onBillRefund(event)}
+        @bill-refund-acknowledgment-close=${() => void this.#closeBillRefundAcknowledgment(true)}
         @bill-refund-acknowledgment=${(event: CustomEvent<{ refundId: string }>) =>
           void this.#openBillRefundAcknowledgment(open, event.detail.refundId)}
       >
@@ -8793,7 +8794,10 @@ export class TillApp extends LitElement {
                     const id = this.billRefundAcknowledgment?.refund.id;
                     if (id !== undefined) void this.#documentDelivery.sendRefundReprint(id);
                   }}
-                  @back-to-find-bill=${() => void this.#closeBillRefundAcknowledgment(true)}
+                  @back-to-find-bill=${() => {
+                    if (!this.#navigation.backFromPayChild("refund-acknowledgment"))
+                      void this.#closeBillRefundAcknowledgment(true);
+                  }}
                 ></till-refund-acknowledgment>
                 ${
                   this.errorKey === undefined
@@ -19776,6 +19780,8 @@ export class TillApp extends LitElement {
         acknowledgment.refund.state !== "completed"
       )
         throw new Error("Unexpected refund acknowledgment");
+      if (this.shadowRoot!.querySelector("till-bill-pay-dialog")?.canTrackRefundAcknowledgment)
+        this.#navigation.enterPayChild("refund-acknowledgment");
       this.billRefundAcknowledgment = acknowledgment;
       await this.updateComplete;
       if (current()) this.shadowRoot!.querySelector("till-refund-acknowledgment")?.focusBack();
@@ -19798,7 +19804,10 @@ export class TillApp extends LitElement {
     this.billRefundAcknowledgment = null;
     this.#documentDelivery.resetRefundPrint();
     this.errorKey = undefined;
-    if (!back) return;
+    if (!back) {
+      this.#navigation.retirePayChild("refund-acknowledgment");
+      return;
+    }
     await this.updateComplete;
     const dialog = this.shadowRoot!.querySelector("till-bill-pay-dialog");
     await dialog?.updateComplete;

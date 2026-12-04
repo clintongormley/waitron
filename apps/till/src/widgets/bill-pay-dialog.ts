@@ -8,12 +8,19 @@ import {
   pickedDishCount,
   reconcileItemPicks,
   pickedDishNames,
+  type PayLine,
 } from "./items-pay.js";
 import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
 import type { TablePayQuote, TablePayQuoteRequest } from "../state/table-pay-quote.js";
 import type { PaymentSlipAction } from "./pay-equipment.js";
 import { partPaidScreen, partPaidStyles } from "./part-paid.js";
-import { paymentTaken, refundNotice, uncertainPayment, type PayTaken } from "./payment-taken.js";
+import {
+  paymentTaken,
+  refundNotice,
+  uncertainPayment,
+  type PayTaken,
+  type RefundNotice,
+} from "./payment-taken.js";
 import {
   outsideCardFields,
   outsideCardValues,
@@ -141,47 +148,21 @@ import {
 import { refusalField, type Field, type Method } from "./bill-pay-refusal-field.js";
 
 export type { PayRefusal } from "./pay-refusal.js";
-export type { PayTaken } from "./payment-taken.js";
+export type { PayLine } from "./items-pay.js";
+export type { PayTaken, RefundNotice } from "./payment-taken.js";
 
 export type PayWay = PayChoice["kind"];
-/** A dish of the bill as the dialog offers it. */
-export interface PayLine {
-  lineNo: number;
-  lineId: string;
-  name: string;
-  /** Its quantity as shown. */
-  quantity: string;
-  /** The dish with its extras. */
-  total: string;
-  /** One unit's price when the dish can be paid for a unit at a time; null when only whole. */
-  unitTotal: string | null;
-  portionKey?: string;
-}
-
-/** What the operator asks the server to allocate: the choice, how it is paid, and for a card how it
- * is charged. */
 export interface PayRequest {
   choice: PayChoice;
   pay: PayMethod;
   card?: CardEntry;
 }
 
-/** `bill-pay-confirm`'s detail: on a handheld, a reader card names the reader to charge. */
 export type BillPayConfirmDetail = {
   readerId?: string;
   ownReceipt?: true;
   quote?: TablePayQuote;
 };
-
-/** What a refund just did: the amount given back, how, and whether it was keyed on a separate card
- * terminal; a card refund may still be waiting for its provider, or have failed. */
-export interface RefundNotice {
-  refusalReason?: "provider_balance_unavailable";
-  state: "completed" | "pending" | "failed";
-  amount: string;
-  method: "cash" | "card";
-  terminal: boolean;
-}
 
 function quoteKeyOf(request: TablePayQuoteRequest | null): string {
   return request === null ? "" : JSON.stringify(request);
@@ -345,7 +326,6 @@ export class TillBillPayDialog extends LitElement {
   #quotedRequest: TablePayQuoteRequest | null = null;
   #lastItemsQuote: TablePayQuote | null = null;
   #quoteTimer?: ReturnType<typeof setTimeout>;
-  /** The row's QR has put the camera in place of the body. */
   @state() private scanning: false | "untracked" | "qr" = false;
   /** After a payment that leaves money owing: a handheld's sheet offers the next guest in place of
    * the form, and on a phone or a till a guest's equal share shows Paid. */
@@ -363,7 +343,6 @@ export class TillBillPayDialog extends LitElement {
   #run = new ShareRun();
   /** The paying guest's row last brought into view, so a waiter's own scrolling is left alone. */
   #shownPaying = -1;
-  /** The next guest's Pay was opened (`#takeNext`) since the payment last taken. */
   #leftTaken = false;
   /** The payment last taken paid for items, which wait for its card on a bill of their own. */
   #takenForItems = false;
@@ -379,7 +358,6 @@ export class TillBillPayDialog extends LitElement {
   #tip?: DraftScope<TipDraft>;
   #tipBaseline?: TipDraft;
   #active = true;
-  /** On a handheld, the card payment out on a reader. */
   #sent: SentCard | null = null;
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
     if (!this.isConnected || !this.#active || this.busy) return false;
@@ -387,6 +365,12 @@ export class TillBillPayDialog extends LitElement {
       this.#backFromChild("qr");
       return false;
     }
+    if (
+      reason === "escape" &&
+      this.showsRefundAcknowledgment &&
+      this.#backFromChild("refund-acknowledgment")
+    )
+      return false;
     const child =
       this.#separatePay && this.askingSecondCard
         ? "second-card"
@@ -1583,6 +1567,10 @@ export class TillBillPayDialog extends LitElement {
     return !this.counterPay || this.panelInset === 0;
   }
 
+  get canTrackRefundAcknowledgment(): boolean {
+    return this.#separatePay && this.preview === null && !this.itemsReview && !this.nextOffered;
+  }
+
   #tenderChild(): "cash" | "other-card" | undefined {
     return this.#cashScreen ? "cash" : this.#beforeManual ? "other-card" : undefined;
   }
@@ -1597,11 +1585,17 @@ export class TillBillPayDialog extends LitElement {
           : undefined;
   }
 
-  payChildNeedsLeave(phase: PayChild): boolean {
+  #previewBlocksBack(phase: PayChild): boolean {
     return (
-      (phase !== "qr" && phase !== "confirm" && this.preview !== null) ||
-      (this.#childDraft(phase)?.isDirty() ?? false)
+      this.preview !== null &&
+      phase !== "confirm" &&
+      phase !== "qr" &&
+      phase !== "refund-acknowledgment"
     );
+  }
+
+  payChildNeedsLeave(phase: PayChild): boolean {
+    return this.#previewBlocksBack(phase) || (this.#childDraft(phase)?.isDirty() ?? false);
   }
 
   async requestPayChildBack(
@@ -1611,18 +1605,21 @@ export class TillBillPayDialog extends LitElement {
   ) {
     if (!this.isConnected || !this.#active || this.busy || this.confirmationLocked)
       return "kept" as const;
-    if (phase !== "qr" && phase !== "confirm" && this.preview !== null) {
+    if (this.#previewBlocksBack(phase)) {
       this.#backFromChild("confirm");
       return "kept" as const;
     }
     return leavePaymentDraft(this.#leave, this.#childDraft(phase), proceed, signal);
   }
 
-  #backFromChild(phase: PayChild): void {
-    if (!this.isConnected || !this.#active || this.busy || this.confirmationLocked) return;
-    const history = phase === "qr" ? this.#cameraHistory : this.payHistory;
-    if (!history?.backFromPayChild(phase))
+  #backFromChild(phase: PayChild): boolean {
+    if (!this.isConnected || !this.#active || this.busy || this.confirmationLocked) return false;
+    const history =
+      phase === "qr" || phase === "refund-acknowledgment" ? this.#cameraHistory : this.payHistory;
+    if (history?.backFromPayChild(phase)) return true;
+    if (phase !== "refund-acknowledgment")
       void this.requestPayChildBack(phase, () => this.leavePayChild(phase));
+    return false;
   }
 
   #retireTender(next?: "split"): void {
@@ -1633,6 +1630,10 @@ export class TillBillPayDialog extends LitElement {
   }
 
   leavePayChild(phase: PayChild): void {
+    if (phase === "refund-acknowledgment") {
+      this.#emit("bill-refund-acknowledgment-close");
+      return;
+    }
     if (phase === "qr") {
       this.scanning = false;
       void this.#focusButton("till-pay-equipment", "[data-pay-qr]");
