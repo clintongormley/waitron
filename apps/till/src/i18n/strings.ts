@@ -5546,7 +5546,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.items_breakdown": "Platos {amount} + propina {tip}",
   "bill_pay.items_menu_price": "{menu} {price} + platos y extras {dishes}",
   "bill_pay.items_repriced":
-    "{amount} en la cuenta original. El servidor ha calculado de nuevo el precio en su propia cuenta.",
+    "{amount} en la cuenta original. El servidor ha vuelto a calcular el precio de estos platos para la nueva cuenta.",
   "bill_pay.items_none": "No hay nada que elegir en esta cuenta.",
   "bill_pay.items_barred_moved_to_table":
     "Un pedido de mostrador enviado a cocina y pasado después a una mesa se paga con Una cantidad, Dividir a partes iguales o Toda la cuenta.",
