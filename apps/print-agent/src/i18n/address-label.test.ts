@@ -1,5 +1,13 @@
+import type { AgentSetupSnapshot, AgentStatus } from "@waitron/print-agent";
 import { expect, it } from "vitest";
 import { createSetupApp, type SetupDeps } from "../setup-page.js";
+import { setupPageWords } from "./setup-page.js";
+
+const box = "https://box.test";
+const spanish = { "Accept-Language": "es-ES" };
+const englishCopy = Object.entries(setupPageWords.en)
+  .flatMap(([key, value]) => (key !== "lang" && typeof value === "string" ? [value] : []))
+  .concat(Object.values(setupPageWords.en.bluetoothReason), "Can't reach", "Resetting in");
 
 const setup: SetupDeps = {
   snapshot: async () => ({
@@ -48,13 +56,11 @@ it("renders the Spanish setup page without English interface text", async () => 
     ...setup,
     bluetooth: () => ({ available: false, reason: "no_controller", detail: "" }),
   });
-  const response = await spanishApp.request("/", { headers: { "Accept-Language": "es-ES" } });
+  const response = await spanishApp.request("/", { headers: spanish });
   expect(response.status).toBe(200);
   expect(response.headers.get("Vary")).toBe("Accept-Language");
   const html = await response.text();
-  expect(html).not.toMatch(
-    /Waitron print agent|Enter the address|>Name<|>Save<|Bluetooth printers can't be found/,
-  );
+  for (const text of englishCopy) expect(html).not.toContain(text);
   expect(html).toContain('<html lang="es">');
   expect(html).toContain("<title>Agente de impresión de Waitron</title>");
   expect(html).toContain("<h1>Agente de impresión de Waitron</h1>");
@@ -63,6 +69,81 @@ it("renders the Spanish setup page without English interface text", async () => 
   expect(html).toContain(">Guardar</button>");
   expect(html).toContain("No se pueden encontrar impresoras Bluetooth");
   expect(html).toContain("adaptador Bluetooth");
+});
+
+const connectionStates: {
+  state: Pick<AgentStatus, "phase" | "verificationCode" | "lastError" | "lastJobAt">;
+  words: string;
+  snapshot?: Partial<Pick<AgentSetupSnapshot, "joined" | "outOfTouch" | "resetAt">>;
+}[] = [
+  {
+    state: { phase: "unconfigured" },
+    words: "Comprobando la conexión con el local.",
+    snapshot: { joined: true },
+  },
+  { state: { phase: "pending" }, words: "Esperando aprobación." },
+  { state: { phase: "pending", verificationCode: "123456" }, words: "Código de verificación:" },
+  { state: { phase: "pairing_closed" }, words: "«Añadir un agente»" },
+  {
+    state: { phase: "running" },
+    words: "Aún no se ha impreso ningún trabajo",
+    snapshot: { joined: true },
+  },
+  {
+    state: { phase: "running", lastJobAt: 0, lastError: "E42" },
+    words: "<dt>Último error</dt><dd>E42</dd>",
+    snapshot: { joined: true },
+  },
+  { state: { phase: "unauthorized" }, words: "Este agente ya no está autorizado." },
+  {
+    state: { phase: "unreachable" },
+    words: "Conectar a otra red",
+    snapshot: { joined: true, outOfTouch: true },
+  },
+  {
+    state: { phase: "unreachable" },
+    words: "Se restablecerá en 4:00.",
+    snapshot: { joined: true, outOfTouch: true, resetAt: 240_000 },
+  },
+  {
+    state: { phase: "spare_box" },
+    words: "Este es el servidor de reserva del local",
+    snapshot: { joined: true, outOfTouch: true },
+  },
+];
+
+it.each(connectionStates)("uses Spanish copy for $words", async ({ state, words, snapshot }) => {
+  const spanishApp = createSetupApp({
+    ...setup,
+    snapshot: async () => ({
+      config: { serverUrl: box, name: "Kitchen" },
+      joined: false,
+      outOfTouch: false,
+      ...snapshot,
+      status: { serverUrl: box, current: box, ...state },
+    }),
+  });
+  const env = { incoming: { socket: { remoteAddress: "127.0.0.1" } } };
+  const response = await spanishApp.request("/", { headers: spanish }, env);
+  expect(response.status).toBe(200);
+  const html = await response.text();
+  expect(html).toContain(words);
+  for (const text of englishCopy) expect(html).not.toContain(text);
+});
+
+it.each([
+  ["dbus_unreachable", "el bus de mensajes del sistema (D-Bus)"],
+  ["bluez_not_answering", "el servicio Bluetooth no responde"],
+  ["failed", "se produjo un error al consultar el servicio Bluetooth"],
+] as const)("explains Bluetooth reason %s in Spanish", async (reason, words) => {
+  const spanishApp = createSetupApp({
+    ...setup,
+    bluetooth: () => ({ available: false, reason, detail: "" }),
+  });
+  const response = await spanishApp.request("/", { headers: spanish });
+  const html = await response.text();
+  expect(html).toContain(words);
+  for (const text of englishCopy) expect(html).not.toContain(text);
 });
 
 it("explains the container-set address in Spanish", async () => {
