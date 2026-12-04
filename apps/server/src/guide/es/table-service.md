@@ -1458,14 +1458,15 @@ Para ver dónde se descontó un pago parcial, abre el ticket de ese pago en **Bu
 **Efectivo y cambio.** Elige **Efectivo** y toca lo que te ha entregado el cliente, **Exacto** o un
 importe redondo, o escríbelo en el teclado. Revisa **Cambio a devolver** y pulsa el botón que dice
 lo que has recibido, como **Recibido 90,00 € · cambio 9,48 €**: esa sola pulsación cobra el pago.
-Devuelve ese cambio al cliente. En una cuenta ya presentada, **Efectivo** abre la misma pantalla
-para toda la cuenta, sin propina del cambio. Si el local acepta propinas y hay cambio, una confirmación pregunta
+Devuelve ese cambio al cliente. Si el local acepta propinas y hay cambio, una confirmación pregunta
 antes si devolver todo el cambio, dejarlo todo como propina o dejar una cantidad: revisa el cambio
 de nuevo y pulsa **Cobrar**. Si la cuenta ha cambiado entretanto, la pantalla muestra los nuevos
 importes y no cobra nada; revísalos y vuelve a pulsar. Desde la confirmación, pulsa **Atrás** para
 volver a **Efectivo** u **Otro datáfono**. Pulsa **Atrás** otra vez para volver a la revisión de los
 platos, a **Cobrar** o a la parte del mismo comensal, según dónde elegiste el método. Si cambiaste
-los datos del cobro, elige **Descartar cambios** para volver y conservar la selección anterior.
+los datos del cobro, elige **Descartar cambios** para volver y conservar la selección anterior. En
+una cuenta ya presentada, **Efectivo** abre la misma pantalla para toda la cuenta, y esa sola
+pulsación cobra el pago sin propina del cambio.
 
 **Tarjeta y lector.** El icono sin contacto de la parte superior de Cobrar abre **Equipo**. Escanea
 con la cámara las etiquetas de Waitron del lector y las impresoras que vas a usar, una tras otra, o
