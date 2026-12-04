@@ -276,7 +276,7 @@ Open **Find a bill** from **More** (☰). If **Bills and cash** appears, open it
 **Find a bill** lists finished sales, newest first. Use the search field at the top to look up a
 number, table, name, a card's last digits or an amount, such as 80.52. It opens on today's sales: for an older one, choose the days
 from the button under the search. Choose **Any date** or choose **From / To** and enter both
-dates. The button then shows your range. The buttons beside it show one
+dates. The buttons beside it show one
 person's sales or one kind, such as refunds. Above the sales, a strip counts the bills guests left
 without paying and the counter orders not yet finished: tap it and choose one to open it. Refunds not
 yet finished sit in a strip of their own above it: tap it and choose one to carry on.

@@ -129,6 +129,7 @@ it("offers distinct Issued and Operation preset menus before showing custom date
   expect(operation?.shadowRoot?.querySelector("wt-input")).toBeNull();
   await chooseDate(el, "issued", "last-month");
   expect(lastQuery(listTaxOfficeInvoices)).toEqual({ from: "2027-12-01", to: "2027-12-31" });
+  expect(monthButton(el).textContent!.trim()).toBe("Download December 2027");
   await chooseDate(el, "operation", "this-month");
   expect(lastQuery(listTaxOfficeInvoices)).toEqual({
     from: "2027-12-01",
@@ -152,6 +153,7 @@ it("restores preset and one-sided operation dates when going back", async () => 
   expect(trigger()).toBe("Operation: Until 4 Jan 2028");
   await chooseDate(el, "issued", "last-month");
   await chooseDate(el, "operation", "any");
+  await chooseDate(el, "issued", "custom");
   const back = new Promise((resolve) =>
     window.addEventListener("popstate", resolve, { once: true }),
   );
@@ -167,6 +169,47 @@ it("restores preset and one-sided operation dates when going back", async () => 
       operationTo: "2028-01-04",
     });
   });
+});
+
+it.each(["last-month", "this-month"])(
+  "shows %s immediately after a date refusal and starts a fresh read",
+  async (preset) => {
+    vi.setSystemTime(new Date(2028, 0, 15, 12));
+    let answer!: (result: TaxOfficePageDto) => void;
+    const pending = new Promise<TaxOfficePageDto>((resolve) => (answer = resolve));
+    const listTaxOfficeInvoices = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "management.request_invalid", params: { field: "from" } })
+      .mockReturnValueOnce(pending);
+    const el = await mount({ listTaxOfficeInvoices });
+    await vi.waitFor(() => expect(field(el, "from").error).toBe(en["tax_office.refused.date"]));
+    await chooseDate(el, "issued", preset);
+
+    expect(dateFilter(el, "issued").chosen).toBe(preset);
+    expect(dateFilter(el, "issued").shadowRoot!.querySelector("wt-input")).toBeNull();
+    expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(2);
+    answer(page([]));
+    await vi.waitFor(() => expect(table(el).loading).toBe(false));
+  },
+);
+
+it("keeps the custom fields open when a correction happens to match a preset", async () => {
+  vi.setSystemTime(new Date(2028, 0, 15, 12));
+  history.replaceState(null, "", "/invoices/from/2027-12-02/to/2027-12-31");
+  const listTaxOfficeInvoices = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "management.request_invalid", params: { field: "from" } })
+    .mockResolvedValueOnce(page([invoice()]));
+  const el = await mount({ listTaxOfficeInvoices });
+  await vi.waitFor(() => expect(field(el, "from").error).toBe(en["tax_office.refused.date"]));
+
+  changeField(el, "from", "2027-12-01");
+  await vi.waitFor(() => expect(table(el).rows).toHaveLength(1));
+  expect(lastQuery(listTaxOfficeInvoices)).toEqual({ from: "2027-12-01", to: "2027-12-31" });
+  const issued = dateFilter(el, "issued");
+  await issued.updateComplete;
+  expect(issued.chosen).toBe("custom");
+  expect(field(el, "from").error).toBe("");
 });
 
 it("lists the route's rows, one line per VAT rate, with the kind, customer and total", async () => {

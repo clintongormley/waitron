@@ -633,6 +633,8 @@ export class TaxOfficeScreen extends LitElement {
     this.customRanges = { ...this.customRanges, [range]: key === "custom" };
     if (key === "custom") return;
     const [from, to] = DATE_FIELDS[range];
+    const retry = this.refusal?.field === from || this.refusal?.field === to;
+    if (retry) this.refusal = null;
     const next = { ...this.filter };
     if (key === "any") {
       delete next[from];
@@ -643,7 +645,7 @@ export class TaxOfficeScreen extends LitElement {
       next[to] = month.to;
     }
     this.filter = next;
-    this.#send();
+    this.#send(retry);
   }
 
   #dateFilter(range: DateRange) {

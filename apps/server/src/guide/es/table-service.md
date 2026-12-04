@@ -295,7 +295,7 @@ Abre **Buscar cuenta** desde **Más** (☰). Si aparece **Cuentas y efectivo**, 
 **Buscar cuenta** muestra las ventas terminadas, de la más reciente a la más antigua. Usa el campo
 de búsqueda de arriba para buscar por número, mesa, nombre, últimas cifras de una tarjeta o un importe, como 80,52. Se abre con las ventas
 de hoy. Para una anterior, abre el botón debajo de la búsqueda. Elige **Cualquier fecha** o
-**Desde / Hasta** e introduce ambas fechas. El botón muestra el intervalo elegido. Los botones de
+**Desde / Hasta** e introduce ambas fechas. Los botones de
 al lado muestran las ventas de una persona o de un tipo, como
 las devoluciones. Encima de las ventas, una franja cuenta las cuentas de clientes que se fueron sin
 pagar y los pedidos de mostrador aún sin terminar: tócala y elige uno para abrirlo. Las devoluciones
