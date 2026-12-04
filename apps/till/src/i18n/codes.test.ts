@@ -637,6 +637,15 @@ it("words each refusal Nothing was served can meet, in both languages, naming no
   }
 });
 
+it("explains that a correction with no invoice series was not recorded, in both languages", () => {
+  expect(codeMessage("series.no_corrective_for_node", "en")).toBe(
+    "This box has no invoice series for correcting simplified invoices. The correction was not recorded. This is a fault in Waitron.",
+  );
+  expect(codeMessage("series.no_corrective_for_node", "es")).toBe(
+    "Este servidor no tiene una serie para rectificar facturas simplificadas. No se ha registrado la rectificación. Es un fallo de Waitron.",
+  );
+});
+
 it("words Nothing was served's refusals of served dishes and of a receipt AEAT has not answered, holds or refused, in both languages", () => {
   expect(codeMessage("bill.served_dishes", "en")).toBe(
     "These dishes were served or charged, so the receipt can't be cancelled. Take payment, or use Reopen bill where it is offered.",
@@ -737,10 +746,10 @@ it("explains a pending invoice delivery and a refused original instead of the ge
     "Esta factura ya está pendiente de entrega. Comprueba su estado antes de intentarlo de nuevo.",
   );
   expect(codeMessage("invoice_delivery.receipt_invalid", "en")).toBe(
-    "That original receipt cannot be printed. Check the invoice's delivery status or ask a manager.",
+    "That original receipt cannot be printed. Check the invoice's delivery status.",
   );
   expect(codeMessage("invoice_delivery.receipt_invalid", "es")).toBe(
-    "No se puede imprimir ese ticket original. Comprueba el estado de entrega de la factura o avisa a un responsable.",
+    "No se puede imprimir ese ticket original. Comprueba el estado de entrega de la factura.",
   );
 });
 
@@ -878,12 +887,12 @@ it("says the layout changed under a till, in English and Spanish", () => {
   );
 });
 
-it("tells staff a department without a tax-agency description cannot sell, and who fixes it, in both languages", () => {
+it("tells staff a department without a tax-agency description cannot sell, and names where to enter it, in both languages", () => {
   expect(codeMessage("department.operation_description_required", "en")).toBe(
-    "This department has no tax-agency description yet, so it cannot sell. A manager can add it in the dashboard, under Departments and zones.",
+    "This department cannot sell until it has an invoice operation description. In the dashboard, open Departments and zones and enter it for this department.",
   );
   expect(codeMessage("department.operation_description_required", "es")).toBe(
-    "Este departamento aún no tiene descripción para Hacienda, así que no puede vender. Un responsable puede añadirla en el panel, en Departamentos y zonas.",
+    "Este departamento no puede vender hasta que tenga una descripción de la operación. Abre Departamentos y zonas en el panel e introdúcela en este departamento.",
   );
 });
 
@@ -960,8 +969,8 @@ it("names a full disk, a card charged but not recorded, and a wrong clock in bot
     ],
     [
       "sale.charged_not_recorded",
-      "Cobrado con tarjeta, pero la venta no se ha registrado. No vuelvas a cobrar; avisa al encargado.",
-      "Card charged, but the sale is not recorded. Do not charge again; tell a manager.",
+      "Cobrado con tarjeta, pero la venta no se ha registrado. No vuelvas a cobrar. Accede al panel y abre Comprobar pagos con tarjeta para revisar este cobro.",
+      "Card charged, but the sale is not recorded. Do not charge again. Sign in to the dashboard and open Check card payments to check this payment.",
     ],
     [
       "clock.unusable",

@@ -40,8 +40,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Este pedido no tiene artículos. Añade uno antes de continuar.",
   },
   "fiscal.fingerprint_mismatch": {
-    en: "Fingerprint check failed; ask a manager.",
-    es: "Ha fallado la comprobación de la huella; avisa a un responsable.",
+    en: "A check failed and the new invoice record was not saved. This is a fault in Waitron.",
+    es: "Una comprobación ha fallado y no se ha guardado el nuevo registro de facturación. Es un fallo de Waitron.",
   },
   "fiscal.chain_handed_over": {
     en: "This box is no longer the main box, so it cannot record this. Wait for the till to move to the main box, then try again.",
@@ -400,8 +400,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Indica el motivo",
   },
   "series.no_corrective_for_node": {
-    en: "This venue has no series set up for correcting simplified invoices. Tell a manager",
-    es: "Este local no tiene una serie para rectificar facturas simplificadas. Avisa a un responsable",
+    en: "This box has no invoice series for correcting simplified invoices. The correction was not recorded. This is a fault in Waitron.",
+    es: "Este servidor no tiene una serie para rectificar facturas simplificadas. No se ha registrado la rectificación. Es un fallo de Waitron.",
   },
   "sale.total_exceeds_simplified_limit": {
     en: "This order is over the limit for a simplified invoice. Choose Full invoice to add the customer's details, or remove items.",
@@ -432,8 +432,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Esta factura ya está pendiente de entrega. Comprueba su estado antes de intentarlo de nuevo.",
   },
   "invoice_delivery.receipt_invalid": {
-    en: "That original receipt cannot be printed. Check the invoice's delivery status or ask a manager.",
-    es: "No se puede imprimir ese ticket original. Comprueba el estado de entrega de la factura o avisa a un responsable.",
+    en: "That original receipt cannot be printed. Check the invoice's delivery status.",
+    es: "No se puede imprimir ese ticket original. Comprueba el estado de entrega de la factura.",
   },
   "invoice_delivery.printer_invalid": {
     en: "That invoice printer is unavailable. Choose another printer.",
@@ -1046,8 +1046,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "No se ha encontrado un departamento para esta venta. Es un fallo de Waitron; ningún ajuste lo cambia.",
   },
   "department.operation_description_required": {
-    en: "This department has no tax-agency description yet, so it cannot sell. A manager can add it in the dashboard, under Departments and zones.",
-    es: "Este departamento aún no tiene descripción para Hacienda, así que no puede vender. Un responsable puede añadirla en el panel, en Departamentos y zonas.",
+    en: "This department cannot sell until it has an invoice operation description. In the dashboard, open Departments and zones and enter it for this department.",
+    es: "Este departamento no puede vender hasta que tenga una descripción de la operación. Abre Departamentos y zonas en el panel e introdúcela en este departamento.",
   },
   "device.cash_not_allowed": {
     en: "This device does not take cash. Take cash at a till.",
@@ -1076,8 +1076,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "No se ha guardado: el servidor no tiene espacio en disco. Avisa al encargado.",
   },
   "sale.charged_not_recorded": {
-    en: "Card charged, but the sale is not recorded. Do not charge again; tell a manager.",
-    es: "Cobrado con tarjeta, pero la venta no se ha registrado. No vuelvas a cobrar; avisa al encargado.",
+    en: "Card charged, but the sale is not recorded. Do not charge again. Sign in to the dashboard and open Check card payments to check this payment.",
+    es: "Cobrado con tarjeta, pero la venta no se ha registrado. No vuelvas a cobrar. Accede al panel y abre Comprobar pagos con tarjeta para revisar este cobro.",
   },
   "clock.unusable": {
     en: "Can't be recorded: the box's clock is wrong. It can be set in the dashboard, under Box status.",

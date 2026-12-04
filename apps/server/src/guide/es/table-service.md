@@ -1384,12 +1384,11 @@ esperan hasta que vuelvas a mostrar la zona.
 
 ## Ha fallado la comprobación de la huella {#fingerprint-check-failed}
 
-Si Waitron indica que ha fallado la comprobación de la huella, avisa a un responsable para que
-se repare el fallo antes de reintentar la operación de factura. La operación rechazada no crea
-ninguna factura ni consume su número; las facturas ya guardadas no cambian.
+Si Waitron indica que una comprobación ha fallado y que no se ha guardado el nuevo registro de
+facturación, la operación de factura ha encontrado un fallo de Waitron. El intento no consume un
+número de factura. Las facturas ya guardadas no cambian.
 
-Si la tarjeta ya se ha cobrado, no vuelvas a cobrarla. Conserva los datos de la cuenta y del pago
-para que el responsable pueda recuperar el pago una vez reparado el fallo.
+Si ya has cobrado la tarjeta, no vuelvas a cobrarla. Conserva los datos de la cuenta y del pago.
 
 ## Cobra y envía desde una mesa {#pay-and-send}
 

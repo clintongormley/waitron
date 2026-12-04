@@ -543,27 +543,6 @@ read "Uns…" and "Sin …" (A797 slice 3's LOOK, 2026-10-26, `l-floor-360-*.png
 `~/waitron-campaign-c/a797-3-shots/`).
 
 
-## Other till sentences still send the person to somebody else, against the refusal rule
-
-Left open by A1382 (`device.forbidden_action`), #3605 (eight `codes.ts` refusals) and #3604 (the
-till's own sentences and notice hints). What is left is fiscal and invoice wording. By code:
-
-- `apps/till/src/i18n/codes.ts`: `fiscal.fingerprint_mismatch`, `series.no_corrective_for_node`,
-  `invoice_delivery.receipt_invalid`,
-  `invoice_delivery.printer_invalid`, `invoice_delivery.receipt_unavailable`,
-  `sale.correction_unsupported`, `department.operation_description_required`,
-  `sale.charged_not_recorded`.
-- `apps/till/src/i18n/strings.ts`: `sale.refused` and `place.refused`, which word the fiscal refusals
-  `fiscal.record_invalid`, `fiscal.foreign_recipient_unsupported` and `sale.number_reused`.
-- `apps/till/src/i18n/staff-notices.ts`: the `staff_notice.tell_manager` hint on
-  `fiscal.records_unsent` with a held record.
-
-Not listed: the owner's full-disk strip (`storage.disk_full` in `staff-notices.ts`) and the till's
-other full-disk words (`storage.disk_full` in `codes.ts`, the `sale.disk_full` group in
-`strings.ts`), which the owner's exception also covers (2026-11-06, A1384; see conventions-ui.md);
-sentences that take a manager's PIN or choice on the spot; labels such as `approval.title_manager`;
-and the joining steps `device.join_name_hint` and `device.join_approval_guide`, which are no refusal.
-
 ## Bundle: Printer identity at enrolment
 
 Printer identity is separate from the till route inventory.

@@ -119,9 +119,8 @@ la [página Estado del servidor](box-status.md#free-space).
 
 **12 ventas sin enviar a Hacienda · Se reintenta solo** es azul. El envío de ventas a Hacienda ha
 fallado y el servidor sigue intentándolo por sí solo. Las ventas están registradas en el servidor, así
-que puedes seguir vendiendo. Una venta que necesita que una persona la resuelva no se reintenta,
-así que mientras alguna de las ventas pendientes lo necesite, la indicación dice **Avisa al
-encargado**.
+que puedes seguir vendiendo. Para revisar los registros apartados, abre
+[Remisión a la AEAT](fiscal-filing.md) en el panel y consulta **Apartados**.
 
 **Impresora «Cocina» no imprime · desde 21:16** es ámbar. Un trabajo enviado a esa impresora a
 las 21:16 lleva dos minutos o más sin imprimirse, o el servidor ha dejado de intentar enviarlo. El

@@ -1291,12 +1291,10 @@ unsent dishes wait until you show the zone again.
 
 ## Fingerprint check failed {#fingerprint-check-failed}
 
-If Waitron says the fingerprint check failed, ask a manager to arrange a repair before retrying
-the invoice action. The refused action creates no invoice and does not use its invoice number;
-invoices already stored stay unchanged.
+If Waitron says a check failed and the new invoice record was not saved, the invoice action hit a
+fault in Waitron. The attempt does not use an invoice number. Invoices already stored stay unchanged.
 
-If the card was already charged, do not charge it again. Keep the bill and payment details so the
-manager can recover the payment after the fault is fixed.
+If you already charged the card, do not charge it again. Keep the bill and payment details.
 
 ## Pay and send at a table {#pay-and-send}
 
