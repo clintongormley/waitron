@@ -1922,7 +1922,7 @@ export class TillBillPayDialog extends LitElement {
 
   #padAmount(): PayAmountName | null {
     const tender = this.#tenderAmount();
-    return this.chosenWay === "contribution" && (tender === null || this.selectedAmount !== tender)
+    return this.chosenWay === "contribution" && (this.selectedAmount ?? "amount") !== tender
       ? "amount"
       : tender;
   }
@@ -1948,15 +1948,12 @@ export class TillBillPayDialog extends LitElement {
       ...opts,
       disabled: this.busy || this.confirmationLocked,
       selected: name === "tipAmount" || name === this.#padAmount(),
-      select: () => {
-        if (name !== "externalRef" && name !== "people") this.selectedAmount = name;
-      },
-      change: (event) => {
-        event.stopPropagation();
+      select: (name) => (this.selectedAmount = name),
+      change: (value) => {
         if (!this.isConnected || !this.#active || this.busy || this.confirmationLocked) return;
         if (name === "amount" || name === "tendered" || name === "cardTip")
           this.#editedAmounts.add(name);
-        set(event.detail.value);
+        set(value);
         this.#changedDraft();
         if (name !== "externalRef") this.#changed(name);
       },

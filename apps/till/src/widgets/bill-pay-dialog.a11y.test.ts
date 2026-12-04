@@ -45,7 +45,7 @@ const pressed = async (el: TillBillPayDialog, selector: string) => {
 
 async function typed(el: TillBillPayDialog, name: string, value: string): Promise<void> {
   const input = el
-    .shadowRoot!.querySelector(`:is(wt-input, wt-price-input, wt-number-stepper)[name="${name}"]`)!
+    .shadowRoot!.querySelector(`:is(wt-input, wt-price-input)[name="${name}"]`)!
     .shadowRoot!.querySelector("input")!;
   input.value = value;
   input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));

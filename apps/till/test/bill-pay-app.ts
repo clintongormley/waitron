@@ -563,7 +563,7 @@ export const cashError = (el: TillApp) =>
   (inDialog(el, "[data-cash-pay] #cash-error")?.textContent ?? "").trim();
 
 export async function type(el: TillApp, name: string, value: string): Promise<void> {
-  const selector = `:is(wt-input, wt-price-input, wt-number-stepper)[name="${name}"]:not([data-cash-pay] *)`;
+  const selector = `:is(wt-input, wt-price-input)[name="${name}"]:not([data-cash-pay] *)`;
   if (inDialog(el, selector) === null) {
     if (name === "tendered") return typeCash(el, value);
     if (name === "cardTip") await press(el, "[data-quiet-pay-tip]");
@@ -579,9 +579,7 @@ const payDialog = (el: TillApp | TillBillPayDialog): TillBillPayDialog =>
   el.localName === "till-bill-pay-dialog" ? (el as TillBillPayDialog) : dialog(el as TillApp)!;
 
 const shareField = (el: TillApp | TillBillPayDialog) =>
-  payDialog(el).shadowRoot!.querySelector<HTMLElement & { value: string }>(
-    'wt-number-stepper[name="people"]',
-  );
+  payDialog(el).shadowRoot!.querySelector<WtStepper>('wt-stepper[name="people"]');
 
 const splitScreen = (el: TillApp | TillBillPayDialog) =>
   payDialog(el).shadowRoot!.querySelector<TillSplitEqually>("till-split-equally");
@@ -622,21 +620,14 @@ async function settle(el: TillApp | TillBillPayDialog): Promise<void> {
 }
 
 /** Splits the bill equally among `n` guests still to pay: on a table, on the Split equally
- * screen (its − and + set `n` beside the guests already paid, then Start); on Counter, in the
- * typed field. Chooses Split equally first when neither is shown. `el` is the app or the Pay
+ * screen (its − and + set `n` beside the guests already paid, then Start); on Counter, with
+ * its People stepper. Chooses Split equally first when neither is shown. `el` is the app or the Pay
  * dialog itself. */
 export async function splitAmong(el: TillApp | TillBillPayDialog, n: number): Promise<void> {
   if (shareField(el) === null && splitScreen(el) === null) await openSplit(el);
-  const field = shareField(el);
-  if (field !== null) {
-    const input = field.shadowRoot!.querySelector("input")!;
-    input.value = String(n);
-    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-    return settle(el);
-  }
-  const screen = splitScreen(el)!;
-  const stepper = screen.shadowRoot!.querySelector<WtStepper>("wt-stepper")!;
-  const target = n + screen.paid.length;
+  const screen = splitScreen(el);
+  const stepper = shareField(el) ?? screen!.shadowRoot!.querySelector<WtStepper>("wt-stepper")!;
+  const target = n + (screen?.paid.length ?? 0);
   while (stepper.value !== target) {
     const step = stepper.value < target ? 1 : -1;
     const button = stepper.shadowRoot!.querySelector<HTMLButtonElement>(
@@ -644,20 +635,20 @@ export async function splitAmong(el: TillApp | TillBillPayDialog, n: number): Pr
     )!;
     expect(button.disabled, `Split equally reaches ${target} guests`).toBe(false);
     button.click();
-    await screen.updateComplete;
+    await screen?.updateComplete;
     await stepper.updateComplete;
   }
-  screen.shadowRoot!.querySelector<HTMLElement>("wt-button[data-split-start]")!.click();
+  screen?.shadowRoot!.querySelector<HTMLElement>("wt-button[data-split-start]")!.click();
   await settle(el);
 }
 
-/** The guests the split still waits for. On Counter, the typed count, null when empty; on a
+/** The guests the split still waits for. On Counter, the chosen count, null when empty; on a
  * table, the unpaid rows of the Split equally screen while it shows guests of the record, null
  * otherwise. The screen is opened from the way already chosen and closed with its Back; the
  * share's Pay shows the same rows. */
 export async function guestsStillToPay(el: TillApp | TillBillPayDialog): Promise<number | null> {
   const field = shareField(el);
-  if (field !== null) return field.value === "" ? null : Number(field.value);
+  if (field !== null) return field.value || null;
   const onPay = sharePayList(el)?.shares;
   if (onPay !== undefined) {
     const paid = onPay.findIndex(({ state }) => state === "current");

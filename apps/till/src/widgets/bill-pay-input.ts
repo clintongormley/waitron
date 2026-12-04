@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-input.js";
-import "@waitron/ui/src/components/wt-number-stepper.js";
+import "@waitron/ui/src/components/wt-stepper.js";
 import { amountEntry } from "./till-amount-entry.js";
 import { fill, t } from "../i18n/t.js";
 
@@ -14,46 +14,55 @@ interface PayInputOptions {
   required?: boolean;
   disabled: boolean;
   selected: boolean;
-  change: (event: CustomEvent<{ value: string }>) => void;
+  change: (value: string) => void;
   keydown: (event: KeyboardEvent) => void;
-  select: () => void;
+  select: (name: PayAmountName) => void;
   enter: () => void;
 }
 
 export function payInput(options: PayInputOptions): TemplateResult {
-  const { name, label, value, error, disabled, change, keydown } = options;
+  const { name, label, value, error, disabled, keydown } = options;
+  const change = (event: CustomEvent<{ value: string | number }>) => {
+    event.stopPropagation();
+    options.change(String(event.detail.value));
+  };
   if (name === "people")
-    return html`<wt-number-stepper
-      name="people"
-      min="1"
-      max="999"
-      required
-      .label=${label}
-      .value=${value}
-      .error=${error ?? ""}
-      .disabled=${disabled}
-      .decreaseLabel=${(label: string) => fill(t("action.decrease"), { label })}
-      .increaseLabel=${(label: string) => fill(t("action.increase"), { label })}
-      @wt-change=${change}
-      @keydown=${keydown}
-    ></wt-number-stepper>`;
+    return html`<div>
+      <p>${label}<span class="required" aria-hidden="true">*</span></p>
+      <wt-stepper
+        name="people"
+        variant="portion"
+        min="1"
+        max="999"
+        .label=${label}
+        .value=${Number(value)}
+        .description=${error ?? ""}
+        .disabled=${disabled}
+        .formatCount=${(count: number) => (count === 0 ? "—" : String(count))}
+        .decreaseLabel=${(label: string) => fill(t("action.decrease"), { label })}
+        .increaseLabel=${(label: string) => fill(t("action.increase"), { label })}
+        aria-invalid=${error ? "true" : nothing}
+        tabindex=${error ? "-1" : nothing}
+        @wt-change=${change}
+      ></wt-stepper>
+      ${error ? html`<p class="field-error">${error}</p>` : nothing}
+    </div>`;
   if (name === "externalRef")
     return html`<wt-input
       name="externalRef"
       autocomplete="off"
       .label=${label}
       .value=${value}
-      .error=${error ?? ""}
       .disabled=${disabled}
       @wt-change=${change}
       @keydown=${keydown}
     ></wt-input>`;
 
-  const entry = amountEntry({ ...options, compact: true });
+  const entry = amountEntry({ ...options, change, compact: true });
   return html`<div
     class="pay-amount-entry"
     ?data-selected=${options.selected}
-    @focusin=${options.select}
+    @focusin=${() => options.select(name)}
   >
     ${entry.field} ${options.selected ? entry.pad : nothing}
   </div>`;

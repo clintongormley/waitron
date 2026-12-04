@@ -290,7 +290,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
 
     expect(paid(el)).toBeNull();
     expect(payTopBar(el).heading).toBe("Guest 2 of 3");
-    expect(root(el).querySelector('wt-number-stepper[name="people"]')).toBeNull();
+    expect(root(el).querySelector('wt-stepper[name="people"]')).toBeNull();
     await expect.poll(() => quotes.at(-1)?.asked.choice).toEqual({ kind: "share", shareOf: 2 });
   });
 

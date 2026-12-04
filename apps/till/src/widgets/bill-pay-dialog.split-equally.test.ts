@@ -57,8 +57,7 @@ const question = (el: TillBillPayDialog) =>
   screen(el)!.shadowRoot!.querySelector("[data-split-question]")!.textContent!.trim();
 const payTopBar = (el: TillBillPayDialog) =>
   root(el).querySelector<WtTopBar>("[data-quiet-pay] wt-top-bar")!;
-const peopleField = (el: TillBillPayDialog) =>
-  root(el).querySelector('wt-number-stepper[name="people"]');
+const peopleField = (el: TillBillPayDialog) => root(el).querySelector('wt-stepper[name="people"]');
 const amount = (el: TillBillPayDialog) =>
   root(el).querySelector("[data-quiet-pay-amount]")!.textContent!.trim();
 

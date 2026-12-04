@@ -604,7 +604,7 @@ const field = (el: TillBillPayDialog, name: string) =>
       updateComplete: Promise<unknown>;
       value: string;
     }
-  >(`:is(wt-input, wt-price-input, wt-number-stepper)[name="${name}"]:not([data-cash-pay] *)`);
+  >(`:is(wt-input, wt-price-input)[name="${name}"]:not([data-cash-pay] *)`);
 const actions = (el: TillBillPayDialog) =>
   root(el).querySelector<HTMLElement & { error: string }>("wt-form-actions")!;
 const button = (el: TillBillPayDialog, selector: string) =>
@@ -1211,16 +1211,21 @@ describe("till-bill-pay-dialog: contributing and splitting equally", () => {
   it("uses the stepped People count in the Counter share request", async () => {
     const el = await mount({ way: "share", counter: true, takesCash: false });
     const asked = capture<PayRequest>(el, "bill-pay-preview");
-    const people = root(el).querySelector<HTMLElementTagNameMap["wt-number-stepper"]>(
-      'wt-number-stepper[name="people"]',
-    );
-    expect(people?.value).toBe("");
-    expect(quantityButton(people!, -1).disabled).toBe(true);
-    quantityButton(people!, 1).click();
+    const people = root(el).querySelector<HTMLElementTagNameMap["wt-stepper"]>(
+      'wt-stepper[name="people"]',
+    )!;
+    expect(people.value).toBe(0);
+    expect(people.max).toBe(999);
+    expect(people.shadowRoot!.querySelector("input")).toBeNull();
+    await click(el, "[data-pay-continue]");
+    expect(asked).toEqual([]);
+    expect(people.description).toBe(t("bill_pay.people_invalid"));
+    expect(quantityButton(people, -1).disabled).toBe(true);
+    quantityButton(people, 1).click();
     await el.updateComplete;
-    expect(people!.value).toBe("1");
-    expect(quantityButton(people!, -1).disabled).toBe(true);
-    quantityButton(people!, 1).click();
+    expect(people.value).toBe(1);
+    expect(quantityButton(people, -1).disabled).toBe(true);
+    quantityButton(people, 1).click();
     await el.updateComplete;
     await click(el, "[data-pay-continue]");
     expect(asked[0]?.choice).toEqual({ kind: "share", shareOf: 2 });
@@ -1353,8 +1358,6 @@ describe("till-bill-pay-dialog: its own checks", () => {
   it.each([
     ["contribution", "amount", "0", "bill_pay.amount_invalid"],
     ["contribution", "amount", "abc", "bill_pay.amount_invalid"],
-    ["share", "people", "0", "bill_pay.people_invalid"],
-    ["share", "people", "1.5", "bill_pay.people_invalid"],
   ] as const)("refuses a %s %s of %s on Counter", async (way, name, value, key) => {
     const el = await mount({ way, counter: true });
     await type(el, name, value);
@@ -1714,7 +1717,11 @@ describe("till-bill-pay-dialog: refusals and answers", () => {
       if (method === "card") await pick(el, "method", "card");
       el.refusal = { code: "management.request_invalid", field: refused };
       await el.updateComplete;
-      expect(field(el, name)!.error).toBe(codeMessage("management.request_invalid"));
+      expect(
+        name === "people"
+          ? text(root(el).querySelector('[name="people"] + .field-error'))
+          : field(el, name)!.error,
+      ).toBe(codeMessage("management.request_invalid"));
     },
   );
 
