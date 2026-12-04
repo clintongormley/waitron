@@ -75,6 +75,10 @@ export const reasonTableStyles = css`
     /* Cancels the badge's block padding so it does not make the name's line taller. */
     margin-block: calc(-1 * var(--wt-space-1));
   }
+  .reason-name + .reason-detail {
+    /* Room for the badge's negative block margin, given in every row so a badged row is no taller. */
+    margin-top: var(--wt-space-1);
+  }
   .approval-column {
     width: 260px;
   }

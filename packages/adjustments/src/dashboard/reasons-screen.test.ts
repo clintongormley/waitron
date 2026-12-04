@@ -412,6 +412,34 @@ describe("the reasons list", () => {
     ).toBeLessThanOrEqual(0.5);
   });
 
+  it("keeps a discount's Note required badge clear of the line under the name, every row as tall", async () => {
+    const discount = (fields: Pick<AdjustmentReason, "id" | "name" | "noteRequired">) =>
+      reason({ kind: "comp", actions: ["comp"], maxAmount: "30.00", ...fields });
+    const el = await mount(
+      fakeApi({
+        listReasons: vi
+          .fn()
+          .mockResolvedValue([
+            discount({ id: "c", name: "Complaint", noteRequired: true }),
+            discount({ id: "s", name: "Staff meal", noteRequired: false }),
+          ]),
+      }),
+    );
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    const row = (key: string) => table(el, "comp").querySelector(`tr[data-reason="${key}"]`)!;
+    const badge = row("c").querySelector("wt-lozenge")!.getBoundingClientRect();
+    const detail = (key: string) =>
+      row(key).querySelector(".reason-detail")!.getBoundingClientRect();
+    expect(badge.bottom).toBeLessThanOrEqual(detail("c").top + 0.5);
+    const detailOffset = (key: string) => detail(key).top - row(key).getBoundingClientRect().top;
+    expect(Math.abs(detailOffset("c") - detailOffset("s"))).toBeLessThanOrEqual(0.5);
+    expect(
+      Math.abs(row("c").getBoundingClientRect().height - row("s").getBoundingClientRect().height),
+    ).toBeLessThanOrEqual(0.5);
+  });
+
   it("starts a Note required badge that wraps on a narrow screen flush under the name, clear of it", async () => {
     const el = await mount(
       fakeApi({
