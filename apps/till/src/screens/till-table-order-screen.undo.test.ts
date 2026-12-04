@@ -74,7 +74,7 @@ async function removeTicked(el: TillTableOrderScreen, index: number, beforeRemov
   await settled(el);
 }
 
-it("Remove shows the bar above the dock's draft bar, and Undo puts back the same dish with its options, note, course and place", async () => {
+it("Remove shows the bar first in the dock, and Undo puts back the same dish with its options, note, course and place", async () => {
   const draft = new DraftStore();
   draft.loadFrom("draft", lines());
   const before = draft.lines;

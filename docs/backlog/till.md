@@ -1179,7 +1179,7 @@ checks, not a server polling or physical-till trial.
 New order's editable and read-only row labels and the basket's measured quantities use the
 screen's decimal mark. `till-table-order-screen.new-order-quantities.test.ts` checks English and
 Spanish rows at 390 and 1280 px, unit names containing punctuation, unnamed units and retained
-trailing zeros. Its native selected Fire checks still emit `0.375` when Spanish shows `0,375`;
+trailing zeros. Its native Send these checks still emit `0.375` when Spanish shows `0,375`;
 names and notes keep their punctuation. These component checks do not exercise server persistence.
 
 Choosing Keep in an unavailable dish's panel survives a refresh of that saved line in the
@@ -1201,14 +1201,14 @@ summary, including its decimal spelling. The native held-group and reminder test
 `apps/till/src/screens/till-table-order-screen.sent.test.ts` cover both languages and the
 confirmation's group id; separate cases cover incomplete and stale row reads.
 
-New order keeps its dishes and disables Send, selected Fire and Move while submission waits
-for an answer. `apps/till/src/till-app-drafts.test.ts`, "locked through native repeated presses",
+New order keeps its dishes and disables Send, or the selection foot's Send these, Move and bin,
+while submission waits for an answer. `apps/till/src/till-app-drafts.test.ts`, "locked through native repeated presses",
 checks native double clicks against a held reply: one submission, unchanged saved and local lines,
-then the accepted result. After selected Fire, a new press can send the remaining dish. These
+then the accepted result. After Send these, a press of Send can send the remaining dish. These
 checks exercise the app with a controlled API reply, not the server's transaction or retry logic.
 
 `apps/till/src/screens/till-table-order-screen.direct-send.a11y.test.ts` measures the native
-Send, Fire and Move buttons at 390 and 1280 px in both languages and themes: each is at least
+Send button, and after a tick the selection foot's Send these, Move and bin, at 390 and 1280 px in both languages and themes: each is at least
 44 px on each axis and stays within the viewport. The main screen suite's "tap target of 44 px"
 case measures the replacement held-group controls, Fire confirmation and Move earlier/later.
 Its twice-pressed Fire/Move cases use scripted clicks.

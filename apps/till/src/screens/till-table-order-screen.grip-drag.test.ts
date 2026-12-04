@@ -609,7 +609,7 @@ it.each([
     expect(dock.querySelector('[data-foot="send"]')).not.toBeNull();
     await take(el, 0, point(q(el, '[data-draft-select="2"]')));
     expect(dock.querySelector('[data-foot="send"]')).toBeNull();
-    expect(dock.querySelector(".draft-bar")).toBeNull();
+    expect(dock.querySelector("[data-selection-foot]")).toBeNull();
     const bin = dock.querySelector<HTMLElement>("till-drag-bin")!;
     expect(bin.shadowRoot!.textContent!.trim()).toBe(remove);
     expect(bin.shadowRoot!.querySelector('wt-icon[name="menu-delete"]')).not.toBeNull();

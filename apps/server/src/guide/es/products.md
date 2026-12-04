@@ -194,7 +194,7 @@ trabajo. Asigna estos órdenes de plato a tus productos o adapta la lista a tu s
 Usa el campo **Orden de plato**, en **Estación de preparación** dentro de **Detalles**, para
 elegir el de los platos nuevos. Se guarda con el producto. En una mesa, organiza los platos en
 **Nuevo pedido**, donde aparecen bajo títulos de orden de plato que indican si **sale ya** o está
-**en espera**. Marca platos y usa **Mover a…** para pasarlos a otro orden de plato, o
+**en espera**. Marca platos y usa **Mover** para pasarlos a otro orden de plato, o
 **+ Nuevo orden del plato** para dejarlos en espera en uno nuevo. Antes de enviar un plato,
 puedes cambiar su orden de plato.
 
@@ -208,7 +208,7 @@ en todo el local.
 - **Marchar ya, en cualquier momento** sale con el pedido sin retrasar los platos en espera ni
   sus avisos. Úsalo para bebidas y otros productos que puedes servir en cualquier momento.
 
-Antes de enviar, usa **Mover a…** si quieres que esos platos salgan juntos a cocina.
+Antes de enviar, usa **Mover** si quieres que esos platos salgan juntos a cocina.
 Pulsa **Añadir orden de plato** y escribe el nombre. Empieza con **Marchar ya, en cualquier
 momento**. Pulsa Intro en el nombre o sal de la fila para guardar. Selecciona la fila de un orden de plato para cambiarle el nombre, o abre su menú ⋮ para cambiarle el nombre o eliminarlo.
 Elige **Nombres para el cliente** en el mismo menú para poner un nombre en cada idioma.

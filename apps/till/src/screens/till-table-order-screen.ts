@@ -205,12 +205,12 @@ import { orderLayoutStyles } from "./table-order-layout.js";
 import { tableOrderDetailStyles, tableOrderScreenStyles } from "./table-order-screen-styles.js";
 import {
   AllergyTabStop,
-  DraftBarFocus,
   KeyboardBand,
   lastDish,
   OrderOpeningPlace,
   orderColumnStyles,
   screenHeadHeight,
+  SelectionFootFocus,
   ShortWindow,
   TickedRowKept,
   WideProbe,
@@ -738,7 +738,7 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) api?: TillApi;
   @property() zoneId = "";
   @property({ type: Boolean }) orderingAllowed = true;
-  /** Send, Fire, moving and changing New order lines; unset, they follow `orderingAllowed`. */
+  /** Sending, moving and changing New order lines; unset, they follow `orderingAllowed`. */
   @property({ attribute: false }) draftActionsAllowed?: boolean;
   @property({ type: Boolean }) tablePayFirst = false;
   @property({ attribute: false }) productSelectable?: (product: TillProduct) => boolean;
@@ -1714,7 +1714,7 @@ export class TillTableOrderScreen extends LitElement {
     super();
     new ContentLanguageController(this);
     new MenuCover(this);
-    new DraftBarFocus(this);
+    new SelectionFootFocus(this);
     new TickedRowKept(this);
     new AllergyTabStop(this);
     this.#band = new KeyboardBand(this, () => this.#draftStore, {
@@ -2036,7 +2036,7 @@ export class TillTableOrderScreen extends LitElement {
    * the dock is drawn or shown, or the order moves beside the menu or back,
    * because the basket reveals a line in the next frame, before a ResizeObserver would report; the
    * observer follows later changes, and a basket about to reveal an added dish asks for a fresh
-   * measure (`reveal-added`), since that add may have just drawn the draft bar. */
+   * measure (`reveal-added`), since that add may have just drawn or changed the dock. */
   #sizeOrderDock(): void {
     const dock = this.renderRoot.querySelector<HTMLElement>("[data-order-dock]") ?? undefined;
     const shown = this.wide || this.view === "order";
@@ -2101,7 +2101,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #toggleSelected(line: OrderLine): void {
-    this.#selecting.toggle([line]);
+    this.#selecting.tick([line]);
   }
 
   refreshDraftRouting(store: WorkingOrderStore, sent: readonly OrderLine[]): void {
@@ -2548,19 +2548,14 @@ export class TillTableOrderScreen extends LitElement {
       </div>`;
   }
 
-  /** At the order's foot, held at the window's foot while the order shows: the draft bar while a
-   * new dish is selected, the sentence a quiet Pay shows, and the foot, which give way to the bin
-   * while a new dish is dragged. The set-menu Bill view hides
-   * the rows the draft bar acts on, so it has no bar. */
+  /** At the order's foot, held at the window's foot while the order shows: the sentence a quiet Pay
+   * shows and the foot, which give way to the selection foot while selecting, and to the bin while a
+   * new dish is dragged. */
   #orderDock(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
     const pays = this.#footPays();
     if (draft === null && !pays) return nothing;
-    const barDue =
+    const sendHelp =
       draft !== null && !this.tablePayFirst && !this.#showingSetMenuBill && draft.lineCount > 0;
-    const bar =
-      barDue && !this.#selecting.active && draft.lines.some((line) => this.#selected.has(line))
-        ? this.#draftBar(draft)
-        : nothing;
     return html`<div
       class="order-dock"
       data-order-dock
@@ -2573,7 +2568,7 @@ export class TillTableOrderScreen extends LitElement {
           ? html`<till-drag-bin data-draft-bin></till-drag-bin>`
           : draft !== null && this.#selecting.active
             ? this.#selectionFoot(draft)
-            : html`${bar} ${this.#payUnsent()} ${this.#foot(draft, pays, barDue && bar === nothing)}`
+            : html`${this.#payUnsent()} ${this.#foot(draft, pays, sendHelp)}`
       }
     </div>`;
   }
@@ -2627,7 +2622,6 @@ export class TillTableOrderScreen extends LitElement {
     );
   }
 
-  /** `sendHelp` while the bar that carries Send's help is not drawn. */
   #foot(store: WorkingOrderStore | null, pays: boolean, sendHelp: boolean): TemplateResult {
     const payAndSend = this.tablePayFirst && store !== null && store.lineCount > 0;
     const selecting =
@@ -2637,7 +2631,7 @@ export class TillTableOrderScreen extends LitElement {
     return renderOrderFoot({
       help: sendHelp ? this.#sendHelp() : undefined,
       menu: store !== null && !this.wide && !selecting,
-      extraAction: selecting ? this.#draftRemoveButton(store) : nothing,
+      extraAction: selecting ? this.#payFirstRemoveButton(store) : nothing,
       payAndSend,
       payAmount:
         !selecting && (payAndSend ? this.#payOffered() : pays) ? this.#payEstimate(store) : null,
@@ -4184,49 +4178,29 @@ export class TillTableOrderScreen extends LitElement {
     return this.#draftActionsBusy(store) || !store.lines.some((line) => this.#draftSendable(line));
   }
 
-  #draftBar(store: WorkingOrderStore): TemplateResult {
-    const fireOff =
-      this.#draftActionsBusy(store) ||
-      !store.lines.some((line) => this.#selected.has(line) && this.#draftSendable(line));
-    return html`<div class="draft-bar" ?inert=${store.sending}>
-      <div class="draft-edits">${this.#move.button(store)}${this.#draftRemoveButton(store)}</div>
-      <div class="draft-actions help-anchor">
-        <wt-button
-          class="draft-action"
-          data-draft-action="fire-selected"
-          variant=${fireOff ? "secondary" : "primary"}
-          ?disabled=${fireOff}
-          @click=${() => this.#submitArrangement(store, true)}
-          >${t("table.group_fire")}</wt-button
-        >
-        ${this.#sendHelp()}
-      </div>
-    </div>`;
-  }
-
   #sendHelp(): TemplateResult {
     return helpBadge("help.order.send", t("table.draft_actions"), {
       guide: "kitchen-service.after-period",
     });
   }
 
-  #draftRemoveButton(store: WorkingOrderStore): TemplateResult {
+  /** The pay-first foot's bin for the ticked dishes. */
+  #payFirstRemoveButton(store: WorkingOrderStore): TemplateResult {
     const removable = () =>
       store.lines.filter((line) => this.#selected.has(line) && this.#canEditDraftLine(store, line));
     const count = removable().length;
     return html`<wt-button
       data-draft-remove
-      ?data-selected-bin=${this.tablePayFirst}
-      icon=${this.tablePayFirst ? "menu-delete" : nothing}
-      aria-label=${this.tablePayFirst ? fill(t("table.remove_selected"), { n: String(count) }) : nothing}
-      variant=${this.tablePayFirst || count === 0 ? "secondary" : "primary"}
+      data-selected-bin
+      icon="menu-delete"
+      aria-label=${fill(t("table.remove_selected"), { n: String(count) })}
+      variant="secondary"
       ?disabled=${count === 0}
       @click=${() => void this.#removeDraftLines(store, removable())}
-      >${this.tablePayFirst ? nothing : t("action.remove")}</wt-button
-    >`;
+    ></wt-button>`;
   }
 
-  /** The draft bar's Remove, an opened row's bin, and a drop on the Remove area, which leaves focus
+  /** The foot's bins, an opened row's bin, and a drop on the Remove area, which leaves focus
    * alone so a pointer drop draws no focus ring. */
   async #removeDraftLines(
     store: WorkingOrderStore,

@@ -181,7 +181,7 @@ your products, or edit the list to suit your service.
 
 Use the **Course** field under **Prep station**, in **Details**, to choose the course for new dishes. It saves
 with the product. At a table, **New order** shows the dishes under course headings, each saying
-whether it **sends now** or is **held · fire later**. Tick dishes and use **Move to…** to put them
+whether it **sends now** or is **held · fire later**. Tick dishes and use **Move** to put them
 in another course, or **+ New course** to hold them in a new course. You can change an
 unsent dish's course before sending it.
 
@@ -194,7 +194,7 @@ On **Courses**, use **When ordered at a table** to set the same timing across th
 - **Fire now, any time** sends with the order without delaying held courses or their reminders.
   Use it for drinks and other items you can serve at any time.
 
-Before sending, use **Move to…** if you want those dishes to go to the kitchen together.
+Before sending, use **Move** if you want those dishes to go to the kitchen together.
 To add a course, choose **Add course** and enter its name. It starts as **Fire now, any time**.
 Press Enter in the name field or leave the row to save. Select a course’s row to rename it, or open
 its ⋮ menu to rename or delete it. Choose **Customer-facing names** in the same menu to name the course in each language.

@@ -352,31 +352,6 @@ export const tableOrderScreenStyles = css`
     background: var(--wt-color-surface-raised);
   }
 
-  .draft-bar {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wt-space-2);
-    flex: 0 1 auto;
-    min-width: 0;
-    padding-block: var(--wt-space-2);
-    border-block-start: 1px solid var(--wt-color-border);
-    background: var(--wt-color-bg);
-  }
-
-  .draft-actions,
-  .draft-edits,
-  .destination {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--wt-space-2);
-  }
-
-  span.help-anchor,
-  .draft-actions.help-anchor {
-    position: relative;
-    width: fit-content;
-  }
-
   /* No boxes of their own; the pane's gap spaces their parts. */
   [data-round-controls],
   .round-bar {
@@ -470,10 +445,6 @@ export const tableOrderScreenStyles = css`
     padding-top: var(--wt-space-3);
     color: var(--wt-color-text-muted);
     font-weight: var(--wt-font-weight-bold);
-  }
-
-  .order-dock .draft-bar[inert] > * {
-    opacity: var(--wt-opacity-disabled);
   }
 
   /* A line revealed at the scroll area's foot stops above the stuck dock rather than under it.

@@ -379,7 +379,7 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
       );
       expect(entries.length).toBe(tapas.length);
       const bar = el.shadowRoot!.querySelector<HTMLElement>("[data-order-dock]")!;
-      expect(bar.querySelector(".draft-bar")).toBeNull();
+      expect(bar.querySelector("[data-selection-foot]")).toBeNull();
       expect(getComputedStyle(bar).position).toBe("sticky");
       expect(entries.at(-1)!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
         bar.getBoundingClientRect().top + 1,

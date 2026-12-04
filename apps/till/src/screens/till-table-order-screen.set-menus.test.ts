@@ -1,3 +1,4 @@
+import type { WtSelectingHeader } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { bill, daily, seaBass, special } from "../../test/set-menu-widgets.js";
@@ -18,7 +19,7 @@ import {
   mount,
   resized,
   showView,
-  tickForDraftBar,
+  tickToSelect,
 } from "./till-table-order-screen.test-helpers.js";
 
 afterEach(cleanupWidgets);
@@ -180,7 +181,7 @@ it.each([
   ["a till", 1280, false],
   ["a handheld", 390, true],
 ] as const)(
-  "leaves Move to…, Remove and Fire off the Bill view on %s, keeping the foot's one Send",
+  "the Bill view ends selecting on %s, leaving the selection foot's bin, Move and Send these off and keeping the foot's one Send",
   async (_, width, handheld) => {
     const draft = new WorkingOrderStore();
     draft.appendLines([seaBass]);
@@ -198,7 +199,7 @@ it.each([
     host.style.width = `${width}px`;
     await resized(el);
     await showView(el, "order", { ifShown: true });
-    await tickForDraftBar(el);
+    await tickToSelect(el);
     const root = el.shadowRoot!;
     const order = page.elementLocator(el);
     const dock = () => root.querySelector<HTMLElement>("[data-order-dock]")!;
@@ -213,24 +214,39 @@ it.each([
       '[data-draft-action="fire-selected"]',
     ];
     const barControls = () => allBar.filter((selector) => root.querySelector(selector) !== null);
+    // The dock holds one foot and nothing else, and is exactly as tall as that foot.
+    const expectDockHolds = (foot: string) => {
+      const held = [...dock().children];
+      expect(held.map((child) => child.matches(foot))).toEqual([true]);
+      const height = dock().getBoundingClientRect().height;
+      expect(height).toBeGreaterThan(0);
+      expect(Math.abs(height - held[0]!.getBoundingClientRect().height)).toBeLessThanOrEqual(1);
+    };
     const sendOne = () => order.getByRole("button", { name: "Send 1", exact: true });
     expect(barControls()).toEqual(allBar);
     await expect.poll(dockSize).toBe(drawnSize());
     expect(kept()).toBe(el.wide ? "0px" : drawnSize());
     const withBar = dockSize();
+    expectDockHolds("[data-selection-foot]");
 
     await userEvent.click(order.getByRole("button", { name: "Bill", exact: true }));
     await el.updateComplete;
     expect(barControls()).toEqual([]);
+    expect(root.querySelector<WtSelectingHeader>("wt-selecting-header")!.open).toBe(false);
     expect(root.querySelectorAll('[data-draft-action="send-all"]')).toHaveLength(1);
     await expect.element(sendOne()).toBeEnabled();
     await expect.poll(dockSize).toBe(drawnSize());
-    expect(parseFloat(dockSize())).toBeLessThan(parseFloat(withBar));
+    expect(parseFloat(dockSize())).toBeGreaterThan(0);
+    expect(withBar).not.toBe("0px");
+    expectDockHolds("[data-order-foot-bar]");
 
     await userEvent.click(order.getByRole("button", { name: "Courses", exact: true }));
     await el.updateComplete;
-    expect(barControls()).toEqual(allBar);
-    await expect.poll(dockSize).toBe(withBar);
+    expect(barControls()).toEqual([]);
+    expect(root.querySelectorAll('[data-draft-select][aria-checked="true"]')).toHaveLength(0);
+    expect(root.querySelectorAll('[data-draft-action="send-all"]')).toHaveLength(1);
+    await expect.poll(dockSize).toBe(drawnSize());
+    expectDockHolds("[data-order-foot-bar]");
   },
 );
 

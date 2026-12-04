@@ -645,8 +645,8 @@ At a table, tap a dish in **New order** to open it in place, with its descriptio
 diet labels: − and + change how many, **Options**
 opens the dish's own screen with its choices made, and **Note** opens it at its note. At 1, − is a bin that takes the dish off.
 Tap it again to close it. A weighed dish, or one in a set menu, has no − and +: use **Options**. To
-take dishes off, tick their boxes and tap **Remove** in the bar under the order, or drag a dish onto
-the red **Remove** area at the foot. Tap **Undo** within 5 seconds to put the dishes back.
+take dishes off, tick them and tap the bin at the foot, or drag a dish onto the red **Remove** area
+at the foot. Tap **Undo** within 5 seconds to put the dishes back.
 
 Use **Note for the kitchen** in the dish’s options for instructions such as “Sauce on the side”.
 Look for the speech bubble below the dish’s options to read its note on the order.
@@ -697,19 +697,18 @@ Up or Down arrow. The order you see is the order for firing held courses. Tap th
 each course to choose which waits. After you send everything, a handheld stays on the table until
 you tap **Floor**.
 
-Tick a dish in **New order** to see **Move**, **Remove** and **Fire** above the order's bottom
-buttons. On a wider screen, the order sits in its own column to the right of the menu.
+On a wider screen, the order sits in its own column to the right of the menu.
 
 On a phone or tablet, to move a dish in **New order**, take its row by the dots at its left edge
 and drag it onto another course, onto a held course already sent, or onto **+ New course**, which
 appears at the end as you drag. Lift your finger when the target lights up. Hold the dish near the
 top or bottom of the visible list to scroll while you drag.
 
-Hold a dish in **New order** to choose it, then tap others to add them. Tap the box to the left of
-a course name to choose all its dishes. Tap a fully ticked course box to clear that course.
-**Send these 2 now**, with
-the number you chose, sends just those; **Move** moves them and the bin removes them. **Cancel**
-stops choosing.
+Tick or hold a dish in **New order** to choose it, then tap others to add them. Tap the box to the
+left of a course name to choose all its dishes. Tap a fully ticked course box to clear that course.
+**Send these 2 now**, with the number you chose, sends just those; **Move** moves them and the bin
+removes them. **Cancel** stops choosing. In a zone with **Pay before sending** on, ticking a dish
+shows only the bin at the foot; untick it to see **Pay and send** again.
 
 Tap the menu's name at the top of the menu to see which period is on now and which comes next, and
 to switch between the menus on now. A menu whose period is not on is not listed. Scroll past the

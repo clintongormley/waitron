@@ -6,7 +6,7 @@ import type { TillBasket } from "../widgets/basket.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { point, pointer } from "./till-table-order-screen.drag.test-helpers.js";
-import { beer, flan, resized, showView } from "./till-table-order-screen.test-helpers.js";
+import { beer, draftRow, flan, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import { TillTableOrderScreen } from "./till-table-order-screen.js";
 import "../till-app.js";
 
@@ -82,11 +82,42 @@ describe.each(["en", "es"] as const)("unsent gestures %s", (locale) => {
           await basket.updateComplete;
           expect(basket.shadowRoot!.querySelector("till-modifier-picker")).toBeNull();
         }
+        // At rest the box is a whole tap target; ticking it starts selecting.
+        const box = el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!;
+        const atRest = box.getBoundingClientRect();
+        expect(atRest.width).toBeGreaterThanOrEqual(44);
+        expect(atRest.height).toBeGreaterThanOrEqual(44);
+        expect(atRest.left).toBeGreaterThanOrEqual(0);
+        expect(atRest.right).toBeLessThanOrEqual(width);
         for (const row of [0, 1]) {
           el.shadowRoot!.querySelector<HTMLElement>(`[data-draft-select="${row}"]`)!.focus();
           await userEvent.keyboard(" ");
         }
         await el.updateComplete;
+        // While selecting a tap anywhere on a row ticks it, so each whole row is the tap target:
+        // 44 px tall and inside the window, and a real tap at its centre ticks or unticks it.
+        for (const basket of el.shadowRoot!.querySelectorAll<TillBasket>("till-basket"))
+          await basket.updateComplete;
+        const rows = [0, 1, 2].map((index) => draftRow(el, index)!);
+        for (const row of rows) {
+          const rect = row.getBoundingClientRect();
+          expect(rect.height).toBeGreaterThanOrEqual(44);
+          expect(rect.left).toBeGreaterThanOrEqual(0);
+          expect(rect.top).toBeGreaterThanOrEqual(0);
+          expect(rect.right).toBeLessThanOrEqual(width);
+          expect(rect.bottom).toBeLessThanOrEqual(window.innerHeight);
+        }
+        const checked = () =>
+          [...el.shadowRoot!.querySelectorAll("[data-draft-select]")].map((control) =>
+            control.getAttribute("aria-checked"),
+          );
+        expect(checked()).toEqual(["true", "true", "false"]);
+        await userEvent.click(rows[2]!);
+        await el.updateComplete;
+        expect(checked()).toEqual(["true", "true", "true"]);
+        await userEvent.click(draftRow(el, 2)!);
+        await el.updateComplete;
+        expect(checked()).toEqual(["true", "true", "false"]);
         const move =
           el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-draft-move]")!;
         await move.updateComplete;
@@ -101,10 +132,7 @@ describe.each(["en", "es"] as const)("unsent gestures %s", (locale) => {
         );
         await action.updateComplete;
         expect(action.checkVisibility()).toBe(true);
-        for (const control of [
-          action,
-          el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!,
-        ]) {
+        for (const control of [action]) {
           const rect = control.getBoundingClientRect();
           expect(rect.width).toBeGreaterThanOrEqual(44);
           expect(rect.height).toBeGreaterThanOrEqual(44);

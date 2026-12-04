@@ -70,8 +70,10 @@ export const tillAppStyles = css`
     margin: 0;
   }
 
+  /* The shell over an open order rises by the page's padding (shell-edge.ts), so the strip leaves
+     that much room below itself; first on the page, it moves into the padding above instead. */
   .mode-indicator {
-    margin: 0;
+    margin: 0 calc(-1 * var(--wt-page-padding, 0px)) var(--wt-page-padding, 0px);
     padding: var(--wt-space-1) var(--wt-space-3);
     border-bottom: 1px solid var(--wt-color-border);
     background: var(--wt-color-surface-raised);
@@ -79,6 +81,10 @@ export const tillAppStyles = css`
     font-size: var(--wt-font-size-sm);
     font-weight: var(--wt-font-weight-bold);
     text-align: center;
+  }
+
+  .mode-indicator:first-child {
+    margin-block-start: calc(-1 * var(--wt-page-padding, 0px));
   }
 
   .edit-dead-ends-actions {

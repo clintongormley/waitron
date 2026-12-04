@@ -418,6 +418,7 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
       store.addProduct(products[0]!, "2");
       await el.updateComplete;
       if (select) {
+        await showView(el, "order", { ifShown: true, scripted: true });
         el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!.click();
         await el.updateComplete;
       }

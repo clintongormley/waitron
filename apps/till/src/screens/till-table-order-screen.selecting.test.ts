@@ -177,12 +177,32 @@ it("the order's head gives way to the header, and the allergy heading and bill-g
   expect(gone.getBoundingClientRect().top).toBeGreaterThanOrEqual(bottom);
 });
 
-it("rows already ticked by their box stay ticked when a hold starts selecting", async () => {
+it("a hold while selecting adds its row to the ones already ticked", async () => {
   const { el } = await open();
   await userEvent.click(box(el, 1));
   await holdRow(el, 0);
   expect(ticked(el)).toEqual([0, 1]);
   expect(status(el)).toBe("3 selected");
+});
+
+it("at rest there is no selection foot, and ticking a box starts selecting with that row, the foot offering Send these", async () => {
+  const { el } = await open();
+  expect(header(el).open).toBe(false);
+  expect(el.shadowRoot!.querySelector("[data-selection-foot]")).toBeNull();
+  await userEvent.click(box(el, 1));
+  await el.updateComplete;
+  await baskets(el);
+  expect(header(el).open).toBe(true);
+  expect(status(el)).toBe("1 selected");
+  expect(ticked(el)).toEqual([1]);
+  expect(el.shadowRoot!.querySelector("[data-order-foot-bar]")).toBeNull();
+  expect(
+    q(el, '[data-selection-foot] [data-draft-action="fire-selected"]').textContent!.trim(),
+  ).toBe("Send 1 now");
+  await userEvent.click(box(el, 1));
+  await el.updateComplete;
+  expect(header(el).open).toBe(false);
+  expect(ticked(el)).toEqual([]);
 });
 
 it("a tap while selecting ticks another row, opening nothing, and the header counts dishes", async () => {
@@ -594,7 +614,7 @@ async function selectTwo(el: TillTableOrderScreen) {
   expect(ticked(el)).toEqual([1, 2]);
 }
 
-it("while selecting, the foot is the bin, Move and Send these with dish counts, in place of the draft bar and the foot", async () => {
+it("while selecting, the foot is the bin, Move and Send these with dish counts, in place of the order foot", async () => {
   await page.viewport(390, 844);
   const { el } = await open("390px");
   await showView(el, "order", { ifShown: true });
@@ -608,7 +628,6 @@ it("while selecting, the foot is the bin, Move and Send these with dish counts, 
   expect(sendThese(el).textContent!.trim()).toBe("Send these 2 now");
   for (const button of [bin(el), move(el), sendThese(el)]) expect(button.disabled).toBe(false);
   expect(el.shadowRoot!.querySelector("[data-order-foot-bar]")).toBeNull();
-  expect(el.shadowRoot!.querySelector(".draft-bar")).toBeNull();
   expect(el.shadowRoot!.querySelector('[data-foot="menu"]')).toBeNull();
   expect(el.shadowRoot!.querySelector('[data-draft-action="send-all"]')).toBeNull();
   await userEvent.click(rowButton(el, 1));

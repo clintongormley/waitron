@@ -8339,6 +8339,7 @@ describe("till-app: submitting the draft", () => {
   }
 
   async function toggle(el: TillApp, order: TillTableOrderScreen, name: string): Promise<void> {
+    await showView(order, "order", { ifShown: true, scripted: true });
     [...order.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-select]")]
       .find((button) => button.getAttribute("aria-label")!.includes(name))!
       .click();
@@ -8355,6 +8356,7 @@ describe("till-app: submitting the draft", () => {
   }
 
   async function fireAll(el: TillApp, order: TillTableOrderScreen): Promise<void> {
+    await showView(order, "order", { ifShown: true, scripted: true });
     for (const tick of order.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-select]")) {
       if (tick.getAttribute("aria-checked") !== "true") tick.click();
     }

@@ -6,7 +6,14 @@ import { DraftStore } from "../state/draft-sync.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import type { SubmitDraftDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
-import { beer, flan, mount, resized, store } from "./till-table-order-screen.test-helpers.js";
+import {
+  beer,
+  cancelSelecting,
+  flan,
+  mount,
+  resized,
+  store,
+} from "./till-table-order-screen.test-helpers.js";
 
 const main = { id: "main", name: "Mains", displayOrder: 2, fireNowZoneIds: [] };
 const held: OrderGroup = {
@@ -76,17 +83,17 @@ it("The foot's Send immediately submits this bill's displayed arrangement, inclu
   expect(root(el).querySelector("[data-destination-choice]")).toBeNull();
 });
 
-it("Fire sends only ticked dishes immediately and keeps the foot's Send available", async () => {
+it("Send these sends only ticked dishes immediately; Cancel brings back the foot's Send", async () => {
   const { el, draft, submissions } = await arranged();
-  // Side by side Fire comes in with the first ticked row.
+  // Side by side Send these comes in with the first ticked row, in the foot's place.
   expect(el.wide).toBe(true);
   expect(action(el, "fire-selected")).toBeNull();
   await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-select="1"]')!);
   await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-select="2"]')!);
   expect(action(el, "fire-selected").disabled).toBe(false);
   expect(action(el, "fire-selected").variant).toBe("primary");
-  expect(action(el, "send-all").disabled).toBe(false);
-  expect(action(el, "fire-selected").textContent!.trim()).toBe("Fire");
+  expect(action(el, "send-all")).toBeNull();
+  expect(action(el, "fire-selected").textContent!.trim()).toBe("Send these 4 now");
   await userEvent.click(action(el, "fire-selected"));
   expect(submissions).toHaveLength(1);
   expect(submissions[0]!.sent).toEqual([draft.lines[2], draft.lines[1]]);
@@ -96,6 +103,8 @@ it("Fire sends only ticked dishes immediately and keeps the foot's Send availabl
     ["1", { kind: "new", slot: 1, afterGroupId: "held" }],
     ["3", { kind: "join", groupId: "held" }],
   ]);
+  await cancelSelecting(el);
+  expect(action(el, "send-all").disabled).toBe(false);
 });
 
 it.each(["send-all", "fire-selected"])(
@@ -135,6 +144,7 @@ it.each(["send-all", "fire-selected"])(
     await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-select="0"]')!);
     await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-select="1"]')!);
     await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-select="2"]')!);
+    if (kind === "send-all") await cancelSelecting(el);
     await userEvent.click(action(el, kind));
     expect(submissions).toHaveLength(1);
     expect(submissions[0]!.sent).toEqual([draft.lines[0]]);
@@ -172,14 +182,17 @@ it("keeps the same direct actions when an outbox starts after earlier food was s
   el.addEventListener("submit-draft", (event) =>
     submissions.push((event as CustomEvent<SubmitDraftDetail>).detail),
   );
-  // Side by side Fire comes in with the first ticked row.
+  // Side by side Send these takes the foot's Send's place with the first ticked row.
   expect(el.wide).toBe(true);
   expect(root(el).querySelectorAll("[data-draft-action]")).toHaveLength(1);
   expect(action(el, "fire-selected")).toBeNull();
   const tick = root(el).querySelector<HTMLElement>('[data-draft-select="0"]')!;
   await userEvent.click(tick);
-  expect(root(el).querySelectorAll("[data-draft-action]")).toHaveLength(2);
+  expect(root(el).querySelectorAll("[data-draft-action]")).toHaveLength(1);
+  expect(action(el, "send-all")).toBeNull();
+  expect(action(el, "fire-selected")).not.toBeNull();
   await userEvent.click(tick);
+  expect(action(el, "fire-selected")).toBeNull();
   expect(root(el).querySelector("[data-destination-choice]")).toBeNull();
   await userEvent.click(action(el, "send-all"));
   expect(submissions).toHaveLength(1);
@@ -189,9 +202,11 @@ it("keeps the same direct actions when an outbox starts after earlier food was s
   ]);
 });
 
-it("The foot's Send still sends every eligible row when only one row is ticked", async () => {
+it("after a tick, Cancel brings back the foot's Send, which sends every eligible row", async () => {
   const { el, draft, submissions } = await arranged();
   await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-select="1"]')!);
+  expect(action(el, "send-all")).toBeNull();
+  await cancelSelecting(el);
   await userEvent.click(action(el, "send-all"));
   expect(submissions).toHaveLength(1);
   expect(submissions[0]!.sent).toEqual([draft.lines[0], draft.lines[2], draft.lines[1]]);
@@ -204,7 +219,8 @@ it("does not submit even a forged click when every row is blocked", async () => 
     await userEvent.click(root(el).querySelector<HTMLElement>(`[data-draft-select="${index}"]`)!);
   draft.setBlocked(["unavailable", "period_ended", "unavailable"]);
   await el.updateComplete;
-  for (const kind of ["send-all", "fire-selected"]) {
+  for (const kind of ["fire-selected", "send-all"]) {
+    if (kind === "send-all") await cancelSelecting(el);
     expect(action(el, kind).disabled).toBe(true);
     action(el, kind).dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
   }
@@ -233,6 +249,7 @@ it.each(["send-all", "fire-selected"])(
     ).toEqual(["1", "0"]);
     await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-select="0"]')!);
     await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-select="1"]')!);
+    if (kind === "send-all") await cancelSelecting(el);
     await userEvent.click(action(el, kind));
     expect(submissions).toHaveLength(1);
     expect(submissions[0]!.sent).toEqual([draft.lines[1], draft.lines[0]]);

@@ -1082,15 +1082,37 @@ const sentDishes = (count: number) =>
     state: "queued" as const,
   }));
 
-/* Side by side the draft bar comes in only once a new row is ticked; the order opens on the New
+/* Side by side the selection foot comes in only once a new row is ticked; the order opens on the New
    order's heading when its rows fit, otherwise on the dish added last. */
-describe.each(kinds)("the side-by-side order's draft bar and opening on %s", (_, handheld) => {
-  const bar = (el: TillTableOrderScreen) => root(el).querySelector<HTMLElement>(".draft-bar");
+describe.each(kinds)("the side-by-side order's selection foot and opening on %s", (_, handheld) => {
+  const bar = (el: TillTableOrderScreen) =>
+    root(el).querySelector<HTMLElement>("[data-selection-foot]");
   const footBar = (el: TillTableOrderScreen) =>
     root(el).querySelector<HTMLElement>("[data-order-foot-bar]")!;
   const tick = async (el: TillTableOrderScreen, index: number) => {
     root(el).querySelector<HTMLElement>(`[data-draft-select="${index}"]`)!.click();
     await drawn(el);
+  };
+  /** The ticked row ends a small space (8 px) above the selection foot, or, where the selecting
+   * header's extra room leaves the pane too little to scroll for that ("end"), lower than that
+   * with the pane scrolled to its end, so it sits as low as it can. */
+  const expectRestsAboveFoot = (
+    el: TillTableOrderScreen,
+    shown: HTMLElement,
+    row: DOMRect,
+    rests: "end" | "space",
+  ) => {
+    const scroller = pane(el);
+    const gap = shown.getBoundingClientRect().top - row.bottom;
+    const space = token(el, "--wt-space-2");
+    const fromEnd = scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop;
+    if (rests === "space") {
+      expect(Math.abs(gap - space)).toBeLessThanOrEqual(0.5);
+      expect(fromEnd).toBeGreaterThan(0.5);
+    } else {
+      expect(Math.abs(fromEnd)).toBeLessThanOrEqual(0.5);
+      expect(gap).toBeGreaterThan(space + 0.5);
+    }
   };
   const newest = (el: TillTableOrderScreen) => {
     const baskets = root(el).querySelectorAll<TillBasket>("[data-draft-pane] till-basket");
@@ -1116,7 +1138,7 @@ describe.each(kinds)("the side-by-side order's draft bar and opening on %s", (_,
     [1280, 800],
     [844, 390],
   ])(
-    "at %i × %i, with new rows and none ticked, draws no draft bar and the order reaches down to Pay and Send",
+    "at %i × %i, with new rows and none ticked, draws no selection foot and the order reaches down to Pay and Send",
     async (width, height) => {
       const { el } = await inWideShell(width, height, order(3, 3));
       await drawn(el);
@@ -1159,13 +1181,13 @@ describe.each(kinds)("the side-by-side order's draft bar and opening on %s", (_,
     },
   );
 
-  it("keeps focus on the order when the ticked rows leave while a bar button has it", async () => {
+  it("keeps focus on the order when the ticked rows leave while a selection foot button has it", async () => {
     const draft = draftOf(dishesOf(3));
     const { el } = await inWideShell(1280, 800, { ...order(3, 3), draftStore: draft });
     await drawn(el);
     await tick(el, 2);
     bar(el)!.querySelector<HTMLElement>('[data-draft-action="fire-selected"]')!.focus();
-    expect(root(el).activeElement?.closest(".draft-bar")).not.toBeNull();
+    expect(root(el).activeElement?.closest("[data-selection-foot]")).not.toBeNull();
     draft.removeLine(2);
     await drawn(el);
     expect(bar(el)).toBeNull();
@@ -1213,7 +1235,7 @@ describe.each(kinds)("the side-by-side order's draft bar and opening on %s", (_,
     [false, 844, 390],
     [true, 844, 390],
   ])(
-    "with a row ticked: %s, at %i × %i an opened last row ends a small space above the dock",
+    "with a row ticked: %s, at %i × %i a tapped last row opens and ends a small space above the dock, or, while selecting, is ticked and opens nothing",
     async (ticked, width, height) => {
       const long = dishesOf(24);
       const { el } = await inWideShell(width, height, {
@@ -1230,6 +1252,20 @@ describe.each(kinds)("the side-by-side order's draft bar and opening on %s", (_,
       draftRow(el, long.length - 1)!.click();
       await drawn(el);
       await scrollSettled(pane(el));
+      if (ticked) {
+        // While selecting, a tap ticks the row and opens nothing.
+        expect(
+          root(el)
+            .querySelector(`[data-draft-select="${long.length - 1}"]`)!
+            .getAttribute("aria-checked"),
+        ).toBe("true");
+        expect(
+          [...root(el).querySelectorAll<TillBasket>("till-basket")].some(
+            (basket) => basket.shadowRoot!.querySelector('[part~="opened-entry"]') !== null,
+          ),
+        ).toBe(false);
+        return;
+      }
       const opened = [...root(el).querySelectorAll<TillBasket>("till-basket")]
         .map((basket) => basket.shadowRoot!.querySelector('[part~="opened-entry"]'))
         .find((entry) => entry !== null)!
@@ -1300,11 +1336,11 @@ describe.each(kinds)("the side-by-side order's draft bar and opening on %s", (_,
   );
 
   it.each([
-    [1280, 800],
-    [844, 390],
-  ])(
-    "at %i × %i, ticking the newest row the order opened on keeps it whole a small space above the bar that comes in",
-    async (width, height) => {
+    [1280, 800, "end"],
+    [844, 390, "space"],
+  ] as const)(
+    "at %i × %i, ticking the newest row the order opened on keeps it whole above the selection foot that comes in, as low as the pane lets it sit (%s)",
+    async (width, height, rests) => {
       // More new rows than fit under the head, so the order opens on the dish added last.
       const { el } = await inWideShell(width, height, order(3, 9));
       await drawn(el);
@@ -1314,10 +1350,7 @@ describe.each(kinds)("the side-by-side order's draft bar and opening on %s", (_,
       expect(shown).not.toBeNull();
       const row = newest(el);
       expect(row.top).toBeGreaterThanOrEqual(pane(el).getBoundingClientRect().top - 0.5);
-      expect(shown.getBoundingClientRect().top - row.bottom).toBeCloseTo(
-        token(el, "--wt-space-2"),
-        0,
-      );
+      expectRestsAboveFoot(el, shown, row, rests);
     },
   );
 
@@ -1387,11 +1420,11 @@ describe.each(kinds)("the side-by-side order's draft bar and opening on %s", (_,
   );
 
   it.each([
-    [1280, 800],
-    [844, 390],
-  ])(
-    "at %i × %i ticking a row the pane's foot clips by a few pixels keeps it whole a small space above the bar that comes in",
-    async (width, height) => {
+    [1280, 800, "end"],
+    [844, 390, "space"],
+  ] as const)(
+    "at %i × %i ticking a row the pane's foot clips by a few pixels keeps it whole above the selection foot that comes in, as low as the pane lets it sit (%s)",
+    async (width, height, rests) => {
       const { el } = await inWideShell(width, height, order(3, 12));
       await drawn(el);
       await scrollSettled(pane(el));
@@ -1408,10 +1441,8 @@ describe.each(kinds)("the side-by-side order's draft bar and opening on %s", (_,
       await scrollSettled(pane(el));
       const shown = bar(el)!;
       expect(shown).not.toBeNull();
-      expect(shown.getBoundingClientRect().top - entry().bottom).toBeCloseTo(
-        token(el, "--wt-space-2"),
-        0,
-      );
+      expect(entry().top).toBeGreaterThanOrEqual(pane(el).getBoundingClientRect().top - 0.5);
+      expectRestsAboveFoot(el, shown, entry(), rests);
     },
   );
 
