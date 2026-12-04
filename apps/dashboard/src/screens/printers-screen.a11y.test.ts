@@ -555,7 +555,7 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
     expect(q(el, "[data-test='register-a1:SN-1']")).toBeTruthy();
     expect(q(el, "[data-test='discovered-row-a1:SN-2']")).not.toBeNull();
     expect(q(el, "[data-test='register-a1:SN-2']")!.textContent).toContain(t("action.add"));
-    expect(q(el, "[data-test=printer-agent-p3]")?.textContent).toContain("Kitchen agent (USB)");
+    expect(q(el, "[data-test=printer-last-seen-p3]")).not.toBeNull();
     expect(q(el, "[data-test='page-printer-a1:10.0.0.56:9100']")).not.toBeNull();
     expect(q(el, "[data-test=new-transport]")).toBeNull();
     await expectNoA11yViolations(host);

@@ -2,8 +2,6 @@
 
 Si falla una impresora, abre **Impresoras** y elige **Mostrar solo estas** para ver las que
 requieren atención. En **Estado** puedes ver qué ha pasado y cuántos trabajos hay en espera.
-Mira **Imprime** para saber qué perfiles y estaciones de preparación la usan, y **Conexión a través
-de** para saber qué agente de impresión revisar.
 
 ## Añadir una impresora {#add-printer}
 

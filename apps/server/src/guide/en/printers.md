@@ -2,8 +2,6 @@
 
 When a printer stops, open **Printers** and choose **Show only these** to see the printers that
 need attention. The **Status** column tells you what happened and how many jobs are waiting.
-Look at **Prints** for the profiles and prep stations that use the printer, and **Reached through**
-for the print agent to check.
 
 ## Add a printer {#add-printer}
 

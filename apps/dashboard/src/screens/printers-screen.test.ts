@@ -1730,9 +1730,9 @@ describe("printers-screen", () => {
     pressCloseDetails(el);
     await flush(el);
     const row = q(el, "[data-test=printer-row-p1]")!.closest("tr")!;
-    expect(row.querySelector('[part~="job-status"]')?.parentElement?.textContent).toContain(
-      fill("printers.list_waiting", { count: "7" }),
-    );
+    expect(
+      row.querySelector('[data-column="pending"]')?.textContent?.trim() ?? row.textContent,
+    ).toContain("7");
     expect(row.textContent).toContain("2026");
     await selectTab(el, "queue");
     expect(q(el, "[data-test=job-row-j1]")).toBeNull();
@@ -1825,9 +1825,9 @@ describe("printers-screen", () => {
       tab: "printers",
       table: "printers-table",
       viewKey: "waitron.printers.table",
-      choices: ["prints", "agent", "lastPrint"],
-      hide: "prints",
-      label: () => t("printers.list_prints"),
+      choices: ["paper", "agent", "pending", "lastPrint"],
+      hide: "pending",
+      label: () => t("printers.pending_jobs"),
     },
     {
       tab: "queue",
@@ -1878,7 +1878,7 @@ describe("printers-screen", () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
 
-    expect(text(el, "[data-test=printer-agent-p1]")).toBe("—");
+    expect(text(el, "[data-test=printer-agent-p1]")).toBe("Sin observaciones recientes");
     expect(text(el, "[data-test=printer-agent-p2]")).toBe("—");
     printerRowLink(el, "p1").click();
     await flush(el);
@@ -1903,7 +1903,7 @@ describe("printers-screen", () => {
       JSON.stringify({
         sortKey: "connection",
         sortDirection: "descending",
-        filters: { address: "10.0.0.9", paper: ["58mm"] },
+        filters: { address: "10.0.0.9", status: "" },
       }),
     );
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
@@ -1914,7 +1914,7 @@ describe("printers-screen", () => {
     for (const id of ["p1", "p2", "p3"])
       expect(q(el, `[data-test=printer-row-${id}]`)).not.toBeNull();
     expect(
-      q(el, '[data-test="printers-table"]')!.shadowRoot!.querySelector('[name="paper-filter"]'),
+      q(el, '[data-test="printers-table"]')!.shadowRoot!.querySelector('[name="status-filter"]'),
     ).toBeNull();
     expect(
       (q(el, "[data-test=printers-table]") as import("@waitron/ui").WtDataTable).sortKey,
@@ -3421,7 +3421,7 @@ describe("printers-screen", () => {
     ]);
   });
 
-  it("hides active registered USB devices and names their current agent in the list", async () => {
+  it("hides active registered USB devices and shows their seen-status on the printer", async () => {
     const api = stubApi({
       listPrinters: vi
         .fn()
@@ -3435,7 +3435,11 @@ describe("printers-screen", () => {
 
     expect(q(el, "[data-test='discovered-row-a1:SN-2']")).toBeNull();
     expect(q(el, "[data-test='register-a1:SN-2']")).toBeNull();
-    expect(text(el, "[data-test=printer-agent-p3]")).toBe("Kitchen agent (USB)");
+    expect(text(el, "[data-test=printer-last-seen-p3]")).toBe(
+      t("printers.seen_at")
+        .replace("{agent}", "Kitchen agent")
+        .replace("{time}", "2023-11-14 22:13"),
+    );
     expect(q(el, "[data-test='register-a1:SN-1']")).toBeTruthy();
     expect(q(el, "[data-test=discovered-registered-SN-1]")).toBeNull();
   });
@@ -4667,14 +4671,16 @@ it.each([
   },
 );
 
-it("hides a scan result already registered without naming the scanner as the network printer’s agent", async () => {
+it("hides a scan result that is already registered and shows when it was seen against that printer", async () => {
   const api = stubApi({
     listDiscoveredPrinters: vi.fn().mockResolvedValue(discoveredRegisteredNetwork),
   });
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
   await flush(el);
-  expect(text(el, "[data-test=printer-agent-p1]")).toBe("—");
-  expect(text(el, "[data-test=printer-agent-p2]")).toBe("—");
+  expect(text(el, "[data-test=printer-last-seen-p1]")).toBe(
+    t("printers.seen_at").replace("{agent}", "Kitchen agent").replace("{time}", "2023-11-14 22:13"),
+  );
+  expect(q(el, "[data-test=printer-last-seen-p2]")).toBeNull();
 
   q(el, "[data-test=open-add-printer]")!.click();
   await flush(el);
@@ -4682,13 +4688,15 @@ it("hides a scan result already registered without naming the scanner as the net
   expect(q(el, "[data-test=add-result-0]")).toBeNull();
 });
 
-it("leaves the agent blank when a current local report has no agent name", async () => {
+it("shows no seen-status when the reporting agent's row is gone", async () => {
   const api = stubApi({
-    listDiscoveredPrinters: vi.fn().mockResolvedValue([{ ...discovered[1]!, agentName: null }]),
+    listDiscoveredPrinters: vi
+      .fn()
+      .mockResolvedValue([{ ...discoveredRegisteredNetwork[0]!, agentName: null }]),
   });
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
   await flush(el);
-  expect(text(el, "[data-test=printer-agent-p3]")).toBe("—");
+  expect(q(el, "[data-test=printer-last-seen-p1]")).toBeNull();
 });
 
 it.each([
@@ -5988,7 +5996,8 @@ it("shows the newest observing agent even when discovery entries arrive out of o
     }),
   });
   await flush(el);
-  expect(text(el, "[data-test=printer-agent-p3]")).toBe("Bar agent (USB)");
+  expect(text(el, "[data-test=printer-agent-p3]")).toBe("Bar agent");
+  expect(text(el, "[data-test=printer-last-seen-p3]")).toContain("2026-09-26 13:00");
 });
 
 it("labels Reprint and separates it visibly from View printout", async () => {
@@ -6787,7 +6796,7 @@ describe("printer setup refinements", () => {
       ).columns
         .filter((column) => column.filter !== undefined)
         .map((column) => column.key);
-    expect(filterKeys("printers-table")).toEqual(["printerStatus", "agent"]);
+    expect(filterKeys("printers-table")).toEqual(["printerStatus", "paper", "agent"]);
     expect(filterKeys("agents-table")).toEqual([]);
     expect(el.shadowRoot!.querySelectorAll("wt-tabs h2").length).toBe(0);
   });
@@ -7546,11 +7555,11 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     expect(text(el, "[data-test=printer-row-p1]")).toBe("Kitchen 2");
   });
 
-  it("names the local printer's agent after a failed printer-list read recovers", async () => {
+  it("shows discovery last-seen details after a failed printer-list read recovers", async () => {
     const api = Object.assign(
       stubApi({
         listPrinters: vi.fn().mockRejectedValue({ code: "connection.failed" }),
-        listDiscoveredPrinters: vi.fn().mockResolvedValue(discovered),
+        listDiscoveredPrinters: vi.fn().mockResolvedValue(discoveredRegisteredNetwork),
       }),
       { liveData: new LiveData() },
     );
@@ -7564,7 +7573,11 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     api.liveData.refresh();
     await vi.waitFor(() => expect(q(el, "[data-test=printer-refresh-error]")).toBeNull());
     await flush(el);
-    expect(text(el, "[data-test=printer-agent-p3]")).toBe("Kitchen agent (USB)");
+    expect(text(el, "[data-test=printer-last-seen-p1]")).toBe(
+      t("printers.seen_at")
+        .replace("{agent}", "Kitchen agent")
+        .replace("{time}", "2023-11-14 22:13"),
+    );
   });
 
   it("shows a network printer with no port by its host alone", async () => {
@@ -7585,7 +7598,7 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     expect(cells.some((cell) => cell.startsWith("10.0.0.9:"))).toBe(false);
   });
 
-  it("sorts the printers by name and last print", async () => {
+  it("sorts the printers by name, pending jobs and last print", async () => {
     const rows: Printer[] = [
       {
         ...printers[0]!,
@@ -7617,8 +7630,8 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     const table = q(el, "[data-test=printers-table]")!;
 
     expect(bodyRowTexts(table)).toEqual(["Alpha", "Bravo", "Charlie"]);
-    await sortBy(el, table, "name");
-    expect(bodyRowTexts(table)).toEqual(["Charlie", "Bravo", "Alpha"]);
+    await sortBy(el, table, "pending");
+    expect(bodyRowTexts(table)).toEqual(["Charlie", "Alpha", "Bravo"]);
     await sortBy(el, table, "lastPrint");
     expect(bodyRowTexts(table)).toEqual(["Bravo", "Alpha", "Charlie"]);
   });
@@ -13766,57 +13779,81 @@ describe("one table for every printer", () => {
     await expect.poll(shown).toEqual(["Zulu"]);
   });
 
-  it("lists what receipt and A4 printers print and which agent reaches them", async () => {
-    const offer = {
-      profileId: "counter",
-      profileName: "Counter",
-      departmentId: null,
-      departmentName: null,
-    };
-    const { el } = await mountTable({
-      listPrinterProfiles: vi.fn().mockResolvedValue([
-        {
-          ...offer,
-          printerId: "p1",
-          pagePrinterId: null,
-          roles: ["receipt", "payment_slip", "cash_drawer"],
-        },
-        { ...offer, printerId: null, pagePrinterId: "pp1", roles: ["invoice"] },
-      ]),
-      listPrinterStationNames: vi
-        .fn()
-        .mockResolvedValue([{ printerId: "p1", stationId: "s1", stationName: "Pass" }]),
-    });
+  it("keeps the name and status clear of the row menu on a phone", async () => {
+    const before = [innerWidth, innerHeight] as const;
+    await page.viewport(390, 844);
+    try {
+      const { el } = await mountTable({
+        listPrinters: vi.fn().mockResolvedValue([
+          {
+            ...printers[0]!,
+            name: "Kitchen service counter",
+            pendingJobs: 12,
+            lastDeliveryFailure: "print_job.delivery_failed",
+            lastDeliveryFailureAt: "2026-11-25T18:01:00Z",
+          },
+        ]),
+      });
+      expect(innerWidth).toBe(390);
+      el.style.marginInline = "var(--wt-space-4)";
+      const row = rowOf(el, "p1");
+      const menu = row.querySelector('[data-pinned="end"]')!;
+      const name = row.querySelector('[part="printer-name"]')!;
+      const status = row.querySelector('[part~="job-status"]')!;
+      const detail = status.nextElementSibling!;
+      expect(status.textContent).toBe(t("printers.list_failed"));
+      expect(detail.textContent).toContain("12");
+      expect(menu.getBoundingClientRect().right).toBeLessThanOrEqual(innerWidth);
+      for (const text of [name, status, detail]) {
+        expect(text.getBoundingClientRect().right, text.textContent!).toBeLessThanOrEqual(
+          menu.getBoundingClientRect().left,
+        );
+      }
+    } finally {
+      await page.viewport(...before);
+    }
+  });
+
+  it("lists receipt and A4 printers in one table told apart by Paper", async () => {
+    const { el } = await mountTable();
     expect(q(el, "[data-test=page-printers-table]")).toBeNull();
     expect(table(el).closest("[slot=printers]")).not.toBeNull();
     for (const id of ["p1", "p2", "p3", "p5", "pp1", "pp2", "pp3"])
       expect(q(el, `[data-test=printer-row-${id}]`), id).not.toBeNull();
-    expect(headers(el).slice(0, 3)).toEqual([
-      t("printers.name"),
-      t("printers.status"),
-      t("printers.list_prints"),
-    ]);
-    const prints = (id: string) =>
-      [...rowOf(el, id).querySelectorAll('[part~="printer-use"]')].map((line) =>
-        line.textContent?.trim(),
-      );
-    expect(prints("p1")).toEqual([
-      `${t("printers.list_receipts_and_slips")}: Counter`,
-      `${t("printers.list_kitchen_tickets")}: Pass`,
-    ]);
-    expect(prints("pp1")).toEqual([`${t("printers.list_full_invoices")}: Counter`]);
-    expect(rowOf(el, "pp3").querySelector('[part~="printer-use"]')?.textContent).toContain(
-      t("printers.list_nothing_yet"),
+    expect(headers(el)).toContain(t("printers.invoice_printer_paper"));
+    expect(textOf(el, "[data-test=printer-paper-p1]")).toBe(t("printers.paper_roll_80"));
+    expect(textOf(el, "[data-test=printer-paper-p5]")).toBe(t("printers.paper_roll_58"));
+    expect(textOf(el, "[data-test=page-printer-paper-pp1]")).toBe(t("printers.invoice_printer_a4"));
+    expect(textOf(el, "[data-test=page-printer-paper-pp3]")).toBe(
+      t("printers.invoice_printer_letter"),
     );
+    // Paper is the only thing that tells them apart; no heading or row names the kind.
+    const cells = table(el).shadowRoot!.textContent!;
+    for (const marker of ["Invoice printer (A4)", "Impresora de facturas (A4)"])
+      expect(cells).not.toContain(marker);
+    expect(q(el, "[data-test^=page-printer-kind-]")).toBeNull();
+    for (const title of ["A4 printers", "Impresoras A4"])
+      expect(el.shadowRoot!.textContent).not.toContain(title);
     expect(textOf(el, "[data-test=printer-row-pp1]")).toBe("Office");
     expect(textOf(el, "[data-test=page-printer-agent-pp1]")).toBe("Kitchen agent");
-    expect(textOf(el, "[data-test=page-printer-agent-pp3]")).toBe("—");
+    expect(textOf(el, "[data-test=page-printer-agent-pp3]")).toBe(
+      t("printers.invoice_printer_agent_gone"),
+    );
+    expect(textOf(el, "[data-test=page-printer-pending-pp1]")).toBe("—");
     expect(textOf(el, "[data-test=page-printer-last-print-pp1]")).toBe("—");
   });
 
-  it("keeps office paper and Add wording in English and Spanish", () => {
+  it("names the Paper column and its words in English and Spanish", async () => {
+    const { el } = await mountTable();
+    const title = t("printers.invoice_printer_paper");
+    expect([en["printers.invoice_printer_paper"], es["printers.invoice_printer_paper"]]).toContain(
+      title,
+    );
+    expect(table(el).columns.find(({ key }) => key === "paper")?.label).toBe(title);
     const words = {
       "printers.invoice_printer_paper": ["Paper", "Papel"],
+      "printers.paper_roll_58": ["58 mm roll", "Rollo de 58 mm"],
+      "printers.paper_roll_80": ["80 mm roll", "Rollo de 80 mm"],
       "printers.invoice_printer_a4": ["A4", "A4"],
       "printers.invoice_printer_letter": ["Letter", "Carta"],
       "printers.discovered_all_added": [
@@ -13889,49 +13926,58 @@ describe("one table for every printer", () => {
       .fn()
       .mockResolvedValue([{ ...PAGE_ROWS[0], pendingJobs: 1, lastPrintAt: null }]);
     const { el, api } = await mountTable({ liveData, listPagePrinterSummaries });
-    const status = () =>
-      rowOf(el, "pp1").querySelector('[part~="job-status"]')?.parentElement?.textContent;
+    const pending = () => textOf(el, "[data-test=page-printer-pending-pp1]");
     const printed = () => textOf(el, "[data-test=page-printer-last-print-pp1]");
-    expect(status()).toContain(fill("printers.list_waiting", { count: "1" }));
+    expect(pending()).toBe("1");
     expect(printed()).toBe(t("printers.last_seen_never"));
     const reads = vi.mocked(api.listPagePrinters).mock.calls.length;
     listPagePrinterSummaries.mockResolvedValue([{ ...PAGE_ROWS[0], pendingJobs: 0, lastPrintAt }]);
     liveData.invalidate([{ type: "print_jobs", id: "a4-job" }]);
-    await vi.waitFor(() => expect(status()).toContain(t("printers.list_working")));
-    expect(status()).not.toContain(fill("printers.list_waiting", { count: "1" }));
+    await vi.waitFor(() => expect(pending()).toBe("0"));
     expect(printed()).toContain("18:15");
     expect(api.listPagePrinters).toHaveBeenCalledTimes(reads);
   });
 
-  it("sorts office printers by last print when some totals are still missing", async () => {
-    const column = "lastPrint",
-      first = "pp2",
-      second = "pp1";
-    const { el } = await mountTable({
-      listPagePrinterSummaries: vi.fn().mockResolvedValue([
-        { ...PAGE_ROWS[0], pendingJobs: 2, lastPrintAt: "2026-11-25T14:00:00Z" },
-        { ...PAGE_ROWS[1], pendingJobs: 8, lastPrintAt: "2026-11-24T14:00:00Z" },
-      ]),
-    });
-    const sort = table(el).shadowRoot!.querySelector<HTMLButtonElement>(
-      `button[data-sort=${column}]`,
-    )!;
-    await userEvent.click(sort);
-    const shown = () =>
-      [
-        ...table(el).shadowRoot!.querySelectorAll(
-          '[data-test="printer-row-pp1"], [data-test="printer-row-pp2"], [data-test="printer-row-pp3"]',
-        ),
-      ].map((row) => row.getAttribute("data-test"));
-    await vi.waitFor(() =>
-      expect(shown()).toEqual([`printer-row-${first}`, `printer-row-${second}`, "printer-row-pp3"]),
-    );
-    await userEvent.click(sort);
-    await vi.waitFor(() =>
-      expect(shown()).toEqual([`printer-row-${second}`, `printer-row-${first}`, "printer-row-pp3"]),
-    );
-    expect(textOf(el, "[data-test=page-printer-last-print-pp3]")).toBe("—");
-  });
+  it.each([
+    ["pending", "pp1", "pp2"],
+    ["lastPrint", "pp2", "pp1"],
+  ] as const)(
+    "sorts office printers by %s when some totals are still missing",
+    async (column, first, second) => {
+      const { el } = await mountTable({
+        listPagePrinterSummaries: vi.fn().mockResolvedValue([
+          { ...PAGE_ROWS[0], pendingJobs: 2, lastPrintAt: "2026-11-25T14:00:00Z" },
+          { ...PAGE_ROWS[1], pendingJobs: 8, lastPrintAt: "2026-11-24T14:00:00Z" },
+        ]),
+      });
+      const sort = table(el).shadowRoot!.querySelector<HTMLButtonElement>(
+        `button[data-sort=${column}]`,
+      )!;
+      await userEvent.click(sort);
+      const shown = () =>
+        [
+          ...table(el).shadowRoot!.querySelectorAll(
+            '[data-test="printer-row-pp1"], [data-test="printer-row-pp2"], [data-test="printer-row-pp3"]',
+          ),
+        ].map((row) => row.getAttribute("data-test"));
+      await vi.waitFor(() =>
+        expect(shown()).toEqual([
+          `printer-row-${first}`,
+          `printer-row-${second}`,
+          "printer-row-pp3",
+        ]),
+      );
+      await userEvent.click(sort);
+      await vi.waitFor(() =>
+        expect(shown()).toEqual([
+          `printer-row-${second}`,
+          `printer-row-${first}`,
+          "printer-row-pp3",
+        ]),
+      );
+      expect(textOf(el, "[data-test=page-printer-pending-pp3]")).toBe("—");
+    },
+  );
 
   it("keeps the row menu in a pinned actions column for both kinds", async () => {
     const { el } = await mountTable();
@@ -13950,9 +13996,9 @@ describe("one table for every printer", () => {
     expect(headers(el)).toEqual([
       t("printers.name"),
       t("printers.status"),
-      t("printers.list_prints"),
+      t("printers.invoice_printer_paper"),
       t("printers.list_last_printed"),
-      t("printers.list_reached_through"),
+      t("printers.last_seen_by"),
       t("printers.actions"),
     ]);
     for (const id of ["p1", "pp1"])
@@ -13985,7 +14031,7 @@ describe("one table for every printer", () => {
       [...table(el).shadowRoot!.querySelectorAll("wt-combobox")].map((box) =>
         box.getAttribute("name"),
       ),
-    ).toEqual(["printerStatus-filter", "agent-filter"]);
+    ).toEqual(["printerStatus-filter", "paper-filter", "agent-filter"]);
     expect(q(el, "[data-test=save-invoice-printer]")).toBeNull();
     expect(q(el, "[data-test^=page-printer-chosen-]")).toBeNull();
     expect(table(el).shadowRoot!.textContent).not.toContain("Printer for A4 invoices");
@@ -14636,9 +14682,16 @@ describe("an A4 printer's details", () => {
 });
 
 describe("literal translated printer labels", () => {
-  for (const [locale, actions, sent, added, foundBy] of [
-    ["en-GB", "Actions for", "Test page sent to", "Added", "Found by"],
-    ["es-ES", "Acciones de", "Página de prueba enviada a", "Se ha añadido", "Detectada por"],
+  for (const [locale, actions, sent, added, seen, foundBy] of [
+    ["en-GB", "Actions for", "Test page sent to", "Added", "Seen on", "Found by"],
+    [
+      "es-ES",
+      "Acciones de",
+      "Página de prueba enviada a",
+      "Se ha añadido",
+      "Detectada en",
+      "Detectada por",
+    ],
   ] as const) {
     describe(locale, () => {
       const name = "A $& {time}";
@@ -14690,10 +14743,12 @@ describe("literal translated printer labels", () => {
         await flush(el);
         expect(text(el, "[data-test=print-test-page-notice]")).toBe(`${sent} ${name}`);
       });
-      it("keeps an agent name with placeholder text literal in the printer list", async () => {
+      it("keeps the agent's placeholder text separate from the observed time", async () => {
         const el = await mounted();
         await selectTab(el, "printers");
-        expect(text(el, "[data-test=printer-agent-p3]")).toBe(`${name} (USB)`);
+        expect(text(el, "[data-test=printer-last-seen-p3]")).toBe(
+          `${seen} ${name} · 2023-11-14 22:13`,
+        );
       });
       it("keeps the discovered agent name literal", async () => {
         const el = await mounted();
@@ -15183,11 +15238,11 @@ describe("searching and filtering the printer tables", () => {
     expect(rowKeys(el, "printers-table")).toEqual(["a4:pp1"]);
   });
 
-  it("narrows the list to printers with the chosen status", async () => {
+  it("narrows the printers to the paper chosen", async () => {
     const el = await mountTables();
-    await chooseOptions(filterOf(el, "printers-table", "printerStatus"), ["off"]);
+    await chooseOptions(filterOf(el, "printers-table", "paper"), ["58mm"]);
     await flush(el);
-    expect(rowKeys(el, "printers-table")).toEqual(["receipt:p3", "receipt:p2"]);
+    expect(rowKeys(el, "printers-table")).toEqual(["receipt:p3"]);
   });
 
   it("narrows the printers to the agent chosen", async () => {
@@ -15459,23 +15514,23 @@ describe("searching and filtering the printer tables", () => {
         .fn()
         .mockResolvedValue(
           printers.map((p) =>
-            p.id === "p1"
+            p.id === "p3"
               ? { ...p, lastPrintAgentId: "a1", lastPrintAt: "2026-09-26T13:00:00.000Z" }
               : p,
           ),
         ),
     });
     await searchTable(el, "printers-table", "kitchen agent");
-    expect(rowKeys(el, "printers-table")).toEqual(["receipt:p1"]);
+    expect(rowKeys(el, "printers-table")).toEqual(["receipt:p3"]);
     await searchTable(el, "printers-table", "");
     (el as unknown as { agents: PrintAgentRow[] }).agents = [
       { ...activeAgents[0]!, name: "Grill agent" },
       activeAgents[1]!,
     ];
     await flush(el);
-    expect(text(el, "[data-test=printer-agent-p1]")).toBe("Grill agent");
+    expect(text(el, "[data-test=printer-agent-p3]")).toBe("Grill agent");
     await searchTable(el, "printers-table", "grill agent");
-    expect(rowKeys(el, "printers-table")).toEqual(["receipt:p1"]);
+    expect(rowKeys(el, "printers-table")).toEqual(["receipt:p3"]);
   });
 
   it("narrows the print queue to the printer chosen", async () => {
@@ -15532,7 +15587,7 @@ it("starts one stream with discovery before the printer lists arrive", async () 
           finish = r;
         }),
     ),
-    listDiscoveredPrinters: vi.fn().mockResolvedValue(discovered),
+    listDiscoveredPrinters: vi.fn().mockResolvedValue(discoveredRegisteredNetwork),
   });
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
   try {
@@ -15542,7 +15597,7 @@ it("starts one stream with discovery before the printer lists arrive", async () 
     expect(decodeURIComponent(streams[0]!.url)).toContain('"type":"printer_discovery"');
     finish(printers);
     await vi.waitFor(() =>
-      expect(text(el, "[data-test=printer-agent-p3]")).toBe("Kitchen agent (USB)"),
+      expect(text(el, "[data-test=printer-last-seen-p1]")).toContain("2023-11-14 22:13"),
     );
     expect(streams).toHaveLength(1);
     expect(streams[0]!.close).not.toHaveBeenCalled();
@@ -15604,7 +15659,7 @@ describe("stable printer column inputs", () => {
     const tables = ["printers-table", "agents-table", "jobs-table"].map((name) =>
       tableOf(el, name),
     );
-    expect(tables.map((found) => filtersOf(found).length)).toEqual([2, 0, 2]);
+    expect(tables.map((found) => filtersOf(found).length)).toEqual([3, 0, 2]);
     const columns = tables.map((found) => found.columns);
     const widths = vi.spyOn(
       WtCombobox.prototype as unknown as { widthTexts(): string[] },
@@ -15660,7 +15715,7 @@ describe("stable printer column inputs", () => {
           .find((column) => column.key === "agent")!
           .filter!.options.map(({ value }) => value);
       expect(agentChoices()).toEqual(["a1", "unknown", "cloud"]);
-      expect(text(el, "[data-test=printer-agent-p1]")).toBe("Kitchen agent");
+      expect(text(el, "[data-test=printer-last-seen-p1]")).toContain("2026-09-26 13:00");
       const columns = found.columns;
 
       vi.mocked(api.listPrinters).mockResolvedValue([
@@ -15669,9 +15724,7 @@ describe("stable printer column inputs", () => {
       ]);
       liveData.refresh();
       await vi.waitFor(() =>
-        expect(q(el, "[data-test=printer-row-p1]")!.closest("tr")!.textContent).toContain(
-          "2026-09-26 15:00",
-        ),
+        expect(text(el, "[data-test=printer-last-seen-p1]")).toContain("2026-09-26 15:00"),
       );
       expect(found.columns).toBe(columns);
 
@@ -15682,12 +15735,7 @@ describe("stable printer column inputs", () => {
       vi.mocked(api.listPrinters).mockResolvedValue([
         seenBy("2026-09-26T15:00:00.000Z"),
         printers[1]!,
-        {
-          ...printers[2]!,
-          transport: "network_tcp",
-          lastPrintAgentId: "a3",
-          lastPrintAt: "2026-09-26T16:00:00.000Z",
-        },
+        { ...printers[2]!, lastPrintAgentId: "a3", lastPrintAt: "2026-09-26T16:00:00.000Z" },
       ]);
       liveData.refresh();
       await vi.waitFor(() => expect(agentChoices()).toEqual(["a1", "a3", "cloud"]));

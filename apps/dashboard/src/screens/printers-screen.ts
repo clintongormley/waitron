@@ -96,10 +96,7 @@ import {
   printerListRows,
   renderPrinterAttention,
   printerListStyles,
-  printerStatusLabel,
-  renderPrinterListStatus,
-  renderPrinterUses,
-  type PrinterListStatus,
+  printerStatusColumn,
   type PrinterTableRow,
 } from "./printer-list-presentation.js";
 import { printoutColumn, renderQueueJobStatus } from "./printer-queue-view.js";
@@ -242,7 +239,6 @@ interface DetailEditValues extends DetailTextFields {
 
 type DetailEditErrors = Record<keyof DetailTextFields, string>;
 
-/** One row of the printers table: a receipt printer or an A4 printer, stored apart. */
 type PrinterFilterOptions = NonNullable<DataTableColumn<PrinterTableRow>["filter"]>["options"];
 
 function printerRowId(r: PrinterTableRow): string {
@@ -388,19 +384,6 @@ export class PrintersScreen extends LitElement {
       :host {
         display: block;
         container-type: inline-size;
-      }
-      wt-data-table::part(printer-meta) {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-      wt-data-table::part(printer-add-again) {
-        max-inline-size: 50cqi;
-        white-space: normal;
-      }
-      wt-data-table::part(printer-name) {
-        text-align: start;
-        overflow-wrap: anywhere;
-        --wt-color-text: var(--wt-color-primary-text);
       }
       wt-data-table::part(page-printer-hint) {
         display: block;
@@ -4003,18 +3986,36 @@ export class PrintersScreen extends LitElement {
     });
   }
 
-  #localReports = new Map<string, DiscoveredPrinter>();
+  #seenStatus(
+    printerId: string,
+    device: Pick<DiscoveredPrinter, "agentName" | "lastSeenAt"> | undefined,
+  ): TemplateResult | typeof nothing {
+    if (device === undefined || device.agentName === null) return nothing;
+    return html`<div data-test=${`printer-last-seen-${printerId}`} part="printer-meta">
+      ${fill("printers.seen_at", { agent: device.agentName, time: formatIsoMinute(device.lastSeenAt) })}
+    </div>`;
+  }
+
+  /** Who last saw each receipt printer, as of the latest draw; the kept columns' cells read it. */
+  #seenPrinters = new Map<
+    string,
+    Pick<DiscoveredPrinter, "agentId" | "agentName" | "lastSeenAt"> | undefined
+  >();
   #printerColumnKey = "";
   #printerColumnList: DataTableColumn<PrinterTableRow>[] = [];
-  #printerAgentOf(r: PrinterTableRow): { id: string; name: string | null } {
-    if (r.kind === "a4") return { id: r.row.agentId ?? "gone", name: r.row.agentName };
-    if (r.printer.transport === "cloud_poll") return { id: "cloud", name: null };
-    if (r.printer.transport === "network_tcp") {
-      const agent = this.agents.find(({ id }) => id === r.printer.lastPrintAgentId);
-      return { id: agent?.id ?? "unknown", name: agent?.name ?? null };
-    }
-    const report = this.#localReports.get(r.printer.id);
-    return { id: report?.agentId ?? "unknown", name: report?.agentName ?? null };
+
+  // The agent filter chooses by agent id, or by one of these codes where no agent is named, so a
+  // saved choice survives a language change and two agents sharing a name stay two choices.
+  #printerAgentOf(r: PrinterTableRow): { id: string; name: string } {
+    if (r.kind === "a4")
+      return r.row.agentId !== null && r.row.agentName !== null
+        ? { id: r.row.agentId, name: r.row.agentName }
+        : { id: "gone", name: t("printers.invoice_printer_agent_gone") };
+    if (r.printer.transport === "cloud_poll") return { id: "cloud", name: "—" };
+    const observed = this.#seenPrinters.get(r.printer.id);
+    return observed !== undefined && observed.agentName !== null
+      ? { id: observed.agentId, name: observed.agentName }
+      : { id: "unknown", name: t("printers.agent_unknown") };
   }
 
   #printerAgentOptions(rows: PrinterTableRow[]): PrinterFilterOptions {
@@ -4024,18 +4025,7 @@ export class PrintersScreen extends LitElement {
     const agentChoices = new Map<string, string>();
     for (const row of rows) {
       const agent = this.#printerAgentOf(row);
-      if (!agentChoices.has(agent.id))
-        agentChoices.set(
-          agent.id,
-          agent.name ??
-            (agent.id === "cloud"
-              ? "—"
-              : t(
-                  agent.id === "gone"
-                    ? "printers.invoice_printer_agent_gone"
-                    : "printers.agent_unknown",
-                )),
-        );
+      if (!agentChoices.has(agent.id)) agentChoices.set(agent.id, agent.name);
     }
     const agentFallbacks = ["gone", "unknown", "cloud"];
     const agentLabels = [...agentChoices].filter(([id]) => !agentFallbacks.includes(id));
@@ -4066,12 +4056,9 @@ export class PrintersScreen extends LitElement {
   #buildPrinterColumns(agentOptions: PrinterFilterOptions): DataTableColumn<PrinterTableRow>[] {
     const idOf = printerRowId;
     const nameOf = (r: PrinterTableRow) => (r.kind === "receipt" ? r.printer.name : r.row.name);
-    const statusChoices: PrinterListStatus[] = [
-      ...printerAttentionStatuses,
-      "off",
-      "unused",
-      "working",
-    ];
+    const paperOf = (r: PrinterTableRow) =>
+      r.kind === "receipt" ? r.printer.paperWidth : r.row.media;
+    const agentNameOf = (r: PrinterTableRow) => this.#printerAgentOf(r).name;
     return [
       {
         key: "name",
@@ -4082,83 +4069,91 @@ export class PrintersScreen extends LitElement {
           html`<span data-test=${`printer-row-${idOf(r)}`}>${nameOf(r)}</span
             >${r.kind === "a4" ? this.#testPages.noteFor(r.row) : r.printer.active ? nothing : html`<div part="printer-meta printer-add-again" data-test=${`printer-add-again-${r.printer.id}`}>${t("printers.add_again_hint")}</div>`}`,
       },
+      printerStatusColumn(),
       {
-        key: "printerStatus",
-        label: t("printers.status"),
-        filter: {
-          label: t("printers.status"),
-          allLabel: t("printers.filter_status_all"),
-          multiple: {
-            countLabel: (count) => fill("printers.filter_status_count", { count: String(count) }),
-          },
-          value: (r) => r.status,
-          options: statusChoices.map((value) => ({ value, label: printerStatusLabel(value) })),
-        },
-        cell: (r) => {
-          const p = r.kind === "receipt" ? r.printer : null;
-          const holder = p?.holder;
-          const failureAt =
-            p?.transport === "usb" || p?.transport === "bluetooth"
-              ? r.status === "unreachable"
-                ? null
-                : p.lastDeliveryFailureAt
-              : (p?.lastDeliveryFailureAt ?? null);
-          return renderPrinterListStatus(
-            r.status,
-            r.pending,
-            failureAt,
-            holder?.personName ?? holder?.deviceName,
-          );
-        },
-      },
-      {
-        key: "prints",
+        key: "paper",
         choosable: "shown",
-        label: t("printers.list_prints"),
+        label: t("printers.invoice_printer_paper"),
+        filter: {
+          preserveOrder: true,
+          label: t("printers.invoice_printer_paper"),
+          allLabel: t("printers.filter_paper_all"),
+          multiple: {
+            countLabel: (count) => fill("printers.filter_paper_count", { count: String(count) }),
+          },
+          value: paperOf,
+          options: [
+            { value: "58mm", label: t("printers.paper_roll_58") },
+            { value: "80mm", label: t("printers.paper_roll_80") },
+            { value: "iso_a4_210x297mm", label: pageSize("iso_a4_210x297mm") },
+            { value: "na_letter_8.5x11in", label: pageSize("na_letter_8.5x11in") },
+          ],
+        },
         cell: (r) =>
-          renderPrinterUses(
-            this.printerProfiles.filter((p) =>
-              r.kind === "receipt" ? p.printerId === r.printer.id : p.pagePrinterId === r.row.id,
-            ),
-            this.printerStations.filter(
-              (station) => r.kind === "receipt" && station.printerId === r.printer.id,
-            ),
-          ),
+          r.kind === "receipt"
+            ? html`<span data-test=${`printer-paper-${r.printer.id}`}
+                >${t(
+                  r.printer.paperWidth === "58mm"
+                    ? "printers.paper_roll_58"
+                    : "printers.paper_roll_80",
+                )}</span
+              >`
+            : html`<span data-test=${`page-printer-paper-${r.row.id}`}
+                >${pageSize(r.row.media)}</span
+              >`,
       },
       {
         key: "agent",
         choosable: "shown",
-        label: t("printers.list_reached_through"),
-        searchValue: (r) => this.#printerAgentOf(r).name ?? "",
+        label: t("printers.last_seen_by"),
+        searchValue: agentNameOf,
         filter: {
-          label: t("printers.list_reached_through"),
+          label: t("printers.last_seen_by"),
           allLabel: t("printers.filter_agent_all"),
           multiple: true,
           value: (r) => this.#printerAgentOf(r).id,
           options: agentOptions,
         },
         cell: (r) => {
-          const { name } = this.#printerAgentOf(r);
-          const transport = r.kind === "receipt" ? r.printer.transport : null;
-          const local = transport === "usb" || transport === "bluetooth";
-          const label =
-            name === null ? "—" : local ? `${name} (${transportName(transport)})` : name;
-          return html`<span data-test=${`${r.kind === "a4" ? "page-" : ""}printer-agent-${idOf(r)}`}
-            >${label}</span
-          >`;
+          if (r.kind === "a4")
+            return html`<span data-test=${`page-printer-agent-${r.row.id}`}
+              >${agentNameOf(r)}</span
+            >`;
+          const p = r.printer;
+          return html`<span data-test=${`printer-agent-${p.id}`}> ${agentNameOf(r)} </span
+            >${this.#seenStatus(p.id, this.#seenPrinters.get(p.id))}`;
         },
+      },
+      {
+        key: "pending",
+        choosable: "shown",
+        label: t("printers.pending_jobs"),
+        sortValue: (r) =>
+          r.kind === "receipt"
+            ? r.printer.pendingJobs
+            : (this.pagePrinterSummaries.get(r.row.id)?.pendingJobs ?? null),
+        cell: (r) =>
+          r.kind === "receipt"
+            ? r.printer.pendingJobs
+            : html`<span data-test=${`page-printer-pending-${r.row.id}`}
+                >${this.pagePrinterSummaries.get(r.row.id)?.pendingJobs ?? "—"}</span
+              >`,
       },
       {
         key: "lastPrint",
         choosable: "shown",
         label: t("printers.list_last_printed"),
-        sortValue: (r) => r.lastPrint,
-        cell: (r) =>
+        sortValue: (r) =>
           r.kind === "receipt"
-            ? this.#timestamp(r.lastPrint)
-            : html`<span data-test=${`page-printer-last-print-${r.row.id}`}
-                >${this.pagePrinterSummaries.has(r.row.id) ? this.#timestamp(r.lastPrint) : "—"}</span
-              >`,
+            ? r.printer.lastPrintAt
+            : (this.pagePrinterSummaries.get(r.row.id)?.lastPrintAt ?? null),
+        cell: (r) => {
+          if (r.kind === "receipt") return this.#timestamp(r.printer.lastPrintAt);
+          const summary = this.pagePrinterSummaries.get(r.row.id);
+          return html`<span data-test=${`page-printer-last-print-${r.row.id}`}
+            >${summary === undefined ? "—" : this.#timestamp(summary.lastPrintAt)}</span
+          >`;
+        },
       },
       {
         key: "actions",
@@ -4175,16 +4170,16 @@ export class PrintersScreen extends LitElement {
   }
 
   #renderPrintersSection(): TemplateResult {
-    const { rows, reports } = printerListRows(
+    const rows = printerListRows(
       this.printers,
       this.pagePrinters,
       this.pagePrinterSummaries,
       this.discovered,
       !this.loading && !this.#queries.failing("listDiscoveredPrinters"),
     );
-    this.#localReports = reports;
+    this.#seenPrinters = new Map(this.printers.map((p) => [p.id, this.#printerObservation(p)]));
     const pages = this.#testPages;
-    return html`<section>
+    return html`<section class="printer-list">
       ${renderPrinterAttention(rows, () =>
         this.renderRoot
           .querySelector<WtDataTable>("#printers-table")

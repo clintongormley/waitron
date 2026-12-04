@@ -1,17 +1,25 @@
+import type { DataTableColumn } from "@waitron/ui";
 import { css, html, nothing } from "lit";
 import type {
   DiscoveredPrinter,
   PagePrinterJobSummary,
   PagePrinterRow,
   Printer,
-  PrinterProfileOffer,
-  PrinterStationName,
 } from "../api/printing-api.js";
 import { formatIsoMinute } from "../date-utils.js";
 import type { StringKey } from "../i18n/strings.js";
 import { fill, t } from "../i18n/t.js";
 
 export const printerListStyles = css`
+  wt-data-table::part(printer-meta) {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+  wt-data-table::part(printer-name) {
+    text-align: start;
+    overflow-wrap: anywhere;
+    --wt-color-text: var(--wt-color-primary-text);
+  }
   .page-heading,
   .agent-actions {
     display: flex;
@@ -52,6 +60,24 @@ export const printerListStyles = css`
     max-inline-size: calc(var(--wt-space-6) * 6);
     white-space: normal;
   }
+  .printer-list {
+    container-type: inline-size;
+  }
+  @container (inline-size < 440px) {
+    #printers-table {
+      --wt-table-cell-padding-inline: var(--wt-space-2);
+    }
+    #printers-table::part(printer-name),
+    #printers-table::part(printer-meta),
+    #printers-table::part(printer-list-status) {
+      max-inline-size: calc(var(--wt-space-6) * 4);
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    #printers-table::part(printer-list-status) {
+      display: inline-block;
+    }
+  }
 `;
 
 type Hold = NonNullable<PagePrinterJobSummary["printerHold"]>;
@@ -78,7 +104,7 @@ const LIST_STATUS = {
   working: "printers.list_working",
 } as const satisfies Record<string, StringKey>;
 
-export type PrinterListStatus = Hold | keyof typeof LIST_STATUS;
+type PrinterListStatus = Hold | keyof typeof LIST_STATUS;
 export const printerAttentionStatuses: PrinterListStatus[] = [
   "unreachable",
   "failed",
@@ -102,11 +128,11 @@ function isHold(status: PrinterListStatus): status is Hold {
   return Object.hasOwn(HOLD_STATUS, status);
 }
 
-export function printerStatusLabel(status: PrinterListStatus): string {
+function printerStatusLabel(status: PrinterListStatus): string {
   return t(isHold(status) ? HOLD_STATUS[status][0] : LIST_STATUS[status]);
 }
 
-export function renderPrinterListStatus(
+function renderPrinterListStatus(
   status: PrinterListStatus,
   pending: number | null,
   failureAt: string | null,
@@ -141,32 +167,9 @@ export function renderPrinterListStatus(
         : pending
           ? waiting
           : "";
-  return html`<span part=${`job-status ${part}`}>${printerStatusLabel(status)}</span>${
-      detail ? html`<div part="printer-meta">${detail}</div>` : nothing
-    }`;
-}
-
-export function renderPrinterUses(profiles: PrinterProfileOffer[], stations: PrinterStationName[]) {
-  const namesFor = (role: "receipt" | "payment_slip" | "invoice") =>
-    profiles
-      .filter(({ roles }) => roles.includes(role))
-      .map(({ profileName }) => profileName)
-      .sort();
-  const receipts = namesFor("receipt");
-  const slips = namesFor("payment_slip");
-  const both = receipts.length > 0 && receipts.join("\0") === slips.join("\0");
-  const uses = [
-    [t(both ? "printers.list_receipts_and_slips" : "printers.use_receipt"), receipts],
-    [t("printers.list_kitchen_tickets"), stations.map(({ stationName }) => stationName)],
-    [t("printers.list_full_invoices"), namesFor("invoice")],
-    [t("printers.use_payment_slip"), both ? [] : slips],
-  ] as const;
-  const lines = uses.filter(([, names]) => names.length > 0);
-  return lines.length === 0
-    ? html`<span part="printer-use printer-meta">${t("printers.list_nothing_yet")}</span>`
-    : lines.map(
-        ([kind, names]) => html`<div part="printer-use">${kind}: ${names.join(", ")}</div>`,
-      );
+  return html`<span part=${`printer-list-status job-status ${part}`}
+      >${printerStatusLabel(status)}</span
+    >${detail ? html`<div part="printer-meta">${detail}</div>` : nothing}`;
 }
 
 export type PrinterTableRow = (
@@ -174,7 +177,6 @@ export type PrinterTableRow = (
 ) & {
   status: PrinterListStatus;
   pending: number | null;
-  lastPrint: string | null;
 };
 
 export function printerListRows(
@@ -183,23 +185,18 @@ export function printerListRows(
   summaries: ReadonlyMap<string, PagePrinterJobSummary>,
   devices: DiscoveredPrinter[],
   discoveryKnown: boolean,
-): { rows: PrinterTableRow[]; reports: Map<string, DiscoveredPrinter> } {
-  const reports = new Map<string, DiscoveredPrinter>();
-  for (const report of devices) {
-    if (!report.seenNow || report.printerId === null) continue;
-    const previous = reports.get(report.printerId);
-    if (previous === undefined || report.lastSeenAt > previous.lastSeenAt)
-      reports.set(report.printerId, report);
-  }
-  const rows: PrinterTableRow[] = [
+): PrinterTableRow[] {
+  const seen = new Set(
+    devices.filter((report) => report.seenNow).map((report) => report.printerId),
+  );
+  return [
     ...printers.map((printer) => ({
       kind: "receipt" as const,
       printer,
       pending: printer.pendingJobs,
-      lastPrint: printer.lastPrintAt,
       status: printerListStatus({
         ...printer,
-        seenNow: discoveryKnown ? reports.has(printer.id) : undefined,
+        seenNow: discoveryKnown ? seen.has(printer.id) : undefined,
       }),
     })),
     ...offices.map((row) => {
@@ -208,12 +205,43 @@ export function printerListRows(
         kind: "a4" as const,
         row,
         pending: summary?.pendingJobs ?? null,
-        lastPrint: summary?.lastPrintAt ?? null,
         status: printerListStatus({ active: row.active, ...summary }),
       };
     }),
   ];
-  return { rows, reports };
+}
+
+export function printerStatusColumn(): DataTableColumn<PrinterTableRow> {
+  const statuses: PrinterListStatus[] = [...printerAttentionStatuses, "off", "unused", "working"];
+  return {
+    key: "printerStatus",
+    label: t("printers.status"),
+    filter: {
+      label: t("printers.status"),
+      allLabel: t("printers.filter_status_all"),
+      multiple: {
+        countLabel: (count) => fill("printers.filter_status_count", { count: String(count) }),
+      },
+      value: (r) => r.status,
+      options: statuses.map((value) => ({ value, label: printerStatusLabel(value) })),
+    },
+    cell: (r) => {
+      const p = r.kind === "receipt" ? r.printer : null;
+      const holder = p?.holder;
+      const failureAt =
+        p?.transport === "usb" || p?.transport === "bluetooth"
+          ? r.status === "unreachable"
+            ? null
+            : p.lastDeliveryFailureAt
+          : (p?.lastDeliveryFailureAt ?? null);
+      return renderPrinterListStatus(
+        r.status,
+        r.pending,
+        failureAt,
+        holder?.personName ?? holder?.deviceName,
+      );
+    },
+  };
 }
 
 export function printerAttentionGroup(row: PrinterTableRow): number {
@@ -234,7 +262,7 @@ export function renderPrinterAttention(rows: PrinterTableRow[], showOnly: () => 
     action-variant="link"
     @wt-banner-action=${showOnly}
   >
-    <wt-icon slot="icon" name="warning" aria-hidden="true"></wt-icon>
+    <wt-icon slot="icon" name="error" aria-hidden="true"></wt-icon>
     <span slot="message"><strong>${label}</strong> ${t("printers.list_shown_first")}</span>
   </wt-banner>`;
 }
