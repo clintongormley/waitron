@@ -67,10 +67,10 @@ export class CourseHeadingDragPaint {
     placeDragCopyBelowPointer(copy, y, box.left + inset, width);
   }
 
-  keepAbove(edge: number, onlyIfOverlapping = false): void {
+  keepAbove(edge: number, overlapBottom = Infinity): void {
     const copy = this.#copy!;
     const { top, bottom } = copy.getBoundingClientRect();
-    if (bottom > edge && (!onlyIfOverlapping || top < edge)) {
+    if (bottom > edge && top < overlapBottom) {
       copy.style.top = `calc(${copy.style.top} - ${bottom - edge}px)`;
     }
   }

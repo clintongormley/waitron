@@ -306,9 +306,15 @@ export class DraftDrag implements ReactiveController {
         this.#at.y,
       );
       if (target?.kind === "course") {
-        const line = target.marker.getBoundingClientRect();
+        const { top, bottom } = target.marker.getBoundingClientRect();
+        const width = Number.parseFloat(
+          getComputedStyle(target.marker).getPropertyValue("--wt-field-line-width-active"),
+        );
+        const lineTop = target.edge === "before" ? top : bottom - width;
         if (target.dishesTop !== undefined) this.#coursePaint.keepAbove(target.dishesTop);
-        this.#coursePaint.keepAbove(target.edge === "before" ? line.top : line.bottom, true);
+        // A copy already below the start of the line can stay over the heading it points to.
+        const overlapBottom = target.dishesTop === undefined ? lineTop + width : lineTop;
+        this.#coursePaint.keepAbove(lineTop, overlapBottom);
       }
     }
     const lit =

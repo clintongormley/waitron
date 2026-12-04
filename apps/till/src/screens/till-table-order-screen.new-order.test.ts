@@ -829,6 +829,8 @@ describe("New order: course headings", () => {
         "[data-draft-group-name]",
       ),
     ].map((each) => [each.textContent!.trim(), each.mark, each.markLabel]);
+  const preview = (el: TillTableOrderScreen) =>
+    root(el).querySelector(".drag-copy, [data-course-drag-source], [data-drop-position]");
 
   it("switches which Mains sends and keeps automatic drinks sending now", async () => {
     const drinks = {
@@ -904,7 +906,9 @@ describe("New order: course headings", () => {
     const at = { x: first.x + first.width / 2, y: first.y + 2 };
     pointer(grip!, "pointerdown", point(grip!));
     pointer(window, "pointermove", at);
-    expect(root(el).querySelector(".drag-copy")?.textContent).toBe("Mains");
+    const copy = root(el).querySelector(".drag-copy")!;
+    expect(copy?.textContent).toBe("Mains");
+    expect(copy.getBoundingClientRect().bottom).toBeGreaterThan(at.y);
     const source = heading(el, "new:1");
     expect(source.hasAttribute("data-course-drag-source")).toBe(true);
     expect(getComputedStyle(source, "::before").borderTopStyle).toBe("dashed");
@@ -914,9 +918,7 @@ describe("New order: course headings", () => {
     expect(getComputedStyle(target, "::after").borderTopStyle).toBe("dashed");
     pointer(window, "pointerup", at);
     await el.updateComplete;
-    expect(
-      root(el).querySelector(".drag-copy, [data-course-drag-source], [data-drop-position]"),
-    ).toBeNull();
+    expect(preview(el)).toBeNull();
     expect(rowTicks(el, "new:1").map((row) => row.dataset.draftSelect)).toEqual(["1", "3"]);
     expect(pills(el).map(([, mark]) => mark)).toEqual(["now", "held", "now"]);
 
@@ -935,55 +937,73 @@ describe("New order: course headings", () => {
     ]);
   });
 
-  it("keeps the course copy near a long course's last dish and clears the preview on Escape", async () => {
-    const { innerWidth, innerHeight } = window;
-    onTestFinished(() => page.viewport(innerWidth, innerHeight));
-    await page.viewport(390, 1050);
-    const { el } = await mount({ courses });
-    const draft = store(el);
-    for (let index = 0; index < 8; index++) draft.addProduct(dish(`Dish ${index}`, "mains"), "1");
-    draft.setLinePlaces([6], { kind: "new", slot: 1 });
-    draft.setLinePlaces([7], { kind: "new", slot: 2 });
-    await el.updateComplete;
-    await resized(el);
-    await showView(el, "order", { ifShown: true, scripted: true });
+  it.each([
+    { sourceKey: "new:2", longKey: "fire", landingKey: "new:1", edge: "before", lastSlot: [7] },
+    {
+      sourceKey: "fire",
+      longKey: "new:2",
+      landingKey: "new:2",
+      edge: "after",
+      lastSlot: [1, 2, 3, 4, 5, 7],
+    },
+  ])(
+    "clears the $edge landing line over a long course's last dish and cancels with Escape",
+    async ({ sourceKey, longKey, landingKey, edge, lastSlot }) => {
+      const { innerWidth, innerHeight } = window;
+      onTestFinished(() => page.viewport(innerWidth, innerHeight));
+      await page.viewport(390, 1050);
+      const { el } = await mount({ courses });
+      const draft = store(el);
+      for (let index = 0; index < 8; index++) draft.addProduct(dish(`Dish ${index}`, "mains"), "1");
+      draft.setLinePlaces([6], { kind: "new", slot: 1 });
+      draft.setLinePlaces(lastSlot, { kind: "new", slot: 2 });
+      await el.updateComplete;
+      await resized(el);
+      await showView(el, "order", { ifShown: true, scripted: true });
 
-    const before = [...draft.lines];
-    const grip = group(el, "new:2")!.querySelector<HTMLButtonElement>("[data-draft-course-grip]")!;
-    const start = point(grip);
-    const first = heading(el, "fire");
-    pointer(grip, "pointerdown", start);
-    pointer(window, "pointermove", point(first));
-    const copy = root(el).querySelector<HTMLElement>(".drag-copy");
-    expect(copy).not.toBeNull();
-    const list = root(el).querySelector("[data-draft-sections]")!.getBoundingClientRect();
-    const dishes = group(el, "fire")!.querySelector(".draft-group-rows")!.getBoundingClientRect();
-    expect(copy!.getBoundingClientRect().left).toBeGreaterThanOrEqual(list.left);
-    expect(copy!.getBoundingClientRect().right).toBeLessThanOrEqual(list.right);
-    expect(copy!.getBoundingClientRect().bottom).toBeLessThanOrEqual(dishes.top + 1);
+      const before = [...draft.lines];
+      const grip = group(el, sourceKey)!.querySelector<HTMLButtonElement>(
+        "[data-draft-course-grip]",
+      )!;
+      const start = point(grip);
+      const first = heading(el, longKey);
+      pointer(grip, "pointerdown", start);
+      pointer(window, "pointermove", point(first));
+      const copy = root(el).querySelector<HTMLElement>(".drag-copy");
+      expect(copy).not.toBeNull();
+      const list = root(el).querySelector("[data-draft-sections]")!.getBoundingClientRect();
+      const dishes = group(el, longKey)!
+        .querySelector(".draft-group-rows")!
+        .getBoundingClientRect();
+      expect(copy!.getBoundingClientRect().left).toBeGreaterThanOrEqual(list.left);
+      expect(copy!.getBoundingClientRect().right).toBeLessThanOrEqual(list.right);
+      expect(copy!.getBoundingClientRect().bottom).toBeLessThanOrEqual(dishes.top + 1);
 
-    const at = point(rowTicks(el, "fire").at(-1)!);
-    const next = group(el, "new:1")!;
-    pointer(window, "pointermove", at);
-    expect(next.dataset.dropPosition).toBe("before");
-    const box = copy!.getBoundingClientRect();
-    expect(Math.abs(box.top - at.y)).toBeLessThanOrEqual(box.height + 24);
-    expect(box.bottom).toBeLessThanOrEqual(next.getBoundingClientRect().top);
+      const at = point(rowTicks(el, longKey).at(-1)!);
+      at.y -= 4;
+      const next = group(el, landingKey)!;
+      pointer(window, "pointermove", at);
+      expect(next.dataset.dropPosition).toBe(edge);
+      const box = copy!.getBoundingClientRect();
+      expect(Math.abs(box.top - at.y)).toBeLessThanOrEqual(box.height + 24);
+      const { top, bottom } = next.getBoundingClientRect();
+      const lineWidth = Number.parseFloat(getComputedStyle(next, "::after").borderTopWidth);
+      const lineTop = edge === "before" ? top : bottom - lineWidth;
+      expect(box.bottom <= lineTop || box.top >= lineTop + lineWidth).toBe(true);
 
-    pointer(window, "pointermove", start);
-    expect(root(el).querySelector("[data-drop-position]")).toBeNull();
-    pointer(window, "pointermove", at);
-    expect(next.dataset.dropPosition).toBe("before");
-    grip.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }),
-    );
-    pointer(window, "pointerup", at);
-    await el.updateComplete;
-    expect(
-      root(el).querySelector(".drag-copy, [data-course-drag-source], [data-drop-position]"),
-    ).toBeNull();
-    expect(draft.lines).toEqual(before);
-  });
+      pointer(window, "pointermove", start);
+      expect(root(el).querySelector("[data-drop-position]")).toBeNull();
+      pointer(window, "pointermove", at);
+      expect(next.dataset.dropPosition).toBe(edge);
+      grip.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }),
+      );
+      pointer(window, "pointerup", at);
+      await el.updateComplete;
+      expect(preview(el)).toBeNull();
+      expect(draft.lines).toEqual(before);
+    },
+  );
 
   it.each(["new", "join"] as const)(
     "holds the automatic course ahead of the first draft %s at its sent-group anchor",
