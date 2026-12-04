@@ -770,18 +770,19 @@ the server checks each at the route, never trusting the till's copy:
   registrations and does not walk other APIs, including theme, node, box and backup routes.
   The independent zone map remains a comment.
 - **A kitchen display's preparation and movement use device authority.** A `kds` profile is a shared display
-  that offers sign-in on its station screen. `profileAllows` (`packages/layouts/src/device-profile.ts`)
-  allows only `prepare-orders`, `take-orders` and `hand-over-orders`. The shared till session
-  check answers `session.required` for a kitchen display based on its current profile type.
-  A kitchen sign-in carries no separate type field. Its pass screen's bill
+  with nobody signed in. `profileAllows` (`packages/layouts/src/device-profile.ts`)
+  allows only `prepare-orders`, `take-orders` and `hand-over-orders`, and a till route that needs
+  a session answers `session.required`: the shared till session check refuses any session on a
+  kitchen display, based on its current profile type. Payment and the drawer always need a named
+  person. Its pass screen's bill
   and group Ready routes (`apps/server/src/device-levers.ts`) serve only a kitchen display, check
   `prepare-orders`, the `run-the-pass` screen flag and the order's zone against its pass screen. The former device Fire and Away
   routes are retired. Waiter group Fire uses the signed-in person's session.
   Its station screen's Move to station goes through
   `POST /api/device/working-orders/:id/lines/move-station` (`apps/server/src/device-api.ts`), which
   serves only a kitchen display, checks `take-orders`, refuses a dish at a station its station
-  screen does not work (`device.forbidden_station`), and records the device, and the signed-in
-  person if any, in `ticket_item_moves`; the till's move route records its session's device and
+  screen does not work (`device.forbidden_station`), and records the device alone, with no
+  person, in `ticket_item_moves`; the till's move route records its session's device and
   person there too. A new venue's default kitchen display profile holds
   `take-orders` and `hand-over-orders` beside `prepare-orders` (`DEFAULT_PROFILE_CAPABILITIES`).
   Its station close/open controls use the device routes and require a manager's PIN with
@@ -813,7 +814,10 @@ the server checks each at the route, never trusting the till's copy:
   `device-api.pass.test.ts`.
 - **Who may sign in.** `GET /api/staff` with a device lists only the people its profile admits
   (`listStaffAdmittedTo`, `@waitron/identity`); a list of colleagues that is not a sign-in list,
-  such as the schedule's, asks with `everyone=true`. A switch to another approved profile checks
+  such as the schedule's, asks with `everyone=true`; a kitchen display's list is empty
+  (`apps/server/src/till-session-routes.ts`). A kitchen display profile holds no job roles, and
+  the sign-in refuses a kitchen display `device.forbidden_action` (`action: "sign_in"`) before
+  its PIN is checked. A switch to another approved profile checks
   the person's admission again; that switch, and a manager moving the device onto another profile
   (Devices → edit), end the sessions the new profile does not admit. Reassignment into or out
   of a kitchen display profile ends every session on the device (`endSessionsNotAdmitted`,
@@ -1292,10 +1296,12 @@ an Add, landing while the PIN is checked therefore leaves no session open
 (`apps/server/src/join-e2e.test.ts`, "a sign-in that Delete overtook is refused, and opens no
 session" and "a sign-in that Delete and then Add both overtook is refused, and opens no
 session"). The same check hands back the device as it stands at that moment, and the sign-in
-refuses it `device.forbidden_action` (`action: "sign_in"`) if a reassignment between an ordering
-and a kitchen profile overtook the PIN check (`apps/server/src/till-session-routes.ts`). A move onto a
-kitchen profile during the check opens no session (`apps/server/src/join-e2e.test.ts`,
-"refuses a PIN sign-in overtaken by reassignment"). A bill payment checks again inside the transaction that writes it, before anything is written: the
+refuses it `device.forbidden_action` (`action: "sign_in"`) if it is now a kitchen display, as it
+does before the PIN check (`refuseSharedDisplaySignIn`, `apps/server/src/till-session-routes.ts`).
+So a move onto a kitchen profile during the check opens no session
+(`apps/server/src/join-e2e.test.ts`, "a sign-in overtaken by a move onto a kitchen-screen profile
+is refused, and opens no session" and "a kitchen screen's sign-in is refused before its PIN is
+checked"). A bill payment checks again inside the transaction that writes it, before anything is written: the
 operator's session is still open on that device, then the device is still active and not deleted,
 or it is refused `session.required` or `device.unauthorized` (`assertStillSignedIn`,
 `apps/server/src/till-session.ts`, called first in `beginBillPayment`,
@@ -2277,8 +2283,7 @@ the same live fields, and both move when a dish changes course"
 `#noteSetupRevision` reads `/api/till` again and `#applyVenueSetup` applies the venue's values.
 A signed-in till whose menu check has no zone to ask about, and a kitchen screen in device mode,
 read `/api/till` itself every 15 seconds (`#followSetup`) and apply it the same way when its
-revision moved. In device mode, a kitchen profile's changed idle timeout also takes effect
-on that read. An unchanged timeout keeps its existing deadline.
+revision moved.
 The venue's values are:
 receipt languages and invoice language, venue name and tax id, onboarding intent,
 courses, card provider, card readers and the default reader, tips, the simplified-invoice

@@ -1688,7 +1688,7 @@ Counter order, when that changes its set menus (A1572). Stated at its site in
 ### A436 — a kitchen display with someone signed in, logged out only after a long idle time
 
 2026-12-04: the owner reversed this ("Remove cook sign-in", asked with the history above).
-A1848 removes cook sign-in from kitchen screens; see the
+A1848 removed cook sign-in, the kitchen auto-logout and the cook's name on moved dishes; see the
 [A1849 spec](../superpowers/specs/2026-12-04-a1849-device-profiles-redesign-design.md#a1848--kitchen-screens-nobody-signs-in).
 The record below is what A436 decided.
 

@@ -233,17 +233,8 @@ el personal de sala. Las personas que tienen un puesto seleccionado pueden inici
 permisos siguen decidiendo lo que pueden hacer. No marques ningún puesto para que nadie pueda
 iniciar sesión. Un perfil nuevo empieza con todos los puestos actuales seleccionados. Al copiar
 un perfil se conservan sus selecciones. Si añades un puesto después, selecciónalo en los perfiles
-donde sus titulares necesiten iniciar sesión.
-
-Un perfil de cocina nuevo ofrece **Entrar** en la pantalla de estación a quienes tengan un
-puesto seleccionado. Para que solo pueda entrar el personal de cocina, desmarca los demás
-puestos. Para ocultar **Entrar**, desmárcalos todos. Guarda y recarga la pantalla de estación
-para aplicar tu elección.
-
-Para cerrar la sesión automáticamente tras un tiempo sin actividad, abre **General** en el perfil
-de cocina e introduce un valor como 30 en **Cierre de sesión automático (minutos)**. Deja el campo
-vacío para desactivar el cierre automático. Guarda para aplicar el ajuste en las pantallas de
-estación abiertas. El nuevo plazo empieza cuando la pantalla recibe el cambio.
+donde sus titulares necesiten iniciar sesión. En una pantalla de cocina no inicia sesión nadie,
+así que un perfil de cocina no tiene **Quién puede iniciar sesión**.
 
 Si cambias el tiempo de inactividad, el fichaje o las pantallas disponibles en
 un perfil de dispositivo, la caja aplica el cambio cuando no tiene ningún pedido abierto. Cuando la caja

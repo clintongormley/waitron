@@ -167,17 +167,6 @@ that went to a station of its own, can be changed whatever the stations allow.
 If you’re a supervisor, [choose a station in the Calendar](opening-hours.md#station-hours) to
 check its **Changes after sending** rule.
 
-## Sign in on a kitchen display {#kitchen-sign-in}
-
-On a station screen, choose **Log in**, select your name and enter your PIN.
-The queue stays in view. When you use **Move to station…**, the receiving station sees your name on the dish card.
-
-Choose **Log out** when you hand the display to another cook. If you leave your session open,
-the next cook’s moves carry your name until you are signed out. If your manager sets an
-[idle timeout](staff.md#device-profile-sign-in), your session ends after that long without a tap
-or keypress. The queue stays in view and you can sign back in when you return.
-The display offers **Log in** when its profile admits staff.
-
 ## Work the station screen {#kitchen-screen}
 
 On **Floor** or **Counter**, tap the zone name at the bottom. Under **Kitchen screens**, choose your

@@ -474,11 +474,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   change, so the full review path. Lane D;
   [spec](superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md).
 
-- **A1848. Nobody signs in on a kitchen screen** (owner, 2026-12-04, "Remove cook sign-in"):
-  undoes A436 (#4101). Kitchen profiles lose job roles and auto-logout; moved dishes show the device.
-  Sign-in change, so the full review path; lands before A1849's kitchen-profile part.
-  [Spec](superpowers/specs/2026-12-04-a1849-device-profiles-redesign-design.md#a1848--kitchen-screens-nobody-signs-in).
-
 - **Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment
   (TILL-REDESIGN-1).** Paid after choosing dishes, and a dedicated **Another amount** action, are still open.
   The booking card and seating a booking from the till in §9.7 remain open.
