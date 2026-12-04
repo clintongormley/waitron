@@ -258,7 +258,9 @@ describe("till-app: a part payer's own full invoice", () => {
     }
   });
 
-  it("on a Counter bill, Yes then Full invoice sends the payer's invoice and writes nothing to the bill", async () => {
+  /** Pay open on a Counter bill of 30.00 whose saved order adds `order`, at its own-receipt
+   * question for a part payment of 10.00. */
+  async function counterAsked(order: Record<string, unknown> = {}): Promise<TillApp> {
     let id = "";
     const el = await mountApp({
       parkOrder: vi.fn(async (request: { id: string }) => {
@@ -281,6 +283,7 @@ describe("till-app: a part payer's own full invoice", () => {
             product: meal,
           },
         ],
+        ...order,
       })),
       getTabLines: vi.fn().mockResolvedValue({
         revision: 0,
@@ -311,14 +314,35 @@ describe("till-app: a part payer's own full invoice", () => {
     await choosePayWay(el, "contribution");
     await type(el, "amount", "10");
     await expect.poll(() => inDialog(el, "[data-pay-own-receipt]")).not.toBeNull();
-    await answerOwnReceipt(el, "yes");
-    await chooseGuest(el, "[data-full-invoice-instead]");
+    return el;
+  }
 
+  async function takeCounterPart(el: TillApp): Promise<void> {
     await type(el, "tendered", "10");
     await press(el, "[data-pay-continue]");
     await vi.waitFor(() => expect(inDialog(el, "[data-pay-taken]")).not.toBeNull());
+  }
+
+  it("on a Counter bill, Yes then Full invoice sends the payer's invoice and writes nothing to the bill", async () => {
+    const el = await counterAsked();
+    await answerOwnReceipt(el, "yes");
+    await chooseGuest(el, "[data-full-invoice-instead]");
+
+    await takeCounterPart(el);
     expect(sent()).toHaveLength(1);
     expect(sent()[0]).toMatchObject({ ownReceipt: true, invoice: guestInvoice });
     expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
+  });
+
+  it("on a Counter bill saved as a full invoice to Example Trading SL, Yes shows that invoice by default and sends only ownReceipt", async () => {
+    const el = await counterAsked({ invoiceType: "F1", recipient: customer });
+    await answerOwnReceipt(el, "yes");
+    await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeTruthy());
+    expect(lineText(el)).toMatch(/^Full invoice · Example Trading SL/);
+
+    await takeCounterPart(el);
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]).toMatchObject({ ownReceipt: true });
+    expect(sent()[0]).not.toHaveProperty("invoice");
   });
 });
