@@ -49,16 +49,8 @@ import {
   renderFloorChips,
   renderFloorRing,
   resolveActiveTabKey,
-  toFloorTable,
 } from "@waitron/ui";
-import type {
-  FloorMapDrop,
-  FloorMapTable,
-  FloorRing,
-  FloorTable,
-  WtFloorMap,
-  ZoneTab,
-} from "@waitron/ui";
+import type { FloorMapDrop, FloorMapTable, FloorRing, WtFloorMap, ZoneTab } from "@waitron/ui";
 import { decimal, formatMoney, isZeroDecimal, partyTablesName } from "@waitron/shared";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import { floorDetailsSheet, type FloorDetailsOptions } from "../widgets/floor-table-menu.js";
@@ -166,6 +158,7 @@ import {
 import {
   WAITING,
   type Waiting,
+  floorTableToken,
   needsClearing,
   shownPartyName,
   RING_OF,
@@ -1720,43 +1713,6 @@ export class TillFloorScreen extends LitElement {
     </div>`;
   }
 
-  /**
-   * A `TableState` carries both the placement half and the occupancy half, so it is passed as both. A
-   * seated party's token shows what it still owes; a table needing clearing shows that in the status
-   * chip.
-   */
-  #toFloorTable(table: TableState): FloorTable {
-    const tabTotal =
-      table.party === null
-        ? table.tabTotal
-        : isZeroDecimal(decimal(table.party.outstanding))
-          ? null
-          : table.party.outstanding;
-    const status = needsClearing(table)
-      ? {
-          id: "needs-clearing",
-          label: t("floor.needs_clearing"),
-          color: "var(--wt-color-warning)",
-        }
-      : null;
-    return toFloorTable(
-      { id: table.id, label: shownUnder(table), seats: seatsFor(table) },
-      {
-        ...table,
-        timingBand: lateBand(table),
-        // The server reads a table no party holds as free; one needing clearing must not look ready to seat.
-        state: needsClearing(table) ? "open-tab" : table.state,
-        tabTotal,
-        status,
-        reservedTime: table.nextReservation?.time ?? null,
-        unsentDrafts: table.party?.unsentDrafts.map(unsentText),
-        partyName: shownPartyName(table),
-        fireDue: this.#fireDue(table),
-        chips: tableChips(table, this.#drawnAt),
-      },
-    );
-  }
-
   #zoneOnScreen(): ZoneOnScreen {
     const inputs = [
       this.tables,
@@ -2132,7 +2088,7 @@ export class TillFloorScreen extends LitElement {
       @click=${() => this.#openTable(table, null, undefined, this.#compactFloor ? { draft: true } : undefined)}
     >
       <wt-table-token
-        .table=${this.#toFloorTable(table)}
+        .table=${floorTableToken(table, this.#drawnAt, this.#fireDue(table))}
         .reducedMotion=${this.reducedMotion}
         .locale=${currentLocale()}
         .labels=${{

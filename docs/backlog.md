@@ -593,7 +593,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   On the narrow Floor, List groups the room's collection jobs by station, names dishes and offers
   Collected for all fully ready dishes at the table, with Undo. All zones brings those jobs from
   the device’s table zones into one list. A single room shows the most urgent job elsewhere.
-  A narrow till with Counter can open a queue from its ready count. The wide job list remains.
+  A narrow till with Counter can open a queue from its ready count.
   Receiving desks can open incoming transfers from Floor and the Counter queue. **More → Transfers**
   handles sending, outgoing history and withdrawal. The transfer's table picker stays
   ([decision](backlog/till.md#decisions-and-deliberate-limits), owner, 2026-12-01).
@@ -612,6 +612,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Send these now.
   The Floor map fills its space, fits the whole room, and pages between table zones with a swipe
   or Left and Right. On a wide screen, All zones opens the room maps beside jobs grouped by room.
+  **List** shows those jobs across the full width.
   Counter To do, order, menu, table-move and bill action panels, and
   Send and move allergy prompts remain.
   The presented whole payment follows Table Pay.
