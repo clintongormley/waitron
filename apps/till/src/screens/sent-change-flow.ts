@@ -1,5 +1,6 @@
 import type { ReactiveControllerHost } from "lit";
 import type { PartyBill } from "../api/floor-api.js";
+import { fill, t } from "../i18n/t.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { offeredListsOf } from "../state/order-line.js";
@@ -19,6 +20,10 @@ export interface SentChangeState<Pending> {
    * New order first would hide some. */
   shown?: SentOffers;
   refusal?: string | undefined;
+  /** The box said it will not take the dish back: only Cancel… can take it off now. */
+  cancelOnly?: boolean;
+  /** The dish on its way back, as the status under New order names it. */
+  dish?: string;
 }
 
 /** The bill the screen shows, and its New order. */
@@ -102,7 +107,14 @@ export class SentChangeFlow<Pending> {
     if (step === "started") this.screen.openWindow(pending);
     else if (step === "recall") this.recall(pending, shown);
     else {
-      this.#set(step === "ask" ? { pending, ask: true, busy: false } : null);
+      const refused = this.#state?.pending === pending && this.#state.cancelOnly === true;
+      this.#set(
+        step === "ask"
+          ? { pending, ask: true, busy: false }
+          : refused
+            ? { ...this.#state!, ask: false }
+            : null,
+      );
       const focus = step === "ask" ? "[data-sent-change-answer]" : "[data-sent-line-change]";
       this.screen.focus(focus, "[data-sent-action]:not([disabled])");
     }
@@ -119,7 +131,8 @@ export class SentChangeFlow<Pending> {
     const dish = lines[0]!;
     const where = screen.where();
     const ask = this.#state?.pending === pending && this.#state.ask;
-    const recall: SentChangeState<Pending> = { pending, ask, busy: true, shown };
+    const name = screen.nameOf(dish);
+    const recall: SentChangeState<Pending> = { pending, ask, busy: true, shown, dish: name };
     this.#set(recall);
     const detail: RecallLineDetail = {
       lineIds: members!.map((member) => member.row.lineId),
@@ -128,7 +141,7 @@ export class SentChangeFlow<Pending> {
         screen.children().get(dish.lineNo) ?? [],
         offeredListsOf(screen.live(dish)!),
       ),
-      dish: screen.nameOf(dish),
+      dish: name,
       settled: (result) => {
         if (this.#state !== recall) return;
         this.#set(null);
@@ -138,11 +151,26 @@ export class SentChangeFlow<Pending> {
           this.#recalled = { id: result.recalledLineId, where };
         } else if (!screen.sheetOpen(lineId)) screen.letGo(pending, lineId);
         else if (result?.refused !== "ticket.already_started")
-          this.#set({ pending, ask, busy: false, refusal: result?.text });
+          this.#set({
+            pending,
+            ask,
+            busy: false,
+            refusal: result?.text,
+            cancelOnly: result?.cancelOnly === true,
+          });
         else if (pending === screen.pending()) screen.started(pending, lineId);
       },
     };
     screen.dispatch(detail);
+  }
+
+  /** What the status under New order says while it saves: that a dish is on its way back, while
+   * one is. */
+  sendingWords(): string {
+    const dish = this.#state?.busy === true ? this.#state.dish : undefined;
+    return dish === undefined
+      ? t("table.round_sending")
+      : fill(t("table.change_taking_back"), { dish });
   }
 
   /** Opens the recalled dish in New order once it is there; forgets it once the screen shows
@@ -163,4 +191,11 @@ export class SentChangeFlow<Pending> {
     this.#recalled = undefined;
     open(store!, line);
   }
+}
+
+/** Whether focus is nowhere, or among the sent dishes, where a dish was being taken back from. */
+export function focusWithSent(root: ParentNode): boolean {
+  const active = document.activeElement;
+  if (active === null || active === document.body) return true;
+  return root.querySelector("till-sent-orders")?.matches(":focus-within") === true;
 }

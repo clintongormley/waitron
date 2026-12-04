@@ -313,7 +313,9 @@ describe("a table's sent dish moves station in a step sheet", () => {
     await flush(el);
     expect(dishSheetOpen(el)).toBe(true);
     expect(stationSheet(el)).toBeNull();
-    expect(station()!.disabled).toBe(true);
+    // Busy, it takes no press but keeps focus: aria-disabled rather than disabled.
+    expect(station()!.disabled).toBe(false);
+    expect(station()!.getAttribute("aria-disabled")).toBe("true");
     expect(station()!.getAttribute("aria-busy")).toBe("true");
     await expect.poll(() => stationSheet(el)?.open, { timeout: 2000 }).toBe(true);
   });
@@ -407,9 +409,14 @@ describe("a table's sent dish moves station in a step sheet", () => {
     expect(sheet.open).toBe(true);
     expect(sheet.busy).toBe(false);
     expect(sheet.message).toBe(t("move_station.refused.ticket.already_started"));
-    expect(sheet.shadowRoot!.querySelector("[role='alert']")!.textContent).toBe(
-      t("move_station.refused.ticket.already_started"),
-    );
+    const alert = sheet.shadowRoot!.querySelector("[role='alert']")!;
+    expect(alert.textContent).toBe(t("move_station.refused.ticket.already_started"));
+    // In the danger colour, as every refusal in a sheet is.
+    const probe = document.createElement("span");
+    probe.style.color = "var(--wt-color-danger)";
+    sheet.append(probe);
+    expect(getComputedStyle(alert).color).toBe(getComputedStyle(probe).color);
+    probe.remove();
   });
 
   it("goes Back to the dish's ⋮ sheet", async () => {

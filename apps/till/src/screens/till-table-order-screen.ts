@@ -155,7 +155,7 @@ import type {
   TillModifierPicker,
 } from "../widgets/modifier-picker.js";
 import { sameOptionSelections } from "../state/held-options.js";
-import { SentChangeFlow } from "./sent-change-flow.js";
+import { SentChangeFlow, focusWithSent } from "./sent-change-flow.js";
 import { offeredListsOf } from "../state/order-line.js";
 import {
   type SentChangeSeed,
@@ -1908,7 +1908,7 @@ export class TillTableOrderScreen extends LitElement {
     this.#followSentPart();
     this.#followSentChange();
     this.#change.openRecalled(this.groupCommandBusy, (store, line) =>
-      this.#openRow.open(store, line),
+      this.#openRow.open(store, line, () => focusWithSent(this.renderRoot)),
     );
   }
 
@@ -3313,6 +3313,7 @@ export class TillTableOrderScreen extends LitElement {
         ask: recall.ask && (recall.busy || offers.change === "ask"),
         busy: recall.busy,
         refusal: recall.refusal,
+        cancelOnly: recall.cancelOnly,
         notStarted: () => this.#change.recall(pending),
         started: () => this.#openSentWindow(pending),
         back: () => this.#change.change(pending, false),
@@ -3820,7 +3821,7 @@ export class TillTableOrderScreen extends LitElement {
     return html`${
         draft.sending
           ? html`<p class="round-sending" role="status" data-round-sending>
-              ${this.takeOverSent !== null ? t("table.taking_over") : t("table.round_sending")}
+              ${this.takeOverSent !== null ? t("table.taking_over") : this.#change.sendingWords()}
             </p>`
           : nothing
       }

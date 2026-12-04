@@ -133,8 +133,21 @@ it.each([true, false])(
   },
 );
 
-it("keeps the step's answers from acting while the sheet is disabled", () => {
-  const host = changeSheet(step({ busy: true }), { disabled: true });
+it("keeps the step's answers from acting while the sheet is disabled, the busy one keeping focus", () => {
+  const change = step({ busy: true });
+  const host = changeSheet(change, { disabled: true });
+  const rows = [...host.querySelectorAll<HTMLElement>("wt-answer-row")];
+  expect(rows.map((one) => [one.hasAttribute("busy"), one.hasAttribute("disabled")])).toEqual([
+    [true, false],
+    [false, true],
+  ]);
+  for (const row of rows) row.click();
+  expect(change.notStarted).not.toHaveBeenCalled();
+  expect(change.started).not.toHaveBeenCalled();
+});
+
+it("keeps every answer from acting while the sheet is disabled and nothing is busy", () => {
+  const host = changeSheet(step(), { disabled: true });
   const rows = [...host.querySelectorAll<HTMLElement>("wt-answer-row")];
   expect(rows.map((one) => one.hasAttribute("disabled"))).toEqual([true, true]);
 });

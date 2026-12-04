@@ -1,11 +1,12 @@
 // Layer: the table screen's side of Change… taking a sent dish back to New order, before the app.
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { WtDialog, WtMenuRow, WtRowActions } from "@waitron/ui";
+import type { WtAnswerRow, WtDialog, WtMenuRow, WtRowActions } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CurrentOrders, TabLine } from "../api/kitchen-api.js";
 import { DraftStore } from "../state/draft-sync.js";
 import type { RecallLineDetail, RecallResult } from "../state/recall-command.js";
+import { es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillBasket } from "../widgets/basket.js";
 import type { TillModifierPicker } from "../widgets/modifier-picker.js";
@@ -253,7 +254,15 @@ it("keeps the held dish's Change… busy and every other action waiting while th
   expect(change?.getAttribute("aria-busy")).toBe("true");
   const actions = [...panel.shadowRoot!.querySelectorAll("li[data-open] [data-sent-action]")];
   expect(actions.length).toBeGreaterThan(1);
-  expect(actions.every((action) => action.hasAttribute("disabled"))).toBe(true);
+  // Change… takes no press but keeps focus, as a busy control does; the others are disabled.
+  expect(change?.getAttribute("aria-disabled")).toBe("true");
+  expect(change?.hasAttribute("disabled")).toBe(false);
+  const others = actions.filter((action) => action !== change);
+  expect(others.length).toBeGreaterThan(0);
+  expect(others.every((action) => action.hasAttribute("disabled"))).toBe(true);
+  const taps = recalls.length;
+  await userEvent.click(change!, { force: true });
+  expect(recalls).toHaveLength(taps);
   expect(recalls).toHaveLength(1);
 });
 
@@ -620,3 +629,206 @@ it.each(["bill.payments_received", "ticket.already_started"])(
     expect(windowOpen(el)).toBe(true);
   },
 );
+
+/** The ⋮ sheet's surface, for its edges. */
+const sheetOf = (panel: TillSentOrders) =>
+  inSheet<WtRowActions>(panel, "[data-sent-more]")!
+    .shadowRoot!.querySelector("wt-step-sheet")!
+    .shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+
+/** The fired Flan's question step at `width` × `height`, the recall refused with `result`. */
+async function refusedOnTheQuestion(width: number, height: number, result: RecallResult) {
+  await page.viewport(width, height);
+  const { el } = await mount({
+    currentOrders: current(),
+    groups,
+    now,
+    bills: [bill],
+    lines: [flanLine(), cream],
+    ...firedFlan(),
+  });
+  el.style.width = "100%";
+  await resized(el);
+  await showView(el, "order", { ifShown: true });
+  const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
+  await panel.updateComplete;
+  await openSentDetails(panel, "l-flan");
+  const recalls: RecallLineDetail[] = [];
+  el.addEventListener("recall-line", (event) =>
+    recalls.push((event as CustomEvent<RecallLineDetail>).detail),
+  );
+  await tap(el, panel, "[data-sent-line-change]");
+  await tap(el, panel, '[data-sent-change-answer="not-started"]');
+  await answer(el, panel, recalls[0]!, result);
+  return { el, panel };
+}
+
+const changedElsewhere: RecallResult = {
+  refused: "working_order.out_of_date",
+  text: "This order was changed on another device.",
+};
+
+it.each([
+  [390, 844],
+  [1280, 800],
+])(
+  "puts the dish's words, the question, the refusal and the answers on the rows' edge, and the price's end level with it (%i px)",
+  async (width, height) => {
+    const previous = [innerWidth, innerHeight] as const;
+    try {
+      const { panel } = await refusedOnTheQuestion(width, height, changedElsewhere);
+      const sheet = sheetOf(panel).getBoundingClientRect();
+      const edge = parseFloat(
+        getComputedStyle(sheetOf(panel)).getPropertyValue("--wt-menu-row-padding-start"),
+      );
+      expect(edge).toBe(20);
+      const facts = inSheet(panel, "[data-sent-facts]")!.shadowRoot!;
+      expect(textEdges(facts.querySelector('[part="caption"]')!).left - sheet.left).toBeCloseTo(
+        edge,
+        0,
+      );
+      expect(textEdges(facts.querySelector('[part="title"]')!).left - sheet.left).toBeCloseTo(
+        edge,
+        0,
+      );
+      expect(sheet.right - textEdges(facts.querySelector('[part="price"]')!).right).toBeCloseTo(
+        edge,
+        0,
+      );
+      const answer = inSheet(panel, '[data-sent-change-answer="not-started"]')!;
+      for (const [name, line] of [
+        ["question", inSheet(panel, "[data-sent-change-question]")!],
+        ["refusal", inSheet(panel, '[role="alert"]')!],
+        ["answer", answer.shadowRoot!.querySelector('[part~="label"]')!],
+      ] as const)
+        expect(textEdges(line).left - sheet.left, `${name}'s start`).toBeCloseTo(edge, 0);
+    } finally {
+      await page.viewport(...previous);
+    }
+  },
+);
+
+it("draws the refusal as the sheet's danger message above the question, and the question as the sheet's question", async () => {
+  const previous = [innerWidth, innerHeight] as const;
+  try {
+    const { panel } = await refusedOnTheQuestion(390, 844, changedElsewhere);
+    const refusal = inSheet(panel, '[role="alert"]')!;
+    const question = inSheet(panel, "[data-sent-change-question]")!;
+    expect(refusal.hasAttribute("data-sheet-message")).toBe(true);
+    expect(refusal.getAttribute("data-tone")).toBe("danger");
+    expect(question.hasAttribute("data-sheet-question")).toBe(true);
+    expect(refusal.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      question.getBoundingClientRect().top,
+    );
+    const drawn = getComputedStyle(question);
+    expect([drawn.fontSize, drawn.borderBottomWidth]).toEqual(["16px", "1px"]);
+    const first = inSheet(panel, "[data-sent-change-answer]")!;
+    expect(first.getBoundingClientRect().top).toBeCloseTo(
+      question.getBoundingClientRect().bottom,
+      0,
+    );
+  } finally {
+    await page.viewport(...previous);
+  }
+});
+
+it("offers Cancel… on the question step, in place of its answers, once the box says the dish cannot go back", async () => {
+  const { el, panel, recalls } = await openFlan(firedFlan());
+  await tap(el, panel, "[data-sent-line-change]");
+  await tap(el, panel, '[data-sent-change-answer="not-started"]');
+  await answer(el, panel, recalls[0]!, {
+    refused: "management.request_invalid",
+    text: "Flan's choices are no longer on the menu. Use Cancel… and order it again.",
+    cancelOnly: true,
+  });
+  expect(inSheet(panel, "[data-sent-change-back]")).not.toBeNull();
+  expect(inSheet(panel, '[role="alert"]')?.textContent?.trim()).toBe(
+    "Flan's choices are no longer on the menu. Use Cancel… and order it again.",
+  );
+  expect(inSheet(panel, "[data-sent-change-answer]")).toBeNull();
+  expect(inSheet(panel, "[data-sent-change-question]")).toBeNull();
+  const cancel = inSheet(panel, "[data-sent-line-void]");
+  expect(cancel).not.toBeNull();
+  expect(cancel!.hasAttribute("disabled")).toBe(false);
+});
+
+it("no longer offers Change… on a held dish once the box says it cannot go back", async () => {
+  const { el, panel, recalls } = await openFlan();
+  await tap(el, panel, "[data-sent-line-change]");
+  await answer(el, panel, recalls[0]!, {
+    refused: "management.request_invalid",
+    text: "Flan's choices are no longer on the menu. Use Cancel… and order it again.",
+    cancelOnly: true,
+  });
+  expect(inSheet(panel, '[role="alert"]')).not.toBeNull();
+  expect(inSheet(panel, "[data-sent-line-change]")).toBeNull();
+  expect(inSheet(panel, "[data-sent-line-void]")).not.toBeNull();
+});
+
+it.each([
+  ["en", "Taking Flan back to New order…"],
+  ["es", es["table.change_taking_back"].replace("{dish}", "Flan")],
+] as const)(
+  "says the dish is being taken back, not that the order is sending, while New order saves first (%s)",
+  async (locale, words) => {
+    setLocale(locale);
+    const { el, panel } = await openFlan();
+    await tap(el, panel, "[data-sent-line-change]");
+    el.draftStore!.sending = true;
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-round-sending]")?.textContent?.trim()).toBe(words);
+  },
+);
+
+/** The element holding focus, through shadow roots. */
+function deepActive(): Element | null {
+  let active = document.activeElement;
+  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+  return active;
+}
+
+it("keeps focus on the held dish's Change… while it is taken back", async () => {
+  const { el, panel } = await openFlan();
+  const change = inSheet<HTMLButtonElement>(panel, "[data-sent-line-change]")!;
+  change.focus();
+  await userEvent.keyboard("{Enter}");
+  el.draftStore!.sending = true;
+  el.requestUpdate();
+  await el.updateComplete;
+  await panel.updateComplete;
+  expect(change.getAttribute("aria-busy")).toBe("true");
+  expect(deepActive()).toBe(change);
+});
+
+it("keeps focus on Not started yet while the fired dish is taken back", async () => {
+  const { el, panel } = await openFlan(firedFlan());
+  await tap(el, panel, "[data-sent-line-change]");
+  const notStarted = inSheet<WtAnswerRow>(panel, '[data-sent-change-answer="not-started"]')!;
+  notStarted.focus();
+  await userEvent.keyboard("{Enter}");
+  await el.updateComplete;
+  await panel.updateComplete;
+  await notStarted.updateComplete;
+  expect(notStarted.hasAttribute("busy")).toBe(true);
+  expect(deepActive()).toBe(notStarted.shadowRoot!.querySelector("button"));
+});
+
+it("moves focus to the dish's opened row in New order once it is back there", async () => {
+  const draftStore = new DraftStore();
+  const { el, panel, recalls } = await openFlan({ draftStore });
+  const change = inSheet<HTMLButtonElement>(panel, "[data-sent-line-change]")!;
+  change.focus();
+  await userEvent.keyboard("{Enter}");
+  draftStore.loadFrom("draft", [{ product: flan, quantity: "2", place: { kind: "fire" } }]);
+  draftStore.lines[0]!.draftLineId = "d-flan";
+  el.groupCommandBusy = true;
+  await answer(el, panel, recalls[0]!, { recalledLineId: "d-flan" });
+  el.groupCommandBusy = false;
+  await el.updateComplete;
+  const basket = el.shadowRoot!.querySelector('[data-draft-open="0"]')!.closest("till-basket")!;
+  await basket.updateComplete;
+  await expect
+    .poll(() => deepActive())
+    .toBe(basket.shadowRoot!.querySelector('[data-draft-row="0"]'));
+});

@@ -89,7 +89,10 @@ export interface RecallLineDetail extends Pick<RecallAsk, "lineIds" | "line"> {
   settled: (result: RecallResult | undefined) => void;
 }
 
-export type RecallResult = { recalledLineId: string } | { refused?: string; text: string };
+/** `cancelOnly`: the box will not take the dish back to New order however often it is asked; its
+ * words send the person to Cancel…. */
+export type RecallResult =
+  { recalledLineId: string } | { refused?: string; text: string; cancelOnly?: true };
 
 /** The recalled line, or the words the sheet shows for why `dish` did not go back. The
  * out-of-date refusals say that what changed has been read again: by then New order and the bill
@@ -98,7 +101,26 @@ export function recallResultOf(outcome: RecallOutcome, dish: string): RecallResu
   if (outcome === "unsaved") return { text: t("table.draft_save_failed") };
   if (outcome === "failed") return { text: t("table.error") };
   if ("recalledLineId" in outcome) return { recalledLineId: outcome.recalledLineId };
-  return { refused: outcome.refused, text: refusalText(outcome, dish) };
+  const text = refusalText(outcome, dish);
+  return cancelOnly(outcome)
+    ? { refused: outcome.refused, text, cancelOnly: true }
+    : { refused: outcome.refused, text };
+}
+
+const CANCEL_ONLY = new Set([
+  "bill.payments_received",
+  "line_recall.discounted",
+  "line_recall.custom_item",
+  "line_recall.set_menu_dish",
+  "line_recall.cancelled_part",
+]);
+
+function cancelOnly({ refused, field }: DraftRefused): boolean {
+  return (
+    CANCEL_ONLY.has(refused) ||
+    (refused === "management.request_invalid" && field === "line.options") ||
+    sentDishRefusal(refused, "") !== undefined
+  );
 }
 
 function refusalText(

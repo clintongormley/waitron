@@ -13,6 +13,8 @@ export interface SentChangeStep {
   busy: boolean;
   /** Why the dish did not go back to New order. */
   refusal: string | undefined;
+  /** The box will not take the dish back: Cancel… is offered in place of Change…'s answers. */
+  cancelOnly?: boolean;
   notStarted: () => void;
   started: () => void;
   /** Back to the dish's actions, the sheet staying open. */
@@ -24,7 +26,7 @@ export function sentChangeRefusal(
 ): TemplateResult | typeof nothing {
   return step?.refusal === undefined
     ? nothing
-    : html`<p class="sent-change-refusal" role="alert">${step.refusal}</p>`;
+    : html`<p data-sheet-message data-tone="danger" role="alert">${step.refusal}</p>`;
 }
 
 /** A sheet step's Back, named for the action the step belongs to, which returns to the dish's
@@ -46,10 +48,17 @@ export function sentStepBack(
   </button>`;
 }
 
-export function sentChangeAsk(step: SentChangeStep, disabled: boolean): TemplateResult {
+/** "Has the kitchen started it?" and its answers, after any refusal; once the box will not take
+ * the dish back, `cancel` in their place. Not started yet keeps focus while it is busy. */
+export function sentChangeAsk(
+  step: SentChangeStep,
+  disabled: boolean,
+  cancel: TemplateResult | typeof nothing,
+): TemplateResult {
+  if (step.cancelOnly === true) return html`${sentChangeRefusal(step)}${cancel}`;
   const question = t("table.change_ask");
-  return html`<p class="sent-change-question" data-sent-change-question>${question}</p>
-    ${sentChangeRefusal(step)}
+  return html`${sentChangeRefusal(step)}
+    <p data-sheet-question data-sent-change-question>${question}</p>
     <div data-sent-change-answers role="group" aria-label=${question}>
       <wt-answer-row
         data-sent-change-answer="not-started"
@@ -57,7 +66,7 @@ export function sentChangeAsk(step: SentChangeStep, disabled: boolean): Template
         label=${t("table.sent_not_started")}
         description=${t("table.change_to_new_order")}
         ?busy=${step.busy}
-        ?disabled=${disabled}
+        ?disabled=${disabled && !step.busy}
         @click=${step.notStarted}
       ></wt-answer-row
       ><wt-answer-row

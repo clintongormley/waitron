@@ -204,6 +204,7 @@ describe("the words for a recall that did not happen", () => {
     ).toEqual({
       refused: "management.request_invalid",
       text: "Steak's choices are no longer on the menu. Use Cancel… and order it again.",
+      cancelOnly: true,
     });
   });
 
@@ -249,6 +250,7 @@ describe("the words for a recall that did not happen", () => {
     expect(recallResultOf({ refused: "ticket.already_served" }, "Steak")).toEqual({
       refused: "ticket.already_served",
       text: "Steak has already been served and can no longer be changed. Use Cancel… to take it off the bill.",
+      cancelOnly: true,
     });
   });
 
@@ -258,6 +260,27 @@ describe("the words for a recall that did not happen", () => {
     ).toEqual({
       refused: "ticket.already_fired",
       text: "Steak has already been sent to Pastry and can no longer be changed. Use Cancel… to take it off the bill.",
+      cancelOnly: true,
     });
   });
+
+  it.each([
+    "bill.payments_received",
+    "line_recall.discounted",
+    "line_recall.custom_item",
+    "line_recall.set_menu_dish",
+    "line_recall.cancelled_part",
+  ])("marks %s as a dish only Cancel… can take off now", (code) => {
+    expect(recallResultOf({ refused: code }, "Steak")).toMatchObject({
+      refused: code,
+      cancelOnly: true,
+    });
+  });
+
+  it.each(["working_order.out_of_date", "draft.out_of_date", "draft.taken_over"])(
+    "leaves Change… to try again after %s",
+    (code) => {
+      expect(recallResultOf({ refused: code }, "Steak")).not.toHaveProperty("cancelOnly");
+    },
+  );
 });

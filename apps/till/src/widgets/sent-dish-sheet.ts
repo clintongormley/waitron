@@ -170,9 +170,10 @@ function choice(view: SentDishSheetView, { action, act, keepOpen }: SentSheetCho
     data-tone=${action === "void" ? "danger" : nothing}
     ?data-keep-open=${keepOpen === true}
     aria-busy=${busy ? "true" : nothing}
+    aria-disabled=${busy ? "true" : nothing}
     aria-label=${action === "unserve" ? `${t(words)} · ${view.row.name}` : nothing}
-    ?disabled=${view.disabled}
-    @click=${act}
+    ?disabled=${view.disabled && !busy}
+    @click=${busy ? undefined : act}
   >
     <wt-icon name=${icon} size="lg" aria-hidden="true"></wt-icon>
     <wt-menu-row
@@ -211,17 +212,17 @@ export function sentDishSheet(view: SentDishSheetView): TemplateResult {
     const back = sentStepBack("data-sent-part-back", t(CHOICES[part.action].words), part.back);
     return html`${back}${facts(view)}${parts(view, part)}`;
   }
+  const cancelChoice = view.choices.find((each) => each.action === "void");
+  const cancel = cancelChoice === undefined ? nothing : choice(view, cancelChoice);
   if (change?.ask === true) {
     const back = sentStepBack("data-sent-change-back", t("table.change_sent"), change.back);
-    return html`${back}${facts(view)}${sentChangeAsk(change, view.disabled)}`;
+    return html`${back}${facts(view)}${sentChangeAsk(change, view.disabled, cancel)}`;
   }
-  const ordinary = ORDER.flatMap((action) =>
+  const offered = ORDER.filter((action) => action !== "change" || change?.cancelOnly !== true);
+  const ordinary = offered.flatMap((action) =>
     view.choices.filter((each) => each.action === action).map((each) => choice(view, each)),
   );
-  const cancel = view.choices.find((each) => each.action === "void");
-  return html`${facts(view)}${sentChangeRefusal(change)}${ordinary}${
-    cancel === undefined ? nothing : choice(view, cancel)
-  }`;
+  return html`${facts(view)}${sentChangeRefusal(change)}${ordinary}${cancel}`;
 }
 
 /** What the sheet may offer for its dish; `*Served` takes the served part of a partly served row.

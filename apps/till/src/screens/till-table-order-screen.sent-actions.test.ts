@@ -287,7 +287,9 @@ it("station move from More carries the sent row's original bill, dish and statio
   expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
   expect(sheetIsOpen(el)).toBe(true);
   const station = () => s(el, "li[data-open] [data-sent-line-station]") as HTMLButtonElement;
-  expect(station().disabled).toBe(true);
+  // Busy, it takes no press but keeps focus: aria-disabled rather than disabled.
+  expect(station().disabled).toBe(false);
+  expect(station().getAttribute("aria-disabled")).toBe("true");
   expect(station().getAttribute("aria-busy")).toBe("true");
   expect(station().querySelector<WtMenuRow>("wt-menu-row")!.busy).toBe(true);
   const detail = events[0]!.detail as { asked: () => boolean; settled: (opened: boolean) => void };
@@ -296,6 +298,7 @@ it("station move from More carries the sent row's original bill, dish and statio
   await el.updateComplete;
   expect(sheetIsOpen(el)).toBe(true);
   expect(station().disabled).toBe(false);
+  expect(station().hasAttribute("aria-disabled")).toBe(false);
   expect(station().hasAttribute("aria-busy")).toBe(false);
   expect(station().querySelector<WtMenuRow>("wt-menu-row")!.busy).toBe(false);
   await closeSheet(el);

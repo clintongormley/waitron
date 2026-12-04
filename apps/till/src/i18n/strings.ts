@@ -1658,6 +1658,7 @@ export const en = {
   "table.sent_not_started": "Not started yet",
   "table.sent_started": "Started",
   "table.change_to_new_order": "Back to New order",
+  "table.change_taking_back": "Taking {dish} back to New order…",
   "table.change_paid":
     "This bill has taken a payment, so {dish} can't go back to New order. Use Cancel… and order it again.",
   "table.change_choice_gone":
@@ -4696,6 +4697,7 @@ export const es: Record<StringKey, string> = {
   "table.sent_not_started": "Aún no se ha empezado",
   "table.sent_started": "Empezado",
   "table.change_to_new_order": "Vuelve a Nuevo pedido",
+  "table.change_taking_back": "Devolviendo {dish} a Nuevo pedido…",
   "table.change_paid":
     "Esta cuenta ya tiene un pago, así que {dish} no puede volver a Nuevo pedido. Usa Cancelar… y pídelo de nuevo.",
   "table.change_choice_gone":
