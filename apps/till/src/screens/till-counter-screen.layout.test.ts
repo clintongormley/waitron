@@ -965,39 +965,7 @@ it("keeps the basket and payment controls usable after opening New order with ma
 describe.each(["light", "dark"] as const)("idle payment layout in %s", (theme) => {
   describe.each(["en-GB", "es-ES"])("idle payment layout in %s", (locale) => {
     it.each(["prepay", "ticket_then_pay"] as const)(
-      "keeps invoice and hold together in %s mode",
-      async (mode) => {
-        await page.viewport(1024, 768);
-        setLocale(locale);
-        const store = new WorkingOrderStore();
-        store.addProduct(coffee, "1");
-        const { el, host } = await mountWidget<TillTenderPay>(
-          "till-tender-pay",
-          { store, mode, fullInvoices: true },
-          theme,
-        );
-        host.style.width = "360px";
-        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-        const invoice = inShadow(el, "[data-full-invoice]").getBoundingClientRect();
-        const hold = inShadow(el, ".hold").getBoundingClientRect();
-        expect(hold.top).toBe(invoice.top);
-        expect(hold.left).toBeGreaterThanOrEqual(invoice.right);
-        for (const selector of [".pay", ".pay-card", ".hold"]) {
-          const rect = inShadow(el, selector).getBoundingClientRect();
-          expect(rect.height).toBeGreaterThanOrEqual(44);
-          expect(rect.width).toBeGreaterThanOrEqual(44);
-        }
-        if (mode !== "prepay") {
-          const place = inShadow(el, ".place").getBoundingClientRect();
-          expect(place.bottom).toBeLessThanOrEqual(invoice.top);
-          expect(place.width).toBe(inShadow(el, ".idle-actions").getBoundingClientRect().width);
-        }
-        await expectNoA11yViolations(host);
-      },
-    );
-
-    it.each(["prepay", "ticket_then_pay"] as const)(
-      "keeps hold and the tenders usable without Full invoice in %s mode",
+      "keeps Hold and the tenders usable in %s mode",
       async (mode) => {
         await page.viewport(1024, 768);
         setLocale(locale);
@@ -1022,6 +990,11 @@ describe.each(["light", "dark"] as const)("idle payment layout in %s", (theme) =
         expect(hold.right).toBeLessThanOrEqual(card.right);
         expect(hold.bottom).toBeLessThanOrEqual(window.innerHeight);
         const actions = inShadow(el, ".idle-actions").getBoundingClientRect();
+        if (mode !== "prepay") {
+          const place = inShadow(el, ".place").getBoundingClientRect();
+          expect(place.bottom).toBeLessThanOrEqual(hold.top);
+          expect(place.width).toBe(actions.width);
+        }
         expect(hold.left).toBe(actions.left);
         expect(hold.right).toBeLessThan(actions.left + actions.width / 2);
         await expectNoA11yViolations(host);

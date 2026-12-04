@@ -1,6 +1,10 @@
 import { expect, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { mountWidget, startCounterBasket } from "../src/widgets/test-helpers.js";
+import {
+  chooseCounterInvoice,
+  mountWidget,
+  startCounterBasket,
+} from "../src/widgets/test-helpers.js";
 import type { TillApp } from "../src/till-app.js";
 import type { TillApi } from "../src/api/client.js";
 import { chooseInvoiceFromTableMenu } from "../src/screens/till-table-order-screen.bill-switcher.test-helpers.js";
@@ -162,7 +166,7 @@ export function readerTill(): Record<string, unknown> {
   };
 }
 
-/** A walk-up Counter sale holding one Lunch, its Full invoice opened from Pay's panel. */
+/** A walk-up Counter sale holding one Lunch, with Full invoice opened from its ticket menu. */
 export async function openCounterSaleInvoice(
   overrides: Record<string, unknown> = {},
 ): Promise<Opened & { id: string }> {
@@ -177,9 +181,7 @@ export async function openCounterSaleInvoice(
   await startCounterBasket(el);
   counter(el).store.addProduct(meal, "1");
   await flush(el);
-  const tender = counter(el).shadowRoot!.querySelector("till-tender-pay")!;
-  await tender.updateComplete;
-  tender.shadowRoot!.querySelector<HTMLElement>("[data-full-invoice]")!.click();
+  await chooseCounterInvoice(counter(el));
   await flush(el);
   return { el, api, form: await opened(el), id: counter(el).store.id };
 }

@@ -32,7 +32,9 @@ import {
   adjustmentStubs,
   cancellationStubs,
   cancelThroughDialog,
+  chooseCounterInvoice,
   cleanupWidgets,
+  counterInvoiceAction,
   expectNoA11yViolations,
   draftServer,
   mountWidget,
@@ -3919,7 +3921,7 @@ describe("till-app", () => {
     c.store.addProduct(coffee, "2");
     await flush(el);
 
-    tenderPay(el).shadowRoot!.querySelector<HTMLElement>("[data-full-invoice]")!.click();
+    await chooseCounterInvoice(c);
     await flush(el);
 
     expect(invoiceScreen(el)).not.toBeNull();
@@ -4424,12 +4426,9 @@ describe("till-app", () => {
     const c = await toCounter(el);
     c.store.addProduct(coffee, "2");
     await flush(el);
-    const button = () =>
-      tenderPay(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-        "[data-full-invoice]",
-      )!;
+    const button = () => counterInvoiceAction(c)!;
     expect(button().disabled).toBe(false);
-    button().click();
+    await chooseCounterInvoice(c);
     await flush(el);
     expect(button().disabled).toBe(true);
     answer({ printers: [] });
@@ -4500,7 +4499,7 @@ describe("till-app", () => {
     await flush(el);
     const id = c.store.id;
 
-    tenderPay(el).shadowRoot!.querySelector<HTMLElement>("[data-full-invoice]")!.click();
+    await chooseCounterInvoice(c);
     await flush(el);
     const dialog = invoiceScreen(el)!;
     for (const [name, value] of [
@@ -5012,13 +5011,13 @@ describe("till-app", () => {
     }
 
     it("offers no language button when the venue offers one receipt language", async () => {
-      const { el } = await counterWith({
+      const { el, c } = await counterWith({
         getTill: vi
           .fn()
           .mockResolvedValue({ ...till, fullInvoices: true, receiptLanguages: ["es-ES"] }),
       });
 
-      expect(tenderPay(el).shadowRoot!.querySelector("[data-full-invoice]")).not.toBeNull();
+      expect(counterInvoiceAction(c)).not.toBeNull();
       expect(languageButton(el)).toBeNull();
     });
 

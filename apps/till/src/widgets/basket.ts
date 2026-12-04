@@ -109,6 +109,7 @@ export class TillBasket extends LitElement {
   @property({ type: Boolean }) compactRows = false;
   @property({ type: Boolean }) counterTicket = false;
   @property({ attribute: false }) counterBack?: () => void;
+  @property({ attribute: false }) counterInvoice?: { disabled: boolean };
   @property({ attribute: false }) draggedLines?: readonly OrderLine[];
   @property({ attribute: false }) openedLine?: OrderLine;
   /** The ticked lines while the screen is selecting; unset otherwise. */
@@ -568,8 +569,13 @@ export class TillBasket extends LitElement {
     const kitchenNote = this.#kitchenNote(billLabel, busy);
     const noteMenu =
       billLabel && !this.hideKitchenNote
-        ? billNoteMenu(billLabel, store.kitchenNote, busy, this.#placeOrderPanels, () =>
-            this.renderRoot.querySelector("till-order-kitchen-note")?.openEditor("menu"),
+        ? billNoteMenu(
+            billLabel,
+            store.kitchenNote,
+            busy,
+            this.#placeOrderPanels,
+            () => this.renderRoot.querySelector("till-order-kitchen-note")?.openEditor("menu"),
+            this.counterInvoice,
           )
         : nothing;
     const beforeLines = this.counterTicket

@@ -13,6 +13,7 @@ import {
 import { SPANISH_CUSTOMER, fill, useFullInvoice } from "../test/invoice-choice-requests-app.js";
 import { invoiceBack, invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import {
+  chooseCounterInvoice,
   cleanupWidgets,
   mountWidget,
   servedMenus,
@@ -531,9 +532,7 @@ describe("an over-limit walk-up at the Counter", () => {
     expect(payDialog(el)).toBeNull();
     expect([...box.orders.values()][0]!.recipient).toMatchObject({ legalName: "First Customer" });
 
-    await userEvent.click(
-      tender(el).shadowRoot!.querySelector<HTMLElement>("[data-full-invoice]")!,
-    );
+    await chooseCounterInvoice(counter(el));
     await useFullInvoice(el, await fillCustomer(el, "Second Customer"));
     await pressPay(el);
 
@@ -569,9 +568,7 @@ describe("an over-limit walk-up at the Counter", () => {
     const box = fakeBox();
     const el = await mount(box);
     await tap(el, small);
-    await userEvent.click(
-      tender(el).shadowRoot!.querySelector<HTMLElement>("[data-full-invoice]")!,
-    );
+    await chooseCounterInvoice(counter(el));
     await useFullInvoice(el, await fillCustomer(el));
     await pressPay(el);
 
@@ -593,9 +590,7 @@ describe("a saved Counter order taken over the limit", () => {
     emit(counter(el), "retrieve-order", { id: "wo-1" });
     await flush(el, 6);
     expect(counter(el).store.id).toBe("wo-1");
-    await userEvent.click(
-      tender(el).shadowRoot!.querySelector<HTMLElement>("[data-full-invoice]")!,
-    );
+    await chooseCounterInvoice(counter(el));
     await useFullInvoice(el, await fillCustomer(el));
     expect(box.api.setOrderInvoiceChoice).not.toHaveBeenCalled();
     await tap(el);
@@ -623,9 +618,7 @@ describe("a saved Counter order taken over the limit", () => {
     const el = await mount(box);
     emit(counter(el), "retrieve-order", { id: "wo-1" });
     await flush(el, 6);
-    await userEvent.click(
-      tender(el).shadowRoot!.querySelector<HTMLElement>("[data-full-invoice]")!,
-    );
+    await chooseCounterInvoice(counter(el));
     await useFullInvoice(el, await fillCustomer(el));
     await tap(el);
     box.loseNextChoiceAnswer();
@@ -651,9 +644,7 @@ describe("a saved Counter order taken over the limit", () => {
     const el = await mount(box);
     emit(counter(el), "retrieve-order", { id: "wo-1" });
     await flush(el, 6);
-    await userEvent.click(
-      tender(el).shadowRoot!.querySelector<HTMLElement>("[data-full-invoice]")!,
-    );
+    await chooseCounterInvoice(counter(el));
     await useFullInvoice(el, await fillCustomer(el));
     await tap(el);
     box.loseNextChoiceAnswer();
@@ -758,9 +749,7 @@ describe("a saved Counter order taken over the limit", () => {
     const el = await mount(box);
     emit(counter(el), "retrieve-order", { id: "wo-1" });
     await flush(el, 6);
-    await userEvent.click(
-      tender(el).shadowRoot!.querySelector<HTMLElement>("[data-full-invoice]")!,
-    );
+    await chooseCounterInvoice(counter(el));
     await useFullInvoice(el, await fillCustomer(el));
     await tap(el);
 
@@ -795,9 +784,7 @@ describe("a saved Counter order taken over the limit", () => {
     const el = await mount({ api: { ...box.api, placeOrder, retrieveWorkingOrder } });
     emit(counter(el), "retrieve-order", { id: "wo-1" });
     await flush(el, 6);
-    await userEvent.click(
-      tender(el).shadowRoot!.querySelector<HTMLElement>("[data-full-invoice]")!,
-    );
+    await chooseCounterInvoice(counter(el));
     await useFullInvoice(el, await fillCustomer(el));
     await tap(el);
 

@@ -27,7 +27,13 @@ import {
   invoiceMessage,
   invoiceScreen,
 } from "../test/invoice-screen.js";
-import { cleanupWidgets, mountWidget, startCounterBasket } from "./widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  counterInvoiceAction,
+  counterTicketMenu,
+  mountWidget,
+  startCounterBasket,
+} from "./widgets/test-helpers.js";
 import { setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillApp } from "./till-app.js";
@@ -211,7 +217,7 @@ describe("the till opens the full invoice as a full screen", () => {
   });
 });
 
-describe("the Counter's Full invoice gets focus back", () => {
+describe("the Counter ticket menu gets focus back from Full invoice", () => {
   const meal: TillProduct = {
     id: "meal",
     menuItemId: "offer-meal",
@@ -229,8 +235,6 @@ describe("the Counter's Full invoice gets focus back", () => {
     return false;
   }
 
-  /** Taps the Counter's Full invoice as staff do; the delivery read answers a task later, so the
-   * button is disabled meanwhile. */
   async function openCounterInvoice() {
     const api = stubApi({
       getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: true }),
@@ -249,8 +253,14 @@ describe("the Counter's Full invoice gets focus back", () => {
     await flush(el);
     const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
     await tender.updateComplete;
-    const opener = tender.shadowRoot!.querySelector<HTMLElement>("[data-full-invoice]")!;
+    const menu = counterTicketMenu(counter);
+    await menu.updateComplete;
+    const opener = menu.shadowRoot!.querySelector<HTMLButtonElement>('button[part="trigger"]')!;
     await userEvent.click(opener);
+    const action = counterInvoiceAction(counter);
+    expect(action?.querySelector("wt-menu-row")?.getAttribute("label")).toBe("Full invoice");
+    expect(tender.shadowRoot!.querySelector("[data-full-invoice]")).toBeNull();
+    await userEvent.click(action!);
     await vi.waitFor(() => expect(invoiceScreen(el)).not.toBeNull());
     await flush(el);
     return { el, screen: invoiceScreen(el)!, opener };

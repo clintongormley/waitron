@@ -7544,8 +7544,8 @@ question (“Medium”), and the note, and the price (`md`) at the right, then t
 muted `chevron-down` on a row of more than one. On the second line an extra's own allergen and diet
 labels follow the extra, and a line the second line wraps onto starts where its first line does.
 On the Counter the row is `plain`: it draws neither the grip nor the selection box and keeps no room
-for them; the quantity starts `--wt-space-3` in, in line with the receipt printer's line above the
-rows, closed and opened; and a vertical swipe over the row scrolls the order. The Counter also draws
+for them. The quantity starts `--wt-space-3` in, aligned with the receipt-printer status when it
+appears, and a vertical swipe over the row scrolls the order. The Counter also draws
 its sent rows, other than a custom item's or a set menu's, as this row once its order is placed and the basket is read-only (`stage` `collect`).
 The price is `draftLinePrice`
 (`apps/till/src/state/draft-layout.ts`), the same per-line rule the order total adds. The row added
@@ -8275,10 +8275,10 @@ keep their own placement and permissions. A sent dish leaves its bill through Ca
 Change dish changes its details or increases its count.
 
 On the Counter and the side-by-side table screen, the status row above the menu or selected list
-shows the service, zone and receipt-equipment availability; the narrow table screen's rising menu
-shows only a closed zone; a closed department shows as its menu box's "No menu on". Unknown, unconfigured,
-unavailable and available receipt equipment are separate states; availability does not claim that
-a physical printer is online or healthy. The existing equipment poll supplies changes.
+shows the service and zone. The Counter shows receipt-printer status when it is unknown, unconfigured
+or unavailable. The side-by-side table screen also shows an available printer. The narrow table
+screen's rising menu shows only a closed zone. A closed department shows as its menu box's "No menu on".
+The existing equipment poll supplies changes.
 
 Park opens a small dialog for an optional name. Blank sends no label, preserving the existing
 order number and retrieved-name handling; it does not create a timestamp name. Park is available
@@ -8291,7 +8291,8 @@ window; reopening Pay uses the remaining balance. A placed order without an invo
 window; issued-invoice collection and zero-total completion keep their existing whole-order controls.
 A Counter order paid more than it comes to shows the overpaid notice in place of Pay: **Refund**,
 and **Keep as tip** where tips are on and the person may take payment.
-Full-invoice and receipt-language entry stay available. In practice, Approve, Decline and No answer
+While taking a Counter order with a positive total, the ticket's ⋮ offers Full invoice when full
+invoices are enabled. Pay also offers Full invoice instead. In practice, Approve, Decline and No answer
 are offered before Card; No answer leaves recovery to a manager. Practice phones use the simulator
 without selecting a hardware reader. Pay and Park use the shared medium button size; Send fills its
 own row when the zone offers sending before payment.
@@ -8329,8 +8330,8 @@ always offered there, because only the preview knows the items' total. The line'
 `pay-items-choose-invoice` and `pay-items-receipt-instead`. Change opens the full invoice screen with
 its save reading "Use for this payment", and the choice is held on the Pay window for one attempt,
 never saved to the bill: a payment taken, a card answer that charged nothing, or Pay moving to
-another bill drops it; a payment the till must send again unchanged keeps it. The bill's
-Full invoice button and its ⋮ menu still open the same screen. Back uses the payment draft's leave check.
+another bill drops it; a payment the till must send again unchanged keeps it. The Counter ticket
+and table bill menus also open Full invoice. Back uses the payment draft's leave check.
 
 On a table, Split equally opens its own full-screen panel (`till-split-equally`): a top bar whose
 back says Pay, the muted question, a round `wt-stepper` for the guests, a `wt-share-list` of every

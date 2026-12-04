@@ -26,6 +26,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import {
   blurAll,
   cleanupWidgets,
+  counterInvoiceAction,
   expectNoA11yViolations,
   mountWidget,
   startCounterBasket,
@@ -2473,11 +2474,13 @@ describe("till-app simplified-invoice limit", () => {
       };
       const { el } = await mountApp({ getTill: vi.fn().mockResolvedValue(paying) });
       const c = await toCounter(el);
+      await startCounterBasket(el);
+      expect(counterInvoiceAction(c)).toBeNull();
       c.store.addProduct(c.products[0]!, "1");
       await flush(el);
       const panel = deepFind(el, "till-tender-pay")!;
       expect(panel.shadowRoot!.querySelector(".hold")).not.toBeNull();
-      expect(panel.shadowRoot!.querySelector("[data-full-invoice]") !== null).toBe(drawn);
+      expect(counterInvoiceAction(c) !== null).toBe(drawn);
     },
   );
 

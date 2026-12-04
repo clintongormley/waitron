@@ -2,7 +2,13 @@ import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { UNDECLARED_DIET } from "@waitron/shared";
 import { WorkingOrderStore } from "../state/working-order.js";
-import { cleanupWidgets, mountWidget, pickerCancel, servedMenus } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  counterInvoiceAction,
+  mountWidget,
+  pickerCancel,
+  servedMenus,
+} from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./till-counter-screen.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
@@ -448,6 +454,39 @@ it("forwards active exclusions to the menu browser and counter weighing panel", 
       )! as import("../widgets/tender-pay.js").TillTenderPay
     ).filters,
   ).toBe(filters);
+});
+
+it("disables the Counter invoice action while weighing a dish beside the ticket", async () => {
+  const { innerWidth, innerHeight } = window;
+  onTestFinished(() => page.viewport(innerWidth, innerHeight));
+  await page.viewport(1280, 800);
+  const unit = {
+    id: "kg",
+    staffName: "Kilograms",
+    staffAbbreviation: "kg",
+    name: { en: "Kilograms" },
+    abbreviation: { en: "kg" },
+    precision: 3,
+    hardwareUnit: "kg" as const,
+  };
+  const store = new WorkingOrderStore();
+  store.addProduct(steak, "1");
+  const { el, browser } = await mountBrowser({
+    store,
+    fullInvoices: true,
+    products: [{ ...salad, unit }, steak],
+  });
+  await expect.poll(() => el.wide).toBe(true);
+  expect(counterInvoiceAction(el)?.disabled).toBe(false);
+
+  await userEvent.click(browser().shadowRoot!.querySelector<HTMLElement>('[data-kind="product"]')!);
+  const panel = el.shadowRoot!.querySelector("till-tender-pay")!;
+  await panel.updateComplete;
+  expect(panel.shadowRoot!.querySelector(".add")).not.toBeNull();
+  await expect.poll(() => counterInvoiceAction(el)?.disabled).toBe(true);
+
+  await userEvent.click(panel.shadowRoot!.querySelector<HTMLElement>(".cancel")!);
+  await expect.poll(() => counterInvoiceAction(el)?.disabled).toBe(false);
 });
 
 it("keeps Add disabled if a filter chosen during weighing excludes every size", async () => {

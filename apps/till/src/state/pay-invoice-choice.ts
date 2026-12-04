@@ -116,10 +116,7 @@ export interface PayInvoiceFacts {
   printsReceipts: boolean;
 }
 
-/** Offered where the bill's menu or the Counter's button offers Full invoice: a bill in the
- * table's list with a party open, or the Counter order in the basket. On a Counter bill whose total,
- * read with its balance, is 0.00, Full invoice instead is left out, as the Counter's button is, while
- * a full invoice already held keeps its line and Receipt instead. */
+/** A saved invoice keeps its Receipt instead action on a zero-total Counter bill. */
 export function payInvoiceChoiceFor(
   open: PayingOrder & { balance: BillBalance | null },
   facts: PayInvoiceFacts,

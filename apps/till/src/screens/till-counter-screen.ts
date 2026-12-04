@@ -23,7 +23,14 @@ import {
   memoVisibleProducts,
   shownMenu,
 } from "../menu-filter.js";
-import { centsToDecimal, formatMoney, sumDecimals, type BillSetMenuState } from "@waitron/shared";
+import {
+  centsToDecimal,
+  compareDecimal,
+  decimal,
+  formatMoney,
+  sumDecimals,
+  type BillSetMenuState,
+} from "@waitron/shared";
 import {
   NO_ORDERING_COPIES,
   menusWithCopies,
@@ -168,7 +175,7 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) refreshFloorOrders?: () => void;
   @state() private floorBasket = false;
   @state() private menuOpen = false;
-  @state() private weighing = false;
+  @state() private weigher: Element | null = null;
   /** Side by side from the table order's width of screen, so the two switch together. */
   @property({ type: Boolean, reflect: true }) wide = false;
   @property({ attribute: false }) heldOrders: HeldOrderSummary[] = [];
@@ -287,9 +294,6 @@ export class TillCounterScreen extends LitElement {
       mergeUnitDishes
       wrap-dish-names
       ?beside-order=${this.wide}
-      @weighing-change=${(event: CustomEvent<{ weighing: boolean }>) => {
-        this.weighing = event.detail.weighing;
-      }}
     >
       ${hasMenuBox ? menuSwitcher(this.menus, menu?.id ?? "", this.service, true) : nothing}
       ${
@@ -349,6 +353,14 @@ export class TillCounterScreen extends LitElement {
 
   override updated(): void {
     this.#placeOrderPanels();
+    void this.#dropRemovedWeigher();
+  }
+
+  async #dropRemovedWeigher(): Promise<void> {
+    const weigher = this.weigher;
+    if (weigher === null) return;
+    await this.renderRoot.querySelector("till-menu-browser")?.updateComplete;
+    if (this.weigher === weigher && this.isConnected && !weigher.isConnected) this.weigher = null;
   }
 
   #orderPane(): Element | null {
@@ -624,6 +636,11 @@ export class TillCounterScreen extends LitElement {
     const payOffered = overpaid === null && balance !== undefined;
     const paymentWindow = this.stage === "order" || this.paymentWindow;
     const paymentTotal = total ?? this.store.total;
+    const offerInvoice =
+      this.fullInvoices &&
+      (this.stage === "order" || this.orderFlow === "prepay") &&
+      this.store.lineCount > 0 &&
+      compareDecimal(paymentTotal, decimal("0")) > 0;
     const payAmount = this.payRest === null ? paymentTotal : amountToPay(this.payRest);
     const hasPayWindow = opensCounterPay(hasSetMenus, paymentWindow, paymentTotal);
     const listing = storedListing(this.store, this.nutritionLines ?? this.storedLines);
@@ -680,7 +697,7 @@ export class TillCounterScreen extends LitElement {
           ? html`${this.#lastAdded()}
             ${menuSheetFoot(draftItems, menuAmount, () => void this.#showMenu(false))}`
           : nothing,
-        footerHidden: this.weighing,
+        footerHidden: this.weigher !== null,
       })}
     </div>`;
     if (this.paidPane)
@@ -698,6 +715,11 @@ export class TillCounterScreen extends LitElement {
             stacked
             counterTicket
             .counterBack=${this.counterFloor ? this.#backToCounter : undefined}
+            .counterInvoice=${
+              offerInvoice
+                ? { disabled: this.busy || this.payHeld || this.weigher !== null }
+                : undefined
+            }
             .store=${this.store}
             .readOrderSheetInsets=${this.#readOrderSheetInsets}
             .placedPrice=${placedPrice}
@@ -721,7 +743,7 @@ export class TillCounterScreen extends LitElement {
               ${serviceStatus(this.service, this.departmentName, this.zoneName)}
             </div>
             <div slot="counter-status">
-              ${this.service === null ? nothing : receiptStatus(this.receiptEquipment)}
+              ${this.service === null || this.receiptEquipment?.available ? nothing : receiptStatus(this.receiptEquipment)}
               ${diningControl(
                 this.#diningShown(),
                 this,
@@ -795,8 +817,6 @@ export class TillCounterScreen extends LitElement {
             .activeReaders=${this.activeReaders}
             .defaultReaderId=${this.defaultReaderId}
             .receiptLanguages=${this.receiptLanguages}
-            .fullInvoices=${this.fullInvoices}
-            .billTotal=${paymentTotal}
             .receiptLanguage=${this.receiptLanguage}
           ></till-tender-pay>
         </div>
@@ -844,7 +864,14 @@ export class TillCounterScreen extends LitElement {
         }}
       ></till-counter-floor>`;
     }
-    return html`<div class="screen">
+    return html`<div
+      class="screen"
+      @weighing-change=${(event: CustomEvent<{ weighing: boolean }>) => {
+        const sender = event.composedPath()[0] as Element;
+        if (event.detail.weighing) this.weigher = sender;
+        else if (this.weigher === sender) this.weigher = null;
+      }}
+    >
       ${this.#gridBody()} ${this.#customItemWindow()} ${this.#customItemPinDialog()}
     </div>`;
   }
