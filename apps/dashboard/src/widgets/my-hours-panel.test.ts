@@ -490,9 +490,9 @@ it("puts a refused correction reason beside the reason field and leaves the form
     },
   });
   await openDay(el);
-  await click(el, "[data-retime]");
+  await openCorrection(el);
   save(el);
-  const dialog = el.shadowRoot!.querySelector("dashboard-attendance-proposal-dialog")!;
+  const dialog = el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!;
   const reason = dialog.shadowRoot!.querySelector("wt-textarea")!;
   await expect.poll(() => reason.error).toBe("Check the reason for the change.");
   expect(dialog.open).toBe(true);
@@ -511,12 +511,12 @@ it("blocks an open correction when the day's record changes", async () => {
           : hoursView({ selection: { kind: "week" } }),
   });
   await openDay(el);
-  await click(el, "[data-retime]");
-  const dialog = el.shadowRoot!.querySelector("dashboard-attendance-proposal-dialog")!;
+  await openCorrection(el);
+  const dialog = el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!;
   expect(dialog.blocked).toBe(false);
   revision = "day-replaced";
   liveData!.invalidate([{ type: "time_entries" }]);
-  await expect.poll(() => dialog.error).toContain("The attendance record changed.");
+  await expect.poll(() => dialog.error).toContain("choose Fix my hours again");
   expect(dialog.blocked).toBe(true);
   save(el);
   expect(sent).toEqual([]);
