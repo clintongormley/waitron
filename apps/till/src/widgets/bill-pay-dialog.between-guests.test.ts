@@ -570,7 +570,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
   it("on a phone, a card that goes through after the printer was switched off says it was not printed", async () => {
     const el = await cardAtReader();
     await cardThrough(el, equipmentItem("p1", "Bar", { available: false }));
-    expect(paid(el)!.receiptLine).toBe(t("paid.own_receipt_no_printer"));
+    expect(paid(el)!.receiptLine).toBe("Own receipt not printed: Bar is switched off");
   });
 
   it("Check again keeps the guest's own receipt, which the request sent again still asks for", async () => {

@@ -2251,7 +2251,14 @@ A disabled `primary` or `danger` `wt-button` paints its own disabled colour pair
 (`--wt-color-primary-disabled` and `--wt-color-on-primary-disabled`, and the danger twins; see
 Tokens → Colour): in dark a dim fill close to the surface, so it stays the brand-coloured or red button
 without looking pressable; in light, within one step per colour channel of what the old half fade
-gave over a white surface. A `loading` one keeps its colour, faded. A primary or danger button
+gave over a white surface. A `loading` button of any variant keeps its own fill, text and border,
+unfaded, and leads its unchanged words with an 18 px ring (`--wt-font-size-lg`) 10 px before them:
+a 2 px line in the button's text colour over a track of that colour at 40%
+(`--wt-color-spinner-track`). Under reduced motion the same ring stands still (till spec §7.17,
+picture `cf` 5). The ring never shrinks to make room for long words. In a contrast theme
+(`forced-colors`) every spinner drops its track and paints only its arc, in `CanvasText` on its
+own and in the button's `ButtonText` (`GrayText` on a disabled or link button), because the theme
+would otherwise paint arc and track one colour. A primary or danger button
 switched off with `?disabled=${busy}` while its own request is sent is not `loading`, so it takes
 the disabled pair. The till's pressed Cash or Card uses `loading` while sending;
 the alternative is secondary and disabled (`apps/till/src/widgets/tender-pay.ts`).

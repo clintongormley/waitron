@@ -88,6 +88,8 @@ import {
   cleanupWidgets,
   expectNoA11yViolations,
   mountWidget,
+  pageAt,
+  resetPage,
 } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { SUBMIT_RETRY_PAUSE_MS, TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
@@ -1302,6 +1304,93 @@ describe("till-app: the three ways to pay part of a bill", () => {
         shownInvoice: null,
       },
     ]);
+  });
+
+  it("on a wide till, reads the table's bills once the cash is taken, while the Paid screen is still open", async () => {
+    let paid = false;
+    const getPartyBills = vi.fn(async () => [
+      billOf(paid ? { status: "settled", outstanding: "0.00", hasPayments: true } : {}),
+    ]);
+    const { el } = await mountApp({
+      getTill: vi.fn().mockResolvedValue({ ...till, tipsEnabled: false }),
+      previewBillPayment: vi.fn(async () => cash("120.00", "30.00")),
+      takeBillPayment: vi.fn(async () => {
+        paid = true;
+        return takenOf(
+          { kind: "share", applied: "120.00", tendered: "150.00", change: "30.00" },
+          { received: "120.00", outstanding: "0.00", status: "settled" },
+          invoiceOf("120.00"),
+        );
+      }),
+      getPartyBills,
+    });
+    await pageAt(1024, 768);
+    try {
+      await openTable(el);
+      await openDialog(el, "rest");
+      await typeCash(el, "150");
+      const before = getPartyBills.mock.calls.length;
+      await press(el, "[data-pay-continue]");
+
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).not.toBeNull(),
+      );
+      await vi.waitFor(() => expect(getPartyBills.mock.calls.length).toBeGreaterThan(before));
+      await flush(el);
+      const settlement = el.shadowRoot!.querySelector("till-settlement-document-dialog");
+      expect(settlement?.shadowRoot?.querySelector("till-paid-screen")).not.toBeNull();
+      expect(tableOrder(el).bills[0]!.status).toBe("settled");
+    } finally {
+      await resetPage();
+    }
+  });
+
+  it("on a wide till, shows the table's bill at its new amount behind the receipt Pay for items opens", async () => {
+    let paid = false;
+    const { el } = await mountApp({
+      previewItemPayment: vi.fn().mockResolvedValue(itemsPreview("40.00", "10.00")),
+      payForItems: vi.fn(async () => {
+        paid = true;
+        return {
+          billId: "wo-9",
+          payment: takenOf(
+            { applied: "40.00", tendered: "50.00", change: "10.00" },
+            {
+              workingOrderId: "wo-9",
+              status: "settled",
+              total: "40.00",
+              received: "40.00",
+              outstanding: "0.00",
+            },
+            invoiceOf("40.00"),
+          ),
+        };
+      }),
+      getBillBalance: vi.fn(async () =>
+        balanceOf(paid ? { total: "80.00", outstanding: "80.00" } : {}),
+      ),
+      getPartyBills: vi.fn(async () => [
+        billOf(paid ? { total: "80.00", outstanding: "80.00" } : {}),
+      ]),
+    });
+    await pageAt(1024, 768);
+    try {
+      await openTable(el);
+      await openDialog(el, "items");
+      await pressPayDish(el, 1);
+      await takeCash(el, { tendered: "50" });
+
+      const settlement = el.shadowRoot!.querySelector("till-settlement-document-dialog");
+      expect(settlement).not.toBeNull();
+      const billAmount = () =>
+        tableOrder(el)
+          .shadowRoot!.querySelector("[data-bill-switcher] .bill-switcher-amount")
+          ?.textContent?.trim();
+      await vi.waitFor(() => expect(billAmount()).toBe(money("80.00")));
+      expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBe(settlement);
+    } finally {
+      await resetPage();
+    }
   });
 
   it("pays for chosen items, then a contribution, then an equal share, showing the balance after each", async () => {

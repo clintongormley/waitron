@@ -800,6 +800,18 @@ describe("till-bill-pay-dialog: the bill's balance", () => {
     expect(text(root(el).querySelector("[data-pay-outstanding]"))).toContain(money("50.00"));
   });
 
+  it("leaves out the card-in-progress line while no card payment holds anything", async () => {
+    const el = await mount({
+      balance: balanceOf({ received: "0.00", reserved: "0.00", outstanding: "120.00" }),
+    });
+
+    expect(text(root(el).querySelector("[data-pay-total]"))).toContain(money("120.00"));
+    expect(root(el).querySelector("[data-pay-reserved]")).toBeNull();
+    expect(text(root(el).querySelector("[data-pay-balance]"))).not.toContain(
+      t("bill_pay.reserved"),
+    );
+  });
+
   it.each([false, true])(
     "the Pay window shows what was paid over the total (quiet %s)",
     async (quiet) => {

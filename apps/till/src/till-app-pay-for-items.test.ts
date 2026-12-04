@@ -381,6 +381,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(getReceiptPrintStatus).toHaveBeenCalledWith("wo-9");
     expect(dialog(el)).toBeNull();
     expect(tableOrder(el).orderId).toBe("wo-4");
+    await vi.waitFor(() => expect(tableOrder(el).billBalance).toBeNull());
     await expect
       .poll(() => ticket.shadowRoot!.querySelector("till-paid-screen")?.subtitle)
       .toBe(`Bill 1 · ${money("90.00")} left`);

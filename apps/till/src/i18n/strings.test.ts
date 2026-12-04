@@ -417,8 +417,51 @@ it("says on a sent Counter order why only Remove it is offered, naming no paymen
 
 it("says a receipt has no printer on this device, and what to do, in both languages", () => {
   expect([en["document.no_receipt_printer"], es["document.no_receipt_printer"]]).toEqual([
-    "This device has no receipt printer switched on. Choose one in Equipment, then try again.",
-    "Este dispositivo no tiene ninguna impresora de tickets activada. Elige una en Equipo e inténtalo de nuevo.",
+    "No receipt printer is assigned and switched on for this device. Choose one in Equipment, then try again.",
+    "Este dispositivo no tiene ninguna impresora de tickets asignada y activada. Elige una en Equipo e inténtalo de nuevo.",
+  ]);
+});
+
+it("says no receipt printer is assigned to this device, and what to do, in both languages", () => {
+  expect(
+    (
+      [
+        "document.no_receipt_printer_assigned",
+        "document.no_receipt_printer_assigned_copy",
+        "document.no_receipt_printer_assigned_invoice",
+      ] as const
+    ).map((key) => [en[key], es[key]]),
+  ).toEqual([
+    [
+      "No receipt printer is assigned to this device. Choose one in Equipment, then try again.",
+      "Este dispositivo no tiene ninguna impresora de tickets asignada. Elige una en Equipo e inténtalo de nuevo.",
+    ],
+    [
+      "No receipt printer is assigned to this device. Choose one in Equipment, or print the copy from another device.",
+      "Este dispositivo no tiene ninguna impresora de tickets asignada. Elige una en Equipo o imprime la copia desde otro dispositivo.",
+    ],
+    [
+      "No receipt printer is assigned to this device to print the invoice on. Choose one in Equipment, then try again.",
+      "Este dispositivo no tiene ninguna impresora de tickets asignada para imprimir la factura. Elige una en Equipo e inténtalo de nuevo.",
+    ],
+  ]);
+});
+
+it("says why a guest's own receipt was not printed, by its cause, in both languages", () => {
+  expect(
+    (["paid.own_receipt_no_printer", "paid.own_receipt_printer_off"] as const).map((key) => [
+      en[key],
+      es[key],
+    ]),
+  ).toEqual([
+    [
+      "Own receipt not printed: no receipt printer is assigned to this device",
+      "Ticket propio sin imprimir: este dispositivo no tiene ninguna impresora de tickets asignada",
+    ],
+    [
+      "Own receipt not printed: {printer} is switched off",
+      "Ticket propio sin imprimir: {printer} está desactivada",
+    ],
   ]);
 });
 
@@ -520,8 +563,8 @@ it("says whether a switched-off receipt printer still gets the ticket, in both l
       "{item} está desactivada: si no eliges otra, el ticket se imprimirá cuando vuelva a activarse",
     ],
     [
-      "{item} is switched off: unless you choose another, no ticket will print",
-      "{item} está desactivada: si no eliges otra, no se imprimirá el ticket",
+      "{item} is switched off: unless you choose another, no ticket will print.",
+      "{item} está desactivada: si no eliges otra, no se imprimirá el ticket.",
     ],
   ]);
 });

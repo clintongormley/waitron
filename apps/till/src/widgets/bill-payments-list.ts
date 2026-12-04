@@ -4,7 +4,7 @@ import { currentLocale, fill, t, vatSplitText } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { AdvanceTicket, BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { PAYMENT_STATES, moneyPlus, refundOffered, refundableOf } from "../state/bill-payment.js";
-import { overpaidOf } from "../state/bill-state.js";
+import { overpaidOf, reservedOf } from "../state/bill-state.js";
 import { uncertainPayment } from "./payment-taken.js";
 import type { PayRefusal } from "./pay-refusal.js";
 import { outsideCardSummary } from "./outside-card.js";
@@ -43,10 +43,10 @@ export function payHeldNotices(
   balance: BillBalance | null,
   pending: string | undefined,
 ): TemplateResult {
-  const reserved = balance?.reserved;
+  const reserved = reservedOf(balance);
   return html`${pending !== undefined ? uncertainPayment(pending) : nothing}
   ${
-    reserved === undefined || compareDecimal(decimal(reserved), decimal("0")) === 0
+    reserved === null
       ? nothing
       : html`<p class="muted" data-pay-reserved>${t("bill_pay.reserved")} · ${money(reserved)}</p>`
   }`;
@@ -77,10 +77,14 @@ export function billPayBalance(balance: BillBalance | null): TemplateResult {
       <dt>${t("bill_pay.received")}</dt>
       ${amount(balance.received)}
     </div>
-    <div data-pay-reserved>
-      <dt>${t("bill_pay.reserved")}</dt>
-      ${amount(balance.reserved)}
-    </div>
+    ${
+      reservedOf(balance) === null
+        ? nothing
+        : html`<div data-pay-reserved>
+            <dt>${t("bill_pay.reserved")}</dt>
+            ${amount(balance.reserved)}
+          </div>`
+    }
     ${
       over === null
         ? html`<div data-pay-outstanding>

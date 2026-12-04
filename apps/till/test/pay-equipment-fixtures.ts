@@ -39,6 +39,11 @@ export function roleOf(
   };
 }
 
+/** A device whose receipt printer is Barra, switched on. */
+export function receiptPrinterEquipment(): DeviceEquipment {
+  return { roles: [roleOf("receipt", BAR_PRINTER, [BAR_PRINTER])] };
+}
+
 export function twoReaderEquipment(reader: EquipmentItem | null): DeviceEquipment {
   return {
     roles: [

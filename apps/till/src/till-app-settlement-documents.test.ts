@@ -18,6 +18,7 @@ import {
   shell,
   equipmentItem,
   equipmentWith,
+  receiptPrinterEquipment,
   roleOf,
 } from "../test/bill-pay-app.js";
 
@@ -58,6 +59,7 @@ it("emails an F2 receipt only after Send and offers paper as a copy afterwards",
   const api = stubApi({
     recordSale: vi.fn().mockResolvedValue({ ...invoiceOf("120.00"), invoiceType: "F2" }),
     getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
+    getDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
     getReceiptEmailDeliveries: vi.fn().mockResolvedValue(status),
     requestEmailDelivery: vi.fn().mockResolvedValue({}),
   });
@@ -264,6 +266,7 @@ it("reads an unprinted F2 original when it is opened later from Find bill", asyn
   const api = stubApi({
     getTransactionReceipt: vi.fn().mockResolvedValue({ ...invoiceOf("120.00"), invoiceType: "F2" }),
     getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
+    getDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
   await openTable(el);

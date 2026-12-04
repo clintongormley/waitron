@@ -4,6 +4,7 @@ import { openTestTable } from "../test/open-test-table.js";
 import { idleLiveReadFor } from "./widgets/test-helpers.js";
 import { deviceZonesFixture, deviceZonesFor } from "../test/device-zones.js";
 import { passBoard, passCard, passItem } from "../test/pass-board-fixtures.js";
+import { receiptPrinterEquipment } from "../test/pay-equipment-fixtures.js";
 import {
   transactionRow,
   billRow,
@@ -7741,6 +7742,7 @@ it.each(retirementActionLooks)(
           .mockResolvedValue({ ...listPage([transactionRow()]), dates: resolvedDates }),
         getTransactionReceipt: vi.fn().mockResolvedValue({ ...saleResult, invoiceType: "F1" }),
         getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
+        getDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
       });
       const { el, host } = await mountWidget<TillApp>("till-app", { api: client }, theme);
       await toCounter(el);

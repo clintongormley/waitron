@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { html, nothing, render } from "lit";
 import { formatMoney } from "@waitron/shared";
 import { applyTokens, type WtButton, type WtShareList } from "@waitron/ui";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import { ShareRun, type ShareTaken } from "../state/share-run.js";
 import type { BillBalance } from "../api/payments-api.js";
@@ -151,8 +151,16 @@ describe("sharePaidScreen", () => {
 
   it.each([
     ["a switched-on receipt printer", printers(true), "Own receipt sent to Bar"],
-    ["no receipt printer", printers(null), t("paid.own_receipt_no_printer")],
-    ["its receipt printer switched off", printers(false), t("paid.own_receipt_no_printer")],
+    [
+      "no receipt printer",
+      printers(null),
+      "Own receipt not printed: no receipt printer is assigned to this device",
+    ],
+    [
+      "its receipt printer switched off",
+      printers(false),
+      "Own receipt not printed: Bar is switched off",
+    ],
   ])("says where an own receipt went on a device with %s", (_, equipment, line) => {
     expect(shown({ ownReceipt: true, equipment }).receiptLine).toBe(line);
   });
@@ -161,7 +169,7 @@ describe("sharePaidScreen", () => {
     const pending = { ownReceipt: true, taken: { pending: "24.44" } };
     expect(shown(pending).receiptLine).toBe("Own receipt prints when the card goes through");
     expect(shown({ ...pending, equipment: printers(false) }).receiptLine).toBe(
-      t("paid.own_receipt_no_printer"),
+      "Own receipt not printed: Bar is switched off",
     );
   });
 

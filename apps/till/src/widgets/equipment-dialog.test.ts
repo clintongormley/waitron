@@ -503,13 +503,37 @@ describe("till-equipment-dialog", () => {
     });
 
     expect(combobox(el, "receiptPrinterId")!.value).toBe("PP");
-    expect(resolvedText(el, "receipt")).toBe(t("equipment.none"));
+    expect(resolvedText(el, "receipt")).toBe(t("equipment.none_printer"));
     expect(contextText(el, "receipt")).toBe(
       t("equipment.held_by_person")
         .replace("{item}", "Portable printer")
         .replace("{device}", "Bar till")
         .replace("{person}", "Ana"),
     );
+  });
+
+  it("in Spanish, a printer with nothing names it Ninguna and a card reader Ninguno", async () => {
+    setLocale("es-ES");
+    const held = { ...PP, heldBy: BAR };
+    const el = await mountDialog({
+      equipment: equipment({
+        receipt: onItem("receipt", held, [P1, held], P1),
+        card_terminal: onDefault("card_terminal", null, [R1]),
+      }),
+    });
+
+    expect(resolvedText(el, "receipt")).toBe("Ninguna");
+    expect(combobox(el, "cardReaderId")!.options[0]?.valueLabel).toBe("Ninguno");
+    expect(combobox(el, "paymentSlipPrinterId")!.options[0]?.valueLabel).toBe("Portable printer");
+  });
+
+  it("in Spanish, a printer role's inherited nothing reads Ninguna", async () => {
+    setLocale("es-ES");
+    const el = await mountDialog({
+      equipment: equipment({ payment_slip: onDefault("payment_slip", null, [PP]) }),
+    });
+
+    expect(combobox(el, "paymentSlipPrinterId")!.options[0]?.valueLabel).toBe("Ninguna");
   });
 
   it("a printer deleted elsewhere, picked from a stale list, is refused and gone once the list is read again", async () => {

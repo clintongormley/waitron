@@ -8,7 +8,12 @@ import {
   diskFullNotice,
   pollDiskNotice,
 } from "../test/bill-pay-app.js";
-import { equipmentItem, roleOf } from "../test/pay-equipment-fixtures.js";
+import {
+  BAR_PRINTER,
+  equipmentItem,
+  receiptPrinterEquipment,
+  roleOf,
+} from "../test/pay-equipment-fixtures.js";
 import { deviceZonesFixture, deviceZonesFor } from "../test/device-zones.js";
 import { passBoard, passCard, passItem } from "../test/pass-board-fixtures.js";
 import type { TillFindBillScreen } from "./screens/till-find-bill-screen.js";
@@ -5474,9 +5479,13 @@ describe("till-app", () => {
     const printReceipt = vi.fn(async () => {
       printed = true;
     });
+    const getDeviceEquipment = vi
+      .fn()
+      .mockResolvedValue({ roles: [roleOf("receipt", null, [BAR_PRINTER])] });
     const { el } = await mountApp({
       recordSale: vi.fn().mockResolvedValue({ ...saleResult, invoiceType: "F1" }),
       getReceiptPrintStatus,
+      getDeviceEquipment,
       printReceipt,
     });
     const c = await toCounter(el);
@@ -5488,8 +5497,16 @@ describe("till-app", () => {
       ticket(el)!.shadowRoot!.querySelector("[data-test=original-delivery]")?.textContent,
     ).toContain("Factura completa no entregada");
     await showTicketDocument(el, "receipt");
-    expect(ticket(el)!.shadowRoot!.querySelector("[data-test=print-receipt]")).not.toBeNull();
-    emit(ticket(el)!, "print-receipt");
+    const part = (key: string) =>
+      ticket(el)!.shadowRoot!.querySelector<HTMLElement>(`[data-test=${key}]`);
+    expect(part("print-receipt")).toBeNull();
+    await userEvent.click(part("invoice-printer-toggle")!);
+    await flush(el);
+    expect(part("print-receipt")).toBeNull();
+    getDeviceEquipment.mockResolvedValue(receiptPrinterEquipment());
+    await userEvent.click(part("invoice-printer-read-retry")!);
+    await flush(el);
+    await userEvent.click(part("print-receipt")!);
     await flush(el);
     expect(printReceipt).toHaveBeenCalledWith(id);
     expect(
@@ -5667,8 +5684,7 @@ describe("till-app", () => {
       expect(
         ticket(el)!.shadowRoot!.querySelector("[data-test=original-delivery]")?.textContent,
       ).toContain("El original no se ha enviado");
-      await showTicketDocument(el, "receipt");
-      expect(ticket(el)!.shadowRoot!.querySelector("[data-test=print-receipt]")).not.toBeNull();
+      expect(ticket(el)!.originalReceiptPrint).toEqual({ status: "not_queued" });
     },
   );
 
@@ -6663,6 +6679,7 @@ describe("till-app", () => {
         .mockResolvedValue({ status: "done" }),
       zonePolicy: {},
       getTill: vi.fn().mockResolvedValue(till),
+      getDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
       printReceipt,
     });
     const c = await toCounter(el);
@@ -6693,6 +6710,7 @@ describe("till-app", () => {
         ...till,
         orderFlow: "ticket_then_pay",
       }),
+      getDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
     });
     const c = await toCounter(el);
     c.store.addProduct(coffee, "2");
@@ -14091,7 +14109,11 @@ describe("till-app", () => {
       const filed = { ...saleResult, invoiceType: "F1" as const, invoiceNumber: "FF/7" };
       const getTransactionReceipt = vi.fn().mockResolvedValue(filed);
       const getReceiptPrintStatus = vi.fn().mockResolvedValue({ status: "not_queued" });
-      const { el } = await mountApp({ getTransactionReceipt, getReceiptPrintStatus });
+      const { el } = await mountApp({
+        getTransactionReceipt,
+        getReceiptPrintStatus,
+        getDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
+      });
       await toCounter(el);
       await openFindBillFromMore(el);
       await el.updateComplete;
@@ -27192,6 +27214,7 @@ describe("A737 Find a bill page", () => {
     const { el, counter, view } = await open({
       listTransactions,
       getTransactionReceipt,
+      getDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
       getReceiptPrintStatus: originalRead,
       getInvoiceDeliveries: originalRead,
       getTransactionReceiptPrint: vi
@@ -27884,6 +27907,7 @@ describe("A737 Find a bill page", () => {
       getTransactionReceipt: vi.fn().mockResolvedValue(filed),
       getReceiptPrintStatus,
       getInvoiceDeliveries: vi.fn().mockResolvedValue(emailDeliveryStatus),
+      getDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
     });
     emit(view, "find-transaction-open", { row: transactionRow({ workingOrderId: "wo-filed" }) });
     await vi.waitFor(() =>

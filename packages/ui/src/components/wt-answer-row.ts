@@ -92,6 +92,9 @@ export class WtAnswerRow extends LitElement {
         [part~="mark"] {
           ${sheetPillForcedEdgeStyles}
         }
+        wt-spinner {
+          --wt-spinner-forced-arc: ButtonText;
+        }
       }
     `,
   ];

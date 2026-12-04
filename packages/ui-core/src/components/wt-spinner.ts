@@ -7,14 +7,15 @@ export type WtSpinnerSize = "sm" | "md" | "lg";
 /**
  * An indeterminate progress indicator. The ring uses `currentColor` and a gap by default.
  * Set `--wt-spinner-track`, `--wt-spinner-arc` and `--wt-spinner-edge-width` to paint the ring.
+ * In a contrast theme only the arc shows, in `--wt-spinner-forced-arc`: a system colour,
+ * `CanvasText` unless the containing component sets it.
  * On its own it is a `role="progressbar"` of unknown amount named by `label`, never a live region,
  * which would announce nothing because it has no text. Inside a control that already carries the
  * state (`wt-button loading`: `aria-busy` plus its own localized label) it is `decorative` — hidden
  * from assistive tech — so the control is not announced twice, once in the caller's language and
  * once in this element's default.
  * Under `prefers-reduced-motion` the ring stays still (the arc is still visible, so the state is
- * conveyed without motion). Sizes follow the font-size tokens exactly as `wt-icon` does, so a
- * spinner sits beside text or inside a button at the text's own size.
+ * conveyed without motion). Sizes follow the font-size tokens exactly as `wt-icon` does.
  */
 @customElement("wt-spinner")
 export class WtSpinner extends LitElement {
@@ -23,6 +24,7 @@ export class WtSpinner extends LitElement {
     css`
       :host {
         display: inline-flex;
+        flex: none;
         width: var(--wt-font-size-md);
         height: var(--wt-font-size-md);
         vertical-align: middle;
@@ -62,6 +64,17 @@ export class WtSpinner extends LitElement {
       @media (prefers-reduced-motion: reduce) {
         .ring {
           animation: none;
+        }
+      }
+
+      /* A contrast theme paints every border in one system colour, so the arc would not be seen
+         to turn. The track is dropped rather than painted GrayText, which a theme need not set
+         apart from its text. */
+      @media (forced-colors: active) {
+        .ring {
+          forced-color-adjust: none;
+          border-color: transparent;
+          border-top-color: var(--wt-spinner-forced-arc, CanvasText);
         }
       }
     `,

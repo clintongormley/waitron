@@ -77,6 +77,7 @@ type FieldRefusal = { field: EditField; code: string; sentence?: string } | null
 const PRINTER_ROLES = [
   {
     field: "receipt",
+    role: "receipt",
     form: "receiptPrinterId",
     list: "receiptPrinterIds",
     defaultKey: "receiptPrinterDefaultId",
@@ -85,6 +86,7 @@ const PRINTER_ROLES = [
   },
   {
     field: "slip",
+    role: "payment_slip",
     form: "paymentSlipPrinterId",
     list: "paymentSlipPrinterIds",
     defaultKey: "paymentSlipPrinterDefaultId",
@@ -93,6 +95,7 @@ const PRINTER_ROLES = [
   },
   {
     field: "drawer",
+    role: "cash_drawer",
     form: "cashDrawerPrinterId",
     list: "cashDrawerPrinterIds",
     defaultKey: "cashDrawerPrinterDefaultId",
@@ -101,6 +104,7 @@ const PRINTER_ROLES = [
   },
   {
     field: "invoice",
+    role: "invoice",
     form: "invoicePrinterId",
     list: "invoicePrinterIds",
     defaultKey: "invoicePrinterDefaultId",
@@ -252,6 +256,12 @@ const EQUIPMENT_COLUMNS = [
   { key: "reader", role: "card_terminal", label: "devices.default_reader" },
 ] as const satisfies readonly { key: string; role: EquipmentRole; label: StringKey }[];
 
+/** "None" for a role; Spanish gives a printer ("Ninguna") and other equipment different words. */
+function noneFor(role: EquipmentRole): string {
+  const printer = role === "receipt" || role === "payment_slip" || role === "invoice";
+  return t(printer ? "equipment.none_printer" : "equipment.none");
+}
+
 function equipmentName(
   device: DeviceRow,
   role: EquipmentRole,
@@ -259,7 +269,7 @@ function equipmentName(
 ): string {
   if (device.kind === "kds_station" && role !== "card_terminal") return "";
   const equipment = device.equipment.find((entry) => entry.role === role);
-  let name = equipment?.resolved?.name ?? t("equipment.none");
+  let name = equipment?.resolved?.name ?? noneFor(role);
   if (role === "invoice" && pagePrinters.some((p) => p.id === equipment?.resolved?.id))
     name = a4PrinterName(name);
   return name;
@@ -1376,7 +1386,7 @@ export class DevicesScreen extends LitElement {
         : printerLabel(fallback);
     const inheritance =
       profile !== undefined || this.editForm.profileId === ""
-        ? [inheritEquipment(resolved ?? t("equipment.none"))]
+        ? [inheritEquipment(resolved ?? noneFor(role.role))]
         : [];
     return [
       ...inheritance,

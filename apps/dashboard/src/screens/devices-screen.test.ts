@@ -1185,7 +1185,7 @@ describe("the Edit dialog", () => {
     required: boolean;
     placeholder: string;
     disabled: boolean;
-    options: { value: string; label: string }[];
+    options: { value: string; label: string; valueLabel?: string }[];
     inheritedSuffix: string;
   };
   type Button = HTMLElement & { disabled: boolean };
@@ -1249,6 +1249,7 @@ describe("the Edit dialog", () => {
   const field = (el: DevicesScreen, id: string) => q(el, `[data-test=${id}]`) as Field;
   /** Use default on a profile with no default for the role. */
   const useDefaultNone = () => t("equipment.none");
+  const printerNone = () => t("equipment.none_printer");
   const inheritOption = (name = useDefaultNone()) => ({
     value: "",
     label: t("inherit.value").split("{value}").join(name),
@@ -1465,7 +1466,7 @@ describe("the Edit dialog", () => {
     ]);
     // The device keeps the switched-off printer it holds; it cannot newly choose one.
     expect(receipt.options).toEqual([
-      inheritOption(useDefaultNone()),
+      inheritOption(printerNone()),
       { value: "pr3", label: "Back bar (Deshabilitada)" },
       { value: "pr1", label: "Kitchen" },
       { value: "pr2", label: "Terrace" },
@@ -1477,7 +1478,7 @@ describe("the Edit dialog", () => {
       "pr2",
     ]);
     expect(slip.options).toEqual([
-      inheritOption(useDefaultNone()),
+      inheritOption(printerNone()),
       { value: "pr2", label: "Terrace" },
     ]);
 
@@ -1576,10 +1577,52 @@ describe("the Edit dialog", () => {
       q(el, `[data-test=${id}]`)!.shadowRoot!.querySelector("button.trigger .value")!;
     for (const id of ["edit-receipt-printer", "edit-slip-printer"]) {
       expect(field(el, id).value).toBe("");
-      expect(shown(id).textContent!.trim()).toBe(useDefaultNone());
-      expect(field(el, id).options[0]).toEqual(inheritOption());
+      expect(shown(id).textContent!.trim()).toBe(printerNone());
+      expect(field(el, id).options[0]).toEqual(inheritOption(printerNone()));
       expect(field(el, id).placeholder).toBe("");
     }
+  });
+
+  it("says Ninguna for a missing printer and Ninguno for a missing drawer or reader", async () => {
+    const bare = { ...till, receiptPrinterId: null, paymentSlipPrinterId: null, equipment: [] };
+    const el = await openEdit(
+      editApi({
+        listDevices: vi.fn().mockResolvedValue([bare]),
+        getDeviceReader: vi.fn().mockResolvedValue({ readerId: null }),
+      }),
+    );
+    const columns = devicesTable(el).columns;
+    const inTable = Object.fromEntries(
+      ["receipt", "slip", "invoice", "drawer", "reader"].map((key) => [
+        key,
+        columns.find((column) => column.key === key)!.sortValue!(bare),
+      ]),
+    );
+    const inEditor = Object.fromEntries(
+      [
+        "edit-receipt-printer",
+        "edit-slip-printer",
+        "edit-invoice-printer",
+        "edit-cash-drawer",
+        "edit-reader",
+      ].map((id) => [id, field(el, id).options[0]?.valueLabel]),
+    );
+    expect({ inTable, inEditor }).toEqual({
+      inTable: {
+        receipt: "Ninguna",
+        slip: "Ninguna",
+        invoice: "Ninguna",
+        drawer: "Ninguno",
+        reader: "Ninguno",
+      },
+      inEditor: {
+        "edit-receipt-printer": "Ninguna",
+        "edit-slip-printer": "Ninguna",
+        "edit-invoice-printer": "Ninguna",
+        "edit-cash-drawer": "Ninguno",
+        "edit-reader": "Ninguno",
+      },
+    });
   });
 
   it("shows None as the chosen card reader of a device that has none", async () => {
@@ -1635,7 +1678,7 @@ describe("the Edit dialog", () => {
           const receipt = field(el, "edit-receipt-printer");
           expect(receipt.value).toBe("pr4");
           expect(receipt.options).toEqual([
-            inheritOption(),
+            inheritOption(printerNone()),
             { value: "pr1", label: "Kitchen" },
             { value: "pr2", label: "Terrace" },
             { value: "pr4", label: receiptLabel, fixed: true },
@@ -1643,7 +1686,7 @@ describe("the Edit dialog", () => {
           const slip = field(el, "edit-slip-printer");
           expect(slip.value).toBe("pr3");
           expect(slip.options).toEqual([
-            inheritOption(),
+            inheritOption(printerNone()),
             { value: "pr2", label: "Terrace" },
             { value: "pr3", label: slipLabel, fixed: true },
           ]);
@@ -3132,7 +3175,7 @@ describe("the Edit dialog", () => {
       expect(receipt.options[0]).toEqual(inheritOption("Kitchen"));
       expect(receipt.inheritedSuffix).toBe(t("inherit.suffix"));
       // The slip default is carried by another device, so Use default prints no slip here.
-      expect(field(el, "edit-slip-printer").options[0]).toEqual(inheritOption());
+      expect(field(el, "edit-slip-printer").options[0]).toEqual(inheritOption(printerNone()));
       const drawer = field(el, "edit-cash-drawer");
       expect([drawer.name, drawer.label, drawer.value]).toEqual([
         "cashDrawerPrinterId",
@@ -3198,7 +3241,7 @@ describe("the Edit dialog", () => {
               };
         const device = { ...onDefault, equipment: [equipment] };
         const el = await openEdit(invoiceApi(device));
-        const name = `${test.name ?? t("equipment.none")}${test.a4 ? " · A4" : ""}`;
+        const name = `${test.name ?? t("equipment.none_printer")}${test.a4 ? " · A4" : ""}`;
         expect(deepText(el, "[data-test=device-invoice-t1]")).toBe(test.defaulted ? "" : name);
         const invoice = devicesTable(el).columns.find((column) => column.key === "invoice")!;
         expect(invoice.sortValue!(device)).toBe(name);
@@ -3588,8 +3631,12 @@ describe("the Edit dialog", () => {
         getProfileReaders: vi.fn().mockResolvedValue({ readerIds: ["r2"], defaultReaderId: "r2" }),
       });
       const el = await openEdit(api);
-      for (const id of ["edit-receipt-printer", "edit-slip-printer", "edit-cash-drawer"])
-        expect(field(el, id).options).toEqual([inheritOption()]);
+      for (const [id, none] of [
+        ["edit-receipt-printer", printerNone()],
+        ["edit-slip-printer", printerNone()],
+        ["edit-cash-drawer", useDefaultNone()],
+      ])
+        expect(field(el, id).options).toEqual([inheritOption(none)]);
       expect(field(el, "edit-reader").options).toEqual([]);
       expect(api.getProfileReaders).not.toHaveBeenCalled();
 

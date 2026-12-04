@@ -10,7 +10,12 @@ import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "./equipment-scanner.js";
 import { trackDialog } from "./track-dialog.js";
-import { inheritEquipmentOption, optionLabel, pickedUpMessage } from "./equipment-labels.js";
+import {
+  inheritEquipmentOption,
+  noneFor,
+  optionLabel,
+  pickedUpMessage,
+} from "./equipment-labels.js";
 import { carriedText, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type {
@@ -484,7 +489,7 @@ export class TillEquipmentDialog extends LitElement {
       ${
         equipment.selection === "item" && equipment.resolved?.id !== equipment.chosenId
           ? html`<span class="resolved" data-equipment-resolved
-              >${equipment.resolved?.name ?? t("equipment.none")}</span
+              >${equipment.resolved?.name ?? noneFor(equipment.role)}</span
             >`
           : nothing
       }

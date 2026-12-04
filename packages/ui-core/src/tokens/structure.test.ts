@@ -52,6 +52,7 @@ test("defines the structural contract", () => {
     "--wt-color-veil",
     "--wt-color-veil-solid",
     "--wt-blur-veil",
+    "--wt-color-spinner-track",
     "--wt-dialog-max-width",
     "--wt-modal-max-width",
     "--wt-modal-compact-width",

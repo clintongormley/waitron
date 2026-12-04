@@ -129,9 +129,16 @@ export class WtButton extends LitElement {
         :host([variant="link"]) button[aria-disabled="true"] {
           color: GrayText;
         }
+        wt-spinner {
+          --wt-spinner-forced-arc: ButtonText;
+        }
+        button:disabled wt-spinner,
+        :host([variant="link"]) wt-spinner {
+          --wt-spinner-forced-arc: GrayText;
+        }
       }
 
-      /* Final colours, so no fade on top; a loading button keeps its own colour, faded. */
+      /* Final colours, so no fade on top. */
       :host([variant="primary"][disabled]:not([loading])) button {
         background: var(--wt-action-background, var(--wt-color-primary-disabled));
         color: var(--wt-action-text, var(--wt-color-on-primary-disabled));
@@ -142,6 +149,16 @@ export class WtButton extends LitElement {
         background: var(--wt-action-background, var(--wt-color-danger-disabled));
         color: var(--wt-action-danger-text, var(--wt-color-on-danger-disabled));
         opacity: var(--wt-action-disabled-opacity, 1);
+      }
+
+      :host([loading]) button {
+        gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+        opacity: 1;
+      }
+
+      :host([loading]) wt-spinner {
+        --wt-spinner-arc: currentColor;
+        --wt-spinner-track: var(--wt-color-spinner-track);
       }
 
       :host([align="start"]) button {
@@ -210,7 +227,7 @@ export class WtButton extends LitElement {
       >
         ${
           this.loading
-            ? html`<wt-spinner size="sm" decorative></wt-spinner>`
+            ? html`<wt-spinner size="lg" decorative></wt-spinner>`
             : this.icon
               ? html`<wt-icon name=${this.icon} size="lg"></wt-icon>`
               : nothing

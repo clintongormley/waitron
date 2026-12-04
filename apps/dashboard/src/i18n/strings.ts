@@ -4651,6 +4651,7 @@ export const en = {
   "devices.err_reader_not_allowed":
     "This profile cannot use that card reader, or it has been disabled. Choose another",
   "equipment.none": "None",
+  "equipment.none_printer": "None",
   "equipment.carried_by": "carried by {device}",
   "equipment.busy": "payment in progress",
   "equipment.holder_with_person": "{device} ({person})",
@@ -10000,6 +10001,7 @@ export const es: Record<StringKey, string> = {
   "devices.err_reader_not_allowed":
     "Este perfil no puede usar ese lector de tarjetas, o el lector se ha deshabilitado. Elige otro",
   "equipment.none": "Ninguno",
+  "equipment.none_printer": "Ninguna",
   "equipment.carried_by": "lo lleva {device}",
   "equipment.busy": "cobro en curso",
   "equipment.holder_with_person": "{device} ({person})",

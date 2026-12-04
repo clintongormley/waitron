@@ -420,8 +420,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "El original aún no ha terminado de imprimirse. Comprueba su estado antes de confirmar la entrega",
   },
   "receipt.no_printer": {
-    en: "This device has no receipt printer switched on. Choose one in Equipment, or print the copy from another device.",
-    es: "Este dispositivo no tiene ninguna impresora de tickets activada. Elige una en Equipo o imprime la copia desde otro dispositivo.",
+    en: "No receipt printer is assigned and switched on for this device. Choose one in Equipment, or print the copy from another device.",
+    es: "Este dispositivo no tiene ninguna impresora de tickets asignada y activada. Elige una en Equipo o imprime la copia desde otro dispositivo.",
   },
   "fiscal.taxpayer_domicile_missing": {
     en: "The business's registered address is missing. Add it in the dashboard, under Venue settings › Business, before issuing or correcting a full invoice",
@@ -456,8 +456,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Buscar cuenta no puede enviar esta factura por correo.",
   },
   "invoice_delivery.receipt_unavailable": {
-    en: "This device has no receipt printer switched on to print the invoice on. Choose one in Equipment, then try again.",
-    es: "Este dispositivo no tiene ninguna impresora de tickets activada para imprimir la factura. Elige una en Equipo e inténtalo de nuevo.",
+    en: "No receipt printer is assigned and switched on for this device to print the invoice on. Choose one in Equipment, then try again.",
+    es: "Este dispositivo no tiene ninguna impresora de tickets asignada y activada para imprimir la factura. Elige una en Equipo e inténtalo de nuevo.",
   },
   "print_job.sale_payload_expired": {
     en: "Saved print data is removed after a week. Reprint this receipt or invoice from Orders in the dashboard.",

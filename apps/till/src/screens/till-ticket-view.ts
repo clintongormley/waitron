@@ -16,6 +16,7 @@ import {
   invoicePrintDestination,
 } from "./ticket-delivery.js";
 import { tillTicketViewStyles } from "./till-ticket-view-styles.js";
+import { printerReadRetry, receiptPrinterNote } from "./receipt-printer-note.js";
 import { renderReceipt } from "./till-receipt-preview.js";
 import "./till-receipt-full-invoice.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -225,16 +226,15 @@ export class TillTicketView extends LitElement {
                         receipt
                           ? designation === null
                             ? nothing
-                            : html`
-                                <wt-button
-                                  data-test=${designation === "original" ? "print-receipt" : "reprint"}
-                                  variant="secondary"
-                                  ?disabled=${!destination?.available || this.invoicePrinterLoading || this.invoicePrinterBlocked || this.originalReceiptBusy || this.deliveryBusy}
-                                  @click=${() => (designation === "original" ? this.#printReceipt() : this.#reprint())}
-                                  >${t(designation === "original" ? "invoice.print_on" : "invoice.print_on_copy").replace("{printer}", () => destination?.name ?? t("equipment.none"))}</wt-button
-                                >
-                                ${this.renderReceiptPrinterNote(designation)}
-                              `
+                            : destination == null
+                              ? this.renderReceiptPrinterNote(designation)
+                              : html`<wt-button
+                                    data-test=${designation === "original" ? "print-receipt" : "reprint"}
+                                    variant="secondary"
+                                    ?disabled=${!destination.available || this.invoicePrinterLoading || this.invoicePrinterBlocked || this.originalReceiptBusy || this.deliveryBusy}
+                                    @click=${() => (designation === "original" ? this.#printReceipt() : this.#reprint())}
+                                    >${t(designation === "original" ? "invoice.print_on" : "invoice.print_on_copy").replace("{printer}", () => destination.name)}</wt-button
+                                  >${this.renderReceiptPrinterNote(designation)}`
                           : this.#showBillA4Printer
                             ? nothing
                             : this.renderInvoicePrint()
@@ -257,40 +257,19 @@ export class TillTicketView extends LitElement {
     </section>`;
   }
 
-  /** Why the receipt Print button beside it is greyed, once the device's printers are read. */
   protected renderReceiptPrinterNote(designation: "original" | "duplicate") {
-    const role = this.receiptEquipment;
-    if (
-      role === undefined ||
-      this.invoicePrinterLoading ||
-      this.invoicePrinterReadFailed ||
-      this.invoicePrinterBlocked
-    )
-      return nothing;
-    const destination = role.resolved;
-    if (destination?.available) return nothing;
-    if (destination !== null)
-      return html`<p data-test="receipt-printer-off">
-        ${t(
-          role.choices.length === 0
-            ? "document.printer_off_no_other"
-            : "document.printer_off_choose_other",
-        ).replace("{item}", () => destination.name)}
-      </p>`;
-    if (role.choices.length === 0)
-      // The open printer list already says this.
-      return this.invoicePrinterOpen && this.invoicePrintersEnabled
-        ? nothing
-        : html`<p data-test="receipt-no-printers">${t("document.no_printers_note")}</p>`;
-    return html`<p data-test="receipt-no-printer">
-      ${
-        designation === "duplicate"
-          ? codeMessage("receipt.no_printer")
-          : deliversAsFullInvoice(this.result)
-            ? codeMessage("invoice_delivery.receipt_unavailable")
-            : t("document.no_receipt_printer")
-      }
-    </p>`;
+    return receiptPrinterNote(
+      {
+        result: this.result,
+        receiptEquipment: this.receiptEquipment,
+        loading: this.invoicePrinterLoading,
+        readFailed: this.invoicePrinterReadFailed,
+        blocked: this.invoicePrinterBlocked,
+        listOpen: this.invoicePrinterOpen && this.invoicePrintersEnabled,
+        read: () => this.readInvoicePrinters(),
+      },
+      designation,
+    );
   }
 
   get #showBillA4Printer(): boolean {
@@ -403,7 +382,7 @@ export class TillTicketView extends LitElement {
           if (this.invoicePrinterOpen) this.readInvoicePrinters();
         }}
         >${t(receipt ? "equipment.receipt" : "equipment.invoice")}:
-        ${saved?.name ?? role?.resolved?.name ?? (!receipt ? this.deliveries?.actions.print?.printers[0]?.name : undefined) ?? t("equipment.none")}${paper ? ` · ${paper}` : ""}</wt-button
+        ${saved?.name ?? role?.resolved?.name ?? (!receipt ? this.deliveries?.actions.print?.printers[0]?.name : undefined) ?? t("equipment.none_printer")}${paper ? ` · ${paper}` : ""}</wt-button
       >
       ${
         this.invoicePrinterOpen
@@ -458,13 +437,7 @@ export class TillTicketView extends LitElement {
                         ${role.choices.length === 0 ? html`<p>${t(receipt ? "document.no_printers" : "invoice.no_printers")}</p>` : nothing}`
                     : nothing
               }
-              <wt-button
-                data-test="invoice-printer-read-retry"
-                variant="secondary"
-                ?disabled=${this.invoicePrinterLoading}
-                @click=${() => this.readInvoicePrinters()}
-                >${t("hours.refresh")}</wt-button
-              >
+              ${printerReadRetry(this.invoicePrinterLoading, () => this.readInvoicePrinters())}
             `
           : nothing
       }
@@ -580,15 +553,18 @@ export class TillTicketView extends LitElement {
       this.#handoverConfirmed &&
       (currentStatus === "failed" ||
         (currentStatus === "unknown" && status?.current?.printerHold === null));
-    const instead = this.canPrintReceipt ? status?.actions.receiptInstead : null;
+    const insteadPrinter = this.receiptCopiesOnly
+      ? (this.#retainedReceiptPrinterName() ?? this.receiptEquipment?.resolved?.name)
+      : undefined;
+    const instead =
+      this.canPrintReceipt && (!this.receiptCopiesOnly || insteadPrinter !== undefined)
+        ? status?.actions.receiptInstead
+        : null;
     const askToCheck =
       mayHaveArrived &&
       (currentStatus === "failed" || currentStatus === "unknown" || instead != null) &&
       !this.#handoverConfirmed;
     const busy = this.deliveryBusy || this.originalReceiptBusy;
-    const retainedPrinter = this.#retainedReceiptPrinterName();
-    const insteadPrinter =
-      retainedPrinter ?? this.receiptEquipment?.resolved?.name ?? t("equipment.none");
     const email = this.emailAction();
     const emailAgainId =
       this.canPrintReceipt && status?.actions.retryOriginal?.medium === "email"
@@ -682,9 +658,9 @@ export class TillTicketView extends LitElement {
                   }),
                 )}
               >${
-                this.receiptCopiesOnly
-                  ? t("invoice.receipt_instead_on").replace("{printer}", () => insteadPrinter)
-                  : t("invoice.receipt_instead")
+                insteadPrinter === undefined
+                  ? t("invoice.receipt_instead")
+                  : t("invoice.receipt_instead_on").replace("{printer}", () => insteadPrinter)
               }</wt-button
             >`
           : nothing

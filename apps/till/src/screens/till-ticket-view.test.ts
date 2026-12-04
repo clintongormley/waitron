@@ -749,6 +749,27 @@ describe("till-ticket-view", () => {
       "Open drawer",
     );
   });
+
+  it("names a missing receipt printer with the feminine Spanish word, and None in English", async () => {
+    setLocale("es-ES");
+    const props = {
+      result: { ...result, invoiceType: "F2" as const },
+      invoicePrintersEnabled: true,
+      originalReceiptPrint: { status: "not_queued" as const },
+      receiptEquipment: roleOf("receipt", null, []),
+    };
+    const { el } = await mountWidget<TillTicketView>("till-ticket-view", props);
+    const toggle = () =>
+      el.shadowRoot!.querySelector("[data-test=invoice-printer-toggle]")!.textContent!.trim();
+    await userEvent.click(
+      el.shadowRoot!.querySelector<HTMLElement>("[data-test=document-print-toggle]")!,
+    );
+    expect(toggle().replace(/\s+/g, " ")).toBe("Impresora de tickets: Ninguna");
+    setLocale("en");
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(toggle().replace(/\s+/g, " ")).toBe("Receipt printer: None");
+  });
 });
 
 describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
@@ -1948,6 +1969,32 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
           expect(words(check(el))).toBe(CHECK);
         });
 
+        for (const language of ["en-GB", "es-ES"] as const)
+          it(`offers nothing, and asks for no check, for an orderless sale with no receipt printer to name (${language})`, async () => {
+            setLocale(language);
+            const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
+            const { el } = await mountF1({
+              deliveries: offering("a4"),
+              receiptCopiesOnly: true,
+              receiptEquipment: roleOf("receipt", null, [bar]),
+            });
+            expect(button(el, "receipt-instead")).toBeNull();
+            expect(text(el)).not.toContain(
+              uiText("invoice.receipt_instead_on").replace(
+                "{printer}",
+                uiText("equipment.none_printer"),
+              ),
+            );
+            expect(words(fact(el))).toBe(uiText("invoice.delivery_late_success"));
+            expect(check(el)).toBeNull();
+            el.receiptEquipment = roleOf("receipt", bar, [bar]);
+            await el.updateComplete;
+            expect(words(button(el, "receipt-instead"))).toBe(
+              uiText("invoice.receipt_instead_on").replace("{printer}", "Bar"),
+            );
+            expect(words(check(el))).toBe(uiText("invoice.delivery_late_check"));
+          });
+
         it("asks for none on a till that cannot print receipts", async () => {
           const { el } = await mountF1({ deliveries: offering("a4"), canPrintReceipt: false });
           expect(button(el, "receipt-instead")).toBeNull();
@@ -2390,13 +2437,13 @@ describe("A790 recorded document then printer", () => {
       "F2",
     );
     await press(el, "document-print-toggle");
-    expect(part(el, "print-receipt")!.hasAttribute("disabled")).toBe(true);
+    expect(part(el, "print-receipt")).toBeNull();
     expect(el.shadowRoot!.querySelector("wt-combobox")!.value).toBe("removed");
     expect(part(el, "invoice-printer-read-retry")).not.toBeNull();
     el.receiptEquipment = roleOf("receipt", null, []);
     el.invoicePrinterReadFailed = true;
     await el.updateComplete;
-    expect(part(el, "print-receipt")!.hasAttribute("disabled")).toBe(true);
+    expect(part(el, "print-receipt")).toBeNull();
     expect(part(el, "document-back")).not.toBeNull();
   });
 
@@ -2404,24 +2451,24 @@ describe("A790 recorded document then printer", () => {
   const done: OriginalReceiptPrint = { status: "done", jobId: "original", canRetry: false };
 
   it.each([
-    ["an F2 copy", "F2", done, "reprint", codeMessage("receipt.no_printer")],
-    ["an F1 copy", "F1", done, "reprint", codeMessage("receipt.no_printer")],
+    ["an F2 copy", "F2", done, "reprint", uiText("document.no_receipt_printer_assigned_copy")],
+    ["an F1 copy", "F1", done, "reprint", uiText("document.no_receipt_printer_assigned_copy")],
     [
       "an F1 original",
       "F1",
       { status: "not_queued" },
       "print-receipt",
-      codeMessage("invoice_delivery.receipt_unavailable"),
+      uiText("document.no_receipt_printer_assigned_invoice"),
     ],
     [
       "an F2 original",
       "F2",
       { status: "not_queued" },
       "print-receipt",
-      uiText("document.no_receipt_printer"),
+      uiText("document.no_receipt_printer_assigned"),
     ],
   ] as const)(
-    "says what to do beside %s's disabled button once the read finds no receipt printer",
+    "says what to do in place of %s's button once the read finds no receipt printer",
     async (_name, invoiceType, originalReceiptPrint, action, words) => {
       const { el } = await mountChoice(
         {
@@ -2433,10 +2480,89 @@ describe("A790 recorded document then printer", () => {
       );
       await press(el, "document-print-toggle");
       if (invoiceType === "F1") await press(el, "document-receipt");
-      expect(part(el, action)!.hasAttribute("disabled")).toBe(true);
+      expect(part(el, action)).toBeNull();
       expect(noPrinter(el)).toBe(words);
     },
   );
+
+  for (const language of ["en-GB", "es-ES"] as const)
+    it.each([
+      ["an original", { status: "not_queued" }, "print-receipt"],
+      ["a copy", done, "reprint"],
+    ] as const)(
+      `leaves out the Print button for %s with no receipt printer, keeping the reason (${language})`,
+      async (_name, originalReceiptPrint, action) => {
+        setLocale(language);
+        const { el } = await mountChoice(
+          {
+            originalReceiptPrint,
+            originalReceiptAvailable: originalReceiptPrint.status === "not_queued",
+            receiptEquipment: roleOf("receipt", null, [bar]),
+          },
+          "F2",
+        );
+        await press(el, "document-print-toggle");
+        expect(part(el, action)).toBeNull();
+        const label = action === "reprint" ? "invoice.print_on_copy" : "invoice.print_on";
+        expect(text(el)).not.toContain(
+          uiText(label).replace("{printer}", uiText("equipment.none_printer")),
+        );
+        expect(noPrinter(el)).toBeTruthy();
+        expect(noPrinter(el)).not.toMatch(/switched on|activada/);
+      },
+    );
+
+  for (const language of ["en-GB", "es-ES"] as const)
+    it.each([
+      ["still being read", "invoicePrinterLoading", "login.loading", 0],
+      ["unread after a failure", "invoicePrinterReadFailed", "document.printer_read_failed", 1],
+    ] as const)(
+      `says once that the receipt printers are %s with the printer list open, and with it closed only after a failure, beside one Refresh button (${language})`,
+      async (_name, flag, key, closed) => {
+        setLocale(language);
+        const { el } = await mountChoice(
+          {
+            originalReceiptAvailable: false,
+            originalReceiptPrint: done,
+            receiptEquipment: undefined,
+          },
+          "F2",
+        );
+        const times = () => text(el).split(uiText(key)).length - 1;
+        const refreshes = () =>
+          el.shadowRoot!.querySelectorAll<HTMLElement>("[data-test=invoice-printer-read-retry]");
+        await press(el, "document-print-toggle");
+        expect(times()).toBe(0);
+        el[flag] = true;
+        await el.updateComplete;
+        expect(part(el, "reprint")).toBeNull();
+        expect(times()).toBe(1);
+        expect(refreshes()).toHaveLength(1);
+        await press(el, "invoice-printer-toggle");
+        expect(part(el, "invoice-printer-toggle")!.getAttribute("aria-expanded")).toBe("false");
+        expect(times()).toBe(closed);
+        expect(refreshes()).toHaveLength(closed);
+        if (closed === 0) return;
+        expect(refreshes()[0]!.textContent!.trim()).toBe(uiText("hours.refresh"));
+        const reads: unknown[] = [];
+        el.addEventListener("invoice-printer-open", (event) =>
+          reads.push((event as CustomEvent).detail),
+        );
+        await userEvent.click(refreshes()[0]!);
+        expect(reads).toEqual([{ role: "receipt" }]);
+        el.invoicePrinterLoading = true;
+        await el.updateComplete;
+        expect(times()).toBe(1);
+        expect(refreshes()).toHaveLength(1);
+        expect(refreshes()[0]!.hasAttribute("disabled")).toBe(true);
+        el.invoicePrinterLoading = false;
+        el.invoicePrinterReadFailed = false;
+        el.receiptEquipment = roleOf("receipt", bar, [bar]);
+        await el.updateComplete;
+        expect(refreshes()).toHaveLength(0);
+        expect(part(el, "reprint")!.hasAttribute("disabled")).toBe(false);
+      },
+    );
 
   it("says nothing about a missing printer while the read is out, after it fails, or with a printer", async () => {
     const { el } = await mountChoice(
@@ -2444,7 +2570,7 @@ describe("A790 recorded document then printer", () => {
       "F2",
     );
     await press(el, "document-print-toggle");
-    expect(part(el, "reprint")!.hasAttribute("disabled")).toBe(true);
+    expect(part(el, "reprint")).toBeNull();
     expect(noPrinter(el)).toBeUndefined();
     el.receiptEquipment = roleOf("receipt", null, [bar]);
     el.invoicePrinterLoading = true;
@@ -2456,7 +2582,7 @@ describe("A790 recorded document then printer", () => {
     expect(noPrinter(el)).toBeUndefined();
     el.invoicePrinterReadFailed = false;
     await el.updateComplete;
-    expect(noPrinter(el)).toBe(codeMessage("receipt.no_printer"));
+    expect(noPrinter(el)).toBe(uiText("document.no_receipt_printer_assigned_copy"));
     el.receiptEquipment = roleOf("receipt", bar, [bar]);
     await el.updateComplete;
     expect(part(el, "reprint")!.hasAttribute("disabled")).toBe(false);
@@ -2480,7 +2606,7 @@ describe("A790 recorded document then printer", () => {
     expect(part(el, "reprint")!.hasAttribute("disabled")).toBe(true);
     expect(noPrinter(el)).toBeUndefined();
     expect(printerOff(el)).toBe(
-      "Bar is switched off: unless you choose another, no ticket will print",
+      "Bar is switched off: unless you choose another, no ticket will print.",
     );
     expect(printerOff(el)).toBe(
       uiText("document.printer_off_choose_other").replace("{item}", "Bar"),
@@ -2500,7 +2626,7 @@ describe("A790 recorded document then printer", () => {
       "F2",
     );
     await press(el, "document-print-toggle");
-    expect(part(el, "reprint")!.hasAttribute("disabled")).toBe(true);
+    expect(part(el, "reprint")).toBeNull();
     expect(text(el)).toContain(uiText("document.no_printers"));
     expect(noPrinter(el)).toBeUndefined();
     expect(printerOff(el)).toBeUndefined();
@@ -2539,7 +2665,7 @@ describe("A790 recorded document then printer", () => {
       "F2",
     );
     await press(el, "document-print-toggle");
-    expect(noPrinter(el)).toBe(codeMessage("receipt.no_printer"));
+    expect(noPrinter(el)).toBe(uiText("document.no_receipt_printer_assigned_copy"));
     el.invoicePrinterBlocked = true;
     await el.updateComplete;
     expect(noPrinter(el)).toBeUndefined();

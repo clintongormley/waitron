@@ -72,6 +72,8 @@ export function receiptLine(
     return t(fullInvoice ? "paid.invoice_at_end" : "paid.receipt_at_end");
   const printer = share.printer;
   if (printer === undefined) return "";
+  if (printer.kind === "switched_off")
+    return fill(t("paid.own_receipt_printer_off"), { printer: printer.name });
   if (printer.kind !== "ready") return t("paid.own_receipt_no_printer");
   return share.state === "card"
     ? t("paid.own_receipt_after_card")
