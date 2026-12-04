@@ -387,6 +387,7 @@ export const draftRowStyles = css`
      box's border. */
   :host .draft-row[data-open] > .draft-row-grip {
     margin-inline-start: calc(-1 * ${OPEN_MARGIN});
+    --draft-open-nudge: var(--wt-space-1);
   }
   :host .draft-row > .draft-row-end {
     display: grid;
@@ -527,6 +528,25 @@ export const draftRowSlotStyles = css`
     width: ${GRIP_WIDTH};
     justify-items: start;
     padding-inline-start: var(--wt-space-2);
+  }
+  /* Shown at rest, the box is the row's tick: its tap area reaches back over the row's side margin
+     to a full tap's width, short of the dish's own button. */
+  .draft-row-select[data-wide-tap] {
+    position: relative;
+    inset-inline-start: calc(${GRIP_WIDTH} - var(--wt-tap-min));
+    width: var(--wt-tap-min);
+    padding-inline-start: calc(var(--wt-tap-min) - ${GRIP_WIDTH} + var(--wt-space-2));
+  }
+  .draft-row-select[data-wide-tap] .draft-select-box {
+    translate: var(--draft-open-nudge, 0) 0;
+  }
+  /* Rows reach the window's edge here, so the tap area reaches over the dish's start instead. */
+  @container (width < ${DRAFT_GRIP_MIN_WIDTH}) {
+    .draft-row-select[data-wide-tap] {
+      inset-inline-start: 0;
+      z-index: 1;
+      padding-inline-start: var(--wt-space-2);
+    }
   }
   .draft-row-select[slot^="grip-"] .draft-select-box:not([data-ticked]),
   .draft-course-select .draft-select-box:not([data-ticked]) {

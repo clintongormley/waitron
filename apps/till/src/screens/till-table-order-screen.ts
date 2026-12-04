@@ -3908,7 +3908,7 @@ export class TillTableOrderScreen extends LitElement {
                       .openedLine=${this.#openRow.line(store)}
                       .draggedLines=${this.#drag.dragging ? this.#drag.press?.chosen : undefined}
                       .selectingLines=${this.#selecting.active ? this.#selected.ticked(store.lines) : undefined}
-                      .gripBoxes=${!this.tablePayFirst}
+                      .gripBoxes=${true}
                       stacked
                       .store=${store}
                       .revealAdded=${this.wide || this.view === "order"}
@@ -3970,10 +3970,11 @@ export class TillTableOrderScreen extends LitElement {
       )}
       ${this.tablePayFirst || selecting ? nothing : draftGrip(index)}
       <button
-        slot=${`${selecting || !this.tablePayFirst ? "grip" : "lead"}-${index}`}
+        slot=${`grip-${index}`}
         type="button"
         class="draft-row-select"
         ?data-until-focused=${!selecting && !this.tablePayFirst}
+        ?data-wide-tap=${!selecting && this.tablePayFirst}
         data-draft-select=${index}
         role="checkbox"
         aria-label=${draftSelectLabel(line, guest)}

@@ -76,3 +76,31 @@ it("a pay-first table keeps its Not sent heading drawn", async () => {
   expect(title.getBoundingClientRect().width).toBeGreaterThan(1);
   expect(title.getBoundingClientRect().height).toBeGreaterThan(1);
 });
+
+it.each([390, 1280])(
+  "at %i px a pay-first row draws its box 8 px in, in the grip's 36 px column, with the border colour and no empty column before the dish",
+  async (width) => {
+    await page.viewport(width, 800);
+    const el = await withDishes({ tablePayFirst: true });
+    const button = q(el, '[data-draft-select="0"]');
+    const row = button.assignedSlot!.closest(".entry")!.getBoundingClientRect();
+    const drawn = button.querySelector(".draft-select-box")!;
+    expect(drawn.getBoundingClientRect().left - row.left).toBeCloseTo(8, 0);
+    const basket = button.assignedSlot!.getRootNode() as ShadowRoot;
+    const quantity = basket.querySelector('[data-draft-row="0"] .row-qty')!.getBoundingClientRect();
+    expect(quantity.left - row.left).toBeCloseTo(36, 0);
+    const probe = document.createElement("div");
+    probe.style.color = "var(--wt-color-border)";
+    el.shadowRoot!.append(probe);
+    expect(getComputedStyle(drawn).borderTopColor).toBe(getComputedStyle(probe).color);
+    probe.remove();
+    // Its tap area stays a full tap wide, out over the row's side margin, short of the dish.
+    const tap = button.getBoundingClientRect();
+    expect(tap.width).toBeGreaterThanOrEqual(44);
+    expect(tap.right).toBeLessThanOrEqual(quantity.left + 0.5);
+    for (const x of [tap.left + 1, tap.right - 1]) {
+      const hit = el.shadowRoot!.elementFromPoint(x, tap.top + tap.height / 2)!;
+      expect(button.contains(hit)).toBe(true);
+    }
+  },
+);

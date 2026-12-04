@@ -831,18 +831,21 @@ it("on a phone, an opened new row's grip reaches over the box's margin and its q
 });
 
 it("on a pay-first table on a phone, an opened new row draws its tick box inside the box's edge, its tap area, quantity and name staying put, and a closed row's tick box does not move", async () => {
-  const { el, select, square, tap, nudge } = await phoneOrder(true);
+  const { el, select, square, tap, nudge, margin } = await phoneOrder(true);
   const closedSquare = square(1).left;
-  // A closed row centres its tick box in the tap area.
-  const centred = (tap - square(1).width) / 2;
-  expect(closedSquare - select(1).getBoundingClientRect().left).toBeCloseTo(centred, 0);
+  // A closed row draws its tick box 8 px into the row, as frame af 3 does.
+  expect(closedSquare - row(el, 1).closest(".entry")!.getBoundingClientRect().left).toBeCloseTo(
+    margin,
+    0,
+  );
+  const inArea = closedSquare - select(1).getBoundingClientRect().left;
   await openFirstRow(el, (entry) => {
     expect(square(0).left - innerLeft(entry)).toBeGreaterThanOrEqual(nudge);
     const area = select(0).getBoundingClientRect();
     expect(area.width).toBeGreaterThanOrEqual(tap - 0.5);
     expect(area.width).toBeLessThanOrEqual(tap + 0.5);
     expect(area.left).toBeCloseTo(select(1).getBoundingClientRect().left + entry.clientLeft, 1);
-    expect(square(0).left - area.left).toBeCloseTo(centred, 0);
+    expect(square(0).left - area.left).toBeCloseTo(inArea + nudge, 0);
   });
   expect(square(1).left).toBe(closedSquare);
 });
@@ -876,8 +879,11 @@ it("on a pay-first table on a phone under 315px wide, an opened new row's tick b
   const tap = token("--wt-tap-min");
   const nudge = token("--wt-space-1");
   const margin = token("--wt-space-2");
-  const centred = (tap - square(1).width) / 2;
-  expect(square(1).left - select(1).getBoundingClientRect().left).toBeCloseTo(centred, 0);
+  expect(square(1).left - row(el, 1).closest(".entry")!.getBoundingClientRect().left).toBeCloseTo(
+    margin,
+    0,
+  );
+  const inArea = square(1).left - select(1).getBoundingClientRect().left;
 
   await tapRow(el, 0);
   const entry = row(el, 0).closest(".entry")!;
@@ -887,5 +893,6 @@ it("on a pay-first table on a phone under 315px wide, an opened new row's tick b
   expect(area.width).toBeGreaterThanOrEqual(tap - 0.5);
   expect(area.width).toBeLessThanOrEqual(tap + 0.5);
   expect(area.left).toBeCloseTo(inner - margin, 1);
-  expect(square(0).left - area.left).toBeCloseTo(centred + nudge, 0);
+  expect(square(0).left - area.left).toBeCloseTo(inArea + nudge, 0);
+  expect(square(0).left - inner).toBeGreaterThanOrEqual(nudge);
 });
