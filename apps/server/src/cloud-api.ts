@@ -15,7 +15,10 @@ import {
 } from "@waitron/server-kit";
 import type { Logger } from "./logger.js";
 import type { CloudChoice, CloudConnection } from "./cloud-client.js";
-import type { createCloudErrorReports } from "./cloud-error-reports.js";
+import {
+  errorReportExample as errorReportExampleOf,
+  type createCloudErrorReports,
+} from "./cloud-error-reports.js";
 import { mountCloudSignInCallback } from "./cloud-sign-in-callback.js";
 import { cloudSignInId, readCloudSignInReturn } from "./cloud-sign-in.js";
 import type { CloudReplacement } from "./cloud-replacement.js";
@@ -207,10 +210,13 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
       const replacementApproval = (await deps.replacement?.approval()) ?? null;
       const replacementEligible = (await deps.replacement?.eligible()) ?? false;
       const errorReportsEnabled = await deps.errorReports?.enabled();
+      const errorReportExample =
+        errorReportsEnabled === undefined ? undefined : errorReportExampleOf(new Date());
       await authorize(c, true);
       return c.json({
         ...status,
         ...(errorReportsEnabled === undefined ? {} : { errorReportsEnabled }),
+        ...(errorReportExample === undefined ? {} : { errorReportExample }),
         ...("sameTabSignIn" in status && isRemoteStaffRequest(c) ? { sameTabSignIn: false } : {}),
         replacement,
         replacementPending,

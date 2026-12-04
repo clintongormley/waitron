@@ -45,6 +45,7 @@ export type { OutstandingSale } from "./list-outstanding-sales.js";
 export {
   currentIncidentsOf,
   findIncident,
+  incidentRelease,
   listHandledIncidents,
   listOpenIncidents,
   markIncidentHandled,

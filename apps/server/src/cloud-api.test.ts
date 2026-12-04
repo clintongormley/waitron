@@ -126,6 +126,19 @@ it("changes error reporting offline and reports the local choice", async () => {
     headers: { cookie: manager.cookie },
   });
   expect(await status.json()).toMatchObject({ errorReportsEnabled: true });
+
+  const readStatus = async () =>
+    (await (
+      await app.request("/management-api/cloud/status", { headers: { cookie: manager.cookie } })
+    ).json()) as Record<string, unknown>;
+  expect(await readStatus()).not.toHaveProperty("errorReportExample");
+  try {
+    vi.stubGlobal("__WAITRON_RELEASE_VERSION__", { version: "1.10.0" });
+    const example = JSON.parse((await readStatus()).errorReportExample as string);
+    expect(example).toMatchObject({ code: "route.dish_not_sent", version: "1.10.0" });
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it("refuses a malformed error reporting change, and answers one on a box without reporting", async () => {

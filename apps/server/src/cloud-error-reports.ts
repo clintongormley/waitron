@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { incidentRelease } from "@waitron/core";
 import type { Database } from "@waitron/db";
 import { mkdirDurable, writeFileDurable } from "@waitron/provisioning";
 import { AppError, INCIDENT_SOURCES } from "@waitron/shared";
@@ -36,6 +37,30 @@ type State = CloudReportBinding & {
 const occurrencesPerReport = 500;
 const intervalMs = 10_000;
 const sources = new Set<string>(INCIDENT_SOURCES);
+
+type ReportedOccurrence = Pick<Occurrence, "code" | "source" | "version"> & {
+  time: number;
+  count: number;
+};
+
+function errorReportBody({ code, source, version, time, count }: ReportedOccurrence): string {
+  return JSON.stringify({ code, source, version, time, count, logs: [] });
+}
+
+/** A report the box would send, or none on a build that is not a release, which sends none. */
+export function errorReportExample(
+  now: Date,
+  version: string | null = incidentRelease(),
+): string | undefined {
+  if (version === null) return undefined;
+  return errorReportBody({
+    code: "route.dish_not_sent",
+    source: "device",
+    version,
+    time: now.getTime(),
+    count: 2,
+  });
+}
 
 export function createCloudErrorReports({
   db,
@@ -145,14 +170,7 @@ export function createCloudErrorReports({
       await save(state);
       return undefined;
     }
-    const body = JSON.stringify({
-      code: first.code,
-      source: first.source,
-      version: first.version,
-      time,
-      count,
-      logs: [],
-    });
+    const body = errorReportBody({ ...first, time, count });
     state.pending = { end: cursor, operationId: randomUUID(), body };
     await save(state);
     return { pending: state.pending, registration };
