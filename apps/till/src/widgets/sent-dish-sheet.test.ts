@@ -95,7 +95,9 @@ it.each([
     const host = changeSheet(change);
     expect(host.querySelector("[data-sent-action]")).toBeNull();
     expect(host.querySelector("[data-sent-change-question]")!.textContent!.trim()).toBe(question);
-    const rows = [...host.querySelectorAll<HTMLElement>("[data-sent-change-answers] wt-answer-row")];
+    const rows = [
+      ...host.querySelectorAll<HTMLElement>("[data-sent-change-answers] wt-answer-row"),
+    ];
     expect(rows.map((one) => [one.getAttribute("label"), one.getAttribute("description")])).toEqual(
       [
         [notStarted, description],
