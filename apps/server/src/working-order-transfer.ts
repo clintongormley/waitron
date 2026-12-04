@@ -22,6 +22,7 @@ import {
   thousandthsToDecimal,
   centsToDecimal,
   decimalToThousandths,
+  perDishExtraPicks,
 } from "@waitron/shared";
 import { or, eq, and, inArray, sql, isNull, isNotNull, exists } from "drizzle-orm";
 import { setImmediate as nextTurn } from "node:timers/promises";
@@ -38,7 +39,7 @@ import { copyKitchenJobLines, copyKitchenPrintLinks } from "./kitchen-ticket-lin
 import { splitLineServiceState, readLineCancellations } from "./line-service-state.js";
 import { carryOrderedPeriods } from "./ordered-periods.js";
 import { VENUE_SERVICE } from "./modules.js";
-import { grossLineTotal, perDishExtraPicks, extraQuantityFor } from "./order-line-quantities.js";
+import { grossLineTotal, extraQuantityFor } from "./order-line-quantities.js";
 import { recordPortionEvents, carryLineReductions } from "./order-portions.js";
 import {
   isSetMenuBill,

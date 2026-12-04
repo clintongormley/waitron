@@ -76,6 +76,41 @@ describe("TillApi draft source commands", () => {
     });
   });
 
+  it("recalls a sent dish into the bill's New order and returns the recalled line", async () => {
+    const answer = {
+      draft,
+      edit: { ...expectedEdit, editorId: "ana", editorName: "Ana" },
+      revision: 12,
+      partyRevision: 10,
+      recalledLineId: "fresh-3",
+    };
+    const fetcher = vi.fn().mockResolvedValue(json(answer));
+    const api = new TillApi("", fetcher);
+    const signal = new AbortController().signal;
+    const ask = {
+      lineIds: ["sent-1", "sent-2"],
+      expectedBillRevision: 11,
+      expectedPartyRevision: 9,
+      expectedEdit,
+      submissionId: "recall-1",
+      line: {
+        menuItemId: "steak",
+        variantId: "large",
+        options: [{ listId: "cook", labelId: "rare" }],
+        extras: [{ listId: "sides", picks: [{ productId: "chips", quantity: 1 }] }],
+        note: "no salt",
+      },
+    };
+    expect(await api.recallLine("party-1", "bill-2", ask, { signal })).toEqual(answer);
+    expect(fetcher).toHaveBeenCalledExactlyOnceWith("/api/parties/party-1/bills/bill-2/recall", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(ask),
+      signal,
+    });
+  });
+
   it("discards exactly one owned draft at its draft and bill revisions without a cancellation reason", async () => {
     const answer = {
       draftId: "draft-1",

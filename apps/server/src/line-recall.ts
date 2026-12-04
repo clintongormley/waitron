@@ -8,6 +8,7 @@ import {
   thousandthsToDecimal,
   type ExtraSelection,
   type OptionSelection,
+  perDishExtraPicks,
 } from "@waitron/shared";
 import { requireBodyUuid } from "@waitron/server-kit";
 import { invalid } from "./bill-allocation.js";
@@ -24,7 +25,6 @@ import {
   type BillEditExpected,
   type DraftLine,
 } from "./order-drafts.js";
-import { perDishExtraPicks } from "./order-line-quantities.js";
 import {
   canonicalJson,
   partyRevision,

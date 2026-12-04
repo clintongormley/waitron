@@ -29,6 +29,8 @@ import {
 import {
   current,
   currentGroup,
+  firedGroup3,
+  firedGroups,
   groups,
   now,
   row,
@@ -66,7 +68,7 @@ function bill(status: PartyBill["status"]): PartyBill {
   };
 }
 
-/** The bill line behind a Sent row: the held Flan by default, sold as the till's Flan. */
+/** The bill line behind a Sent row: the fired Flan by default, sold as the till's Flan. */
 function line(over: Partial<TabLine> = {}): TabLine {
   return {
     customerName: "Customer name",
@@ -81,8 +83,8 @@ function line(over: Partial<TabLine> = {}): TabLine {
     unitPriceGross: "2.00",
     servedAt: null,
     courseId: null,
-    sentAt: null,
-    firedAt: null,
+    sentAt: sent,
+    firedAt: sent,
     state: "queued",
     note: "warm",
     listId: null,
@@ -101,18 +103,19 @@ const q = <T extends HTMLElement = HTMLElement>(el: TillTableOrderScreen, select
   el.shadowRoot!.querySelector<T>(selector);
 
 /** Opens the ⋮ sheet of `lineId`, from its wholly served row when `fold` is `served`, and taps its
- * Change…, which opens the Change dish window, where the sheet offers it. */
+ * Change…, then Started where the sheet asks, which opens the Change dish window, where the sheet
+ * offers it. Group 3, the Flan's, is fired. */
 async function openRow(
   over: Partial<TillTableOrderScreen>,
   lineId = "l-flan",
   fold: "held" | "served" | null = "held",
 ) {
   const { el } = await mount({
-    currentOrders: current(),
-    groups,
     now,
     bills: [bill("open")],
     ...over,
+    currentOrders: firedGroup3(over.currentOrders ?? current()),
+    groups: firedGroups,
   });
   el.style.width = "1280px";
   await resized(el);
@@ -125,6 +128,11 @@ async function openRow(
   const change = panel.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-change]");
   if (change !== null) {
     await userEvent.click(change);
+    await el.updateComplete;
+    const started = panel.shadowRoot!.querySelector<HTMLElement>(
+      '[data-sent-change-answer="started"]',
+    );
+    if (started !== null) await userEvent.click(started);
     await el.updateComplete;
     expect(q<WtDialog>(el, "[data-sent-line-dialog]")!.open).toBe(true);
   }
@@ -156,6 +164,26 @@ async function offeredFor(
   return shown;
 }
 
+/** Whether the held Flan's ⋮ sheet offers Change…, which takes it back to New order. */
+async function heldOffersChange(lines: TabLine[]): Promise<boolean> {
+  const { el } = await mount({
+    currentOrders: current(),
+    groups,
+    now,
+    bills: [bill("open")],
+    lines: lines.map((each) => ({ ...each, sentAt: null, firedAt: null })),
+  });
+  el.style.width = "1280px";
+  await resized(el);
+  const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
+  await panel.updateComplete;
+  await openSentDetails(panel, "l-flan");
+  expect(panel.shadowRoot!.querySelector("li[data-open] [data-sent-action]")).not.toBeNull();
+  const shown = panel.shadowRoot!.querySelector("li[data-open] [data-sent-line-change]") !== null;
+  cleanupWidgets();
+  return shown;
+}
+
 async function editNote(el: TillTableOrderScreen, note: string) {
   const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
   await picker.updateComplete;
@@ -168,12 +196,12 @@ async function editNote(el: TillTableOrderScreen, note: string) {
   await el.updateComplete;
 }
 
-it("offers Change dish on a held row at a While held or waiting station", async () => {
-  expect(await offeredFor({ lines: [line()] })).toBe(true);
+it("offers Change… on a held row at a While held or waiting station", async () => {
+  expect(await heldOffersChange([line()])).toBe(true);
 });
 
-it("offers Change dish at a While held station only while the row is held", async () => {
-  expect(await offeredFor({ lines: [line({ changesAfterSending: "held" })] })).toBe(true);
+it("offers Change… at a While held station only while the row is held", async () => {
+  expect(await heldOffersChange([line({ changesAfterSending: "held" })])).toBe(true);
   expect(
     await offeredFor({ lines: [coffee({ changesAfterSending: "held" })] }, "l-coffee", null),
   ).toBe(false);
@@ -258,10 +286,10 @@ it("offers no Change dish when the till does not have the dish's product", async
   );
 });
 
-it("offers and sends Change dish on a part-paid bill", async () => {
+it("offers no Change… on a part-paid bill, as the bill holds money", async () => {
   const el = await openRow({
     lines: [line()],
-    bills: [{ ...bill("open"), outstanding: "8.00", hasPayments: true }],
+    bills: [{ ...bill("open"), outstanding: "8.00", hasPayments: true, holdsMoney: true }],
     billBalance: {
       workingOrderId: "wo-4",
       status: "open",
@@ -272,6 +300,17 @@ it("offers and sends Change dish on a part-paid bill", async () => {
       tips: "0.00",
       payments: [],
     },
+  });
+  const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
+  expect(panel.shadowRoot!.querySelector("li[data-open] [data-sent-action]")).not.toBeNull();
+  expect(panel.shadowRoot!.querySelector("li[data-open] [data-sent-line-change]")).toBeNull();
+  expect(q<WtDialog>(el, "[data-sent-line-dialog]")!.open).toBe(false);
+});
+
+it("offers and sends Change dish on a bill whose payment was given back in full", async () => {
+  const el = await openRow({
+    lines: [line()],
+    bills: [{ ...bill("open"), outstanding: "10.00", hasPayments: true }],
   });
   expect(offered(el)).toBe(true);
   const seen = changes(el);
@@ -388,8 +427,12 @@ it("shows the note only in its field while the dish can be changed", async () =>
 it("opens a fresh, unchanged window for another row", async () => {
   const el = await openRow({ lines: [line()] });
   await editNote(el, "warm, no cream");
+  // The screen lets go of the row on `wt-close`, which comes after `open` turns false.
+  const closed = new Promise((resolve) =>
+    q(el, "[data-sent-line-dialog]")!.addEventListener("wt-close", resolve, { once: true }),
+  );
   await userEvent.click(q(el, "[data-sent-line-close]")!);
-  await expect.poll(() => q<WtDialog>(el, "[data-sent-line-dialog]")!.open).toBe(false);
+  await closed;
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
   await openSentChange(panel, "l-flan");
   await el.updateComplete;
@@ -407,8 +450,8 @@ class SentChangeLeaveApp extends LitElement {
         .menus=${menuOf(products)}
         .lines=${this.lines}
         .bills=${[bill("open")]}
-        .groups=${groups}
-        .currentOrders=${current()}
+        .groups=${firedGroups}
+        .currentOrders=${firedGroup3(current())}
         .now=${now}
         .draftStore=${new DraftStore()}
       ></till-table-order-screen
@@ -417,7 +460,7 @@ class SentChangeLeaveApp extends LitElement {
 }
 customElements.define("sent-change-leave-test-app", SentChangeLeaveApp);
 
-/** Opens the Sent window of the held Flan, or of the fired Coffee when `lines` hold it. */
+/** Opens the Sent window of the fired Flan, or of the fired Coffee when `lines` hold it. */
 async function openInApp(lines?: TabLine[], lineId = "l-flan") {
   const { el: app } = await mountWidget<SentChangeLeaveApp>(
     "sent-change-leave-test-app",
@@ -593,12 +636,12 @@ it("raises a row of 2 as one save naming both dishes, with the row's new total",
   const portion = (lineId: string, lineNo: number) =>
     row(lineId, "Flan", "1.000", {
       lineNo,
-      released: false,
-      firedAt: null,
-      kitchen: { stationId: null, movable: false, state: "queued", firedAt: null },
+      released: true,
+      firedAt: sent,
+      kitchen: { stationId: null, movable: false, state: "queued", firedAt: sent },
     });
   const orders = current();
-  orders.groups[2] = currentGroup("g3", 3, "held", [portion("l-flan", 1), portion("l-flan-2", 2)]);
+  orders.groups[2] = currentGroup("g3", 3, "fired", [portion("l-flan", 1), portion("l-flan-2", 2)]);
   const el = await openRow({
     currentOrders: orders,
     lines: [

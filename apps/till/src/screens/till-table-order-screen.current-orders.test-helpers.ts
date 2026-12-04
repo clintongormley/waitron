@@ -171,3 +171,31 @@ export function snoozed(dueAt: string | null = "2026-09-28T20:15:00.000Z"): Curr
     ),
   };
 }
+
+/** `orders` with group 3 fired and its dishes not started, as `firedGroups` lists it: their
+ * Change… asks whether the kitchen has started them. */
+export function firedGroup3(orders: CurrentOrders): CurrentOrders {
+  return {
+    ...orders,
+    groups: orders.groups.map((group) =>
+      group.id !== "g3"
+        ? group
+        : {
+            ...currentGroup("g3", 3, "fired", []),
+            rows: group.rows.map(({ kitchen, ...each }) =>
+              row(each.lineId, each.name, each.quantity, {
+                ...each,
+                released: true,
+                firedAt: fired,
+                requestedAt: fired,
+                kitchen: kitchen && { ...kitchen, firedAt: fired, requestedAt: fired },
+              }),
+            ),
+          },
+    ),
+  };
+}
+
+export const firedGroups = groups.map((group) =>
+  group.id === "g3" ? orderGroup("g3", 3, "fired") : group,
+);

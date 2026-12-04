@@ -5,9 +5,17 @@ import type { TabLine } from "../api/kitchen-api.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
-import { current, groups, now } from "./till-table-order-screen.current-orders.test-helpers.js";
-import { resized, showView } from "./till-table-order-screen.test-helpers.js";
+import {
+  current,
+  fired,
+  firedGroup3,
+  firedGroups,
+  groups,
+  now,
+} from "./till-table-order-screen.current-orders.test-helpers.js";
+import { flan, menuOf, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+import { DraftStore } from "../state/draft-sync.js";
 import "../till-app.js";
 import { openSentDetails } from "../../test/open-sent-row.js";
 
@@ -106,6 +114,43 @@ describe.each(["en", "es"] as const)("Sent dish actions in %s", (locale) => {
         await userEvent.keyboard("{Escape}");
         await expect.poll(() => popup.matches(":popover-open")).toBe(false);
       }
+    });
+
+    it("asks in place whether the kitchen started a fired dish", async () => {
+      await page.viewport(1280, 1000);
+      setLocale(locale);
+      const { el, host } = await mountWidget<TillTableOrderScreen>(
+        "till-table-order-screen",
+        {
+          orderId: "wo-4",
+          products: [flan],
+          menus: menuOf([flan]),
+          draftStore: new DraftStore(),
+          groups: firedGroups,
+          currentOrders: firedGroup3(current()),
+          lines: [{ ...line, productId: flan.id, menuItemId: flan.menuItemId!, firedAt: fired }],
+          now,
+        },
+        theme,
+      );
+      host.style.width = "100%";
+      await resized(el);
+      await showView(el, "order", { ifShown: true });
+      const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
+      await panel.updateComplete;
+      await openSentDetails(panel, "l-flan");
+      await userEvent.click(
+        panel.shadowRoot!.querySelector("li[data-open] [data-sent-line-change]")!,
+      );
+      await panel.updateComplete;
+      const answers = [
+        ...panel.shadowRoot!.querySelectorAll<HTMLElement>(
+          "li[data-open] [data-sent-change-answer]",
+        ),
+      ];
+      expect(answers).toHaveLength(2);
+      for (const answer of answers) expect(answer.checkVisibility()).toBe(true);
+      await expectNoA11yViolations(host);
     });
   });
 });

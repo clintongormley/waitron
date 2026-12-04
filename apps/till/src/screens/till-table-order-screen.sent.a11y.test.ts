@@ -7,7 +7,14 @@ import { setLocale } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
-import { current, groups, now } from "./till-table-order-screen.current-orders.test-helpers.js";
+import {
+  current,
+  fired,
+  firedGroup3,
+  firedGroups,
+  groups,
+  now,
+} from "./till-table-order-screen.current-orders.test-helpers.js";
 import { beer, flan, menuOf, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { openSentChange, openSentDetails, openSentRow } from "../../test/open-sent-row.js";
@@ -35,8 +42,8 @@ describe.each(["en", "es"] as const)("Sent on the table in %s", (locale) => {
         unitPriceGross: "2.00",
         servedAt: null,
         courseId: null,
-        sentAt: null,
-        firedAt: null,
+        sentAt: fired,
+        firedAt: fired,
         state: "queued",
         note: "warm",
         listId: null,
@@ -53,8 +60,8 @@ describe.each(["en", "es"] as const)("Sent on the table in %s", (locale) => {
           menus: menuOf([beer, flan]),
           lines: [flanLine],
           draftStore: new DraftStore(),
-          groups,
-          currentOrders: current(),
+          groups: firedGroups,
+          currentOrders: firedGroup3(current()),
           now,
         },
         theme,

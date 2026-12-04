@@ -604,7 +604,7 @@ by the design, decided, wording fixed in the build, or out of scope) is in
 are built with TILL-REDESIGN-1 and deleted as each lands. They were separate entries, many of them questions, until
 2026-11-24.
 
-- **A Quantity box in the window a sent dish's ⋮ → Change… opens** (seen on phone screens, 2026-11-25).
+- **A Quantity box in the Change dish window (a started dish's ⋮ → Change…)** (seen on phone screens, 2026-11-25).
 - **A893. Review every table state and its look (owner, 2026-10-18)**, including the new job wording.
   [Detail](till.md#a893-owner-review-of-every-table-state-and-its-look-after-a757-lands)
 - **A856. Moving and clearing share a dashed outline on the till map.** Their words say which action to take.

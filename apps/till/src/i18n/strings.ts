@@ -1654,6 +1654,14 @@ export const en = {
     "{dish} has already been served and can no longer be changed. Use Cancel… to take it off the bill.",
   "table.void_line": "Cancel…",
   "table.change_sent": "Change…",
+  "table.change_ask": "Has the kitchen started it?",
+  "table.sent_not_started": "Not started yet",
+  "table.sent_started": "Started",
+  "table.change_to_new_order": "Back to New order",
+  "table.change_paid":
+    "This bill has taken a payment, so {dish} can't go back to New order. Use Cancel… and order it again.",
+  "table.change_choice_gone":
+    "{dish}'s choices are no longer on the menu. Use Cancel… and order it again.",
   "table.part_unserved": "{n} not served yet",
   "table.part_served": "{n} served",
   "table.part_served_one": "1 served",
@@ -4684,6 +4692,14 @@ export const es: Record<StringKey, string> = {
     "{dish} ya se ha servido y no se puede cambiar. Usa Cancelar… para quitarlo de la cuenta.",
   "table.void_line": "Cancelar…",
   "table.change_sent": "Cambiar…",
+  "table.change_ask": "¿La cocina ya lo ha empezado?",
+  "table.sent_not_started": "Aún no se ha empezado",
+  "table.sent_started": "Empezado",
+  "table.change_to_new_order": "Vuelve a Nuevo pedido",
+  "table.change_paid":
+    "Esta cuenta ya tiene un pago, así que {dish} no puede volver a Nuevo pedido. Usa Cancelar… y pídelo de nuevo.",
+  "table.change_choice_gone":
+    "Las opciones de {dish} ya no están en la carta. Usa Cancelar… y pídelo de nuevo.",
   "table.part_unserved": "{n} sin servir aún",
   "table.part_served": "{n} servidos",
   "table.part_served_one": "1 servido",

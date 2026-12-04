@@ -850,6 +850,22 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "That station no longer exists. Choose another",
     es: "Esa estación ya no existe. Elige otra",
   },
+  "line_recall.discounted": {
+    en: "This dish has a discount, so it can't go back to New order. Use Cancel… and order it again",
+    es: "Este plato tiene un descuento, así que no puede volver a Nuevo pedido. Usa Cancelar… y pídelo de nuevo",
+  },
+  "line_recall.custom_item": {
+    en: "This dish has its own price, so it can't go back to New order. Use Cancel… and order it again",
+    es: "Este plato tiene su propio precio, así que no puede volver a Nuevo pedido. Usa Cancelar… y pídelo de nuevo",
+  },
+  "line_recall.set_menu_dish": {
+    en: "This dish is part of a set menu, so it can't go back to New order. Use Cancel… and order it again",
+    es: "Este plato es parte de un menú, así que no puede volver a Nuevo pedido. Usa Cancelar… y pídelo de nuevo",
+  },
+  "line_recall.cancelled_part": {
+    en: "Part of this dish is cancelled. Use Cancel… for the rest",
+    es: "Parte de este plato está cancelada. Usa Cancelar… para el resto",
+  },
   "ticket.already_fired": {
     en: "This item has already been sent and cannot be changed. You can cancel it",
     es: "Este artículo ya se ha enviado y no se puede cambiar. Puedes cancelarlo",

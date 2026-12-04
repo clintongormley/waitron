@@ -124,6 +124,8 @@ export class TillSentOrders extends LitElement {
   /** The bill's pending discounts; one on a dish is drawn under its row. */
   @property({ attribute: false }) discounts: BillDiscountsView | null = null;
   @property({ type: Boolean }) busy = false;
+  /** The dish being taken back to New order, whose open row's More sheet stays open while busy. */
+  @property({ attribute: false }) holdOpenLineId: string | undefined;
   @property({ type: Boolean }) tablePayFirst = false;
   @property({ attribute: false }) now?: number;
   /** What an open row's More sheet holds, given the row and its drawn price. */
@@ -931,6 +933,7 @@ export class TillSentOrders extends LitElement {
             groupId,
             drawn,
             busy: this.busy,
+            holdOpen: row.slices.some((slice) => slice.row.lineId === this.holdOpenLineId),
             presses: this.#servePresses,
             serve: (serve, shown, event) =>
               this.#serveRow(row, serve, drawn, groupId, shown, opening, event),

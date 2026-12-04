@@ -6,6 +6,7 @@ import {
   multiplyDecimal,
   divideDecimal,
   MONEY_SCALE,
+  perDishExtraPicks,
 } from "@waitron/shared";
 
 /** A dish's extras child, and how many of it go with one of the dish. */
@@ -44,19 +45,6 @@ export function extraQuantityFor(
   priceQuantity: Decimal = decimal("1"),
 ): Decimal {
   return multiplyDecimal(multiplyDecimal(dishQuantity, decimal(String(perDish))), priceQuantity);
-}
-export function perDishExtraPicks(
-  childQuantity: string,
-  dishQuantity: string,
-  priceQuantity: string,
-): number {
-  return Number(
-    divideDecimal(
-      decimal(childQuantity),
-      multiplyDecimal(decimal(dishQuantity), decimal(priceQuantity)),
-      0,
-    ),
-  );
 }
 /**
  * The same composition `grossRows` uses for a line's gross total, so a split line's `line_total` is

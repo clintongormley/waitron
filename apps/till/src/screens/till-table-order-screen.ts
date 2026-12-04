@@ -92,7 +92,6 @@ import {
   decimal,
   formatMoney,
   multiplyDecimal,
-  perDishOptionQuantity,
   subtractDecimal,
   type BillSetMenuState,
   type Decimal,
@@ -155,10 +154,14 @@ import type {
   ModifierConfirmDetail,
   TillModifierPicker,
 } from "../widgets/modifier-picker.js";
-import { deriveExtraSelections } from "../state/held-extras.js";
-import { deriveOptionSelections, sameOptionSelections } from "../state/held-options.js";
+import { sameOptionSelections } from "../state/held-options.js";
+import { SentChangeFlow } from "./sent-change-flow.js";
 import { offeredListsOf } from "../state/order-line.js";
-import type { LineSelection, SelectedExtra } from "../state/working-order.js";
+import {
+  type SentChangeSeed,
+  sentChangeSeedOf,
+  storedSentFacts,
+} from "../state/sent-change-seed.js";
 import {
   partyScope,
   partyTablesLabel,
@@ -602,15 +605,6 @@ type ActionStep =
  * were not. */
 const splitRowsUnreadSentence = (): string => t("table.split_updated_elsewhere");
 
-/** What a Sent window's fields start from: the product and selection, and its dishes' stored facts. */
-type SentChangeSeed<Pending> = {
-  pending: Pending;
-  /** Each member's count, note, answers and extras rows as stored, never through the live menu. */
-  stored: string;
-  product: TillProduct;
-  selection: LineSelection;
-};
-
 interface LinesIndex {
   lines: readonly TabLine[];
   byNo: Map<number, TabLine>;
@@ -884,6 +878,37 @@ export class TillTableOrderScreen extends LitElement {
     pending: NonNullable<TillTableOrderScreen["sentLinePending"]>;
     action: "void" | "comp";
   } | null = null;
+  readonly #change = new SentChangeFlow<NonNullable<TillTableOrderScreen["sentLinePending"]>>(
+    this,
+    {
+      where: () => ({ billId: this.orderId, store: this.#draftStore }),
+      pending: () => this.sentLinePending,
+      blocked: () => this.busy || this.groupCommandBusy,
+      members: () => this.#sentLineMembers(),
+      lines: (members) => this.#sentChangeLines(members),
+      children: () => this.#linesIndex().children,
+      live: (line) => this.#liveProduct(line),
+      nameOf: (line) => this.#nameForLine(line),
+      bills: () => this.bills,
+      setMenuDishes: () => this.#menuDishes(),
+      focus: (...selectors) => this.#focusOpenSentRow(...selectors),
+      openWindow: (pending) => this.#openSentWindow(pending),
+      dispatch: (detail) => this.#dispatch("recall-line", detail),
+      sheetOpen: (lineId) =>
+        this.renderRoot
+          .querySelector("till-sent-orders")
+          ?.openMore(lineId)
+          ?.hasAttribute("data-open") === true,
+      letGo: (pending, lineId) => {
+        this.renderRoot.querySelector("till-sent-orders")?.openMore(lineId)?.hide();
+        if (this.sentLinePending === pending) this.sentLinePending = null;
+      },
+      started: (pending, lineId) => {
+        this.renderRoot.querySelector("till-sent-orders")?.openMore(lineId)?.hide();
+        this.sentWindow = pending;
+      },
+    },
+  );
   /** What the open Sent window's fields last reported, for the row it was opened on. */
   @state() private sentChange: {
     pending: NonNullable<TillTableOrderScreen["sentLinePending"]>;
@@ -1882,6 +1907,9 @@ export class TillTableOrderScreen extends LitElement {
     }
     this.#followSentPart();
     this.#followSentChange();
+    this.#change.openRecalled(this.groupCommandBusy, (store, line) =>
+      this.#openRow.open(store, line),
+    );
   }
 
   /** Once the which-part step's action may no longer take either part, goes back to the dish's
@@ -1913,7 +1941,7 @@ export class TillTableOrderScreen extends LitElement {
     const members = pending === null ? undefined : this.#sentLineMembers();
     const lines = members === undefined ? undefined : this.#sentChangeLines(members);
     if (lines !== undefined && seed?.pending === pending) {
-      if (seed.stored === this.#storedSentFacts(lines)) return;
+      if (seed.stored === storedSentFacts(lines, this.#linesIndex().children)) return;
       if (this.#sentChangeHeld(pending!)) this.sentChangeOvertaken = pending;
       this.sentChangeRefused = null;
     }
@@ -2223,72 +2251,17 @@ export class TillTableOrderScreen extends LitElement {
     return (lines as TabLine[]).every(editable) ? (lines as TabLine[]) : undefined;
   }
 
-  /** The dish as its fields open on it: the live product's lists at the line's own name and price,
-   * with the line's picks. A pick no list offers any more stays, as a stale pick, when the dish
-   * offers extras, so the fields name it rather than drop it. */
   #sentChangeSeedFor(
     pending: NonNullable<typeof this.sentLinePending>,
     lines: readonly TabLine[],
   ): SentChangeSeed<NonNullable<typeof this.sentLinePending>> {
     if (this.#sentChangeSeed?.pending !== pending)
-      this.#sentChangeSeed = this.#sentChangeSeedOf(pending, lines);
+      this.#sentChangeSeed = sentChangeSeedOf(pending, lines, {
+        children: this.#linesIndex().children,
+        live: this.#liveProduct(lines[0]!)!,
+        nameOf: (line) => this.#nameForLine(line),
+      });
     return this.#sentChangeSeed;
-  }
-
-  #sentChangeSeedOf(
-    pending: NonNullable<typeof this.sentLinePending>,
-    lines: readonly TabLine[],
-  ): SentChangeSeed<NonNullable<typeof this.sentLinePending>> {
-    const line = lines[0]!;
-    const live = this.#liveProduct(line)!;
-    const offered = offeredListsOf(live);
-    const sendsExtras = offered.some((entry) => entry.kind === "extras");
-    const extras: SelectedExtra[] = [];
-    for (const child of this.#linesIndex().children.get(line.lineNo) ?? []) {
-      const held = {
-        productId: child.productId,
-        listId: child.listId,
-        name: this.#nameForLine(child),
-        price: child.unitPriceGross,
-        quantity: perDishOptionQuantity(
-          child.quantity,
-          multiplyDecimal(decimal(line.quantity), decimal(child.priceQuantity ?? "1")),
-        ),
-      };
-      const [kept] = deriveExtraSelections(offered, [held]).extras;
-      if (kept !== undefined) extras.push(kept);
-      else if (sendsExtras)
-        extras.push({ ...held, listId: held.listId ?? "", productId: held.productId ?? "" });
-    }
-    return {
-      pending,
-      stored: this.#storedSentFacts(lines),
-      product: {
-        ...live,
-        name: this.#nameForLine(line),
-        unitPrice: line.unitPriceGross,
-        variants: [],
-      },
-      selection: {
-        extras,
-        options: deriveOptionSelections(offered, line.optionSnapshots).options,
-        note: line.note ?? "",
-      },
-    };
-  }
-
-  #storedSentFacts(lines: readonly TabLine[]): string {
-    const children = this.#linesIndex().children;
-    return JSON.stringify(
-      lines.map((each) => [
-        each.quantity,
-        each.note ?? "",
-        (each.optionSnapshots ?? []).map((answer) => JSON.stringify(answer)).sort(),
-        (children.get(each.lineNo) ?? [])
-          .map((row) => JSON.stringify([row.listId, row.productId, row.quantity]))
-          .sort(),
-      ]),
-    );
   }
 
   /** A bill with no party is adjusted from the counter's basket, not from this screen. */
@@ -2769,6 +2742,11 @@ export class TillTableOrderScreen extends LitElement {
         .billLabels=${new Map(bills.map((bill) => [bill.workingOrderId, billLabel(bill)]))}
         .discounts=${this.#discounts()}
         .busy=${this.busy || this.groupCommandBusy || this.currentOrdersUnread}
+        .holdOpenLineId=${
+          this.#change.of(this.sentLinePending)?.busy
+            ? this.sentLinePending!.info.lineId
+            : undefined
+        }
         .now=${this.now}
         @wt-row-actions-toggle=${this.#placeOrderPanels}
         @reorder-held=${(event: CustomEvent<SentReorderDetail>) => {
@@ -2796,7 +2774,9 @@ export class TillTableOrderScreen extends LitElement {
         .sheetFor=${(row: SentRow, price: string) => this.#sentSheet(row, price)}
         @sent-line-closed=${(event: Event) => {
           event.stopPropagation();
-          if (this.sentWindow !== this.sentLinePending) this.sentLinePending = null;
+          const pending = this.sentLinePending;
+          if (this.sentWindow !== pending && !this.#change.of(pending)?.busy)
+            this.sentLinePending = null;
           this.sentStationAsking = null;
         }}
         @sent-line-info=${(event: CustomEvent<SentLineInfo>) => {
@@ -2953,14 +2933,18 @@ export class TillTableOrderScreen extends LitElement {
     dishes: ReturnType<typeof sentMenuDishes>;
   };
 
-  /** {@link sentRowPortionKey} as the sent rows draw it once the bill's lines and current orders
-   * agree, with each portion's allergy and set menu. */
-  #sentPortionKey(): (slice: SentSlice) => SentRowPortionKey | null {
+  #menuDishes(): ReturnType<typeof sentMenuDishes> {
     const setMenus = this.#setMenus;
     let cached = this.#sentMenuDishes;
     if (cached === undefined || cached.setMenus !== setMenus)
       cached = this.#sentMenuDishes = { setMenus, dishes: sentMenuDishes(setMenus) };
-    const shown = sentPortionsApart(this.#allergy()?.snapshot ?? null, cached.dishes);
+    return cached.dishes;
+  }
+
+  /** {@link sentRowPortionKey} as the sent rows draw it once the bill's lines and current orders
+   * agree, with each portion's allergy and set menu. */
+  #sentPortionKey(): (slice: SentSlice) => SentRowPortionKey | null {
+    const shown = sentPortionsApart(this.#allergy()?.snapshot ?? null, this.#menuDishes());
     return (slice) =>
       sentRowPortionKey(
         slice,
@@ -3299,6 +3283,7 @@ export class TillTableOrderScreen extends LitElement {
       return nothing;
     const { offers, takeBack, apart } = this.#sentOffers(members!);
     const share = sentWindowShare(members!, takeBack);
+    const recall = this.#change.of(pending);
     const asked = this.sentPart?.pending === pending ? this.sentPart.action : undefined;
     // Asked only while the action may still take either part, by the rule `sentChoices` asks by.
     const part =
@@ -3319,15 +3304,27 @@ export class TillTableOrderScreen extends LitElement {
         kind: "working",
         id: lead.lineId,
       }),
-      disabled: this.busy || this.groupCommandBusy || this.sentStationAsking !== null,
+      disabled:
+        this.busy ||
+        this.groupCommandBusy ||
+        this.sentStationAsking !== null ||
+        recall?.busy === true,
       asking: this.sentStationAsking === pending,
+      change: recall && {
+        ask: recall.ask && (recall.busy || offers.change === "ask"),
+        busy: recall.busy,
+        refusal: recall.refusal,
+        notStarted: () => this.#change.recall(pending),
+        started: () => this.#openSentWindow(pending),
+        back: () => this.#change.change(pending, false),
+      },
       choices: sentChoices(
-        offers,
+        recall?.busy === true && !recall.ask ? { ...offers, change: "recall" } : offers,
         (action) =>
           action === "unserve"
             ? this.#unserveFromSentLine(pending)
             : action === "change"
-              ? this.#openSentWindow(pending)
+              ? this.#change.change(pending, offers.change)
               : this.#actOnSentLine(pending, action),
         (action) => this.#askSentPart(pending, action),
       ),
@@ -3353,10 +3350,10 @@ export class TillTableOrderScreen extends LitElement {
   } {
     const takeBack = this.#sentTakeBack(members);
     const apart = this.#sentServedApart(members, takeBack);
-    const offers = {
+    const offers: SentOffers = {
       fire: members.every((member) => this.#canFireSent(member)),
       unserve: takeBack !== undefined && takeBack.every((member) => this.#sentBillOpen(member.row)),
-      change: this.#sentChangeLines(members) !== undefined,
+      change: this.#change.offer(members) ?? false,
       station: members.every((member) => this.#canMoveSent(member)),
       comp: this.#sentCompTarget(members) !== undefined,
       compServed: apart !== undefined && this.#sentCompTarget(apart) !== undefined,
@@ -3368,6 +3365,7 @@ export class TillTableOrderScreen extends LitElement {
 
   #openSentWindow(pending: NonNullable<typeof this.sentLinePending>): void {
     if (pending !== this.sentLinePending || this.busy || this.groupCommandBusy) return;
+    this.#change.clear();
     this.sentWindow = pending;
   }
 

@@ -119,11 +119,17 @@ guarda un cambio. Si el plato ya no está en la carta y pide una nueva elección
 Vuelve a abrir el plato y guarda un cambio para quitar el extra.
 
 Para cambiar un plato ya enviado en una mesa, tócalo entre los platos enviados, arriba
-del pedido, pulsa **Más** (⋮) al final de su fila, elige **Cambiar…**, cámbialo y pulsa
-**Cambiar plato**. Solo se guarda ese plato, y la estación recibe el cambio. Una fila de platos iguales
-cambia entera. Para quitar uno o varios platos enviados de la cuenta, usa **Cancelar…**.
-Cuando la estación ya ha empezado un plato, o ya se ha servido parte de él, no se puede cambiar.
-El plato conserva el precio al que se vendió.
+del pedido, pulsa **Más** (⋮) al final de su fila y elige **Cambiar…**. Un plato en espera vuelve a
+**Nuevo pedido**: cámbialo como un plato nuevo y envíalo de nuevo. Se cobra a su precio del momento
+en que se vuelve a enviar. En un plato ya marchado que la estación aún no ha empezado, la caja
+pregunta **¿La cocina ya lo ha empezado?**, y **Aún no se ha empezado** lo devuelve a **Nuevo
+pedido** igual. **Empezado**, o un plato que la estación ya muestra empezado, abre en cambio
+**Cambiar plato**, donde el plato conserva el precio al que se vendió: cámbialo y pulsa
+**Cambiar plato**, y la estación recibe el cambio. Cuando la estación ya ha empezado el plato, el
+servidor solo acepta allí más unidades y rechaza cualquier otro cambio. Una fila de platos iguales
+cambia entera. **Cambiar…** no aparece mientras la cuenta tiene un pago, ni en un plato servido, con
+descuento, de un menú, con precio propio o cancelado en parte. Para quitar uno o varios platos
+enviados de la cuenta, usa **Cancelar…**; pide el plato de nuevo para cambiarlo.
 
 Elige **Deshabilitar** en la ventana de confirmación para apagar la lista y conservar sus vínculos
 con los productos. Para volver a usarla, enciende **Activa** en el editor y guarda. Corrige los
@@ -166,8 +172,9 @@ Para cambiar un plato aún no enviado, abre su fila y elige **Opciones**, o **No
 su nota. En el mostrador, toca **ⓘ** junto al plato. Se abre la misma pantalla con lo que ya se eligió, y **Guardar** muestra lo que cuesta ahora
 el plato, como **Guardar · 23,50 €**. En un plato que cuenta en un menú, arriba se ve lo que añade
 a la cuenta y **Guardar** no muestra importe. **Guardar** sigue en gris hasta que cambias algo. Cerca del pie,
-**Contiene** reúne los alérgenos del plato y los de los extras elegidos. Mientras un plato enviado aún
-se puede cambiar, **Cambiar…** en su **Más** (⋮) muestra sus listas con los mismos botones.
+**Contiene** reúne los alérgenos del plato y los de los extras elegidos. Un plato enviado que
+**Cambiar…** devuelve a **Nuevo pedido** se cambia allí igual, y **Cambiar plato** muestra las
+listas de un plato empezado con los mismos botones.
 
 El operador lee siempre el nombre del personal. La caja es una pantalla para el personal: el texto del
 comensal es lo que imprime el ticket, y el de la estación es lo que imprime la comanda de estación.

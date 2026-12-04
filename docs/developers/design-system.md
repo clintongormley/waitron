@@ -7882,7 +7882,11 @@ with "n of m served"; and its allergens and diet labels as pills, with the aller
 allergic to it. Its actions follow as icon rows with a `wt-menu-row` each: Fire now, Undo served,
 Change…, Discount…, Move to station…, then Cancel… in the danger tone. When Cancel… or Discount…
 needs you to choose a portion, the two full-width answers take the actions' place under Back. Undo served asks how many in the how-many window when more than one whole
-portion can be taken back. Change… opens a window holding only the dish's Change dish fields.
+portion can be taken back. Change… on a held dish takes it back to New order and opens it there; on
+a fired dish not started it asks "Has the kitchen started it?" in place, the same way, with Not
+started yet and Started as `wt-answer-row`s under a Back named Change… (`sentChangeAsk`,
+`apps/till/src/widgets/sent-change-step.ts`); on a started dish, and after Started, it opens a
+window holding only the dish's Change dish fields.
 Move to station… opens a `wt-step-sheet` anchored to the dish's More (`moveStationSheet`,
 `apps/till/src/widgets/move-station-sheet.ts`): the stations as `wt-answer-row`s across the same sheet surface, the one making
 the dish marked current with "Making it now", a Back to the dish's sheet, and one tap moves it. A row of one dish with no Serve buttons,

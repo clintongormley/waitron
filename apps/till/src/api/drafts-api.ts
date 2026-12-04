@@ -173,6 +173,28 @@ export interface DraftTakeover {
   submissionId: string;
 }
 
+/** The box's `RecallAsk`: every dish line of the row, and the dish as the till read it. */
+export interface RecallAsk {
+  lineIds: string[];
+  expectedBillRevision: number;
+  expectedPartyRevision: number;
+  expectedEdit: BillEditExpected;
+  submissionId: string;
+  line: {
+    menuItemId: string;
+    variantId: string | null;
+    options: OptionSelection[];
+    extras: ExtraSelection[];
+    note: string | null;
+  };
+}
+
+export type RecalledLine = BillDraftSnapshot & {
+  revision: number;
+  partyRevision: number;
+  recalledLineId: string;
+};
+
 export interface DraftDiscard {
   submissionId: string;
   revision: number;
@@ -397,6 +419,20 @@ export class DraftsApi extends PaymentsApi {
       `/api/parties/${partyId}/drafts/${draftId}/take-over`,
       "POST",
       command,
+      options.signal,
+    );
+  }
+  /** Take a sent dish back into the bill's New order; a repeat of the submission id answers as the first. */
+  recallLine(
+    partyId: string,
+    billId: string,
+    ask: RecallAsk,
+    options: ReadOptions = {},
+  ): Promise<RecalledLine> {
+    return this.#request(
+      `/api/parties/${partyId}/bills/${billId}/recall`,
+      "POST",
+      ask,
       options.signal,
     );
   }

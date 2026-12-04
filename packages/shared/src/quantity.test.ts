@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { perDishOptionQuantity } from "./quantity.js";
+import { perDishExtraPicks, perDishOptionQuantity } from "./quantity.js";
 
 describe("perDishOptionQuantity", () => {
   it("recovers the per-dish count from a combined child quantity", () => {
@@ -20,5 +20,20 @@ describe("perDishOptionQuantity", () => {
   it("returns 1 (the no-badge value) for degenerate inputs rather than NaN/Infinity", () => {
     expect(perDishOptionQuantity("2", "0")).toBe(1);
     expect(perDishOptionQuantity("x", "3")).toBe(1);
+  });
+});
+
+describe("perDishExtraPicks", () => {
+  it("divides an extra's stored quantity by its dish quantity", () => {
+    expect(perDishExtraPicks("6", "3", "1")).toBe(2);
+  });
+
+  it("counts an extra whose price covers several units once per price", () => {
+    // stored 12 = dish 3 × 2 picks × 2 units a price
+    expect(perDishExtraPicks("12", "3", "2")).toBe(2);
+  });
+
+  it("rounds to a whole pick", () => {
+    expect(perDishExtraPicks("5", "3", "1")).toBe(2);
   });
 });

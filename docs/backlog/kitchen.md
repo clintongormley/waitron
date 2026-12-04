@@ -165,6 +165,12 @@ dish made at the till stays ready. Removing an extra in that change takes the ex
 the bill without the money question (watcher, 2026-12-02 17:16; the owner confirmed it at 17:23:
 "Yes, as built").
 
+**2026-12-03 (A1762 PR 4a):** the till's Change… takes a held dish back to New order and opens it
+there, asks of a fired dish "Has the kitchen started it?" (Not started yet recalls it, Started opens
+the Change dish window), still opens the window for a started dish, and is hidden on a bill holding
+money and on discounted, set-menu, own-price and partly cancelled dishes. The kitchen step for a
+started dish is PR 4b.
+
 **2026-11-25 (A1080, owner's answer B of 2026-10-25).** If the save encounters "already fired",
 it keeps checking the other affected dishes for "already started". Paid, served and already-sent
 refusals still stop the save when encountered first. Checks such as paid work, served work and

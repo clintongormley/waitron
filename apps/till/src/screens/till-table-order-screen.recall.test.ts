@@ -1,0 +1,514 @@
+// Layer: the table screen's side of Change… taking a sent dish back to New order, before the app.
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
+import type { WtDialog, WtRowActions } from "@waitron/ui";
+import type { PartyBill } from "../api/floor-api.js";
+import type { CurrentOrders, TabLine } from "../api/kitchen-api.js";
+import { DraftStore } from "../state/draft-sync.js";
+import type { RecallLineDetail, RecallResult } from "../state/recall-command.js";
+import { setLocale } from "../i18n/t.js";
+import type { TillBasket } from "../widgets/basket.js";
+import type { TillModifierPicker } from "../widgets/modifier-picker.js";
+import type { TillSentOrders } from "../widgets/sent-orders.js";
+import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { flan, mount, resized } from "./till-table-order-screen.test-helpers.js";
+import {
+  current,
+  currentGroup,
+  fired,
+  groups,
+  now,
+  orderGroup,
+  row,
+} from "./till-table-order-screen.current-orders.test-helpers.js";
+import "./till-table-order-screen.js";
+import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+import { openSentDetails, openSentRow, sentRowButton } from "../../test/open-sent-row.js";
+
+beforeEach(() => setLocale("en"));
+afterEach(() => {
+  cleanupWidgets();
+  setLocale("en");
+});
+
+const bill: PartyBill = {
+  dining: "eat_in",
+  diningChoice: "none",
+  discounts: [],
+  workingOrderId: "wo-4",
+  revision: 0,
+  invoiceType: "F2",
+  recipient: null,
+  partyId: "v1",
+  label: null,
+  billNumber: 1,
+  billName: null,
+  status: "open",
+  total: "10.00",
+  outstanding: "10.00",
+  hasPayments: false,
+  receiptAvailable: false,
+};
+
+/** The bill line behind the held Flan row, or the fired one when `sentAt` is given. */
+function flanLine(over: Partial<TabLine> = {}): TabLine {
+  return {
+    changesAfterSending: "held-or-waiting",
+    id: "l-flan",
+    name: "Flan",
+    lineNo: 1,
+    groupId: "g3",
+    productId: flan.id,
+    quantity: "2.000",
+    unitPrecision: 0,
+    unitPriceGross: "2.00",
+    servedAt: null,
+    courseId: null,
+    sentAt: null,
+    firedAt: null,
+    state: "queued",
+    note: "warm",
+    listId: null,
+    menuItemId: flan.menuItemId!,
+    parentProductId: null,
+    stationId: "cold",
+    movable: true,
+    ...over,
+  };
+}
+
+const cream: TabLine = {
+  ...flanLine(),
+  id: "l-cream",
+  name: "Cream",
+  lineNo: 2,
+  parentLineNo: 1,
+  productId: "cream",
+  menuItemId: null,
+  listId: "list-extras",
+  quantity: "2.000",
+  priceQuantity: "1.000",
+  unitPriceGross: "1.00",
+  note: null,
+};
+
+/** Group 3's Flan fired, the kitchen's state `state`. */
+function firedFlan(state: "queued" | "preparing" = "queued"): Partial<TillTableOrderScreen> {
+  const orders: CurrentOrders = current();
+  orders.groups[2] = currentGroup("g3", 3, "fired", [
+    row("l-flan", "Flan", "2.000", {
+      kitchen: { stationId: null, movable: false, state, firedAt: fired },
+    }),
+  ]);
+  return {
+    currentOrders: orders,
+    groups: groups.map((group) => (group.id === "g3" ? orderGroup("g3", 3, "fired") : group)),
+    lines: [flanLine({ sentAt: fired, firedAt: fired, state })],
+  };
+}
+
+async function openFlan(over: Partial<TillTableOrderScreen> = {}) {
+  const { el } = await mount({
+    currentOrders: current(),
+    groups,
+    now,
+    bills: [bill],
+    lines: [flanLine(), cream],
+    ...over,
+  });
+  el.style.width = "1280px";
+  await resized(el);
+  const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
+  await panel.updateComplete;
+  await openSentDetails(panel, "l-flan");
+  await el.updateComplete;
+  const recalls: RecallLineDetail[] = [];
+  el.addEventListener("recall-line", (event) =>
+    recalls.push((event as CustomEvent<RecallLineDetail>).detail),
+  );
+  return { el, panel, recalls };
+}
+
+const inSheet = <T extends HTMLElement = HTMLElement>(panel: TillSentOrders, selector: string) =>
+  panel.shadowRoot!.querySelector<T>(`li[data-open] ${selector}`);
+
+async function tap(el: TillTableOrderScreen, panel: TillSentOrders, selector: string) {
+  const target = inSheet(panel, selector);
+  expect(target, `${selector} is drawn`).not.toBeNull();
+  await userEvent.click(target!);
+  await el.updateComplete;
+  await panel.updateComplete;
+}
+
+async function answer(
+  el: TillTableOrderScreen,
+  panel: TillSentOrders,
+  detail: RecallLineDetail,
+  result: RecallResult | undefined,
+) {
+  detail.settled(result);
+  await el.updateComplete;
+  await panel.updateComplete;
+}
+
+const windowOpen = (el: TillTableOrderScreen) =>
+  el.shadowRoot!.querySelector<WtDialog>("[data-sent-line-dialog]")!.open;
+
+it("takes a held dish straight back to New order, naming it as it was sent", async () => {
+  const { el, panel, recalls } = await openFlan();
+  await tap(el, panel, "[data-sent-line-change]");
+  expect(inSheet(panel, "[data-sent-change-question]")).toBeNull();
+  expect(recalls.map(({ lineIds, line, dish }) => ({ lineIds, line, dish }))).toEqual([
+    {
+      lineIds: ["l-flan"],
+      line: {
+        menuItemId: "offer-flan",
+        variantId: null,
+        options: [],
+        extras: [{ listId: "list-extras", picks: [{ productId: "cream", quantity: 1 }] }],
+        note: "warm",
+      },
+      dish: "Flan",
+    },
+  ]);
+  expect(windowOpen(el)).toBe(false);
+});
+
+it("takes a held row of two back as one recall naming both dishes", async () => {
+  const portion = (lineId: string, lineNo: number) =>
+    row(lineId, "Flan", "1.000", {
+      lineNo,
+      released: false,
+      firedAt: null,
+      kitchen: { stationId: null, movable: false, state: "queued", firedAt: null },
+    });
+  const orders = current();
+  orders.groups[2] = currentGroup("g3", 3, "held", [portion("l-flan", 1), portion("l-flan-2", 2)]);
+  const { el, panel, recalls } = await openFlan({
+    currentOrders: orders,
+    lines: [
+      flanLine({ quantity: "1.000", portion: true }),
+      flanLine({ id: "l-flan-2", lineNo: 2, quantity: "1.000", portion: true }),
+    ],
+  });
+  await tap(el, panel, "[data-sent-line-change]");
+  expect(recalls.map(({ lineIds, line }) => ({ lineIds, line }))).toEqual([
+    {
+      lineIds: ["l-flan", "l-flan-2"],
+      line: { menuItemId: "offer-flan", variantId: null, options: [], extras: [], note: "warm" },
+    },
+  ]);
+});
+
+it("names a row of two's extra once per dish, from the first dish's own extras rows", async () => {
+  const portion = (lineId: string, lineNo: number) =>
+    row(lineId, "Flan", "1.000", {
+      lineNo,
+      released: false,
+      firedAt: null,
+      kitchen: { stationId: null, movable: false, state: "queued", firedAt: null },
+    });
+  const orders = current();
+  orders.groups[2] = currentGroup("g3", 3, "held", [portion("l-flan", 1), portion("l-flan-2", 2)]);
+  const creamOf = (id: string, lineNo: number, parentLineNo: number) => ({
+    ...cream,
+    id,
+    lineNo,
+    parentLineNo,
+    quantity: "1.000",
+  });
+  const { el, panel, recalls } = await openFlan({
+    currentOrders: orders,
+    lines: [
+      flanLine({ quantity: "1.000", portion: true }),
+      flanLine({ id: "l-flan-2", lineNo: 2, quantity: "1.000", portion: true }),
+      creamOf("l-cream", 3, 1),
+      creamOf("l-cream-2", 4, 2),
+    ],
+  });
+  await tap(el, panel, "[data-sent-line-change]");
+  expect(recalls.map(({ lineIds, line }) => ({ lineIds, line }))).toEqual([
+    {
+      lineIds: ["l-flan", "l-flan-2"],
+      line: {
+        menuItemId: "offer-flan",
+        variantId: null,
+        options: [],
+        extras: [{ listId: "list-extras", picks: [{ productId: "cream", quantity: 1 }] }],
+        note: "warm",
+      },
+    },
+  ]);
+});
+
+it("keeps the held dish's Change… busy and every other action waiting while the recall runs", async () => {
+  const { el, panel, recalls } = await openFlan();
+  await tap(el, panel, "[data-sent-line-change]");
+  // The app saves New order first, which hides a sent dish's Change… while it sends.
+  el.draftStore!.sending = true;
+  el.requestUpdate();
+  await el.updateComplete;
+  await panel.updateComplete;
+  const change = inSheet(panel, "[data-sent-line-change]");
+  expect(change?.getAttribute("aria-busy")).toBe("true");
+  const actions = [...panel.shadowRoot!.querySelectorAll("li[data-open] [data-sent-action]")];
+  expect(actions.length).toBeGreaterThan(1);
+  expect(actions.every((action) => action.hasAttribute("disabled"))).toBe(true);
+  expect(recalls).toHaveLength(1);
+});
+
+it("asks about a fired dish, and Not started yet takes it back to New order", async () => {
+  const { el, panel, recalls } = await openFlan(firedFlan());
+  await tap(el, panel, "[data-sent-line-change]");
+  expect(inSheet(panel, "[data-sent-change-question]")?.textContent?.trim()).toBe(
+    "Has the kitchen started it?",
+  );
+  expect(inSheet(panel, "[data-sent-action]")).toBeNull();
+  expect(recalls).toHaveLength(0);
+  await tap(el, panel, '[data-sent-change-answer="not-started"]');
+  expect(recalls.map(({ lineIds }) => lineIds)).toEqual([["l-flan"]]);
+  expect(inSheet(panel, '[data-sent-change-answer="not-started"]')!.hasAttribute("busy")).toBe(
+    true,
+  );
+  expect(inSheet(panel, '[data-sent-change-answer="started"]')!.hasAttribute("disabled")).toBe(
+    true,
+  );
+  expect(windowOpen(el)).toBe(false);
+});
+
+it("opens the Change dish window when staff say the kitchen has started the dish", async () => {
+  const { el, panel, recalls } = await openFlan(firedFlan());
+  await tap(el, panel, "[data-sent-line-change]");
+  await tap(el, panel, '[data-sent-change-answer="started"]');
+  expect(windowOpen(el)).toBe(true);
+  expect(recalls).toHaveLength(0);
+});
+
+it("opens the Change dish window straight away for a dish the kitchen is preparing", async () => {
+  const { el, panel, recalls } = await openFlan(firedFlan("preparing"));
+  await tap(el, panel, "[data-sent-line-change]");
+  expect(inSheet(panel, "[data-sent-change-question]")).toBeNull();
+  expect(windowOpen(el)).toBe(true);
+  expect(recalls).toHaveLength(0);
+});
+
+it("offers no Change… on a bill holding money", async () => {
+  const { panel } = await openFlan({ bills: [{ ...bill, hasPayments: true, holdsMoney: true }] });
+  expect(inSheet(panel, "[data-sent-action]")).not.toBeNull();
+  expect(inSheet(panel, "[data-sent-line-change]")).toBeNull();
+});
+
+it.each(["locked", "sending"] as const)(
+  "offers no Change… while New order is %s",
+  async (change) => {
+    const draftStore = new DraftStore();
+    if (change === "locked") draftStore.lockEdits();
+    else draftStore.sending = true;
+    const { panel } = await openFlan({ draftStore });
+    expect(inSheet(panel, "[data-sent-action]")).not.toBeNull();
+    expect(inSheet(panel, "[data-sent-line-change]")).toBeNull();
+  },
+);
+
+it("says in the sheet why the dish did not go back, and offers it again", async () => {
+  const { el, panel, recalls } = await openFlan(firedFlan());
+  await tap(el, panel, "[data-sent-line-change]");
+  await tap(el, panel, '[data-sent-change-answer="not-started"]');
+  await answer(el, panel, recalls[0]!, {
+    refused: "bill.payments_received",
+    text: "This bill has taken a payment.",
+  });
+  expect(inSheet(panel, '[role="alert"]')?.textContent?.trim()).toBe(
+    "This bill has taken a payment.",
+  );
+  const notStarted = inSheet(panel, '[data-sent-change-answer="not-started"]')!;
+  expect(notStarted.hasAttribute("busy")).toBe(false);
+  expect(notStarted.hasAttribute("disabled")).toBe(false);
+  expect(windowOpen(el)).toBe(false);
+});
+
+it("opens the Change dish window when the kitchen started the dish while it was on its way back", async () => {
+  const { el, panel, recalls } = await openFlan(firedFlan());
+  await tap(el, panel, "[data-sent-line-change]");
+  await tap(el, panel, '[data-sent-change-answer="not-started"]');
+  // The app is still busy with the recall when it answers.
+  el.groupCommandBusy = true;
+  await answer(el, panel, recalls[0]!, { refused: "ticket.already_started", text: "Started." });
+  el.groupCommandBusy = false;
+  await el.updateComplete;
+  expect(windowOpen(el)).toBe(true);
+  expect(inSheet(panel, '[role="alert"]')).toBeNull();
+});
+
+it("opens the dish in New order once it is back there", async () => {
+  const draftStore = new DraftStore();
+  const { el, panel, recalls } = await openFlan({ draftStore });
+  await tap(el, panel, "[data-sent-line-change]");
+  // What the app reads again before it answers: the dish, back in New order.
+  draftStore.loadFrom("draft", [{ product: flan, quantity: "2", place: { kind: "fire" } }]);
+  draftStore.lines[0]!.draftLineId = "d-flan";
+  el.groupCommandBusy = true;
+  await answer(el, panel, recalls[0]!, { recalledLineId: "d-flan" });
+  el.groupCommandBusy = false;
+  await el.updateComplete;
+  for (const basket of el.shadowRoot!.querySelectorAll<TillBasket>("till-basket"))
+    await basket.updateComplete;
+  expect(el.shadowRoot!.querySelector('[data-draft-open="0"]')).not.toBeNull();
+});
+
+/** Opens the fired Flan's sheet and taps Not started yet, the app marking its command busy as it
+ * takes the event, as till-app's `#onRecallLine` does; `settle` answers and ends the command in
+ * one turn, as the app does. */
+async function recallWhileBusy() {
+  const opened = await openFlan(firedFlan());
+  const { el, panel } = opened;
+  el.addEventListener("recall-line", () => (el.groupCommandBusy = true));
+  await tap(el, panel, "[data-sent-line-change]");
+  await tap(el, panel, '[data-sent-change-answer="not-started"]');
+  // A closing sheet reports it a task later, so this waits past where it would have.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  await el.updateComplete;
+  await panel.updateComplete;
+  const settle = async (result: RecallResult) => {
+    opened.recalls[0]!.settled(result);
+    el.groupCommandBusy = false;
+    await el.updateComplete;
+    await panel.updateComplete;
+  };
+  return { ...opened, settle };
+}
+
+it("keeps the sheet open while the app's command runs, and says there why the dish did not go back", async () => {
+  const { panel, settle } = await recallWhileBusy();
+  expect(inSheet(panel, "[data-sent-more]")?.hasAttribute("data-open")).toBe(true);
+  await settle({ refused: "bill.payments_received", text: "This bill has taken a payment." });
+  expect(inSheet(panel, '[role="alert"]')?.textContent?.trim()).toBe(
+    "This bill has taken a payment.",
+  );
+});
+
+it("keeps another row's ⋮ disabled while the app's command runs", async () => {
+  const { el, panel } = await recallWhileBusy();
+  // A tap where the row is drawn, as a person's lands, whatever lies over it.
+  await userEvent.click(sentRowButton(panel, "l-croq"), { force: true });
+  await el.updateComplete;
+  await panel.updateComplete;
+  const other = await openSentRow(panel, "l-croq");
+  expect(other.querySelector("[data-sent-more]")?.hasAttribute("disabled")).toBe(true);
+});
+
+it("opens the Change dish window when the kitchen started the dish during the app's command", async () => {
+  const { el, settle } = await recallWhileBusy();
+  await settle({ refused: "ticket.already_started", text: "Started." });
+  expect(windowOpen(el)).toBe(true);
+});
+
+it("opens no Change dish window when the kitchen started the dish after staff closed the sheet", async () => {
+  const { el, panel, settle } = await recallWhileBusy();
+  const more = inSheet<WtRowActions>(panel, "[data-sent-more]")!;
+  const closed = new Promise((resolve) => more.addEventListener("wt-row-actions-toggle", resolve));
+  more.hide();
+  await closed;
+  await settle({ refused: "ticket.already_started", text: "Started." });
+  expect(windowOpen(el)).toBe(false);
+});
+
+it("closes the sheet once the dish is back in New order", async () => {
+  const { panel, settle } = await recallWhileBusy();
+  const more = inSheet<WtRowActions>(panel, "[data-sent-more]")!;
+  const closed = new Promise((resolve) => more.addEventListener("wt-row-actions-toggle", resolve));
+  await settle({ recalledLineId: "d-flan" });
+  await closed;
+  expect(more.hasAttribute("data-open")).toBe(false);
+});
+
+/** Takes the held Flan back with New order still empty when the app answers, as when the box
+ * took it but the read after it failed. */
+async function recallBeforeRead() {
+  const draftStore = new DraftStore();
+  const opened = await openFlan({ draftStore });
+  const { el, panel, recalls } = opened;
+  await tap(el, panel, "[data-sent-line-change]");
+  el.groupCommandBusy = true;
+  await answer(el, panel, recalls[0]!, { recalledLineId: "d-flan" });
+  el.groupCommandBusy = false;
+  await el.updateComplete;
+  /** The read that brings the recalled dish into `store`'s New order. */
+  const read = async (store: DraftStore) => {
+    store.loadFrom("draft", [{ product: flan, quantity: "2", place: { kind: "fire" } }]);
+    store.lines[0]!.draftLineId = "d-flan";
+    store.emit("changed");
+    await el.updateComplete;
+    for (const basket of el.shadowRoot!.querySelectorAll<TillBasket>("till-basket"))
+      await basket.updateComplete;
+  };
+  return { ...opened, draftStore, read };
+}
+
+it("opens the recalled dish when New order brings it on a later read", async () => {
+  const { el, draftStore, read } = await recallBeforeRead();
+  expect(el.shadowRoot!.querySelector('[data-draft-open="0"]')).toBeNull();
+  await read(draftStore);
+  expect(el.shadowRoot!.querySelector('[data-draft-open="0"]')).not.toBeNull();
+});
+
+it.each([
+  ["shows another bill", { orderId: "wo-5" }, false],
+  ["holds another New order for the bill, as after signing out and in", {}, true],
+  ["shows another bill and its New order", { orderId: "wo-5" }, true],
+] as const)(
+  "does not open the recalled dish once the screen %s",
+  async (_, over: Partial<TillTableOrderScreen>, newStore) => {
+    const { el, draftStore, read } = await recallBeforeRead();
+    const shown = newStore ? new DraftStore() : draftStore;
+    Object.assign(el, { ...over, draftStore: shown });
+    await el.updateComplete;
+    await read(shown);
+    expect(el.shadowRoot!.querySelector('[data-draft-open="0"]')).toBeNull();
+  },
+);
+
+it.each(["bill.payments_received", "ticket.already_started"])(
+  "reopens a refused Change dish once a recall refused (%s) after its sheet was closed has let go of the dish",
+  async (refused) => {
+    const { el, panel, recalls } = await openFlan({
+      ...firedFlan(),
+      revision: 9,
+      billEdit: { billId: "wo-4", editorVersion: 3, draftId: "draft-1", draftRevision: 2 },
+    });
+    el.addEventListener("recall-line", () => (el.groupCommandBusy = true));
+    // A Change dish sent from the window, its answer still to come.
+    await tap(el, panel, "[data-sent-line-change]");
+    await tap(el, panel, '[data-sent-change-answer="started"]');
+    const dialog = el.shadowRoot!.querySelector<WtDialog>("[data-sent-line-dialog]")!;
+    const picker = dialog.querySelector<TillModifierPicker>("till-modifier-picker")!;
+    await picker.updateComplete;
+    picker
+      .shadowRoot!.querySelector('[name="quantity"]')!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "3" } }));
+    await picker.updateComplete;
+    await el.updateComplete;
+    const closed = new Promise((resolve) =>
+      dialog.addEventListener("wt-close", resolve, { once: true }),
+    );
+    await userEvent.click(el.shadowRoot!.querySelector("[data-sent-change]")!);
+    await closed;
+    // Meanwhile a recall of the same dish, its sheet closed before the box refuses it.
+    await openSentDetails(panel, "l-flan");
+    await tap(el, panel, "[data-sent-line-change]");
+    await tap(el, panel, '[data-sent-change-answer="not-started"]');
+    const more = inSheet<WtRowActions>(panel, "[data-sent-more]")!;
+    const hidden = new Promise((resolve) =>
+      more.addEventListener("wt-row-actions-toggle", resolve),
+    );
+    more.hide();
+    await hidden;
+    recalls[0]!.settled({ refused, text: "Refused." });
+    el.groupCommandBusy = false;
+    await el.updateComplete;
+    expect(windowOpen(el)).toBe(false);
+    el.changeRefusal = { lineNo: 1, message: "Started." };
+    await el.updateComplete;
+    expect(windowOpen(el)).toBe(true);
+  },
+);

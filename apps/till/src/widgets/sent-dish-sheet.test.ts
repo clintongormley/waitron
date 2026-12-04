@@ -1,11 +1,14 @@
+// Layer: the sent dish's ⋮ sheet drawn on its own, with no screen behind it.
 import { html, nothing, render } from "lit";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import {
   currentGroup,
   row,
 } from "../screens/till-table-order-screen.current-orders.test-helpers.js";
+import { en, es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
-import { sentDishSheet } from "./sent-dish-sheet.js";
+import { type SentDishSheetView, sentDishSheet } from "./sent-dish-sheet.js";
+import type { SentChangeStep } from "./sent-change-step.js";
 
 afterEach(() => setLocale("en"));
 
@@ -36,3 +39,100 @@ it.each(["en", "es"] as const)(
     expect(caption).toMatch(/Javier Torres ·\u00a0Kitchen$/);
   },
 );
+
+function changeSheet(change: SentChangeStep, over: Partial<SentDishSheetView> = {}): HTMLElement {
+  const dish = row("l-flan", "Flan", "1.000");
+  const host = document.createElement("div");
+  render(
+    html`${sentDishSheet({
+      row: dish,
+      line: undefined,
+      extraLine: () => undefined,
+      group: undefined,
+      station: undefined,
+      quantity: "1.000",
+      price: "€2.00",
+      state: nothing,
+      served: undefined,
+      allergy: undefined,
+      disabled: false,
+      choices: [{ action: "change", act: () => {}, keepOpen: true }],
+      change,
+      ...over,
+    })}`,
+    host,
+  );
+  return host;
+}
+
+function step(over: Partial<SentChangeStep> = {}): SentChangeStep {
+  return {
+    ask: true,
+    busy: false,
+    refusal: undefined,
+    notStarted: vi.fn(),
+    started: vi.fn(),
+    back: vi.fn(),
+    ...over,
+  };
+}
+
+it.each([
+  ["en", en],
+  ["es", es],
+] as const)(
+  "asks in place whether the kitchen started the dish, each answer acting (%s)",
+  (locale, words) => {
+    setLocale(locale);
+    const question = words["table.change_ask"];
+    const [notStarted, description, started, back] = [
+      words["table.sent_not_started"],
+      words["table.change_to_new_order"],
+      words["table.sent_started"],
+      words["table.change_sent"],
+    ];
+    const change = step();
+    const host = changeSheet(change);
+    expect(host.querySelector("[data-sent-action]")).toBeNull();
+    expect(host.querySelector("[data-sent-change-question]")!.textContent!.trim()).toBe(question);
+    const rows = [...host.querySelectorAll<HTMLElement>("[data-sent-change-answers] wt-answer-row")];
+    expect(rows.map((one) => [one.getAttribute("label"), one.getAttribute("description")])).toEqual(
+      [
+        [notStarted, description],
+        [started, null],
+      ],
+    );
+    expect(rows[0]!.hasAttribute("data-keep-open")).toBe(true);
+    rows[0]!.click();
+    expect(change.notStarted).toHaveBeenCalledOnce();
+    rows[1]!.click();
+    expect(change.started).toHaveBeenCalledOnce();
+    const backButton = host.querySelector<HTMLButtonElement>("[data-sent-change-back]")!;
+    expect(backButton.textContent!.trim()).toBe(back);
+    expect(backButton.hasAttribute("data-keep-open")).toBe(true);
+    backButton.click();
+    expect(change.back).toHaveBeenCalledOnce();
+  },
+);
+
+it("shows the dish's actions again once the step is not asking", () => {
+  const host = changeSheet(step({ ask: false }));
+  expect(host.querySelector("[data-sent-line-change]")).not.toBeNull();
+  expect(host.querySelector("[data-sent-change-question]")).toBeNull();
+  expect(host.querySelector("[data-sent-change-back]")).toBeNull();
+});
+
+it.each([true, false])(
+  "says why the dish did not go back to New order as an alert (asking: %s)",
+  (ask) => {
+    const host = changeSheet(step({ ask, refusal: "Flan's choices are no longer on the menu." }));
+    const alert = host.querySelector('[role="alert"]');
+    expect(alert?.textContent?.trim()).toBe("Flan's choices are no longer on the menu.");
+  },
+);
+
+it("keeps the step's answers from acting while the sheet is disabled", () => {
+  const host = changeSheet(step({ busy: true }), { disabled: true });
+  const rows = [...host.querySelectorAll<HTMLElement>("wt-answer-row")];
+  expect(rows.map((one) => one.hasAttribute("disabled"))).toEqual([true, true]);
+});

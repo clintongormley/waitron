@@ -15,11 +15,11 @@ import {
   decimalToCents,
   isUuid,
   thousandthsToDecimal,
+  perDishExtraPicks,
 } from "@waitron/shared";
 import { eq, inArray, or, type SQL } from "drizzle-orm";
 import { invalid, MONEY } from "./bill-allocation.js";
 import { changedDishApproverId } from "./changed-dish-approver.js";
-import { perDishExtraPicks } from "./order-line-quantities.js";
 import "./errors.js";
 
 type DishName = { name: string; variantName: string | null };

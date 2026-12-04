@@ -11,6 +11,7 @@ import {
   type OptionSnapshot,
   type ExtraSelection,
   subtractDecimal,
+  perDishExtraPicks,
 } from "@waitron/shared";
 import { readStationChanges, refuseChangesAfterSending } from "./changes-after-sending.js";
 import {
@@ -31,7 +32,7 @@ import {
   editLineOptions,
   editLineExtras,
 } from "./modifier-selection.js";
-import { extraQuantityFor, perDishExtraPicks } from "./order-line-quantities.js";
+import { extraQuantityFor } from "./order-line-quantities.js";
 import { type GrowingPortion, readGrowingPortions } from "./order-portions.js";
 import { RETAINED_COURSE } from "./retained-course.js";
 import { setMenuOfferLookup } from "./set-menu-offers.js";

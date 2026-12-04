@@ -197,6 +197,10 @@ lowering above. It also adds `kitchenAgreed` to the sent-dish change's request
 (`PUT /api/working-orders/:id/lines/:lineNo`; A1762 PR 3b, watcher 2026-12-02 12:35), so "no other
 request body" under Non-goals and "no request changes" under Risk no longer hold for that route.
 
+**2026-12-03 (A1762 PR 4a):** Change… on a fired dish asks "Has the kitchen started it?" first;
+a recall the box refuses as started opens today's Change dish window rather than showing words in
+the sheet.
+
 ### 5. Move to station (owner approved phone 5)
 
 The stations as rows, the one making it now ticked ("Making it now"). One tap moves it.

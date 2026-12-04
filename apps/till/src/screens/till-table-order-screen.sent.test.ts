@@ -17,6 +17,9 @@ import {
 import {
   current,
   currentGroup,
+  fired,
+  firedGroup3,
+  firedGroups,
   groups,
   now,
   row,
@@ -637,7 +640,9 @@ it("a fired line's ⋮ sheet shows its note", async () => {
 
 it("closing a sent dish's window after the screen narrows gives focus to the menu sheet over the dish", async () => {
   const { el } = await sent({
-    lines: [{ ...flanLine, changesAfterSending: "held-or-waiting" }],
+    currentOrders: firedGroup3(current()),
+    groups: firedGroups,
+    lines: [{ ...flanLine, changesAfterSending: "held-or-waiting", firedAt: fired }],
     bills: [partyBill("wo-4", 1, "10.00")],
   });
   await openSentChange(panel(el), "l-flan");
