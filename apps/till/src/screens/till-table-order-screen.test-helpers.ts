@@ -280,10 +280,12 @@ export async function showView(
 }
 
 /** Which view the narrow screen shows: Menu while the menu sheet shows, Order while the foot offers
- * Menu; undefined where neither is drawn, as side by side. */
+ * Menu or while selecting (which only the Order view allows); undefined where neither is drawn, as
+ * side by side. */
 export function shownView(el: TillTableOrderScreen): "menu" | "order" | undefined {
   const root = el.shadowRoot!;
   if (root.querySelector("[data-menu-sheet]")?.checkVisibility()) return "menu";
+  if (!el.wide && root.querySelector("[data-selection-foot]")?.checkVisibility()) return "order";
   const menu = root.querySelector<HTMLElement>('[data-order-foot-bar] [data-foot="menu"]');
   return menu?.checkVisibility() === true ? "order" : undefined;
 }
@@ -408,9 +410,18 @@ export async function inWideShell(
   return { shell, el, host, region };
 }
 
-/** Ticks the row that opens the draft bar. */
-export async function tickForDraftBar(el: TillTableOrderScreen, index = 0): Promise<void> {
+/** Presses the selecting header's Cancel, which ends selecting and clears the ticks. */
+export async function cancelSelecting(el: TillTableOrderScreen): Promise<void> {
+  el.shadowRoot!.querySelector("wt-selecting-header")!
+    .shadowRoot!.querySelector<HTMLElement>("wt-button")!
+    .click();
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-selection-foot]")).toBeNull();
+}
+
+/** Ticks a row, which starts selecting: the selection foot takes the foot's place. */
+export async function tickToSelect(el: TillTableOrderScreen, index = 0): Promise<void> {
   el.shadowRoot!.querySelector<HTMLElement>(`[data-draft-select="${index}"]`)!.click();
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector(".draft-bar")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-selection-foot]")).not.toBeNull();
 }

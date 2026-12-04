@@ -43,6 +43,7 @@ import {
   lastAddedStep,
   openDraftLine,
   resized,
+  cancelSelecting,
   showView,
   shownView,
   viewToggles,
@@ -435,7 +436,9 @@ async function tap(el: TillApp, name: string): Promise<void> {
   await flush(el);
 }
 
+/** Ticks a row from the Order view, where its box shows; the tick starts selecting. */
 async function toggle(el: TillApp, name: string): Promise<void> {
+  await showView(tableOrder(el)!, "order", { ifShown: true, scripted: true });
   [...tableOrder(el)!.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-select]")]
     .find((button) => button.getAttribute("aria-label")!.includes(name))!
     .click();
@@ -444,6 +447,7 @@ async function toggle(el: TillApp, name: string): Promise<void> {
 
 async function act(el: TillApp, kind: string): Promise<void> {
   if (kind === "fire-all") {
+    await showView(tableOrder(el)!, "order", { ifShown: true, scripted: true });
     for (const row of tableOrder(el)!.shadowRoot!.querySelectorAll<HTMLElement>(
       '[data-draft-select][aria-checked="false"]',
     ))
@@ -3127,6 +3131,7 @@ describe("till-app: sending the draft", () => {
     const dialog = el.shadowRoot!.querySelector("till-basket-refresh-dialog")!;
     dialog.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!.click();
     await flush(el);
+    await cancelSelecting(tableOrder(el)!);
     await back(el);
 
     expect(api.submitDraft).toHaveBeenCalledOnce();
@@ -3916,6 +3921,7 @@ describe("till-app: how long a send may take", () => {
   }
 
   async function confirmFireAll(el: TillApp): Promise<void> {
+    await showView(tableOrder(el)!, "order", { ifShown: true, scripted: true });
     for (const row of tableOrder(el)!.shadowRoot!.querySelectorAll<HTMLElement>(
       '[data-draft-select][aria-checked="false"]',
     ))
@@ -4560,12 +4566,14 @@ describe("till-app: an order that moves to a party whose groups answer late", ()
       );
     expect(actions()).toEqual(["send-all"]);
     await userEvent.click(root.querySelector<HTMLElement>('[data-draft-select="0"]')!);
-    expect(actions()).toEqual(["fire-selected", "send-all"]);
+    expect(actions()).toEqual(["fire-selected"]);
     expect(
       tableOrder(el)!
         .shadowRoot!.querySelector("[data-draft-group]")!
         .getAttribute("data-draft-group"),
     ).toBe("fire");
+    await cancelSelecting(order);
+    expect(actions()).toEqual(["send-all"]);
     await act(el, "send-all");
     expect(api.submitDraft.mock.calls[0]![0]).toBe("v9");
     expect(server.sentGroups(api.submitDraft.mock.calls[0]![2])).toEqual([
@@ -8958,11 +8966,12 @@ describe("direct New order actions", () => {
         const saved = structuredClone(server.drafts);
         const root = order.shadowRoot!;
         await showView(order, "order");
-        await userEvent.click(
-          [...root.querySelectorAll<HTMLElement>("[data-draft-select]")].find((row) =>
-            row.getAttribute("aria-label")!.includes("Steak"),
-          )!,
-        );
+        if (kind === "fire-selected")
+          await userEvent.click(
+            [...root.querySelectorAll<HTMLElement>("[data-draft-select]")].find((row) =>
+              row.getAttribute("aria-label")!.includes("Steak"),
+            )!,
+          );
         const action = root.querySelector<HTMLElement>(`[data-draft-action="${kind}"]`)!;
         await userEvent.dblClick(action);
         await entered;
@@ -8977,15 +8986,12 @@ describe("direct New order actions", () => {
           root
             .querySelector<HTMLElement>(selector)!
             .shadowRoot!.querySelector<HTMLButtonElement>("button")!;
-        for (const selector of [
-          '[data-draft-action="send-all"]',
-          '[data-draft-action="fire-selected"]',
-          "[data-draft-move]",
-        ]) {
-          expect(native(selector).disabled).toBe(true);
-        }
-        await userEvent.click(native('[data-draft-action="send-all"]'), { force: true });
-        await userEvent.click(native('[data-draft-action="fire-selected"]'), { force: true });
+        const shown =
+          kind === "send-all"
+            ? ['[data-draft-action="send-all"]']
+            : ['[data-draft-action="fire-selected"]', "[data-draft-move]", "[data-selected-bin]"];
+        for (const selector of shown) expect(native(selector).disabled).toBe(true);
+        await userEvent.click(native(`[data-draft-action="${kind}"]`), { force: true });
         await flush(el);
         expect(submitDraft).toHaveBeenCalledOnce();
         expect(outbox.lines).toEqual(before);
@@ -9009,6 +9015,7 @@ describe("direct New order actions", () => {
             : [{ release: "fire", lineIds: ["line-3"] }],
         );
         if (kind === "fire-selected") {
+          await expect.poll(() => root.querySelector("[data-selection-foot]")).toBeNull();
           expect(native('[data-draft-action="send-all"]').disabled).toBe(false);
           await userEvent.click(root.querySelector<HTMLElement>('[data-draft-action="send-all"]')!);
           await expect.poll(() => outbox.lineCount).toBe(0);
@@ -9170,7 +9177,7 @@ describe("native app phone order view with mixed dish families", () => {
   for (const locale of ["en", "es"] as const)
     for (const theme of ["light", "dark"] as const)
       for (const width of [360, 390]) {
-        it(`${locale}, ${theme}, ${width}px retains saved fresh lines, placement and selection across Menu`, async () => {
+        it(`${locale}, ${theme}, ${width}px retains saved fresh lines and placement across Menu, and a tick through a focus refresh`, async () => {
           const oldWidth = innerWidth,
             oldHeight = innerHeight;
           await page.viewport(width, 900);
@@ -9321,6 +9328,7 @@ describe("native app phone order view with mixed dish families", () => {
             const before = structuredClone(draft(el).lines);
             expect(innerWidth).toBe(width);
             expect(rows(el)).toEqual(["Beer ×2", "Flan ×1", "Steak ×0.375"]);
+            const shownRows = rows(el);
             expect(q("[data-browsing]").checkVisibility()).toBe(false);
             expect(q("[data-draft-pane]").checkVisibility()).toBe(true);
             await showView(order, "order");
@@ -9347,10 +9355,20 @@ describe("native app phone order view with mixed dish families", () => {
             for (let index = 0; index < originalRows.length; index++)
               expect(draft(el).lines[index]).toBe(originalRows[index]);
             expect(draft(el).lines).toEqual(before);
+            // While selecting nothing on the order offers Menu; Cancel brings it back.
+            const menuButtons = () =>
+              page
+                .elementLocator(order)
+                .getByRole("button", { name: t("table.view_menu"), exact: true })
+                .elements();
+            expect(order.shadowRoot!.querySelector('[data-foot="menu"]')).toBeNull();
+            expect(menuButtons()).toHaveLength(0);
             await expectNoA11yViolations(host);
             await page.screenshot({
               path: `__screenshots__/a773-app-order-view-${locale}-${theme}-${width}.png`,
             });
+            await cancelSelecting(order);
+            expect(menuButtons()).toHaveLength(1);
             await showView(order, "menu");
             await expect.poll(() => q("[data-browsing]").checkVisibility()).toBe(true);
             expect(q("[data-draft-pane]").checkVisibility()).toBe(false);
@@ -9366,8 +9384,12 @@ describe("native app phone order view with mixed dish families", () => {
             });
             await showView(order, "order");
             await expect.poll(() => q("[data-draft-pane]").checkVisibility()).toBe(true);
-            expect(q('[data-draft-select="0"]').getAttribute("aria-checked")).toBe("true");
+            expect(q('[data-draft-select="0"]').getAttribute("aria-checked")).toBe("false");
             expect(draft(el).lines).toEqual(before);
+            for (let index = 0; index < originalRows.length; index++)
+              expect(draft(el).lines[index]).toBe(originalRows[index]);
+            expect(draft(el).lines).toHaveLength(originalRows.length);
+            expect(rows(el)).toEqual(shownRows);
             expect(api.submitDraft).not.toHaveBeenCalled();
           } finally {
             cleanupWidgets();

@@ -273,8 +273,10 @@ it.each(["sending", "locked", "group-command", "other-bill", "removed-screen"] a
   },
 );
 
-it("clears a partial family selection when folding so Fire cannot select extra units", async () => {
+it("on a pay-first table, where a tick does not start selecting, clears a partial family selection when folding so the tick cannot take in extra units", async () => {
   const { el, draft } = await expandedUnits();
+  el.tablePayFirst = true;
+  await el.updateComplete;
   await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="2"]')!);
   await el.updateComplete;
   expect(fold(el)).not.toBeNull();
@@ -286,8 +288,10 @@ it("clears a partial family selection when folding so Fire cannot select extra u
   ).toBe("false");
 });
 
-it("keeps the folded line selected when every expanded unit was ticked", async () => {
+it("on a pay-first table, keeps the folded line selected when every expanded unit was ticked", async () => {
   const { el, draft } = await expandedUnits();
+  el.tablePayFirst = true;
+  await el.updateComplete;
   const ticks = [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-select]")];
   expect(ticks).toHaveLength(3);
   for (const tick of ticks) await userEvent.click(tick);
@@ -299,4 +303,27 @@ it("keeps the folded line selected when every expanded unit was ticked", async (
   expect(
     el.shadowRoot!.querySelector('[data-draft-select="0"]')!.getAttribute("aria-checked"),
   ).toBe("true");
+});
+
+it("at an ordinary table, where a tick starts selecting, tapping the dish's own row with one unit ticked ticks every unit and folds nothing; tapping it again unticks them all and ends selecting", async () => {
+  const { el, draft } = await expandedUnits();
+  const checked = () =>
+    [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-select]")].map((tick) =>
+      tick.getAttribute("aria-checked"),
+    );
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="2"]')!);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-selection-foot]")).not.toBeNull();
+  expect(checked()).toEqual(["false", "false", "true"]);
+  expect(fold(el)!.getAttribute("aria-checked")).toBe("false");
+  await userEvent.click(fold(el)!);
+  await el.updateComplete;
+  expect(draft.lines.map((line) => line.quantity)).toEqual(["1", "1", "1"]);
+  expect(checked()).toEqual(["true", "true", "true"]);
+  expect(fold(el)!.getAttribute("aria-checked")).toBe("true");
+  await userEvent.click(fold(el)!);
+  await el.updateComplete;
+  expect(draft.lines.map((line) => line.quantity)).toEqual(["1", "1", "1"]);
+  expect(checked()).toEqual(["false", "false", "false"]);
+  expect(el.shadowRoot!.querySelector("[data-selection-foot]")).toBeNull();
 });

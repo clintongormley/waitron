@@ -337,6 +337,9 @@ describe("New order: stored placement and selection", () => {
       { kind: "join", groupId: "held" },
       { kind: "new", slot: 2 },
     ]);
+    // Move ends selecting, so the moved row is ticked again.
+    expect(move(el)).toBeNull();
+    await tickGroup(el, "join:held");
     await chooseMove(el, "fire");
     expect(draft.lines.map((line) => line.place)).toEqual([
       { kind: "fire" },
@@ -704,7 +707,7 @@ describe("New order: compact rows", () => {
     await el.updateComplete;
   }
 
-  it("removes every selected row from the draft bar, and only those", async () => {
+  it("removes every selected row with the selection foot's bin, and only those", async () => {
     const { el } = await wide();
     const draft = store(el);
     draft.addProduct(beer, "1");
@@ -713,12 +716,12 @@ describe("New order: compact rows", () => {
     await selectRow(el, 0);
     await selectRow(el, 2);
     expect(remove(el)!.disabled).toBe(false);
-    expect(remove(el)!.textContent!.trim()).toBe("Remove");
+    expect(remove(el)!.getAttribute("aria-label")).toBe("Remove 2");
     await userEvent.click(remove(el)!);
     await el.updateComplete;
     expect(draft.lines.map((line) => line.product.name)).toEqual(["Flan"]);
     expect(root(el).querySelectorAll('[data-draft-select][aria-checked="true"]')).toHaveLength(0);
-    // Side by side the bar leaves with the last ticked row.
+    // Side by side the selection foot leaves with the last ticked row.
     expect(el.wide).toBe(true);
     expect(remove(el)).toBeNull();
   });
@@ -733,7 +736,8 @@ describe("New order: compact rows", () => {
     expect(draft.lines).toHaveLength(1);
     await selectRow(el, 0);
     expect(remove(el)!.disabled).toBe(false);
-    expect(remove(el)!.variant).toBe("primary");
+    expect(remove(el)!.hasAttribute("data-selected-bin")).toBe(true);
+    expect(remove(el)!.closest("[data-selection-foot]")).not.toBeNull();
   });
 
   it.each(["sending", "command"])("removes nothing while %s", async (state) => {

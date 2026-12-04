@@ -19,7 +19,7 @@ import {
   scrollSettled,
   showView,
   shownView,
-  tickForDraftBar,
+  cancelSelecting,
 } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { OrderLine } from "../state/working-order.js";
@@ -165,22 +165,40 @@ describe("the bin in −'s place at a count of 1", () => {
     );
   });
 
-  it("removes the dish as the draft bar's Remove does: its tick goes and focus moves to the order's heading", async () => {
+  it("removes the dish as the selection foot's bin does: focus moves to the order's heading", async () => {
     const { el, draft } = await open();
     const select = el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="1"]')!;
     await userEvent.click(select);
     await settled(el);
     const remove = () => el.shadowRoot!.querySelector<HTMLElement>("[data-draft-remove]")!;
     expect(remove().hasAttribute("disabled")).toBe(false);
+    // A tick starts selecting, where a tap ticks rather than opens: tapping Beer ticks it, and
+    // tapping the ticked Flan unticks it; neither row opens, and Beer's tick keeps selecting on.
+    const ticks = () =>
+      [0, 1].map(
+        (index) =>
+          el
+            .shadowRoot!.querySelector(`[data-draft-select="${index}"]`)!
+            .getAttribute("aria-checked") === "true",
+      );
+    await tapRow(el, 0);
+    expect(ticks()).toEqual([true, true]);
+    await tapRow(el, 1);
+    expect(ticks()).toEqual([true, false]);
+    expect(controls(el, 0)).toBeNull();
+    expect(controls(el, 1)).toBeNull();
+    expect(row(el, 1).getAttribute("aria-expanded")).toBe("false");
+    expect(el.shadowRoot!.querySelector("[data-selection-foot]")).not.toBeNull();
+    expect(draft.lines.map((line) => line.product.id)).toEqual(["beer", "flan"]);
+    // Cancel ends selecting; at rest a tap opens the unticked row and its bin removes the dish.
+    await cancelSelecting(el);
     await tapRow(el, 1);
     await userEvent.click(bin(el, 1)!);
     await settled(el);
     expect(draft.lines.map((line) => line.product.id)).toEqual(["beer"]);
     expect(draft.dirty).toBe(true);
     expect(controls(el, 1)).toBeNull();
-    // Side by side the bar leaves with the last ticked row.
-    if (el.wide) expect(el.shadowRoot!.querySelector("[data-draft-remove]")).toBeNull();
-    else expect(remove().hasAttribute("disabled")).toBe(true);
+    expect(el.shadowRoot!.querySelector("[data-draft-remove]")).toBeNull();
     expect(el.shadowRoot!.activeElement?.id).toBe("draft-title");
   });
 
@@ -561,10 +579,10 @@ describe("opening a row near the window's foot", () => {
     },
   );
 
-  // Side by side at 844 × 320 the order's pane holds a whole row, but not an opened box.
+  // Side by side at 844 × 290 the order's pane holds a whole row, but not an opened box.
   it.each([
-    [700, 240],
-    [844, 320],
+    [700, 220],
+    [844, 290],
   ])(
     "at %i × %i, where the box is taller than the list shows, its foot wins over its line",
     async (width, height) => {
@@ -572,8 +590,6 @@ describe("opening a row near the window's foot", () => {
       const { el, host } = await inWindow(width, height);
       expect(el.wide).toBe(width >= 720);
       const scroller = orderScroller(el, host);
-      // Side by side the draft bar, which this case's sizes allow for, comes with a ticked row.
-      await tickForDraftBar(el);
       if (el.wide)
         expect(orderPane(el).getBoundingClientRect().height).toBeGreaterThanOrEqual(
           row(el, 9).closest(".entry")!.getBoundingClientRect().height,
@@ -622,7 +638,7 @@ describe("opening a row near the window's foot", () => {
       await resized(el);
       const docked = el.shadowRoot!.querySelector("[data-order-dock]");
       expect(docked).not.toBeNull();
-      expect(docked!.querySelector(".draft-bar")).toBeNull();
+      expect(docked!.querySelector("[data-selection-foot]")).toBeNull();
       const scroller = orderScroller(el, host);
       expect(scroller === host).toBe(toWidth < 720);
       scroller.scrollTop = 0;

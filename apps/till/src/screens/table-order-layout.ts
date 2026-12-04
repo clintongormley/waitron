@@ -88,16 +88,9 @@ export const orderLayoutStyles = css`
     background: var(--wt-color-bg);
   }
 
-  /* One row at every width, so the dock leaves the order its room. A font or translation too wide
-     for the row breaks a label between its words inside its button. */
-  .order-dock .draft-bar {
-    flex-direction: row;
-    flex-wrap: nowrap;
-    padding-inline: var(--order-end-reach);
-  }
-
-  .order-dock .draft-edits {
-    flex-wrap: nowrap;
+  /* Send's help on Send's corner, inside the window's or the column's end. */
+  .foot-bar > wt-help-tooltip {
+    margin-inline-end: 0;
   }
 
   /* What the dock holds above the foot stays where the screen's padding puts it. */

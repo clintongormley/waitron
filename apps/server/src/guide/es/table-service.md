@@ -691,9 +691,8 @@ En una mesa, toca un plato de **Nuevo pedido** para abrirlo en su sitio, con su 
 alérgenos y sus etiquetas dietéticas: − y + cambian cuántos,
 **Opciones** abre la pantalla del plato con lo que se eligió, y **Nota** la abre en su nota. Con 1, − es una papelera que quita el
 plato. Vuelve a tocarlo para cerrarlo. Un plato al peso, o de un menú, no tiene − ni +: usa
-**Opciones**. Para quitar platos, marca sus
-casillas y toca **Quitar** en la barra bajo el pedido, o arrastra un plato a la zona roja **Quitar**
-del pie. Toca **Deshacer** antes de 5 segundos para recuperarlos.
+**Opciones**. Para quitar platos, márcalos y toca la papelera del pie, o arrastra un plato a la
+zona roja **Quitar** del pie. Toca **Deshacer** antes de 5 segundos para recuperarlos.
 
 Usa **Nota para la cocina** en las opciones del plato para dar indicaciones como «Salsa aparte».
 Para leer la nota en el pedido, busca el icono de mensaje debajo de las opciones del plato.
@@ -748,8 +747,7 @@ del plato en espera se marchan en el orden que ves. Toca la etiqueta de cada uno
 espera.
 Después de enviarlo todo, el terminal de camarero se queda en la mesa hasta que tocas **Sala**.
 
-Marca un plato de **Nuevo pedido** para ver **Mover**, **Quitar** y **Marchar** encima de los
-botones de la parte inferior del pedido. En una pantalla más ancha, el pedido ocupa su propia
+En una pantalla más ancha, el pedido ocupa su propia
 columna a la derecha de la carta.
 
 En un móvil o una tableta, para mover un plato de **Nuevo pedido**, coge su fila por los puntos
@@ -758,11 +756,12 @@ de su borde izquierdo y arrástrala a otro orden del plato, a uno en espera ya e
 ilumine el destino. Mantén el plato cerca del borde superior o inferior de la lista visible para
 desplazarla mientras lo arrastras.
 
-Mantén pulsado un plato de **Nuevo pedido** para elegirlo y toca otros para añadirlos. Toca la
-casilla a la izquierda del nombre de un orden del plato para elegir todos sus platos. Si ya están todos
-marcados, tócala para desmarcarlos. **Enviar estos 2 ya**, con el número que has elegido, envía
-solo esos; **Mover** los mueve y la papelera
-los quita. **Cancelar** deja de elegir.
+Marca o mantén pulsado un plato de **Nuevo pedido** para elegirlo y toca otros para añadirlos. Toca
+la casilla a la izquierda del nombre de un orden del plato para elegir todos sus platos. Si ya están
+todos marcados, tócala para desmarcarlos. **Enviar estos 2 ya**, con el número que has elegido, envía
+solo esos; **Mover** los mueve y la papelera los quita. **Cancelar** deja de elegir. En una zona con
+**Cobrar antes de enviar** activado, al marcar un plato solo aparece la papelera abajo; desmárcalo
+para volver a ver **Cobrar y enviar**.
 
 Toca el nombre de la carta, arriba del todo, para ver qué periodo está en curso y cuál viene
 después, y para cambiar entre las cartas disponibles ahora. Una carta cuyo periodo no está en curso

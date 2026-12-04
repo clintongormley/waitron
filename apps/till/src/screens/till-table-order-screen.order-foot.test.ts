@@ -22,7 +22,7 @@ import {
   shownView,
   tap,
   viewToggles,
-  tickForDraftBar,
+  tickToSelect,
 } from "./till-table-order-screen.test-helpers.js";
 import {
   footerBalance,
@@ -99,12 +99,12 @@ describe("the order foot's Send", () => {
     ]);
     const root = el.shadowRoot!;
     expect.soft(root.querySelector("[data-discard-draft]")).toBeNull();
-    expect.soft(root.querySelector(".draft-bar")).toBeNull();
+    expect.soft(root.querySelector("[data-selection-foot]")).toBeNull();
     await userEvent.click(root.querySelector<HTMLElement>('[data-draft-select="0"]')!);
     expect.soft(words(root.querySelector("[data-draft-move]")!)).toBe("Move");
     await userEvent.click(root.querySelector<HTMLElement>("[data-draft-remove]")!);
     expect(el.draftStore!.lines.map(({ product }) => product.id)).toEqual([flan.id]);
-    expect(root.querySelector(".draft-bar")).toBeNull();
+    expect(root.querySelector("[data-selection-foot]")).toBeNull();
   });
 
   it("offers one Pay and send action for the whole draft in a pay-first table zone", async () => {
@@ -185,7 +185,7 @@ describe("the order foot's Send", () => {
     expect(sent.detail.sent.map((line: OrderLine) => line.product.id)).toEqual(["beer"]);
   });
 
-  it("counts nothing and sends nothing when no dish can be sent, and the bar keeps its own buttons", async () => {
+  it("counts nothing and sends nothing when no dish can be sent, and the selection foot keeps its own buttons", async () => {
     const { el } = await inWindow(1280, 800, [
       { product: flan, quantity: "1", unavailableOnServer: true },
     ]);
@@ -193,8 +193,8 @@ describe("the order foot's Send", () => {
     // The count is 0; the widget's own tests prove 0 draws a quiet, disabled Send.
     expect(words(send)).toBe("Send");
     expect(await submitted(el, send)).toBeUndefined();
-    await tickForDraftBar(el);
-    const bar = el.shadowRoot!.querySelector(".draft-bar")!;
+    await tickToSelect(el);
+    const bar = el.shadowRoot!.querySelector("[data-selection-foot]")!;
     expect(bar.querySelector('[data-draft-action="send-all"]')).toBeNull();
     expect(bar.querySelector('[data-draft-action="fire-selected"]')).not.toBeNull();
     expect(bar.querySelector("[data-draft-move]")).not.toBeNull();
@@ -387,7 +387,7 @@ describe("the order foot's Menu", () => {
   });
 });
 
-describe("the draft bar shows only with a ticked new dish", () => {
+describe("the selection foot shows only with a ticked new dish", () => {
   it.each([
     [390, 844, true],
     [390, 844, false],
@@ -397,15 +397,16 @@ describe("the draft bar shows only with a ticked new dish", () => {
   ])("at %i × %i (handheld: %s)", async (width, height, handheld) => {
     const { el } = await inWindow(width, height, [], { handheld });
     const root = el.shadowRoot!;
-    expect(root.querySelector("[data-order-dock] .draft-bar")).toBeNull();
+    expect(root.querySelector("[data-order-dock] [data-selection-foot]")).toBeNull();
     expect(foot(el, "send")).not.toBeNull();
 
     el.draftStore!.addProduct(beer, "1");
     await drawn(el);
     expect(el.wide).toBe(width >= 768);
-    expect(root.querySelector("[data-order-dock] .draft-bar")).toBeNull();
-    await tickForDraftBar(el);
-    expect(root.querySelector("[data-order-dock] .draft-bar")).not.toBeNull();
+    expect(root.querySelector("[data-order-dock] [data-selection-foot]")).toBeNull();
+    await tickToSelect(el);
+    expect(root.querySelector("[data-order-dock] [data-selection-foot]")).not.toBeNull();
+    expect(foot(el, "send")).toBeNull();
   });
 });
 

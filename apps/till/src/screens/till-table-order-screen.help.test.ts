@@ -13,7 +13,8 @@ import {
   resized,
   showView,
   store,
-  tickForDraftBar,
+  tickToSelect,
+  cancelSelecting,
 } from "./till-table-order-screen.test-helpers.js";
 
 let locale = currentLocale();
@@ -31,11 +32,7 @@ afterEach(async () => {
   await page.viewport(viewport.width, viewport.height);
 });
 
-async function mountWithLines(
-  over: Partial<TillTableOrderScreen> = {},
-  theme?: "light" | "dark",
-  ticked = true,
-) {
+async function mountWithLines(over: Partial<TillTableOrderScreen> = {}, theme?: "light" | "dark") {
   const mounted = await mount(over);
   if (theme !== undefined) mounted.host.setAttribute("data-theme", theme);
   // The till's shell sets the badge's size; a screen mounted alone takes the dashboard's.
@@ -47,12 +44,13 @@ async function mountWithLines(
   await mounted.el.updateComplete;
   await resized(mounted.el);
   await showView(mounted.el, "order", { ifShown: true });
-  if (ticked) await tickForDraftBar(mounted.el);
   return mounted;
 }
 
-const group = (el: TillTableOrderScreen) =>
-  el.shadowRoot!.querySelector<HTMLElement>(".draft-actions")!;
+const footBar = (el: TillTableOrderScreen) =>
+  el.shadowRoot!.querySelector<HTMLElement>("[data-order-foot-bar]")!;
+const send = (el: TillTableOrderScreen) =>
+  el.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!;
 const badge = (el: TillTableOrderScreen) =>
   el.shadowRoot!.querySelector<WtHelpTooltip>(
     `wt-help-tooltip[aria-label="${helpBadgeLabel(t("table.draft_actions"))}"]`,
@@ -67,33 +65,37 @@ async function helpOn(el: TillTableOrderScreen): Promise<WtHelpTooltip> {
   return tip;
 }
 
-function expectOverCorner(tip: WtHelpTooltip, box: HTMLElement): void {
+/** The badge hangs over Send's end, its own end on the foot's end so it stays inside the window
+ * or the column, centred on the foot's top edge. */
+function expectOnSend(el: TillTableOrderScreen, tip: WtHelpTooltip): void {
   const at = tip.getBoundingClientRect();
-  const corner = box.getBoundingClientRect();
+  const corner = send(el).getBoundingClientRect();
+  const foot = footBar(el).getBoundingClientRect();
   expect(at.width).toBeGreaterThan(0);
-  expect(at.left + at.width / 2).toBeCloseTo(corner.right, 0);
-  expect(at.top + at.height / 2).toBeCloseTo(corner.top, 0);
+  expect(Math.abs(at.right - foot.right)).toBeLessThanOrEqual(0.5);
+  expect(at.left).toBeLessThan(corner.right);
+  expect(at.right).toBeGreaterThan(corner.right);
+  expect(at.top + at.height / 2).toBeCloseTo(foot.top, 0);
 }
 
-describe("Order's help badge on Fire", () => {
-  it("with help on, Fire has one badge that takes no room", async () => {
+describe("Order's help badge on the foot's Send", () => {
+  it("with help on, the foot's Send has one badge that takes no room", async () => {
     const { el } = await mountWithLines();
-    const off = group(el).getBoundingClientRect().toJSON();
+    const off = footBar(el).getBoundingClientRect().toJSON();
+    const sendOff = send(el).getBoundingClientRect().toJSON();
     const tip = await helpOn(el);
-    expect(el.shadowRoot!.querySelectorAll(".draft-actions wt-help-tooltip")).toHaveLength(1);
-    expectOverCorner(tip, group(el));
-    expect(group(el).getBoundingClientRect().toJSON()).toEqual(off);
-    const fire = el.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="fire-selected"]')!;
-    expect(off.right).toBeCloseTo(fire.getBoundingClientRect().right, 0);
-    expect(group(el).contains(el.shadowRoot!.querySelector('[data-draft-action="send-all"]'))).toBe(
-      false,
+    expect(el.shadowRoot!.querySelectorAll("[data-order-foot-bar] wt-help-tooltip")).toHaveLength(
+      1,
     );
+    expectOnSend(el, tip);
+    expect(footBar(el).getBoundingClientRect().toJSON()).toEqual(off);
+    expect(send(el).getBoundingClientRect().toJSON()).toEqual(sendOff);
   });
 
   it.each([
     ["en", helpEn],
     ["es", helpEs],
-  ] as const)("its box says what Fire and the foot's Send send (%s)", async (lang, text) => {
+  ] as const)("its box says what the foot's Send sends (%s)", async (lang, text) => {
     setLocale(lang);
     const { el } = await mountWithLines();
     const tip = await helpOn(el);
@@ -147,10 +149,9 @@ describe("Order's help badge on Fire", () => {
     expect(getComputedStyle(tip).display).toBe("none");
   });
 
-  it("side by side with no row ticked, so no Fire, the badge hangs on the foot's Send instead", async () => {
-    const { el } = await mountWithLines({}, undefined, false);
+  it("side by side with no row ticked, the badge hangs on the foot's Send", async () => {
+    const { el } = await mountWithLines();
     expect(el.wide).toBe(true);
-    expect(el.shadowRoot!.querySelector(".draft-bar")).toBeNull();
     const tip = await helpOn(el);
     expect(tip.textContent).toBe(helpEn["help.order.send"]);
     expect(tip.closest("[data-order-foot-bar]")).not.toBeNull();
@@ -168,24 +169,27 @@ describe("Order's help badge on Fire", () => {
     expect(isOpen(tip)).toBe(true);
   });
 
-  it("side by side, ticking a row moves the badge from the foot to Fire, one badge at a time", async () => {
-    const { el } = await mountWithLines({}, undefined, false);
+  it("side by side, ticking a row starts selecting, whose foot has no badge; Cancel brings it back to the foot's Send", async () => {
+    const { el } = await mountWithLines();
     setHelpMode(true);
     const badges = () =>
       el.shadowRoot!.querySelectorAll(
         `wt-help-tooltip[aria-label="${helpBadgeLabel(t("table.draft_actions"))}"]`,
       );
     expect(badges()).toHaveLength(1);
-    await tickForDraftBar(el);
+    await tickToSelect(el);
+    expect(badges()).toHaveLength(0);
+    await cancelSelecting(el);
     expect(badges()).toHaveLength(1);
-    expect(badges()[0]!.closest(".draft-actions")).not.toBeNull();
+    expect(badges()[0]!.closest("[data-order-foot-bar]")).not.toBeNull();
+    expectOnSend(el, badges()[0] as WtHelpTooltip);
   });
 
   it("the handheld's embedded Order screen shows it too, inside the window", async () => {
     await page.viewport(390, 844);
     const { el } = await mountWithLines({ embedded: true, handheld: true });
     const tip = await helpOn(el);
-    expectOverCorner(tip, group(el));
+    expectOnSend(el, tip);
     const at = tip.getBoundingClientRect();
     expect(at.left).toBeGreaterThanOrEqual(0);
     expect(at.right).toBeLessThanOrEqual(window.innerWidth);
@@ -193,7 +197,7 @@ describe("Order's help badge on Fire", () => {
 });
 
 describe.each(["light", "dark"] as const)("Order's help badge a11y (%s theme)", (theme) => {
-  it.each([390, 1280])("Fire with help on at %i px has no violations", async (width) => {
+  it.each([390, 1280])("the foot's Send with help on at %i px has no violations", async (width) => {
     await page.viewport(width, 900);
     const { el, host } = await mountWithLines({}, theme);
     const tip = await helpOn(el);
@@ -202,7 +206,7 @@ describe.each(["light", "dark"] as const)("Order's help badge a11y (%s theme)", 
   });
 
   it("the foot's badge side by side with no row ticked has no violations", async () => {
-    const { el, host } = await mountWithLines({}, theme, false);
+    const { el, host } = await mountWithLines({}, theme);
     const tip = await helpOn(el);
     expect(tip.getBoundingClientRect().width).toBeGreaterThan(0);
     await expectNoA11yViolations(host);

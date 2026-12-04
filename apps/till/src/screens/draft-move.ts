@@ -82,20 +82,6 @@ export class DraftMove {
     }
   }
 
-  button(store: WorkingOrderStore): TemplateResult {
-    const disabled =
-      !this.screen.canDrag(store) || !store.lines.some((line) => this.selected.has(line));
-    return html`<wt-button
-      data-draft-move
-      variant=${disabled ? "secondary" : "primary"}
-      ?disabled=${disabled}
-      @click=${() => {
-        if (!disabled) this.open(store);
-      }}
-      >${t("table.move_selected")}</wt-button
-    >`;
-  }
-
   #move(store: WorkingOrderStore, target: Place | "new", opening: Opening | undefined): void {
     if (
       opening === undefined ||

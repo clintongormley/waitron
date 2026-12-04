@@ -504,7 +504,7 @@ export class TillBasket extends LitElement {
         .querySelector<HTMLElement>(`[data-line-detail="${index}"]`)
         ?.closest<HTMLElement>(".entry");
       if (!row?.checkVisibility()) return;
-      // The screen measures its draft bar now: a ResizeObserver would report it after this scroll.
+      // The screen measures its dock now: a ResizeObserver would report it after this scroll.
       this.dispatchEvent(new Event("reveal-added"));
       revealAddedRow(row, current);
     });

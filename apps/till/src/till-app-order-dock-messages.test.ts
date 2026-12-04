@@ -7,14 +7,15 @@ import type { TillProduct } from "./api/menu-api.js";
 import type { TillApp } from "./till-app.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
 import { scrollAreaOf } from "./widgets/row-text.js";
-import { setLocale, t } from "./i18n/t.js";
+import { fill, setLocale, t } from "./i18n/t.js";
 import {
   orderBackButton,
   orderScroller,
   resized,
   scrollSettled,
   showView,
-  tickForDraftBar,
+  cancelSelecting,
+  tickToSelect,
 } from "./screens/till-table-order-screen.test-helpers.js";
 import { loadPhoneFont, PHONE_FONT, textRects } from "./widgets/test-helpers.js";
 import {
@@ -108,6 +109,21 @@ const toast = (el: TillApp, name: "served" | "submitted") =>
   el.shadowRoot!.querySelector<WtToast>(`[data-${name}-toast]`)!;
 const toastBox = (el: TillApp, name: "served" | "submitted") =>
   toast(el, name).shadowRoot!.querySelector<HTMLElement>("[part=toast]")!.getBoundingClientRect();
+/** Where the floor's message ends with no order open: a tap's height and its padding above the
+ * window's foot, or a small space above the floor's controls and the page's padding, whichever is
+ * higher (`floorToastStyles`). */
+function floorMessageBottom(el: TillApp): number {
+  const style = getComputedStyle(toast(el, "submitted"));
+  const px = (name: string) => parseFloat(style.getPropertyValue(name));
+  expect(px("--wt-order-dock-height")).toBe(0);
+  return (
+    innerHeight -
+    Math.max(
+      px("--wt-tap-min") + 2 * px("--wt-space-3"),
+      px("--wt-floor-controls-height") + px("--wt-page-padding") + px("--wt-space-2"),
+    )
+  );
+}
 
 describe("A1211 the bottom messages sit above the order's dock", () => {
   it.each([
@@ -129,15 +145,34 @@ describe("A1211 the bottom messages sit above the order's dock", () => {
         smallScreen: formFactor === "phone-portrait",
       });
       asPage(host, el);
-      const order = await openPartyTable(el);
+      // Where the floor's own message sits before any order has lifted it.
+      const notice = el as unknown as { submittedNotice: string | null };
+      const floorScreen = await toFloor(el);
+      notice.submittedNotice = "Sent";
+      await expect.poll(() => toast(el, "submitted").open).toBe(true);
+      const floorFoot = () =>
+        shell(el).shadowRoot!.querySelector(".floor-controls")!.getBoundingClientRect().top;
+      // Once the shell has the floor controls' height.
+      await expect.poll(() => toastBox(el, "submitted").bottom <= floorFoot()).toBe(true);
+      const floorPlace = toastBox(el, "submitted").bottom;
+      expect(Math.abs(floorPlace - floorMessageBottom(el))).toBeLessThanOrEqual(1);
+      notice.submittedNotice = null;
+      await expect.poll(() => toast(el, "submitted").open).toBe(false);
+      emit(floorScreen, "open-table", { tableId: "t4", seated: true });
+      await flush(el);
+      const order = tableOrder(el)!;
       order
         .shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!
         .store.addProduct(dish, "1");
       await flush(el);
-      // Side by side the draft bar comes with a ticked row.
+      // A ticked row starts selecting: the selection foot takes the foot's place.
       await resized(order);
       expect(order.wide).toBe(width >= 768);
-      await tickForDraftBar(order);
+      const dockAtRest = order
+        .shadowRoot!.querySelector<HTMLElement>("[data-order-dock]")!
+        .getBoundingClientRect();
+      expect(dockAtRest.height).toBeGreaterThan(0);
+      await tickToSelect(order);
       await flush(el);
       emit(order, "serve-lines", { items: [{ lineId: "line-1", quantity: "1" }] });
       await expect.poll(() => toast(el, "served").open).toBe(true);
@@ -145,43 +180,45 @@ describe("A1211 the bottom messages sit above the order's dock", () => {
 
       const dock = order.shadowRoot!.querySelector<HTMLElement>("[data-order-dock]")!;
       // --wt-space-2 above the dock's top, once the shell has the dock's height the add gave it.
-      await expect
-        .poll(() => Math.abs(dock.getBoundingClientRect().top - 8 - toastBox(el, "served").bottom))
-        .toBeLessThanOrEqual(1);
-      const dockTop = dock.getBoundingClientRect().top;
-      for (const selector of [
-        '[data-foot="pay"]',
-        '[data-foot="send"]',
-        '[data-draft-action="fire-selected"]',
-        "[data-draft-move]",
-        "[data-draft-remove]",
-      ]) {
-        const button = order.shadowRoot!.querySelector<HTMLElement>(selector)!;
-        const box = button.getBoundingClientRect();
-        expect(
-          within(deepestAt(box.left + box.width / 2, box.top + box.height / 2), button),
-          selector,
-        ).toBe(true);
-      }
-      if (order.wide) {
-        // Unticked, the bar leaves and the message follows the dock's top down.
-        order.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!.click();
-        await flush(el);
-        expect(order.shadowRoot!.querySelector(".draft-bar")).toBeNull();
-        expect(dock.getBoundingClientRect().top).toBeGreaterThan(dockTop + 40);
-        await expect
+      const sitsAbove = () =>
+        expect
           .poll(() =>
             Math.abs(dock.getBoundingClientRect().top - 8 - toastBox(el, "served").bottom),
           )
           .toBeLessThanOrEqual(1);
-      }
+      const takeTheirTaps = (selectors: string[]) => {
+        for (const selector of selectors) {
+          const button = order.shadowRoot!.querySelector<HTMLElement>(selector)!;
+          const box = button.getBoundingClientRect();
+          expect(
+            within(deepestAt(box.left + box.width / 2, box.top + box.height / 2), button),
+            selector,
+          ).toBe(true);
+        }
+      };
+      await sitsAbove();
+      takeTheirTaps([
+        '[data-draft-action="fire-selected"]',
+        "[data-draft-move]",
+        "[data-draft-remove]",
+      ]);
+      // Unticked, selecting ends, the foot is back and the message stays above the dock.
+      order.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!.click();
+      await flush(el);
+      expect(order.shadowRoot!.querySelector("[data-selection-foot]")).toBeNull();
+      // Selecting over, the dock is back to its height and place before the tick.
+      const dockAfter = dock.getBoundingClientRect();
+      expect(Math.abs(dockAfter.height - dockAtRest.height)).toBeLessThanOrEqual(1);
+      expect(Math.abs(dockAfter.top - dockAtRest.top)).toBeLessThanOrEqual(1);
+      await sitsAbove();
+      takeTheirTaps(['[data-foot="pay"]', '[data-foot="send"]']);
 
       emit(shell(el), "screen-select", { screen: "floor" });
       await flush(el);
       expect(tableOrder(el)).toBeNull();
       expect(el.style.getPropertyValue("--wt-order-dock-height")).toBe("0px");
       // The Served message closes with the order; the floor's own message takes its place.
-      (el as unknown as { submittedNotice: string }).submittedNotice = "Sent";
+      notice.submittedNotice = "Sent";
       await expect.poll(() => toast(el, "submitted").open).toBe(true);
       const controls = shell(el).shadowRoot!.querySelector<HTMLElement>(".floor-controls");
       expect(controls).not.toBeNull();
@@ -189,9 +226,12 @@ describe("A1211 the bottom messages sit above the order's dock", () => {
       await expect
         .poll(() => {
           const bottom = toastBox(el, "submitted").bottom;
-          return bottom <= floorTop && bottom > dockTop;
+          return bottom <= floorTop && Math.abs(bottom - floorPlace) <= 1;
         })
         .toBe(true);
+      expect(
+        Math.abs(toastBox(el, "submitted").bottom - floorMessageBottom(el)),
+      ).toBeLessThanOrEqual(1);
     } finally {
       await page.viewport(oldWidth, oldHeight);
     }
@@ -252,7 +292,7 @@ describe("the table order top bar", () => {
   );
 });
 
-it("A1211 at 390x844 with the draft bar, the Undo bar and the Served message up, Undo takes its taps and the message sits above it", async () => {
+it("A1211 at 390x844 with the selection foot, the Undo bar and the Served message up, Undo takes its taps and the message sits above it", async () => {
   const oldWidth = innerWidth,
     oldHeight = innerHeight;
   await page.viewport(390, 844);
@@ -273,16 +313,14 @@ it("A1211 at 390x844 with the draft bar, the Undo bar and the Served message up,
     await flush(el);
     order.shadowRoot!.querySelector<HTMLElement>("[data-draft-remove]")!.click();
     await flush(el);
-    await tickForDraftBar(order);
+    await tickToSelect(order);
     emit(order, "serve-lines", { items: [{ lineId: "line-1", quantity: "1" }] });
     await expect.poll(() => toast(el, "served").open).toBe(true);
     await flush(el);
 
     const dock = order.shadowRoot!.querySelector<HTMLElement>("[data-order-dock]")!;
-    expect(dock.querySelector(".draft-bar")).not.toBeNull();
+    expect(dock.querySelector("[data-selection-foot]")).not.toBeNull();
     const undo = dock.querySelector<HTMLElement>("[data-undo]")!;
-    const box = undo.getBoundingClientRect();
-    expect(within(deepestAt(box.left + box.width / 2, box.top + box.height / 2), undo)).toBe(true);
     await expect
       .poll(
         () =>
@@ -290,6 +328,8 @@ it("A1211 at 390x844 with the draft bar, the Undo bar and the Served message up,
           dock.querySelector("[data-undo-bar]")!.getBoundingClientRect().top,
       )
       .toBe(true);
+    const box = undo.getBoundingClientRect();
+    expect(within(deepestAt(box.left + box.width / 2, box.top + box.height / 2), undo)).toBe(true);
   } finally {
     await page.viewport(oldWidth, oldHeight);
   }
@@ -381,9 +421,9 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     }
     const root = tableOrder(el)!.shadowRoot!;
     if (!withDish) return { el, host, root, buttons: [], tops: () => [] };
-    // The draft bar comes with a ticked row, and the order may open scrolled; these
-    // cases read the order from its top with the bar up.
-    await tickForDraftBar(tableOrder(el)!);
+    // A ticked row starts selecting, and the order may open scrolled; these cases read the order
+    // from its top with the selection foot up.
+    await tickToSelect(tableOrder(el)!);
     const pane = root.querySelector<HTMLElement>("[data-draft-pane]")!;
     if (tableOrder(el)!.wide) {
       pane.scrollTop = 0;
@@ -391,7 +431,7 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
       await resized(tableOrder(el)!);
     }
     expect(root.querySelector('[data-draft-action="fire-selected"]')!.textContent!.trim()).toBe(
-      t("table.group_fire"),
+      t("table.send_these_one"),
     );
     const buttons = DRAFT_BUTTONS.map((selector) => root.querySelector<HTMLElement>(selector)!);
     const tops = () => buttons.map((button) => button.getBoundingClientRect().top);
@@ -414,21 +454,32 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     await resized(order);
     await expect.poll(() => order.allergyView?.snapshot.answer).toBe("allergies");
     const scroller = order.assignedSlot!.parentElement!;
-    await scrollSettled(scroller);
-    scroller.scrollTop = 0;
-    await resized(order);
-    expect(scroller.scrollTop).toBe(0);
     const change = root.querySelector<HTMLElement>("[data-allergy-change]")!;
     const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
+    const pane = root.querySelector<HTMLElement>("[data-draft-pane]")!;
+    const clearOfTheDock = async () => {
+      for (const scrolled of [scroller, pane]) {
+        await scrollSettled(scrolled);
+        scrolled.scrollTop = 0;
+      }
+      await resized(order);
+      expect([scroller.scrollTop, pane.scrollTop]).toEqual([0, 0]);
+      const box = change.getBoundingClientRect();
+      expect(box.bottom).toBeLessThanOrEqual(dock.getBoundingClientRect().top);
+      expect(
+        within(deepestAt(box.left + box.width / 2, box.bottom - 4), change),
+        "Change takes a tap near the bottom of the button",
+      ).toBe(true);
+    };
+    // With the dish ticked the selection foot is the dock; Cancel brings back the foot and the
+    // bill's controls in the head, and scrolls the ticked dish back into view.
+    expect(dock.querySelector("[data-selection-foot]")).not.toBeNull();
+    await clearOfTheDock();
+    await cancelSelecting(order);
     const bill = root.querySelector(".head-bill-controls")!.textContent!;
     expect(bill).toContain("1 of 2");
     expect(bill).toContain("€19.00");
-    const box = change.getBoundingClientRect();
-    expect(box.bottom).toBeLessThanOrEqual(dock.getBoundingClientRect().top);
-    expect(
-      within(deepestAt(box.left + box.width / 2, box.bottom - 4), change),
-      "Change takes a tap near the bottom of the button",
-    ).toBe(true);
+    await clearOfTheDock();
     await userEvent.click(change);
     await expect
       .poll(() => el.shadowRoot!.querySelector("till-party-allergy-dialog")?.mode)
@@ -465,9 +516,11 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
   /** The height of the order's area between the top bar and the dock, narrow. */
   function roomAboveDock(el: TillApp, dock: HTMLElement): number {
     const body = shell(el).shadowRoot!.querySelector<HTMLElement>("main.body")!;
-    const header = tableOrder(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-top-bar"]>(
-      "wt-top-bar[data-order-top-bar]",
+    // While selecting, the selecting header takes the top bar's place.
+    const header = tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>(
+      "wt-top-bar[data-order-top-bar], wt-selecting-header[open]",
     )!;
+    expect(header.checkVisibility()).toBe(true);
     expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
     return (
       dock.getBoundingClientRect().top -
@@ -479,7 +532,8 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
    * runs from the column's top to the dock with the column's head as its first part; the space
    * between the head's bottom and the dock is at least one closed sent row's height; the pane is at
    * least 150 px tall, room for an opened one-line sent dish once the head has scrolled away; and
-   * the shell's body does not scroll. */
+   * the shell's body does not scroll. While selecting, the selecting header takes the top bar's
+   * place and the column's head is not drawn, so the pane runs from that header to the dock. */
   function expectWholeRowAboveDock(el: TillApp, root: ShadowRoot, dock: HTMLElement): void {
     const body = shell(el).shadowRoot!.querySelector<HTMLElement>("main.body")!;
     expect(body.scrollHeight).toBeLessThanOrEqual(body.clientHeight + 1);
@@ -488,22 +542,29 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     expect(paneElement.scrollTop).toBe(0);
     const headElement = root.querySelector(".screen-head")!;
     expect(headElement.parentElement).toBe(paneElement);
+    const selecting = root.querySelector("[data-selection-foot]") !== null;
+    expect(headElement.checkVisibility()).toBe(!selecting);
     const head = headElement.getBoundingClientRect();
+    const selectingHead = root.querySelector("wt-selecting-header[open]")?.getBoundingClientRect();
+    expect(selectingHead !== undefined).toBe(selecting);
     const row = root
       .querySelector("till-sent-orders")!
       .shadowRoot!.querySelector("[data-sent-row]")!
       .closest("li")!
       .getBoundingClientRect();
     expect(row.height).toBeGreaterThan(0);
-    expect(Math.abs(pane.top - head.top)).toBeLessThanOrEqual(1);
+    const [headTop, headBottom] = selectingHead
+      ? [selectingHead.bottom, selectingHead.bottom]
+      : [head.top, head.bottom];
+    expect(Math.abs(pane.top - headTop)).toBeLessThanOrEqual(1);
     expect(Math.abs(dock.getBoundingClientRect().top - pane.bottom)).toBeLessThanOrEqual(1);
-    expect(dock.getBoundingClientRect().top - head.bottom).toBeGreaterThanOrEqual(row.height);
+    expect(dock.getBoundingClientRect().top - headBottom).toBeGreaterThanOrEqual(row.height);
     // An opened one-line sent dish is 108 px tall.
     expect(pane.height).toBeGreaterThanOrEqual(150);
   }
 
   it.each(["en", "es"] as const)(
-    "in %s the draft bar's three buttons share one row, leaving a sent row's room under the order's head and an opened sent dish's once it scrolls away",
+    "in %s the selection foot's bin, Move and Send these share one row, leaving a sent row's room under the order's head and an opened sent dish's once it scrolls away",
     async (locale) => {
       const { el, root, tops } = await sideways(locale);
       const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
@@ -518,7 +579,7 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     async (locale) => {
       const { el, root } = await sideways(locale, true, 700);
       const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
-      expect(root.querySelector(".draft-bar")).not.toBeNull();
+      expect(root.querySelector("[data-selection-foot]")).not.toBeNull();
       // An opened one-line sent dish is 108 px tall.
       expect(roomAboveDock(el, dock)).toBeGreaterThanOrEqual(150);
     },
@@ -528,7 +589,7 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     "in %s with only sent dishes, the dock is the foot alone, leaving a sent row's room under the order's head and an opened sent dish's once it scrolls away",
     async (locale) => {
       const { el, root } = await sideways(locale, false);
-      expect(root.querySelector(".draft-bar")).toBeNull();
+      expect(root.querySelector("[data-selection-foot]")).toBeNull();
       for (const selector of DRAFT_BUTTONS)
         expect(root.querySelector(selector), selector).toBeNull();
       const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
@@ -541,7 +602,7 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     "in %s, narrow at 700 × 390 with only sent dishes, Order leaves room above the dock for an opened sent dish",
     async (locale) => {
       const { el, root } = await sideways(locale, false, 700);
-      expect(root.querySelector(".draft-bar")).toBeNull();
+      expect(root.querySelector("[data-selection-foot]")).toBeNull();
       const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
       expect(roomAboveDock(el, dock)).toBeGreaterThanOrEqual(150);
     },
@@ -554,7 +615,7 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
       shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, lettersWiderBy("0.4em")];
     }
     expect(Math.max(...tops()) - Math.min(...tops())).toBeLessThanOrEqual(1);
-    const bar = root.querySelector<HTMLElement>(".draft-bar")!.getBoundingClientRect();
+    const bar = root.querySelector<HTMLElement>("[data-selection-foot]")!.getBoundingClientRect();
     for (const button of buttons) {
       const box = button.getBoundingClientRect();
       expect(box.right, button.textContent!).toBeLessThanOrEqual(bar.right);
@@ -664,19 +725,25 @@ describe("on a phone held upright, the foot keeps Menu, Pay and Send on one row"
   );
 
   it.each(["en", "es"] as const)(
-    "in %s with a new dish selected, Move, Remove and Fire share one row, equally tall, at the till's normal button size",
+    "in %s with a new dish selected, the bin, Move and Send these share one row, equally tall, at the frame's 52 px foot height",
     async (locale) => {
       const { root, order } = await upright(locale);
-      await tickForDraftBar(order);
+      await tickToSelect(order);
       const draft = DRAFT_BUTTONS.map((selector) => root.querySelector<HTMLElement>(selector)!);
       const boxes = draft.map((button) => button.getBoundingClientRect());
-      const bar = root.querySelector<HTMLElement>(".draft-bar")!.getBoundingClientRect();
+      const bar = root.querySelector<HTMLElement>("[data-selection-foot]")!.getBoundingClientRect();
       expect(Math.max(...boxes.map((b) => b.top)) - Math.min(...boxes.map((b) => b.top))).toBe(0);
       for (const [n, box] of boxes.entries()) {
-        const label = draft[n]!.textContent!.trim();
-        expect(box.height, label).toBeCloseTo(44, 0);
+        const label = draft[n]!.textContent!.trim() || draft[n]!.getAttribute("aria-label")!;
+        // Frame bi draws the selection foot's buttons, the bin included, 52 px tall.
+        expect(box.height, label).toBeCloseTo(52, 0);
         expect(box.right, label).toBeLessThanOrEqual(bar.right);
-        expect(new Set(textRects(draft[n]!).map((rect) => rect.top)).size, label).toBe(1);
+        // The bin is an icon with its words in its label; the others hold theirs on one line.
+        if (draft[n]!.hasAttribute("data-selected-bin")) {
+          expect(draft[n]!.textContent!.trim(), label).toBe("");
+          // The one row ticked holds three dishes.
+          expect(label).toBe(fill(t("table.remove_selected"), { n: "3" }));
+        } else expect(new Set(textRects(draft[n]!).map((rect) => rect.top)).size, label).toBe(1);
         expect(getComputedStyle(draft[n]!.shadowRoot!.querySelector("button")!).fontSize).toBe(
           getComputedStyle(draft[0]!.shadowRoot!.querySelector("button")!).fontSize,
         );
@@ -801,10 +868,10 @@ describe("the order's dock reaches the window's edges", () => {
         .shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!
         .store.addProduct(dish, "1");
       await flush(el);
-      // Side by side the draft bar comes with a ticked row.
+      // A ticked row starts selecting: the selection foot is the dock.
       await resized(order);
       expect(order.wide).toBe(width >= 768);
-      await tickForDraftBar(order);
+      await tickToSelect(order);
       await resized(order);
       const dock = order.shadowRoot!.querySelector<HTMLElement>("[data-order-dock]")!;
       const outer = order.assignedSlot!.parentElement!;
@@ -828,27 +895,37 @@ describe("the order's dock reaches the window's edges", () => {
             .getBoundingClientRect();
           expect(Math.abs(box.left - pane.left)).toBeLessThanOrEqual(1);
           expect(Math.abs(pane.right - innerWidth)).toBeLessThanOrEqual(1);
-          // The draft bar's buttons end where the column's own content does.
-          const contentEnd = (selector: string) => {
-            const node = order.shadowRoot!.querySelector<HTMLElement>(selector)!;
-            return (
-              node.getBoundingClientRect().right - parseFloat(getComputedStyle(node).paddingRight)
-            );
-          };
-          const columnEnd = contentEnd("[data-draft-pane]");
-          expect(Math.abs(contentEnd(".draft-bar") - columnEnd), "bar's end").toBeLessThanOrEqual(
-            0.5,
-          );
-          const fire = order
-            .shadowRoot!.querySelector('[data-draft-action="fire-selected"]')!
+          // The selection foot's buttons end where the column's own content does; the foot pads
+          // its buttons inside its own shadow root, so its last button marks where they end.
+          const paneNode = order.shadowRoot!.querySelector<HTMLElement>("[data-draft-pane]")!;
+          const columnEnd = pane.right - parseFloat(getComputedStyle(paneNode).paddingRight);
+          const send = order
+            .shadowRoot!.querySelector('[data-selection-foot] [data-draft-action="fire-selected"]')!
             .getBoundingClientRect();
-          expect(fire.right, "Fire's end").toBeLessThanOrEqual(columnEnd + 0.5);
+          expect(Math.abs(send.right - columnEnd), "Send these' end").toBeLessThanOrEqual(0.5);
           // The column's surface runs on into the dock, with no band of the page between.
           expect(pane.bottom, `column's foot, scrolled to ${top}`).toBeGreaterThanOrEqual(
             box.top - 0.5,
           );
         }
       }
+      expect(scroller.scrollTop).toBeGreaterThan(0);
+      // While selecting, the selecting header's Cancel holds Back's place at the end of the order;
+      // Cancel brings Back back.
+      const cancel = order
+        .shadowRoot!.querySelector("wt-selecting-header")!
+        .shadowRoot!.querySelector<HTMLElement>("wt-button")!;
+      const cancelBox = cancel.getBoundingClientRect();
+      expect(
+        within(
+          deepestAt(cancelBox.left + cancelBox.width / 2, cancelBox.top + cancelBox.height / 2),
+          cancel,
+        ),
+        "Cancel is in reach at the end of the order",
+      ).toBe(true);
+      await cancelSelecting(order);
+      scroller.scrollTop = scroller.scrollHeight;
+      await resized(order);
       expect(scroller.scrollTop).toBeGreaterThan(0);
       expect(orderBackIsReachable(order), "Back is in reach at the end of the order").toBe(true);
       expect(shell(el).getAttribute("data-order-edge")).toBe(
@@ -894,7 +971,7 @@ describe("the order's last dish scrolls clear of its dock", () => {
     await page.viewport(oldWidth, oldHeight);
   });
 
-  // An unsent dish brings the draft bar into the dock; a sent one leaves the dock the foot alone.
+  // Nothing is ticked, so the dock holds no selection foot, whether the dish is sent or not.
   it.each([
     [844, 390, "phone-portrait", "en", "unsent"],
     [844, 390, "phone-portrait", "es", "unsent"],
@@ -931,9 +1008,9 @@ describe("the order's last dish scrolls clear of its dock", () => {
       const order = tableOrder(el)!;
       await resized(order);
       const root = order.shadowRoot!;
-      // Side by side the draft bar comes only with a ticked row.
+      // The selection foot comes only with a ticked row.
       expect(order.wide).toBe(width >= 768);
-      expect(root.querySelector(".draft-bar")).toBeNull();
+      expect(root.querySelector("[data-selection-foot]")).toBeNull();
       const rows = orderRows(order);
       expect(rows).toHaveLength(1);
       const row = rows[0]!;
@@ -986,7 +1063,7 @@ describe("a dish just added shows whole above the dock without scrolling", () =>
   };
 
   // "reading" has sent dishes above and the order scrolled to its top when the dish is added;
-  // "second" adds it after a first new dish, with the draft bar already up.
+  // "second" adds it after a first new dish, with that dish ticked and selecting on.
   it.each([
     [844, 390, "en", "with nothing on it", "empty"],
     [844, 390, "es", "with nothing on it", "empty"],
@@ -1025,8 +1102,8 @@ describe("a dish just added shows whole above the dock without scrolling", () =>
       if (start === "second") {
         store.addProduct(croquettes, "1");
         await flush(el);
-        // Side by side the draft bar comes up with a tick.
-        await tickForDraftBar(order);
+        // A tick starts selecting: the selection foot is the dock.
+        await tickToSelect(order);
         await resized(order);
         await scrollSettled(scroller);
       }
@@ -1034,7 +1111,7 @@ describe("a dish just added shows whole above the dock without scrolling", () =>
       scroller.scrollTop = 0;
       await resized(order);
       // A tap adds from a task of its own; continuing from `resized`'s frame callback instead
-      // would add inside a frame, letting that frame measure the draft bar before the reveal.
+      // would add inside a frame, letting that frame measure the dock before the reveal.
       await flush(el);
 
       store.addProduct(dish, "1");
@@ -1050,10 +1127,12 @@ describe("a dish just added shows whole above the dock without scrolling", () =>
       const row = rows.find((candidate) => candidate.textContent?.includes(dish.name))!;
       expect(row.checkVisibility()).toBe(true);
       const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
-      expect(dock.querySelector(".draft-bar") !== null).toBe(start === "second");
-      const header = root.querySelector<HTMLElementTagNameMap["wt-top-bar"]>(
-        "wt-top-bar[data-order-top-bar]",
+      expect(dock.querySelector("[data-selection-foot]") !== null).toBe(start === "second");
+      // While selecting, the selecting header takes the top bar's place.
+      const header = root.querySelector<HTMLElement>(
+        start === "second" ? "wt-selecting-header[open]" : "wt-top-bar[data-order-top-bar]",
       )!;
+      expect(header.checkVisibility()).toBe(true);
       const box = row.getBoundingClientRect();
       const dockTop = dock.getBoundingClientRect().top;
       expect(box.bottom).toBeLessThanOrEqual(dockTop + 0.5);

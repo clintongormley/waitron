@@ -23,7 +23,7 @@ import {
   showView,
   shownView,
   tap,
-  tickForDraftBar,
+  tickToSelect,
 } from "./till-table-order-screen.test-helpers.js";
 import { storedDish } from "./till-table-order-screen.sent-fallback.test-helpers.js";
 import {
@@ -76,8 +76,8 @@ async function orderedInWindow(
   await resized(el);
   for (const [n, dish] of ordered.entries()) {
     await tap(el, dish.name);
-    // Side by side the draft bar is drawn once a row is ticked.
-    if (n === 0 && tickFirst) await tickForDraftBar(el);
+    // A ticked row starts selecting, so the selection foot is drawn in the foot's place.
+    if (n === 0 && tickFirst) await tickToSelect(el);
   }
   return { el, host };
 }
@@ -116,8 +116,8 @@ function drawnFaded(part: Element): boolean {
   return false;
 }
 
-describe("till-table-order-screen: the unsent order's action bar stays in the window", () => {
-  it("keeps the foot's Send on screen without scrolling at 1024 × 768, with a long order beside the menu", async () => {
+describe("till-table-order-screen: the unsent order's foot stays in the window", () => {
+  it("keeps Send these on screen without scrolling at 1024 × 768 while selecting, with a long order beside the menu", async () => {
     const { el, host } = await orderedInWindow(1024, 768, {}, dishes, { tickFirst: true });
     await linesRendered(el);
     const scroller = orderScroller(el, host);
@@ -131,7 +131,7 @@ describe("till-table-order-screen: the unsent order's action bar stays in the wi
     expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
     expect(scroller.scrollTop).toBe(0);
     expect(host.scrollTop).toBe(0);
-    expectInside(el.shadowRoot!.querySelector('[data-draft-action="send-all"]')!, host);
+    expectInside(el.shadowRoot!.querySelector('[data-draft-action="fire-selected"]')!, host);
   });
 
   it("keeps the foot's Send on screen without scrolling on the phone's Order view, with a long order", async () => {
@@ -178,7 +178,7 @@ describe("till-table-order-screen: the unsent order's action bar stays in the wi
     expectInside(el.shadowRoot!.querySelector('[data-draft-action="send-all"]')!, host);
   });
 
-  it("shuts and fades the menu and the order, the bar included, while a round is being sent", async () => {
+  it("shuts and fades the menu and the order, the selection foot included, while a round is being sent", async () => {
     const { el } = await orderedInWindow(
       1024,
       768,
@@ -193,17 +193,21 @@ describe("till-table-order-screen: the unsent order's action bar stays in the wi
     )!;
     const row = () => basket.shadowRoot!.querySelector<HTMLElement>("button[data-draft-row]")!;
     const menu = root.querySelector("till-menu-browser")!.shadowRoot!;
-    const faded = () =>
-      [
+    const footFaded = (selector: string) =>
+      drawnFaded(root.querySelector(selector)!.shadowRoot!.querySelector("button")!);
+    const faded = () => [
+      ...[
         menu.querySelector("[data-region=search]")!,
         menu.querySelector("[data-menu-content]")!,
         basket,
-        root.querySelector(".draft-actions")!,
-        root.querySelector("[data-draft-move]")!,
-      ].map(drawnFaded);
+      ].map(drawnFaded),
+      footFaded('[data-draft-action="fire-selected"]'),
+      footFaded("[data-draft-move]"),
+      footFaded("[data-selected-bin]"),
+    ];
     row().focus();
     expect(row().getRootNode()).toHaveProperty("activeElement", row());
-    expect(faded()).toEqual([false, false, false, false, false]);
+    expect(faded()).toEqual([false, false, false, false, false, false]);
     row().blur();
 
     el.draftStore!.sending = true;
@@ -212,7 +216,7 @@ describe("till-table-order-screen: the unsent order's action bar stays in the wi
     row().focus();
 
     expect(row().getRootNode()).toHaveProperty("activeElement", null);
-    expect(faded()).toEqual([true, true, true, true, true]);
+    expect(faded()).toEqual([true, true, true, true, true, true]);
   });
 });
 
@@ -246,7 +250,7 @@ async function inShell(height: number) {
   return { screen, area, overlay };
 }
 
-describe("till-table-order-screen: the unsent order's action bar under the shell's overlay", () => {
+describe("till-table-order-screen: the unsent order's foot under the shell's overlay", () => {
   afterEach(resetPage);
 
   for (const [width, height] of [
@@ -302,19 +306,21 @@ function newestEntry(el: TillTableOrderScreen): HTMLElement {
   throw new Error(`No row for line ${index}`);
 }
 
-function expectClearOfBar(el: TillTableOrderScreen, host: HTMLElement): void {
+function expectClearOfSelectionFoot(el: TillTableOrderScreen, host: HTMLElement): void {
   const line = newestEntry(el).getBoundingClientRect();
-  const sendAll = el.shadowRoot!.querySelector('[data-draft-action="send-all"]')!;
-  const bar = el.shadowRoot!.querySelector(".draft-bar")!.getBoundingClientRect();
+  const sendThese = el.shadowRoot!.querySelector('[data-draft-action="fire-selected"]')!;
+  const selectionFoot = el
+    .shadowRoot!.querySelector("[data-selection-foot]")!
+    .getBoundingClientRect();
   const area = host.getBoundingClientRect();
   expect(line.height).toBeGreaterThan(0);
   expect(line.top).toBeGreaterThanOrEqual(area.top);
-  expect(line.bottom).toBeLessThanOrEqual(sendAll.getBoundingClientRect().top);
-  expect(line.bottom).toBeLessThanOrEqual(bar.top);
+  expect(line.bottom).toBeLessThanOrEqual(sendThese.getBoundingClientRect().top);
+  expect(line.bottom).toBeLessThanOrEqual(selectionFoot.top);
 }
 
-describe("till-table-order-screen: a newly added line is not hidden behind the action bar", () => {
-  it("shows the newest line above the bar at 1024 × 768 when it is added below the window's foot", async () => {
+describe("till-table-order-screen: a newly added line is not hidden behind the selection foot", () => {
+  it("shows the newest line above the selection foot at 1024 × 768 when it is added below the window's foot", async () => {
     const { el, host } = await orderedInWindow(1024, 768, {}, dishes, { tickFirst: true });
     await linesRendered(el);
     const scroller = orderScroller(el, host);
@@ -322,19 +328,19 @@ describe("till-table-order-screen: a newly added line is not hidden behind the a
     await scrollSettled(scroller);
 
     expect(scroller.scrollTop).toBeGreaterThan(0);
-    expectClearOfBar(el, scroller);
+    expectClearOfSelectionFoot(el, scroller);
   });
 
-  it("shows the newest line above the bar after the bar grows while drawn", async () => {
+  it("shows the newest line above the selection foot after it grows while drawn", async () => {
     const { el, host } = await orderedInWindow(1024, 768, {}, dishes.slice(0, -1), {
       tickFirst: true,
     });
-    const bar = el.shadowRoot!.querySelector(".draft-bar")!;
-    const before = bar.getBoundingClientRect().height;
-    // Stands in for the bar's buttons wrapping onto another row: the bar's padding reads this.
-    host.style.setProperty("--wt-space-2", "40px");
+    const selectionFoot = el.shadowRoot!.querySelector<HTMLElement>("[data-selection-foot]")!;
+    const before = selectionFoot.getBoundingClientRect().height;
+    // Stands in for the foot's buttons growing.
+    selectionFoot.style.paddingBlockStart = "60px";
     await resized(el);
-    expect(bar.getBoundingClientRect().height).toBeGreaterThan(before + 50);
+    expect(selectionFoot.getBoundingClientRect().height).toBeGreaterThan(before + 50);
 
     await tap(el, dishes.at(-1)!.name);
     await linesRendered(el);
@@ -343,7 +349,7 @@ describe("till-table-order-screen: a newly added line is not hidden behind the a
     await scrollSettled(scroller);
 
     expect(scroller.scrollTop).toBeGreaterThan(0);
-    expectClearOfBar(el, scroller);
+    expectClearOfSelectionFoot(el, scroller);
   });
 });
 
@@ -394,48 +400,53 @@ const shortPhoneBill: Partial<TillTableOrderScreen> = {
   billBalance: footerBalance,
 };
 
-/** As Order opens: the order's top and the first sent heading show above the bar. Then, at the
- * top, the middle and the end of the scroll: Move to… and Fire lie wholly in the window, above the
- * foot, and Send lies wholly in the window in it. */
-async function expectBarWholeAboveFoot(el: TillTableOrderScreen, host: HTMLElement) {
+/** As Order opens: the order's top and the first sent heading show above the selection foot. Then,
+ * at the top, the middle and the end of the scroll: the bin, Move and Send these are drawn inside
+ * the selection foot and end above the window's bottom edge. */
+async function expectSelectionFootWhole(el: TillTableOrderScreen, host: HTMLElement) {
   const root = el.shadowRoot!;
   const area = host.getBoundingClientRect();
   const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
-  const expectBarAboveFoot = (at: string) => {
-    const foot = box("[data-order-foot-bar]");
+  const expectFootButtonsInWindow = (at: string) => {
+    const foot = box("[data-selection-foot]");
     expect(foot.bottom, at).toBeLessThanOrEqual(area.bottom + 1);
-    for (const part of ["[data-draft-move]", '[data-draft-action="fire-selected"]']) {
+    for (const part of [
+      "[data-selected-bin]",
+      "[data-draft-move]",
+      '[data-draft-action="fire-selected"]',
+    ]) {
       const button = box(part);
       expect(button.height, `${part} ${at}`).toBeGreaterThan(0);
-      expect(button.top, `${part} ${at}`).toBeGreaterThanOrEqual(area.top);
-      expect(button.bottom, `${part} ${at}`).toBeLessThanOrEqual(foot.top + 1);
+      expect(button.top, `${part} ${at}`).toBeGreaterThanOrEqual(foot.top - 1);
+      expect(button.bottom, `${part} ${at}`).toBeLessThanOrEqual(area.bottom + 1);
     }
-    const send = box('[data-draft-action="send-all"]');
-    expect(send.height, `Send ${at}`).toBeGreaterThan(0);
-    expect(send.top, `Send ${at}`).toBeGreaterThanOrEqual(foot.top - 1);
-    expect(send.bottom, `Send ${at}`).toBeLessThanOrEqual(area.bottom + 1);
   };
 
-  expectBarAboveFoot("on opening");
-  // The sent list can be taller than the window: what must not sit under the bar is where it
+  expectFootButtonsInWindow("on opening");
+  // The sent list can be taller than the window: what must not sit under the foot is where it
   // starts, its first heading with that group's Serve all.
   const firstHeading = root
     .querySelector<TillSentOrders>("till-sent-orders")!
     .shadowRoot!.querySelector("[data-sent-section] wt-course-heading")!
     .getBoundingClientRect();
   const orderTop = box("[data-draft-pane]").top;
-  const headerBottom = box("[data-order-top-bar]").bottom;
-  expect(Math.abs(orderTop - headerBottom), "the order starts below Back").toBeLessThanOrEqual(1);
+  const headerBottom = box("wt-selecting-header").bottom;
+  expect(
+    Math.abs(orderTop - headerBottom),
+    "the order starts below the header",
+  ).toBeLessThanOrEqual(1);
   expect(firstHeading.height, "first sent heading").toBeGreaterThan(0);
   expect(firstHeading.top, "first sent heading").toBeGreaterThanOrEqual(headerBottom);
-  expect(firstHeading.bottom, "first sent heading").toBeLessThanOrEqual(box(".draft-bar").top + 1);
+  expect(firstHeading.bottom, "first sent heading").toBeLessThanOrEqual(
+    box("[data-selection-foot]").top + 1,
+  );
 
   expect(host.scrollHeight).toBeGreaterThan(host.clientHeight);
   const end = host.scrollHeight - host.clientHeight;
   for (const top of [0, Math.round(end / 2), end]) {
     host.scrollTop = top;
     await resized(el);
-    expectBarAboveFoot(`scrolled to ${top}`);
+    expectFootButtonsInWindow(`scrolled to ${top}`);
   }
 }
 
@@ -460,14 +471,17 @@ describe("till-table-order-screen: the order foot over a long bill", () => {
     }
   });
 
-  it("on a handheld, the draft bar rides just above the foot", async () => {
+  it("on a handheld, the selection foot takes the foot's place at the bottom of the dock", async () => {
     const { el } = await longBill({ handheld: true });
-    await tickForDraftBar(el);
-    const foot = el.shadowRoot!.querySelector("[data-order-foot-bar]")!.getBoundingClientRect();
-    const bar = el.shadowRoot!.querySelector(".draft-bar")!.getBoundingClientRect();
+    await tickToSelect(el);
+    const dock = el.shadowRoot!.querySelector("[data-order-dock]")!.getBoundingClientRect();
+    const selectionFoot = el
+      .shadowRoot!.querySelector("[data-selection-foot]")!
+      .getBoundingClientRect();
 
-    expect(bar.height).toBeGreaterThan(0);
-    expect(Math.abs(bar.bottom - foot.top)).toBeLessThanOrEqual(1);
+    expect(el.shadowRoot!.querySelector("[data-order-foot-bar]")).toBeNull();
+    expect(selectionFoot.height).toBeGreaterThan(0);
+    expect(Math.abs(selectionFoot.bottom - dock.bottom)).toBeLessThanOrEqual(1);
   });
 
   it("on a handheld, the quiet sentence shows just above the foot, in the dock", async () => {
@@ -516,24 +530,24 @@ describe("till-table-order-screen: the order foot over a long bill", () => {
   });
 
   it.each([true, false])(
-    "with the New order emptied (handheld: %s), only the foot's Send is left, disabled, and no draft bar",
+    "with the New order emptied (handheld: %s), only the foot's Send is left, disabled, and no selection foot",
     async (handheld) => {
       const { el } = await longBill({ handheld });
-      await tickForDraftBar(el);
+      await tickToSelect(el);
       const root = el.shadowRoot!;
-      expect(root.querySelector(".draft-bar [data-draft-action]")).not.toBeNull();
+      expect(root.querySelector("[data-selection-foot] [data-draft-action]")).not.toBeNull();
       el.draftStore!.clear();
       await resized(el);
 
       const left = [...root.querySelectorAll("[data-draft-action]")];
       expect(left.map((action) => action.getAttribute("data-draft-action"))).toEqual(["send-all"]);
       expect(left[0]!.hasAttribute("disabled")).toBe(true);
-      expect(root.querySelector(".draft-bar")).toBeNull();
+      expect(root.querySelector("[data-selection-foot]")).toBeNull();
       expect(root.querySelector("[data-order-foot-bar]")).not.toBeNull();
     },
   );
 
-  it("on a short phone, Move and Fire stay whole above the foot and the foot's Send whole in it, on opening Order and wherever it is scrolled", async () => {
+  it("on a short phone, the selection foot's bin, Move and Send these stay whole, on opening Order and wherever it is scrolled", async () => {
     const { el, host } = await orderedInWindow(
       390,
       shortPhoneArea,
@@ -543,11 +557,11 @@ describe("till-table-order-screen: the order foot over a long bill", () => {
     await showView(el, "order");
     await linesRendered(el);
 
-    await tickForDraftBar(el);
-    await expectBarWholeAboveFoot(el, host);
+    await tickToSelect(el);
+    await expectSelectionFootWhole(el, host);
   });
 
-  it("on a short phone, a table that opens on Order with unsent dishes keeps the bar whole above the foot", async () => {
+  it("on a short phone, a table that opens on Order with unsent dishes keeps the selection foot whole", async () => {
     const { el, host } = await mount({
       products: dishes,
       menus: menuOf(dishes),
@@ -569,44 +583,46 @@ describe("till-table-order-screen: the order foot over a long bill", () => {
     await linesRendered(el);
     expect(shownView(el)).toBe("order");
 
-    await tickForDraftBar(el);
-    await expectBarWholeAboveFoot(el, host);
+    await tickToSelect(el);
+    await expectSelectionFootWhole(el, host);
   });
 
-  it("on a phone, the bar beside the foot is shut and faded while a round is being sent", async () => {
+  it("on a phone, the selection foot is shut and faded while a round is being sent", async () => {
     const { el } = await orderedInWindow(390, 700, { handheld: true }, dishes.slice(0, 2));
     await showView(el, "order");
-    await tickForDraftBar(el);
-    const bar = el.shadowRoot!.querySelector(".draft-bar")!;
-    expect(bar.closest("[data-order-dock]")).not.toBeNull();
-    const parts = () => [
-      bar.querySelector("[data-draft-move]")!,
-      bar.querySelector(".draft-actions")!,
-    ];
-    expect(parts().map(drawnFaded)).toEqual([false, false]);
-    expect(bar.closest("[inert]")).toBeNull();
+    await tickToSelect(el);
+    const selectionFoot = el.shadowRoot!.querySelector("[data-selection-foot]")!;
+    expect(selectionFoot.closest("[data-order-dock]")).not.toBeNull();
+    const parts = () =>
+      ["[data-selected-bin]", "[data-draft-move]", '[data-draft-action="fire-selected"]'].map(
+        (part) => selectionFoot.querySelector<HTMLElementTagNameMap["wt-button"]>(part)!,
+      );
+    const faded = (button: HTMLElementTagNameMap["wt-button"]) =>
+      drawnFaded(button.shadowRoot!.querySelector("button")!);
+    expect(parts().map(faded)).toEqual([false, false, false]);
+    expect(parts().map((button) => button.disabled)).toEqual([false, false, false]);
 
     el.draftStore!.sending = true;
     await el.updateComplete;
 
-    expect(bar.closest("[inert]")).not.toBeNull();
-    expect(parts().map(drawnFaded)).toEqual([true, true]);
+    expect(parts().map((button) => button.disabled)).toEqual([true, true, true]);
+    expect(parts().map(faded)).toEqual([true, true, true]);
   });
 
-  it("the newest line is not hidden behind the bar or the foot", async () => {
+  it("the newest line is not hidden behind the selection foot", async () => {
     const { el, host } = await orderedInWindow(390, 700, { handheld: true }, dishes.slice(0, -1));
     await showView(el, "order");
     await linesRendered(el);
-    await tickForDraftBar(el);
+    await tickToSelect(el);
     host.scrollTop = 0;
     await resized(el);
-    expect(el.shadowRoot!.querySelector("[data-order-foot-bar]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-selection-foot]")).not.toBeNull();
 
     await tap(el, dishes.at(-1)!.name);
     await linesRendered(el);
     await scrollSettled(host);
 
     expect(host.scrollTop).toBeGreaterThan(0);
-    expectClearOfBar(el, host);
+    expectClearOfSelectionFoot(el, host);
   });
 });

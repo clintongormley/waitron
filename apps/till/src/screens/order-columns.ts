@@ -109,9 +109,9 @@ export class WideProbe implements ReactiveController {
   }
 }
 
-/** Side by side the draft bar is drawn only while a new row is ticked, so a button of it can leave
- * while it has focus; focus then goes to the New order's heading rather than the page. */
-export class DraftBarFocus implements ReactiveController {
+/** The selection foot leaves when its ticked rows do, so a button of it can leave while it has
+ * focus; focus then goes to the New order's heading rather than the page. */
+export class SelectionFootFocus implements ReactiveController {
   #held = false;
 
   constructor(private readonly host: ColumnsHost) {
@@ -120,24 +120,24 @@ export class DraftBarFocus implements ReactiveController {
 
   hostUpdate(): void {
     const focused = (this.host.renderRoot as ShadowRoot).activeElement;
-    this.#held = focused?.closest(".draft-bar") != null;
+    this.#held = focused?.closest("[data-selection-foot]") != null;
   }
 
   hostUpdated(): void {
     if (!this.#held) return;
     this.#held = false;
-    if (this.host.renderRoot.querySelector(".draft-bar") === null)
+    if (this.host.renderRoot.querySelector("[data-selection-foot]") === null)
       this.host.renderRoot
         .querySelector<HTMLElement>("#draft-title")
         ?.focus({ preventScroll: true });
   }
 }
 
-/** Side by side the draft bar comes in under the order pane with the first tick and takes the
- * pane's foot, so a ticked row it would cover is brought back a small space above it. */
+/** Side by side the selection foot comes in with the first tick, so a ticked row it would cover is
+ * brought back a small space above it. */
 export class TickedRowKept implements ReactiveController {
   #ticked?: Element;
-  #hadBar = false;
+  #hadFoot = false;
 
   constructor(private readonly host: ColumnsHost) {
     host.addController(this);
@@ -149,7 +149,7 @@ export class TickedRowKept implements ReactiveController {
       .find(
         (node): node is Element => node instanceof Element && node.matches("[data-draft-select]"),
       );
-    // Only a row showing when ticked, even in part: one the bar would cover, not one out of view.
+    // Only a row showing when ticked, even in part: one the foot would cover, not one out of view.
     const pane = this.host.renderRoot.querySelector("[data-draft-pane]");
     if (tick === undefined || pane === null) return;
     const row = rowOf(tick).getBoundingClientRect();
@@ -166,21 +166,21 @@ export class TickedRowKept implements ReactiveController {
   }
 
   hostUpdate(): void {
-    this.#hadBar = this.host.renderRoot.querySelector(".draft-bar") !== null;
+    this.#hadFoot = this.host.renderRoot.querySelector("[data-selection-foot]") !== null;
   }
 
   hostUpdated(): void {
     const ticked = this.#ticked;
     this.#ticked = undefined;
-    const bar = this.host.renderRoot.querySelector(".draft-bar");
-    if (this.host.wide && !this.#hadBar && ticked?.isConnected && bar !== null)
-      void this.#keep(ticked, bar);
+    const foot = this.host.renderRoot.querySelector("[data-selection-foot]");
+    if (this.host.wide && !this.#hadFoot && ticked?.isConnected && foot !== null)
+      void this.#keep(ticked, foot);
   }
 
-  /** Measured once the bar's buttons are drawn, which gives the bar its height. */
-  async #keep(ticked: Element, bar: Element): Promise<void> {
+  /** Measured once the foot's buttons are drawn, which gives the foot its height. */
+  async #keep(ticked: Element, foot: Element): Promise<void> {
     await Promise.all(
-      [...bar.querySelectorAll("*")].flatMap((node) =>
+      [...foot.querySelectorAll("*")].flatMap((node) =>
         node instanceof LitElement ? [node.updateComplete] : [],
       ),
     );
@@ -846,21 +846,12 @@ export const orderColumnStyles = css`
     margin: 0;
   }
 
-  .columns .order-dock .draft-bar {
-    padding-inline: var(--wt-space-3);
-  }
-
   .columns .order-dock .pay-unsent {
     margin-inline: var(--wt-space-3);
   }
 
   .columns .foot-bar {
     position: relative;
-  }
-
-  /* Send's help, while no bar carries it, on Send's corner inside the column's end. */
-  .columns .foot-bar > wt-help-tooltip {
-    margin-inline-end: 0;
   }
 
   .loading-screen .side-by-side {

@@ -12,7 +12,7 @@ import {
   mount,
   resized,
   showView,
-  tickForDraftBar,
+  tickToSelect,
 } from "./till-table-order-screen.test-helpers.js";
 import {
   current,
@@ -154,19 +154,19 @@ it("beside the menu, paints the sent section the page colour across the whole or
 });
 
 it.each([1280, 844])(
-  "at %ipx beside the menu, gives the sent section and the stuck draft bar one left edge at the divider",
+  "at %ipx beside the menu, gives the sent section and the stuck selection foot one left edge at the divider",
   async (width) => {
     const { el } = await sent();
     el.style.width = `${width}px`;
     await resized(el);
     el.draftStore!.addProduct(beer, "1");
     await el.updateComplete;
-    await tickForDraftBar(el);
+    await tickToSelect(el);
     await resized(el);
     const pane = find(el, "[data-draft-pane]");
     const divider =
       pane.getBoundingClientRect().left + parseFloat(getComputedStyle(pane).borderInlineStartWidth);
-    const bar = find(el, ".draft-bar");
+    const bar = find(el, "[data-selection-foot]");
     expect(panel(el).getBoundingClientRect().left).toBeCloseTo(divider, 1);
     expect(bar.getBoundingClientRect().left).toBeCloseTo(divider, 1);
     expect(bar.getBoundingClientRect().right).toBeCloseTo(pane.getBoundingClientRect().right, 1);

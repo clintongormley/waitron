@@ -372,6 +372,14 @@ async function act(el: TillApp, kind: "send-all" | "fire-selected"): Promise<voi
 }
 
 async function tick(el: TillApp, name: string): Promise<void> {
+  await showView(
+    el.shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen")!,
+    "order",
+    {
+      ifShown: true,
+      scripted: true,
+    },
+  );
   [...screen(el).querySelectorAll<HTMLElement>("[data-draft-select]")]
     .find((button) => button.getAttribute("aria-label")!.includes(name))!
     .click();

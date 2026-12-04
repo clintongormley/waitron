@@ -14,7 +14,13 @@ import {
   pointer,
   q,
 } from "./till-table-order-screen.drag.test-helpers.js";
-import { orderPane, resized, showView } from "./till-table-order-screen.test-helpers.js";
+import {
+  cancelSelecting,
+  draftRow,
+  orderPane,
+  resized,
+  showView,
+} from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 
@@ -230,12 +236,15 @@ it("a grip drag into another new group changes only that row's saved place", asy
   expect(draft.lines.map((line) => line.quantity)).toEqual(["2", "1", "1", "1"]);
 });
 
-it("a grip drag of a ticked row moves all ticked rows and keeps their identities", async () => {
+it("Move moves all ticked rows and keeps their identities", async () => {
   const { el, draft } = await open();
   const originals = [...draft.lines];
   await userEvent.click(lead(el, 0));
   await userEvent.click(lead(el, 1));
-  await drop(el, grip(el, 0), q(el, '[data-draft-group="join:g3"] [data-draft-group-name]'));
+  await userEvent.click(q(el, "[data-selection-foot] [data-draft-move]"));
+  await el.updateComplete;
+  await userEvent.click(q(el, '[data-draft-move-to="join:g3"]'));
+  await el.updateComplete;
   expect(places(draft)).toEqual([
     { kind: "join", groupId: "g3" },
     { kind: "join", groupId: "g3" },
@@ -245,12 +254,34 @@ it("a grip drag of a ticked row moves all ticked rows and keeps their identities
   expect(draft.lines.every((line, i) => line === originals[i])).toBe(true);
 });
 
-it("a grip drag of an unticked row leaves the ticked row where it was", async () => {
+it("a tick starts selecting, which draws no grip; after Cancel a grip drag leaves the untouched row where it was", async () => {
   const { el, draft } = await open();
   await userEvent.click(lead(el, 1));
+  expect(el.shadowRoot!.querySelector('[data-draft-grip="0"]')).toBeNull();
+  await cancelSelecting(el);
   await drop(el, grip(el, 0), q(el, '[data-draft-group="join:g3"] [data-draft-group-name]'));
   expect(draft.lines[0]!.place).toEqual({ kind: "join", groupId: "g3" });
   expect(draft.lines[1]!.place).toEqual({ kind: "new", slot: 1 });
+});
+
+it("while selecting, dragging row 0 from its start or its middle moves nothing and leaves row 1 ticked", async () => {
+  const { el, draft } = await open();
+  const originals = [...draft.lines];
+  const before = places(draft);
+  await userEvent.click(lead(el, 1));
+  const ticked = () =>
+    [
+      ...el.shadowRoot!.querySelectorAll<HTMLElement>('[data-draft-select][aria-checked="true"]'),
+    ].map((box) => Number(box.dataset.draftSelect));
+  expect(ticked()).toEqual([1]);
+  const target = q(el, '[data-draft-group="join:g3"] [data-draft-group-name]');
+  // Where the grip sits at rest, the row's start; then the row itself.
+  for (const from of [q(el, '[slot="grip-0"]'), draftRow(el, 0)!]) {
+    await drop(el, from, target);
+    expect(places(draft)).toEqual(before);
+    expect(draft.lines.every((line, index) => line === originals[index])).toBe(true);
+    expect(ticked()).toEqual([1]);
+  }
 });
 
 it("+ New course after a join keeps its held anchor on the new group", async () => {

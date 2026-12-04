@@ -8,7 +8,7 @@ import type { DraftRowTap } from "../widgets/draft-row.js";
 /** What selecting reads from the order screen. */
 export interface DraftSelectingScreen {
   store(): WorkingOrderStore | null;
-  /** Whether a hold may start selecting in this order now. */
+  /** Whether a hold or a tick may start selecting in this order now. */
   canStart(store: WorkingOrderStore): boolean;
   closeOpenRow(): void;
 }
@@ -17,9 +17,9 @@ const ROW = "data-draft-row";
 const FAMILY = "data-draft-family";
 
 /**
- * Selecting new dishes: a hold on a row's own button, or on an unfolded dish's row, ticks it and
- * starts selecting, with the finger still down. While selecting, a tap on a row ticks or unticks it
- * instead of opening it. Holding moves nothing; the grip is the only drag.
+ * Selecting new dishes: a tick on a row's box, or a hold on a row's own button or an unfolded
+ * dish's row (with the finger still down), ticks it and starts selecting. While selecting, a tap on
+ * a row ticks or unticks it instead of opening it. Holding moves nothing; the grip is the only drag.
  */
 export class DraftSelecting implements ReactiveController {
   readonly #host: LitElement;
@@ -109,21 +109,30 @@ export class DraftSelecting implements ReactiveController {
     };
   };
 
+  /** A row's tick box: at rest it starts selecting with those lines, as a hold does. */
+  tick(lines: readonly OrderLine[]): void {
+    const store = this.#screen.store();
+    if (this.#active || store === null || !this.#start(store, lines)) this.toggle(lines);
+  }
+
   #holdStart(): void {
     const press = this.#press;
     this.#press = undefined;
+    if (press !== undefined && this.#start(press.store, press.lines)) this.#swallowClick = true;
+  }
+
+  #start(store: WorkingOrderStore, lines: readonly OrderLine[]): boolean {
     if (
-      press === undefined ||
-      press.store !== this.#screen.store() ||
-      !this.#screen.canStart(press.store) ||
-      press.lines.some((line) => !press.store.lines.includes(line))
+      store !== this.#screen.store() ||
+      !this.#screen.canStart(store) ||
+      lines.some((line) => !store.lines.includes(line))
     )
-      return;
-    for (const line of press.lines) this.#selection.add(line);
+      return false;
+    for (const line of lines) this.#selection.add(line);
     this.#active = true;
-    this.#swallowClick = true;
     this.#screen.closeOpenRow();
     this.#host.requestUpdate();
+    return true;
   }
 
   readonly #click = (event: MouseEvent): void => {

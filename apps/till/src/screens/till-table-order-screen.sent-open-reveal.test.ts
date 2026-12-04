@@ -10,7 +10,6 @@ import {
   resized,
   scrollSettled,
   showView,
-  tickForDraftBar,
 } from "./till-table-order-screen.test-helpers.js";
 import { current, now, row } from "./till-table-order-screen.current-orders.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
@@ -227,8 +226,8 @@ describe("on a handheld with room for about one row above the dock", () => {
   }
 
   it.each([
-    [390, 390],
-    [844, 270],
+    [390, 329],
+    [844, 209],
   ])(
     "at %i × %i a sent dish whose line runs to several lines, opened low, keeps its line in view, its Serve buttons giving way",
     async (width, height) => {
@@ -241,8 +240,6 @@ describe("on a handheld with room for about one row above the dock", () => {
       );
       const n = 4;
       expect(el.wide).toBe(width >= 720);
-      // The pane's height here allows for the draft bar, which side by side comes with a tick.
-      await tickForDraftBar(el);
       await lastShowing(el, host, n);
       if (el.wide) {
         const area = expectPaneHoldsARow(el, n + 1);
@@ -291,8 +288,8 @@ describe("on a handheld with room for about one row above the dock", () => {
   );
 
   it.each([
-    [390, 390],
-    [844, 270],
+    [390, 329],
+    [844, 209],
   ])(
     "at %i × %i a sent row of several dishes, opened low, shows its rows of one as far as fit, its box's top at the area's top",
     async (width, height) => {
@@ -305,8 +302,6 @@ describe("on a handheld with room for about one row above the dock", () => {
       );
       const n = 4;
       expect(el.wide).toBe(width >= 720);
-      // The pane's height here allows for the draft bar, which side by side comes with a tick.
-      await tickForDraftBar(el);
       await lastShowing(el, host, n);
       if (el.wide) {
         const area = expectPaneHoldsARow(el, n + 1);
@@ -327,8 +322,8 @@ describe("on a handheld with room for about one row above the dock", () => {
   );
 
   it.each([
-    [390, 390],
-    [844, 270],
+    [390, 329],
+    [844, 209],
   ])(
     "at %i × %i a one-line sent dish, opened low, brings its whole box above the bar, its foot clear of it, or side by side its line into the pane",
     async (width, height) => {
@@ -341,8 +336,6 @@ describe("on a handheld with room for about one row above the dock", () => {
       );
       const n = 4;
       expect(el.wide).toBe(width >= 720);
-      // The pane's height here allows for the draft bar, which side by side comes with a tick.
-      await tickForDraftBar(el);
       await lastShowing(el, host, n);
       const before = host.scrollTop;
       if (el.wide) {

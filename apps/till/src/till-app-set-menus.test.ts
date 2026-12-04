@@ -925,7 +925,7 @@ it("shows a set-menu dish just added whole above the dock at 844 × 390, with no
     scroller.scrollTop = 0;
     await resized(screen);
     // A tap adds from a task of its own; continuing from `resized`'s frame callback instead would
-    // add inside a frame, letting that frame measure the draft bar before the reveal.
+    // add inside a frame, letting that frame measure the dock before the reveal.
     await flush(el);
 
     screen.draftStore!.addProduct(
@@ -944,9 +944,9 @@ it("shows a set-menu dish just added whole above the dock at 844 × 390, with no
       .shadowRoot!.querySelector<HTMLElement>("[data-draft-row]")!;
     expect(row.checkVisibility()).toBe(true);
     const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
-    // Side by side the draft bar comes only with a ticked row.
+    // Side by side at rest, the dock holds no selection foot.
     expect(screen.wide).toBe(true);
-    expect(dock.querySelector(".draft-bar")).toBeNull();
+    expect(dock.querySelector("[data-selection-foot]")).toBeNull();
     const { top, bottom } = row.getBoundingClientRect();
     expect(bottom).toBeLessThanOrEqual(dock.getBoundingClientRect().top + 0.5);
     expect(top).toBeGreaterThanOrEqual(scroller.getBoundingClientRect().top - 0.5);

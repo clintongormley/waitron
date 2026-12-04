@@ -341,6 +341,7 @@ async function submitDraft(
 ): Promise<CustomEvent | undefined> {
   await saveDraftLine(el);
   if (kind === "fire-all") {
+    await showView(el, "order", { ifShown: true, scripted: true });
     for (const row of el.shadowRoot!.querySelectorAll<HTMLElement>(
       '[data-draft-select][aria-checked="false"]',
     ))
@@ -559,12 +560,11 @@ describe("till-table-order-screen", () => {
     expect(captured!.detail.lines).toEqual([{ menuItemId: "offer-cafe", quantity: "1" }]);
   });
 
-  it("while the current round is empty draws no draft bar and disables Send", async () => {
+  it("while the current round is empty offers only Send, disabled", async () => {
     const { el } = await mount();
     const actions = [...el.shadowRoot!.querySelectorAll("[data-draft-action]")];
     expect(actions.map((action) => action.getAttribute("data-draft-action"))).toEqual(["send-all"]);
     expect(actions[0]!.hasAttribute("disabled")).toBe(true);
-    expect(el.shadowRoot!.querySelector(".draft-bar")).toBeNull();
     grid(el).shadowRoot!.querySelector<HTMLElement>("wt-button.tile")!.click();
     await el.updateComplete;
     expect(
@@ -1204,6 +1204,7 @@ describe("till-table-order-screen", () => {
       );
 
     async function toggle(el: TillTableOrderScreen, name: string): Promise<void> {
+      await showView(el, "order", { ifShown: true, scripted: true });
       draftToggle(el, name).click();
       await el.updateComplete;
     }
@@ -1250,7 +1251,7 @@ describe("till-table-order-screen", () => {
       await ring(el, [steak, "1"], [beer, "1"]);
       expect(sectionNames(el)).toEqual([{ heading: null, lines: ["Beer ×1", "Steak ×1"] }]);
       await toggle(el, "Beer");
-      expect(actionKinds(el)).toEqual(["fire-selected", "send-all"]);
+      expect(actionKinds(el)).toEqual(["fire-selected"]);
     });
 
     describe("direct actions keep their scope", () => {
@@ -1263,9 +1264,10 @@ describe("till-table-order-screen", () => {
         expect(draftAction(el, "fire-selected")).toBeNull();
       });
 
-      it("keeps Send and enables Fire for the two checked lines, with native pressed states", async () => {
+      it("a tick starts selecting: Send these, for the two checked lines, takes Send's place, with native pressed states", async () => {
         const { el } = await mount({ courses: serviceCourses, products: menu });
         await ring(el, [beer, "2"], [croquettes, "1"], [steak, "1"]);
+        expect(draftAction(el, "send-all")!.textContent!.trim()).toBe("Send 4");
         await toggle(el, "Beer");
         await toggle(el, "Steak");
         const pressed = (name: string) => {
@@ -1276,9 +1278,8 @@ describe("till-table-order-screen", () => {
         expect(pressed("Beer")).toBe("true");
         expect(pressed("Croquetas")).toBe("false");
         expect(pressed("Steak")).toBe("true");
-        expect(actionKinds(el)).toEqual(["fire-selected", "send-all"]);
-        expect(draftAction(el, "send-all")!.textContent!.trim()).toBe("Send 4");
-        expect(draftAction(el, "fire-selected")!.textContent).toContain(t("table.group_fire"));
+        expect(actionKinds(el)).toEqual(["fire-selected"]);
+        expect(draftAction(el, "fire-selected")!.textContent!.trim()).toBe("Send these 3 now");
         expect(draftAction(el, "fire-selected")!.hasAttribute("disabled")).toBe(false);
         await toggle(el, "Beer");
         await toggle(el, "Steak");
@@ -1306,15 +1307,15 @@ describe("till-table-order-screen", () => {
         expect(selected.detail.groups).toEqual([{ release: "fire", lineIndexes: [0, 1] }]);
       });
 
-      it("keeps Send and Fire inside a phone-width screen", async () => {
+      it("keeps the selection foot's bin, Move and Send these inside a phone-width screen", async () => {
         const { el, host } = await mount({ courses: serviceCourses, products: menu });
         host.style.width = "390px";
         await ring(el, [beer, "1"], [steak, "1"]);
         await toggle(el, "Beer");
         await showView(el, "order", { scripted: true });
         const edge = el.getBoundingClientRect().right;
-        const actions = [...el.shadowRoot!.querySelectorAll("[data-draft-action]")];
-        expect(actions.length).toBe(2);
+        const actions = [...el.shadowRoot!.querySelectorAll("[data-selection-foot] wt-button")];
+        expect(actions.length).toBe(3);
         expect(
           actions.filter((action) => action.getBoundingClientRect().right > edge + 0.5),
         ).toEqual([]);
@@ -1542,16 +1543,34 @@ describe("till-table-order-screen", () => {
         ).toEqual([]);
       });
 
-      it("gives draft rows, Move to, Fire and Send, destinations and Back 44 px tap targets", async () => {
+      it("gives draft rows' boxes, Send, the selection foot's bin, Move and Send these, destinations and Back 44 px tap targets", async () => {
         const { el } = await mount({ courses: serviceCourses, products: menu, groups: held });
         await ring(el, [croquettes, "1"], [steak, "1"]);
         await showView(el, "order", { scripted: true });
+        const atRest = el.shadowRoot!.querySelectorAll("[data-draft-select], [data-draft-action]");
+        expect(atRest.length).toBe(3);
+        expect(underTapSize(atRest)).toEqual([]);
         await toggle(el, "Croquetas");
         const controls = el.shadowRoot!.querySelectorAll(
-          "[data-draft-select], [data-draft-move], [data-draft-action]",
+          "[data-selection-foot] [data-draft-remove], [data-draft-move], [data-draft-action]",
         );
-        expect(controls.length).toBe(5);
+        expect(controls.length).toBe(3);
         expect(underTapSize(controls)).toEqual([]);
+        // While selecting a tap anywhere on a row ticks it: each whole row is the tap target.
+        const rowsWhileSelecting = draftRows(el.shadowRoot!);
+        expect(rowsWhileSelecting.length).toBe(2);
+        expect(underTapSize(rowsWhileSelecting)).toEqual([]);
+        expect(
+          rowsWhileSelecting.filter((row) => {
+            const box = row.getBoundingClientRect();
+            return (
+              box.left < 0 ||
+              box.top < 0 ||
+              box.right > window.innerWidth ||
+              box.bottom > window.innerHeight
+            );
+          }),
+        ).toEqual([]);
         await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-draft-move]")!);
         const options = moveDialog(el).querySelectorAll('[data-draft-move-to], [slot="footer"]');
         expect(options.length).toBe(5);
