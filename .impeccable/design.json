@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-22T20:57:19+00:00",
+  "generatedAt": "2026-12-04T19:16:38+00:00",
   "title": "Design System: Waitron",
   "extensions": {
     "colorMeta": {
@@ -603,6 +603,10 @@
       "mono": {
         "displayName": "Mono",
         "purpose": "Codes and identifiers."
+      },
+      "customer-menu": {
+        "displayName": "Customer menu",
+        "purpose": "Customer menu styles offer Noto Sans for headings and body text independently."
       }
     },
     "shadows": [
@@ -614,24 +618,29 @@
       {
         "name": "shadow-2",
         "value": "0 8px 24px rgb(0 0 0 / 0.16)",
-        "purpose": "Dialogs, menus, dropdowns, tooltips, toasts, a dragged row."
+        "purpose": "Dialogs, popover menus, dropdown lists, tooltips, toasts, a row being dragged."
+      },
+      {
+        "name": "menu-sheet-shadow",
+        "value": "0 -8px 24px rgb(0 0 0 / 0.2)",
+        "purpose": "Rises above a till sheet."
       },
       {
         "name": "scrim",
         "value": "rgb(0 0 0 / 0.4)",
-        "purpose": "The dimming behind a modal."
+        "purpose": "Dims the page behind a modal or till sheet (--wt-color-scrim)."
       }
     ],
     "motion": [
       {
         "name": "duration-fade",
         "value": "400ms",
-        "purpose": "A notice that goes by itself fades out."
+        "purpose": "A notice fades."
       },
       {
         "name": "duration-move",
         "value": "150ms",
-        "purpose": "A dragged row slides into its new place."
+        "purpose": "Rows in reorderable tables and shortcut tiles slide aside during a drag, and move at once with reduced motion."
       },
       {
         "name": "duration-disclosure",
@@ -690,8 +699,8 @@
       "kind": "input",
       "refersTo": "field",
       "description": "A teal-tinted box with rounded top corners. The bottom line turns teal on focus.",
-      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Email <span class=\"ds-req\">*</span></span><input class=\"ds-field-input\" type=\"email\" placeholder=\"name@example.com\"></label>",
-      "css": ".ds-field { position: relative; display: flex; align-items: flex-end; min-height: var(--wt-field-height, 56px); background: var(--wt-color-field-fill, #edf5f8); border-start-start-radius: var(--wt-radius-md, 8px); border-start-end-radius: var(--wt-radius-md, 8px); box-shadow: inset 0 calc(-1 * var(--wt-field-line-width, 1px)) 0 var(--wt-color-field-underline, #7c9097); font-family: var(--wt-font-family, system-ui, -apple-system, 'Segoe UI', sans-serif); font-size: var(--wt-font-size-md, 0.875rem); } .ds-field:focus-within { box-shadow: inset 0 calc(-1 * var(--wt-field-line-width-active, 2px)) 0 var(--wt-color-primary, #007392); } .ds-field-label { position: absolute; inset-inline: var(--wt-space-3, 12px); top: var(--wt-space-2, 8px); font-size: var(--wt-font-size-sm, 0.75rem); color: var(--wt-color-text-muted, #626366); } .ds-field:focus-within .ds-field-label { color: var(--wt-color-field-label-focus, #007392); } .ds-req { margin-inline-start: var(--wt-space-1, 4px); color: var(--wt-color-danger, #b3261e); } .ds-field-input { width: 100%; min-width: var(--wt-tap-min, 44px); min-height: var(--wt-field-height, 56px); padding: calc(var(--wt-space-3, 12px) + var(--wt-font-size-sm, 0.75rem)) var(--wt-space-3, 12px) var(--wt-space-2, 8px); border: 0; background: transparent; color: var(--wt-color-field-value, #231f20); font: inherit; font-size: var(--wt-text-control-font-size, max(1rem, 1em, 0.875rem)); outline: none; } @media (pointer: fine) { .ds-field-input { font-size: var(--wt-field-text-font-size-fine, max(1em, 0.875rem)); } } .ds-field-input::placeholder { color: var(--wt-color-text-muted, #626366); }"
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Email <span class=\"ds-req\">*</span></span><input class=\"ds-field-input\" type=\"email\" placeholder=\"name@example.com\"></label> <label class=\"ds-field ds-field-invalid\"><span class=\"ds-field-label\">Phone <span class=\"ds-req\">*</span></span><input class=\"ds-field-input\" type=\"tel\" aria-invalid=\"true\"></label>",
+      "css": ".ds-field { position: relative; display: flex; align-items: flex-end; min-height: var(--wt-field-height, 56px); background: var(--wt-color-field-fill, #edf5f8); border-start-start-radius: var(--wt-radius-md, 8px); border-start-end-radius: var(--wt-radius-md, 8px); box-shadow: inset 0 calc(-1 * var(--wt-field-line-width, 1px)) 0 var(--wt-color-field-underline, #7c9097); font-family: var(--wt-font-family, system-ui, -apple-system, 'Segoe UI', sans-serif); font-size: var(--wt-font-size-md, 0.875rem); } .ds-field:focus-within { box-shadow: inset 0 calc(-1 * var(--wt-field-line-width-active, 2px)) 0 var(--wt-color-primary, #007392); } .ds-field-label { position: absolute; inset-inline: var(--wt-space-3, 12px); top: var(--wt-space-2, 8px); font-size: var(--wt-font-size-sm, 0.75rem); color: var(--wt-color-text-muted, #626366); } .ds-field:focus-within .ds-field-label { color: var(--wt-color-field-label-focus, #007392); } .ds-req { margin-inline-start: var(--wt-space-1, 4px); color: var(--wt-color-danger, #b3261e); } .ds-field-input { width: 100%; min-width: var(--wt-tap-min, 44px); min-height: var(--wt-field-height, 56px); padding: calc(var(--wt-space-3, 12px) + var(--wt-font-size-sm, 0.75rem)) var(--wt-space-3, 12px) var(--wt-space-2, 8px); border: 0; background: transparent; color: var(--wt-color-field-value, #231f20); font: inherit; font-size: var(--wt-text-control-font-size, max(1rem, 1em, 0.875rem)); outline: none; } @media (pointer: fine) { .ds-field-input { font-size: var(--wt-field-text-font-size-fine, max(1em, 0.875rem)); } } .ds-field-input::placeholder { color: var(--wt-color-text-muted, #626366); } .ds-field.ds-field-invalid { box-shadow: inset 0 calc(-1 * var(--wt-field-line-width-active, 2px)) 0 var(--wt-color-danger, #b3261e); } .ds-field.ds-field-invalid .ds-field-label { color: var(--wt-color-danger, #b3261e); } .ds-field.ds-field-invalid:has(:focus-visible) { outline: 2px solid var(--wt-color-focus, #007392); outline-offset: var(--wt-focus-offset, 2px); }"
     },
     {
       "name": "Card",
@@ -723,11 +732,18 @@
       "description": "The till's picture of one table: a left edge in its state's colour.",
       "html": "<div class=\"ds-table\"><div class=\"ds-table-name\">T4</div><div class=\"ds-table-meta\">4 covers · €62.40</div></div> <div class=\"ds-table ds-table-forgotten\"><span class=\"ds-table-ring\" aria-hidden=\"true\"></span><div class=\"ds-table-name\">T7</div><div class=\"ds-table-meta\">2 covers · forgotten</div></div>",
       "css": ".ds-table { position: relative; display: inline-flex; flex-direction: column; gap: 8px; min-width: 9rem; padding: 12px; border: 1px solid var(--wt-color-border, #d6d9e0); border-left: var(--wt-space-1, 4px) solid var(--wt-color-table-calm-edge, #8fb7f5); border-radius: var(--wt-radius-md, 8px); background: var(--wt-color-surface, #ffffff); color: var(--wt-color-text, #231f20); font-family: var(--wt-font-family, system-ui, -apple-system, 'Segoe UI', sans-serif); } .ds-table-forgotten { border-left-color: var(--wt-color-primary, #007392); } .ds-table-ring { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 var(--wt-space-1, 4px) currentColor; color: var(--wt-color-danger, #b3261e); animation: ds-pulse var(--wt-duration-pulse-fast, 1000ms) ease-in-out infinite; } .ds-table-name { font-size: var(--wt-font-size-lg, 1.125rem); font-weight: 600; } .ds-table-meta { font-size: var(--wt-font-size-sm, 0.75rem); color: var(--wt-color-text-muted, #626366); } @keyframes ds-pulse { 50% { color: var(--wt-color-danger-pulse-dim, #e8bebc); } } @media (prefers-reduced-motion: reduce) { .ds-table-ring { animation: none; } .ds-table-forgotten { border-left-color: var(--wt-color-danger, #b3261e); border-left-width: var(--wt-space-3, 12px); } }"
+    },
+    {
+      "name": "Row Action Menu",
+      "kind": "custom",
+      "description": "A row's action menu: one full-width row per action, normal-weight label and muted icon, neutral fill on hover; Delete last, in red, below a hairline.",
+      "html": "<div class=\"ds-menu\" role=\"menu\"><button class=\"ds-menu-row\" role=\"menuitem\"><svg class=\"ds-menu-icon\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 20h9\"/><path d=\"M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z\"/></svg>Edit…</button><button class=\"ds-menu-row\" role=\"menuitem\"><svg class=\"ds-menu-icon\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"8\" y=\"8\" width=\"13\" height=\"13\" rx=\"2\"/><path d=\"M4 16V5a1 1 0 0 1 1-1h11\"/></svg>Duplicate</button><hr class=\"ds-menu-divider\"><button class=\"ds-menu-row ds-menu-danger\" role=\"menuitem\"><svg class=\"ds-menu-icon\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 6h18\"/><path d=\"M8 6V4h8v2\"/><path d=\"m19 6-1 14H6L5 6\"/></svg>Delete…</button></div>",
+      "css": ".ds-menu { display: flex; flex-direction: column; min-width: min(var(--wt-row-menu-min-width, 12rem), 100vw - 2 * var(--wt-space-2, 8px)); padding: var(--wt-space-1, 4px); background: var(--wt-color-surface, #ffffff); border: 1px solid var(--wt-color-border, #d6d9e0); border-radius: var(--wt-radius-md, 8px); box-shadow: var(--wt-shadow-2, 0 8px 24px rgb(0 0 0 / 0.16)); font-family: var(--wt-font-family, system-ui, -apple-system, 'Segoe UI', sans-serif); } .ds-menu-row { display: flex; align-items: center; gap: var(--wt-space-3, 12px); width: 100%; min-height: var(--wt-tap-min, 44px); padding: var(--wt-space-1, 4px) var(--wt-space-4, 16px) var(--wt-space-1, 4px) var(--wt-space-3, 12px); border: 0; border-radius: var(--wt-radius-sm, 4px); background: transparent; color: var(--wt-color-text, #231f20); font: inherit; font-size: var(--wt-font-size-md, 0.875rem); font-weight: var(--wt-font-weight-normal, 400); text-align: start; cursor: pointer; } .ds-menu-row:hover, .ds-menu-row:active { background: var(--wt-color-field-fill, #edf5f8); } .ds-menu-row:focus-visible { outline: 2px solid var(--wt-color-focus, #007392); outline-offset: var(--wt-focus-offset, 2px); } .ds-menu-icon { flex: none; color: var(--wt-color-text-muted, #626366); } .ds-menu-danger, .ds-menu-danger .ds-menu-icon { color: var(--wt-color-danger, #b3261e); } .ds-menu-divider { align-self: stretch; margin: var(--wt-space-1, 4px) 0; border: 0; border-block-start: 1px solid var(--wt-color-border, #d6d9e0); }"
     }
   ],
   "narrative": {
     "northStar": "The Quiet Pass",
-    "overview": "A kitchen pass in good order: everything in its place, nothing shouting, and only what needs\nattention lights up. Waitron's screens are calm grey and white surfaces with plain type, so\nthat the few things carrying colour, such as the one action to take, a table waiting for its bill\nor a dish running late, are seen at a glance by someone who is not looking carefully.\n\nThe mood is calm, plain and dependable. Density follows the device: the till and station screens\nuse large touch targets and big, glanceable status marks; the dashboard is a quieter, denser\nworking space of tables, cards and forms. The venue's own logo, colours and text settings fill\nthe frame through Appearance, so Waitron's own identity stays in the background.",
+    "overview": "A kitchen pass in good order: everything in its place, nothing shouting, and only what needs attention lights up. Waitron's screens are calm grey and white surfaces with plain type, so that the few things carrying colour, such as the one action to take, a table waiting for its bill or a dish running late, are seen at a glance by someone who is not looking carefully.\n\nThe mood is calm, plain and dependable. Density follows the device: the till and station screens use large touch targets and big, glanceable status marks; the dashboard is a quieter, denser working space of tables, cards and forms. The venue's own logo, colours and text settings fill the frame through Appearance, so Waitron's own identity stays in the background.",
     "keyCharacteristics": [
       "One accent, Waitron Teal, for the action to take, the current place and focus.",
       "Strong colour reserved for meaning: table states and warnings, and the colours a venue picks for prep stations, calendar entries and products.",
