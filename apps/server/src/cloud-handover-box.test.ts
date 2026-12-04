@@ -238,13 +238,14 @@ async function setup({
     });
     return reply();
   });
+  const log = vi.fn();
   const makePass = () =>
     cloudMove(
       { db, node, nodeId, ring },
       {
         config: { stateDir, tunnelControlDir: tunnelDir, environment },
         chartPost: { settled: chartPost },
-        log: () => {},
+        log,
         cloudConnection: {
           ...cloud,
           adoptPlannedHandover: adopt ?? cloud.adoptPlannedHandover,
@@ -294,6 +295,7 @@ async function setup({
   return {
     run: async () => pass?.(new AbortController().signal),
     requests,
+    log,
     reply,
     successorTunnelPublicKey,
     readNomination: () => readFile(join(stateDir, CLOUD_EMERGENCY_SPARE_FILE), "utf8"),
@@ -303,8 +305,7 @@ async function setup({
     venueId,
     restart: async () => makePass()?.(new AbortController().signal),
     replaceChart: () => holdChart(undefined, 3),
-    replaceTunnelKey: () =>
-      writeFile(join(tunnelDir, "public-key"), randomBytes(32).toString("base64")),
+    rotateKey: () => writeFile(join(tunnelDir, "public-key"), randomBytes(32).toString("base64")),
     openSource,
     expectedQuery: {
       valid: true,
@@ -385,6 +386,9 @@ it("still runs a planned Cloud move with damaged emergency state", async () => {
   await writeFile(join(box.stateDir, CLOUD_EMERGENCY_SPARE_FILE), "{", { mode: 0o600 });
   await box.run();
   expect(box.requests).toEqual([box.expectedChallenge]);
+  expect(box.log).toHaveBeenCalledWith("warn", "cloud.emergency_handover_failed", {
+    errorCode: "cloud.state_invalid",
+  });
 });
 
 it("waits for the membership chart post before checking whether it can send a move", async () => {
@@ -407,12 +411,14 @@ it("waits for the membership chart post before checking whether it can send a mo
   expect(box.requests).toEqual([box.expectedChallenge]);
 });
 
+const emergencyMove = {
+  emergency: true,
+  operationScenario: "emergency",
+  activation: "emergency",
+} as const;
+
 it("reuses the committed emergency move's exact chart when Cloud intake is uncertain", async () => {
-  const box = await setup({
-    emergency: true,
-    operationScenario: "emergency",
-    activation: "emergency",
-  });
+  const box = await setup(emergencyMove);
   await box.run();
   expect(box.requests).toHaveLength(1);
   expect(box.requests[0]).toMatchObject({
@@ -432,18 +438,13 @@ it("reuses the committed emergency move's exact chart when Cloud intake is uncer
   expect(box.requests).toEqual([box.requests[0], box.requests[0]]);
 });
 
-it.each([true, false])(
-  "adopts only the matching emergency placement (matches: %s)",
-  async (matches) => {
-    const adopt = vi.fn<CloudConnection["adoptPlannedHandover"]>(async (_successor, authorized) =>
-      authorized(),
+it.each(["matching", "wrong key", "adoption refused"])(
+  "keeps the staged keys until an emergency reply is adopted (%s)",
+  async (scenario) => {
+    const adopt = vi.fn<CloudConnection["adoptPlannedHandover"]>(
+      async (_successor, authorized) => scenario !== "adoption refused" && authorized(),
     );
-    const box = await setup({
-      emergency: true,
-      operationScenario: "emergency",
-      activation: "emergency",
-      adopt,
-    });
+    const box = await setup({ ...emergencyMove, adopt });
     const { venueId, successorTunnelPublicKey: tunnelPublicKey } = box,
       installationId = randomUUID();
     box.reply.mockReturnValueOnce(
@@ -456,19 +457,22 @@ it.each([true, false])(
           address: "10.77.1.2",
           port: 443,
           endpoint: "gw.example.test:51820",
-          peerPublicKey: matches ? tunnelPublicKey : randomBytes(32).toString("base64"),
+          peerPublicKey:
+            scenario === "wrong key" ? randomBytes(32).toString("base64") : tunnelPublicKey,
           gatewayPublicKey: randomBytes(32).toString("base64"),
         },
       }),
     );
     await box.run();
-    if (matches) {
+    if (scenario === "matching") {
       const [successor] = adopt.mock.lastCall ?? [];
       expect(successor).toMatchObject({ installationId, venueId, tunnelPublicKey });
       await expect(box.readNomination()).rejects.toMatchObject({ code: "ENOENT" });
     } else {
-      expect(adopt).not.toHaveBeenCalled();
-      expect(JSON.parse(await box.readNomination())).toHaveProperty("refused", true);
+      expect(adopt).toHaveBeenCalledTimes(scenario === "wrong key" ? 0 : 1);
+      expect(JSON.parse(await box.readNomination()).refused).toBe(
+        scenario === "wrong key" ? true : undefined,
+      );
     }
   },
 );
@@ -477,12 +481,11 @@ it.each(["uncommitted", "rotated", "independently paired"] as const)(
   "keeps Cloud untouched with an %s emergency move",
   async (scenario) => {
     const box = await setup({
-      emergency: true,
-      operationScenario: "emergency",
+      ...emergencyMove,
       activation: scenario === "uncommitted" ? null : "emergency",
       independentlyPaired: scenario === "independently paired",
     });
-    if (scenario === "rotated") await box.replaceTunnelKey();
+    if (scenario === "rotated") await box.rotateKey();
     await box.run();
     expect(box.requests).toEqual([]);
   },

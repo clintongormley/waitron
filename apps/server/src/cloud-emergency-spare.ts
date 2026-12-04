@@ -7,6 +7,7 @@ import { isOperationId } from "@waitron/handover";
 import { servingPrimaryNodeId, standingOf } from "@waitron/membership";
 import { readPairLink, readPinnedPrimaryKey } from "@waitron/node-db";
 import { writeFileDurable } from "@waitron/provisioning";
+import { AppError } from "@waitron/shared";
 import { CLOUD_EMERGENCY_SPARE_FILE } from "@waitron/store";
 import { createTurns } from "./backup-turns.js";
 import type { CloudConnection } from "./cloud-client.js";
@@ -76,7 +77,8 @@ export async function readStagedEmergencySpare(
   let text: string;
   try {
     const info = await lstat(path);
-    if (!info.isFile() || (info.mode & 0o077) !== 0 || info.size > 65536) return;
+    if (!info.isFile() || (info.mode & 0o077) !== 0 || info.size > 65536)
+      throw new AppError("cloud.state_invalid", {});
     text = await readFile(path, "utf8");
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") return;
@@ -84,19 +86,20 @@ export async function readStagedEmergencySpare(
   }
   try {
     const staged = JSON.parse(text) as StagedEmergencySpare;
-    if (!readEmergencySpareBinding(staged) || !readCloudHandoverKeys(staged)) return;
+    if (!readEmergencySpareBinding(staged) || !readCloudHandoverKeys(staged)) throw new Error();
     const key = createPrivateKey({
       key: Buffer.from(staged.cloudPrivateKey, "base64url"),
       format: "der",
       type: "pkcs8",
     });
     if (
-      createPublicKey(key).export({ format: "der", type: "spki" }).toString("base64url") ===
+      createPublicKey(key).export({ format: "der", type: "spki" }).toString("base64url") !==
       staged.successorCloudPublicKey
     )
-      return staged;
+      throw new Error();
+    return staged;
   } catch {
-    return undefined;
+    throw new AppError("cloud.state_invalid", {});
   }
 }
 
@@ -153,7 +156,9 @@ export function emergencySpareReader(
         return;
       const successorTunnelPublicKey = await readTunnelPublicKey(tunnelControlDir);
       if (!successorTunnelPublicKey) return;
-      const saved = await readStagedEmergencySpare(path);
+      const saved = await readStagedEmergencySpare(path).catch((error: unknown): undefined => {
+        if (!(error instanceof AppError)) throw error;
+      });
       if (venueId !== (await cloud.plannedHandoverVenue()) || !isMirror()) return;
       const kept =
         saved?.successorTunnelPublicKey === successorTunnelPublicKey && sameBinding(binding, saved)

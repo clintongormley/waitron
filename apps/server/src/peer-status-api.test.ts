@@ -158,32 +158,30 @@ describe("POST /api/node/peer-status", () => {
           nodeId: self,
           joining,
           readEmergencySpare: async (requested: typeof binding, signer: string) => {
-            expect(requested).toEqual(binding);
-            expect(signer).toBe(peer);
+            expect([requested, signer]).toEqual([binding, peer]);
             return { ...binding, ...keys };
           },
         },
         () => {},
       );
-      const response = await ask(
-        app,
-        query(
-          { nodeId: peer, privateKey: peerKey },
-          {
-            purpose: "cloud-emergency-spare",
-            nonce: NONCE,
-            atMs: Date.now(),
-            ...binding,
-          },
-        ),
+      const request = query(
+        { nodeId: peer, privateKey: peerKey },
+        {
+          purpose: "cloud-emergency-spare",
+          nonce: NONCE,
+          atMs: Date.now(),
+          ...binding,
+        },
       );
+      const response = await ask(app, request);
       expect(response.status).toBe(200);
       const proof = verifyEnvelope<PeerStatusBody>(await response.json(), "status", () =>
         nodeSigningPublicKey(selfKey),
       );
       expect(proof).toMatchObject({ valid: true, signerNodeId: self, body: { nonce: NONCE } });
-      if (!proof.valid) throw new Error("missing signed status");
-      expect(proof.body.emergencySpare).toEqual(joining ? undefined : { ...binding, ...keys });
+      expect(proof.valid && proof.body.emergencySpare).toEqual(
+        joining ? undefined : { ...binding, ...keys },
+      );
     },
   );
 

@@ -67,10 +67,8 @@ type CloudHandoverQuery = {
   cloudKeys: CloudHandoverKeys;
 };
 
-type EmergencySpareQuery = {
+type EmergencySpareQuery = Pick<PeerQueryBody, "nonce" | "atMs"> & {
   purpose: "cloud-emergency-spare";
-  nonce: string;
-  atMs: number;
   operationId?: never;
   binding: EmergencySpareBinding;
 };
