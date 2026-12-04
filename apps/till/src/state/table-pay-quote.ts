@@ -91,7 +91,10 @@ export function counterZeroPay(
       if (refusal.code === "network") refusal.text = t("deferred_close.unanswered");
       if (refusal.code === "management.request_invalid" && refusal.field === "amount") {
         show({ ...left, balance: null, busy: false, refusal: { code: "bill.allocation_changed" } });
-        void reread();
+        if ((await reread()) === undefined) {
+          const currentBill = current();
+          if (currentBill?.balance === null) show({ ...currentBill, refusal: { code: "unread" } });
+        }
       } else show({ ...left, busy: false, refusal });
     }
   };

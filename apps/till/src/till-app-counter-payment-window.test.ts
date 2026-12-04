@@ -202,6 +202,17 @@ it("reads the new amount when the box refuses the zero close because the bill ch
   expect(confirm.query()).toBeNull();
 });
 
+it("asks staff to reopen Pay when the changed zero bill cannot be read again", async () => {
+  const { el, api, confirm, closeZeroBill } = await openSetMenuPay();
+  vi.mocked(api.getBillBalance).mockRejectedValue(new TypeError("Network request failed"));
+  closeZeroBill.mockRejectedValue({ code: "management.request_invalid", field: "amount" });
+  await confirm.click();
+  await expect
+    .element(page.getByText(t("bill_pay.read_failed"), { exact: true }), { timeout: 1000 })
+    .toBeVisible();
+  expect(inDialog(el, "[data-pay-balance]")).toBeNull();
+});
+
 it("persists the first Counter payment before opening the window, then offers the remaining tender", async () => {
   let finishSave!: () => void;
   const saved = new Promise<void>((resolve) => {

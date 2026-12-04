@@ -16861,8 +16861,9 @@ export class TillApp extends LitElement {
   #billPayingNow(id: number): BillPaying | null {
     return this.billPaying?.id === id ? this.billPaying : null;
   }
-
-  /** Keeps an existing refusal and rereads the `order` if it frees a payment. */
+  /** The bill's balance read again into the dialog `id` and the screen, and returned. A failed read
+   * says so above the dialog's action unless it already shows a refusal. Given `order`, a read that
+   * frees the bill reads the order's amounts again too. */
   async #rereadBillPaying(
     id: number,
     billId: string,
@@ -16881,7 +16882,6 @@ export class TillApp extends LitElement {
     await this.#showBillPayingBalance(id, billId, balance, sentAt, order);
     return balance;
   }
-
   async #showBillPayingBalance(
     id: number,
     billId: string,
