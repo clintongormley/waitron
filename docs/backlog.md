@@ -1065,7 +1065,7 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
 - **A1089: a failed sealed-state refresh for an unrecognised cause needs a correction beyond a restart.** The alert names the cause (A1089 B2); missing own files now says it is a fault, and the owner's answer of 2026-11-11 plans no route for it. Do not promise current recovery keys before success.
   [Audit](backlog/self-service-refusals.md#backup-state).
 
-- **A1089: bucket-copy host-configuration failures need guided diagnosis.** The settings refusal explains Change bucket, Test, Save and turn on, and Cancel. A configuration failure outside those fields still needs authenticated diagnosis and an applicable correction; preserve recovery keys and existing copies.
+- **A1089: bucket-copy host-configuration failures need guided diagnosis.** The settings refusal explains Change backup location, Test, Save and turn on, and Cancel. A configuration failure outside those fields still needs authenticated diagnosis and an applicable correction; preserve recovery keys and existing copies.
   [Remaining workflow](backlog/self-service-refusals.md#backup-stream).
 
 - **A1089: a disputed bucket copy needs an ownership decision.** Establish which box is authorised to resume the copy before it writes again. Saving bucket settings and restarting the box can start a new copy attempt over a changed marker.
