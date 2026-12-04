@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtFloorMap } from "@waitron/ui";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, loadPhoneFont, mountWidget, PHONE_FONT } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
 import { mapLook } from "../state/floor-look.js";
@@ -433,19 +433,31 @@ describe("till-floor-screen: a table's order warning", () => {
     },
   );
 
-  it("keeps elapsed minutes fully visible inside the map table", async () => {
-    const el = await mount(
-      [seated({ today: today(8), signals: [noOrderWarning(inMinutes(-5))] })],
-      {
-        map: true,
-      },
-    );
-    const map = el.shadowRoot!.querySelector<WtFloorMap>("wt-floor-map")!;
-    await expect.poll(() => map.shadowRoot!.querySelector('[part="time"]')).not.toBeNull();
-    const time = map.shadowRoot!.querySelector<HTMLElement>('[part="time"]')!;
-    expect(time.textContent).toBe("5 min ago");
-    expect(time.scrollWidth).toBeLessThanOrEqual(time.clientWidth);
-    expect(map.tables[0]!.description).toBe("Seated, Take the order · 5 min ago");
+  it.each([
+    ["12px", "14px", "5 min ago"],
+    ["14px", "16px", "5′"],
+  ])("keeps the warning and a whole age line at %s", async (small, medium, visibleAge) => {
+    const font = await loadPhoneFont();
+    try {
+      const el = await mount(
+        [seated({ today: today(8), signals: [noOrderWarning(inMinutes(-5))] })],
+        { map: true },
+      );
+      const map = el.shadowRoot!.querySelector<WtFloorMap>("wt-floor-map")!;
+      map.style.fontFamily = PHONE_FONT;
+      map.style.setProperty("--wt-font-size-sm", small);
+      map.style.setProperty("--wt-font-size-md", medium);
+      map.requestUpdate();
+      const tile = () => map.shadowRoot!.querySelector('[data-table-id="t9"]');
+      const age = () => tile()?.querySelector<HTMLElement>('[part="time"]');
+      await expect.poll(() => age()?.textContent).toBe(visibleAge);
+      expect(tile()!.querySelector('[part="job"]')?.textContent).toBe("Take the order");
+      expect(age()!.scrollWidth).toBeLessThanOrEqual(age()!.clientWidth);
+      expect(tile()!.getAttribute("aria-label")).toContain("Take the order, 5 min ago");
+      expect(map.tables[0]!.description).toBe("Seated, Take the order · 5 min ago");
+    } finally {
+      document.fonts.delete(font);
+    }
   });
 
   describe("on the screen's own clock", () => {

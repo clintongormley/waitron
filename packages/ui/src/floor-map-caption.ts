@@ -206,12 +206,18 @@ export function renderCaption({
   const jobSpace = singleWord
     ? compactSpace
     : width - 2 * ((metrics?.jobInset ?? 0) + (fill === undefined ? 0 : inset));
+  const time = job?.time;
+  const fullTimeFits =
+    time === undefined || metrics === undefined || metrics.jobWidthOf(time) <= jobSpace;
+  const shortTime = job !== null && job.compact === job.text ? job.compactTime : undefined;
+  const captionTime = fullTimeFits ? time : shortTime;
   const full =
     job !== null &&
     (metrics === undefined ||
       (captionHeight >= metrics.nameSize * 4 &&
         metrics.fitsJob(job.text, jobSpace, captionHeight >= metrics.threeLineHeight ? 3 : 2) &&
-        (job.time === undefined || metrics.jobWidthOf(job.time) <= jobSpace)));
+        (fullTimeFits ||
+          (captionTime !== undefined && metrics.jobWidthOf(captionTime) <= jobSpace))));
   const compact =
     job?.compactTime === undefined ? job?.compact : `${job.compact} ${job.compactTime}`;
   const showCompact =
@@ -245,7 +251,7 @@ export function renderCaption({
         : "";
   const detail = full
     ? html`<span part="job">${job.text}</span
-        >${job.time === undefined ? nothing : html`<span part="time">${job.time}</span>`}`
+        >${captionTime === undefined ? nothing : html`<span part="time">${captionTime}</span>`}`
     : job === null
       ? html`<span part="cue" class=${cue.compact === undefined ? nothing : "whole-cue"}
           >${cue.icon === null ? nothing : html`<wt-icon name=${cue.icon} size="sm"></wt-icon>`}${cueText === "" ? nothing : html`<span class="cue-text">${cueText}</span>`}</span

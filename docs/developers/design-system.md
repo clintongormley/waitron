@@ -2111,8 +2111,9 @@ a job is drawn under the name in one `part="caption"` column, as `part="cue"` at
 `sm` size and then its text, cut with an ellipsis, and only when the name is drawn and the shorter
 side is at least 36 px (`CUE_MIN_PX`, `showsCue`). When the till supplies a job, the caption shows
 its words and time on separate lines when they fit and the caption clears the allergy mark. A tall
-tile can show a third line of job text. A compact job keeps its time beside its short wording. An
-elapsed age in that slot reads `9′`, with the full age in the button's name. A delivery cue shows
+tile can show a third line of job text. If only the age is too wide and the job has no shorter
+wording, the time line uses a short age when one fits. A compact job keeps its time beside its short
+wording. A short elapsed age reads `9′`, with the full age in the button's name. A delivery cue shows
 its full label when it fits and keeps its count beside the icon on smaller tables with room for it. The button speaks the full delivery label.
 The host isolates its stacking
 (`isolation: isolate`), so nothing it draws is drawn above what follows the map. An optional
