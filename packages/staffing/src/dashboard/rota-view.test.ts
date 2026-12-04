@@ -693,7 +693,7 @@ describe("the Rota's bar", () => {
     );
     const state = q(el, "[data-test=state]")!;
     expect(normal(state.textContent!)).toBe("Published");
-    expect(getComputedStyle(state).color).toBe(tokenColour("--wt-color-success"));
+    expect([state.localName, state.getAttribute("tone")]).toEqual(["wt-lozenge", "success"]);
     const summary = q(el, "[data-test=attention] [data-test=summary]")!;
     expect(normal(summary.textContent!)).toBe("All slots filled");
     expect(getComputedStyle(summary).color).toBe(tokenColour("--wt-color-success"));
@@ -709,10 +709,9 @@ describe("the Rota's bar", () => {
         return r;
       }).api,
     );
-    expect(normal(q(el, "[data-test=state]")!.textContent!)).toBe("Draft");
-    expect(getComputedStyle(q(el, "[data-test=state]")!).color).toBe(
-      tokenColour("--wt-color-text"),
-    );
+    const state = q(el, "[data-test=state]")!;
+    expect(normal(state.textContent!)).toBe("Draft");
+    expect([state.localName, state.getAttribute("tone")]).toEqual(["wt-lozenge", "neutral"]);
   });
   it("zero counts are left out; with none it reads All slots filled", async () => {
     const some = await mount(rotaApi(async (w) => allFilled(w, true)).api);
@@ -2006,22 +2005,6 @@ describe("the phone's day strip", () => {
       }
     }
     expect(clashes).toEqual([]);
-  });
-});
-
-describe.each(["light", "dark"] as const)("the Rota's Draft pill (%s)", (theme) => {
-  it("is filled in a colour other than the page's behind it", async () => {
-    const el = await mount();
-    const frame = frames[0]!;
-    frame.setAttribute("data-theme", theme);
-    frame.style.background = "var(--wt-color-bg)";
-    await el.updateComplete;
-    const pill = q(el, "[data-test=state]")!;
-    expect(normal(pill.textContent!)).toBe("Draft");
-    const page = getComputedStyle(frame).backgroundColor;
-    expect(page).toBe(tokenColour("--wt-color-bg"));
-    expect(getComputedStyle(pill).backgroundColor).not.toBe(page);
-    expect(getComputedStyle(pill).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
   });
 });
 

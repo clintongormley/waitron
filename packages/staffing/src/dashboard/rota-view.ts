@@ -34,6 +34,7 @@ import { openHeading } from "./open-slots-menu.js";
 import { slotHeading } from "./slot-picker.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
+import "@waitron/ui/src/components/wt-lozenge.js";
 
 const step = (day: string, n: number) =>
   new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
@@ -92,20 +93,6 @@ export class RotaView extends LitElement {
         align-items: center;
         gap: var(--wt-space-3);
         margin-inline-start: auto;
-      }
-      .state {
-        padding: var(--wt-space-1) var(--wt-space-2);
-        border: 1px solid transparent;
-        border-radius: var(--wt-radius-full);
-        background: var(--wt-color-track);
-        color: var(--wt-color-text);
-        font-size: var(--wt-font-size-sm);
-        font-weight: var(--wt-font-weight-bold);
-      }
-      .state[data-published] {
-        border-color: var(--wt-color-success);
-        background: var(--wt-color-surface);
-        color: var(--wt-color-success);
       }
       .note {
         color: var(--wt-color-text-muted);
@@ -888,8 +875,8 @@ export class RotaView extends LitElement {
                   setup
                     ? nothing
                     : html`<div class="end">
-                        <span class="state" data-test="state" ?data-published=${published}
-                          >${t(published ? "staffing.rota.published" : "staffing.rota.draft")}</span
+                        <wt-lozenge data-test="state" tone=${published ? "success" : "neutral"}
+                          >${t(published ? "staffing.rota.published" : "staffing.rota.draft")}</wt-lozenge
                         >
                         ${
                           !published && read.version?.changedSincePublished
