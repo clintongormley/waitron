@@ -338,6 +338,19 @@ test("an explicit placeholder wins over the hint, which still describes the fiel
   expect(input.getAttribute("aria-describedby")).toBe(hint.id);
 });
 
+test("keeps help text visible and associated with the input after entry", async () => {
+  const el = await mount(
+    '<wt-input label="Weight" placeholder="0.0" help-text="Enter the weight before packing."></wt-input>',
+  );
+  const input = el.shadowRoot!.querySelector("input")!;
+  expect(input.placeholder).toBe("0.0");
+  await userEvent.fill(page.elementLocator(input), "1.5");
+  const help = el.shadowRoot!.querySelector<HTMLElement>("[data-hint]");
+  expect(help?.textContent).toBe("Enter the weight before packing.");
+  expect(help!.getBoundingClientRect().height).toBeGreaterThan(1);
+  expect(input.getAttribute("aria-describedby")).toBe(help!.id);
+});
+
 test("draws no hint line: the description is visually hidden and takes no room", async () => {
   const hinted = await mount(
     '<wt-input label="Price" hint="Leave it empty to use the product price."></wt-input>',

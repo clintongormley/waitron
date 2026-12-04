@@ -169,6 +169,10 @@ export class WtPriceInput extends WtInput {
           max-width: var(--amount-width);
         }
 
+        .row:has(~ .help-text) .fixed[data-label="float"]:not([data-compact]) .field-control {
+          min-width: var(--wt-tap-min);
+        }
+
         .fixed[data-label="float"]:not([data-compact]) span.unit {
           padding-inline-start: var(--wt-space-1);
         }

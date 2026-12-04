@@ -101,6 +101,14 @@ export class WtInput extends LitElement {
         ${visuallyHiddenStyles}
       }
 
+      .help-text {
+        contain: inline-size;
+        overflow-wrap: anywhere;
+        margin: var(--wt-space-1) 0 0;
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+      }
+
       /* The border is boxedFieldStyles'. The inline padding gives back what a thicker border takes,
          so focus moves neither icon nor text. */
       :host([variant="outlined"]) .field {
@@ -221,6 +229,7 @@ export class WtInput extends LitElement {
   /** Shown as the placeholder unless one is given, and kept as the input's description because a
    * placeholder disappears once the field holds a value. */
   @property() hint = "";
+  @property({ attribute: "help-text" }) helpText = "";
   @property({ type: Boolean, reflect: true }) required = false;
   @property({ type: Boolean, reflect: true }) disabled = false;
   /** Shows a value that cannot be typed over, drawn as an editable field rather than a disabled one. */
@@ -344,11 +353,11 @@ export class WtInput extends LitElement {
     const listbox = decoration?.listbox;
     const locale = this.inputLocale;
     const hasError = this.error !== "";
-    const hasHint = this.hint !== "";
+    const description = this.helpText || this.hint;
     const inherited = this.inherited?.value ? this.inherited : undefined;
     const inherits = inherited !== undefined && this.value === "";
     const describedBy = [
-      ...(hasHint ? [this.hintId] : []),
+      ...(description ? [this.hintId] : []),
       ...(inherits ? [this.inheritedId] : []),
       ...(hasError ? [this.errorId] : []),
       ...(decoration?.extraDescriptionIds ?? []),
@@ -356,7 +365,7 @@ export class WtInput extends LitElement {
     const inputId = this.name || this.generatedInputId;
     const labelState = fieldLabelState({
       value: this.value,
-      hint: this.hint,
+      hint: description,
       placeholder: inherited?.value ?? this.placeholder,
       type: this.type,
     });
@@ -468,7 +477,7 @@ export class WtInput extends LitElement {
             >`
           : nothing
       }
-      ${hasHint ? html`<p id=${this.hintId} class="hint" data-hint>${this.hint}</p>` : nothing}
+      ${description ? html`<p id=${this.hintId} class=${this.helpText ? "help-text" : "hint"} data-hint>${description}</p>` : nothing}
       ${inherits ? inheritedDescription(this.inheritedId, typeof placeholder === "string" ? placeholder : inherited.value, inherited.suffix) : nothing}
       ${hasError ? html`<p id=${this.errorId} class="error" data-error>${this.error}</p>` : nothing}
     `;
