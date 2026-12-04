@@ -2992,6 +2992,19 @@ it.each(["en-GB", "es-ES"])(
   },
 );
 
+it("starts no countdown until the spare reports how long the main box has been silent", async () => {
+  const intervals = vi.spyOn(globalThis, "setInterval");
+  let answer!: (response: Response) => void;
+  const reply = new Promise<Response>((resolve) => {
+    answer = resolve;
+  });
+  await mount({ mainUrl: MAIN, mainRead: () => reply });
+  const intervalsBeforeReply = intervals.mock.calls.length;
+  answer(new Response(JSON.stringify({ mainUrl: null, silentForMs: 65_000 })));
+  expect(intervalsBeforeReply).toBe(0);
+  await vi.waitFor(() => expect(intervals).toHaveBeenCalledTimes(1));
+});
+
 it("counts up how long the spare has found the main box silent, from the spare's own figure", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "performance"] });
   const { el } = await mount({ explanation: true, silentForMs: 65_000 });

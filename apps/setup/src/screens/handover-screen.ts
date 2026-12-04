@@ -571,7 +571,6 @@ export class SetupHandoverScreen extends LitElement {
   }
   async #startSwitching(): Promise<void> {
     this.switchStarted = true;
-    this.#silentTicker.stop();
     await this.#focusHeading();
   }
   /**

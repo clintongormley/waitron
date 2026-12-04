@@ -103,6 +103,9 @@ describe("TickingClock", () => {
     expect(host.updates).toBe(1);
     clock.start();
     clock.hostDisconnected();
+    clock.start();
+    vi.advanceTimersByTime(1000);
+    expect(host.updates).toBe(1);
     clock.hostConnected();
     vi.advanceTimersByTime(1000);
     expect(host.updates).toBe(1);

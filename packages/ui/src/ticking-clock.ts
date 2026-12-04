@@ -23,10 +23,7 @@ export class TickingClock implements ReactiveController {
 
   hostConnected(): void {
     this.#connected = true;
-    if (this.#startOnConnect) {
-      this.stop();
-      this.start();
-    }
+    if (this.#startOnConnect) this.start();
   }
 
   hostDisconnected(): void {

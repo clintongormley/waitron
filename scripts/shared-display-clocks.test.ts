@@ -8,7 +8,8 @@ const directRedraw =
   /\bsetInterval\(\s*\(\s*\)\s*=>\s*(?:\{\s*(?:if\s*\([^()]*\)\s*\{?\s*)?)?this\.requestUpdate\(\s*\)/;
 
 // Weaker than its name: checks direct arrow callbacks in source text, optionally starting with a
-// simple if. It misses indirect callbacks, other callback shapes and setTimeout loops.
+// simple if. It misses redraws through another receiver or a state field, indirect callbacks and
+// setTimeout loops.
 it("keeps direct display redraw intervals in the shared clock", () => {
   const copies = [...sourceFilesIn(ROOT, "apps"), ...sourceFilesIn(ROOT, "packages")]
     .filter((file) => /^(apps|packages)\/[^/]+\/src\/.+\.ts$/.test(file))

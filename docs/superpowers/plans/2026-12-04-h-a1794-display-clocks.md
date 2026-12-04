@@ -17,18 +17,19 @@ take separate slices. This slice keeps the displays' time sources, copy and layo
 - `apps/till/src/widgets/main-server-strip.ts` uses an automatic 1,000 ms clock gated by
   `silentSince !== null`. The two callers remove the strip when silence clears. See
   `main-server-notice.ts:16-23`, `till-app.ts:21865` and `till-lock-screen.ts:571`.
-- `apps/setup/src/screens/handover-screen.ts` needs manual start because `pagehide` leaves the
-  element attached. Start after the main check returns silent and the duration is known. Pass
-  `#explaining` as the redraw condition and stop in `updated()` when it is false, on Start
-  switching and on `pagehide`. Keep the spare's duration plus elapsed `performance.now()` time.
+- `apps/setup/src/screens/handover-screen.ts` starts its clock manually after the main check returns
+  silent and the duration is known. Pass `#explaining` as the redraw condition and stop in
+  `updated()` when it is false, including after Start switching. Stop on `pagehide` because it
+  leaves the element attached. Keep the spare's duration plus elapsed `performance.now()` time.
 
 **Tests and finish.** Start by running `scripts/shared-display-clocks.test.ts` against all browser
 source in `apps/` and `packages/`. It must find the three old interval callbacks that call
 `this.requestUpdate()` directly or first after an optional simple `if`. Document the missed
 indirect callbacks and timeout loops. Restore each old timer under `mktemp -d` to prove the check.
 Add failing tests to `packages/ui/src/ticking-clock.test.ts` for starting only while attached,
-one tick despite repeated start, stopping, and the redraw condition. Keep all existing tests in
-`main-server-strip.test.ts`, `handover-screen.emergency.test.ts`, `bill-pay-dialog.test.ts` and
+one tick despite repeated start, stopping, and the redraw condition. In the existing Setup screen
+suite, check that connecting before the silence duration arrives starts no timer. Keep all existing
+tests in `main-server-strip.test.ts`, `handover-screen.emergency.test.ts`, `bill-pay-dialog.test.ts` and
 `presented-pay-dialog.test.ts`. The last two already cover the card clock's advance and teardown.
 Run the unedited lane fiscal and published-sale checks. Use the existing Chromium tests to
 verify the displayed counts and check the diff for unchanged templates and styles. Update the
