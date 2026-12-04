@@ -164,11 +164,6 @@ export const draftCourseHeadingStyles = css`
     grid-area: 1 / 2;
   }
 
-  /* With no grip, the words start where frame af 1 starts them. */
-  .draft-course-header:not(:has(> [data-draft-course-grip])) wt-course-heading {
-    grid-column: 1 / -1;
-  }
-
   button[data-draft-course-grip] {
     position: relative;
     z-index: 1;

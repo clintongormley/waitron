@@ -7652,8 +7652,10 @@ reaches it; focused, it is drawn over the grip in a `--wt-tap-min` square (24 sq
 2px `--wt-color-border` edge, with the focus ring), and Space ticks it and starts selecting. The row
 keeps no column of its own for the box, and under 315px the grip's column stays, empty, for it.
 While selecting, the box is drawn in the grip's column, `--wt-space-2` in (ticked, the brand colour
-with a white `check`). A pay-first table, which draws no grip, keeps the box drawn at rest in its own
-`--wt-tap-min` square after the grip's column (a 2px `--wt-color-text-muted` border).
+with a white `check`). A pay-first table, which draws no grip, draws the box at rest in the grip's
+column, `--wt-space-2` in, with the same `--wt-color-border` edge; its tap area reaches back over the
+row's side margin to `--wt-tap-min` wide (under 315px, where rows reach the window's edge, over the
+dish's start instead), and in an opened row the box sits `--wt-space-1` further in, clear of the edge.
 On the Counter the row is `plain`: it draws neither the grip nor the selection box and keeps no room
 for them. The quantity starts `--wt-space-3` in, aligned with the receipt-printer status when it
 appears, and a vertical swipe over the row scrolls the order. The Counter also draws
@@ -7729,7 +7731,8 @@ set-menu Bill view end it. While selecting, the course checkbox lines up above i
 on the left, taking the place of the course grip. It draws a bar when some dishes in that course
 are ticked. It ticks the whole course,
 including the rows of an unfolded dish, or clears that course if it was fully ticked. Its tap area
-overlaps the heading's padding so the heading keeps its height when selection starts.
+overlaps the heading's padding so the heading keeps its height when selection starts. The heading's words
+stay where they were at rest, after the grip's column.
 
 **The selection foot** (`renderSelectionFoot`, `apps/till/src/widgets/selection-foot.ts`) takes the
 place of the quiet sentence and the foot in `[data-order-dock]` while selecting, under
@@ -7740,7 +7743,10 @@ without draft actions) or the screen is busy; the bin also when nothing ticked c
 Send these when nothing ticked can be sent. The bin removes at once, with Undo, and ends selecting;
 Move opens the **Move to** sheet, a `wt-step-sheet` anchored to Move (`DraftMove`,
 `apps/till/src/screens/draft-move.ts`): a panel over the order column, just above Move, in a window
-wider than 480 px (`--wt-menu-sheet-panel-breakpoint`), else a bottom sheet across the window, one `wt-menu-row` per place with its pill word muted at the right. Choosing a place ends
+wider than 480 px (`--wt-menu-sheet-panel-breakpoint`), else a bottom sheet across the window, one `wt-menu-row` per place with its pill word muted at the right.
+As the bills sheet does, a `--wt-color-primary` `check` stands before the course every ticked dish is
+in (that button `aria-current`), and the last row, **New course**, is `--wt-color-primary-text` with a
+`--wt-color-primary` `plus` in the check's column. Choosing a place ends
 selecting; dismissing the sheet keeps the ticks and hands focus back to Move. Send these fires the
 ticked dishes as one group and ends selecting when they leave the draft, the ticks staying if
 nothing was sent. After the bin or a send, focus goes to `#draft-title`.
@@ -7774,7 +7780,8 @@ and their headings sit on the page colour, with `--wt-space-3` below the last ro
 `apps/till/src/screens/order-columns.ts` paints `till-sent-orders`
 `--wt-color-bg` out to the order column's edges, while the
 new dishes keep the column's `--wt-color-surface`. A row is quiet (`apps/till/src/widgets/sent-row.ts`): normal-weight muted text, the quantity
-in its own column, the name, and the price at the right, the quantity and price on the name's first line (not centred on a two-line row). Its muted second line holds the
+in its own column after an empty one as wide as a new row's grip, so the two kinds of row start
+their quantities on one line, the name, and the price at the right, the quantity and price on the name's first line (not centred on a two-line row). Its muted second line holds the
 dish's extras and note, and the row's state only when that differs from its heading's ("Held",
 "At the pass", "Ready 3 min" in `--wt-color-warning`). A row is one dish, its served and unserved
 portions together: a dish with one of three served is one row ending "1 of 3 served", whether it is

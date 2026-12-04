@@ -188,10 +188,10 @@ function headingStart(el: TillTableOrderScreen, group: string): number {
   return words.left - header.getBoundingClientRect().left;
 }
 
-it("a course heading with no grip starts its words 16 px in, as frame af 1 does; one with a grip, 52", async () => {
+it("a course heading with no grip keeps the grip's empty column, so its words line up with a gripped heading's, 52 px in", async () => {
   const { el } = await open();
   expect(q(el, '[data-draft-group="join:g3"] [data-draft-course-grip]')).toBeNull();
-  expect(headingStart(el, "join:g3")).toBeCloseTo(16, 0);
+  expect(headingStart(el, "join:g3")).toBeCloseTo(52, 0);
   expect(q(el, '[data-draft-group="new:1"] [data-draft-course-grip]')).not.toBeNull();
   expect(headingStart(el, "new:1")).toBeCloseTo(52, 0);
 });
