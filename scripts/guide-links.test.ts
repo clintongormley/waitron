@@ -1,7 +1,5 @@
-// Weaker than its name: the source checks read only the named app/module roots as text, so a
-// guide path built from parts passes them.
-import { readFileSync, readdirSync } from "node:fs";
-import { join, relative } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { GUIDE_LINKS } from "../apps/dashboard/src/help-guide.js";
@@ -15,39 +13,16 @@ import {
   readGuide,
 } from "../apps/server/src/guide-catalogue.js";
 import { renderGuide } from "../apps/server/src/guide-markdown.js";
+import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 
-const DASHBOARD_SRC = join(import.meta.dirname, "..", "apps", "dashboard", "src");
-const TILL_SRC = join(import.meta.dirname, "..", "apps", "till", "src");
-
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) return sourceFiles(path);
-    return entry.isFile() && path.endsWith(".ts") ? [path] : [];
-  });
-}
-
-function guideWriters(root: string): string[] {
-  return sourceFiles(root)
-    .filter((path) => !path.endsWith(".test.ts") && !path.endsWith("/help-guide.ts"))
-    .filter((path) => readFileSync(path, "utf8").includes("/help/"))
-    .map((path) => relative(root, path));
-}
+const ROOT = join(import.meta.dirname, "..");
 
 describe.each([
-  { app: "dashboard", links: GUIDE_LINKS, src: DASHBOARD_SRC },
-  { app: "till", links: TILL_GUIDE_LINKS, src: TILL_SRC },
-  {
-    app: "fiscal-verifactu",
-    links: FISCAL_GUIDE_LINKS,
-    src: join(import.meta.dirname, "..", "packages", "fiscal-verifactu", "src", "dashboard"),
-  },
-  {
-    app: "venue-service",
-    links: VENUE_GUIDE_LINKS,
-    src: join(import.meta.dirname, "..", "packages", "venue-service", "src", "dashboard"),
-  },
-])("$app guide links", ({ app, links, src }) => {
+  { app: "dashboard", links: GUIDE_LINKS },
+  { app: "till", links: TILL_GUIDE_LINKS },
+  { app: "fiscal-verifactu", links: FISCAL_GUIDE_LINKS },
+  { app: "venue-service", links: VENUE_GUIDE_LINKS },
+])("$app guide links", ({ links }) => {
   it.each(Object.entries(links))(
     "%s names a page and any section the server serves in every language",
     (key, target) => {
@@ -64,8 +39,17 @@ describe.each([
       }
     },
   );
+});
 
-  it(`only help-guide.ts writes a guide path in the ${app}'s source`, () => {
-    expect(guideWriters(src)).toEqual([]);
-  });
+// Weaker than its name: scans TypeScript text outside the Server. It misses paths assembled
+// from parts and copied locale rules.
+it("keeps literal browser guide paths in the shared builder", () => {
+  const sources = [...sourceFilesIn(ROOT, "apps"), ...sourceFilesIn(ROOT, "packages")];
+  const writers = sources
+    .filter((file) => /^(apps|packages)\/[^/]+\/src\/.+\.ts$/.test(file))
+    .filter((file) => !file.endsWith(".test.ts"))
+    .filter((file) => !file.startsWith("apps/server/src/"))
+    .filter((file) => file !== "packages/ui/src/guide-page-href.ts")
+    .filter((file) => readFileSync(join(ROOT, file), "utf8").includes("/help/"));
+  expect(writers).toEqual([]);
 });

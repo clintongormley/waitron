@@ -1,3 +1,4 @@
+import { guidePageHref } from "@waitron/ui/src/guide-page-href.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -337,7 +338,7 @@ export class SetupCertScreen extends LitElement {
       <p>
         <a
           data-test="certificate-guide"
-          href=${`/help/${currentLocale().startsWith("es") ? "es" : "en"}/aeat-certificate${this.inspect ? "#venue-details" : "#refusals"}`}
+          href=${guidePageHref({ page: "aeat-certificate", section: this.inspect ? "venue-details" : "refusals" }, currentLocale())}
           target="_blank"
           rel="noopener"
           >${t("cert.guide")}</a

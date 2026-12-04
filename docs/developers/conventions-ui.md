@@ -414,26 +414,29 @@ landing listener (`apps/server/src/landing-app.ts`, certificate help and the `/l
 
 ### How the dashboard links a guide
 
-A dashboard link to a guide goes through `apps/dashboard/src/help-guide.ts`: `GUIDE_LINKS` names
-each page and optional section the dashboard links to. `guideHref(key)` returns
-`/help/<en|es>/<page>`, adding `#<section>` only when the entry names one,
-in the dashboard's current language (`es` or an `es-` locale gives `es`, anything else `en`). Use
-that address in a visible guide link or hand it to `wt-help-tooltip`'s `guide-href`, with the
-"Read more in the guide" words as `guide-label` (design-system.md, Help mode). On a box the dashboard is served by the
-server, so `/help/…` is the same origin; in development the dashboard's Vite server sends `/help` to
-the server (`apps/dashboard/vite.config.ts`). Guard: `scripts/guide-links.test.ts`, weaker than its
-name: its first check renders each linked page in each language and finds any named section, but its
-second reads the dashboard's source as text for a quoted `/help/`, so a guide path built from parts
-passes it.
+Use `guideHref(key)` from `apps/dashboard/src/help-guide.ts` to link to a guide from the dashboard.
+Its `GUIDE_LINKS` list names the destination, and `guidePageHref` from
+`packages/ui/src/guide-page-href.ts` builds the address. It uses Spanish for `es` and `es-*`
+locales and English for the rest. The VeriFactu and Venue Service dashboards and the till have
+their own keyed lists. Setup and the image library pass the page and section directly to the
+same helper.
+
+Use the address in a visible guide link or give it to `wt-help-tooltip` as `guide-href`, with
+the words for “Read more in the guide” as `guide-label`. The address is on the box's origin.
+In development the dashboard's Vite server sends `/help` to the box
+(`apps/dashboard/vite.config.ts`).
+
+Guard `scripts/guide-links.test.ts` is weaker than its name. It renders the pages in all four
+keyed lists and checks their named sections. It also searches non-test TypeScript under
+`apps/*/src` and `packages/*/src` for contiguous `/help/` text outside the helper and the Server.
+Paths built from parts and separate copies of the locale rule can pass. Screen tests check the
+addresses of the direct Setup and Media links.
 
 ### How the till links a guide, and the sheet it opens in
 
-A till link to a guide goes through `apps/till/src/help-guide.ts`, which works as the dashboard's
-does: `GUIDE_LINKS` names each section the till links to, and `guideHref(key)` returns
-`/help/<en|es>/<page>#<section>` in the till's current language. A screen builds its badge with
-`helpBadge(key, part, { guide })` (`apps/till/src/widgets/help-badge.ts`), which fills in `guide-href`
-and the "Read more in the guide" words. The same guard, `scripts/guide-links.test.ts`, runs its two
-checks over the till's links and `apps/till/src` too, and is weaker than its name in the same way.
+Use `helpBadge(key, part, { guide })` from `apps/till/src/widgets/help-badge.ts` to add a link on
+the till. It uses `apps/till/src/help-guide.ts` to choose the section in the till's language
+and fills in `guide-href` and the words for “Read more in the guide”.
 
 On the dashboard a guide link opens a new tab. A till opens it in a sheet over the till instead,
 because a till runs full screen and has no tab bar to come back by (the design,
@@ -2586,6 +2589,9 @@ render and that their ids, links and twins' ids match, never that a guide or its
 the screen does or was updated with it; the second's check that only `help-guide.ts` writes a
 guide path reads only `apps/dashboard/src` and `apps/till/src`, as text. See
 [conventions-ui.md](conventions-ui.md).
+
+On 4 December 2026 the shared browser helper and its check superseded the guide path check
+described here. See [the current guide-link check](#how-the-dashboard-links-a-guide).
 
 ### A login's refusal never says whether the account exists
 

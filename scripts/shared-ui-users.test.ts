@@ -10,6 +10,7 @@ const HELPERS = {
   cancelPasskeyAuthentication: "passkey-sign-in",
   DocumentPrinterForm: "document-printer-form",
   Gestures: "gestures",
+  guidePageHref: "guide-page-href",
   personInitials: "person-initials",
   popupPlacement: "popup-helpers",
   ProblemReportController: "problem-report",

@@ -1,3 +1,4 @@
+import { guidePageHref } from "@waitron/ui/src/guide-page-href.js";
 import { currentLocale } from "./i18n/t.js";
 
 export const GUIDE_LINKS = {
@@ -45,8 +46,5 @@ export const GUIDE_LINKS = {
 export type GuideLink = keyof typeof GUIDE_LINKS;
 
 export function guideHref(link: GuideLink, locale: string = currentLocale()): string {
-  const target = GUIDE_LINKS[link];
-  const section = "section" in target ? `#${target.section}` : "";
-  const lang = locale === "es" || locale.startsWith("es-") ? "es" : "en";
-  return `/help/${lang}/${target.page}${section}`;
+  return guidePageHref(GUIDE_LINKS[link], locale);
 }
