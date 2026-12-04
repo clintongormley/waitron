@@ -46,8 +46,6 @@ type HeldDishTakes = Pick<HeldTakes, "rowsLeft"> & { partOf: (rowId: string) => 
 /** What the comp window's limits are judged on, for a comp or discount `judgeComp` is asked about. */
 export interface CompAsk {
   orderId: string;
-  /** Read as ended (D59). */
-  ended: readonly string[] | undefined;
   action: CompAction;
   /** Every line of the bill, as {@link readRows} reads it. */
   rows: readonly Row[];
@@ -143,13 +141,7 @@ export async function compRequestOf(
     });
   };
   const standingOnBill = addDecimal(
-    standingOff(
-      await readReasonStanding(tx, {
-        workingOrderId: orderId,
-        reasonId: reason.id,
-        ended: ask.ended,
-      }),
-    ),
+    standingOff(await readReasonStanding(tx, { workingOrderId: orderId, reasonId: reason.id })),
     centsToDecimal(held.reason),
   );
   if (ask.hold !== undefined) ({ heldDish, reduction } = await ask.hold());

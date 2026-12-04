@@ -22,7 +22,6 @@ export {
 export * from "./operations.js";
 export * from "./settings.js";
 export * from "./record.js";
-export * from "./endings.js";
 export * from "./refund-links.js";
 export * from "./spread.js";
 export * from "./bill-discounts.js";

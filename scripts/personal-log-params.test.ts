@@ -140,7 +140,6 @@ const NOT_PERSONAL: ReadonlyMap<string, string> = new Map([
   ["service_zone.not_found.departmentName", "the name of a department"],
   ["service_zone.not_found.name", "the name of a category or product in an import"],
   ["service_zone.not_found.zoneName", "the name of a zone"],
-  ["set_menu.move_adjusted.dishNames", "the moved dishes' product names"],
   ["set_menu.moves_with_set_menu.dishName", "the stored dish's product name"],
   ["special_day.date_taken.name", "the name of a special day"],
   ["role.name_taken.name", "the name of an access role"],

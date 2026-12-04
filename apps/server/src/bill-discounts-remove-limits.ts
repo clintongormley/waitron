@@ -104,7 +104,6 @@ export async function removalPastLimits(
     const asked = heldAsAsked(after, id, lines, now);
     const req = await compRequestOf(tx, reason, {
       orderId,
-      ended: undefined,
       action: held.action,
       rows,
       writes: askedChanges(asked, rows),

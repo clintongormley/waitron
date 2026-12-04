@@ -76,12 +76,11 @@ export type HeldTarget =
   | (Extract<AskedTarget, { kind: "set_menu" }> & { setMenuId: string; name: string })
   | (Extract<AskedTarget, { kind: "line" }> & { name: string; extra: boolean });
 
-/** What `ask` holds its comp or discount on; null for a cancel, and for one giving an ended
- * discount again on a dish or an extra, which is written onto its lines. A till row of portions is
- * named by its first dish or extra. */
+/** What `ask` holds its comp or discount on; null for a cancel. A till row of portions is named by
+ * its first dish or extra. */
 export async function heldTargetOf(
   tx: Transaction,
-  ask: Pick<AdjustmentAsk, "orderId" | "lineId" | "lineIds" | "action" | "reapplies">,
+  ask: Pick<AdjustmentAsk, "orderId" | "lineId" | "lineIds" | "action">,
 ): Promise<HeldTarget | null> {
   if (ask.lineId === null) return { kind: "bill" };
   if (ask.action === "cancel") return null;
@@ -100,7 +99,6 @@ export async function heldTargetOf(
   if (line?.setMenuRole === "set_menu" && line.setMenuId !== null) {
     return { kind: "set_menu", lineId: ask.lineId, setMenuId: line.setMenuId, name: line.name };
   }
-  if (ask.reapplies !== undefined) return null;
   if (line === undefined || line.setMenuRole === "set_menu") return null;
   return {
     kind: "line",
@@ -139,15 +137,13 @@ export async function heldReplacement(
  * The bill's revision once it is shown to take the discount `ask` asks on `target`: an open bill;
  * or, for a held discount on the whole bill or a set menu that replaces one (plan A1621 D22, D23
  * point 2), a placed bill with no sale, opened only when it replaces a dish's own discount, to work
- * its set menus out again. A held discount gives no notice's discount again: a held row records no
- * `reapplies`, so the notice would stay open.
+ * its set menus out again.
  */
 export async function discountableRevision(
   tx: Transaction,
   ask: AdjustmentAsk,
   target: HeldTarget | null,
 ): Promise<number> {
-  if (target !== null && ask.reapplies !== undefined) throw invalid("reapplies");
   if (ask.replacesDiscountId === undefined) return assertTabOpen(tx, ask.orderId);
   if (target === null) throw invalid("replacesDiscountId");
   const held = await readPendingDiscounts(tx, [ask.orderId]);

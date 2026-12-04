@@ -15,7 +15,6 @@ import {
   readPendingDiscounts,
   workOutBillDiscounts,
   type BillDiscountLine,
-  type Ending,
   type PendingBillDiscount,
   type PendingDiscount,
 } from "@waitron/adjustments";
@@ -75,14 +74,9 @@ function orderedByMeasure(
 }
 
 /**
- * Every row of the bill, each dish as a set menu lists it (D12: the course is the line's own), and
- * each row `ending` gives back at the price it gives it back at.
+ * Every row of the bill, each dish as a set menu lists it (D12: the course is the line's own).
  */
-export async function readGroupingLines(
-  tx: Transaction,
-  billId: string,
-  ending?: Ending,
-): Promise<GroupingLine[]> {
+export async function readGroupingLines(tx: Transaction, billId: string): Promise<GroupingLine[]> {
   const rows = await tx
     .select({
       id: workingOrderLines.id,
@@ -115,10 +109,8 @@ export async function readGroupingLines(
       parentLineId === null && menuVersionId !== null ? [menuVersionId] : [],
     ),
   );
-  const restores = new Map(ending?.restores.map(({ lineId, ...price }) => [lineId, price]));
   return rows.map(({ productId, parentProductId, menuVersionId, ...line }) => ({
     ...line,
-    ...restores.get(line.id),
     soldByMeasure:
       line.parentLineId === null &&
       line.menuItemId !== null &&
@@ -174,13 +166,11 @@ export async function planGrouping(
   lines: readonly GroupingLine[],
   copies: readonly GroupingCopy[],
   calculate?: Calculate,
-  ending?: Ending,
   { discounted = true }: { discounted?: boolean } = {},
 ): Promise<GroupingPlan> {
   const sources = await frozenLineIdSources(
     tx,
     lines.map(({ id }) => id),
-    ending,
   );
   return planBillGrouping(
     lines,
@@ -455,29 +445,27 @@ export interface BillRowRemoval {
 }
 
 /**
- * By how much, in cents, {@link regroupBills} would lower the bill's total once `ending` had ended
- * and `removal`'s writes were made, writing nothing (D24, D59).
+ * By how much, in cents, {@link regroupBills} would lower the bill's total once `removal`'s writes
+ * were made, writing nothing (D24).
  */
 export async function regroupDropAfter(
   tx: Transaction,
   billId: string,
   removal: BillRowRemoval,
-  ending?: Ending,
 ): Promise<number> {
   const bill = await readOpenBill(tx, billId);
   if (bill === null) return 0;
   const gone = (line: GroupingLine) =>
     removal.deleted.has(line.id) ||
     (line.parentLineId !== null && removal.deleted.has(line.parentLineId));
-  const lines = (await readGroupingLines(tx, billId, ending)).flatMap((line) =>
+  const lines = (await readGroupingLines(tx, billId)).flatMap((line) =>
     gone(line) ? [] : [{ ...line, ...removal.resized.get(line.id) }],
   );
-  return planDrop(tx, lines, bill.copies, ending);
+  return planDrop(tx, lines, bill.copies);
 }
 
 /**
- * A bill read for {@link totalAfterAdjusting}: its rows once `ending` had ended, the set-menu
- * copies it is grouped over, and, when it has a set menu to group, what freezes its rows by name,
+ * A bill read for {@link totalAfterAdjusting}: its rows, the set-menu copies it is grouped over, and, when it has a set menu to group, what freezes its rows by name,
  * which is a fact of each row alone.
  */
 interface BillMoveReading {
@@ -491,11 +479,10 @@ type Plan = Omit<GroupingPlan, "exact">;
 const groupsNothing = (lines: readonly GroupingLine[], copies: readonly GroupingCopy[]) =>
   copies.length === 0 && !lines.some(({ setMenuRole }) => setMenuRole !== null);
 
-/** A bill's rows once `ending` had ended, and the set-menu copies it is grouped over. */
+/** A bill's rows, and the set-menu copies it is grouped over. */
 async function readBillGrouping(
   tx: Transaction,
   billId: string,
-  ending?: Ending,
 ): Promise<{ lines: GroupingLine[]; copies: GroupingCopy[] }> {
   const [bill] = await tx
     .select({
@@ -505,23 +492,18 @@ async function readBillGrouping(
     })
     .from(workingOrders)
     .where(eq(workingOrders.id, billId));
-  const lines = await readGroupingLines(tx, billId, ending);
+  const lines = await readGroupingLines(tx, billId);
   return { lines, copies: await copiesOf(tx, billId, bill!) };
 }
 
-/** `billId`'s {@link BillMoveReading} once `ending` had ended. */
-async function readBillForMove(
-  tx: Transaction,
-  billId: string,
-  ending?: Ending,
-): Promise<BillMoveReading> {
-  const { lines, copies } = await readBillGrouping(tx, billId, ending);
+/** `billId`'s {@link BillMoveReading}. */
+async function readBillForMove(tx: Transaction, billId: string): Promise<BillMoveReading> {
+  const { lines, copies } = await readBillGrouping(tx, billId);
   const frozen = groupsNothing(lines, copies)
     ? null
     : await frozenLineIdSources(
         tx,
         lines.map(({ id }) => id),
-        ending,
       );
   return { lines, copies, frozen };
 }
@@ -557,16 +539,15 @@ function chargedAfter(
 
 /**
  * What `billId` would come to, in cents, with each row as `rowsAfter` answers it (none, itself
- * changed, or the rows a split would make of it, each with an id of its own) once `ending` had ended,
- * and grouped as {@link regroupBills} groups them, writing nothing.
+ * changed, or the rows a split would make of it, each with an id of its own), and
+ * grouped as {@link regroupBills} groups them, writing nothing.
  */
 export async function totalAfterAdjusting(
   tx: Transaction,
   billId: string,
   rowsAfter: (line: GroupingLine) => readonly GroupingLine[],
-  ending?: Ending,
 ): Promise<number> {
-  return chargedAfter(await readBillForMove(tx, billId, ending), rowsAfter);
+  return chargedAfter(await readBillForMove(tx, billId), rowsAfter);
 }
 
 function sum(cents: readonly number[]): number {
@@ -578,10 +559,9 @@ async function planDrop(
   tx: Transaction,
   lines: readonly GroupingLine[],
   copies: readonly GroupingCopy[],
-  ending?: Ending,
 ): Promise<number> {
   if (groupsNothing(lines, copies)) return 0;
-  const plan = await planGrouping(tx, lines, copies, undefined, ending, { discounted: false });
+  const plan = await planGrouping(tx, lines, copies, undefined, { discounted: false });
   return dropOf(lines, plan);
 }
 

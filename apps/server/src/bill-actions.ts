@@ -27,7 +27,6 @@ import {
 import { moveDraftsToBill } from "./order-drafts.js";
 import { inheritKitchenNote } from "./order-kitchen-note.js";
 import { guardParty, refuseMovedParty, requireBillOfParty } from "./parties.js";
-import { setMenuDiscountsLeftBy } from "./set-menu-discount-ending.js";
 import { frozenLineIdSources } from "./set-menu-freeze.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
@@ -196,8 +195,8 @@ export async function mergeCheckedBills(
 
 /**
  * The ids travel as one JSON value, so they take one bound value however many are named. A set
- * menu a comp or discount reduced, or one holding a discount of its own or a share of a bill (D8)
- * still to be written, goes too once every one of its dishes is named (D51, spec 6.4).
+ * menu holding a discount of its own or a share of a bill (D8) still to be written goes too once
+ * every one of its dishes is named (D51, spec 6.4).
  */
 export async function resolveMoveLines(
   tx: Transaction,
@@ -233,13 +232,7 @@ export async function resolveMoveLines(
   assertDistinctTransferLines(billId, transfers);
   const menuIds = rows.filter((row) => row.setMenuRole === "set_menu").map((row) => row.id);
   const dishIds = rows.filter((row) => row.setMenuRole === "dish").map((row) => row.id);
-  const { whole } = await setMenuDiscountsLeftBy(tx, billId, dishIds);
-  const wholeIds = [
-    ...new Set([
-      ...whole.map(({ setMenuLineId }) => setMenuLineId),
-      ...(await setMenusHeldWhole(tx, billId, dishIds)),
-    ]),
-  ];
+  const wholeIds = await setMenusHeldWhole(tx, billId, dishIds);
   menuIds.push(...wholeIds);
   if (menuIds.length > 0) {
     const named = new Set(transfers.map(({ lineNo }) => lineNo));
@@ -342,8 +335,7 @@ export async function refuseMoveLeavingMoney(
  * Move the chosen dishes, whole and with their extras, from an open bill to another bill of its
  * party, or to a new bill (a new counter order when the bill has none). Both bills must still cover
  * their advances, and a source that holds money must keep a dish.
- * `tellKitchen: false` leaves out the MOVED slips and station notices; `paidAlone` says the dishes
- * leave to be paid for ({@link moveOrderLines}).
+ * `tellKitchen: false` leaves out the MOVED slips and station notices.
  */
 export async function moveDishes(
   tx: Transaction,
@@ -356,7 +348,7 @@ export async function moveDishes(
     admission: TradingAdmission;
     invoiceChoice?: unknown;
   },
-  options: { tellKitchen?: boolean; paidAlone?: boolean } = {},
+  options: { tellKitchen?: boolean } = {},
 ): Promise<{ billId: string }> {
   await requireEconomicWrite(tx, cfg, command.admission);
   if (lineIds.length === 0) throw new AppError("sale.empty_basket", {});
@@ -428,7 +420,6 @@ export async function moveDishes(
   const before = options.tellKitchen === false ? null : await readSentWork(tx, fromBillId);
   await moveCheckedDishes(tx, cfg, fromBillId, destinationId, transfers, {
     actorId: command.operatorId,
-    paidAlone: options.paidAlone,
     discounts: toBillId === null ? "into_new" : "into_existing",
   });
   await refuseMoveLeavingMoney(tx, fromBillId, empties);
@@ -450,7 +441,6 @@ export async function moveCheckedDishes(
   options: {
     actorId: string;
     deferTarget?: boolean;
-    paidAlone?: boolean;
     discounts?: DiscountMove;
   },
 ): Promise<string[]> {

@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { adjustmentLines, lineServiceCancellations, sales, workingOrderLines } from "@waitron/db";
+import { adjustmentLines, lineServiceCancellations, sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createAdjustmentReason } from "@waitron/adjustments";
@@ -11,17 +11,10 @@ import { readBillSetMenus } from "./set-menu-bill.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { insertPartyBill } from "./parties.js";
 import { moveDishes } from "./testing/bill-action-fixture.js";
-import { splitTable } from "./testing/table-action-fixture.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { crystallised } from "./testing/bill-discounts.js";
-import {
-  commandFor,
-  inTx,
-  join,
-  seatWithNoAllergies,
-  type PartyVenue,
-} from "./testing/party-venue.js";
+import { commandFor, inTx, seatWithNoAllergies, type PartyVenue } from "./testing/party-venue.js";
 import {
   addEmptySpecSetMenus,
   sendSpecDishes,
@@ -255,48 +248,6 @@ it("a discounted set-menu dish moves alone, with its discount", async () => {
   expect(await total(tab.tabId)).toBe(5900);
 });
 
-it("a set-menu dish a whole-bill discount reduced moves only with its set menu", async () => {
-  const { tab, other, emptyDaily } = await twoBills();
-  const sirloin = await firstSirloin(tab.tabId);
-  await adjust(tab.tabId, null, { action: "discount_percent", percentBp: 5000 });
-  await crystallised(venue, tab.tabId);
-  const before = { from: await specRows(spec, tab.tabId), to: await specRows(spec, other) };
-
-  await expect(moveAlone(tab.partyId, tab.tabId, other, [sirloin.id])).rejects.toMatchObject({
-    code: "set_menu.move_adjusted",
-    params: { dishNames: ["Sirloin"] },
-  });
-  expect(await specRows(spec, tab.tabId)).toEqual(before.from);
-  expect(await specRows(spec, other)).toEqual(before.to);
-
-  const leaving = await venue.table(crypto.randomUUID());
-  await join(venue, tab.partyId, leaving);
-  const command = await commandFor(venue, tab.partyId);
-  await expect(
-    inTx(venue, (tx) =>
-      splitTable(
-        tx,
-        venue.cfg,
-        tab.partyId,
-        leaving,
-        {
-          wholeBillIds: [],
-          loose: [
-            { billId: other, lineIds: [emptyDaily] },
-            { billId: tab.tabId, lineIds: [sirloin.id] },
-          ],
-        },
-        command,
-      ),
-    ),
-  ).rejects.toMatchObject({
-    code: "set_menu.move_adjusted",
-    params: { dishNames: ["Sirloin"] },
-  });
-  expect(await specRows(spec, tab.tabId)).toEqual(before.from);
-  expect(await specRows(spec, other)).toEqual(before.to);
-});
-
 /** A Soup with Bread and a Hake in a Daily, and a second bill of the party. */
 async function soupWithBread() {
   const bill = await seatWithNoAllergies(venue, await venue.table(crypto.randomUUID()));
@@ -351,17 +302,6 @@ async function recordOnSoup(
 
 it.each<[string, (made: Awaited<ReturnType<typeof soupWithBread>>) => Promise<unknown>]>([
   [
-    "its price is below its list price",
-    ({ soup }) =>
-      inTx(venue, (tx) =>
-        tx
-          .update(workingOrderLines)
-          .set({ listUnitPriceGross: 100 })
-          .where(eq(workingOrderLines.id, soup)),
-      ),
-  ],
-  ["a record says something was taken off it", (made) => recordOnSoup(made, 100)],
-  [
     "its extra carries a service cancellation",
     ({ bread }) =>
       inTx(venue, (tx) =>
@@ -380,7 +320,10 @@ it.each<[string, (made: Awaited<ReturnType<typeof soupWithBread>>) => Promise<un
   const before = await specRows(spec, made.bill.tabId);
   await expect(
     moveAlone(made.bill.partyId, made.bill.tabId, made.other, [made.soup]),
-  ).rejects.toMatchObject({ code: "set_menu.move_adjusted", params: { dishNames: ["Soup"] } });
+  ).rejects.toMatchObject({
+    code: "set_menu.moves_with_set_menu",
+    params: { dishName: "Soup" },
+  });
   expect(await specRows(spec, made.bill.tabId)).toEqual(before);
 });
 

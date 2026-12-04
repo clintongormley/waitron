@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import {
-  adjustmentEndings,
   adjustmentLines,
   adjustments,
   copyPendingDiscountsToParts,
@@ -22,8 +21,7 @@ const listed = (ids: readonly string[]) =>
  * people, note and time, an amount as what its record took off, and a dish's or an extra's stage as
  * its record holds it, naming the record it gives again (plan A1621 D17). A share of another
  * bill's whole-bill discount is held again as a share, with no stage, on the line its record
- * names. A record that came off the bill, ended, is not given again, nor is an amount that took
- * nothing off. A dish's discount over several of its rows is held on each, as giving holds it on
+ * names. An amount that took nothing off is not given again. A dish's discount over several of its rows is held on each, as giving holds it on
  * each portion of a till row.
  */
 export async function giveDiscountsAgain(
@@ -44,17 +42,8 @@ export async function giveDiscountsAgain(
     .orderBy(sql`${adjustments}.rowid`);
   if (records.length === 0) return;
   const ids = records.map(({ id }) => id);
-  const ended = new Set(
-    (
-      await tx
-        .select({ id: adjustmentEndings.adjustmentId })
-        .from(adjustmentEndings)
-        .where(inArray(adjustmentEndings.adjustmentId, listed(ids)))
-    ).map(({ id }) => id),
-  );
   const standing = records.filter(
-    ({ id, action, reduction }) =>
-      !ended.has(id) && !(action === "discount_amount" && reduction === 0),
+    ({ action, reduction }) => !(action === "discount_amount" && reduction === 0),
   );
   const lines = await tx
     .select({

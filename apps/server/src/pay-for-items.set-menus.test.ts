@@ -431,17 +431,6 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     ]);
   });
 
-  it("refuses a dish reduced inside its set menu, chosen without it, in the preview as in the payment", async () => {
-    const bill = await seatedBill("Soup", "Sirloin");
-    const sirloin = await specLineId(spec, bill.tabId, "Sirloin");
-    await inTx(venue, (tx) => freezeBillLine(tx, sirloin));
-
-    await refusesBoth(bill, [{ lineId: sirloin }], {
-      code: "set_menu.move_adjusted",
-      params: { dishNames: ["Sirloin"] },
-    });
-  });
-
   it("takes a dish reduced inside its set menu, chosen with it, at what they come to", async () => {
     const bill = await seatedBill("Soup", "Sirloin");
     const sirloin = await specLineId(spec, bill.tabId, "Sirloin");
