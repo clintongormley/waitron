@@ -34,7 +34,7 @@ const shippedPackWords: Record<PackLocale, Words> = {
     header: (venue, number, day) => `${venue} · Recovery pack ${number} · ${day}`,
     page: (n, of) => `Page ${n} of ${of}`,
     part: {
-      bucket: "Bucket copy",
+      bucket: "Continuous copy",
     },
     failedTitle: (part) => `${part}: could not be drawn`,
   },
@@ -47,7 +47,7 @@ const shippedPackWords: Record<PackLocale, Words> = {
     header: (venue, number, day) => `${venue} · Paquete de recuperación ${number} · ${day}`,
     page: (n, of) => `Página ${n} de ${of}`,
     part: {
-      bucket: "Copia en el bucket",
+      bucket: "Copia continua",
     },
     failedTitle: (part) => `${part}: no se pudo generar`,
   },
@@ -93,14 +93,14 @@ type PartWords = {
 export const PART_WORDS: Record<PackLocale, PartWords> = {
   en: {
     bucket: {
-      title: "Bucket copy",
+      title: "Continuous copy",
       intro:
-        "The box sends a continuous copy of the venue to your bucket. A new box rebuilt from that copy asks for this restore code.",
-      codeLabel: "Restore code for the bucket copy",
-      bucketRow: "Bucket",
+        "The box sends a continuous copy of the venue to your backup location. A new box rebuilt from that copy asks for this restore code.",
+      codeLabel: "Restore code for the continuous copy",
+      bucketRow: "Backup location",
       steps: [
         "1. Install Waitron on the new box and open its setup page.",
-        "2. Choose Restore from my bucket.",
+        "2. Choose Restore from my backup location.",
         "3. Choose this PDF as the recovery pack file. Or read the code with a phone's camera and paste it.",
       ],
     },
@@ -123,14 +123,14 @@ export const PART_WORDS: Record<PackLocale, PartWords> = {
   },
   es: {
     bucket: {
-      title: "Copia en el bucket",
+      title: "Copia continua",
       intro:
-        "El servidor envía una copia continua del local a tu bucket. Un servidor nuevo reconstruido desde esa copia pide este código de restauración.",
-      codeLabel: "Código de restauración de la copia en el bucket",
-      bucketRow: "Bucket",
+        "El servidor envía una copia continua del local a tu ubicación de la copia de seguridad. Un servidor nuevo reconstruido desde esa copia pide este código de restauración.",
+      codeLabel: "Código de restauración de la copia continua",
+      bucketRow: "Ubicación de la copia de seguridad",
       steps: [
         "1. Instala Waitron en el servidor nuevo y abre su página de instalación.",
-        "2. Elige Restaurar desde mi bucket.",
+        "2. Elige Restaurar desde mi ubicación de la copia de seguridad.",
         "3. Elige este PDF como archivo del paquete de recuperación. O lee el código con la cámara de un móvil y pégalo.",
       ],
     },

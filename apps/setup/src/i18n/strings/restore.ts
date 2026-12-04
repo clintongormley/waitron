@@ -72,9 +72,9 @@ export const restoreEn = {
   "restore.back": "Back",
   "restore.submit": "Restore backup",
 
-  "restore_bucket.heading": "Restore from my bucket",
+  "restore_bucket.heading": "Restore from my backup location",
   "restore_bucket.intro":
-    "Enter the bucket details and access keys from your storage provider, then enter the master key.",
+    "Enter your backup location's details and access keys from your storage provider, then enter the master key.",
   "restore_bucket.field.endpoint": "Storage address",
   "restore_bucket.field.bucket": "Bucket name",
   "restore_bucket.field.region": "Region",
@@ -88,10 +88,10 @@ export const restoreEn = {
     "This folder holds several copies. Choose the folder the old box used.",
   "restore_bucket.folder_required":
     "Enter the exact folder the old box used and review the backup again.",
-  "restore_bucket.check.bucket": "Check the bucket details.",
+  "restore_bucket.check.bucket": "Check your backup location's details.",
   "restore_bucket.acknowledge": "I confirm no other running box has newer restaurant data.",
   "restore_bucket.acknowledge_missing": "Confirm that no other running box has newer data.",
-  "restore_bucket.venue_owner": "The copy in the bucket belongs to",
+  "restore_bucket.venue_owner": "The copy in the backup location belongs to",
   "restore_bucket.venue_details": "(tax id {taxId}), venue {venue}.",
   "restore_bucket.venue_confirm": "This is my business. Restore it onto this box.",
   "restore_bucket.venue_missing": "Confirm that this is your business.",
@@ -99,7 +99,7 @@ export const restoreEn = {
   "restore_bucket.check.old_box": "Check your answer about the old box.",
   "restore_bucket.check.venue": "Check the confirmation that this is your business.",
   "restore_bucket.back": "Back",
-  "restore_bucket.submit": "Restore from my bucket",
+  "restore_bucket.submit": "Restore from my backup location",
 
   "cloud_restore.heading": "Restore from Waitron Cloud",
   "cloud_restore.intro":
@@ -270,9 +270,9 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.back": "Volver",
   "restore.submit": "Restaurar la copia",
 
-  "restore_bucket.heading": "Restaurar desde mi bucket",
+  "restore_bucket.heading": "Restaurar desde mi ubicación de la copia de seguridad",
   "restore_bucket.intro":
-    "Introduce los datos del bucket y las claves de acceso de tu proveedor de almacenamiento. Después, introduce la clave maestra.",
+    "Introduce los datos de la ubicación de la copia de seguridad y las claves de acceso de tu proveedor de almacenamiento. Después, introduce la clave maestra.",
   "restore_bucket.field.endpoint": "Dirección de almacenamiento",
   "restore_bucket.field.bucket": "Nombre del bucket",
   "restore_bucket.field.region": "Región",
@@ -286,12 +286,12 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
     "Esta carpeta contiene varias copias. Elige la carpeta que usaba el servidor anterior.",
   "restore_bucket.folder_required":
     "Introduce la carpeta exacta que usaba el servidor anterior y revisa la copia de nuevo.",
-  "restore_bucket.check.bucket": "Revisa los datos del bucket.",
+  "restore_bucket.check.bucket": "Revisa los datos de la ubicación de la copia de seguridad.",
   "restore_bucket.acknowledge":
     "Confirmo que ningún otro servidor en funcionamiento tiene datos más recientes del restaurante.",
   "restore_bucket.acknowledge_missing":
     "Confirma que ningún otro servidor en funcionamiento tiene datos más recientes.",
-  "restore_bucket.venue_owner": "La copia del bucket pertenece a",
+  "restore_bucket.venue_owner": "La copia de la ubicación de la copia de seguridad pertenece a",
   "restore_bucket.venue_details": "(NIF {taxId}), local {venue}.",
   "restore_bucket.venue_confirm": "Este es mi negocio. Restáuralo en este servidor.",
   "restore_bucket.venue_missing": "Confirma que este es tu negocio.",
@@ -299,7 +299,7 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.check.old_box": "Revisa tu respuesta sobre el servidor anterior.",
   "restore_bucket.check.venue": "Revisa la confirmación de que este es tu negocio.",
   "restore_bucket.back": "Volver",
-  "restore_bucket.submit": "Restaurar desde mi bucket",
+  "restore_bucket.submit": "Restaurar desde mi ubicación de la copia de seguridad",
 
   "cloud_restore.heading": "Restaurar desde Waitron Cloud",
   "cloud_restore.intro":
@@ -473,9 +473,9 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.back": "Enrere",
   "restore.submit": "Restaura la còpia",
 
-  "restore_bucket.heading": "Restaura des del meu contenidor",
+  "restore_bucket.heading": "Restaura des de la meva ubicació de la còpia de seguretat",
   "restore_bucket.intro":
-    "Introdueix les dades i les claus d’accés al contenidor que t’ha donat el proveïdor d’emmagatzematge. Després introdueix la clau mestra.",
+    "Introdueix les dades de la ubicació de la còpia de seguretat i les claus d’accés que t’ha donat el proveïdor d’emmagatzematge. Després introdueix la clau mestra.",
   "restore_bucket.field.endpoint": "Adreça d’emmagatzematge",
   "restore_bucket.field.bucket": "Nom del contenidor",
   "restore_bucket.field.region": "Regió",
@@ -489,12 +489,12 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
     "Aquesta carpeta conté diverses còpies. Tria la carpeta que feia servir el servidor antic.",
   "restore_bucket.folder_required":
     "Introdueix la carpeta exacta que feia servir el servidor antic i torna a revisar la còpia.",
-  "restore_bucket.check.bucket": "Comprova les dades del contenidor.",
+  "restore_bucket.check.bucket": "Comprova les dades de la ubicació de la còpia de seguretat.",
   "restore_bucket.acknowledge":
     "Confirmo que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
   "restore_bucket.acknowledge_missing":
     "Confirma que no hi ha cap altre servidor en funcionament amb dades més recents.",
-  "restore_bucket.venue_owner": "La còpia del contenidor correspon a",
+  "restore_bucket.venue_owner": "La còpia de la ubicació de la còpia de seguretat correspon a",
   "restore_bucket.venue_details": "(NIF {taxId}), local {venue}.",
   "restore_bucket.venue_confirm": "Aquesta és la meva empresa. Restaura-la en aquest servidor.",
   "restore_bucket.venue_missing": "Confirma que aquesta és la teva empresa.",
@@ -502,7 +502,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.check.old_box": "Comprova la resposta sobre el servidor antic.",
   "restore_bucket.check.venue": "Comprova la confirmació que aquesta és la teva empresa.",
   "restore_bucket.back": "Enrere",
-  "restore_bucket.submit": "Restaura des del meu contenidor",
+  "restore_bucket.submit": "Restaura des de la meva ubicació de la còpia de seguretat",
 
   "cloud_restore.heading": "Restaura des de Waitron Cloud",
   "cloud_restore.intro":
@@ -628,13 +628,15 @@ export const restoreValencia = {
   "restore.review_first":
     "Prem Revisa la còpia i introduïx les dades de recuperació que et demane abans de restaurar-la.",
   "restore_bucket.intro":
-    "Introduïx les dades i les claus d’accés al contenidor que t’ha donat el proveïdor d’emmagatzematge. Després introduïx la clau mestra.",
+    "Introduïx les dades de la ubicació de la còpia de seguretat i les claus d’accés que t’ha donat el proveïdor d’emmagatzematge. Després introduïx la clau mestra.",
   "restore_bucket.choose_folder":
     "Esta carpeta conté diverses còpies. Tria la carpeta que feia servir el servidor antic.",
   "restore_bucket.folder_required":
     "Introduïx la carpeta exacta que feia servir el servidor antic i torna a revisar la còpia.",
   "restore_bucket.acknowledge":
     "Confirme que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
+  "restore_bucket.heading": "Restaura des de la meua ubicació de la còpia de seguretat",
+  "restore_bucket.submit": "Restaura des de la meua ubicació de la còpia de seguretat",
   "restore_bucket.venue_confirm": "Esta és la meua empresa. Restaura-la en este servidor.",
   "restore_bucket.venue_missing": "Confirma que esta és la teua empresa.",
   "restore_bucket.fix_fields": "Corregix els camps marcats per a continuar.",

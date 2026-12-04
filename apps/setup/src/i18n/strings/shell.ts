@@ -47,7 +47,7 @@ export const shellEn = {
 
   "shell.document_title": "Waitron — set up your box",
   "shell.reload": "Reload",
-  "shell.reload_open_till": "Reload to open the till",
+  "shell.reload_open_till": "Reload to open Point of Sale",
   "shell.theme.label": "Theme",
   "shell.theme.light": "Light",
   "shell.theme.dark": "Dark",
@@ -146,31 +146,31 @@ export const shellEn = {
   "shell.bucket.refused_code":
     "The copy could not be restored. ({code}) If an earlier restore choice is still saved, it will run when the box starts. Choose another restore to replace it.",
   "shell.bucket.unopenable":
-    "The bucket copy could not be opened. Check the master key or choose Restore from backup to use a backup file.",
+    "The continuous copy could not be opened. Check the master key or choose Restore from backup to use a backup file.",
   "shell.bucket.other_version":
-    "The copy in the bucket was made by a different version of Waitron. This box's version cannot restore it. Install that version on this box and try again, or choose another copy.",
+    "The copy in the backup location was made by a different version of Waitron. This box's version cannot restore it. Install that version on this box and try again, or choose another copy.",
   "shell.bucket.copy_changed":
-    "The bucket copy changed after review. Review it again before restoring.",
+    "The continuous copy changed after review. Review it again before restoring.",
   "shell.bucket.key_or_access":
-    "The bucket refused this copy. Check the access keys and use the master key for this backup.",
+    "The backup location refused this copy. Check the access keys and use the master key for this backup.",
   "shell.bucket.pointer_missing":
     "No copy was found here. Check the bucket name and folder, then review the backup again.",
   "shell.bucket.pointer_unverified":
     "The copy’s signature could not be verified. Check the folder or choose another backup.",
   "shell.bucket.venue_unconfirmed":
-    "The copy in the bucket names no business tax id, so it cannot be confirmed or restored.",
+    "The copy in the backup location names no business tax id, so it cannot be confirmed or restored.",
   "shell.bucket.pointer_invalid":
-    "The bucket's record of its newest copy is damaged, so it cannot be rebuilt from. Nothing was changed.",
+    "The backup location's record of its newest copy is damaged, so it cannot be rebuilt from. Nothing was changed.",
   "shell.bucket.integrity_failed":
     "The downloaded copy did not pass its checks. Try again, or choose another backup. Nothing on this box was changed.",
   "shell.bucket.state_missing":
-    "The copy in the bucket does not hold the old box's locked settings, so it cannot be rebuilt from.",
+    "The copy in the backup location does not hold the old box's locked settings, so it cannot be rebuilt from.",
   "shell.bucket.identity_unknown":
-    "The copy in the bucket does not say which business it belongs to, so it cannot be restored. Nothing on this box was changed.",
+    "The copy in the backup location does not say which business it belongs to, so it cannot be restored. Nothing on this box was changed.",
   "shell.bucket.restore_failed":
-    "The copy could not be downloaded from the bucket. Check this box's internet connection and that the bucket still exists, then try again.",
+    "The copy could not be downloaded from the backup location. Check this box's internet connection and that the backup location still exists, then try again.",
   "shell.bucket.request_failed":
-    "The bucket did not answer or refused access. Check the connection and the bucket’s access keys, then try again.",
+    "The backup location did not answer or refused access. Check the connection and the backup location’s access keys, then try again.",
   "shell.bucket.disk_full":
     "This box's disk filled while the copy was downloading. Nothing on this box was changed. Free some space and try again.",
   "shell.bucket.already_provisioning":
@@ -267,7 +267,7 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
 
   "shell.document_title": "Waitron — configura tu servidor",
   "shell.reload": "Recargar",
-  "shell.reload_open_till": "Recargar para abrir la caja",
+  "shell.reload_open_till": "Recargar para abrir Punto de venta",
   "shell.theme.label": "Tema",
   "shell.theme.light": "Claro",
   "shell.theme.dark": "Oscuro",
@@ -369,31 +369,31 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.bucket.refused_code":
     "No se ha podido restaurar la copia. ({code}) Si sigue guardada una restauración anterior, se ejecutará cuando arranque el servidor. Elige otra restauración para sustituirla.",
   "shell.bucket.unopenable":
-    "No se ha podido abrir la copia del bucket. Comprueba la clave maestra o elige Restaurar desde una copia de seguridad para usar un archivo.",
+    "No se ha podido abrir la copia continua. Comprueba la clave maestra o elige Restaurar desde una copia de seguridad para usar un archivo.",
   "shell.bucket.other_version":
-    "La copia del bucket se hizo con otra versión de Waitron. La versión de este servidor no puede restaurarla. Instala en este servidor la versión con la que se hizo y vuelve a intentarlo, o elige otra copia.",
+    "La copia de la ubicación de la copia de seguridad se hizo con otra versión de Waitron. La versión de este servidor no puede restaurarla. Instala en este servidor la versión con la que se hizo y vuelve a intentarlo, o elige otra copia.",
   "shell.bucket.copy_changed":
-    "La copia del bucket cambió después de revisarla. Vuelve a revisarla antes de restaurarla.",
+    "La copia continua cambió después de revisarla. Vuelve a revisarla antes de restaurarla.",
   "shell.bucket.key_or_access":
-    "El bucket rechazó el acceso a esta copia. Comprueba las claves de acceso y usa la clave maestra de esta copia.",
+    "La ubicación de la copia de seguridad rechazó el acceso a esta copia. Comprueba las claves de acceso y usa la clave maestra de esta copia.",
   "shell.bucket.pointer_missing":
     "No se ha encontrado ninguna copia. Comprueba el nombre del bucket y la carpeta y revisa la copia de nuevo.",
   "shell.bucket.pointer_unverified":
     "No se ha podido verificar la firma de la copia. Comprueba la carpeta o elige otra copia.",
   "shell.bucket.venue_unconfirmed":
-    "La copia del bucket no indica ningún NIF del negocio, así que no se puede confirmar ni restaurar.",
+    "La copia de la ubicación de la copia de seguridad no indica ningún NIF del negocio, así que no se puede confirmar ni restaurar.",
   "shell.bucket.pointer_invalid":
-    "El registro del bucket de su copia más reciente está dañado, así que no se puede reconstruir a partir de él. No se ha cambiado nada.",
+    "El registro de la copia más reciente de la ubicación de la copia de seguridad está dañado, así que no se puede reconstruir a partir de él. No se ha cambiado nada.",
   "shell.bucket.integrity_failed":
     "La copia descargada no ha superado las comprobaciones. Inténtalo de nuevo o elige otra copia de seguridad. No se ha cambiado nada en este servidor.",
   "shell.bucket.state_missing":
-    "La copia del bucket no guarda los ajustes cifrados del servidor anterior, así que no se puede reconstruir a partir de ella.",
+    "La copia de la ubicación de la copia de seguridad no guarda los ajustes cifrados del servidor anterior, así que no se puede reconstruir a partir de ella.",
   "shell.bucket.identity_unknown":
-    "La copia del bucket no indica a qué negocio pertenece, así que no se puede restaurar. No se ha cambiado nada en este servidor.",
+    "La copia de la ubicación de la copia de seguridad no indica a qué negocio pertenece, así que no se puede restaurar. No se ha cambiado nada en este servidor.",
   "shell.bucket.restore_failed":
-    "No se ha podido descargar la copia del bucket. Comprueba la conexión a internet de este servidor y que el bucket sigue existiendo, e inténtalo de nuevo.",
+    "No se ha podido descargar la copia de la ubicación de la copia de seguridad. Comprueba la conexión a internet de este servidor y que la ubicación de la copia de seguridad sigue existiendo, e inténtalo de nuevo.",
   "shell.bucket.request_failed":
-    "El bucket no ha respondido o ha rechazado el acceso. Comprueba la conexión y las claves de acceso del bucket y vuelve a intentarlo.",
+    "La ubicación de la copia de seguridad no ha respondido o ha rechazado el acceso. Comprueba la conexión y sus claves de acceso y vuelve a intentarlo.",
   "shell.bucket.disk_full":
     "El disco de este servidor se ha llenado mientras se descargaba la copia. No se ha cambiado nada en este servidor. Libera espacio e inténtalo de nuevo.",
   "shell.bucket.already_provisioning":
@@ -490,7 +490,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
 
   "shell.document_title": "Waitron — configura el teu servidor",
   "shell.reload": "Torna a carregar",
-  "shell.reload_open_till": "Torna a carregar per obrir la caixa",
+  "shell.reload_open_till": "Torna a carregar per obrir Punt de venda",
   "shell.theme.label": "Tema",
   "shell.theme.light": "Clar",
   "shell.theme.dark": "Fosc",
@@ -595,31 +595,31 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.bucket.refused_code":
     "No s’ha pogut restaurar la còpia. ({code}) Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor. Tria una altra restauració per substituir-la.",
   "shell.bucket.unopenable":
-    "No s’ha pogut obrir la còpia del contenidor. Comprova la clau mestra o tria Restaura des d’una còpia de seguretat per fer servir un fitxer.",
+    "No s’ha pogut obrir la còpia contínua. Comprova la clau mestra o tria Restaura des d’una còpia de seguretat per fer servir un fitxer.",
   "shell.bucket.other_version":
-    "La còpia del contenidor prové d’una altra versió de Waitron i la versió instal·lada al servidor no la pot restaurar. Instal·la-hi la versió d’origen i torna-ho a provar o tria una altra còpia.",
+    "La còpia de la ubicació de la còpia de seguretat prové d’una altra versió de Waitron i la versió instal·lada al servidor no la pot restaurar. Instal·la-hi la versió d’origen i torna-ho a provar o tria una altra còpia.",
   "shell.bucket.copy_changed":
-    "La còpia del contenidor ha canviat després de la revisió. Revisa-la un altre cop abans de restaurar-la.",
+    "La còpia contínua ha canviat després de la revisió. Revisa-la un altre cop abans de restaurar-la.",
   "shell.bucket.key_or_access":
-    "El contenidor ha rebutjat la còpia. Comprova les claus d’accés i fes servir la clau mestra d’aquesta còpia de seguretat.",
+    "La ubicació de la còpia de seguretat ha rebutjat la còpia. Comprova les claus d’accés i fes servir la clau mestra d’aquesta còpia de seguretat.",
   "shell.bucket.pointer_missing":
     "No s’hi ha trobat cap còpia. Revisa el nom del contenidor i la carpeta, i torna a revisar la còpia de seguretat.",
   "shell.bucket.pointer_unverified":
     "No s’ha pogut verificar la signatura de la còpia. Comprova la carpeta o tria una altra còpia de seguretat.",
   "shell.bucket.venue_unconfirmed":
-    "La còpia del contenidor no indica cap identificador fiscal de l’empresa. No es pot confirmar ni restaurar.",
+    "La còpia de la ubicació de la còpia de seguretat no indica cap identificador fiscal de l’empresa. No es pot confirmar ni restaurar.",
   "shell.bucket.pointer_invalid":
-    "El registre de la còpia més recent del contenidor està malmès i no permet reconstruir-la. No s’ha fet cap canvi.",
+    "El registre de la còpia més recent de la ubicació de la còpia de seguretat està malmès i no permet reconstruir-la. No s’ha fet cap canvi.",
   "shell.bucket.integrity_failed":
     "La còpia descarregada no ha superat les comprovacions. Torna-ho a provar o tria una altra còpia de seguretat. No s’ha fet cap canvi al servidor.",
   "shell.bucket.state_missing":
-    "La còpia del contenidor no conté la configuració bloquejada del servidor antic. No es pot fer servir per reconstruir el servidor.",
+    "La còpia de la ubicació de la còpia de seguretat no conté la configuració bloquejada del servidor antic. No es pot fer servir per reconstruir el servidor.",
   "shell.bucket.identity_unknown":
-    "La còpia del contenidor no indica a quina empresa pertany i no es pot restaurar. No s’ha fet cap canvi al servidor.",
+    "La còpia de la ubicació de la còpia de seguretat no indica a quina empresa pertany i no es pot restaurar. No s’ha fet cap canvi al servidor.",
   "shell.bucket.restore_failed":
-    "No s’ha pogut descarregar la còpia del contenidor. Comprova la connexió del servidor a internet i que el contenidor encara existeix. Torna-ho a provar.",
+    "No s’ha pogut descarregar la còpia de la ubicació de la còpia de seguretat. Comprova la connexió del servidor a internet i que la ubicació de la còpia de seguretat encara existeix. Torna-ho a provar.",
   "shell.bucket.request_failed":
-    "El contenidor no ha respost o ha denegat l’accés. Comprova la connexió i les claus d’accés del contenidor, i torna-ho a provar.",
+    "La ubicació de la còpia de seguretat no ha respost o ha denegat l’accés. Comprova la connexió i les seves claus d’accés, i torna-ho a provar.",
   "shell.bucket.disk_full":
     "El disc del servidor s’ha omplert durant la descàrrega de la còpia. No s’ha fet cap canvi al servidor. Allibera espai i torna-ho a provar.",
   "shell.bucket.already_provisioning":
@@ -686,7 +686,7 @@ export const shellValencia = {
     "S’ha interromput la supressió. Torna a carregar la pàgina per a continuar.",
   "shell.first_setup.disk_full":
     "El disc del servidor és ple i Waitron no pot guardar res. Reinicia el servidor. En arrencar, elimina registres antics i informes d’errors per a fer lloc. Després, torna-ho a provar. Si el disc continua ple, Waitron no pot alliberar més espai tot sol. Si reinstal·les Waitron, el servidor comença de zero i perds tot el que hi havia, incloses les vendes. Només ho podràs recuperar restaurant una còpia de seguretat.",
-  "shell.reload_open_till": "Torna a carregar per a obrir la caixa",
+  "shell.reload_open_till": "Torna a carregar per a obrir Punt de venda",
   "shell.connection.already_set_up":
     "El servidor ja està configurat. Torna a carregar la pàgina per a obrir-lo.",
   "shell.connection.server_problem":
@@ -720,13 +720,15 @@ export const shellValencia = {
   "shell.bucket.refused_code":
     "No s’ha pogut restaurar la còpia. ({code}) Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor. Tria una altra restauració per a substituir-la.",
   "shell.bucket.unopenable":
-    "No s’ha pogut obrir la còpia del contenidor. Comprova la clau mestra o tria Restaura des d’una còpia de seguretat per a fer servir un fitxer.",
+    "No s’ha pogut obrir la còpia contínua. Comprova la clau mestra o tria Restaura des d’una còpia de seguretat per a fer servir un fitxer.",
   "shell.bucket.key_or_access":
-    "El contenidor ha rebutjat la còpia. Comprova les claus d’accés i fes servir la clau mestra d’esta còpia de seguretat.",
+    "La ubicació de la còpia de seguretat ha rebutjat la còpia. Comprova les claus d’accés i fes servir la clau mestra d’esta còpia de seguretat.",
   "shell.bucket.state_missing":
-    "La còpia del contenidor no conté la configuració bloquejada del servidor antic. No es pot fer servir per a reconstruir el servidor.",
+    "La còpia de la ubicació de la còpia de seguretat no conté la configuració bloquejada del servidor antic. No es pot fer servir per a reconstruir el servidor.",
   "shell.bucket.restore_failed":
-    "No s’ha pogut descarregar la còpia del contenidor. Comprova la connexió del servidor a internet i que el contenidor encara existix. Torna-ho a provar.",
+    "No s’ha pogut descarregar la còpia de la ubicació de la còpia de seguretat. Comprova la connexió del servidor a internet i que la ubicació de la còpia de seguretat encara existix. Torna-ho a provar.",
+  "shell.bucket.request_failed":
+    "La ubicació de la còpia de seguretat no ha respost o ha denegat l’accés. Comprova la connexió i les seues claus d’accés, i torna-ho a provar.",
   "shell.cloud.environment_mismatch":
     "La instantània no prové d’un local en preparació ni d’un de demostració. Cloud només pot restaurar estos locals.",
   "shell.cloud.restore_unavailable":

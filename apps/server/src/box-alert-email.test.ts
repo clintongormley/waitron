@@ -84,11 +84,11 @@ describe("the full-disk email", () => {
 });
 
 it.each([
-  ["en", "Corner Bistro: the box started without backup confirmation", "the backup bucket"],
+  ["en", "Corner Bistro: the box started without backup confirmation", "from your backup location"],
   [
     "es",
     "Corner Bistro: el servidor arrancó sin confirmación de la copia",
-    "el depósito de copias de seguridad",
+    "en la ubicación de la copia de seguridad",
   ],
 ] as const)(
   "explains why trading resumed after the bucket wait in %s",

@@ -1,7 +1,7 @@
 // `purpose: "any"` because the mark has no maskable safe zone.
 export function buildManifest(themeColor: string) {
   return {
-    name: "Waitron Till",
+    name: "Waitron Point of Sale",
     short_name: "Waitron",
     start_url: "/pos/",
     scope: "/pos/",

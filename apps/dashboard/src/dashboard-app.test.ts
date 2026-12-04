@@ -6920,7 +6920,7 @@ describe("the banner's email inbox link", () => {
     expect(link).not.toBeNull();
     const result = await commands.followDevDeviceLink(link.getAttribute("href")!);
     expect(result.url).toBe(`${result.tillOrigin}/pos/`);
-    expect(result.html).toContain("<title>Waitron Till</title>");
+    expect(result.html).toContain("<title>Waitron Point of Sale</title>");
   });
 
   it("keeps the Live label in the banner without a Demo bar", async () => {

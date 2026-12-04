@@ -26,9 +26,9 @@ Before you start, check two things on the main box:
 
 - It has a backup key, which the spare needs. If it has none, choose **Change the backup
   key** on the **Recovery pack** card in **Backups**.
-- **Continuous copy to your bucket** is off. The venue copies its changes to one place at a time,
+- **Continuous copy to your backup location** is off. The venue copies its changes to one place at a time,
   and a spare takes that place. To add a spare anyway, choose **Turn off** under that heading; your
-  bucket then stops receiving the venue's changes, and in this version it cannot receive them again
+  backup location then stops receiving the venue's changes, and in this version it cannot receive them again
   while the spare is there.
 
 You also need a device signed in to the main box with an account that can open **System →
@@ -84,7 +84,7 @@ network to open its [switch page](servers.md#emergency).
 
 On the main box, open **System → Servers**, open the spare's row menu and choose **Remove from venue**. For a
 spare that has finished joining, first switch it off and make sure nobody is restoring the venue from a backup or switching it to another box, then turn on both statements. Once it is removed, the main box stops waiting for it at
-each start, and you can save your bucket or add another spare. To use that machine again, reset
+each start, and you can save your backup location or add another spare. To use that machine again, reset
 it from a terminal and add it as a new spare. The old main box this one took over from is wiped
 from its row ([read more](servers.md#old-box-returns)).
 
@@ -113,14 +113,14 @@ open the spare’s HTTPS address with `/handover/emergency` at the end, for exam
 `https://spare.example/handover/emergency`, or scan the spare's [QR code](servers.md#switch-label).
 
 The page first checks whether the main box answers your device. If it does, the page says **The
-main box is answering**: choose **Go back to the till** (**Go back** when you did not come from a
+main box is answering**: choose **Go back to Point of Sale** (**Go back** when you did not come from a
 till) and carry on. If you still need to move the venue, select the heading **I still need to move the venue
 to this box** for the link to the main box's Servers page and [hand over](servers.md#hand-over)
 from there; if the main box is broken, switch it off and choose **Check again**.
 
 If the main box is silent, the page says what switching does and, when the spare knows, for how
 long. Check that the main box is plugged in and its network cable is connected; if it starts
-working again, keep using it. Until you choose **Switch to this box**, **Go back to the till** (**Go back** when you did
+working again, keep using it. Until you choose **Switch to this box**, **Go back to Point of Sale** (**Go back** when you did
 not come from a till) leaves without switching.
 
 Choose **Start switching**, enter an administrator’s email and choose **Continue**, or pick a
@@ -369,11 +369,11 @@ other box's address, says so. While it waits it takes no sales and sends nothing
 It asks again every 15 seconds; once the other box answers, this box starts normally or, if the
 other box has taken over, says so.
 
-## Waiting for the backup bucket {#waiting-for-bucket}
+## Waiting for your backup location {#waiting-for-bucket}
 
-After a power cut or crash, a main box can show **Waiting for the backup bucket**. Give it up to a minute
+After a power cut or crash, a main box can show **Waiting for your backup location**. Give it up to a minute
 to check whether a replacement has taken over. The box starts after a minute and emails managers
-if the bucket stays silent or the box cannot verify the backup it finds, even if that backup is
+if your backup location stays silent or the box cannot verify the backup it finds, even if that backup is
 newer. If you already moved service to a replacement, use that box and leave this one switched off.
 
 ## Carry on as the main box {#carry-on}

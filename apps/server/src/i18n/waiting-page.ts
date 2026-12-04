@@ -2,11 +2,11 @@ import type { SupportedLocale } from "@waitron/shared";
 
 export const BUCKET_WAIT_WORDS = {
   "en-GB": {
-    title: "Waiting for the backup bucket",
+    title: "Waiting for your backup location",
     body: "This box is checking its backup before taking sales or sending records to the tax agency. The check can take up to a minute.",
   },
   "es-ES": {
-    title: "Esperando al depósito de copias de seguridad",
+    title: "Esperando a la ubicación de la copia de seguridad",
     body: "Este servidor está comprobando su copia de seguridad antes de hacer ventas o enviar registros a Hacienda. La comprobación puede tardar hasta un minuto.",
   },
 } satisfies Record<SupportedLocale, { title: string; body: string }>;

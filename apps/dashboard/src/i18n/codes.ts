@@ -1528,36 +1528,36 @@ export const CODE_MESSAGES: Readonly<
     es: "El servidor todavía está aplicando un cambio anterior. Espera un momento y vuelve a intentarlo.",
   },
   "backup.stream_held_by_another_box": {
-    en: "Another box may be writing the copy, so this box refused to try again. Check Box status for the current reason. Use “Change bucket” in Backups only if you know this box is serving the venue. If another box replaced this one, switch this box off.",
-    es: "Puede que otro servidor esté guardando la copia, así que este servidor no ha vuelto a intentarlo. Consulta Estado del servidor para ver el motivo. Usa «Cambiar de bucket» en Copias de seguridad solo si sabes que este servidor atiende al local. Si otro servidor sustituyó a este, apaga este servidor.",
+    en: "Another box may be writing the copy, so this box refused to try again. Check Box status for the current reason. Use “Change backup location” in Backups only if you know this box is serving the venue. If another box replaced this one, switch this box off.",
+    es: "Puede que otro servidor esté guardando la copia, así que este servidor no ha vuelto a intentarlo. Consulta Estado del servidor para ver el motivo. Usa «Cambiar la ubicación de la copia de seguridad» en Copias de seguridad solo si sabes que este servidor atiende al local. Si otro servidor sustituyó a este, apaga este servidor.",
   },
   "backup.spare_stream_active": {
-    en: "This venue has a spare box, listed on the Servers page, that receives the venue's copy or is about to, and a venue copies its data to one place at a time. Nothing was saved. To save the bucket here, choose Remove from venue on its row on the Servers page, then save again.",
-    es: "Este local tiene un servidor de reserva, en la lista de Servidores, que recibe la copia del local o la recibirá pronto, y un local copia sus datos en un solo sitio a la vez. No se ha guardado nada. Para guardar aquí el bucket, elige Retirar del local en su fila de Servidores y vuelve a guardar.",
+    en: "This venue has a spare box, listed on the Servers page, that receives the venue's copy or is about to, and a venue copies its data to one place at a time. Nothing was saved. To save your backup location here, choose Remove from venue on its row on the Servers page, then save again.",
+    es: "Este local tiene un servidor de reserva, en la lista de Servidores, que recibe la copia del local o la recibirá pronto, y un local copia sus datos en un solo sitio a la vez. No se ha guardado nada. Para guardar aquí la ubicación de la copia de seguridad, elige Retirar del local en su fila de Servidores y vuelve a guardar.",
   },
   "backup.stream_config_unsafe": {
-    en: "The bucket copy cannot use one of these settings as written.",
-    es: "La copia en el bucket no puede usar uno de estos ajustes tal como está escrito.",
+    en: "The continuous copy cannot use one of these settings as written.",
+    es: "La copia continua no puede usar uno de estos ajustes tal como está escrito.",
   },
   "backup.stream_test_failed": {
-    en: "The bucket failed the test. Check the address, the key and the bucket's permissions.",
-    es: "El bucket no ha superado la prueba. Revisa la dirección, la clave y los permisos del bucket.",
+    en: "Your backup location failed the test. Check the address, the key and its permissions.",
+    es: "La ubicación de la copia de seguridad no ha superado la prueba. Revisa la dirección, la clave y sus permisos.",
   },
   "backup.not_configured": {
     en: "This box has no backup settings yet. Reload the page, then choose Turn on backups.",
     es: "Este servidor aún no tiene ajustes de copia de seguridad. Recarga la página y elige Activar las copias.",
   },
   "backup.stream_not_configured": {
-    en: "Set up the bucket copy first.",
-    es: "Configura primero la copia en el bucket.",
+    en: "Set up the continuous copy first.",
+    es: "Configura primero la copia continua.",
   },
   "backup.archive_namespace_overlap": {
-    en: "The bucket copy and the scheduled backups would write into each other's folder in this bucket. Choose a different folder for one of them.",
-    es: "La copia en el bucket y las copias programadas escribirían una en la carpeta de la otra en este bucket. Elige otra carpeta para una de ellas.",
+    en: "The continuous copy and the scheduled backups would write into each other's folder in this storage. Choose a different folder for one of them.",
+    es: "La copia continua y las copias programadas escribirían una en la carpeta de la otra en este almacenamiento. Elige otra carpeta para una de ellas.",
   },
   "backup.archive_test_failed": {
-    en: "The backup bucket failed the test, so nothing was saved. Check the address, the key and the bucket's permissions.",
-    es: "El bucket de las copias no ha superado la prueba, así que no se ha guardado nada. Revisa la dirección, la clave y los permisos del bucket.",
+    en: "The storage failed the test, so nothing was saved. Check the address, the key and its permissions.",
+    es: "El almacenamiento no ha superado la prueba, así que no se ha guardado nada. Revisa la dirección, la clave y sus permisos.",
   },
   "backup.archive_invalid": {
     en: "Waitron could not verify the saved backup.",
@@ -1622,12 +1622,12 @@ export const CODE_MESSAGES: Readonly<
     es: "Imprime el paquete de recuperación o crea una clave maestra nueva desde la propia página del panel, no desde otro sitio.",
   },
   "backup.stream_settings_unreadable": {
-    en: "The saved settings for the bucket copy can't be read.",
-    es: "No se pueden leer los ajustes guardados de la copia en el bucket.",
+    en: "The saved settings for the continuous copy can't be read.",
+    es: "No se pueden leer los ajustes guardados de la copia continua.",
   },
   "backup.stream_request_failed": {
-    en: "The bucket did not answer. Check this box's internet connection and the bucket's address.",
-    es: "El bucket no ha respondido. Revisa la conexión a internet de este servidor y la dirección del bucket.",
+    en: "Your backup location did not answer. Check this box's internet connection and the address of your backup location.",
+    es: "La ubicación de la copia de seguridad no ha respondido. Revisa la conexión a internet de este servidor y la dirección de la ubicación de la copia de seguridad.",
   },
   "reader.not_listed": {
     en: "This reader is no longer listed by the payment provider. Check the list and try again.",
@@ -1862,8 +1862,8 @@ export const CODE_MESSAGES: Readonly<
     es: "Este local ya tiene un servidor de reserva. Retíralo en esta página antes de añadir otro.",
   },
   "mirror.bucket_stream_active": {
-    en: "Continuous copy to your bucket is on. Turn it off under Backups to add a spare; your bucket then stops receiving the venue's changes.",
-    es: "La copia continua a tu bucket está activada. Desactívala en Copias de seguridad para añadir un servidor de reserva; tu bucket dejará de recibir los cambios del local.",
+    en: "Continuous copy to your backup location is on. Turn it off under Backups to add a spare; your backup location then stops receiving the venue's changes.",
+    es: "La copia continua a tu ubicación de la copia de seguridad está activada. Desactívala en Copias de seguridad para añadir un servidor de reserva; tu ubicación de la copia de seguridad dejará de recibir los cambios del local.",
   },
   "mirror.clocks_apart": {
     en: "The two boxes' clocks are more than 10 minutes apart (this box {primaryAt}, the new box {standbyAt}). If the new box's time is wrong, connect it to the internet for a minute so it sets its clock, then choose No on it and Join again.",
@@ -1979,12 +1979,12 @@ export const CODE_MESSAGES: Readonly<
     es: "Waitron no pudo confirmar que el servidor de reserva recibió la última actualización.",
   },
   "box.shutdown_bucket_unchecked": {
-    en: "Waitron could not confirm that the bucket received the final update. Check the connection and choose Retry check. To restart the bucket copy or change its settings, choose Cancel and resume work, then open Backups.",
-    es: "Waitron no pudo confirmar que el bucket recibió la última actualización. Comprueba la conexión y elige Volver a comprobar. Para reiniciar la copia en el bucket o cambiar sus ajustes, elige Cancelar y reanudar el trabajo y abre Copias de seguridad.",
+    en: "Waitron could not confirm that your backup location received the final update. Check the connection and choose Retry check. To restart the continuous copy or change its settings, choose Cancel and resume work, then open Backups.",
+    es: "Waitron no pudo confirmar que la ubicación de la copia de seguridad recibió la última actualización. Comprueba la conexión y elige Volver a comprobar. Para reiniciar la copia continua o cambiar sus ajustes, elige Cancelar y reanudar el trabajo y abre Copias de seguridad.",
   },
   "box.shutdown_unavailable": {
-    en: "Checked shutdown needs the main box with Cloud off. If this box has a joined spare and a direct bucket copy, open the Servers page to hand over. If the joined spare is offline, reconnect it before trying again. Turn on saved backups with at least one destination, or download a copy with a numbered backup key if there are no saved backup settings.",
-    es: "Para apagar con comprobación, usa el servidor principal con Cloud desactivado. Si este servidor tiene uno de reserva vinculado y una copia directa en el bucket, abre Servidores para transferir el servicio. Si el servidor de reserva vinculado está desconectado, vuelve a conectarlo antes de intentarlo de nuevo. Activa las copias guardadas con al menos un destino o descarga una copia con una clave numerada si no hay ajustes de copia guardados.",
+    en: "Checked shutdown needs the main box with Cloud off. If this box has a joined spare and a direct continuous copy, open the Servers page to hand over. If the joined spare is offline, reconnect it before trying again. Turn on saved backups with at least one destination, or download a copy with a numbered backup key if there are no saved backup settings.",
+    es: "Para apagar con comprobación, usa el servidor principal con Cloud desactivado. Si este servidor tiene uno de reserva vinculado y una copia continua directa, abre Servidores para transferir el servicio. Si el servidor de reserva vinculado está desconectado, vuelve a conectarlo antes de intentarlo de nuevo. Activa las copias guardadas con al menos un destino o descarga una copia con una clave numerada si no hay ajustes de copia guardados.",
   },
   "handover.stepping_down": {
     en: "This box is handing over or has handed over the venue, so it refused this action. Use the main box’s address once that box is taking sales.",

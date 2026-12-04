@@ -2699,7 +2699,7 @@ it.each([
   });
 });
 
-it("opened with no till to go back to, the done page's Open the till opens this box's own till", async () => {
+it("opened with no till to go back to, the done page's Open Point of Sale opens this box's own till", async () => {
   expect(await stopAndContinueLinks("https://box-b.waitron.local/handover/emergency")).toEqual({
     stop: "/",
     proceed: "https://box-b.waitron.local/pos/",
@@ -4695,7 +4695,7 @@ const doneWords = {
     afterwards: "Afterwards, you can choose Wipe and remove on the Servers page in the dashboard.",
     action: "Wipe and remove",
     servers: "Servers page",
-    till: "Open the till",
+    till: "Open Point of Sale",
   },
   "es-ES": {
     heading: handoverEs["handover.emergency.done_heading"],

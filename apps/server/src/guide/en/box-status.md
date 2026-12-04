@@ -1,7 +1,7 @@
 # Box status
 
 **Box status** shows, on one page, whether each part of the box is working: sales, the tax agency,
-the bucket copy, printers, card readers, the clock and disk space. It is also where you free space
+the continuous copy, printers, card readers, the clock and disk space. It is also where you free space
 on the box when its disk fills up, and where a Manager or Admin restarts Waitron on the box when
 an alert says to. To read the box's log, use **Diagnostics** instead.
 
@@ -51,7 +51,7 @@ Each part has a row with a coloured dot:
   record a sale, or payments wait for the box's time to be confirmed. Each of these also turns
   **Sales** red.
 
-A row shows the alerts the bell shows for that part, in the bell's words. The **Bucket copy**,
+A row shows the alerts the bell shows for that part, in the bell's words. The **Continuous copy**,
 **Spare box**, **Printers** and **Card readers** rows have a **Go to …** button, such as **Go to Backups**, that
 opens their own page when you can open it, and an alert that has a page of its own adds a button for
 that page too. Alerts that belong to none of the rows are counted below the rows, beside **See all
@@ -63,10 +63,10 @@ When nothing is wrong, each row says:
 - **Tax agency**: **Sent normally**, and when the box last had records accepted by the tax agency
   (the time, by the box's own clock, that the box began that round of sending). A box that does not
   send records to the tax agency says so instead.
-- **Bucket copy**: **Up to date**, and when the last upload was confirmed. It says **Not set up**
+- **Continuous copy**: **Up to date**, and when the last upload was confirmed. It says **Not set up**
   when no copy is set up, and how many minutes behind the copy is when it falls behind.
   If the copy stops, read the reason here, then open [Backups](backups.md#bucket-copy) for the available steps.
-- **Spare box**: when your main box copies to a paired spare, this replaces **Bucket copy**.
+- **Spare box**: when your main box copies to a paired spare, this replaces **Continuous copy**.
   It shows the measured delay in seconds and when the spare last applied an update.
   Keep both boxes on when you see **Update pending** or **Rebuilding the copy**.
   **Freshness unknown** means the main box cannot confirm its progress. Open the **Servers** page to check the pair.
@@ -200,7 +200,7 @@ encryption key and saved backups.
 
 Before each backup, when the disk is short of space, the box can delete its oldest backups on that
 disk to make room. It never deletes the newest backup in a folder, a backup from before the box's
-last restore or fresh setup, or a backup in a bucket. If that is still not enough, the backup is not
+last restore or fresh setup, or a backup in off-box storage. If that is still not enough, the backup is not
 made, and the bell says how much room it needs. While backups are on, the box also deletes its
 oldest backups on that disk, within the same limits, whenever the disk falls under about 2 GB free, until about
 2.5 GB is free. When the box starts with its disk full, it can delete them in the same way so that
@@ -320,7 +320,7 @@ device where someone is signed in, outside the clock-in and attendance pages, en
 line with **Check the time** instead of **See Box status in the dashboard**. On a box whose clock
 reads before 28 October 2024, or one that does not send records to the tax agency, the POS device
 shows the button at its next check, within about 15 seconds. Any signed-in staff member can press
-it. The [till notices guide](till-notices.md#notices) explains what the dialog shows and what each
+it. The [Point of Sale notices guide](till-notices.md#notices) explains what the dialog shows and what each
 button does.
 
 The till sends its own time. When it is more than a minute from the box's, **This device** sets the
@@ -458,10 +458,10 @@ On a main box with a joined spare, choose **Hand over to the spare** to open the
 
 Waitron pauses work, saves a full backup to every saved destination and checks each copy. If you have no saved destination, choose **Download checked backup**. If the download stalls, choose **Download checked backup** again. Check the file name and size in Downloads. Keep the file and the master key together where you can reach them from the next box. Choose **I saved the backup** to confirm. Waitron asks the box to switch off after the check. This page may lose its connection. If you see **Safe to switch off**, or the box stays on after Waitron asks it to switch off, switch it off manually. If the check fails, read the reason, then choose **Retry backup** to make a fresh copy or **Cancel and resume work** to keep the box open. Use **Shut down anyway** only if you have to switch off before you have a checked copy. Wait for the shutdown to finish. You may need an older backup if you later restore.
 
-If Box status names a destination, check that folder or bucket. When several uploads fail, Box status names the first failing destination in the **Backups** list. Open **Backups** to see the result of each upload.
+If Box status names a destination, check that folder or off-box storage. When several uploads fail, Box status names the first failing destination in the **Backups** list. Open **Backups** to see the result of each upload.
 
-If this box keeps a continuous copy in a bucket, leave it on until Waitron confirms the bucket received the final update. If the check pauses, check the connection to the bucket and choose **Retry check** to continue with the same backup. If you need to restart the bucket copy or change its settings, choose **Cancel and resume work**, open **Backups** and fix the copy before trying to shut down again.
+If this box keeps a continuous copy in your backup location, leave it on until Waitron confirms your backup location received the final update. If the check pauses, check the connection to your backup location and choose **Retry check** to continue with the same backup. If you need to restart the continuous copy or change its settings, choose **Cancel and resume work**, open **Backups** and fix the copy before trying to shut down again.
 
-If saving the full backup to a bucket times out, choose **Keep waiting** to continue with the same backup. If that choice expires, retry the check to make a fresh copy. Keep the box on while Waitron checks the copy.
+If saving the full backup to off-box storage times out, choose **Keep waiting** to continue with the same backup. If that choice expires, retry the check to make a fresh copy. Keep the box on while Waitron checks the copy.
 
 When the box starts again, sign in over HTTPS and choose **Carry on selling on this box** to reopen it. Choose **Keep it stopped** if another box took over.

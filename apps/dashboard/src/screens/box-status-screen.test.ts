@@ -487,7 +487,7 @@ it("offers to retry the direct bucket check while keeping bucket lag visible", a
   await userEvent.click(retry);
   await expect
     .poll(() => text(q(el, "[data-test=box-shutdown-status]")))
-    .toContain("Checking the bucket copy");
+    .toContain("Checking the continuous copy");
   expect(resolveBoxShutdown).toHaveBeenCalledExactlyOnceWith("retry");
 });
 

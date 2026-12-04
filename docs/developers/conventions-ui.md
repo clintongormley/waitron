@@ -1843,6 +1843,39 @@ those in `apps/server/src/i18n/`, another module's dashboard strings (`packages/
 other than fiscal-verifactu's), or the name tables in the dashboard's `domain.ts`. None of them reads Spanish "caja", so a "caja"
 meaning the box passes every guard.
 
+## Backup location and Point of Sale
+
+The owner's words (2026-12-02, on #4933): “what do we mean by your "bucket". that's quite a techy
+term. could we replace it with "backup location" or "your backup"? Till -> Point of Sale”. The
+owner answered "yes" to the watcher's reading, recorded in the A1796 plan
+(`docs/superpowers/plans/2026-12-03-a1796-plain-backup-and-pos-words.md`); its word table settles
+the Spanish and Catalan forms.
+
+The bucket case in each guard below reads named string tables or pages, and each is weaker than its
+name. Nothing guards the Point of Sale name.
+
+- `apps/setup/src/i18n/box-word.test.ts` reads the tables its box check reads, plus the `ca-ES`
+  and `ca-ES-valencia` catalogues in setup's `strings.ts`, `initialOwnerCa`,
+  `initialOwnerValencia`, `initialSetupCa` and `initialSetupValencia`. It refuses the whole words
+  "bucket", "buckets", "contenidor" and "contenidors", in any case, and allows only "bucket name",
+  "nombre del bucket" and "nom del contenidor".
+- `apps/dashboard/src/i18n/box-word.test.ts` reads the English and Spanish tables its box check
+  reads. It refuses "bucket" anywhere, inside a longer word too, and allows `{…}` placeholders,
+  "bucket name" or "bucket names", and "nombre(s) de(l) bucket(s)" with or without "los". It reads
+  no Catalan or Valencian.
+- `apps/server/src/i18n/box-word.test.ts` reads the texts its box check reads. It refuses the whole
+  words "bucket" and "buckets" and allows only "bucket name" and "nombre del bucket".
+- `apps/server/src/guide-box-word.test.ts` reads every English and Spanish guide page. It refuses a
+  line holding "bucket" anywhere, inside a longer word too, and allows "bucket name" and "nombre del
+  bucket" (also across a line break), `{#id}` anchors and link targets.
+- `packages/recovery-pack/src/i18n/box-word.test.ts` reads `PACK_WORDS` and `PART_WORDS` in English
+  and Spanish, as its box check does. It refuses the whole words "bucket" and "buckets" and allows
+  only "bucket name" and "nombre del bucket".
+
+Each allowed phrase must be whole, so "bucket namespace" is refused. Each guard has a case showing
+that "bucket namespace", and a sentence holding the field's name and another "bucket", are still
+refused. None of them reads words written inline in a setup or dashboard screen or component.
+
 ## Unsaved changes: shared close interception, owner-provided draft comparisons
 
 Use the shared registry for staged modal, page and credential input, including the supervisor's

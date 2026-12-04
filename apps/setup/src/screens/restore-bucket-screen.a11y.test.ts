@@ -96,7 +96,7 @@ describe.each(["light", "dark"] as const)(
         "setup-restore-bucket-screen",
         {
           errorMessage:
-            "The copy could not be downloaded from the bucket. Check this box's internet connection and that the bucket still exists, then try again.",
+            "The copy could not be downloaded from the backup location. Check this box's internet connection and that the backup location still exists, then try again.",
         },
         theme,
       );

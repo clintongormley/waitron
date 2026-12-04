@@ -807,7 +807,7 @@ it("serves a non-trading bucket waiting page after an unexpected stop", async ()
       });
       const page = await fetch(base, { headers: { "Accept-Language": "en" } });
       const html = await page.text();
-      expect(html).toContain("Waiting for the backup bucket");
+      expect(html).toContain("Waiting for your backup location");
       expect(html).toContain("This box is checking its backup");
       expect((await fetch(`${base}/carry-on`, { method: "POST" })).status).toBe(404);
       const sale = await fetch(`${base}/api/working-orders/order-1/payments`, { method: "POST" });

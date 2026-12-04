@@ -12,7 +12,7 @@ Check this card after you open emergency start in Cloud or make a new master key
 
 ## Check a backup {#check-a-backup}
 
-Check that you have the key you need before the box fails. On the **Recovery pack** card, choose **Check a backup**, enter the master key and choose **Check the backup**. The box checks the newest scheduled backup in your configured folder or archive bucket. The card shows the date of the last successful check and the key you used.
+Check that you have the key you need before the box fails. On the **Recovery pack** card, choose **Check a backup**, enter the master key and choose **Check the backup**. The box checks the newest scheduled backup in your configured folder or off-box storage. The card shows the date of the last successful check and the key you used.
 
 If the backup needs an older key, use the pack with the key shown in the message. If the backup's secrets did not open, choose **Make a new master key**, then check again after the next backup, or choose **Report a problem**.
 
@@ -22,9 +22,9 @@ To reuse your setup for a new venue, enter and confirm an export passphrase of a
 
 ## Scheduled backups {#archives}
 
-For a **folder on this box**, enter a full path. The example `/var/lib/waitron/backups` is the box's own backup folder. If its disk fails, a copy there goes with it. Choose a bucket or Waitron Cloud to keep a copy off the box.
+If you choose **A folder on this box**, enter a full path. The example `/var/lib/waitron/backups` is the box's own backup folder. If its disk fails, a copy there goes with it. Choose off-box storage or Waitron Cloud to keep a copy off the box.
 
-For an **S3-compatible bucket**, enter the bucket name, region, access key ID and secret access key from your storage provider. Enter an **Endpoint** or a **Folder inside the bucket** if needed. You can choose the bucket on its own or keep the folder and bucket together.
+For **S3-compatible storage**, enter the bucket name, region, access key ID and secret access key from your storage provider. Enter an **Endpoint** or a **Folder (optional)** if needed. You can choose the storage on its own or keep the folder and the storage together.
 
 Choose the days and time, then set how many backups to keep and how old they may be. Leave **Let the box choose** selected if you want backups after close and the day's reports. Then choose **Turn on backups**.
 
@@ -34,24 +34,24 @@ If you can choose **Waitron Cloud**, it uses the box’s Cloud connection. Selec
 
 Once backups are on, use **Change destination or schedule** and **Save changes** to adjust them. Check the day and time of the last backup for each destination and act on any failure shown there.
 
-If Cloud becomes unavailable, open **Change destination or schedule** and choose **Remove Waitron Cloud**. Keep a folder or bucket selected and save your changes.
+If Cloud becomes unavailable, open **Change destination or schedule** and choose **Remove Waitron Cloud**. Keep a folder or off-box storage selected and save your changes.
 
 ## Keep your keys {#keys}
 
-The master key, on the first page of your recovery pack, opens backup files and bucket copies and authorises their restore. Keep the pack that holds the master key each backup needs.
+The master key, on the first page of your recovery pack, opens backup files and continuous copies and authorises their restore. Keep the pack that holds the master key each backup needs.
 
 To change the backup key, choose **Change the backup key** on the **Recovery pack** card and type the master key. New backups then use the next backup key, which a box you removed can't read.
 
 Keep older keys and packs for the backups you still hold. See [Prove access to the selected backup](backup-recovery.md#proof) for what you need when restoring.
 
-## Continuous copy to your bucket {#bucket-copy}
+## Continuous copy to your backup location {#bucket-copy}
 
 Demo does not offer this copy.
 
-In **Continuous copy to your bucket**, enter your bucket's connection details. Choose **Test**, then **Save and turn on**. Check **Last confirmed copy** and **Changes not yet in the bucket** to see how recent your copy is.
+In **Continuous copy to your backup location**, enter your backup location's connection details. Choose **Test**, then **Save and turn on**. Check **Last confirmed copy** and **Changes not yet in your backup location** to see how recent your copy is.
 
-Use **Change bucket** to update the connection. If you need to restore the copy on another box, follow [Choose your copy](backup-recovery.md#source).
+Use **Change backup location** to update the connection. If you need to restore the copy on another box, follow [Choose your copy](backup-recovery.md#source).
 
-If the copy stops, read the reason beside **Bucket copy**. When **Start the copy again** is offered, it retries with the saved settings. If the folder holds a copy Waitron cannot use, choose an unused folder under **Change bucket**.
+If the copy stops, read the reason beside **Continuous copy**. When **Start the copy again** is offered, it retries with the saved settings. If the folder holds a copy Waitron cannot use, choose an unused folder under **Change backup location**.
 
-If the bucket suggests another box may be writing the copy, use **Change bucket** only if you know this box is serving the venue. If the bucket shows that another box may have taken over the copy, restarting this box will not resume it. Choose a new folder only if you know this box is serving the venue. If another box replaced this one, switch this box off.
+If your backup location suggests another box may be writing the copy, use **Change backup location** only if you know this box is serving the venue. If your backup location shows that another box may have taken over the copy, restarting this box will not resume it. Choose a new folder only if you know this box is serving the venue. If another box replaced this one, switch this box off.

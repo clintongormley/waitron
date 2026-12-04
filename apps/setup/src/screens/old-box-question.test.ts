@@ -34,7 +34,7 @@ afterEach(() => {
 it("asks about the old server in English by default", () => {
   const host = mount();
   expect(text(host.querySelector("[data-test=live-warning]")!)).toBe(
-    "Whether the old box is still writing to its bucket could not be checked. If it is still running, two boxes would sell from the same records, and that cannot be undone. Switch it off for good before you go on.",
+    "Whether the old box is still writing to its backup location could not be checked. If it is still running, two boxes would sell from the same records, and that cannot be undone. Switch it off for good before you go on.",
   );
   expect(text(host.querySelector("label")!)).toBe("The old box is switched off for good.");
   expect(text(host.querySelector("#old-box-gone-error")!)).toBe(oldBoxProblem());
@@ -45,7 +45,11 @@ it("asks about the old server in Spanish", () => {
   setLocale("es-ES");
   const host = mount({ liveSince: "2026-09-29T10:15:00.000Z", liveUnknown: false });
   const warning = text(host.querySelector("[data-test=live-warning]")!);
-  expect(warning.startsWith("El servidor anterior escribió en su bucket el ")).toBe(true);
+  expect(
+    warning.startsWith(
+      "El servidor anterior escribió en su ubicación de la copia de seguridad el ",
+    ),
+  ).toBe(true);
   expect(warning).toContain("(2026-09-29T10:15:00.000Z).");
   expect(warning).toContain("Apágalo para siempre antes de continuar.");
   expect(text(host.querySelector("label")!)).toBe(
@@ -65,19 +69,19 @@ it("writes the time the old server wrote in the wizard's language", () => {
   expect(text(host.querySelector("time")!)).toBe("29 sept 2026 10:15");
 });
 
-it.each(["ca-ES", "ca-ES-valencia"])(
-  "introduces the date with a complete label in %s",
-  (locale) => {
-    const iso = "2026-12-01T10:00:00.000Z";
-    setLocale(locale);
-    const host = mount({ liveSince: iso, liveUnknown: false });
-    const time = host.querySelector("time")!;
-    expect(time.dateTime).toBe(iso);
-    expect(text(host.querySelector("[data-test=live-warning]")!)).toContain(
-      `Data i hora en què el servidor anterior va escriure dades al seu contenidor: ${text(time)} (${iso}).`,
-    );
-  },
-);
+it.each([
+  ["ca-ES", "seva"],
+  ["ca-ES-valencia", "seua"],
+])("introduces the date with a complete label in %s", (locale, its) => {
+  const iso = "2026-12-01T10:00:00.000Z";
+  setLocale(locale);
+  const host = mount({ liveSince: iso, liveUnknown: false });
+  const time = host.querySelector("time")!;
+  expect(time.dateTime).toBe(iso);
+  expect(text(host.querySelector("[data-test=live-warning]")!)).toContain(
+    `Data i hora en què el servidor anterior va escriure dades a la ${its} ubicació de la còpia de seguretat: ${text(time)} (${iso}).`,
+  );
+});
 
 it("shows the server's refusal under the checkbox and points the checkbox at it", () => {
   const host = mount({ invalid: false, refusal: "Check your answer about the old box." });

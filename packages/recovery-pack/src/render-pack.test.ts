@@ -44,10 +44,11 @@ const bucket: PackPart = {
   kind: "bucket",
   state: "included",
   page: {
-    title: "Bucket copy",
-    intro: "The box sends a continuous copy of the venue to your bucket.",
-    rows: [{ label: "Bucket", value: "s3.eu-west-3.amazonaws.com · bar-nora-backups" }],
-    secret: { label: "Restore code for the bucket copy", text: bucketCode, qr: true },
+    title: "Continuous copy",
+    intro:
+      "The box sends a continuous copy of the venue to your backup location. A new box rebuilt from that copy asks for this restore code.",
+    rows: [{ label: "Backup location", value: "s3.eu-west-3.amazonaws.com · bar-nora-backups" }],
+    secret: { label: "Restore code for the continuous copy", text: bucketCode, qr: true },
     notes: ["1. Install Waitron on the new box and open its setup page."],
   },
 };
@@ -411,7 +412,7 @@ describe("the Spanish pack's other wording", () => {
         { kind: "bucket", state: "failed", failure: { what: "Falló.", todo: "Reintenta." } },
       ]),
     );
-    expect(failed[1]!.text).toContain("Copia en el bucket: no se pudo generar");
+    expect(failed[1]!.text).toContain("Copia continua: no se pudo generar");
   });
 });
 
@@ -486,7 +487,7 @@ describe("a part the pack does not hold", () => {
     );
     expect(pages).toHaveLength(2);
     expect(pages[1]!.text).toContain("Names");
-    expect(pages.map((page) => page.text).join(" ")).not.toContain("Bucket copy");
+    expect(pages.map((page) => page.text).join(" ")).not.toContain("Continuous copy");
   });
 
   it("says a failed part failed, on its own page", async () => {
@@ -498,7 +499,7 @@ describe("a part the pack does not hold", () => {
               kind: "bucket",
               state: "failed",
               failure: {
-                what: "The bucket copy settings could not be read.",
+                what: "The continuous copy's settings could not be read.",
                 todo: "Make a new pack.",
               },
             },
@@ -508,8 +509,8 @@ describe("a part the pack does not hold", () => {
       ),
     );
     expect(pages).toHaveLength(3);
-    expect(pages[1]!.text).toContain("Bucket copy");
-    expect(pages[1]!.text).toContain("The bucket copy settings could not be read.");
+    expect(pages[1]!.text).toContain("Continuous copy");
+    expect(pages[1]!.text).toContain("The continuous copy's settings could not be read.");
     expect(pages[1]!.text).toContain("Make a new pack.");
     expect(squash(pages[1]!.text)).not.toContain(bucketCode.slice(0, 40));
   });
@@ -552,7 +553,10 @@ describe("no page names where a box key is", () => {
       const failed: PackPart = {
         kind: "bucket",
         state: "failed",
-        failure: { what: "The bucket copy settings could not be read.", todo: "Make a new pack." },
+        failure: {
+          what: "The continuous copy's settings could not be read.",
+          todo: "Make a new pack.",
+        },
       };
       const pages = await rendered(
         await renderRecoveryPack(
@@ -586,7 +590,7 @@ describe("the secrets on the pages", () => {
       kind: "bucket",
       state: "included",
       page: {
-        title: "Bucket copy",
+        title: "Continuous copy",
         rows: [],
         secret: { label: "Restore code", text: grouped, qr: true },
         notes: [],
@@ -600,8 +604,10 @@ describe("the secrets on the pages", () => {
 
   it("draws a page's rows and notes", async () => {
     const pages = await rendered(await renderRecoveryPack(input()));
-    expect(pages[1]!.text).toContain("Bucket copy");
-    expect(pages[1]!.text).toContain("Bucket s3.eu-west-3.amazonaws.com · bar-nora-backups");
+    expect(pages[1]!.text).toContain("Continuous copy");
+    expect(pages[1]!.text).toContain(
+      "Backup location s3.eu-west-3.amazonaws.com · bar-nora-backups",
+    );
     expect(pages[1]!.text).toContain("1. Install Waitron on the new box and open its setup page.");
     expect(pages[1]!.text).toContain("Page 2 of 3");
   });
@@ -662,8 +668,8 @@ it.each(["en", "es"] as const)(
       kind: "bucket",
       state: "included",
       page: {
-        title: "Bucket copy",
-        intro: "Starts a copy from the bucket.",
+        title: "Continuous copy",
+        intro: "Starts a copy from your backup location.",
         address: { label: "Address", text: "https://rescue.venue.example/", qr: true },
         secret: { label: "Code", text: "ABCD-EFGH-JKLM-NPQR-STUV-WXYZ", qr: true },
         rows: [{ label: "People", value: "Alex Smith" }],

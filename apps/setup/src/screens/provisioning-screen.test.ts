@@ -75,7 +75,12 @@ describe("setup-provisioning-screen", () => {
   });
 
   it.each([
-    ["This box is already set up.", "Reload to open the till", "already set up", "open the till"],
+    [
+      "This box is already set up.",
+      "Reload to open Point of Sale",
+      "already set up",
+      "open Point of Sale",
+    ],
     ["Setup is already in progress on this box.", "Reload", "already in progress", "Reload"],
   ])(
     "renders the guidance message and its reload action for a terminal state (%s)",
@@ -99,7 +104,7 @@ describe("setup-provisioning-screen", () => {
     const { el } = await mountWidget<SetupProvisioningScreen>("setup-provisioning-screen", {
       message: "This box is already set up.",
       canRetry: false,
-      reloadLabel: "Reload to open the till",
+      reloadLabel: "Reload to open Point of Sale",
       reload,
     });
     q(el, "[data-test=reload]")!.click();

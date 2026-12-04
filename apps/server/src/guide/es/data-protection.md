@@ -257,16 +257,16 @@ entrada por cada uso. Cópialas en tu propio registro, sustituye cada parte en c
 haces fuera de Waitron, como las nóminas que lleva tu gestor. Dos hechos se aplican a todas las
 entradas, así que no se repiten en cada una:
 
-- Waitron no cifra la base de datos en el disco del servidor. Para la copia en el bucket,
+- Waitron no cifra la base de datos en el disco del servidor. Para la copia continua,
   envía al proveedor de almacenamiento una clave de cifrado independiente derivada de tu clave
   de cifrado de copias. Las copias programadas van cifradas con la clave de cifrado de copias.
   El servidor guarda estas claves, así que el acceso al servidor también puede exponer las copias.
-- La copia de tu bucket contiene toda la base de datos, así que tu proveedor de almacenamiento de
+- La copia de tu ubicación de la copia de seguridad contiene toda la base de datos, así que tu proveedor de almacenamiento de
   copias de seguridad recibe todo lo siguiente. Que algún dato vaya a un tercer país depende de los
   proveedores que elegiste, y Waitron no comprueba dónde guardan los datos, así que consúltalo con
   cada proveedor.
 
-Para el bucket, usa una clave de acceso limitada a ese bucket y mantén bloqueado el acceso público.
+Para tu ubicación de la copia de seguridad, usa una clave de acceso limitada a ella y mantén bloqueado el acceso público.
 Activa la verificación en dos pasos de tu cuenta con el proveedor de almacenamiento para añadir
 una segunda comprobación al iniciar sesión. Son ajustes de tu proveedor; Waitron no los configura
 por ti.
@@ -442,32 +442,32 @@ tiene alergias. Anota los detalles para que la estación prepare la comida con s
 - Seguridad: como en todas las entradas.
 
 **Copias de seguridad y exportación de la configuración.** Waitron copia la base de datos de forma
-continua en un bucket tuyo, también puede hacer copias programadas, y puede exportar tu
+continua en una ubicación de la copia de seguridad tuya, también puede hacer copias programadas, y puede exportar tu
 configuración para poner en marcha otro local.
 
 - Finalidad: recuperar el local tras un fallo, y preparar un local nuevo a partir de este.
-- Interesados: todas las personas de las entradas anteriores, en la copia en el bucket y en cada
+- Interesados: todas las personas de las entradas anteriores, en la copia continua y en cada
   copia programada; el personal, también el que ya no trabaja en el local, en la exportación de la
   configuración.
-- Datos: la copia en el bucket y cada copia programada contienen toda la base de datos. La exportación
+- Datos: la copia continua y cada copia programada contienen toda la base de datos. La exportación
   de la configuración contiene a cada persona de la lista del personal con su nombre, correo,
   teléfono, rol y estado, y sus datos de contrato con la tarifa de pago y la disponibilidad. Nunca
   contiene un PIN, una contraseña, una llave de acceso, un secreto de verificación en dos pasos, un
   código de recuperación ni un vínculo con Google.
 - Destinatarios: tu proveedor de almacenamiento de copias de seguridad, y el proveedor de cualquier
-  otro bucket al que envíes copias programadas; quien reciba de ti un archivo de exportación de la
+  otro almacenamiento fuera del servidor al que envíes copias programadas; quien reciba de ti un archivo de exportación de la
   configuración. Las copias programadas guardadas en **Una carpeta de este servidor** quedan donde esté
   esa carpeta.
-- Plazo de conservación: lo que se borra de la base de datos suele seguir en la copia en el bucket como mucho unas cuatro semanas. Cada vez que Waitron
+- Plazo de conservación: lo que se borra de la base de datos suele seguir en la copia continua como mucho unas cuatro semanas. Cada vez que Waitron
   guarda una copia programada en un destino, borra de ese destino las copias que pasen de las 7 más
   recientes y las de más de 30 días, salvo que cambies esos ajustes. Antes de una copia, cuando
   al disco del servidor le quedan menos de unos 2 GB libres, o al arrancar con el disco lleno, también puede borrar sus copias más antiguas de las carpetas
   de ese disco, nunca la más reciente de cada una. Durante un tiempo después de que el servidor ponga
   su propio reloj en hora, conserva algunas de las copias fechadas con el reloj equivocado o las borra las
-  últimas (lo explica [Estado del servidor](box-status.md#free-space)). Desactivar la copia en el bucket o las copias
+  últimas (lo explica [Estado del servidor](box-status.md#free-space)). Desactivar la copia continua o las copias
   programadas deja lo que ya está guardado, así que bórralo en tu proveedor, o de la carpeta, cuando
   ya no lo necesites. Todo lo demás: _fijar con tu asesor_.
-- Seguridad: Waitron pide al proveedor de almacenamiento que cifre la copia en el bucket con una
+- Seguridad: Waitron pide al proveedor de almacenamiento que cifre la copia continua con una
   clave derivada de tu clave de cifrado de copias. El proveedor recibe la base de datos y la clave de
   cifrado. Las contraseñas y claves que Waitron guarda para tus proveedores también van cifradas
   dentro de la base de datos. Cada copia programada va cifrada con la clave de cifrado de copias, que guarda el servidor. Mientras la hace, el servidor escribe una copia sin cifrar de la
@@ -514,8 +514,8 @@ Uno de los casos en que no hace falta es cuando los datos afectados estaban prot
 que los hace ininteligibles para cualquier persona que no esté autorizada a acceder a ellos, como el
 cifrado. Si eso se mantiene cuando la clave también puede haber quedado expuesta, como con una copia
 programada cuando también se perdió la clave de cifrado de copias, o una exportación de la configuración
-cuya frase de paso puede haberse filtrado, es una pregunta para tu asesor. Incluye la copia del
-bucket en esa evaluación: su clave de cifrado se deriva de la clave de cifrado de copias, y el proveedor
+cuya frase de paso puede haberse filtrado, es una pregunta para tu asesor. Incluye la copia
+continua en esa evaluación: su clave de cifrado se deriva de la clave de cifrado de copias, y el proveedor
 de almacenamiento recibe la base de datos y esa clave. La
 herramienta Comunica-Brecha RGPD de la AEPD te ayuda a decidir si debes comunicarlo a las personas
 afectadas.
@@ -596,7 +596,7 @@ clientes con factura, las reservas, las notas de alergias y todas las ventas. Lo
 contraseñas solo se guardan como hashes, pero un PIN corto puede adivinarse a partir de su hash. El
 servidor usa las contraseñas y claves que guarda para tus proveedores, como la de tu servidor de
 correo, sin que nadie escriba una clave, así que trátalas también como expuestas y cámbialas en cada
-proveedor, incluidas las claves de acceso de tu bucket. Entre ellas están el certificado con el que
+proveedor, incluidas las claves de acceso de tu ubicación de la copia de seguridad. Entre ellas están el certificado con el que
 el servidor envía los registros de facturación a la Agencia Tributaria y su contraseña, así que
 pregunta a tu asesor cómo sustituirlo. El servidor también guarda la clave de cifrado de copias, que abre
 tus copias programadas. La clave que protege los secretos de la verificación en dos pasos también
@@ -608,16 +608,16 @@ autenticación** y lo vuelve a configurar.
 **Un paquete de recuperación perdido.** Todos los paquetes de recuperación contienen
 la clave maestra. Una recuperación necesita la clave maestra junto con
 el acceso a una copia; para sustituirla, mira el final de esta sección. El paquete no da
-acceso a tu bucket, pero quien lo tenga puede abrir cualquier archivo de copia de seguridad o copia en el
-bucket a la que también pueda llegar, y desbloquear las contraseñas y claves guardadas en ella,
-incluidas las claves de acceso de tu bucket y la clave que protege los
+acceso a tu ubicación de la copia de seguridad, pero quien lo tenga puede abrir cualquier archivo de copia de seguridad o copia
+continua a la que también pueda llegar, y desbloquear las contraseñas y claves guardadas en ella,
+incluidas las claves de acceso de tu ubicación de la copia de seguridad y la clave que protege los
 secretos de la verificación en dos pasos, así que elige también **Restablecer acceso** para cada
 persona que la use. Waitron no permite **Restablecer acceso** para el único administrador activo que pueda entrar al panel,
 que en su lugar abre **Configuración de la cuenta**, elige **Desactivar** junto a **Aplicación de
-autenticación** y lo vuelve a configurar. Revoca las claves de acceso antiguas en tu proveedor del bucket, algo
-que Waitron no puede hacer por ti. Después, en **Copias de seguridad**, elige **Cambiar de bucket**
-e introduce las claves nuevas. Las copias programadas en un bucket
-conservan sus propias claves, que **Cambiar de bucket** no cambia: si usaban las claves antiguas,
+autenticación** y lo vuelve a configurar. Revoca las claves de acceso antiguas en tu proveedor de almacenamiento, algo
+que Waitron no puede hacer por ti. Después, en **Copias de seguridad**, elige **Cambiar la ubicación de la copia de seguridad**
+e introduce las claves nuevas. Las copias programadas en almacenamiento fuera del servidor
+conservan sus propias claves, que **Cambiar la ubicación de la copia de seguridad** no cambia: si usaban las claves antiguas,
 elige también **Cambiar el destino o la programación**, escribe las claves nuevas en **ID de la
 clave de acceso** y **Clave de acceso secreta**, y elige **Guardar cambios**. Después, en la tarjeta
 **Paquete de recuperación**, elige **Crear una clave maestra nueva**, que también cambia la clave de las

@@ -2,7 +2,7 @@
 
 ## Keep the recovery pack
 
-In **Backups**, choose **A folder on this box**, a **Bucket**, or both, then save. Bucket
+In **Backups**, choose **A folder on this box**, **S3-compatible storage** under **Off-box storage**, or both, then save. Bucket
 archives copy the current bucket settings when you save. Later edits to the continuous
 bucket copy do not move those archives. The recovery pack does not record where archives are kept
 or how to sign in to their bucket, so keep your own way to sign in to that bucket away from the box.

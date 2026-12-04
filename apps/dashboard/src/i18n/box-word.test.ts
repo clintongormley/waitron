@@ -102,3 +102,26 @@ it("still sees the machine named beside an allowed phrase", () => {
   expect(namesTheBoxEquipo("nav.group.team", "Equipo")).toBe(false);
   expect(namesTheBoxEquipo("nav.group.team", "Equipo de este equipo")).toBe(true);
 });
+
+// "Bucket" is the storage provider's word: a sentence says "backup location" or "storage", and
+// "bucket" stays only in the field's own name and in placeholders (owner, 2026-12-02, A1796).
+const BUCKET_NAME = [/\{[^}]*\}/g, /\bbucket names?\b/gi, /\bnombres? del? (?:los )?buckets?\b/gi];
+
+function saysBucket(text: string): boolean {
+  return /bucket/i.test(BUCKET_NAME.reduce((rest, phrase) => rest.replace(phrase, ""), text));
+}
+
+it("says bucket only when naming the bucket name field", () => {
+  const offending = [...texts("en"), ...texts("es")]
+    .filter(([, text]) => saysBucket(text))
+    .map(([key, text]) => `${key}: ${text}`);
+  expect(offending).toEqual([]);
+});
+
+it("still sees bucket beside the field's name, a placeholder, or in a longer word", () => {
+  expect(saysBucket("Bucket name for your bucket")).toBe(true);
+  expect(saysBucket("{bucket} is your bucket")).toBe(true);
+  expect(saysBucket("The bucket namespace needs attention.")).toBe(true);
+  expect(saysBucket("Your S3bucket is full")).toBe(true);
+  expect(saysBucket("Bucket names for {bucket}; los nombres de los buckets")).toBe(false);
+});
