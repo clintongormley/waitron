@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { printers, printJobs, sales, workingOrderLines } from "@waitron/db";
+import { printers, printJobs, sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { buildReceiptDocument, type ReceiptDocumentInput } from "./receipt-document.js";
@@ -12,21 +12,22 @@ import { applyAdjustment } from "./adjustments-apply.js";
 import { readBillEditState } from "./bill-editing.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
-import { regroupBills } from "./set-menu-regroup.js";
-import { crystallised } from "./testing/bill-discounts.js";
+import { insertPartyBill } from "./parties.js";
+import { moveDishes } from "./testing/bill-action-fixture.js";
+import { crystallised, discountRowsHeldOn } from "./testing/bill-discounts.js";
 import { COMP_BILL_REASON, GIVE_AWAY_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { FULL_INVOICE_DOCUMENT_FIXTURE } from "./testing/full-invoice-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
-import { inTx, seatWithNoAllergies, type PartyVenue } from "./testing/party-venue.js";
+import { commandFor, inTx, seatWithNoAllergies, type PartyVenue } from "./testing/party-venue.js";
 import {
-  addEmptySpecSetMenus,
   printSpecBill,
   sendSpecDishes,
   setupSetMenuSpecVenue,
   specBill,
   specDeps,
   specRows,
+  specSaleLines,
   type SpecVenue,
 } from "./testing/set-menu-spec-fixture.js";
 
@@ -432,45 +433,76 @@ it("a surcharge reduced inside its set menu by a whole-bill discount prints its 
 });
 
 it("after a set menu leaves the bill, a reprint by sale id prints each discount under its own row", async () => {
-  const bill = await seatWithNoAllergies(venue, await venue.table(crypto.randomUUID()));
-  const dailies = await addEmptySpecSetMenus(spec, bill.tabId, spec.daily, 3);
-  const [firstSpecial] = await addEmptySpecSetMenus(spec, bill.tabId, spec.special);
-  await inTx(venue, (tx) =>
-    tx.delete(workingOrderLines).where(eq(workingOrderLines.id, dailies[2]!)),
-  );
-  await compLine(bill.tabId, firstSpecial!, 1000);
-  await crystallised(venue, bill.tabId);
-  await inTx(venue, (tx) => regroupBills(tx, [bill.tabId]));
-  // Added after the bill's set menus are worked out, which would drop the empty ones.
-  await addEmptySpecSetMenus(spec, bill.tabId, spec.special);
-  await addEmptySpecSetMenus(spec, bill.tabId, spec.daily, 2);
+  const bill = await specBill(spec, "fire");
+  const moved = (await specRows(spec, bill.tabId))
+    .filter(({ id, setMenuLineId }) => id === bill.daily[0] || setMenuLineId === bill.daily[0])
+    .map(({ id }) => id);
+  const other = await inTx(venue, (tx) => insertPartyBill(tx, venue.cfg, bill.partyId));
+  const command = await commandFor(venue, bill.partyId);
+  await inTx(venue, (tx) => moveDishes(tx, venue.cfg, bill.tabId, other, moved, command));
+  await compLine(bill.tabId, bill.daily[2]!);
+  await compLine(bill.tabId, bill.special[0]!, 1000);
   const lines = await specRows(spec, bill.tabId);
-  const numbers = lines.map(({ lineNo }) => lineNo);
-  expect(numbers).not.toEqual(numbers.map((_, i) => i + 1));
-  expect(lines.map(({ name }) => name)).toEqual([
-    "Special menu",
-    "Special menu",
-    "Daily menu",
-    "Daily menu",
+  const lineNoOf = (id: string | null) => lines.find((line) => line.id === id)?.lineNo;
+  expect(lines.map(({ lineNo, name }) => [lineNo, name])).toEqual([
+    [2, "Soup"],
+    [3, "Soup"],
+    [4, "Soup"],
+    [6, "Sea bass"],
+    [7, "Sirloin"],
+    [8, "Sirloin"],
+    [10, "Daily menu"],
+    [11, "Daily menu"],
+    [12, "Special menu"],
   ]);
+  const held = await inTx(venue, (tx) => discountRowsHeldOn(tx, bill.tabId));
+  expect(
+    held.map(({ lineId, setMenuLineId, action, percentBp }) => [
+      lineId,
+      lineNoOf(setMenuLineId),
+      action,
+      percentBp,
+    ]),
+  ).toEqual(
+    expect.arrayContaining([
+      [null, 11, "comp", null],
+      [null, 12, "discount_percent", 1000],
+    ]),
+  );
+  expect(held).toHaveLength(2);
   await printSpecBill(spec, bill.partyId, bill.tabId);
+  expect((await specSaleLines(spec, bill.tabId)).map(({ lineNo }) => lineNo)).toEqual([
+    1, 2, 3, 4, 5, 6, 7, 8, 9,
+  ]);
   const [sale] = await venue.db
     .select({ id: sales.id })
     .from(sales)
     .where(eq(sales.workingOrderId, bill.tabId));
-  const settledTicket = await settled(bill.tabId);
-  const settledRows = items(settledTicket);
-  expect(settledRows.slice(0, 2)).toEqual([
-    ["1  Special menu", "20,00"],
-    [expect.stringMatching(/^ {2}\S/u), "-2,00"],
-  ]);
   const bySaleId = await inTx(venue, (tx) =>
     readTransactionReceipt(venue.backend, tx, venue.cfg, sale!.id),
   );
-  expect(items(bySaleId)).toEqual(settledRows);
-  const adjustmentsOf = (result: Result) => result.lines.map((line) => line.adjustments ?? null);
-  expect(adjustmentsOf(settledTicket)).toContainEqual([
-    { kind: "discount", percentBp: 1000, amount: "2.00" },
+  expect(items(bySaleId)).toEqual([
+    ["1  Sirloin", "+5,00"],
+    ["1  Sirloin", "+5,00"],
+    ["1  Daily menu", "14,00"],
+    ["1  Daily menu", "14,00"],
+    ["  Descuento 100%", "-19,00"],
+    ["1  Special menu", "20,00"],
+    ["  Descuento 10%", "-2,00"],
   ]);
-  expect(adjustmentsOf(bySaleId)).toEqual(adjustmentsOf(settledTicket));
+  const adjusted = (result: Result) =>
+    result.lines.flatMap(({ setMenuRole, adjustments }, at) =>
+      adjustments === undefined ? [] : [{ at, setMenuRole, adjustments }],
+    );
+  expect(adjusted(bySaleId)).toEqual([
+    { at: 7, setMenuRole: "set_menu", adjustments: [{ kind: "comp", amount: "19.00" }] },
+    {
+      at: 8,
+      setMenuRole: "set_menu",
+      adjustments: [{ kind: "discount", percentBp: 1000, amount: "2.00" }],
+    },
+  ]);
+  const settledTicket = await settled(bill.tabId);
+  expect(items(settledTicket)).toEqual(items(bySaleId));
+  expect(adjusted(settledTicket)).toEqual(adjusted(bySaleId));
 });
