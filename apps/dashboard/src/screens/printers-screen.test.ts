@@ -1820,7 +1820,9 @@ describe("printers-screen", () => {
     expect(text(el, "[data-test=job-attempts-j1]")).toContain("2");
     expect(text(el, "[data-test=job-printer-j1]")).toBe("Kitchen"); // resolved from the printer list
     expect(text(el, "[data-test=job-error-j1]")).toBe(codeMessage("print_job.delivery_failed"));
-    expect(text(el, "[data-test=job-send-attempts-j1]")).toBe("Kitchen. Se ha intentado 2 veces.");
+    expect(text(el, "[data-test=job-send-attempts-j1]")).toBe(
+      `Kitchen. ${fill("printers.job_tries", { count: "2" })}`,
+    );
     expect(q(el, "[data-test=job-error-j2]")).toBeNull();
   });
 
@@ -6365,11 +6367,12 @@ it("offers a printout for a document beside a drawer command without a preview",
   expect(q(el, "[data-test=view-job-drawer]")).toBeNull();
 });
 
-it("distinguishes job statuses with coloured dots while preserving the status text", async () => {
+it("distinguishes job statuses with coloured dots and words the failed send", async () => {
   const allJobs = (["queued", "printing", "done", "failed"] as const).map((status) => ({
     ...jobs[0]!,
     id: status,
     status,
+    lastError: status === "failed" ? "print_job.connection_refused" : null,
   }));
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
     api: stubApi({ listRecentJobs: vi.fn().mockResolvedValue(allJobs) }),
@@ -6377,7 +6380,9 @@ it("distinguishes job statuses with coloured dots while preserving the status te
   await flush(el);
   const colors = allJobs.map((job) => {
     const status = q(el, `[data-test=job-status-${job.id}]`)!;
-    expect(status.textContent).toBe(jobStatusName(job.status));
+    expect(status.textContent).toBe(
+      job.lastError === null ? jobStatusName(job.status) : codeMessage(job.lastError),
+    );
     return getComputedStyle(status, "::before").backgroundColor;
   });
   expect(new Set(colors).size).toBe(4);
@@ -10385,7 +10390,7 @@ describe("printers-screen Bluetooth pairing", () => {
 });
 
 describe("Bluetooth calibration transport outcomes", () => {
-  const TRANSPORT_FAILURE = "print_job.could_not_connect";
+  const TRANSPORT_FAILURE = "print_job.delivery_failed";
   const bluetoothPrinter: Printer = {
     ...printers[0]!,
     id: "p5",
@@ -10516,6 +10521,8 @@ describe("Bluetooth calibration transport outcomes", () => {
   });
 
   it("shows an earlier calibration print's reply when a later print was refused", async () => {
+    const firstReason = "print_job.connection_refused";
+    const secondReason = "print_job.stopped_answering";
     let releaseSecond!: () => void;
     const { el } = await mountWith({
       testPrint: vi
@@ -10530,18 +10537,8 @@ describe("Bluetooth calibration transport outcomes", () => {
       listRecentJobs: vi
         .fn()
         .mockResolvedValue([
-          job({
-            id: "j8",
-            printerId: "p1",
-            status: "failed",
-            lastError: "print_job.connection_refused",
-          }),
-          job({
-            id: "j9",
-            printerId: "p1",
-            status: "failed",
-            lastError: "print_job.stopped_answering",
-          }),
+          job({ id: "j8", printerId: "p1", status: "failed", lastError: firstReason }),
+          job({ id: "j9", printerId: "p1", status: "failed", lastError: secondReason }),
         ]),
     });
     await openPrinter(el, "p1");
@@ -10549,7 +10546,7 @@ describe("Bluetooth calibration transport outcomes", () => {
     await flush(el);
     expect(text(el, "[data-test=calibration-job-failed]")).toBe(
       fill("printers.calibration_job_failed", {
-        reason: codeMessage("print_job.connection_refused"),
+        reason: codeMessage(firstReason),
       }),
     );
     q(el, "[data-test=print-ruler-p1]")!.click();
@@ -10564,7 +10561,7 @@ describe("Bluetooth calibration transport outcomes", () => {
 
     expect(text(el, "[data-test=calibration-job-failed]")).toBe(
       fill("printers.calibration_job_failed", {
-        reason: codeMessage("print_job.stopped_answering"),
+        reason: codeMessage(secondReason),
       }),
     );
   });
@@ -10719,10 +10716,12 @@ describe("Bluetooth calibration transport outcomes", () => {
     expect(text(el, "[data-test=job-error-j11]")).toBe(codeMessage(TRANSPORT_FAILURE));
     expect(text(el, "[data-test=job-attempts-j11]")).toBe("5");
     expect(text(el, "[data-test=job-send-attempts-j11]")).toBe(
-      "Waitron no pudo conectar con Bar Bluetooth. Se ha intentado 5 veces.",
+      `Bar Bluetooth. ${fill("printers.job_tries", { count: "5" })}`,
     );
     expect(text(el, "[data-test=job-attempts-j1]")).toBe("1");
-    expect(text(el, "[data-test=job-send-attempts-j1]")).toBe("Kitchen. Se ha intentado una vez.");
+    expect(text(el, "[data-test=job-send-attempts-j1]")).toBe(
+      `Kitchen. ${t("printers.job_one_try")}`,
+    );
   });
   for (const theme of ["light", "dark"] as const) {
     for (const locale of ["en", "es-ES"] as const) {

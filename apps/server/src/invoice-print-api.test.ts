@@ -33,7 +33,7 @@ import {
   PRINTER_DELETED,
 } from "@waitron/printing";
 import { hashDeviceToken, persons, startManagementSession } from "@waitron/identity";
-import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { MANAGEMENT_COOKIE, type Logger } from "@waitron/server-kit";
 import { createClient, createAgent, FakeSink, type InvoicePrintClaim } from "@waitron/print-agent";
 import { fakeHost } from "@waitron/print-agent/testing/fake-host.js";
 import { recordSale } from "@waitron/core";
@@ -153,7 +153,7 @@ async function issue(full = true) {
 
 const inventory = { visible: [], scanned: [], pairedBluetooth: [], bluetoothOutcomes: [] };
 const MAC = "5A:4A:45:D4:FB:BB";
-async function setup(bluetooth = false) {
+async function setup(bluetooth = false, log: Logger = () => {}) {
   const sale = await issue();
   const [node] = await suite.db.select().from(nodes);
   const secret = "synthetic-agent-secret";
@@ -205,7 +205,7 @@ async function setup(bluetooth = false) {
       venueLocale: "es-ES",
       now: () => now,
     },
-    () => {},
+    log,
   );
   const token = `${agent!.id}.${secret}`;
   const fetchImpl: typeof fetch = async (input, init) =>
@@ -326,17 +326,20 @@ describe("invoice receipt API attempt boundary", () => {
     },
   );
   it("keeps the typed receipt print reason separate from the invoice delivery code", async () => {
-    const ctx = await setup();
+    const log = vi.fn<Logger>();
+    const ctx = await setup(false, log);
     const invoiceClaim = await held(ctx);
     expect(
       (
         await ctx.result({
           status: "failed",
           error: "print_job.connection_refused",
+          diagnostic: "private receipt transport detail",
           invoiceClaim,
         })
       ).status,
     ).toBe(204);
+    expect(log).not.toHaveBeenCalled();
     expect(await ctx.row()).toMatchObject({
       status: "failed",
       failureCode: "transport_failed",

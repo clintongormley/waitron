@@ -328,9 +328,10 @@ export function mountPrintAgentRoutes(
       const invoiceClaim = readInvoicePrintClaim(body.invoiceClaim);
       const error = status === "failed" ? requireString(body.error ?? "", "error") : "";
       const reason = isPrintSendFailureCode(error) ? error : "print_job.delivery_failed";
+      const detail = typeof body.diagnostic === "string" ? body.diagnostic : "";
       const diagnostic =
         status === "failed" && invoiceClaim === undefined
-          ? (optionalString(body.diagnostic, "diagnostic") ?? (reason === error ? "" : error))
+          ? detail || (reason === error ? "" : error)
           : "";
       const outcome = status === "done" ? { status } : { status, error: reason };
       const updated = await withTransaction(deps.db, (tx) =>

@@ -78,17 +78,30 @@ describe("NetworkTcpTransport", () => {
     ).rejects.toMatchObject({ reason: "print_job.connection_refused" });
   });
 
-  it("reports a connection failure before the printer connects", async () => {
+  it("reports connection failures with diagnostics", async () => {
     const socket = new EventEmitter() as unknown as net.Socket;
     socket.setTimeout = vi.fn().mockReturnValue(socket);
     const connect = vi.spyOn(net, "createConnection").mockReturnValue(socket);
-    try {
-      const send = new NetworkTcpTransport().send(
+    const send = () =>
+      new NetworkTcpTransport().send(
         target({ transport: "network_tcp", host: "127.0.0.1" }),
         new Uint8Array([1]),
       );
+    try {
+      const unreachable = send();
       socket.emit("error", Object.assign(new Error("No route to host"), { code: "EHOSTUNREACH" }));
-      await expect(send).rejects.toMatchObject({ reason: "print_job.could_not_connect" });
+      await expect(unreachable).rejects.toMatchObject({ reason: "print_job.could_not_connect" });
+
+      const refused = send();
+      const detail = "connect ECONNREFUSED ::1:9100";
+      socket.emit(
+        "error",
+        Object.assign(new AggregateError([new Error(detail)]), { code: "ECONNREFUSED" }),
+      );
+      await expect(refused).rejects.toMatchObject({
+        reason: "print_job.connection_refused",
+        message: expect.stringContaining(detail),
+      });
     } finally {
       connect.mockRestore();
     }

@@ -47,7 +47,11 @@ class PrintSendError extends Error {
     readonly reason: PrintSendFailureCode,
     cause: Error,
   ) {
-    super(cause.message, { cause });
+    const diagnostic =
+      cause instanceof AggregateError && cause.message === ""
+        ? cause.errors.map(String).join(", ")
+        : cause.message;
+    super(diagnostic, { cause });
   }
 }
 

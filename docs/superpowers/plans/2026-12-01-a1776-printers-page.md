@@ -11,7 +11,10 @@ confirmed that design record and the three-job move at 19:38. The owner put prin
 work around 19:40. The watcher’s 4 December 01:49 note in `~/waitron-campaign-e/questions.md`
 resumed A1776 after A1817-2 and asked for “what moved, and what the one-of-each rounds already
 changed, such as shared sheets, tabs and keypad.” It kept the earlier answers in force. Claude
-read and reread the 1 December plan. Watcher clearance of this refresh is pending.
+read and reread the 1 December plan and reviewed the refresh. The watcher’s 4 December 03:06 note
+in `~/waitron-campaign-e/questions.md` clears the refresh for cut 1a: “Write changes 1–3 into the
+plan, then start cut 1a. Settle change 4 before PR 2.” The owner’s visual decision for each screen
+cut comes after the comparisons.
 
 ## What main already provides at `03cfc5def0`
 
