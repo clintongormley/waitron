@@ -895,6 +895,13 @@ _Formerly A3, A8 and B6; part of A9._ Detail: [backlog/printers.md](backlog/prin
 _Formerly A6, and the old Track C's payments items; part of A9._ Detail: [backlog/payments.md](backlog/payments.md).
 See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1332-owner-kept-every-default-2026-10-07) for how a default reader reaches a till.
 
+- **A1854. Card readers page, aligned with Devices** (owner, 2026-12-04, approved over mock-ups). A
+  failed load gets a working Try again; Details, Unpair and a refused Delete say what to do; an
+  unpaired reader can be paired again; the list follows the Devices list (button in the title row,
+  status dots, "↳" for profile use, Last seen, one row per reader on a phone); a first visit says to
+  connect the card provider; pairing ends on a "paired" step; tips move to Venue settings → Venue.
+  Lane D; [spec](superpowers/specs/2026-12-04-a1854-card-readers-design.md).
+
 - **A742 — the guest types what they pay, and a tip (owner, 2026-10-15; on the backlog, NOT to be
   queued yet).** A flow where staff hand the device to the customer, who enters how much they want
   to pay of the bill and optionally adds a tip, then hands it back or pays on the reader. Builds on
