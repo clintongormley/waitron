@@ -220,7 +220,9 @@ export function paymentOf(over: Partial<BillPaymentView> = {}): BillPaymentView 
   };
 }
 
-export function completedBillRefund(over: Partial<BillBalance> = {}) {
+export function completedBillRefund(
+  over: Partial<BillBalance> = {},
+): Pick<TillApi, "getBillBalance" | "getTenderRefundAcknowledgment"> {
   const refund: BillRefundView = {
     id: "refund-1",
     paymentId: "pay-1",
