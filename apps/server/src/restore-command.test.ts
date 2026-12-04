@@ -22,7 +22,7 @@ import {
   bucketRestoreEnv,
   TEST_MASTER_KEY,
 } from "../test/bucket-restore-command.js";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { encryptArtifact } from "./artifact-cipher.js";
 import { type ArchiveEntry, packArchive } from "./backup-archive.js";
 import type { BackupManifest } from "./backup-manifest.js";
@@ -610,6 +610,81 @@ async function refusedWith(error: unknown): Promise<{ code: number; out: string[
 }
 
 describe("waitron-restore restore --from-bucket", () => {
+  it("uses the credentials file in place of stale bucket credentials from the environment", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "waitron-cli-credentials-"));
+    onTestFinished(() => rm(dir, { recursive: true }));
+    const file = join(dir, "bucket.env");
+    const credentials = {
+      WAITRON_RESTORE_BUCKET_ACCESS_KEY_ID: "file-access-key",
+      WAITRON_RESTORE_BUCKET_SECRET_ACCESS_KEY: "file-secret-key",
+    };
+    await writeFile(
+      file,
+      Object.entries(credentials)
+        .map(([name, value]) => name + "=" + value)
+        .join("\n"),
+    );
+    const out: string[] = [];
+    const restoreStream = vi.fn<RestoreStreamFake>();
+    const code = await runRestore({
+      argv: [...BUCKET_ARGS, "--bucket-credentials-file", file],
+      env: { ...BUCKET_ENV, WAITRON_STATE_DIR: dir },
+      out: (line) => out.push(line),
+      lockVenue: unlockedVenue,
+      restoreStream,
+    });
+    expect(code).toBe(0);
+    expect(restoreStream).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        bucket: { ...BUCKET, accessKeyId: "file-access-key", secretAccessKey: "file-secret-key" },
+      }),
+    );
+    expect(out.join("\n")).not.toContain("file-secret-key");
+  });
+
+  it.each([
+    ["unreadable file", "restore failed: give a readable bucket credentials file"],
+    [
+      "incomplete file",
+      "restore failed: set WAITRON_RESTORE_BUCKET_ACCESS_KEY_ID and WAITRON_RESTORE_BUCKET_SECRET_ACCESS_KEY in the environment or bucket credentials file",
+    ],
+    ["unsafe endpoint", "restore failed: check the bucket setting endpoint"],
+    ["missing master key", "restore failed: set WAITRON_MASTER_KEY or give --master-key-file"],
+  ] as const)(
+    "refuses a bucket restore with %s before opening the bucket",
+    async (problem, message) => {
+      const dir = await mkdtemp(join(tmpdir(), "waitron-cli-credentials-"));
+      onTestFinished(() => rm(dir, { recursive: true }));
+      const file = join(dir, "bucket.env");
+      if (problem === "incomplete file") {
+        await writeFile(file, "WAITRON_RESTORE_BUCKET_ACCESS_KEY_ID=file-access-key\n");
+      }
+      const argv =
+        problem === "unsafe endpoint"
+          ? bucketRestoreArgs({ ...BUCKET, endpoint: "https://s3.example.net?unexpected=1" })
+          : [
+              ...BUCKET_ARGS,
+              ...(problem.endsWith("file") ? ["--bucket-credentials-file", file] : []),
+            ];
+      const restoreStream = vi.fn<RestoreStreamFake>();
+      const out: string[] = [];
+      const code = await runRestore({
+        argv,
+        env: {
+          ...BUCKET_ENV,
+          WAITRON_STATE_DIR: dir,
+          ...(problem === "missing master key" ? { WAITRON_MASTER_KEY: "" } : {}),
+        },
+        out: (line) => out.push(line),
+        lockVenue: unlockedVenue,
+        restoreStream,
+      });
+      expect(code).toBe(1);
+      expect(out).toEqual([message]);
+      expect(restoreStream).not.toHaveBeenCalled();
+    },
+  );
+
   it("passes the bucket settings and master key through the normal restore command", async () => {
     const dir = await mkdtemp(join(tmpdir(), "waitron-cli-bucket-"));
     const out: string[] = [];

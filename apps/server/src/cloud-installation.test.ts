@@ -84,6 +84,26 @@ it("revocation requires live authorization, survives a lost reply, and is never 
     await f.close();
   }
 });
+it("finishes a pending stop instead of reporting an observation", async () => {
+  const f = await installationFixture();
+  try {
+    await f.client.refresh();
+    f.lose();
+    await expect(f.client.revoke(async () => {})).rejects.toMatchObject({
+      code: "cloud.unavailable",
+    });
+    const restarted = createCloudConnection(f.options);
+    const report = () =>
+      restarted.report([{ service: "remote_access", health: "healthy", failure: null }]);
+    const before = f.requests.length;
+
+    expect((await report()).installation?.state).toBe("revoked");
+    expect((await report()).installation?.state).toBe("revoked");
+    expect(f.requests.slice(before).map((request) => request[2])).toEqual(["revoke"]);
+  } finally {
+    await f.close();
+  }
+});
 it("rejects malformed cached lifecycle state and changed lease bindings without saving authority", async () => {
   const f = await installationFixture();
   try {
