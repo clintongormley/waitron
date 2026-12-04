@@ -1141,10 +1141,10 @@ Where each failure arrives differs, which is the part a session gets wrong:
 | package | what runs it | when a drop below 90 is seen |
 | --- | --- | --- |
 | `shared` | seven `mutation-shared` shards and `mutation-shared-aggregate` in `.github/workflows/ci.yml` | a pull request whose resolved scope contains the package, or a full run; ordinary main pushes skip shared mutation |
-| `ui-core` | `mutation-ui-core` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of the four shards — a branch that thins a UI test goes green and reddens the next night, and a LOCAL `pnpm --filter @waitron/ui-core mutation` prints a score and gates nothing |
-| `ui` | `mutation-ui` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of its shards — a single shard's own slice is never gated, and a LOCAL `pnpm --filter @waitron/ui mutation` prints a score and gates nothing |
+| `ui-core` | `mutation-ui-core` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of the six shards — a branch that thins a UI test goes green and reddens the next night, and a LOCAL `pnpm --filter @waitron/ui-core mutation` prints a score and gates nothing |
+| `ui` | `mutation-ui` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of its forty-four shards — a single shard's own slice is never gated, and a LOCAL `pnpm --filter @waitron/ui mutation` prints a score and gates nothing |
 | `fiscal` | nothing in CI | only a local `pnpm --filter @waitron/fiscal mutation` |
-| `db` | `mutation-db` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of the sixteen shards — a single shard's own slice is never gated, and a LOCAL `pnpm --filter @waitron/db mutation` prints a score and gates nothing |
+| `db` | `mutation-db` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of the eighteen shards — a single shard's own slice is never gated, and a LOCAL `pnpm --filter @waitron/db mutation` prints a score and gates nothing |
 | `node-db` | the unsharded `mutation-node-db` job in `.github/workflows/mutation.yml` | the nightly run, or a run started by hand that includes it; a LOCAL `pnpm --filter @waitron/node-db mutation` fails below 90 too, because the bar is in its own config |
 | `handover` | the unsharded `mutation-handover` job in `.github/workflows/mutation.yml` | the nightly run, or a run started by hand that includes it; a LOCAL `pnpm --filter @waitron/handover mutation` fails below 90 too, because the bar is in its own config |
 
@@ -1310,7 +1310,7 @@ job:
 
 ```
 gh run download <run-id> -D /tmp/db-mut -p "mutation-report-db-shard-*"
-node scripts/mutation-aggregate.mjs /tmp/db-mut --package db --shards 16 --break 90
+node scripts/mutation-aggregate.mjs /tmp/db-mut --package db --shards 18 --break 90
 ```
 
 Two things that script does deliberately, each because the obvious version was wrong. It keys a
@@ -1428,39 +1428,16 @@ list.
 
 ## db's mutation shards are packed by estimated cost
 
-`scripts/mutation-shard.mjs` packs every file selected for db mutation testing into sixteen nightly shards by `packages/db/mutation-costs.json`, a table of
+`scripts/mutation-shard.mjs` packs every file selected for db mutation testing into eighteen nightly shards by `packages/db/mutation-costs.json`, a table of
 estimated mutation seconds per file. A file the table does not name is weighed by its bytes at the
 table's own seconds per byte. `shared`, `ui-core` and `ui` use their own recorded-duration tables below.
 
 **ui-core, 16 November 2026.** Run [43808061319](https://github.com/clintongormley/waitron/actions/runs/43808061319)
 packed `derive.ts` and `colour.ts` together by bytes; that shard reached its 25-minute limit.
-`packages/ui-core/mutation-costs.json` uses the four completed reports from
+The first `packages/ui-core/mutation-costs.json` used the four completed reports from
 [43559793352](https://github.com/clintongormley/waitron/actions/runs/43559793352), with four test runners.
-Its weights sum tested mutants' recorded milliseconds per file, excluding `NoCoverage`, `Ignored`,
-`CompileError` and `RuntimeError`, rounded to tenths of a second and clamped to 0.1. These are
-ranking weights, not elapsed job predictions. Keep the four whole-file shards and the 25-minute
-limit. New files use the same seconds-per-byte fallback as db. Do not regenerate this table with
-the db-calibrated `scripts/mutation-costs.mjs`. Refresh from four complete
-reports downloaded under `<scratch>` using this recipe from the repository root:
-
-```js
-import { readFileSync, writeFileSync } from "node:fs";
-import { packageSelection } from "./scripts/mutation-shard.mjs";
-const selected = new Set(packageSelection("ui-core").paths);
-const costs = {};
-for (let n = 1; n <= 4; n++) {
-  const report = JSON.parse(readFileSync(`<scratch>/mutation-report-ui-core-shard-${n}/mutation.json`));
-  for (const [path, file] of Object.entries(report.files)) {
-    if (!selected.has(path)) continue;
-    const milliseconds = file.mutants
-      .filter((m) => !["NoCoverage", "Ignored", "CompileError", "RuntimeError"].includes(m.status))
-      .reduce((sum, m) => sum + m.duration, 0);
-    costs[path] = Math.max(0.1, Math.round(milliseconds / 100) / 10);
-  }
-}
-writeFileSync("packages/ui-core/mutation-costs.json", JSON.stringify(
-  Object.fromEntries(Object.entries(costs).sort(([a], [b]) => a.localeCompare(b))), null, 2) + "\n");
-```
+ui-core now runs six whole-file shards with a 25-minute limit. Use the browser refresh recipe
+below for its table.
 
 **Shared, 25 November 2026.** Byte packing put set-menu placement and search in job 3. The
 [first hosted job](https://github.com/clintongormley/waitron/actions/runs/45492938933/job/138796586068)
@@ -1514,35 +1491,38 @@ include time spent on timeouts, including mutations stopped by the execution-cou
 cancelled `mutation-ui` shards 23 and 30 at their 50-minute limit. Packed by bytes, those two shards
 held about 8,600 and 7,200 recorded seconds against about 1,100 to 4,300 for the other six whole-file
 shards; `src/components/wt-floor-plan-canvas.ts` alone records about 5,500 s a night. The canvas is
-now a `HEAVY_FILES` entry in two line ranges (about 2,900 and 2,600 s), and the other whole files are
-packed by `packages/ui/mutation-costs.json`: per file, the MEDIAN over the shard reports of runs
-[43559793352](https://github.com/clintongormley/waitron/actions/runs/43559793352),
+now a `HEAVY_FILES` entry in two line ranges (about 2,900 and 2,600 s). The first cost table used
+reports from runs [43559793352](https://github.com/clintongormley/waitron/actions/runs/43559793352),
 [43679554218](https://github.com/clintongormley/waitron/actions/runs/43679554218),
 [43712380973](https://github.com/clintongormley/waitron/actions/runs/43712380973),
-[43808061319](https://github.com/clintongormley/waitron/actions/runs/43808061319) and 44021607120
-(which lacks shards 23 and 30) of the same per-file sum as ui-core's. These are ranking weights, not
-job predictions. Keep the 50-minute limit; the shard count is in `mutation.yml`. Files no report holds (the pure re-exports
-of ui-core, `index.ts`, `vite-env.d.ts`: they have no mutants) are left out and take the byte
-fallback. Do not regenerate this table with the db-calibrated `scripts/mutation-costs.mjs`. Refresh
-from several runs' reports, each downloaded with
-`gh run download <run id> -p 'mutation-report-ui-shard-*' -D <scratch>/<run id>`, using this recipe
-from the repository root. Its folder-name check keeps ui-core's reports out (ui re-exports many of
-ui-core's paths), and it adds up a file's ranges within one run, so a run in which a file was split
-still gives that file one whole sample:
+[43808061319](https://github.com/clintongormley/waitron/actions/runs/43808061319) and 44021607120.
+Ui now runs 44 shards with a 50-minute limit.
+
+**4 December 2026.** The three cost tables use the available reports from the
+[3 December](https://github.com/clintongormley/waitron/actions/runs/47040256286) and
+[4 December](https://github.com/clintongormley/waitron/actions/runs/47271291162) nightlies.
+
+**Refreshing the browser tables.** Download available reports from several runs into separate
+folders. Set `pkg` to `ui` or `ui-core` in the recipe you run from the repository root. Download
+with `gh run download <run id> -p "mutation-report-$pkg-shard-*" -D <scratch>/<run id>`.
+Each file takes the median of its tested mutations' recorded duration per run. These weights rank
+files for packing. A file with no sample uses the byte fallback. Files that run in dedicated ranges
+are packed separately. Use the db-calibrated `scripts/mutation-costs.mjs` only for db.
 
 ```js
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { HEAVY_FILES, packageSelection } from "./scripts/mutation-shard.mjs";
-const selected = new Set(packageSelection("ui").paths);
+const pkg = "ui";
+const selected = new Set(packageSelection(pkg).paths);
 const skip = ["NoCoverage", "Ignored", "CompileError", "RuntimeError"];
 const samples = {};
 for (const run of readdirSync("<scratch>")) {
   const seconds = {};
   for (const shard of readdirSync(`<scratch>/${run}`)) {
     const file = `<scratch>/${run}/${shard}/mutation.json`;
-    if (!shard.startsWith("mutation-report-ui-shard-") || !existsSync(file)) continue;
+    if (!shard.startsWith(`mutation-report-${pkg}-shard-`) || !existsSync(file)) continue;
     for (const [path, f] of Object.entries(JSON.parse(readFileSync(file)).files)) {
-      if (!selected.has(path) || Object.hasOwn(HEAVY_FILES.ui, path)) continue;
+      if (!selected.has(path) || Object.hasOwn(HEAVY_FILES[pkg], path)) continue;
       const tested = f.mutants.filter((m) => !skip.includes(m.status));
       seconds[path] = (seconds[path] ?? 0) + tested.reduce((sum, m) => sum + m.duration, 0) / 1000;
     }
@@ -1556,7 +1536,7 @@ const median = (values) => {
 };
 const costs = Object.fromEntries(Object.keys(samples).sort()
   .map((path) => [path, Math.max(0.1, Math.round(median(samples[path]) * 10) / 10)]));
-writeFileSync("packages/ui/mutation-costs.json", JSON.stringify(costs, null, 2) + "\n");
+writeFileSync(`packages/${pkg}/mutation-costs.json`, JSON.stringify(costs, null, 2) + "\n");
 ```
 
 The cost-table guards check each table's existence, positive weights and current mutation paths,
@@ -3596,7 +3576,7 @@ names in this table remain historical. The `mutation-shared` row records the ear
 | mutation.yml       | mutation-ui-core-aggregate        | not yet measured               | 5     |
 | mutation.yml       | mutation-ui (matrix shards)       | 23.7 (run 38256003987, slowest of 30) | 50    |
 | mutation.yml       | mutation-ui-aggregate             | under 1 (run 38256003987)      | 5     |
-| mutation.yml       | mutation-db (matrix shards)       | 8.8 (since the SQLite switch); 12.2 (run 38241392066); 24.6 (run 44869195665, slowest of 12 completed); that run's shard 11 hit the limit; at 16 shards since 21 November, not yet measured | 25    |
+| mutation.yml       | mutation-db (matrix shards)       | 8.8 (since the SQLite switch); 12.2 (run 38241392066); 24.6 (run 44869195665, slowest of 12 completed); that run's shard 11 hit the limit; run 47271291162 also hit the limit at 16 shards | 25    |
 | mutation.yml       | mutation-db-aggregate             | 0.3                            | 5     |
 | mutation.yml       | mutation-node-db                  | not yet measured in CI; the Stryker run took 8 seconds locally | 10    |
 | mutation.yml       | mutation-handover                 | 3.4 (run 42075592113)          | 10    |
