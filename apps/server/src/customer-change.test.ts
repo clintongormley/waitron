@@ -16,7 +16,7 @@ import { insertA4Printer, setPrinterListsForTest } from "@waitron/db/testing/pri
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { correctiveRecipientsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
-import { loginWithPin } from "@waitron/identity";
+import { createPinThrottle, loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { saleId as brandSaleId } from "@waitron/shared";
 import {
@@ -43,6 +43,7 @@ import { printed } from "./testing/split-after-print-fixture.js";
 import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
 import { SESSION_COOKIE } from "./till-session.js";
+import { TradingAdmission } from "./trading-admission.js";
 
 let venue: BillVenue;
 let adminCookie: string;
@@ -151,6 +152,20 @@ async function onlyCorrectiveOf(saleId: string): Promise<string> {
   return rows[0]!.id;
 }
 
+/** A full invoice printed on a bill nobody has paid; its sale. */
+async function printedUnpaidInvoice(): Promise<string> {
+  const party = await seatedWith(venue, "Steak");
+  await fixture.chooseFullInvoice(venue, party.tabId);
+  venue.db.run(
+    sql`update working_orders set invoice_delivery = ${JSON.stringify({
+      medium: "receipt",
+      printerId: receiptPrinterId(),
+    })} where id = ${party.tabId}`,
+  );
+  await printed(venue, party);
+  return fixture.saleOf(venue, party.tabId);
+}
+
 /** A paid full invoice naming `recipient`; its sale. */
 async function paidInvoiceFor(recipient: Record<string, unknown>): Promise<string> {
   const billId = await tabWith(venue, "Steak", "House salad");
@@ -227,16 +242,7 @@ describe("GET /api/transactions/:saleId/customer-change", () => {
     );
     expect((await read(fixedId)).json).toMatchObject({ offered: false });
 
-    const party = await seatedWith(venue, "Steak");
-    await fixture.chooseFullInvoice(venue, party.tabId);
-    venue.db.run(
-      sql`update working_orders set invoice_delivery = ${JSON.stringify({
-        medium: "receipt",
-        printerId: receiptPrinterId(),
-      })} where id = ${party.tabId}`,
-    );
-    await printed(venue, party);
-    const unpaid = await fixture.saleOf(venue, party.tabId);
+    const unpaid = await printedUnpaidInvoice();
     expect((await read(unpaid)).json).toMatchObject({ customer: HARBOUR, offered: false });
 
     const zero = await fixture.fullInvoice(venue, { cash: "37.00" });
@@ -267,7 +273,7 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
 
     const answer = await change(saleId, {
       ...renamed("Harbour Foods Ltd"),
-      delivery: { medium: "print", printerId: officeId },
+      correctiveDelivery: { medium: "print", printerId: officeId },
     });
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
@@ -301,7 +307,7 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
       saleId,
       {
         ...renamed("Harbour Foods Ltd"),
-        delivery: { medium: "email", recipient: "accounts@harbour.test" },
+        correctiveDelivery: { medium: "email", recipient: "accounts@harbour.test" },
       },
       { app: mailApp },
     );
@@ -504,7 +510,7 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     const body = {
       ...renamed("Harbour Foods Ltd"),
-      delivery: { medium: "print", printerId: officeId },
+      correctiveDelivery: { medium: "print", printerId: officeId },
     };
     const first = await change(saleId, body);
     expect(first.status, JSON.stringify(first.json)).toBe(200);
@@ -553,5 +559,137 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
         ],
       }),
     ]);
+  });
+
+  it("refuses a printed invoice nobody has paid with reopen_first, writing nothing", async () => {
+    const renamedSale = await printedUnpaidInvoice();
+    const retaxed = await printedUnpaidInvoice();
+    const before = await saleCount();
+
+    expect(await change(renamedSale, renamed("Harbour Foods Ltd"))).toEqual({
+      status: 409,
+      json: { code: "customer_change.reopen_first", params: { saleId: renamedSale } },
+    });
+    expect(
+      await change(retaxed, {
+        submissionId: randomUUID(),
+        recipient: { ...HARBOUR, taxId: "A58818501" },
+      }),
+    ).toEqual({
+      status: 409,
+      json: { code: "customer_change.reopen_first", params: { saleId: retaxed } },
+    });
+    expect(await saleCount()).toBe(before);
+  });
+
+  it("after four wrong PINs even the right one is 429 pin.throttled and files nothing, until the wait is over", async () => {
+    const clockAt = { now: 1_000 };
+    const app = venue.appWith({ pinThrottle: createPinThrottle({ now: () => clockAt.now }) });
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const before = await saleCount();
+    const approvedBy = (pin: string) =>
+      change(
+        saleId,
+        { ...renamed("Harbour Foods Ltd"), override: { personId: venue.adminId, pin } },
+        { app, cookie: venue.cookie },
+      );
+
+    for (let i = 0; i < 4; i += 1) {
+      expect(await approvedBy("0000")).toMatchObject({
+        status: 401,
+        json: { code: "pin.invalid" },
+      });
+    }
+    expect(await approvedBy("1234")).toEqual({
+      status: 429,
+      json: { code: "pin.throttled", params: { retryAfterSeconds: 2 } },
+    });
+    expect(await saleCount()).toBe(before);
+
+    clockAt.now += 2_001;
+    const filed = await approvedBy("1234");
+    expect(filed.status, JSON.stringify(filed.json)).toBe(200);
+    await onlyCorrectiveOf(saleId);
+  });
+
+  it("asks for sale.rectify again on a resend, answering nothing to a session without it", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const body = renamed("Harbour Foods Ltd");
+    const first = await change(saleId, body);
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+
+    expect(await change(saleId, body, { cookie: venue.cookie })).toEqual({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "sale.rectify" } },
+    });
+  });
+
+  it("refuses the same submission id with another way to send the corrective", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const body = {
+      ...renamed("Harbour Foods Ltd"),
+      correctiveDelivery: { medium: "print", printerId: officeId },
+    };
+    const first = await change(saleId, body);
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+
+    expect(
+      await change(saleId, {
+        ...body,
+        correctiveDelivery: { medium: "print", printerId: receiptPrinterId() },
+      }),
+    ).toEqual({
+      status: 409,
+      json: { code: "submission.id_reused", params: { submissionId: body.submissionId } },
+    });
+    await onlyCorrectiveOf(saleId);
+  });
+
+  it("refuses a way to send the corrective the till is not offered, writing nothing", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const before = await saleCount();
+
+    expect(
+      await change(saleId, {
+        ...renamed("Harbour Foods Ltd"),
+        correctiveDelivery: { medium: "email", recipient: "accounts@harbour.test" },
+      }),
+    ).toEqual({
+      status: 409,
+      json: {
+        code: "invoice_delivery.email_unavailable",
+        params: { field: "correctiveDelivery.recipient" },
+      },
+    });
+    expect(await saleCount()).toBe(before);
+  });
+
+  it("names a refused way under correctiveDelivery", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+
+    expect(
+      await change(saleId, {
+        ...renamed("Harbour Foods Ltd"),
+        correctiveDelivery: { medium: "fax" },
+      }),
+    ).toMatchObject({
+      status: 400,
+      json: { params: { field: "correctiveDelivery.medium" } },
+    });
+  });
+
+  it("refuses while the venue's time zone is not ready for trading, writing nothing", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const before = await saleCount();
+
+    expect(
+      await change(saleId, renamed("Harbour Foods Ltd"), {
+        app: venue.appWith({ admission: new TradingAdmission() }),
+      }),
+    ).toEqual({
+      status: 409,
+      json: { code: "venue.time_zone_not_ready", params: { reason: "unchecked" } },
+    });
+    expect(await saleCount()).toBe(before);
   });
 });

@@ -647,13 +647,13 @@ fiscal, money (5b), permissions. Full path, two Codex reviews each.
 
 - `GET /api/transactions/:saleId/customer-change` (passive) → `{ customer; latestNumber; offered: boolean; refusal?: { code }; delivery: CorrectiveChoice }`
   (`CorrectiveChoice` from `readCorrectiveChoice`).
-- `POST /api/transactions/:saleId/customer-change` with `{ submissionId, recipient, delivery?, override? }`
+- `POST /api/transactions/:saleId/customer-change` with `{ submissionId, recipient, correctiveDelivery?, override? }`
   → `{ kind: "details"; corrective: { number; customer; sent } } | { kind: "reissued"; corrective; invoice: { number; customer; sent } }`.
   Order: `checkAccess`; the PIN step as `give-back-api.ts:126-134` builds it (`overrideOf`,
   `overrideToCheck`, `withPinCheckAhead`), with `sale.rectify` where that route checks `sale.refund`
   (`:131`); in one `withIssuanceTransaction`: P11's refusals (`customer_change.reopen_first`,
   `customer_change.give_back_open`, `customer_change.unpaid_unsupported`), the pending-card refusals
-  Give money back makes, `checkCorrectiveDelivery` on `delivery`, then `recordCustomerCorrection` when
+  Give money back makes, `checkCorrectiveDelivery` on `correctiveDelivery`, then `recordCustomerCorrection` when
   `sameCustomer`, else Task 14; then `sendFiledCorrective(…, chosen)`. The same `submissionId` answers as
   the first; another body under it refuses `submission.id_reused`. Until 5b, a different tax number
   refuses `sale.customer_different`, and a target holding a correction by differences refuses

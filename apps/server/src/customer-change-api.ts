@@ -1,7 +1,7 @@
 import type { Hono } from "hono";
 import { withIssuanceTransaction } from "@waitron/core";
 import { withTransaction } from "@waitron/db";
-import type { PinThrottle } from "@waitron/identity";
+import { authorize, type PinThrottle } from "@waitron/identity";
 import { createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
 import { saleId as brandSaleId } from "@waitron/shared";
 import { asObject } from "./bill-payments-api.js";
@@ -74,7 +74,9 @@ export function mountCustomerChangeApi(
       const submissionId = uuidOf(body.submissionId, "submissionId");
       const recipient = checkedInvoiceRecipient(deps.backend, body.recipient);
       const delivery =
-        body.delivery === undefined ? undefined : parseCorrectiveDelivery(body.delivery);
+        body.correctiveDelivery === undefined
+          ? undefined
+          : parseCorrectiveDelivery(body.correctiveDelivery);
       const override = overrideOf(body);
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
       const toCheck = await overrideToCheck(
@@ -88,6 +90,9 @@ export function mountCustomerChangeApi(
           async (tx) => {
             const contactId = await correctionSaleOf(tx, saleId);
             const device = await checkAccess(tx, session, contactId);
+            const authz = { sessionId: session.sessionId, override: withCheck(override, checked) };
+            // Here as well as in core, so that wrong PINs are counted and a resend is checked too.
+            await authorize(tx, { ...authz, permission: "sale.rectify" }, attempts);
             // Keyed by the sale, which no working order shares an id with.
             const filed = await runServiceCommand<CustomerChangeFiled>(
               tx,
@@ -102,11 +107,7 @@ export function mountCustomerChangeApi(
                   cfg,
                   { saleId, contactId },
                   { recipient, ...(delivery !== undefined && { delivery }) },
-                  {
-                    device,
-                    personId: session.personId,
-                    authz: { sessionId: session.sessionId, override: withCheck(override, checked) },
-                  },
+                  { device, personId: session.personId, authz },
                 ),
             );
             return readCustomerChangeOutcome(tx, cfg, filed);

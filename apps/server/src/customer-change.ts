@@ -119,6 +119,14 @@ async function movingMoneyRefusal(
       });
 }
 
+async function isPaid(tx: Transaction, ids: CustomerChangeIds): Promise<boolean> {
+  const [settled] = await tx
+    .select({ id: saleSettlements.id })
+    .from(saleSettlements)
+    .where(eq(saleSettlements.saleId, ids.contactId));
+  return settled !== undefined;
+}
+
 /** Whether `saleId` is a paid full invoice, not a corrective other than a replacement, whose
  * latest figures stand above zero. */
 async function offersChange(
@@ -128,11 +136,7 @@ async function offersChange(
   target: SaleId,
 ): Promise<boolean> {
   if (sale.correctsSaleId !== null && !sale.replacesOriginal) return false;
-  const [settled] = await tx
-    .select({ id: saleSettlements.id })
-    .from(saleSettlements)
-    .where(eq(saleSettlements.saleId, ids.contactId));
-  if (settled === undefined) return false;
+  if (!(await isPaid(tx, ids))) return false;
   const [invoice] = await tx.select({ total: sales.total }).from(sales).where(eq(sales.id, target));
   const { corrections } = await earlierCorrectionsOf(tx, target);
   return corrections.reduce((sum, row) => sum + row.total, invoice!.total) > 0;
@@ -182,9 +186,10 @@ export async function readCustomerChange(
  * Corrects the details of the customer `ids.saleId`'s latest version names with an R4 by
  * replacement (`recordCustomerCorrection`), then sends it the way `ask.delivery` names, else the
  * way the give-back form would show (`readShownCorrectiveDelivery`). Refused before anything is
- * written while a give-back is open or a card refund pending on the invoice, or when the way
- * chosen is not offered to `actor.device`; core refuses another customer, an invoice holding a
- * correction by differences and details that change nothing.
+ * written on a bill not paid yet (`customer_change.reopen_first`), while a give-back is open or a
+ * card refund pending on the invoice, or when the way chosen is not offered to `actor.device`;
+ * core refuses another customer, an invoice holding a correction by differences and details that
+ * change nothing.
  */
 export async function changeCustomerDetails(
   tx: Transaction,
@@ -194,6 +199,8 @@ export async function changeCustomerDetails(
   ask: { recipient: InvoiceRecipient; delivery?: CorrectiveDelivery },
   actor: { device: DeviceBinding; personId: string; authz: AuthzInput },
 ): Promise<CustomerChangeFiled> {
+  if (!(await isPaid(tx, ids)))
+    throw new AppError("customer_change.reopen_first", { saleId: ids.saleId });
   const refusal = await movingMoneyRefusal(tx, ids);
   if (refusal !== null) throw refusal;
   await requireEconomicWrite(tx, cfg, deps.admission);

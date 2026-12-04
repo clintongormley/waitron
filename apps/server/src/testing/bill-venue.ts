@@ -34,7 +34,7 @@ import { assignMenuToVenue, createMenu, createCategory, createProduct } from "@w
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
 import type { SoftwareIdentity } from "@waitron/fiscal-verifactu/src/software-identity.js";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
-import { loginWithPin } from "@waitron/identity";
+import { loginWithPin, type PinThrottle } from "@waitron/identity";
 import { cardReaders, insertCapturedPayment } from "@waitron/payments";
 import { FakePaymentProvider } from "@waitron/payments/src/testing/fake-provider.js";
 import { createPrinter } from "@waitron/printing";
@@ -55,6 +55,7 @@ import { ALL_MODULES, VENUE_SERVICE } from "../modules.js";
 import { createTable } from "./live-table.js";
 import { floorLabelSuffix } from "./floor-label.js";
 import type { DeviceRequestConfig } from "../trading-context.js";
+import type { TradingAdmission } from "../trading-admission.js";
 import { mountTillApi } from "../till-api.js";
 import { systemClock } from "../till-backend.js";
 import { SESSION_COOKIE } from "../till-session.js";
@@ -113,6 +114,9 @@ export interface BillVenue {
     practiceMode?: boolean;
     /** Whether invoice email can be sent now; absent, it cannot. */
     invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>;
+    pinThrottle?: PinThrottle;
+    /** Absent, an admission that is ready. */
+    admission?: TradingAdmission;
   }): Hono;
   /** The first till's session and device. */
   cookie: string;
@@ -297,21 +301,23 @@ export async function provisionBillVenue(
     evict: () => {},
   };
   await setTipsForTest(db, true);
-  const mount = (
-    at: TrustedClock = clock,
-    disk?: DiskFullState,
-    log: Logger = quiet,
-    workforceEnabled?: boolean,
-    seat: FiscalBackend = backend,
-    clockUnconfirmed?: () => boolean,
-    practiceMode?: boolean,
-    invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>,
-  ): Hono => {
+  const mount = ({
+    clock: at = clock,
+    disk,
+    log = quiet,
+    workforceEnabled,
+    backend: seat = backend,
+    clockUnconfirmed,
+    practiceMode,
+    invoiceEmailAvailable,
+    pinThrottle,
+    admission = testTradingAdmission(),
+  }: Parameters<BillVenue["appWith"]>[0] = {}): Hono => {
     const app = new Hono();
     mountTillApi(
       app,
       {
-        admission: testTradingAdmission(),
+        admission,
         db,
         backend: seat,
         clock: at,
@@ -327,6 +333,7 @@ export async function provisionBillVenue(
         ...(workforceEnabled === undefined ? {} : { workforceEnabled }),
         ...(clockUnconfirmed === undefined ? {} : { clockUnconfirmed }),
         ...(invoiceEmailAvailable === undefined ? {} : { invoiceEmailAvailable }),
+        ...(pinThrottle === undefined ? {} : { pinThrottle }),
       },
       log,
     );
@@ -349,18 +356,8 @@ export async function provisionBillVenue(
     card,
     pool,
     app: mount(),
-    appAt: (at) => mount(at),
-    appWith: (opts) =>
-      mount(
-        opts.clock,
-        opts.disk,
-        opts.log,
-        opts.workforceEnabled,
-        opts.backend,
-        opts.clockUnconfirmed,
-        opts.practiceMode,
-        opts.invoiceEmailAvailable,
-      ),
+    appAt: (at) => mount({ clock: at }),
+    appWith: mount,
     cookie: await cookieFor(devices[0]!),
     deviceId: devices[0]!.deviceId,
     cookie2: await cookieFor(devices[1]!),
