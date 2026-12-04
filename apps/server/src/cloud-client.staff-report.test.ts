@@ -105,7 +105,7 @@ it.each(["refresh", "service"] as const)(
   "a service refusal lets %s renew to collect the chart",
   async (caller) => {
     const chart = Buffer.from("signed chart bytes").toString("base64url");
-    const charts: string[] = [];
+    const charts: unknown[] = [];
     const cloud = await installationFixture(undefined, {
       staffReport: async (_claims, _saved, _request, response) => {
         response.writeHead(403);
@@ -114,9 +114,8 @@ it.each(["refresh", "service"] as const)(
     });
     const client = createCloudConnection({
       ...cloud.options,
-      onEmergencyChart: async (received: string) => {
+      onEmergencyChart: async (received: unknown) => {
         charts.push(received);
-        return true;
       },
     });
     try {

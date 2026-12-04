@@ -2414,7 +2414,7 @@ async function bootServer(
     ? createCloudConnection({
         stateDir: config.stateDir,
         managementOrigin: config.managementOrigin,
-        onEmergencyChart: (chart) => applyCloudEmergencyChart(membershipDeps, chart),
+        onEmergencyChart: (chart) => applyCloudEmergencyChart(membershipDeps, chart, log),
         onEmergencyHintsError: (error) =>
           log("warn", "cloud.emergency_state_failed", {
             errorCode: codeOf(error),

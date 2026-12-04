@@ -381,13 +381,9 @@ export function installationClient<T extends CloudInstallationCredentials>(
         }
         if (response.status === 403 && object(value) && value.error === "revoked") {
           if (state.environment === "test" && onEmergencyChart && "emergencyChart" in value) {
-            // Keep the signed request pending until the local chart and restriction are saved.
+            // The retired lease is unusable while a failed local write awaits a retry.
             delete c.lease;
-            if (
-              typeof value.emergencyChart !== "string" ||
-              !(await onEmergencyChart(value.emergencyChart))
-            )
-              unavailable();
+            await onEmergencyChart(value.emergencyChart);
           }
           markRevoked(c);
           await save(state);

@@ -94,7 +94,8 @@ async function stepDownIfFenced(
   }
 }
 
-function readEmergencyChart(encoded: string): SignedMembershipDocument | undefined {
+function readEmergencyChart(encoded: unknown): SignedMembershipDocument | undefined {
+  if (typeof encoded !== "string") return;
   const bytes = Buffer.from(encoded, "base64url");
   if (bytes.length > EMERGENCY_CHART_MAX_BYTES || bytes.toString("base64url") !== encoded) return;
   try {
@@ -107,22 +108,24 @@ function readEmergencyChart(encoded: string): SignedMembershipDocument | undefin
 
 export async function applyCloudEmergencyChart(
   deps: NodeMembershipApiDeps,
-  encoded: string,
-): Promise<boolean> {
+  encoded: unknown,
+  log: Logger,
+): Promise<void> {
+  const refuse = (reason: string) => log("warn", "cloud.emergency_chart_refused", { reason });
   const chart = readEmergencyChart(encoded);
-  if (!chart || !isFencedStanding(standingOf(chart, deps.nodeId))) return false;
+  if (!chart) return refuse("malformed");
   const { nodes } = chart.body;
   if (
+    !isFencedStanding(standingOf(chart, deps.nodeId)) ||
     servingPrimaryNodeId(chart) !== chart.signerNodeId ||
     nodes.filter((entry) => entry.standing === "serving-primary").length !== 1 ||
     new Set(nodes.map((entry) => entry.nodeId)).size !== nodes.length
   )
-    return false;
+    return refuse("standings");
   const { verdict, held } = await saveVerifiedMembership(deps.db, chart);
   if (!verdict.accepted && (verdict.reason !== "not_newer" || !matchesHeld(chart, held)))
-    return false;
+    return refuse(verdict.reason === "invalid" ? verdict.failure : verdict.reason);
   await stepDownIfFenced(deps, chart);
-  return true;
 }
 
 /**

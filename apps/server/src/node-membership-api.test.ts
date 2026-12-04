@@ -25,6 +25,8 @@ import {
   recordHandoverRestrictionTx,
 } from "@waitron/node-db";
 import { AppError } from "@waitron/shared";
+import { installationFixture } from "../test/cloud-installation-fixture.js";
+import { createCloudConnection } from "./cloud-client.js";
 import { createHandoverGate } from "./handover-gate.js";
 import {
   stepDown,
@@ -134,13 +136,14 @@ describe("POST /api/node/membership", () => {
       [self, "sell-only"],
       [peer, "serving-primary"],
     ]);
-    const encoded = Buffer.from(JSON.stringify(fencing)).toString("base64url");
+    const encoded = Buffer.from(JSON.stringify(fencing).padEnd(32768)).toString("base64url");
+    const apply = () => applyCloudEmergencyChart(deps, encoded, () => {});
     stepDown.mockImplementationOnce(async () => {
       expect(await readNodeMembership(db)).toEqual(fencing);
       throw new Error("stepdown interrupted");
     });
-    await expect(applyCloudEmergencyChart(deps, encoded)).rejects.toThrow("stepdown interrupted");
-    expect(await applyCloudEmergencyChart(deps, encoded)).toBe(true);
+    await expect(apply()).rejects.toThrow("stepdown interrupted");
+    await apply();
     expect(stepDown.mock.calls[1]).toEqual([
       { kind: "superseded", successorNodeId: peer, membershipTerm: 5 },
     ]);
@@ -156,7 +159,10 @@ describe("POST /api/node/membership", () => {
       nodeId: self,
       privateKey: await readNodeIdentityKey(suite.node, RING, self),
     };
-    for (const incoming of [
+    const other = await seedNode(db);
+    const valid = chart(5, peerSigner, standings);
+    const currentChart = JSON.stringify(valid);
+    const invalid = [
       chart(3, peerSigner, standings),
       chart(5, { ...peerSigner, privateKey: generateNodeKeyPair().privateKey }, standings),
       chart(5, selfSigner, standings),
@@ -164,12 +170,47 @@ describe("POST /api/node/membership", () => {
         [self, "serving-secondary"],
         [peer, "serving-primary"],
       ]),
+      chart(5, peerSigner, [...standings, [other, "serving-primary"]]),
+      chart(5, peerSigner, [...standings, [other, "sell-only"], [other, "serving-secondary"]]),
+    ].map((document) => Buffer.from(JSON.stringify(document)).toString("base64url"));
+    for (const encoded of [
+      ...invalid,
+      Buffer.from(currentChart.padEnd(32769)).toString("base64url"),
+      Buffer.from(currentChart).toString("base64url") + "=",
     ]) {
-      const encoded = Buffer.from(JSON.stringify(incoming)).toString("base64url");
-      expect(await applyCloudEmergencyChart(deps, encoded)).toBe(false);
+      await applyCloudEmergencyChart(deps, encoded, () => {});
       expect(await readNodeMembership(db)).toEqual(held);
     }
     expect(stepDown).not.toHaveBeenCalled();
+  });
+
+  it("allows reconnecting after Cloud revokes an installation with an older chart", async () => {
+    const { db, deps, self, peer, peerSigner, held, stepDown } = await boxes();
+    const older = chart(3, peerSigner, [
+      [self, "sell-only"],
+      [peer, "serving-primary"],
+    ]);
+    const cloud = await installationFixture();
+    const log = vi.fn();
+    try {
+      const options = {
+        ...cloud.options,
+        onEmergencyChart: (encoded: unknown) => applyCloudEmergencyChart(deps, encoded, log),
+      };
+      cloud.revoke(Buffer.from(JSON.stringify(older)).toString("base64url"));
+      const client = createCloudConnection(options);
+      expect((await client.revoke(async () => {})).installation?.state).toBe("revoked");
+      expect(log).toHaveBeenCalledWith("warn", "cloud.emergency_chart_refused", {
+        reason: "not_newer",
+      });
+      cloud.forgetPairings();
+      const restarted = createCloudConnection(options);
+      expect((await restarted.start(false, async () => {})).state).toBe("awaiting_cloud");
+      expect(await readNodeMembership(db)).toEqual(held);
+      expect(stepDown).not.toHaveBeenCalled();
+    } finally {
+      await cloud.close();
+    }
   });
 
   it("a newer chart that does not fence it is held, and the box keeps selling", async () => {

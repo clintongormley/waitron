@@ -30,7 +30,7 @@ export interface CloudConnectionOptions {
     setup?: boolean;
     currentNodeId?(): string | undefined;
   };
-  onEmergencyChart?: (chart: string) => Promise<boolean>;
+  onEmergencyChart?: (chart: unknown) => Promise<void>;
   onEmergencyHintsError?: (error: unknown) => void;
   stateDir: string;
   tunnelDir?: string;
