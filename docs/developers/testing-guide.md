@@ -4245,15 +4245,23 @@ The [protection list](#the-protection-list) still runs before and after every sl
   run, or on request. The watcher, or the owner, asks one lane to run it; nothing schedules it. It
   builds current `main` and compares it with an earlier run's result (see below).
 - **The full year** (`--days 360`) runs only when the owner asks.
-- **Where:** the old CI server, 2.29.248.230, once A1479 has moved CI off it (owner, 10 November
-  2026: "we can hang on to the server for this"). Keep every run on that one machine, so each
-  result can be compared with an earlier one. The first run there only records a starting result:
-  there is nothing to compare it with yet. Its build and measure times go here once measured.
+- **Where:** a rented Amazon machine, through [the command below](#running-it-on-amazon), started
+  from the Debian 13 test box (192.168.10.10) with the `waitron-bench` profile (owner, 2 December
+  2026, retiring the old server: "perhaps we should do the other tests on amazon"; the machine
+  type and test box are the watcher's choice of the same day, and Stockholm its choice of 3
+  December, none approved by the owner separately). Every run uses the same machine type, a
+  c7i.xlarge in Stockholm (eu-north-1), and the same Debian image, so that `bench compare`'s
+  machine check can match; whether two rentals record the same machine has not been measured yet.
+  The first 30-day run there only records a starting result (step 2 of
+  [How a run uses it](#how-a-run-uses-it), with `--measures 2`): there is nothing to compare it
+  with yet. Its build and measure times go here once measured. Paris is refused for this account
+  by its organisation's policy ("with an explicit deny in a service control policy", seen by the
+  owner on 3 December 2026).
 - **The result:** the lane that ran it writes the compare table, with both commits, into the A1308
   entry in `docs/backlog/architecture.md`, and names any case marked `slower` with the flagged
   slices that could explain it. Every run also writes there its commit, date,
-  `--days` and the absolute path of its result file on that machine, so the next run and the
-  watcher's count start from it.
+  `--days` and the absolute path of its result folder on the test box (`~/bench-results/…`), so
+  the next run and the watcher's count start from it.
 
 The schedule is the watcher's decision of 10 November 2026, made on the owner's words above; the
 owner has not approved it separately.
@@ -4261,17 +4269,132 @@ owner has not approved it separately.
 ### How a run uses it
 
 1. Build a bench venue on current `main`, in a new folder, and measure it.
-2. If the machine has no earlier run, measure the venue a second time and compare the two
-   measurements with each other: any case that is not `same` shows how much noise that case has on
-   the machine. That is the starting result, and the run ends there.
-3. Otherwise the before side is the measurement of the latest earlier run with the same `--days`;
-   with none, the run takes step 2 for that length. If `bench compare` prints `not compared: …`
-   because the two differ in Node, SQLite or STAT4, build the bench venue again on that run's
-   commit, in a throwaway worktree (`git worktree add --detach <dir> <sha>`, then `pnpm install` in
-   it), and measure it on the same machine.
-4. Compare the new measurement with the before side. There is no pass mark: the rule is before
-   against after on one machine. The A1308 design's §5 says that the appendices' absolute figures
-   come from the reference micro PC when one is available, not from a developer Mac.
+2. If the machine type has no earlier run, measure the venue a second time and compare the two
+   measurements with each other (`--measures 2`): any case that is not `same` shows how much noise
+   that case has on the machine type. That is the starting result, and the run ends there.
+3. Otherwise the before side is the measurement of the latest earlier run with the same `--days`,
+   `--bills-per-day` and `--seed`; with none, the run takes step 2 for those settings.
+   `bench compare` refuses two results whose settings differ, printing
+   `not compared: bench: the two results differ in profile: …` (for `--days` or `--bills-per-day`)
+   or `… in seed: …`. If it prints `not compared: …` because the two differ in `node`, `sqlite` or
+   `sqliteStat4`, run the command again with that run's commit as `--commit`, and compare against
+   its measurement. If it names `machine` (the processor, number of cores, memory, platform or
+   hostname differ), Amazon has handed out a different machine under the same type: take step 2
+   again, so the new machine record gets its own starting result.
+4. Run
+   `pnpm bench compare --before <earlier folder>/measure-1.json --after <new folder>/measure-1.json`
+   from `apps/server` in any checkout with `pnpm install` done, after copying the two files from the
+   test box; it only reads them. There is no pass mark: the rule is before against after on one
+   machine type. Each run rents its own machine, so two runs may land on different Amazon hosts,
+   and a before-and-after carries the noise between hosts as well as the change. The A1308
+   design's §5 says that the appendices' absolute figures come from the reference micro PC when
+   one is available, not from a developer Mac.
+
+### Running it on Amazon
+
+`apps/server/scripts/bench/aws-run.mjs` imports nothing outside Node, so it runs from any checkout
+without `pnpm install`. Run it on the test box with a full commit sha:
+
+```sh
+node apps/server/scripts/bench/aws-run.mjs --profile waitron-bench --commit <sha> \
+  --days 30 --bills-per-day 250 --seed 1 --max-hours 3 --results ~/bench-results [--measures 2]
+```
+
+Every flag but `--measures` is required; `--help` prints them. `--max-hours` is at least 0.25 and
+at most 24. Whether a full year (`--days 360`) builds and measures within 24 hours on a c7i.xlarge
+has not been measured. The commit must already be on GitHub: the rented machine fetches it from the
+public repository by its sha. As written, the script:
+
+1. refuses to start while any machine tagged `waitron.bench` exists in any state but `terminated`,
+   and then deletes what an earlier, killed run left behind: its key pairs, and the rule that lets
+   the caller's address reach the machine over SSH (the SSH rule, below);
+2. rents one c7i.xlarge with the Debian 13 image named in the script and a 100 GiB disk, set to be
+   deleted when it switches off, reachable over SSH from the caller's address only, and tells the
+   machine at first boot to switch off after `--max-hours`. Once Amazon reports the machine ready,
+   it lists the bench machines again: if another run started one at the same moment, this run gives
+   way, deletes its own machine and exits with status 1 (both runs may give way);
+3. stops before building unless the machine has a switch-off scheduled (`MODE=poweroff` in
+   systemd's schedule file; a scheduled restart does not count), takes the switch-off time from the
+   machine's own clock, and gives up 15 minutes before it (half the time, for a run under half an
+   hour), copying back what exists;
+4. builds and measures inside `node:26-slim` with its hostname fixed as `waitron-bench`, because
+   `bench measure` records the hostname and `bench compare` refuses two results whose machines
+   differ; it prints the latest day line every three minutes;
+5. copies `volume.json`, `request-timings.jsonl`, each measure result and its log, the compare
+   table (with `--measures 2` or more), the logs and `run.json` into a new folder,
+   `<results>/<UTC start>-<first 10 characters of the commit>-<days>d/` (for example
+   `20261202T180000-625f8bbcba-30d`), and refuses to start if that folder exists; the venue itself
+   is not kept;
+6. on finishing, failing, Ctrl-C or SIGTERM, deletes the machine, waits until Amazon reports it
+   `terminated`, writes that answer into `run.json`, and deletes the run's key pair and SSH rule.
+   A machine whose launch was still under way is looked for by its tag until two minutes after the
+   launch call ends. If the script cannot confirm the machine is gone, it prints `NOT DELETED:` with
+   the machine's id and exits with a non-zero status (1; 130 after Ctrl-C, 143 after SIGTERM); that
+   machine should still switch itself off at its time limit. The security group `waitron-bench`
+   itself is kept between runs; it costs nothing, and the next run clears any SSH rule a run left in
+   it (a run killed, stopped while it was opening SSH, or refused the rule's removal).
+
+The script reads the pnpm version from the checked-out commit's root `package.json` on the rented
+machine. Run on 2 December 2026 in Paris, the region then used, with lane G's `d618` profile,
+which may not read machines there, it stopped at step 1 with Amazon's `UnauthorizedOperation`
+message, exit status 1, and created no result folder. Run on 4 December 2026 in Stockholm with the
+`waitron-bench` role, it created the security group, imported its key pair and added its SSH rule;
+Amazon then refused `ec2:RunInstances` on the Debian image, and the script deleted the key pair,
+removed the rule and rented nothing. The role's image rule required the owner to be Debian's
+account number, but Amazon's permission check gives images from Amazon and its verified partners,
+Debian's among them, the owner `amazon` (its EC2 policy examples: the policy "allows users to
+launch instances from all AMIs owned by Amazon, or certain trusted and verified partners";
+`describe-images` shows Debian's `ImageOwnerAlias` as `amazon`). The rule then named `amazon`, and
+the next run, the same day at commit `b29e14dc70` with
+`--days 2 --bills-per-day 30 --seed 1 --max-hours 1.5 --measures 2`, went through every step: it
+built once and measured twice (all 13 cases `same` in its compare table), copied the results back,
+deleted the machine and exited 0. Amazon records the machine starting at 19:34:18 UTC and its
+deletion at 20:27:32 UTC, 53 minutes, about US$0.17 at the c7i.xlarge's US$0.1911 an hour
+(Amazon's on-demand price in eu-north-1, read 4 December 2026), plus its disk and public address
+for that time. Afterwards no machine tagged `waitron.bench` remained, the run's key pair was gone
+and the security group held no rule. The `NOT DELETED:`, giving-way and Ctrl-C paths have run only
+against stand-in `aws`, `ssh` and `scp` commands.
+
+**The one-time owner step**, about 10 minutes in the Waitron Dev account's console. Only an
+administrator of the account can create a role; lane G's login cannot. Roles and users (IAM) are
+not tied to a region, so these steps name none.
+
+The account's default network in Stockholm already exists (seen 3 December 2026); the script
+stops with an instruction to create one if it finds none.
+
+1. **IAM → Roles → Create role → Custom trust policy**: paste
+   `apps/server/scripts/bench/aws/trust.json`, which lets the existing user `d618-owner-login`
+   take the role. Continue without a managed policy, name the role **`waitron-bench`** and create
+   it. Then **Permissions → Add permissions → Create inline policy → JSON**: paste
+   `apps/server/scripts/bench/aws/policy.json`, name it `waitron-bench` and create it.
+2. **IAM → Users → `d618-owner-login` → Permissions → Add permissions → Create inline policy →
+   JSON**: paste `apps/server/scripts/bench/aws/user-policy.json`, name it `waitron-bench` and
+   create it.
+
+The account number in the files is not a secret. **What the role can and cannot do.** In Stockholm
+only, it can start c7i.xlarge machines from images published by Amazon or a partner it has verified
+(Debian's among them; the script itself uses only the one Debian image it names), with gp3 disks of
+at most 100 GiB each at the speed included in the disk's price, tagged `waitron.bench`, using only a
+security group and key pair carrying that tag, and change or delete only things carrying that tag.
+It can read a tagged machine's console output (the messages it prints while starting), which the
+script never does, so that a person can see why a machine never answered over SSH. It cannot create
+logins or roles, reach any other Amazon service, or touch lane G's machines. Amazon's permission
+rules cannot cap how many machines run at once, nor how many disks one machine is started with: the
+script refuses a second run and, if two start at the same moment, gives way after launching; someone
+using the role directly, outside the script, could start several, and each would still switch itself
+off only if started the script's way. Nothing else, including the budget action that
+`waitron-cloud/docs/d618-account-setup.md` describes (it covers lane G's launcher only), limits what
+this role spends. The policy allowed every call of the 4 December run that finished.
+
+Once the owner has done that, the lane, not the owner, adds this profile to the test box's
+`~/.aws/config`; no secret moves, because it uses the key the `d618-owner` profile already holds:
+
+```ini
+[profile waitron-bench]
+role_arn = arn:aws:iam::399258987100:role/waitron-bench
+source_profile = d618-owner
+region = eu-north-1
+```
 
 ### What it does not tell you
 

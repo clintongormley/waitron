@@ -1,0 +1,135 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "RunTaggedInstance",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:eu-north-1:399258987100:instance/*",
+      "Condition": {
+        "StringEquals": { "aws:RequestedRegion": "eu-north-1", "ec2:InstanceType": "c7i.xlarge" },
+        "Null": { "aws:RequestTag/waitron.bench": "false" }
+      }
+    },
+    {
+      "Sid": "RunTaggedVolume",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:eu-north-1:399258987100:volume/*",
+      "Condition": {
+        "StringEquals": { "aws:RequestedRegion": "eu-north-1", "ec2:VolumeType": "gp3" },
+        "NumericLessThanEquals": { "ec2:VolumeSize": "100" },
+        "NumericLessThanEqualsIfExists": {
+          "ec2:VolumeIops": "3000",
+          "ec2:VolumeThroughput": "125"
+        },
+        "Null": { "aws:RequestTag/waitron.bench": "false" }
+      }
+    },
+    {
+      "Sid": "RunFromDebianImage",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:eu-north-1::image/ami-*",
+      "Condition": {
+        "StringEquals": { "aws:RequestedRegion": "eu-north-1", "ec2:Owner": "amazon" }
+      }
+    },
+    {
+      "Sid": "RunInTheNetwork",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": [
+        "arn:aws:ec2:eu-north-1:399258987100:subnet/*",
+        "arn:aws:ec2:eu-north-1:399258987100:network-interface/*"
+      ],
+      "Condition": { "StringEquals": { "aws:RequestedRegion": "eu-north-1" } }
+    },
+    {
+      "Sid": "RunWithTaggedGroupAndKey",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": [
+        "arn:aws:ec2:eu-north-1:399258987100:security-group/*",
+        "arn:aws:ec2:eu-north-1:399258987100:key-pair/*"
+      ],
+      "Condition": {
+        "StringEquals": { "aws:RequestedRegion": "eu-north-1" },
+        "Null": { "aws:ResourceTag/waitron.bench": "false" }
+      }
+    },
+    {
+      "Sid": "TaggedSecurityGroup",
+      "Effect": "Allow",
+      "Action": "ec2:CreateSecurityGroup",
+      "Resource": "arn:aws:ec2:eu-north-1:399258987100:security-group/*",
+      "Condition": {
+        "StringEquals": { "aws:RequestedRegion": "eu-north-1" },
+        "Null": { "aws:RequestTag/waitron.bench": "false" }
+      }
+    },
+    {
+      "Sid": "SecurityGroupInTheVpc",
+      "Effect": "Allow",
+      "Action": "ec2:CreateSecurityGroup",
+      "Resource": "arn:aws:ec2:eu-north-1:399258987100:vpc/*",
+      "Condition": { "StringEquals": { "aws:RequestedRegion": "eu-north-1" } }
+    },
+    {
+      "Sid": "ChangeTaggedResources",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:AuthorizeSecurityGroupIngress",
+        "ec2:RevokeSecurityGroupIngress",
+        "ec2:TerminateInstances",
+        "ec2:DeleteKeyPair",
+        "ec2:GetConsoleOutput"
+      ],
+      "Resource": [
+        "arn:aws:ec2:eu-north-1:399258987100:security-group/*",
+        "arn:aws:ec2:eu-north-1:399258987100:instance/*",
+        "arn:aws:ec2:eu-north-1:399258987100:key-pair/*"
+      ],
+      "Condition": {
+        "StringEquals": { "aws:RequestedRegion": "eu-north-1" },
+        "Null": { "aws:ResourceTag/waitron.bench": "false" }
+      }
+    },
+    {
+      "Sid": "ImportTaggedKeyPair",
+      "Effect": "Allow",
+      "Action": "ec2:ImportKeyPair",
+      "Resource": "arn:aws:ec2:eu-north-1:399258987100:key-pair/*",
+      "Condition": {
+        "StringEquals": { "aws:RequestedRegion": "eu-north-1" },
+        "Null": { "aws:RequestTag/waitron.bench": "false" }
+      }
+    },
+    {
+      "Sid": "TagOnlyWhileCreating",
+      "Effect": "Allow",
+      "Action": "ec2:CreateTags",
+      "Resource": "arn:aws:ec2:eu-north-1:399258987100:*/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "eu-north-1",
+          "ec2:CreateAction": ["RunInstances", "CreateSecurityGroup", "ImportKeyPair"]
+        }
+      }
+    },
+    {
+      "Sid": "Reads",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DescribeInstances",
+        "ec2:DescribeInstanceStatus",
+        "ec2:DescribeImages",
+        "ec2:DescribeKeyPairs",
+        "ec2:DescribeSecurityGroups",
+        "ec2:DescribeVpcs"
+      ],
+      "Resource": "*",
+      "Condition": { "StringEquals": { "aws:RequestedRegion": "eu-north-1" } }
+    }
+  ]
+}
