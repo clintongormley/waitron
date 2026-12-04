@@ -41,6 +41,16 @@ it("keeps the browser menu off a basket line during a touch hold", async () => {
   expect(touchContextMenu(el.shadowRoot!.querySelector<HTMLElement>(".name")!)).toBe(true);
 });
 
+it("keeps the mouse context menu on a basket line that supports touch hold", async () => {
+  const { el } = await opening();
+  const name = el.shadowRoot!.querySelector<HTMLElement>(".name")!;
+  const events: Event[] = [];
+  name.addEventListener("contextmenu", (event) => events.push(event));
+  await userEvent.click(name, { button: "right" });
+  expect(events).toHaveLength(1);
+  expect(events[0]!.defaultPrevented).toBe(false);
+});
+
 it("keeps the browser menu on a basket line without hold for details", async () => {
   const { el } = await opening();
   el.lineDetails = false;

@@ -208,9 +208,12 @@ describe("HorizontalSwipe", () => {
     expect(remove).toHaveBeenCalledWith("pointercancel", expect.any(Function));
     up(1, 60, 0);
     expect(steps).toEqual([]);
+    remove.mockClear();
     start(2);
     up(2, -60, 0);
     expect(steps).toEqual([1]);
+    expect(remove).toHaveBeenCalledWith("pointerup", expect.any(Function));
+    expect(remove).toHaveBeenCalledWith("pointercancel", expect.any(Function));
   });
 });
 
