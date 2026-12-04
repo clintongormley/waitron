@@ -2,7 +2,12 @@ import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { sql } from "drizzle-orm";
-import { CLOUD_CONNECTION_FILE, SPARE_FOLLOW_DIR, VENUE_FILE } from "@waitron/store";
+import {
+  CLOUD_CONNECTION_FILE,
+  CLOUD_EMERGENCY_SPARE_FILE,
+  SPARE_FOLLOW_DIR,
+  VENUE_FILE,
+} from "@waitron/store";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -20,7 +25,7 @@ import {
   writeNodeMembership,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { generateNodeKeyPair, signDocumentBody } from "@waitron/membership";
+import { endorseKey, generateNodeKeyPair, signDocumentBody } from "@waitron/membership";
 import { NODE_MIGRATIONS, pinPrimaryKeyTx } from "@waitron/node-db";
 import {
   generationName,
@@ -30,6 +35,9 @@ import {
   type Follower,
 } from "@waitron/stream";
 import { createMemoryObjectStore } from "@waitron/stream/testing/memory-store.js";
+import { installationFixture } from "../test/cloud-installation-fixture.js";
+import { caCertPath } from "./box-secrets.js";
+import { createCloudBootConnection } from "./cloud-boot-connection.js";
 import { createCloudConnection } from "./cloud-client.js";
 import { emergencySpareReader } from "./cloud-emergency-spare.js";
 import { diskKeyId } from "./disk-root.js";
@@ -149,6 +157,14 @@ it("keeps the mirror's nominated keys across restarts and withholds them after i
     successorTunnelPublicKey: tunnelKey,
   });
   expect(await read()).toEqual(first);
+  const nominationFile = join(dir, CLOUD_EMERGENCY_SPARE_FILE);
+  const staged = JSON.parse(await readFile(nominationFile, "utf8"));
+  await writeFile(
+    nominationFile,
+    JSON.stringify({ ...staged, refused: true, operationId: randomUUID() }),
+  );
+  expect(await read()).toEqual(first);
+  expect(JSON.parse(await readFile(nominationFile, "utf8"))).toEqual(staged);
 
   const connectionFile = join(dir, CLOUD_CONNECTION_FILE);
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
@@ -168,6 +184,92 @@ it("keeps the mirror's nominated keys across restarts and withholds them after i
   await rm(connectionFile);
   leaveMirrorDuringRead = true;
   expect(await read()).toBeUndefined();
+});
+
+it("saves and renews only the live Cloud pair", async () => {
+  const deps = await setup("streams");
+  const f = await installationFixture(undefined, {
+    remoteAccess: () => ({ state: "ready", configuration: {} }),
+  });
+  onTestFinished(f.close);
+  await f.client.refresh();
+  const held = (await readNodeMembership(deps.db))!;
+  await writeNodeMembership(deps.db, {
+    ...held,
+    endorsements: [endorseKey(spare.nodeId, spare.publicKey, main.nodeId, main.privateKey)],
+  });
+  const cloud = createCloudBootConnection(
+    {
+      stateDir: f.stateDir,
+      managementOrigin: f.options.origin,
+      tunnelControlDir: dir,
+      environment: "preproduction",
+    },
+    f.options.origin,
+    f.options,
+    undefined,
+    undefined,
+    deps,
+    deps,
+    () => true,
+  )!;
+  const binding = {
+    ...(await cloud.emergencySpareSource())!,
+    sourceNodeId: main.nodeId,
+    nodeId: spare.nodeId,
+  };
+  const nomination = {
+    sourceNodeId: main.nodeId,
+    nodeId: spare.nodeId,
+    localPublicKey: spare.publicKey,
+    cloudPublicKey: generateKeyPairSync("ed25519")
+      .publicKey.export({ format: "der", type: "spki" })
+      .toString("base64url"),
+    tunnelPublicKey: randomBytes(32).toString("base64"),
+  };
+  const saved = async () =>
+    JSON.parse(await readFile(join(f.stateDir, CLOUD_CONNECTION_FILE), "utf8"));
+  await cloud.rememberEmergencySpare(binding, { ...nomination, localPublicKey: main.publicKey });
+  expect((await saved()).emergencySpare).toBeUndefined();
+  const ca = caCertPath(dir);
+  await mkdir(dirname(ca), { recursive: true });
+  await writeFile(ca, "fixture authority");
+  let replyVenue: string = randomUUID();
+  running = startSpareFollow({
+    ...deps,
+    mirror: false,
+    cloud,
+    readStream: () => ({ state: "streaming", generation }),
+    ask: async (_peer, requested) => {
+      expect(requested).toEqual(binding);
+      return {
+        follow: progress,
+        emergencySpare: {
+          ...binding,
+          venueId: replyVenue,
+          successorCloudPublicKey: nomination.cloudPublicKey,
+          successorTunnelPublicKey: nomination.tunnelPublicKey,
+        },
+      };
+    },
+  });
+  await vi.waitFor(async () =>
+    expect(await running!.status()).toMatchObject({ state: "following" }),
+  );
+  expect((await saved()).emergencySpare).toBeUndefined();
+  replyVenue = binding.venueId;
+  await vi.waitFor(async () => expect((await saved()).emergencySpare).toEqual(nomination));
+  await running.stop();
+  const now = Date.now(),
+    clock = vi.spyOn(Date, "now").mockReturnValue(now + 55 * 60000);
+  onTestFinished(() => clock.mockRestore());
+  await cloud.refresh();
+  const lastRenewal = () => f.requests.filter((v) => v[2] === "renew").at(-1)?.[7];
+  expect(lastRenewal()).toEqual(JSON.stringify({ emergencySpare: nomination }));
+  await withNodeTransaction(deps.node, (tx) => deletePairLinkTx(tx, main.nodeId));
+  clock.mockReturnValue(now + 110 * 60000);
+  await cloud.refresh();
+  expect(lastRenewal()).toBe("{}");
 });
 
 describe("spare following", () => {
@@ -288,61 +390,6 @@ describe("spare following", () => {
     await vi.waitFor(() => expect(events.at(-1)).toBe(`stop ${next}`));
     expect(running.progress()).toBeNull();
   });
-  it("takes nomination keys only from a reply for this pair and still reports the local copy", async () => {
-    const deps = await setup("streams");
-    const source = {
-      origin: "https://cloud.example.test",
-      sourceInstallationId: randomUUID(),
-      venueId: randomUUID(),
-    };
-    const expected = { ...source, sourceNodeId: main.nodeId, nodeId: spare.nodeId };
-    const successorCloudPublicKey = generateKeyPairSync("ed25519")
-      .publicKey.export({ format: "der", type: "spki" })
-      .toString("base64url");
-    const successorTunnelPublicKey = randomBytes(32).toString("base64");
-    let replyVenue = randomUUID();
-    const requests: unknown[] = [];
-    const nominations: unknown[] = [];
-    running = startSpareFollow({
-      ...deps,
-      mirror: false,
-      readStream: () => ({ state: "streaming", generation }),
-      ask: async (_peer, binding) => {
-        requests.push(binding);
-        return {
-          follow: progress,
-          emergencySpare: {
-            ...expected,
-            venueId: replyVenue,
-            successorCloudPublicKey,
-            successorTunnelPublicKey,
-          },
-        };
-      },
-      cloud: {
-        emergencySpareSource: async () => source,
-        rememberEmergencySpare: async (_binding, nomination) => {
-          nominations.push(nomination);
-        },
-      },
-    });
-    await vi.waitFor(async () =>
-      expect(await running!.status()).toMatchObject({ state: "following" }),
-    );
-    expect(requests[0]).toEqual(expected);
-    expect(nominations).toEqual([]);
-    replyVenue = source.venueId;
-    await vi.waitFor(() =>
-      expect(nominations).toContainEqual({
-        sourceNodeId: main.nodeId,
-        nodeId: spare.nodeId,
-        localPublicKey: spare.publicKey,
-        cloudPublicKey: successorCloudPublicKey,
-        tunnelPublicKey: successorTunnelPublicKey,
-      }),
-    );
-  });
-
   it("keeps cached reads off the network and invalidates generation/chart changes or malformed progress", async () => {
     const deps = await setup("streams");
     const clock = vi.spyOn(performance, "now").mockReturnValue(0);

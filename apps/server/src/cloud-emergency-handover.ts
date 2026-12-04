@@ -9,7 +9,11 @@ import { writeFileDurable } from "@waitron/provisioning";
 import { CLOUD_EMERGENCY_SPARE_FILE } from "@waitron/store";
 import type { CloudConnection } from "./cloud-client.js";
 import { readStagedEmergencySpare } from "./cloud-emergency-spare.js";
-import { successorInstallationId } from "./cloud-handover-sender.js";
+import {
+  cloudHandoverRetryMs,
+  isCloudHandoverRefusal,
+  successorInstallationId,
+} from "./cloud-handover-sender.js";
 import { postCloudInstallation, readInstallationReply } from "./cloud-installation.js";
 import { readTunnelPublicKey } from "./cloud-tunnel.js";
 import type { Logger } from "./logger.js";
@@ -120,10 +124,10 @@ export function emergencyCloudMove(
       );
       if (!response.ok) {
         await response.body?.cancel();
-        if ([400, 401, 403, 409].includes(response.status)) return stop("cloud_refused");
-        const seconds = Number(response.headers.get("retry-after"));
-        if (response.status === 429 && Number.isSafeInteger(seconds) && seconds > 0) {
-          staged.retryAt = Date.now() + seconds * 1000;
+        if (isCloudHandoverRefusal(response.status)) return stop("cloud_refused");
+        const retryMs = response.status === 429 ? cloudHandoverRetryMs(response) : undefined;
+        if (retryMs !== undefined) {
+          staged.retryAt = Date.now() + retryMs;
           await save();
         } else report("submit_unconfirmed");
         return;

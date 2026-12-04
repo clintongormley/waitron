@@ -31,6 +31,12 @@ export interface CloudHandoverSuccessor {
   operationId: string;
 }
 
+export const isCloudHandoverRefusal = (status: number) => [400, 401, 403, 409].includes(status);
+export function cloudHandoverRetryMs(response: Response): number | undefined {
+  const seconds = Number(response.headers.get("retry-after"));
+  if (Number.isSafeInteger(seconds) && seconds > 0) return seconds * 1000;
+}
+
 export function successorInstallationId(
   result: unknown,
   sourceInstallationId: string,
@@ -171,10 +177,10 @@ export function createCloudHandoverSender({
     try {
       const response = await post("submit", attempt.confirmation, 8000);
       if (response.status === 429) {
-        const seconds = Number(response.headers.get("retry-after"));
+        const retryMs = cloudHandoverRetryMs(response);
         await response.body?.cancel();
-        if (Number.isSafeInteger(seconds) && seconds > 0) {
-          attempt.retryMs = seconds * 1000;
+        if (retryMs !== undefined) {
+          attempt.retryMs = retryMs;
           replay = { path, after: Math.max(replay?.after ?? 0, now() + attempt.retryMs) };
           await save();
         }
@@ -182,7 +188,7 @@ export function createCloudHandoverSender({
       }
       if (!response.ok) {
         await response.body?.cancel();
-        if ([400, 401, 403, 409].includes(response.status)) await stop("cloud_refused");
+        if (isCloudHandoverRefusal(response.status)) await stop("cloud_refused");
         else report("submit_unconfirmed");
         return;
       }

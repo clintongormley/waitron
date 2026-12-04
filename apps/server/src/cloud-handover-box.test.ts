@@ -33,7 +33,7 @@ import {
 import { CLOUD_CONNECTION_FILE, CLOUD_EMERGENCY_SPARE_FILE, HANDOVER_DIR } from "@waitron/store";
 import { Hono } from "hono";
 import { expect, it, onTestFinished, vi } from "vitest";
-import { createCloudConnection } from "./cloud-client.js";
+import { createCloudConnection, type CloudConnection } from "./cloud-client.js";
 import { cloudMove } from "./cloud-handover-box.js";
 import { keepCloudHandoverKeys, type CloudHandoverKeys } from "./cloud-handover-keys.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
@@ -63,6 +63,7 @@ async function setup({
   chartPost = Promise.resolve(),
   emergency = false,
   independentlyPaired = false,
+  adopt,
   onEligibility = () => {},
 }: {
   staleChart?: boolean;
@@ -81,6 +82,7 @@ async function setup({
   onEligibility?: () => void;
   emergency?: boolean;
   independentlyPaired?: boolean;
+  adopt?: CloudConnection["adoptPlannedHandover"];
 } = {}) {
   const stateDir = await mkdtemp(join(tmpdir(), "waitron-box-move-"));
   onTestFinished(async () => {
@@ -195,32 +197,28 @@ async function setup({
     forgetVenueId: async () => {},
   });
   if (emergency) {
-    const attempt = JSON.parse(await readFile(join(operationDir, "cloud-keys.json"), "utf8"));
-    await mkdir(join(stateDir, "cloud"));
-    await writeFile(
-      join(stateDir, CLOUD_EMERGENCY_SPARE_FILE),
-      JSON.stringify({
-        origin,
-        venueId,
-        sourceInstallationId,
-        sourceNodeId,
-        nodeId,
-        ...cloudKeys,
-        cloudPrivateKey: attempt.cloudPrivateKey,
-      }),
-      { mode: 0o600 },
+    const { cloudPrivateKey } = JSON.parse(
+      await readFile(join(operationDir, "cloud-keys.json"), "utf8"),
     );
+    const writeState = (file: string, value: object) =>
+      writeFile(join(stateDir, file), JSON.stringify(value), { mode: 0o600 });
+    await mkdir(join(stateDir, "cloud"));
+    await writeState(CLOUD_EMERGENCY_SPARE_FILE, {
+      origin,
+      venueId,
+      sourceInstallationId,
+      sourceNodeId,
+      nodeId,
+      ...cloudKeys,
+      cloudPrivateKey,
+    });
     if (independentlyPaired)
-      await writeFile(
-        join(stateDir, CLOUD_CONNECTION_FILE),
-        JSON.stringify({
-          version: 4,
-          origin,
-          privateKey: attempt.cloudPrivateKey,
-          publicKey: cloudKeys.successorCloudPublicKey,
-        }),
-        { mode: 0o600 },
-      );
+      await writeState(CLOUD_CONNECTION_FILE, {
+        version: 4,
+        origin,
+        privateKey: cloudPrivateKey,
+        publicKey: cloudKeys.successorCloudPublicKey,
+      });
   }
   const requests: { url: string; installationId: string; body: unknown }[] = [];
   const nonce = randomBytes(32).toString("base64url");
@@ -249,6 +247,7 @@ async function setup({
         log: () => {},
         cloudConnection: {
           ...cloud,
+          adoptPlannedHandover: adopt ?? cloud.adoptPlannedHandover,
           plannedHandoverVenue() {
             onEligibility();
             return cloud.plannedHandoverVenue();
@@ -295,6 +294,10 @@ async function setup({
   return {
     run: async () => pass?.(new AbortController().signal),
     requests,
+    reply,
+    successorTunnelPublicKey,
+    readNomination: () => readFile(join(stateDir, CLOUD_EMERGENCY_SPARE_FILE), "utf8"),
+    stateDir,
     sourceInstallationId,
     operationId,
     venueId,
@@ -376,6 +379,14 @@ it.each([
   },
 );
 
+it("still runs a planned Cloud move with damaged emergency state", async () => {
+  const box = await setup();
+  await mkdir(join(box.stateDir, "cloud"));
+  await writeFile(join(box.stateDir, CLOUD_EMERGENCY_SPARE_FILE), "{", { mode: 0o600 });
+  await box.run();
+  expect(box.requests).toEqual([box.expectedChallenge]);
+});
+
 it("waits for the membership chart post before checking whether it can send a move", async () => {
   const events: string[] = [];
   let release = () => {};
@@ -420,6 +431,47 @@ it("reuses the committed emergency move's exact chart when Cloud intake is uncer
   await box.restart();
   expect(box.requests).toEqual([box.requests[0], box.requests[0]]);
 });
+
+it.each([true, false])(
+  "adopts only the matching emergency placement (matches: %s)",
+  async (matches) => {
+    const adopt = vi.fn<CloudConnection["adoptPlannedHandover"]>(async (_successor, authorized) =>
+      authorized(),
+    );
+    const box = await setup({
+      emergency: true,
+      operationScenario: "emergency",
+      activation: "emergency",
+      adopt,
+    });
+    const { venueId, successorTunnelPublicKey: tunnelPublicKey } = box,
+      installationId = randomUUID();
+    box.reply.mockReturnValueOnce(
+      Response.json({
+        installationId,
+        venueId,
+        placement: {
+          installationId,
+          venueId,
+          address: "10.77.1.2",
+          port: 443,
+          endpoint: "gw.example.test:51820",
+          peerPublicKey: matches ? tunnelPublicKey : randomBytes(32).toString("base64"),
+          gatewayPublicKey: randomBytes(32).toString("base64"),
+        },
+      }),
+    );
+    await box.run();
+    if (matches) {
+      const [successor] = adopt.mock.lastCall ?? [];
+      expect(successor).toMatchObject({ installationId, venueId, tunnelPublicKey });
+      await expect(box.readNomination()).rejects.toMatchObject({ code: "ENOENT" });
+    } else {
+      expect(adopt).not.toHaveBeenCalled();
+      expect(JSON.parse(await box.readNomination())).toHaveProperty("refused", true);
+    }
+  },
+);
 
 it.each(["uncommitted", "rotated", "independently paired"] as const)(
   "keeps Cloud untouched with an %s emergency move",

@@ -255,6 +255,22 @@ it("aborts an in-flight exchange while keeping its durable intent for retry", as
       code: "cloud.unavailable",
     });
     await started;
+    const client = createCloudConnection({
+      ...f.options,
+      validateEmergencySpare: async () => true,
+    });
+    const binding = {
+      origin: f.options.origin,
+      venueId: randomUUID(),
+      sourceInstallationId: randomUUID(),
+      sourceNodeId: randomUUID(),
+      nodeId: randomUUID(),
+    };
+    let remembered = false;
+    void client.rememberEmergencySpare(binding, undefined).then(() => {
+      remembered = true;
+    });
+    await vi.waitFor(() => expect(remembered).toBe(true), { timeout: 500 });
     controller.abort();
     await pending;
     release();

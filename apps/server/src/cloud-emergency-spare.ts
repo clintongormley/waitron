@@ -18,17 +18,15 @@ import {
 import { readTunnelPublicKey } from "./cloud-tunnel.js";
 import type { PeerStatusApiDeps } from "./peer-status-api.js";
 
-export interface EmergencySpareBinding {
+interface EmergencySpareSource {
   origin: string;
   venueId: string;
   sourceInstallationId: string;
+}
+export interface EmergencySpareBinding extends EmergencySpareSource {
   sourceNodeId: string;
   nodeId: string;
 }
-export type EmergencySpareSource = Pick<
-  EmergencySpareBinding,
-  "origin" | "venueId" | "sourceInstallationId"
->;
 export type EmergencySpareReply = EmergencySpareBinding & CloudHandoverKeys;
 interface StagedEmergencySpare extends EmergencySpareReply {
   cloudPrivateKey: string;
@@ -75,10 +73,17 @@ function sameBinding(binding: EmergencySpareBinding, value: unknown) {
 export async function readStagedEmergencySpare(
   path: string,
 ): Promise<StagedEmergencySpare | undefined> {
+  let text: string;
   try {
     const info = await lstat(path);
     if (!info.isFile() || (info.mode & 0o077) !== 0 || info.size > 65536) return;
-    const staged = JSON.parse(await readFile(path, "utf8")) as StagedEmergencySpare;
+    text = await readFile(path, "utf8");
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return;
+    throw error;
+  }
+  try {
+    const staged = JSON.parse(text) as StagedEmergencySpare;
     if (!readEmergencySpareBinding(staged) || !readCloudHandoverKeys(staged)) return;
     const key = createPrivateKey({
       key: Buffer.from(staged.cloudPrivateKey, "base64url"),
@@ -90,8 +95,8 @@ export async function readStagedEmergencySpare(
       staged.successorCloudPublicKey
     )
       return staged;
-  } catch (error) {
-    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+  } catch {
+    return undefined;
   }
 }
 
@@ -150,17 +155,13 @@ export function emergencySpareReader(
       if (!successorTunnelPublicKey) return;
       const saved = await readStagedEmergencySpare(path);
       if (venueId !== (await cloud.plannedHandoverVenue()) || !isMirror()) return;
-      if (
-        sameBinding(binding, saved) &&
-        saved?.successorTunnelPublicKey === successorTunnelPublicKey
-      )
-        return {
-          ...binding,
-          successorCloudPublicKey: saved.successorCloudPublicKey,
-          successorTunnelPublicKey,
-        };
-      const { cloudPrivateKey, successorCloudPublicKey } = newCloudHandoverKeys();
+      const kept =
+        saved?.successorTunnelPublicKey === successorTunnelPublicKey && sameBinding(binding, saved)
+          ? saved
+          : undefined;
+      const { cloudPrivateKey, successorCloudPublicKey } = kept ?? newCloudHandoverKeys();
       const reply = { ...binding, successorCloudPublicKey, successorTunnelPublicKey };
+      if (kept && !kept.operationId && !kept.chart && !kept.retryAt && !kept.refused) return reply;
       await mkdir(dirname(path), { recursive: true, mode: 0o700 });
       await writeFileDurable(path, JSON.stringify({ ...reply, cloudPrivateKey }), 0o600);
       return isMirror() ? reply : undefined;

@@ -3,7 +3,7 @@ import { mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { readPairSecret, type KeyRing } from "@waitron/credentials";
 import { readNodeMembership, type Database, type NodeDatabase } from "@waitron/db";
-import { routableServers, servingPrimaryNodeId, standingOf } from "@waitron/membership";
+import { routableServers, servingPrimaryNodeId } from "@waitron/membership";
 import { readPairLink, readPinnedPrimaryKey } from "@waitron/node-db";
 import { codeOf } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
@@ -211,31 +211,23 @@ export function startSpareFollow(deps: SpareFollowDeps) {
       const logNominationError = (error: unknown): undefined => {
         deps.log("info", "cloud.emergency_spare_read_failed", { errorCode: codeOf(error) });
       };
-      const trustedKey = await peerKeyOf(deps, chart);
       const source =
-        cloud &&
-        (authority || deps.ask) &&
-        peer.url.startsWith("https:") &&
-        standingOf(chart, peer.nodeId) === "serving-secondary" &&
-        (deps.ask || trustedKey(peer.nodeId) === link.peerPublicKey)
+        cloud && authority && peer.url.startsWith("https:") && peer.standing === "serving-secondary"
           ? await cloud.emergencySpareSource().catch(logNominationError)
           : undefined;
-      const nomination = source && { ...source, sourceNodeId: deps.nodeId, nodeId: peer.nodeId };
-      let refused = false;
-      const ask = (binding?: EmergencySpareBinding) =>
-        askPeerStatus({
-          sign: (body) => signAsThisBox(deps, "query", body),
-          query: binding && { ...binding, purpose: "cloud-emergency-spare" },
-          publicKeyOf: trustedKey,
-          authorityOf: () => authority,
-          lookup: deps.lookup,
-          timeoutMs: 5000,
-          onSilent: (_id, reason) => {
-            refused = reason === "refused";
-          },
-        })(peer);
-      let answer = deps.ask ? await deps.ask(peer, nomination) : await ask(nomination);
-      if (!answer && nomination && refused) answer = await ask();
+      const nomination = source
+        ? { ...source, sourceNodeId: deps.nodeId, nodeId: peer.nodeId }
+        : undefined;
+      const answer = deps.ask
+        ? await deps.ask(peer, nomination)
+        : await askPeerStatus({
+            sign: (body) => signAsThisBox(deps, "query", body),
+            query: nomination && { ...nomination, purpose: "cloud-emergency-spare" },
+            publicKeyOf: await peerKeyOf(deps, chart),
+            authorityOf: () => authority,
+            lookup: deps.lookup,
+            timeoutMs: 5000,
+          })(peer);
       if (cloud && nomination && answer?.emergencySpare !== undefined) {
         const spare = emergencySpareFromReply(
           nomination,

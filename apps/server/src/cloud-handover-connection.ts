@@ -1,4 +1,5 @@
 import type { EmergencySpare } from "@waitron/contract";
+import { codeOf } from "@waitron/server-kit";
 import type { CloudConnectionOptions, SavedCloudState } from "./cloud-client-types.js";
 import type { CloudHandoverSuccessor } from "./cloud-handover-sender.js";
 import { renewCloudHandover } from "./cloud-installation.js";
@@ -45,15 +46,17 @@ export function cloudHandoverConnection({
           state?.version !== 2 ||
           !source ||
           !sameEmergencySpareSource(source, binding) ||
-          (spare && !(await options.validateEmergencySpare!(spare))) ||
-          JSON.stringify(state.emergencySpare) === JSON.stringify(spare)
+          JSON.stringify(state.emergencySpare) === JSON.stringify(spare) ||
+          (spare && !(await options.validateEmergencySpare!(spare)))
         )
           return;
         if (spare) state.emergencySpare = spare;
         else if (state.emergencySpare?.nodeId === binding.nodeId) delete state.emergencySpare;
         else return;
         await save(state);
-      }, true);
+      }).catch((error: unknown) => {
+        if (codeOf(error) !== "cloud.busy") throw error;
+      });
     },
     plannedHandoverOrigin: origin,
     async plannedHandoverVenue() {
