@@ -4901,6 +4901,9 @@ inside the drop box for `wt-file-input`. A paragraph placed beside the `wt-input
 no description (measured 2026-09-26 with Playwright 1.63.0's Chromium, reading its accessibility
 tree; the same reference inside the shadow root did describe it).
 
+Use `help-text` on `wt-input` or `wt-price-input` for an explanation that needs to stay visible,
+such as what goes into a percentage. It wraps under the field and supplies its accessible description.
+
 #### Addresses
 
 Use `wt-address-lookup` for the street field. The same field accepts manual entry and offers

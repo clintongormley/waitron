@@ -639,7 +639,8 @@ const en = {
   "venue.name": "Department name",
   "venue.trading_name": "Trading name",
   "venue.estimated_margin": "Estimated margin",
-  "venue.estimated_margin_hint": "Used to estimate the cost of free items",
+  "venue.estimated_margin_hint":
+    "What is left of the price without VAT after ingredients and preparation, staff time included. Used to value what you give away free.",
   "venue.estimated_margin_invalid": "Enter a percentage from 0 to 100 with at most two decimals.",
   "venue.operation_description": "Invoice operation description",
   "venue.operation_description_hint": "Sent to the tax agency; not printed",
@@ -1769,7 +1770,8 @@ const es: Record<keyof typeof en, string> = {
   "venue.name": "Nombre del departamento",
   "venue.trading_name": "Nombre comercial",
   "venue.estimated_margin": "Margen estimado",
-  "venue.estimated_margin_hint": "Para estimar el coste de las invitaciones",
+  "venue.estimated_margin_hint":
+    "Lo que queda del precio sin IVA tras descontar los ingredientes y la preparación, incluido el tiempo del personal. Sirve para valorar lo que das gratis.",
   "venue.estimated_margin_invalid":
     "Introduce un porcentaje de 0 a 100 con dos decimales como máximo.",
   "venue.operation_description": "Descripción de la operación",
@@ -2268,6 +2270,12 @@ const es: Record<keyof typeof en, string> = {
   "floor_plans.is_default": "El conjunto predeterminado no se puede eliminar.",
 };
 
-export const VENUE_SERVICE_STRINGS = { en, es };
+const ca = {
+  "venue.estimated_margin": "Marge estimat",
+  "venue.estimated_margin_hint":
+    "El que queda del preu sense IVA després de descomptar els ingredients i la preparació, inclòs el temps del personal. Serveix per valorar el que dones de franc.",
+} satisfies Partial<Record<keyof typeof en, string>>;
+
+export const VENUE_SERVICE_STRINGS = { en, es, "ca-ES": ca };
 registerCatalogue(VENUE_SERVICE_STRINGS);
 export const t = makeT<keyof typeof en>();

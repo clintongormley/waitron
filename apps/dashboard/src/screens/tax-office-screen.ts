@@ -111,8 +111,11 @@ export class TaxOfficeScreen extends LitElement {
         display: flex;
         flex-wrap: wrap;
         gap: var(--wt-space-3);
-        align-items: end;
+        align-items: start;
         margin-bottom: var(--wt-space-4);
+      }
+      .filters wt-button {
+        margin-block-start: calc(var(--wt-field-height) - var(--wt-tap-min));
       }
       .filters wt-combobox {
         width: calc(var(--wt-cell-name-max-width) + var(--wt-space-4));
@@ -669,7 +672,7 @@ export class TaxOfficeScreen extends LitElement {
     return html`<wt-price-input
       name=${key}
       label=${t(label)}
-      placeholder=${hint === undefined ? "" : t(hint)}
+      help-text=${hint === undefined ? "" : t(hint)}
       fixed-unit
       unit=${key === "rate" ? "%" : ""}
       locale=${key === "amount" ? currentLocale() : ""}

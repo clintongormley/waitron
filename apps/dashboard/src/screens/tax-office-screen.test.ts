@@ -258,6 +258,17 @@ it("shows a negative amount to two decimals after leaving without issuing anothe
   expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(2);
 });
 
+it("keeps the amount filter explanation visible below the field", async () => {
+  const el = await mount({ listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([])) });
+  const root = field(el, "amount").shadowRoot!;
+  const input = root.querySelector("input")!;
+  expect(input.placeholder).toBe("");
+  const help = root.querySelector<HTMLElement>("[data-hint]")!;
+  expect(help.textContent).toBe(en["tax_office.amount_hint"]);
+  expect(help.getBoundingClientRect().height).toBeGreaterThan(1);
+  expect(input.getAttribute("aria-describedby")?.split(" ")).toContain(help.id);
+});
+
 it("marks a leading-zero amount when leaving the filter", async () => {
   history.replaceState(null, "", "/invoices/from/2026-11-01/to/2026-11-30");
   const listTaxOfficeInvoices = vi.fn().mockResolvedValue(page([]));

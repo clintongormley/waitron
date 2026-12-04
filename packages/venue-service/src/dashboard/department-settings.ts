@@ -1003,7 +1003,7 @@ export class DepartmentSettings extends LitElement {
           <wt-price-input
             name="estimatedMargin"
             label=${t("venue.estimated_margin")}
-            hint=${t("venue.estimated_margin_hint")}
+            help-text=${t("venue.estimated_margin_hint")}
             fixed-unit
             unit="%"
             decimal-locale=${currentLocale()}

@@ -73,5 +73,6 @@ The **Wrong VAT rates** sheet lists the takeaway sales charged a rate later
 [recorded as wrong](products.md#vat), with the VAT short or overpaid on each.
 
 Set a department's margin in **Departments and zones**: open the department and fill in
-**Estimated margin** on its **Details** tab. The workbook uses the margins saved when you
-download it, so changing one also changes the estimates for earlier periods.
+**Estimated margin** on its **Details** tab. What is left of the price without VAT after ingredients
+and preparation, staff time included. Used to value what you give away free. The workbook uses the
+margins saved when you download it, so changing one also changes the estimates for earlier periods.
