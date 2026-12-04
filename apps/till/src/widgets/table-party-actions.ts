@@ -29,7 +29,6 @@ export function partyActionRow<Action extends string>(
   key: StringKey,
   value: string | number | null,
   choose: (event: Event, action: Action) => void,
-  divider = true,
   disabled = false,
 ) {
   return html`<button
@@ -39,7 +38,7 @@ export function partyActionRow<Action extends string>(
     ?disabled=${disabled}
     @click=${(event: Event) => choose(event, action)}
   >
-    <wt-menu-row label=${t(key)} .value=${value ?? ""} chevron ?divider=${divider}></wt-menu-row>
+    <wt-menu-row label=${t(key)} .value=${value ?? ""} chevron></wt-menu-row>
   </button>`;
 }
 

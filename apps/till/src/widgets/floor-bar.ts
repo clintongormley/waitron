@@ -1,8 +1,7 @@
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import {
   buildZoneTabs,
-  menuSheetGroupDividers,
-  menuSheetGroupHeadingStyles,
+  menuSheetSectionHeadingStyles,
   type WtRowActions,
   type ZoneTab,
 } from "@waitron/ui";
@@ -111,7 +110,6 @@ export const floorScreenLayoutStyles = css`
 
 export const floorBarStyles = css`
   ${floorZonePagingStyles}
-  ${menuSheetGroupDividers}
   ${floorMenuLayerStyles}
   .floor-controls {
     container-type: inline-size;
@@ -206,9 +204,6 @@ export const floorBarStyles = css`
     border: var(--wt-field-line-width) solid var(--wt-color-border);
     translate: 0 calc(-1 * var(--wt-space-2));
   }
-  .floor-bar wt-row-actions::part(rows) {
-    padding-inline: var(--wt-space-4);
-  }
   .floor-bar .floor-menu[data-sheet-panel]::part(popup) {
     /* The floating sheet is raised above the bar after placement. Reserve that space at the top. */
     padding-block-start: calc(var(--wt-keyboard-top) + var(--wt-space-2));
@@ -223,8 +218,8 @@ export const floorBarStyles = css`
     mask-image: linear-gradient(
       to bottom,
       transparent,
-      var(--wt-color-menu-sheet-ground) var(--fade-top, 0px),
-      var(--wt-color-menu-sheet-ground) calc(100% - var(--fade-bottom, 0px)),
+      var(--wt-color-bg) var(--fade-top, 0px),
+      var(--wt-color-bg) calc(100% - var(--fade-bottom, 0px)),
       transparent
     );
     scroll-padding-block: var(--fade-top, 0px) var(--fade-bottom, 0px);
@@ -306,10 +301,7 @@ export const floorBarStyles = css`
     color: var(--wt-action-native-icon-color);
   }
   .floor-bar [data-menu-heading] {
-    ${menuSheetGroupHeadingStyles}
-  }
-  .floor-bar [data-floor-zone-chooser] [role="group"] + [data-sheet-group] {
-    margin-block-start: var(--wt-space-4);
+    ${menuSheetSectionHeadingStyles}
   }
   .floor-menu .logout {
     --wt-font-weight-normal: var(--wt-font-weight-bold);
@@ -413,7 +405,6 @@ export function floorMoreSheet(
     icon="hamburger"
     align="end"
     bottom-sheet
-    sheet-variant="menu"
     focus-sheet
     label=${transferMoreLabel(count)}
   >
@@ -439,7 +430,6 @@ export function floorMoreRow(
   const logout = options.className === "logout";
   return html`<wt-menu-row
     action
-    ?divider=${!logout}
     .chevron=${!logout && !options.disabled}
     ?disabled=${options.disabled}
     data-clock-action=${options.clock === "retry" ? nothing : (options.clock ?? nothing)}
@@ -731,7 +721,6 @@ export function floorZoneControls(
   return html`<wt-row-actions
       data-floor-zone-chooser
       bottom-sheet
-      sheet-variant="menu"
       label=${name}
       sheet-label=${t("floor.zones")}
       @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
@@ -746,7 +735,7 @@ export function floorZoneControls(
         ${floorMenuLayers(
           plan ? [plan] : [],
           (link) => html`
-            <div data-sheet-group>
+            <div>
               ${
                 selectAll === undefined || tabs.length === 0
                   ? nothing
@@ -759,10 +748,10 @@ export function floorZoneControls(
                       @click=${selectAll}
                     >
                       <wt-icon data-row-check name="menu-check" size="lg"></wt-icon>
-                      <wt-menu-row divider label=${t("floor.all_zones")}></wt-menu-row>
+                      <wt-menu-row label=${t("floor.all_zones")}></wt-menu-row>
                     </button>`
               }
-              ${tabs.map(({ key, name }, index) => {
+              ${tabs.map(({ key, name }) => {
                 const mark = marks.get(key);
                 return html`<button
                   type="button"
@@ -773,16 +762,11 @@ export function floorZoneControls(
                   @click=${() => select(key)}
                 >
                   <wt-icon data-row-check name="menu-check" size="lg"></wt-icon>
-                  <wt-menu-row
-                    ?divider=${index < tabs.length - 1 || counters.length > 0 || kitchen.length === 0}
-                    label=${name}
-                  >
-                    ${mark ? zoneMark(mark) : nothing}
-                  </wt-menu-row>
+                  <wt-menu-row label=${name}> ${mark ? zoneMark(mark) : nothing} </wt-menu-row>
                 </button>`;
               })}
               ${counters.map(
-                ({ id, name, words }, index) =>
+                ({ id, name, words }) =>
                   html`<button
                     type="button"
                     role=${activeCounter === undefined ? "menuitem" : "menuitemradio"}
@@ -792,9 +776,7 @@ export function floorZoneControls(
                     @click=${() => openCounter(id)}
                   >
                     ${activeCounter === undefined ? nothing : html`<wt-icon data-row-check name="menu-check" size="lg"></wt-icon>`}
-                    <wt-menu-row
-                      ?divider=${index < counters.length - 1 || kitchen.length === 0}
-                      label=${name}
+                    <wt-menu-row label=${name}
                       >${words === undefined ? nothing : zoneMark({ kind: "ready", words })}</wt-menu-row
                     >
                   </button>`,
@@ -805,7 +787,7 @@ export function floorZoneControls(
                 ? nothing
                 : html` <div role="group" aria-label=${t("floor.kitchen_screens")}>
                     <div data-menu-heading aria-hidden="true">${t("floor.kitchen_screens")}</div>
-                    <div data-sheet-group>
+                    <div>
                       ${kitchen.map(
                         ({ label, stationId, words }) =>
                           html`<button
@@ -815,7 +797,7 @@ export function floorZoneControls(
                             data-floor-kitchen-row
                             @click=${() => openKitchen(stationId)}
                           >
-                            <wt-menu-row divider label=${label}>
+                            <wt-menu-row label=${label}>
                               ${words === undefined ? nothing : zoneMark({ kind: stationId === undefined ? "ready" : undefined, words })}
                             </wt-menu-row>
                           </button>`,
@@ -823,7 +805,7 @@ export function floorZoneControls(
                     </div>
                   </div>`
             }
-            <div data-sheet-group>
+            <div>
               ${plan ? link(plan) : nothing}
               <button
                 type="button"

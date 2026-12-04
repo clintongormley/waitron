@@ -46,12 +46,11 @@ export function billNoteMenu(
   return html`<wt-row-actions
     class="bill-actions table-action-sheet"
     bottom-sheet
-    sheet-variant="menu"
     sheet-heading=${label}
     label=${t("table.bill_actions")}
     @wt-row-actions-toggle=${place}
   >
-    <div data-sheet-group>
+    <div>
       <button
         type="button"
         data-row-choice

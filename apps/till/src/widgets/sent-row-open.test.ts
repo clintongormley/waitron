@@ -1,3 +1,4 @@
+import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { type LitElement, nothing } from "lit";
@@ -1511,12 +1512,10 @@ it("More opens the menu sheet and asks for the dish's details, without serving",
   await tap(el, toggle("burger-2"));
   const more = find(el, "li[data-open] [data-sent-more]") as HTMLElement & {
     bottomSheet: boolean;
-    sheetVariant: string;
     icon: string;
     updateComplete: Promise<unknown>;
   };
   expect(more.bottomSheet).toBe(true);
-  expect(more.sheetVariant).toBe("menu");
   expect(more.icon).toBe("kebab");
   expect(more.getAttribute("sheet-label")).toBe("3 Burger");
   const trigger = more.shadowRoot!.querySelector<HTMLButtonElement>("button[part=trigger]")!;
@@ -1569,9 +1568,9 @@ it.each(["en", "es"] as const)(
       more.shadowRoot!.querySelector<HTMLButtonElement>("button[part=trigger]")!,
     );
     await more.updateComplete;
-    const group = more.querySelector("[data-sheet-group]")!;
-    const style = getComputedStyle(group);
-    const edge = group.getBoundingClientRect().left;
+    const sheet = actionSheetPart(more.shadowRoot!);
+    const style = getComputedStyle(sheet);
+    const edge = sheet.getBoundingClientRect().left;
     const start = Number.parseFloat(style.getPropertyValue("--wt-menu-row-padding-start"));
     const space3 = Number.parseFloat(style.getPropertyValue("--wt-space-3"));
     expect(start).toBeGreaterThan(0);

@@ -10,13 +10,15 @@ export class WtMenuRow extends LitElement {
     baseStyles,
     css`
       :host {
+        --menu-row-divider: var(--wt-sheet-row-divider-width, 0px);
+        border-block-end: var(--menu-row-divider) solid var(--wt-color-border);
         display: flex;
         align-items: center;
         width: 100%;
       }
 
       :host([divider]) {
-        border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
+        --menu-row-divider: var(--wt-field-line-width);
       }
 
       .row {
@@ -25,7 +27,13 @@ export class WtMenuRow extends LitElement {
         align-items: center;
         gap: var(--wt-menu-row-gap);
         min-width: var(--wt-tap-min);
-        min-height: max(var(--wt-tap-min), var(--wt-menu-row-height));
+        min-height: max(
+          var(--wt-tap-min),
+          var(--wt-menu-row-height) - max(
+              var(--menu-row-divider),
+              var(--wt-menu-row-outer-divider, 0px)
+            )
+        );
         padding-block: 0;
         padding-inline: var(--wt-menu-row-padding-start) var(--wt-space-4);
         border: 0;
@@ -35,9 +43,6 @@ export class WtMenuRow extends LitElement {
         font-size: var(--wt-menu-row-label-size);
         font-weight: var(--wt-font-weight-normal);
         text-align: start;
-      }
-      :host([divider]) .row {
-        min-height: max(var(--wt-tap-min), var(--wt-menu-row-height) - var(--wt-field-line-width));
       }
       button.row:not(:disabled) {
         cursor: pointer;

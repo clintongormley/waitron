@@ -164,14 +164,13 @@ function choice(view: SentDishSheetView, { action, act, keepOpen }: SentSheetCho
     @click=${act}
   >
     <wt-icon name=${icon} size="lg" aria-hidden="true"></wt-icon>
-    <wt-menu-row divider label=${t(words)} ?chevron=${t(words).endsWith("…")}></wt-menu-row>
+    <wt-menu-row label=${t(words)} ?chevron=${t(words).endsWith("…")}></wt-menu-row>
   </button>`;
 }
 
 function parts(view: SentDishSheetView, part: SentPartStep): TemplateResult {
   const tone = part.action === "void" ? "danger" : "";
-  return html`<div data-sheet-group>
-    <wt-answer-row
+  return html`<wt-answer-row
       data-sent-part="unserved"
       label=${part.unserved}
       tone=${tone}
@@ -184,8 +183,7 @@ function parts(view: SentDishSheetView, part: SentPartStep): TemplateResult {
       tone=${tone}
       ?disabled=${view.disabled}
       @click=${() => part.pick(true)}
-    ></wt-answer-row>
-  </div>`;
+    ></wt-answer-row>`;
 }
 
 /** The which-part step's Back, named for the action the step belongs to. */
@@ -203,7 +201,7 @@ function partBack(part: SentPartStep): TemplateResult {
 }
 
 /** An opened sent row's More sheet: the dish's facts, then the actions the screen offers for it in
- * one group, Cancel… last in a group of its own; or, where Cancel… or Discount… may take either part
+ * order, with Cancel… last; or, where Cancel… or Discount… may take either part
  * of a partly served row and is tapped, which part it takes. */
 export function sentDishSheet(view: SentDishSheetView): TemplateResult {
   if (view.part !== undefined)
@@ -212,9 +210,7 @@ export function sentDishSheet(view: SentDishSheetView): TemplateResult {
     view.choices.filter((each) => each.action === action).map((each) => choice(view, each)),
   );
   const cancel = view.choices.find((each) => each.action === "void");
-  return html`${facts(view)}${
-    ordinary.length === 0 ? nothing : html`<div data-sheet-group>${ordinary}</div>`
-  }${cancel === undefined ? nothing : html`<div data-sheet-group>${choice(view, cancel)}</div>`}`;
+  return html`${facts(view)}${ordinary}${cancel === undefined ? nothing : choice(view, cancel)}`;
 }
 
 /** What the sheet may offer for its dish; `*Served` takes the served part of a partly served row. */

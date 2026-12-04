@@ -148,7 +148,7 @@ describe("a table's sent dish moves station in a step sheet", () => {
   });
 
   it.each([390, 1280])(
-    "draws the stations in one group on the ⋮ sheet's ground at %i wide",
+    "draws the stations across the same surface as the dish actions at %i wide",
     async (width) => {
       await page.viewport(width, 800);
       const { el } = await tableWithSentWine({}, width);
@@ -158,23 +158,17 @@ describe("a table's sent dish moves station in a step sheet", () => {
       const dishGround = getComputedStyle(
         actionSheetPart(more.shadowRoot!, "sheet"),
       ).backgroundColor;
-      const dishGroup = getComputedStyle(
-        more.querySelector("[data-sheet-group]") ??
-          panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sheet-group]")!,
-      ).backgroundColor;
       await userEvent.click(
         panelOf(el).shadowRoot!.querySelector<HTMLElement>("[data-sent-line-station]")!,
       );
       await expect.poll(() => stationSheet(el)?.open).toBe(true);
       const sheet = stationSheet(el)!;
       await sheet.updateComplete;
-      expect(
-        getComputedStyle(sheet.shadowRoot!.querySelector("[part='sheet']")!).backgroundColor,
-      ).toBe(dishGround);
-      const groups = sheet.querySelectorAll("[data-sheet-group]");
-      expect(groups).toHaveLength(1);
-      expect(getComputedStyle(groups[0]!).backgroundColor).toBe(dishGroup);
-      expect(groups[0]!.querySelectorAll("wt-answer-row")).toHaveLength(stations.length);
+      const surface = sheet.shadowRoot!.querySelector("[part='sheet']")!;
+      expect(getComputedStyle(surface).backgroundColor).toBe(dishGround);
+      const answers = sheet.querySelectorAll("wt-answer-row");
+      expect(answers).toHaveLength(stations.length);
+      expect(answers[0]!.getBoundingClientRect().width).toBe(surface.getBoundingClientRect().width);
     },
   );
 

@@ -17,12 +17,9 @@ import {
   menuSheetBackIconStyles,
   menuSheetBackStyles,
   menuSheetForcedEdgeStyles,
-  menuSheetGroupStyles,
   menuSheetHandleStyles,
   menuSheetHeadingStyles,
-  menuSheetLayerStyles,
   menuSheetRowsStyles,
-  menuSheetSurfaceStyles,
   sheetEnterStyles,
   sheetLayerOpenStyles,
   sheetLayerStyles,
@@ -56,7 +53,6 @@ export class WtStepSheet extends LitElement {
         color: var(--wt-color-text);
         text-align: start;
         ${sheetLayerStyles}
-        ${menuSheetLayerStyles}
       }
       [popover]:is(:popover-open, .\\:popover-open) {
         ${sheetLayerOpenStyles}
@@ -72,17 +68,9 @@ export class WtStepSheet extends LitElement {
         display: flex;
         flex-direction: column;
         ${sheetSurfaceStyles}
-        ${menuSheetSurfaceStyles}
-        background: var(--wt-color-menu-sheet-ground);
       }
       .sheet:focus {
         outline: none;
-      }
-      :host([plain]) .sheet {
-        ${sheetSurfaceStyles}
-      }
-      :host([plain]) .rows {
-        display: contents;
       }
       .grip {
         display: flex;
@@ -116,11 +104,6 @@ export class WtStepSheet extends LitElement {
       }
       wt-dialog .sheet {
         max-height: none;
-        background: var(--wt-color-surface);
-      }
-      wt-dialog .handle {
-        margin-block-start: var(--wt-space-3);
-        background: var(--wt-color-border);
       }
       wt-dialog .rows {
         padding-inline: var(--wt-space-4);
@@ -131,7 +114,7 @@ export class WtStepSheet extends LitElement {
         inline-size: var(--wt-menu-sheet-panel-width);
         max-inline-size: 100%;
         max-height: calc(
-          100dvh - var(--wt-keyboard-top) - var(--bottom-sheet-inset) - var(
+          100dvh - var(--wt-keyboard-top) - var(--wt-keyboard-inset) - var(
               --wt-row-actions-bottom
             ) -
             2 * var(--wt-space-2)
@@ -155,7 +138,6 @@ export class WtStepSheet extends LitElement {
       }
       h2 {
         ${menuSheetHeadingStyles}
-        padding-inline: calc(var(--wt-space-3) + var(--wt-menu-row-padding-start));
       }
       :host([action-sheet]) h2 {
         padding-block-start: var(--wt-menu-sheet-heading-padding-top);
@@ -172,20 +154,12 @@ export class WtStepSheet extends LitElement {
       }
       .message {
         margin: 0;
-        padding: var(--wt-space-1) calc(var(--wt-space-3) + var(--wt-menu-row-padding-start))
-          var(--wt-space-2);
+        padding: var(--wt-space-1) var(--wt-menu-row-padding-start) var(--wt-space-2);
         color: var(--wt-color-text);
         font-size: var(--wt-font-size-md);
       }
       .rows {
         ${menuSheetRowsStyles}
-        padding-inline: var(--wt-space-3);
-      }
-      ::slotted([data-sheet-group]) {
-        ${menuSheetGroupStyles}
-      }
-      ::slotted([data-sheet-group]:not(:last-child)) {
-        margin-block-end: var(--wt-space-2);
       }
       :host([action-sheet]) ::slotted([data-sheet-heading]) {
         ${menuSheetHeadingStyles}
@@ -214,7 +188,6 @@ export class WtStepSheet extends LitElement {
   @property({ type: Boolean, reflect: true }) modal = false;
   @property({ type: Boolean, attribute: "focus-sheet" }) focusSheet = false;
   @property({ type: Boolean, reflect: true, attribute: "action-sheet" }) actionSheet = false;
-  @property({ type: Boolean, reflect: true }) plain = false;
   @property({ attribute: "aria-label" }) override ariaLabel: string | null = null;
   /** What the step is about, drawn after a chevron on the Back button; no Back without it. */
   @property({ attribute: "back-label" }) backLabel = "";
@@ -362,7 +335,7 @@ export class WtStepSheet extends LitElement {
     if (!actions) {
       window.addEventListener("resize", this.#place);
       this.#focusStart();
-    } else if (!this.plain && actions.focus !== "menu") {
+    } else if (actions.focus !== "menu") {
       this.#focusFirst();
     }
   }
@@ -386,7 +359,7 @@ export class WtStepSheet extends LitElement {
   readonly #place = (): void => {
     const actions = this.#actionMenu;
     const anchor = actions?.host ?? this.anchor;
-    const panel = !this.plain && anchor !== null && menuPanelWide(this.#openLayer);
+    const panel = anchor !== null && menuPanelWide(this.#openLayer);
     this.toggleAttribute("data-sheet-panel", panel);
     actions?.host.toggleAttribute("data-sheet-panel", panel);
     if (!panel) {
@@ -521,29 +494,25 @@ export class WtStepSheet extends LitElement {
       <div
         class="sheet"
         part="sheet"
-        role=${this.modal || this.plain ? nothing : "dialog"}
-        tabindex=${this.plain ? nothing : -1}
+        role=${this.modal ? nothing : "dialog"}
+        tabindex="-1"
         aria-labelledby=${!this.modal && this.heading ? "heading" : nothing}
-        aria-label=${!this.modal && !this.plain && !this.heading ? this.ariaLabel : nothing}
+        aria-label=${!this.modal && !this.heading ? this.ariaLabel : nothing}
         aria-busy=${this.busy ? "true" : nothing}
       >
-        ${
-          this.plain
-            ? nothing
-            : html`<div class="grip" @click=${this.gripTap}>
-                <div class="handle" part="handle" aria-hidden="true"></div>
-                ${
-                  this.backLabel
-                    ? html`<button type="button" class="back" part="back" @click=${this.onBack}>
-                        <wt-icon name="chevron-left" size="sm" aria-hidden="true"></wt-icon
-                        ><span>${this.backLabel}</span>
-                      </button>`
-                    : nothing
-                }
-                ${this.modal ? html`<slot name="heading"></slot>` : nothing}
-                ${this.heading ? html`<h2 id="heading">${this.heading}</h2>` : nothing}
-              </div>`
-        }
+        <div class="grip" @click=${this.gripTap}>
+          <div class="handle" part="handle" aria-hidden="true"></div>
+          ${
+            this.backLabel
+              ? html`<button type="button" class="back" part="back" @click=${this.onBack}>
+                  <wt-icon name="chevron-left" size="sm" aria-hidden="true"></wt-icon
+                  ><span>${this.backLabel}</span>
+                </button>`
+              : nothing
+          }
+          ${this.modal ? html`<slot name="heading"></slot>` : nothing}
+          ${this.heading ? html`<h2 id="heading">${this.heading}</h2>` : nothing}
+        </div>
         ${
           this.message
             ? html`<p class="message" part="message" role="alert">${this.message}</p>`

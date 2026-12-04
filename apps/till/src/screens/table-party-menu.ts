@@ -102,7 +102,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
     options.requestBill(checked);
   };
   const row = (action: TablePartyAction, key: StringKey, value: string | number | null = null) =>
-    partyActionRow(action, key, value, options.choose, party !== null || action !== "join");
+    partyActionRow(action, key, value, options.choose);
   const note =
     options.kitchenNote === undefined
       ? nothing
@@ -113,7 +113,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
           ?disabled=${options.kitchenNoteBusy}
           @click=${(event: Event) => options.choose(event, "kitchen-note")}
         >
-          <wt-menu-row label=${t("kitchen_note.table_title")} divider>
+          <wt-menu-row label=${t("kitchen_note.table_title")}>
             <span class="kitchen-note-value">
               <span>${options.kitchenNote}</span>
               <wt-icon name="chevron-right" size="lg"></wt-icon>
@@ -133,7 +133,6 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
       data-party-menu
       data-move-split
       bottom-sheet
-      sheet-variant="menu"
       ?focus-sheet=${options.canSnoozeWarnings && table !== undefined && tableWarning(table.signals) !== undefined}
       panel
       label=${heading}
@@ -153,7 +152,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
         <wt-icon name="chevron-down"></wt-icon>
       </span>
       ${header}
-      <div data-table-menu-table data-sheet-group>
+      <div data-table-menu-table>
         ${
           party === null
             ? note

@@ -4,15 +4,14 @@ import { css } from "lit";
    surface on the sheet inside it. */
 
 export const sheetLayerStyles = css`
-  --wt-row-actions-bottom: 0px;
+  --wt-row-actions-bottom: var(--wt-menu-sheet-bottom-offset);
   inset: 0 0 var(--wt-row-actions-bottom) 0;
   height: auto;
   width: auto;
   max-width: none;
   min-width: 0;
   max-height: none;
-  --bottom-sheet-inset: max(var(--wt-keyboard-inset), var(--wt-row-actions-bottom-offset));
-  padding-block: var(--wt-keyboard-top) var(--bottom-sheet-inset);
+  padding-block: var(--wt-keyboard-top) var(--wt-keyboard-inset);
   padding-inline: var(--wt-row-actions-sheet-inline-inset, 0px);
   overflow: hidden;
   border: 0;
@@ -26,41 +25,28 @@ export const sheetLayerOpenStyles = css`
   place-items: end center;
 `;
 
-export const menuSheetLayerStyles = css`
-  --wt-row-actions-bottom: var(--wt-menu-sheet-bottom-offset);
-`;
-
 export const sheetSurfaceStyles = css`
   box-sizing: border-box;
   inline-size: 100%;
   max-inline-size: var(--wt-form-max-width);
   max-height: calc(
-    100dvh - var(--wt-keyboard-top) - var(--bottom-sheet-inset) - var(--wt-tap-min) - var(
+    100dvh - var(--wt-keyboard-top) - var(--wt-keyboard-inset) - var(--wt-tap-min) - var(
         --wt-row-actions-bottom
       )
   );
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: var(--wt-space-1);
-  padding-right: max(var(--wt-space-1), env(safe-area-inset-right));
-  padding-bottom: max(var(--wt-space-1), env(safe-area-inset-bottom));
-  padding-left: max(var(--wt-space-1), env(safe-area-inset-left));
-  border: 1px solid var(--wt-color-border);
-  border-radius: var(--wt-radius-lg) var(--wt-radius-lg) 0 0;
-  background: var(--wt-color-surface);
-  box-shadow: var(--wt-shadow-2);
-`;
-
-/** Over `sheetSurfaceStyles`: rows run to the sheet's edges. */
-export const menuSheetSurfaceStyles = css`
-  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
   overflow: hidden;
   border: 0;
+  border-radius: var(--wt-radius-lg) var(--wt-radius-lg) 0 0;
+  background: var(--wt-color-surface);
   box-shadow: var(--wt-menu-sheet-shadow);
 `;
 
 /** Only the rows scroll, so the grab handle and heading stay at the sheet's top. */
 export const menuSheetRowsStyles = css`
+  --wt-sheet-row-divider-width: var(--wt-field-line-width);
+  --wt-sheet-row-radius: 0px;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -71,23 +57,15 @@ export const menuSheetRowsStyles = css`
   padding-bottom: calc(var(--wt-space-5) + env(safe-area-inset-bottom));
 `;
 
-/** A `data-sheet-group`: related rows on one rounded surface over the menu sheet ground. */
-export const menuSheetGroupStyles = css`
-  border-radius: var(--wt-radius-lg);
-  background: var(--wt-color-surface);
-  overflow: clip;
-`;
-
-/** For the surface's `::before`. */
 export const menuSheetHandleStyles = css`
   content: "";
   flex: none;
   align-self: center;
   width: var(--wt-menu-sheet-handle-width);
   height: var(--wt-menu-sheet-handle-height);
-  margin-block: var(--wt-space-2) calc(var(--wt-space-1) / 2);
+  margin-block: var(--wt-space-3) calc(var(--wt-space-1) / 2);
   border-radius: var(--wt-radius-full);
-  background: var(--wt-color-menu-sheet-handle);
+  background: var(--wt-color-border);
 `;
 
 export const menuSheetHeadingStyles = css`
@@ -158,11 +136,4 @@ export const sheetPillForcedEdgeStyles = css`
   border: var(--wt-field-line-width) solid CanvasText;
   padding: calc(var(--wt-space-1) / 2 - var(--wt-field-line-width))
     calc(var(--wt-space-2) - var(--wt-field-line-width));
-`;
-
-/** A Back button a page slots into a menu sheet's rows: it reaches back over the rows' inline
- * padding (`--wt-space-3` in wt-row-actions and wt-step-sheet), to start where a step's own Back does. */
-export const menuSheetSlottedBackStyles = css`
-  ${menuSheetBackStyles}
-  margin-inline-start: calc(-1 * var(--wt-space-3));
 `;

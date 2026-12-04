@@ -221,9 +221,7 @@ export { NavigationGuard, navigationGuardFor, type NavigationLeave } from "./nav
 export { captureAppLinks, leftToBrowser } from "./app-links.js";
 
 export {
-  menuSheetGroupDividers,
-  menuSheetGroupStyles,
-  menuSheetGroupHeadingStyles,
+  menuSheetSectionHeadingStyles,
   rowActionTail,
   WtRowActions,
 } from "./components/wt-row-actions.js";

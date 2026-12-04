@@ -81,7 +81,7 @@ test("clicking a row inside a native choice focuses the choice", async () => {
 test("keeps the help badge beside the new action", async () => {
   setHelpMode(true);
   const sheet = await mount(
-    `<wt-row-actions bottom-sheet sheet-variant="menu" label="Table actions">
+    `<wt-row-actions bottom-sheet label="Table actions">
       <wt-menu-row action divider label="Guests" help="Change the guest count." help-label="Help: Guests"></wt-menu-row>
     </wt-row-actions>`,
   );

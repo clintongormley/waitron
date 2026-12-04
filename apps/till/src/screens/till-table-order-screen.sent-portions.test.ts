@@ -358,6 +358,7 @@ async function openPartServed(
   over: Partial<TillTableOrderScreen> = {},
   served = 1,
   place = (el: TillTableOrderScreen) => void (el.style.width = "1280px"),
+  note: string | null = null,
 ) {
   const kindOf = (lineNo: number): Kind => (lineNo <= served ? "served" : "fired");
   const numbers = [3, 2, 1];
@@ -368,7 +369,7 @@ async function openPartServed(
         "g1",
         3,
         "fired",
-        numbers.map((lineNo) => steakRow(`s-${lineNo}`, lineNo, kindOf(lineNo))),
+        numbers.map((lineNo) => ({ ...steakRow(`s-${lineNo}`, lineNo, kindOf(lineNo)), note })),
       ),
     ],
     ungrouped: [],
@@ -680,18 +681,16 @@ it.each([
   },
 );
 
-it("the which-part step draws its two answers in one group, as the dish's actions were", async () => {
+it("the which-part step draws both answers across the dish sheet", async () => {
   const el = await openPartServed();
-  const actions = inSheet(el, "[data-sheet-group]")!;
-  const fill = getComputedStyle(actions).backgroundColor;
-  await userEvent.click(inSheet(el, "[data-sent-line-void]")!);
+  const action = inSheet(el, "[data-sent-line-void]")!;
+  const width = action.getBoundingClientRect().width;
+  await userEvent.click(action);
   await expect.poll(() => inSheet(el, "[data-sent-part]")).not.toBeNull();
-  const groups = el
-    .shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!
-    .shadowRoot!.querySelectorAll("li[data-open] [data-sent-more] [data-sheet-group]");
-  expect(groups).toHaveLength(1);
-  expect(groups[0]!.querySelectorAll("[data-sent-part]")).toHaveLength(2);
-  expect(getComputedStyle(groups[0]!).backgroundColor).toBe(fill);
+  expect(parts(el)).toHaveLength(2);
+  for (const part of ["unserved", "served"]) {
+    expect(inSheet(el, `[data-sent-part="${part}"]`)!.getBoundingClientRect().width).toBe(width);
+  }
 });
 
 it("the which-part step says its counts in Spanish, one served portion in the singular", async () => {
@@ -824,14 +823,20 @@ it.each([
 it("on a 1280 × 800 till with the dish low, its ⋮ sheet is first shown where it ends up, and its which-part step keeps its top edge, every row unscrolled", async () => {
   await page.viewport(1280, 800);
   try {
-    const el = await openPartServed({}, 1, (screen) => {
-      screen.style.cssText = "display: block; width: 1280px; height: 624px; margin-top: 176px";
-    });
+    const note =
+      "Cut the steak before serving and bring the lime, sauce and potatoes in separate bowls. Please bring the allergen list for the sauce and check that the potatoes are cooked without butter. The two guests sharing are seated opposite each other by the window.";
+    const el = await openPartServed(
+      {},
+      1,
+      (screen) => {
+        screen.style.cssText = "display: block; width: 1280px; height: 719px; margin-top: 81px";
+      },
+      note,
+    );
     const more = el
       .shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!
       .shadowRoot!.querySelector<WtRowActions>("li[data-open] [data-sent-more]")!;
     const trigger = more.shadowRoot!.querySelector("button")!.getBoundingClientRect();
-    expect(trigger.top).toBeGreaterThan(340);
     const sheet = actionSheetPart(more.shadowRoot!, "sheet");
     const rows = sheet.querySelector<HTMLElement>("[part='rows']")!;
     const whole = () => {
@@ -839,6 +844,9 @@ it("on a 1280 × 800 till with the dish low, its ⋮ sheet is first shown where 
       return rows.scrollHeight <= rows.clientHeight + 1 && box.top >= 8 && box.bottom <= 792;
     };
     await expect.poll(whole).toBe(true);
+    expect(sheet.getBoundingClientRect().height).toBeGreaterThan(
+      Math.max(trigger.top - 16, 800 - trigger.bottom - 16),
+    );
     more.hide();
     await frames(2);
     const opening = recordFrames(() => sheet);

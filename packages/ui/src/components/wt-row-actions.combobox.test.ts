@@ -17,7 +17,7 @@ test("a boxed dropdown inside the menu sheet picks, then picks a held device and
   await page.viewport(390, 844);
   try {
     const el = (await mount(
-      `<wt-row-actions label="Devices" bottom-sheet sheet-variant="menu">
+      `<wt-row-actions label="Devices" bottom-sheet>
         <div data-keep-open>
           <wt-combobox variant="boxed" label="Card reader" search="never"></wt-combobox>
           <div class="confirm"></div>

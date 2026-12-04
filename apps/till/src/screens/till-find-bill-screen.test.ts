@@ -1228,16 +1228,15 @@ it("leaves 16 px under Show more at the end of the scrolled list", async () => {
     await resetPage();
   }
 });
-it("draws a line between the Days sheet's rows, and none under the last", async () => {
+it("draws a line under every row of the Days sheet", async () => {
   const { el } = await mount();
   await ready(el);
   const menu = daysMenu(el);
   await menu.updateComplete;
   await userEvent.click(menu.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
-  const rows = [...menu.querySelectorAll<HTMLElement>("[data-choice] > wt-menu-row")];
-  await vi.waitFor(() => expect(rows.at(-2)!.hasAttribute("divider")).toBe(true));
-  const lines = rows.map((r) => getComputedStyle(r).borderBottomWidth);
-  expect(lines).toEqual([...Array(rows.length - 1).fill("1px"), "0px"]);
+  const rows = [...menu.querySelectorAll<HTMLElement>("[data-choice]")];
+  expect(rows.length).toBeGreaterThan(1);
+  expect(rows.map((row) => getComputedStyle(row).borderBottomWidth)).toEqual(rows.map(() => "1px"));
 });
 const pagedSale = (n: number) => transactionRow({ transactionId: `sale-${n}` });
 /** Pages of two of six sales; page 1 repeats page 0's last sale, as an arrival between reads would. */
@@ -1786,7 +1785,7 @@ it("draws the strip 12 px in on the lifted surface, and the sheet's rows whole a
     expect(rows).toHaveLength(2);
     for (const row of rows) {
       const drawn = row.getBoundingClientRect();
-      expect([drawn.left - sheet.left, sheet.right - drawn.right]).toEqual([12, 12]);
+      expect([drawn.left - sheet.left, sheet.right - drawn.right]).toEqual([0, 0]);
     }
     const text = rows[1]!
       .querySelector("wt-menu-row")!
@@ -2100,7 +2099,7 @@ it("keeps the Counter orders heading at the top of the long bills sheet's scroll
       1,
     );
     expect(getComputedStyle(heading).backgroundColor).toBe(
-      tokenColour(el.shadowRoot!, "--wt-color-menu-sheet-ground"),
+      tokenColour(el.shadowRoot!, "--wt-color-surface"),
     );
     const box = heading.getBoundingClientRect();
     expect(el.shadowRoot!.elementFromPoint(box.left + box.width / 2, box.bottom - 1)).toBe(heading);
@@ -2367,7 +2366,7 @@ it("draws Show more as a centred link in the brand text colour, 15 semibold, wit
   expect(more.querySelector("wt-icon, wt-menu-row")).toBeNull();
   const row = more.getBoundingClientRect();
   const sheet = actionSheetPart(strip.shadowRoot!, "sheet").getBoundingClientRect();
-  expect([row.left - sheet.left, sheet.right - row.right]).toEqual([12, 12]);
+  expect([row.left - sheet.left, sheet.right - row.right]).toEqual([0, 0]);
   const [text] = textRects(more);
   expect(Math.abs(text!.left + text!.width / 2 - (row.left + row.width / 2))).toBeLessThanOrEqual(
     1,

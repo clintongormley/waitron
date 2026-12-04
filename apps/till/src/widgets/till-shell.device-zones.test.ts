@@ -641,6 +641,8 @@ it.each([
       const lines = time.getClientRects();
       expect(lines, `${timePhrase} at ${width}px`).toHaveLength(1);
       expect(lines[0]!.right).toBeLessThanOrEqual(start.element().getBoundingClientRect().right);
+      const clockActions = more().querySelector(".floor-clock-actions")!;
+      expect(parseFloat(getComputedStyle(clockActions).paddingInlineStart)).toBeGreaterThan(0);
       const clockOut = page.getByRole("button", { name: action, exact: true });
       expect(clockOut.elements()).toHaveLength(1);
 
@@ -721,7 +723,7 @@ it("aligns Counter choices with table zones and opens Shop once from the keyboar
     for (const row of counterRows) {
       const label = row.shadowRoot!.querySelector(".label")!;
       expect(label.getBoundingClientRect().left).toBe(roomLabel.getBoundingClientRect().left);
-      expect(row.getBoundingClientRect().height).toBe(52);
+      expect(row.parentElement!.getBoundingClientRect().height).toBe(52);
     }
     expect(room.getAttribute("aria-checked")).toBe("true");
     room.focus();
@@ -784,12 +786,10 @@ it("walks from the last floor zone to the kitchen action with the arrow key", as
     };
     expect(nameInset(zone, "Dining room")).toBe(44);
     expect(nameInset(kitchen, "Pass")).toBe(44);
-    expect(getComputedStyle(zone.querySelector("wt-menu-row")!).borderBlockEndWidth).toBe("0px");
+    expect(getComputedStyle(zone).borderBlockEndWidth).toBe("1px");
     const kitchenHeading = chooser.querySelector("[data-menu-heading]")!;
     expect(getComputedStyle(kitchenHeading).borderBlockEndWidth).toBe("0px");
-    expect(getComputedStyle(kitchen.querySelector("wt-menu-row")!).borderBlockEndColor).toBe(
-      "rgba(0, 0, 0, 0)",
-    );
+    expect(getComputedStyle(kitchen).borderBlockEndWidth).toBe("1px");
     zone.focus();
     await userEvent.keyboard("{ArrowDown}");
     expect(
@@ -913,13 +913,13 @@ it.each([
         )!;
         if (selector === ".floor-menu")
           expect(menu.querySelector('section[aria-label="Your time"]')).toBeNull();
-        expect(lastRow.getBoundingClientRect().width).toBe(width - 32);
+        expect(lastRow.getBoundingClientRect().width).toBe(sheet.getBoundingClientRect().width);
         expect([
           selector,
           getComputedStyle(sheet).borderBlockEndWidth,
           getComputedStyle(lastRow).borderBlockEndWidth,
           getComputedStyle(footer).borderBlockStartWidth,
-        ]).toEqual([selector, "0px", "0px", "1px"]);
+        ]).toEqual([selector, "0px", "1px", "1px"]);
         const gutter = getComputedStyle(footer, "::after");
         expect(footer.getBoundingClientRect().bottom + parseFloat(gutter.height)).toBe(height);
         expect(gutter.backgroundColor).toBe(getComputedStyle(footer).backgroundColor);
@@ -944,9 +944,9 @@ it.each([
         }
       }
       if (selector === ".floor-menu") {
-        expect(
-          getComputedStyle(menu.querySelector(".floor-operator")!.parentElement!).backgroundColor,
-        ).toBe("rgba(0, 0, 0, 0)");
+        const operator = menu.querySelector(".floor-operator")!;
+        expect(getComputedStyle(operator.parentElement!).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+        expect(parseFloat(getComputedStyle(operator).paddingInlineStart)).toBeGreaterThan(0);
       }
       expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
       if (selector === "[data-floor-zone-chooser]") {

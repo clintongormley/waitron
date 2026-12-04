@@ -315,7 +315,7 @@ describe("A773 pass screen: app", () => {
       expect(drillMore).toHaveLength(1);
       expect(drillMore[0]!.closest("[data-drill-controls]")).not.toBeNull();
       await expect.element(page.elementLocator(drillMore[0]!)).toBeVisible();
-      expect(drillMore[0]!.getAttribute("sheet-variant")).toBe("menu");
+      expect(drillMore[0]!.hasAttribute("bottom-sheet")).toBe(true);
       if (checkTimeOnPass) await expect.element(checkTime).toBeVisible();
       const boardScreen = el.shadowRoot!.querySelector(screenTag)!;
       const bar = boardScreen.shadowRoot!.querySelector("wt-top-bar")!;

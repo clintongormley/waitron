@@ -147,7 +147,8 @@ describe("till-device-sheet", () => {
         if (height > width) {
           const top = panel.getBoundingClientRect().top;
           expect(top).toBe(56 + 12);
-          expect(scanner(el)!.getBoundingClientRect().top - top).toBe(21);
+          const grip = actionSheetPart(sheet(el).shadowRoot!, "handle").getBoundingClientRect();
+          expect(scanner(el)!.getBoundingClientRect().top - grip.bottom).toBe(8);
           expect(height - done.getBoundingClientRect().bottom).toBe(24);
         } else {
           expect(panel.getBoundingClientRect().bottom).toBeLessThan(height);
@@ -167,19 +168,19 @@ describe("till-device-sheet", () => {
     [390, 0],
     [1180, 760],
     [1920, 1200],
-  ] as const)("fits Equipment with a gap under the card at %i px", async (width, inset) => {
+  ] as const)("fits Equipment with a gap under its contents at %i px", async (width, inset) => {
     const viewport = { width: innerWidth, height: innerHeight };
     try {
       await page.viewport(width, 820);
       const { el } = await mountSheet({ panelInset: inset });
       await open(el);
       const panel = actionSheetPart(sheet(el).shadowRoot!, "sheet");
-      const card = el.shadowRoot!.querySelector("[data-sheet-group]")!;
+      const content = el.shadowRoot!.querySelector(".content")!;
       const { left, right, bottom } = panel.getBoundingClientRect();
       expect(left).toBeGreaterThanOrEqual(inset);
       expect(right).toBeLessThanOrEqual(width);
       if (width === 390) expect([left, right]).toEqual([0, 390]);
-      expect(bottom - card.getBoundingClientRect().bottom).toBe(12);
+      expect(bottom - content.getBoundingClientRect().bottom).toBe(12);
     } finally {
       await page.viewport(viewport.width, viewport.height);
     }

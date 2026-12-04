@@ -621,23 +621,22 @@ describe("till-table-details-sheet", () => {
     expect(getComputedStyle(find(el, ".chips")!).marginTop).toBe("0px");
   });
 
-  it("aligns the swatch with the table name and the action group with Open the order", async () => {
+  it("aligns the swatch with the table name and the action rows with the sheet edges", async () => {
     const el = await mount({
       table: table({ ...seated, party: party() }),
       actions: true,
       primary: { label: "floor.menu_open", run() {} },
     });
     await vi.waitFor(() => expect(find(el, ".table-menu-primary")!.checkVisibility()).toBe(true));
+    const primary = find(el, ".table-menu-primary")!;
+    const button = primary.shadowRoot!.querySelector("button")!;
+    expect(getComputedStyle(button).borderRadius).toBe("8px");
     const box = (selector: string) => find(el, selector)!.getBoundingClientRect();
     expect(box(".table-menu-swatch").top).toBeCloseTo(box("h2").top);
-    const card = find(el, "[data-sheet-group]")!;
-    expect(card.getBoundingClientRect().left).toBeCloseTo(box(".table-menu-primary").left);
-    expect(card.getBoundingClientRect().right).toBeCloseTo(box(".table-menu-primary").right);
     const surface = actionSheetPart(find(el, "wt-row-actions")!.shadowRoot!);
-    expect
-      .soft(getComputedStyle(surface).backgroundColor)
-      .toBe(tokenColour(el.shadowRoot!, "--wt-color-menu-sheet-ground"));
-    expect(getComputedStyle(card).backgroundColor).toBe(
+    expect(box("[data-action=guests]").left).toBeCloseTo(surface.getBoundingClientRect().left);
+    expect(box("[data-action=guests]").right).toBeCloseTo(surface.getBoundingClientRect().right);
+    expect(getComputedStyle(surface).backgroundColor).toBe(
       tokenColour(el.shadowRoot!, "--wt-color-surface"),
     );
   });

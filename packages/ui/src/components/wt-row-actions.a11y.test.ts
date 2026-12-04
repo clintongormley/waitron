@@ -63,7 +63,7 @@ describe.each(["light", "dark"] as const)("wt-row-actions a11y (%s theme)", (the
     "the menu sheet has a dialog name with heading %j",
     async (heading) => {
       const el = await mountThemed(
-        `<wt-row-actions label="Table 4" bottom-sheet sheet-variant="menu" sheet-heading="${heading}"><button>Edit</button></wt-row-actions>`,
+        `<wt-row-actions label="Table 4" bottom-sheet sheet-heading="${heading}"><button>Edit</button></wt-row-actions>`,
         theme,
       );
       const trigger = el.shadowRoot!.querySelector("button")!;
@@ -144,7 +144,7 @@ describe.each(["light", "dark"] as const)("wt-row-actions a11y (%s theme)", (the
 
   test("a disabled menu sheet trigger", async () => {
     await mountThemed(
-      `<wt-row-actions label="Devices" bottom-sheet sheet-variant="menu" disabled>
+      `<wt-row-actions label="Devices" bottom-sheet disabled>
         <button>Done</button></wt-row-actions>`,
       theme,
     );
