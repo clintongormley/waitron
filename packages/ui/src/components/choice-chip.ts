@@ -52,7 +52,6 @@ export function choiceChip<Key extends string>(options: {
     class="chip"
     data-sheet=${options.name}
     ?bottom-sheet=${options.sheet}
-    sheet-variant="menu"
     label=${options.label}
     sheet-heading=${options.heading}
   >
@@ -60,14 +59,9 @@ export function choiceChip<Key extends string>(options: {
       >${options.chipText ?? shown?.label}<wt-icon name="chevron-down" aria-hidden="true"></wt-icon
     ></span>
     ${options.sheet ? nothing : html`<div class="chip-menu-heading" aria-hidden="true">${options.heading}</div>`}
-    <div
-      role="menu"
-      ?data-sheet-group=${options.sheet}
-      ?data-menu-options=${!options.sheet}
-      aria-label=${options.heading}
-    >
+    <div role="menu" ?data-menu-options=${!options.sheet} aria-label=${options.heading}>
       ${options.choices.map(
-        (choice, index) =>
+        (choice) =>
           html`<button
             type="button"
             role="menuitemradio"
@@ -81,7 +75,6 @@ export function choiceChip<Key extends string>(options: {
                 ? html`<wt-menu-row
                     label=${choice.label}
                     .check=${choice.key === options.chosen}
-                    ?divider=${index < options.choices.length - 1}
                   ></wt-menu-row>`
                 : html`${actionChoiceCheck()}${choice.label}`
             }
