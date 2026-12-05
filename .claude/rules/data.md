@@ -82,13 +82,18 @@ are relative to this file.
   tail is written through `redactSecrets` and the personal-data mask (except the frozen-process
   watchdog's own line, which goes through neither), and HTML-escaped** (owner decision 2026-09-26;
   the partial personal-data mask, 2026-10-26). `redactSecrets` masks only a
-  password in a URL, which is why no code's params and no logged message may carry a secret. Its
+  password in a URL; the page also masks every set value of a variable the environment inventory
+  marks secret, read from the environment and the box files (`apps/server/src/recovery-secrets.ts`),
+  and shows no log when it cannot read them. A secret outside that inventory, or one the box never
+  loaded as a variable, still relies on the convention that no code's params and no logged message
+  carry a secret. The page's
   password forms, for `setup.start_again_files_found`, `deployment.environment_mismatch` and the failed-start Bookings-Off action, take
   the administrator password over HTTPS only; their Move choices are the exceptions to never
   suggesting removal (A1098, A1501). The
   tail's span and the cost of taking that password without HTTPS:
   [conventions-ui.md](../../docs/developers/conventions-ui.md#root-receipts-moved-on-2026-11-06). Guard:
-  the never-delete cases in `apps/server/src/recovery-surface.test.ts`, weaker than their name.
+  the never-delete cases in `apps/server/src/recovery-surface.test.ts`, weaker than their name;
+  `apps/server/src/recovery-secrets.test.ts` for the inventory mask.
 
 ## From §3: Data, modules and migrations
 

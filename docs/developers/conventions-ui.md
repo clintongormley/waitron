@@ -1609,10 +1609,16 @@ trigger names only beside `refused` and only as two lists of strings. The
 browser's `Accept-Language` also reaches the page, and only selects the language
 `resolveLoginLocale` returns from the supported set (`apps/server/src/login-locale.ts`). The log
 file's lines carry caught errors' own words and `AppError` params, and `redactSecrets` masks only a
-password in a URL. So the convention that params never carry a secret (stated in the header of
-`apps/server/src/errors.ts`) is what keeps a page anyone on the venue's LAN can open safe; a new code
-carrying a credential in its params, or a logged message carrying one in any other form, puts it on
-that page. Built in #310 and extended in #695; `apps/server/src/recovery-surface.ts`.
+password in a URL. Before the tail and the last failure's detail are shown, `readLog` also replaces
+with `***` every set value, raw or JSON-escaped, of a variable `ENVIRONMENT_VARIABLES` marks
+`secret`, read from the process environment and from `secrets.env`, `backup.env` and `trading.env`
+in the state folder (`boxSecrets`, `apps/server/src/recovery-secrets.ts`); when those values cannot
+be read it shows no log. A secret outside that inventory, or one the box never held as a variable,
+is still kept off the page only by the convention that params never carry a secret (stated in the
+header of `apps/server/src/errors.ts`). Built in #310 and extended in #695;
+`apps/server/src/recovery-surface.ts`. Acceptance cases: `apps/server/src/recovery-secrets.test.ts`
+and "masks every inventory secret in a failed start's detail on the page" in
+`apps/server/src/node-entry.test.ts`.
 
 **The tail is not only the failed start's lines** (A980 S10). It is the last 200 lines of the
 current `waitron.log`, whichever process wrote them (`readLog`, `apps/server/src/recovery-surface.ts`).
@@ -2786,6 +2792,9 @@ These excerpts retain the root instruction receipts from `CLAUDE.md` at
 
 2026-11-24: the personal-data mask is the owner's, who asked on 26 October for it to be partial; the
 tail's span was kept by the watcher, not asked.
+
+2026-12-05 (A1877): the page now also masks every value the environment inventory marks secret; the
+rule's current wording is in `.claude/rules/data.md`.
 
 ### Which drawer opens, and who may open it
 

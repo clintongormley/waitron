@@ -35,6 +35,9 @@ import { plannedZone, withRevision } from "./testing/floor-today-venue.js";
 import { seedSessionDevice, sessionCookieForTest } from "./testing/session-device.js";
 import { smtpRig } from "./testing/smtp-settings-fixture.js";
 
+/** The recovery page's secret list where a case plants no secret. */
+const NO_SECRETS = (): Promise<readonly string[]> => Promise.resolve([]);
+
 type SmtpRig = Awaited<ReturnType<typeof smtpRig>>;
 
 const MARTHA_EMAIL = "martha.lewis@example.test";
@@ -86,7 +89,12 @@ async function rig(): Promise<Rig> {
     log,
     stdout,
     logDir,
-    page: async () => (await recoveryApp({ state, logDir, onRetry: vi.fn() }).request("/")).text(),
+    page: async () =>
+      (
+        await recoveryApp({ knownSecrets: NO_SECRETS, state, logDir, onRetry: vi.fn() }).request(
+          "/",
+        )
+      ).text(),
     file: async () => readFile(join(logDir, "waitron.log"), "utf8"),
   };
 }
@@ -689,7 +697,12 @@ describe("the recovery page, the log file and stdout carry no person's details",
 
     const withLog = await r.page();
     const withoutLog = await (
-      await recoveryApp({ state, logDir: empty, onRetry: vi.fn() }).request("/")
+      await recoveryApp({
+        knownSecrets: NO_SECRETS,
+        state,
+        logDir: empty,
+        onRetry: vi.fn(),
+      }).request("/")
     ).text();
 
     for (const code of ["person.display_name_taken", "table.label_taken"]) {

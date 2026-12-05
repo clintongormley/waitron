@@ -39,6 +39,7 @@ import {
   type BoxMessage,
 } from "./guide-pages.js";
 import { redactSecrets } from "./redact-secrets.js";
+import { maskKnownSecrets } from "./recovery-secrets.js";
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
 import type { RecoveryLevel, RecoveryState } from "./recovery-state.js";
 import {
@@ -82,6 +83,8 @@ font-size: var(--wt-font-size-sm);
 export interface RecoveryDeps {
   state: RecoveryState;
   logDir: string;
+  /** The values masked out of the log tail and the last failure's detail before they are shown. */
+  knownSecrets: () => Promise<readonly string[]>;
   onRetry: (level: RecoveryLevel) => Promise<void>;
   /** Bytes free on the box's disk, read on every request; null when it cannot be read. */
   freeSpace?: () => Promise<number | null>;
@@ -147,17 +150,28 @@ function tailLine(line: string): string {
   return `${JSON.stringify(rest)}\n${detail}`;
 }
 
-/** Never throws: a box that failed before it ever wrote a log still has to serve this page. */
-async function readLog(logDir: string): Promise<LogView> {
+/**
+ * Never throws: a box that failed before it ever wrote a log still has to serve this page. When the
+ * secrets cannot be read it shows no log rather than an unmasked one.
+ */
+async function readLog(deps: Pick<RecoveryDeps, "logDir" | "knownSecrets">): Promise<LogView> {
   let text: string;
+  let secrets: readonly string[];
   try {
-    text = await readFile(join(logDir, LOG_FILE_NAME), "utf8");
+    text = await readFile(join(deps.logDir, LOG_FILE_NAME), "utf8");
+    secrets = await deps.knownSecrets();
   } catch {
     return { tail: [], lastFailure: null };
   }
+  const mask = (value: string) => maskKnownSecrets(value, secrets);
   const lines = text.split("\n").filter((line) => line !== "");
   // Read from the whole file, so the tail's line cap cannot cut the failure off.
-  return { tail: lines.slice(-MAX_LOG_LINES), lastFailure: lastFailureIn(lines) };
+  const lastFailure = lastFailureIn(lines);
+  return {
+    // Masked after `tailLine`, which prints the failure's detail unescaped below its JSON record.
+    tail: lines.slice(-MAX_LOG_LINES).map((line) => mask(tailLine(line))),
+    lastFailure: lastFailure === null ? null : { ...lastFailure, detail: mask(lastFailure.detail) },
+  };
 }
 
 /**
@@ -246,7 +260,7 @@ function renderPage(
   const tail =
     log.tail.length === 0
       ? escapeHtml(page.noLog)
-      : log.tail.map((line) => escapeHtml(tailLine(line))).join("\n");
+      : log.tail.map((line) => escapeHtml(line)).join("\n");
   const lastFailure =
     log.lastFailure === null
       ? ""
@@ -291,7 +305,7 @@ export function startAgainDraw(
   let moveUnfinished = false;
   let moved: StartAgainView["message"];
   return async (view) => {
-    const [log, freeBytes] = await Promise.all([readLog(deps.logDir), readFreeSpace(deps)]);
+    const [log, freeBytes] = await Promise.all([readLog(deps), readFreeSpace(deps)]);
     if (startAgain === undefined) return renderPage(deps, log, view.locale, freeBytes);
     if (view.code === "setup.start_again_move_unfinished") moveUnfinished = true;
     if (view.message?.kind === "moved") moved = view.message;
@@ -332,7 +346,7 @@ export function recoveryApp(deps: RecoveryDeps): Hono {
   let environmentAnswer: EnvironmentView | undefined;
   let environmentUnfinished = false;
   const drawEnvironment = async (view: EnvironmentView) => {
-    const [log, freeBytes] = await Promise.all([readLog(deps.logDir), readFreeSpace(deps)]);
+    const [log, freeBytes] = await Promise.all([readLog(deps), readFreeSpace(deps)]);
     if (view.unfinished) environmentUnfinished = true;
     if (environmentUnfinished)
       return renderPage(deps, log, view.locale, freeBytes, {
@@ -355,7 +369,7 @@ export function recoveryApp(deps: RecoveryDeps): Hono {
     return renderPage(deps, log, view.locale, freeBytes, deps.state, section, answer);
   };
   const drawRestore = async (view: EnvironmentView) => {
-    const [log, freeBytes] = await Promise.all([readLog(deps.logDir), readFreeSpace(deps)]);
+    const [log, freeBytes] = await Promise.all([readLog(deps), readFreeSpace(deps)]);
     const section = await renderRestoreDiscard(deps.restore!, view, deps.log);
     if (section === "")
       return (deps.environment === undefined ? startAgainPage : drawEnvironment)(view);
@@ -380,7 +394,7 @@ export function recoveryApp(deps: RecoveryDeps): Hono {
   const drawBookings = async (view: EnvironmentView) => {
     if (view.message?.kind !== "moved")
       return addBookings(await drawBase({ locale: view.locale, secure: view.secure }), view);
-    const [log, freeBytes] = await Promise.all([readLog(deps.logDir), readFreeSpace(deps)]);
+    const [log, freeBytes] = await Promise.all([readLog(deps), readFreeSpace(deps)]);
     const section = await renderBookingsRecovery(bookings!, view);
     return renderPage(deps, log, view.locale, freeBytes, deps.state, "", section);
   };

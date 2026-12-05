@@ -45,6 +45,7 @@ import {
 import { escapeHtml } from "./html-page.js";
 import { OPERATOR_WORDS } from "./i18n/recovery-page.js";
 import { recoveryApp } from "./recovery-surface.js";
+import { boxSecrets } from "./recovery-secrets.js";
 import { loadBoxEnv } from "./box-env.js";
 import { ensureBoxSecrets, tightenTlsDir } from "./box-secrets.js";
 import {
@@ -59,6 +60,9 @@ import type { StagedRestoreDeps } from "./restore-request.js";
 import * as cloudRecovery from "./cloud-recovery.js";
 
 vi.mock("./cloud-recovery.js", { spy: true });
+
+/** The recovery page's secret list where a case plants no secret. */
+const NO_SECRETS = (): Promise<readonly string[]> => Promise.resolve([]);
 
 type StartServer = (env: NodeJS.ProcessEnv) => Promise<{ close: () => Promise<void> }>;
 
@@ -1223,7 +1227,12 @@ describe("runEntry", () => {
 
     const persisted = writeRecoveryState.mock.calls.at(-1)![1];
     const body = await (
-      await recoveryApp({ state: persisted, logDir, onRetry: vi.fn() }).request("/")
+      await recoveryApp({
+        knownSecrets: NO_SECRETS,
+        state: persisted,
+        logDir,
+        onRetry: vi.fn(),
+      }).request("/")
     ).text();
     expect(body).toContain("provisioning.database_ahead");
     expect(body).toContain("This box&#39;s database was set up by a different version");
@@ -1232,7 +1241,12 @@ describe("runEntry", () => {
     );
     // The control: with no log file, only the recorded code and its curated line remain.
     const withoutLog = await (
-      await recoveryApp({ state: persisted, logDir: "/nonexistent", onRetry: vi.fn() }).request("/")
+      await recoveryApp({
+        knownSecrets: NO_SECRETS,
+        state: persisted,
+        logDir: "/nonexistent",
+        onRetry: vi.fn(),
+      }).request("/")
     ).text();
     expect(withoutLog).not.toContain("deadbeefhash");
 
@@ -1258,7 +1272,12 @@ describe("runEntry", () => {
 
     const persisted = writeRecoveryState.mock.calls.at(-1)![1];
     const body = await (
-      await recoveryApp({ state: persisted, logDir: "/nonexistent", onRetry: vi.fn() }).request("/")
+      await recoveryApp({
+        knownSecrets: NO_SECRETS,
+        state: persisted,
+        logDir: "/nonexistent",
+        onRetry: vi.fn(),
+      }).request("/")
     ).text();
     expect(body).toContain("The saved list of boxes is damaged or has an invalid signature.");
   });
@@ -1286,7 +1305,12 @@ describe("runEntry", () => {
     // The PROBE: the state the page will render, with the log the entry wrote, rendered.
     const persisted = writeRecoveryState.mock.calls.at(-1)![1];
     const body = await (
-      await recoveryApp({ state: persisted, logDir, onRetry: vi.fn() }).request("/")
+      await recoveryApp({
+        knownSecrets: NO_SECRETS,
+        state: persisted,
+        logDir,
+        onRetry: vi.fn(),
+      }).request("/")
     ).text();
     expect(body).not.toContain("hunter2");
     // Present, masked: without this the line above would pass against a page showing no detail.
@@ -1297,6 +1321,60 @@ describe("runEntry", () => {
     const reported = reportFailure.mock.calls.map((call) => String(call[0])).join("\n");
     expect(reported).toContain("https://waitron:***@bucket.example:9000/waitron");
     expect(reported).not.toContain("hunter2");
+  });
+
+  it("masks every inventory secret in a failed start's detail on the page", async () => {
+    const credentialsKey = "q+Z/9vR2kL0xYb8=wT3/Ab+cD==";
+    const backupRecoveryKey = "rk_live/backup+recovery=key";
+    const adminPassword = 'pa"ss\\word-42';
+    const masterKey = "mk-token_9QzXyW";
+    const stateDir = await mkdtemp(join(tmpdir(), "wt-entry-state-"));
+    await writeFile(join(stateDir, "secrets.env"), `WAITRON_CREDENTIALS_KEY=${credentialsKey}\n`);
+    await writeFile(
+      join(stateDir, "backup.env"),
+      `WAITRON_BACKUP_RECOVERY_KEY=${backupRecoveryKey}\n`,
+    );
+    const env = { WAITRON_ADMIN_PASSWORD: adminPassword, WAITRON_MASTER_KEY: masterKey };
+    const failure = new Error(`start failed: admin ${adminPassword} end`, {
+      cause: new Error(`backup ${backupRecoveryKey} master ${masterKey} end`, {
+        cause: new AppError("provisioning.database_in_use", {
+          database: `ring ${credentialsKey} end`,
+        }),
+      }),
+    });
+    const logDir = await mkdtemp(join(tmpdir(), "wt-entry-log-"));
+    const writeRecoveryState = vi.fn<(stateDir: string, next: RecoveryState) => Promise<void>>(() =>
+      Promise.resolve(),
+    );
+    await expect(
+      runEntry(
+        deps({
+          logDir,
+          writeRecoveryState,
+          startServer: vi.fn<StartServer>(() => Promise.reject(failure)),
+        }),
+      ),
+    ).rejects.toBe(failure);
+
+    const persisted = writeRecoveryState.mock.calls.at(-1)![1];
+    const body = await (
+      await recoveryApp({
+        state: persisted,
+        logDir,
+        onRetry: vi.fn(),
+        knownSecrets: boxSecrets(env, stateDir),
+      }).request("/")
+    ).text();
+    for (const secret of [credentialsKey, backupRecoveryKey, adminPassword, masterKey]) {
+      for (const spelling of [secret, JSON.stringify(secret).slice(1, -1)]) {
+        expect(body).not.toContain(spelling);
+        expect(body).not.toContain(escapeHtml(spelling));
+      }
+    }
+    // The control, in the other direction: the failure IS on the page, masked.
+    expect(body).toContain("start failed: admin *** end");
+    expect(body).toContain("backup *** master *** end");
+    expect(body).toContain("ring *** end");
   });
 
   it("records the start, then the failure's code and full detail, in the file the page reads", async () => {
@@ -1420,7 +1498,12 @@ describe("runEntry", () => {
     const persisted = writeRecoveryState.mock.calls.at(-1)![1];
     expect(persisted.lastErrorCode).toBe("migrations.apply_failed");
     const body = await (
-      await recoveryApp({ state: persisted, logDir, onRetry: vi.fn() }).request("/")
+      await recoveryApp({
+        knownSecrets: NO_SECRETS,
+        state: persisted,
+        logDir,
+        onRetry: vi.fn(),
+      }).request("/")
     ).text();
     expect(body).toContain("The box&#39;s database could not be updated");
     expect(body).toContain("no such table: devices");
@@ -2311,7 +2394,12 @@ describe("assertNotAhead", () => {
 describe("serveRecovery's bind failure", () => {
   it("rejects with the classified listen failure rather than leaving a page-less container up", async () => {
     const stateDir = await mkdtemp(join(tmpdir(), "wt-bind-"));
-    const app = recoveryApp({ state: FRESH, logDir: stateDir, onRetry: () => Promise.resolve() });
+    const app = recoveryApp({
+      knownSecrets: NO_SECRETS,
+      state: FRESH,
+      logDir: stateDir,
+      onRetry: () => Promise.resolve(),
+    });
     const first = await serveRecovery(app, { stateDir, port: 0, log: vi.fn() });
     const address = first.address();
     const port = typeof address === "object" && address !== null ? address.port : 0;
@@ -2352,7 +2440,12 @@ describe("serveStartClockWaiting", () => {
 describe("serveRecovery's landing listener", () => {
   it("starts the landing listener beside the recovery server and closes it on teardown", async () => {
     const stateDir = await mkdtemp(join(tmpdir(), "wt-landing-"));
-    const app = recoveryApp({ state: FRESH, logDir: stateDir, onRetry: () => Promise.resolve() });
+    const app = recoveryApp({
+      knownSecrets: NO_SECRETS,
+      state: FRESH,
+      logDir: stateDir,
+      onRetry: () => Promise.resolve(),
+    });
     // An injected stand-in rather than a real port-80 bind: under test is that recovery starts it
     // and closes it.
     const close = vi.fn(() => Promise.resolve());
@@ -2390,7 +2483,12 @@ describe("serveRecovery's landing listener", () => {
 
   it("swallows a landing listener that fails to close when the recovery server is torn down", async () => {
     const stateDir = await mkdtemp(join(tmpdir(), "wt-landing3-"));
-    const app = recoveryApp({ state: FRESH, logDir: stateDir, onRetry: () => Promise.resolve() });
+    const app = recoveryApp({
+      knownSecrets: NO_SECRETS,
+      state: FRESH,
+      logDir: stateDir,
+      onRetry: () => Promise.resolve(),
+    });
     // A plain function, not `vi.fn`: a spy attaches its own handlers to a returned promise, which
     // would mark the rejection handled whether or not the code under test does.
     let closes = 0;
@@ -2430,7 +2528,12 @@ describe("serveRecovery's landing listener", () => {
 
   it("starts no landing listener when none is configured", async () => {
     const stateDir = await mkdtemp(join(tmpdir(), "wt-landing2-"));
-    const app = recoveryApp({ state: FRESH, logDir: stateDir, onRetry: () => Promise.resolve() });
+    const app = recoveryApp({
+      knownSecrets: NO_SECRETS,
+      state: FRESH,
+      logDir: stateDir,
+      onRetry: () => Promise.resolve(),
+    });
     const startLanding = vi.fn(() => ({ close: vi.fn(() => Promise.resolve()) }));
     const server = await serveRecovery(app, { stateDir, port: 0, log: vi.fn(), startLanding });
     try {
@@ -2462,6 +2565,7 @@ describe("serveRecovery", () => {
     const stateDir = await mkdtemp(join(tmpdir(), "wt-serve-"));
     const onRetry = vi.fn(() => Promise.resolve());
     const app = recoveryApp({
+      knownSecrets: NO_SECRETS,
       state: { ...FRESH, failures: 3, level: "recovery", lastErrorCode: "module.config_invalid" },
       logDir: stateDir,
       onRetry,
@@ -2492,7 +2596,12 @@ describe("serveRecovery", () => {
 
 describe("serveRecovery and the box's tls folder", () => {
   const app = (logDir: string) =>
-    recoveryApp({ state: FRESH, logDir, onRetry: () => Promise.resolve() });
+    recoveryApp({
+      knownSecrets: NO_SECRETS,
+      state: FRESH,
+      logDir,
+      onRetry: () => Promise.resolve(),
+    });
 
   async function mintedStateDir(prefix: string): Promise<string> {
     const stateDir = await mkdtemp(join(tmpdir(), prefix));

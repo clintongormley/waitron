@@ -42,6 +42,9 @@ import { serveRecovery } from "./node-entry.js";
 import { recoveryApp } from "./recovery-surface.js";
 import { FRESH } from "./recovery-state.js";
 
+/** The recovery page's secret list where a case plants no secret. */
+const NO_SECRETS = (): Promise<readonly string[]> => Promise.resolve([]);
+
 const listener = vi.hoisted(() => ({
   current: undefined as ReturnType<typeof import("@hono/node-server").serve> | undefined,
 }));
@@ -109,6 +112,7 @@ it("the real recovery listener serves its recovery status and no clock routes", 
     await writeFile(join(scratch, "tls", name), value);
   const requestedPort = await occupiedPort();
   const app = recoveryApp({
+    knownSecrets: NO_SECRETS,
     state: { ...FRESH, level: "recovery", failures: 3 },
     logDir: scratch,
     onRetry: async () => {},

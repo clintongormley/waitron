@@ -26,6 +26,9 @@ import { escapeHtml } from "./html-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import { DECLARATION_LINK_WORDS } from "./i18n/declaration-page.js";
 
+/** The recovery page's secret list where a case plants no secret. */
+const NO_SECRETS = (): Promise<readonly string[]> => Promise.resolve([]);
+
 const state = afterFailure(
   afterFailure(afterFailure(FRESH, "module.config_invalid", new Date()), "x", new Date()),
   "module.config_invalid",
@@ -39,6 +42,7 @@ function joinedDetails(html: string): string {
 describe("recoveryApp", () => {
   it("states the count and the last error on the page", async () => {
     const app = recoveryApp({
+      knownSecrets: NO_SECRETS,
       state,
       logDir: await mkdtemp(join(tmpdir(), "wt-log-")),
       onRetry: vi.fn(),
@@ -54,6 +58,7 @@ describe("recoveryApp", () => {
 
   it("explains a refused manifest with a complete backup or supported version as the next step", async () => {
     const app = recoveryApp({
+      knownSecrets: NO_SECRETS,
       state: afterFailure(FRESH, "restore.manifest_invalid", new Date()),
       logDir: await mkdtemp(join(tmpdir(), "manifest-page-")),
       onRetry: vi.fn(),
@@ -65,6 +70,7 @@ describe("recoveryApp", () => {
   });
   it("serves exactly the same facts as JSON — no extra field leaks", async () => {
     const app = recoveryApp({
+      knownSecrets: NO_SECRETS,
       state,
       logDir: await mkdtemp(join(tmpdir(), "wt-log-")),
       onRetry: vi.fn(),
@@ -84,6 +90,7 @@ describe("recoveryApp", () => {
   it("retry resets the counter and asks for a normal boot", async () => {
     const onRetry = vi.fn(() => Promise.resolve());
     const app = recoveryApp({
+      knownSecrets: NO_SECRETS,
       state,
       logDir: await mkdtemp(join(tmpdir(), "wt-log-")),
       onRetry,
@@ -99,6 +106,7 @@ describe("recoveryApp", () => {
     const onRetry = vi.fn(() => Promise.resolve());
     const outgoing = new EventEmitter();
     const app = recoveryApp({
+      knownSecrets: NO_SECRETS,
       state,
       logDir: await mkdtemp(join(tmpdir(), "wt-log-")),
       onRetry,
@@ -115,6 +123,7 @@ describe("recoveryApp", () => {
   it("a retry whose restart fails is logged, leaves nothing unhandled, and the page is still served", async () => {
     const log = vi.fn();
     const app = recoveryApp({
+      knownSecrets: NO_SECRETS,
       state,
       logDir: await mkdtemp(join(tmpdir(), "wt-log-")),
       onRetry: () => Promise.reject(new AppError("recovery.rate_limited", {})),
@@ -134,9 +143,10 @@ describe("recoveryApp", () => {
   it("shows the log tail, and tolerates no log at all", async () => {
     const logDir = await mkdtemp(join(tmpdir(), "wt-log-"));
     await writeFile(join(logDir, "waitron.log"), "line-one\nline-two\n");
-    const app = recoveryApp({ state, logDir, onRetry: vi.fn() });
+    const app = recoveryApp({ knownSecrets: NO_SECRETS, state, logDir, onRetry: vi.fn() });
     expect(await (await app.request("/")).text()).toContain("line-two");
     const empty = recoveryApp({
+      knownSecrets: NO_SECRETS,
       state,
       logDir: await mkdtemp(join(tmpdir(), "wt-log-")),
       onRetry: vi.fn(),
@@ -153,6 +163,7 @@ describe("recoveryApp", () => {
       clears: 0,
     };
     const app = recoveryApp({
+      knownSecrets: NO_SECRETS,
       state: xssState,
       logDir: await mkdtemp(join(tmpdir(), "wt-log-")),
       onRetry: vi.fn(),
@@ -165,7 +176,7 @@ describe("recoveryApp", () => {
   it("escapes an attacker-influenceable log line into the page — not raw HTML", async () => {
     const logDir = await mkdtemp(join(tmpdir(), "wt-log-"));
     await writeFile(join(logDir, "waitron.log"), `<img src=x onerror="alert(1)">\n`);
-    const app = recoveryApp({ state, logDir, onRetry: vi.fn() });
+    const app = recoveryApp({ knownSecrets: NO_SECRETS, state, logDir, onRetry: vi.fn() });
     const body = await (await app.request("/")).text();
     expect(body).not.toContain('<img src=x onerror="alert(1)">');
     expect(body).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
@@ -197,7 +208,9 @@ describe("the log tail as a second channel out of the image", () => {
     );
     expect((await api.request("/boom")).status).toBe(400);
 
-    const body = await (await recoveryApp({ state, logDir, onRetry: vi.fn() }).request("/")).text();
+    const body = await (
+      await recoveryApp({ knownSecrets: NO_SECRETS, state, logDir, onRetry: vi.fn() }).request("/")
+    ).text();
     expect(body).toContain("WAITRON_PROBE");
     // Present on the page, and escaped — both halves matter. Escaped-only would pass with the tail
     // omitted entirely; present-only would pass with the tail rendered as raw HTML.
@@ -207,7 +220,12 @@ describe("the log tail as a second channel out of the image", () => {
     // The control, in the other direction: the same state with no log to tail carries neither, so
     // the assertions above are reading the TAIL and not some other part of the page.
     const withoutLog = await (
-      await recoveryApp({ state, logDir: "/nonexistent", onRetry: vi.fn() }).request("/")
+      await recoveryApp({
+        knownSecrets: NO_SECRETS,
+        state,
+        logDir: "/nonexistent",
+        onRetry: vi.fn(),
+      }).request("/")
     ).text();
     expect(withoutLog).not.toContain("WAITRON_PROBE");
   });
@@ -234,7 +252,9 @@ describe("the caught error's own words on the page", () => {
       message: "connect ECONNREFUSED smtp://mailer:hunter2@smtp.example:587",
     });
 
-    const body = await (await recoveryApp({ state, logDir, onRetry: vi.fn() }).request("/")).text();
+    const body = await (
+      await recoveryApp({ knownSecrets: NO_SECRETS, state, logDir, onRetry: vi.fn() }).request("/")
+    ).text();
     expect(body).not.toContain("hunter2");
     // The control, in the other direction: the line IS on the page, masked. Without it the
     // assertion above would pass against a page that renders no tail at all.
@@ -256,6 +276,7 @@ async function pageResponse(
 ): Promise<Response> {
   const { holderKind, acceptLanguage } = options;
   const app = recoveryApp({
+    knownSecrets: NO_SECRETS,
     state: {
       failures: 3,
       level: "recovery",
@@ -318,7 +339,12 @@ describe("the page's language", () => {
   const spanish = OPERATOR_WORDS[code]!["es-ES"];
 
   it("switches a recovery card in both directions without signing in", async () => {
-    const app = recoveryApp({ state, logDir: "/nonexistent", onRetry: vi.fn() });
+    const app = recoveryApp({
+      knownSecrets: NO_SECRETS,
+      state,
+      logDir: "/nonexistent",
+      onRetry: vi.fn(),
+    });
     await using browser = await chromium.launch();
     const page = await browser.newPage({ locale: "en-GB" });
     await page.route("https://box.example/**", async (route) => {
@@ -380,7 +406,12 @@ describe("the page's language", () => {
 
   it("says none and never in the page's language when nothing has failed yet", async () => {
     const app = (acceptLanguage: string) =>
-      recoveryApp({ state: FRESH, logDir: "/nonexistent", onRetry: vi.fn() }).request("/", {
+      recoveryApp({
+        knownSecrets: NO_SECRETS,
+        state: FRESH,
+        logDir: "/nonexistent",
+        onRetry: vi.fn(),
+      }).request("/", {
         headers: { "Accept-Language": acceptLanguage },
       });
     expect(joinedDetails(await (await app("en-GB")).text())).toContain("Last error: none at never");
@@ -390,7 +421,12 @@ describe("the page's language", () => {
   });
 
   it("links the declaration, under its Spanish name, in both languages", async () => {
-    const app = recoveryApp({ state, logDir: "/nonexistent", onRetry: vi.fn() });
+    const app = recoveryApp({
+      knownSecrets: NO_SECRETS,
+      state,
+      logDir: "/nonexistent",
+      onRetry: vi.fn(),
+    });
     for (const [lang, acceptLanguage] of LOCALES) {
       const body = await (
         await app.request("/", { headers: { "Accept-Language": acceptLanguage } })
@@ -408,6 +444,7 @@ describe("the page's language", () => {
     await writeFile(join(logDir, "waitron.log"), `<img src=x onerror="alert(1)">\n`);
     const at = `2026-09-25T10:00:00.000Z<b>`;
     const app = recoveryApp({
+      knownSecrets: NO_SECRETS,
       state: {
         failures: 2,
         level: "normal",
@@ -950,6 +987,7 @@ describe("a start refused by a holder that stopped", () => {
 
   it("puts the recorded kind in the status JSON, which is from a closed set", async () => {
     const app = recoveryApp({
+      knownSecrets: NO_SECRETS,
       state: { ...state, lastErrorCode: code, holderKind: "rejoin" },
       logDir: "/nonexistent",
       onRetry: vi.fn(),
@@ -1088,7 +1126,7 @@ async function logWith(lines: readonly string[]): Promise<string> {
 
 const bodyFor = async (logDir: string, acceptLanguage = "en-GB") =>
   await (
-    await recoveryApp({ state, logDir, onRetry: vi.fn() }).request("/", {
+    await recoveryApp({ knownSecrets: NO_SECRETS, state, logDir, onRetry: vi.fn() }).request("/", {
       headers: { "Accept-Language": acceptLanguage },
     })
   ).text();
@@ -1189,7 +1227,12 @@ describe("the last failed start's detail", () => {
 
   it("is absent with no log at all", async () => {
     const body = await (
-      await recoveryApp({ state, logDir: "/nonexistent", onRetry: vi.fn() }).request("/")
+      await recoveryApp({
+        knownSecrets: NO_SECRETS,
+        state,
+        logDir: "/nonexistent",
+        onRetry: vi.fn(),
+      }).request("/")
     ).text();
     expect(body).not.toContain("Why the last start failed");
   });
@@ -1224,7 +1267,12 @@ describe("a box the running server stopped", () => {
     { missing: ["sales_append_only_update"], altered: ["x<y"] },
   );
   const appFor = (current: RecoveryState) =>
-    recoveryApp({ state: current, logDir: "/nonexistent", onRetry: vi.fn() });
+    recoveryApp({
+      knownSecrets: NO_SECRETS,
+      state: current,
+      logDir: "/nonexistent",
+      onRetry: vi.fn(),
+    });
 
   it.each([
     ["en-GB", "Level: recovery. Stopped while running.", /Failed \d+ times/],
@@ -1318,6 +1366,7 @@ describe("a box the running server stopped", () => {
     const logDir = await mkdtemp(join(tmpdir(), "wt-log-"));
     await writeFile(join(logDir, "waitron.log"), "log-" + "x".repeat(512));
     const app = recoveryApp({
+      knownSecrets: NO_SECRETS,
       state: { ...refused, refusedTriggers: { missing: ["t".repeat(512)], altered: [] } },
       logDir,
       onRetry: vi.fn(),
@@ -1375,7 +1424,13 @@ describe("the full-disk page's free space and uncounted start", () => {
   };
 
   function appWith(extra: Partial<Parameters<typeof recoveryApp>[0]>, base = diskFull) {
-    return recoveryApp({ state: base, logDir: "/nonexistent", onRetry: vi.fn(), ...extra });
+    return recoveryApp({
+      knownSecrets: NO_SECRETS,
+      state: base,
+      logDir: "/nonexistent",
+      onRetry: vi.fn(),
+      ...extra,
+    });
   }
 
   async function bodyOf(app: Hono, acceptLanguage = "en-GB"): Promise<string> {
@@ -1558,6 +1613,7 @@ describe("a start refused before it began", () => {
 
   async function refusedPage(code: string, acceptLanguage: string): Promise<string> {
     const app = recoveryApp({
+      knownSecrets: NO_SECRETS,
       state: { ...FRESH, level: "recovery", lastErrorCode: code },
       logDir: "/nonexistent",
       onRetry: vi.fn(),
@@ -1707,6 +1763,7 @@ describe("recoveryApp's Start again choice", () => {
     return { onFinished, startAgain };
   }
   const filesFoundDeps = (startAgain: StartAgain, log?: RecoveryDeps["log"]): RecoveryDeps => ({
+    knownSecrets: NO_SECRETS,
     state: refusedAtStart(FRESH, "setup.start_again_files_found", new Date()),
     refusedAtStart: true,
     logDir: "/nonexistent",
@@ -1831,6 +1888,7 @@ describe("recoveryApp's Start again choice", () => {
 
   it("recoveryApp without startAgain answers the route 404 and draws no section", async () => {
     const surface = recoveryApp({
+      knownSecrets: NO_SECRETS,
       state: refusedAtStart(FRESH, "setup.start_again_files_found", new Date()),
       refusedAtStart: true,
       logDir: "/nonexistent",

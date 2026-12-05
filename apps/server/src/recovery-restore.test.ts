@@ -24,6 +24,9 @@ import { mountRestoreDiscard } from "./recovery-restore.js";
 import type { AdministratorView } from "./recovery-administrator.js";
 import type { Logger } from "./logger.js";
 
+/** The recovery page's secret list where a case plants no secret. */
+const NO_SECRETS = (): Promise<readonly string[]> => Promise.resolve([]);
+
 const files = vi.hoisted(() => ({ lstat: vi.fn() }));
 vi.mock("node:fs/promises", async (original) => {
   const real = await original<typeof import("node:fs/promises")>();
@@ -64,6 +67,7 @@ async function fixture(phase: "staged" | "placing" | "first-start" | "unreadable
   const state = { ...FRESH, level: "recovery" as const, lastErrorCode: "restore.flow_unreadable" };
   await writeRecoveryState(stateDir, state);
   const app = recoveryApp({
+    knownSecrets: NO_SECRETS,
     state,
     logDir: stateDir,
     onRetry: async () => {},

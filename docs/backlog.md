@@ -924,8 +924,6 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
 
 - **A1407. A full invoice AEAT refused for a future date is put right by a replacement R4, built 2026-11-15 and switched on 2026-12-01.** Whether the R4 "S" and R5 "S" replacements are the right documents is question 17 of the [19 November sheet](compliance/2026-11-19-adviser-meeting.md), added 2026-12-01. [Detail](backlog/fiscal.md#a1407-a-full-invoice-aeat-refused-for-a-future-date-is-put-right-by-a-replacement-r4-built-2026-11-15-and-switched-on-2026-12-01)
 
-- **The recovery page's secret bound is a convention, not a guard.** #310 masks URL credentials on every log line — the connection-string shape and nothing else. [Detail](backlog/box.md#the-recovery-pages-secret-bound-is-a-convention-not-a-guard)
-
 - **Resetting a box without a terminal** — open for the recovery page and boxes that joined another box. [Detail](backlog/box.md#resetting-a-box-without-a-terminal)
 
 - **A venue preparing to go live sends real email through SMTP (A987) — BUILD.**

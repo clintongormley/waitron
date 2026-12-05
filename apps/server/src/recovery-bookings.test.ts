@@ -29,6 +29,9 @@ import { MODULES_SETTINGS } from "./modules.js";
 
 import { NODE_MIGRATIONS, box } from "@waitron/node-db";
 
+/** The recovery page's secret list where a case plants no secret. */
+const NO_SECRETS = (): Promise<readonly string[]> => Promise.resolve([]);
+
 const NODE_ID = "99999999-9999-4999-8999-999999999999";
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS, NODE_MIGRATIONS] });
 const dirs: string[] = [];
@@ -72,6 +75,7 @@ async function fixture(
   await writeRecoveryState(stateDir, state);
   const restart = vi.fn();
   const app = recoveryApp({
+    knownSecrets: NO_SECRETS,
     state,
     logDir: stateDir,
     onRetry: async () => {},

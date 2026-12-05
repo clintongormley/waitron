@@ -172,10 +172,11 @@ const PRODUCER_ACTION_ES =
  *
  * The tail and the detail carry caught errors' own words, stacks and `AppError` params: the
  * operator's only window on why the box did not start (owner decision, 2026-09-26). What bounds
- * them is not this page: `redactSecrets`, which masks passwords in a URL and nothing else, the
- * personal-data mask over the details `PERSONAL_LOG_KEYS` names
- * (`apps/server/src/log-personal-data.ts`), and the convention that an `AppError`'s params never
- * carry a secret (`apps/server/src/errors.ts`).
+ * them: `redactSecrets`, which masks passwords in a URL and nothing else, the personal-data mask
+ * over the details `PERSONAL_LOG_KEYS` names (`apps/server/src/log-personal-data.ts`), the page's
+ * mask of every value the environment inventory marks secret (`apps/server/src/recovery-secrets.ts`),
+ * and, for any other secret, the convention that an `AppError`'s params never carry one
+ * (`apps/server/src/errors.ts`).
  *
  * The wording never suggests wiping or resetting anything: a real venue's database holds fiscal
  * records that cannot be re-created, so the action is always restore or reinstall (owner decision,

@@ -24,6 +24,9 @@ import { DECLARATION_PAGE_WORDS } from "./i18n/declaration-page.js";
 import { NOT_SET_UP_WORDS } from "./i18n/trust-page.js";
 import { TRADING_ENV_FILE } from "@waitron/store";
 
+/** The recovery page's secret list where a case plants no secret. */
+const NO_SECRETS = (): Promise<readonly string[]> => Promise.resolve([]);
+
 const { renameMock } = vi.hoisted(() => ({ renameMock: vi.fn() }));
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
@@ -397,12 +400,15 @@ it("healthy recovery keeps its protected Retry on verified HTTPS and flushes its
     material.serverCertPem + material.serverKeyPem,
   );
   const onRetry = vi.fn(async () => {});
-  const server = await serveRecovery(recoveryApp({ state: FRESH, logDir: f.stateDir, onRetry }), {
-    stateDir: f.stateDir,
-    port: 0,
-    httpHost: "127.0.0.1",
-    log: () => {},
-  });
+  const server = await serveRecovery(
+    recoveryApp({ knownSecrets: NO_SECRETS, state: FRESH, logDir: f.stateDir, onRetry }),
+    {
+      stateDir: f.stateDir,
+      port: 0,
+      httpHost: "127.0.0.1",
+      log: () => {},
+    },
+  );
   closes.push(() => closeListener(server));
   const address = server.address();
   if (address === null || typeof address === "string") throw new Error("Expected TCP listener");
