@@ -15314,6 +15314,32 @@ describe("searching and filtering the printer tables", () => {
     },
   );
 
+  it("explains why a restart and a missing result leave printouts uncertain", async () => {
+    const before = currentLocale();
+    setLocale("en-GB");
+    onTestFinished(() => setLocale(before));
+    const el = await mountTables({
+      listRecentJobs: vi.fn().mockResolvedValue([
+        {
+          ...jobs[0],
+          id: "restarted",
+          status: "unknown",
+          lastError: "restart",
+          printout: { kind: "kitchen_ticket" },
+        },
+        { ...jobs[0], id: "timed-out", status: "unknown", lastError: "timeout" },
+      ]),
+    });
+    await selectTab(el, "queue");
+    const queue = tableOf(el, "jobs-table").shadowRoot!;
+    const restarted = queue.querySelector<HTMLTableRowElement>('[data-row-key="restarted"]')!;
+    expect(restarted.cells[0]?.textContent?.trim()).toBe("Kitchen ticket");
+    expect(restarted.textContent).toContain("The box restarted before it received a result.");
+    expect(queue.querySelector('[data-row-key="timed-out"]')?.textContent).toContain(
+      "No result was reported in time.",
+    );
+  });
+
   it.each([false, true])(
     "shows the Printout column first and searches its label (saved view: %s)",
     async (saved) => {

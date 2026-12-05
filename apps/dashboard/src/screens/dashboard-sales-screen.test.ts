@@ -142,6 +142,64 @@ afterEach(() => {
 });
 
 describe("dashboard-sales-screen", () => {
+  it("sorts outside payments by bill, actual payment time, terminal, reference and refunded amount", async () => {
+    const payment = {
+      id: "earlier",
+      workingOrderId: "bill-1",
+      orderNumber: 108,
+      saleId: "sale-1",
+      invoiceNumber: "A/8",
+      nodeId: "box-1",
+      amount: "150.00",
+      refunded: "125.50",
+      settledAt: "2026-11-02T18:00:00.000Z",
+      externalProvider: "other",
+      externalMachine: "Terrace",
+      externalRef: "001",
+      state: "partially_refunded",
+    } satisfies DailyCloseDto["outsidePayments"][number];
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
+      api: stubApi({
+        getDailyClose: vi.fn().mockResolvedValue({
+          ...close,
+          outsidePayments: [
+            payment,
+            {
+              ...payment,
+              id: "later",
+              workingOrderId: "bill-2",
+              saleId: "sale-2",
+              invoiceNumber: "A/9",
+              orderNumber: 99,
+              settledAt: "2026-11-03T08:00:00.000Z",
+              externalMachine: "Bar",
+              externalRef: "002",
+              refunded: "9.00",
+            },
+          ],
+        }),
+      }),
+    });
+    await flush(el);
+    const details = el.shadowRoot!.querySelector(
+      'wt-data-table[data-test="outside-payments"]',
+    )!.shadowRoot!;
+    for (const [column, first, second] of [
+      ["bill", "later", "earlier"],
+      ["time", "earlier", "later"],
+      ["machine", "later", "earlier"],
+      ["operation", "earlier", "later"],
+      ["refunded", "later", "earlier"],
+    ]) {
+      await userEvent.click(page.elementLocator(details.querySelector(`[data-sort="${column}"]`)!));
+      expect(
+        [...details.querySelectorAll("[data-row-key]")].map((row) =>
+          row.getAttribute("data-row-key"),
+        ),
+      ).toEqual([first, second]);
+    }
+  });
+
   it.each(["en-GB", "es-ES"])(
     "shows recorded outside payment details without changing totals (%s)",
     async (locale) => {

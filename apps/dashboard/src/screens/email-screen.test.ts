@@ -259,6 +259,34 @@ it.each(["resumed", "changed", "operator", "failed"] as const)(
   },
 );
 
+it("shows the resume result and the failed status refresh separately", async () => {
+  const pauseId = "e9c7d27b-0fb1-4566-a400-9f3a5b88af45";
+  const client = api({ mode: "unconfigured", count: 0, messages: [] });
+  const read = vi
+    .fn()
+    .mockResolvedValueOnce({
+      entries: [],
+      olderCount: 0,
+      pause: { pauseId, operatorRequired: false },
+    })
+    .mockRejectedValueOnce({ code: "cloud.unavailable" });
+  await mountWidget<EmailScreen>("dashboard-email-screen", {
+    api: Object.assign(client, {
+      liveData: new LiveData(),
+      background: { ...client, getEmailFailures: read },
+      resumePaidMail: vi.fn().mockResolvedValue({ status: "resumed" }),
+    }),
+    canReadCaptured: true,
+  });
+  const resume = page.getByRole("button", { name: "Resume sending" });
+  await resume.click();
+  await expect.element(page.getByText("Waitron Cloud resumed sending.")).toBeVisible();
+  await expect
+    .element(page.getByText("Waitron could not reach Cloud or verify its reply. Try again."))
+    .toBeVisible();
+  await expect.element(resume).not.toBeInTheDocument();
+});
+
 it.each([
   ["queued", "Waitron Cloud queued the email.", null],
   ["already_queued", "Waitron Cloud already queued the email.", null],
