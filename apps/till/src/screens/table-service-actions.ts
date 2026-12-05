@@ -122,7 +122,7 @@ export class TableServiceActions {
 
   async #onGroupRequest(
     request: (party: TableParty, command: GroupCommand) => Promise<{ revision: number }>,
-    current: () => boolean = () => true,
+    current: () => boolean,
   ): Promise<void> {
     await this.#onGroupCommand(
       (party) =>
@@ -191,7 +191,7 @@ export class TableServiceActions {
     const { heldGroupIds } = (event as CustomEvent<ReorderGroupsDetail>).detail;
     await this.#onGroupRequest(
       (party, command) => this.host.api.reorderGroups(party.id, heldGroupIds, command),
-      this.#currentServiceOrder(),
+      this.#currentTableOrder(),
     );
   }
 
@@ -282,22 +282,24 @@ export class TableServiceActions {
   async #onServiceRequest(
     request: (party: TableParty, command: GroupCommand) => Promise<{ revision: number }>,
   ): Promise<void> {
-    if (this.host.activeTabId === undefined) return;
-    await this.#onGroupRequest(request, this.#currentServiceOrder());
+    const billId = this.host.activeTabId;
+    if (billId === undefined) return;
+    const visit = this.host.orderVisit;
+    const currentTable = this.#currentTableOrder();
+    await this.#onGroupRequest(
+      request,
+      () => currentTable() && billId === this.host.activeTabId && visit === this.host.orderVisit,
+    );
   }
 
-  #currentServiceOrder(): () => boolean {
+  #currentTableOrder(): () => boolean {
     const api = this.host.api;
-    const billId = this.host.activeTabId;
     const partyId = this.host.orderParty?.id;
-    const visit = this.host.orderVisit;
     const session = this.host.operatorSession;
     return () =>
       this.host.isConnected &&
       api === this.host.api &&
-      billId === this.host.activeTabId &&
       partyId === this.host.orderParty?.id &&
-      visit === this.host.orderVisit &&
       session === this.host.operatorSession &&
       this.host.orderScreenShown();
   }

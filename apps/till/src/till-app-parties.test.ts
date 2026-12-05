@@ -7744,6 +7744,39 @@ describe("till-app: the order's groups", () => {
       expect(banner(el)?.textContent).toBeUndefined();
     });
 
+    it.each(["switching bills", "reopening the table"])(
+      "refreshes the party's reordered groups after %s",
+      async (action) => {
+        const server = editServer();
+        const pending = held();
+        const reorder = server.reorderGroups.getMockImplementation()!;
+        server.reorderGroups.mockImplementationOnce(async (...args) => {
+          await pending.call();
+          return reorder(...args);
+        });
+        const { el } = await mountApp(server);
+        const order = await openGroups(el);
+        await reorderFromSent(el, "g4", "earlier");
+        expect(pending.call).toHaveBeenCalledOnce();
+
+        const billId = action === "switching bills" ? "wo-check" : "wo-4";
+        if (action === "switching bills") {
+          await switchToBill(order, billId);
+        } else {
+          emit(order, "back-to-floor");
+          await waitForTableExit(el);
+          openTestTable(el);
+        }
+        await expect.poll(() => tableOrder(el)?.orderId).toBe(billId);
+        await flush(el);
+        pending.answer.settle(undefined);
+        await expect.poll(() => tableOrder(el)?.groupCommandBusy).toBe(false);
+
+        expect(tableOrder(el)!.orderId).toBe(billId);
+        expect(tableOrder(el)!.groups.map((group) => group.id)).toEqual(["g1", "g2", "g4", "g3"]);
+      },
+    );
+
     it("two retained split commands in one turn split the line once, and show no message", async () => {
       const server = editServer("3.000");
       const { el } = await mountApp(server);
