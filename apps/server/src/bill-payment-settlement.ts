@@ -125,8 +125,9 @@ async function latestAcceptance(
  * and of the payments received by the time its row was written (each advance by what is left of
  * it) still leaves something owed. A payment counts as received by then when its row was written
  * before this one's and it was received as it was written, or, for a reader card, its received
- * time is no later than this payment's creation time. A flagged payment that paid the bill off
- * when it was taken is part of the rest's invoice, even while that cannot be issued. `figures` are
+ * time is no later than this payment's creation time. That comparison reads clocks, so a clock set
+ * back while a card waits can count a card received after this one, or leave out one received
+ * before it. A flagged payment that paid the bill off is part of the rest's invoice. `figures` are
  * the bill's as they stand, when the caller has read them; it calls this only when no invoice of
  * the bill was issued or settled since. Runs in the payment's transaction, so a refused advance
  * takes the payment back with it.
