@@ -3755,6 +3755,7 @@ export class DashboardApp extends LitElement {
       case "handover-intervals":
         return html`<dashboard-handover-intervals-screen
           .api=${this.api}
+          .canExport=${this.#sessionPermissions.includes("report.export")}
         ></dashboard-handover-intervals-screen>`;
       case "vat-return":
         return html`<dashboard-vat-return-screen .api=${this.api}></dashboard-vat-return-screen>`;

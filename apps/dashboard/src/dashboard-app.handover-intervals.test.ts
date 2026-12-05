@@ -38,6 +38,7 @@ it.each([true, false])(
       getDiskStop: async () => ({ stopped: false, deleted: null }),
       getSalesOverview: () => new Promise(() => {}),
       listHandoverIntervals: list,
+      listCopiedBills: async () => ({ rows: [], timeZone: "Europe/Madrid" }),
       listReturnedInvoices: async () => ({
         rows: [],
         total: 0,

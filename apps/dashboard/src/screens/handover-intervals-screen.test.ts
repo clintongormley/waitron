@@ -72,6 +72,7 @@ it("keeps loading, empty, failure and retry distinct", async () => {
   const { el } = await mountWidget<HandoverIntervalsScreen>("dashboard-handover-intervals-screen", {
     api: {
       listHandoverIntervals,
+      listCopiedBills: async () => ({ rows: [], timeZone: "Europe/Madrid" }),
       listReturnedInvoices: async () => ({
         rows: [],
         total: 0,
@@ -111,6 +112,7 @@ it.each([
       "dashboard-handover-intervals-screen",
       {
         api: {
+          listCopiedBills: async () => ({ rows: [], timeZone: "Europe/Madrid" }),
           listReturnedInvoices: async () => ({
             rows: [],
             total: 0,
@@ -183,6 +185,7 @@ it("loads returned invoices independently and pages, retries and refreshes to ze
   const { el } = await mountWidget<HandoverIntervalsScreen>("dashboard-handover-intervals-screen", {
     api: {
       listHandoverIntervals: async () => ({ intervals: [], timeZone: "Europe/Madrid" }),
+      listCopiedBills: async () => ({ rows: [], timeZone: "Europe/Madrid" }),
       listReturnedInvoices,
     } as unknown as DashboardApi,
   });
@@ -241,6 +244,7 @@ it("restores Received before reading, debounces search and keeps rows and header
       listHandoverIntervals: async () => {
         throw { code: "report.failed" };
       },
+      listCopiedBills: async () => ({ rows: [], timeZone: "Europe/Madrid" }),
       listReturnedInvoices: read,
     } as unknown as DashboardApi,
   });
@@ -286,6 +290,7 @@ it("retries a refused move and keeps live refresh on the server-corrected page a
   const { el } = await mountWidget<HandoverIntervalsScreen>("dashboard-handover-intervals-screen", {
     api: {
       liveData,
+      listCopiedBills: async () => ({ rows: [], timeZone: "Europe/Madrid" }),
       listReturnedInvoices: read,
       listHandoverIntervals: async () => ({ intervals: [], timeZone: "Europe/Madrid" }),
     } as unknown as DashboardApi,
@@ -333,6 +338,7 @@ it("flushes a pending search on Enter without a second debounced request", async
   const read = vi.fn().mockResolvedValue(invoicePage);
   const { el } = await mountWidget<HandoverIntervalsScreen>("dashboard-handover-intervals-screen", {
     api: {
+      listCopiedBills: async () => ({ rows: [], timeZone: "Europe/Madrid" }),
       listReturnedInvoices: read,
       listHandoverIntervals: async () => ({ intervals: [], timeZone: "Europe/Madrid" }),
     } as unknown as DashboardApi,
@@ -372,6 +378,7 @@ it.each([
       {
         api: {
           listHandoverIntervals: async () => ({ intervals: [row], timeZone: "Europe/Madrid" }),
+          listCopiedBills: async () => ({ rows: [], timeZone: "Europe/Madrid" }),
           listReturnedInvoices: async () => invoicePage,
         } as unknown as DashboardApi,
       },
@@ -406,6 +413,7 @@ it.each([
   const { el } = await mountWidget<HandoverIntervalsScreen>("dashboard-handover-intervals-screen", {
     api: {
       listHandoverIntervals: async () => ({ intervals: [], timeZone: "Europe/Madrid" }),
+      listCopiedBills: async () => ({ rows: [], timeZone: "Europe/Madrid" }),
       listReturnedInvoices: async () => ({
         ...invoicePage,
         rows: [{ ...invoice, kind, category: "correction" }],
