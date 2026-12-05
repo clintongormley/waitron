@@ -710,7 +710,7 @@ describe("warnings under the rows", () => {
       expect(line.textContent!.trim().startsWith("Dark screens: ")).toBe(true);
       expect(warningLine(el, "light", key)).toBeNull();
     }
-    expect(rowButton(el, "hand-fix-dark-text")!.textContent!.trim()).toBe("Use #bebebe");
+    expect(rowButton(el, "hand-fix-dark-text")!.textContent!.trim()).toBe("Use #c4c4c4");
     expect(rowButton(el, "hand-fix-dark-bg")).toBeNull();
   });
 });
