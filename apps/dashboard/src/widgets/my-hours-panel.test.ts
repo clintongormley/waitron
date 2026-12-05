@@ -709,6 +709,7 @@ it("opens Check your times from My hours and returns focus on dismissal", async 
 it("keeps recovery in the question dialog after a lost reply and returns to My hours once found", async () => {
   let recorded = false;
   let receiptReads = 0;
+  const heldReceipt = deferred<void>();
   const { el, sent, liveData } = await mount({
     live: true,
     fetch: async (url, method) => {
@@ -717,7 +718,9 @@ it("keeps recovery in the question dialog after a lost reply and returns to My h
         throw { code: "connection.lost" };
       }
       if (url.includes("/commands/")) {
-        if (++receiptReads === 1) throw { code: "connection.lost" };
+        receiptReads++;
+        if (receiptReads === 2) await heldReceipt.promise;
+        if (receiptReads < 3) throw { code: "connection.lost" };
         return { commandId: url.split("/").at(-1), entryIds: ["saved"], replayed: true };
       }
       if (url.endsWith("/inbox")) return recorded ? { ...inbox(), prompts: [] } : inbox();
@@ -726,16 +729,29 @@ it("keeps recovery in the question dialog after a lost reply and returns to My h
   });
   await ready(el);
   await answerQuestion(el, "confirm");
+  const retryInDialog = () =>
+    page
+      .elementLocator(el.shadowRoot!.querySelector("workforce-attendance-questions")!)
+      .getByRole("button", { name: "Retry read" });
+  await expect.element(retryInDialog(), { timeout: 2000 }).toBeEnabled();
+  await userEvent.keyboard("{Escape}");
+  const panel = page.elementLocator(el);
+  await panel.getByRole("button", { name: "Retry read" }).click();
+  await expect.poll(() => receiptReads).toBe(2);
+  await panel.getByRole("button", { name: "Check your times" }).click();
+  await expect
+    .element(panel.getByRole("dialog", { name: "Check your times" }), { timeout: 2000 })
+    .toBeVisible();
   const questions = el.shadowRoot!.querySelector("workforce-attendance-questions")!;
-  const retry = page.elementLocator(questions).getByRole("button", { name: "Retry read" });
-  await expect.element(retry, { timeout: 2000 }).toBeEnabled();
+  const retry = retryInDialog();
   liveData!.invalidate([{ type: "attendance_questions" }]);
   await expect.poll(() => questions.inbox?.prompts.length).toBe(0);
   await expect.element(retry, { timeout: 2000 }).toBeVisible();
+  heldReceipt.resolve();
   await retry.click();
   await expect.poll(() => el.shadowRoot!.activeElement?.tagName).toBe("H1");
   expect(sent).toHaveLength(1);
-  expect(receiptReads).toBe(2);
+  expect(receiptReads).toBe(3);
 });
 it("month selections retire a held older summary", async () => {
   const held = deferred<unknown>();
@@ -914,36 +930,42 @@ it("does not attach a refreshed inbox revision to a prompt removed while its day
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!.open).toBe(false);
 });
-it("keeps My hours open when the worker dismisses a question before its correction loads", async () => {
-  const held = deferred<AttendanceDayView>();
-  const { el, paths, liveData } = await mount({
-    live: true,
-    fetch: async (url) =>
-      url.endsWith("/inbox")
-        ? inbox()
-        : url.includes("/day?")
-          ? held.promise
-          : hoursView({ selection: { kind: "week" } }),
-  });
-  await ready(el);
-  await answerQuestion(el, "edit");
-  expect(paths).toContain("/management-api/me/attendance/day?date=2026-01-05");
-  await userEvent.keyboard("{Escape}");
-  await expect
-    .poll(() => el.shadowRoot!.querySelector("workforce-attendance-questions"))
-    .toBeNull();
-  held.resolve(day());
-  await new Promise((resolve) => requestAnimationFrame(resolve));
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!.open).toBe(false);
-  const summaryReads = () => paths.filter((url) => url.includes("/hours?")).length;
-  const readsBeforeChange = summaryReads();
-  liveData!.invalidate([{ type: "time_entries" }]);
-  await expect.poll(summaryReads).toBe(readsBeforeChange + 1);
-  expect(paths.filter((url) => url.includes("/day?"))).toEqual([
-    "/management-api/me/attendance/day?date=2026-01-05",
-  ]);
-});
+it.each([false, true])(
+  "keeps My hours open when the worker dismisses a question before its correction loads (live: %s)",
+  async (live) => {
+    const held = deferred<AttendanceDayView>();
+    const { el, paths, liveData } = await mount({
+      live,
+      fetch: async (url) =>
+        url.endsWith("/inbox")
+          ? inbox()
+          : url.includes("/day?")
+            ? held.promise
+            : hoursView({ selection: { kind: "week" } }),
+    });
+    await ready(el);
+    await answerQuestion(el, "edit");
+    expect(paths).toContain("/management-api/me/attendance/day?date=2026-01-05");
+    await userEvent.keyboard("{Escape}");
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("workforce-attendance-questions"))
+      .toBeNull();
+    held.resolve(day());
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!.open).toBe(
+      false,
+    );
+    if (!liveData) return;
+    const summaryReads = () => paths.filter((url) => url.includes("/hours?")).length;
+    const readsBeforeChange = summaryReads();
+    liveData.invalidate([{ type: "time_entries" }]);
+    await expect.poll(summaryReads).toBe(readsBeforeChange + 1);
+    expect(paths.filter((url) => url.includes("/day?"))).toEqual([
+      "/management-api/me/attendance/day?date=2026-01-05",
+    ]);
+  },
+);
 it("a successful summary read does not clear an inbox read failure", async () => {
   let failInbox = false;
   const { el, liveData } = await mount({

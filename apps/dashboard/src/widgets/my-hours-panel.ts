@@ -573,7 +573,7 @@ export class MyHoursPanel extends LitElement {
       action-variant="secondary"
       @wt-banner-action=${(event: Event) => {
         event.stopPropagation();
-        if (!this.busy && !this.editorOpen) this.questionsOpen = true;
+        this.questionsOpen = true;
       }}
     >
       <span slot="message">
