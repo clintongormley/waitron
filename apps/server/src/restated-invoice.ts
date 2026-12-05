@@ -1,5 +1,5 @@
-import { asc, eq, inArray, sql } from "drizzle-orm";
-import { correctivesOf, saleLines, sales, type Transaction } from "@waitron/db";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { correctivesOf, invoiceCorrections, saleLines, sales, type Transaction } from "@waitron/db";
 import type { VatBreakdownLine } from "@waitron/fiscal";
 import {
   AppError,
@@ -24,7 +24,9 @@ export interface RestatedInvoice {
    * its filed base after them is its own less this. */
   rows: { line: StoredLine; discount: Decimal; setMenuPartTaken: Decimal; baseTaken: Decimal }[];
   /** By rate, what each version filed at that rate, base and VAT, less what its rows naming a line
-   * took there: its goodwill, give or take a rounding cent, and below zero when only that cent. */
+   * took there: its goodwill, give or take a rounding cent, and below zero when only that cent. A
+   * version whose give-back named no dish (`invoice_corrections.line_ids` null) puts all it filed
+   * here. */
   reductions: { rate: Decimal; gross: Decimal; base: Decimal; tax: Decimal }[];
   total: Decimal;
   vatBreakdown: VatBreakdownLine[];
@@ -97,6 +99,27 @@ export async function readRestatedInvoice(
           )
           .orderBy(saleLines.saleId, saleLines.lineNo);
 
+  // Filing shares a give-back that named no dish over every dish by price, so its rows name
+  // lines; the paper shows what staff gave: a reduction at each rate.
+  const namedNoDish = new Set(
+    counted.length === 0
+      ? []
+      : (
+          await tx
+            .select({ id: invoiceCorrections.correctiveSaleId })
+            .from(invoiceCorrections)
+            .where(
+              and(
+                isNull(invoiceCorrections.lineIds),
+                inArray(
+                  invoiceCorrections.correctiveSaleId,
+                  counted.map((row) => row.id),
+                ),
+              ),
+            )
+        ).map((row) => row.id),
+  );
+
   const taken = new Map<string, { sold: number; part: number; base: number }>();
   const reduced = new Map<number, { gross: number; base: number }>();
   for (const corrective of counted) {
@@ -116,6 +139,7 @@ export async function readRestatedInvoice(
         -base,
       );
     }
+    if (namedNoDish.has(corrective.id)) continue;
     for (const row of own) {
       const gross = decimalToCents(grosses.get(row.id)!);
       if (row.correctsLineId === null) continue;

@@ -2021,6 +2021,26 @@ describe("POST …/give-back in cash", () => {
     ]);
   });
 
+  it("pays goodwill to a cancel still owed as a refund linked to it, and stores the rest's correction as naming no dish", async () => {
+    const b = await tab(FIVE);
+    const saleId = await pay(b, [{ cash: "34.00" }]);
+    const cancelId = await cancel(b, "Paella", "1", true);
+    const answer = await give(saleId, await giveBody(saleId, ask("goodwill", "25.00")));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const [refundPart, correctionPart] = (
+      answer.json as { parts: { refundId?: string; correctionId?: string }[] }
+    ).parts;
+    const links = await venue.db.all<{ adjustment_id: string; amount: number }>(
+      sql`select adjustment_id, amount from adjustment_refunds where refund_id = ${refundPart!.refundId!}`,
+    );
+    expect(links).toEqual([{ adjustment_id: cancelId, amount: 1850 }]);
+    const [correction] = await venue.db
+      .select()
+      .from(invoiceCorrections)
+      .where(eq(invoiceCorrections.id, correctionPart!.correctionId!));
+    expect(correction).toMatchObject({ state: "filed", gross: 650, lineIds: null });
+  });
+
   it("gives a cancelled dish's priced extra back with the dish, never twice", async () => {
     const b = await tab(["Paella", "Cheesecake"], { withAioli: true });
     const saleId = await pay(b, [{ cash: "28.00" }]);

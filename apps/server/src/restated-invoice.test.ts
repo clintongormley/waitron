@@ -4,6 +4,7 @@ import { previewCorrectionAmounts, recordCorrection, recordSale } from "@waitron
 import type { RecordSaleLine } from "@waitron/core";
 import {
   allocateInvoiceNumber,
+  invoiceCorrections,
   invoiceSeries,
   readLiveSeriesIdTx,
   taxpayer,
@@ -241,6 +242,41 @@ async function storedRestatement(
   });
 }
 
+/** The give-back that filed `corrective`, as Give back stores it: `lineIds` null when it named no
+ * dish. */
+async function givenBackAs(
+  invoice: SaleId,
+  corrective: SaleId,
+  gross: number,
+  lineIds: string[] | null,
+) {
+  await v.db.insert(invoiceCorrections).values({
+    originalSaleId: invoice,
+    submissionId: crypto.randomUUID(),
+    fingerprint: "fixture",
+    gross,
+    lineIds,
+    reason: "Goodwill",
+    requestedBy: v.adminId,
+    authorizedBy: v.adminId,
+    viaOverride: false,
+    source: "device",
+    deviceId: v.deviceId,
+    nodeId: v.cfg.nodeId,
+    state: "filed",
+    correctiveSaleId: corrective,
+    endedAt: new Date().toISOString(),
+  });
+}
+
+function discountsAndReductions(restated: Awaited<ReturnType<typeof read>>) {
+  return {
+    rows: restated!.rows.map(({ line: row, discount }) => ({ lineGross: row.lineGross, discount })),
+    reductions: restated!.reductions,
+    total: restated!.total,
+  };
+}
+
 async function linesOf(saleId: SaleId) {
   return v.db
     .select({ id: saleLines.id, name: saleLines.name })
@@ -445,6 +481,32 @@ describe("readRestatedInvoice", () => {
         { rate: "10.00", base: "7.27", tax: "0.73" },
         { rate: "21.00", base: "2.00", tax: "0.42" },
       ],
+    });
+  });
+
+  it("puts a give-back that named no dish in one reduction at its rate, though its filed rows name the dishes; one that named them keeps their discounts", async () => {
+    const invoice = await issue(BEER_AND_CHIPS, "9.00");
+    const ids = (await linesOf(invoice)).map((row) => row.id);
+    const asSold = (lineGross: number) => ({ lineGross, discount: "0.00" });
+    const goodwill = await giveBack(invoice, "2.00", ids);
+    await givenBackAs(invoice, goodwill, 200, null);
+    expect(discountsAndReductions(await read(goodwill))).toEqual({
+      rows: [asSold(300), asSold(600)],
+      reductions: [{ rate: "10.00", gross: "2.00", base: "1.82", tax: "0.18" }],
+      total: "7.00",
+    });
+
+    const other = await issue(BEER_AND_CHIPS, "9.00");
+    const otherIds = (await linesOf(other)).map((row) => row.id);
+    const dishes = await giveBack(other, "2.00", otherIds);
+    await givenBackAs(other, dishes, 200, otherIds);
+    expect(discountsAndReductions(await read(dishes))).toEqual({
+      rows: [
+        { lineGross: 300, discount: "0.67" },
+        { lineGross: 600, discount: "1.33" },
+      ],
+      reductions: [],
+      total: "7.00",
     });
   });
 
