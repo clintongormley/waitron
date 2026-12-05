@@ -5473,7 +5473,7 @@ Edit dialog; search does not start pairing. Mounted EN/ES checks compare its nam
 group headings with the declarations.
 Card-reader name and automatic-slip settings use **Edit** and the reader-list hardware permission.
 The chooser includes disabled readers and opens the existing editor without adopting, saving or
-unpairing a reader. Linked edits follow Back/Forward; a live refresh retains the draft.
+removing a reader. Linked edits follow Back/Forward; a live refresh retains the draft.
 Mounted EN/ES checks compare the named Edit controls and labels with the declarations.
 
 Device-profile settings use the editor's tab as their location. Profile search requires permission
@@ -7094,8 +7094,8 @@ uses that same icon column for its tick. Keep the bill's label and amount layout
 printers are read or a label is sent, and when that read finds no active receipt printer, it is a
 `wt-button` instead.
 
-Put Delete last with the danger variant. Disconnect and Unpair also use danger. Keep Remove and
-Disable neutral. Use `rowActionTail` to put these actions after ordinary rows and to add the
+Put Delete last with the danger variant. Disconnect also uses danger. Keep Remove and
+Disable neutral, except a card reader's **Remove…**, which is its Delete. Use `rowActionTail` to put these actions after ordinary rows and to add the
 separator when both groups have rows. Use an ellipsis
 when an action opens a dialog that asks for a choice, input or confirmation.
 
@@ -7235,20 +7235,21 @@ accepts it through **Add a device**. A retired profile needs a replacement. Ende
 free portable equipment may be taken again from its saved choices. A browser without the retained
 proof joins as a new device.
 
-A card reader offers **Delete**, **Add** and, for a paired reader whose provider supports it,
-**Unpair from …**, with no Disable/Enable or status filter. Connection, Unavailable and Unpaired
-status stay visible. Delete is refused while a payment is in progress; it removes device/profile
-choices and the holder while retaining name, slip setting and history. Provider-verified Add
-restores a matching registration that Delete left at the provider, with assignments still cleared.
-The recognised Add row shows the saved name and print settings instead of an editable name.
-Add does not restore a deleted row marked as unpaired; fresh provider references create new ids.
+A card reader offers **Remove…** (red, last in its row menu) and **Add**, with no Disable/Enable or
+status filter (owner, 2026-12-05, A1854). Connection, Unavailable and Unpaired status stay visible.
+Remove is refused while a payment is in progress; it removes device/profile choices and the holder
+while retaining name, slip setting and history. Where the provider can unpair a paired reader and
+is connected, Remove also takes it out of the provider account. Provider-verified Add restores a
+matching registration that Remove left at the provider, with assignments still cleared. The
+recognised Add row shows the saved name and print settings instead of an editable name. Add does
+not restore a removed row marked as unpaired; fresh provider references create new ids.
 
-A Delete refused `reader.provider_disconnected` re-reads its impact and explains that the
-registration stays at the provider. A provider unpair that fails leaves the reader unavailable
-and listed. Unpair on its own keeps it listed too; a failed Unpair leaves its earlier state.
-While Delete or Unpair is at the provider, another Unpair, Delete or adoption is refused
-`reader.unpair_in_progress`; an adoption that a removal at the provider overlapped, even one that failed, is refused
-`reader.removed_while_adding`. Removing a reader's row menu sends focus to the Payments heading.
+A Remove refused `reader.provider_disconnected` re-reads its impact and explains that the
+registration stays at the provider. A provider call that fails leaves the reader listed and
+switched off (Unavailable), and the dialog says "{provider} didn't confirm the removal, so {name}
+is switched off." While a Remove is at the provider, another Remove, a change of its profiles or an
+adoption of it is refused `reader.unpair_in_progress`; an adoption that a removal at the provider
+overlapped, even one that failed, is refused `reader.removed_while_adding`. Removing a reader's row menu sends focus to the Payments heading.
 
 Products and variants offer **Delete** in their row menus. In the Products toolbar you can delete
 any selection of products and categories. The window names one selected item and shows counts for

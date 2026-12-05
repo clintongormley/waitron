@@ -24,14 +24,14 @@ Turn it off to return to the card simulator.
 ## Disconnect a card provider {#disconnect-provider}
 
 To remove a provider's saved credentials, choose **Disconnect** in its Modules row menu,
-then **Disconnect this provider?** to confirm. If a refusal asks you to remove or unpair its
-readers, do that on **Card readers**, then return here to disconnect.
+then **Disconnect this provider?** to confirm. If a refusal says the provider still has card
+readers switched on, remove them on **Card readers**, then return here to disconnect.
 
 ## Turn a card provider on or off {#provider-state}
 
-As an administrator, choose **Turn off** in the provider's row menu and confirm. Remove or
-unpair its readers on **Card readers** first; a refusal names any readers still attached and
-links you there. Turning it off keeps its credentials for earlier payments and refunds.
+As an administrator, choose **Turn off** in the provider's row menu and confirm. Remove its
+readers on **Card readers** first; a refusal names any readers still switched on and links you
+there. Turning it off keeps its credentials for earlier payments and refunds.
 
 To add readers again, select **Disabled** or **All**, then choose **Turn on** and confirm. **Configured** tells you whether its
 credentials are saved; it is separate from **Enabled**.
@@ -53,7 +53,7 @@ As an administrator, choose **Turn off** or **Turn on** in the module's row menu
 **Waiting for restart** means your choice is saved. Open **Box status** in System and choose
 **Restart the box** when you can pause service. Check and resend any station send interrupted by the restart.
 
-Before turning Payments off, turn every card provider off, removing or unpairing its readers first.
+Before turning Payments off, turn every card provider off, removing its readers first.
 After restarting, you can still take cash and enter cards taken on a separate terminal. Earlier
 payments, refunds and payment checks remain available. To add readers again, turn Payments on,
 restart, then turn the provider on.

@@ -10,7 +10,7 @@ first plan, [2026-12-05-a1854-part1-card-readers-fixes.md](2026-12-05-a1854-part
 landed as PR 1a (#5270); its Tasks 4–5 are replaced by this plan. Not fiscal; no migration.
 
 **The owner's decision this plan builds (watcher, lane A questions.md, 2026-12-05 15:27; record
-`desk/done/20261205-1328-a-pair-again.md`).** The owner's own words: "although i'm not sure why we
+`~/waitron-campaign-shared/desk/done/20261205-1328-a-a1854-pair-again.md`).** The owner's own words: "although i'm not sure why we
 would unpair but not delete it", then the choice "One action: Remove (Recommended)". The rest is the
 watcher's account of that choice: Remove takes the reader out of the SumUp account and off
 Waitron's list together; frame r8's "Pair again…" is dropped; to use the reader again a manager
