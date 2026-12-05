@@ -132,9 +132,10 @@ function splitPoint(word: string, room: number): number {
 /**
  * A label with an amount at the right-hand edge. The label wraps as {@link wrapText} does, with
  * continuation lines indented by `indent`. The amount goes at the end of the label's last line when at
- * least `gap` spaces are left between them; otherwise it takes a line of its own, right-aligned with
- * its trailing spaces kept, or, when it is wider than the paper, lines of its own wrapped like any
- * other text and right-aligned. No line is longer than `columns`.
+ * least `gap` spaces are left between them; otherwise an empty amount adds nothing, and any other
+ * takes a line of its own, right-aligned with its trailing spaces kept, or, when it is wider than the
+ * paper, lines of its own wrapped like any other text and right-aligned. No line is longer than
+ * `columns`.
  */
 export function labelAmountLines(
   label: string,
@@ -149,6 +150,7 @@ export function labelAmountLines(
     lines[lines.length - 1] = last + " ".repeat(columns - last.length - amount.length) + amount;
     return lines;
   }
+  if (amount === "") return lines;
   if (amount.length <= columns) {
     lines.push(amount.padStart(columns));
     return lines;

@@ -144,6 +144,10 @@ describe("labelAmountLines", () => {
     expect(line).toBe("  Extra herbs ×2" + " ".repeat(columns - 22) + "1,50 €");
   });
 
+  it("adds no blank line when an empty amount follows a label that fills the line", () => {
+    expect(labelAmountLines("x".repeat(30), "", 30)).toEqual(["x".repeat(30)]);
+  });
+
   it("keeps an amount's trailing spaces when it drops to its own line", () => {
     expect(labelAmountLines("x".repeat(28), "1.80 A  ", 30)).toEqual([
       "x".repeat(28),
