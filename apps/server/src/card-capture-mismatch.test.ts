@@ -4,6 +4,7 @@ import { expect, it, vi } from "vitest";
 import {
   billPayments,
   invoiceSeries,
+  saleLines,
   sales,
   ticketItems,
   withTransaction,
@@ -62,6 +63,10 @@ it.each([
           .select({ id: sales.id })
           .from(sales)
           .where(eq(sales.workingOrderId, id));
+        const [rice] = await tx
+          .select({ id: saleLines.id })
+          .from(saleLines)
+          .where(eq(saleLines.saleId, original!.id));
         const [series] = await tx
           .select({ id: invoiceSeries.id })
           .from(invoiceSeries)
@@ -76,6 +81,7 @@ it.each([
           nodeId: venue.cfg.nodeId,
           seriesId: seriesId(series!.id),
           correctsSaleId: saleId(original!.id),
+          // 5.00 off the rice at its 10%, split as Give back splits it.
           total: "-5.00",
           lines: [
             {
@@ -83,10 +89,15 @@ it.each([
               name: "Price correction",
               descriptions: { "es-ES": "Price correction" },
               quantity: "-1",
-              unitPrice: "4.13",
-              lineTotal: "-4.13",
-              vatRate: "21.00",
+              unitPrice: "4.55",
+              lineTotal: "-4.55",
+              lineGross: "-5.00",
+              vatRate: "10.00",
+              correctsLineId: rice!.id,
             },
+          ],
+          partialVatBreakdown: [
+            { rate: decimal("10.00"), base: decimal("-4.55"), tax: decimal("-0.45") },
           ],
           authz: { managementSessionId: session.token },
           clock: venue.clock,

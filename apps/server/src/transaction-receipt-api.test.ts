@@ -161,7 +161,8 @@ it("reads paid and orderless original sales and a correction by their own identi
   const order = await placedIssuedBill(venue, "Small beer");
   expect((await collect(venue, order, "3.00")).status).toBe(200);
   const original = await saleOf(order);
-  await credit(venue, order, "1.00", "-1.10");
+  // The whole 3.00, so it files by differences: a part of it would restate the receipt.
+  await credit(venue, order, "2.73", "-3.00");
   const correction = (
     await inTx(venue, (tx) =>
       tx.select({ id: sales.id }).from(sales).where(eq(sales.correctsSaleId, original.id)),
@@ -178,7 +179,7 @@ it("reads paid and orderless original sales and a correction by their own identi
     expect(answer.status).toBe(200);
     expect(answer.json).toMatchObject({
       invoiceNumber: `${series!.code}/${sale!.invoiceNumber}`,
-      total: id === correction ? "-1.10" : id === loose ? "12.10" : "3.00",
+      total: id === correction ? "-3.00" : id === loose ? "12.10" : "3.00",
       issuedAt: new Date(sale!.issuedAt).toISOString(),
       lines: [
         {
@@ -186,7 +187,7 @@ it("reads paid and orderless original sales and a correction by their own identi
             "es-ES":
               id === correction ? "Descuento" : id === loose ? "Venta suelta" : "Glass of lager",
           },
-          gross: id === correction ? "-1.10" : id === loose ? "12.10" : "3.00",
+          gross: id === correction ? "-3.00" : id === loose ? "12.10" : "3.00",
         },
       ],
     });

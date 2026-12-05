@@ -9,6 +9,7 @@ import {
   centsToDecimal,
   compareDecimal,
   decimal,
+  decimalToBasisPoints,
   decimalToCents,
   localCalendarDate,
   negateDecimal,
@@ -54,7 +55,7 @@ import {
   type StoredSplit,
 } from "./restatement-figures.js";
 import { refuseMovedFigures, type StoredHistory } from "./correction-history.js";
-import { refuseRestatementPastLines } from "./restatement-lines.js";
+import { restatesWithinLines } from "./restatement-lines.js";
 import {
   checkPartialCorrectionBreakdown,
   checkPartialCorrectionHistory,
@@ -127,17 +128,6 @@ export interface RecordCorrectionInput {
    */
   fullInvoice?: true;
   /**
-   * Files the correction as a restatement of the invoice's latest version: `total`, `lines` and
-   * the stored breakdown stay the change, while the record files the invoice's figures after it.
-   * Ignored, filing by differences, when the invoice already holds a correction by differences.
-   * Refused with `sale.correction_amount_invalid` when its lines, with the versions before it, take
-   * more off an invoice line than it has, and with `sale.correction_history_unusable` when the
-   * versions before it already do (`refuseRestatementPastLines`). A plain `Error` beside
-   * `wholeInvoice`, or when the restated total would not be above zero,
-   * its split would not add up to it, or a rate would be left below zero: no route sends it yet.
-   */
-  byRestatement?: true;
-  /**
    * Why the corrective is issued, stored on `sales.correction_reason` and passed to the fiscal
    * backend. A whole credit of a full invoice must state it; "other" on anything else, and any other value present (`null` included), is refused
    * with `sale.correction_unsupported`. Absent, "article_80".
@@ -163,8 +153,16 @@ export interface RecordCorrectionInput {
  * `latestVersionOf`) as the one it rectifies. It settles nothing; a refund is a separate payments
  * action.
  *
- * `byRestatement` beside `wholeInvoice` throws a plain `Error` before every other check; then a
- * credit as the sale to correct is refused (`sale.correction_not_admitted`, `credit`), then
+ * It files a restatement of that latest version, the record stating the invoice's figures after
+ * the change while `total`, `lines` and the stored breakdown stay the change, when the invoice
+ * names nobody (no `fullInvoice`), every earlier correction is a restatement correcting the
+ * target itself, the invoice stays above zero after it (a `wholeInvoice` credit never does), its
+ * lines with the versions before it take off each invoice line between nothing and its price
+ * (`restatesWithinLines`), which is all the restated bill can print, every restated rate is one the
+ * invoice was sold at, and the record check would not refuse the restated figures it would accept
+ * filed by differences (`restatementFigures`); otherwise it files by differences.
+ *
+ * A credit as the sale to correct is refused (`sale.correction_not_admitted`, `credit`), then
  * a `reason` present but neither "article_80" nor "other", `fullInvoice` beside `wholeInvoice` with no
  * `reason`, or "other" on anything else. The
  * authorization gate runs after the sale and series checks, so those still report their own
@@ -186,13 +184,12 @@ export interface RecordCorrectionInput {
  * recorded against it, or with `sale.correction_history_unusable` when what is stored about them
  * cannot be checked (`checkPartialCorrectionHistory`). Without `partialVatBreakdown`, a partial
  * correction's lines may name a line or not, and may name the same one; with it, each names a
- * different invoice line. A restatement whose lines, with the versions before it, take more off
- * an invoice line than it has (`refuseRestatementPastLines`) is refused with
- * `sale.correction_amount_invalid` after all of those and before the number
- * (`sale.correction_history_unusable` when the versions before it already do); then one whose
+ * different invoice line. A restatement whose earlier versions already take an invoice line past
+ * its price is refused with `sale.correction_history_unusable` after all of those and before the
+ * number; then one whose
  * invoice's corrections do not add up to its latest version's figures is refused with
- * `sale.correction_history_unusable`, before the number; then a plain `Error` when the restated total is not above zero, its split does
- * not add up to it, or a rate is left below zero, also before the number. A failed integrity check records an incident and the correction proceeds
+ * `sale.correction_history_unusable`, before the number; then a restatement whose split would not
+ * add up to its restated total with `sale.correction_breakdown_invalid`, also before the number. A failed integrity check records an incident and the correction proceeds
  * anyway.
  */
 export async function recordCorrection(
@@ -200,9 +197,6 @@ export async function recordCorrection(
   backend: FiscalBackend,
   input: RecordCorrectionInput,
 ): Promise<{ saleId: SaleId; fiscal: FiscalRecordRef }> {
-  if (input.byRestatement === true && input.wholeInvoice === true) {
-    throw new Error("recordCorrection: a whole-invoice credit is never a restatement");
-  }
   await refuseCreditCorrection(tx, input.correctsSaleId);
   requireWholeCreditReason(
     input.fullInvoice === true,
@@ -392,10 +386,15 @@ export async function recordCorrection(
     });
   }
 
+  // A correction of the receipt a replacement replaced is not a version of the replacement, which
+  // files the receipt's first figures: a correction of the replacement then files by differences.
   const restating =
-    input.byRestatement === true && earlier.corrections.every((row) => row.restatesSaleId !== null);
-  if (restating) {
-    refuseRestatementPastLines(
+    !fullInvoice &&
+    earlier.corrections.every(
+      (row) => row.restatesSaleId !== null && row.correctsSaleId === correctsSaleId,
+    ) &&
+    standsAt + totalCents > 0 &&
+    restatesWithinLines(
       {
         rows: await tx
           .select()
@@ -416,12 +415,11 @@ export async function recordCorrection(
         vatBreakdown,
       },
     );
-  }
   const restatement = restating
-    ? await restatementFigures(tx, rectifiesSaleId, original, earlier.corrections, {
+    ? ((await restatementFigures(tx, rectifiesSaleId, original, earlier.corrections, {
         total: correction,
         vatBreakdown,
-      })
+      })) ?? undefined)
     : undefined;
 
   const verification = await backend.checkIntegrity(tx, input.nodeId);
@@ -537,8 +535,11 @@ export async function recordCorrection(
 /**
  * The figures a restatement replaces, those of the invoice's latest version, and those it files.
  * Refused with `sale.correction_history_unusable` unless the replaced figures are the invoice's
- * own plus every correction of it, total and rate by rate; a plain `Error` when the restated
- * total is not above zero, its split does not add up to it, or a rate's base or VAT is below zero.
+ * own plus every correction of it, total and rate by rate, and with
+ * `sale.correction_breakdown_invalid` when its split does not add up to the restated total; a
+ * plain `Error` when the restated total is not above zero. Null when the record check would refuse
+ * the restatement where it would pass the change filed by differences, and when a restated rate
+ * is not one `invoice` was sold at.
  */
 async function restatementFigures(
   tx: Transaction,
@@ -546,7 +547,7 @@ async function restatementFigures(
   invoice: { total: number; vatBreakdown: StoredSplit },
   corrections: EarlierCorrections["corrections"],
   change: Figures,
-): Promise<{ replaced: Figures; restated: Figures }> {
+): Promise<{ replaced: Figures; restated: Figures } | null> {
   const replaced = await latestVersionFigures(tx, latest, invoice, corrections);
   const restated = restate(replaced, change);
   const restatedCents = decimalToCents(restated.total);
@@ -558,16 +559,42 @@ async function restatementFigures(
     0,
   );
   if (splitCents !== restatedCents) {
-    throw new Error("recordCorrection: a restatement's VAT split must add up to its total");
+    throw new AppError("sale.correction_breakdown_invalid", {});
   }
+  const cents = restated.vatBreakdown.map((group) => ({
+    base: decimalToCents(group.base),
+    tax: decimalToCents(group.tax),
+    rate: decimalToBasisPoints(group.rate),
+  }));
+  // A restatement states only rates the receipt was sold at; a change at another files by
+  // differences.
+  const sold = new Set(
+    invoice.vatBreakdown.map((group) => decimalToBasisPoints(decimal(group.rate))),
+  );
+  // The rest mirrors record checks a change filed by differences escapes: `MACRODATO_REQUIRED` (a
+  // total of 100,000,000.00 or more, without the flag no record of ours carries),
+  // `S1_CUOTA_REPERCUTIDA_SIGN` (VAT on no base, base and VAT of opposite signs, or no VAT on a
+  // base whose VAT rounds to a cent or more) and `S1_CUOTA_REPERCUTIDA_FORMULA` (VAT
+  // more than 10.00 from base times rate, compared there in floating-point euros, so exactly 10.00
+  // counts as refused here). A base or VAT below zero at a rate files by differences too.
   if (
-    restated.vatBreakdown.some(
-      (group) => decimalToCents(group.base) < 0 || decimalToCents(group.tax) < 0,
+    restatedCents >= 10_000_000_000 ||
+    cents.some(
+      ({ base, tax, rate }) =>
+        !sold.has(rate) ||
+        base < 0 ||
+        tax < 0 ||
+        (tax === 0 ? Math.abs(base * rate) >= 5_000 : base === 0) ||
+        absolute(BigInt(tax) * 10_000n - BigInt(base) * BigInt(rate)) >= 10_000_000n,
     )
   ) {
-    throw new Error("recordCorrection: a restatement must leave no rate below zero");
+    return null;
   }
   return { replaced, restated };
+}
+
+function absolute(value: bigint): bigint {
+  return value < 0n ? -value : value;
 }
 
 /**

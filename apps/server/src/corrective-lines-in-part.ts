@@ -1,8 +1,9 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { invoiceCorrections, saleLines, type Transaction } from "@waitron/db";
 import { baseFromGross } from "@waitron/menu";
 import { basisPointsToDecimal, centsToDecimal, decimalToCents } from "@waitron/shared";
 import { linesRefundedForCancels } from "./cancelled-lines.js";
+import { correctionOpenedOn } from "./correction-opened-on.js";
 
 type CorrectiveRow = Pick<typeof saleLines.$inferSelect, "id" | "lineGross" | "correctsLineId">;
 
@@ -85,7 +86,12 @@ export async function markGivenBackInPart<
       lineIds: invoiceCorrections.lineIds,
     })
     .from(invoiceCorrections)
-    .where(eq(invoiceCorrections.correctiveSaleId, sale.id));
+    .where(
+      and(
+        inArray(invoiceCorrections.originalSaleId, correctionOpenedOn(sale.correctsSaleId)),
+        eq(invoiceCorrections.correctiveSaleId, sale.id),
+      ),
+    );
   const discounts = new Set(correction?.lineIds ?? []);
   if (correction !== undefined && discounts.size > 0) {
     const cancelled = await linesRefundedForCancels(

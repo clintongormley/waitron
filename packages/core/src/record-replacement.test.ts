@@ -327,7 +327,8 @@ describe("recordReplacement — the replacement sale", () => {
     const records = await backend.recordsFor(nodeId);
     expect(records.map((r) => [r.saleId, r.kind, r.total])).toEqual([
       [originalId, "sale", "12.10"],
-      [refund.saleId, "correction", "-6.05"],
+      // The refund restates the receipt at 6.05; the replacement still files its first figures.
+      [refund.saleId, "correction", "6.05"],
       [saleId, "correction", "12.10"],
     ]);
     expect(await backend.replacementsFor(nodeId)).toEqual([saleId]);

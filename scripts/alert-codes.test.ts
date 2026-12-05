@@ -60,6 +60,7 @@ const NOT_RECORDED = new Set([
   "filing_case.not_found",
   "payment.not_found",
   "sale.already_voided",
+  "sale.correction_breakdown_invalid",
   "sale.correction_exceeds_total",
   "sale.correction_history_unusable",
   "sale.correction_line_not_on_invoice",

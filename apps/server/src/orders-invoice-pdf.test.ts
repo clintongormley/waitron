@@ -15,6 +15,7 @@ import {
   taxpayer,
 } from "@waitron/db";
 import { recordSale } from "@waitron/core";
+import { receiptLabelsFor } from "@waitron/country-packs";
 import { hashPin, persons, startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { Hono } from "hono";
@@ -34,6 +35,7 @@ import {
   type OrderVenue,
 } from "./testing/order-venue.js";
 import { insertCorrective } from "./testing/replacement-fixture.js";
+import { formatMoney } from "./receipt-money.js";
 import { reserveInvoiceDelivery } from "./invoice-delivery.js";
 import { readInvoiceDeliveries } from "./invoice-delivery-status.js";
 import { previewPrintJob } from "./print-job-preview.js";
@@ -549,6 +551,26 @@ describe("tax office copy: a ticket at ticket width, a full invoice on A4", () =
     const { width, text } = await opened(saleId);
     expect(width).toBe(A4);
     expect(text).toContain(`${code}/${number}`);
+  }, 60_000);
+
+  // A €2,541.00 ticket of 2,100 lines at 21 % with €3.00 given back naming no dish: the
+  // restatement's ticket is too long to read back, so the copy is the A4 page.
+  it("prints a too-long restatement's A4 copy as the corrected bill and its amount of the correction", async () => {
+    const ticket = await seededTicket(2_100);
+    const saleId = await inTx(venue, (tx) =>
+      insertCorrective(tx, ticket, {
+        total: "-3.00",
+        restates: ticket,
+        restatedTotal: "2538.00",
+        vatBreakdown: [{ rate: "21.00", base: "-2.48", tax: "-0.52" }],
+        restatedVatBreakdown: [{ rate: "21.00", base: "2097.52", tax: "440.48" }],
+      }),
+    );
+    const { width, text } = await opened(saleId);
+    expect(width).toBe(A4);
+    const money = (value: string) => formatMoney(value, "es-ES");
+    expect(text).toContain(money("2538.00"));
+    expect(text).toContain(`${receiptLabelsFor("es-ES").rectificationAmount}: ${money("-3.00")}`);
   }, 60_000);
 
   it("draws a ticket too long to read back whole on an A4 page", async () => {

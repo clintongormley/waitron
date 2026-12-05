@@ -1,7 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import { recordReplacement } from "@waitron/core";
+import { recordReissue, recordReplacement } from "@waitron/core";
 import {
+  invoiceCorrections,
   invoiceSeries,
   readLiveSeriesIdTx,
   saleLines,
@@ -242,15 +243,31 @@ it.each(["12.00", "36.00"])(
         namesLocale: "en",
       }).sections.flatMap((section) =>
         section.kind === "withVat"
-          ? [[section.group.quantity, section.group.item, section.group.amount]]
+          ? [
+              [
+                section.group.quantity,
+                section.group.item,
+                section.group.amount,
+                section.group.adjustments.map((each) => [each.item, each.amount]),
+              ],
+            ]
           : [],
       );
-    expect(printed("en-GB", receipt)).toEqual([
-      ["", `Discount · ${rows[0]!.descriptions["es-ES"]}`, `-${amount}`],
-    ]);
-    expect(printed("es-ES")).toEqual([
-      ["", `Descuento · ${rows[0]!.descriptions["es-ES"]}`, `-${amount}`],
-    ]);
+    const dish = rows[0]!.descriptions["es-ES"];
+    // Giving back 12.00 leaves the receipt at 24.00, so it is restated: the roll and the emailed
+    // copy print the dish as sold with the give-back under it. 36.00 takes it to zero, which files
+    // by differences, so both print the give-back alone.
+    const restated = amount === "12.00";
+    expect(printed("en-GB", receipt)).toEqual(
+      restated
+        ? [["3", dish, "36.00", [["Discount", "-12.00"]]]]
+        : [["", `Discount · ${dish}`, `-${amount}`, []]],
+    );
+    expect(printed("es-ES")).toEqual(
+      restated
+        ? [["3", dish, "36.00", [["Descuento", "-12.00"]]]]
+        : [["", `Descuento · ${dish}`, `-${amount}`, []]],
+    );
   },
 );
 
@@ -493,8 +510,10 @@ describe("a dish on its own row given back whole", () => {
 });
 
 describe("a corrective row given back", () => {
+  // On full invoices, which file by differences, so both copies print the corrective's own rows: a
+  // receipt left above zero is restated, and its roll prints the whole bill instead.
   it("as 6.82 of a paella of one is in part", async () => {
-    const { saleId, rows } = await paidBill(
+    const { saleId, rows } = await paidFullInvoice(
       [{ menuItemId: venue.item("Paella"), quantity: "1" }],
       "20.00",
     );
@@ -502,18 +521,21 @@ describe("a corrective row given back", () => {
   });
 
   it("as one burger's share of a row of three is a discount", async () => {
-    const { saleId, rows } = await paidBill(
+    const { saleId, rows } = await paidFullInvoice(
       [{ menuItemId: venue.item("Burger"), quantity: "3" }],
       "36.00",
     );
     expect(rows[0]).toMatchObject({ quantity: 3000, lineGross: 3600 });
     const correctiveId = await giveBack(saleId, "12.00", [rows[0]!.id]);
     expect(await inPart(correctiveId)).toEqual(both(["Burger"]));
-    expect(await printedRow(correctiveId)).toEqual(onBoth({ quantity: "-3", inPart: true }));
+    // A full invoice prints each row's price before VAT: 12.00 at 10%.
+    expect(await printedRow(correctiveId)).toEqual(
+      onBoth({ quantity: "-3", unitPrice: "10.91", inPart: true }),
+    );
   });
 
   it("as two halves of one paella is in part, each time", async () => {
-    const { saleId, rows } = await paidBill(
+    const { saleId, rows } = await paidFullInvoice(
       [{ menuItemId: venue.item("Paella"), quantity: "1" }],
       "20.00",
     );
@@ -524,7 +546,7 @@ describe("a corrective row given back", () => {
   });
 
   it("as the whole of 350 g at 5.20/kg is a discount", async () => {
-    const { saleId, rows } = await paidBill(
+    const { saleId, rows } = await paidFullInvoice(
       [{ menuItemId: cheeseItem, quantity: "0.350" }],
       "1.82",
     );
@@ -533,13 +555,17 @@ describe("a corrective row given back", () => {
   });
 
   it("as one kilo's money of 2 kg at 5.20/kg is in part", async () => {
-    const { saleId, rows } = await paidBill([{ menuItemId: cheeseItem, quantity: "2" }], "10.40");
+    const { saleId, rows } = await paidFullInvoice(
+      [{ menuItemId: cheeseItem, quantity: "2" }],
+      "10.40",
+    );
     expect(rows[0]).toMatchObject({ quantity: 2000, lineGross: 1040 });
     expect(await inPart(await giveBack(saleId, "5.20", [rows[0]!.id]))).toEqual(both(["Cheese"]));
   });
 
   it("discounts the filed gross of a divided set menu's lemonade", async () => {
     const bill = await lunchBill(spec, lunch);
+    await fullInvoice(venue, bill.tabId, BAR_SOL);
     await cashContribution(venue, bill.tabId, "14.00");
     const { saleId, rows } = await filedOf(bill.tabId);
     const lemonade = rows.find((row) => row.name === "Lemonade")!;
@@ -674,5 +700,96 @@ describe("no row is given back in part", () => {
       return id;
     });
     expect(await inPart(replacementId)).toEqual(both([]));
+  });
+});
+
+describe("a give-back opened on one sale and filed against another", () => {
+  /** The rows of `saleId`, in order. */
+  const rowsOf = (saleId: string) =>
+    venue.db.select().from(saleLines).where(eq(saleLines.saleId, saleId)).orderBy(saleLines.lineNo);
+
+  /** The sale `correctiveId` corrects, and the sale its correction was opened on. */
+  const filedAgainst = async (correctiveId: string) => {
+    const [row] = await venue.db
+      .select({
+        corrects: sales.correctsSaleId,
+        openedOn: invoiceCorrections.originalSaleId,
+      })
+      .from(sales)
+      .innerJoin(invoiceCorrections, eq(invoiceCorrections.correctiveSaleId, sales.id))
+      .where(eq(sales.id, correctiveId));
+    return row;
+  };
+
+  it("on a full invoice AEAT refused, filed against its replacement, is a discount", async () => {
+    const { saleId } = await paidFullInvoice(
+      [{ menuItemId: venue.item("Burger"), quantity: "3" }],
+      "36.00",
+    );
+    const replacementId = await inTx(venue, async (tx) => {
+      await refusedByAeat(tx, saleId);
+      const { saleId: id } = await recordReplacement(tx, venue.backend, {
+        operationDescription: "Restaurante",
+        origin: venue.cfg.origin,
+        nodeId: venue.cfg.nodeId,
+        seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "full_corrective")),
+        correctsSaleId: saleId,
+        authz: { sessionId: venue.operator.sessionId },
+        clock: venue.clock,
+      });
+      return id;
+    });
+    const [burger] = await rowsOf(replacementId);
+    const correctiveId = await giveBack(saleId, "12.00", [burger!.id]);
+
+    expect(await filedAgainst(correctiveId)).toEqual({ corrects: replacementId, openedOn: saleId });
+    expect(await printedRow(correctiveId)).toEqual(
+      onBoth({ quantity: "-3", unitPrice: "10.91", inPart: true }),
+    );
+  });
+
+  /** A receipt for three burgers on one row, paid 36.00, made a full invoice to Bar Sol. */
+  const receiptMadeFullInvoice = async () => {
+    const { saleId } = await paidBill(
+      [{ menuItemId: venue.item("Burger"), quantity: "3" }],
+      "36.00",
+    );
+    const fullInvoiceId = await inTx(venue, async (tx) => {
+      const [receipt] = await tx
+        .select({ seriesId: sales.seriesId })
+        .from(sales)
+        .where(eq(sales.id, saleId));
+      const { invoiceSaleId } = await recordReissue(tx, venue.backend, {
+        origin: venue.cfg.origin,
+        nodeId: venue.cfg.nodeId,
+        receiptSaleId: saleId,
+        receiptSeriesId: brandSeriesId(receipt!.seriesId),
+        fullSeriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "full")),
+        counterparty: {
+          taxId: BAR_SOL.taxId,
+          legalName: BAR_SOL.legalName,
+          countryCode: BAR_SOL.countryCode,
+        },
+        recipientAddress: BAR_SOL.address,
+        operatorId: venue.operator.personId,
+        clock: venue.clock,
+        locale: venue.cfg.locale,
+        invoiceLocales: [venue.cfg.locale],
+        operationDescription: "Restaurante",
+      });
+      return invoiceSaleId;
+    });
+    return { saleId, fullInvoiceId };
+  };
+
+  it("on a receipt made a full invoice, filed against the full invoice, is a discount", async () => {
+    const { saleId, fullInvoiceId } = await receiptMadeFullInvoice();
+    const [burger] = await rowsOf(fullInvoiceId);
+    const correctiveId = await giveBack(saleId, "12.00", [burger!.id]);
+
+    expect(await filedAgainst(correctiveId)).toEqual({ corrects: fullInvoiceId, openedOn: saleId });
+    expect(await printedRow(correctiveId)).toEqual(
+      onBoth({ quantity: "-3", unitPrice: "10.91", inPart: true }),
+    );
   });
 });

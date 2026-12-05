@@ -35,7 +35,10 @@ beforeEach(async () => {
   seed = await seedTaxpayer(suite.db);
   nodeId = seed.nodeId;
   deviceId = seed.deviceId;
-  const originalId = await seedBareSale(suite.db, seed);
+  // 65.00 at 21%, so a restatement of it adds up.
+  const originalId = await seedBareSale(suite.db, seed, {
+    vatBreakdown: [{ rate: "21.00", base: "53.72", tax: "11.28" }],
+  });
   otherSaleId = await seedBareSale(suite.db, seed, { invoiceNumber: 2 });
   const seriesId = await seedCorrectiveSeries(suite.db, seed.nodeId);
   await withTransaction(suite.db, async (tx) => {
@@ -162,6 +165,7 @@ it("files an approval opened on a replaced invoice's bill against its replacemen
     invoiceNumber: 3,
     correctsSaleId: input.correctsSaleId,
     replacesOriginal: true,
+    vatBreakdown: [{ rate: "21.00", base: "53.72", tax: "11.28" }],
   });
   await withTransaction(suite.db, (tx) =>
     backend.recordCorrection(

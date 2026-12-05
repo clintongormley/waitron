@@ -1,9 +1,19 @@
 import { and, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { previewCorrectionAmounts, recordCorrection, recordSale } from "@waitron/core";
+import {
+  previewCorrectionAmounts,
+  recordCorrection,
+  recordReplacement,
+  recordSale,
+} from "@waitron/core";
+import {
+  seedFullInvoiceRestatement,
+  seedReceiptCorrectionByDifferences,
+} from "@waitron/core/test/seeded-corrections.js";
 import type { RecordSaleLine } from "@waitron/core";
 import {
   allocateInvoiceNumber,
+  invoiceCorrections,
   invoiceSeries,
   readLiveSeriesIdTx,
   taxpayer,
@@ -26,6 +36,7 @@ import {
   seriesId as brandSeriesId,
   type SaleId,
 } from "@waitron/shared";
+import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { AS_ADMITTED } from "./invoice-correction-legs.js";
 import { readRestatedInvoice } from "./restated-invoice.js";
 import { receiptFigures } from "./receipt-facts.js";
@@ -121,10 +132,16 @@ async function signedIn(tx: Transaction) {
 
 /**
  * Gives `gross` back on `lineIds` of `saleId` with the lines and split the give-back flow files
- * (`fileCorrectionIn`, `invoice-corrections.ts`): core's preview of the selection, filed by
- * restatement, which no route sends yet.
+ * (`fileCorrectionIn`, `invoice-corrections.ts`): core's preview of the selection, filed as a
+ * restatement, seeded on a full invoice (`seedFullInvoiceRestatement`); with `byDifferences`, a
+ * receipt's seeded by differences.
  */
-async function giveBack(saleId: SaleId, gross: string, lineIds: string[]): Promise<SaleId> {
+async function giveBack(
+  saleId: SaleId,
+  gross: string,
+  lineIds: string[],
+  byDifferences = false,
+): Promise<SaleId> {
   return withTransaction(v.db, async (tx) => {
     const preview = await previewCorrectionAmounts(
       tx,
@@ -136,7 +153,12 @@ async function giveBack(saleId: SaleId, gross: string, lineIds: string[]): Promi
     );
     const full = preview.fullInvoice === true;
     const session = await signedIn(tx);
-    const { saleId: corrective } = await recordCorrection(tx, v.backend, {
+    const file = full
+      ? seedFullInvoiceRestatement
+      : byDifferences
+        ? seedReceiptCorrectionByDifferences
+        : recordCorrection;
+    const { saleId: corrective } = await file(tx, v.backend, {
       operationDescription: "Restaurant service",
       origin: v.cfg.origin,
       nodeId: v.cfg.nodeId,
@@ -150,7 +172,6 @@ async function giveBack(saleId: SaleId, gross: string, lineIds: string[]): Promi
         base: negateDecimal(base),
         tax: negateDecimal(tax),
       })),
-      byRestatement: true,
       clock: v.clock,
       authz: { sessionId: session.id },
     });
@@ -172,7 +193,7 @@ async function giveBackInCash(saleId: SaleId, gross: string, lineIds: string[]):
 }
 
 /** A restatement of `saleId` filing `lines` as given, its VAT split derived from them, through
- * core's writer, as no flow files it yet: goodwill when they name no invoice line. */
+ * core's writer, seeded on a full invoice: goodwill when they name no invoice line. */
 async function goodwill(saleId: SaleId, total: string, lines: RecordSaleLine[]): Promise<SaleId> {
   return withTransaction(v.db, async (tx) => {
     const session = await signedIn(tx);
@@ -181,19 +202,22 @@ async function goodwill(saleId: SaleId, total: string, lines: RecordSaleLine[]):
       .from(sales)
       .where(eq(sales.id, saleId));
     const full = invoice!.customer !== null;
-    const { saleId: corrective } = await recordCorrection(tx, v.backend, {
-      operationDescription: "Restaurant service",
-      origin: v.cfg.origin,
-      nodeId: v.cfg.nodeId,
-      seriesId: await correctiveSeries(tx, full),
-      ...(full && { fullInvoice: true as const }),
-      correctsSaleId: saleId,
-      total,
-      lines,
-      byRestatement: true,
-      clock: v.clock,
-      authz: { sessionId: session.id },
-    });
+    const { saleId: corrective } = await (full ? seedFullInvoiceRestatement : recordCorrection)(
+      tx,
+      v.backend,
+      {
+        operationDescription: "Restaurant service",
+        origin: v.cfg.origin,
+        nodeId: v.cfg.nodeId,
+        seriesId: await correctiveSeries(tx, full),
+        ...(full && { fullInvoice: true as const }),
+        correctsSaleId: saleId,
+        total,
+        lines,
+        clock: v.clock,
+        authz: { sessionId: session.id },
+      },
+    );
     return corrective;
   });
 }
@@ -241,6 +265,41 @@ async function storedRestatement(
   });
 }
 
+/** The give-back that filed `corrective`, as Give back stores it: `lineIds` null when it named no
+ * dish. */
+async function givenBackAs(
+  invoice: SaleId,
+  corrective: SaleId,
+  gross: number,
+  lineIds: string[] | null,
+) {
+  await v.db.insert(invoiceCorrections).values({
+    originalSaleId: invoice,
+    submissionId: crypto.randomUUID(),
+    fingerprint: "fixture",
+    gross,
+    lineIds,
+    reason: "Goodwill",
+    requestedBy: v.adminId,
+    authorizedBy: v.adminId,
+    viaOverride: false,
+    source: "device",
+    deviceId: v.deviceId,
+    nodeId: v.cfg.nodeId,
+    state: "filed",
+    correctiveSaleId: corrective,
+    endedAt: new Date().toISOString(),
+  });
+}
+
+function discountsAndReductions(restated: Awaited<ReturnType<typeof read>>) {
+  return {
+    rows: restated!.rows.map(({ line: row, discount }) => ({ lineGross: row.lineGross, discount })),
+    reductions: restated!.reductions,
+    total: restated!.total,
+  };
+}
+
 async function linesOf(saleId: SaleId) {
   return v.db
     .select({ id: saleLines.id, name: saleLines.name })
@@ -276,7 +335,9 @@ function shown(restated: Awaited<ReturnType<typeof read>>) {
 describe("readRestatedInvoice", () => {
   it("answers null for a sale that restates nothing: the invoice and a correction by differences", async () => {
     const invoice = await issue(BEER_AND_CHIPS, "9.00");
-    const [beer] = await linesOf(invoice);
+    const [beer, chips] = await linesOf(invoice);
+    // A correction by differences first, so the give-back below files by differences too.
+    await giveBack(invoice, "1.00", [chips!.id], true);
     const byDifferences = await giveBackInCash(invoice, "3.00", [beer!.id]);
     expect(await read(invoice)).toBeNull();
     expect(await read(byDifferences)).toBeNull();
@@ -445,6 +506,68 @@ describe("readRestatedInvoice", () => {
         { rate: "10.00", base: "7.27", tax: "0.73" },
         { rate: "21.00", base: "2.00", tax: "0.42" },
       ],
+    });
+  });
+
+  it("puts a give-back that named no dish in one reduction at its rate, though its filed rows name the dishes; one that named them keeps their discounts", async () => {
+    const invoice = await issue(BEER_AND_CHIPS, "9.00");
+    const ids = (await linesOf(invoice)).map((row) => row.id);
+    const asSold = (lineGross: number) => ({ lineGross, discount: "0.00" });
+    const goodwill = await giveBack(invoice, "2.00", ids);
+    await givenBackAs(invoice, goodwill, 200, null);
+    expect(discountsAndReductions(await read(goodwill))).toEqual({
+      rows: [asSold(300), asSold(600)],
+      reductions: [{ rate: "10.00", gross: "2.00", base: "1.82", tax: "0.18" }],
+      total: "7.00",
+    });
+
+    const other = await issue(BEER_AND_CHIPS, "9.00");
+    const otherIds = (await linesOf(other)).map((row) => row.id);
+    const dishes = await giveBack(other, "2.00", otherIds);
+    await givenBackAs(other, dishes, 200, otherIds);
+    expect(discountsAndReductions(await read(dishes))).toEqual({
+      rows: [
+        { lineGross: 300, discount: "0.67" },
+        { lineGross: 600, discount: "1.33" },
+      ],
+      reductions: [],
+      total: "7.00",
+    });
+  });
+
+  it("puts in a reduction a give-back that named no dish, opened on a receipt and filed against its replacement", async () => {
+    const receipt = await issue(BEER_AND_CHIPS, "9.00");
+    const replacement = await withTransaction(v.db, async (tx) => {
+      const session = await signedIn(tx);
+      await refusedByAeat(tx, receipt);
+      return (
+        await recordReplacement(tx, v.backend, {
+          origin: v.cfg.origin,
+          operationDescription: "Restaurant service",
+          nodeId: v.cfg.nodeId,
+          seriesId: await correctiveSeries(tx),
+          correctsSaleId: receipt,
+          authz: { sessionId: session.id },
+          clock: v.clock,
+        })
+      ).saleId;
+    });
+    const ids = (await linesOf(replacement)).map((row) => row.id);
+    const goodwill = await giveBack(receipt, "2.00", ids);
+    await givenBackAs(receipt, goodwill, 200, null);
+
+    const [filed] = await v.db
+      .select({ correctsSaleId: sales.correctsSaleId, restatesSaleId: sales.restatesSaleId })
+      .from(sales)
+      .where(eq(sales.id, goodwill));
+    expect(filed).toEqual({ correctsSaleId: replacement, restatesSaleId: replacement });
+    expect(discountsAndReductions(await read(goodwill))).toEqual({
+      rows: [
+        { lineGross: 300, discount: "0.00" },
+        { lineGross: 600, discount: "0.00" },
+      ],
+      reductions: [{ rate: "10.00", gross: "2.00", base: "1.82", tax: "0.18" }],
+      total: "7.00",
     });
   });
 
@@ -633,21 +756,21 @@ describe("readRestatedInvoice", () => {
     });
   });
 
-  it("refuses 4.00 off a 3.00 beer, writing nothing, then files and reads back 3.00 off it", async () => {
-    const invoice = await issue(BEER_AND_CHIPS, "9.00");
-    const [beer] = await linesOf(invoice);
-    const offBeer = (base: string, gross: string) =>
-      goodwill(invoice, `-${gross}`, [
+  it("files 4.00 off a 3.00 beer by differences, and restates and reads back 3.00 off it", async () => {
+    const offBeer = async (invoice: SaleId, base: string, gross: string) => {
+      const [beer] = await linesOf(invoice);
+      return goodwill(invoice, `-${gross}`, [
         line(1, "Beer", "-1", base, "10.00", `-${base}`, `-${gross}`, {
           correctsLineId: beer!.id,
         }),
       ]);
-    await expect(offBeer("3.64", "4.00")).rejects.toMatchObject({
-      code: "sale.correction_amount_invalid",
-    });
-    const correctives = await v.db.select().from(sales).where(eq(sales.correctsSaleId, invoice));
-    expect(correctives).toEqual([]);
-    const restated = await offBeer("2.73", "3.00");
+    };
+    const past = await offBeer(await issue(BEER_AND_CHIPS, "9.00"), "3.64", "4.00");
+    const [pastRow] = await v.db.select().from(sales).where(eq(sales.id, past));
+    expect(pastRow).toMatchObject({ total: -400, restatesSaleId: null, restatedTotal: null });
+    expect(await read(past)).toBeNull();
+
+    const restated = await offBeer(await issue(BEER_AND_CHIPS, "9.00"), "2.73", "3.00");
     expect(shown(await read(restated)).rows.map((row) => row.discount)).toEqual(["3.00", "0.00"]);
   });
 
@@ -1128,7 +1251,9 @@ describe("readTransactionReceipt of a restatement", () => {
 
   it("prints a correction by differences' own rows, as before", async () => {
     const invoice = await issue(BEER_AND_CHIPS, "9.00");
-    const [beer] = await linesOf(invoice);
+    const [beer, chips] = await linesOf(invoice);
+    // A correction by differences first, so the give-back below files by differences too.
+    await giveBack(invoice, "1.00", [chips!.id], true);
     const byDifferences = await giveBackInCash(invoice, "3.00", [beer!.id]);
     expect(await receipt(byDifferences)).toEqual({
       lines: [{ name: "Beer", quantity: "-1", gross: "-3.00" }],

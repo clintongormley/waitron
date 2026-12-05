@@ -27,6 +27,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { recordCorrection, recordSale } from "@waitron/core";
+import { seedReceiptCorrectionByDifferences } from "@waitron/core/test/seeded-corrections.js";
 import { loginWithPin } from "@waitron/identity";
 import { prepareIssueClock, type FiscalBackend, type TrustedClock } from "@waitron/fiscal";
 import { provisionBillVenue, type BillVenue } from "./testing/bill-venue.js";
@@ -419,8 +420,9 @@ describe("a full invoice's credit to zero", () => {
 });
 
 describe("the version a correction filed through recordCorrection names", () => {
-  /** Takes 3.00 + 21 % off `correctsSaleId`, by restatement when asked, at the box's own clock. */
-  async function giveBack(correctsSaleId: SaleId, byRestatement: boolean): Promise<SaleId> {
+  /** Takes 3.00 + 21 % off `correctsSaleId` at the box's own clock, as core files it, or seeded
+   * by differences when asked. */
+  async function giveBack(correctsSaleId: SaleId, byDifferences = false): Promise<SaleId> {
     return withTransaction(v.db, async (tx) => {
       const [series] = await tx
         .select({ id: invoiceSeries.id })
@@ -433,7 +435,8 @@ describe("the version a correction filed through recordCorrection names", () => 
         personId: v.adminId,
         pin: "1234",
       });
-      const { saleId } = await recordCorrection(tx, v.backend, {
+      const file = byDifferences ? seedReceiptCorrectionByDifferences : recordCorrection;
+      const { saleId } = await file(tx, v.backend, {
         operationDescription: "Restaurant service",
         origin: v.cfg.origin,
         nodeId: v.cfg.nodeId,
@@ -451,7 +454,6 @@ describe("the version a correction filed through recordCorrection names", () => 
             lineTotal: "-3.00",
           },
         ],
-        ...(byRestatement ? { byRestatement: true as const } : {}),
         clock: v.clock,
         authz: { sessionId: session.id },
       });
@@ -461,9 +463,9 @@ describe("the version a correction filed through recordCorrection names", () => 
 
   it("names the version each restatement replaces, in full with its change and the receipt's day, then the latest version on a correction by differences", async () => {
     const sale = await issue(false);
-    const first = await giveBack(sale.saleId, true);
-    const second = await giveBack(sale.saleId, true);
-    const third = await giveBack(sale.saleId, false);
+    const first = await giveBack(sale.saleId);
+    const second = await giveBack(sale.saleId);
+    const third = await giveBack(sale.saleId, true);
     const [original, firstTicket, secondTicket, thirdTicket] = await withTransaction(
       v.db,
       async (tx) => {

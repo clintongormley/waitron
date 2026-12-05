@@ -26,7 +26,10 @@ let backend: FakeFiscalBackend;
 beforeEach(async () => {
   backend = new FakeFiscalBackend(suite.db);
   const seed = await seedTaxpayer(suite.db);
-  const originalId = await seedBareSale(suite.db, seed);
+  // 65.00 at 21%, so a restatement of it adds up.
+  const originalId = await seedBareSale(suite.db, seed, {
+    vatBreakdown: [{ rate: "21.00", base: "53.72", tax: "11.28" }],
+  });
   const seriesId = await seedCorrectiveSeries(suite.db, seed.nodeId);
   await withTransaction(suite.db, async (tx) => {
     await backend.registerNode(tx, seed.nodeId);

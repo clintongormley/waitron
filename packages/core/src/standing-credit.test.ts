@@ -587,23 +587,21 @@ async function restateBeer(receiptId: SaleId, beerId: string, restatedTotal: str
 
 it("credits a restated receipt at what its latest version and the corrections after it stand at", async () => {
   const { saleId, ids } = await sell();
-  const restatementId = await withTransaction(suite.db, async (tx) => {
+  await withTransaction(suite.db, async (tx) => {
     const preview = await previewCorrectionAmounts(tx, backend, saleId, nodeId, {
       gross: decimal("3.00"),
       lineIds: [ids[0]!],
     });
-    const { saleId: id } = await recordCorrection(tx, backend, {
+    await recordCorrection(tx, backend, {
       ...wholeCreditInput(saleId, {
         total: negateDecimal(preview.gross),
         lines: preview.lines,
         vatBreakdown: [],
       }),
       wholeInvoice: false,
-      byRestatement: true,
     });
-    return id;
   });
-  await giveBack(seat, saleId, "1.00");
+  const { correctionId: latestId } = await giveBack(seat, saleId, "1.00");
   const filing = vi.spyOn(backend, "recordCorrection");
 
   const found = await credit(saleId);
@@ -616,7 +614,7 @@ it("credits a restated receipt at what its latest version and the corrections af
   await creditWhole(saleId, found);
   expect(filing.mock.calls[0]![2]).toMatchObject({
     correctsSaleId: saleId,
-    rectifiesSaleId: restatementId,
+    rectifiesSaleId: latestId,
   });
   expectNetsToZero(await netOf(saleId));
 });

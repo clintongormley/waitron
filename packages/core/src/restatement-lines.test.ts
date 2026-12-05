@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { refuseRestatementPastLines, type SaleRows } from "./restatement-lines.js";
+import { restatesWithinLines, type SaleRows } from "./restatement-lines.js";
 
 /** A 9.00 burger at 21%, 8.00 of it a divided set menu's share, and a 0.00 set menu row. */
 const invoice = {
@@ -40,48 +40,44 @@ function taking(gross: number, part: number | null): SaleRows {
   };
 }
 
-/** What `refuseRestatementPastLines` throws for `versions`, the last one the restatement filed. */
-const refusal = (versions: SaleRows[]) => {
+/** What `restatesWithinLines` answers or throws for `versions`, the last one the restatement
+ * filed. */
+const answer = (versions: SaleRows[]) => {
   try {
-    refuseRestatementPastLines(invoice, versions.slice(0, -1), versions.at(-1)!);
-    return null;
+    return restatesWithinLines(invoice, versions.slice(0, -1), versions.at(-1)!);
   } catch (error) {
     return error;
   }
 };
 
-describe("refuseRestatementPastLines", () => {
+describe("restatesWithinLines", () => {
   it("admits taking the whole share and the whole own price over two versions", () => {
-    expect(refusal([taking(800, 800), taking(100, null)])).toBeNull();
+    expect(answer([taking(800, 800), taking(100, null)])).toBe(true);
   });
 
   it("refuses earlier versions already past a limit as unusable history, whatever the new one takes", () => {
     // The new one taking nothing, giving 0.50 more back, or putting back what took the line past.
     for (const change of [taking(0, null), taking(50, null), taking(-100, -100)]) {
-      expect(refusal([taking(900, 900), change])).toMatchObject({
+      expect(answer([taking(900, 900), change])).toMatchObject({
         code: "sale.correction_history_unusable",
       });
     }
   });
 
-  it("refuses taking more than its own price off it", () => {
-    expect(refusal([taking(200, null)])).toMatchObject({ code: "sale.correction_amount_invalid" });
+  it("is false taking more than its own price off it", () => {
+    expect(answer([taking(200, null)])).toBe(false);
   });
 
-  it("refuses taking more than the share off it", () => {
-    expect(refusal([taking(900, 900)])).toMatchObject({ code: "sale.correction_amount_invalid" });
+  it("is false taking more than the share off it", () => {
+    expect(answer([taking(900, 900)])).toBe(false);
   });
 
-  it("refuses giving back onto the own price more than was taken off it", () => {
-    expect(refusal([taking(-100, null)])).toMatchObject({
-      code: "sale.correction_amount_invalid",
-    });
+  it("is false giving back onto the own price more than was taken off it", () => {
+    expect(answer([taking(-100, null)])).toBe(false);
   });
 
-  it("refuses giving back onto the share more than was taken off it", () => {
-    expect(refusal([taking(-100, -100)])).toMatchObject({
-      code: "sale.correction_amount_invalid",
-    });
+  it("is false giving back onto the share more than was taken off it", () => {
+    expect(answer([taking(-100, -100)])).toBe(false);
   });
 
   it("admits a full correction whose rows with no stored gross share their band's rounding", () => {
@@ -102,19 +98,19 @@ describe("refuseRestatementPastLines", () => {
       vatBreakdown: [{ rate: "21.00", base: "-0.45", tax: "-0.09" }],
     };
     // Nine rows print -0.04 and six -0.03, each within its line's 0.04.
-    expect(() =>
-      refuseRestatementPastLines(
+    expect(
+      restatesWithinLines(
         { rows: lines, vatBreakdown: [{ rate: "21.00", base: "0.45", tax: "0.09" }] },
         [],
         change,
       ),
-    ).not.toThrow();
+    ).toBe(true);
   });
 
   it("leaves a row naming a line not on the invoice to its own refusal", () => {
     const elsewhere = taking(5000, null);
     expect(
-      refusal([{ ...elsewhere, rows: [{ ...elsewhere.rows[0]!, correctsLineId: "other" }] }]),
-    ).toBeNull();
+      answer([{ ...elsewhere, rows: [{ ...elsewhere.rows[0]!, correctsLineId: "other" }] }]),
+    ).toBe(true);
   });
 });

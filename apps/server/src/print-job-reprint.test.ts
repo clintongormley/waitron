@@ -691,7 +691,7 @@ describe("the print queue's resend to another printer", () => {
 
   it("names the corrective receipt and shows its printed number", async () => {
     const { billId, saleId } = await paidSale(at80);
-    await credit(venue, billId, "10.00", "11.00");
+    await credit(venue, billId, "10.00", "-11.00");
     const [corrective] = await venue.db
       .select({ id: sales.id, number: sales.invoiceNumber })
       .from(sales)

@@ -107,7 +107,23 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
   const align = (alignment: "left" | "center"): void => {
     elements.push({ kind: "align", alignment });
   };
-  const lettered = (letter: string): string => (letter === "" ? "" : ` ${letter}`);
+  // A restatement can leave a "21%" mark beside "A" or an unmarked amount: padding each item row's
+  // amount to the widest mark keeps those amounts in one column. Letters alone stay as they are.
+  const markWidth = Math.max(
+    0,
+    ...facts.sections.flatMap((section) => {
+      if (section.kind === "filed") return [];
+      if (section.kind === "takenOff") return section.rows.map((row) => row.rateLetter.length);
+      const { rateLetter, options, adjustments } = section.group;
+      return [
+        rateLetter,
+        ...options.map((o) => o.rateLetter),
+        ...adjustments.map((a) => a.rateLetter),
+      ].map((mark) => mark.length);
+    }),
+  );
+  const lettered = (letter: string): string =>
+    letter === "" && markWidth <= 1 ? "" : ` ${letter.padEnd(markWidth)}`;
   const off = (amount: Decimal, format: (value: string) => string): string =>
     compareDecimal(amount, ZERO) > 0 ? format(amount) : `-${format(negateDecimal(amount))}`;
   const takenOff = (item: string, amount: Decimal, indent: number, letter: string): void => {
@@ -231,7 +247,7 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
     row(
       `${quantity}${group.item}${included}`,
       group.amount === undefined
-        ? group.rateLetter
+        ? group.rateLetter && group.rateLetter.padEnd(markWidth)
         : `${plus}${itemAmount(group.amount)}${lettered(group.rateLetter)}`,
       { after: quantity },
     );

@@ -247,6 +247,24 @@ describe("layoutInvoiceHeader", () => {
     );
   });
 
+  it("prints a restatement's amount of the correction, and 0,00 on a Q37 replacement", () => {
+    const corrected = (corrects: ReceiptDocumentInput["result"]["corrects"]) => {
+      const input = fixture();
+      input.result.invoiceType = "R5";
+      input.result.corrects = corrects;
+      return texts(header(input).elements)
+        .map(({ text }) => text)
+        .filter((text) => text.startsWith(labels.rectificationAmount));
+    };
+    const receipt = { invoiceNumber: "A/7", issuedAt: "2026-08-16T20:00:00.000Z" };
+    expect(corrected({ ...receipt, inFull: true, rectificationAmount: "-3.00" })).toEqual([
+      `${labels.rectificationAmount}: ${formatMoney("-3.00", "es-ES")}`,
+    ]);
+    expect(
+      corrected({ ...receipt, inFull: true, rectificationAmount: "0.00", replacement: true }),
+    ).toEqual([`${labels.rectificationAmount}: ${formatMoney("0.00", "es-ES")}`]);
+  });
+
   it("draws the customer in a shaded panel about 60 % of the text width, which grows as a long name wraps", () => {
     const short = fixture();
     short.result.recipient!.legalName = "Customer Ltd";

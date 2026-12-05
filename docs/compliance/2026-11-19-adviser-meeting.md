@@ -313,11 +313,15 @@ Open: which records need ten years.
 
   > **2026-11-28:** two things here change under the owner's decisions of 28 November, once they are built (question 15). Money given back that leaves the ticket above zero will be filed by substitution: in the first example above, the corrective carries what is left, €5.00 at 10% and €2.00 at 21%, and states the figures it replaces, instead of −€5.00 and −€2.00. How the money is shared between the items does not change. And no ticket will be replaced by a full invoice through an F3: a receipt made into a full invoice is credited with a negative ticket record (F2) and an ordinary full invoice (F1) is issued, and money given back after that goes through a corrective of the full invoice.
 
+  > **2026-12-05:** receipts are now corrected by substitution when something is left to pay, except in the cases listed under question 15's "Added on 5 December" (A1642 PR 3); full invoices still by differences until PR 4.
+
 **15. How Waitron corrects an invoice: have we got this right?** (added 28 November)
 
 Today Waitron corrects an issued invoice by differences: the corrective invoice carries only the change, usually as negative figures, an R5 for a ticket and an R1 for a full invoice. The one exception is a ticket the tax agency refused, which is replaced (question 8's wrong day). The owner has decided to change this. We will build it without waiting for your answer, and send substitutions to the tax agency's test service before using them. Several points below are our best guesses, and each is marked. The tax agency's developer FAQ (§27) allows either method for a ticket: «La rectificación de la simplificada puede hacerse por diferencias o por sustitución, y en caso de sustitución podría hacerse mediante una o dos facturas».
 
 > **2026-12-01:** a full invoice the tax agency refused as dated in the future is now replaced too, by an R4 by substitution (question 17).
+
+> **2026-12-05:** receipts are now corrected by substitution when something is left to pay, except in the cases listed under question 15's "Added on 5 December" (A1642 PR 3); full invoices still by differences until PR 4.
 
 Unless an example names the document it starts from, it starts from one ticket, S/101 of 20 March: 1 beer at €3.00 and 2 portions of chips at €6.00, €9.00 at 10% (base €8.18, VAT €0.82). Where a full invoice is involved, the customer is Acme SL (NIF B12345674). Documents are numbered in the default series: S for tickets, F for full invoices, SR for ticket correctives and FR for full-invoice correctives. Each example lists the documents Waitron issues, in order, one line each: number, type, issue date, total with base and VAT, the document it names and, for a substitution, the figures it states as replaced. A date of operation is shown only where it differs from the issue date.
 
@@ -424,6 +428,15 @@ Unless an example names the document it starts from, it starts from one ticket, 
   3. F/13, F1, issued 5 April, date of operation 20 March, to Acme SL (NIF B12345674): €9.00 (base €8.18, VAT €0.82).
 
   For (e), in the example of 5 April: printed, the customer gets F/12 and then the credit S/140 from the same printer; by email, the email carries F/12 alone, and the credit can be printed later from the list of past bills.
+
+  *Is each of these right?*
+
+- **Added on 5 December, now that tickets are corrected by substitution (our best guesses).**
+  - A give-back that takes a ticket to zero after substitutions is by differences and names the newest substitution, not the original ticket (point (a) above). In Waitron's own test on 5 December, not sent to the tax agency, a ticket corrected twice by substitution and then given back to zero filed R/1 "S" naming the ticket, R/2 "S" naming R/1, and R/3 "I" naming R/2.
+  - A substitution made on a later day carries the ticket's date of operation as «FechaOperacion» (point (b) above). The tax agency's test service accepted it on an R5 by substitution of a ticket and on an R1 by substitution of a full invoice (test run 46198869219, 28 November).
+  - The same test run accepted an R5 by substitution naming a ticket the tax agency had refused for its date (error 1112). The date fix above relies on this: SR/7 names S/201 after the agency refused it.
+  - Correcting a ticket after the tax agency refused it and Waitron replaced it (question 8), when the ticket had already been corrected before it was replaced: the new correction is by differences and names the replacement. The tax agency's test service accepted this sequence (test run 47515572009, 5 December): a ticket it refused for its date, an R5 by substitution naming it, the replacement, and an R5 by differences naming the replacement.
+  - A correction that leaves something to pay is still by differences when the ticket already holds a correction by differences, when the change is at a VAT rate the ticket was never sold at, when it would give back more on a line than the line cost, when the new figures would leave a base or VAT below zero at any rate, or when the new figures would fail one of the tax agency's record checks: VAT on no base, no VAT on a base whose VAT rounds to a cent or more, VAT €10.00 or more away from base × rate (the agency refuses more than €10.00), or a total of €100,000,000.00 or more.
 
   *Is each of these right?*
 
@@ -629,6 +642,8 @@ Nota: ____
 
   > **28-11-2026:** dos cosas de este punto cambian según las decisiones del propietario del 28 de noviembre, cuando se construyan (pregunta 15). Una devolución que deje el tique por encima de cero se registrará por sustitución: en el primer ejemplo, la rectificativa recoge lo que queda, 5,00 € al 10 % y 2,00 € al 21 %, e indica los importes que sustituye, en lugar de −5,00 € y −2,00 €. El reparto del dinero entre los productos no cambia. Y ningún tique se sustituirá por una factura completa mediante una F3: un tique que pasa a factura completa se abona con un registro negativo de tique (F2) y se expide una factura completa ordinaria (F1), y una devolución posterior pasa por una rectificativa de la factura completa.
 
+  > **05-12-2026:** los tiques ya se rectifican por sustitución cuando queda algo por pagar, salvo en los casos que enumera el punto «Añadido el 5 de diciembre» de la pregunta 15 (A1642 PR 3); las facturas completas siguen por diferencias hasta el PR 4.
+
 Nota: ____
 
 **15. Cómo rectifica Waitron una factura: ¿lo tenemos bien planteado?** (añadida el 28 de noviembre)
@@ -636,6 +651,8 @@ Nota: ____
 Hoy Waitron rectifica una factura ya expedida por diferencias: la rectificativa recoge solo el cambio, normalmente en negativo, una R5 para un tique y una R1 para una factura completa. La única excepción es un tique que la Agencia Tributaria ha rechazado, que se sustituye (la fecha errónea de la pregunta 8). El propietario ha decidido cambiarlo. Lo construiremos sin esperar su respuesta, y remitiremos rectificativas por sustitución al entorno de pruebas de la AEAT antes de usarlas. Varios puntos son nuestra mejor interpretación, y cada uno lo indica. Las preguntas frecuentes para desarrolladores de la AEAT (§27) admiten ambos métodos para un tique: «La rectificación de la simplificada puede hacerse por diferencias o por sustitución, y en caso de sustitución podría hacerse mediante una o dos facturas».
 
 > **01-12-2026:** una factura completa que la Agencia Tributaria rechazó por tener fecha futura ahora también se sustituye, mediante una R4 por sustitución (pregunta 17).
+
+> **05-12-2026:** los tiques ya se rectifican por sustitución cuando queda algo por pagar, salvo en los casos que enumera el punto «Añadido el 5 de diciembre» de la pregunta 15 (A1642 PR 3); las facturas completas siguen por diferencias hasta el PR 4.
 
 Salvo que un ejemplo indique el documento del que parte, parte de un mismo tique, S/101 del 20 de marzo: 1 cerveza a 3,00 € y 2 raciones de patatas a 6,00 €, 9,00 € al 10 % (base 8,18 €, cuota 0,82 €). Cuando interviene una factura completa, el cliente es Acme SL (NIF B12345674). Los documentos se numeran en las series por defecto: S para los tiques, F para las facturas completas, SR para las rectificativas de tiques y FR para las rectificativas de facturas completas. Cada ejemplo enumera, en orden y uno por línea, los documentos que expide Waitron: número, tipo, fecha de expedición, total con base y cuota, el documento que identifica y, en una sustitución, los importes que indica como sustituidos. La fecha de operación solo se indica cuando difiere de la fecha de expedición.
 
@@ -742,6 +759,15 @@ Salvo que un ejemplo indique el documento del que parte, parte de un mismo tique
   3. F/13, F1, expedida el 5 de abril, fecha de operación 20 de marzo, a Acme SL (NIF B12345674): 9,00 € (base 8,18 €, cuota 0,82 €).
 
   Para (e), en el ejemplo del 5 de abril: si se imprime, el cliente recibe F/12 y después el abono S/140 en la misma impresora; por correo electrónico, el correo lleva solo F/12, y el abono puede imprimirse después desde la lista de cuentas anteriores.
+
+  *¿Es correcto cada uno de estos puntos?*
+
+- **Añadido el 5 de diciembre, ahora que los tiques se rectifican por sustitución (nuestra mejor interpretación).**
+  - Una devolución que deja a cero un tique tras varias sustituciones es por diferencias e identifica la sustitución más reciente, no el tique original (punto (a) anterior). En una prueba interna de Waitron del 5 de diciembre, no enviada a la AEAT, un tique rectificado dos veces por sustitución y después devuelto hasta cero generó R/1 "S" que identifica el tique, R/2 "S" que identifica R/1 y R/3 "I" que identifica R/2.
+  - Una sustitución hecha otro día lleva la fecha de operación del tique como «FechaOperacion» (punto (b) anterior). El entorno de pruebas de la AEAT la aceptó en una R5 por sustitución de un tique y en una R1 por sustitución de una factura completa (ejecución de prueba 46198869219, 28 de noviembre).
+  - La misma ejecución aceptó una R5 por sustitución que identifica un tique que la AEAT había rechazado por su fecha (error 1112). La corrección de fecha anterior se basa en ello: SR/7 identifica S/201 después de que la AEAT lo rechazara.
+  - Rectificar un tique después de que la AEAT lo rechazara y Waitron lo sustituyera (pregunta 8), cuando el tique ya se había rectificado antes de sustituirse: la nueva rectificación es por diferencias e identifica la sustitución. El entorno de pruebas de la AEAT aceptó esta secuencia (ejecución de prueba 47515572009, 5 de diciembre): un tique que rechazó por su fecha, una R5 por sustitución que lo identifica, la sustitución y una R5 por diferencias que identifica la sustitución.
+  - Una rectificación que deja algo por pagar sigue siendo por diferencias cuando el tique ya tiene una rectificación por diferencias, cuando el cambio es a un tipo de IVA al que el tique nunca se vendió, cuando devolvería en una línea más de lo que costó, cuando los nuevos importes dejarían una base o una cuota por debajo de cero en algún tipo, o cuando los nuevos importes no pasarían una de las validaciones de registro de la AEAT: cuota sin base, sin cuota sobre una base cuya cuota redondea a un céntimo o más, una cuota que se aparta 10,00 € o más de base × tipo (la AEAT rechaza más de 10,00 €), o un total de 100.000.000,00 € o más.
 
   *¿Es correcto cada uno de estos puntos?*
 
@@ -989,3 +1015,10 @@ Spanish, and goes to the adviser with this question. The proposed answers are la
 the owner's words; the [A1855 design](../superpowers/specs/2026-12-04-a1855-free-bill-vat-design.md)
 waits for the answers. The note's quotations were re-checked word for word on 5 December (its
 provenance section says how). Copy it into the shared Google Doc before sending.
+
+Question 15's point "Added on 5 December" was added in both parts on 5 December, when A1642 PR 3
+began correcting tickets by substitution. Its test-service answers are from verifactu live run
+[46198869219](https://github.com/waitron-io/verifactu/actions/runs/46198869219) (cases C, G and H of
+[the plan](../superpowers/plans/2026-11-28-substitution-1-correctives.md)); the run for its line on a replaced ticket
+is verifactu live run [47515572009](https://github.com/waitron-io/verifactu/actions/runs/47515572009) (case J, verifactu #168).
+Copy it into the shared Google Doc before sending.

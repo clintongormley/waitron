@@ -301,23 +301,17 @@ otherwise, and core refuses the wrong series before a number is taken
 [the answers](../compliance/2026-11-15-adviser-answers.md))._
 _2026-11-26: Give money back files a correction by differences against a full invoice (an R1) on
 `full_corrective` (CORRECT-FULL-INVOICE PR 2a)._
-_2026-11-28: planned, not built ([design](../superpowers/specs/2026-11-28-corrections-by-substitution-design.md), D1 to D3): a correction that leaves an invoice above
-zero becomes a substitution (`TipoRectificativa` "S") naming the latest version, R5 for a ticket
-and R1 for a full invoice; one that takes it to zero stays by differences. Today's code still
-corrects by differences. A1642 PR 1a adds the `sales` columns and database rules for such a
-restatement and lets the fiscal backend's `recordCorrection` carry one; nothing in the product files one yet.
-A1642 PR 1a2 makes the database and core refuse any corrective of a corrective other than of a
-replacement. A1642 PR 1b lets core's `recordCorrection` store such a restatement and hand it to the fiscal
-backend when its caller asks for one; no route asks yet. A1642 PR 1c lets the Veri\*Factu backend file
-it as a substitution naming the latest version. A1642 PR 2a makes a corrective's receipt data name the
-version it corrects and the amount of the correction, and the receipt read answer a restatement with
-the corrected bill. A1642 PR 2b makes the receipt printer's paper print the amount of the
-correction and a Reduction row for money given back that names no dish. Since 2026-12-05 (A1643 PR 5a)
-the A4 page, which the emailed copy uses and the PDF download uses when it has no ticket drawing, prints a
-restatement's lines and total as the receipt printer's paper does, but it still prints 0.00 as the amount
-of the correction (`apps/server/src/invoice-layout.ts`), so PR 3 files no restatement for a receipt while
-that copy prints that way; no route files a receipt's restatement yet (PR 5a's customer change files
-one for a full invoice)._
+_2026-11-28 ([design](../superpowers/specs/2026-11-28-corrections-by-substitution-design.md), D1 to D3): a correction that leaves an invoice above
+zero is a substitution (`TipoRectificativa` "S") naming the latest version, R5 for a ticket and R1 for a
+full invoice; one that takes it to zero stays by differences. Receipts are corrected this way (A1642 PR 3);
+a full invoice is still corrected by differences until A1642 PR 4. A receipt's correction files by
+differences instead after a correction by differences, after a correction of the receipt a Q37
+replacement replaced, when it would state a rate the receipt was never sold at, when a restated rate
+would be one the record check refuses (below zero, VAT on no base, no VAT on a base whose VAT rounds to a
+cent, VAT 10.00 or more from base × rate, where the check refuses more than 10.00; watcher, 5 Dec 08:18 and 11:17), when the restated total
+reaches 100,000,000.00, or when its lines would take a line past its price. The receipt printer's paper,
+the A4 page, the emailed copy and the PDF download with no ticket drawing print the corrected bill and
+the amount of the correction (0.00 on a Q37 replacement)._
 _2026-12-03: A1642 PR 2c makes the **Invoices** page (Sales and tax) and its month download show a restatement as
 filed (its corrected total and VAT split, naming the version it replaces) and name the latest version on a
 correction by differences; the accountant sheet keeps the change and labels it a corrective by substitution._
@@ -981,8 +975,24 @@ A802 slice 5b (#3108):
 Also open, from before A802:
 
 - **The derived correction path**, which works out VAT by rounding, checks almost nothing against
-  the invoice: a −12.00 corrective whose lines came to −12.10 was accepted (from `e56323007c`, #982;
-  the runs in the [A802 slice 3 plan](../superpowers/plans/2026-11-10-a802-correction-history.md)).
+  the invoice when it files by differences: a −12.00 corrective whose lines came to −12.10 was accepted
+  (from `e56323007c`, #982; the runs in the [A802 slice 3 plan](../superpowers/plans/2026-11-10-a802-correction-history.md)).
+  A receipt's restatement refuses such a split (`sale.correction_breakdown_invalid`).
+
+Left open by A1642 PR 3:
+
+- **A share given back from a dish in one of two divided set menus prints spread over both**
+  (watcher, 2026-12-05 04:21, A1642 PR 3 point 4 (b)). On a corrected receipt, 1.00 given back off the
+  Burger in Lunch to go (11.63) prints as 0.68 off Lunch to go and 0.32 off Lunch B (5.50)
+  (`restated-invoice.test.ts`, "shares a set-menu part given back over every divided set menu by
+  price"; `withRestatedDiscounts`, `apps/server/src/restated-receipt-lines.ts`, through core's
+  `setMenuPartsLeft`); the VAT table and the filing are right. The fix chosen is (a): at sale, link
+  each filed set-menu dish row to its order line in `sale_line_dishes`, which needs no migration.
+  Today only `linkSaleDishes` (`apps/server/src/order-portions.ts`) writes that table, for dishes
+  bound to a portion, and two places read it: `cancellation-refund-value.ts` (a cancelled dish's
+  refund value) and `setMenuRows` in `wrong-vat-rates.ts`, which already reads set-menu dish rows
+  through it and would see the new links. No other product code under `apps/` or `packages/` names the
+  table (a search for `saleLineDishes` and `sale_line_dishes`, 2026-12-05), so no kitchen count or dish report reads it.
 
 ## "No tax (0%)" is an open fiscal question, and it must be answered before the first live filing
 

@@ -203,10 +203,10 @@ describe("collecting a presented bill follows its invoice, not its zone (spec §
 });
 
 describe("collecting an invoice that carries a corrective invoice", () => {
-  // Tarta's 18.00 invoice (21% VAT), corrected by default by a corrective of -2.00 base (-2.42):
-  // the customer owes 15.58.
+  // Tarta's 18.00 invoice (10% VAT, 16.36 and 1.64), corrected by default by a corrective of
+  // -2.20 base (-2.42): the customer owes 15.58.
   async function correctedCake(
-    credit: { base: string; total: string } = { base: "2.00", total: "-2.42" },
+    credit: { base: string; total: string } = { base: "2.20", total: "-2.42" },
   ): Promise<{ billId: string; saleId: string }> {
     const billId = await placedCake(ticketThenPayZone, true);
     return { billId, saleId: await correctBill(billId, credit) };
@@ -244,7 +244,7 @@ describe("collecting an invoice that carries a corrective invoice", () => {
             descriptions: { [venue.cfg.locale]: "Descuento" },
             quantity: "-1",
             unitPrice: credit.base,
-            vatRate: "21.00",
+            vatRate: "10.00",
             lineTotal: `-${credit.base}`,
           },
         ],
@@ -326,7 +326,7 @@ describe("collecting an invoice that carries a corrective invoice", () => {
   it.each([false, true])(
     "refuses a positive manual tip at zero due (tips enabled: %s)",
     async (tipsEnabled) => {
-      const { billId } = await correctedCake({ total: "-18.00", base: "14.88" });
+      const { billId } = await correctedCake({ total: "-18.00", base: "16.36" });
       await setTipsForTest(venue.db, tipsEnabled);
       await expect(
         closeZeroBill(
@@ -407,8 +407,8 @@ describe("collecting an invoice that carries a corrective invoice", () => {
     return row!.collectedAt;
   }
 
-  // Tarta's 18.00 is a 14.88 base at 21%: a corrective of that base reverses the whole invoice.
-  const wholeInvoice = { base: "14.88", total: "-18.00" };
+  // Tarta's 18.00 is a 16.36 base at 10%: a corrective of that base reverses the whole invoice.
+  const wholeInvoice = { base: "16.36", total: "-18.00" };
 
   it("opens the cash drawer when a corrected bill is collected in cash", async () => {
     const { billId } = await correctedCake();
@@ -483,8 +483,8 @@ describe("collecting an invoice that carries a corrective invoice", () => {
     const billId = await placedCake(ticketThenPayZone, true);
     const [issued] = await salesOf(billId);
 
-    // A 16.53 base at 21% is 20.00, more than Tarta's 18.00 invoice.
-    await expect(correctBill(billId, { base: "16.53", total: "-20.00" })).rejects.toMatchObject({
+    // An 18.18 base at 10% is 20.00, more than Tarta's 18.00 invoice.
+    await expect(correctBill(billId, { base: "18.18", total: "-20.00" })).rejects.toMatchObject({
       code: "sale.correction_exceeds_total",
       params: { saleId: issued!.id, remaining: "18.00", correction: "-20.00" },
     });

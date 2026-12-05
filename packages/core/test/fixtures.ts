@@ -134,6 +134,26 @@ export async function seedBareSale(
   return brandSaleId(row!.id);
 }
 
+/**
+ * Stores a correction by differences of 0.01 at `rate` against `correctsSaleId`, numbered 900 in
+ * `seed.seriesId`, so recordCorrection files the next correction of it by differences too. It
+ * files no record, names no line and takes no number from a series counter, so the next
+ * correction files the record, and the fingerprint, it would file as the first.
+ */
+export function seedCorrectionByDifferences(
+  db: Database,
+  seed: { deviceId: DeviceId; nodeId: NodeId; seriesId: SeriesId },
+  correctsSaleId: SaleId,
+  rate = "21.00",
+): Promise<SaleId> {
+  return seedBareSale(db, seed, {
+    total: "-0.01",
+    invoiceNumber: 900,
+    correctsSaleId,
+    vatBreakdown: [{ rate, base: "-0.01", tax: "0.00" }],
+  });
+}
+
 /** A confident clock that always reads `iso`, at `offsetMinutes` from UTC. */
 export function clockAt(iso: string, offsetMinutes: number): TrustedClock {
   return {

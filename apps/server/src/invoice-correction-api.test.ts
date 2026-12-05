@@ -1155,12 +1155,13 @@ describe("the corrective invoice's paper", () => {
       expect(more).toEqual([]);
       expect(paper).toMatchObject({ kind: "document", copy: false });
       const lines = paper!.text.split("\n").map((line) => line.trim().split(/\s{2,}/u)[0]);
-      const { correctiveInvoice, correctsInvoice } = receiptLabelsFor("es-ES");
+      // The give-back leaves the receipt above zero, so its corrective restates it.
+      const { correctiveInvoice, replacesInvoiceInFull } = receiptLabelsFor("es-ES");
       const title = lines.indexOf(correctiveInvoice);
       expect(lines.slice(title, title + 4), paper!.text).toEqual([
         correctiveInvoice,
         numberOf(correctiveSaleId),
-        correctsInvoice,
+        replacesInvoiceInFull,
         numberOf(saleId),
       ]);
 

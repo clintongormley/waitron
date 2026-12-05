@@ -2,6 +2,8 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { beforeEach, expect, it, vi } from "vitest";
 import {
   decimal,
+  decimalToBasisPoints,
+  decimalToCents,
   deviceOrigin,
   subtractDecimal,
   sumDecimals,
@@ -37,6 +39,7 @@ import { recordReplacement } from "./record-replacement.js";
 import { recordSale } from "./record-sale.js";
 import type { RecordSaleLine } from "./record-sale.js";
 import { seedCorrectiveSeries, seedTaxpayer } from "../test/fixtures.js";
+import { seedReceiptCorrectionByDifferences } from "../test/seeded-corrections.js";
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS],
@@ -182,7 +185,7 @@ function correctionInput(
   saleId: SaleId,
   total: string,
   lines: RecordSaleLine[],
-  how: { wholeInvoice?: true; byRestatement?: true } = {},
+  how: { wholeInvoice?: true } = {},
 ): RecordCorrectionInput {
   return {
     operationDescription: "Sale on premises",
@@ -204,8 +207,11 @@ function correct(...args: Parameters<typeof correctionInput>) {
 
 type StoredSplit = (typeof sales.$inferSelect)["vatBreakdown"];
 
-/** Stores what `correct` would, but with `split` as the correction's stored split. */
-async function correctStoring(split: StoredSplit, ...args: Parameters<typeof correctionInput>) {
+/** Stores what `correct` would, but with `stored.split` and any `stored.total` as the correction's. */
+async function correctStoring(
+  stored: { split: StoredSplit; total?: string },
+  ...args: Parameters<typeof correctionInput>
+) {
   const rollBack = new Error("roll back");
   let written: { sale: typeof sales.$inferSelect; lines: (typeof saleLines.$inferSelect)[] };
   const error = await captureError(() =>
@@ -220,7 +226,8 @@ async function correctStoring(split: StoredSplit, ...args: Parameters<typeof cor
     }),
   );
   expect(error).toBe(rollBack);
-  await suite.db.insert(sales).values({ ...written!.sale, vatBreakdown: split });
+  const total = stored.total === undefined ? {} : { total: decimalToCents(decimal(stored.total)) };
+  await suite.db.insert(sales).values({ ...written!.sale, vatBreakdown: stored.split, ...total });
   await suite.db.insert(saleLines).values(written!.lines);
   return { saleId: brandSaleId(written!.sale.id) };
 }
@@ -258,29 +265,39 @@ function steakTaken(
   return { ...steak, lineNo, quantity: "-1", lineTotal, lineGross, correctsLineId };
 }
 
+/** Stored directly, so `recordCorrection` is never asked to accept a line its split leaves out. */
+async function addRiceLine(
+  correctionId: SaleId,
+  riceLineId: string,
+  lineNo: number,
+  rice: { lineTotal: string; lineGross: string },
+) {
+  const [first] = await suite.db.select().from(saleLines).where(eq(saleLines.saleId, correctionId));
+  await suite.db.insert(saleLines).values({
+    ...first!,
+    id: newId(),
+    lineNo,
+    vatRate: decimalToBasisPoints(decimal(invoiceLines()[0]!.vatRate)),
+    lineTotal: decimalToCents(decimal(rice.lineTotal)),
+    lineGross: decimalToCents(decimal(rice.lineGross)),
+    correctsLineId: riceLineId,
+  });
+}
+
 async function history(change: Change) {
   const lines = invoiceLines();
   if (change.invoiceGross === null) lines[0]!.lineGross = null;
   const { saleId, ids } = await sell(lines);
   const write = (...args: Parameters<typeof correct>) =>
-    change.storedSplit ? correctStoring(change.storedSplit, ...args) : correct(...args);
+    change.storedSplit
+      ? correctStoring({ split: change.storedSplit, total: change.rice?.total }, ...args)
+      : correct(...args);
   const steak = (change.correctionLines ?? [["-0.87", "-1.05"]]).map(
     ([lineTotal, lineGross], index) =>
       steakTaken(index + 1, change.namesLine === false ? null : ids[1]!, lineTotal, lineGross),
   );
-  const rice = change.rice && {
-    ...lines[0]!,
-    lineNo: steak.length + 1,
-    quantity: "-1",
-    lineTotal: change.rice.lineTotal,
-    lineGross: change.rice.lineGross,
-    correctsLineId: ids[0]!,
-  };
-  const correction = await write(
-    saleId,
-    change.rice?.total ?? "-1.05",
-    rice ? [...steak, rice] : steak,
-  );
+  const correction = await write(saleId, "-1.05", steak);
+  if (change.rice) await addRiceLine(correction.saleId, ids[0]!, steak.length + 1, change.rice);
   const target = change.readUnknown
     ? brandSaleId(newId())
     : change.readCorrection
@@ -412,7 +429,7 @@ it.each<[name: string, change: Change, code: string]>([
 
 it("refuses an earlier correction's lines of 1.10 and -1.10 at a rate its stored split leaves out", async () => {
   const { saleId, ids } = await sell(invoiceLines());
-  const { saleId: correctionId } = await correctStoring([STEAK_SPLIT], saleId, "-1.05", [
+  const { saleId: correctionId } = await correctStoring({ split: [STEAK_SPLIT] }, saleId, "-1.05", [
     steakTaken(1, ids[1]!, "-0.87", "-1.05"),
   ]);
   const [first] = await suite.db.select().from(saleLines).where(eq(saleLines.saleId, correctionId));
@@ -971,11 +988,11 @@ it.each<
   ],
 ])("refuses when the filed figures show %s for the %s", async (_name, whose, figures, reason) => {
   const { saleId, ids } = await sellSteak();
-  const corrective = await correct(
-    saleId,
-    "-1.05",
-    [steakTaken(1, ids[0]!, "-0.87", "-1.05")],
-    whose === "restatement" ? { byRestatement: true } : {},
+  const input = correctionInput(saleId, "-1.05", [steakTaken(1, ids[0]!, "-0.87", "-1.05")]);
+  const corrective = await withTransaction(suite.db, (tx) =>
+    whose === "restatement"
+      ? recordCorrection(tx, backend, input)
+      : seedReceiptCorrectionByDifferences(tx, backend, input),
   );
   backend.setFiledFigures(whose === "invoice" ? saleId : corrective.saleId, figures);
 
@@ -987,9 +1004,7 @@ it.each<
 
 it("admits a further correction after a restatement whose filed figures are its restated ones", async () => {
   const { saleId, ids } = await sellSteak();
-  await correct(saleId, "-1.05", [steakTaken(1, ids[0]!, "-0.87", "-1.05")], {
-    byRestatement: true,
-  });
+  await correct(saleId, "-1.05", [steakTaken(1, ids[0]!, "-0.87", "-1.05")]);
 
   expect(await preview(saleId)).toMatchObject({
     gross: "6.05",

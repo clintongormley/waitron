@@ -338,7 +338,13 @@ describe("recordReissue against the real Veri*Factu backend", () => {
       })),
     ).toEqual([
       { saleId: fs123, tipoFactura: "F2", importeTotal: "9.00", fechaOperacion: null },
-      { saleId: beerBack, tipoFactura: "R5", importeTotal: "-3.00", fechaOperacion: null },
+      // The beer given back restates the receipt as 6.00, on the receipt's day of operation.
+      {
+        saleId: beerBack,
+        tipoFactura: "R5",
+        importeTotal: "6.00",
+        fechaOperacion: "2026-09-30",
+      },
       {
         saleId: creditSaleId,
         tipoFactura: "F2",
@@ -353,6 +359,7 @@ describe("recordReissue against the real Veri*Factu backend", () => {
       },
     ]);
     for (let i = 1; i < rows.length; i++) expect(rows[i]!.anteriorHuella).toBe(rows[i - 1]!.huella);
+    expect(rows[1]!.tipoRectificativa).toBe("S");
 
     const credit = await altaOf(creditSaleId);
     const invoice = await altaOf(invoiceSaleId);

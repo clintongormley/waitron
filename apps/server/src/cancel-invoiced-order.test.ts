@@ -154,7 +154,7 @@ function annulmentsOf(saleId: string) {
   );
 }
 
-/** Credits 1.00 of a Small beer's 3.00 invoice: 0.83 at 21%, so a credit of the whole would exceed it. */
+/** Credits 1.00 of a Small beer's 3.00 invoice: 0.91 at its 10%, so a credit of the whole would exceed it. */
 async function creditPartly(saleId: string) {
   const series = await activeCorrective();
   await inTx(venue, (tx) =>
@@ -171,9 +171,9 @@ async function creditPartly(saleId: string) {
           name: "Small beer",
           descriptions: { [venue.cfg.locale]: "Glass of lager" },
           quantity: "-0.333",
-          unitPrice: "2.48",
-          vatRate: "21.00",
-          lineTotal: "-0.83",
+          unitPrice: "2.73",
+          vatRate: "10.00",
+          lineTotal: "-0.91",
         },
       ],
       authz: { sessionId: supervisorSessionId },

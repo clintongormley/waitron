@@ -36,7 +36,11 @@ import {
   seriesId as brandSeriesId,
   sumDecimals,
 } from "@waitron/shared";
-import { filedInvoicesOf, invoiceRecords } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import {
+  filedInvoiceOf,
+  filedInvoicesOf,
+  invoiceRecords,
+} from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { reversedLines } from "./cancel-credit.js";
 import { readBillBalance } from "./bill-balance.js";
 import { listAccountantExport } from "./accountant-export.js";
@@ -171,6 +175,22 @@ function recordOf(saleId: string): string[][] {
   expect(records).toHaveLength(1);
   expect(records[0]!.errors).toEqual([]);
   return records[0]!.breakdown.map((row) => [...row]).sort();
+}
+
+/** How `correctiveId` is filed, and its total, once it is checked to name `invoiceId`. */
+function restatementOf(correctiveId: string, invoiceId: string) {
+  const filed = filedInvoiceOf(venue().db, correctiveId);
+  expect(filed.corrects.map((invoice) => invoice.number)).toEqual([
+    filedInvoiceOf(venue().db, invoiceId).number,
+  ]);
+  return { kind: filed.correctionKind, total: filed.total };
+}
+
+async function storedSplitOf(saleId: string) {
+  const [row] = await inTx(venue(), (tx) =>
+    tx.select({ split: sales.vatBreakdown }).from(sales).where(eq(sales.id, saleId)),
+  );
+  return row!.split;
 }
 
 async function linesOf(saleId: string) {
@@ -343,7 +363,12 @@ describe("Correct invoice on the rest's invoice", () => {
     });
     const corrective = await correct(rest.saleId, "10.00", split);
 
-    expect(recordOf(corrective)).toEqual([["10.00", "-9.09", "-0.91"]]);
+    // The 90.00 rest (81.82 and 8.18) is restated as 80.00; the corrective stores the change.
+    expect(recordOf(corrective)).toEqual([["10.00", "72.73", "7.27"]]);
+    expect(restatementOf(corrective, rest.saleId)).toEqual({ kind: "S", total: "80.00" });
+    expect(await storedSplitOf(corrective)).toEqual([
+      { rate: "10.00", base: "-9.09", tax: "-0.91" },
+    ]);
     expect((await linesOf(corrective)).map((line) => line.correctsLineId)).toEqual(rest.dishIds);
   });
 
@@ -381,7 +406,7 @@ describe("Correct invoice on the rest's invoice", () => {
     expect(answer.lines).toHaveLength(2);
   });
 
-  it("example 8: one €1.05 dish files −0.95/−0.10, and five dishes, more than the rest's €4.35, are refused", async () => {
+  it("example 8: one €1.05 dish restates the 4.35 rest as 3.30, and five dishes, more than the rest's €4.35, are refused", async () => {
     const rest = await restOf(Array<string>(7).fill("Bread roll"), ["3.00"], "4.35");
 
     const one = await correct(
@@ -390,7 +415,10 @@ describe("Correct invoice on the rest's invoice", () => {
       [{ rate: "10.00", base: "0.95", tax: "0.10" }],
       [rest.dishIds[0]!],
     );
-    expect(recordOf(one)).toEqual([["10.00", "-0.95", "-0.10"]]);
+    // The 4.35 rest (3.92 and 0.43) is restated as 3.30; the corrective stores the change.
+    expect(recordOf(one)).toEqual([["10.00", "2.97", "0.33"]]);
+    expect(restatementOf(one, rest.saleId)).toEqual({ kind: "S", total: "3.30" });
+    expect(await storedSplitOf(one)).toEqual([{ rate: "10.00", base: "-0.95", tax: "-0.10" }]);
 
     const five = (await linesOf(rest.saleId)).filter((line) =>
       rest.dishIds.slice(1, 6).includes(line.id),

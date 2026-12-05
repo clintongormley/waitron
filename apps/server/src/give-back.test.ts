@@ -1175,7 +1175,7 @@ describe("readGiveBack and planGiveBack: a receipt given money back in part, the
     );
     await gaveCash(saleId, ask("goodwill", "45.00"));
     expect(correctiveRecordsOf(venue.db, saleId).map(({ by, total }) => ({ by, total }))).toEqual([
-      { by: "differences", total: -500 },
+      { by: "replacement", total: -500 },
       { by: "replacement", total: 5000 },
     ]);
     expect(
@@ -1968,7 +1968,7 @@ describe("POST …/give-back in cash", () => {
     await gaveCash(saleId, ask("goodwill", "10.00"));
 
     expect(correctiveRecordsOf(venue.db, saleId)).toEqual([
-      { type: "R5", by: "differences", purpose: "corrective", customer: null, total: -1000 },
+      { type: "R5", by: "replacement", purpose: "corrective", customer: null, total: -1000 },
     ]);
     const [corrective] = await venue.db
       .select({ id: sales.id })
@@ -2019,6 +2019,26 @@ describe("POST …/give-back in cash", () => {
     expect(corrective.corrects).toEqual([
       { issuerTaxId: original.issuerTaxId, number: original.number, issuedOn: original.issuedOn },
     ]);
+  });
+
+  it("pays goodwill to a cancel still owed as a refund linked to it, and stores the rest's correction as naming no dish", async () => {
+    const b = await tab(FIVE);
+    const saleId = await pay(b, [{ cash: "34.00" }]);
+    const cancelId = await cancel(b, "Paella", "1", true);
+    const answer = await give(saleId, await giveBody(saleId, ask("goodwill", "25.00")));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const [refundPart, correctionPart] = (
+      answer.json as { parts: { refundId?: string; correctionId?: string }[] }
+    ).parts;
+    const links = await venue.db.all<{ adjustment_id: string; amount: number }>(
+      sql`select adjustment_id, amount from adjustment_refunds where refund_id = ${refundPart!.refundId!}`,
+    );
+    expect(links).toEqual([{ adjustment_id: cancelId, amount: 1850 }]);
+    const [correction] = await venue.db
+      .select()
+      .from(invoiceCorrections)
+      .where(eq(invoiceCorrections.id, correctionPart!.correctionId!));
+    expect(correction).toMatchObject({ state: "filed", gross: 650, lineIds: null });
   });
 
   it("gives a cancelled dish's priced extra back with the dish, never twice", async () => {

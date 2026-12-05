@@ -18,7 +18,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPin, registerModulePermissions, startManagementSession } from "@waitron/identity";
 import type { ModuleRouteContext } from "@waitron/module";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { AppError, deviceOrigin, seriesId } from "@waitron/shared";
+import { AppError, decimal, deviceOrigin, seriesId } from "@waitron/shared";
 import { setFreshManagementSignIn } from "../test/fresh-management-sign-in.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { saleInput, steadyClock } from "../test/write-path-fixtures.js";
@@ -229,10 +229,10 @@ it("creates one R5 through HTTP with host generation and operator origin, keepin
     nodeId: node.nodeId,
     entorno: "preproduction",
     tipoFactura: "R5",
-    tipoRectificativa: "I",
+    tipoRectificativa: "S",
     numSerieFactura: "R/1",
-    importeTotal: "-6.05",
-    cuotaTotal: "-1.05",
+    importeTotal: "6.05",
+    cuotaTotal: "1.05",
     descripcionOperacion: "Correct one item",
     fechaHoraHusoGenRegistro: NOW,
     offsetMinutos: 60,
@@ -436,6 +436,143 @@ it("keeps the core total guard for a base past the cent and rolls every attempte
   correction.total = "-5.00";
   correction.lines[0]!.lineTotal = "-5.001";
   await refuses(body, "sale.total_mismatch");
+});
+it("refuses with 400, writing nothing, a correction whose VAT split does not add up to its total", async () => {
+  // -5.00 at 21% derives -5.00 and -1.05, against a total of -5.00.
+  correction.total = "-5.00";
+  await refuses(body, "sale.correction_breakdown_invalid", 400);
+});
+it.each([
+  { change: "-1.10", sign: "-", quantity: "-1" },
+  { change: "+1.10", sign: "", quantity: "1" },
+])(
+  "files by differences, refusing nothing, a change of $change at a rate the receipt does not carry",
+  async ({ sign, quantity }) => {
+    const before = await snapshot();
+    correction.total = `${sign}1.10`;
+    correction.lines[0] = {
+      ...correction.lines[0]!,
+      quantity,
+      unitPrice: "1.00",
+      vatRate: "10.00",
+      lineTotal: `${sign}1.00`,
+    };
+    const res = await send();
+    expect(res.status).toBe(200);
+    const result = (await res.json()) as { saleId: string; registroId: string };
+    const after = await snapshot();
+    expect(after.records).toHaveLength(2);
+    expect(after.records[1]).toMatchObject({
+      id: result.registroId,
+      tipoFactura: "R5",
+      tipoRectificativa: "I",
+      importeTotal: `${sign}1.10`,
+      cuotaTotal: `${sign}0.10`,
+      importeRectificacion: null,
+      facturasRectificadas: {
+        IDFacturaRectificada: [
+          {
+            IDEmisorFactura: before.records[0]!.idEmisorFactura,
+            NumSerieFactura: "GA/1",
+            FechaExpedicionFactura: "01-03-2026",
+          },
+        ],
+      },
+    });
+    expect(after.sales.find((row) => row.id === result.saleId)).toMatchObject({
+      correctsSaleId: before.sales[0]!.id,
+      total: Number(`${sign}110`),
+      restatesSaleId: null,
+      restatedTotal: null,
+      restatedVatBreakdown: null,
+    });
+    expect(after.events).toMatchObject([{ kind: "resolved", remedyRegistroId: result.registroId }]);
+  },
+);
+it("files by differences a change whose restated VAT would be more than 10.00 from its base times its rate", async () => {
+  const backend = new VerifactuBackend({
+    db: suite.db,
+    clock: steadyClock,
+    environment: "preproduction",
+    deploymentEnvironment: "preproduction",
+  });
+  // 22.11 at 21%: 10.01 and 12.10, 9.9979 from 21% of 10.01, a split the receipt was handed.
+  const receiptRecordId = await withTransaction(suite.db, async (tx) => {
+    const receipt = await recordSale(
+      tx,
+      backend,
+      saleInput({
+        nodeId: node.nodeId,
+        seriesId: seriesId(node.seriesId),
+        origin: deviceOrigin(node.deviceId),
+        operationDescription: "Food and drink",
+        locale: "en",
+        invoiceLocales: ["en"],
+        total: "22.11",
+        lines: [
+          {
+            lineNo: 1,
+            name: "Coffee",
+            descriptions: { en: "Coffee" },
+            quantity: "1",
+            unitPrice: "10.01",
+            vatRate: "21.00",
+            lineTotal: "10.01",
+          },
+        ],
+        vatBreakdown: [{ rate: decimal("21.00"), base: decimal("10.01"), tax: decimal("12.10") }],
+        settlement: { kind: "deferred" },
+      }),
+    );
+    await tx
+      .update(verifactuSubmissions)
+      .set({ estado: "aceptado_con_errores", codigoError: "2000" })
+      .where(eq(verifactuSubmissions.registroId, receipt.fiscal.recordId));
+    await openFilingCase(tx, {
+      registroId: receipt.fiscal.recordId,
+      cause: "fiscal.aceptado_con_errores",
+      evidence: { codigo: 2000, mensaje: null, csv: null },
+      now: NOW,
+    });
+    return receipt.fiscal.recordId;
+  });
+  // 0.03 and 0.01 added would restate 10.04 and 12.11, 10.0016 from 21% of 10.04.
+  correction.total = "0.04";
+  correction.lines[0] = {
+    ...correction.lines[0]!,
+    quantity: "1",
+    unitPrice: "0.03",
+    lineTotal: "0.03",
+  };
+  const before = await snapshot();
+  const receipt = before.records.find((row) => row.id === receiptRecordId)!;
+
+  const res = await send({ ...body, registroId: receiptRecordId, caseRegistroId: receiptRecordId });
+
+  expect(res.status).toBe(200);
+  const result = (await res.json()) as { saleId: string; registroId: string };
+  const after = await snapshot();
+  expect(after.records.find((row) => row.id === result.registroId)).toMatchObject({
+    tipoFactura: "R5",
+    tipoRectificativa: "I",
+    importeTotal: "0.04",
+    cuotaTotal: "0.01",
+    importeRectificacion: null,
+    facturasRectificadas: {
+      IDFacturaRectificada: [
+        {
+          IDEmisorFactura: receipt.idEmisorFactura,
+          NumSerieFactura: receipt.numSerieFactura,
+          FechaExpedicionFactura: "01-03-2026",
+        },
+      ],
+    },
+  });
+  expect(after.sales.find((row) => row.id === result.saleId)).toMatchObject({
+    total: 4,
+    restatesSaleId: null,
+    restatedTotal: null,
+  });
 });
 it("keeps the core original-line guard", async () => {
   correction.lines[0]!.correctsLineId = "another-invoice-line";

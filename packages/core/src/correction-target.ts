@@ -60,7 +60,13 @@ async function replacementsOf(
 export interface EarlierCorrections {
   corrections: Pick<
     typeof sales.$inferSelect,
-    "id" | "total" | "vatBreakdown" | "restatesSaleId" | "restatedTotal" | "restatedVatBreakdown"
+    | "id"
+    | "total"
+    | "vatBreakdown"
+    | "correctsSaleId"
+    | "restatesSaleId"
+    | "restatedTotal"
+    | "restatedVatBreakdown"
   >[];
   lines: Pick<
     typeof saleLines.$inferSelect,
@@ -89,7 +95,11 @@ export async function earlierCorrectionsOf(
       : null;
   const ofTarget = correctivesOf(sql`${sales}`, sql`${replaced ?? targetId}`);
   const corrections = await tx
-    .select({ ...versionFigureColumns, restatesSaleId: sales.restatesSaleId })
+    .select({
+      ...versionFigureColumns,
+      correctsSaleId: sales.correctsSaleId,
+      restatesSaleId: sales.restatesSaleId,
+    })
     .from(sales)
     .where(ofTarget);
   const lines = await tx
