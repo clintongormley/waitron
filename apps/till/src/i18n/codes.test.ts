@@ -964,14 +964,14 @@ it.each([
   );
 });
 
-it("A773 pass says the screen refreshed when its card went stale", () => {
+it("A773 pass says the action failed and the screen refreshed when its card went stale", () => {
   expect(codeMessage("ticket.pass_context_changed", "en-GB")).toBe(en["station.table_changed"]);
   expect(codeMessage("ticket.pass_context_changed", "es-ES")).toBe(es["station.table_changed"]);
   expect(codeMessage("ticket.pass_context_changed", "en-GB")).toBe(
-    "The screen has been refreshed.",
+    "The action did not go through. The screen has been refreshed.",
   );
   expect(codeMessage("ticket.pass_context_changed", "es-ES")).toBe(
-    "La pantalla se ha actualizado.",
+    "No se pudo completar la acción. La pantalla se ha actualizado.",
   );
 });
 
@@ -1549,12 +1549,12 @@ it.each([
   expect(codeMessage(code, "es")).toBe(es);
 });
 
-it("asks for the takeaway VAT of each custom item when a switch to takeaway needs it (A1564)", () => {
+it("explains why a custom item blocks the switch to takeaway (A1564)", () => {
   expect(codeMessage("order.custom_item_rate_required", "en")).toBe(
-    "This order has items that are not on the menu and have no takeaway VAT rate.",
+    "This order cannot switch to takeaway because a custom item is missing its takeaway VAT rate.",
   );
   expect(codeMessage("order.custom_item_rate_required", "es")).toBe(
-    "Este pedido tiene artículos fuera de carta sin un tipo de IVA para llevar.",
+    "Este pedido no se puede cambiar a «Para llevar» porque falta el tipo de IVA de un artículo libre.",
   );
 });
 

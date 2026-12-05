@@ -2223,7 +2223,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       await flush(el);
 
       expect(banner(el)!.textContent).toContain(
-        "El servidor no ha respondido a tu cambio en Burger de la mesa 2.",
+        "El servidor no ha respondido a tu cambio en Burger de la mesa 2. Puede que se haya guardado.",
       );
     });
 
@@ -2288,7 +2288,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       await flush(el);
 
       expect(banner(el)!.textContent).toContain(
-        "El servidor no ha respondido a tu cambio en Burger de Terraza.",
+        "El servidor no ha respondido a tu cambio en Burger de Terraza. Puede que se haya guardado.",
       );
     });
 
@@ -2644,7 +2644,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       await flush(el);
 
       expect(banner(el)!.textContent!.trim()).toBe(
-        "El servidor no ha respondido a tu cambio en Burger.",
+        "El servidor no ha respondido a tu cambio en Burger. Puede que se haya guardado.",
       );
     });
 

@@ -766,7 +766,7 @@ Detail: [backlog/dashboard.md](backlog/dashboard.md).
 
 _Formerly entries spread across the old sections, C125 among them; part of A9._ Detail: [backlog/languages.md](backlog/languages.md).
 
-- **A1879. Refusals say what failed.** Finish the remaining Till wording, including discounts,
+- **A1879. Refusals say what failed.** Finish the Till wording for table-change messages, discounts,
   closing and reopening bills, equipment, documents and staff notices. Then do Dashboard, server
   and setup, and the separate fiscal wording change.
   [Plan](superpowers/plans/2026-12-05-a1879-refusal-copy.md)

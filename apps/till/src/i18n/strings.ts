@@ -59,7 +59,7 @@ export const en = {
   "service.printer_none": "No receipt printer",
   "service.printer_unavailable": "Receipt printer unavailable: {name}",
 
-  "allergy.invalid": "Check the allergy details and dish assignments.",
+  "allergy.invalid": "The allergy details or dish assignments could not be accepted.",
   "allergy.title": "Allergies",
   "allergy.banner": "Allergy",
   "allergy.change": "Change",
@@ -1056,7 +1056,7 @@ export const en = {
     "Printer {name} has printed nothing since something sent to it at {time} got stuck. Tickets are still shown here. What is stuck can be reprinted on another printer in the dashboard, under Printers.",
   "station.table_changed_named": "{table} changed.",
   "station.table_changed_unnamed": "A table changed.",
-  "station.table_changed": "The screen has been refreshed.",
+  "station.table_changed": "The action did not go through. The screen has been refreshed.",
   "station.state.queued": "Waiting",
   "station.state.preparing": "Preparing",
   "station.state.ready": "Ready",
@@ -1484,7 +1484,7 @@ export const en = {
   "floor.no_spares": "No spare tables",
   "floor.no_tables": "This zone has no tables",
   "floor.no_tables_today": "No table in this zone is in today's plan",
-  "floor.read_failed": "The tables could not be read. Try again.",
+  "floor.read_failed": "The tables could not be read.",
   "floor.taken_off": "Taken off today",
   "floor.taken_off_service": "Taken off",
   "floor.return_to_plan": "Back to the {set} plan",
@@ -1873,10 +1873,13 @@ export const en = {
   // `{line}`, `{table}` and `{reason}` are substituted at the call site; `t()` does not interpolate.
   "table.change_not_saved": "Your change to {line} on table {table} was not saved. {reason}",
   "table.change_not_saved_named": "Your change to {line} on {table} was not saved. {reason}",
-  "table.change_unconfirmed": "The box did not answer your change to {line} on table {table}.",
-  "table.change_unconfirmed_named": "The box did not answer your change to {line} on {table}.",
+  "table.change_unconfirmed":
+    "The box did not answer your change to {line} on table {table}. It may have been saved.",
+  "table.change_unconfirmed_named":
+    "The box did not answer your change to {line} on {table}. It may have been saved.",
   "table.change_not_saved_no_table": "Your change to {line} was not saved. {reason}",
-  "table.change_unconfirmed_no_table": "The box did not answer your change to {line}.",
+  "table.change_unconfirmed_no_table":
+    "The box did not answer your change to {line}. It may have been saved.",
   // Table actions
   "table.actions_title": "Table actions",
   "table.bill_actions": "Bill actions",
@@ -2062,7 +2065,7 @@ export const en = {
   "table.move_dish_conflicts": "The dishes haven't moved.",
   "table.review_after_take_over": "Review",
   "table.try_action_again": "Close this message, then try the action again.",
-  "table.conflict_review_bill": "Review this bill before trying again.",
+  "table.conflict_review_bill": "This bill cannot be taken over.",
   "table.take_over": "Take over draft",
   "table.take_over_title": "Take over {name}'s order?",
   "table.take_over_title_unnamed": "Take over this order?",
@@ -2261,7 +2264,7 @@ export const en = {
   "drawer.error": "Could not open the cash drawer, try again",
   "staff_notice.print_job.drawer_expired": "Drawer didn’t open",
   "drawer.not_attached": "No cash drawer is attached to this printer",
-  "held.park_error": "Could not park the order.",
+  "held.park_error": "Request unsuccessful, please try again.",
   "held.product_gone": "A product is no longer available and was dropped from the order",
   "held.extra_not_offered":
     "An extra on this order is no longer offered. It stays on the order as saved until you save a change in that item's own window, which takes it off; until then + cannot raise that item's count. If it can no longer be sold and has not gone to the station, paying is refused until it is removed.",
@@ -2289,7 +2292,7 @@ export const en = {
     "An item on this order has already been sent and can no longer be changed. The order has been reloaded.",
   "station.no_default_named":
     "No prep station can make {dishes}. Fix this in the dashboard, on the Prep stations page.",
-  "place.error": "Could not send the order, try again",
+  "place.error": "Request unsuccessful, please try again.",
   "place.unconfirmed":
     "The box did not answer. Send again: the station will not get the order twice.",
   // Placing takes no tender, so unlike `sale.refused` this says nothing about charges or refunds.
@@ -3092,7 +3095,7 @@ export const es: Record<StringKey, string> = {
   "service.printer_none": "Sin impresora de tickets",
   "service.printer_unavailable": "Impresora de tickets no disponible: {name}",
 
-  "allergy.invalid": "Revisa los datos de las alergias y los platos asignados.",
+  "allergy.invalid": "No se pudieron aceptar los datos de las alergias o los platos asignados.",
   "allergy.title": "Alergias",
   "allergy.banner": "Alergia",
   "allergy.change": "Cambiar",
@@ -4098,7 +4101,7 @@ export const es: Record<StringKey, string> = {
     "La impresora {name} no ha impreso nada desde que se atascó algo que se le envió a las {time}. Las comandas siguen apareciendo aquí. Lo atascado se puede reimprimir en otra impresora en el panel, en Impresoras.",
   "station.table_changed_named": "{table} ha cambiado.",
   "station.table_changed_unnamed": "Una mesa ha cambiado.",
-  "station.table_changed": "La pantalla se ha actualizado.",
+  "station.table_changed": "No se pudo completar la acción. La pantalla se ha actualizado.",
   "station.state.queued": "Esperando",
   "station.state.preparing": "Preparando",
   "station.state.ready": "Listo",
@@ -4513,7 +4516,7 @@ export const es: Record<StringKey, string> = {
   "floor.no_spares": "No hay mesas de reserva",
   "floor.no_tables": "Esta zona no tiene mesas",
   "floor.no_tables_today": "Ninguna mesa de esta zona está en el plano de hoy",
-  "floor.read_failed": "No se pudieron cargar las mesas. Inténtalo de nuevo.",
+  "floor.read_failed": "No se pudieron cargar las mesas.",
   "floor.taken_off": "Quitadas hoy",
   "floor.taken_off_service": "Quitadas",
   "floor.return_to_plan": "Volver al plano {set}",
@@ -4904,11 +4907,12 @@ export const es: Record<StringKey, string> = {
   "table.change_not_saved": "Tu cambio en {line} de la mesa {table} no se ha guardado. {reason}",
   "table.change_not_saved_named": "Tu cambio en {line} de {table} no se ha guardado. {reason}",
   "table.change_unconfirmed":
-    "El servidor no ha respondido a tu cambio en {line} de la mesa {table}.",
+    "El servidor no ha respondido a tu cambio en {line} de la mesa {table}. Puede que se haya guardado.",
   "table.change_unconfirmed_named":
-    "El servidor no ha respondido a tu cambio en {line} de {table}.",
+    "El servidor no ha respondido a tu cambio en {line} de {table}. Puede que se haya guardado.",
   "table.change_not_saved_no_table": "Tu cambio en {line} no se ha guardado. {reason}",
-  "table.change_unconfirmed_no_table": "El servidor no ha respondido a tu cambio en {line}.",
+  "table.change_unconfirmed_no_table":
+    "El servidor no ha respondido a tu cambio en {line}. Puede que se haya guardado.",
   "table.actions_title": "Acciones de mesa",
   "table.bill_actions": "Acciones de cuenta",
   "table.action_move_to_table": "Mover a otra mesa",
@@ -5060,7 +5064,7 @@ export const es: Record<StringKey, string> = {
   "table.round_unconfirmed":
     "El servidor no respondió, así que los artículos pueden haberse añadido.",
   "table.draft_changed_elsewhere": "Tu pedido de esta mesa se ha cambiado en otro dispositivo.",
-  "table.draft_replaced_groups": "{groups} ha cambiado. Se han reorganizado los platos afectados.",
+  "table.draft_replaced_groups": "Cambios en {groups}. Se han reorganizado los platos afectados.",
   "table.draft_recovery_failed": "No se ha podido actualizar el pedido. Tus platos siguen igual.",
   "table.draft_recount": "El pedido de esta mesa ha cambiado.",
   "table.draft_save_failed": "Tu último cambio en un pedido no se ha guardado.",
@@ -5096,7 +5100,7 @@ export const es: Record<StringKey, string> = {
   "table.move_dish_conflicts": "Los platos siguen en su cuenta.",
   "table.review_after_take_over": "Revisar",
   "table.try_action_again": "Cierra este aviso y vuelve a intentarlo.",
-  "table.conflict_review_bill": "Revisa esta cuenta antes de volver a intentarlo.",
+  "table.conflict_review_bill": "No se puede tomar el pedido de esta cuenta.",
   "table.take_over": "Tomar el pedido",
   "table.take_over_title": "¿Tomar el pedido de {name}?",
   "table.take_over_title_unnamed": "¿Tomar este pedido?",
@@ -5293,7 +5297,7 @@ export const es: Record<StringKey, string> = {
   "drawer.error": "No se pudo abrir el cajón, inténtalo de nuevo",
   "staff_notice.print_job.drawer_expired": "El cajón no se abrió",
   "drawer.not_attached": "Esta impresora no tiene un cajón conectado",
-  "held.park_error": "No se ha podido guardar el pedido en espera.",
+  "held.park_error": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "held.product_gone": "Un producto ya no está disponible y se quitó del pedido",
   "held.extra_not_offered":
     "Un extra de este pedido ya no se ofrece. Sigue en el pedido tal como se guardó hasta que guardes un cambio en la ventana de ese producto, lo que lo quita; mientras tanto, + no puede aumentar su cantidad. Si ya no se puede vender y no se ha enviado a la estación, no se podrá cobrar hasta que se quite.",
@@ -5323,7 +5327,7 @@ export const es: Record<StringKey, string> = {
     "Un artículo de este pedido ya se ha enviado y no se puede cambiar. Se ha vuelto a cargar el pedido.",
   "station.no_default_named":
     "Ninguna estación de preparación puede preparar {dishes}. Corrígelo en el panel, en la página Estaciones de preparación.",
-  "place.error": "No se pudo enviar el pedido, inténtalo de nuevo",
+  "place.error": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "place.unconfirmed":
     "El servidor no respondió. Vuelve a enviarlo: la estación no recibirá el pedido dos veces.",
   "place.refused":
