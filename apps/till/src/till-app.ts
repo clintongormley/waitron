@@ -14728,7 +14728,6 @@ export class TillApp extends LitElement {
     this.shadowRoot!.querySelector("till-bill-refund-dialog")!.closeSaved();
     this.#closeBillRefunding();
     if (this.activeTabId === open.billId) this.billBalance = result.balance;
-    // Whatever closes the payment dialog closes the refund dialog over it (#closeBillPaying).
     const paying = open.payId === undefined ? null : this.#billPayingNow(open.payId);
     const before = (paying?.balance ?? open.live?.balance)?.status;
     if (before !== undefined && before !== "settled" && result.balance.status === "settled")
