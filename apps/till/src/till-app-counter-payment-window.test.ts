@@ -1926,6 +1926,26 @@ it.each(counterItemsPaidScenarios)(
       expect(text(screen.shadowRoot!.querySelector("[data-counter-split-note]"))).toBe(
         "1 Lunch was paid as No. 8.",
       );
+      if (!phone) {
+        const readWaiting = vi.mocked(api.listCounterWaiting).getMockImplementation()!;
+        vi.mocked(api.listCounterWaiting).mockImplementation(async (options) =>
+          (await readWaiting(options)).map((row) =>
+            row.id === left.workingOrderId ? { ...row, invoiceNumber: "A/9" } : row,
+          ),
+        );
+        screen.refreshFloorOrders?.();
+        const cashControl = () =>
+          screen
+            .shadowRoot!.querySelector("till-tender-pay")
+            ?.shadowRoot?.querySelector(".tenders wt-button.pay");
+        await expect.poll(cashControl).toBeTruthy();
+        await userEvent.click(cashControl()!);
+        await expect.poll(() => el.shadowRoot!.textContent).toContain(t("bill_pay.unsent"));
+        expect(cashControl()).toBeTruthy();
+        vi.mocked(api.listCounterWaiting).mockImplementation(readWaiting);
+        screen.refreshFloorOrders?.();
+        await expect.poll(() => foot("pay")).toBeTruthy();
+      }
       await userEvent.click(foot("pay")!);
       await expect.poll(() => el.shadowRoot!.textContent).toContain(t("bill_pay.unsent"));
       expect(dialog(el)).toBeNull();

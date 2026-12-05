@@ -4840,12 +4840,17 @@ export class TillApp extends LitElement {
 
   #onCheckBeforeTender(event: Event): void {
     const { resolve } = (event as CustomEvent<{ resolve: (proceed: boolean) => void }>).detail;
-    if (this.#paymentsPaused()) {
+    const tender = event.target as HTMLElement & { store?: WorkingOrderStore };
+    const unsent =
+      tender.store === this.#store &&
+      this.#canAddCounterRound() &&
+      hasCounterAdditions(this.#store);
+    if (unsent || this.#paymentsPaused()) {
+      if (unsent) this.errorKey = "bill_pay.unsent";
       event.preventDefault();
       resolve(false);
       return;
     }
-    const tender = event.target as HTMLElement & { store?: WorkingOrderStore };
     if (tender.store !== this.#store || this.stage !== "order") return;
     event.preventDefault();
     const asks = asksCustomItemPin(this.#store, this.permissions);
@@ -14502,10 +14507,6 @@ export class TillApp extends LitElement {
     lateSend?: LateSend,
     closedZoneId?: string,
   ): Promise<void> {
-    if (this.#canAddCounterRound() && hasCounterAdditions(this.#store)) {
-      this.errorKey = "bill_pay.unsent";
-      return;
-    }
     if (
       this.submitting ||
       this.billPaying !== null ||
