@@ -8551,6 +8551,8 @@ change (tips on and change left), an own-receipt question newly needed, a press 
 unanswered read, or a lost answer, which offers Check again under the same submission.
 Card and Other card machine open a form with the card tip (where tips are on) and the payment's details before confirmation. A presented bill uses its whole
 payment confirmation, with Pay in parts offered when it still has a balance and no issued invoice.
+To record a presented bill's payment from another card machine, the foot button reads **It went
+through · €80.52**, using the bill's outstanding amount.
 A presented bill's Cash opens the same Cash screen at the bill's whole amount. There the till works
 out the change as the cash less that amount, a short amount disables the button with
 `bill_pay.tendered_short` under the cash, and the one press sends the cash with no check with the
