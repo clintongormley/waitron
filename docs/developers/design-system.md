@@ -7918,8 +7918,12 @@ needs you to choose a portion, the two full-width answers take the actions' plac
 portion can be taken back. Change… on a held dish takes it back to New order and opens it there; on
 a fired dish not started it asks "Has the kitchen started it?" in place, the same way, with Not
 started yet and Started as `wt-answer-row`s under a Back named Change… (`sentChangeAsk`,
-`apps/till/src/widgets/sent-change-step.ts`); on a started dish, and after Started, it opens a
-window holding only the dish's Change dish fields. The dish's words, the question, a refusal and the answers share
+`apps/till/src/widgets/sent-change-step.ts`); on a started dish, after Started, or when the box
+says the kitchen started it during the recall, the same place says the kitchen has started the
+dish, as the sheet's question line, then offers The kitchen can change it and, where Cancel… is
+offered, Cancel it instead… in the danger tone, as `wt-answer-row`s under a Back named Change…
+(`sentChangeKitchen`). The kitchen can change it opens a window holding only the dish's Change
+dish fields. The dish's words, the question, a refusal and the answers share
 the rows' `--wt-menu-row-padding-start` edge. A refusal is the sheet's danger message line under
 the dish's words, and a question under it starts `--wt-space-4` below it, about where a row's label
 would; once the box says the dish cannot go back, Cancel… takes the answers' place and Change… is no

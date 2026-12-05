@@ -168,8 +168,11 @@ the bill without the money question (watcher, 2026-12-02 17:16; the owner confir
 **2026-12-03 (A1762 PR 4a):** the till's Change… takes a held dish back to New order and opens it
 there, asks of a fired dish "Has the kitchen started it?" (Not started yet recalls it, Started opens
 the Change dish window), still opens the window for a started dish, and is hidden on a bill holding
-money and on discounted, set-menu, own-price and partly cancelled dishes. The kitchen step for a
-started dish is PR 4b.
+money and on discounted, set-menu, own-price and partly cancelled dishes.
+
+**2026-12-05 (A1762 PR 4b):** for a started dish Change… says the kitchen has started it, then
+offers The kitchen can change it (the Change dish window, every save sending `kitchenAgreed`) or
+Cancel it instead… (Cancel item, not asking again whether preparation started).
 
 **2026-11-25 (A1080, owner's answer B of 2026-10-25).** If the save encounters "already fired",
 it keeps checking the other affected dishes for "already started". Paid, served and already-sent

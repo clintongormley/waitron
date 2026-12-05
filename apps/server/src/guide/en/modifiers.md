@@ -115,10 +115,10 @@ order, press **More** (⋮) at the end of its row and choose **Change…**. A he
 **New order**: change it as you would a new dish and send it again. It is charged at its price when
 it is sent again. For a fired dish the station has not started, the till asks **Has the kitchen started
 it?**, and **Not started yet** takes it back to **New order** the same way. **Started**, or a dish
-the station already shows as started, opens **Change dish** instead, where
-the dish keeps the price it was sold at: change it and press **Change dish**, and the station gets
-the change. Once the station has started the dish, the box takes only more of it there and refuses
-any other change. A row of identical dishes changes together. To
+the station already shows as started, says the kitchen has started it. Check with the kitchen, then
+choose **The kitchen can change it** to open **Change dish**, where the dish keeps the price it was
+sold at: change it and press **Change dish**, and the station gets the change. Or choose **Cancel it
+instead…** to open **Cancel item**. A row of identical dishes changes together. To
 take one or more sent dishes off the bill, use **Cancel…**, which opens **Cancel item**; order the
 dish again to change it.
 

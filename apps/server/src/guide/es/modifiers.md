@@ -123,11 +123,11 @@ del pedido, pulsa **Más** (⋮) al final de su fila y elige **Cambiar…**. Un 
 **Nuevo pedido**: cámbialo como un plato nuevo y envíalo de nuevo. Se cobra a su precio del momento
 en que se vuelve a enviar. En un plato ya marchado que la estación aún no ha empezado, la caja
 pregunta **¿La cocina ya lo ha empezado?**, y **Aún no se ha empezado** lo devuelve a **Nuevo
-pedido** igual. **Empezado**, o un plato que la estación ya muestra empezado, abre en cambio
-**Cambiar plato**, donde el plato conserva el precio al que se vendió: cámbialo y pulsa
-**Cambiar plato**, y la estación recibe el cambio. Cuando la estación ya ha empezado el plato, el
-servidor solo acepta allí más unidades y rechaza cualquier otro cambio. Una fila de platos iguales
-cambia entera. Para quitar uno o varios platos
+pedido** igual. **Empezado**, o un plato que la estación ya muestra empezado, dice que la cocina ya
+lo ha empezado. Consulta con la cocina y elige **La cocina puede cambiarlo** para abrir **Cambiar
+plato**, donde el plato conserva el precio al que se vendió: cámbialo y pulsa **Cambiar plato**, y
+la estación recibe el cambio. O elige **Mejor cancelarlo…** para abrir **Cancelar plato**. Una fila
+de platos iguales cambia entera. Para quitar uno o varios platos
 enviados de la cuenta, usa **Cancelar…**; pide el plato de nuevo para cambiarlo.
 
 Elige **Deshabilitar** en la ventana de confirmación para apagar la lista y conservar sus vínculos

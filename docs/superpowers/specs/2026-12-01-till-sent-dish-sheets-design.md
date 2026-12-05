@@ -201,6 +201,11 @@ request body" under Non-goals and "no request changes" under Risk no longer hold
 a recall the box refuses as started opens today's Change dish window rather than showing words in
 the sheet.
 
+**2026-12-05 (A1762 PR 4b):** a Started answer, or a recall the box refuses as started, now shows
+"The kitchen has started {dish}." in the sheet, with The kitchen can change it (the Change dish
+window, saving with `kitchenAgreed`) and Cancel it instead… (Cancel item, with the money question).
+The message names what happened and no next step (owner's rule of 5 Dec 2026).
+
 ### 5. Move to station (owner approved phone 5)
 
 The stations as rows, the one making it now ticked ("Making it now"). One tap moves it.
