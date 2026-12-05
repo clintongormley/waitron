@@ -511,11 +511,11 @@ describe("till-table-order-screen: Finish table", () => {
       expect(asked).toEqual([{ workingOrderId: "wo-check" }]);
     });
 
-    it("names only Give back when Keep as tip is not offered", async () => {
+    it("names the overpayment when this bill cannot keep tips", async () => {
       const el = await mountScreen({ finishRefused: true, bills: [paidTab, overpaidCheck] });
 
       expect(shadow(el).querySelector("[data-finish-refusal]")!.textContent).toContain(
-        fill(t("table.finish_overpaid_give_back"), { bill: "Bill 2", amount: money("5.00") }),
+        `The table cannot be finished because Bill 2 was paid ${money("5.00")} more than it comes to.`,
       );
     });
 
@@ -559,7 +559,7 @@ describe("till-table-order-screen: Finish table", () => {
 
       const refusal = shadow(el).querySelector<HTMLElement>("[data-finish-refusal]")!;
       expect(refusal.textContent).toContain(
-        fill(t("table.finish_overpaid_give_back"), { bill: "Bill 2", amount: money("5.00") }),
+        fill(t("table.finish_overpaid"), { bill: "Bill 2", amount: money("5.00") }),
       );
       refusal.querySelector<HTMLElement>("[data-show-overpaid-bill]")!.click();
 

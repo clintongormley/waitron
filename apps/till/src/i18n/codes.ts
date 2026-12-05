@@ -17,12 +17,12 @@ const JOIN_RETRY = {
 // sentence. Add new codes with BOTH columns.
 const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
   "module.disabled": {
-    en: "Connected card payments are off. Take cash or use a separate card terminal.",
-    es: "Los pagos con tarjeta conectada están desactivados. Cobra en efectivo o usa otro datáfono.",
+    en: "Connected card payments are off.",
+    es: "Los pagos con tarjeta conectada están desactivados.",
   },
   "set_menu.not_seated": {
-    en: "Set menus are available at a seated table or on a takeaway or delivery order. Open one of those orders, or order dishes à la carte here.",
-    es: "Los menús están disponibles en una mesa ocupada o en un pedido para llevar o a domicilio. Abre uno de esos pedidos o pide aquí los platos a la carta.",
+    en: "A set menu cannot be added here. Set menus are only available at a seated table or on a takeaway or delivery order.",
+    es: "Aquí no se puede añadir un menú. Los menús solo están disponibles en una mesa ocupada o en un pedido para llevar o a domicilio.",
   },
   "set_menu.bill_holds_set_menus": {
     en: "This bill holds set menus, which are only for a seated table or a takeaway or delivery order.",
@@ -33,8 +33,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "{dishName} solo puede moverse junto con su menú.",
   },
   "set_menu.dish_sold_by_measure": {
-    en: "A dish sold by weight or measure cannot go in a set menu. Order it à la carte.",
-    es: "Un plato vendido al peso o por medida no puede ir en un menú. Pídelo a la carta.",
+    en: "A dish sold by weight or measure cannot go in a set menu.",
+    es: "Un plato vendido al peso o por medida no puede ir en un menú.",
   },
   "set_menu.worked_out_by_bill": {
     en: "This is a set menu the bill works out by itself.",
@@ -81,20 +81,20 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Estas selecciones de zonas han cambiado.",
   },
   "tab.portions_too_many": {
-    en: `At most ${PORTIONS_AT_ONCE} of one dish can be added at a time. Lower it to ${PORTIONS_AT_ONCE}, then add the rest.`,
-    es: `Se pueden añadir como máximo ${PORTIONS_AT_ONCE} de un mismo plato a la vez. Baja a ${PORTIONS_AT_ONCE} y añade el resto después.`,
+    en: `At most ${PORTIONS_AT_ONCE} of one dish can be added at a time.`,
+    es: `Se pueden añadir como máximo ${PORTIONS_AT_ONCE} de un mismo plato a la vez.`,
   },
   "party.not_found": {
     en: "The table order could not be found.",
     es: "No se ha encontrado el pedido de la mesa.",
   },
   "kitchen_note.invalid": {
-    en: "Check the note for the station.",
-    es: "Revisa la nota para la estación.",
+    en: "The note for the station could not be accepted.",
+    es: "No se pudo aceptar la nota para la estación.",
   },
   "kitchen_note.too_long": {
-    en: "Use no more than 2,000 characters.",
-    es: "Usa un máximo de 2000 caracteres.",
+    en: "The note for the station exceeds 2,000 characters.",
+    es: "La nota para la estación supera los 2000 caracteres.",
   },
   "kitchen_note.out_of_date": {
     en: "This note changed on another device.",
@@ -313,8 +313,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "El perfil de este dispositivo no trabaja en esa zona.",
   },
   "device_profile.no_service_zone": {
-    en: "This device's profile has no area it can take orders in. It can be changed in the dashboard, under Hardware › Device profiles",
-    es: "El perfil de este dispositivo no tiene ninguna zona en la que tomar pedidos. Se puede cambiar en el panel, en Hardware › Perfiles de dispositivo",
+    en: "This device's profile has no area it can take orders in.",
+    es: "El perfil de este dispositivo no tiene ninguna zona en la que tomar pedidos.",
   },
   "service_zone.mode_incompatible": {
     en: "That table is in an area that does not seat guests.",
@@ -425,8 +425,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Este dispositivo no tiene ninguna impresora de tickets asignada y activada para imprimir la copia.",
   },
   "fiscal.taxpayer_domicile_missing": {
-    en: "The business's registered address is missing. Add it in the dashboard, under Venue settings › Business, before issuing or correcting a full invoice",
-    es: "Falta el domicilio fiscal del negocio. Añádelo en el panel, en Ajustes del local › Negocio, antes de emitir o rectificar una factura completa",
+    en: "The business's registered address is missing, so a full invoice cannot be issued or corrected.",
+    es: "Falta el domicilio fiscal del negocio, así que no se puede emitir ni rectificar una factura completa.",
   },
   "invoice.recipient_invalid": {
     en: "The customer's invoice details are invalid.",
@@ -670,12 +670,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
   },
   "bill.served_dishes": { en: en["cancel_credit.served"], es: es["cancel_credit.served"] },
   "fiscal.original_unanswered": {
-    en: "This receipt is waiting for the tax agency's answer, or sending it to the agency is on hold. Fiscal filing, on the dashboard, shows which and what to do. Then try again.",
-    es: "Este ticket está esperando la respuesta de la Agencia Tributaria, o su envío a la Agencia está detenido. Remisión a la AEAT, en el panel, muestra cuál de las dos cosas ha pasado y qué hacer. Después vuelve a intentarlo.",
+    en: "This receipt cannot be cancelled yet. It is waiting for the tax agency's answer, or sending it to the agency is on hold.",
+    es: "Este ticket aún no se puede anular. Está esperando la respuesta de la Agencia Tributaria o su envío está detenido.",
   },
   "fiscal.original_refused": {
-    en: "AEAT refused this receipt, so it cannot be cancelled. Take payment.",
-    es: "La AEAT rechazó este ticket, así que no se puede anular. Cobra la cuenta.",
+    en: "AEAT refused this receipt, so it cannot be cancelled.",
+    es: "La AEAT rechazó este ticket, así que no se puede anular.",
   },
   "meal_end.unserved_dishes": {
     en: "Mark dishes the guests have had as served. If a dish never arrives, refund its price from the receipt after payment.",
@@ -798,12 +798,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Una devolución con tarjeta de esta cuenta sigue esperando al proveedor de pagos. Hasta que termine, esta cuenta no admite cobros ni devoluciones y no se puede cambiar su importe",
   },
   "reader.not_found": {
-    en: "This device has no card reader it can use. A device's card readers are chosen in the dashboard, under Device profiles; new readers are added under Card readers",
-    es: "Este dispositivo no tiene un lector de tarjetas que pueda usar. Los lectores de tarjetas de un dispositivo se eligen en el panel, en Perfiles de dispositivo; los lectores nuevos se añaden en Lectores de tarjetas",
+    en: "This device has no card reader it can use.",
+    es: "Este dispositivo no tiene un lector de tarjetas que pueda usar.",
   },
   "reader.provider_disconnected": {
-    en: "The card reader's payment provider is not connected. Take cash; the provider can be connected in the dashboard, under Modules",
-    es: "El proveedor de pagos del lector no está conectado. Cobra en efectivo; el proveedor se puede conectar en el panel, en Módulos",
+    en: "The card reader's payment provider is not connected.",
+    es: "El proveedor de pagos del lector no está conectado.",
   },
   "order.payment_in_flight": {
     en: "This order already has a card payment in progress.",
@@ -827,8 +827,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
   },
 
   "station.no_default": {
-    en: "No prep station can make one of these dishes. Fix this in the dashboard, on the Prep stations page.",
-    es: "Ninguna estación de preparación puede preparar uno de estos platos. Corrígelo en el panel, en la página Estaciones de preparación.",
+    en: "No prep station can make one of these dishes.",
+    es: "Ninguna estación de preparación puede preparar uno de estos platos.",
   },
   "ticket.already_started": {
     en: "This item has already been started, so it can no longer be changed.",
@@ -989,8 +989,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Este dispositivo no puede usar esa estación: puede que el plato haya pasado a otra estación o que hayan cambiado las estaciones de este dispositivo.",
   },
   "device.forbidden_action": {
-    en: "This device's profile doesn't allow that. It can be changed in the dashboard, under Device profiles.",
-    es: "El perfil de este dispositivo no lo permite. Se puede cambiar en el panel, en Perfiles de dispositivo.",
+    en: "This device's profile doesn't allow that.",
+    es: "El perfil de este dispositivo no lo permite.",
   },
   "kitchen_screen.zone_not_allowed": {
     en: "This order is in a zone this pass view doesn't show.",
@@ -1117,12 +1117,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "La comprobación de la hora ha tardado demasiado.",
   },
   "box.shutdown_in_progress": {
-    en: "This box is paused for shutdown. Keep this screen open until selling resumes.",
-    es: "Este servidor está en pausa para apagarse. Deja esta pantalla abierta hasta que se reanuden las ventas.",
+    en: "This box is paused for shutdown.",
+    es: "Este servidor está en pausa para apagarse.",
   },
   "handover.stepping_down": {
-    en: "This box is handing over or has handed over the venue, so it refused this action. Keep this screen open; the till follows the main box once that box is taking sales.",
-    es: "Este servidor está traspasando el local o ya lo ha traspasado, así que ha rechazado esta acción. Deja esta pantalla abierta; la caja seguirá al servidor principal cuando ese servidor acepte ventas.",
+    en: "This box is handing over or has handed over the venue, so it refused this action. The till follows the main box once that box is taking sales.",
+    es: "Este servidor está traspasando el local o ya lo ha traspasado, así que ha rechazado esta acción. La caja seguirá al servidor principal cuando ese servidor acepte ventas.",
   },
   "server.waiting_sales": { en: en["server.waiting_sales"], es: es["server.waiting_sales"] },
   "server.internal": {
@@ -1193,8 +1193,8 @@ const CORRECTION_NOT_ADMITTED: Record<string, { en: string; es: string }> = {
     es: "Aquí no se puede rectificar esta factura.",
   },
   credit: {
-    en: "This is the credit made when its receipt became a full invoice. Refund from the full invoice instead.",
-    es: "Es el abono hecho al convertir su ticket en factura completa. Haz la devolución desde la factura completa.",
+    en: "This credit cannot be refunded. It was issued when the receipt became a full invoice.",
+    es: "Este abono no se puede devolver. Se emitió al convertir el ticket en factura completa.",
   },
   filing_versions_unusable: FIGURES_UNCHECKED,
   filed_figures_unreadable: FIGURES_UNCHECKED,
@@ -1235,8 +1235,8 @@ const CREDIT_NOT_ADMITTED: Record<string, { en: string; es: string }> = {
 const REISSUE_NOT_ADMITTED: Record<string, { en: string; es: string }> = {
   ...CREDIT_NOT_ADMITTED,
   already_reissued: {
-    en: "This receipt is already a full invoice. Find the full invoice in Find a bill to print or send it again.",
-    es: "Este ticket ya es una factura completa. Búscala en Buscar cuenta para imprimirla o enviarla de nuevo.",
+    en: "This receipt is already a full invoice.",
+    es: "Este ticket ya es una factura completa.",
   },
   is_credit: {
     en: "This is the credit made when its receipt became a full invoice, so it cannot become one itself.",
@@ -1263,16 +1263,16 @@ const REISSUE_NOT_ADMITTED: Record<string, { en: string; es: string }> = {
 /** Why `tab.free_item_with_dish` refused, by its `reason`. */
 const FREE_ITEM_WITH_DISH: Record<string, { en: string; es: string }> = {
   free_item: {
-    en: "This dish was given free, so it is refunded only together with the last paid dish on the bill. Untick Refund to cancel it on its own, or choose Cancel… on the last paid dish: its window brings this dish back with it.",
-    es: "Este plato fue por invitación, así que solo devuelve dinero junto con el último plato pagado de la cuenta. Desmarca Devolución para cancelarlo solo, o elige Cancelar… en el último plato pagado: su ventana lo devuelve con él.",
+    en: "This dish was given free, so it is refunded only together with the last paid dish on the bill.",
+    es: "Este plato fue por invitación, así que solo devuelve dinero junto con el último plato pagado de la cuenta.",
   },
   served: {
-    en: "A dish given free with this one has been served, so it cannot come back with it. Untick Refund to cancel this dish, then refund it from the receipt.",
-    es: "Un plato por invitación que iba con este ya se ha servido, así que no puede volver con él. Desmarca Devolución para cancelar este plato y después devuélvelo desde el ticket.",
+    en: "A dish given free with this one has been served, so it cannot come back with it.",
+    es: "Un plato por invitación que iba con este ya se ha servido, así que no puede volver con él.",
   },
   not_listed: {
-    en: "A dish given free comes back with this one. The window now lists it: check the amount and choose again.",
-    es: "Un plato por invitación vuelve con este. La ventana ya lo muestra: revisa el importe y vuelve a elegir.",
+    en: "A dish given free comes back with this one. The window now lists it.",
+    es: "Un plato por invitación vuelve con este. La ventana ya lo muestra.",
   },
 };
 
@@ -1281,16 +1281,16 @@ const FREE_ITEM_WITH_DISH: Record<string, { en: string; es: string }> = {
  * item already served, is refused. */
 const FREE_ITEM_AT_FINISH: Record<string, { en: string; es: string }> = {
   free_item: {
-    en: "A dish given free on this bill can no longer come back with the paid dishes ticked here: the bill changed since this window opened. The window now shows it as it is: check the dishes and choose again.",
-    es: "Un plato por invitación de esta cuenta ya no puede volver con los platos pagados marcados aquí: la cuenta ha cambiado desde que se abrió esta ventana. La ventana ya la muestra como está: revisa los platos y vuelve a elegir.",
+    en: "A dish given free on this bill can no longer come back with the paid dishes ticked here: the bill changed since this window opened. The window now shows it as it is.",
+    es: "Un plato por invitación de esta cuenta ya no puede volver con los platos pagados marcados aquí: la cuenta ha cambiado desde que se abrió esta ventana. La ventana ya la muestra como está.",
   },
   not_listed: {
-    en: "A dish given free on this bill now comes back with the paid dishes ticked here: the bill changed since this window opened. The window now shows it as it is: check the amount and choose again.",
-    es: "Un plato por invitación de esta cuenta ahora vuelve con los platos pagados marcados aquí: la cuenta ha cambiado desde que se abrió esta ventana. La ventana ya la muestra como está: revisa el importe y vuelve a elegir.",
+    en: "A dish given free on this bill now comes back with the paid dishes ticked here: the bill changed since this window opened. The window now shows it as it is.",
+    es: "Un plato por invitación de esta cuenta ahora vuelve con los platos pagados marcados aquí: la cuenta ha cambiado desde que se abrió esta ventana. La ventana ya la muestra como está.",
   },
   served: {
-    en: "A dish given free on this bill has been served, so the paid dishes cannot all be refunded here. Untick Refund on one of them, then refund it from the receipt.",
-    es: "Un plato por invitación de esta cuenta ya se ha servido, así que aquí no pueden devolver dinero todos los platos pagados. Desmarca Devolución en uno de ellos y después devuélvelo desde el ticket.",
+    en: "A dish given free on this bill has been served, so the paid dishes cannot all be refunded here.",
+    es: "Un plato por invitación de esta cuenta ya se ha servido, así que aquí no se pueden devolver todos los platos pagados.",
   },
 };
 

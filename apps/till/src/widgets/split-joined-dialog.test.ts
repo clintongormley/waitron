@@ -179,7 +179,7 @@ it("explains a Split with every part chosen, beside the field and at the foot, a
   await choose(el, ["c3", "c4", "c5"]);
   await press(el);
   expect(seen.confirmed).toEqual([]);
-  expect(pick(el).error).toBe("Leave at least 1 table joined.");
+  expect(pick(el).error).toBe("All tables are selected. At least one must stay joined.");
   expect(foot(el).error).toBe("Correct the highlighted fields to continue.");
   expect(action(el).disabled).toBe(true);
   await choose(el, ["c4", "c5"]);
@@ -194,7 +194,7 @@ it("explains a Split with no table chosen beside the field", async () => {
   await typeSeats(el, "6");
   await press(el);
   expect(seen.confirmed).toEqual([]);
-  expect(pick(el).error).toBe("Choose at least 1 table.");
+  expect(pick(el).error).toBe("No tables selected to split off.");
   expect(foot(el).error).toBe("Correct the highlighted fields to continue.");
 });
 
@@ -341,13 +341,15 @@ it("speaks Spanish", async () => {
   expect(seatsField(el)!.label).toBe("Plazas para lo que queda");
   await choose(el, ["c3", "c4", "c5"]);
   await press(el);
-  expect(pick(el).error).toBe("Deja al menos 1 mesa unida.");
+  expect(pick(el).error).toBe(
+    "Se han seleccionado todas las mesas. Al menos una debe seguir unida.",
+  );
   await choose(el, ["c3", "c4"]);
   expect(text(el)).toContain("Los clientes pasan a Counter 5");
   await choose(el, []);
   await typeSeats(el, "4");
   await press(el);
-  expect(pick(el).error).toBe("Elige al menos 1 mesa.");
+  expect(pick(el).error).toBe("No hay mesas seleccionadas para separar.");
 });
 
 for (const [width, height] of [

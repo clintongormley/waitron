@@ -415,14 +415,14 @@ describe("A773 pass screen: Fire", () => {
     });
   }
 
-  it("on a till, a Fire refused service_zone.not_allowed says the profile can be changed, in both languages", async () => {
+  it("on a till, a Fire refused service_zone.not_allowed says the profile does not work in that area, in both languages", async () => {
     const api = fakeApi({
       releaseDevicePass: vi.fn().mockRejectedValue(refused("service_zone.not_allowed", 403)),
     });
     const el = await mountTill(api);
     await pressFire(el);
     expect(leverError(el)!.textContent!.trim()).toBe(
-      "#1 T1: This device's profile does not work in that area. It can be changed in the dashboard, under Device profiles.",
+      "#1 T1: This device's profile does not work in that area.",
     );
     const previous = currentLocale();
     setLocale("es-ES");
@@ -430,7 +430,7 @@ describe("A773 pass screen: Fire", () => {
       const inSpanish = await mountTill(api);
       await pressFire(inSpanish);
       expect(leverError(inSpanish)!.textContent!.trim()).toBe(
-        "#1 T1: El perfil de este dispositivo no trabaja en esa zona. Se puede cambiar en el panel, en Perfiles de dispositivo.",
+        "#1 T1: El perfil de este dispositivo no trabaja en esa zona.",
       );
     } finally {
       setLocale(previous);

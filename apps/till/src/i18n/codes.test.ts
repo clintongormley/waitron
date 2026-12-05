@@ -111,11 +111,15 @@ it.each([
     "The table order could not be found.",
     "No se ha encontrado el pedido de la mesa.",
   ],
-  ["kitchen_note.invalid", "Check the note for the station.", "Revisa la nota para la estación."],
+  [
+    "kitchen_note.invalid",
+    "The note for the station could not be accepted.",
+    "No se pudo aceptar la nota para la estación.",
+  ],
   [
     "kitchen_note.too_long",
-    "Use no more than 2,000 characters.",
-    "Usa un máximo de 2000 caracteres.",
+    "The note for the station exceeds 2,000 characters.",
+    "La nota para la estación supera los 2000 caracteres.",
   ],
   [
     "kitchen_note.out_of_date",
@@ -124,8 +128,8 @@ it.each([
   ],
   [
     "tab.portions_too_many",
-    "At most 99 of one dish can be added at a time. Lower it to 99, then add the rest.",
-    "Se pueden añadir como máximo 99 de un mismo plato a la vez. Baja a 99 y añade el resto después.",
+    "At most 99 of one dish can be added at a time.",
+    "Se pueden añadir como máximo 99 de un mismo plato a la vez.",
   ],
 ])("explains %s in English and Spanish", (code, english, spanish) => {
   expect(codeMessage(code, "en-GB")).toBe(english);
@@ -610,16 +614,16 @@ it("words Nothing was served's refusals of served dishes and of a receipt AEAT h
     "Estos platos se sirvieron o se cobran, así que el ticket no se puede anular.",
   );
   expect(codeMessage("fiscal.original_unanswered", "en")).toBe(
-    "This receipt is waiting for the tax agency's answer, or sending it to the agency is on hold. Fiscal filing, on the dashboard, shows which and what to do. Then try again.",
+    "This receipt cannot be cancelled yet. It is waiting for the tax agency's answer, or sending it to the agency is on hold.",
   );
   expect(codeMessage("fiscal.original_unanswered", "es")).toBe(
-    "Este ticket está esperando la respuesta de la Agencia Tributaria, o su envío a la Agencia está detenido. Remisión a la AEAT, en el panel, muestra cuál de las dos cosas ha pasado y qué hacer. Después vuelve a intentarlo.",
+    "Este ticket aún no se puede anular. Está esperando la respuesta de la Agencia Tributaria o su envío está detenido.",
   );
   expect(codeMessage("fiscal.original_refused", "en")).toBe(
-    "AEAT refused this receipt, so it cannot be cancelled. Take payment.",
+    "AEAT refused this receipt, so it cannot be cancelled.",
   );
   expect(codeMessage("fiscal.original_refused", "es")).toBe(
-    "La AEAT rechazó este ticket, así que no se puede anular. Cobra la cuenta.",
+    "La AEAT rechazó este ticket, así que no se puede anular.",
   );
 });
 
@@ -652,21 +656,21 @@ it("explains that the venue menu format is unsupported in both languages", () =>
   );
 });
 
-it("says no prep station can make one of the dishes and where to fix it, in both locales", () => {
+it("says no prep station can make one of the dishes, in both locales", () => {
   expect(codeMessage("station.no_default", "en")).toBe(
-    "No prep station can make one of these dishes. Fix this in the dashboard, on the Prep stations page.",
+    "No prep station can make one of these dishes.",
   );
   expect(codeMessage("station.no_default", "es")).toBe(
-    "Ninguna estación de preparación puede preparar uno de estos platos. Corrígelo en el panel, en la página Estaciones de preparación.",
+    "Ninguna estación de preparación puede preparar uno de estos platos.",
   );
 });
 
-it("says where a device's profile can be changed when it refuses an action, in both locales", () => {
+it("says the device's profile does not allow the action, in both locales", () => {
   expect(codeMessage("device.forbidden_action", "en")).toBe(
-    "This device's profile doesn't allow that. It can be changed in the dashboard, under Device profiles.",
+    "This device's profile doesn't allow that.",
   );
   expect(codeMessage("device.forbidden_action", "es")).toBe(
-    "El perfil de este dispositivo no lo permite. Se puede cambiar en el panel, en Perfiles de dispositivo.",
+    "El perfil de este dispositivo no lo permite.",
   );
 });
 
@@ -678,10 +682,10 @@ it("says a zone the device's profile does not work in, and a profile left with n
     "El perfil de este dispositivo no trabaja en esa zona.",
   );
   expect(codeMessage("device_profile.no_service_zone", "en")).toBe(
-    "This device's profile has no area it can take orders in. It can be changed in the dashboard, under Hardware › Device profiles",
+    "This device's profile has no area it can take orders in.",
   );
   expect(codeMessage("device_profile.no_service_zone", "es")).toBe(
-    "El perfil de este dispositivo no tiene ninguna zona en la que tomar pedidos. Se puede cambiar en el panel, en Hardware › Perfiles de dispositivo",
+    "El perfil de este dispositivo no tiene ninguna zona en la que tomar pedidos.",
   );
 });
 
@@ -1108,10 +1112,10 @@ it("words a not_simplified refusal in both places", () => {
   }
 });
 
-it("words a credit refusal: the receipt's credit is not corrected, its full invoice is", () => {
+it("says the credit issued when a receipt became a full invoice cannot be refunded", () => {
   const credit = { reason: "credit" };
   expect(codeMessage("sale.correction_not_admitted", "en", credit)).toBe(
-    "This is the credit made when its receipt became a full invoice. Refund from the full invoice instead.",
+    "This credit cannot be refunded. It was issued when the receipt became a full invoice.",
   );
   const spanish = codeMessage("sale.correction_not_admitted", "es", credit);
   expect(spanish).not.toBe(codeMessage("sale.correction_not_admitted", "en", credit));
@@ -1504,21 +1508,19 @@ it.each([
   },
 );
 
-it("keeps a till on the handover screen while it follows the main server", () => {
+it("says the till follows the main box after a handover refusal", () => {
   expect(codeMessage("handover.stepping_down", "en")).toBe(
-    "This box is handing over or has handed over the venue, so it refused this action. Keep this screen open; the till follows the main box once that box is taking sales.",
+    "This box is handing over or has handed over the venue, so it refused this action. The till follows the main box once that box is taking sales.",
   );
   expect(codeMessage("handover.stepping_down", "es")).toBe(
-    "Este servidor está traspasando el local o ya lo ha traspasado, así que ha rechazado esta acción. Deja esta pantalla abierta; la caja seguirá al servidor principal cuando ese servidor acepte ventas.",
+    "Este servidor está traspasando el local o ya lo ha traspasado, así que ha rechazado esta acción. La caja seguirá al servidor principal cuando ese servidor acepte ventas.",
   );
 });
 
 it("tells the till why sales are paused during shutdown", () => {
-  expect(codeMessage("box.shutdown_in_progress", "en")).toBe(
-    "This box is paused for shutdown. Keep this screen open until selling resumes.",
-  );
+  expect(codeMessage("box.shutdown_in_progress", "en")).toBe("This box is paused for shutdown.");
   expect(codeMessage("box.shutdown_in_progress", "es")).toBe(
-    "Este servidor está en pausa para apagarse. Deja esta pantalla abierta hasta que se reanuden las ventas.",
+    "Este servidor está en pausa para apagarse.",
   );
 });
 
@@ -1658,8 +1660,8 @@ it("words the table refusals Print the bill shows in their own words, in both la
     ],
     [
       "fiscal.taxpayer_domicile_missing",
-      "The business's registered address is missing. Add it in the dashboard, under Venue settings › Business, before issuing or correcting a full invoice",
-      "Falta el domicilio fiscal del negocio. Añádelo en el panel, en Ajustes del local › Negocio, antes de emitir o rectificar una factura completa",
+      "The business's registered address is missing, so a full invoice cannot be issued or corrected.",
+      "Falta el domicilio fiscal del negocio, así que no se puede emitir ni rectificar una factura completa.",
     ],
     ["session.required", "Your shift session has ended.", "Tu sesión ha terminado."],
     [
@@ -1687,18 +1689,18 @@ it("words the table refusals Print the bill shows in their own words, in both la
 it.each([
   [
     "free_item",
-    "This dish was given free, so it is refunded only together with the last paid dish on the bill. Untick Refund to cancel it on its own, or choose Cancel… on the last paid dish: its window brings this dish back with it.",
-    "Este plato fue por invitación, así que solo devuelve dinero junto con el último plato pagado de la cuenta. Desmarca Devolución para cancelarlo solo, o elige Cancelar… en el último plato pagado: su ventana lo devuelve con él.",
+    "This dish was given free, so it is refunded only together with the last paid dish on the bill.",
+    "Este plato fue por invitación, así que solo devuelve dinero junto con el último plato pagado de la cuenta.",
   ],
   [
     "served",
-    "A dish given free with this one has been served, so it cannot come back with it. Untick Refund to cancel this dish, then refund it from the receipt.",
-    "Un plato por invitación que iba con este ya se ha servido, así que no puede volver con él. Desmarca Devolución para cancelar este plato y después devuélvelo desde el ticket.",
+    "A dish given free with this one has been served, so it cannot come back with it.",
+    "Un plato por invitación que iba con este ya se ha servido, así que no puede volver con él.",
   ],
   [
     "not_listed",
-    "A dish given free comes back with this one. The window now lists it: check the amount and choose again.",
-    "Un plato por invitación vuelve con este. La ventana ya lo muestra: revisa el importe y vuelve a elegir.",
+    "A dish given free comes back with this one. The window now lists it.",
+    "Un plato por invitación vuelve con este. La ventana ya lo muestra.",
   ],
 ])("words tab.free_item_with_dish by its reason %s", (reason, english, spanish) => {
   expect(codeMessage("tab.free_item_with_dish", "en", { reason })).toBe(english);
@@ -1716,18 +1718,18 @@ it("words tab.free_item_with_dish with an unknown reason as a readable sentence"
 it.each([
   [
     "free_item",
-    "A dish given free on this bill can no longer come back with the paid dishes ticked here: the bill changed since this window opened. The window now shows it as it is: check the dishes and choose again.",
-    "Un plato por invitación de esta cuenta ya no puede volver con los platos pagados marcados aquí: la cuenta ha cambiado desde que se abrió esta ventana. La ventana ya la muestra como está: revisa los platos y vuelve a elegir.",
+    "A dish given free on this bill can no longer come back with the paid dishes ticked here: the bill changed since this window opened. The window now shows it as it is.",
+    "Un plato por invitación de esta cuenta ya no puede volver con los platos pagados marcados aquí: la cuenta ha cambiado desde que se abrió esta ventana. La ventana ya la muestra como está.",
   ],
   [
     "not_listed",
-    "A dish given free on this bill now comes back with the paid dishes ticked here: the bill changed since this window opened. The window now shows it as it is: check the amount and choose again.",
-    "Un plato por invitación de esta cuenta ahora vuelve con los platos pagados marcados aquí: la cuenta ha cambiado desde que se abrió esta ventana. La ventana ya la muestra como está: revisa el importe y vuelve a elegir.",
+    "A dish given free on this bill now comes back with the paid dishes ticked here: the bill changed since this window opened. The window now shows it as it is.",
+    "Un plato por invitación de esta cuenta ahora vuelve con los platos pagados marcados aquí: la cuenta ha cambiado desde que se abrió esta ventana. La ventana ya la muestra como está.",
   ],
   [
     "served",
-    "A dish given free on this bill has been served, so the paid dishes cannot all be refunded here. Untick Refund on one of them, then refund it from the receipt.",
-    "Un plato por invitación de esta cuenta ya se ha servido, así que aquí no pueden devolver dinero todos los platos pagados. Desmarca Devolución en uno de ellos y después devuélvelo desde el ticket.",
+    "A dish given free on this bill has been served, so the paid dishes cannot all be refunded here.",
+    "Un plato por invitación de esta cuenta ya se ha servido, así que aquí no se pueden devolver todos los platos pagados.",
   ],
 ])("words Finish table's tab.free_item_with_dish by its reason %s", (reason, english, spanish) => {
   expect(freeItemAtFinishMessage(reason, "en")).toBe(english);
@@ -1836,8 +1838,8 @@ it.each([
   ...REGIME_REFUSALS,
   [
     "already_reissued",
-    "This receipt is already a full invoice. Find the full invoice in Find a bill to print or send it again.",
-    "Este ticket ya es una factura completa. Búscala en Buscar cuenta para imprimirla o enviarla de nuevo.",
+    "This receipt is already a full invoice.",
+    "Este ticket ya es una factura completa.",
   ],
   [
     "is_credit",
@@ -1873,10 +1875,10 @@ it.each([
 it("words already_reissued the same when the refusal names the full invoice", () => {
   const params = { saleId: "s1", reason: "already_reissued", invoiceSaleId: "i1" };
   expect(codeMessage("sale.reissue_not_admitted", "en", params)).toBe(
-    "This receipt is already a full invoice. Find the full invoice in Find a bill to print or send it again.",
+    "This receipt is already a full invoice.",
   );
   expect(codeMessage("sale.reissue_not_admitted", "es", params)).toBe(
-    "Este ticket ya es una factura completa. Búscala en Buscar cuenta para imprimirla o enviarla de nuevo.",
+    "Este ticket ya es una factura completa.",
   );
 });
 

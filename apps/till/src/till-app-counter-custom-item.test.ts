@@ -463,7 +463,7 @@ describe("what the Counter sends for a custom item", () => {
     ]);
   });
 
-  it("a takeaway order with no takeaway rate says so, and names Eat here only where the order can switch", async () => {
+  it("a takeaway order with no takeaway rate says so whether or not its dining mode can be switched", async () => {
     const noRates = {
       getTill: vi.fn().mockResolvedValue({ ...till, takeawayVat: false, takeawayVatRates: [] }),
     };
@@ -491,7 +491,7 @@ describe("what the Counter sends for a custom item", () => {
     expect(switchable.counter().store.dining).toBe("takeaway");
     const choice = await openWindow(switchable.el, switchable.counter());
     expect(choice.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
-      t("custom_item.no_takeaway_rates_eat_here"),
+      t("custom_item.no_takeaway_rates"),
     );
   });
 

@@ -276,6 +276,7 @@ describe("the order foot's Pay", () => {
       bills: [{ ...footerBill, total: "0.00", outstanding: "3.00", hasPayments: true }],
     });
     const rest = el.shadowRoot!.querySelector("[data-pay-rest]")!;
+    expect(rest.textContent?.trim()).toBe("Take the rest");
     expect(rest.closest("[data-order-dock]")).toBeNull();
     expect(rest.closest("[data-bill-actions]")).not.toBeNull();
     expect(foot(el, "pay")).toBeNull();

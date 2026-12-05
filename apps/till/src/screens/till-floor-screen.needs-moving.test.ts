@@ -331,7 +331,7 @@ describe("till-floor-screen: a table that needs moving", () => {
     api.mergeToday.mockRejectedValueOnce({ code: "table.needs_moving", tableId: "t3" });
     const el = await mount([moving("t3", 12), planned("t4", 30)], api);
     await refuseMarkMoved(el);
-    expect(refusal(el)).toBe("Table 3 has a booking. Move or cancel it first.");
+    expect(refusal(el)).toBe("Table 3 has a booking.");
 
     send(mapOf(el), "wt-table-drag-end", { tableId: "t4", x: 30, y: 3, targetId: "t3" });
     await settle(el);
@@ -348,7 +348,7 @@ describe("till-floor-screen: a table that needs moving", () => {
     api.markMovedToday.mockRejectedValue({ code: "table.booked", tableId: "t3" });
     const el = await mount([moving("t3", 12), planned("t4", 30)], api);
     await refuseMarkMoved(el);
-    expect(refusal(el)).toBe("Table 3 has a booking. Move or cancel it first.");
+    expect(refusal(el)).toBe("Table 3 has a booking.");
 
     send(mapOf(el), "wt-table-drag-end", { tableId: "t4", x: 30, y: 3, targetId: "t3" });
     await settle(el);
@@ -462,7 +462,7 @@ describe("till-floor-screen: a table that needs moving", () => {
     await tap(el, "t3");
     moveDialog(el)!.querySelector<HTMLElement>("[data-mark-moved]")!.click();
     await settle(el);
-    expect(refusal(el)).toBe("Table 4 has a booking. Move or cancel it first.");
+    expect(refusal(el)).toBe("Table 4 has a booking.");
 
     setLocale("es");
     el.tables = [moving("t3", 12), planned("t4", 30, { name: "Ventana" })];
@@ -470,7 +470,7 @@ describe("till-floor-screen: a table that needs moving", () => {
     await tap(el, "t3");
     moveDialog(el)!.querySelector<HTMLElement>("[data-mark-moved]")!.click();
     await settle(el);
-    expect(refusal(el)).toBe("Ventana tiene una reserva. Muévela o cancélala primero.");
+    expect(refusal(el)).toBe("Ventana tiene una reserva.");
   });
 
   it("says a booking holds a table back in the code's own words when the read lacks that table", async () => {
@@ -486,8 +486,8 @@ describe("till-floor-screen: a table that needs moving", () => {
   });
 
   it.each([
-    ["en", "Finish the open order at Window first."],
-    ["es", "Termina primero el pedido abierto de Window."],
+    ["en", "Window still has an open order."],
+    ["es", "Window todavía tiene un pedido abierto."],
   ] as const)(
     "names the table with an open order in a Mark moved refusal (%s)",
     async (locale, text) => {

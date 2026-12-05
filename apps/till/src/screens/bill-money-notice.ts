@@ -141,19 +141,10 @@ export function movedToTableNotice(
   );
 }
 
-/** Finish table's refusal when what stops it is a bill paid more than it comes to: that bill's
- * excess is given back, or kept as a tip, on the bill itself. `go` is absent for the bill on screen,
- * whose own notice offers both. */
-export function finishOverpaidRefusal(
-  bill: PartyBill,
-  keepsTips: boolean,
-  go?: () => void,
-): TemplateResult {
+/** Omit Go to bill when the overpaid bill is already on screen. */
+export function finishOverpaidRefusal(bill: PartyBill, go?: () => void): TemplateResult {
   const name = billNumberLabel(bill);
-  const words =
-    keepsTips && !isZeroDecimal(decimal(bill.total))
-      ? t("table.finish_overpaid")
-      : t("table.finish_overpaid_give_back");
+  const words = t("table.finish_overpaid");
   const amount = formatMoney(decimal(overpaidOf(bill) ?? "0"), currentLocale());
   return html`<div class="finish-refusal" role="alert" data-finish-refusal>
     <span>${fill(words, { bill: name, amount })}</span>

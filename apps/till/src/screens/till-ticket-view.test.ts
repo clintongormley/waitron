@@ -1037,18 +1037,18 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
   });
 
   it.each(["sending", "queued"] as const)(
-    "says how to clear a named printer's %s paper hold",
+    "names the printer that is out of paper while its job is %s",
     async (status) => {
       const { el } = await mountF1({
         deliveries: statusOf(
           attempt({ status, printerName: "Back office", printerHold: "paper_out" }),
         ),
       });
-      expect(line(el)).toBe("Back office is out of paper. Add paper and it will print.");
+      expect(line(el)).toBe("Back office is out of paper.");
       setLocale("es-ES");
       el.requestUpdate();
       await el.updateComplete;
-      expect(line(el)).toBe("Back office se ha quedado sin papel. Añade papel y se imprimirá.");
+      expect(line(el)).toBe("Back office se ha quedado sin papel.");
     },
   );
 
@@ -2613,7 +2613,7 @@ describe("A790 recorded document then printer", () => {
     expect(part(el, "reprint")!.hasAttribute("disabled")).toBe(true);
     expect(noPrinter(el)).toBeUndefined();
     expect(printerOff(el)).toBe(
-      "Bar is switched off: unless you choose another, no ticket will print.",
+      "Bar is switched off. The ticket cannot print on this printer while it is off.",
     );
     expect(printerOff(el)).toBe(
       uiText("document.printer_off_choose_other").replace("{item}", "Bar"),

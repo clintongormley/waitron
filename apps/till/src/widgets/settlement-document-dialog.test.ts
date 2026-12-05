@@ -616,11 +616,11 @@ const closingLines = {
     es: es["settlement.closing_switched_off"].replace("{printer}", "Bar"),
   },
   "no-printer": {
-    en: "This device has no receipt printer. Choose one above, or the receipt prints if this device gets one within a day.",
-    es: es["settlement.closing_no_printer_no_email"],
+    en: "This device has no receipt printer. The receipt will print if it gets one within a day.",
+    es: es["settlement.closing_no_printer"],
   },
   "not-allowed": {
-    en: "This device may not print or email receipts. Print it from Find a bill on a till that can.",
+    en: "This device may not print or email receipts.",
     es: es["settlement.closing_not_allowed"],
   },
 } as const;
@@ -631,7 +631,7 @@ const closingLinesWithEmail: Partial<Record<ClosingState, { en: string; es: stri
     es: es["settlement.closing_prints"],
   },
   "no-printer": {
-    en: "This device has no receipt printer. Choose one above or email the receipt, or it prints if this device gets one within a day.",
+    en: "This device has no receipt printer. The receipt will print if it gets one within a day.",
     es: es["settlement.closing_no_printer"],
   },
 };
@@ -984,8 +984,8 @@ describe("one line about the receipt printer while the original is unsent", () =
   const off = equipmentItem("bar", "Bar", { kind: "receipt", available: false });
   const patio = equipmentItem("patio", "Patio", { kind: "receipt" });
   const noPrintersNote = {
-    en: "No receipt printer is available to this device. Print the receipt from another device.",
-    es: "Este dispositivo no tiene ninguna impresora de tickets disponible. Imprime el ticket desde otro dispositivo.",
+    en: "No receipt printer is available to this device.",
+    es: "Este dispositivo no tiene ninguna impresora de tickets disponible.",
   };
   const printerLines = (el: TillSettlementDocumentDialog) =>
     [
@@ -995,8 +995,8 @@ describe("one line about the receipt printer while the original is unsent", () =
     ].map((line) => line.textContent!.trim());
   const notSaid = {
     en: [
-      "no ticket will print",
-      "Print from another device",
+      en["document.printer_off_choose_other"].replace("{item}", "Bar"),
+      en["document.printer_off_no_other"].replace("{item}", "Bar"),
       en["document.no_receipt_printer_assigned"],
     ],
     es: [

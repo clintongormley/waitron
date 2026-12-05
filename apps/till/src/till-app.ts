@@ -4647,8 +4647,6 @@ export class TillApp extends LitElement {
     );
   }
 
-  /** The single payment refuses a bill with a payment on it, so the till says to take the rest as a
-   * bill payment instead of sending one. */
   #sayBillPayments(outstanding: string): void {
     this.errorKey = { billPayments: amountToPay(outstanding) };
   }

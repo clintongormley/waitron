@@ -4364,7 +4364,7 @@ describe("till-app: service cancellation consent", () => {
       await flush(el);
       await expect.poll(() => cancelDialog(el)?.consent?.withFree).toEqual(withWater().withFree);
       expect(cancelDialog(el)!.refusal).toBe(
-        "A dish given free comes back with this one. The window now lists it: check the amount and choose again.",
+        "A dish given free comes back with this one. The window now lists it.",
       );
       expect(methods.getCancellation).toHaveBeenCalledTimes(2);
       expect(api.refundTransaction).not.toHaveBeenCalled();
@@ -4391,9 +4391,7 @@ describe("till-app: service cancellation consent", () => {
       await flush(el);
       await expect
         .poll(() => cancelDialog(el)?.refusal)
-        .toBe(
-          "A dish given free with this one has been served, so it cannot come back with it. Untick Refund to cancel this dish, then refund it from the receipt.",
-        );
+        .toBe("A dish given free with this one has been served, so it cannot come back with it.");
       expect(api.refundTransaction).not.toHaveBeenCalled();
     });
 

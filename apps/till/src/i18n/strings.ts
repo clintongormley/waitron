@@ -108,7 +108,7 @@ export const en = {
   "cancel_item.refund": "Cancel and refund {amount}",
   "cancel_item.with_free": "Comes back with it, given free: {dishes}",
   "cancel_item.free_served":
-    "A dish given free with this one has been served, so it cannot come back with it. Cancel this dish here, then refund it from the receipt.",
+    "A dish given free with this one has been served, so it cannot come back with it.",
   "cancel_item.unavailable": "This dish cannot be cancelled here.",
 
   "device_zones.title": "Zones on this device",
@@ -339,7 +339,7 @@ export const en = {
   "kitchen_note.counter_hint": "The kitchen sees this note on station tickets and kitchen screens.",
   "kitchen_note.table_allergies": "Allergies go in Allergies.",
   "kitchen_note.placeholder": "All together, they have a train at 14:30",
-  "kitchen_note.too_long": "Use no more than 2,000 characters.",
+  "kitchen_note.too_long": "The note for the station exceeds 2,000 characters.",
   "kitchen_note.clear": "Clear",
   "kitchen_note.save": "Save",
   "kitchen_note.cancel": "Cancel",
@@ -560,25 +560,20 @@ export const en = {
   "settlement.closing_switched_off":
     "{printer} is switched off. The receipt will print when it is switched back on.",
   "settlement.closing_no_printer":
-    "This device has no receipt printer. Choose one above or email the receipt, or it prints if this device gets one within a day.",
-  "settlement.closing_no_printer_no_email":
-    "This device has no receipt printer. Choose one above, or the receipt prints if this device gets one within a day.",
-  "settlement.closing_not_allowed":
-    "This device may not print or email receipts. Print it from Find a bill on a till that can.",
-  "settlement.replacement_unavailable":
-    "Full invoice replacement is not available yet. You can print the receipt.",
+    "This device has no receipt printer. The receipt will print if it gets one within a day.",
+  "settlement.closing_not_allowed": "This device may not print or email receipts.",
+  "settlement.replacement_unavailable": "Full invoice replacement is not available yet.",
   "document.receipt": "Receipt",
   "document.invoice": "Invoice",
   "document.taken_off_by": "Taken off by {number}",
   "document.printer_read_failed": "Could not read the receipt printers.",
   "document.no_printers": "No receipt printers are available.",
   "document.no_receipt_printer": "No receipt printer is assigned and switched on for this device.",
-  "document.no_printers_note":
-    "No receipt printer is available to this device. Print the receipt from another device.",
+  "document.no_printers_note": "No receipt printer is available to this device.",
   "document.printer_off_no_other":
-    "{item} is switched off, and this device has no other receipt printer. Print from another device.",
+    "{item} is switched off, and this device has no other receipt printer.",
   "document.printer_off_choose_other":
-    "{item} is switched off: unless you choose another, no ticket will print.",
+    "{item} is switched off. The ticket cannot print on this printer while it is off.",
   "document.no_receipt_printer_assigned": "No receipt printer is assigned to this device.",
   "document.no_receipt_printer_assigned_copy":
     "This device has no receipt printer assigned to print the copy.",
@@ -613,7 +608,7 @@ export const en = {
   "set_menu.view_courses": "Courses",
   "set_menu.view_switch": "Courses or Bill",
   "set_menu.updating_prices": "Updating prices…",
-  "set_menu.prices_unavailable": "Could not update prices. Open Courses to see the order.",
+  "set_menu.prices_unavailable": "Could not update prices.",
   "action.send": "Send",
   "action.decrease": "Decrease {label}",
   "action.increase": "Increase {label}",
@@ -680,13 +675,12 @@ export const en = {
   "invoice.delivery_held": "Waiting at the office printer: {reason}.",
   "invoice.delivery_held_no_reason": "Waiting at the office printer.",
   "invoice.delivery_hold_paper_out": "out of paper",
-  "invoice.office_paper_out": "{printer} is out of paper. Add paper and it will print.",
+  "invoice.office_paper_out": "{printer} is out of paper.",
   "staff_notice.invoice_delivery.office_print": "An invoice is waiting to print at {printer}.",
   "staff_notice.invoice_delivery.office_held": "A full invoice is waiting to print.",
   "staff_notice.invoice_delivery.office_failed": "An invoice failed to print at {printer}.",
   "staff_notice.invoice_delivery.office_uncertain": "An invoice may have printed at {printer}.",
-  "invoice.office_hold":
-    "Waiting at {printer} ({reason}). Check the printer. It will print when ready.",
+  "invoice.office_hold": "Waiting at {printer} ({reason}). It will print when ready.",
   "invoice.delivery_hold_paper_jam": "paper jam",
   "invoice.delivery_hold_cover_open": "a cover is open",
   "invoice.delivery_hold_tray_missing": "a tray is missing",
@@ -988,14 +982,11 @@ export const en = {
   "kitchen_screen.pass_display": "Pass display",
   "kitchen_screen.pass_monitor": "Pass display (view only)",
   "kitchen_screen.read_failed": "The screen could not be read. Trying again…",
-  "kitchen_screen.none":
-    "This screen has nothing to show yet. Choose a screen in its profile in the dashboard, under Device profiles.",
+  "kitchen_screen.none": "This device has no kitchen screen selected.",
   "kitchen_screen.unavailable": "This screen is no longer available: {screen}",
   "kitchen_screen.switched": "Now showing: {screen}",
-  "kitchen_screen.choose_again":
-    "Set this device's screen, stations and zones in the dashboard, under Device profiles.",
-  "kitchen_screen.offer_again_in_dashboard":
-    "This device's profile can offer it again in the dashboard, under Device profiles.",
+  "kitchen_screen.choose_again": "This device has no stations or zones to show here.",
+  "kitchen_screen.offer_again_in_dashboard": "This device's profile no longer offers this screen.",
   "station.open": "Stations",
   "station.title": "Stations",
   "station.back": "Back to counter",
@@ -1039,7 +1030,7 @@ export const en = {
   "station.crossref_for_no_prep": "for {name}, no preparation",
   "station.print_problem": "Printing problem",
   "station.printer_down":
-    "Printer {name} has printed nothing since something sent to it at {time} got stuck. Tickets are still shown here. What is stuck can be reprinted on another printer in the dashboard, under Printers.",
+    "Printer {name} has printed nothing since something sent to it at {time} got stuck. Tickets are still shown here.",
   "station.table_changed_named": "{table} changed.",
   "station.table_changed_unnamed": "A table changed.",
   "station.table_changed": "The action did not go through. The screen has been refreshed.",
@@ -1126,8 +1117,7 @@ export const en = {
   "expo.reprint": "Reprint",
   "expo.item_forgotten": "Forgotten",
   "expo.undo": "Undo",
-  "expo.zone_not_allowed":
-    "This device's profile does not work in that area. It can be changed in the dashboard, under Device profiles.",
+  "expo.zone_not_allowed": "This device's profile does not work in that area.",
   "expo.watcher_empty": "Nothing waiting here",
   "cancel.reason_prompt": "Reason for cancelling",
   // Integrated card terminal
@@ -1250,9 +1240,8 @@ export const en = {
   "pay_equipment.reader_gone": "{item} is no longer available",
   "pay_equipment.choose_reader_in_use": "Choose the reader you are using.",
   "pay_equipment.printer_switched_off":
-    "{item} is switched off: unless you choose another, the ticket will print when it is switched back on",
-  "pay_equipment.printer_none":
-    "No ticket printer: unless you choose one, the ticket will not print now",
+    "{item} is switched off. The ticket will print when it is switched back on.",
+  "pay_equipment.printer_none": "No receipt printer. The ticket will not print now.",
   "product_info.add": "Add to order",
   "product_info.dietary": "Dietary",
   "product_info.not_reviewed": "Allergens not yet reviewed",
@@ -1444,8 +1433,8 @@ export const en = {
   "floor.split_tables": "Split tables…",
   "floor.split_title": "Split {table}",
   "floor.split_parts": "Tables to split off",
-  "floor.split_none": "Choose at least 1 table.",
-  "floor.split_all": "Leave at least 1 table joined.",
+  "floor.split_none": "No tables selected to split off.",
+  "floor.split_all": "All tables are selected. At least one must stay joined.",
   "floor.split_strands": "Leave one of the guests' tables.",
   "floor.split_guests_move": "Guests move to {table}",
   "floor.back_to_saved": "Back to saved place",
@@ -1503,10 +1492,10 @@ export const en = {
     "Mark it moved once it stands, is put away or is taken apart as the new layout has it.",
   "floor.needs_moving_first": "Table {table} needs moving.",
   "floor.needs_moving_first_named": "{table} needs moving.",
-  "floor.booked_first": "Table {table} has a booking. Move or cancel it first.",
-  "floor.booked_first_named": "{table} has a booking. Move or cancel it first.",
-  "floor.open_delivery_first": "Finish the open order at Table {table} first.",
-  "floor.open_delivery_first_named": "Finish the open order at {table} first.",
+  "floor.booked_first": "Table {table} has a booking.",
+  "floor.booked_first_named": "{table} has a booking.",
+  "floor.open_delivery_first": "Table {table} still has an open order.",
+  "floor.open_delivery_first_named": "{table} still has an open order.",
   "floor.ready_title": "Ready",
   "floor.station_tables": "{station}: {tables}",
   "floor.station_table": "{table} ×{n}",
@@ -1814,8 +1803,7 @@ export const en = {
   "adjust.amount_too_large": "Enter no more than {total}",
   "adjust.over_simplified_limit":
     "This would raise the bill above the limit for a simplified invoice.",
-  "adjust.no_reasons":
-    "No reason allows this yet. One can be added in the dashboard, under Cancellations and discounts.",
+  "adjust.no_reasons": "No reason allows this yet.",
   "adjust.takes_off": "Takes {amount} off the bill",
   "adjust.bill_goes": "The bill goes from {before} to {after}",
   "adjust.bill_stays": "The bill stays at {total}",
@@ -1895,9 +1883,10 @@ export const en = {
   "table.split_anyway_note_paid": "Split anyway leaves {kept} with nothing to pay.",
   "table.split_read_failed": "This table's bills could not be read.",
   "table.split_bill_part_paid": "{amount} paid",
-  "table.split_take_over_first": "Take over the draft to tick this bill.",
-  "table.split_taken": "Take over unsent items from {who} before splitting.",
-  "table.split_taken_unnamed": "Take over the unsent items before splitting.",
+  "table.split_take_over_first": "This bill cannot be selected while someone else holds its draft.",
+  "table.split_taken": "This table cannot be split while there are unsent items from {who}.",
+  "table.split_taken_unnamed":
+    "This table cannot be split while another person still has unsent items.",
   "table.split_bill_gone": "{bill} has left this table or been paid.",
   "table.split_changed": "{bill} changed while you were choosing.",
   "table.split_presented": "Presented: this bill goes whole or stays.",
@@ -2037,7 +2026,7 @@ export const en = {
   "table.edit_conflicts": "Unsent orders are holding up this change.",
   "table.move_dish_conflicts": "The dishes haven't moved.",
   "table.review_after_take_over": "Review",
-  "table.try_action_again": "Close this message, then try the action again.",
+  "table.try_action_again": "The change did not go through.",
   "table.conflict_review_bill": "This bill cannot be taken over.",
   "table.take_over": "Take over draft",
   "table.take_over_title": "Take over {name}'s order?",
@@ -2260,14 +2249,13 @@ export const en = {
     "An item on this order has already been sent to {name} and can no longer be changed. The order has been reloaded.",
   "held.sent_dish_sent":
     "An item on this order has already been sent and can no longer be changed. The order has been reloaded.",
-  "station.no_default_named":
-    "No prep station can make {dishes}. Fix this in the dashboard, on the Prep stations page.",
+  "station.no_default_named": "No prep station can make {dishes}.",
   "place.error": "Request unsuccessful, please try again.",
   "place.unconfirmed":
-    "The box did not answer. Send again: the station will not get the order twice.",
+    "The box did not answer. The station may already have the order. Sending the same request again does not send the order twice.",
   // Placing takes no tender, so unlike `sale.refused` this says nothing about charges or refunds.
   "place.refused":
-    "The till could not complete this order because its invoice record could not be saved for the tax agency. No invoice was recorded. Trying again without changes will not help. If it has a full invoice, check its customer's details; if they are right, this is a fault in Waitron.",
+    "The till could not complete this order because its invoice record could not be saved for the tax agency. No invoice was recorded. The same request would be refused again.",
   // Shown when a list's refresh failed: the plain key when no write came before it, an `_after_*`
   // key after a write that SUCCEEDED, when only the list refresh behind it failed.
   "refresh.held": "The list of parked orders could not refresh.",
@@ -2314,14 +2302,11 @@ export const en = {
   "table.give_back": "Refund {amount}",
   "table.keep_as_tip": "Keep {amount} as tip",
   "table.finish_overpaid":
-    "{bill} was paid {amount} more than it comes to. Refund the extra, or keep it as a tip, on that bill before finishing the table",
-  "table.finish_overpaid_give_back":
-    "{bill} was paid {amount} more than it comes to. Refund the extra on that bill before finishing the table",
+    "The table cannot be finished because {bill} was paid {amount} more than it comes to.",
   "table.go_to_bill": "Go to {bill}",
   "table.bill_overpaid": "{amount} overpaid",
   "table.finish": "Finish table",
-  "table.finish_bill_holds_money":
-    "A bill on this table owes nothing but still holds money. Refund it before finishing the table",
+  "table.finish_bill_holds_money": "A bill on this table owes nothing but still holds money.",
   "table.action_move_bill": "Move this bill",
   "table.move_bill_heading": "Move {bill} to:",
   "table.move_bill_destination_unreadable": "Could not read the destination's bills.",
@@ -2334,16 +2319,15 @@ export const en = {
   "counter.moved_to_table_overpaid_give_back":
     "Moved to {table}. It has been paid {amount} more than it now comes to: refund the extra on its bill there.",
   "counter.held_move_draft_conflict": "Someone else has unsent dishes on this parked order.",
-  "bill.pay_with_bill_payments":
-    "Part of this bill is already paid: take the rest as a bill payment",
+  "bill.pay_with_bill_payments": "Part of this bill is already paid.",
   "bill.received_exceeds_total_excess":
-    "Moving these items would leave this bill owing {amount} less than has already been paid on it. Refund {amount} first, or move fewer items.",
+    "Moving these items would leave this bill owing {amount} less than has already been paid on it.",
   "bill.received_exceeds_total_line_excess":
-    "This change would leave this bill owing {amount} less than has already been paid on it. Change less, or refund {amount} first.",
+    "This change would leave this bill owing {amount} less than has already been paid on it.",
   "bill.received_exceeds_total_send_excess":
-    "Sending these dishes would leave this bill owing {amount} less than has already been paid on it. Refund {amount} first.",
+    "Sending these dishes would leave this bill owing {amount} less than has already been paid on it.",
   "bill.received_exceeds_total_merge_excess":
-    "Merging would leave this bill owing {amount} less than has already been paid on it. Refund {amount} first, or keep the bills apart.",
+    "Merging would leave this bill owing {amount} less than has already been paid on it.",
   "bill.refund_excess": "Refund {amount}",
   "bill.refund_excess_bill_gone":
     "{bill} has left this table or been paid, so there is nothing to refund here.",
@@ -2361,7 +2345,7 @@ export const en = {
   "meal_end.mark_served": "Mark sent dishes served",
   "meal_end.print_anyway": "Print anyway",
   "meal_end.not_admitted":
-    "This device's profile no longer lets you work on it, so it cannot print the bill for you. Log in on a device whose profile allows it.",
+    "This device's profile no longer lets you work on it, so it cannot print the bill for you.",
   "meal_end.unserved_no_mark":
     "Choose Back to take off dishes the guests will not have. If a dish never arrives, refund its price from the receipt after payment.",
   "meal_end.unconfirmed": "Print the bill got no answer, so the bill may have been printed.",
@@ -2370,7 +2354,7 @@ export const en = {
   "meal_end.ticket_found": "This bill already has its receipt.",
   "meal_end.table_moved": "This table changed while the bill was opening, so nothing was printed.",
   "meal_end.cannot_file":
-    "This bill's ticket cannot be filed with the tax agency as it stands, so no ticket was issued and nothing was printed. Trying again will not help. If this bill has a full invoice, check its customer's details.",
+    "This bill's ticket cannot be filed with the tax agency as it stands, so no ticket was issued and nothing was printed. The same request would be refused again.",
   "meal_end.unserved_full_invoice":
     "Refunding a dish on a full invoice that names the customer issues a corrective invoice. Choose Back to take off any dish that may not arrive before you print.",
   // The confirmation before closing a whole bill as a deferred payment.
@@ -2390,9 +2374,9 @@ export const en = {
     "At the Counter only a simplified invoice can be closed as a deferred payment.",
   "deferred_close.payment_unconfirmed":
     "A payment on this bill could not be confirmed and may have gone through.",
-  "deferred_close.unanswered": "The box did not answer. Confirm again to try once more.",
+  "deferred_close.unanswered": "The box did not answer.",
   "deferred_close.ticket_unread":
-    "Bill closed as a deferred payment. The receipt could not be loaded. You can continue serving.",
+    "Bill closed as a deferred payment. The receipt could not be loaded.",
   "deferred_close.already_closed":
     "This bill is already closed as a deferred payment. The bill on screen shows it.",
   // The bill payment dialog: paying for items, contributing an amount, or an equal share.
@@ -2959,17 +2943,14 @@ export const en = {
   "custom_item.rate": "Takeaway VAT",
   "custom_item.rate_required": "Choose the takeaway VAT",
   "custom_item.no_takeaway_rates":
-    "This venue's tax area has no takeaway VAT rate to choose, so this item can't go on a takeaway order. Cancel closes this window.",
-  "custom_item.no_takeaway_rates_eat_here":
-    "This venue's tax area has no takeaway VAT rate to choose, so this item can't go on a takeaway order. If it is eaten here, press Cancel, switch the order to Eat here and add the item again.",
-  "custom_item.order_sending": "The order is being sent. Add the item again once it has gone.",
+    "This venue's tax area has no takeaway VAT rate to choose, so this item can't go on a takeaway order.",
+  "custom_item.order_sending": "The item was not added because the order is being sent.",
   "custom_item.approval_prompt":
     "You cannot add items that are not on the menu. Someone who can add them must enter their PIN.",
   "custom_item.approvers_failed": "Could not read who can approve this.",
   "custom_item.approval_at_pay":
     "This order has an item that is not on the menu. Someone who can add such items must enter their PIN.",
-  "custom_item.approval_refused":
-    "The approval for the item that is not on the menu was refused. Someone who can add such items must enter their PIN.",
+  "custom_item.approval_refused": "The approval for the item that is not on the menu was refused.",
   "custom_item.approval_off_screen":
     "Could not open the approval for the item that is not on the menu.",
   "custom_item.rates_title": "Takeaway VAT",
@@ -2977,8 +2958,7 @@ export const en = {
     "This order is takeaway. Choose the VAT for each item that is not on the menu.",
   "held.card_unanswered":
     "The card reader has not said whether this payment went through. Take the card payment again to find out; until then the order can't be changed.",
-  "custom_item.rates_none":
-    "This venue's tax area has no takeaway VAT rate to choose. Cancel goes back to the order and changes nothing.",
+  "custom_item.rates_none": "This venue's tax area has no takeaway VAT rate to choose.",
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -3091,7 +3071,7 @@ export const es: Record<StringKey, string> = {
   "cancel_item.refund": "Cancelar y devolver {amount}",
   "cancel_item.with_free": "Vuelve con él, por invitación: {dishes}",
   "cancel_item.free_served":
-    "Un plato por invitación que iba con este ya se ha servido, así que no puede volver con él. Cancela este plato aquí y después devuélvelo desde el ticket.",
+    "Un plato por invitación que iba con este ya se ha servido, así que no puede volver con él.",
   "cancel_item.unavailable": "Este plato no se puede cancelar aquí.",
 
   "device_zones.title": "Zonas en este dispositivo",
@@ -3330,7 +3310,7 @@ export const es: Record<StringKey, string> = {
   "kitchen_note.counter_hint":
     "La nota se imprime con los platos y aparece en las pantallas de cocina.",
   "kitchen_note.placeholder": "Todo junto, tienen un tren a las 14:30",
-  "kitchen_note.too_long": "Usa un máximo de 2000 caracteres.",
+  "kitchen_note.too_long": "La nota para la estación supera los 2000 caracteres.",
   "kitchen_note.clear": "Borrar",
   "kitchen_note.save": "Guardar",
   "kitchen_note.cancel": "Cancelar",
@@ -3550,13 +3530,10 @@ export const es: Record<StringKey, string> = {
   "settlement.closing_switched_off":
     "{printer} está desactivada. El ticket se imprimirá cuando vuelva a activarse.",
   "settlement.closing_no_printer":
-    "Este dispositivo no tiene impresora de tickets. Elige una arriba o envía el ticket por correo; si no, se imprimirá si este dispositivo pasa a tener una en el plazo de un día.",
-  "settlement.closing_no_printer_no_email":
-    "Este dispositivo no tiene impresora de tickets. Elige una arriba; si no, el ticket se imprimirá si este dispositivo pasa a tener una en el plazo de un día.",
-  "settlement.closing_not_allowed":
-    "Este dispositivo no puede imprimir ni enviar tickets. Imprímelo desde Buscar cuenta en una caja que pueda.",
+    "Este dispositivo no tiene impresora de tickets. El ticket se imprimirá si este dispositivo pasa a tener una en el plazo de un día.",
+  "settlement.closing_not_allowed": "Este dispositivo no puede imprimir ni enviar tickets.",
   "settlement.replacement_unavailable":
-    "El cambio por una factura completa aún no está disponible. Puedes imprimir el ticket.",
+    "El cambio por una factura completa aún no está disponible.",
   "document.receipt": "Ticket",
   "document.invoice": "Factura",
   "document.taken_off_by": "Descontado en {number}",
@@ -3564,12 +3541,11 @@ export const es: Record<StringKey, string> = {
   "document.no_printers": "No hay impresoras de tickets disponibles.",
   "document.no_receipt_printer":
     "Este dispositivo no tiene ninguna impresora de tickets asignada y activada.",
-  "document.no_printers_note":
-    "Este dispositivo no tiene ninguna impresora de tickets disponible. Imprime el ticket desde otro dispositivo.",
+  "document.no_printers_note": "Este dispositivo no tiene ninguna impresora de tickets disponible.",
   "document.printer_off_no_other":
-    "{item} está desactivada y este dispositivo no tiene otra impresora de tickets. Imprime desde otro dispositivo.",
+    "{item} está desactivada y este dispositivo no tiene otra impresora de tickets.",
   "document.printer_off_choose_other":
-    "{item} está desactivada: si no eliges otra, no se imprimirá el ticket.",
+    "{item} está desactivada. El ticket no se puede imprimir en esta impresora mientras esté desactivada.",
   "document.no_receipt_printer_assigned":
     "Este dispositivo no tiene ninguna impresora de tickets asignada.",
   "document.no_receipt_printer_assigned_copy":
@@ -3605,8 +3581,7 @@ export const es: Record<StringKey, string> = {
   "set_menu.view_courses": "Platos",
   "set_menu.view_switch": "Platos o cuenta",
   "set_menu.updating_prices": "Actualizando los precios…",
-  "set_menu.prices_unavailable":
-    "No se han podido actualizar los precios. Abre Platos para ver el pedido.",
+  "set_menu.prices_unavailable": "No se pudieron actualizar los precios.",
   "action.send": "Enviar",
   "action.decrease": "Reducir {label}",
   "action.increase": "Aumentar {label}",
@@ -3675,7 +3650,7 @@ export const es: Record<StringKey, string> = {
   "invoice.delivery_held": "Esperando en la impresora de oficina: {reason}.",
   "invoice.delivery_held_no_reason": "Esperando en la impresora de oficina.",
   "invoice.delivery_hold_paper_out": "sin papel",
-  "invoice.office_paper_out": "{printer} se ha quedado sin papel. Añade papel y se imprimirá.",
+  "invoice.office_paper_out": "{printer} se ha quedado sin papel.",
   "staff_notice.invoice_delivery.office_print":
     "Hay una factura pendiente de imprimir en {printer}.",
   "staff_notice.invoice_delivery.office_held": "Hay una factura completa pendiente de imprimir.",
@@ -3683,8 +3658,7 @@ export const es: Record<StringKey, string> = {
     "No se ha podido imprimir una factura en {printer}.",
   "staff_notice.invoice_delivery.office_uncertain":
     "Puede que se haya impreso una factura en {printer}.",
-  "invoice.office_hold":
-    "En espera en {printer} ({reason}). Revisa la impresora. Se imprimirá cuando esté lista.",
+  "invoice.office_hold": "En espera en {printer} ({reason}). Se imprimirá cuando esté lista.",
   "invoice.delivery_hold_paper_jam": "atasco de papel",
   "invoice.delivery_hold_cover_open": "hay una tapa abierta",
   "invoice.delivery_hold_tray_missing": "falta una bandeja",
@@ -3977,14 +3951,12 @@ export const es: Record<StringKey, string> = {
   "kitchen_screen.pass_display": "Pantalla de pase",
   "kitchen_screen.pass_monitor": "Pantalla de pase (solo lectura)",
   "kitchen_screen.read_failed": "No se pudo cargar la pantalla. Reintentando…",
-  "kitchen_screen.none":
-    "Esta pantalla aún no tiene nada que mostrar. Elige una pantalla en su perfil en el panel, en Perfiles de dispositivo.",
+  "kitchen_screen.none": "Este dispositivo no tiene ninguna pantalla de cocina seleccionada.",
   "kitchen_screen.unavailable": "Esta pantalla ya no está disponible: {screen}",
   "kitchen_screen.switched": "Ahora muestra: {screen}",
-  "kitchen_screen.choose_again":
-    "Configura la pantalla, las estaciones y las zonas de este dispositivo en el panel, en Perfiles de dispositivo.",
+  "kitchen_screen.choose_again": "Este dispositivo no tiene estaciones ni zonas que mostrar aquí.",
   "kitchen_screen.offer_again_in_dashboard":
-    "El perfil de este dispositivo puede volver a ofrecerla en el panel, en Perfiles de dispositivo.",
+    "El perfil de este dispositivo ya no ofrece esta pantalla.",
   "station.open": "Estaciones",
   "station.title": "Estaciones",
   "station.back": "Volver al mostrador",
@@ -4028,7 +4000,7 @@ export const es: Record<StringKey, string> = {
   "station.crossref_for_no_prep": "para {name}, sin preparación",
   "station.print_problem": "Problema de impresión",
   "station.printer_down":
-    "La impresora {name} no ha impreso nada desde que se atascó algo que se le envió a las {time}. Las comandas siguen apareciendo aquí. Lo atascado se puede reimprimir en otra impresora en el panel, en Impresoras.",
+    "La impresora {name} no ha impreso nada desde que se atascó algo que se le envió a las {time}. Las comandas siguen apareciendo aquí.",
   "station.table_changed_named": "{table} ha cambiado.",
   "station.table_changed_unnamed": "Una mesa ha cambiado.",
   "station.table_changed": "No se pudo completar la acción. La pantalla se ha actualizado.",
@@ -4109,8 +4081,7 @@ export const es: Record<StringKey, string> = {
   "expo.reprint": "Reimprimir",
   "expo.item_forgotten": "Olvidado",
   "expo.undo": "Deshacer",
-  "expo.zone_not_allowed":
-    "El perfil de este dispositivo no trabaja en esa zona. Se puede cambiar en el panel, en Perfiles de dispositivo.",
+  "expo.zone_not_allowed": "El perfil de este dispositivo no trabaja en esa zona.",
   "expo.watcher_empty": "Nada pendiente aquí",
   "cancel.reason_prompt": "Motivo de la cancelación",
   "card.collecting": "Acerca o inserta la tarjeta…",
@@ -4234,9 +4205,8 @@ export const es: Record<StringKey, string> = {
   "pay_equipment.reader_gone": "{item} ya no está disponible",
   "pay_equipment.choose_reader_in_use": "Elige el lector que vas a usar.",
   "pay_equipment.printer_switched_off":
-    "{item} está desactivada: si no eliges otra, el ticket se imprimirá cuando vuelva a activarse",
-  "pay_equipment.printer_none":
-    "Sin impresora de tickets: si no eliges una, el ticket no se imprimirá ahora",
+    "{item} está desactivada. El ticket se imprimirá cuando vuelva a activarse.",
+  "pay_equipment.printer_none": "No hay impresora de tickets. El ticket no se imprimirá ahora.",
   "product_info.add": "Añadir al pedido",
   "product_info.dietary": "Dieta",
   "product_info.not_reviewed": "Alérgenos pendientes de revisión",
@@ -4420,8 +4390,8 @@ export const es: Record<StringKey, string> = {
   "floor.split_tables": "Separar mesas…",
   "floor.split_title": "Separar {table}",
   "floor.split_parts": "Mesas que se separan",
-  "floor.split_none": "Elige al menos 1 mesa.",
-  "floor.split_all": "Deja al menos 1 mesa unida.",
+  "floor.split_none": "No hay mesas seleccionadas para separar.",
+  "floor.split_all": "Se han seleccionado todas las mesas. Al menos una debe seguir unida.",
   "floor.split_strands": "Deja una de las mesas de los clientes.",
   "floor.split_guests_move": "Los clientes pasan a {table}",
   "floor.back_to_saved": "Volver a su sitio",
@@ -4477,10 +4447,10 @@ export const es: Record<StringKey, string> = {
     "Márcala como movida cuando esté colocada, guardada o separada como indica el plano nuevo.",
   "floor.needs_moving_first": "La mesa {table} está por mover.",
   "floor.needs_moving_first_named": "{table} está por mover.",
-  "floor.booked_first": "La mesa {table} tiene una reserva. Muévela o cancélala primero.",
-  "floor.booked_first_named": "{table} tiene una reserva. Muévela o cancélala primero.",
-  "floor.open_delivery_first": "Termina primero el pedido abierto de la mesa {table}.",
-  "floor.open_delivery_first_named": "Termina primero el pedido abierto de {table}.",
+  "floor.booked_first": "La mesa {table} tiene una reserva.",
+  "floor.booked_first_named": "{table} tiene una reserva.",
+  "floor.open_delivery_first": "La mesa {table} todavía tiene un pedido abierto.",
+  "floor.open_delivery_first_named": "{table} todavía tiene un pedido abierto.",
   "floor.ready_title": "Listo",
   "floor.station_tables": "{station}: {tables}",
   "floor.station_table": "{table} ×{n}",
@@ -4788,8 +4758,7 @@ export const es: Record<StringKey, string> = {
   "adjust.amount_too_large": "Introduce como máximo {total}",
   "adjust.over_simplified_limit":
     "Esto subiría la cuenta por encima del límite de una factura simplificada.",
-  "adjust.no_reasons":
-    "Todavía no hay ningún motivo que lo permita. Se puede añadir uno en el panel, en Cancelaciones y descuentos.",
+  "adjust.no_reasons": "Todavía no hay ningún motivo que lo permita.",
   "adjust.takes_off": "Quita {amount} de la cuenta",
   "adjust.bill_goes": "La cuenta pasa de {before} a {after}",
   "adjust.bill_stays": "La cuenta sigue en {total}",
@@ -4870,9 +4839,12 @@ export const es: Record<StringKey, string> = {
   "table.split_anyway_note_paid": "Separar igualmente deja {kept} sin nada que pagar.",
   "table.split_read_failed": "No se pudieron cargar las cuentas de esta mesa.",
   "table.split_bill_part_paid": "{amount} pagados",
-  "table.split_take_over_first": "Toma el pedido para marcar esta cuenta.",
-  "table.split_taken": "Toma los platos sin enviar de {who} antes de separar.",
-  "table.split_taken_unnamed": "Toma los platos sin enviar antes de separar.",
+  "table.split_take_over_first":
+    "No se puede marcar esta cuenta mientras otra persona tenga el pedido sin enviar.",
+  "table.split_taken":
+    "No se puede separar esta mesa mientras queden artículos sin enviar de {who}.",
+  "table.split_taken_unnamed":
+    "No se puede separar esta mesa mientras otra persona tenga artículos sin enviar.",
   "table.split_bill_gone": "{bill} ya no está en esta mesa o ya se ha pagado.",
   "table.split_changed": "{bill} ha cambiado mientras elegías.",
   "table.split_presented": "Presentada: esta cuenta se va entera o se queda.",
@@ -5014,7 +4986,7 @@ export const es: Record<StringKey, string> = {
   "table.edit_conflicts": "Hay pedidos sin enviar que impiden el cambio.",
   "table.move_dish_conflicts": "Los platos siguen en su cuenta.",
   "table.review_after_take_over": "Revisar",
-  "table.try_action_again": "Cierra este aviso y vuelve a intentarlo.",
+  "table.try_action_again": "No se pudo completar el cambio.",
   "table.conflict_review_bill": "No se puede tomar el pedido de esta cuenta.",
   "table.take_over": "Tomar el pedido",
   "table.take_over_title": "¿Tomar el pedido de {name}?",
@@ -5234,13 +5206,12 @@ export const es: Record<StringKey, string> = {
     "Un artículo de este pedido ya se ha enviado a {name} y no se puede cambiar. Se ha vuelto a cargar el pedido.",
   "held.sent_dish_sent":
     "Un artículo de este pedido ya se ha enviado y no se puede cambiar. Se ha vuelto a cargar el pedido.",
-  "station.no_default_named":
-    "Ninguna estación de preparación puede preparar {dishes}. Corrígelo en el panel, en la página Estaciones de preparación.",
+  "station.no_default_named": "Ninguna estación de preparación puede preparar {dishes}.",
   "place.error": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "place.unconfirmed":
-    "El servidor no respondió. Vuelve a enviarlo: la estación no recibirá el pedido dos veces.",
+    "El servidor no respondió. Es posible que la estación ya tenga el pedido. Repetir la misma solicitud no envía el pedido dos veces.",
   "place.refused":
-    "La caja no ha podido completar este pedido porque no se ha podido guardar su registro de facturación para Hacienda. No se ha registrado ninguna factura. Volver a intentarlo sin hacer cambios no servirá de nada. Si lleva factura completa, revisa los datos del cliente; si son correctos, es un fallo de Waitron.",
+    "La caja no ha podido completar este pedido porque no se ha podido guardar su registro de facturación para Hacienda. No se ha registrado ninguna factura. Se volvería a rechazar la misma solicitud.",
   "refresh.held": "La lista de pedidos aparcados no se pudo actualizar.",
   "refresh.held_after_park":
     "El pedido se aparcó, pero la lista de pedidos aparcados no se pudo actualizar.",
@@ -5282,14 +5253,12 @@ export const es: Record<StringKey, string> = {
   "table.give_back": "Devolver {amount}",
   "table.keep_as_tip": "Dejar {amount} de propina",
   "table.finish_overpaid":
-    "En la {bill} se han pagado {amount} más de lo que suma. Devuelve lo que sobra, o déjalo de propina, en esa cuenta antes de cerrar la mesa",
-  "table.finish_overpaid_give_back":
-    "En la {bill} se han pagado {amount} más de lo que suma. Devuelve lo que sobra en esa cuenta antes de cerrar la mesa",
+    "No se puede cerrar la mesa porque se pagaron {amount} de más en la {bill}.",
   "table.go_to_bill": "Ir a la {bill}",
   "table.bill_overpaid": "{amount} de más",
   "table.finish": "Cerrar mesa",
   "table.finish_bill_holds_money":
-    "Una cuenta de esta mesa no debe nada pero aún tiene dinero. Devuélvelo antes de cerrar la mesa",
+    "Una cuenta de esta mesa no tiene importe pendiente, pero aún retiene dinero.",
   "table.action_move_bill": "Mover esta cuenta",
   "table.move_bill_heading": "Mover {bill} a:",
   "table.move_bill_destination_unreadable":
@@ -5304,16 +5273,15 @@ export const es: Record<StringKey, string> = {
     "Pasado a {table}. Se han pagado {amount} de más: devuelve lo que sobra en su cuenta.",
   "counter.held_move_draft_conflict":
     "Otra persona tiene platos sin enviar en este pedido aparcado.",
-  "bill.pay_with_bill_payments":
-    "Parte de esta cuenta ya está pagada: cobra el resto como pago de cuenta",
+  "bill.pay_with_bill_payments": "Parte de esta cuenta ya está pagada.",
   "bill.received_exceeds_total_excess":
-    "Al mover estos artículos, la cuenta quedaría {amount} por debajo de lo que ya se ha pagado en ella. Devuelve antes {amount} o mueve menos artículos.",
+    "Mover estos artículos dejaría un total de {amount} menos de lo que ya se ha pagado en esta cuenta.",
   "bill.received_exceeds_total_line_excess":
-    "Con este cambio, la cuenta quedaría {amount} por debajo de lo que ya se ha pagado en ella. Cambia menos o devuelve antes {amount}.",
+    "Este cambio dejaría un total de {amount} menos de lo que ya se ha pagado en esta cuenta.",
   "bill.received_exceeds_total_send_excess":
-    "Al enviar estos platos, la cuenta quedaría {amount} por debajo de lo que ya se ha pagado en ella. Devuelve antes {amount}.",
+    "Enviar estos platos dejaría un total de {amount} menos de lo que ya se ha pagado en esta cuenta.",
   "bill.received_exceeds_total_merge_excess":
-    "Al juntar las cuentas, esta cuenta quedaría {amount} por debajo de lo que ya se ha pagado en ella. Devuelve antes {amount} o deja las cuentas separadas.",
+    "Unir las cuentas dejaría un total de {amount} menos de lo que ya se ha pagado en esta cuenta.",
   "bill.refund_excess": "Devolver {amount}",
   "bill.refund_excess_bill_gone":
     "{bill} ya no está en esta mesa o ya se ha pagado, así que aquí no hay nada que devolver.",
@@ -5331,7 +5299,7 @@ export const es: Record<StringKey, string> = {
   "meal_end.mark_served": "Marcar enviados como servidos",
   "meal_end.print_anyway": "Imprimir de todos modos",
   "meal_end.not_admitted":
-    "El perfil de este dispositivo ya no te deja trabajar en él, así que no puede imprimir la cuenta por ti. Inicia sesión en un dispositivo cuyo perfil te admita.",
+    "El perfil de este dispositivo ya no te permite trabajar en él, así que no puede imprimir la cuenta.",
   "meal_end.unserved_no_mark":
     "Elige Atrás para quitar los platos que los clientes no vayan a tomar. Si un plato no llega, devuelve su importe desde el ticket después del cobro.",
   "meal_end.unconfirmed":
@@ -5342,7 +5310,7 @@ export const es: Record<StringKey, string> = {
   "meal_end.table_moved":
     "Esta mesa ha cambiado mientras se abría la cuenta, así que no se ha impreso nada.",
   "meal_end.cannot_file":
-    "El ticket de esta cuenta no se puede registrar en Hacienda tal como está, así que no se ha emitido ningún ticket y no se ha impreso nada. Reintentar no servirá de nada. Si esta cuenta lleva factura completa, revisa los datos del cliente.",
+    "El ticket de esta cuenta no se puede registrar en Hacienda tal como está, así que no se ha emitido ningún ticket y no se ha impreso nada. Se volvería a rechazar la misma solicitud.",
   "meal_end.unserved_full_invoice":
     "Devolver el importe de un plato en una factura completa a nombre de un cliente emite una factura rectificativa. Elige Atrás para quitar los platos que puedan no llegar antes de imprimir.",
   "deferred_close.title": "Cerrar como pago aplazado",
@@ -5361,10 +5329,8 @@ export const es: Record<StringKey, string> = {
     "En el mostrador solo se puede cerrar como pago aplazado con factura simplificada.",
   "deferred_close.payment_unconfirmed":
     "Un pago de esta cuenta no se ha podido confirmar y puede que se haya cobrado.",
-  "deferred_close.unanswered":
-    "El servidor no ha respondido. Vuelve a confirmar para intentarlo de nuevo.",
-  "deferred_close.ticket_unread":
-    "Cuenta cerrada como pago aplazado. No se pudo cargar el ticket. Puedes seguir atendiendo.",
+  "deferred_close.unanswered": "El servidor no respondió.",
+  "deferred_close.ticket_unread": "Cuenta cerrada como pago aplazado. No se pudo cargar el ticket.",
   "deferred_close.already_closed":
     "Esta cuenta ya está cerrada como pago aplazado. La cuenta en pantalla lo muestra.",
   "bill_pay.unsent": "Esta cuenta no se puede cobrar mientras tenga platos sin enviar.",
@@ -5938,18 +5904,15 @@ export const es: Record<StringKey, string> = {
   "custom_item.rate": "IVA para llevar",
   "custom_item.rate_required": "Elige el IVA para llevar",
   "custom_item.no_takeaway_rates":
-    "La zona fiscal de este local no tiene ningún IVA para llevar que elegir, así que este artículo no puede ir en un pedido para llevar. Cancelar cierra esta ventana.",
-  "custom_item.no_takeaway_rates_eat_here":
-    "La zona fiscal de este local no tiene ningún IVA para llevar que elegir, así que este artículo no puede ir en un pedido para llevar. Si se toma aquí, pulsa Cancelar, cambia el pedido a «Para tomar aquí» y vuelve a añadir el artículo.",
-  "custom_item.order_sending":
-    "Se está enviando el pedido. Vuelve a añadir el artículo cuando termine.",
+    "La zona fiscal de este local no tiene un tipo de IVA para llevar, así que este artículo no se puede añadir a un pedido para llevar.",
+  "custom_item.order_sending": "No se añadió el artículo porque el pedido se está enviando.",
   "custom_item.approval_prompt":
     "No puedes añadir artículos que no están en la carta. Alguien que pueda añadirlos debe introducir su PIN.",
   "custom_item.approvers_failed": "No se pudo cargar la lista de personas que pueden aprobarlo.",
   "custom_item.approval_at_pay":
     "Este pedido tiene un artículo que no está en la carta. Alguien que pueda añadir estos artículos debe introducir su PIN.",
   "custom_item.approval_refused":
-    "Se rechazó la aprobación del artículo que no está en la carta. Alguien que pueda añadir estos artículos debe introducir su PIN.",
+    "Se rechazó la autorización para el artículo que no está en la carta.",
   "custom_item.approval_off_screen":
     "No se pudo abrir la aprobación del artículo que no está en la carta.",
   "custom_item.rates_title": "IVA para llevar",
@@ -5957,8 +5920,7 @@ export const es: Record<StringKey, string> = {
     "Este pedido es para llevar. Elige el IVA de cada artículo que no está en la carta.",
   "held.card_unanswered":
     "El lector de tarjetas no ha dicho si este pago se completó. Vuelve a cobrar con tarjeta para saberlo; hasta entonces no se puede cambiar el pedido.",
-  "custom_item.rates_none":
-    "La zona fiscal de este local no tiene ningún IVA para llevar que elegir. Cancelar vuelve al pedido sin cambiar nada.",
+  "custom_item.rates_none": "La zona fiscal de este local no tiene un tipo de IVA para llevar.",
 };
 
 // `en` is its own catalogue, so an explicit English request resolves directly rather than through

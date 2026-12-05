@@ -4416,7 +4416,7 @@ export class TillTableOrderScreen extends LitElement {
                   this.#payPart("contribution", partlyPaid.outstanding);
               }}
             >
-              ${t("bill.pay_with_bill_payments")}
+              ${t("bill.take_rest")}
             </wt-button>`
       }
       ${unsent}
@@ -4486,7 +4486,6 @@ export class TillTableOrderScreen extends LitElement {
       const id = firstUnpaid.workingOrderId;
       return finishOverpaidRefusal(
         firstUnpaid,
-        this.tipsEnabled && this.takesPayment,
         id === this.orderId
           ? undefined
           : () => this.#dispatch("take-payment", { workingOrderId: id }),

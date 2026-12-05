@@ -381,9 +381,7 @@ export async function counterItemsEditFor(api: TillApi, billId: string): Promise
   }
 }
 
-/** What a Counter order's banner saying to take the rest as a bill payment shows once `balance` is
- * read for order `billId`: the balance's outstanding while that banner is up and the balance is
- * the order's; otherwise undefined, leaving the banner as it is. */
+/** Refresh the part-paid banner's amount only from the same bill's balance. */
 export function billPaymentsBannerOutstanding(
   said: string | object | undefined,
   balance: BillBalance | undefined,

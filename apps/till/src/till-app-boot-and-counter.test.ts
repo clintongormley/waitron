@@ -1152,8 +1152,8 @@ describe("till-app session activity", () => {
     {
       name: "a kitchen display with no kitchen screen says so",
       kitchenScreens: [],
-      en: "This screen has nothing to show yet. Choose a screen in its profile in the dashboard, under Device profiles.",
-      es: "Esta pantalla aún no tiene nada que mostrar. Elige una pantalla en su perfil en el panel, en Perfiles de dispositivo.",
+      en: "This device has no kitchen screen selected.",
+      es: "Este dispositivo no tiene ninguna pantalla de cocina seleccionada.",
       guidance: { en: null, es: null },
     },
     {
@@ -1161,10 +1161,7 @@ describe("till-app session activity", () => {
       kitchenScreens: [kitchenScreen("pass", false)],
       en: "This screen is no longer available: Pass",
       es: "Esta pantalla ya no está disponible: Pase",
-      guidance: {
-        en: "Set this device's screen, stations and zones in the dashboard, under Device profiles.",
-        es: "Configura la pantalla, las estaciones y las zonas de este dispositivo en el panel, en Perfiles de dispositivo.",
-      },
+      guidance: { en: null, es: null },
     },
   ])("$name", ({ kitchenScreens, en, es, guidance }) => {
     const mountKitchenDisplay = async (locale: string, theme?: "light" | "dark") => {

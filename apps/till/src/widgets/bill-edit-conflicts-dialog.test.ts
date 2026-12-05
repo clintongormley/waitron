@@ -81,10 +81,10 @@ it("keeps a refused takeover's message in the confirmation", async () => {
 });
 
 it.each([
-  ["en", "Close", "Close this message, then try the action again."],
-  ["es-ES", "Cerrar", "Cierra este aviso y vuelve a intentarlo."],
+  ["en", "Close", "The change did not go through."],
+  ["es-ES", "Cerrar", "No se pudo completar el cambio."],
 ])(
-  "after resolving a whole-table conflict, explains how to retry in %s",
+  "after resolving a whole-table conflict, says the change did not go through in %s",
   async (language, label, message) => {
     setLocale(language);
     const { button, root, prompt } = await mount();

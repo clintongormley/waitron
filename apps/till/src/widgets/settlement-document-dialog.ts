@@ -180,7 +180,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     return state === "not-allowed"
       ? t("settlement.closing_not_allowed")
       : state === "no-printer"
-        ? t(email ? "settlement.closing_no_printer" : "settlement.closing_no_printer_no_email")
+        ? t("settlement.closing_no_printer")
         : state === "switched-off"
           ? t("settlement.closing_switched_off").replace(
               "{printer}",

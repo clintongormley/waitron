@@ -1476,10 +1476,13 @@ describe("till-app: comping a stored counter order", () => {
   );
 
   it.each([
-    ["en", "The box did not answer. Send again: the station will not get the order twice."],
+    [
+      "en",
+      "The box did not answer. The station may already have the order. Sending the same request again does not send the order twice.",
+    ],
     [
       "es",
-      "El servidor no respondió. Vuelve a enviarlo: la estación no recibirá el pedido dos veces.",
+      "El servidor no respondió. Es posible que la estación ya tenga el pedido. Repetir la misma solicitud no envía el pedido dos veces.",
     ],
   ] as const)("a lost Send reply says to send again, in %s", async (language, sentence) => {
     const el = await placeCounter({

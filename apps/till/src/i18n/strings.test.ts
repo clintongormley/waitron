@@ -5,13 +5,17 @@ import { helpEs } from "./help-strings.js";
 import { catalogues, en, es, type StringKey } from "./strings.js";
 
 it.each([
-  ["en-GB", "Check card payments / sign in", "Card readers"],
-  ["es-ES", "Comprobar pagos con tarjeta / acceder", "Lectores de tarjetas"],
+  ["en-GB", "Check card payments / sign in", "This device has no card reader it can use."],
+  [
+    "es-ES",
+    "Comprobar pagos con tarjeta / acceder",
+    "Este dispositivo no tiene un lector de tarjetas que pueda usar.",
+  ],
 ])(
-  "names the card recovery link and card reader settings in %s",
-  (locale, recoveryLabel, readers) => {
+  "names the card recovery link and the missing reader in %s",
+  (locale, recoveryLabel, refusal) => {
     expect(catalogues[locale]?.["bill_pay.card_recovery_open"]).toBe(recoveryLabel);
-    expect(codeMessage("reader.not_found", locale)).toContain(readers);
+    expect(codeMessage("reader.not_found", locale)).toBe(refusal);
   },
 );
 
@@ -26,12 +30,12 @@ describe("the permanent-refusal messages", () => {
     [
       "en-GB",
       "The invoice record could not be saved for the tax agency. No sale was recorded. The same request would be refused again. Any charge made on the card terminal still stands.",
-      "The till could not complete this order because its invoice record could not be saved for the tax agency. No invoice was recorded. Trying again without changes will not help. If it has a full invoice, check its customer's details; if they are right, this is a fault in Waitron.",
+      "The till could not complete this order because its invoice record could not be saved for the tax agency. No invoice was recorded. The same request would be refused again.",
     ],
     [
       "es-ES",
       "No se ha podido guardar el registro de facturación para Hacienda. No se ha registrado la venta. Se volvería a rechazar la misma solicitud. Si ya se hizo un cobro en el datáfono, no se ha anulado.",
-      "La caja no ha podido completar este pedido porque no se ha podido guardar su registro de facturación para Hacienda. No se ha registrado ninguna factura. Volver a intentarlo sin hacer cambios no servirá de nada. Si lleva factura completa, revisa los datos del cliente; si son correctos, es un fallo de Waitron.",
+      "La caja no ha podido completar este pedido porque no se ha podido guardar su registro de facturación para Hacienda. No se ha registrado ninguna factura. Se volvería a rechazar la misma solicitud.",
     ],
   ])("describes the permanent sale and order refusals in %s", (locale, sale, place) => {
     const catalogue = catalogues[locale];
@@ -152,15 +156,9 @@ describe("the till's Spanish Clear snooze label, and no aplazar for snooze in th
 
 describe("the Finish table refusal for a bill that owes nothing but holds money", () => {
   it.each([
-    [
-      "en-GB",
-      "A bill on this table owes nothing but still holds money. Refund it before finishing the table",
-    ],
-    [
-      "es-ES",
-      "Una cuenta de esta mesa no debe nada pero aún tiene dinero. Devuélvelo antes de cerrar la mesa",
-    ],
-  ])("says what to do in %s", (locale, message) => {
+    ["en-GB", "A bill on this table owes nothing but still holds money."],
+    ["es-ES", "Una cuenta de esta mesa no tiene importe pendiente, pero aún retiene dinero."],
+  ])("says the bill still holds money in %s", (locale, message) => {
     expect(catalogues[locale]?.["table.finish_bill_holds_money"]).toBe(message);
   });
 });
@@ -370,14 +368,8 @@ describe("the “Check the time” button", () => {
 
 describe("the no-prep-station refusal that names its dishes", () => {
   it.each([
-    [
-      "en-GB",
-      "No prep station can make Navajas, Almejas. Fix this in the dashboard, on the Prep stations page.",
-    ],
-    [
-      "es-ES",
-      "Ninguna estación de preparación puede preparar Navajas, Almejas. Corrígelo en el panel, en la página Estaciones de preparación.",
-    ],
+    ["en-GB", "No prep station can make Navajas, Almejas."],
+    ["es-ES", "Ninguna estación de preparación puede preparar Navajas, Almejas."],
   ])("names the dishes in %s", (locale, message) => {
     expect(
       fill(catalogues[locale]!["station.no_default_named"]!, { dishes: "Navajas, Almejas" }),
@@ -458,17 +450,17 @@ it("says why a guest's own receipt was not printed, by its cause, in both langua
   ]);
 });
 
-it("says no receipt printer is available to the device, and to print elsewhere, in both languages", () => {
+it("says no receipt printer is available to the device in both languages", () => {
   expect([en["document.no_printers_note"], es["document.no_printers_note"]]).toEqual([
-    "No receipt printer is available to this device. Print the receipt from another device.",
-    "Este dispositivo no tiene ninguna impresora de tickets disponible. Imprime el ticket desde otro dispositivo.",
+    "No receipt printer is available to this device.",
+    "Este dispositivo no tiene ninguna impresora de tickets disponible.",
   ]);
 });
 
-it("says the only receipt printer is switched off, and to print elsewhere, in both languages", () => {
+it("says the only receipt printer is switched off in both languages", () => {
   expect([en["document.printer_off_no_other"], es["document.printer_off_no_other"]]).toEqual([
-    "{item} is switched off, and this device has no other receipt printer. Print from another device.",
-    "{item} está desactivada y este dispositivo no tiene otra impresora de tickets. Imprime desde otro dispositivo.",
+    "{item} is switched off, and this device has no other receipt printer.",
+    "{item} está desactivada y este dispositivo no tiene otra impresora de tickets.",
   ]);
 });
 
@@ -485,21 +477,29 @@ describe("till messages name the problem or the available control", () => {
       "A card refund on this bill is still waiting for the card provider.",
       "Una devolución con tarjeta de esta cuenta sigue esperando al proveedor de pagos.",
     ],
-  ] as const)("%s states the payment or refund status", (key, english, spanish) => {
+    [
+      "adjust.no_reasons",
+      "No reason allows this yet.",
+      "Todavía no hay ningún motivo que lo permita.",
+    ],
+  ] as const)("%s states the reason or the payment status", (key, english, spanish) => {
     expect(catalogues["en-GB"]?.[key]).toBe(english);
     expect(catalogues["es-ES"]?.[key]).toBe(spanish);
   });
 
   it.each([
     ["venue.time_zone_confirm", "dashboard", "panel"],
-    ["station.printer_down", "the dashboard, under Printers.", "el panel, en Impresoras."],
+    [
+      "station.printer_down",
+      "Tickets are still shown here.",
+      "Las comandas siguen apareciendo aquí.",
+    ],
     [
       "device.join_refused_hint",
       "“Add a device” in the dashboard, under Devices",
       "«Añadir un dispositivo» en el panel, en Dispositivos",
     ],
     ["card.pending_check", "under Check card payments", "en Comprobar pagos con tarjeta"],
-    ["adjust.no_reasons", "under Cancellations and discounts", "en Cancelaciones y descuentos"],
     ["bill_pay.card_pending", "{amount} is held", "en esta cuenta hasta que termine"],
     ["bill_pay.pending_where", "under Check card payments", "en Comprobar pagos con tarjeta"],
     ["bill_refund.pending", "under Check card payments", "en Comprobar pagos con tarjeta"],
@@ -523,7 +523,6 @@ it("says what closing the documents window does with the receipt, in both langua
     "settlement.closing_prints_no_email",
     "settlement.closing_switched_off",
     "settlement.closing_no_printer",
-    "settlement.closing_no_printer_no_email",
     "settlement.closing_not_allowed",
   ] as const;
   expect(keys.map((key) => [en[key], es[key]])).toEqual([
@@ -537,32 +536,28 @@ it("says what closing the documents window does with the receipt, in both langua
       "{printer} está desactivada. El ticket se imprimirá cuando vuelva a activarse.",
     ],
     [
-      "This device has no receipt printer. Choose one above or email the receipt, or it prints if this device gets one within a day.",
-      "Este dispositivo no tiene impresora de tickets. Elige una arriba o envía el ticket por correo; si no, se imprimirá si este dispositivo pasa a tener una en el plazo de un día.",
+      "This device has no receipt printer. The receipt will print if it gets one within a day.",
+      "Este dispositivo no tiene impresora de tickets. El ticket se imprimirá si este dispositivo pasa a tener una en el plazo de un día.",
     ],
     [
-      "This device has no receipt printer. Choose one above, or the receipt prints if this device gets one within a day.",
-      "Este dispositivo no tiene impresora de tickets. Elige una arriba; si no, el ticket se imprimirá si este dispositivo pasa a tener una en el plazo de un día.",
-    ],
-    [
-      "This device may not print or email receipts. Print it from Find a bill on a till that can.",
-      "Este dispositivo no puede imprimir ni enviar tickets. Imprímelo desde Buscar cuenta en una caja que pueda.",
+      "This device may not print or email receipts.",
+      "Este dispositivo no puede imprimir ni enviar tickets.",
     ],
   ]);
 });
 
-it("says whether a switched-off receipt printer still gets the ticket, in both languages", () => {
+it("says what happens to the ticket when the receipt printer is switched off, in both languages", () => {
   expect([
     [en["pay_equipment.printer_switched_off"], es["pay_equipment.printer_switched_off"]],
     [en["document.printer_off_choose_other"], es["document.printer_off_choose_other"]],
   ]).toEqual([
     [
-      "{item} is switched off: unless you choose another, the ticket will print when it is switched back on",
-      "{item} está desactivada: si no eliges otra, el ticket se imprimirá cuando vuelva a activarse",
+      "{item} is switched off. The ticket will print when it is switched back on.",
+      "{item} está desactivada. El ticket se imprimirá cuando vuelva a activarse.",
     ],
     [
-      "{item} is switched off: unless you choose another, no ticket will print.",
-      "{item} está desactivada: si no eliges otra, no se imprimirá el ticket.",
+      "{item} is switched off. The ticket cannot print on this printer while it is off.",
+      "{item} está desactivada. El ticket no se puede imprimir en esta impresora mientras esté desactivada.",
     ],
   ]);
 });
@@ -591,11 +586,11 @@ describe("Print the bill's own sentences", () => {
   it.each([
     [
       "en-GB",
-      "This device's profile no longer lets you work on it, so it cannot print the bill for you. Log in on a device whose profile allows it.",
+      "This device's profile no longer lets you work on it, so it cannot print the bill for you.",
     ],
     [
       "es-ES",
-      "El perfil de este dispositivo ya no te deja trabajar en él, así que no puede imprimir la cuenta por ti. Inicia sesión en un dispositivo cuyo perfil te admita.",
+      "El perfil de este dispositivo ya no te permite trabajar en él, así que no puede imprimir la cuenta.",
     ],
   ])("says the profile no longer admits the person, in %s", (locale, message) => {
     expect(catalogues[locale]?.["meal_end.not_admitted"]).toBe(message);
@@ -619,11 +614,11 @@ describe("Print the bill's refused wording", () => {
   it.each([
     [
       "en-GB",
-      "This bill's ticket cannot be filed with the tax agency as it stands, so no ticket was issued and nothing was printed. Trying again will not help. If this bill has a full invoice, check its customer's details.",
+      "This bill's ticket cannot be filed with the tax agency as it stands, so no ticket was issued and nothing was printed. The same request would be refused again.",
     ],
     [
       "es-ES",
-      "El ticket de esta cuenta no se puede registrar en Hacienda tal como está, así que no se ha emitido ningún ticket y no se ha impreso nada. Reintentar no servirá de nada. Si esta cuenta lleva factura completa, revisa los datos del cliente.",
+      "El ticket de esta cuenta no se puede registrar en Hacienda tal como está, así que no se ha emitido ningún ticket y no se ha impreso nada. Se volvería a rechazar la misma solicitud.",
     ],
   ])("says in %s that a bill's ticket cannot be filed", (locale, message) => {
     expect(catalogues[locale]?.["meal_end.cannot_file"]).toBe(message);
@@ -664,12 +659,12 @@ describe("the Finish table and Cancel item lines on a dish given free", () => {
     [
       "en-GB",
       "cancel_item.free_served",
-      "A dish given free with this one has been served, so it cannot come back with it. Cancel this dish here, then refund it from the receipt.",
+      "A dish given free with this one has been served, so it cannot come back with it.",
     ],
     [
       "es-ES",
       "cancel_item.free_served",
-      "Un plato por invitación que iba con este ya se ha servido, así que no puede volver con él. Cancela este plato aquí y después devuélvelo desde el ticket.",
+      "Un plato por invitación que iba con este ya se ha servido, así que no puede volver con él.",
     ],
   ])("reads in %s for %s", (locale, key, line) => {
     expect(catalogues[locale]?.[key as StringKey]).toBe(line);

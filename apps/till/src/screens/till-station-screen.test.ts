@@ -1775,9 +1775,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     ]);
     expect(el.shadowRoot!.querySelector("[data-merge-toggle]")).toBeNull();
     const guidance = el.shadowRoot!.querySelector<HTMLElement>("[data-choose-again]")!;
-    expect(guidance.textContent!.trim()).toBe(
-      "Set this device's screen, stations and zones in the dashboard, under Device profiles.",
-    );
+    expect(guidance.textContent!.trim()).toBe("This device has no stations or zones to show here.");
     const last = [...el.shadowRoot!.querySelectorAll("[data-station-unavailable]")].at(-1)!;
     expect(last.compareDocumentPosition(guidance) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -1787,7 +1785,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     try {
       const { el } = await mountDevice({ stations: [gone("st-deli", "Deli")] });
       expect(el.shadowRoot!.querySelector("[data-choose-again]")!.textContent!.trim()).toBe(
-        "Configura la pantalla, las estaciones y las zonas de este dispositivo en el panel, en Perfiles de dispositivo.",
+        "Este dispositivo no tiene estaciones ni zonas que mostrar aquí.",
       );
     } finally {
       setLocale("en-GB");
@@ -2418,13 +2416,13 @@ describe("till-station-screen follows its device's station screen choice (A366 d
     it.each([
       [
         "en-GB",
-        "Set this device's screen, stations and zones in the dashboard, under Device profiles.",
-        "This device's profile can offer it again in the dashboard, under Device profiles.",
+        "This device has no stations or zones to show here.",
+        "This device's profile no longer offers this screen.",
       ],
       [
         "es-ES",
-        "Configura la pantalla, las estaciones y las zonas de este dispositivo en el panel, en Perfiles de dispositivo.",
-        "El perfil de este dispositivo puede volver a ofrecerla en el panel, en Perfiles de dispositivo.",
+        "Este dispositivo no tiene estaciones ni zonas que mostrar aquí.",
+        "El perfil de este dispositivo ya no ofrece esta pantalla.",
       ],
     ])("in %s", async (locale, chooseAgain, offerAgain) => {
       setLocale(locale);
@@ -4630,7 +4628,7 @@ describe.each([false, true])("printer warnings (device mode: %s)", (deviceMode) 
     const rows = warnings(el);
     expect(rows).toHaveLength(1);
     expect(rows[0].textContent?.trim()).toBe(
-      "Printer Epson has printed nothing since something sent to it at 20:14 got stuck. Tickets are still shown here. What is stuck can be reprinted on another printer in the dashboard, under Printers.",
+      "Printer Epson has printed nothing since something sent to it at 20:14 got stuck. Tickets are still shown here.",
     );
     expect(rows[0].getAttribute("role")).toBe("status");
     // The widget draws its status slot above its board.
@@ -4676,7 +4674,7 @@ describe.each([false, true])("printer warnings (device mode: %s)", (deviceMode) 
     setLocale("es-ES");
     const el = await mount();
     expect(warnings(el)[0]?.textContent?.trim()).toBe(
-      "La impresora Epson no ha impreso nada desde que se atascó algo que se le envió a las 20:14. Las comandas siguen apareciendo aquí. Lo atascado se puede reimprimir en otra impresora en el panel, en Impresoras.",
+      "La impresora Epson no ha impreso nada desde que se atascó algo que se le envió a las 20:14. Las comandas siguen apareciendo aquí.",
     );
   });
 });

@@ -888,7 +888,7 @@ it(
     const billView = order.getByRole("region", { name: "Bill", exact: true });
     await expect
       .element(billView.getByRole("status"), { timeout: 1000 })
-      .toHaveTextContent("Could not update prices. Open Courses to see the order.");
+      .toHaveTextContent("Could not update prices.");
     await expect.element(billButton).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(order.getByRole("button", { name: "Courses", exact: true }));
     const courses = order.getByRole("region", { name: "New order", exact: true });
