@@ -979,8 +979,8 @@ imprimirlo. Cóbrala con **Cobrar** o registra una salida sin pagar. Una cuenta 
 o sin enviar sigue abierta. Una cuenta con una devolución en curso de un pago que tiene su propio
 ticket o factura sigue abierta hasta que esa devolución se termine o se anule. Una cuenta que este servidor
 encontró abierta tras un traspaso de emergencia o una restauración sigue abierta hasta que
-[respondas **¿Ha pagado esta mesa?**](table-service.md#copied-bill) para ella, o hasta que el
-servidor anterior vuelva y la cierre.
+[respondas **¿Ha pagado esta mesa?**](table-service.md#copied-bill) para ella, o hasta que se
+cierre sola al volver el servidor anterior.
 
 Si la cuenta se emitió al terminar el día de trabajo, selecciona el día en que se abrió en
 **Ventas y recaudación**. Para los impuestos, consulta [Modelo 303 (IVA)](invoices.md#vat-return). Las fechas registradas
@@ -1060,11 +1060,6 @@ servidor anterior, así que antes de cobrar, imprimir, reabrir o cerrar una de e
 pasarle platos o sacarlos de ella, la caja pregunta **¿Ha pagado esta mesa?** Pregunta a los clientes y elige una respuesta. Para volver sin responder, elige **Volver a la cuenta**, desliza el tirador hacia abajo o toca
 fuera del panel. La caja vuelve a preguntar la próxima vez que trabajes con esa cuenta.
 
-Cuando el servidor anterior de un traspaso de emergencia vuelve a encenderse y devuelve sus
-facturas, una cuenta de mesa que cobró por el mismo total se cierra sola como pagada en el servidor
-anterior, salvo que este servidor tenga un pago, una devolución o platos sin enviar en ella. Una
-caja que muestre esa cuenta pasa a la siguiente y lo indica. Las demás cuentas siguen preguntando.
-
 - **No ha pagado: tratar como una cuenta normal** la convierte de nuevo en una cuenta normal. Cóbrala
   con **Cobrar** como siempre.
 - **Pagada en el servidor anterior** pide el **Número de factura** del ticket de los clientes, ya
@@ -1082,6 +1077,11 @@ regístralo en otra caja. Cobra el resto como siempre.
 Si la caja dice que una cuenta que ya tiene un pago no se puede cerrar como pagada en el servidor
 anterior, elige **Atrás** y después **No ha pagado**, y registra del mismo modo lo que los clientes
 pagaron en el servidor anterior. No lo cobres otra vez: pagarían dos veces.
+
+Cuando el servidor anterior de un traspaso de emergencia vuelve a encenderse y devuelve sus
+facturas, una cuenta de mesa que ese servidor cobró por el mismo total se cierra sola como pagada en
+el servidor anterior, salvo que este servidor tenga un pago, una devolución o platos sin enviar en
+ella. Las demás cuentas siguen preguntando.
 
 ## Falló la comprobación de un cobro con tarjeta {#card-check-failed}
 

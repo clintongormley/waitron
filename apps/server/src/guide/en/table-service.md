@@ -916,7 +916,7 @@ payment with **Pay**, or record an unpaid departure. A bill with dishes held or 
 open. A bill with a refund under way on a payment that has its own receipt or invoice stays
 open until that refund is finished or cancelled. A bill this box found open after an emergency switch or a restore
 stays open until you [answer **Has this table paid?**](table-service.md#copied-bill) for it, or
-until the old box returns and closes it.
+until it closes by itself when the old box returns.
 
 To find a bill issued when the business day ended, choose the day it opened in **Sales & takings**.
 For tax reporting, use [VAT return (modelo 303)](invoices.md#vat-return). The dates recorded on invoices can place a
@@ -993,11 +993,6 @@ print, reopen or close one of those bills, or move dishes onto or off it, the ti
 table paid?** Ask the guests, then choose an answer. **Back to the bill**, a swipe down from the handle, or a tap outside the sheet leaves the question
 unanswered. The till asks again the next time you work on the bill.
 
-When the old box of an emergency switch is back on and returns its invoices, a table bill it sold
-for the same total closes by itself as paid on the old box, unless this box holds a payment, a
-refund or unsent dishes for it. A till showing that bill moves to the next one and says so. Every
-other bill still asks.
-
 - **Not paid: treat as a normal bill** makes it an ordinary bill again. Take payment with **Pay** as
   usual.
 - **Paid on the old box** asks for the **Invoice number** on the guests' receipt, already filled
@@ -1015,6 +1010,10 @@ Take the rest as usual.
 If the till says a bill that already holds a payment cannot be closed as paid on the old box,
 choose **Back**, then **Not paid**, and record what the guests paid on the old box the same way.
 Do not take it again: that charges them twice.
+
+When the old box of an emergency switch is back on and returns its invoices, a table bill it took
+payment for, for the same total, closes by itself as paid on the old box, unless this box holds a
+payment, a refund or unsent dishes for it. Every other bill still asks.
 
 ## A card-payment check failed {#card-check-failed}
 

@@ -194,7 +194,8 @@ servidor principal antiguo: puede tener datos que este servidor no tiene. Cuando
 encender, envía aquí sus registros de facturación y sus horas trabajadas por sí solo y se retira. Después, elige [**Borrar y retirar**](servers.md#old-box-returns)
 para él en la página Servidores de este servidor, en el panel. En la caja, una cuenta que estaba abierta
 en la copia pregunta [**¿Ha pagado esta mesa?**](table-service.md#copied-bill) antes de cobrarla,
-salvo que el servidor anterior vuelva tras haberla cobrado por el mismo total, lo que la cierra sola.
+salvo que sea una cuenta de mesa que el servidor anterior cobró por el mismo total: esa se cierra
+sola al volver el servidor anterior ([qué cuentas](table-service.md#copied-bill)).
 
 Si el alojamiento de emergencia está disponible para tu local, la pantalla roja también ofrece **Iniciar el local en la nube**, incluso sin servidor de reserva. La opción aparece en la pantalla de acceso y para todo el personal. [Comprueba qué necesitas](servers.md#cloud-emergency) antes de abrirla.
 
