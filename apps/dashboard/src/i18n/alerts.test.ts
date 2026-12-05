@@ -566,7 +566,7 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
     [
       "backup.stream_settings_unusable",
       "folder_in_use",
-      "The continuous copy did not start because this folder in your backup location holds a copy Waitron cannot use.",
+      "The continuous copy has not started because this folder in your backup location holds a copy Waitron cannot use.",
       "La copia continua no se ha iniciado porque esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
     ],
     [
@@ -647,8 +647,8 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
   it.each([
     [
       "pointer_changed",
-      "Another box may be writing the copy to the standby. Restarting this box can start a new copy attempt.",
-      "Puede que otro servidor esté copiando los datos al servidor en espera. Si este servidor se reinicia, puede volver a intentar la copia.",
+      "Another box may be writing the copy to the standby. If this box restarts, it can take over the copy from the other box.",
+      "Puede que otro servidor esté copiando los datos al servidor en espera. Si este servidor se reinicia, puede tomar el relevo de la copia del otro servidor.",
     ],
     [
       "pointer_newer_term",

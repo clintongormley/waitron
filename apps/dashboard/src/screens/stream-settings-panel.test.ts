@@ -709,7 +709,7 @@ describe("stream-settings-panel: once set up", () => {
   it.each([
     [
       "en-GB",
-      "The continuous copy did not start because this folder in your backup location holds a copy Waitron cannot use.",
+      "The continuous copy has not started because this folder in your backup location holds a copy Waitron cannot use.",
     ],
     [
       "es-ES",
