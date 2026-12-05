@@ -972,7 +972,9 @@ describe("a deleted device comes back as the same device", () => {
     expect((await errorOf(refused)).code).toBe("session.required");
   });
 
-  describe("a profile edit that would turn it into or out of a kitchen screen", () => {
+  describe("a profile edit that tries to change the device kind", () => {
+    const kindRefusal = { code: "management.request_invalid", params: { field: "formFactor" } };
+
     async function editProfile(
       venue: Venue,
       profileId: string,
@@ -996,7 +998,7 @@ describe("a deleted device comes back as the same device", () => {
       return row!.formFactor;
     }
 
-    it("is refused while an active device holds the till profile, and its signed-in session carries on; once the device is deleted its sessions are already ended", async () => {
+    it("refuses a till kind change with or without a paired device and leaves its signed-in session alone", async () => {
       const venue = await setupVenue(suite.db);
       const app = mountWithSignIn(venue);
       const profileId = await seedProfile("pos");
@@ -1005,19 +1007,21 @@ describe("a deleted device comes back as the same device", () => {
       const [cookie] = await signedInOn([device]);
 
       const refused = await editProfile(venue, profileId, "kds");
-      expect(refused.status).toBe(409);
-      expect(await errorOf(refused)).toEqual({ code: "device_profile.in_use", params: {} });
+      expect(refused.status).toBe(400);
+      expect(await errorOf(refused)).toEqual(kindRefusal);
       expect(await formFactorOf(profileId)).toBe("pos");
       expect(await openSessionsOn(device.deviceId)).toBe(1);
       expect((await sessionRead(app, cookie!)).status).toBe(200);
 
       await disable(app, venue, device.deviceId);
       expect(await openSessionsOn(device.deviceId)).toBe(0);
-      expect((await editProfile(venue, profileId, "kds")).status).toBe(200);
-      expect(await formFactorOf(profileId)).toBe("kds");
+      const retiredDevice = await editProfile(venue, profileId, "kds");
+      expect(retiredDevice.status).toBe(400);
+      expect(await errorOf(retiredDevice)).toEqual(kindRefusal);
+      expect(await formFactorOf(profileId)).toBe("pos");
     });
 
-    it("is refused while an active device holds the kitchen profile", async () => {
+    it("refuses to change a paired kitchen profile into a till profile", async () => {
       const venue = await setupVenue(suite.db);
       const app = mountWithSignIn(venue);
       const kitchenId = await seedProfile("kds");
@@ -1037,8 +1041,8 @@ describe("a deleted device comes back as the same device", () => {
       ).toBe(200);
 
       const refused = await editProfile(venue, kitchenId, "pos");
-      expect(refused.status).toBe(409);
-      expect(await errorOf(refused)).toEqual({ code: "device_profile.in_use", params: {} });
+      expect(refused.status).toBe(400);
+      expect(await errorOf(refused)).toEqual(kindRefusal);
       expect(await formFactorOf(kitchenId)).toBe("kds");
     });
   });
