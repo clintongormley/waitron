@@ -1,10 +1,10 @@
-# Shared Cloud signing formats and checks
+# Shared Cloud signing formats and the Spanish tax number check
 
 Use `@waitron/contract` inside Waitron when you need the bytes that a box and Cloud
-sign and verify. The package exports the `waitron-cloud-pair-v3`, `waitron-cloud-pair-v4`, `waitron-cloud-pair-v5`,
+sign and verify, or Waitron's check of a Spanish tax number. The package exports the `waitron-cloud-pair-v3`, `waitron-cloud-pair-v4`, `waitron-cloud-pair-v5`,
 `waitron-cloud-machine-v1`, `waitron-cloud-planned-handover-v1`,
 `waitron-cloud-emergency-handover-v1` and `waitron-cloud-access-v1` formats for Node.js,
-and the check Waitron uses for a Spanish tax number.
+and, for Node.js or a browser, the check Waitron uses for a Spanish tax number.
 It has no runtime dependencies on other Waitron packages.
 
 Use `pairingPayload` and `verifyPairingProof` for v3 pairing requests. Pass an empty
@@ -43,16 +43,6 @@ Use the promoted box’s new Cloud public key to verify its two machine requests
 challenge request for the challenge and from the verified confirmation for the submission. Use the
 old box’s installation ID in both requests. On submission, check the request’s origin and installation
 ID against the confirmation. Give each request a fresh ID and carry the handover ID inside the confirmation.
-
-## Spanish tax numbers
-
-Use `validateSpanishNif` to check a Spanish tax number (NIF) the way Waitron does. It ignores
-spaces, hyphens and letter case. An accepted number returns `{ valid: true, normalized, kind }`,
-where `normalized` is the number in upper case without spaces or hyphens and `kind` is `personal`,
-`foreigner`, `tax-assigned-personal` or `entity`. A refused number returns
-`{ valid: false, reason }`, where `reason` is `empty`, `format` or `checksum`.
-Import it from `@waitron/contract/spanish-nif` in browser code: that entry point loads none of
-the signing code, which needs `node:crypto`.
 
 ## Emergency handover
 
@@ -114,12 +104,22 @@ and a renewal after its lease expires.
 The format tests in `src/signing/installation-proof.test.ts` exercise the signed bytes, both keys
 and the size boundary. The installed consumer exercises a signed request at the maximum chart size.
 
+## Spanish tax numbers
+
+Use `validateSpanishNif` to check a Spanish tax number (NIF) the way Waitron does. It ignores
+spaces, hyphens and letter case. An accepted number returns `{ valid: true, normalized, kind }`,
+where `normalized` is the number in upper case without spaces or hyphens and `kind` is `personal`,
+`foreigner`, `tax-assigned-personal` or `entity`. A refused number returns
+`{ valid: false, reason }`, where `reason` is `empty`, `format` or `checksum`.
+In browser code import it from `@waitron/contract/spanish-nif` (`@waitron-io/contract/spanish-nif`
+from the registry): that entry point loads none of the signing code, which needs `node:crypto`.
+
 ## Checks
 
-Run the format checks and the independent installed-package checks:
+Run the unit tests and the independent installed-package checks:
 
 ```sh
-pnpm --filter @waitron/contract exec vitest run src/signing/pairing-proof.test.ts src/signing/installation-proof.test.ts src/signing/access-lease.test.ts
+pnpm --filter @waitron/contract exec vitest run src/signing/pairing-proof.test.ts src/signing/installation-proof.test.ts src/signing/access-lease.test.ts src/membership-document.test.ts src/spanish-nif.test.ts
 pnpm --filter @waitron/contract test:package
 ```
 

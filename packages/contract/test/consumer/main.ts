@@ -22,6 +22,7 @@ import {
   type PairingV4Claims,
   type PlannedHandoverConfirmation,
 } from "@waitron/contract";
+import { validateSpanishNif as validateSpanishNifFromEntry } from "@waitron/contract/spanish-nif";
 const keys = generateKeyPairSync("ed25519");
 const publicKey = keys.publicKey.export({ type: "spki", format: "der" }).toString("base64url");
 const origin = "https://cloud.example.test",
@@ -263,3 +264,4 @@ assert.deepEqual(validateSpanishNif("b 1234567-4"), {
   kind: "entity",
 });
 assert.deepEqual(validateSpanishNif("B12345678"), { valid: false, reason: "checksum" });
+assert.equal(validateSpanishNifFromEntry, validateSpanishNif);
