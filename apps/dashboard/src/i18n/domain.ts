@@ -107,19 +107,24 @@ const PURCHASE_VAT_KIND_NAMES: NameTable = {
 
 // "USB" and "TCP" stay as-is in both columns: they are protocol names.
 const PRINT_TRANSPORT_NAMES: NameTable = {
-  usb: { en: "USB", es: "USB" },
-  network_tcp: { en: "Network (TCP)", es: "Red (TCP)" },
-  bluetooth: { en: "Bluetooth", es: "Bluetooth" },
-  cloud_poll: { en: "Cloud poll", es: "Sondeo en la nube" },
+  usb: { en: "USB", es: "USB", "ca-ES": "USB" },
+  network_tcp: { en: "Network (TCP)", es: "Red (TCP)", "ca-ES": "Xarxa (TCP)" },
+  bluetooth: { en: "Bluetooth", es: "Bluetooth", "ca-ES": "Bluetooth" },
+  cloud_poll: { en: "Cloud poll", es: "Sondeo en la nube", "ca-ES": "Sondeig al núvol" },
 };
 
 const PRINT_JOB_STATUS_NAMES: NameTable = {
-  queued: { en: "Queued", es: "En cola" },
-  printing: { en: "Printing", es: "Imprimiendo" },
-  held: { en: "Held", es: "En espera" },
-  done: { en: "Done", es: "Hecho" },
-  failed: { en: "Failed", es: "Fallido" },
-  unknown: { en: "May have printed", es: "Puede haberse impreso" },
+  queued: { en: "Queued", es: "En cola", "ca-ES": "En cua" },
+  printing: { en: "Printing", es: "Imprimiendo", "ca-ES": "Imprimint" },
+  held: { en: "Held", es: "En espera", "ca-ES": "En espera" },
+  done: { en: "Done", es: "Hecho", "ca-ES": "Fet" },
+  failed: { en: "Failed", es: "Fallido", "ca-ES": "Ha fallat" },
+  unknown: {
+    en: "May have printed",
+    es: "Puede haberse impreso",
+    "ca-ES": "Pot haver-se imprès",
+    "ca-ES-valencia": "Pot haver-se imprés",
+  },
 };
 
 const DASHBOARD_ACCESS_ROLE_NAMES = {

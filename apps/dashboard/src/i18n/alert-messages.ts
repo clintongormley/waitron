@@ -578,6 +578,8 @@ export const ALERT_MESSAGES: Readonly<
   "agent.silent": {
     en: "Print agent “{agent}” has gone quiet — it has not checked in for several minutes. Printing may be affected.",
     es: "El agente de impresión «{agent}» está en silencio: lleva varios minutos sin dar señales. La impresión puede verse afectada.",
+    "ca-ES":
+      "Fa uns minuts que l’agent d’impressió «{agent}» no es comunica amb Waitron. Pot afectar la impressió.",
   },
   "bill.refund_due_issued": {
     en: "{table}'s {billLabel:bill_label} was overpaid by {amount:money}. Its receipt was issued when the day closed.",
@@ -598,6 +600,7 @@ export const ALERT_MESSAGES: Readonly<
   "printer.jobs_waiting": {
     en: "{count} print job(s) are stuck at “{printer}”. Check the printer on the Printers page.",
     es: "{count} trabajo(s) de impresión atascado(s) en «{printer}». Revisa la impresora en la página de Impresoras.",
+    "ca-ES": "Treballs d’impressió encallats a «{printer}»: {count}.",
   },
   "invoice_delivery.failed": {
     en: "Full invoice {invoice} has not reached its customer: the last attempt to send or print it failed. Send it again from the order, on the till or on the Orders page.",

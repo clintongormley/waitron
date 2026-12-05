@@ -22,6 +22,18 @@ it("registers the dashboard's alert wording on import", () => {
   );
 });
 
+it.each(["ca-ES", "ca-ES-valencia"])("names the blocked printer and job count in %s", (locale) => {
+  expect(alertMessage("printer.jobs_waiting", { count: 2, printer: "Epson" }, locale)).toBe(
+    "Treballs d’impressió encallats a «Epson»: 2.",
+  );
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])("names the disconnected print agent in %s", (locale) => {
+  expect(alertMessage("agent.silent", { agent: "Kitchen" }, locale)).toBe(
+    "Fa uns minuts que l’agent d’impressió «Kitchen» no es comunica amb Waitron. Pot afectar la impressió.",
+  );
+});
+
 it("explains station output failures in English and Spanish without promising rerouting", () => {
   for (const code of [
     "station.printer_down",
