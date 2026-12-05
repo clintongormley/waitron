@@ -204,6 +204,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
       ?data-grip-box=${view.selecting === true || view.gripBox === true}
       ?data-ticked=${view.ticked}
       ?data-plain=${view.plain === true}
+      ?data-single=${Number(line.quantity) === 1}
     >
       <slot class="draft-row-grip" name=${`grip-${index}`}></slot>
       <slot class="draft-row-lead" name=${`lead-${index}`}></slot>
@@ -430,6 +431,22 @@ export const draftRowStyles = css`
   }
   :host .draft-row[data-plain] > .draft-row-end {
     grid-column: 2;
+  }
+  :host([counter-round]) .order-lines > .draft-row[data-plain] {
+    padding-inline-start: var(--wt-space-4);
+  }
+  :host([counter-round]) .order-lines > .draft-row[data-plain][data-single]:not([data-open]) {
+    grid-template-columns: minmax(0, 1fr) var(--wt-space-4);
+  }
+  :host([counter-round]) .order-lines > .draft-row.sent-row {
+    background: var(--wt-color-bg);
+  }
+  :host([counter-round]) .draft-row[data-plain] > .draft-row-open {
+    grid-template-columns: var(--wt-space-6) minmax(0, 1fr) auto;
+    column-gap: var(--wt-space-4);
+  }
+  :host([counter-round]) .draft-row .row-price {
+    font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
   }
   /* At this width the grip and selection box leave too little room for a one-word name. */
   @container (width < ${DRAFT_GRIP_MIN_WIDTH}) {

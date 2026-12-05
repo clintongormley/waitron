@@ -414,6 +414,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     const paidBy = t(payment.method === "cash" ? "tender.cash" : "tender.card");
     const screen = html`<till-paid-screen
       ?data-counter-paid=${counter !== undefined}
+      ?data-counter-docked=${inline}
       ?data-items-paid=${itemView !== undefined}
       .heading=${heading}
       .subtitle=${itemView?.subtitle ?? bill}

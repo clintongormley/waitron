@@ -56,7 +56,6 @@ import {
 import { asksCustomItemPin, isCustomItemRefusal } from "./state/custom-item-refusal.js";
 import * as customRates from "./state/custom-item-rates.js";
 import { CustomItemRatesAsk } from "./widgets/custom-item-rates-dialog.js";
-import { ZoneOfferIndex } from "./state/zone-offer-index.js";
 import {
   TillMenuOffers,
   type BasketRefreshDialogState,
@@ -193,12 +192,6 @@ import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
 import type { SaveKitchenNoteDetail, TillOrderKitchenNote } from "./widgets/order-kitchen-note.js";
 import { WorkingOrderStore } from "./state/working-order.js";
 import { heldRefusal } from "./state/held-refusal.js";
-import {
-  toWireCustomLine,
-  toWireLineExtras,
-  toWireModifiers,
-  toWireProductIdentity,
-} from "./state/order-line.js";
 import { basketLinesOf } from "./state/held-order.js";
 import {
   DRAFT_REFUSALS,
@@ -251,6 +244,15 @@ import "./screens/till-ticket-view.js";
 import { settlementDocumentView } from "./screens/settlement-document-view.js";
 import { CounterHandOver } from "./state/counter-hand-over.js";
 import { CounterPaidSettlement } from "./state/counter-paid-settlement.js";
+import {
+  CounterRound,
+  askCounterDeadEnds,
+  counterOrderOffers,
+  counterSaleLines,
+  hasCounterAdditions,
+  readCounterLines,
+  readPlacedAfterFirstSend,
+} from "./state/counter-round.js";
 import type { SettlementDocumentClose } from "./widgets/settlement-document-dialog.js";
 import "./widgets/settlement-document-dialog.js";
 import {
@@ -1527,6 +1529,12 @@ export class TillApp extends LitElement {
       );
       this.#menuOffers.evaluateBasket(false);
       this.#syncBasketDraft();
+      if (
+        this.#canAddCounterRound() &&
+        this.#counterPaid.view() &&
+        hasCounterAdditions(this.#store)
+      )
+        this.#navigation.closePayReceipt(null, true);
       this.#reconcileSavedDeviceZones();
       this.#reconcileProfileSetup();
     });
@@ -2323,7 +2331,18 @@ export class TillApp extends LitElement {
     expectedEdit: BillEditExpected | null;
     name?: string;
     fromCopy?: true;
+    roundNumber?: number;
   };
+
+  #canAddCounterRound(): boolean {
+    const read = this.#counterBillEdit;
+    return (
+      this.stage === "collect" &&
+      read?.roundNumber !== undefined &&
+      read.visit === this.#store.loadGeneration &&
+      this.capabilities.includes("take-orders")
+    );
+  }
 
   #counterBillName(): string | undefined {
     const order = this.#counterBillEdit;
@@ -4246,7 +4265,7 @@ export class TillApp extends LitElement {
     // replays against the same row rather than filing a second record.
     const id = this.#store.id;
     const basketVisit = this.#store.loadGeneration;
-    const lines = this.#currentSaleLines();
+    const lines = counterSaleLines(this.#store);
     const basketLines = [...this.#store.lines];
     const payload = this.#basketPayload();
     this.errorKey = undefined;
@@ -4463,7 +4482,7 @@ export class TillApp extends LitElement {
     const readerName = this.#readerName(detail.readerId);
     const id = this.#store.id;
     const basketVisit = this.#store.loadGeneration;
-    const lines = this.#currentSaleLines();
+    const lines = counterSaleLines(this.#store);
     const basketLines = [...this.#store.lines];
     const payload = this.#basketPayload();
     this.errorKey = undefined;
@@ -4687,7 +4706,10 @@ export class TillApp extends LitElement {
    * unanswered card payment. */
   #refuseUnreadBasket(collecting: boolean): boolean {
     if (!this.#store.editsHeld || collecting) return false;
-    this.errorKey = heldRefusal(this.#store);
+    this.errorKey =
+      this.#canAddCounterRound() && this.#store.editsHeldFor === "unread"
+        ? "counter.round_reread_failed"
+        : heldRefusal(this.#store);
     return true;
   }
 
@@ -4701,27 +4723,6 @@ export class TillApp extends LitElement {
   #customItemApproval(): { customItemApproval?: CustomItemApproval } {
     const override = this.#store.customItemApproval;
     return override === undefined ? {} : { customItemApproval: { override } };
-  }
-
-  /** Never carries a price: the server re-prices. */
-  #currentSaleLines(): SaleLine[] {
-    return this.#store.lines.map((line) => {
-      if (line.custom !== undefined) return toWireCustomLine(line, this.#store.dining);
-      const saleLine: SaleLine = {
-        ...toWireProductIdentity(line.product),
-        quantity: line.quantity,
-        makeAt: line.makeAt ?? null,
-        ...toWireLineExtras(line),
-        ...toWireModifiers(line),
-      };
-      if (line.workingOrderLineId !== undefined) {
-        saleLine.workingOrderLineId = line.workingOrderLineId;
-      }
-      if (line.setMenuId !== undefined) {
-        saleLine.setMenuId = line.setMenuId;
-      }
-      return saleLine;
-    });
   }
 
   /** There is one question window: a question still waiting when another opens gets `null`, the
@@ -4741,52 +4742,17 @@ export class TillApp extends LitElement {
     resolve?.(decision);
   }
 
-  async #askCounterDeadEnds(
-    step: "pay" | "place",
+  #askCounterDeadEnds(
+    step: "pay" | "place" | "edit",
     proceedWithoutAnswer = true,
     clearInactiveChoices = false,
-  ): Promise<boolean> {
-    const id = this.#store.id;
-    const question = limited(3_000);
-    let answer: DeadEndAnswer | undefined;
-    try {
-      answer = await Promise.race([
-        this.api.askSaleDeadEnds({
-          step,
-          lines: this.#currentSaleLines(),
-          dining: this.#store.dining,
-          ...(this.#store.persisted
-            ? { workingOrderId: id }
-            : { zoneId: this.counterServiceZoneId }),
-        }),
-        pause(question.signal).then(() => undefined),
-      ]);
-    } catch {
-      return proceedWithoutAnswer;
-    } finally {
-      question.done();
-    }
-    if (this.#store.id !== id) return false;
-    if (answer === undefined) return proceedWithoutAnswer;
-    if (clearInactiveChoices) {
-      // The question lists only unresolved routes, so an invalid explicit choice can have no row.
-      // A custom line keeps its station: cleared, it would go Nowhere instead of normal routing.
-      const available = new Set(answer.stations.map((station) => station.id));
-      this.#store.lines.forEach((line, index) => {
-        if (line.custom === undefined && line.makeAt !== undefined && !available.has(line.makeAt))
-          this.#store.setLineMakeAt(index, undefined);
-      });
-    }
-    if (!answer.sends || answer.deadEnds.length === 0) return true;
-    const decision = await this.#openDeadEnds(answer, true);
-    if (decision === null || this.#store.id !== id) return false;
-    for (const [key, stationId] of Object.entries(decision.choices)) {
-      const index = Number(key);
-      if (Number.isInteger(index)) this.#store.setLineMakeAt(index, stationId);
-    }
-    for (const index of decision.removed.map(Number).sort((a, b) => b - a))
-      if (Number.isInteger(index)) this.#store.removeLine(index);
-    return this.#store.lineCount > 0;
+  ) {
+    return askCounterDeadEnds(this.api, this.#store, this.counterServiceZoneId, {
+      step,
+      proceedWithoutAnswer,
+      clearInactiveChoices,
+      open: this.#openDeadEnds.bind(this),
+    });
   }
 
   async #askStoredDeadEnds(
@@ -4844,12 +4810,17 @@ export class TillApp extends LitElement {
 
   #onCheckBeforeTender(event: Event): void {
     const { resolve } = (event as CustomEvent<{ resolve: (proceed: boolean) => void }>).detail;
-    if (this.#paymentsPaused()) {
+    const tender = event.target as HTMLElement & { store?: WorkingOrderStore };
+    const unsent =
+      tender.store === this.#store &&
+      this.#canAddCounterRound() &&
+      hasCounterAdditions(this.#store);
+    if (unsent || this.#paymentsPaused()) {
+      if (unsent && !this.#refuseUnreadBasket(false)) this.errorKey = "bill_pay.unsent";
       event.preventDefault();
       resolve(false);
       return;
     }
-    const tender = event.target as HTMLElement & { store?: WorkingOrderStore };
     if (tender.store !== this.#store || this.stage !== "order") return;
     event.preventDefault();
     const asks = asksCustomItemPin(this.#store, this.permissions);
@@ -5167,10 +5138,10 @@ export class TillApp extends LitElement {
    * is no longer unsaved. */
   async #readBackSaved(id: string, session: number, visit: number): Promise<boolean> {
     const unlock = this.#store.lockEdits();
-    const offerOf = this.#offerOfHeldOrder(id);
+    const offerOf = this.#counterOffers(undefined, id);
     const [order, listed] = await Promise.all([
       this.api.retrieveWorkingOrder(id).catch(() => undefined),
-      this.#readStoredLines(id),
+      readCounterLines(this.api, id),
     ]);
     const zone =
       order === undefined
@@ -5226,6 +5197,7 @@ export class TillApp extends LitElement {
   };
 
   #placeEditLock?: { id: string; visit: number; unlock: () => void };
+  readonly #counterRound = new CounterRound();
 
   #releasePlaceEditLock(): void {
     this.#placeEditLock?.unlock();
@@ -5252,6 +5224,12 @@ export class TillApp extends LitElement {
     closedZoneId?: string,
   ): Promise<void> {
     if (this.placing || this.#refuseUnreadBasket(false) || this.#refuseOverLimit(true)) return;
+    const round = this.stage === "collect";
+    if (
+      round &&
+      (!this.#canAddCounterRound() || this.submitting || !hasCounterAdditions(this.#store))
+    )
+      return;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.#onPlaceOrder(false, false, false, confirmed, zoneId);
     if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
@@ -5303,11 +5281,11 @@ export class TillApp extends LitElement {
         pending.api === api &&
         pending.basket === this.#basketPayload() &&
         pending.invoice === invoice;
-      if (!replay) {
+      if (!replay && !round) {
         this.#unconfirmedPlace = undefined;
         if (!(await this.#askCounterDeadEnds("place", !refusalRetry, clearInactiveChoices))) return;
         if (!current()) return;
-        const lines = this.#currentSaleLines();
+        const lines = counterSaleLines(this.#store);
         const rows = [...this.#store.lines];
         const label = this.#store.label;
         const payload = this.#basketPayload();
@@ -5362,16 +5340,38 @@ export class TillApp extends LitElement {
           invoice,
         };
       }
+      if (
+        round &&
+        !this.#heldPlaceEditLock() &&
+        (!(await this.#askCounterDeadEnds("edit", !refusalRetry, clearInactiveChoices)) ||
+          !current())
+      )
+        return;
       reachedPlace = true;
-      await (lateSend === undefined
-        ? api.placeOrder(id, null)
-        : api.placeOrder(id, null, lateSend));
+      if (round) {
+        await this.#counterRound.send(api, this.#store, {
+          expectedEdit: this.#counterExpectedEdit(id),
+          lateSend,
+          closedZoneId,
+          ...this.#customItemApproval(),
+        });
+      } else {
+        await (lateSend === undefined
+          ? api.placeOrder(id, null)
+          : api.placeOrder(id, null, lateSend));
+      }
       if (!current()) return;
       this.#releasePlaceEditLock();
       this.#unconfirmedPlace = undefined;
       this.stage = "collect";
       this.#navigation.openCounterCollect(id);
       placed = true;
+      if (!round && this.capabilities.includes("take-orders")) {
+        const read = await readPlacedAfterFirstSend((signal) =>
+          this.#loadPlacedCounterOrder(id, () => !current(), signal),
+        );
+        if (read !== undefined) basketVisit = this.#store.loadGeneration;
+      }
     } catch (error) {
       // `place.refused`, not `sale.refused`: placing takes no tender, so its message says nothing
       // about refunds.
@@ -5386,6 +5386,20 @@ export class TillApp extends LitElement {
         else this.#releasePlaceEditLock();
       }
       if (!isNetworkFailure(error)) this.#unconfirmedPlace = undefined;
+      if (round && (error as { code?: string }).code === "working_order.out_of_date") {
+        const additions = this.#store.lines.filter(
+          ({ workingOrderLineId }) => workingOrderLineId === undefined,
+        );
+        const read = await readPlacedAfterFirstSend((signal) =>
+          this.#loadPlacedCounterOrder(id, () => !current(), signal, null, true),
+        );
+        if (this.#hasLeftCounterOrder(id, session)) return;
+        if (read) {
+          this.#store.appendLines(additions);
+          this.errorKey = "held.changed_elsewhere";
+        } else this.errorKey = { code: "working_order.out_of_date" };
+        return;
+      }
       if (this.#askChangedDish(error, "save", () => retry(lateSend))) return;
       if (askCounterClosedZone(error, this.#presentLateSend, basketLines, retry, current)) return;
       const stored = storedLateSendAsked(error, basketLines);
@@ -5421,6 +5435,15 @@ export class TillApp extends LitElement {
       this.placing = false;
     }
     if (!current()) return;
+    if (placed && round) {
+      this.#commitBasket(this.#basketPayload());
+      this.#store.holdEditsUntilLoad();
+      if (
+        (await this.#reloadCounterOrder(id, session)) === "unread" &&
+        !this.#hasLeftCounterOrder(id, session)
+      )
+        this.errorKey = "counter.round_reread_failed";
+    }
     if (placed)
       void this.#refreshListsAfterWrite(session, [["waiting", "refresh.waiting_after_place"]]);
     if (refreshed !== undefined)
@@ -6308,7 +6331,7 @@ export class TillApp extends LitElement {
       session === this.#operatorSession &&
       api === this.api &&
       basketVisit === this.#store.loadGeneration;
-    const lines = this.#currentSaleLines();
+    const lines = counterSaleLines(this.#store);
     const basketLines = [...this.#store.lines];
     this.errorKey = undefined;
     let refreshed: "adopted" | "confirming" | "failed" | undefined;
@@ -6502,47 +6525,18 @@ export class TillApp extends LitElement {
     signal?: AbortSignal,
     stationChoiceOwner: object | null = null,
   ): Promise<boolean | undefined> {
-    const offerOf = this.#offerOfHeldOrder(id, signal);
+    const offerOf = this.#counterOffers(signal, id);
     const [order, listed] = await Promise.all([
       signal === undefined
         ? this.api.retrieveWorkingOrder(id)
         : this.api.retrieveWorkingOrder(id, { signal }),
-      this.#readStoredLines(id, signal),
+      readCounterLines(this.api, id, signal),
     ]);
     const offered = await offerOf(order.zoneId);
     if (left?.() === true) return undefined;
     this.#loadIntoBasket(order, listed, stationChoiceOwner, offered);
     this.stage = "order";
     return listed !== null;
-  }
-
-  /** Starts reading the offer of the zone the held list places order `id` in, beside the order's
-   * own read; the answer reads again when the order turns out to be in another zone. */
-  #offerOfHeldOrder(
-    id: string,
-    signal?: AbortSignal,
-  ): (zoneId: string | null) => Promise<TillProduct[] | undefined> {
-    const listed = this.heldOrders.find((held) => held.id === id)?.zoneId;
-    const early = listed === undefined ? undefined : this.#offerOfZone(listed, signal);
-    // Keeps a failed early read from being reported as unhandled.
-    early?.catch(() => undefined);
-    return (zoneId) =>
-      early !== undefined && zoneId === listed ? early : this.#offerOfZone(zoneId, signal);
-  }
-
-  /** What `zoneId` offers now; undefined, leaving the counter's offer to judge, for the counter's
-   * own zone or no zone. A failed read rejects: judging by the counter's offer instead would drop
-   * what only the order's zone offers. */
-  async #offerOfZone(
-    zoneId: string | null,
-    signal?: AbortSignal,
-  ): Promise<TillProduct[] | undefined> {
-    if (zoneId === null || zoneId === this.counterServiceZoneId) return undefined;
-    const offers = new ZoneOfferIndex();
-    offers.load(
-      await this.#menuOffers.readZoneOffers(zoneId, signal === undefined ? undefined : { signal }),
-    );
-    return offers.products();
   }
 
   /** Replaces the basket with `order`, its lines judged against `offered`. */
@@ -6586,6 +6580,7 @@ export class TillApp extends LitElement {
       expectedEdit: structuredClone(order.expectedEdit),
       name: order.billName,
       fromCopy: order.fromCopy,
+      roundNumber: listed !== null && order.canAddRound ? order.orderNumber : undefined,
     };
     this.#counterStoredInvoice = storedInvoiceOf(order.id, order);
     this.counterDiningChoice = { orderId: order.id, choice: order.diningChoice };
@@ -6603,13 +6598,9 @@ export class TillApp extends LitElement {
     return this.heldOrders.some((held) => held.id === orderId && paidInPart(held));
   }
 
-  async #readStoredLines(orderId: string, signal?: AbortSignal): Promise<StoredLines | null> {
-    try {
-      const { lines, revision } = await this.api.getTabLines(orderId, { signal });
-      return { orderId, revision, lines };
-    } catch {
-      return null;
-    }
+  #counterOffers(signal?: AbortSignal, id?: string) {
+    const listed = this.heldOrders.find((held) => held.id === id)?.zoneId;
+    return counterOrderOffers(this.#menuOffers, () => this.counterServiceZoneId, signal, listed);
   }
 
   async #loadPlacedCounterOrder(
@@ -6617,14 +6608,17 @@ export class TillApp extends LitElement {
     left: () => boolean,
     signal: AbortSignal,
     stationChoiceOwner: object | null = null,
+    keepAdditions = false,
   ): Promise<boolean | undefined> {
     const api = this.api;
-    const [order, listed] = await Promise.all([
-      api.retrievePlacedOrder(id, { signal }),
-      this.#readStoredLines(id, signal),
-    ]);
-    const offered = await this.#offerOfZone(order.zoneId, signal);
+    const { order, listed, offered } = await this.#counterRound.read(
+      api,
+      id,
+      signal,
+      this.#counterOffers(signal),
+    );
     if (api !== this.api || left() || signal.aborted) return undefined;
+    if (keepAdditions && (listed === null || !order.canAddRound)) return false;
     this.#loadIntoBasket(order, listed, stationChoiceOwner, offered);
     this.stage = "collect";
     this.collectFlow = "ticket_then_pay";
@@ -14524,7 +14518,7 @@ export class TillApp extends LitElement {
     this.sendingTender = "pay";
     try {
       if (!this.#store.persisted) {
-        const lines = this.#currentSaleLines();
+        const lines = counterSaleLines(this.#store);
         const parked = await this.#overLimit.park(this.api, {
           id,
           lines,
@@ -14556,7 +14550,7 @@ export class TillApp extends LitElement {
       } else if (
         !(await this.#syncIfDirty(
           id,
-          this.#currentSaleLines(),
+          counterSaleLines(this.#store),
           [...this.#store.lines],
           this.#store.label,
           lateSend,
@@ -14642,7 +14636,7 @@ export class TillApp extends LitElement {
     const visit = this.#store.loadGeneration;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
-      const read = await this.#readStoredLines(id, limit.signal);
+      const read = await readCounterLines(this.api, id, limit.signal);
       if (read?.revision !== this.#store.revision || visit !== this.#store.loadGeneration)
         return false;
       this.counterLines = read;
@@ -16440,7 +16434,7 @@ export class TillApp extends LitElement {
       const counterPaid = this.#counterPaid.view();
       return html`<till-counter-screen
         .paidPane=${counterPaid !== undefined}
-        .paidSplit=${this.#counterPaid.split(this.#store.id, this.#operatorSession)}
+        .roundNumber=${this.#canAddCounterRound() ? this.#counterBillEdit?.roundNumber : undefined}
         .sumUpConnected=${this.sumUpConnected}
         .setMenuBill=${bill?.setMenus}
         .setMenuCopies=${copies}

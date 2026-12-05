@@ -120,4 +120,9 @@ test("a display-only row shows the dish with nothing to choose", async () => {
   const shown = row.shadowRoot!.querySelector(".row")!;
   expect(shown.querySelector("#dish-label")!.textContent).toBe("Croquetas");
   expect(shown.querySelector("#dish-amount")!.textContent).toBe("€12.00");
+  row.style.setProperty("--wt-color-surface", "rgb(95, 105, 115)");
+  row.style.setProperty("--wt-color-surface-lifted", "rgb(15, 25, 35)");
+  expect(getComputedStyle(shown).backgroundColor).toBe("rgb(95, 105, 115)");
+  row.setAttribute("highlighted", "");
+  expect(getComputedStyle(shown).backgroundColor).toBe("rgb(15, 25, 35)");
 });

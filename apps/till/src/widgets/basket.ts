@@ -8,6 +8,7 @@ import {
 import "./modifier-picker.js";
 import "./order-kitchen-note.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
+import { counterBasketRows, counterRoundHeading } from "./counter-basket-rows.js";
 import type { SaveKitchenNoteDetail } from "./order-kitchen-note.js";
 import { billNoteMenu } from "./bill-note-menu.js";
 import { quantityText } from "./dish-format.js";
@@ -82,15 +83,11 @@ export interface StoredLines {
   lines: readonly TabLine[];
 }
 
-/**
- * The running order. It holds no basket state of its own, so it can never disagree with the store the
- * pay flow reads.
- */
 @customElement("till-basket")
 export class TillBasket extends LitElement {
   static override styles = basketStyles;
 
-  /** The order this basket shows and mutates. Set before the widget connects (its lifecycle subscribes). */
+  /** The same working order payment reads. Set before the widget connects and subscribes. */
   @property({ attribute: false }) store!: WorkingOrderStore;
   @property({ attribute: false }) coursePrices?: ReadonlyMap<OrderLine, CoursePrice>;
   @property({ attribute: false }) placedPrice?: (line: OrderLine) => string | undefined;
@@ -117,6 +114,7 @@ export class TillBasket extends LitElement {
   /** The screen puts each new row's selection box in its grip's column at rest too. */
   @property({ type: Boolean }) gripBoxes = false;
   @property({ type: Boolean }) readOnly = false;
+  @property({ type: Boolean, attribute: "counter-round", reflect: true }) counterRound = false;
   @property({ type: Boolean }) allowPickRemoval = false;
   @property({ attribute: false }) draftParent?: object;
   @property({ attribute: false }) courses: readonly TillCourse[] = [];
@@ -185,6 +183,7 @@ export class TillBasket extends LitElement {
     const listed = this.#listed(line, storedListing(this.store, this.storedLines));
     return (
       this.readOnly ||
+      (this.counterRound && line.workingOrderLineId !== undefined) ||
       this.store.editsLocked ||
       (listed !== undefined && (listed.sentAt !== null || listed.firedAt !== null))
     );
@@ -609,32 +608,39 @@ export class TillBasket extends LitElement {
     });
     const listing = storedListing(this.store, this.storedLines);
     const recordedLine = this.modifierLine ? this.#sentLine(this.modifierLine) : undefined;
-    const adjustable = this.readOnly
-      ? null
-      : adjustableListing(this.store, listing, this.orderInFlight);
+    const adjustable =
+      this.readOnly || this.counterRound
+        ? null
+        : adjustableListing(this.store, listing, this.orderInFlight);
     const rows = shown.map(([line, index]) => {
       const listed = this.#listed(line, listing);
+      const recorded = listed ?? this.#sentLine(line);
+      const at = recorded?.sentAt ?? recorded?.firedAt ?? null;
       const sent = listed !== undefined && (listed.sentAt !== null || listed.firedAt !== null);
       return {
         line,
         index,
         listed,
         sent,
-        counterSent: this.counterTicket && (sent || this.#sentLine(line) !== undefined),
+        counterSent:
+          this.counterTicket &&
+          (at !== null ||
+            (this.counterRound &&
+              (line.workingOrderLineId !== undefined || this.store.editsHeldFor === "unread"))),
+        at,
       };
     });
-    const sentRows = rows.filter((row) => row.counterSent);
-    const ordered =
-      sentRows.length === 0 ? rows : [...sentRows, ...rows.filter((row) => !row.counterSent)];
+    const { ordered, sentRows } = counterBasketRows(rows, this.counterRound);
     return html`
       ${beforeLines} ${this.#pausedNote()}
       <div class="order-lines" ?data-course-prices=${this.coursePrices !== undefined}>
-        ${sentRows.length === 0 ? nothing : html`<h3 class="counter-sent-heading" data-counter-sent>${t("table.sent_title")}</h3>`}
-        ${ordered.map(({ line, index, listed, sent, counterSent }) => {
+        ${sentRows.length === 0 || this.counterRound ? nothing : html`<h3 class="counter-sent-heading" data-counter-sent>${t("table.sent_title")}</h3>`}
+        ${ordered.map(({ line, index, listed, sent, counterSent }, position) => {
+          const heading = this.counterRound ? counterRoundHeading(ordered, position) : nothing;
           const setMenuPrice = line.setMenuId === undefined ? undefined : this.placedPrice?.(line);
           const ended = line.blocked === undefined ? line.endedPeriod : undefined;
           const discountIds = this.#discountLineIds(line);
-          const compactSent = counterSent && this.readOnly;
+          const compactSent = counterSent && (this.readOnly || this.counterRound);
           if (
             line.custom === undefined &&
             (!this.counterTicket || line.setMenuId === undefined) &&
@@ -675,17 +681,19 @@ export class TillBasket extends LitElement {
                 else this.dispatchEvent(draftRowTap(this.store, line, index));
               },
             });
-            return this.discounts === null
-              ? row
-              : html`${row}${discountsUnder(
-                  this.discounts,
-                  [...discountIds.dish, ...discountIds.extras.flat()],
-                  compactSent,
-                  [...discountIds.unclaimed, ...discountIds.extras.flat()],
-                )}`;
+            return html`${heading}${row}${
+              this.discounts === null
+                ? nothing
+                : discountsUnder(
+                    this.discounts,
+                    [...discountIds.dish, ...discountIds.extras.flat()],
+                    compactSent,
+                    [...discountIds.unclaimed, ...discountIds.extras.flat()],
+                  )
+            }`;
           }
           return html`
-            <slot name=${`before-${index}`}></slot>
+            ${heading}<slot name=${`before-${index}`}></slot>
             <div
               class=${ended === undefined ? "entry" : "entry period-ended-entry"}
               part=${counterSent ? "entry sent-entry" : "entry"}
@@ -986,7 +994,7 @@ export class TillBasket extends LitElement {
   /** `−` is disabled at 1: removing a line is the × control's job, never the stepper's. A dish the
    * kitchen has has no `−`: less of it leaves only through Cancel. */
   #quantityCell(line: OrderLine, index: number, sent: boolean) {
-    if (this.readOnly || line.setMenuId !== undefined)
+    if (this.readOnly || (this.counterRound && sent) || line.setMenuId !== undefined)
       return html`<span class="qty">${quantityLabel(line)}</span>`;
     if (!soldByTheUnit(line.product)) {
       const amount = quantityLabel(line);
@@ -1042,7 +1050,6 @@ export class TillBasket extends LitElement {
     return this.store.sending || this.store.editsLocked || this.orderInFlight;
   }
 
-  /** The dish as listed, by the stored line it came from. */
   #listed(line: OrderLine, listing: StoredLines | null): TabLine | undefined {
     const id = line.workingOrderLineId;
     if (id === undefined || listing === null) return undefined;
@@ -1216,7 +1223,7 @@ export class TillBasket extends LitElement {
       listing === null || line.workingOrderLineId === undefined
         ? undefined
         : this.#nutritionById.get(line.workingOrderLineId);
-    return row?.sentAt == null ? undefined : row;
+    return row?.sentAt == null && row?.firedAt == null ? undefined : row;
   }
 
   #nutrition(line: OrderLine) {

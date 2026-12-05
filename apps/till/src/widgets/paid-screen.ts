@@ -102,6 +102,21 @@ export class TillPaidScreen extends LitElement {
         padding-block-start: var(--wt-space-2);
       }
 
+      @media (height < 800px) {
+        :host([data-counter-docked]) .tick {
+          margin-block-start: var(--wt-space-2);
+          inline-size: var(--wt-tap-min);
+          block-size: var(--wt-tap-min);
+        }
+        :host([data-counter-docked]) slot:not(.given) + wt-amount-block {
+          padding-block-start: var(--wt-space-1);
+        }
+        :host([data-counter-docked]) wt-foot-button-bar {
+          --wt-foot-padding-bottom: var(--wt-space-2);
+          --wt-foot-action-height: calc(var(--wt-tap-min) + var(--wt-space-1));
+        }
+      }
+
       slot[name="result"]::slotted(*) {
         margin: var(--wt-space-4) var(--wt-space-3) 0;
       }

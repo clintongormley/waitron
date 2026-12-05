@@ -341,6 +341,7 @@ export class TillTenderPay extends LitElement {
   @property({ attribute: false }) counterFoot?: {
     amount: string | null;
     sendCount: number | null;
+    round?: boolean;
     busy: boolean;
     openMenu?: () => void;
   };
@@ -1190,6 +1191,7 @@ export class TillTenderPay extends LitElement {
       payDisabled: empty || this.busy,
       sendDisabled: this.busy,
       sendCount: foot.sendCount,
+      counterRound: foot.round,
       busy: foot.busy,
       onPay: () => this.#openPaymentWindow(),
       onSend: () => this.#place(),

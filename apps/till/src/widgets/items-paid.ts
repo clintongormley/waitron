@@ -82,11 +82,17 @@ export const itemsPaidStyles = css`
   .items-paid-remaining wt-dish-pick-row::part(mark) {
     display: none;
   }
+  [data-counter-paid] .items-paid-remaining h2 {
+    font-size: var(--wt-font-size-md);
+  }
+  [data-counter-paid] .items-paid-remaining wt-dish-pick-row::part(row) {
+    font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+  }
 `;
 
 const money = (amount: Parameters<typeof formatMoney>[0]) => formatMoney(amount, currentLocale());
 
-export function paidDishNames(dishes: PaidDishes): string {
+function paidDishNames(dishes: PaidDishes): string {
   return payPortionGroups(dishes)
     .map((group) => {
       const { name, quantity } = group[0]!;
@@ -109,7 +115,11 @@ function paidCard(label: string, { amount, dishes, tip }: PaidItems, handOver?: 
   </section>`;
 }
 
-function remainingDishes(label: string, lines: readonly PayLine[]) {
+function remainingDishes(
+  label: string,
+  lines: readonly PayLine[],
+  addedLines?: ReadonlySet<string>,
+) {
   return html`<section class="items-paid-remaining">
     <h2>${label}</h2>
     ${payPortionGroups(lines).map((group) => {
@@ -117,6 +127,7 @@ function remainingDishes(label: string, lines: readonly PayLine[]) {
       const grouped = group.length > 1;
       return html`<wt-dish-pick-row
         .displayOnly=${true}
+        ?highlighted=${group.some(({ lineId }) => addedLines?.has(lineId) === true)}
         .label=${name}
         .quantity=${formatDecimalInput(grouped ? String(group.length) : quantity, currentLocale())}
         .amount=${money(grouped ? sumDecimals(group.map((line) => decimal(line.total))) : total)}
@@ -129,6 +140,7 @@ export interface CounterPaidCard {
   number: number;
   sourceNumber: number | undefined;
   collected: boolean;
+  addedLines?: ReadonlySet<string>;
   waitingForHandOver: boolean;
   handOverError?: HandOverRefusal;
   handOver?: () => void;
@@ -172,6 +184,7 @@ export function counterItemsPaid(
               amount: money(due),
             }),
             lines,
+            counter.addedLines,
           )
     }
   `;

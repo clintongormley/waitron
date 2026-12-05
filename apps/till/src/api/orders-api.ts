@@ -163,6 +163,7 @@ export interface HeldOrder {
   invoiceDelivery?: InvoiceDeliveryChoice;
   /** Only on a placed order whose invoice is issued. */
   invoiced?: true;
+  canAddRound?: true;
   /** Only on an open or placed order copied from the old box (an emergency switch or a restore)
    * that can still be answered "Has this table paid?". */
   fromCopy?: true;
@@ -216,6 +217,16 @@ export type OrderFlow = "prepay" | "ticket_then_pay";
 export interface PlaceOrderResult {
   id: string;
   status: "placed";
+}
+
+export interface CounterRoundRequest {
+  submissionId: string;
+  revision: number;
+  expectedEdit: BillEditExpected | null;
+  lines: SaleLine[];
+  lateSend?: LateSend;
+  closedZoneId?: string;
+  customItemApproval?: CustomItemApproval;
 }
 /** One dish line's edit. An absent field keeps the line's own; a null `note` clears it; `options` and
  * `extras`, when present, replace the line's whole set. */
@@ -447,6 +458,13 @@ export class OrdersApi extends FloorApi {
       expectedEdit,
       ...(lateSend === undefined ? {} : { lateSend }),
     });
+  }
+
+  sendCounterRound(
+    id: string,
+    request: CounterRoundRequest,
+  ): Promise<PlaceOrderResult & { revision: number }> {
+    return this.#request(`/api/working-orders/${id}/rounds`, "POST", request);
   }
   /**
    * Hand a fired order to the customer → `POST /api/orders/:id/collect`: a settled one, or a counter

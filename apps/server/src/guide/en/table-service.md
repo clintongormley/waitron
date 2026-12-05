@@ -673,10 +673,16 @@ Look for the speech bubble below the dish’s options to read its note on the or
 On **Counter**, adding the same dish with the same choices adds to its row. Tap the row to change
 the quantity or open **Options** or **Note**. Tap **×** to return to the order. To give two portions
 different notes, tap the chevron beside the row and open each portion separately. Use **Pay** as soon as the guest is ready
-to pay, or **Send** to start preparation first if your counter offers it. Open the sent order
-from **Waiting** when the guest comes to pay. Use your browser’s Back button to close a separate
+to pay, or **Send** to start preparation first if your counter offers it. Open the sent order from
+**Waiting** to take payment. Use your browser’s Back button to close a separate
 **Pay** window and return to the order. Go back again to leave the order in **Waiting**. On a narrow
 screen, **Menu** opens the dishes and **Order** brings you back to the ticket.
+
+When your counter takes payment after sending, you can add more dishes to the sent order. Use
+**Send** to send the new round to the kitchen.
+If you've just paid for some dishes, you can pick the next dish beside **Paid** on a wide till. On
+a phone, choose **Back to** the order number, then **Menu**. The paid dishes stay on their own bill.
+Send or remove the unsent dishes before taking the next payment.
 
 ## Get back to your tables with unsent dishes {#unsent-tables}
 

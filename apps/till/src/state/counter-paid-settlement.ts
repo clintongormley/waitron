@@ -7,7 +7,7 @@ import type { CounterPaidCard } from "../widgets/items-paid.js";
 import type { HandOverRefusal } from "./counter-hand-over.js";
 import { COUNTER_REFRESH_INTERVAL_MS, watchCounterOrders } from "./counter-ready.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "./draft-request.js";
-import type { PaidDishes, PaidItems, readItemsSource } from "./items-paid.js";
+import type { PaidItems, readItemsSource } from "./items-paid.js";
 import type { SettlementDocument } from "./till-app-types.js";
 
 type Remaining = Awaited<ReturnType<typeof readItemsSource>>;
@@ -40,6 +40,7 @@ interface Visit {
   handOverError?: HandOverRefusal;
   read: number;
   remaining?: Remaining;
+  addedLines?: ReadonlySet<string>;
   paidRead?: AbortController;
   paidListed?: boolean;
   paidRetryAt?: number;
@@ -49,7 +50,7 @@ export class CounterPaidSettlement implements ReactiveController {
   #visit?: Visit;
   #live?: TillLiveConnection;
   #watch?: { stop(): void };
-  #source?: { id: string; visit: number; number: number; dishes: PaidDishes };
+  #source?: { id: string; visit: number };
   #paidRetry?: ReturnType<typeof setTimeout>;
 
   constructor(
@@ -63,15 +64,11 @@ export class CounterPaidSettlement implements ReactiveController {
     return this.#source?.id === id && this.#source.visit === visit;
   }
 
-  split(id: string, visit: number) {
-    return this.follows(id, visit) ? this.#source : undefined;
-  }
-
   open(document: SettlementDocument, id: string, number: number, visit: number): void {
     this.#stopPaidCheck();
     const source = this.actions.waiting().find((row) => row.id === (document.returnTo ?? id));
     if (document.returnTo !== undefined && document.items !== undefined)
-      this.#source = { id: document.returnTo, visit, number, dishes: document.items.dishes };
+      this.#source = { id: document.returnTo, visit };
     this.#visit = {
       document,
       id,
@@ -110,6 +107,11 @@ export class CounterPaidSettlement implements ReactiveController {
     ]);
     if (visit !== this.#visit || visit.document !== this.actions.document() || read !== visit.read)
       return;
+    if (visit.remaining && remaining) {
+      const previous = new Set(visit.remaining.lines.map(({ id }) => id));
+      const added = remaining.lines.filter(({ id }) => !previous.has(id));
+      if (added.length > 0) visit.addedLines = new Set(added.map(({ id }) => id));
+    }
     visit.remaining = remaining;
     const waiting = this.actions.waiting();
     visit.sourceNumber ??= waiting.find((row) => row.id === source)?.orderNumber;
@@ -196,6 +198,7 @@ export class CounterPaidSettlement implements ReactiveController {
       waitingForHandOver: waiting !== undefined,
       handOver: waiting?.canHandOver === true ? () => void this.#handOver(visit) : undefined,
       remaining: visit.remaining,
+      addedLines: visit.addedLines,
       retry: () => void this.#refresh(visit),
     };
   }

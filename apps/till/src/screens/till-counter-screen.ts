@@ -1,5 +1,4 @@
-import { orderLabelFor, type CounterPaidSettlement } from "../state/counter-paid-settlement.js";
-import { paidDishNames } from "../widgets/items-paid.js";
+import { orderLabelFor } from "../state/counter-paid-settlement.js";
 import { receiptStatus, serviceStatus } from "../widgets/service-period.js";
 import type { BillDiscountsView } from "../widgets/bill-discount-row.js";
 import type { MenuState } from "../api/client.js";
@@ -11,7 +10,7 @@ import { savedOrderTotal } from "../state/bill-total.js";
 import { LitElement, type TemplateResult, type PropertyValues, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { menuGrid } from "@waitron/ui";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { StoreChangeController } from "../state/store-controller.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -190,7 +189,11 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) zones: FloorZone[] = [];
   @property() orderFlow: OrderFlow = "prepay";
   @property({ type: Boolean }) paidPane = false;
-  @property({ attribute: false }) paidSplit?: ReturnType<CounterPaidSettlement["split"]>;
+  @property({ attribute: false }) roundNumber?: number;
+
+  get #editsDraft(): boolean {
+    return this.stage === "order" || this.roundNumber !== undefined;
+  }
   @property() stage: "order" | "collect" = "order";
   /** The stored order's pending discounts, drawn in the basket. */
   @property({ attribute: false }) discounts: BillDiscountsView | null = null;
@@ -244,7 +247,7 @@ export class TillCounterScreen extends LitElement {
   readonly #inOrder = memoNewOrderByProduct();
   readonly #openRow = new OpenDraftRow(
     this,
-    () => this.stage === "collect" || this.busy || this.orderInFlight,
+    () => !this.#editsDraft || this.busy || this.orderInFlight,
     () => this.store,
     () => this.renderRoot.querySelector(".basket-cell") ?? this,
   );
@@ -287,8 +290,8 @@ export class TillCounterScreen extends LitElement {
       .servedProducts=${this.#searchProducts(served, "", this.selectedFilters)}
       .unfilteredServedProducts=${this.#unfilteredSearchProducts(served, "", EMPTY_MENU_FILTERS)}
       .store=${this.store}
-      .locked=${this.stage === "collect"}
-      .weighs=${!this.wide && this.stage === "order"}
+      .locked=${!this.#editsDraft || (this.roundNumber !== undefined && (this.busy || this.orderInFlight || this.store.editsLocked))}
+      .weighs=${!this.wide && this.#editsDraft}
       .inOrder=${this.#inOrder(this.store.lines)}
       .readOrderSheetInsets=${this.#readOrderSheetInsets}
       countWords="items"
@@ -369,10 +372,13 @@ export class TillCounterScreen extends LitElement {
     return this.wide ? this.renderRoot.querySelector(".basket-cell") : null;
   }
 
-  readonly #paneResize = new ResizeObserver(() => {
+  readonly #notifyPaneResize = () => {
+    if (!this.isConnected) return;
     this.#placeOrderPanels();
     this.dispatchEvent(new CustomEvent("order-pane-resized", { bubbles: true, composed: true }));
-  });
+  };
+
+  readonly #paneResize = new ResizeObserver(this.#notifyPaneResize);
 
   readonly #wideProbe = new WideProbe(this, (wide) => this.#measure(wide));
 
@@ -383,9 +389,11 @@ export class TillCounterScreen extends LitElement {
   }
 
   #measure(wide: boolean): void {
+    if (this.wide === wide) return;
     if (wide && !this.wide) this.menuOpen = false;
     const narrowed = this.wide && !wide;
     this.wide = wide;
+    void this.updateComplete.then(this.#notifyPaneResize);
     if (narrowed) void this.#focusShown((this.renderRoot as ShadowRoot).activeElement);
   }
 
@@ -519,7 +527,7 @@ export class TillCounterScreen extends LitElement {
   }
 
   #takesCustomItems(): boolean {
-    return this.customItem && this.stage === "order";
+    return this.customItem && this.#editsDraft;
   }
 
   #customItemWindow(): TemplateResult | typeof nothing {
@@ -597,17 +605,18 @@ export class TillCounterScreen extends LitElement {
       : html`<till-last-added
           .store=${this.store}
           .disabled=${this.busy || this.orderInFlight}
-          .readOnly=${this.stage === "collect"}
+          .readOnly=${!this.#editsDraft || (this.roundNumber !== undefined && this.store.lastAdded.workingOrderLineId !== undefined)}
           @open-line-details=${(event: CustomEvent<{ line: import("../state/working-order.js").OrderLine }>) => this.shadowRoot!.querySelector("till-basket")?.openLineDetails(event.detail.line)}
         ></till-last-added>`;
   }
 
   #portionControls(line: OrderLine, index: number, sentIds: ReadonlySet<string>) {
     if (
-      this.stage === "collect" ||
+      !this.#editsDraft ||
       line.custom !== undefined ||
       line.setMenuId !== undefined ||
-      (line.workingOrderLineId !== undefined && sentIds.has(line.workingOrderLineId))
+      (line.workingOrderLineId !== undefined &&
+        (this.roundNumber !== undefined || sentIds.has(line.workingOrderLineId)))
     )
       return nothing;
     const store = this.store;
@@ -616,7 +625,7 @@ export class TillCounterScreen extends LitElement {
       this.isConnected &&
       this.store === store &&
       store.loadGeneration === generation &&
-      this.stage === "order" &&
+      this.#editsDraft &&
       !this.busy &&
       !this.orderInFlight &&
       !store.sending &&
@@ -660,7 +669,9 @@ export class TillCounterScreen extends LitElement {
       this.store.lineCount > 0 &&
       compareDecimal(paymentTotal, decimal("0")) > 0;
     const savedPayAmount = this.payRest === null ? paymentTotal : amountToPay(this.payRest);
-    const payAmount = draftDue ?? savedPayAmount;
+    const roundLabel = this.roundNumber === undefined ? undefined : orderLabelFor(this.roundNumber);
+    const payAmount =
+      draftDue ?? (roundLabel !== undefined && this.store.dirty ? paymentTotal : savedPayAmount);
     const hasPayWindow = opensCounterPay(hasSetMenus, paymentWindow, paymentTotal);
     const listing = storedListing(this.store, this.nutritionLines ?? this.storedLines);
     const sentIds = new Set(
@@ -669,13 +680,20 @@ export class TillCounterScreen extends LitElement {
         .map((line) => line.id),
     );
     const draftLines = this.store.lines.filter(
-      (line) => line.workingOrderLineId === undefined || !sentIds.has(line.workingOrderLineId),
+      (line) =>
+        line.workingOrderLineId === undefined ||
+        (roundLabel === undefined && !sentIds.has(line.workingOrderLineId)),
     );
     const draftItems = newOrderItems(draftLines);
+    const sentUnread = roundLabel !== undefined && this.store.editsHeldFor === "unread";
     const sendCount =
-      this.stage === "order" && this.orderFlow === "ticket_then_pay" ? draftItems : null;
+      this.#editsDraft && this.orderFlow === "ticket_then_pay"
+        ? sentUnread
+          ? 0
+          : draftItems
+        : null;
     const narrow = !this.wide;
-    const menuUp = narrow && this.menuOpen && this.stage === "order";
+    const menuUp = narrow && this.menuOpen && this.#editsDraft;
     const menuAmount =
       menuUp && draftItems > 0
         ? formatMoney(
@@ -686,7 +704,8 @@ export class TillCounterScreen extends LitElement {
           )
         : null;
     const showTotal =
-      totals === nothing && this.store.lineCount !== 0 && !(payOffered && hasPayWindow);
+      this.store.lineCount !== 0 &&
+      (roundLabel !== undefined || (totals === nothing && !(payOffered && hasPayWindow)));
     const menusOn = this.#menusOn();
     const lastOrdersEnded = this.service?.open === true && !menusOn;
     const headScrolls = this.wide && this.#band.headScrolls;
@@ -696,7 +715,7 @@ export class TillCounterScreen extends LitElement {
       ?hidden=${!showTotal && notCheapest === undefined}
       ?inert=${menuUp}
     >
-      ${showTotal ? html`<till-total .store=${this.store} .previewTotal=${total}></till-total>` : nothing}
+      ${showTotal ? html`<till-total .store=${this.store} .previewTotal=${total} .label=${roundLabel}></till-total>` : nothing}
       ${notCheapest === undefined ? nothing : html`<p class="not-cheapest" data-not-cheapest>${notCheapest}</p>`}
     </div>`;
     const menu = html`<div class="menu-cell" data-menu-scroll>
@@ -730,7 +749,12 @@ export class TillCounterScreen extends LitElement {
     return html`<div class="body grid-body">
       <div class="sale-grid">
         ${menu}
-        <div class="basket-cell" ?inert=${menuUp} ?data-head-scrolls=${headScrolls}>
+        <div
+          class="basket-cell"
+          ?inert=${menuUp}
+          ?data-head-scrolls=${headScrolls}
+          ?data-counter-round=${roundLabel !== undefined}
+        >
           <till-basket
             stacked
             counterTicket
@@ -745,13 +769,14 @@ export class TillCounterScreen extends LitElement {
             .placedPrice=${placedPrice}
             .ungroupedSetMenuPrice=${ungroupedPrice}
             .lineDetails=${true}
-            .compactRows=${this.stage === "order"}
+            .compactRows=${this.#editsDraft}
             .openedLine=${this.#openRow.line(this.store)}
             .revealAdded=${true}
             .allowPickRemoval=${true}
             .draftParent=${this}
-            .readOnly=${this.stage === "collect"}
-            .storedLines=${this.storedLines}
+            .readOnly=${!this.#editsDraft}
+            .counterRound=${roundLabel !== undefined}
+            .storedLines=${roundLabel === undefined ? this.storedLines : this.nutritionLines}
             .nutritionLines=${this.nutritionLines}
             .stationMoveLines=${this.stationMoveLines}
             .makeAtStations=${this.makeAtStations}
@@ -759,8 +784,15 @@ export class TillCounterScreen extends LitElement {
             .discounts=${this.discounts}
           >
             <div slot="counter-title" class="counter-heading">
-              ${t("tab.counter")}${this.zoneName === "" ? nothing : html` · <span data-service-zone>${this.zoneName}</span>`}
-              ${serviceStatus(this.service, this.departmentName, this.zoneName)}
+              ${
+                roundLabel === undefined
+                  ? html`${t("tab.counter")}${this.zoneName === "" ? nothing : html` · <span data-service-zone>${this.zoneName}</span>`}
+                    ${serviceStatus(this.service, this.departmentName, this.zoneName)}`
+                  : html`<span class="round-title">${roundLabel}</span>
+                      <p>
+                        ${t("tab.counter")}${this.zoneName === "" ? nothing : html` · <span data-service-zone>${this.zoneName}</span>`}
+                      </p>`
+              }
             </div>
             <div slot="counter-status">
               ${this.service === null ? nothing : receiptStatus(this.receiptEquipment)}
@@ -786,20 +818,10 @@ export class TillCounterScreen extends LitElement {
               ? retryBillBalance(() => this.#emit("counter-balance-retry", {}))
               : nothing
           }
-          ${headScrolls ? totalCell : nothing}
+          ${roundLabel !== undefined || headScrolls ? totalCell : nothing}
         </div>
-        ${headScrolls ? nothing : totalCell}
+        ${headScrolls || roundLabel !== undefined ? nothing : totalCell}
         <div class="payment-cell" ?inert=${menuUp}>
-          ${
-            this.paidSplit === undefined
-              ? nothing
-              : html`<p data-counter-split-note>
-                  ${fill(t("paid.counter_split_note"), {
-                    dishes: paidDishNames(this.paidSplit.dishes),
-                    order: orderLabelFor(this.paidSplit.number),
-                  })}
-                </p>`
-          }
           ${
             this.payRest !== null && !heldOverpaid && totals === nothing
               ? this.#takeRest(this.payRest)
@@ -812,9 +834,9 @@ export class TillCounterScreen extends LitElement {
             .counterFoot=${{
               amount: hasPayWindow || this.store.lineCount === 0 ? payAmount : null,
               sendCount,
+              round: roundLabel !== undefined,
               busy: this.busy || this.orderInFlight,
-              openMenu:
-                narrow && this.stage === "order" ? () => void this.#showMenu(true) : undefined,
+              openMenu: narrow && this.#editsDraft ? () => void this.#showMenu(true) : undefined,
             }}
             .store=${this.store}
             .products=${this.products}

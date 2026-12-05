@@ -12,6 +12,7 @@ import {
   startCounterBasket,
 } from "./widgets/test-helpers.js";
 import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
+import type { TabLines } from "./api/kitchen-api.js";
 import type { TillProduct, ZoneOffers } from "./api/menu-api.js";
 import type { BillBalance } from "./api/payments-api.js";
 import { quantityLabel } from "./state/order-line.js";
@@ -569,6 +570,7 @@ it("a Counter order just sent offers Items, and paying them keeps the Counter on
     serviceMode: "ticket_then_pay",
     id,
     orderNumber: 7,
+    canAddRound: true,
     revision: paid ? 1 : 0,
     label: null,
     expectedEdit: null,
@@ -599,6 +601,9 @@ it("a Counter order just sent offers Items, and paying them keeps the Counter on
     };
   });
   const api = stubApi({
+    getTill: vi
+      .fn()
+      .mockResolvedValue({ ...till, capabilities: [...till.capabilities, "take-orders"] }),
     parkOrder: vi.fn(async (request: { id: string }) => {
       id = request.id;
       return { id, orderNumber: 7, serviceMode: "ticket_then_pay" };
@@ -672,6 +677,7 @@ it("a Counter order just sent offers Items, and paying them keeps the Counter on
   await flush(el, 6);
   expect(api.placeOrder).toHaveBeenCalledWith(id, null);
   expect(counter.stage).toBe("collect");
+  expect(counter.roundNumber).toBe(7);
   const collectPath = `${counterPath}/collect/${id}`;
   expect(location.pathname).toBe(collectPath);
   const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
@@ -1304,9 +1310,10 @@ async function sentWaitingOrder(
         },
       ]),
     })),
-    getTabLines: vi.fn(async () => ({
+    getTabLines: vi.fn(async (): Promise<TabLines> => ({
       revision: split() ? 1 : 0,
       lines: split() ? [beer] : [lunch, beer],
+      receiptTradingName: null,
     })),
     getBillBalance: vi.fn(async () =>
       split()
@@ -1571,31 +1578,83 @@ it("Items shows no receipt warning on a sent Counter order with no receipt", asy
   expect(inDialog(el, "[data-pay-own-bill]")).toBeNull();
 });
 
-it.each(["cash", "late card", "find a bill", "schedule", "floor", "no kitchen ticket", "handover"])(
+const counterItemsPaidScenarios = [
+  "cash",
+  "late card",
+  "find a bill",
+  "schedule",
+  "floor",
+  "no kitchen ticket",
+  "handover",
+  "wide round",
+  "phone round",
+  "another till sends",
+  "ordering not allowed",
+];
+
+it.each(counterItemsPaidScenarios)(
   "Counter Items Paid after %s",
-  async (method) => {
+  async function exerciseCounterPaidAndTheRemainingOrder(method) {
     const late = method === "late card";
     const noTicket = method === "no kitchen ticket";
     const remote = method === "handover";
+    const ordersAllowed = method !== "ordering not allowed";
+    const round =
+      method === "wide round" ||
+      method === "phone round" ||
+      method === "another till sends" ||
+      !ordersAllowed;
+    const phone = method === "phone round";
     const destination =
       method === "find a bill"
         ? "find-bill"
         : method === "schedule" || method === "floor"
           ? method
           : undefined;
-    if (late) {
+    if (round || late) {
       const { innerWidth, innerHeight } = window;
       onTestFinished(() => page.viewport(innerWidth, innerHeight));
-      await page.viewport(390, 844);
+      await page.viewport(phone || late ? 390 : 1120, 844);
     }
     let paid: "no" | "pending" | "items" | "whole" = "no";
     const paidBill = { workingOrderId: "wo-paid", total: "30.00", outstanding: "0.00" };
     const left = { workingOrderId: "placed-order", total: "5.00", outstanding: "5.00" };
     const taken = takenOf({ applied: "30.00", tendered: "50.00", change: "20.00" }, paidBill);
     const confirmed = { ...taken.payment, method: "card", entry: "reader", change: null } as const;
-    const zones = deviceZonesFixture(late ? ["terrace", "bar-de-abajo"] : undefined, ["z1"]);
-    if (late) zones.startingZoneId = "z1";
+    const zones = deviceZonesFixture(late || round ? ["terrace", "bar-de-abajo"] : undefined, [
+      "z1",
+    ]);
+    if (late || round) zones.startingZoneId = "z1";
     const ticket = { ...invoiceOf("30.00"), orderNumber: 8 };
+    const add = {
+      id: "offer-bravas",
+      menuId: "cat-default",
+      productId: "bravas",
+      name: "Bravas",
+      grossPrice: "6.50",
+      unitPrice: "6.50",
+      available: true,
+      image: null,
+      description: null,
+      menuName: "Carta",
+      placements: [[]],
+      customerName: null,
+      kitchenName: null,
+      category: null,
+      allergens: null,
+      diet: null,
+      dietOverride: null,
+      dietaryDeclarations: [],
+      offeredModifiers: [],
+      variants: [],
+      courseId: null,
+    };
+    let roundSent = false;
+    let roundRevision = 1;
+    const sendCounterRound = vi.fn(async () => {
+      roundSent = true;
+      return { id: left.workingOrderId, status: "placed", revision: ++roundRevision };
+    });
     const fixtures = {
       markCollected: vi.fn().mockRejectedValue({ code: "storage.disk_full" }),
       previewBillPayment: vi.fn().mockResolvedValue(cash("5.00", "0.00")),
@@ -1613,7 +1672,12 @@ it.each(["cash", "late card", "find a bill", "schedule", "floor", "no kitchen ti
         cardProvider: late ? "sumup_cloud" : "none",
         activeReaders: [{ id: "r2", name: "Reader 2", provider: "sumup_cloud" }],
         defaultReaderId: "r2",
-        capabilities: [...till.capabilities, "integrated-card-payment", "show-schedule"],
+        capabilities: [
+          ...till.capabilities,
+          "integrated-card-payment",
+          "show-schedule",
+          ...(round && ordersAllowed ? ["take-orders"] : []),
+        ],
       }),
       getDeviceEquipment: vi.fn().mockResolvedValue({
         roles: [
@@ -1626,7 +1690,15 @@ it.each(["cash", "late card", "find a bill", "schedule", "floor", "no kitchen ti
       listZoneOffers: vi.fn(async (zoneId: string) => ({
         ...offers,
         context: { ...offers.context, zoneId },
+        ...(round
+          ? {
+              defaultMenuId: "cat-default",
+              menus: servedMenus(offers.menus, [add]),
+              offers: [add],
+            }
+          : {}),
       })),
+      sendCounterRound,
       previewItemPayment: vi
         .fn()
         .mockResolvedValue({ ...cash("30.00", "20.00"), total: "30.00", charged: "30.00" }),
@@ -1644,11 +1716,87 @@ it.each(["cash", "late card", "find a bill", "schedule", "floor", "no kitchen ti
     const { el, api } = await sentWaitingOrder(
       () => paid,
       fixtures,
-      late ? "waiting" : undefined,
-      late,
+      late || round ? "waiting" : undefined,
+      late || phone,
     );
     expect(waitingShown(el)).toEqual([[7, "placed", "35.00"]]);
     const waiting = vi.mocked(api.listCounterWaiting).getMockImplementation()!;
+    if (round) {
+      const bravas = line({
+        id: "dish-3",
+        lineNo: 3,
+        name: "Bravas",
+        unitPriceGross: "6.50",
+        sentAt: "2026-09-30T19:14:00Z",
+      });
+      const readPlaced = vi.mocked(api.retrievePlacedOrder).getMockImplementation()!;
+      vi.mocked(api.retrievePlacedOrder).mockImplementation(async (id, options) => {
+        const order = await readPlaced(id, options);
+        const lines = order.lines.map((line) =>
+          line.product !== undefined && line.workingOrderLineId === "dish-2"
+            ? {
+                ...line,
+                menuItemId: "offer-beer",
+                product: {
+                  ...line.product,
+                  id: "beer",
+                  menuItemId: "offer-beer",
+                  name: "Beer",
+                  unitPrice: "5.00",
+                },
+              }
+            : line,
+        );
+        return {
+          ...order,
+          canAddRound: true,
+          total: roundSent ? "11.50" : paid === "items" ? "5.00" : "35.00",
+          revision: paid === "items" ? roundRevision : order.revision,
+          lines: roundSent
+            ? [
+                ...lines,
+                {
+                  workingOrderLineId: "dish-3",
+                  quantity: "1.000",
+                  menuItemId: add.id,
+                  product: {
+                    ...product,
+                    id: "bravas",
+                    menuItemId: add.id,
+                    name: "Bravas",
+                    unitPrice: "6.50",
+                  },
+                },
+              ]
+            : lines,
+        };
+      });
+      const readLines = vi.mocked(api.getTabLines).getMockImplementation()!;
+      vi.mocked(api.getTabLines).mockImplementation(async (id, options) => {
+        const view = await readLines(id, options);
+        const lines = phone
+          ? view.lines.map((line) =>
+              line.id === "dish-2" ? { ...line, sentAt: null, firedAt: null } : line,
+            )
+          : view.lines;
+        return {
+          ...view,
+          revision: paid === "items" ? roundRevision : view.revision,
+          lines: roundSent ? [...lines, bravas] : lines,
+        };
+      });
+      vi.mocked(api.listCounterWaiting).mockImplementation(async (options) =>
+        (await waiting(options)).map((row) =>
+          roundSent && row.id === left.workingOrderId ? { ...row, total: "11.50" } : row,
+        ),
+      );
+      const readBalance = vi.mocked(api.getBillBalance).getMockImplementation()!;
+      vi.mocked(api.getBillBalance).mockImplementation(async (id, options) =>
+        roundSent && id === left.workingOrderId
+          ? balanceOf({ ...left, status: "placed", total: "11.50", outstanding: "11.50" })
+          : readBalance(id, options),
+      );
+    }
     const collectedAt = "2026-11-10T10:06:00Z";
     const paidBalance = balanceOf({ ...paidBill, status: "settled", received: "30.00" });
     const stalled = deferred<BillBalance>();
@@ -1656,6 +1804,12 @@ it.each(["cash", "late card", "find a bill", "schedule", "floor", "no kitchen ti
     let remoteCollected = false;
     let paidReads = 0;
     let closingSignal: AbortSignal | undefined;
+    if (method === "another till sends") {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+    }
     if (noTicket || remote) {
       vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "performance"] });
       onTestFinished(() => {
@@ -1743,6 +1897,193 @@ it.each(["cash", "late card", "find a bill", "schedule", "floor", "no kitchen ti
     expect(remaining.map(({ label, quantity, amount }) => [label, quantity, amount])).toEqual([
       ["Beer", "1", money("5.00")],
     ]);
+    if (method === "another till sends") {
+      roundSent = true;
+      await vi.advanceTimersByTimeAsync(15_000);
+      await expect.poll(() => paidScreen()?.subtitle).toBe(`No. 7 · ${money("11.50")} left`);
+      const added = [...paidScreen()!.querySelectorAll("wt-dish-pick-row")].find(
+        (row) => row.label === "Bravas",
+      );
+      expect(added?.hasAttribute("highlighted")).toBe(true);
+      expect(paidScreen()?.payRest).toContain(money("11.50"));
+      setLocale("es-ES");
+      await expect.poll(() => paidScreen()?.getBoundingClientRect().left).toBeGreaterThan(0);
+      return;
+    }
+    if (round) {
+      const screen = el.shadowRoot!.querySelector("till-counter-screen")!;
+      if (!ordersAllowed) {
+        expect(screen.roundNumber).toBeUndefined();
+        expect(screen.shadowRoot!.querySelector("till-menu-browser")?.locked).toBe(true);
+        return;
+      }
+      const foot = (action: string) =>
+        screen
+          .shadowRoot!.querySelector("till-tender-pay")
+          ?.shadowRoot?.querySelector<HTMLElement>(`[data-foot="${action}"]`);
+      if (phone) {
+        await userEvent.click(paidScreen()!.shadowRoot!.querySelector("[data-pay-close]")!);
+        await expect.poll(() => foot("menu")).toBeTruthy();
+        await userEvent.click(foot("menu")!);
+      }
+      const browser = screen.shadowRoot!.querySelector("till-menu-browser")!;
+      await expect.poll(() => browser.locked).toBe(false);
+      await userEvent.click(browser.shadowRoot!.querySelector('[data-kind="product"]')!);
+      if (phone) await userEvent.click(screen.shadowRoot!.querySelector("[data-menu-foot]")!);
+      await expect.poll(paidScreen).toBeUndefined();
+      expect(screen.store.id).toBe(left.workingOrderId);
+      expect(screen.store.lines.map((item) => item.product.name)).toEqual(["Beer", "Bravas"]);
+      const basket = screen.shadowRoot!.querySelector("till-basket")!;
+      expect(text(basket.shadowRoot!.querySelector("[data-last-added]"))).toContain("Bravas");
+      expect(text(basket.querySelector('[slot="counter-title"]'))).toContain("No. 7");
+      const heading = basket.shadowRoot!.querySelector("wt-course-heading")!;
+      expect(heading.getBoundingClientRect().right).toBe(basket.getBoundingClientRect().right);
+      const total = screen.shadowRoot!.querySelector("till-total")!;
+      const lastRow = basket.shadowRoot!.querySelector("[data-last-added]")!;
+      expect(
+        total.getBoundingClientRect().top - lastRow.getBoundingClientRect().bottom,
+      ).toBeLessThan(24);
+      expect(text(basket.shadowRoot!.querySelector(".sent-row"))).toContain("Beer");
+      await userEvent.click(basket.shadowRoot!.querySelector(".sent-row .draft-row-open")!);
+      await screen.updateComplete;
+      expect(basket.querySelector('[data-draft-open="0"]')).toBeNull();
+      const sentDetails = () => basket.shadowRoot!.querySelector("till-modifier-picker");
+      await expect.poll(() => sentDetails()?.readOnly).toBe(true);
+      emit(sentDetails()!, "wt-modifier-cancel");
+      expect(basket.shadowRoot!.textContent).toContain(t("table.draft_not_sent"));
+      expect(text(total.shadowRoot!.querySelector(".amount"))).toBe(money("11.50"));
+      expect(foot("pay")!.getBoundingClientRect().width).toBeGreaterThanOrEqual(118);
+      if (phone) expect(foot("menu")!.getBoundingClientRect().width).toBeGreaterThanOrEqual(96);
+      expect(screen.shadowRoot!.textContent).not.toContain("was paid as No. 8");
+      if (!phone) {
+        const readWaiting = vi.mocked(api.listCounterWaiting).getMockImplementation()!;
+        vi.mocked(api.listCounterWaiting).mockImplementation(async (options) =>
+          (await readWaiting(options)).map((row) =>
+            row.id === left.workingOrderId ? { ...row, invoiceNumber: "A/9" } : row,
+          ),
+        );
+        screen.refreshFloorOrders?.();
+        const cashControl = () =>
+          screen
+            .shadowRoot!.querySelector("till-tender-pay")
+            ?.shadowRoot?.querySelector(".tenders wt-button.pay");
+        await expect.poll(cashControl).toBeTruthy();
+        await userEvent.click(cashControl()!);
+        await expect.poll(() => el.shadowRoot!.textContent).toContain(t("bill_pay.unsent"));
+        expect(cashControl()).toBeTruthy();
+        vi.mocked(api.listCounterWaiting).mockImplementation(readWaiting);
+        screen.refreshFloorOrders?.();
+        await expect.poll(() => foot("pay")).toBeTruthy();
+      }
+      await userEvent.click(foot("pay")!);
+      await expect.poll(() => el.shadowRoot!.textContent).toContain(t("bill_pay.unsent"));
+      expect(dialog(el)).toBeNull();
+      if (!phone) {
+        api.askSaleDeadEnds = vi
+          .fn()
+          .mockResolvedValueOnce({
+            sends: true,
+            deadEnds: [
+              {
+                key: "0",
+                name: "Bravas",
+                quantity: "1",
+                stationId: "old",
+                stationName: "Pass",
+                why: "closed",
+              },
+            ],
+            stations: [{ id: "hot", name: "Hot kitchen", open: true }],
+          })
+          .mockResolvedValue({ sends: true, deadEnds: [], stations: [] });
+        let lockedDuringSend = false;
+        sendCounterRound.mockImplementationOnce(async () => {
+          lockedDuringSend = screen.store.editsLocked;
+          throw new TypeError("Network request failed");
+        });
+        await userEvent.click(foot("send")!);
+        const routing = () => el.shadowRoot!.querySelector("till-dead-ends-dialog");
+        await expect.poll(routing).toBeTruthy();
+        expect(sendCounterRound).not.toHaveBeenCalled();
+        emit(routing()!, "dead-ends-continue", { choices: { "0": "hot" }, removed: [] });
+        await expect.poll(() => el.shadowRoot!.textContent).toContain(t("place.unconfirmed"));
+        expect(lockedDuringSend).toBe(true);
+        expect(screen.store.editsLocked).toBe(true);
+      } else {
+        const bravas = screen.store.lines[1]!;
+        screen.store.appendLines([{ ...bravas, product: { ...bravas.product, name: "Soup" } }]);
+        api.askSaleDeadEnds = vi
+          .fn()
+          .mockResolvedValueOnce({
+            sends: true,
+            deadEnds: [
+              {
+                key: "1",
+                name: "Soup",
+                quantity: "1",
+                stationId: "old",
+                stationName: "Pass",
+                why: "closed",
+              },
+            ],
+            stations: [],
+          })
+          .mockResolvedValue({ sends: true, deadEnds: [], stations: [] });
+        sendCounterRound.mockRejectedValueOnce({ code: "working_order.out_of_date" });
+        roundRevision += 1;
+        await expect.poll(() => text(foot("send"))).toBe("Send 2");
+        await userEvent.click(foot("send")!);
+        const routing = () => el.shadowRoot!.querySelector("till-dead-ends-dialog");
+        await expect.poll(routing).toBeTruthy();
+        emit(routing()!, "dead-ends-continue", { choices: {}, removed: ["1"] });
+        await expect.poll(() => screen.store.revision).toBe(2);
+        expect(screen.store.lines.map(({ product }) => product.name)).toEqual(["Beer", "Bravas"]);
+        expect(el.shadowRoot!.textContent).toContain(t("held.changed_elsewhere"));
+        expect(
+          screen.store.lines.find(({ product }) => product.name === "Bravas")?.workingOrderLineId,
+        ).toBeUndefined();
+        vi.mocked(api.retrievePlacedOrder).mockRejectedValueOnce(
+          new TypeError("Network request failed"),
+        );
+      }
+      await userEvent.click(foot("send")!);
+      if (phone) {
+        const message = "The round was sent. Reopen this order from Waiting to check it.";
+        await expect.poll(() => el.shadowRoot!.textContent).toContain(message);
+        expect(basket.shadowRoot!.textContent).not.toContain(t("table.draft_not_sent"));
+        await userEvent.click(foot("pay")!);
+        expect(el.shadowRoot!.textContent).toContain(message);
+        emit(screen, "pay-waiting-order", { id: left.workingOrderId });
+      }
+      await expect.poll(() => screen.store.revision).toBe(phone ? 3 : 2);
+      expect(sendCounterRound).toHaveBeenCalledTimes(2);
+      if (!phone) expect(sendCounterRound.mock.calls[0]).toEqual(sendCounterRound.mock.calls[1]);
+      expect(sendCounterRound).toHaveBeenLastCalledWith(
+        left.workingOrderId,
+        expect.objectContaining({
+          revision: phone ? 2 : 1,
+          lines: [
+            {
+              menuItemId: add.id,
+              quantity: "1",
+              makeAt: phone ? null : "hot",
+              menuVersionId: "v1",
+            },
+          ],
+        }),
+      );
+      expect(
+        [
+          ...basket.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["till-fired-ago"]>(
+            "wt-course-heading till-fired-ago",
+          ),
+        ].map(({ firedAt }) => firedAt),
+      ).toEqual(
+        phone ? ["2026-09-30T19:14:00Z"] : ["2026-09-30T19:00:00.000Z", "2026-09-30T19:14:00Z"],
+      );
+      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-paid", { ifOwed: true });
+      return;
+    }
     if (noTicket) {
       expect(waitingShown(el)).toEqual([[7, "placed", "5.00"]]);
       expect(paidScreen()?.querySelector("[data-paid-hand-over]")).toBeNull();
@@ -2112,14 +2453,10 @@ it.each([
         ? orderPath.slice(0, orderPath.lastIndexOf("/collect/"))
         : orderPath,
     );
-    if (leave !== "Counter header")
-      expect(
-        text(
-          el
-            .shadowRoot!.querySelector("till-counter-screen")
-            ?.shadowRoot?.querySelector("[data-counter-split-note]"),
-        ),
-      ).toContain("Paid as No. 8: 1 Lunch.");
+    if (leave !== "Counter header") {
+      const order = el.shadowRoot!.querySelector("till-counter-screen")!;
+      expect(order.shadowRoot!.textContent).not.toContain("was paid as No. 8");
+    }
   },
 );
 
