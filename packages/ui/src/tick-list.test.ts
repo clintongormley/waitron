@@ -5,7 +5,7 @@ import { tickList, tickListStyles } from "./index.js";
 
 const rows = [
   { id: "ginger", label: "Fresh Ginger" },
-  { id: "tonic", label: "Gin & Tónic", mark: "On the menu" },
+  { id: "tonic", label: "Gin & T\u00f3nic", mark: "On the menu" },
   { id: "pink", label: "Pink Gin" },
   { id: "barrel", label: "Barrel Gin", disabled: true },
   { id: "dry", label: "Dry Gin", disabled: true },
