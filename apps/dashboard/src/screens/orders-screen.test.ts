@@ -843,6 +843,13 @@ describe("dashboard Orders", () => {
       getOrder: vi.fn().mockRejectedValue({ code: "working_order.not_found" }),
     });
     const { el } = await loaded(api);
+    const detail = el.shadowRoot!.querySelector("dashboard-order-detail-dialog")!;
+    let showedDetailError = false;
+    const watchDetail = new MutationObserver(() => {
+      showedDetailError ||= detail.shadowRoot!.querySelector("[data-test=read-failed]") !== null;
+    });
+    watchDetail.observe(detail.shadowRoot!, { childList: true, subtree: true });
+    onTestFinished(() => watchDetail.disconnect());
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
     table.shadowRoot!.querySelector<HTMLElement>("tbody .row-activate")!.click();
@@ -851,7 +858,8 @@ describe("dashboard Orders", () => {
       .toContain("This order is not available");
     await expect.poll(() => guard.position.index).toBe(0);
     expect(location.pathname).toBe("/orders");
-    expect(el.shadowRoot!.querySelector("dashboard-order-detail-dialog")?.orderId).toBeNull();
+    expect(detail.orderId).toBeNull();
+    expect(showedDetailError).toBe(false);
   });
 
   it.each([false, true])(

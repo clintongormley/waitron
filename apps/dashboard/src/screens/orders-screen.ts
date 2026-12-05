@@ -620,6 +620,7 @@ export class OrdersScreen extends LitElement {
         }}
         @order-unavailable=${(event: CustomEvent<string>) => {
           if (this.#url.read("order") !== event.detail) return;
+          event.preventDefault();
           this.detailUnavailable = true;
           this.#closeOrder(event.detail);
         }}

@@ -51,6 +51,7 @@ it("owns an accepted push until the browser history session resets", async () =>
   expect(entries.owns("first")).toBe(true);
   guard.reset();
   await guard.write("/orders/order/first/status/paid");
+  expect(entries.owns("first")).toBe(false);
   await entries.push("second");
   expect(entries.owns("second")).toBe(true);
   const back = new Promise<void>((resolve) =>
