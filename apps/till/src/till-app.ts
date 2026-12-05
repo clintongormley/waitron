@@ -5669,6 +5669,7 @@ export class TillApp extends LitElement {
 
   async #onFindTransactionOpen(event: CustomEvent<{ row: TransactionRow }>): Promise<void> {
     if (this.drill?.kind !== "find-bill") return;
+    this.#foundDeferred.selected();
     const row = event.detail.row;
     await this.#openHistoricalReceipt({
       saleId: row.saleId,
@@ -5853,6 +5854,7 @@ export class TillApp extends LitElement {
     event: CustomEvent<{ correction: OpenInvoiceCorrection }>,
   ): Promise<void> {
     if (this.drill?.kind !== "find-bill") return;
+    this.#foundDeferred.selected();
     const { saleId } = event.detail.correction;
     await this.#openHistoricalReceipt({ saleId, workingOrderId: null, refundId: null });
     if (this.historicalReceipt?.kind === "invoice" && this.historicalReceipt.saleId === saleId)

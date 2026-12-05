@@ -24,7 +24,8 @@ export class FoundDeferredClose {
     this.#ports = ports;
   }
 
-  /** A bill was opened in Find a bill: a pay-later window opened earlier no longer acts on screen. */
+  /** A bill, transaction or correction was opened in Find a bill: a pay-later window opened
+   * earlier no longer acts on screen. */
   selected(): void {
     this.#selection++;
   }

@@ -9,7 +9,7 @@ import {
   stubApi,
   till,
 } from "../test/bill-pay-app.js";
-import { billOptions, billRow, listPage } from "../test/find-bill-fixtures.js";
+import { billOptions, billRow, listPage, transactionRow } from "../test/find-bill-fixtures.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
@@ -329,4 +329,32 @@ it("Cancel's closure read answering after another bill was opened leaves that bi
   await flush(el, 8);
   expect(getFindBill.mock.calls.map(([id]) => id)).toEqual(["wo-9", "wo-10"]);
   expect(collection(el)?.textContent).toContain("FS/161");
+});
+
+it("a documents read answering after a transaction or correction was opened leaves it alone", async () => {
+  for (const opened of ["transaction", "correction"] as const) {
+    let release!: () => void;
+    const held = new Promise<void>((done) => (release = done));
+    const getFiledTicket = vi.fn(async () => {
+      await held;
+      return invoiceOf("120.00");
+    });
+    const { el } = await closeFromFindBill({
+      getFiledTicket,
+      getTransactionReceipt: vi.fn().mockResolvedValue(invoiceOf("30.00")),
+    });
+    await confirm(el);
+    await vi.waitFor(() => expect(getFiledTicket).toHaveBeenCalledWith("wo-9"));
+    const find = el.shadowRoot!.querySelector("till-find-bill-screen")!;
+    if (opened === "transaction")
+      emit(find, "find-transaction-open", { row: transactionRow({ workingOrderId: "wo-4" }) });
+    else emit(find, "find-correction-open", { correction: { id: "c-1", saleId: "s-200" } });
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("till-ticket-view"), opened).not.toBeNull(),
+    );
+    release();
+    await flush(el, 8);
+    expect(documents(el), opened).toBeNull();
+    cleanupWidgets();
+  }
 });
