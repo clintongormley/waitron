@@ -369,6 +369,9 @@ export class DeviceSessionApi extends MenuApi {
   join(name: string): Promise<DeviceJoinResult> {
     return this.#request<DeviceJoinResult>("/api/device/join", "POST", { name });
   }
+  pairingWindow(options: ReadOptions = {}): Promise<{ open: boolean }> {
+    return this.#request("/api/device/join/window", "GET", undefined, options.signal);
+  }
   /**
    * Am I in yet? → `GET /api/device/join/status`. No new cookie follows an approval: the SAME cookie
    * that named the request now names the device. A missing or malformed cookie rejects

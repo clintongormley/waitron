@@ -7,11 +7,12 @@ import { expectChooserFaces, cleanupWidgets, mountWidget } from "../widgets/test
 import { TillEnrolScreen } from "./till-enrol-screen.js";
 import type { TillApi } from "../api/client.js";
 
-type JoinVerbs = "join" | "joinStatus" | "getLocales";
+type JoinVerbs = "join" | "joinStatus" | "pairingWindow" | "getLocales";
 function stubApi(overrides: Partial<Record<JoinVerbs, unknown>> = {}): TillApi {
   return {
     join: vi.fn().mockResolvedValue({ joinId: "jr-1", verificationNumber: "47" }),
     joinStatus: vi.fn().mockResolvedValue({ status: "pending" }),
+    pairingWindow: vi.fn().mockResolvedValue({ open: false }),
     getLocales: vi.fn().mockResolvedValue({ locales: [] }),
     ...overrides,
   } as unknown as TillApi;
@@ -294,32 +295,139 @@ it("shows 'not approved' with a Try again that knocks afresh", async () => {
   }
 });
 
-it("tells the operator to open Add a device in the dashboard when the server says pairing_closed", async () => {
-  // The one refusal with a real next step, so it must not fold into the generic sentence.
-  const { el } = await mountWidget<TillEnrolScreen>("till-enrol-screen", {
-    api: stubApi({ join: vi.fn().mockRejectedValue({ code: "device.pairing_closed" }) }),
-  });
-  await flush(el);
-  await knock(el);
-  expect(bottomMessage(el)).toBe(codeMessage("device.pairing_closed"));
-  // Without this, the assertion above passes by degrading with the resolver's table.
-  expect(bottomMessage(el)).not.toBe(codeMessage("server.internal"));
-  expect(bottomMessage(el)).toContain("Add a device");
-  // The one message sits above the button, announced there; nothing is left at the top.
-  const actions = query(el, "wt-form-actions")!;
-  await (actions as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-  expect(actions.shadowRoot!.querySelector("[data-error]")!.getAttribute("role")).toBe("alert");
-  expect(query(el, "[data-error]")).toBeNull();
-  // Still on the name form, with the name retained, so Ask to join is one tap once Add a device is open.
-  expect(query(el, "[data-name]")).not.toBeNull();
-  expect(query(el, "[data-submit]")!.hasAttribute("disabled")).toBe(false);
+it("waits after an early ask and shows the number when the dashboard opens pairing", async () => {
+  vi.useFakeTimers();
+  try {
+    const closed = { code: "device.pairing_closed" };
+    const join = vi
+      .fn()
+      .mockRejectedValueOnce(closed)
+      .mockRejectedValueOnce(closed)
+      .mockResolvedValue({ joinId: "jr-1", verificationNumber: "47" });
+    const pairingWindow = vi
+      .fn()
+      .mockResolvedValueOnce({ open: false })
+      .mockResolvedValue({ open: true });
+    const { el } = await mountWidget<TillEnrolScreen>("till-enrol-screen", {
+      api: stubApi({ join, pairingWindow }),
+    });
+    typeName(el, "Bar tablet");
+    await flushFake(el);
+    query(el, "[data-submit]")!.click();
+    await flushFake(el);
+    expect(el.shadowRoot!.textContent).toContain("Now open the dashboard");
+    expect(el.shadowRoot!.textContent).toContain("Bar tablet");
+    expect(el.shadowRoot!.textContent).toContain("Add a device");
+    expect(query(el, "a")).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(join).toHaveBeenCalledExactlyOnceWith("Bar tablet");
+    // The dashboard closes between the read and the first automatic request.
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(join).toHaveBeenCalledTimes(2);
+    expect(query(el, "[data-number]")).toBeNull();
+    expect(query(el, "[data-start-over]")).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(join.mock.calls).toEqual([["Bar tablet"], ["Bar tablet"], ["Bar tablet"]]);
+    expect(query(el, "[data-number]")!.textContent!.trim()).toBe("47");
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(join).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
-it("folds every other refusal into the generic sentence and keeps it until the next press", async () => {
+it("retries a failed window read and shows a later join refusal on the name form", async () => {
+  vi.useFakeTimers();
+  try {
+    const join = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "device.pairing_closed" })
+      .mockRejectedValue({ code: "device.join_rate_limited" });
+    const pairingWindow = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue({ open: true });
+    const { el } = await mountWidget<TillEnrolScreen>("till-enrol-screen", {
+      api: stubApi({ join, pairingWindow }),
+    });
+    typeName(el, "Bar tablet");
+    await flushFake(el);
+    query(el, "[data-submit]")!.click();
+    await flushFake(el);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(join).toHaveBeenCalledTimes(1);
+    expect(query(el, "[data-start-over]")).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(bottomMessage(el)).toBe(
+      "The box can't take this request right now. Wait a few minutes, then try again.",
+    );
+    expect((query(el, "[data-name]") as HTMLElement & { value: string }).value).toBe("Bar tablet");
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(join).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("Start over drops a pending window check and returns to a blank name", async () => {
+  vi.useFakeTimers();
+  try {
+    const join = vi.fn().mockRejectedValue({ code: "device.pairing_closed" });
+    let finish!: (value: { open: boolean }) => void;
+    const read = new Promise<{ open: boolean }>((resolve) => {
+      finish = resolve;
+    });
+    const pairingWindow = vi.fn(() => read);
+    const { el } = await mountWidget<TillEnrolScreen>("till-enrol-screen", {
+      api: stubApi({ join, pairingWindow }),
+    });
+    typeName(el, "Bar tablet");
+    await flushFake(el);
+    query(el, "[data-submit]")!.click();
+    await flushFake(el);
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(pairingWindow).toHaveBeenCalledTimes(1);
+    query(el, "[data-start-over]")!.click();
+    finish({ open: true });
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect((query(el, "[data-name]") as HTMLElement & { value: string }).value).toBe("");
+    expect(join).toHaveBeenCalledExactlyOnceWith("Bar tablet");
+    expect(pairingWindow).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("Try again waits for the dashboard if the previous request ended and pairing is closed", async () => {
+  vi.useFakeTimers();
+  try {
+    const join = vi
+      .fn()
+      .mockResolvedValueOnce({ joinId: "jr-1", verificationNumber: "12" })
+      .mockRejectedValue({ code: "device.pairing_closed" });
+    const { el } = await mountWidget<TillEnrolScreen>("till-enrol-screen", {
+      api: stubApi({ join, joinStatus: vi.fn().mockResolvedValue({ status: "not_approved" }) }),
+    });
+    typeName(el, "Bar tablet");
+    await flushFake(el);
+    query(el, "[data-submit]")!.click();
+    await flushFake(el);
+    await vi.advanceTimersByTimeAsync(2_000);
+    query(el, "[data-retry]")!.click();
+    await flushFake(el);
+    expect(query(el, "[data-start-over]")).not.toBeNull();
+    expect(join).toHaveBeenLastCalledWith("Bar tablet");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("keeps a refusal message until the next press", async () => {
   let settle!: (value: unknown) => void;
   const join = vi
     .fn()
-    .mockRejectedValueOnce({ code: "device.join_rate_limited" })
+    .mockRejectedValueOnce({ code: "server.internal" })
     .mockReturnValue(
       new Promise((resolve) => {
         settle = resolve;
@@ -344,7 +452,7 @@ it("folds every other refusal into the generic sentence and keeps it until the n
 
 it("shows a refusal and the name's own message together when the name is emptied after a refusal", async () => {
   const { el } = await mountWidget<TillEnrolScreen>("till-enrol-screen", {
-    api: stubApi({ join: vi.fn().mockRejectedValue({ code: "device.pairing_closed" }) }),
+    api: stubApi({ join: vi.fn().mockRejectedValue({ code: "device.join_full" }) }),
   });
   await flush(el);
   await knock(el);
@@ -353,7 +461,7 @@ it("shows a refusal and the name's own message together when the name is emptied
   expect((query(el, "[data-name]") as HTMLElement & { error: string }).error).toBe(
     t("form.name_required"),
   );
-  expect(bottomMessage(el)).toBe(`${codeMessage("device.pairing_closed")} ${t("form.fix_fields")}`);
+  expect(bottomMessage(el)).toBe(`${codeMessage("device.join_full")} ${t("form.fix_fields")}`);
 });
 
 it("falls back to the generic sentence for a rejection carrying no code at all", async () => {

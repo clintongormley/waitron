@@ -4201,6 +4201,19 @@ describe("TillApi", () => {
     });
   });
 
+  it("reads the pairing window with a bodyless GET and the caller's signal", async () => {
+    const fetchStub = vi.fn().mockResolvedValue(jsonResponse({ open: true }));
+    const { signal } = new AbortController();
+    const api = new TillApi("", fetchStub);
+    expect(typeof api.pairingWindow).toBe("function");
+    await expect(api.pairingWindow({ signal })).resolves.toEqual({ open: true });
+    expect(fetchStub).toHaveBeenCalledExactlyOnceWith(
+      "/api/device/join/window",
+      expect.objectContaining({ method: "GET", signal }),
+    );
+    expect(fetchStub.mock.calls[0]![1].body).toBeUndefined();
+  });
+
   it("joinStatus GETs /api/device/join/status with no body and returns the status", async () => {
     const fetchStub = vi.fn().mockResolvedValue(jsonResponse({ status: "approved" }));
 

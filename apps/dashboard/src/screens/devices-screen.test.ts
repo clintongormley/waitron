@@ -3925,6 +3925,20 @@ describe("add a device", () => {
     expect(q(el, "[data-test=device-qr]")!.getAttribute("alt")).toBe(t("devices.qr_alt"));
   });
 
+  it.each([
+    ["en-GB", "Ask to pair"],
+    ["es-ES", "Solicitar emparejamiento"],
+  ])("names the device's pairing button in %s", async (locale, label) => {
+    const previous = currentLocale();
+    setLocale(locale);
+    try {
+      const el = await openAdd(stubApi(), fakeQr());
+      expect(q(el, "[data-test=device-address]")!.parentElement!.textContent).toContain(label);
+    } finally {
+      setLocale(previous);
+    }
+  });
+
   it("draws the address as a real QR code image", async () => {
     const api = stubApi();
     const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", { api });

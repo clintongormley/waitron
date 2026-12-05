@@ -8,6 +8,11 @@ import {
 import { en, es } from "./strings.js";
 import { currentLocale, named, pickLocale } from "./t.js";
 
+const JOIN_RETRY = {
+  en: "The box can't take this request right now. Wait a few minutes, then try again.",
+  es: "El servidor no puede aceptar esta solicitud ahora mismo. Espera unos minutos y vuelve a intentarlo.",
+};
+
 // An operator must never see a raw wire code: a code missing from this table degrades to the GENERIC
 // sentence. Add new codes with BOTH columns.
 const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
@@ -961,9 +966,6 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "You already have time off that overlaps those dates",
     es: "Ya tienes una ausencia que se solapa con esas fechas",
   },
-  // `device.join_rate_limited`, `device.join_full` and `device.join_stale` are deliberately UNMAPPED:
-  // each leaves the operator only "try again", which the generic sentence says, and naming one would
-  // tell an unapproved device something about the venue's state.
   // The two card reader paths (the counter's card collect and the bill pay dialog) show
   // `card_reader.not_set_up` for the reader's own `device.forbidden_action` (action `pay`).
   "device.forbidden_station": {
@@ -986,6 +988,9 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "New devices aren't being accepted right now. Open “Add a device” in the dashboard, under Devices, then try again.",
     es: "Ahora mismo no se aceptan dispositivos nuevos. Abre «Añadir un dispositivo» en el panel, en Dispositivos, y vuelve a intentarlo.",
   },
+  "device.join_rate_limited": JOIN_RETRY,
+  "device.join_full": JOIN_RETRY,
+  "device.join_stale": JOIN_RETRY,
   "till.origin_refused": {
     en: "This page cannot change the till. Open the till from the venue's address and try again.",
     es: "Esta página no puede hacer cambios en la caja. Abre la caja desde la dirección del local e inténtalo de nuevo.",

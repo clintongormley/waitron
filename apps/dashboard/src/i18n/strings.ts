@@ -2314,7 +2314,7 @@ export const en = {
   "devices.add": "Add a device",
   "devices.add_title": "Add a device",
   "devices.add_hint":
-    "Scan this with the device's camera, or open {address} in its browser, then choose Ask to join.",
+    "Scan this with the device's camera, or open {address} in its browser, then press Ask to pair.",
   "devices.qr_alt": "QR code with the address devices open to ask to join",
   "devices.window_closes": "Accepting devices: closes {time}",
   "devices.waiting": "Waiting for devices…",
@@ -7647,7 +7647,7 @@ export const es: Record<StringKey, string> = {
   "devices.add": "Añadir un dispositivo",
   "devices.add_title": "Añadir un dispositivo",
   "devices.add_hint":
-    "Escanéalo con la cámara del dispositivo, o abre {address} en su navegador, y elige «Solicitar alta».",
+    "Escanéalo con la cámara del dispositivo, o abre {address} en su navegador y pulsa «Solicitar emparejamiento».",
   "devices.qr_alt": "Código QR con la dirección que abren los dispositivos para solicitar el alta",
   "devices.window_closes": "Se aceptan dispositivos: se cierra {time}",
   "devices.waiting": "Esperando dispositivos…",

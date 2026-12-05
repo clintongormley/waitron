@@ -36,13 +36,13 @@ pairs the device, its existing ended screen offers **Try again**.
 - [ ] Add `pairingWindow(options?: ReadOptions): Promise<{ open: boolean }>` in
   `apps/till/src/api/device-session-api.ts` and pin the bodyless GET in `api/client.test.ts`.
   In `till-enrol-screen.ts`, keep the initial POST and enter the d2 state on
-  `device.pairing_closed`. Use a timeout two seconds after each settled check, with one active
-  check and the existing five-second bounded-read pattern in `state/kitchen-entry-counts.ts`.
+  `device.pairing_closed`. Reuse one `TickingClock` for both waits, with a tick every two
+  seconds. Skip a tick while a window check runs and use the five-second bounded-read pattern
+  in `state/kitchen-entry-counts.ts`. Remove the enrol screen from the timer check's allow-list.
   Start over and detach cancel the wait. Disable **Start over** while the automatic POST runs.
   A closed POST resumes the wait, a failed read tries again, and an accepted POST shows its
-  number and continues to approval. Assert that an accepted POST shows its number even if the
-  operator presses **Start over** while it is disabled. Other POST refusals use the existing
-  form handling, with the shared F22 sentence for the three specified codes.
+  number and continues to approval. Other POST refusals use the existing form handling, with
+  the shared F22 sentence for the three specified codes.
 - [ ] Render d2 with the submitted name in small capitals, the shared spinner, status text,
   plain-text dashboard directions and button. Localise the new text and **Ask to pair** action
   in Till `i18n/strings.ts`. Match that button in `devices.add_hint` in Dashboard

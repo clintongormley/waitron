@@ -53,6 +53,7 @@ const BLIND: readonly { route: string; class: Class; reason: string }[] = [
   { route: "GET /api/till", class: "public", reason: "the till's boot read, before sign-in" },
   { route: "GET /api/locales", class: "public", reason: "read before sign-in" },
   { route: "POST /api/device/join", class: "public", reason: "a device asking to join" },
+  { route: "GET /api/device/join/window", class: "public", reason: "whether pairing is open" },
   { route: "GET /api/device/join/status", class: "public", reason: "a joining device's own wait" },
   { route: "GET /api/dev/devices", class: "public", reason: "development mode's device picker" },
   {

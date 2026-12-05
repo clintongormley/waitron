@@ -198,17 +198,17 @@ it("resolves a shut pairing window to its own actionable copy, in both locales",
   );
 });
 
-it("degrades the other join refusals to the generic sentence, naming nothing about the venue", () => {
-  // Deliberate: a specific sentence for either would tell an unapproved device something about the
-  // venue's state.
-  expect(codeMessage("device.join_rate_limited", "en")).toBe("Something went wrong, try again");
-  expect(codeMessage("device.join_full", "en")).toBe("Something went wrong, try again");
-});
-
-it("degrades a knock overtaken by another knock or by Pair to the generic try-again sentence", () => {
-  expect(codeMessage("device.join_stale", "en")).toBe("Something went wrong, try again");
-  expect(codeMessage("device.join_stale", "es")).toBe("Algo salió mal, inténtalo de nuevo");
-});
+it.each(["device.join_rate_limited", "device.join_full", "device.join_stale"])(
+  "gives the same retry instructions for %s",
+  (code) => {
+    expect(codeMessage(code, "en")).toBe(
+      "The box can't take this request right now. Wait a few minutes, then try again.",
+    );
+    expect(codeMessage(code, "es")).toBe(
+      "El servidor no puede aceptar esta solicitud ahora mismo. Espera unos minutos y vuelve a intentarlo.",
+    );
+  },
+);
 
 it.each([
   [

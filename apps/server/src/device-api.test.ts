@@ -407,6 +407,48 @@ async function switchStationOff(stationId: string): Promise<void> {
     .where(eq(kitchenStations.id, stationId));
 }
 
+describe("GET /api/device/join/window", () => {
+  it("reports the shared window without a cookie or a join request", async () => {
+    const venue = await setupVenue(suite.db);
+    const mode = createPairingMode();
+    const app = mountApp(venue.cfg, undefined, mode);
+    const read = () => send(app, "GET", "/api/device/join/window");
+
+    const closed = await read();
+    expect(closed.status).toBe(200);
+    expect(await closed.json()).toEqual({ open: false });
+    expect(closed.headers.get("cache-control")).toBe("no-store");
+    expect(closed.headers.get("set-cookie")).toBeNull();
+
+    mode.open();
+    const opened = await read();
+    expect(opened.status).toBe(200);
+    expect(await opened.json()).toEqual({ open: true });
+    expect(opened.headers.get("cache-control")).toBe("no-store");
+    expect(opened.headers.get("set-cookie")).toBeNull();
+    const { rows } = await suite.db.execute<{ n: number }>(
+      sql`select count(*) as n from join_requests`,
+    );
+    expect(rows[0]!.n).toBe(0);
+  });
+
+  it("leaves the join allowance available after more than 30 window reads", async () => {
+    const venue = await setupVenue(suite.db);
+    const mode = createPairingMode();
+    const app = mountApp(venue.cfg, undefined, mode);
+    for (let i = 0; i < 31; i++) {
+      expect((await send(app, "GET", "/api/device/join/window")).status).toBe(200);
+    }
+
+    mode.open();
+    const request = await send(app, "POST", "/api/device/join", { body: { name: "Bar till" } });
+    expect(request.status).toBe(200);
+    expect(await request.json()).toMatchObject({
+      verificationNumber: expect.stringMatching(/^\d{2}$/),
+    });
+  });
+});
+
 describe("POST /api/device/join", () => {
   it("refuses with device.pairing_closed when the window is shut, and touches NO row", async () => {
     const venue = await setupVenue(suite.db);

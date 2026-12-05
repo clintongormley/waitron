@@ -41,6 +41,7 @@ async function mount(overrides: Record<string, unknown> = {}, theme?: "light" | 
   const api = {
     join: vi.fn(async () => ({ joinId: "join-1", verificationNumber: "47" })),
     joinStatus: vi.fn(async () => ({ status: "pending" })),
+    pairingWindow: vi.fn(async () => ({ open: false })),
     getLocales: async () => ({ locales: [] }),
     ...overrides,
   } as unknown as TillApi;
@@ -139,7 +140,7 @@ it("same-event edits and reverts update the native leave warning", async () => {
   change(screen, "");
   expect(unload()).toBe(false);
 });
-it("a refused join keeps the typed name protected", async () => {
+it("waiting for the dashboard keeps the typed name protected", async () => {
   const { app, screen, api } = await mount({
     join: vi.fn(async () => {
       throw { code: "device.pairing_closed" };
@@ -147,13 +148,15 @@ it("a refused join keeps the typed name protected", async () => {
   });
   await fill(screen, "Front counter");
   submit(screen);
-  await expect.poll(() => screen.shadowRoot!.querySelector("wt-form-actions")?.error).not.toBe("");
+  await expect.poll(() => screen.shadowRoot!.querySelector("[data-start-over]")).toBeTruthy();
   expect(api.join).toHaveBeenCalledExactlyOnceWith("Front counter");
   expect(unload()).toBe(true);
   const kept = leave(app);
   await choice(app, "keep");
   expect(await kept).toBe("kept");
-  expect(nameField(screen).value).toBe("Front counter");
+  expect(screen.shadowRoot!.textContent).toContain("Front counter");
+  expect(screen.shadowRoot!.querySelector("[data-start-over]")).not.toBeNull();
+  expect(unload()).toBe(true);
 });
 it("join success commits the captured name while retaining later delivered input", async () => {
   let resolve!: (value: unknown) => void;
