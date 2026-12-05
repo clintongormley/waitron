@@ -525,7 +525,6 @@ async function readBasketOrder(deps: WorkingOrderDeps, id: string, which: SQL): 
     const fromCopy = isUnansweredCopy(order);
     const canAddRound =
       order.status === "placed" &&
-      order.partyId === null &&
       order.collectedAt === null &&
       !order.invoiced &&
       !fromCopy &&

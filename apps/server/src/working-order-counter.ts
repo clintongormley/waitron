@@ -187,13 +187,17 @@ export function sendCounterRound(
         .select({
           status: workingOrders.status,
           partyId: workingOrders.partyId,
+          serviceMode: workingOrders.serviceMode,
           beforeRestore: workingOrders.beforeRestore,
           collectedAt: workingOrders.collectedAt,
         })
         .from(workingOrders)
         .where(eq(workingOrders.id, id));
-      if (order === undefined || !(await sentUnpaidCounterOrder(tx, id, order)))
+      if (order === undefined || !(await sentUnpaidCounterOrder(tx, id, order))) {
+        if (order?.status === "placed" && order.partyId === null && order.serviceMode === "prepay")
+          throw new AppError("bill.pay_before_send", {});
         throw new AppError("working_order.not_placed", { workingOrderId: id });
+      }
       if (isUnansweredCopy(order))
         throw new AppError("copied_bill.unanswered", { workingOrderId: id });
       if (order.collectedAt !== null)

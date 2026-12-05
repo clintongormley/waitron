@@ -13,10 +13,12 @@ import { insertCapturedPayment } from "@waitron/payments";
 import { decimal, workingOrderId } from "@waitron/shared";
 import { setRoutingCell } from "@waitron/venue-service";
 import { asc, eq } from "drizzle-orm";
+import { Hono } from "hono";
 import { expect, it } from "vitest";
 import { readBillEditState } from "./bill-editing.js";
 import { provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
+import { mountTillApi } from "./till-api.js";
 import { handOverOrder } from "./working-order-counter.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -36,10 +38,10 @@ const deps = ({ db, backend, clock }: BillVenue) => ({
   admission: testTradingAdmission(),
 });
 
-async function sentOrder() {
+async function sentOrder(paidWhen: "prepay" | "ticket_then_pay" = "ticket_then_pay") {
   const venue = await provisionBillVenue(suite.db);
   const { zoneId, printerId } = await withTransaction(venue.db, async (tx) => {
-    const { zoneId } = await offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" });
+    const { zoneId } = await offerProducts(tx, { zone: "counter", paidWhen });
     const { station, printerId } = await attachedPrinter(
       tx,
       { name: "Kitchen" },
@@ -196,6 +198,47 @@ it.each([
     expect(await orderLines(venue, id)).toEqual(before);
   },
 );
+
+it("keeps a placed pay-first Counter order out of the round flow", async () => {
+  const { venue, id } = await sentOrder("prepay");
+  const placed = await readPlaced(venue, id);
+  expect(placed.status).toBe(200);
+  expect(placed.json).not.toHaveProperty("canAddRound");
+  expect(await postRound(venue, id, await roundRequest(venue, id))).toMatchObject({
+    status: 409,
+    json: { code: "bill.pay_before_send" },
+  });
+});
+
+it("refuses a round when the box must restart before trading", async () => {
+  const { venue, id } = await sentOrder();
+  const admission = testTradingAdmission();
+  admission.requireRestart();
+  const app = new Hono();
+  mountTillApi(
+    app,
+    {
+      ...deps(venue),
+      admission,
+      cfg: venue.cfg,
+      venueLocale: venue.cfg.locale,
+      secureCookies: false,
+    },
+    () => {},
+  );
+  expect(
+    await send(
+      app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${id}/rounds`,
+      await roundRequest(venue, id),
+    ),
+  ).toMatchObject({
+    status: 409,
+    json: { code: "venue.time_zone_not_ready", params: { reason: "restart_required" } },
+  });
+});
 
 it.each(["source", "split"] as const)(
   "refuses an unfinished card payment on the %s bill",
