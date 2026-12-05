@@ -944,11 +944,11 @@ describe("editing a row through the dish options panel", () => {
     const picker = await opened(basket);
     expect(picker.shadowRoot!.querySelector("wt-dialog")!.fullScreen).toBe(true);
     expect(picker.shadowRoot!.querySelector(".dish-options-foot wt-stepper")).toBeNull();
-    const amount = picker.shadowRoot!.querySelector<HTMLElement>(
+    const amount = picker.shadowRoot!.querySelector<HTMLElement & { label: string }>(
       'wt-price-input[name="quantity"]',
     )!;
     expect(amount).not.toBeNull();
-    expect(amount.getAttribute("label")).toBe(t("line.amount"));
+    expect(amount.label).toBe(t("line.amount"));
     expect(amount.getAttribute("unit")).toBe("kg");
     const note = picker.shadowRoot!.querySelector('[data-test="line-note"]')!;
     expect(note.compareDocumentPosition(amount) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
