@@ -204,7 +204,7 @@ export function mountPaymentsApi(app: Hono, deps: PaymentsApiDeps, log: Logger):
     return reader;
   };
 
-  // The readers a Delete or Unpair is working on, from its first transaction until it returns.
+  // The readers a Delete is working on, from its first transaction until it returns.
   // One process owns a venue's database (`openVenueStore` holds `venue.lock`), so this set holds
   // every one in progress.
   const unpairing = new Set<string>();
@@ -225,7 +225,7 @@ export function mountPaymentsApi(app: Hono, deps: PaymentsApiDeps, log: Logger):
     }
   };
   /**
-   * Adopts from just before their provider list request until their save ends; a Delete or Unpair
+   * Adopts from just before their provider list request until their save ends; a Delete
    * calling the provider to remove that reader, even a call that fails, voids them.
    */
   const adopting = new Set<{ provider: string; providerRef: string; stale: boolean }>();
@@ -274,11 +274,8 @@ export function mountPaymentsApi(app: Hono, deps: PaymentsApiDeps, log: Logger):
     log,
     gated,
     runtimeDeps,
-    requireConnected,
     requireEnabled,
     requireReader,
-    holdingReader,
-    removeAtProvider,
     requirePaymentsEnabled,
     refuseWhileUnpairing,
   );

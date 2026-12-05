@@ -3107,6 +3107,9 @@ records a local marker which only provider-verified adoption clears. A1484 remov
 provider-list refusal and the adoption-during-unpair cases in `apps/server/src/payments-api.test.ts`
 check that Add still requires the provider to list the reader and is refused while Unpair or Delete is at the provider.
 
+2026-12-05 (A1854 1b): the card reader Unpair route is gone; the provider-list refusal and the
+adoption-during-delete cases in `apps/server/src/payments-api.test.ts` carry these checks.
+
 ## A fixture no check reads is unverified data, and a green suite resting on it proves nothing about the records production can build.
 
 `@waitron/verifactu`'s `validate` had no production caller, so the shared alta fixture had drifted

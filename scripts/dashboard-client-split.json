@@ -668,7 +668,6 @@
             "adoptReader",
             "saveReader",
             "renameReader",
-            "unpairReader",
             "getReaderDeleteImpact",
             "deleteReader",
             "getDeviceReader",

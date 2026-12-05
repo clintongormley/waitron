@@ -134,8 +134,8 @@ it.each([
     expect(save.disabled).toBe(false);
     vi.mocked(api.listModules).mockRejectedValue({ code: "connection.failed" });
     vi.mocked(api.listPaymentProviders).mockResolvedValue([
-      { providerId: "sumup", state: "connected", canUnpair: true },
-      { providerId: "stripe", state: "connected", canUnpair: false },
+      { providerId: "sumup", state: "connected" },
+      { providerId: "stripe", state: "connected" },
     ]);
     save.click();
     await vi.waitFor(() => expect(screen.shadowRoot!.querySelector("wt-dialog")).toBeNull());

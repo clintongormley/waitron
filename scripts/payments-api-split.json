@@ -48,18 +48,15 @@
           },
           "mountPaymentsReaderRoutes": {
             "first": "get /management-api/payments/readers",
-            "last": "post /management-api/payments/readers/:id/unpair",
+            "last": "get /management-api/payments/readers/:id/status",
             "parameters": {
               "app": "Hono",
               "deps": "PaymentsApiDeps",
               "log": "Logger",
               "gated": "<T>(sessionId: string, fn: (tx: Transaction, personId: string) => Promise<T>) => Promise<T>",
               "runtimeDeps": "() => CardProviderRuntimeDeps",
-              "requireConnected": "(tx: Transaction, seat: CardProviderContribution) => Promise<void>",
               "requireEnabled": "(tx: Transaction, seat: CardProviderContribution) => Promise<void>",
               "requireReader": "(tx: Transaction, id: string) => Promise<typeof cardReaders.$inferSelect>",
-              "holdingReader": "<T>(id: string, fn: (hold: () => void) => Promise<T>) => Promise<T>",
-              "removeAtProvider": "(seat: CardProviderContribution, providerRef: string) => Promise<void>",
               "requirePaymentsEnabled": "(tx: Transaction) => Promise<void>",
               "refuseWhileUnpairing": "(id: string) => void"
             }

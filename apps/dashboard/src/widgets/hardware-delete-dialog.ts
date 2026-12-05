@@ -20,6 +20,8 @@ interface HardwareDeleteActions {
   onDeleted(id: string): void | Promise<void>;
   retryCode?: string;
   pauseImpactDuringDelete?: boolean;
+  /** Words a refused delete in place of the dashboard-wide message; undefined keeps that. */
+  failure?(code: string): string | undefined;
 }
 
 export class HardwareDeleteDialog {
@@ -123,7 +125,7 @@ export class HardwareDeleteDialog {
       } else if (code === this.actions.retryCode) {
         this.retryImpact();
       } else {
-        this.#actionError = codeMessage(code);
+        this.#actionError = this.actions.failure?.(code) ?? codeMessage(code);
         if (this.actions.pauseImpactDuringDelete) this.retryImpact(false);
       }
       return;

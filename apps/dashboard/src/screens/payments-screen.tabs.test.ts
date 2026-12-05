@@ -55,7 +55,7 @@ describe("Card readers tools", () => {
     { readers: [], providers: [] },
     {
       readers: [reader],
-      providers: [{ providerId: "acme", state: "not_connected", canUnpair: false }],
+      providers: [{ providerId: "acme", state: "not_connected" }],
     },
   ])(
     "keeps reader controls and provider setup available without connected providers ($readers)",
@@ -133,16 +133,13 @@ it.each(["readers", "checks"] as const)(
   },
 );
 
-const connected: PaymentProviderRow = { providerId: "acme", state: "connected", canUnpair: true };
+const connected: PaymentProviderRow = { providerId: "acme", state: "connected" };
 
 it("opens discovery from the top Add reader for the only connected provider, without a panel", async () => {
   const client = api([], {
     listPaymentProviders: vi
       .fn()
-      .mockResolvedValue([
-        connected,
-        { providerId: "zeta", state: "not_connected", canUnpair: false },
-      ]),
+      .mockResolvedValue([connected, { providerId: "zeta", state: "not_connected" }]),
   });
   const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
     api: client,
@@ -176,7 +173,7 @@ it("asks which connected provider to discover and keeps provider setup in that c
       .mockResolvedValue([
         connected,
         { ...connected, providerId: "zeta" },
-        { providerId: "other", state: "not_connected", canUnpair: false },
+        { providerId: "other", state: "not_connected" },
       ]),
   });
   const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
@@ -243,9 +240,7 @@ it.each([
   async ({ state, note }) => {
     const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
       api: api([reader], {
-        listPaymentProviders: vi
-          .fn()
-          .mockResolvedValue([{ providerId: "sumup", state, canUnpair: false }]),
+        listPaymentProviders: vi.fn().mockResolvedValue([{ providerId: "sumup", state }]),
         getOtherCardMachines: vi.fn().mockResolvedValue({
           otherCardMachines: [{ id: "m1", name: "Terrace", paysInto: "connected_account" }],
           revision: 0,
@@ -304,7 +299,7 @@ it("drops the SumUp note when a later provider read fails", async () => {
   const liveData = new LiveData();
   const listPaymentProviders = vi
     .fn()
-    .mockResolvedValueOnce([{ providerId: "sumup", state: "not_connected", canUnpair: false }])
+    .mockResolvedValueOnce([{ providerId: "sumup", state: "not_connected" }])
     .mockRejectedValue({ code: "server.internal" });
   const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
     api: api([reader], {

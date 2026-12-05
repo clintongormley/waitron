@@ -231,8 +231,8 @@ for (const result of ["paired", "processing", "refused"] as const)
       if (result === "paired") expect(oldAdded).toHaveBeenCalledOnce();
       if (result === "processing")
         expect(requests).toContainEqual({
-          path: "/management-api/payments/readers/old-reader/unpair",
-          method: "POST",
+          path: "/management-api/payments/readers/old-reader",
+          method: "DELETE",
           body: undefined,
         });
     });

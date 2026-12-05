@@ -1284,14 +1284,17 @@ agent; it restores neither assignments nor ended deliveries. Guards: `apps/serve
 (assignments/history/restoration), `page-printers-api.test.ts` (routes), and dashboard
 `printers-screen.test.ts` (Delete/Add and confirmation).
 
-Card readers offer Delete and Add, without Disable/Enable or a status filter. Unpair stays directly
-available for a paired reader whose provider supports it. Delete clears device/profile choices
-and holders, while keeping its name, slip setting and history. Provider-verified Add restores a
-matching registration that Delete left at the provider, with its assignments still cleared;
-Add does not restore a deleted row marked as unpaired. A system switch-off or Unpair
-keeps the reader listed, shown as Unavailable or Unpaired. Guards: the “Delete then provider-verified
-Add” and disconnected-reader discovery cases in `apps/server/src/payments-api.test.ts`, the
-`card-reader-delete.db.test.ts` assignment/history cases, and dashboard `payments-screen` suites.
+Card readers offer Remove and Add, without Disable/Enable or a status filter (Remove, owner,
+2026-12-05, A1854). Remove is the server's Delete: for a paired reader whose provider can unpair
+and is connected, it switches the reader off, asks the provider to remove it, then takes it off
+the list; a provider that fails that call leaves it listed and switched off
+(`reader.unpair_failed`). Otherwise it only takes the reader off the list. Remove clears device/profile choices and holders, while keeping its name, slip
+setting and history. Provider-verified Add restores a matching registration that Remove left at the
+provider, with its assignments still cleared; Add does not restore a removed row marked as
+unpaired. A system switch-off keeps the reader listed as Unavailable. Guards: the “Delete then
+provider-verified Add” and `reader.unpair_failed` cases in `apps/server/src/payments-api.test.ts`,
+the `card-reader-delete.db.test.ts` assignment/history cases, and dashboard `payments-screen`
+suites.
 
 Devices offer Delete and Add, with no Disable/Enable action or Status filter. Delete hides the
 inactive registration and keeps its proof, profile and local choices. It ends sign-ins, releases

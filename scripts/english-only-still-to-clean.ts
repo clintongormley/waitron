@@ -58,7 +58,6 @@ export const STILL_TO_CLEAN: readonly string[] = [
   "apps/dashboard/src/screens/my-schedule-screen.test.ts",
   "apps/dashboard/src/screens/payments-screen.bill-recovery.test.ts",
   "apps/dashboard/src/screens/payments-screen.delete.test.ts",
-  "apps/dashboard/src/screens/payments-screen.disable.test.ts",
   "apps/dashboard/src/screens/payments-screen.held.test.ts",
   "apps/dashboard/src/screens/payments-screen.test.ts",
   "apps/dashboard/src/screens/planned-actual-screen.test.ts",

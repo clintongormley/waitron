@@ -75,9 +75,7 @@ registerCatalogue({ en: { "test.acme": "Acme Pay" }, es: { "test.acme": "Acme Pa
 
 function client(overrides: Partial<DashboardApi> = {}) {
   return Object.assign({
-    listPaymentProviders: vi
-      .fn()
-      .mockResolvedValue([{ providerId: "acme", state: "connected", canUnpair: true }]),
+    listPaymentProviders: vi.fn().mockResolvedValue([{ providerId: "acme", state: "connected" }]),
     listReaders: vi.fn().mockResolvedValue(readers),
     listReaderHolders: vi.fn().mockResolvedValue([]),
     readerStatus: vi.fn().mockResolvedValue({ printsOwnSlipAutomatically: false, online: false }),
@@ -185,34 +183,36 @@ afterEach(() => {
 });
 
 describe("Deleting a card reader", () => {
-  it("offers Delete last in the row menu of an active, a disabled and an unpaired reader", async () => {
+  it("offers Remove as the only provider action, last in the row menu of an active, a disabled and an unpaired reader", async () => {
     const el = await mount();
-    for (const { id, before } of [
-      { id: "counter", before: ["unpair-counter"] },
-      { id: "terrace", before: ["unpair-terrace"] },
-      { id: "loose", before: [] },
-    ]) {
+    for (const id of ["counter", "terrace", "loose"]) {
       const del = cell(el, `[data-test=delete-${id}]`);
-      expect(del, `Delete missing for ${id}`).not.toBeNull();
+      expect(del, `Remove missing for ${id}`).not.toBeNull();
       const tests = [...del!.closest("wt-row-actions")!.querySelectorAll("wt-button")].map(
         (button) => button.getAttribute("data-test"),
       );
       expect(tests.at(-1)).toBe(`delete-${id}`);
-      for (const action of before) expect(tests).toContain(action);
+      expect(tests).not.toContain(`unpair-${id}`);
+      expect(del!.textContent!.trim()).toBe("Remove…");
       expect(del!.getAttribute("variant")).toBe("danger");
       expect(del!.hasAttribute("disabled")).toBe(false);
     }
     expect(dialogOf(el)?.open ?? false).toBe(false);
   });
 
-  it("the row menu's Delete is quiet and unpressable while another reader action is sent", async () => {
+  it("the row menu's Remove is quiet and unpressable while another reader action is sent", async () => {
     const enabling = deferred<void>();
-    const api = client({ unpairReader: vi.fn(() => enabling.promise) });
+    const api = client({ saveReader: vi.fn(() => enabling.promise) });
     const el = await mount(api);
-    cell(el, "[data-test=unpair-terrace]")!.click();
+    cell(el, "[data-test=edit-terrace]")!.click();
+    await vi.waitFor(() => expect(q(el, "[data-test=edit-reader-name]")).not.toBeNull());
+    q(el, "[data-test=edit-reader-name]")!.dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "Garden" } }),
+    );
     await flush(el);
-    q(el, "[data-test=confirm-unpair]")!.click();
+    q(el, "[data-test=save-reader]")!.click();
     await flush(el);
+    expect(api.saveReader).toHaveBeenCalledOnce();
     const del = cell(el, "[data-test=delete-counter]")!;
     expect(del.getAttribute("variant")).toBe("secondary");
     expect(del.hasAttribute("disabled")).toBe(true);
@@ -389,7 +389,7 @@ describe("Deleting a card reader", () => {
     );
     await openDelete(el, "counter");
     expect(refusedLinesOf(el)).toEqual([
-      "It's in the middle of a payment on Till 2, so it can't be deleted yet.",
+      "It's in the middle of a payment on Till 2, so it can't be removed yet.",
     ]);
     expect(confirmButtonOf(el)).toBeNull();
   });
@@ -398,13 +398,13 @@ describe("Deleting a card reader", () => {
     const read = deferred<DeleteImpact>();
     const el = await mount(client({ getReaderDeleteImpact: vi.fn(() => read.promise) }));
     await openDelete(el, "counter");
-    expect(headingOf(el)).toBe("Delete Counter?");
+    expect(headingOf(el)).toBe("Remove Counter?");
     read.resolve({
       ...counterImpact,
       removes: [{ key: "device_reader", count: 1, targets: [{ id: "d1", name: "Waiter 1" }] }],
     });
     await flush(el);
-    expect(headingOf(el)).toBe("Delete Counter?");
+    expect(headingOf(el)).toBe("Remove Counter?");
     const groups = [...dialogOf(el)!.shadowRoot!.querySelectorAll("section.group")].map((group) => [
       group.querySelector("h3")!.textContent!.trim(),
       ...linesOf(el, group),
@@ -432,7 +432,7 @@ describe("Deleting a card reader", () => {
     retry.click();
     await flush(el);
     expect(getReaderDeleteImpact).toHaveBeenCalledTimes(2);
-    expect(headingOf(el)).toBe("Delete Counter?");
+    expect(headingOf(el)).toBe("Remove Counter?");
     expect(refusedLinesOf(el)).toEqual([]);
     expect(confirmOf(el).hasAttribute("disabled")).toBe(false);
   });
@@ -451,7 +451,7 @@ describe("Deleting a card reader", () => {
       }),
     );
     await openDelete(el, "counter");
-    expect(headingOf(el)).toBe("Delete Counter?");
+    expect(headingOf(el)).toBe("Remove Counter?");
     expect(refusedLinesOf(el)).toEqual([]);
     expect(linesOf(el)).toContain("Payment in progress on Till 2");
     expect(linesOf(el)).toContain(codeMessage("reader.provider_disconnected"));
@@ -580,12 +580,12 @@ describe("Deleting a card reader", () => {
     await vi.waitFor(() => expect(dialogOf(el)!.impact?.refusals).toHaveLength(1));
     await flush(el);
     expect(refusedLinesOf(el)).toEqual([
-      "It's in the middle of a payment on Till 2, so it can't be deleted yet.",
+      "It's in the middle of a payment on Till 2, so it can't be removed yet.",
     ]);
     expect(confirmButtonOf(el)).toBeNull();
   });
 
-  it("an unpair the provider refused keeps the dialog with its message and Delete usable, and the list shows the reader unavailable", async () => {
+  it("a removal the provider refused keeps the dialog, naming the provider and the reader, with Remove usable, and the list shows the reader unavailable", async () => {
     const deleteReader = vi.fn().mockRejectedValueOnce(coded("reader.unpair_failed"));
     const api = client({ deleteReader });
     const el = await mount(api);
@@ -596,7 +596,7 @@ describe("Deleting a card reader", () => {
 
     expect(dialogOf(el)!.open).toBe(true);
     expect(dialogOf(el)!.actionError).toBe(
-      "The provider did not confirm the unpairing. The reader is unavailable; try again.",
+      "Acme Pay didn't confirm the removal, so Counter is switched off.",
     );
     expect(confirmOf(el).hasAttribute("disabled")).toBe(false);
     // The delete's first transaction switched the reader off before calling the provider
@@ -670,7 +670,7 @@ describe("Deleting a card reader", () => {
   });
 
   it.each([
-    ["en", "Counter deleted"],
+    ["en", "Counter removed"],
     ["es", "Se ha eliminado Counter"],
   ])("a delete that succeeds says so in a notice (%s)", async (locale, words) => {
     setLocale(locale);
@@ -701,7 +701,7 @@ describe("Deleting a card reader", () => {
 
     sent.resolve(impactOf("counter", ""));
     await expect.poll(() => noticeOf(el)?.open ?? false).toBe(true);
-    expect(noticeOf(el)!.message).toBe("Counter deleted");
+    expect(noticeOf(el)!.message).toBe("Counter removed");
     expect(alertOf(el)).toBeUndefined();
   });
 

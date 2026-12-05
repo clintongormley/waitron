@@ -670,14 +670,12 @@ _Formerly A6, and the old Track C's payments items; part of A9._ Detail: [backlo
 See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1332-owner-kept-every-default-2026-10-07) for how a default reader reaches a till.
 
 - **A1854. Card readers page, aligned with Devices** (owner, 2026-12-04, approved over mock-ups).
-  Details says what is wrong; Unpair and Delete become one action, Remove, which takes the reader out
-  of the provider account and off the list together (owner, 2026-12-05; a server change, and
-  CLAUDE.md §3's card-reader sentences change with it); the list follows the Devices list (button in the title row, status dots,
-  "↳" for profile use, Last seen, one row per reader on a phone); a first visit says to connect the
-  card provider; pairing ends on a "paired" step; tips move to Venue settings → Venue. Lane A;
-  [spec](superpowers/specs/2026-12-04-a1854-card-readers-design.md). Part 1's first pull request
-  (1a) has landed: the list's loading and failed states with Try again (Refresh removed), the delete
-  dialog's wording and refused state, and the row menu's order.
+  Details says what is wrong; the list follows the Devices list (button in the title row, status
+  dots, "↳" for profile use, Last seen, one row per reader on a phone); a first visit says to
+  connect the card provider; pairing ends on a "paired" step; tips move to Venue settings → Venue.
+  Lane A; [spec](superpowers/specs/2026-12-04-a1854-card-readers-design.md). Done: 1a (loading and
+  failed states, delete dialog wording, row menu order) and 1b (one red Remove action in place of
+  Unpair and Delete, owner, 2026-12-05). Next: 1c, Details.
 
 - **A742 — the guest types what they pay, and a tip (owner, 2026-10-15; on the backlog, NOT to be
   queued yet).** A flow where staff hand the device to the customer, who enters how much they want

@@ -341,6 +341,7 @@ function dashboardUsersAndAccessRoles(strings: Strings): Strings {
     "action.delete_dialog",
     "action.edit_dialog",
     "action.remove",
+    "action.remove_dialog",
     "action.save",
     "categories.combobox_search",
     "categories.combobox_no_results",

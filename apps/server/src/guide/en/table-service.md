@@ -376,7 +376,7 @@ that reader's payment slips to the reader. This setting describes the reader; it
 its printer's settings. It starts off for a new reader.
 
 Adding a recognised reader again keeps your choice. See [Card readers](printers.md#card-readers)
-to delete a reader or add it again. A configuration export carries payment policy, not card readers
+to remove a reader or add it again. A configuration export carries payment policy, not card readers
 or this setting.
 
 ## Trust the box before opening the till {#certificate-trust}

@@ -88,9 +88,9 @@ export class SumUpPaymentsClient {
     );
   }
 
-  /** `POST /management-api/payments/readers/:id/unpair` — unpair the reader row. */
-  unpairReader(id: string): Promise<void> {
-    return this.#request<void>(`/management-api/payments/readers/${id}/unpair`, "POST");
+  /** `DELETE /management-api/payments/readers/:id` — remove the reader row. */
+  deleteReader(id: string): Promise<unknown> {
+    return this.#request<unknown>(`/management-api/payments/readers/${id}`, "DELETE");
   }
 }
 

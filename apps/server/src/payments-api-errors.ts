@@ -30,7 +30,6 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "reader.unpair_failed": 502,
   "reader.unpair_in_progress": 409,
   "reader.removed_while_adding": 409,
-  "reader.unpair_unsupported": 409,
   "device.not_found": 404,
   "device.binding_invalid": 400,
   "device.equipment_held": 409,

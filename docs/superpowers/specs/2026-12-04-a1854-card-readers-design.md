@@ -137,6 +137,14 @@ SumUp and Stripe provider panels, in every locale the dashboard ships (F6):
 
 ## Part 1 — what's broken (frames r3, r4, r5, r6, r7, r8)
 
+2026-12-05: the owner chose one action, **Remove**, in place of Unpair and Delete
+([Part 1b plan](../plans/2026-12-05-a1854-part1b-remove-and-details.md)). It is today's Delete
+under that name: red "Remove…" is the row menu's only removal item, and it also takes a paired
+reader out of the provider account where the provider can do that and is connected. Frame r8
+(Unpair) and r5's "Pair again…" and "Unpair from SumUp…" items are not built; the "Pair again…",
+"Unpair from SumUp…" and "Desvincular" words in The words above, and the Row menus, Unpair and Delete bullets below,
+record the design as it stood before that choice.
+
 - **Loading and a failed load (r3; F2, F3, F30).** While the reader list loads, the table's place
   shows a bordered box with a spinner and "Checking card readers…" in muted text, so Other card
   machines no longer jumps. A failed load shows, in the same place, a box in the danger tint with a
@@ -296,7 +304,7 @@ SumUp and Stripe provider panels, in every locale the dashboard ships (F6):
 A **Card readers** page in the guide (`apps/server/src/guide/en/` and `es/`, like `printers.md`),
 taking over `printers.md`'s "Card readers" section (`{#card-readers}`, which becomes a link to the
 new page), with sections "Connect your card provider", "Add a reader", "Pair a new SumUp Solo",
-"Offline or Unknown", "Unpair or delete" and "Other card machines"; and help bubbles in the
+"Offline or Unknown", "Remove" (2026-12-05; was "Unpair or delete") and "Other card machines"; and help bubbles in the
 dashboard's help mode on Add a card reader and on the pairing-code step, linked as Printers' are in
 `apps/dashboard/src/help-guide.ts`.
 

@@ -74,8 +74,8 @@ export const CODE_MESSAGES: Readonly<
     es: "Solo puedes usar cuentas de prueba en un servidor configurado para Preparar. No se han guardado tus cambios.",
   },
   "module.providers_enabled": {
-    en: "Turn off all card providers before turning Payments off. Open Card providers and remove or unpair each provider's readers first.",
-    es: "Desactiva todos los proveedores de tarjeta antes de desactivar Pagos. Abre Proveedores de tarjeta y elimina o desvincula sus lectores primero.",
+    en: "Payments can't be turned off while a card provider is on.",
+    es: "No se puede desactivar Pagos mientras haya un proveedor de tarjeta activado.",
   },
   "module.disabled": {
     en: "Payments is off or waiting for restart. Open Modules, turn Payments on and restart the box before adding readers or turning a provider on.",
@@ -1901,28 +1901,24 @@ export const CODE_MESSAGES: Readonly<
     es: "Este proveedor de pagos no está conectado.",
   },
   "reader.unpair_failed": {
-    en: "The provider did not confirm the unpairing. The reader is unavailable; try again.",
-    es: "El proveedor no confirmó la desvinculación. El lector no está disponible; inténtalo de nuevo.",
+    en: "The card provider didn't confirm the removal, so the card reader is switched off.",
+    es: "El proveedor de pagos no confirmó la eliminación, así que el lector de tarjetas está desactivado.",
   },
   "reader.unpair_in_progress": {
-    en: "That card reader is being unpaired or deleted. Try again when that finishes.",
-    es: "Ese lector de tarjetas se está desvinculando o eliminando. Vuelve a intentarlo cuando termine.",
-  },
-  "reader.unpair_unsupported": {
-    en: "This card provider cannot unpair readers from Waitron. Delete the reader here; it stays registered with the provider until you remove it there.",
-    es: "Este proveedor de pagos no permite desvincular lectores desde Waitron. Elimina el lector aquí; seguirá registrado en el proveedor hasta que lo quites allí.",
+    en: "That card reader is already being removed.",
+    es: "Ese lector de tarjetas ya se está eliminando.",
   },
   "reader.removed_while_adding": {
-    en: "That card reader was being unpaired or deleted while it was being added. Check the list and try again.",
-    es: "Ese lector de tarjetas se estaba desvinculando o eliminando mientras se añadía. Revisa la lista e inténtalo de nuevo.",
+    en: "That card reader was being removed while it was being added.",
+    es: "Ese lector de tarjetas se estaba eliminando mientras se añadía.",
   },
   "payment.provider_disabled": {
     en: "Turn on this provider in Modules before adding a reader",
     es: "Activa este proveedor en Módulos antes de añadir un lector",
   },
   "payment.provider_in_use": {
-    en: "Delete or unpair this provider's card readers before disconnecting it",
-    es: "Elimina o desvincula los lectores de tarjetas de este proveedor antes de desconectarlo",
+    en: "This provider still has card readers switched on.",
+    es: "Este proveedor todavía tiene lectores de tarjetas activados.",
   },
   "payment.provider_credential_rejected": {
     en: "The payment provider rejected those details — check them and try again",

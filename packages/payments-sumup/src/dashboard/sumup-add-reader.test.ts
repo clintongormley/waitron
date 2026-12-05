@@ -21,20 +21,20 @@ afterEach(() => {
 
 const READERS_PATH = "/management-api/payments/readers";
 const STATUS_PATH = "/management-api/payments/readers/r1/status";
-const UNPAIR_PATH = "/management-api/payments/readers/r1/unpair";
+const DELETE_PATH = "/management-api/payments/readers/r1";
 
 /** A request stub over the three routes the dialog calls. `add` returns an {@link AddReaderResult}, a
  * promise of one (which a test may leave pending), or throws; `status` is called for every poll and
- * returns the next {@link ReaderStatus} or a promise of it; `unpair` resolves (the orphan cleanup)
- * unless overridden. `addCalls`, `statusCalls` and `unpairCalls` count the requests on each route. */
+ * returns the next {@link ReaderStatus} or a promise of it; `remove` resolves (the orphan cleanup)
+ * unless overridden. `addCalls`, `statusCalls` and `removeCalls` count the requests on each route. */
 function stubRequest(opts: {
   add?: () => AddReaderResult | Promise<AddReaderResult> | never;
   status?: () => ReaderStatus | Promise<ReaderStatus>;
-  unpair?: () => void | never;
+  remove?: () => void | never;
 }): DashboardRequest & {
   addCalls: () => number;
   statusCalls: () => number;
-  unpairCalls: () => number;
+  removeCalls: () => number;
 } {
   const request = vi.fn(async (path: string, method: string) => {
     if (path === READERS_PATH && method === "POST") {
@@ -43,19 +43,20 @@ function stubRequest(opts: {
     if (path === STATUS_PATH && method === "GET") {
       return (opts.status ?? (() => ({ online: false }) as ReaderStatus))();
     }
-    if (path === UNPAIR_PATH && method === "POST") {
-      return (opts.unpair ?? (() => undefined))();
+    if (path === DELETE_PATH && method === "DELETE") {
+      return (opts.remove ?? (() => undefined))();
     }
     throw new Error(`unexpected ${method} ${path}`);
   }) as unknown as DashboardRequest & {
     addCalls: () => number;
     statusCalls: () => number;
-    unpairCalls: () => number;
+    removeCalls: () => number;
   };
   const calls = () => (request as unknown as { mock: { calls: [string, string][] } }).mock.calls;
   request.addCalls = () => calls().filter(([p, m]) => p === READERS_PATH && m === "POST").length;
   request.statusCalls = () => calls().filter(([p, m]) => p === STATUS_PATH && m === "GET").length;
-  request.unpairCalls = () => calls().filter(([p, m]) => p === UNPAIR_PATH && m === "POST").length;
+  request.removeCalls = () =>
+    calls().filter(([p, m]) => p === DELETE_PATH && m === "DELETE").length;
   return request;
 }
 
@@ -150,7 +151,7 @@ describe("sumup-add-reader", () => {
       expect(request.statusCalls()).toBe(1);
       expect(onAdded).toHaveBeenCalledTimes(1);
       expect(onClose).toHaveBeenCalledTimes(1);
-      expect(request.unpairCalls()).toBe(0);
+      expect(request.removeCalls()).toBe(0);
     } finally {
       vi.useRealTimers();
     }
@@ -177,7 +178,7 @@ describe("sumup-add-reader", () => {
       el.remove();
       await vi.advanceTimersByTimeAsync(PAIRING_LIFETIME_MS);
       expect(request.statusCalls()).toBe(1);
-      expect(request.unpairCalls()).toBe(1);
+      expect(request.removeCalls()).toBe(1);
       expect(onAdded).not.toHaveBeenCalled();
       expect(onClose).toHaveBeenCalledTimes(1);
     } finally {
@@ -210,13 +211,13 @@ describe("sumup-add-reader", () => {
         q(el, "[data-test=cancel]")!.click();
         expect(onClose).toHaveBeenCalledTimes(1);
         expect(el.isConnected).toBe(false);
-        expect(request.unpairCalls()).toBe(0);
+        expect(request.removeCalls()).toBe(0);
         expect(request.statusCalls()).toBe(2);
         finalStatus.resolve({ online: false, pairingStatus });
         await vi.advanceTimersByTimeAsync(PAIRING_LIFETIME_MS);
 
         expect(onAdded).toHaveBeenCalledTimes(pairingStatus === "paired" ? 1 : 0);
-        expect(request.unpairCalls()).toBe(pairingStatus === "paired" ? 0 : 1);
+        expect(request.removeCalls()).toBe(pairingStatus === "paired" ? 0 : 1);
         expect(request.statusCalls()).toBe(2);
         expect(onClose).toHaveBeenCalledTimes(1);
       } finally {
@@ -258,7 +259,7 @@ describe("sumup-add-reader", () => {
       await vi.advanceTimersByTimeAsync(PAIRING_POLL_MS); // third poll → paired
       expect(onAdded).toHaveBeenCalledExactlyOnceWith({ id: "r1", name: "Front counter" });
       expect(onClose).toHaveBeenCalledTimes(1);
-      expect(request.unpairCalls()).toBe(0); // paired, so nothing to clean up
+      expect(request.removeCalls()).toBe(0); // paired, so nothing to clean up
     } finally {
       vi.useRealTimers();
     }
@@ -329,7 +330,7 @@ describe("sumup-add-reader", () => {
     }
   });
 
-  it("expires without paired: unpairs the created row and offers try again", async () => {
+  it("expires without paired: removes the created row and offers try again", async () => {
     vi.useFakeTimers();
     try {
       const request = stubRequest({
@@ -345,9 +346,9 @@ describe("sumup-add-reader", () => {
       expect(text(el, "[data-test=pairing-expired]")).toBe(t("payments.sumup.pairing_expired"));
       expect(q(el, "[data-test=try-again]")).not.toBeNull();
       expect(onAdded).not.toHaveBeenCalled();
-      // The processing orphan is unpaired so it cannot be picked as a default reader.
-      expect(request).toHaveBeenCalledWith(UNPAIR_PATH, "POST");
-      expect(request.unpairCalls()).toBe(1);
+      // The processing orphan is removed so it cannot be picked as a default reader.
+      expect(request).toHaveBeenCalledWith(DELETE_PATH, "DELETE");
+      expect(request.removeCalls()).toBe(1);
 
       // Try again returns to the form with a cleared code.
       q(el, "[data-test=try-again]")!.click();
@@ -400,7 +401,7 @@ describe("sumup-add-reader", () => {
     }
   });
 
-  it("shows the failed copy and unpairs the row when a poll is rejected", async () => {
+  it("shows the failed copy and removes the row when a poll is rejected", async () => {
     vi.useFakeTimers();
     try {
       let polls = 0;
@@ -419,13 +420,13 @@ describe("sumup-add-reader", () => {
       expect(polls).toBe(1);
       expect(text(el, "[data-test=pairing-failed]")).toBe(t("payments.sumup.pairing_failed"));
       expect(q(el, "[data-test=try-again]")).not.toBeNull();
-      expect(request.unpairCalls()).toBe(1);
+      expect(request.removeCalls()).toBe(1);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("keeps polling without unpairing after a status timeout and shows the timeout message", async () => {
+  it("keeps polling without removing after a status timeout and shows the timeout message", async () => {
     setLocale("es-ES");
     vi.useFakeTimers();
     try {
@@ -453,13 +454,13 @@ describe("sumup-add-reader", () => {
         "Waitron está tardando demasiado en responder.",
       );
       expect(text(el, "[data-test=countdown]")).toContain("4:58");
-      expect(request.unpairCalls()).toBe(0);
+      expect(request.removeCalls()).toBe(0);
       expect(q(el, "[data-test=try-again]")).toBeNull();
 
       await vi.advanceTimersByTimeAsync(PAIRING_POLL_MS);
       expect(polls).toBe(2);
       expect(onAdded).toHaveBeenCalledTimes(1);
-      expect(request.unpairCalls()).toBe(0);
+      expect(request.removeCalls()).toBe(0);
     } finally {
       vi.useRealTimers();
     }
@@ -484,18 +485,18 @@ describe("sumup-add-reader", () => {
       expect(q(el, "[data-test=countdown]")).toBeNull();
       expect(q(el, "[data-test=pairing-timeout]")).not.toBeNull();
       expect(q(el, "[data-test=try-again]")).toBeNull();
-      expect(request.unpairCalls()).toBe(0);
+      expect(request.removeCalls()).toBe(0);
 
       paired = true;
       await vi.advanceTimersByTimeAsync(PAIRING_POLL_MS);
       expect(onAdded).toHaveBeenCalledTimes(1);
-      expect(request.unpairCalls()).toBe(0);
+      expect(request.removeCalls()).toBe(0);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("keeps the form and says a refused pair POST above Pair, and does NOT unpair", async () => {
+  it("keeps the form and says a refused pair POST above Pair, and does NOT remove", async () => {
     vi.useFakeTimers();
     try {
       const request = stubRequest({
@@ -517,7 +518,7 @@ describe("sumup-add-reader", () => {
       );
       expect(fieldError(el, "pairing-code")).toBe("");
       expect(pairDisabled(el)).toBe(false);
-      expect(request.unpairCalls()).toBe(0); // no row was created, nothing to unpair
+      expect(request.removeCalls()).toBe(0); // no row was created, nothing to remove
     } finally {
       vi.useRealTimers();
     }
@@ -603,13 +604,13 @@ describe("sumup-add-reader", () => {
       expect(onClose).toHaveBeenCalledTimes(1);
       expect(request.statusCalls()).toBe(0);
       expect(onAdded).toHaveBeenCalledTimes(1);
-      expect(request.unpairCalls()).toBe(0);
+      expect(request.removeCalls()).toBe(0);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("unpairs the reader a pair POST created when it returns processing after Cancel", async () => {
+  it("removes the reader a pair POST created when it returns processing after Cancel", async () => {
     vi.useFakeTimers();
     try {
       const add = deferred<AddReaderResult>();
@@ -627,8 +628,8 @@ describe("sumup-add-reader", () => {
       add.resolve({ id: "r1", status: "processing" });
       await vi.advanceTimersByTimeAsync(PAIRING_LIFETIME_MS);
 
-      expect(request).toHaveBeenCalledWith(UNPAIR_PATH, "POST");
-      expect(request.unpairCalls()).toBe(1);
+      expect(request).toHaveBeenCalledWith(DELETE_PATH, "DELETE");
+      expect(request.removeCalls()).toBe(1);
       expect(request.statusCalls()).toBe(1);
       expect(onAdded).not.toHaveBeenCalled();
       expect(onClose).toHaveBeenCalledTimes(1);
@@ -637,7 +638,7 @@ describe("sumup-add-reader", () => {
     }
   });
 
-  it("reports, and does not unpair, a reader whose pair POST returns paired after the dialog was detached", async () => {
+  it("reports, and does not remove, a reader whose pair POST returns paired after the dialog was detached", async () => {
     vi.useFakeTimers();
     try {
       const add = deferred<AddReaderResult>();
@@ -657,14 +658,14 @@ describe("sumup-add-reader", () => {
 
       expect(onAdded).toHaveBeenCalledTimes(1);
       expect(onClose).not.toHaveBeenCalled();
-      expect(request.unpairCalls()).toBe(0);
+      expect(request.removeCalls()).toBe(0);
       expect(request.statusCalls()).toBe(0);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("unpairs the processing reader once when Cancel is pressed while polling and the host then removes the dialog", async () => {
+  it("removes the processing reader once when Cancel is pressed while polling and the host then removes the dialog", async () => {
     vi.useFakeTimers();
     try {
       const request = stubRequest({
@@ -688,8 +689,8 @@ describe("sumup-add-reader", () => {
 
       expect(onClose).toHaveBeenCalledTimes(1);
       expect(el.isConnected).toBe(false);
-      expect(request).toHaveBeenCalledWith(UNPAIR_PATH, "POST");
-      expect(request.unpairCalls()).toBe(1);
+      expect(request).toHaveBeenCalledWith(DELETE_PATH, "DELETE");
+      expect(request.removeCalls()).toBe(1);
       expect(request.statusCalls()).toBe(2);
       expect(onAdded).not.toHaveBeenCalled();
     } finally {
@@ -697,7 +698,7 @@ describe("sumup-add-reader", () => {
     }
   });
 
-  it("unpairs the processing reader when the dialog is detached while polling", async () => {
+  it("removes the processing reader when the dialog is detached while polling", async () => {
     vi.useFakeTimers();
     try {
       const request = stubRequest({
@@ -709,14 +710,14 @@ describe("sumup-add-reader", () => {
       el.remove();
       await vi.advanceTimersByTimeAsync(PAIRING_LIFETIME_MS);
 
-      expect(request.unpairCalls()).toBe(1);
+      expect(request.removeCalls()).toBe(1);
       expect(request.statusCalls()).toBe(0);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("does not unpair a paired reader when the host removes the dialog after it finishes", async () => {
+  it("does not remove a paired reader when the host removes the dialog after it finishes", async () => {
     vi.useFakeTimers();
     try {
       const request = stubRequest({
@@ -737,13 +738,13 @@ describe("sumup-add-reader", () => {
       expect(onAdded).toHaveBeenCalledTimes(1);
       expect(onClose).toHaveBeenCalledTimes(1);
       expect(el.isConnected).toBe(false);
-      expect(request.unpairCalls()).toBe(0);
+      expect(request.removeCalls()).toBe(0);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("does not unpair again when an expired dialog is removed", async () => {
+  it("does not remove again when an expired dialog is removed", async () => {
     vi.useFakeTimers();
     try {
       const request = stubRequest({
@@ -753,11 +754,11 @@ describe("sumup-add-reader", () => {
 
       await fillAndPair(el);
       await vi.advanceTimersByTimeAsync(PAIRING_LIFETIME_MS);
-      expect(request.unpairCalls()).toBe(1);
+      expect(request.removeCalls()).toBe(1);
 
       el.remove();
       await vi.advanceTimersByTimeAsync(0);
-      expect(request.unpairCalls()).toBe(1);
+      expect(request.removeCalls()).toBe(1);
     } finally {
       vi.useRealTimers();
     }
@@ -778,18 +779,18 @@ describe("sumup-add-reader", () => {
 
       expect(onClose).toHaveBeenCalledTimes(1);
       expect(request.statusCalls()).toBe(1);
-      expect(request.unpairCalls()).toBe(0);
+      expect(request.removeCalls()).toBe(0);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("survives a failed unpair on expiry without hanging", async () => {
+  it("survives a failed remove on expiry without hanging", async () => {
     vi.useFakeTimers();
     try {
       const request = stubRequest({
         status: () => ({ online: false, pairingStatus: "processing" }),
-        unpair: () => {
+        remove: () => {
           throw { code: "reader.unpair_failed" };
         },
       });
@@ -800,7 +801,7 @@ describe("sumup-add-reader", () => {
       await el.updateComplete;
 
       expect(text(el, "[data-test=pairing-expired]")).toBe(t("payments.sumup.pairing_expired"));
-      expect(request.unpairCalls()).toBe(1); // attempted, its rejection swallowed
+      expect(request.removeCalls()).toBe(1); // attempted, its rejection swallowed
     } finally {
       vi.useRealTimers();
     }
@@ -859,7 +860,7 @@ describe("sumup-add-reader", () => {
 
       expect(request.statusCalls()).toBe(0);
       expect(onAdded).not.toHaveBeenCalled();
-      expect(request.unpairCalls()).toBe(1);
+      expect(request.removeCalls()).toBe(1);
     } finally {
       vi.useRealTimers();
     }
@@ -914,7 +915,7 @@ describe("sumup-add-reader", () => {
 
       expect(onAdded).not.toHaveBeenCalled();
       expect(onClose).not.toHaveBeenCalled();
-      expect(request.unpairCalls()).toBe(1); // sent at detach, before the read answered
+      expect(request.removeCalls()).toBe(1); // sent at detach, before the read answered
     } finally {
       vi.useRealTimers();
     }

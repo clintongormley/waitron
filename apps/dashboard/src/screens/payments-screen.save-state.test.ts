@@ -20,9 +20,7 @@ beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
 afterEach(() => vi.restoreAllMocks());
 
-const providers: PaymentProviderRow[] = [
-  { providerId: "acme", state: "connected", canUnpair: true },
-];
+const providers: PaymentProviderRow[] = [{ providerId: "acme", state: "connected" }];
 const readers: ReaderRow[] = [
   {
     id: "r-1",
@@ -62,7 +60,6 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
     listReaderHolders: vi.fn().mockResolvedValue([]),
     readerStatus: vi.fn().mockResolvedValue({ online: true } as ReaderStatusView),
     saveReader: vi.fn().mockResolvedValue(undefined),
-    unpairReader: vi.fn().mockResolvedValue(undefined),
     availableReaders: vi.fn().mockResolvedValue(available),
     adoptReader: vi.fn().mockResolvedValue({ id: "r-2", status: "paired" }),
     listStuckBillPayments: vi.fn().mockResolvedValue([PAYMENT]),
@@ -170,8 +167,8 @@ async function mount(
   return { el, api };
 }
 
-async function openReader(el: PaymentsScreen, mode: "edit" | "unpair" = "edit") {
-  q(el, `[data-test=${mode}-r-1]`)!.click();
+async function openReader(el: PaymentsScreen) {
+  q(el, "[data-test=edit-r-1]")!.click();
   await vi.waitFor(() => expect(q(el, "[data-test=reader-editor]")).not.toBeNull());
   await settle(el);
 }
@@ -352,25 +349,6 @@ describe("the Rename reader dialog's Save", () => {
     await userEvent.keyboard("{Escape}");
     await closed;
     await vi.waitFor(() => expect(q(el, "[data-test=reader-editor]")).toBeNull());
-  });
-
-  it("the same dialog's Unpair is not a save: it opens pressable and unpairs at once", async () => {
-    const api = stubApi({
-      listReaders: vi.fn().mockResolvedValue([{ ...readers[0]!, active: false }]),
-    });
-    const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
-      api,
-      panels: [],
-    });
-    await vi.waitFor(() => expect(q(el, "wt-data-table")).not.toBeNull());
-
-    await vi.waitFor(() => expect(q(el, "[data-test=unpair-r-1]")).not.toBeNull());
-    await openReader(el, "unpair");
-    const unpair = await state(el, "confirm-unpair");
-    expect(unpair.disabled).toBe(false);
-    expect(unpair.innerDisabled).toBe(false);
-    await press(el, "confirm-unpair");
-    await vi.waitFor(() => expect(api.unpairReader).toHaveBeenCalledExactlyOnceWith("r-1"));
   });
 });
 

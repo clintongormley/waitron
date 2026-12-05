@@ -115,7 +115,7 @@ export class SumUpAddReader extends LitElement {
     this.#scope = undefined;
     this.#leave = undefined;
     this.#endPoll();
-    void this.#unpairOrphan(this.#attempt);
+    void this.#removeOrphan(this.#attempt);
     this.#attempt = undefined;
     this.name = "";
     this.code = "";
@@ -198,7 +198,7 @@ export class SumUpAddReader extends LitElement {
     }
     attempt.id = result.id;
     if (!this.#current(opening)) {
-      void this.#unpairOrphan(attempt, attempt.closed);
+      void this.#removeOrphan(attempt, attempt.closed);
       return;
     }
     attempt.until = Date.now() + PAIRING_LIFETIME_MS;
@@ -251,22 +251,22 @@ export class SumUpAddReader extends LitElement {
     this.requestUpdate();
     this.#endPoll();
     if (this.#attempt) this.#attempt.closed = true;
-    void this.#unpairOrphan(this.#attempt, true);
+    void this.#removeOrphan(this.#attempt, true);
     this.onClose();
   }
 
-  /** End a pairing attempt that never reached `paired`: stop the poll, show the end state, and unpair
-   * the `processing` reader row this attempt created so it does not linger as an un-paired orphan. */
+  /** End a pairing attempt that never reached `paired`: stop the poll, show the end state, and remove
+   * the `processing` reader row this attempt created so it does not linger in the readers list. */
   #abandon(phase: "expired" | "failed"): void {
     this.#endPoll();
     this.phase = phase;
-    void this.#unpairOrphan(this.#attempt);
+    void this.#removeOrphan(this.#attempt);
   }
 
-  /** Best-effort unpair of the row the successful POST created, at most once. A failed unpair must not
-   * hang the dialog — the orphan can still be unpaired from the readers list — so its rejection is
+  /** Best-effort removal of the row the successful POST created, at most once. A failed removal must
+   * not hang the dialog — the orphan can still be removed from the readers list — so its rejection is
    * swallowed. */
-  async #unpairOrphan(attempt: PairingAttempt | undefined, checkPaired = false): Promise<void> {
+  async #removeOrphan(attempt: PairingAttempt | undefined, checkPaired = false): Promise<void> {
     if (!attempt || attempt.id === "") return;
     const id = attempt.id;
     attempt.id = "";
@@ -283,7 +283,7 @@ export class SumUpAddReader extends LitElement {
       }
     }
     try {
-      await attempt.client.unpairReader(id);
+      await attempt.client.deleteReader(id);
     } catch {
       // swallow — cleanup is best-effort; never block the try-again flow on it
     }

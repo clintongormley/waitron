@@ -26,13 +26,13 @@ Desactiva la opción para volver al simulador de tarjetas.
 ## Desconectar un proveedor de tarjetas {#disconnect-provider}
 
 Para quitar las credenciales guardadas de un proveedor, elige **Desconectar** en el menú de su
-fila en Módulos y después **¿Desconectar este proveedor?** para confirmar. Si un aviso te pide
-eliminar o desvincular sus lectores, hazlo en **Lectores de tarjetas** y vuelve aquí para desconectarlo.
+fila en Módulos y después **¿Desconectar este proveedor?** para confirmar. Si un aviso indica que el
+proveedor todavía tiene lectores activados, elimínalos en **Lectores de tarjetas** y vuelve aquí para desconectarlo.
 
 ## Activar o desactivar un proveedor de tarjetas {#provider-state}
 
 Como administrador, elige **Desactivar** en el menú de la fila del proveedor y confirma.
-Antes, elimina o desvincula sus lectores en **Lectores de tarjetas**. Si quedan lectores asociados,
+Antes, elimina sus lectores en **Lectores de tarjetas**. Si quedan lectores activados,
 el aviso los nombra y te ofrece un enlace a esa página. Al desactivarlo, conservas sus credenciales
 para pagos anteriores y reembolsos.
 
@@ -56,7 +56,7 @@ Como administrador, elige **Desactivar** o **Activar** en el menú de la fila de
 **Pendiente de reinicio** indica que tu elección está guardada. Abre **Estado del servidor** en Sistema
 y elige **Reiniciar el servidor** cuando puedas pausar el servicio. Comprueba y repite cualquier envío a la estación interrumpido por el reinicio.
 
-Antes de desactivar Pagos, desactiva todos los proveedores de tarjeta; elimina o desvincula sus lectores primero.
+Antes de desactivar Pagos, desactiva todos los proveedores de tarjeta; elimina sus lectores primero.
 Tras reiniciar, puedes seguir cobrando en efectivo y registrando tarjetas cobradas en un datáfono independiente.
 Los pagos anteriores, reembolsos y comprobaciones de pagos siguen disponibles. Para volver a añadir lectores,
 activa Pagos, reinicia y activa el proveedor.

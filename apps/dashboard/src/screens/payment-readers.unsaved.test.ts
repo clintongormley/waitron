@@ -55,9 +55,7 @@ async function mount(overrides: Partial<DashboardApi> = {}, discovery = false) {
   setLocale("en-GB");
   const { el: app } = await mountWidget<ReaderLeaveApp>("reader-leave-test-app", {
     api: {
-      listPaymentProviders: async () => [
-        { providerId: "test", state: "connected", canUnpair: true },
-      ],
+      listPaymentProviders: async () => [{ providerId: "test", state: "connected" }],
       listReaders: async () => [
         reader,
         { ...reader, id: "r2", name: "Bar" },
@@ -71,7 +69,6 @@ async function mount(overrides: Partial<DashboardApi> = {}, discovery = false) {
       listAbandonedRefunds: vi.fn().mockResolvedValue([]),
       listHeldPayments: async () => [],
       saveReader: async () => {},
-      unpairReader: async () => {},
       adoptReader: async () => ({ id: "r3", status: "paired", outcome: "created" }),
       listReaderProfileChoices: async () => [],
       ...overrides,
@@ -332,18 +329,16 @@ for (const refuses of [false, true]) {
     expect(unload()).toBe(false);
   });
 }
-it("details and unpair confirmation remain exempt", async () => {
+it("details remain exempt", async () => {
   const { app, screen } = await mount();
   q(screen, "[data-test=close-reader-editor]")!.click();
   await expect.poll(() => dialog(screen, "reader-editor")).toBeNull();
-  for (const mode of ["details", "unpair"]) {
-    await screen.updateComplete;
-    await open(screen, mode === "unpair" ? "disabled" : "r1", mode);
-    expect(unload()).toBe(false);
-    await userEvent.keyboard("{Escape}");
-    await expect.poll(() => dialog(screen, "reader-editor")).toBeNull();
-    expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
-  }
+  await screen.updateComplete;
+  await open(screen, "r1", "details");
+  expect(unload()).toBe(false);
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => dialog(screen, "reader-editor")).toBeNull();
+  expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
 });
 for (const action of ["replace", "disconnect"] as const) {
   it(`rename ${action} invalidates a pending leave and releases its draft`, async () => {
@@ -469,39 +464,6 @@ for (const discovery of [false, true]) {
     expect(unload()).toBe(true);
   });
 }
-it("unpair's submitted command retains its direct dismissal exemption", async () => {
-  let finish!: () => void;
-  let removed = false;
-  const { app, screen } = await mount({
-    listReaders: async () =>
-      removed ? [] : [reader, { ...reader, id: "disabled", active: false }],
-    unpairReader: async () => {
-      await new Promise<void>((resolve) => {
-        finish = resolve;
-      });
-      removed = true;
-    },
-  });
-  q(screen, "[data-test=close-reader-editor]")!.click();
-  await expect.poll(() => dialog(screen, "reader-editor")).toBeNull();
-
-  await screen.updateComplete;
-  await open(screen, "disabled", "unpair");
-  q(screen, "[data-test=confirm-unpair]")!.click();
-  await expect.poll(() => typeof finish).toBe("function");
-  try {
-    await screen.updateComplete;
-    expect(dialog(screen, "reader-editor")!.dismissible).toBe(true);
-    q(screen, "[data-test=close-reader-editor]")!.click();
-    await expect.poll(() => dialog(screen, "reader-editor")).toBeNull();
-    expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
-    expect(unload()).toBe(false);
-  } finally {
-    finish();
-  }
-  await expect.poll(() => q(screen, "[data-test=edit-r1]")).toBeNull();
-});
-
 it("an own-slip toggle protects the reader draft and Discard restores its saved value", async () => {
   const { app, screen } = await mount();
   const toggle = () =>

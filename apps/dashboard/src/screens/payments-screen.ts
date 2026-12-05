@@ -407,7 +407,7 @@ export class PaymentsScreen extends LitElement {
   @state() private attemptedNames = new Set<string>();
   @state() private editor: {
     reader: ReaderRow;
-    mode: "edit" | "details" | "unpair";
+    mode: "edit" | "details";
   } | null = null;
   @state() private editName = "";
   @state() private editOwnSlip = false;
@@ -532,6 +532,7 @@ export class PaymentsScreen extends LitElement {
     notFound: ["reader.not_found"],
     // The impact does not follow the provider connection live, so read it again before retrying.
     retryCode: "reader.provider_disconnected",
+    failure: (code) => this.#readerDeleteCopy().failure(code),
     // The notice is set here because a live list can drop the row, and close the dialog, first.
     send: async (id, impact) => {
       const name = impact?.target.name ?? null;
@@ -1020,7 +1021,7 @@ export class PaymentsScreen extends LitElement {
     }
   }
 
-  #openEditor(reader: ReaderRow, mode: "edit" | "details" | "unpair", opener?: HTMLElement): void {
+  #openEditor(reader: ReaderRow, mode: "edit" | "details", opener?: HTMLElement): void {
     this.#opener = opener ?? this.renderRoot.querySelector<HTMLElement>("h1") ?? undefined;
     this.#editScope?.dispose();
     this.#editScope = undefined;
@@ -1075,13 +1076,13 @@ export class PaymentsScreen extends LitElement {
     if (this.busy || this.editor === null) return;
     const editor = this.editor;
     const scope = this.#editScope;
-    const { reader, mode } = editor;
+    const { reader } = editor;
     const name = this.editName.trim();
     const input = { name, printsOwnSlipAutomatically: this.editOwnSlip };
-    if (mode === "edit" && saveActionState(scope).unchanged) return;
+    if (saveActionState(scope).unchanged) return;
     this.dialogError = null;
-    if (mode === "edit") this.editAttempted = true;
-    if (mode === "edit" && !name) {
+    this.editAttempted = true;
+    if (!name) {
       this.#focusFirstInvalid("[data-test=reader-editor]");
       return;
     }
@@ -1089,12 +1090,8 @@ export class PaymentsScreen extends LitElement {
     this.#readerOperation = operation;
     this.busy = true;
     try {
-      if (mode === "edit") await this.api.saveReader(reader.id, input);
-      else await this.api.unpairReader(reader.id);
-      if (!this.isConnected || this.editor !== editor) {
-        if (this.isConnected && mode !== "edit") await this.#load();
-        return;
-      }
+      await this.api.saveReader(reader.id, input);
+      if (!this.isConnected || this.editor !== editor) return;
       scope?.commit(input);
       if (!scope?.isDirty()) {
         this.renderRoot.querySelector<WtDialog>("[data-test=reader-editor]")?.closeAfter("saved");
@@ -2292,24 +2289,13 @@ export class PaymentsScreen extends LitElement {
               this.labelReader = reader;
             })}
             ${rowActionTail(true, [
-              reader.canEnable &&
-              this.providers?.find((p) => p.providerId === reader.provider)?.canUnpair
-                ? html`<wt-button
-                    icon="menu-disconnect"
-                    data-test=${`unpair-${reader.id}`}
-                    ?disabled=${this.busy}
-                    @click=${(event: Event) => this.#openEditor(reader, "unpair", rowMenuTrigger(event))}
-                  >
-                    ${fill("payments.unpair_dialog", { provider: this.#providerName(reader.provider) })}</wt-button
-                  >`
-                : nothing,
               html`<wt-button
                 icon="menu-delete"
                 variant=${this.busy ? "secondary" : "danger"}
                 data-test=${`delete-${reader.id}`}
                 ?disabled=${this.busy}
                 @click=${(event: Event) => this.#openDelete(reader, event)}
-                >${t("action.delete_dialog")}</wt-button
+                >${t("action.remove_dialog")}</wt-button
               >`,
             ])}
           </wt-row-actions>`,
@@ -2422,13 +2408,7 @@ export class PaymentsScreen extends LitElement {
     if (this.editor === null) return nothing;
     const editor = this.editor;
     const { reader, mode } = editor;
-    const unpair = fill("payments.unpair", { provider: this.#providerName(reader.provider) });
-    const heading =
-      mode === "edit"
-        ? t("payments.edit_reader")
-        : mode === "unpair"
-          ? unpair
-          : t("payments.details");
+    const heading = mode === "edit" ? t("payments.edit_reader") : t("payments.details");
     const status = this.statuses.get(reader.id);
     const details =
       status && status !== "error" && status !== "connection.timed_out"
@@ -2442,14 +2422,8 @@ export class PaymentsScreen extends LitElement {
           ].filter(([, value]) => value !== undefined)
         : [];
     const invalid = mode === "edit" && this.editAttempted && !this.editName.trim();
-    const save =
-      mode === "edit"
-        ? saveActionState(this.#editScope)
-        : { variant: "danger" as const, unchanged: false };
-    const dialogMessage =
-      mode === "unpair" && reader.active && this.dialogError === "reader.unpair_failed"
-        ? t("payments.unpair_failed_unchanged")
-        : this.dialogError && codeMessage(this.dialogError);
+    const save = saveActionState(this.#editScope);
+    const dialogMessage = this.dialogError && codeMessage(this.dialogError);
     const bottom = [
       ...(dialogMessage ? [dialogMessage] : []),
       ...(invalid ? [t("form.fix_fields")] : []),
@@ -2504,24 +2478,22 @@ export class PaymentsScreen extends LitElement {
                   this.#editScope?.changed();
                 }}
               ></wt-switch>`
-          : mode === "unpair"
-            ? html`<p>${t("payments.unpair_warning")}</p>`
-            : html`<p>${this.#statusText(reader)}</p>
-                <p data-test="reader-holder">
-                  ${t("payments.reader_holder")}:
-                  ${holderText(this.holders.get(reader.id)?.holder ?? null)}
-                </p>
-                ${
-                  details.length
-                    ? html`<dl class="reader-details">
-                        ${details.map(
-                          ([label, value]) =>
-                            html`<dt>${label}</dt>
-                              <dd>${value}</dd>`,
-                        )}
-                      </dl>`
-                    : html`<p>${t("payments.details_empty")}</p>`
-                }`
+          : html`<p>${this.#statusText(reader)}</p>
+              <p data-test="reader-holder">
+                ${t("payments.reader_holder")}:
+                ${holderText(this.holders.get(reader.id)?.holder ?? null)}
+              </p>
+              ${
+                details.length
+                  ? html`<dl class="reader-details">
+                      ${details.map(
+                        ([label, value]) =>
+                          html`<dt>${label}</dt>
+                            <dd>${value}</dd>`,
+                      )}
+                    </dl>`
+                  : html`<p>${t("payments.details_empty")}</p>`
+              }`
       }
       <wt-form-actions slot="footer" .error=${bottom}>
         <wt-button
@@ -2536,11 +2508,11 @@ export class PaymentsScreen extends LitElement {
           mode === "details"
             ? nothing
             : html`<wt-button
-                data-test=${mode === "edit" ? "save-reader" : "confirm-unpair"}
+                data-test="save-reader"
                 variant=${save.variant}
                 ?disabled=${this.busy || invalid || save.unchanged}
                 @click=${() => void this.#saveEditor()}
-                >${mode === "edit" ? t("action.save") : unpair}</wt-button
+                >${t("action.save")}</wt-button
               >`
         }
       </wt-form-actions>

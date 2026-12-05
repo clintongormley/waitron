@@ -24,6 +24,7 @@ type Language = {
   paying: string;
   payingUnnamed: string;
   unknownRefusal: string;
+  providerRefused: string;
   lines: [DeleteImpactItem, string][];
 };
 
@@ -31,12 +32,12 @@ const languages: Language[] = [
   {
     locale: "en",
     fixed: [
-      "Delete Bar Solo?",
-      "Why it can't be deleted",
+      "Remove Bar Solo?",
+      "Why it can't be removed",
       "At SumUp",
       "Where it's used now",
       "Its payment history is kept. Adding it again doesn't bring back where it was used.",
-      "Delete",
+      "Remove",
       "Cancel",
       "Try again",
       "Checking what changes…",
@@ -44,6 +45,7 @@ const languages: Language[] = [
     paying: "Payment in progress on Handheld Ana, Bar till",
     payingUnnamed: "A payment is in progress",
     unknownRefusal: "That card reader no longer exists: Handheld Ana",
+    providerRefused: "SumUp didn't confirm the removal, so Bar Solo is switched off.",
     lines: [
       [item("provider_pairing", [sumup]), "It's unpaired from your SumUp account"],
       [
@@ -83,6 +85,7 @@ const languages: Language[] = [
     paying: "Cobro en curso en Handheld Ana, Bar till",
     payingUnnamed: "Hay un cobro en curso",
     unknownRefusal: "Ese lector de tarjetas ya no existe: Handheld Ana",
+    providerRefused: "SumUp no confirmó la eliminación, así que Bar Solo está desactivado.",
     lines: [
       [item("provider_pairing", [sumup]), "Se desvincula de tu cuenta de SumUp"],
       [
@@ -154,6 +157,13 @@ describe.each(languages)("a card reader's delete dialog copy ($locale)", (langua
     );
   });
 
+  it("names the provider and the reader when the provider refuses the removal, and leaves other codes to the dashboard's own words", () => {
+    setLocale(language.locale);
+    const copy = readerDeleteCopy(solo, providerName);
+    expect(copy.failure("reader.unpair_failed")).toBe(language.providerRefused);
+    expect(copy.failure("connection.failed")).toBeUndefined();
+  });
+
   it("no line shows a key or a target's id, and no two keys share a line", () => {
     setLocale(language.locale);
     const copy = readerDeleteCopy(solo, providerName);
@@ -204,8 +214,8 @@ describe.each([
   {
     locale: "en",
     heading: "Bar Solo is taking a payment",
-    named: "It's in the middle of a payment on Handheld Ana, so it can't be deleted yet.",
-    unnamed: "It's in the middle of a payment, so it can't be deleted yet.",
+    named: "It's in the middle of a payment on Handheld Ana, so it can't be removed yet.",
+    unnamed: "It's in the middle of a payment, so it can't be removed yet.",
   },
   {
     locale: "es",

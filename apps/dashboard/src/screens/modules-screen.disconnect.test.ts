@@ -25,9 +25,7 @@ function client(readers: ReaderRow[], overrides: Partial<DashboardApi> = {}) {
     listModules: vi
       .fn()
       .mockResolvedValue([{ id: "acme", category: "card-provider", enabled: true }]),
-    listPaymentProviders: vi
-      .fn()
-      .mockResolvedValue([{ providerId: "acme", state: "connected", canUnpair: true }]),
+    listPaymentProviders: vi.fn().mockResolvedValue([{ providerId: "acme", state: "connected" }]),
     listReaders: vi.fn().mockResolvedValue(readers),
     disconnectPaymentProvider: vi.fn().mockResolvedValue(undefined),
     liveData: new LiveData(),
@@ -161,7 +159,9 @@ it("keeps a refusal and an armed confirmation through background refreshes", asy
   const el = await mount(api);
   await press(el);
   await press(el);
-  await vi.waitFor(() => expect(notice(el)?.textContent).toContain("Delete or unpair"));
+  await vi.waitFor(() =>
+    expect(notice(el)?.textContent).toContain("still has card readers switched on"),
+  );
   expect(notice(el)?.textContent).not.toContain("payment.provider_in_use");
   const reads = vi.mocked(api.listPaymentProviders).mock.calls.length;
   api.liveData.refresh();
@@ -180,14 +180,14 @@ it("disarms after a provider is disconnected by a background read", async () => 
   const el = await mount(api);
   await press(el);
   vi.mocked(api.listPaymentProviders).mockResolvedValue([
-    { providerId: "acme", state: "not_connected", canUnpair: true },
+    { providerId: "acme", state: "not_connected" },
   ]);
   api.liveData.refresh();
   await vi.waitFor(() =>
     expect(tableRoot(el)?.querySelector("[data-test=disconnect-acme]")).toBeNull(),
   );
   vi.mocked(api.listPaymentProviders).mockResolvedValue([
-    { providerId: "acme", state: "connected", canUnpair: true },
+    { providerId: "acme", state: "connected" },
   ]);
   api.liveData.refresh();
   await vi.waitFor(() => expect(button(el)?.textContent).toBe(t("payments.disconnect")));

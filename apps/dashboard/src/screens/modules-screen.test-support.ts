@@ -12,8 +12,8 @@ export function modulesClient(overrides: Partial<DashboardApi> = {}): DashboardA
       { id: "stripe", category: "card-provider", enabled: true },
     ]),
     listPaymentProviders: vi.fn().mockResolvedValue([
-      { providerId: "sumup", state: "connected", canUnpair: true },
-      { providerId: "stripe", state: "not_connected", canUnpair: false },
+      { providerId: "sumup", state: "connected" },
+      { providerId: "stripe", state: "not_connected" },
     ]),
     listReaders: vi.fn().mockResolvedValue([]),
     ...overrides,
