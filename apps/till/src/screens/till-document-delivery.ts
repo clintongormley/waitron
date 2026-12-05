@@ -1,3 +1,4 @@
+import { TickingClock } from "@waitron/ui";
 import type { LitElement } from "lit";
 import type { TillApi } from "../api/client.js";
 import type { DeviceEquipment, EquipmentChange, RoleEquipment } from "../api/device-session-api.js";
@@ -122,14 +123,24 @@ export class TillDocumentDelivery {
   #invoiceDeliveryReads = 0;
   #invoicePrinterChoice?: EquipmentChange;
   #invoicePrinterSaved = false;
-  #deliveryReread: ReturnType<typeof setTimeout> | undefined;
+  readonly #deliveryClock: TickingClock;
+  #deliveryReread?: () => void;
   #receiptPrintVisit = 0;
   #refundPrint?: object;
 
   constructor(
     private readonly host: LitElement,
     private readonly callbacks: TillDocumentDeliveryCallbacks,
-  ) {}
+  ) {
+    this.#deliveryClock = new TickingClock(host, DELIVERY_REREAD_MS, undefined, {
+      startOnConnect: false,
+      onTick: () => {
+        const reread = this.#deliveryReread;
+        this.stopDeliveryReread();
+        reread?.();
+      },
+    });
+  }
 
   get view(): Readonly<DocumentDeliveryView> {
     return this.#view;
@@ -177,6 +188,7 @@ export class TillDocumentDelivery {
 
   clearTicket(): void {
     this.#receiptPrintVisit++;
+    this.stopDeliveryReread();
     this.#update({ invoiceEmailOpen: false });
   }
 
@@ -576,15 +588,15 @@ export class TillDocumentDelivery {
       )
     )
       return;
-    this.#deliveryReread = setTimeout(() => {
-      this.#deliveryReread = undefined;
+    this.#deliveryReread = () => {
       if (!this.#ticketIsCurrent(target, session, visit)) return;
       void this.#readTicketDelivery(target, session, visit);
-    }, DELIVERY_REREAD_MS);
+    };
+    this.#deliveryClock.start();
   }
 
   stopDeliveryReread(): void {
-    clearTimeout(this.#deliveryReread);
+    this.#deliveryClock.stop();
     this.#deliveryReread = undefined;
   }
 
