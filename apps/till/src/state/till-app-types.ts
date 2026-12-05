@@ -239,7 +239,7 @@ export interface DeferredSend {
 export interface BillRefunding extends PayingOrder {
   id: number;
   payId?: number;
-  live?: { balance: BillBalance; current: () => boolean; excess: string };
+  live?: { balance: BillBalance; current: () => boolean };
   payment: BillPaymentView;
   /** An amount to offer as the part given back: the excess a refused move named. */
   suggested: string | null;

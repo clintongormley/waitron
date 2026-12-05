@@ -165,6 +165,29 @@ it("resets the overpaid refund when changing payments, and only returns the amou
   ]);
 });
 
+it("asks for an ordinary reason and approval above the excess", async () => {
+  const payment = paymentOf();
+  const el = await mount({
+    payment,
+    suggested: "10.00",
+    pinFreeUpTo: "10.00",
+    overpaid: { excess: "10.00", bill: "Bill 1", payments: [payment] },
+  });
+  const requests = capture<RefundAsk>(el, "bill-refund-continue");
+
+  await type(el, "amount", "10.01");
+  expect(field(el, "reason")).not.toBeNull();
+  expect(root(el).querySelector("[data-refund-reason]")).toBeNull();
+  expect(text(root(el).querySelector("[data-refund-next]"))).toBe(t("bill_refund.approval_next"));
+  await click(el, "[data-refund-continue]");
+  expect(requests).toEqual([]);
+  await choose(el, "much");
+  await click(el, "[data-refund-continue]");
+  expect(requests).toEqual([
+    { appliedAmount: "10.01", tipAmount: "0.00", reason: "Charged too much" },
+  ]);
+});
+
 it("shows the drawer notice when one cash payment can refund the excess", async () => {
   const el = await mount({ suggested: "10.00", pinFreeUpTo: "10.00" });
   expect(text(root(el).querySelector("[data-cash-payout-note]"))).toBe(

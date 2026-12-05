@@ -14,12 +14,14 @@ import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
 import type { ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import "../widgets/bill-refund-dialog.js";
 
-export function liveRefundPayments(balance: BillBalance): BillPaymentView[] {
+export function liveRefundPayments(balance: BillBalance, onReceipt = false): BillPaymentView[] {
   if (balance.dayClosed || !isZeroDecimal(decimal(balance.reserved))) return [];
   return balance.payments
     .filter(
       (payment) =>
-        payment.hasTicket !== true &&
+        (onReceipt
+          ? payment.hasTicket === true && payment.saleId !== undefined
+          : payment.hasTicket !== true) &&
         refundOffered(payment, balance.status) &&
         compareDecimal(decimal(refundableOf(payment).applied), decimal("0")) > 0,
     )
@@ -78,12 +80,19 @@ export function refundBalance(open: BillRefunding, paying: BillPaying | null): B
   return open.live?.balance ?? (paying?.id === open.payId ? paying?.balance : null) ?? null;
 }
 
+interface ReceiptRefundTarget {
+  saleId: string;
+  workingOrderId: null;
+  refundId: null;
+  returnTo: "origin";
+}
+
 export function directBillRefund(
   id: number,
   pay: BillPaying,
   order: PayingOrder,
   current: () => boolean,
-): BillRefunding | { error: CounterError } | undefined {
+): BillRefunding | { error: CounterError } | { receipt: ReceiptRefundTarget } | undefined {
   if (pay.refusal?.code === "unread") return { error: "bill_pay.balance_unavailable" };
   if (
     pay.balance === null ||
@@ -96,11 +105,16 @@ export function directBillRefund(
   const excess = overpaidOf(pay.balance);
   if (excess === null) return { error: { code: "bill.not_overpaid" } };
   const payment = liveRefundPayments(pay.balance)[0];
-  if (payment === undefined) return undefined;
+  if (payment === undefined) {
+    const receipt = liveRefundPayments(pay.balance, true)[0];
+    const saleId = receipt?.fullInvoiceSaleId ?? receipt?.saleId;
+    if (saleId !== undefined)
+      return { receipt: { saleId, workingOrderId: null, refundId: null, returnTo: "origin" } };
+    return undefined;
+  }
   return billRefunding(id, order, payment, refundSuggested(pay.balance, payment), {
     balance: pay.balance,
     current,
-    excess,
   });
 }
 
@@ -140,7 +154,7 @@ export function renderBillRefunding(view: {
       .payment=${open.payment}
       .suggested=${open.suggested}
       .pinFreeUpTo=${balance?.dayClosed ? null : excess}
-      .overpaid=${open.live && { excess: open.live.excess, bill: view.bill, payments: liveRefundPayments(open.live.balance) }}
+      .overpaid=${open.live && { excess: excess ?? "0.00", bill: view.bill, payments: liveRefundPayments(open.live.balance) }}
       .takesCash=${view.takesCash}
       .terminal=${open.terminal}
       .refusal=${open.refusal}

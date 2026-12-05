@@ -10876,6 +10876,44 @@ describe("till-app: Refund on a payment that has its own ticket", () => {
     };
   }
 
+  it("opens the latest eligible receipt directly when only receipted payments can refund", async () => {
+    const advance = withAdvance({
+      total: "55.00",
+      outstanding: "0.00",
+      overpaid: "5.00",
+      hasPayments: true,
+    });
+    advance.getBillBalance = vi.fn().mockResolvedValue(
+      balanceOf({
+        total: "55.00",
+        received: "60.00",
+        outstanding: "-5.00",
+        overpaid: "5.00",
+        payments: [
+          paymentOf({ applied: "30.00", hasTicket: true, saleId: "older-sale" }),
+          paymentOf({
+            id: "pay-2",
+            applied: "30.00",
+            hasTicket: true,
+            saleId: "advance-sale",
+            receivedAt: "2026-09-30T21:00:00.000Z",
+          }),
+        ],
+      }),
+    );
+    const { el } = await mountApp(advance);
+    const order = await openTable(el);
+    const button = () => order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]");
+    await expect.poll(button).not.toBeNull();
+    button()!.click();
+
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("till-give-back-dialog")?.saleId)
+      .toBe("advance-sale");
+    expect(dialog(el)).toBeNull();
+    expect(api.refundBillPayment).not.toHaveBeenCalled();
+  });
+
   it("opens Give money back on that ticket, and no bill refund", async () => {
     const { el } = await mountApp(withAdvance());
     await openTable(el);

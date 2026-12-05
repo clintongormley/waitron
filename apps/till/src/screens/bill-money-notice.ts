@@ -32,7 +32,7 @@ interface BillOrderTotals {
   closeLabel?: string;
   tipsEnabled: boolean;
   busy: boolean;
-  onGiveBack: (excess: string) => void;
+  onGiveBack: (excess: string | null) => void;
   onKeepAsTip: (excess: string) => void;
 }
 
@@ -66,7 +66,10 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
   if (balance === null) return outcome;
   const pending = !isZeroDecimal(decimal(balance.reserved));
   const paid = !isZeroDecimal(decimal(balance.received));
-  if (!paid && !pending) return outcome;
+  const hasRefund = balance.payments.some(({ refunds }) =>
+    refunds.some(({ state }) => state === "completed"),
+  );
+  if (!paid && !pending && !hasRefund) return outcome;
   const { draftTotal } = notice;
   const total = draftTotal === undefined ? balance.total : draftTotal;
   const outstanding =
@@ -103,6 +106,20 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
       }
     </dl>
     ${outcome}
+    ${
+      hasRefund
+        ? html`<div class="bill-money-actions">
+            <wt-button
+              variant="secondary"
+              size="md"
+              data-view-payments
+              ?disabled=${notice.busy}
+              @click=${() => notice.onGiveBack(null)}
+              >${t("bill_pay.view_payments")}</wt-button
+            >
+          </div>`
+        : nothing
+    }
     ${
       excess !== null && draftTotal === undefined
         ? html`${overpaidActions(notice, excess, balance.total)}

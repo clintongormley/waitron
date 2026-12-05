@@ -300,15 +300,22 @@ export class TillBillRefundDialog extends LitElement {
     return voidReasons(this.reasons).find((reason) => reason.id === this.reasonId);
   }
 
+  #usesOverpaidReason(): boolean {
+    if (!this.overpaid) return false;
+    const amount = this.#partAmount();
+    return amount === null || compareDecimal(decimal(amount), decimal(this.overpaid.excess)) <= 0;
+  }
+
   #ask(): RefundAsk {
     const left = this.#left();
     const chosen = this.#reason();
     const reason = chosen?.noteRequired ? this.note.trim() : (chosen?.name ?? "");
+    const fixedReason = this.#usesOverpaidReason();
     return {
       appliedAmount: this.#part() ? this.#partAmount()! : left.applied,
       tipAmount: this.#part() ? "0.00" : left.tip,
-      reason: this.overpaid ? "Overpaid" : reason,
-      ...(this.overpaid && { overpaid: true }),
+      reason: fixedReason ? "Overpaid" : reason,
+      ...(fixedReason && { overpaid: true }),
       ...(this.#cashPayout() && { cashInstead: true }),
     };
   }
@@ -346,7 +353,7 @@ export class TillBillRefundDialog extends LitElement {
         ),
       );
     const reason = this.#reason();
-    if (this.overpaid) return errors;
+    if (this.#usesOverpaidReason()) return errors;
     if (!reason) errors.set("reason", t("adjust.reason_required"));
     else if (!reason.noteRequired && reason.name.length > REASON_MAX)
       errors.set("reason", t("bill_refund.reason_long"));
@@ -432,7 +439,7 @@ export class TillBillRefundDialog extends LitElement {
       .panelInset=${this.panelInset}
       .open=${this.active}
       .heading=${
-        this.overpaid
+        this.overpaid && this.overpaid.excess !== "0.00"
           ? fill(t("bill_refund.overpaid_title"), {
               amount: this.#money(this.overpaid.excess),
               bill: this.overpaid.bill,
@@ -507,7 +514,8 @@ export class TillBillRefundDialog extends LitElement {
     const errors = this.#fieldErrors(own);
     const left = this.#left();
     const giving = this.#part() ? this.#partAmount() : left.total;
-    const reason = this.overpaid
+    const fixedReason = this.#usesOverpaidReason();
+    const reason = fixedReason
       ? nothing
       : reasonPicker({
           reasons: this.reasons,
@@ -553,12 +561,12 @@ export class TillBillRefundDialog extends LitElement {
             ? cashPayoutNote(giving, false)
             : nothing
       }
-      ${this.overpaid ? html`<p data-refund-reason><span class="muted">${t("adjust.reason")}:</span> ${t("bill_pay.overpaid")}</p>` : nothing}
+      ${fixedReason ? html`<p data-refund-reason><span class="muted">${t("adjust.reason")}:</span> ${t("bill_pay.overpaid")}</p>` : nothing}
       ${this.#nextStep()}
       <wt-form-actions .error=${this.#bottomMessage(errors)}
         >${recoveryLink(this.shownRefusal)} ${this.#cancelButton()}
         <wt-button
-          variant=${this.overpaid || (this.#reason() && !this.reasonsLoading) ? "primary" : "secondary"}
+          variant=${fixedReason || (this.#reason() && !this.reasonsLoading) ? "primary" : "secondary"}
           data-refund-continue
           .loading=${this.busy}
           .disabled=${this.busy || own.size > 0}

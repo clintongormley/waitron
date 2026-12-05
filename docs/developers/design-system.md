@@ -8555,7 +8555,11 @@ whole-order controls.
 A retrieved Counter order with payments shows **Total** and **Paid** below the order, followed by
 **Still to pay** if it owes money or **Overpaid** if it has an excess. The totals include edits
 to the basket. Pay uses the remaining amount after the edits. **Refund** and **Keep as tip**,
-where offered, appear once the order is saved.
+where offered, appear once the order is saved. Refund opens with a payment and the excess or the
+payment’s remaining amount, whichever is smaller. Entering more than the excess asks for a refund
+reason. If none of the payments without a receipt can refund any of the excess, Refund opens on a
+payment’s own receipt or invoice. A bill with a completed refund offers **View payments** to open its
+acknowledgment and printing controls.
 While taking a Counter order with a positive total, the ticket's ⋮ offers Full invoice when full
 invoices are enabled. Pay also offers Full invoice instead. In practice, Approve, Decline and No answer
 are offered before Card; No answer leaves recovery to a manager. Practice phones use the simulator

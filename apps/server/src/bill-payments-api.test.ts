@@ -3995,6 +3995,12 @@ describe("a line write that leaves the bill exactly paid (design §7)", () => {
       reason: "Overpaid",
       overpaid: true,
     } as const;
+    expect(await refund(billId, paymentId, { ...ask, appliedAmount: "1.01" })).toMatchObject({
+      status: 409,
+      json: { code: "bill.overpaid_changed", params: { workingOrderId: billId, overpaid: "1.00" } },
+    });
+    expect(await refundRows(paymentId)).toHaveLength(0);
+
     const first = await refund(billId, paymentId, ask);
     expect(first).toMatchObject({
       status: 200,
@@ -4002,6 +4008,10 @@ describe("a line write that leaves the bill exactly paid (design §7)", () => {
     });
     const replay = await refund(billId, paymentId, ask);
     expect(replay).toMatchObject({ status: 200, json: { refund: first.json.refund } });
+    expect(await refund(billId, paymentId, { ...ask, overpaid: undefined })).toMatchObject({
+      status: 409,
+      json: { code: "submission.id_reused" },
+    });
     expect(await refundRows(paymentId)).toHaveLength(1);
   });
 
@@ -4926,6 +4936,7 @@ describe("a bill refund before the invoice (design §6)", () => {
       [{ ...good, reason: "   " }, "reason"],
       [{ ...good, override: "1234" }, "override"],
       [{ ...good, manualConfirmed: null }, "manualConfirmed"],
+      [{ ...good, overpaid: true, tipAmount: "0.01" }, "overpaid"],
     ];
     for (const [body, field] of cases) {
       const refused = await request("POST", path, body);

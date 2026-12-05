@@ -3481,7 +3481,7 @@ describe("till-app: a bill paid more than it comes to", () => {
     expect(giving.suggested).toBe("5.00");
   });
 
-  it("opens an earlier refund acknowledgment from Give back without a Pay step", async () => {
+  it("opens an earlier refund acknowledgment from View payments without a Pay step", async () => {
     const refund = completedBillRefund(overpaidBalance);
     const balance = await refund.getBillBalance("wo-4");
     const { el } = await mountApp({
@@ -3498,8 +3498,11 @@ describe("till-app: a bill paid more than it comes to", () => {
     const order = await openTable(el);
     await flush(el);
     const orderPath = location.pathname;
-    order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!.click();
+    const payments = order.shadowRoot!.querySelector<HTMLElement>("[data-view-payments]");
+    expect(payments).not.toBeNull();
+    payments!.click();
     await expect.poll(() => inDialog(el, '[data-payment-refund="pay-2"]')).not.toBeNull();
+    expect(inDialog(el, "[data-pay-continue]")).toBeNull();
     expect(location.pathname).toBe(orderPath);
 
     await press(el, '[data-payment-refund-ack="refund-1"]');

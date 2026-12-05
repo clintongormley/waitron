@@ -25,7 +25,7 @@ import { withIssuanceTransaction } from "@waitron/core";
 import { findSubmission, requireRefundableBill } from "./bill-payments.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { readBillBalance, toRefundView } from "./bill-balance.js";
-import { readOnePaymentMoney, stillOwedOnIssuedBill } from "./bill-payment-rows.js";
+import { readBillExcess, readOnePaymentMoney, stillOwedOnIssuedBill } from "./bill-payment-rows.js";
 import { overpaidBy } from "./bill-payment-money.js";
 import type { BillBalance, BillRefundView } from "./bill-balance.js";
 import {
@@ -309,6 +309,15 @@ export async function refundBillPayment(
             await refusePendingPartPayment(tx, [workingOrderId], "any");
           } else {
             await refusePaymentInFlight(tx, [workingOrderId]);
+          }
+
+          if (req.overpaid) {
+            const excess = dayCloseExtra ?? (await readBillExcess(tx, workingOrderId)).excess;
+            if (excess === undefined || applied > decimalToCents(excess))
+              throw new AppError("bill.overpaid_changed", {
+                workingOrderId,
+                overpaid: money(excess ?? ZERO),
+              });
           }
 
           const held = await readOnePaymentMoney(tx, payment);
