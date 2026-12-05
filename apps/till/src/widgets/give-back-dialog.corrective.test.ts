@@ -596,9 +596,7 @@ describe("a refusal of the chosen way", () => {
     done(el).click();
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
     await press(el, api);
-    await vi.waitFor(() =>
-      expect(lineError(el)).toBe("That printer is no longer available. Choose another."),
-    );
+    await vi.waitFor(() => expect(lineError(el)).toBe("That printer is no longer available."));
     expect(bottom(el)).toBe("Correct the highlighted fields to continue.");
     expect(
       root(el).querySelector<HTMLElement & { disabled: boolean }>("[data-submit]")!.disabled,
@@ -626,9 +624,7 @@ describe("a refusal of the chosen way", () => {
     done(el).click();
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
     await press(el, api);
-    await vi.waitFor(() =>
-      expect(lineError(el)).toBe("Email cannot be sent now. Choose a printer."),
-    );
+    await vi.waitFor(() => expect(lineError(el)).toBe("Email cannot be sent now."));
   });
 
   it("words an address the box refused, and Give back can be pressed again", async () => {
@@ -645,9 +641,7 @@ describe("a refusal of the chosen way", () => {
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
     await press(el, api);
     await vi.waitFor(() =>
-      expect(lineError(el)).toBe(
-        "This way cannot be used for the corrective invoice. Choose another.",
-      ),
+      expect(lineError(el)).toBe("The corrective invoice cannot be sent this way."),
     );
     const submit = root(el).querySelector<HTMLElement & { disabled: boolean }>("[data-submit]")!;
     expect(submit.disabled).toBe(false);
@@ -675,9 +669,7 @@ describe("a refused address, then another way", () => {
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
     await press(el, api);
     await vi.waitFor(() =>
-      expect(lineError(el)).toBe(
-        "This way cannot be used for the corrective invoice. Choose another.",
-      ),
+      expect(lineError(el)).toBe("The corrective invoice cannot be sent this way."),
     );
     await openSheet(el);
     await chooseWay(el, "print:bar");
@@ -717,9 +709,7 @@ describe("a chosen printer a later preview no longer offers", () => {
         expect.objectContaining({ amount: "4.00" }),
       ),
     );
-    await vi.waitFor(() =>
-      expect(lineError(el)).toBe("That printer is no longer available. Choose another."),
-    );
+    await vi.waitFor(() => expect(lineError(el)).toBe("That printer is no longer available."));
     expect(line(el)).toBe("Corrective invoice: printed on the receipt printer · Bar");
     expect(bottom(el)).toBe("Correct the highlighted fields to continue.");
     expect(
@@ -745,9 +735,7 @@ describe("a chosen printer a later preview no longer offers", () => {
     const amount = root(el).querySelector("wt-price-input[name=amount]")!;
     await userEvent.fill(page.elementLocator(amount.shadowRoot!.querySelector("input")!), "4");
     await openRefundMethod(el);
-    await vi.waitFor(() =>
-      expect(lineError(el)).toBe("Email cannot be sent now. Choose a printer."),
-    );
+    await vi.waitFor(() => expect(lineError(el)).toBe("Email cannot be sent now."));
     expect(line(el)).toBe("Corrective invoice: emailed to luis@example.com");
   });
 

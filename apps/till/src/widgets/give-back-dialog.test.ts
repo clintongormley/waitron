@@ -1077,7 +1077,7 @@ describe("How it goes back", () => {
       await userEvent.click(page.elementLocator(next!));
       expect(submit(el)).not.toBeNull();
       expect(submit(el).disabled).toBe(true);
-      expect(bottom(el)).toContain("go back");
+      expect(bottom(el)).toContain("This amount cannot be refunded this way.");
       await userEvent.click(
         page.elementLocator(root(el).querySelector<HTMLElement>('[data-way="card-1"]')!),
       );
@@ -2059,7 +2059,7 @@ describe("sending", () => {
       .element(page.getByRole("heading", { name: "Supervisor approval required" }))
       .toHaveTextContent("Supervisor approval required");
     await expect
-      .element(page.getByText("Refunds need a supervisor or manager. Hand them the phone."))
+      .element(page.getByText("This refund needs approval from a supervisor or manager."))
       .toBeVisible();
     const picker = approval(el)!.shadowRoot!.querySelector("wt-combobox")!;
     expect(picker.variant).toBe("boxed");

@@ -70,14 +70,8 @@ describe("A803 refund refusal wording", () => {
       "tender.refund_exceeds_payment",
       "That is more than can be refunded from this payment. A tip is refunded on its own, or with all the remaining payment",
     ],
-    [
-      "payment.not_refundable",
-      "This card payment can no longer be refunded. Reload the bill and try again",
-    ],
-    [
-      "payment.refund_exceeds_capture",
-      "That is more than is left to refund on this card payment. Reload the bill and check the amount",
-    ],
+    ["payment.not_refundable", "This card payment can no longer be refunded."],
+    ["payment.refund_exceeds_capture", "That is more than is left to refund on this card payment."],
   ] as const)("calls the payment return a refund in %s", (code, wording) => {
     expect(codeMessage(code, "en")).toBe(wording);
   });

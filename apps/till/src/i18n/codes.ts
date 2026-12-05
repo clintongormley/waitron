@@ -485,48 +485,48 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Esta cuenta aún no está pagada del todo, así que no se puede devolver desde su ticket dinero de platos o por cortesía.",
   },
   "invoice_correction.already_open": {
-    en: "A refund on this receipt is already under way. Close this window and open Refund again to carry on.",
-    es: "Ya hay una devolución en curso en este ticket. Cierra esta ventana y vuelve a abrir Devolución para continuar.",
+    en: "A refund on this receipt is already under way.",
+    es: "Ya hay una devolución en curso en este ticket.",
   },
   "invoice_correction.not_open": {
-    en: "This refund has already ended. Close this window to see the receipt as it is now.",
-    es: "Esta devolución ya ha terminado. Cierra esta ventana para ver el ticket como está ahora.",
+    en: "This refund has already ended.",
+    es: "Esta devolución ya ha terminado.",
   },
   "invoice_correction.not_found": {
-    en: "This refund no longer exists. Close this window and open Refund again.",
-    es: "Esta devolución ya no existe. Cierra esta ventana y vuelve a abrir Devolución.",
+    en: "This refund no longer exists.",
+    es: "Esta devolución ya no existe.",
   },
   "invoice_correction.leg_too_large": {
-    en: "That is more than is left to refund. Refund no more than the amount shown as left.",
-    es: "Es más de lo que queda por devolver. Devuelve como mucho el importe que aparece pendiente.",
+    en: "That is more than is left to refund.",
+    es: "Es más de lo que queda por devolver.",
   },
   "invoice_correction.nothing_back": {
-    en: "Nothing has been refunded yet, so there is nothing to record. Refund first, or press Cancel this refund.",
-    es: "Aún no se ha devuelto dinero, así que no hay nada que registrar. Devuelve dinero primero o pulsa Anular esta devolución.",
+    en: "Nothing has been refunded yet, so there is nothing to record.",
+    es: "Aún no se ha devuelto dinero, así que no hay nada que registrar.",
   },
   "invoice_correction.still_correctable": {
-    en: "A refund was made and can still be recorded. Press Finish or Stop here.",
-    es: "Ya se ha devuelto dinero y aún se puede registrar. Pulsa Terminar o Parar aquí.",
+    en: "A refund was made and can still be recorded.",
+    es: "Ya se ha devuelto dinero y aún se puede registrar.",
   },
   "invoice_correction.cash_short": {
-    en: "This bill's cash payments hold less than that. Refund the rest to the card it was paid with.",
-    es: "Los pagos en efectivo de esta cuenta no llegan a ese importe. Devuelve el resto en la tarjeta con la que se pagó.",
+    en: "This bill's cash payments hold less than that.",
+    es: "Los pagos en efectivo de esta cuenta no llegan a ese importe.",
   },
   "invoice_correction.cash_route_only": {
-    en: "Cash for this refund is given from the receipt. Open Refund on the receipt to give it.",
-    es: "El efectivo de esta devolución se devuelve desde Devolución. Abre Devolución para devolverlo.",
+    en: "This refund cannot be paid in cash here.",
+    es: "Aquí no se puede hacer esta devolución en efectivo.",
   },
   "invoice_correction.split_changed": {
-    en: "The VAT split has changed since it was shown. Check the new split and press again.",
-    es: "El desglose del IVA ha cambiado desde que se mostró. Revisa el nuevo desglose y vuelve a pulsar.",
+    en: "The VAT split has changed since it was shown.",
+    es: "El desglose del IVA ha cambiado desde que se mostró.",
   },
   "invoice_correction.refund_pending": {
-    en: "A card refund of this bill is still waiting for the card company's answer. Try again once it has answered.",
-    es: "Una devolución a tarjeta de esta cuenta aún espera la respuesta de la compañía de la tarjeta. Vuelve a intentarlo cuando haya respondido.",
+    en: "A card refund of this bill is still waiting for the card company's answer.",
+    es: "Una devolución a tarjeta de esta cuenta aún espera la respuesta de la compañía de la tarjeta.",
   },
   "invoice_correction.money_short": {
-    en: "That is more than is left to refund from this bill's payments. Enter a smaller amount.",
-    es: "Es más de lo que queda por devolver de los pagos de esta cuenta. Escribe un importe menor.",
+    en: "That is more than is left to refund from this bill's payments.",
+    es: "Es más de lo que queda por devolver de los pagos de esta cuenta.",
   },
   "invoice_correction.chain_unsound": {
     en: "The box's receipt and invoice records need checking, so dishes or goodwill cannot be refunded or recorded now. Money already refunded stays refunded.",
@@ -537,24 +537,24 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Escribe un importe mayor que cero y no superior a lo que queda por devolver en este ticket por los platos elegidos o por cortesía.",
   },
   "sale.correction_scope_invalid": {
-    en: "The dishes chosen are not on this receipt. Close this window and open Refund again.",
-    es: "Los platos elegidos no están en este ticket. Cierra esta ventana y vuelve a abrir Devolución.",
+    en: "The dishes chosen are not on this receipt.",
+    es: "Los platos elegidos no están en este ticket.",
   },
   "sale.correction_history_unusable": {
     en: "The earlier corrections to this receipt or invoice cannot be read, so what you asked for cannot be done.",
     es: "No se pueden leer las rectificaciones anteriores de este ticket o factura, así que no se puede hacer lo que has pedido.",
   },
   "give_back.changed": {
-    en: "What can be refunded on this receipt changed since it was checked. Nothing has been refunded. Check the new amounts and press Refund again.",
-    es: "Lo que se puede devolver de este ticket cambió desde que se comprobó. No se ha devuelto nada. Revisa los nuevos importes y vuelve a pulsar Devolver.",
+    en: "What can be refunded on this receipt changed since it was checked. Nothing has been refunded.",
+    es: "Lo que se puede devolver de este ticket cambió desde que se comprobó. No se ha devuelto nada.",
   },
   "give_back.refund_failed": {
-    en: "The card company did not make the refund, so that money was not refunded. Open Refund again to try again or to choose another way.",
-    es: "La compañía de la tarjeta no hizo la devolución, así que ese dinero no se ha devuelto. Vuelve a abrir Devolución para intentarlo de nuevo o elegir otra forma.",
+    en: "The card company did not make the refund, so that money was not refunded.",
+    es: "La compañía de la tarjeta no hizo la devolución, así que ese dinero no se ha devuelto.",
   },
   "give_back.failed": {
-    en: "The box could not finish this refund. Open Refund again to see what is left to refund.",
-    es: "El servidor no pudo terminar esta devolución. Vuelve a abrir Devolución para ver lo que queda por devolver.",
+    en: "Request unsuccessful, please try again.",
+    es: "No se pudo completar la solicitud. Inténtalo de nuevo.",
   },
   "sale.correction_not_admitted": {
     en: "This invoice cannot be corrected.",
@@ -573,12 +573,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Es más de lo que queda de este ticket después del dinero ya devuelto.",
   },
   "sale.correction_not_whole": {
-    en: "This invoice was corrected while you were working. Open the bill again to see what is left, then try again.",
-    es: "Esta factura se ha rectificado mientras trabajabas. Vuelve a abrir la cuenta para ver lo que queda e inténtalo de nuevo.",
+    en: "This invoice was corrected while you were working.",
+    es: "Esta factura se ha rectificado mientras trabajabas.",
   },
   "sale.correction_unsupported": {
-    en: "The till cannot cancel or credit this invoice this way. If it has been paid, use Refund.",
-    es: "La caja no puede anular ni abonar esta factura de esta forma. Si ya se ha pagado, usa Devolución.",
+    en: "The till cannot cancel or credit this invoice this way.",
+    es: "La caja no puede anular ni abonar esta factura de esta forma.",
   },
   "bill.presented": {
     en: "This bill is ready for payment, so it cannot be changed.",
@@ -722,8 +722,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Termina de liquidar este fondo en el cajón donde guardaste el recuento{printer}.",
   },
   "waiter_float.refund_at_till": {
-    en: "Use a till with a cash drawer to give this refund.",
-    es: "Usa una caja con cajón de efectivo para hacer esta devolución.",
+    en: "This till cannot give this cash refund because it has no cash drawer.",
+    es: "Esta caja no puede hacer esta devolución en efectivo porque no tiene cajón.",
   },
   "bill.refund_exceeds_payment": {
     en: "That is more than can be refunded from this payment. A tip is refunded only with the whole payment",
@@ -738,56 +738,56 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Esta devolución supera el valor de los platos cancelados",
   },
   "tender.refund_needs_correction": {
-    en: "This money now has to be recorded on the receipt or invoice as it is refunded. Close this window and open Refund again to carry on.",
-    es: "Este dinero ahora tiene que registrarse en el ticket o la factura al devolverse. Cierra esta ventana y vuelve a abrir Devolución para continuar.",
+    en: "This money now has to be recorded on the receipt or invoice as it is refunded.",
+    es: "Este dinero ahora tiene que registrarse en el ticket o la factura al devolverse.",
   },
   "tender.refund_of_advance": {
     en: "This ticket{invoiceNumber} is a payment on account, so dishes or goodwill cannot be refunded from it now. Any extra paid on top can still be refunded.",
     es: "Este ticket{invoiceNumber} es un pago a cuenta, así que ahora no se puede devolver desde él dinero de platos o por cortesía. Lo pagado de más, si lo hay, sí se puede devolver.",
   },
   "bill.refund_of_advance": {
-    en: "This payment was taken on account and has its own ticket{invoiceNumber}, so it is not refunded from the bill. While the table's bill is still open, refund it from that ticket: that refunds the money and takes it off the bill.",
-    es: "Este pago se cobró a cuenta y tiene su propio ticket{invoiceNumber}, así que no se devuelve desde la cuenta. Mientras la cuenta de la mesa siga abierta, devuélvelo con Devolución en ese ticket: así se devuelve el dinero y se quita de la cuenta.",
+    en: "This payment was taken on account and has its own ticket{invoiceNumber}, so it is not refunded from the bill.",
+    es: "Este pago se cobró a cuenta y tiene su propio ticket{invoiceNumber}, así que no se devuelve desde la cuenta.",
   },
   "advance.taken_off_final_invoice": {
     en: "This payment on account was already taken off the table's bill{invoiceNumber}, so dishes or goodwill cannot be refunded from this ticket yet. First open Refund on {receipt}: it refunds money paid on {it}. Once nothing paid on {it} is left, Refund on this ticket refunds the rest.",
     es: "Este pago a cuenta ya se descontó en la cuenta de la mesa{invoiceNumber}, así que aún no se puede devolver desde este ticket dinero de platos o por cortesía. Primero devuelve dinero con Devolución en {receipt}: devuelve dinero pagado en {it}. Cuando no quede nada pagado en {it}, Devolución en este ticket devuelve el resto.",
   },
   "advance.correction_open": {
-    en: "The receipt cannot be issued while a refund on the payment on account{invoiceNumber} is under way. In Refund on that ticket, finish, stop or cancel the refund; if it offers none of these, follow what it says. Then try again.",
-    es: "El ticket no se puede emitir mientras siga en curso una devolución del pago a cuenta{invoiceNumber}. En Devolución de ese ticket, termina, para o anula la devolución; si no ofrece nada de esto, sigue lo que indica. Después vuelve a intentarlo.",
+    en: "The receipt cannot be issued while a refund on the payment on account{invoiceNumber} is under way.",
+    es: "El ticket no se puede emitir mientras siga en curso una devolución del pago a cuenta{invoiceNumber}.",
   },
   "tender.refund_unavailable": {
-    en: "This payment cannot be refunded here. Reload the transaction and check its payments",
-    es: "Este pago no se puede devolver aquí. Vuelve a cargar la transacción y revisa sus pagos",
+    en: "This payment cannot be refunded here.",
+    es: "Este pago no se puede devolver aquí.",
   },
   "tender.refund_not_found": {
     en: "That refund could not be found",
     es: "No se ha encontrado esa devolución",
   },
   "tender.refund_in_progress": {
-    en: "A card refund of this payment is still waiting for the card company's answer. Try again once it has answered.",
-    es: "Una devolución a tarjeta de este pago aún espera la respuesta de la compañía de la tarjeta. Vuelve a intentarlo cuando haya respondido.",
+    en: "A card refund of this payment is still waiting for the card company's answer.",
+    es: "Una devolución a tarjeta de este pago aún espera la respuesta de la compañía de la tarjeta.",
   },
   "tender.manual_refund_pin_required": {
     en: "A manager must enter their PIN to confirm this terminal refund",
     es: "Un responsable debe introducir su PIN para confirmar esta devolución en el datáfono",
   },
   "bill.refund_unsupported": {
-    en: "This card payment can't be refunded automatically. If it was taken on a separate terminal, refund it there and record it with a manager's PIN",
-    es: "Este pago con tarjeta no se puede devolver automáticamente. Si se cobró en otro datáfono, devuélvelo allí y regístralo con el PIN de un responsable",
+    en: "This card payment can't be refunded automatically.",
+    es: "Este pago con tarjeta no se puede devolver automáticamente.",
   },
   "bill.manual_refund_pin_required": {
     en: "A manager must enter their PIN to confirm this terminal refund",
     es: "Un responsable debe introducir su PIN para confirmar esta devolución en el datáfono",
   },
   "payment.not_refundable": {
-    en: "This card payment can no longer be refunded. Reload the bill and try again",
-    es: "Este pago con tarjeta ya no se puede devolver. Vuelve a cargar la cuenta e inténtalo de nuevo",
+    en: "This card payment can no longer be refunded.",
+    es: "Este pago con tarjeta ya no se puede devolver.",
   },
   "payment.refund_exceeds_capture": {
-    en: "That is more than is left to refund on this card payment. Reload the bill and check the amount",
-    es: "Es más de lo que queda por devolver de este pago con tarjeta. Vuelve a cargar la cuenta y revisa el importe",
+    en: "That is more than is left to refund on this card payment.",
+    es: "Es más de lo que queda por devolver de este pago con tarjeta.",
   },
   "authorization.not_permitted": {
     en: "The person who approved this may not do it. Choose someone who can",
@@ -1247,12 +1247,12 @@ const REISSUE_NOT_ADMITTED: Record<string, { en: string; es: string }> = {
     es: "Todo lo de este ticket se ha devuelto, así que no hay nada que facturar.",
   },
   correction_open: {
-    en: "A refund on this receipt is under way. Finish it in Refund, then try again.",
-    es: "Hay una devolución en curso en este ticket. Termínala en Devolución y después inténtalo de nuevo.",
+    en: "A refund on this receipt is under way.",
+    es: "Hay una devolución en curso en este ticket.",
   },
   refund_pending: {
-    en: "A card refund on this receipt is still waiting for the card company. Try again once it has finished.",
-    es: "Una devolución con tarjeta de este ticket aún espera a la compañía de la tarjeta. Inténtalo de nuevo cuando termine.",
+    en: "A card refund on this receipt is still waiting for the card company.",
+    es: "Una devolución con tarjeta de este ticket aún espera a la compañía de la tarjeta.",
   },
   advance_taken_off: {
     en: `This payment on account was already taken off the table's bill, so it cannot become a full invoice. ${AS_IT_IS.en}`,
@@ -1324,24 +1324,24 @@ const TAKEN_OFF_REOPEN_BILL = {
  * on account off. */
 const MONEY_SHORT_NOTHING_LEFT = {
   one: {
-    en: "Nothing paid on this bill is left to refund. To refund, choose Refund on the ticket of the payment on account {numbers}: it refunds money from that payment.",
-    es: "No queda nada pagado en esta cuenta por devolver. Para devolver dinero, elige Devolución en el ticket del pago a cuenta {numbers}: devuelve dinero de ese pago.",
+    en: "Nothing paid on this bill is left to refund. The separate payment on account is on ticket {numbers}.",
+    es: "No queda nada pagado en esta cuenta por devolver. El pago a cuenta por separado figura en el ticket {numbers}.",
   },
   many: {
-    en: "Nothing paid on this bill is left to refund. To refund, choose Refund on the tickets of the payments on account {numbers}: it refunds money from those payments.",
-    es: "No queda nada pagado en esta cuenta por devolver. Para devolver dinero, elige Devolución en los tickets de los pagos a cuenta {numbers}: devuelve dinero de esos pagos.",
+    en: "Nothing paid on this bill is left to refund. The separate payments on account are on tickets {numbers}.",
+    es: "No queda nada pagado en esta cuenta por devolver. Los pagos a cuenta por separado figuran en los tickets {numbers}.",
   },
 };
 
 /** What `invoice_correction.money_short` adds when the receipt took payments on account off. */
 const MONEY_SHORT_ADVANCES = {
   one: {
-    en: "For the rest, once this refund is done, choose Refund on the ticket of the payment on account {numbers}: it refunds money from that payment.",
-    es: "Para lo que falte, cuando termine esta devolución, elige Devolución en el ticket del pago a cuenta {numbers}: devuelve dinero de ese pago.",
+    en: "The separate payment on account is on ticket {numbers}.",
+    es: "El pago a cuenta por separado figura en el ticket {numbers}.",
   },
   many: {
-    en: "For the rest, once this refund is done, choose Refund on the tickets of the payments on account {numbers}: it refunds money from those payments.",
-    es: "Para lo que falte, cuando termine esta devolución, elige Devolución en los tickets de los pagos a cuenta {numbers}: devuelve dinero de esos pagos.",
+    en: "The separate payments on account are on tickets {numbers}.",
+    es: "Los pagos a cuenta por separado figuran en los tickets {numbers}.",
   },
 };
 
@@ -1634,8 +1634,8 @@ const FULL_INVOICE_NEVER_RECORDED: Record<string, { en: string; es: string }> = 
  * the registered address. */
 const GIVE_BACK_NOT_RECORDED_BY_CODE: Record<string, { en: string; es: string }> = {
   "fiscal.taxpayer_domicile_missing": {
-    en: "The business's registered address is missing, so the refund cannot be recorded on this full invoice yet. Add it on the dashboard, under Venue settings › Business. Then press Check again.",
-    es: "Falta el domicilio fiscal del negocio, así que el dinero devuelto aún no se puede registrar en esta factura completa. Añádelo en el panel, en Ajustes del local › Negocio. Después pulsa Comprobar de nuevo.",
+    en: "The business's registered address is missing, so the refund cannot be recorded on this full invoice yet.",
+    es: "Falta el domicilio fiscal del negocio, así que el dinero devuelto aún no se puede registrar en esta factura completa.",
   },
 };
 
@@ -1643,24 +1643,24 @@ const GIVE_BACK_NOT_RECORDED_BY_CODE: Record<string, { en: string; es: string }>
  * back waits for them, a receipt's only its recording. */
 const GIVE_BACK_RECORDS_NEED_CHECKING = {
   receipt: {
-    en: "The box's receipt and invoice records need checking, so the refund cannot be recorded on this receipt yet. Money already refunded stays refunded. Try again once they have been checked.",
-    es: "Hay que revisar los registros de tickets y facturas del servidor, así que aún no se puede registrar en este ticket el dinero devuelto. El dinero ya devuelto queda devuelto. Vuelve a intentarlo cuando se hayan revisado.",
+    en: "The box's receipt and invoice records need checking, so the refund cannot be recorded on this receipt yet. Money already refunded stays refunded.",
+    es: "Hay que revisar los registros de tickets y facturas del servidor, así que aún no se puede registrar en este ticket el dinero devuelto. El dinero ya devuelto queda devuelto.",
   },
   fullInvoice: {
-    en: "The box's receipt and invoice records need checking, so no more can be refunded on this full invoice and the refund cannot be recorded on it yet. Money already refunded stays refunded. Press Check again once they have been checked.",
-    es: "Hay que revisar los registros de tickets y facturas del servidor, así que aún no se puede devolver más en esta factura completa ni registrar en ella el dinero devuelto. El dinero ya devuelto queda devuelto. Pulsa Comprobar de nuevo cuando se hayan revisado.",
+    en: "The box's receipt and invoice records need checking, so no more can be refunded on this full invoice and the refund cannot be recorded on it yet. Money already refunded stays refunded.",
+    es: "Hay que revisar los registros de tickets y facturas del servidor, así que aún no se puede devolver más en esta factura completa ni registrar en ella el dinero devuelto. El dinero ya devuelto queda devuelto.",
   },
 };
 
 /** Any other refusal of recording: Finish is not offered while it holds. */
 const GIVE_BACK_NOT_RECORDED_NOW = {
   receipt: {
-    en: "The refund cannot be recorded on this receipt now, so Finish is not offered. Press Check again to see whether that has changed.",
-    es: "El dinero devuelto no se puede registrar ahora en este ticket, así que no se ofrece Terminar. Pulsa Comprobar de nuevo para ver si ha cambiado.",
+    en: "The refund cannot be recorded on this receipt now, so Finish is not offered.",
+    es: "El dinero devuelto no se puede registrar ahora en este ticket, así que no se ofrece Terminar.",
   },
   fullInvoice: {
-    en: "The refund cannot be recorded on this full invoice now, so Finish is not offered. Press Check again to see whether that has changed.",
-    es: "El dinero devuelto no se puede registrar ahora en esta factura completa, así que no se ofrece Terminar. Pulsa Comprobar de nuevo para ver si ha cambiado.",
+    en: "The refund cannot be recorded on this full invoice now, so Finish is not offered.",
+    es: "El dinero devuelto no se puede registrar ahora en esta factura completa, así que no se ofrece Terminar.",
   },
 };
 

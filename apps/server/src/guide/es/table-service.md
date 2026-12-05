@@ -604,7 +604,9 @@ en **Buscar cuenta** y busca allí el ticket. Si no está, la devolución espera
 **Devolución** en el ticket para continuar. Si está, elígelo en **Buscar cuenta** para continuar:
 
 - **Devolver … en efectivo** o **Devolver … a la tarjeta** devuelve lo que queda de esa forma.
-- **Terminar** registra lo devuelto. Si el ticket o la factura no lo admite, la ventana lo indica: si sigue ofreciendo **Terminar**, este acaba la devolución y lo devuelto queda devuelto; si no, sigue lo que indica y elige **Comprobar de nuevo**. Hasta que **Comprobar de nuevo** lo resuelva, no se puede devolver más dinero.
+- **Terminar** registra lo devuelto. Si está disponible cuando no se puede registrar la
+  devolución, termina la devolución y conserva el dinero ya devuelto. La ventana indica qué impide
+  registrarla. Elige **Comprobar de nuevo** para consultar el estado actual.
 - **Parar aquí**, que aparece en su lugar mientras queda dinero, se queda con lo ya devuelto y
   no devuelve más.
 - **Anular esta devolución** termina una que no ha devuelto nada.

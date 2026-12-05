@@ -8771,9 +8771,7 @@ describe("till-app: giving back a bill payment", () => {
     expect(inRefund(el, "[data-refund-terminal]")).toBeNull();
     expect(refunds()).toEqual([]);
     await pinPad(el, "1234");
-    expect(inRefund(el, "wt-form-actions")!.error).toBe(
-      "This till has no cash drawer assigned. Use a till with a cash drawer.",
-    );
+    expect(inRefund(el, "wt-form-actions")!.error).toBe("This till has no cash drawer assigned.");
     expect(refunds()[0]).toEqual({
       billId: "wo-4",
       paymentId: "pay-1",
