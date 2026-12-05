@@ -205,6 +205,7 @@ product copy. The sample entries apply to generated examples on a preview or sam
 | `sampleItemName` | Cafè i torrada | Café i torrada | «Un café curt» ([AVL DNV, café](https://www.avl.gva.es/lexicval/dnv?paraula=caf%C3%A9)); «Llesca de pa torrat» ([AVL DNV, torrada](https://www.avl.gva.es/lexicval/dnv?paraula=torrada)). An AVL lookup for [cafè](https://www.avl.gva.es/lexicval/dnv?paraula=caf%C3%A8) also returned the headword `café`. |
 | `receiptSampleItems` | Pa amb tomàquet | Pa amb tomaca | «tomaca (o tomata)» [AVL fruit and vegetable glossary](https://www.avl.gva.es/wp-content/uploads/2023/03/372-13_tripticfruites.pdf). |
 | `receiptSampleItems` | Pastís de préssec | Pastís de bresquilla | «bresquilla (o préssec)» [AVL fruit and vegetable glossary](https://www.avl.gva.es/wp-content/uploads/2023/03/372-13_tripticfruites.pdf). Either form is attested. |
+| `takeawayGoods` (added 2026-12-05, A1884) | Menjar i beguda per emportar | Menjar i beguda per a emportar | The same «per a emportar» source as `takeAway` above; the rest of the phrase is the Catalan label's. |
 
 Recommend the five overrides in the table and keep `Lliurat` for `cashTendered`. The AVL
 defines `lliurar` using «Entregar» in its first sense, which supports the inherited label.

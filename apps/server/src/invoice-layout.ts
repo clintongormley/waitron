@@ -280,7 +280,7 @@ export function layoutInvoiceHeader(
         ? labels.correctsInvoice
         : labels.correctsInvoiceInFull;
     bodyLines(wrapInvoiceText(`${heading} ${dated(corrects)}`, TEXT_WIDTH, BODY_SIZE), MARGIN);
-    // Invoicing regulation art. 15.5: a correction in full states the rectification's amount.
+    // Invoicing regulation art. 15.5: a correction marked `inFull` states the rectification's amount.
     if (corrects.inFull) {
       const amount = `${labels.rectificationAmount}: ${formatMoney(corrects.rectificationAmount ?? "0.00", locale)}`;
       bodyLines(wrapInvoiceText(amount, TEXT_WIDTH, BODY_SIZE), MARGIN);
