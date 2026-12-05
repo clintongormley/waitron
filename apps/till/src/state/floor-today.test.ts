@@ -451,6 +451,19 @@ describe("pendingPlaces", () => {
     );
   });
 
+  it("previews a group on a clear side away from other tables in the room", () => {
+    const a = table("a", "1", { today: today({ joinId: "both", placement: place(10, 10) }) });
+    const b = table("b", "2", { today: today({ joinId: "both", placement: place(10, 14) }) });
+    const c = table("c", "3", { today: today({ placement: place(40, 20) }) });
+    const d = table("d", "4", { today: today({ placement: place(44, 24) }) });
+    const tables = [a, b, c, d];
+    const action = dropAction(tables, { tableId: "a", x: 43, y: 20, targetId: "c" });
+    expect([...pendingPlaces(tables, action)]).toEqual([
+      ["a", place(40, 24)],
+      ["b", place(40, 28)],
+    ]);
+  });
+
   it("holds a moved merge inside the grid, as the server does", () => {
     const m1 = table("m1", "1", { today: today({ joinId: "j", placement: place(990, 3) }) });
     const m2 = table("m2", "2", { today: today({ joinId: "j", placement: place(994, 3) }) });

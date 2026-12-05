@@ -153,6 +153,26 @@ describe("today's merges", () => {
     });
   });
 
+  it("uses a clear side when the drop side would put a group member on another table", async () => {
+    const {
+      table: { a, b, c, d },
+    } = await plannedZone(
+      v,
+      [
+        { key: "a", place: { x: 10, y: 10, width: 4, height: 4 } },
+        { key: "b", place: { x: 30, y: 10, width: 4, height: 4 } },
+        { key: "c", place: { x: 40, y: 20, width: 4, height: 4 } },
+        { key: "d", place: { x: 44, y: 24, width: 4, height: 4 } },
+      ],
+      NOW,
+    );
+    await merge(b!, a!, "bottom", 8);
+    await merge(a!, c!, "right", 12);
+    expect(await place(a!)).toEqual({ x: 40, y: 24, rotation: 0 });
+    expect(await place(b!)).toEqual({ x: 40, y: 28, rotation: 0 });
+    expect(await place(d!)).toEqual({ x: 44, y: 24, rotation: 0 });
+  });
+
   it("refuses a fixed table either way, two zones and one table twice", async () => {
     const { table } = await plannedZone(
       v,

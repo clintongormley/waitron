@@ -1470,6 +1470,8 @@ export const en = {
   "floor.split_strands": "Leave one of the guests' tables.",
   "floor.split_guests_move": "Guests move to {table}",
   "floor.back_to_saved": "Back to saved place",
+  "floor.back_group_saved_missing":
+    "One of these tables has no saved place. Use Split tables to separate it, then try again.",
   "floor.zone_menu": "Today's plan",
   // The phone's ⋮ when it holds only the List/Map toggle.
   "floor.view_menu": "Floor view",
@@ -4518,6 +4520,8 @@ export const es: Record<StringKey, string> = {
   "floor.split_strands": "Deja una de las mesas de los clientes.",
   "floor.split_guests_move": "Los clientes pasan a {table}",
   "floor.back_to_saved": "Volver a su sitio",
+  "floor.back_group_saved_missing":
+    "Una de estas mesas no tiene sitio guardado. Usa Separar mesas para separarla y vuelve a intentarlo.",
   "floor.zone_menu": "Plano de hoy",
   "floor.view_menu": "Vista de la sala",
   "floor.zone_menu_heading": "Plano de hoy · {zone}",

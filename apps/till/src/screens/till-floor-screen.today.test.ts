@@ -466,6 +466,37 @@ describe("till-floor-screen: dragging on today's plan", () => {
     expect(drawnAt(el, "t1")).toBe(16);
   });
 
+  it("offers Split tables when Back cannot restore a joined member", async () => {
+    const backToSavedToday = vi
+      .fn<TillApi["backToSavedToday"]>()
+      .mockRejectedValue({ code: "table.not_on_today_plan", tableId: "t2" });
+    const api = { ...stubApi(), backToSavedToday };
+    const el = await mount(
+      [planned("t1", 2, { joinId: "j" }), planned("t2", 4, { joinId: "j" })],
+      api,
+    );
+    mapOf(el).dispatchEvent(
+      new CustomEvent("wt-table-details", {
+        detail: { tableId: "t1" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await el.updateComplete;
+    el.shadowRoot!.querySelector("till-table-details-sheet")!.dispatchEvent(
+      new CustomEvent("today-action", {
+        detail: { action: "back", tableId: "t1" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await settle(el);
+    expect(backToSavedToday).toHaveBeenCalledExactlyOnceWith("t1", 0);
+    expect(refusal(el)).toBe(
+      "One of these tables has no saved place. Use Split tables to separate it, then try again.",
+    );
+  });
+
   it("the status line clears on the next drop and on a change of zone", async () => {
     const api = stubApi();
     const zones = [zone(), zone({ id: "z2", name: "Terraza", displayOrder: 1 })];

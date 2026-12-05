@@ -252,7 +252,7 @@ describe("groupJoinStep", () => {
     const moving = place(30, 20, 8, 4, 90);
     const group = [moving, place(37, 20, 4, 4, 15)];
     const target = place(10, 20);
-    expect(shared.groupJoinStep(target, moving, group, [target], "right")).toEqual({
+    expect(shared.groupJoinStep(target, moving, group, [], "right")).toEqual({
       dx: -14,
       dy: 2,
     });
@@ -262,9 +262,20 @@ describe("groupJoinStep", () => {
     const moving = place(50, 20);
     const group = [moving, place(58, 20)];
     const target = place(20, 20);
-    expect(shared.groupJoinStep(target, moving, group, [target, place(36, 20)], "right")).toEqual({
+    expect(shared.groupJoinStep(target, moving, group, [place(36, 20)], "right")).toEqual({
       dx: -30,
       dy: -8,
+    });
+  });
+
+  it("also clears a rotated neighbour that overlaps by less than a square", () => {
+    const moving = place(10, 10, 4, 4);
+    const group = [moving, place(10, 14, 4, 4)];
+    const target = place(40, 20, 4, 4);
+    const neighbour = place(48, 25, 4, 4, 45);
+    expect(shared.groupJoinStep(target, moving, group, [neighbour], "right")).toEqual({
+      dx: 30,
+      dy: 14,
     });
   });
 
@@ -272,7 +283,7 @@ describe("groupJoinStep", () => {
     const moving = place(50, 20);
     const group = [moving, place(58, 20)];
     const target = place(990, 20);
-    expect(shared.groupJoinStep(target, moving, group, [target], "right")).toEqual({
+    expect(shared.groupJoinStep(target, moving, group, [], "right")).toEqual({
       dx: 940,
       dy: -8,
     });
@@ -287,7 +298,7 @@ describe("groupJoinStep", () => {
         target,
         moving,
         group,
-        [target, place(28, 20), place(20, 12), place(20, 28), place(12, 20)],
+        [place(28, 20), place(20, 12), place(20, 28), place(12, 20)],
         "right",
       ),
     ).toBeNull();

@@ -1053,7 +1053,20 @@ export class TillFloorScreen extends LitElement {
         this.renaming = this.#renameOpening(table);
         return;
       case "back":
-        void this.#settle(this.#send(revision, (sent) => api.backToSavedToday(table.id, sent)));
+        void this.#settle(
+          this.#send(revision, (sent) => api.backToSavedToday(table.id, sent)),
+          {
+            offerRefusal: (cause) => {
+              if (
+                table.today?.joinId == null ||
+                (cause as Refused | null)?.code !== "table.not_on_today_plan"
+              )
+                return false;
+              this.refusal = t("floor.back_group_saved_missing");
+              return true;
+            },
+          },
+        );
         return;
       case "take-off":
         send((sent) => api.takeOffToday(table.id, sent));

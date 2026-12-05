@@ -14,6 +14,8 @@ export const JOIN_SIDES: readonly JoinSide[] = ["left", "right", "top", "bottom"
 /** A new table's width and height, in grid squares. */
 export const NEW_TABLE_SIZE = 8;
 
+const EDGE_EPSILON = 1e-9;
+
 const radians = (degrees: number): number => (degrees * Math.PI) / 180;
 
 /**
@@ -117,9 +119,11 @@ const depth = (a: Span, b: Span): number => Math.min(a[1], b[1]) - Math.max(a[0]
 function clearOf(
   box: ReturnType<typeof spans>,
   others: readonly ReturnType<typeof spans>[],
+  overlapLimit = 1,
 ): boolean {
   return others.every(
-    (other) => depth(box.across, other.across) < 1 || depth(box.down, other.down) < 1,
+    (other) =>
+      depth(box.across, other.across) < overlapLimit || depth(box.down, other.down) < overlapLimit,
   );
 }
 
@@ -145,12 +149,12 @@ export function freeSide(
   return free ?? preferred;
 }
 
-/** Moves the entire group by the same step, keeping rotations and trying the same sides as freeSide. */
+/** The target can share the rounding tolerance of a physical join. Other tables must stay clear. */
 export function groupJoinStep(
   target: JoinPlace,
   moving: JoinPlace,
   group: readonly JoinPlace[],
-  targets: readonly JoinPlace[],
+  obstacles: readonly JoinPlace[],
   preferred: JoinSide,
 ): { dx: number; dy: number } | null {
   const turn = radians(target.rotation);
@@ -159,16 +163,18 @@ export function groupJoinStep(
     width: contact.across[1] - contact.across[0],
     height: contact.down[1] - contact.down[0],
   };
-  const others = targets.map((member) => spans(member, turn));
+  const targetEdge = [spans(target, turn)];
+  const others = obstacles.map((member) => spans(member, turn));
   for (const side of SIDE_ORDER[preferred]) {
     const at = touchingCorner(target, moving, side, turned);
     const step = { x: Math.round(at.x - moving.x), y: Math.round(at.y - moving.y) };
     const { dx, dy } = groupStep(group, step);
     if (dx !== step.x || dy !== step.y) continue;
     if (
-      group.every((member) =>
-        clearOf(spans({ ...member, x: member.x + dx, y: member.y + dy }, turn), others),
-      )
+      group.every((member) => {
+        const box = spans({ ...member, x: member.x + dx, y: member.y + dy }, turn);
+        return clearOf(box, targetEdge) && clearOf(box, others, EDGE_EPSILON);
+      })
     )
       return { dx, dy };
   }

@@ -209,13 +209,7 @@ export function dropAction(zoneTables: readonly TableState[], drop: FloorMapDrop
   if (
     !fixedSide &&
     draggedGroup.members.length > 1 &&
-    mergeStep(
-      draggedGroup.members,
-      targetGroup.members,
-      moving.today!.placement!,
-      nearest.today!.placement!,
-      side,
-    ) === null
+    mergeStep(draggedGroup.members, zoneTables, moving.today!.placement!, nearest, side) === null
   ) {
     return { kind: "none" };
   }
@@ -308,16 +302,18 @@ function nearestPair(
 
 function mergeStep(
   group: readonly TableState[],
-  targets: readonly TableState[],
+  room: readonly TableState[],
   moving: TodayPlacement,
-  target: TodayPlacement,
+  target: TableState,
   side: JoinSide,
 ): { dx: number; dy: number } | null {
   return groupJoinStep(
-    target,
+    target.today!.placement!,
     moving,
     group.map((table) => table.today!.placement!),
-    targets.map((table) => table.today!.placement!),
+    room
+      .filter((table) => onTodaysPlan(table) && !group.includes(table))
+      .map((table) => table.today!.placement!),
     side,
   );
 }
@@ -358,7 +354,7 @@ export function pendingPlaces(
   );
   const group = mergeMembersOf(zoneTables, picked);
   if (group.length > 1) {
-    const step = mergeStep(group, targets, moving, against, joined.side);
+    const step = mergeStep(group, zoneTables, moving, target, joined.side);
     if (step !== null) {
       for (const member of group) {
         const from = member.today!.placement!;

@@ -22,6 +22,7 @@ import type { SlipsLater } from "./moved-slips.js";
 import { readBillEditState, readPartyBillIds } from "./bill-editing.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import { joinTables } from "./table-actions.js";
+import { readRoomPlans, type RoomPlans } from "./floor-revision.js";
 import type { OriginConfig } from "./trading-context.js";
 import "./errors.js";
 
@@ -143,7 +144,14 @@ export async function joinMergeMembers(
 
 export async function writeMerge(
   tx: Transaction,
-  args: { movingId: string; targetId: string; side: JoinSide; seats: number | null; free: boolean },
+  args: {
+    movingId: string;
+    targetId: string;
+    side: JoinSide;
+    seats: number | null;
+    free: boolean;
+    plans?: RoomPlans;
+  },
 ): Promise<void> {
   if (args.movingId === args.targetId) {
     throw new AppError("management.request_invalid", { field: "targetId" });
@@ -181,12 +189,21 @@ export async function writeMerge(
   const goes = placeOf(moving.row);
   const against = placeOf(target.row);
   const targets = targetRows.map(placeOf);
-  const step =
-    moving.merge === null
-      ? null
-      : groupJoinStep(against, goes, movingRows.map(placeOf), targets, args.side);
-  if (moving.merge !== null && step === null) {
-    throw new AppError("management.request_invalid", { field: "targetId" });
+  let step: { dx: number; dy: number } | null = null;
+  if (moving.merge !== null) {
+    const plan = args.plans?.get(zoneId) ?? (await readRoomPlans(tx, [zoneId])).get(zoneId)!;
+    const others = plan
+      .filter(
+        (row) =>
+          row.onFloor &&
+          row.x !== null &&
+          !row.takenOff &&
+          row.id !== target.tableId &&
+          row.joinId !== moving.merge!.joinId,
+      )
+      .map(placeOf);
+    step = groupJoinStep(against, goes, movingRows.map(placeOf), others, args.side);
+    if (step === null) throw new AppError("management.request_invalid", { field: "targetId" });
   }
   let joinId = target.merge?.joinId ?? moving.merge?.joinId;
   if (joinId === undefined) {
@@ -223,7 +240,7 @@ export async function writeMerge(
   }
 }
 
-function placeOf(row: Today["row"]): JoinPlace {
+function placeOf(row: Pick<Today["row"], "x" | "y" | "width" | "height" | "rotation">): JoinPlace {
   return { x: row.x!, y: row.y!, width: row.width!, height: row.height!, rotation: row.rotation! };
 }
 
