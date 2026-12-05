@@ -114,7 +114,7 @@ interface Drag {
   dy: number;
   x: number;
   y: number;
-  /** The first other table under the pointer at the latest move the map drew. */
+  /** Head of the target group marked on the last drawn move. */
   targetId: string | null;
 }
 
