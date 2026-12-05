@@ -19,7 +19,7 @@ it.each(["uncollected", "refused"] as const)(
     });
     const live = liveConnectionFixture();
     onTestFinished(() => {
-      live.connection.stop();
+      live.connection?.stop();
       vi.useRealTimers();
     });
     const { el } = await mountWidget<CounterPaidHost>("test-counter-paid-host", {});
