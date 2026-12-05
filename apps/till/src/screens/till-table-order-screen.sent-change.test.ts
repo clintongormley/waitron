@@ -751,7 +751,7 @@ it("refuses a lower total at its field, with Cancel… beside it, which asks bef
   await pressChange(el);
   expect(seen).toEqual([]);
   expect(dialog.open).toBe(true);
-  expect(quantityField(el)).toEqual({ error: "Para quitar uno, usa Cancelar…", voidShown: true });
+  expect(quantityField(el)).toEqual({ error: t("table.change_dish_lower"), voidShown: true });
   expect(q(el, "[data-sent-change-void]")!.textContent!.trim()).toBe("Cancelar…");
   await expect.poll(() => footerSentence(el)?.textContent?.trim()).toBe(t("form.fix_fields"));
   expect(q(el, "[data-sent-change]")!.hasAttribute("disabled")).toBe(true);
@@ -872,7 +872,10 @@ it("sends a tile's change in the dish's patch, and keeps the minimum and Cancel 
   await setQuantity(el, "1");
   await pressChange(el);
   expect(seen).toEqual([]);
-  expect(quantityField(el)).toEqual({ error: t("table.change_dish_lower"), voidShown: true });
+  expect(quantityField(el)).toEqual({
+    error: "The quantity cannot go below what was sent.",
+    voidShown: true,
+  });
   await setQuantity(el, "2");
   await pressChange(el);
   const baconPick = [{ listId: "list-extras", picks: [{ productId: "p-bacon", quantity: 1 }] }];

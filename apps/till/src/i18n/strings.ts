@@ -1636,7 +1636,7 @@ export const en = {
   "table.send_these_one": "Send 1 now",
   // Per-line kitchen actions
   "table.change_dish": "Change dish",
-  "table.change_dish_lower": "To take one off, use Cancel…",
+  "table.change_dish_lower": "The quantity cannot go below what was sent.",
   "table.change_dish_started": "{dish} is already being made and can no longer be changed.",
   "table.change_dish_started_named":
     "{name} has already started {dish}, so it can no longer be changed.",
@@ -4668,7 +4668,7 @@ export const es: Record<StringKey, string> = {
   "table.send_these": "Enviar estos {n} ya",
   "table.send_these_one": "Enviar 1 ya",
   "table.change_dish": "Cambiar plato",
-  "table.change_dish_lower": "Para quitar uno, usa Cancelar…",
+  "table.change_dish_lower": "La cantidad no puede ser menor que la enviada.",
   "table.change_dish_started": "{dish} ya se está preparando y no se puede cambiar.",
   "table.change_dish_started_named": "{name} ya ha empezado {dish}, así que no se puede cambiar.",
   "table.change_dish_started_void": "{dish} ya se está preparando y no se puede cambiar.",

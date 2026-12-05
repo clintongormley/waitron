@@ -2143,6 +2143,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       await expect
         .poll(() => banner(el)?.textContent ?? "")
         .toContain("Flan ya se está preparando y no se puede cambiar.");
+      expect(banner(el)!.textContent).not.toContain("Usa Cancelar…");
       expect(windowSentence(dialog)).toBe(started.es);
       expect((await noteBox(screen)).value).toBe("no onions");
     });
@@ -2839,6 +2840,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       const text = banner(el)!.textContent!;
       expect(text).not.toContain("Tu cambio");
       expect(text).toContain("Burger ya se está preparando y no se puede cambiar.");
+      expect(text).not.toContain("Usa Cancelar…");
       expect(reads()).toBe(readsBack + 1);
       expect(tableOrder(el)!.orderId).toBe("wo-7");
       expect(tableOrder(el)!.changeRefusal).toBeNull();
