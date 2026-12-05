@@ -444,6 +444,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
           parentLineNo: lineNo,
           name: "Cheese",
           productId: "cheese",
+          quantity: portion === 4 ? "2.000" : "1.000",
           unitPriceGross: "1.00",
         }),
       ];
@@ -455,7 +456,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
     const { el } = await mountApp({
       getBillBalance: vi
         .fn()
-        .mockResolvedValue(balanceOf({ total: "52.00", outstanding: "52.00" })),
+        .mockResolvedValue(balanceOf({ total: "53.00", outstanding: "53.00" })),
       getTabLines: vi.fn().mockResolvedValue({ lines, revision: 1 }),
       previewItemPayment,
     });
@@ -465,10 +466,10 @@ describe("till-app: Pay for items on a bill of their own", () => {
     const wellDone = payDishRow(payment, 7)!;
     expect(text(medium.shadowRoot!.querySelector('[part="description"]'))).toBe("Medium · Cheese");
     expect(text(wellDone.shadowRoot!.querySelector('[part="description"]'))).toBe(
-      "Well done · Cheese",
+      "Well done · Cheese ×2",
     );
     expect(medium.amount).toBe(money("39.00"));
-    expect(wellDone.amount).toBe(money("13.00"));
+    expect(wellDone.amount).toBe(money("14.00"));
 
     const stepper = payDishStepper(payment, 1);
     const decrease = stepper.shadowRoot!.querySelector<HTMLButtonElement>('[data-step="-1"]')!;

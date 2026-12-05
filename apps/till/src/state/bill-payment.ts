@@ -29,7 +29,7 @@ import type { ItemsInvoice } from "../api/item-payment-types.js";
 import { NO_BOX_ANSWERING } from "../api/server-router.js";
 import type { StringKey } from "../i18n/strings.js";
 import { moreThanOneWholeUnit, tabLineGross } from "./adjust-target.js";
-import { trimQuantity } from "../widgets/dish-format.js";
+import { quantityText, trimQuantity } from "../widgets/dish-format.js";
 import { savedDishChoices } from "../widgets/option-snapshot.js";
 import type { PayLine, PayRefusal } from "../widgets/bill-pay-dialog.js";
 import type { ItemsPart } from "./pay-for-items.js";
@@ -412,9 +412,13 @@ export function payLines(
       const total = toScale(sumDecimals([line, ...extras].map(tabLineGross)), MONEY_SCALE);
       if (inSetMenu.has(line.id) && compareDecimal(decimal(total), decimal("0")) === 0) return [];
       const portionKey = tabLinePortionKey(line, lines);
-      const description = savedDishChoices(line.optionSnapshots, extras.map(name))
-        .filter(Boolean)
-        .join(" · ");
+      const extraNames = extras.flatMap((extra) => {
+        const label = name(extra);
+        if (label === "") return [];
+        const quantity = quantityText(extra.quantity);
+        return quantity === "1" ? label : `${label} ×${quantity}`;
+      });
+      const description = savedDishChoices(line.optionSnapshots, extraNames).join(" · ");
       return {
         lineNo: line.lineNo,
         lineId: line.id,
