@@ -500,6 +500,18 @@ export async function openTable(
   return tableOrder(el);
 }
 
+/** Presses Skip on the guest's bill when the open Pay shows it first; otherwise does nothing. */
+export async function skipGuestBill(
+  el: TillApp,
+  settle: (el: TillApp) => Promise<void> = flush,
+): Promise<void> {
+  const guest = dialog(el)?.shadowRoot?.querySelector("till-guest-bill");
+  if (guest == null) return;
+  await guest.updateComplete;
+  guest.shadowRoot!.querySelector<HTMLElement>("[data-guest-skip]")!.click();
+  await settle(el);
+}
+
 export async function openDialog(
   el: TillApp,
   way: "items" | "contribution" | "share" | "rest",
@@ -508,6 +520,7 @@ export async function openDialog(
   const order = tableOrder(el);
   order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
   await flush(el);
+  await skipGuestBill(el);
   const pay = dialog(el);
   if (pay === null) {
     if (recovery !== "settling")
