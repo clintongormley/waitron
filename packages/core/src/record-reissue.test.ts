@@ -46,8 +46,9 @@ import {
   beerAndChips,
   cashSale,
   clockAt,
-  dividedSetMenu,
+  dividedSetMenuAndBeer,
   giveBack,
+  giveBackSetMenuDishes,
   seedBareSale,
   seedCorrectiveSeries,
   seedTaxpayer,
@@ -973,15 +974,21 @@ it("refuses an advance whose bill took it off and was reopened, not yet reprinte
   await expectRefused(advance, "advance_taken_off");
 });
 
-/** A dish line at 10%. */
-function dish(lineNo: number, name: string, gross: string, base: string): RecordSaleLine {
+/** A dish line, at 10% unless `vatRate` says otherwise. */
+function dish(
+  lineNo: number,
+  name: string,
+  gross: string,
+  base: string,
+  vatRate = "10.00",
+): RecordSaleLine {
   return {
     lineNo,
     name,
     descriptions: { "es-ES": name },
     quantity: "1",
     unitPrice: base,
-    vatRate: "10.00",
+    vatRate,
     lineTotal: base,
     lineGross: gross,
   };
@@ -1352,17 +1359,8 @@ it("refuses as unsupported on a regime that files no credits", async () => {
 });
 
 it("keeps a divided set menu's dishes given back whole at 0.00 with their 0.00 share, filing no group they emptied", async () => {
-  const [beer] = beerAndChips();
-  const receipt = await sell({
-    total: "17.00",
-    lines: [...dividedSetMenu(), { ...beer!, lineNo: 4 }],
-    vatBreakdown: [
-      { rate: decimal("10.00"), base: decimal("5.98"), tax: decimal("0.60") },
-      { rate: decimal("21.00"), base: decimal("8.61"), tax: decimal("1.81") },
-    ],
-  });
-  const [, soup, burger] = await lineIdsOf(receipt);
-  await giveBack(seat, receipt, "14.00", [soup!, burger!]);
+  const receipt = await sell(dividedSetMenuAndBeer());
+  await giveBackSetMenuDishes(seat, receipt, await lineIdsOf(receipt));
   const files = vi.spyOn(backend, "recordSale");
 
   const { invoiceSaleId } = await swap(receipt);
@@ -1461,7 +1459,7 @@ function giveBackFromFull(seriesId: SeriesId, saleId: SaleId, gross: string, lin
 
 /** Credits the whole of the full invoice `saleId` at what {@link standingCredit} reads, as Cancel
  * and credit does. */
-function creditWhole(seriesId: SeriesId, saleId: SaleId) {
+function creditFullInvoiceWhole(seriesId: SeriesId, saleId: SaleId) {
   return withTransaction(suite.db, async (tx) => {
     const found = await standingCredit(tx, saleId);
     await recordCorrection(
@@ -1474,22 +1472,12 @@ function creditWhole(seriesId: SeriesId, saleId: SaleId) {
 }
 
 it("credits the whole of a full invoice with no 0.00 group at a rate only a dish given back before the swap still stands at", async () => {
-  const priced = (lineNo: number, name: string, rate: string, base: string, gross: string) => ({
-    lineNo,
-    name,
-    descriptions: { "es-ES": name },
-    quantity: "1",
-    unitPrice: base,
-    vatRate: rate,
-    lineTotal: base,
-    lineGross: gross,
-  });
   const receipt = await sell({
     total: "14.00",
     lines: [
-      priced(1, "Beer", "21.00", "2.48", "3.00"),
-      priced(2, "Wine", "21.00", "4.13", "5.00"),
-      priced(3, "Chips", "10.00", "5.45", "6.00"),
+      dish(1, "Beer", "3.00", "2.48", "21.00"),
+      dish(2, "Wine", "5.00", "4.13", "21.00"),
+      dish(3, "Chips", "6.00", "5.45"),
     ],
   });
   const [beer] = await lineIdsOf(receipt);
@@ -1500,7 +1488,7 @@ it("credits the whole of a full invoice with no 0.00 group at a rate only a dish
   await giveBackFromFull(fullRect, invoiceSaleId, "5.00", [wine!]);
   const files = vi.spyOn(backend, "recordCorrection");
 
-  const credit = await creditWhole(fullRect, invoiceSaleId);
+  const credit = await creditFullInvoiceWhole(fullRect, invoiceSaleId);
 
   expect(credit.lines.map((line) => [line.name, line.vatRate, line.lineGross])).toEqual([
     ["Beer", "21.00", "0.00"],
@@ -1521,17 +1509,8 @@ it("credits the whole of a full invoice with no 0.00 group at a rate only a dish
 });
 
 it("credits the whole of a full invoice keeping a divided set menu given back before the swap with its dishes", async () => {
-  const [beer] = beerAndChips();
-  const receipt = await sell({
-    total: "17.00",
-    lines: [...dividedSetMenu(), { ...beer!, lineNo: 4 }],
-    vatBreakdown: [
-      { rate: decimal("10.00"), base: decimal("5.98"), tax: decimal("0.60") },
-      { rate: decimal("21.00"), base: decimal("8.61"), tax: decimal("1.81") },
-    ],
-  });
-  const [, soup, burger] = await lineIdsOf(receipt);
-  await giveBack(seat, receipt, "14.00", [soup!, burger!]);
+  const receipt = await sell(dividedSetMenuAndBeer());
+  await giveBackSetMenuDishes(seat, receipt, await lineIdsOf(receipt));
   const { invoiceSaleId } = await swap(receipt);
   const fullRect = await admitFullInvoiceCorrections();
   const [, , , fullBeer] = await lineIdsOf(invoiceSaleId);
@@ -1539,7 +1518,7 @@ it("credits the whole of a full invoice keeping a divided set menu given back be
   await giveBackFromFull(fullRect, invoiceSaleId, "1.00", [fullBeer!]);
   const files = vi.spyOn(backend, "recordCorrection");
 
-  const credit = await creditWhole(fullRect, invoiceSaleId);
+  const credit = await creditFullInvoiceWhole(fullRect, invoiceSaleId);
 
   expect(
     credit.lines.map((line) => [line.lineNo, line.name, line.lineGross, line.setMenuPart]),

@@ -39,8 +39,10 @@ import {
   cashSale,
   clockAt,
   dividedSetMenu,
+  dividedSetMenuAndBeer,
   dividedSetMenuSplit,
   giveBack,
+  giveBackSetMenuDishes,
   seedBareSale,
   seedCorrectiveSeries,
   seedTaxpayer,
@@ -437,14 +439,9 @@ it("adds up per rate on a divided set menu, its parts netting to nothing", async
 });
 
 it("leaves out a divided set menu's row with its dishes once every dish's share has been given back", async () => {
-  const [beer] = beerAndChips();
-  const { saleId, ids } = await sell([...dividedSetMenu(), { ...beer!, lineNo: 4 }], "17.00", {
-    vatBreakdown: [
-      { rate: decimal("10.00"), base: decimal("5.98"), tax: decimal("0.60") },
-      { rate: decimal("21.00"), base: decimal("8.61"), tax: decimal("1.81") },
-    ],
-  });
-  await giveBack(seat, saleId, "14.00", [ids[1]!, ids[2]!]);
+  const { lines, total, vatBreakdown } = dividedSetMenuAndBeer();
+  const { saleId, ids } = await sell(lines, total, { vatBreakdown });
+  await giveBackSetMenuDishes(seat, saleId, ids);
 
   const found = await credit(saleId);
 

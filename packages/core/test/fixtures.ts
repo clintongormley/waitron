@@ -298,3 +298,21 @@ export const dividedSetMenuSplit = {
     { rate: decimal("21.00"), base: decimal("8.61"), tax: decimal("1.81") },
   ],
 };
+
+/** {@link dividedSetMenu} and the beer of {@link beerAndChips} (3.00 at 10%, line 4): 17.00. */
+export function dividedSetMenuAndBeer(): Pick<RecordSaleInput, "lines" | "total" | "vatBreakdown"> {
+  return {
+    total: "17.00",
+    lines: [...dividedSetMenu(), { ...beerAndChips()[0]!, lineNo: 4 }],
+    vatBreakdown: [
+      { rate: decimal("10.00"), base: decimal("5.98"), tax: decimal("0.60") },
+      { rate: decimal("21.00"), base: decimal("8.61"), tax: decimal("1.81") },
+    ],
+  };
+}
+
+/** Gives back the soup and the burger of {@link dividedSetMenuAndBeer}'s sale whole: 14.00.
+ * `lineIds` are the sale's line ids in line order. */
+export function giveBackSetMenuDishes(seat: SaleSeat, saleId: SaleId, lineIds: string[]) {
+  return giveBack(seat, saleId, "14.00", [lineIds[1]!, lineIds[2]!]);
+}
