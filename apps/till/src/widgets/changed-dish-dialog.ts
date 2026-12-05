@@ -1,16 +1,15 @@
 import { css, html, nothing } from "lit";
-import { customElement, property } from "lit/decorators.js";
-import { live } from "lit/directives/live.js";
+import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { formMessage, formMessageStyles } from "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-price-input.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
 import type {
   ChangedDishChoice,
   ChangedDishItem,
   ChangedDishView,
 } from "../state/changed-dish-question.js";
 import { approverPinStep, DiscountSheet } from "./discounts-check-dialog.js";
+import { amountEntry } from "./till-amount-entry.js";
 
 /** The sheet while `view` asks something; nothing once it is closed. */
 export function changedDishQuestion(view: ChangedDishView | null) {
@@ -41,7 +40,8 @@ export class TillChangedDishDialog extends DiscountSheet {
       section > .form-message {
         margin-block-start: var(--wt-space-4);
       }
-      wt-price-input {
+      wt-price-input,
+      till-numeric-pad {
         margin-block-end: var(--wt-space-2);
       }
       [data-changed-confirm],
@@ -56,6 +56,7 @@ export class TillChangedDishDialog extends DiscountSheet {
   protected readonly closeEvent = "changed-dish-close";
 
   @property({ attribute: false }) view!: ChangedDishView;
+  @state() private selected: string | null = null;
 
   #button(item: ChangedDishItem, choice: ChangedDishChoice, many: boolean) {
     const chosen = item.choice === choice;
@@ -73,28 +74,37 @@ export class TillChangedDishDialog extends DiscountSheet {
     >`;
   }
 
-  #field(item: ChangedDishItem) {
-    return html`<wt-price-input
-      name="amount"
-      fixed-unit
-      required
-      .label=${t("discount_check.new_amount")}
-      .locale=${currentLocale()}
-      .value=${live(item.value)}
-      .error=${item.error ?? ""}
-      @wt-change=${(event: CustomEvent<{ value: string }>) => {
+  /** The amount the one keypad types into: the one last focused, else the first being changed. */
+  #typing(items: readonly ChangedDishItem[]): string | undefined {
+    const editing = items.filter((item) => item.choice === "edit");
+    return (editing.find((item) => item.discountId === this.selected) ?? editing[0])?.discountId;
+  }
+
+  #field(item: ChangedDishItem, typing: boolean) {
+    const entry = amountEntry({
+      name: "amount",
+      label: t("discount_check.new_amount"),
+      required: true,
+      value: item.value,
+      error: item.error ?? "",
+      active: typing,
+      change: (event) => {
         event.stopPropagation();
         this.emit("changed-dish-amount", {
           discountId: item.discountId,
           value: event.detail.value,
         });
-      }}
-    ></wt-price-input>`;
+      },
+    });
+    return html`<div @focusin=${() => (this.selected = item.discountId)}>
+      ${entry.field} ${typing ? entry.pad : nothing}
+    </div>`;
   }
 
   override render() {
     const { heading, back, items, confirm, ready, refusal, approve } = this.view;
     const many = items.length > 1;
+    const typing = this.#typing(items);
     return this.sheet(
       heading,
       back,
@@ -108,7 +118,9 @@ export class TillChangedDishDialog extends DiscountSheet {
             ${CHOICES.map(
               (choice) =>
                 html`${this.#button(item, choice, many)}${
-                  choice === "edit" && item.choice === "edit" ? this.#field(item) : nothing
+                  choice === "edit" && item.choice === "edit"
+                    ? this.#field(item, item.discountId === typing)
+                    : nothing
                 }`,
             )}
           </div>`,
