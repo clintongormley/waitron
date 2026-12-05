@@ -95,8 +95,7 @@ import {
   paidScreen,
   paidAlerts,
 } from "../test/bill-pay-app.js";
-import { takeCash } from "../test/cash-pay.js";
-import { collectFindBillCashExact } from "../test/find-bill-cash.js";
+import { collectFindBillCashExact, takeCash } from "../test/cash-pay.js";
 import {
   openPartyMenu,
   openTableMenu,

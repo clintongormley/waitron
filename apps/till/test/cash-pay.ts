@@ -1,8 +1,89 @@
+import type { LitElement } from "lit";
 import type { TillApp } from "../src/till-app.js";
-import { takeBillPaymentFromDialog, type } from "./bill-pay-app.js";
+import type { TillFindBillDialog } from "../src/widgets/find-bill-dialog.js";
+import { t } from "../src/i18n/t.js";
 
 /** Takes cash in the open Pay window: `tendered` is what the guest hands over. */
 export async function takeCash(el: TillApp, { tendered }: { tendered: string }): Promise<void> {
+  const { takeBillPaymentFromDialog, type } = await import("./bill-pay-app.js");
   await type(el, "tendered", tendered);
   await takeBillPaymentFromDialog(el);
+}
+
+/** Drivers for the shared Cash screen, inside whichever dialog `host` is. */
+const root = (host: LitElement) => host.shadowRoot!;
+
+export const cashScreen = (host: LitElement) => root(host).querySelector("[data-cash-pay]");
+
+export const cashFoot = (host: LitElement) =>
+  root(host).querySelector<HTMLElement & { disabled: boolean; loading: boolean }>(
+    "[data-cash-pay] [data-pay-continue]",
+  )!;
+
+export const cashField = (host: LitElement) =>
+  root(host).querySelector<HTMLElement & { value: string; error: string }>(
+    "[data-cash-pay] [name=tendered]",
+  );
+
+export const cashTiles = (host: LitElement) => [
+  ...root(host).querySelectorAll<HTMLElement & { label: string; selected: boolean }>(
+    "[data-cash-tile]",
+  ),
+];
+
+async function settle(host: LitElement): Promise<void> {
+  await host.updateComplete;
+  await root(host).querySelector<HTMLElement & { updateComplete: Promise<unknown> }>("wt-dialog")
+    ?.updateComplete;
+}
+
+/** Clicks the one tile whose label contains `label`. */
+export async function chooseCash(host: LitElement, label: string): Promise<void> {
+  const matching = cashTiles(host).filter((tile) => tile.label.includes(label));
+  if (matching.length !== 1)
+    throw new Error(`${matching.length} cash tiles have a label containing "${label}"`);
+  matching[0]!.click();
+  await settle(host);
+}
+
+export async function pressCashKeys(host: LitElement, keys: string[]): Promise<void> {
+  const pad = root(host).querySelector("till-numeric-pad")!;
+  for (const key of keys) {
+    pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+    await settle(host);
+  }
+}
+
+/** Sets the cash field's input to `value` and fires its `input` event. */
+export async function typeCash(host: LitElement, value: string): Promise<void> {
+  const input = cashField(host)!.shadowRoot!.querySelector("input")!;
+  input.value = value;
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await settle(host);
+}
+
+export async function pressCashFoot(host: LitElement): Promise<void> {
+  cashFoot(host).click();
+  await settle(host);
+}
+
+/** Fires the Cash screen's top bar `wt-back`. */
+export async function backFromCash(host: LitElement): Promise<void> {
+  root(host)
+    .querySelector("[data-cash-pay] wt-top-bar")!
+    .dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
+  await settle(host);
+}
+
+/** Clicks Find a bill's Collect: with Cash chosen and money owed, it opens the Cash screen. */
+export async function pressCollect(form: TillFindBillDialog): Promise<void> {
+  root(form).querySelector<HTMLElement>("[data-collect]")!.click();
+  await settle(form);
+}
+
+/** Collect, Exact, and the foot: the whole amount owed, in cash. */
+export async function collectFindBillCashExact(form: TillFindBillDialog): Promise<void> {
+  await pressCollect(form);
+  await chooseCash(form, t("bill_pay.cash_exact"));
+  await pressCashFoot(form);
 }

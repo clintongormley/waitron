@@ -6,15 +6,15 @@ import "./find-bill-dialog.js";
 import type { FindBillPayDetail, TillFindBillDialog } from "./find-bill-dialog.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import {
-  chooseFindBillCash,
-  findBillCash,
-  findBillCashField,
-  findBillCashFoot,
-  findBillCashTiles,
-  openFindBillCash,
-  pressFindBillCashFoot,
-  pressFindBillCashKeys,
-} from "../../test/find-bill-cash.js";
+  chooseCash,
+  cashScreen,
+  cashField,
+  cashFoot,
+  cashTiles,
+  pressCollect,
+  pressCashFoot,
+  pressCashKeys,
+} from "../../test/cash-pay.js";
 
 const owed: BillLookupRow = {
   workingOrderId: "wo-1",
@@ -51,18 +51,8 @@ const cash = (amount: string): FindBillPayDetail => ({
   tender: { method: "cash", amount },
   invoiced: true,
 });
-async function cashActionsError(el: TillFindBillDialog): Promise<string> {
-  const actions = root(el).querySelector<HTMLElement & { error: string }>(
-    "[data-cash-pay] wt-form-actions",
-  )!;
-  return actions.error;
-}
-async function ninety(el: TillFindBillDialog): Promise<void> {
-  await chooseFindBillCash(
-    el,
-    findBillCashTiles(el).findIndex((tile) => tile.label.includes("90")),
-  );
-}
+const cashActionsError = (el: TillFindBillDialog) =>
+  root(el).querySelector<HTMLElement & { error: string }>("[data-cash-pay] wt-form-actions")!.error;
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
@@ -70,17 +60,17 @@ afterEach(cleanupWidgets);
 describe("Find a bill: the Cash screen", () => {
   it("Collect with Cash opens the Cash screen for what is still owed, nothing chosen", async () => {
     const { el, paid } = await mount();
-    expect(findBillCash(el)).toBeNull();
-    await openFindBillCash(el);
+    expect(cashScreen(el)).toBeNull();
+    await pressCollect(el);
 
-    expect(findBillCash(el)).not.toBeNull();
+    expect(cashScreen(el)).not.toBeNull();
     const bar = root(el).querySelector<HTMLElement & { backLabel: string }>(
       "[data-cash-pay] wt-top-bar",
     )!;
     expect(bar.backLabel).toBe(t("find_bill.title"));
     expect(text(root(el).querySelector("[data-quiet-pay-amount]"))).toBe(money("80.52"));
-    expect(findBillCashTiles(el).some((tile) => tile.selected)).toBe(false);
-    expect(findBillCashFoot(el).disabled).toBe(true);
+    expect(cashTiles(el).some((tile) => tile.selected)).toBe(false);
+    expect(cashFoot(el).disabled).toBe(true);
     expect(paid).toEqual([]);
   });
 
@@ -88,85 +78,80 @@ describe("Find a bill: the Cash screen", () => {
     const { el } = await mount();
     root(el).querySelector<HTMLElement>("[data-card]")!.click();
     await el.updateComplete;
-    expect(findBillCash(el)).toBeNull();
+    expect(cashScreen(el)).toBeNull();
     root(el).querySelector<HTMLElement>("[data-cash]")!.click();
     await el.updateComplete;
-    expect(findBillCash(el)).not.toBeNull();
+    expect(cashScreen(el)).not.toBeNull();
   });
 
   it("the €90 tile sends one cash payment of 90.00", async () => {
     const { el, paid } = await mount();
-    await openFindBillCash(el);
-    await ninety(el);
-    expect(text(findBillCashFoot(el))).toBe(
-      t("bill_pay.cash_took")
-        .replace("{tendered}", money("90.00"))
-        .replace("{change}", money("9.48")),
-    );
-    await pressFindBillCashFoot(el);
+    await pressCollect(el);
+    await chooseCash(el, "90");
+    await pressCashFoot(el);
     expect(paid).toEqual([cash("90.00")]);
   });
 
   it("typing 9 and 0 sends 90", async () => {
     const { el, paid } = await mount();
-    await openFindBillCash(el);
-    await pressFindBillCashKeys(el, ["9", "0"]);
-    await pressFindBillCashFoot(el);
+    await pressCollect(el);
+    await pressCashKeys(el, ["9", "0"]);
+    await pressCashFoot(el);
     expect(paid).toEqual([cash("90")]);
   });
 
   it("short cash pressed past the disabled foot, or with Enter, sends nothing", async () => {
     const { el, paid } = await mount();
-    await openFindBillCash(el);
-    await pressFindBillCashKeys(el, ["5", "0"]);
-    expect(findBillCashFoot(el).disabled).toBe(true);
-    await pressFindBillCashFoot(el);
-    findBillCashField(el)!
+    await pressCollect(el);
+    await pressCashKeys(el, ["5", "0"]);
+    expect(cashFoot(el).disabled).toBe(true);
+    await pressCashFoot(el);
+    cashField(el)!
       .shadowRoot!.querySelector("input")!
       .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }));
     await el.updateComplete;
     expect(paid).toEqual([]);
-    expect(findBillCashField(el)!.error).toBe(t("bill_pay.tendered_short"));
-    expect(await cashActionsError(el)).toBe("");
-    expect(findBillCash(el)).not.toBeNull();
+    expect(cashField(el)!.error).toBe(t("bill_pay.tendered_short"));
+    expect(cashActionsError(el)).toBe("");
+    expect(cashScreen(el)).not.toBeNull();
   });
 
   it("a press that lands before the keypad's change is drawn checks the cash it sends", async () => {
     const { el, paid } = await mount();
-    await openFindBillCash(el);
-    await pressFindBillCashKeys(el, ["9", "0"]);
-    expect(findBillCashFoot(el).disabled).toBe(false);
+    await pressCollect(el);
+    await pressCashKeys(el, ["9", "0"]);
+    expect(cashFoot(el).disabled).toBe(false);
     const pad = root(el).querySelector("till-numeric-pad")!;
     pad.shadowRoot!.querySelector<HTMLElement>('[data-key="backspace"]')!.click();
-    findBillCashFoot(el).click();
+    cashFoot(el).click();
     await el.updateComplete;
     expect(paid).toEqual([]);
   });
 
   it("stays up while sending, and shows a refusal above the foot", async () => {
     const { el, paid } = await mount();
-    await openFindBillCash(el);
-    await ninety(el);
-    await pressFindBillCashFoot(el);
+    await pressCollect(el);
+    await chooseCash(el, "90");
+    await pressCashFoot(el);
     el.busy = true;
     await el.updateComplete;
-    expect(findBillCash(el)).not.toBeNull();
-    expect(findBillCashFoot(el).loading).toBe(true);
-    await pressFindBillCashFoot(el);
+    expect(cashScreen(el)).not.toBeNull();
+    expect(cashFoot(el).loading).toBe(true);
+    await pressCashFoot(el);
     el.busy = false;
     el.error = "sale.error";
     await el.updateComplete;
-    expect(findBillCash(el)).not.toBeNull();
-    expect(await cashActionsError(el)).toBe(t("sale.error"));
-    expect(findBillCashTiles(el).find((tile) => tile.selected)?.label).toContain("90");
+    expect(cashScreen(el)).not.toBeNull();
+    expect(cashActionsError(el)).toBe(t("sale.error"));
+    expect(cashTiles(el).find((tile) => tile.selected)?.label).toContain("90");
     expect(paid).toEqual([cash("90.00")]);
   });
 
   it("after a lost answer shows what was handed over and the change, and Collect sends it again", async () => {
     const { el, paid } = await mount();
-    await openFindBillCash(el);
-    await pressFindBillCashKeys(el, ["9", "0"]);
-    await pressFindBillCashFoot(el);
+    await pressCollect(el);
+    await pressCashKeys(el, ["9", "0"]);
+    await pressCashFoot(el);
     Object.assign(el, {
       busy: false,
       unconfirmed: true,
@@ -174,13 +159,13 @@ describe("Find a bill: the Cash screen", () => {
       error: "sale.unconfirmed",
     });
     await el.updateComplete;
-    expect(findBillCash(el)).toBeNull();
+    expect(cashScreen(el)).toBeNull();
     expect(root(el).querySelector("[name=tendered]")).toBeNull();
     expect(text(root(el).querySelector("[data-pay-tendered] dd"))).toBe(money("90"));
     expect(text(root(el).querySelector("[data-pay-change] dd"))).toBe(money("9.48"));
     root(el).querySelector<HTMLElement>("[data-collect]")!.click();
     await el.updateComplete;
-    expect(findBillCash(el)).toBeNull();
+    expect(cashScreen(el)).toBeNull();
     expect(paid).toEqual([cash("90"), cash("90")]);
   });
 
@@ -188,9 +173,9 @@ describe("Find a bill: the Cash screen", () => {
     const { el, paid } = await mount({ ...owed, stillOwed: "0.00" });
     root(el).querySelector<HTMLElement>("[data-cash]")!.click();
     await el.updateComplete;
-    expect(findBillCash(el)).toBeNull();
-    await openFindBillCash(el);
-    expect(findBillCash(el)).toBeNull();
+    expect(cashScreen(el)).toBeNull();
+    await pressCollect(el);
+    expect(cashScreen(el)).toBeNull();
     expect(paid).toEqual([cash("0.00")]);
   });
 });

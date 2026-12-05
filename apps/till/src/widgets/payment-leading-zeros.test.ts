@@ -16,11 +16,7 @@ import "./tender-pay.js";
 import "./find-bill-dialog.js";
 import type { TillTenderPay } from "./tender-pay.js";
 import type { FindBillPayDetail, TillFindBillDialog } from "./find-bill-dialog.js";
-import {
-  openFindBillCash,
-  pressFindBillCashFoot,
-  typeFindBillCash,
-} from "../../test/find-bill-cash.js";
+import { pressCollect, pressCashFoot, typeCash } from "../../test/cash-pay.js";
 
 afterEach(() => {
   cleanupWidgets();
@@ -265,9 +261,9 @@ describe.each(["en", "es"] as const)("leading-zero amounts in %s", (locale) => {
         takesCash: true,
       });
       const asked = capture<FindBillPayDetail>(el, "find-bill-pay");
-      await openFindBillCash(el);
-      await typeFindBillCash(el, amount);
-      await pressFindBillCashFoot(el);
+      await pressCollect(el);
+      await typeCash(el, amount);
+      await pressCashFoot(el);
       expect(asked).toEqual([
         { workingOrderId: "order-1", tender: { method: "cash", amount: "5.50" }, invoiced: false },
       ]);
