@@ -4096,8 +4096,6 @@ describe("A803 action results: the bill on screen after a table action", () => {
       continued = true;
       await pressPay(el, "[data-pay-continue]");
       if (state === "unconfirmed") {
-        // The bill is not printed, so the confirmation asks the own-receipt question first.
-        await pressPay(el, "[data-pay-confirm]");
         await vi.waitFor(() => expect(payingDialog(el)!.confirmationLocked).toBe(true), {
           timeout: 10_000,
         });

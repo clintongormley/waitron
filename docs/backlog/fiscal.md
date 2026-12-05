@@ -67,10 +67,11 @@ the adviser is still to confirm the details:
   (owner, 2026-11-19 20:30). So a part payment during the meal is an advance only when its payer
   wants their own receipt.
 
-Built: on a part payment that leaves something owed on a bill with no invoice yet, the till asks
-"Does this payer want their own receipt for this amount?" ("…their own receipt or invoice…" on a
-bill set for a full invoice) (`#ownReceiptAsked` in `apps/till/src/widgets/bill-pay-dialog.ts`).
-**Yes** issues the payer a ticket of one line (a full invoice on a bill set for one, below),
+Built: on a part payment that leaves something owed on a bill with no invoice yet, the till offers
+an own receipt or invoice. In **An amount** on a table bill, the switch starts off
+(`apps/till/src/widgets/amount-pay.ts`). The other eligible payment paths ask **Yes** or **No**
+(`apps/till/src/widgets/pay-own-receipt.ts`). Turning on the switch or answering **Yes** issues the
+payer a ticket of one line (a full invoice on a bill set for one, below),
 «Pago a cuenta — consumo en mesa 7», at the dine-in rate of the day it was paid
 (`issueAdvance` in `apps/server/src/bill-advances.ts`). The bill's own invoice, however it is issued,
 takes each advance off (`apps/server/src/advance-deduction.ts`). Its printed ticket lists the
@@ -82,7 +83,7 @@ advance, that row reads `10% −27,27 −2,73` (the same file, "example 2: … t
 is negative"); whether that is enough is
 asked in question 12 of the 19 November sheet (the advances plan's Q4). Its record takes off the advance's own filed base and VAT
 (`apps/server/src/advance-deduction.test.ts`, "example 8 subtracts the advance's own base and
-VAT"). **No** keeps a plain part payment, which issues no invoice
+VAT"). Leaving the switch off or answering **No** keeps a plain part payment, which issues no invoice
 (`apps/server/src/bill-payments-api.test.ts`, "leaves €70.00 outstanding on a €120.00 bill,
 changes no line's price, and issues no invoice"). Printing the bill issues the ticket before
 payment; a payment after that is not an advance (question 2). Once the table's invoice has taken an

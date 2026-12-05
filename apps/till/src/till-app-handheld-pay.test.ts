@@ -80,6 +80,7 @@ import {
   press,
   takeBillPaymentFromDialog,
   readyBillCharge,
+  reviewAmount,
   resetBillPayDrafts,
   showBillFooter,
   stubApi,
@@ -432,6 +433,75 @@ describe("till-app: paying a table from a handheld", () => {
     expect(inDialog(el, "[data-quiet-pay-cash]")).not.toBeNull();
     expect(inDialog(el, "till-split-equally")).toBeNull();
   });
+
+  it.each(["browser", "top bar", "another amount"] as const)(
+    "returns to the same bill after paying an amount (%s)",
+    async (leave) => {
+      const readBalance = vi.fn().mockResolvedValue(balanceOf());
+      const paid = paymentOf({ method: "card", entry: "reader", applied: "20.00" });
+      const after = balanceOf({ received: "20.00", outstanding: "100.00", payments: [paid] });
+      const { el } = await mountApp(
+        onPhone({
+          getBillBalance: readBalance,
+          previewBillPayment: vi.fn(async (_id, ask: BillPaymentAsk) =>
+            ask.kind === "contribution"
+              ? { ...wholeCard, applied: "20.00", charged: "20.00" }
+              : wholeCard,
+          ),
+          takeBillPayment: vi.fn(async () => {
+            readBalance.mockResolvedValue(after);
+            return takenOf(paid, after);
+          }),
+        }),
+      );
+      const order = await openPhoneTable(el);
+      const tablePath = location.pathname;
+      await pressPaySheet(el, order);
+      const path = location.pathname;
+      const step = (phase: string) => path.replace(/pay$/, phase);
+      await choosePayWay(el, "contribution");
+      await type(el, "amount", "20");
+      await reviewAmount(el);
+      expect(location.pathname).toBe(step("amount-review"));
+      emit(inDialog(el, "[data-quiet-pay] wt-top-bar")!, "wt-back");
+      await expect
+        .poll(() => inDialog(el, 'wt-price-input[name="amount"]'))
+        .toHaveProperty("value", "20");
+      expect(location.pathname).toBe(step("amount"));
+      await reviewAmount(el);
+      await takeBillPaymentFromDialog(el);
+      await expect.poll(() => paidScreen(el)?.heading).toBe("Paid");
+      expect(location.pathname).toBe(step("paid"));
+
+      if (leave === "browser") history.back();
+      else if (leave === "top bar") {
+        expect.soft(paidScreen(el)?.backLabel).toBe("Table 4");
+        emit(paidScreen(el)!.shadowRoot!.querySelector("wt-top-bar")!, "wt-back");
+      } else {
+        paidScreen(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay-rest]")!.click();
+        await expect.poll(() => location.pathname).toBe(step("amount"));
+        expect(inDialog(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "");
+        history.back();
+      }
+      const expectedPath = leave === "top bar" ? tablePath : path;
+      await expect.poll(() => location.pathname).toBe(expectedPath);
+      expect(paidScreen(el)).toBeNull();
+      if (leave === "top bar") expect(dialog(el)).toBeNull();
+      else expect(inDialog(el, '[data-quiet-pay-way="whole"]')).toHaveProperty("selected", true);
+      const replace = vi.spyOn(history, "replaceState");
+      try {
+        history.forward();
+        await expect.poll(() => replace.mock.calls.length).toBeGreaterThan(0);
+        expect(location.pathname).toBe(expectedPath);
+        expect(paidScreen(el)).toBeNull();
+        if (leave === "top bar") expect(dialog(el)).toBeNull();
+        else expect(dialog(el)?.balance?.workingOrderId).toBe("wo-4");
+        expect(sent()).toHaveLength(1);
+      } finally {
+        replace.mockRestore();
+      }
+    },
+  );
 
   it("browser Back from confirmation returns through Cash to the same share", async () => {
     const previewBillPayment = vi.fn(async (_id: string, request: BillPaymentAsk) =>
@@ -1003,6 +1073,7 @@ describe("till-app: paying a table from a handheld", () => {
     await pressPaySheet(el, await openPhoneTable(el));
     await choosePayWay(el, "contribution");
     await type(el, "amount", "150");
+    await reviewAmount(el);
 
     const cashButton = () => inDialog(el, "[data-quiet-pay-cash]");
     await expect.poll(() => cashButton()?.disabled).toBe(false);
@@ -1022,7 +1093,7 @@ describe("till-app: paying a table from a handheld", () => {
     expect(sent()).toEqual([]);
   });
 
-  it("keeps the receipt answer through a rejected cash tender and takes cash only at confirmation", async () => {
+  it("keeps the receipt choice through a rejected cash tender and takes only the corrected cash", async () => {
     const previewBillPayment = vi.fn().mockImplementation((_id, request) => {
       if (request.method === "card")
         return Promise.resolve({ ...wholeCard, applied: "30.00", charged: "30.00" });
@@ -1046,28 +1117,23 @@ describe("till-app: paying a table from a handheld", () => {
       dialog(el)?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-button"]>(
         "[data-quiet-pay-cash]",
       );
-    await expect.poll(() => inDialog(el, "[data-pay-own-receipt]")).not.toBeNull();
-    expect(cashButton()?.disabled).toBe(true);
     await answerOwnReceipt(el, "yes");
+    await reviewAmount(el);
+    await expect.poll(() => cashButton()?.disabled).toBe(false);
     await userEvent.click(cashButton()!);
     expect(sent()).toEqual([]);
 
     await type(el, "tendered", "20");
     await press(el, "[data-pay-continue]");
     expect(cashError(el)).toBe(t("bill_pay.tendered_short"));
-    await type(el, "tendered", "40");
-    await press(el, "[data-pay-continue]");
     expect(sent()).toEqual([]);
-    expect(
-      dialog(el)?.shadowRoot?.querySelector<HTMLInputElement>(
-        'input[name="ownReceipt"][value="yes"]',
-      )?.checked,
-    ).toBe(true);
-    await userEvent.click(inDialog(el, "[data-pay-confirm]")!);
-    expect(sent()).toMatchObject([{ method: "cash", applied: "30.00", ownReceipt: true }]);
+    await type(el, "tendered", "40");
+    expect(sent()).toEqual([]);
+    await press(el, "[data-pay-continue]");
+    await expect.poll(sent).toMatchObject([{ method: "cash", applied: "30.00", ownReceipt: true }]);
   });
 
-  it("asks for the own-receipt answer again after staff change the contribution", async () => {
+  it("keeps the own-receipt switch on while staff change the contribution", async () => {
     const previewBillPayment = vi.fn(async (_id, ask: BillPaymentAsk) => {
       if (ask.kind === "share") return wholeCard;
       const applied = ask.amount === "30" ? "30.00" : "40.00";
@@ -1077,15 +1143,15 @@ describe("till-app: paying a table from a handheld", () => {
     await pressPaySheet(el, await openPhoneTable(el));
     await choosePayWay(el, "contribution");
     await type(el, "amount", "30");
-    await expect.poll(() => inDialog(el, "[data-pay-own-receipt]")).not.toBeNull();
     await answerOwnReceipt(el, "yes");
 
     await type(el, "amount", "40");
+    expect(inDialog(el, "[data-amount-receipt] wt-switch")).toHaveProperty("checked", true);
+    await reviewAmount(el);
     const charge = () => inDialog(el, "[data-quiet-pay-card]");
     await expect.poll(() => text(charge())).toBe(`Charge ${money("40.00")}`);
-    await expect.poll(() => inDialog(el, "[data-pay-own-receipt]")).not.toBeNull();
-    expect(inDialog(el, 'input[name="ownReceipt"]:checked')).toBeNull();
-    expect(charge()?.disabled).toBe(true);
+    expect(inDialog(el, "[data-pay-own-receipt]")).toBeNull();
+    expect(charge()?.disabled).toBe(false);
     expect(sent()).toEqual([]);
   });
 
@@ -1147,8 +1213,7 @@ describe("till-app: paying a table from a handheld", () => {
     await choosePayWay(el, "contribution");
     await type(el, "amount", "30");
     const charge = () => inDialog(el, "[data-quiet-pay-card]");
-    await expect.poll(() => inDialog(el, "[data-pay-own-receipt]")).not.toBeNull();
-    await answerOwnReceipt(el, "no");
+    await reviewAmount(el);
     await expect.poll(() => charge()?.disabled).toBe(false);
 
     answerWhole(wholeCard);

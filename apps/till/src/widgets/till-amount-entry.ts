@@ -1,4 +1,4 @@
-import { html, nothing } from "lit";
+import { css, html, nothing } from "lit";
 import { live } from "lit/directives/live.js";
 import { createRef, ref } from "lit/directives/ref.js";
 import { formatDecimalInput, type WtPriceInput } from "@waitron/ui";
@@ -17,11 +17,49 @@ interface AmountEntryOptions {
   required?: boolean;
   disabled?: boolean;
   compact?: boolean;
+  centered?: boolean;
   change: (event: CustomEvent<{ value: string }>) => void;
   keydown?: (event: KeyboardEvent) => void;
   enter?: () => void;
   escape?: () => void;
 }
+
+export const centeredAmountEntryStyles = css`
+  wt-price-input[data-centered-amount] {
+    --wt-text-control-font-size: calc(var(--wt-font-size-payment-amount) - var(--wt-space-1) / 2);
+    --wt-price-field-width: calc(3 * var(--wt-tap-min));
+    color: var(--wt-color-text);
+  }
+
+  wt-price-input[data-centered-amount]::part(field) {
+    display: grid;
+    grid-template-columns: minmax(0, max-content);
+    justify-content: center;
+    border: var(--wt-field-line-width-active) solid var(--wt-color-primary);
+    border-radius: calc(var(--wt-radius-md) + var(--wt-field-line-width-active));
+    background: var(--wt-color-surface);
+    font-weight: var(--wt-font-weight-bold);
+    font-variant-numeric: tabular-nums;
+  }
+
+  wt-price-input[data-centered-amount]::part(amount) {
+    min-inline-size: var(--wt-tap-min);
+    max-inline-size: 100%;
+    text-align: start;
+  }
+
+  @supports (field-sizing: content) {
+    wt-price-input[data-centered-amount]::part(amount) {
+      field-sizing: content;
+      inline-size: auto;
+    }
+  }
+
+  wt-price-input[data-centered-amount]::part(currency) {
+    font-size: var(--wt-text-control-font-size);
+    color: inherit;
+  }
+`;
 
 /** Keep the field and the keypad paired when quick amounts or other controls sit between them. */
 export function amountEntry(options: AmountEntryOptions) {
@@ -47,7 +85,10 @@ export function amountEntry(options: AmountEntryOptions) {
     field: html`<wt-price-input
       ${ref(field)}
       fixed-unit
-      align-amount-end
+      ?align-amount-end=${!options.centered}
+      ?data-centered-amount=${options.centered}
+      ?locale-currency-spacing=${options.centered}
+      ?hide-label=${options.centered}
       inputmode="none"
       name=${options.name}
       .label=${options.label}

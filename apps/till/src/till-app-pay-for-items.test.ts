@@ -517,8 +517,9 @@ describe("till-app: Pay for items on a bill of their own", () => {
     );
 
     emit(ticket, "settlement-close");
-    await flush(el, 6);
-    expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("till-settlement-document-dialog"))
+      .toBeNull();
     const switcher = tableOrder(el).shadowRoot!.querySelector("[data-bill-switcher]")!;
     expect(switcher.querySelector('[data-switch-bill="wo-4"]')!.getAttribute("aria-checked")).toBe(
       "true",

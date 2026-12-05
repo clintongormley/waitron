@@ -169,8 +169,6 @@ it.each(["en-GB", "es-ES"])("says a bill payment was refused in %s", async (loca
   await type(el, "amount", "40");
   await type(el, "tendered", "50");
   await press(el, "[data-pay-continue]");
-  emit(dialog(el)!, "bill-pay-confirm", {});
-  await flush(el);
   expect(inDialog(el, "wt-form-actions")!.error).toBe(codeMessage(refusal.code));
   expect(inDialog(el, "wt-form-actions")!.error).toMatch(
     locale === "es-ES" ? /servidor principal/ : /main box/,
@@ -188,8 +186,6 @@ it.each(["en-GB", "es-ES"])(
     await type(el, "amount", "40");
     await type(el, "tendered", "50");
     await press(el, "[data-pay-continue]");
-    emit(dialog(el)!, "bill-pay-confirm", {});
-    await flush(el);
     expect(inDialog(el, "wt-form-actions")!.error).toBe(codeMessage("handover.stepping_down"));
     expect(inDialog(el, "wt-form-actions")!.error).toMatch(
       locale === "es-ES" ? /traspasando el local/ : /handing over/,
@@ -212,7 +208,6 @@ it.each(["en-GB", "es-ES"])(
     await type(el, "amount", "40");
     await type(el, "tendered", "50");
     await press(el, "[data-pay-continue]");
-    emit(dialog(el)!, "bill-pay-confirm", {});
     await expect.poll(() => write.mock.calls.length, { timeout: 10_000 }).toBe(2);
     await flush(el);
     const error = inDialog(el, "wt-form-actions")!.error;
@@ -222,7 +217,7 @@ it.each(["en-GB", "es-ES"])(
       locale === "es-ES" ? /No se ha podido confirmar/ : /could not be confirmed/,
     );
     expect(dialog(el)!.confirmationLocked).toBe(true);
-    emit(dialog(el)!, "bill-pay-confirm", {});
+    await press(el, "[data-pay-confirm]");
     await expect.poll(() => write.mock.calls.length, { timeout: 10_000 }).toBe(3);
     await flush(el);
     const ids = write.mock.calls.map(([, request]) => request.submissionId);

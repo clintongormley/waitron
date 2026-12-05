@@ -737,6 +737,8 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     input.value = "20.00";
     input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     await settle(el);
+    root(el).querySelector<HTMLElement>("[data-amount-continue]")!.click();
+    await settle(el);
     await quoted(el, quotes, "20.00");
     root(el).querySelector<HTMLElement>("[data-quiet-pay-card]")!.click();
     await settle(el);

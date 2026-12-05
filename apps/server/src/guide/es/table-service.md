@@ -1438,6 +1438,11 @@ pantalla de Cobrar lista a todos los comensales y muestra quién ha pagado. Para
 devolver un pago, vuelve a **Dividir a partes iguales** y después a **Cobrar**. En Mostrador,
 indica cuántas personas quedan por pagar, incluida esta.
 
+En una cuenta de mesa, elige **Una cantidad** e introduce lo que paga el comensal. Comprueba
+**Quedará por pagar**. Si el comensal quiere un documento por separado, activa **Su propio ticket**
+o **Su propia factura**. Pulsa **Cobrar** con el importe indicado y elige efectivo o tarjeta.
+Si paga con tarjeta y quiere dejar propina, elige **Añadir propina**.
+
 En **Artículos**, pulsa una fila para elegir todas sus raciones. Usa **−** y **+** debajo para
 cambiar la cantidad. Un plato vendido al peso se cobra entero. Pulsa **Pagar …** cuando muestre
 el importe y comprueba los platos antes de cobrar. Pulsa **Atrás** para cambiar la selección en
@@ -1477,13 +1482,14 @@ como propina.
 Si la cuenta suma 0,00 €, pulsa **Cerrar** cuando veas la confirmación de la devolución. En la
 cuenta, elige **Efectivo** o **Tarjeta** y pulsa **Confirmar cobro** por 0,00 € para cerrarla.
 
-**Un ticket propio.** Cuando un cliente paga una parte de una cuenta que aún no tiene factura,
-pregúntale si quiere su propio ticket por ese importe. En la primera pantalla de
-**Cobrar**, responde antes de elegir **Cobrar** o **Efectivo**. Si la pregunta aparece en la
-confirmación, responde antes de cobrar. **Sí** imprime un ticket separado para ese pago. En una
-cuenta con factura completa, **Sí** le da una factura completa por ese importe a nombre del cliente
-de la cuenta, enviada como la factura de la cuenta. Con **No**, el pago va en el ticket o la
-factura final de la cuenta.
+**Un ticket o una factura propios.** Cuando un cliente paga una parte de una cuenta que aún no tiene
+factura, pregúntale si quiere un documento por separado. En **Una cantidad**, usa el interruptor
+antes de elegir **Cobrar**. Si aparece la pregunta, elige **Sí** o **No** antes de cobrar.
+
+Con el interruptor activado o al elegir **Sí**, el punto de venta emite un ticket o una factura por
+separado. Si la cuenta está configurada para una factura completa, la factura del pago se emite a
+nombre del cliente de la cuenta y se envía al destino elegido para la cuenta. Con el interruptor
+desactivado o al elegir **No**, el pago va en el ticket o la factura final de la cuenta.
 Para ver dónde se descontó un pago parcial, abre el ticket o la factura de ese pago en
 **Buscar cuenta**.
 
@@ -1534,10 +1540,10 @@ como realizado.
 mesa, en un teléfono o en una caja, **Pagado** muestra quién ha pagado y quién va después. Pulsa
 **Siguiente** para el siguiente comensal, o **Cambiar el número de comensales** si cambia el grupo.
 Tras cobrar **Una cantidad** en una cuenta de mesa, comprueba **Queda por pagar** en **Pagado**.
-Pulsa **Cobrar el resto** para abrir **Toda la cuenta** y luego elige cómo cobrar. El botón
-**Cobrar** arriba en **Pagado**, Atrás en el navegador y Escape también te llevan a **Cobrar**
-lo pendiente. Pulsa, por ejemplo, **Volver a Mesa 4** para salir de Cobrar y dejar la cuenta
-abierta. Para otro pago parcial, elige de nuevo **Una cantidad**. Después de un pago parcial en
+Pulsa **Cobrar el resto** para abrir **Toda la cuenta** y luego elige cómo cobrar. Atrás en el
+navegador y Escape también te llevan a **Cobrar** lo pendiente. En **Pagado**, para cobrar otro
+pago parcial, elige **Otra cantidad**. Para salir de Cobrar y dejar la cuenta abierta, pulsa
+el nombre de la mesa arriba o, por ejemplo, **Volver a Mesa 4**. Después de un pago parcial en
 Mostrador, comprueba **Queda por pagar**. En un teléfono, pulsa **Cobrar al siguiente** para
 continuar. Si cambia el grupo, cambia cuántas personas quedan por pagar. Tras el
 último pago, elige el [documento para el cliente](table-service.md#settlement-document). Cerrar la mesa es una acción

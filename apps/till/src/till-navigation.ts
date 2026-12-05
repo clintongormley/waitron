@@ -22,6 +22,8 @@ type RoutePosition = Position & { route: string };
 export type PayChild =
   | "items"
   | "items-review"
+  | "amount"
+  | "amount-review"
   | "cash"
   | "other-card"
   | "confirm"
@@ -36,6 +38,8 @@ function isPayChild(phase: string | null | undefined): phase is PayChild {
   return (
     phase === "items" ||
     phase === "items-review" ||
+    phase === "amount" ||
+    phase === "amount-review" ||
     phase === "cash" ||
     phase === "other-card" ||
     phase === "confirm" ||
@@ -409,7 +413,8 @@ export class TillNavigation {
     if (!pay) return false;
     const from = pay.phase;
     const acknowledgmentFromChild =
-      phase === "refund-acknowledgment" && (from === "confirm" || from === "items-review");
+      phase === "refund-acknowledgment" &&
+      (from === "confirm" || from === "items-review" || from === "amount-review");
     if (
       (phase === "refund-acknowledgment" || phase === "paid") &&
       from !== "pay" &&
@@ -418,19 +423,22 @@ export class TillNavigation {
     )
       return false;
     const allowed =
-      phase === "items"
+      phase === "items" || phase === "amount"
         ? from === "pay"
         : phase === "items-review"
           ? from === "items"
-          : phase === "confirm"
-            ? from === "cash" || from === "other-card"
-            : phase === "qr"
-              ? from === "confirm" || from === "pay" || from === "second-card"
-              : from === "pay" ||
-                from === "share" ||
-                from === "items-review" ||
-                acknowledgmentFromChild ||
-                (phase === "second-card" && from === "other-card");
+          : phase === "amount-review"
+            ? from === "amount"
+            : phase === "confirm"
+              ? from === "cash" || from === "other-card"
+              : phase === "qr"
+                ? from === "confirm" || from === "pay" || from === "second-card"
+                : from === "pay" ||
+                  from === "share" ||
+                  from === "items-review" ||
+                  from === "amount-review" ||
+                  acknowledgmentFromChild ||
+                  (phase === "second-card" && from === "other-card");
     if (allowed) this.#writePay(phase, pay.parent, false, pay.counterBill);
     return allowed;
   }
