@@ -1,42 +1,47 @@
 # Share the Till kitchen-board read deadlines (A1794)
 
-**Goal.** Pass and Station use the Till’s existing request deadline. A slow kitchen board still
-shows new work, a hung refresh gives up after 25 seconds, and leaving the board cancels its reads.
-[A1794 item 8 and A1795 measure 3](../specs/2026-12-02-one-of-each-ui-design.md).
+**Goal.** Pass and Station use the Till’s existing request deadline for bounded refreshes. A slow
+board still gets new work, hung reads on those paths give up after 25 seconds, and leaving the
+board cancels them. [A1794 item 8 and A1795 measure 3](../specs/2026-12-02-one-of-each-ui-design.md).
+The Lane H watcher named this slice in `questions.md` on 5 December at 07:57.
 
 **Product.** In `apps/till/src/screens/till-pass-screen.ts` and
-`apps/till/src/screens/till-station-screen.ts`, replace the refresh timeout and the set of pending
-controllers with the existing Till `limited(READ_LIMIT_MS, this.#refreshLifetime.signal)` from
-`apps/till/src/state/draft-request.ts`. Give each attachment its own `AbortController` in
-`connectedCallback`, before starting refresh work. In `disconnectedCallback`, stop the live-event
-subscription and abort that attachment’s controller. Each refresh creates its own deadline, passes
-that one signal through the existing load path and calls `limit.done()` in `finally`. Inline Pass’s
-private `#bounded` wrapper into `#refresh`, its only caller. The shared helper already combines
-cancellation with `AbortSignal.any` and clears the deadline as soon as the read settles.
+`apps/till/src/screens/till-station-screen.ts`, replace the refresh timeout and pending-controller
+set with `limited(READ_LIMIT_MS, this.#refreshLifetime.signal)` from the existing
+`apps/till/src/state/draft-request.ts`. Import `limited` directly in both boards. Give each
+attachment its own `AbortController` in `connectedCallback` before starting refresh work. In
+`disconnectedCallback`, stop the live-event subscription and abort that attachment’s controller.
+Give each refresh its own deadline and call `limit.done()` in `finally`. Inline Pass’s `#bounded`
+wrapper into `#refresh`, its only caller. Keep the 25-second constants local to avoid a new
+shared kitchen module. Station also uses its constant for the Move dialog’s options.
 
-The 15-second ticks may still overlap and `queuedLiveRefresh` still orders live-event reads.
-Keep the current reply ordering, stale indicators and `device.unauthorized` handling. Initial
-reads, user actions, the Station move-options limit, other polls and arrow keys stay outside this
-slice. There is no copy or layout change.
+Keep the 15-second ticks, overlapping timed reads, queued live-event reads, reply ordering,
+stale indicators and `device.unauthorized` handling. Pass forwards the bounded signal through
+its existing choice and board reads. Station forwards it to its device board or to the choice,
+list and current queue. When the current station disappears, `#restoreStation()` selects another
+station using the existing separate read. Initial and user-action reads, other polls and arrow keys
+stay outside this slice. There is no copy or layout change.
 
 **Tests and finish.**
 
-- [ ] In `scripts/shared-display-clocks.test.ts`, check that the two board source files contain
-  zero literal `setTimeout(` calls. Report paths and point failures to the Till `limited` helper.
-  The check can match comments and misses aliases and calls outside these two files. Run it before
-  changing the screens and expect both paths to fail. Reinsert one call in a disposable copy to
-  check that one new copy is refused.
+- [ ] Extend the existing direct-timeout check in `scripts/shared-display-clocks.test.ts` to cover
+  both board files as well as `till-document-delivery.ts`. Refuse literal `setTimeout(` and
+  `AbortSignal.timeout(` in those files and point board failures to `limited`. The check reads
+  text and misses aliases and other files. Before the move it must name both board paths.
+  Reinsert one timer in a disposable copy to prove the check catches a returned copy.
 - [ ] In `apps/till/src/screens/till-pass-screen.test.ts`, start a pending refresh against a seeded
-  device board at 15 seconds. Remove the board and assert the read signal aborts immediately.
-  Reattach it, advance to its next tick and have the next read adopt a distinct board. Assert the
-  next signal is live and the distinct card appears. Remove attachment cancellation in a disposable
-  copy and verify that the immediate abort assertion fails.
-- [ ] Run those suites and `apps/till/src/screens/till-station-screen.test.ts`. Keep the existing
-  24,999/25,000 ms checks, the overlap and reply-order cases and the Station detach/reattach cases.
-  Run the Till typecheck and the unchanged lane fiscal, Server published-sale and Till menu-refresh
-  suites. In `docs/backlog.md`, remove kitchen-board deadlines from A1794’s remaining work and link
-  the existing Till deadline in `docs/developers/shared-pieces.md`. Sign off the branch and finish
-  with two run-it reviews because the change affects overlapping reads.
+  board at 15 seconds. Remove the board and assert the signal aborts immediately. Reattach and
+  advance to its next tick. Assert the new signal is live and a distinct board appears. In
+  `apps/till/src/screens/till-station-screen.test.ts`, extend the existing reattachment case to
+  check the next tick’s signal and keep its new-queue assertion. Make both read doubles reject
+  cancelled signals. In disposable copies, remove Pass’s detach abort, then move controller
+  creation to the field initializer in both without replacing it on attach. The detach and fresh
+  signal assertions must fail in their respective runs.
+- [ ] Run those suites, keeping Station’s 24,999/25,000 ms and Pass’s 39,999/40,000 ms checks and the
+  existing overlap and ordering cases. Run Till typecheck and the unchanged lane fiscal, Server
+  published-sale and Till menu-refresh suites. Remove kitchen-board deadlines from A1794’s work in
+  `docs/backlog.md`. Sign off and finish with the two run-it reviews required for the change to
+  cancellation across overlapping reads.
 
-**Expected size.** About 20 production lines added and 31 removed, about 30 test and guard lines
-added, and a few catalogue and backlog lines.
+**Expected size.** About 20 production lines added and 25 removed, about 40 test and guard lines
+added, and one backlog line changed.
