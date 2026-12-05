@@ -27902,6 +27902,7 @@ describe("A737 Find a bill page", () => {
         departedAt: "2026-10-14T20:00:00Z",
       }),
       edit: null,
+      close: null,
     });
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).not.toBeNull(),

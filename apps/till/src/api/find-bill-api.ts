@@ -21,7 +21,8 @@ import type {
   InvoiceCorrectionView,
   InvoiceCorrectionFileRequest,
 } from "./invoice-correction-types.js";
-import type { BillEditState } from "./order-types.js";
+import type { PartyBill } from "./floor-api.js";
+import type { BillEditExpected, BillEditState } from "./order-types.js";
 import type {
   RefundableTender,
   TenderRefundRequest,
@@ -29,6 +30,21 @@ import type {
   TenderRefundAcknowledgment,
 } from "./tender-refund-types.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
+
+/** What a close as a deferred payment repeats of an issued bill. Find a bill's single bill read
+ * sends it only for a bill whose guests left without paying, to a device whose profile may close
+ * bills that way, and null otherwise. */
+export type FoundBillClose = Pick<
+  PartyBill,
+  "revision" | "total" | "invoiceType" | "recipient" | "invoiceDelivery"
+> & { receiptLanguage: string };
+
+/** Find a bill's close as a deferred payment: what it repeats of the bill, and the edit state the
+ * bill was read with, which every confirm sends. */
+export interface FoundDeferredOffer {
+  bill: FoundBillClose & Pick<PartyBill, "workingOrderId" | "invoiceNumber">;
+  expectedEdit: BillEditExpected | null;
+}
 
 function findBillParams(query: BillsQuery | TransactionsQuery): string {
   const params = new URLSearchParams({ q: query.q, page: String(query.page) });
@@ -71,6 +87,8 @@ export interface BillLookupRow {
   /** The bill's receipt, set only while staff may make it a full invoice: full invoices are on and
    * the receipt has not been made one. */
   receiptSaleId?: string | undefined;
+  /** What a close as a deferred payment repeats, set only while the bill is offered that way. */
+  deferred?: FoundDeferredOffer | undefined;
 }
 
 export class FindBillApi extends DrawerApi {
@@ -101,7 +119,7 @@ export class FindBillApi extends DrawerApi {
   getFindBill(
     workingOrderId: string,
     options: ReadOptions = {},
-  ): Promise<BillRow & { edit: BillEditState | null }> {
+  ): Promise<BillRow & { edit: BillEditState | null; close: FoundBillClose | null }> {
     return this.#request(
       `/api/bills/${encodeURIComponent(workingOrderId)}`,
       "GET",

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { balanceOf, billOf, paymentOf } from "../../test/bill-pay-app.js";
+import { billRow } from "../../test/find-bill-fixtures.js";
 import type { BillRefundView } from "../api/payments-api.js";
+import type { CloseDeferredResult } from "../api/deferred-close-types.js";
 import {
   type DeferredDishRow,
   type DeferredOfferInput,
@@ -8,8 +10,10 @@ import {
   deferredCloseRequest,
   deferredGoneReason,
   deferredOffered,
+  foundDeferredOffer,
   openedDeferred,
   paymentsHoldMoney,
+  sentClosure,
 } from "./deferred-close.js";
 
 const dish = (over: Partial<DeferredDishRow> = {}): DeferredDishRow => ({
@@ -337,5 +341,92 @@ describe("openedDeferred", () => {
       reread: false,
       sent: [],
     });
+  });
+});
+
+describe("foundDeferredOffer", () => {
+  it("offers a left-unpaid issued bill from its single read, and each condition hides it", () => {
+    const close = {
+      revision: 8,
+      total: "120.00",
+      invoiceType: "F1" as const,
+      recipient: {
+        taxId: "B12345678",
+        legalName: "Acme SL",
+        address: "C/ Mayor 1",
+        countryCode: "ES",
+      },
+      receiptLanguage: "ca",
+    };
+    const edit = { billId: "wo-4", editorVersion: 4, draftId: null, draftRevision: null };
+    const found = (
+      over: Partial<Parameters<typeof foundDeferredOffer>[0]> = {},
+      row: Partial<Parameters<typeof foundDeferredOffer>[0]["row"]> = {},
+    ) =>
+      foundDeferredOffer({
+        row: {
+          ...billRow({
+            workingOrderId: "wo-4",
+            invoiceNumber: "FS/160",
+            collectionStatus: "left_without_paying",
+            stillOwed: "120.00",
+          }),
+          close,
+          ...row,
+        },
+        edit,
+        capabilities: ["close-deferred"],
+        unanswered: false,
+        ...over,
+      });
+    expect(found()).toEqual({
+      bill: { workingOrderId: "wo-4", invoiceNumber: "FS/160", ...close },
+      expectedEdit: edit,
+    });
+    expect(found({ edit: null }, { invoiceNumber: null })).toEqual({
+      bill: { workingOrderId: "wo-4", ...close },
+      expectedEdit: null,
+    });
+    const hidden: [string, ReturnType<typeof foundDeferredOffer>][] = [
+      ["a table bill read with no edit state", found({ edit: undefined })],
+      ["waiting for payment", found({}, { collectionStatus: "waiting_for_payment" })],
+      ["no close facts", found({}, { close: null })],
+      ["no capability", found({ capabilities: [] })],
+      ["nothing owed", found({}, { stillOwed: "0.00" })],
+      ["an unanswered whole payment", found({ unanswered: true })],
+    ];
+    for (const [name, actual] of hidden) expect([name, actual]).toEqual([name, undefined]);
+  });
+});
+
+describe("sentClosure", () => {
+  const closure = { submissionId: "AB-1", workingOrderId: "wo-4" } as CloseDeferredResult;
+  const reading = (answer: Promise<{ closure: CloseDeferredResult | null }>) => ({
+    getDeferredClosure: (billId: string) => {
+      expect(billId).toBe("wo-4");
+      return answer;
+    },
+  });
+
+  it("is the closure when a submission this window sent made it", async () => {
+    let sent: string[] = [];
+    const read = sentClosure(reading(Promise.resolve({ closure })), "wo-4", () => sent);
+    sent = ["ab-1"];
+    await expect(read).resolves.toBe(closure);
+  });
+
+  it("is null for another's closure, no closure or a read that fails", async () => {
+    const sent = () => ["ab-2"];
+    await expect(sentClosure(reading(Promise.resolve({ closure })), "wo-4", sent)).resolves.toBe(
+      null,
+    );
+    await expect(
+      sentClosure(reading(Promise.resolve({ closure: null })), "wo-4", () => ["ab-1"]),
+    ).resolves.toBe(null);
+    await expect(
+      sentClosure(reading(Promise.reject(new TypeError("Failed to fetch"))), "wo-4", () => [
+        "ab-1",
+      ]),
+    ).resolves.toBe(null);
   });
 });

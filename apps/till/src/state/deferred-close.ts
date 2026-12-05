@@ -1,9 +1,11 @@
 import { compareDecimal, decimal, addDecimal, subtractDecimal, sumDecimals } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
+import type { FoundBillClose, FoundDeferredOffer } from "../api/find-bill-api.js";
+import type { BillRow } from "../api/find-bill-types.js";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import type { CurrentOrderRow } from "../api/kitchen-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
-import type { CloseDeferredRequest } from "../api/deferred-close-types.js";
+import type { CloseDeferredRequest, CloseDeferredResult } from "../api/deferred-close-types.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { CapabilityFlag } from "../layout.js";
@@ -142,6 +144,35 @@ export type DeferredBill = Pick<
   | "invoiceDelivery"
 >;
 
+/** Find a bill's offer, from the bill's single read: a bill whose guests left without paying. */
+export function foundDeferredOffer(input: {
+  row: BillRow & { close: FoundBillClose | null };
+  /** `foundBillEdit` of the read. */
+  edit: BillEditExpected | null | undefined;
+  capabilities: readonly CapabilityFlag[];
+  /** A whole payment of the bill is still unanswered. */
+  unanswered: boolean;
+}): FoundDeferredOffer | undefined {
+  const { row, edit } = input;
+  if (
+    row.collectionStatus !== "left_without_paying" ||
+    row.close === null ||
+    edit === undefined ||
+    !input.capabilities.includes("close-deferred") ||
+    compareDecimal(decimal(row.stillOwed), decimal("0")) <= 0 ||
+    input.unanswered
+  )
+    return undefined;
+  return {
+    bill: {
+      workingOrderId: row.workingOrderId,
+      ...(row.invoiceNumber === null ? {} : { invoiceNumber: row.invoiceNumber }),
+      ...row.close,
+    },
+    expectedEdit: edit,
+  };
+}
+
 export interface DeferredRequestInput {
   bill: DeferredBill;
   offeredLanguages: readonly string[];
@@ -181,8 +212,13 @@ export function deferredCloseRequest(input: DeferredRequestInput): CloseDeferred
 export interface DeferredClosing {
   id: number;
   /** The Pay window it was opened from, which Cancel returns to: a table bill's, a presented
-   * bill's, or the Counter's, whose `visit` is the operator session. */
-  from: "bill" | "presented" | "counter";
+   * bill's, the Counter's or Find a bill's collection window, whose `visit` is the operator
+   * session. */
+  from: "bill" | "presented" | "counter" | "found";
+  /** Find a bill's: the edit state the bill was read with, which every confirm sends. */
+  expectedEdit?: BillEditExpected | null;
+  /** Find a bill's: the bill selection it was opened from (`FoundDeferredClose.selected`). */
+  selection?: number;
   counterPayPanel?: boolean;
   billId: string;
   visit: number;
@@ -197,9 +233,28 @@ export interface DeferredClosing {
   sent: string[];
 }
 
+/** The bill's deferred close when one of `sent()`'s submissions made it; null for any other, for
+ * none, or when the closure cannot be read. `sent` is read once the closure is. */
+export async function sentClosure(
+  api: { getDeferredClosure(billId: string): Promise<{ closure: CloseDeferredResult | null }> },
+  billId: string,
+  sent: () => readonly string[],
+): Promise<CloseDeferredResult | null> {
+  let closure: CloseDeferredResult | null;
+  try {
+    ({ closure } = await api.getDeferredClosure(billId));
+  } catch {
+    return null;
+  }
+  return closure !== null && sent().includes(closure.submissionId.toLowerCase()) ? closure : null;
+}
+
 /** A deferred close window just opened on `bill`: idle, with nothing sent. */
 export function openedDeferred(
-  open: Pick<DeferredClosing, "id" | "from" | "counterPayPanel" | "visit" | "label" | "bill">,
+  open: Pick<
+    DeferredClosing,
+    "id" | "from" | "counterPayPanel" | "visit" | "label" | "bill" | "expectedEdit" | "selection"
+  >,
 ): DeferredClosing {
   return {
     ...open,

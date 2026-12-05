@@ -17,6 +17,8 @@ import {
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-price-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-choice-tile.js";
+import "@waitron/ui/src/components/wt-icon.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { Tender } from "../api/payments-api.js";
 import { typedAmount } from "../state/bill-payment.js";
@@ -24,6 +26,9 @@ import { clockUnusableText, currentLocale, overLimitText, t } from "../i18n/t.js
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage } from "../i18n/codes.js";
 import { trackDialog } from "./track-dialog.js";
+
+/** What the collection window closed to: a receipt to make a full invoice, or the pay-later window. */
+export type FindBillCloseDetail = { saleId: string } | { deferred: true };
 
 export interface FindBillPayDetail {
   workingOrderId: string;
@@ -57,6 +62,35 @@ export class TillFindBillDialog extends LitElement {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-1);
+      }
+      .actions {
+        display: flex;
+        flex-direction: column;
+        gap: var(--wt-space-2);
+      }
+      /* Top-aligned, so the icon stays level with the label's first line when the label wraps. */
+      .actions wt-choice-tile::part(button) {
+        container-type: inline-size;
+        flex-wrap: wrap;
+        align-content: center;
+        align-items: flex-start;
+        row-gap: 0;
+        min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
+        font-size: var(--wt-font-size-md);
+      }
+      /* Capped at the line less the lg icon and the tile's gap, so a long label wraps beside the
+         icon instead of pushing it onto a line of its own. */
+      .actions wt-choice-tile::part(label) {
+        inline-size: max-content;
+        max-inline-size: calc(
+          100cqi - var(--wt-font-size-lg) - var(--wt-space-2) - var(--wt-space-1) / 2
+        );
+      }
+      .actions wt-choice-tile::part(hint) {
+        flex: 1 0 auto;
+      }
+      .actions wt-icon {
+        color: var(--wt-color-primary);
       }
       .methods {
         display: flex;
@@ -193,8 +227,7 @@ export class TillFindBillDialog extends LitElement {
     this.active = false;
     this.#scope?.dispose();
     this.#scope = undefined;
-    const saleId = this.#fullInvoice;
-    this.#emit("find-bill-close", saleId === undefined ? undefined : { saleId });
+    this.#emit("find-bill-close", this.#closingTo);
   }
 
   closeSaved(): void {
@@ -204,16 +237,21 @@ export class TillFindBillDialog extends LitElement {
     this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.closeAfter("saved");
   }
 
-  /** Set by Full invoice instead: the receipt the close asks the till to open. */
-  #fullInvoice: string | undefined;
+  /** Set by Full invoice instead or Close as deferred payment: what the close asks the till to open. */
+  #closingTo: FindBillCloseDetail | undefined;
+  /** A close asked and not yet answered keeps its destination: the dialog refuses a second ask. */
+  #closeAsked = false;
 
-  #back(fullInvoice?: string): void {
-    if (!this.isConnected || !this.active || this.busy || this.unconfirmed) return;
-    this.#fullInvoice = fullInvoice;
+  #back(closingTo?: FindBillCloseDetail): void {
+    if (!this.isConnected || !this.active || this.busy || this.unconfirmed || this.#closeAsked)
+      return;
+    this.#closeAsked = true;
+    this.#closingTo = closingTo;
     void this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!
       .requestClose("navigation")
       .then((closed) => {
-        if (!closed) this.#fullInvoice = undefined;
+        this.#closeAsked = false;
+        if (!closed) this.#closingTo = undefined;
       });
   }
 
@@ -291,6 +329,8 @@ export class TillFindBillDialog extends LitElement {
     if (bill === null) return nothing;
     const amount = formatMoney(bill.stillOwed, currentLocale());
     const methods = this.#methods();
+    const saleId = bill.receiptSaleId;
+    const deferred = bill.deferred !== undefined && !this.unconfirmed;
     return html`<wt-dialog
       ${trackDialog()}
       .open=${this.active}
@@ -306,20 +346,40 @@ export class TillFindBillDialog extends LitElement {
           ><strong>${t("find_bill.owes").replace("{amount}", amount)}</strong>
         </div>
         ${
-          bill.receiptSaleId === undefined
+          saleId === undefined && !deferred
             ? nothing
-            : html`<wt-button
-                data-full-invoice-instead
-                variant="ghost"
-                align="start"
-                .disabled=${this.busy || this.unconfirmed}
-                @click=${() => this.#back(bill.receiptSaleId)}
-                >${t("invoice.full_instead")}</wt-button
-              >`
+            : html`<div class="actions">
+                ${
+                  saleId === undefined
+                    ? nothing
+                    : html`<wt-choice-tile
+                        data-full-invoice-instead
+                        check-position="none"
+                        .label=${t("invoice.full_instead")}
+                        .hint=${t("full_invoice.make_hint")}
+                        .disabled=${this.busy || this.unconfirmed}
+                        @click=${() => this.#back({ saleId })}
+                        ><wt-icon slot="leading" size="lg" name="menu-bill"></wt-icon
+                      ></wt-choice-tile>`
+                }
+                ${
+                  !deferred
+                    ? nothing
+                    : html`<wt-choice-tile
+                        data-close-deferred
+                        check-position="none"
+                        .label=${t("deferred_close.title")}
+                        .hint=${t("deferred_close.title_hint")}
+                        .disabled=${this.busy}
+                        @click=${() => this.#back({ deferred: true })}
+                        ><wt-icon slot="leading" size="lg" name="menu-unpaid"></wt-icon
+                      ></wt-choice-tile>`
+                }
+              </div>`
         }
         ${methods.length === 0 ? nothing : this.#methodFields(methods, amount)}
         <wt-form-actions
-          .error=${methods.length === 0 ? codeMessage("device.forbidden_action") : this.#errorText(bill)}
+          .error=${methods.length === 0 && !deferred ? codeMessage("device.forbidden_action") : this.#errorText(bill)}
         >
           <wt-button
             slot="cancel"

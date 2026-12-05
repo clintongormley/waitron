@@ -2446,6 +2446,35 @@ lines fewer.
   "turning the offer off or dropping the receipt it names still fails a test (the till-level table
   case, and the found-bill row)".
 
+#### PR 9b as built (2026-12-05)
+
+Question 2's missing till entry, built as its own change.
+
+- **What staff can do.** In **Find a bill**, the collection window of a bill whose guests left
+  without paying offers **Close as deferred payment** beside **Full invoice instead**. It is offered
+  on a device allowed to close bills that way, while money is still owed, while no whole payment on
+  the bill is unanswered, and, for a table's bill, when the read carried its edit state. It opens
+  the existing pay-later window; confirming closes the bill as a deferred payment and opens the
+  documents window on it. Cancel goes back to the collection window; after a send with no answer it first reads
+  whether that send closed the bill.
+- **Server.** `readDeferredCloseFacts` (`apps/server/src/deferred-close.ts`) adds a `close` block to
+  Find a bill's single bill read (`GET /api/bills/:workingOrderId`): the bill's revision, the issued
+  sale's total, and the invoice type, recipient, receipt language and delivery in the form the close
+  compares them; null for a bill with no sale, for a bill whose guests have not left without paying,
+  and for a device whose profile may not close bills as deferred. The close's own comparison is unchanged.
+  `find-bill-deferred-close.test.ts` closes a bill from exactly those values after the venue's
+  receipt language changed.
+- **Till.** `foundDeferredOffer` (`apps/till/src/state/deferred-close.ts`) builds the offer from the
+  read. The controller `FoundDeferredClose` (`apps/till/src/state/found-deferred-close.ts`) opens the
+  window, opens the documents window once the bill is closed, and handles Cancel. `till-app.ts`
+  holds only the branch points.
+- **DEVIATION, size.** Counted with `git diff --numstat $(git merge-base origin/main HEAD)..HEAD`, `.test.` and `testing/`
+  files as tests, Markdown apart: product +342/−74 (server +32/−6, till +310/−68) against the
+  cleared ~+100; tests +894/−2 against ~+150; Markdown +44/−8. The largest product parts are the
+  collection window, `find-bill-dialog.ts` (+78/−18), the controller (+74), `till-app.ts` (+77/−44, 19,967 lines against its cap of 19,986) and the server
+  read (+32/−6). The owner's 2026-12-05 choice to draw Find a bill's two actions as outlined rows
+  like frame bf accounts for +62/−21 of product and +199/−3 of tests, counted from 4022eaf6db.
+
 ---
 
 ## Seams with plans 1 and 2

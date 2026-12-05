@@ -70,6 +70,7 @@ it("looks up the Counter Items bill edit once even when Cash needs its own previ
       draftId: null,
       draftRevision: null,
     },
+    close: null,
   });
   const read = vi
     .spyOn(api, "previewItemPayment")
@@ -135,7 +136,7 @@ it("asks once for a reader's Counter Items quote it accepts, Cash taking the rea
   const api = new TillApi();
   const lookup = vi
     .spyOn(api, "getFindBill")
-    .mockResolvedValue({ ...billRow({ workingOrderId: billId }), edit });
+    .mockResolvedValue({ ...billRow({ workingOrderId: billId }), edit, close: null });
   const read = vi.spyOn(api, "previewItemPayment").mockResolvedValue(priced);
   const quote = await readTablePayQuote(api, billId, readerItems, null, {}, "counter");
 

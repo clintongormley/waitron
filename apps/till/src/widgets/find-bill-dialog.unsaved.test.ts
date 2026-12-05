@@ -116,6 +116,23 @@ it("a Full invoice instead the unsaved question kept leaves a later Escape openi
   await expect.poll(() => app.closes).toBe(1);
   expect(app.closedWith).toEqual([null]);
 });
+it("a press while the unsaved question is open keeps the first press's destination", async () => {
+  const deferred = {
+    bill: { workingOrderId: "collection-1", revision: 8, total: "30.00" },
+    expectedEdit: null,
+  } as BillLookupRow["deferred"];
+  const { app, form } = await mount({ bill: { ...debt, receiptSaleId: "s-9", deferred } });
+  await fill(form, "cash-received", "40.00");
+  click(form, "[data-close-deferred]");
+  const q = await question(app);
+  expect(q.open).toBe(true);
+  click(form, "[data-close-deferred]");
+  click(form, "[data-full-invoice-instead]");
+  await form.updateComplete;
+  q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+  await expect.poll(() => app.closes).toBe(1);
+  expect(app.closedWith).toEqual([{ deferred: true }]);
+});
 it("collection defaults and reverted normalized cash are clean but invalid cash is dirty", async () => {
   const { app, form } = await mount();
   expect(unload()).toBe(false);

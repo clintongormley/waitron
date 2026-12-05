@@ -1,8 +1,10 @@
 import type { Hono } from "hono";
 import { sql } from "drizzle-orm";
 import { readVenueClock, withTransaction, type Transaction } from "@waitron/db";
+import { profileAllows } from "@waitron/layouts";
 import { AppError, isUuid } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
+import { readDeferredCloseFacts } from "./deferred-close.js";
 import { readFindBill, readFindBills } from "./find-bill-bills.js";
 import { findTransactionsRelation, readFindTransactions } from "./find-bill-transactions.js";
 import { parseBillsQuery, parseTransactionsQuery } from "./find-bill-query.js";
@@ -50,7 +52,15 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
           id,
           await orderZoneCondition(tx, session.device.deviceProfileId),
         );
-        return { ...bill, edit: await readBillEditState(tx, id) };
+        return {
+          ...bill,
+          edit: await readBillEditState(tx, id),
+          close:
+            bill.collectionStatus === "left_without_paying" &&
+            profileAllows(session.device, "close-deferred")
+              ? await readDeferredCloseFacts(tx, id)
+              : null,
+        };
       });
       return c.json(result);
     }),

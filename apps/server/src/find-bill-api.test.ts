@@ -100,6 +100,7 @@ describe("Find a bill list routes", () => {
           draftId: null,
           draftRevision: null,
         },
+        close: null,
       },
     });
     await inTx(venue, (tx) =>
@@ -119,6 +120,7 @@ describe("Find a bill list routes", () => {
           draftId: null,
           draftRevision: null,
         },
+        close: null,
       },
     });
   });

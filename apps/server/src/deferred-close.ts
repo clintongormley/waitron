@@ -156,7 +156,7 @@ export async function closeBillDeferredTx(
     if (issued.correctsSaleId !== null) throw ineligible("correction");
     await refuseTouchedSale(tx, issued.id, ineligible);
   }
-  if ((await stagedChoice(tx, order, issued)) !== requestedChoice(request))
+  if (canonicalJson(await deferredCloseChoice(tx, order, issued)) !== requestedChoice(request))
     throw new AppError("deferred_close.conflict", { workingOrderId: billId });
   let invoice: PricedInvoice | undefined;
   let total: Decimal;
@@ -470,11 +470,11 @@ function requestedChoice(request: CloseDeferredRequest): string {
 }
 
 /** The bill's staged invoice choice, or what its issued invoice froze. */
-async function stagedChoice(
+async function deferredCloseChoice(
   tx: Transaction,
   order: typeof workingOrders.$inferSelect,
   issued: typeof sales.$inferSelect | undefined,
-): Promise<string> {
+) {
   const recipient =
     issued !== undefined
       ? issued.counterpartyTaxId === null
@@ -509,14 +509,30 @@ async function stagedChoice(
         workingOrderId: order.id,
       })
     ).locale;
-  return canonicalJson({
+  return {
     invoiceType: order.invoiceType,
     recipient,
     language,
     delivery: normalisedDelivery(
       order.invoiceDelivery === null ? null : billInvoiceDelivery(order.invoiceDelivery),
     ),
-  });
+  };
+}
+
+/** What a close of this issued bill repeats, in its request's form; null while it has no invoice. */
+export async function readDeferredCloseFacts(tx: Transaction, workingOrderId: string) {
+  const [issued] = await tx.select().from(sales).where(eq(sales.workingOrderId, workingOrderId));
+  if (issued === undefined) return null;
+  const [order] = await tx.select().from(workingOrders).where(eq(workingOrders.id, workingOrderId));
+  const choice = await deferredCloseChoice(tx, order!, issued);
+  return {
+    revision: order!.revision,
+    total: centsToDecimal(issued.total),
+    invoiceType: choice.invoiceType,
+    recipient: choice.recipient,
+    receiptLanguage: choice.language,
+    ...(choice.delivery === null ? {} : { invoiceDelivery: choice.delivery }),
+  };
 }
 
 /** The request's SHA-256, bound to who sent it from where. */

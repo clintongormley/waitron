@@ -1584,6 +1584,8 @@ la cuenta y elige **Cerrar como pago aplazado** (donde se ofrezca **Toda la cuen
 antes). Comprueba la cuenta, la factura y el total, y confirma. Waitron emite la factura si aún no se ha emitido y cierra la cuenta
 definitivamente. No registra ningún pago de la cuenta, ni ahora ni después, y la cuenta muestra
 **Pago aplazado** desde entonces.
+Para una cuenta cuyos clientes se fueron sin pagar, ábrela en **Buscar cuenta** y elige **Cerrar
+como pago aplazado** allí.
 
 El botón solo aparece en una cuenta sin nada cobrado. En la cuenta de una mesa, todos los platos
 tienen que estar servidos o cancelados antes; en el mostrador, la cuenta tiene que llevar factura
