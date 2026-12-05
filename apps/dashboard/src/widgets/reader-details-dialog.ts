@@ -57,6 +57,11 @@ export class ReaderDetailsDialog extends LitElement {
         overflow-wrap: anywhere;
       }
       .body {
+        width: min(
+          var(--wt-form-max-width),
+          calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5))
+        );
+        max-width: 100%;
         display: grid;
         gap: var(--wt-space-3);
       }
@@ -116,7 +121,7 @@ export class ReaderDetailsDialog extends LitElement {
         this.#send("close");
       }}
     >
-      <div class="body">
+      <div class="body" data-test="reader-details-body">
         <p class="status" data-test="reader-details-status" aria-live="polite">
           ${statusDot(readerStatusTone(this.statusKey))}<span
             >${readerStatusLabel(this.statusKey)}</span

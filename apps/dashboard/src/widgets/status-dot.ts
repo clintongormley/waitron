@@ -7,12 +7,13 @@ export type StatusDotTone =
 /** Styles for `statusDot`; the host's shadow root must adopt them. */
 export const statusDotStyles = css`
   .status-dot {
-    display: inline-block;
     flex: none;
     vertical-align: middle;
     margin-inline-end: var(--wt-space-2);
   }
+  /* The spinner keeps its own inline-flex display, which sizes its ring. */
   span.status-dot {
+    display: inline-block;
     box-sizing: border-box;
     inline-size: var(--wt-space-2);
     block-size: var(--wt-space-2);

@@ -41,6 +41,15 @@ const q = (el: Dialog, test: string) =>
 const text = (node: Element | null) => node?.textContent?.replace(/\s+/g, " ").trim();
 const rows = (el: Dialog) =>
   [...el.shadowRoot!.querySelectorAll("dt")].map((dt) => [text(dt), text(dt.nextElementSibling)]);
+function computedLength(root: ShadowRoot, value: string): number {
+  const probe = document.createElement("span");
+  probe.style.display = "block";
+  probe.style.width = value;
+  root.append(probe);
+  const width = probe.getBoundingClientRect().width;
+  probe.remove();
+  return width;
+}
 const dotOf = (el: Dialog) => q(el, "reader-details-status")!.querySelector(".status-dot")!;
 
 afterEach(() => {
@@ -88,6 +97,27 @@ describe("the card reader Details dialog", () => {
     expect(ring.backgroundColor).toBe("rgba(0, 0, 0, 0)");
     expect(ring.borderTopColor).toBe(computedColour(root, "var(--wt-color-text-muted)"));
     expect(dotOf(el).getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("draws the busy dot as the small spinner's full ring, the size of the word's text", async () => {
+    const el = await mount({ statusKey: "loading" });
+    const spinner = dotOf(el);
+    const ring = spinner.shadowRoot!.querySelector<HTMLElement>(".ring")!;
+    const size = computedLength(el.shadowRoot!, "var(--wt-font-size-sm)");
+    expect(spinner.getBoundingClientRect().width).toBe(size);
+    expect(ring.getBoundingClientRect().width).toBe(size);
+    expect(ring.getBoundingClientRect().height).toBe(size);
+  });
+
+  it("keeps one width whichever status, sentence and facts it shows", async () => {
+    const el = await mount();
+    const width = () => q(el, "reader-details-body")!.getBoundingClientRect().width;
+    const unknown = width();
+    expect(unknown).toBeGreaterThan(0);
+    el.statusKey = "loading";
+    el.status = { printsOwnSlipAutomatically: false, online: true };
+    await el.updateComplete;
+    expect(width()).toBe(unknown);
   });
 
   it.each(["unknown", "offline"] as const)(
