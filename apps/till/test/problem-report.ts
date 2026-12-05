@@ -7,7 +7,7 @@ export const reportOf = (app: TillApp) => app.shadowRoot!.querySelector("till-pr
 export const dialogOf = (app: TillApp) =>
   reportOf(app).shadowRoot!.querySelector<WtReportDialog>("wt-report-dialog")!;
 export const preview = (dialog: WtReportDialog) =>
-  dialog.shadowRoot!.querySelector("pre")!.textContent!;
+  dialog.shadowRoot!.querySelector("wt-text-preview")!.text;
 export const data = (text: string) => JSON.parse(text.split("```json\n")[1]!.split("\n```")[0]!);
 export async function openStrip(app: TillApp) {
   const report = reportOf(app);

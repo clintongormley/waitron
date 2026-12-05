@@ -89,7 +89,7 @@ function download(dialog: WtReportDialog) {
   return dialog.shadowRoot!.querySelector<WtButton>("wt-button[data-download]")!;
 }
 function preview(dialog: WtReportDialog) {
-  return dialog.shadowRoot!.querySelector("pre")!.textContent!;
+  return dialog.shadowRoot!.querySelector("wt-text-preview")!.text;
 }
 function data(text: string) {
   return JSON.parse(text.split("```json\n")[1]!.split("\n```")[0]!);

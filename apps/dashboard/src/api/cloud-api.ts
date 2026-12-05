@@ -17,6 +17,7 @@ interface CloudInstallation {
 
 export interface CloudConnectionStatus {
   errorReportsEnabled?: boolean;
+  errorReportExample?: string;
   sameTabSignIn?: boolean;
   isRemote?: boolean;
   remoteAccessEnabled?: boolean;

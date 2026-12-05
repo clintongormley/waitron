@@ -179,7 +179,12 @@ it.each([
     await userEvent.click(menu.querySelector<WtButton>("[data-report-problem]")!);
     const dialog = dialogOf(el);
     await expect
-      .poll(() => dialog.shadowRoot!.querySelector("[data-cloud-preview]")?.textContent)
+      .poll(
+        () =>
+          dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-text-preview"]>(
+            "[data-cloud-preview]",
+          )?.text,
+      )
       .toBe('{"version":"1.2.3"}');
     if (description) await editReport(dialog, description);
     const leave = leaveCoordinatorFor(reportOf(el))!;

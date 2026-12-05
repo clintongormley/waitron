@@ -518,6 +518,9 @@ Puedes activar el envío en **Revisar y configurar** durante la configuración o
 **Sistema → Servicios Cloud**. Elige **Activar los informes de errores** para
 ayudar a Waitron a detectar errores en una versión. La opción se aplica a este
 servidor. Los servidores nuevos o de sustitución empiezan con el envío desactivado.
+Junto a la opción, ambas páginas muestran un ejemplo de informe, o indican que esta
+versión no tiene ninguno. La lista `logs` del ejemplo siempre está vacía: los
+informes automáticos de errores no llevan líneas de registro.
 
 Cuando se conecta a Waitron Cloud, el servidor envía los códigos de error, sus
 orígenes, la versión de Waitron, las fechas y los recuentos de incidencias bajo

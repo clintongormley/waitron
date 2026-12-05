@@ -74,7 +74,7 @@ export async function withIssuanceTransaction<T>(
 
 export type IncidentSeverity = "warning" | "error";
 
-function incidentRelease(): string | null {
+export function incidentRelease(): string | null {
   const release = builtRelease();
   return release.bundled &&
     release.version !== null &&

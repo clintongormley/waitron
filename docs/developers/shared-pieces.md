@@ -90,6 +90,7 @@ see [Primitives](design-system.md#primitives).
   The till’s New order and sent groups share [the heading drag visuals](../../apps/till/src/widgets/course-heading-drag-paint.ts).
 - `wt-dish-facts` groups a dish's name, price and other recorded details. See **2 Croquettes**.
 - `wt-dish-pick-row` draws a dish row that a person can select. [Source](../../packages/ui/src/components/wt-dish-pick-row.ts)
+- `wt-text-preview` shows read-only text exactly as given, such as a report, in a named block that wraps long lines and that a keyboard can reach. See the grey report block below **Report a problem**. The shared UI guard refuses a literal `<pre` opening tag with `role="region"` elsewhere. It can miss a role set by a binding or a script, a tag with `>` in an earlier attribute, a region drawn without `<pre`, and markup built from pieces. It skips tests, the UI demo and the server's string-built pages, which cannot load a Lit component. [Source](../../packages/ui/src/components/wt-text-preview.ts)
 
 ## Confirmations and recovery
 

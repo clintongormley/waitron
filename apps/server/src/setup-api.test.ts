@@ -119,6 +119,21 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
     });
   });
 
+  it("adds an example error report on a release build", async () => {
+    const app = new Hono();
+    mountSetup(app, { environment: "preproduction" }, noopLog);
+    try {
+      vi.stubGlobal("__WAITRON_RELEASE_VERSION__", { version: "1.10.0" });
+      const status = await (await app.request("/setup-api/status")).json();
+      expect(JSON.parse(status.errorReportExample)).toMatchObject({
+        code: "route.dish_not_sent",
+        version: "1.10.0",
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("starts and returns Cloud sign-in only from the configured setup page and browser", async () => {
     const app = new Hono();
     const startSignIn = vi.fn<NonNullable<SetupDeps["cloudSignIn"]>["connection"]["startSignIn"]>(

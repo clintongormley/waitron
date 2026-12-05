@@ -1070,6 +1070,7 @@ export class SetupApp extends LitElement {
   @state() private boxAddress?: string;
   @state() private environment?: "production" | "preproduction";
   @state() private developmentMode = false;
+  @state() private errorReportExample?: string;
 
   @state() private otherBoxFound = false;
   /** The venue-name watch's state as last read; "not-asked" until the box's first ask finishes. */
@@ -1345,6 +1346,7 @@ export class SetupApp extends LitElement {
       this.installationOrigin = status.installationOrigin;
       this.environment = status.environment;
       this.developmentMode = status.developmentMode === true;
+      this.errorReportExample = status.errorReportExample;
       this.boxAddress = discovery.ipUrls?.[0] ?? discovery.hostnameUrl;
       this.#applyVenueName(discovery.venueName);
       const first = await this.api.firstSetupStatus();
@@ -1398,6 +1400,7 @@ export class SetupApp extends LitElement {
       this.installationOrigin = status.installationOrigin;
       this.environment = status.environment;
       this.developmentMode = status.developmentMode === true;
+      this.errorReportExample = status.errorReportExample;
       const first = await this.api.firstSetupStatus();
       if (!this.isConnected || generation !== this.#connectionGeneration) return;
       if (first.claimed || first.conflict) {
@@ -3377,6 +3380,7 @@ export class SetupApp extends LitElement {
           .backScreen=${(this.draft.mode === "live" || this.draft.mode === "prepare") && !this.developmentMode ? "email" : "venue"}
           .draft=${this.draft}
           .errorMessage=${this.reviewError?.()}
+          .errorReportExample=${this.errorReportExample}
         ></setup-review-screen>`;
       case "provisioning":
         return html`<setup-provisioning-screen

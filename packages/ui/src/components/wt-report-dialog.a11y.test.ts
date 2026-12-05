@@ -89,10 +89,15 @@ test.each(["light", "dark"] as const)(
       },
     });
     await expect
-      .poll(() => el.shadowRoot!.querySelector('[aria-label="Cloud attachment"]')?.textContent)
+      .poll(
+        () =>
+          el
+            .shadowRoot!.querySelector("wt-text-preview[data-cloud-preview]")
+            ?.shadowRoot?.querySelector('[aria-label="Cloud attachment"]')?.textContent,
+      )
       .toBe('{"version":"1.2.3"}');
     const attachment = el.shadowRoot!.querySelector<HTMLElement>(
-      '[aria-label="Cloud attachment"]',
+      "wt-text-preview[data-cloud-preview]",
     )!;
     const description = el.shadowRoot!.querySelector("wt-textarea")!;
     expect(attachment.getBoundingClientRect().top).toBeLessThan(

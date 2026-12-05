@@ -2,7 +2,7 @@ import { dirname, join } from "node:path";
 import { mkdtemp, mkdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { ALL_MODULES } from "@waitron/composition";
-import { afterEach, beforeAll, expect, it } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { request } from "../test/first-fiscal.js";
 import { resolveFirstSetupEntry } from "./first-setup-entry.js";
 import { createFirstSetupModuleHost } from "./module-operation-host.js";
@@ -134,4 +134,17 @@ it("does not advertise a malformed retained CA on resolution discovery", async (
   if (admission.kind !== "resolution") throw new Error("Expected resolution");
   const response = await admission.app.request("/setup-api/discovery");
   expect(await response.json()).toEqual({ caDownloadAvailable: false });
+});
+
+it("repair bootstrap adds an example error report on a release build", async () => {
+  const f = await fixture(null);
+  const admitted = await resolveFirstSetupEntry(f, { WAITRON_SETUP_APP_DIR: "" });
+  if (admitted.kind !== "resolution") throw new Error("expected repair");
+  try {
+    vi.stubGlobal("__WAITRON_RELEASE_VERSION__", { version: "1.10.0" });
+    const status = await (await admitted.app.request("/setup-api/status")).json();
+    expect(JSON.parse(status.errorReportExample)).toMatchObject({ version: "1.10.0" });
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

@@ -21,6 +21,7 @@ import {
   currentIncidentsOf,
   findIncident,
   listHandledIncidents,
+  incidentRelease,
   listOpenIncidents,
   markIncidentHandled,
   openIncidents,
@@ -479,6 +480,18 @@ describe("recordIncidentOnce", () => {
       }
     },
   );
+
+  it("names the release a bundled release build stamps on its incidents, and none otherwise", () => {
+    expect(incidentRelease()).toBeNull();
+    try {
+      vi.stubGlobal("__WAITRON_RELEASE_VERSION__", { version: "1.10.0" });
+      expect(incidentRelease()).toBe("1.10.0");
+      vi.stubGlobal("__WAITRON_RELEASE_VERSION__", { version: "1.12.0-rc.1" });
+      expect(incidentRelease()).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
   it("inserts the first time and returns true", async () => {
     await withTransaction(suite.db, async (tx) => {

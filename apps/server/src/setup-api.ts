@@ -1,3 +1,4 @@
+import { errorReportExampleField } from "./cloud-error-reports.js";
 import { mountSetupCloudSignIn, setupCloudSignInAvailable } from "./setup-cloud-sign-in.js";
 import { mountSetupFirstFiscalApi } from "./setup-first-fiscal-api.js";
 import type { FirstSetupHold } from "@waitron/provisioning";
@@ -170,6 +171,7 @@ export function mountSetup(app: Hono, deps: SetupDeps, log: Logger): void {
           : { installationOrigin: deps.installationOrigin }),
         ...(deps.devMode === true ? { developmentMode: true } : {}),
         needs: ["venue"],
+        ...errorReportExampleField(),
         ...(cloudSignIn &&
           deps.environment === "preproduction" &&
           (await setupCloudSignInAvailable(c, cloudSignIn, log)) && { cloudSignInAvailable: true }),

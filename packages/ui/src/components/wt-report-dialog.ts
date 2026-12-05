@@ -8,6 +8,7 @@ import "./wt-modal.js";
 import "./wt-textarea.js";
 import "./wt-button.js";
 import "./wt-form-actions.js";
+import "./wt-text-preview.js";
 
 type CloudAttachment = { available: true; id: string; attachment: string; admin?: true };
 
@@ -51,16 +52,6 @@ export class WtReportDialog extends LitElement {
     css`
       p {
         margin: 0 0 var(--wt-space-3);
-      }
-      pre {
-        text-wrap: wrap;
-        overflow-wrap: anywhere;
-        padding: var(--wt-space-3);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface-sunken);
-        color: var(--wt-color-text);
-        font-family: var(--wt-font-family-mono);
-        font-size: var(--wt-font-size-sm);
       }
       .cloud-status {
         flex-basis: 100%;
@@ -208,8 +199,11 @@ export class WtReportDialog extends LitElement {
       ${
         cloudCopy && this.cloudPreview
           ? html`<p>${cloudCopy.preview}</p>
-              <pre data-cloud-preview role="region" tabindex="0" aria-label=${cloudCopy.preview}>
-${this.cloudPreview.attachment}</pre>`
+              <wt-text-preview
+                data-cloud-preview
+                .label=${cloudCopy.preview}
+                .text=${this.cloudPreview.attachment}
+              ></wt-text-preview>`
           : nothing
       }
       <p>${c.warning}</p>
@@ -222,7 +216,7 @@ ${this.cloudPreview.attachment}</pre>`
         @wt-change=${this.edited}
       ></wt-textarea>
       ${cloudCopy ? html`<p>${c.preview}</p>` : nothing}
-      <pre role="region" tabindex="0" aria-label=${c.preview}>${this.preview}</pre>
+      <wt-text-preview .label=${c.preview} .text=${this.preview}></wt-text-preview>
       <wt-form-actions
         slot="footer"
         .error=${this.feedback.message({ report: fields.size ? undefined : feedback }, fields, c.invalid)}

@@ -34,7 +34,7 @@ async function fixture(api?: DashboardApi) {
   return { el, dialog, trigger: trigger! };
 }
 function preview(dialog: WtReportDialog) {
-  return dialog.shadowRoot!.querySelector("pre")!.textContent!;
+  return dialog.shadowRoot!.querySelector("wt-text-preview")!.text;
 }
 async function describeProblem(dialog: WtReportDialog, value: string) {
   const field = dialog.shadowRoot!.querySelector<WtTextarea>("wt-textarea")!;
@@ -299,7 +299,12 @@ it.each([
     const { dialog } = await fixture(api);
     if (text) await describeProblem(dialog, text);
     await expect
-      .poll(() => dialog.shadowRoot!.querySelector("[data-cloud-preview]")?.textContent)
+      .poll(
+        () =>
+          dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-text-preview"]>(
+            "[data-cloud-preview]",
+          )?.text,
+      )
       .toBe('{"version":"1.2.3"}');
     await userEvent.click(dialog.shadowRoot!.querySelector<WtButton>("[data-send]")!);
     await expect

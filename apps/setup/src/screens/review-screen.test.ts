@@ -66,6 +66,44 @@ it.each(["prepare", "live"] as const)(
   },
 );
 
+it("shows the example report beside the choice, wrapping, and nothing in demo", async () => {
+  const body = JSON.stringify({
+    code: "route.dish_not_sent",
+    source: "device",
+    version: "1.10.0",
+    time: 1767225720000,
+    count: 2,
+    logs: [],
+  });
+  const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
+    draft: { ...fullDraft(), mode: "prepare" },
+    errorReportExample: body,
+  });
+  const example = page.getByRole("region", { name: "Example report" });
+  await expect.element(example).toBeVisible();
+  expect(example.element().textContent).toBe(JSON.stringify(JSON.parse(body), null, 2));
+  expect(getComputedStyle(example.element()).whiteSpace).toBe("pre-wrap");
+  const label = q(el, "wt-text-preview")!.previousElementSibling!;
+  expect(label.matches("p.group-help")).toBe(true);
+  expect(label.textContent!.trim()).toBe("Example report");
+  expect(getComputedStyle(label).marginTop).toBe("12px");
+  expect(getComputedStyle(q(el, "wt-text-preview")!).marginTop).toBe("4px");
+  expect(el.shadowRoot!.querySelectorAll("h3")).toHaveLength(0);
+  el.draft = { ...fullDraft(), mode: "demo" };
+  await el.updateComplete;
+  expect(q(el, "wt-text-preview")).toBeNull();
+});
+
+it("says there is no example report when the status carries none", async () => {
+  const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
+    draft: { ...fullDraft(), mode: "live" },
+  });
+  expect(el.shadowRoot!.textContent).toContain(
+    "There is no example report for this version of Waitron.",
+  );
+  expect(q(el, "wt-text-preview")).toBeNull();
+});
+
 it.each([
   ["en", "English"],
   ["es", t("venue.staff_language.es")],

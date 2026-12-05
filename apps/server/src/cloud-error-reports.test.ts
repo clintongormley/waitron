@@ -9,7 +9,11 @@ import { CLOUD_ERROR_REPORTS_FILE, VENUE_FILE } from "@waitron/store";
 import { sql } from "drizzle-orm";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { CloudConnection } from "./cloud-client.js";
-import { cloudErrorReportsJob, createCloudErrorReports } from "./cloud-error-reports.js";
+import {
+  cloudErrorReportsJob,
+  createCloudErrorReports,
+  errorReportExample,
+} from "./cloud-error-reports.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 beforeEach(() => seedTaxpayer(suite.db));
@@ -322,4 +326,40 @@ it("sends nothing and prepares no report when the pass is already cancelled", as
   expect(saved.pending).toBeUndefined();
   expect(await sender.run(signal())).toBe(true);
   expect(f.sendErrorReport).toHaveBeenCalledOnce();
+});
+
+it("shows an example with the same keys and value types as a report it sends", async () => {
+  const f = await fixture();
+  const sender = f.reports();
+  await sender.setEnabled(true);
+  await incident(1);
+  await sender.run(signal());
+  const sent = JSON.parse(f.sendErrorReport.mock.calls[0]![2]) as Record<string, unknown>;
+  const now = new Date("2026-03-04T05:06:07.000Z");
+  const example = JSON.parse(errorReportExample(now, "1.10.0")!) as Record<string, unknown>;
+  expect(Object.keys(example)).toEqual(Object.keys(sent));
+  expect(Object.values(example).map((value) => typeof value)).toEqual(
+    Object.values(sent).map((value) => typeof value),
+  );
+  expect(example).toEqual({
+    code: "route.dish_not_sent",
+    source: "device",
+    version: "1.10.0",
+    time: now.getTime(),
+    count: 2,
+    logs: [],
+  });
+});
+
+it("shows no example on a build that is not a release", () => {
+  expect(errorReportExample(new Date(), null)).toBeUndefined();
+  expect(errorReportExample(new Date())).toBeUndefined();
+  try {
+    vi.stubGlobal("__WAITRON_RELEASE_VERSION__", { version: "1.12.0" });
+    expect(JSON.parse(errorReportExample(new Date())!).version).toBe("1.12.0");
+    vi.stubGlobal("__WAITRON_RELEASE_VERSION__", { version: "1.12.0-rc.1" });
+    expect(errorReportExample(new Date())).toBeUndefined();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

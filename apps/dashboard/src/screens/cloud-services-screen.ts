@@ -5,6 +5,7 @@ import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-text-preview.js";
 import { QueryController } from "@waitron/dashboard-kit";
 import {
   subscribeLocalDay,
@@ -86,6 +87,10 @@ export class CloudServicesScreen extends LitElement {
       }
       .muted {
         color: var(--wt-color-text-muted);
+      }
+      h3 {
+        font-size: var(--wt-font-size-sm);
+        margin: var(--wt-space-4) 0 0;
       }
       .actions {
         display: flex;
@@ -500,7 +505,11 @@ export class CloudServicesScreen extends LitElement {
       const result = await request();
       if (generation === this.#generation) {
         this.#actionResults++;
-        this.status = { errorReportsEnabled: this.status?.errorReportsEnabled, ...result };
+        this.status = {
+          errorReportsEnabled: this.status?.errorReportsEnabled,
+          errorReportExample: this.status?.errorReportExample,
+          ...result,
+        };
         if (result.installation?.state === "revoked") this.confirmingStop = false;
         this.requestUnavailable = false;
       }
@@ -1010,6 +1019,15 @@ export class CloudServicesScreen extends LitElement {
             : html` <section aria-labelledby="error-reports-heading">
                 <h2 id="error-reports-heading">${t("cloud.error_reports")}</h2>
                 <p>${t("cloud.error_reports_help")}</p>
+                ${
+                  s.errorReportExample === undefined
+                    ? html`<p>${t("cloud.error_reports_no_example")}</p>`
+                    : html`<h3>${t("cloud.error_reports_example")}</h3>
+                        <wt-text-preview
+                          .label=${t("cloud.error_reports_example")}
+                          .text=${JSON.stringify(JSON.parse(s.errorReportExample), null, 2)}
+                        ></wt-text-preview>`
+                }
                 <p role="status">
                   ${t(s.errorReportsEnabled ? "cloud.error_reports_on" : "cloud.error_reports_off")}
                 </p>

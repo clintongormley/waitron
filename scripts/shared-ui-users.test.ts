@@ -153,6 +153,20 @@ const uses = new Map<string, Set<string>>();
 const helperFiles: string[] = [];
 const reportCopies: string[] = [];
 const passkeyCopies: string[] = [];
+const previewCopies: string[] = [];
+const TEXT_PREVIEW = `${UI}/src/components/wt-text-preview.ts`;
+const STRING_PAGES = ["apps/server/", "packages/fiscal-verifactu/src/custodian/"];
+
+// This reads a literal opening tag as text. A role set by any binding or a script, an earlier
+// attribute whose value holds `>`, a region that is not a `<pre>`, or a tag built from pieces
+// escapes it. It skips the server's string-built pages, which cannot load a Lit component.
+function previewCopy(name: string, source: string): boolean {
+  return (
+    name !== TEXT_PREVIEW &&
+    !STRING_PAGES.some((dir) => name.startsWith(dir)) &&
+    /<pre\b[^>]*\brole\s*=\s*["']?region\b/.test(source)
+  );
+}
 const helperNames = Object.keys(HELPERS);
 
 for (const file of ["apps", "packages"].flatMap((dir) => sourceFilesIn(join(ROOT, dir)))) {
@@ -201,6 +215,7 @@ for (const file of ["apps", "packages"].flatMap((dir) => sourceFilesIn(join(ROOT
         passkeyCopies.push(name);
     }
   }
+  if (previewCopy(name, source)) previewCopies.push(name);
   if (!file.endsWith(".html")) {
     if (
       pkg !== UI &&
@@ -284,6 +299,22 @@ test("only the shared problem report builds and renders the report dialog", () =
     file !== shared && tags.has("wt-report-dialog") ? [file] : [],
   );
   expect([...new Set([...dialogs, ...reportCopies])].sort()).toEqual([]);
+});
+
+test("only the shared text preview draws a preformatted region", () => {
+  expect(previewCopies.sort()).toEqual([]);
+});
+
+test("a string-built server page may draw its own preformatted region, and a screen may not", () => {
+  const copy = '<pre tabindex="0" role="region" aria-label="Log">x</pre>';
+  expect(
+    [
+      "apps/server/src/recovery-surface.ts",
+      "packages/fiscal-verifactu/src/custodian/documents.ts",
+      "apps/setup/src/screens/review-screen.ts",
+      TEXT_PREVIEW,
+    ].filter((name) => previewCopy(name, copy)),
+  ).toEqual(["apps/setup/src/screens/review-screen.ts"]);
 });
 
 test("only the shared passkey routine imports the assertion, autofill and cancellation APIs", () => {

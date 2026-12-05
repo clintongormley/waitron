@@ -128,6 +128,36 @@ it("changes error reporting offline and reports the local choice", async () => {
   expect(await status.json()).toMatchObject({ errorReportsEnabled: true });
 });
 
+it("adds an example error report to the status on a release build, and none otherwise", async () => {
+  const manager = await person("manager");
+  const app = new Hono();
+  mountCloudApi(
+    app,
+    {
+      db: suite.db,
+      managementOrigin: "https://venue.test",
+      isPrimary: () => true,
+      errorReports: {
+        enabled: async () => false,
+        setEnabled: async (next) => next,
+      },
+    },
+    () => {},
+  );
+  const readStatus = async () =>
+    (await (
+      await app.request("/management-api/cloud/status", { headers: { cookie: manager.cookie } })
+    ).json()) as Record<string, unknown>;
+  expect(await readStatus()).not.toHaveProperty("errorReportExample");
+  try {
+    vi.stubGlobal("__WAITRON_RELEASE_VERSION__", { version: "1.10.0" });
+    const example = JSON.parse((await readStatus()).errorReportExample as string);
+    expect(example).toMatchObject({ code: "route.dish_not_sent", version: "1.10.0" });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it("refuses a malformed error reporting change, and answers one on a box without reporting", async () => {
   const manager = await person("manager");
   const app = new Hono();

@@ -67,6 +67,76 @@ it("can turn automatic error reports on and off before Cloud is connected", asyn
   expect(calls).toEqual([{ enabled: true }, { enabled: false }]);
 });
 
+it("shows an example report while reporting is on or off, and keeps it after a check", async () => {
+  const body = JSON.stringify({
+    code: "route.dish_not_sent",
+    source: "device",
+    version: "1.10.0",
+    time: 1767225720000,
+    count: 2,
+    logs: [],
+  });
+  const api = new DashboardApi("", async (url, request) => {
+    if (String(url).endsWith("/error-reports"))
+      return Response.json(JSON.parse(String(request?.body)));
+    if (String(url).endsWith("/check"))
+      return Response.json({
+        state: "awaiting_cloud",
+        configured: true,
+        isPrimary: true,
+        requestId,
+        code: "12345678",
+        expiresAt: "2099-01-01T12:00:00Z",
+      });
+    return Response.json({
+      state: "awaiting_cloud",
+      configured: true,
+      isPrimary: true,
+      requestId,
+      code: "12345678",
+      expiresAt: "2099-01-01T12:00:00Z",
+      errorReportsEnabled: false,
+      errorReportExample: body,
+    });
+  });
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  const example = () =>
+    el
+      .shadowRoot!.querySelector("wt-text-preview")
+      ?.shadowRoot?.querySelector<HTMLElement>("pre[role=region]");
+  await expect.poll(() => example()?.textContent).toBe(JSON.stringify(JSON.parse(body), null, 2));
+  expect(example()!.getAttribute("aria-label")).toBe("Example report");
+  expect(getComputedStyle(example()!).whiteSpace).toBe("pre-wrap");
+  const heading = getComputedStyle(el.shadowRoot!.querySelector("h3")!);
+  expect(heading.fontSize).toBe("12px");
+  expect(heading.fontWeight).toBe("600");
+  await expectNoA11yViolations(el);
+  click(el, "error-reports-toggle");
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("#error-reports-toggle")?.textContent)
+    .toContain("Turn off");
+  expect(example()?.textContent).toBe(JSON.stringify(JSON.parse(body), null, 2));
+  click(el, "check");
+  await flush(el);
+  expect(example()?.textContent).toBe(JSON.stringify(JSON.parse(body), null, 2));
+});
+
+it("says there is no example report when the status carries none", async () => {
+  const api = new DashboardApi("", async () =>
+    Response.json({
+      state: "not_connected",
+      configured: false,
+      isPrimary: true,
+      errorReportsEnabled: false,
+    }),
+  );
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  await expect
+    .poll(() => el.shadowRoot!.textContent)
+    .toContain("There is no example report for this version of Waitron.");
+  expect(el.shadowRoot!.querySelector("wt-text-preview")).toBeNull();
+});
+
 it("uses fresh local confirmation for Cloud sign-in and keeps the tab across that retry", async () => {
   const calls: unknown[] = [];
   const key = "waitron-cloud-sign-in-tab";

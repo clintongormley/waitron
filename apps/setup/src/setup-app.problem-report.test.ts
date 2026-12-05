@@ -172,7 +172,7 @@ it("downloading from the real setup shell preserves its unfinished venue details
   await field.updateComplete;
   await userEvent.fill(field.shadowRoot!.querySelector("textarea")!, "The wizard stalled.");
   await expect.poll(() => dialog.description).toBe("The wizard stalled.");
-  const visible = dialog.shadowRoot!.querySelector("pre")!.textContent!;
+  const visible = dialog.shadowRoot!.querySelector("wt-text-preview")!.text;
   const reportId = JSON.parse(visible.split("```json\n")[1]!.split("\n```")[0]!).id;
   const create = vi.spyOn(URL, "createObjectURL");
   const files: string[] = [];
