@@ -340,7 +340,7 @@ describe("a path naming one list", () => {
     await vi.waitFor(() => expect(location.pathname).toBe("/options"));
     expect(optionForm(el).open).toBe(false);
     expect(push).not.toHaveBeenCalled();
-    const notice = page.getByText("This list is unavailable.", { exact: true });
+    const notice = page.getByText("This list is not available in this library.", { exact: true });
     expect(notice.query()?.checkVisibility()).toBe(true);
     await page.getByRole("button", { name: "Add options list", exact: true }).click();
     expect(notice.query()).toBeNull();
@@ -1303,6 +1303,33 @@ it.each(["succeeds", "fails"] as const)(
   },
 );
 
+it("reopens a resaved Extras list with the saved values after a slow Save", async () => {
+  const saved = { ...extraList, name: "Draft list name" };
+  let finishSave!: (value: ExtraListRow) => void;
+  const heldSave = new Promise<ExtraListRow>((resolve) => (finishSave = resolve));
+  const client = extraProductApi({
+    listExtraLists: vi.fn().mockResolvedValueOnce([extraList]).mockResolvedValue([saved]),
+    updateExtraList: vi.fn().mockReturnValue(heldSave),
+  });
+  const el = await mountGuardedExtras(client);
+  submitFrom(extraForm(el), saved);
+  await vi.waitFor(() => expect(client.updateExtraList).toHaveBeenCalledOnce());
+
+  history.back();
+  await page.getByRole("button", { name: t("unsaved.discard"), exact: true }).click();
+  await vi.waitFor(() => expect(location.pathname).toBe("/extras"));
+  history.forward();
+  await vi.waitFor(() => expect(extraForm(el).open).toBe(true));
+  expect(extraForm(el).value?.name).toBe("Breads");
+  finishSave(saved);
+
+  await vi.waitFor(() => expect(location.pathname).toBe("/extras"));
+  await vi.waitFor(() => expect(table(el, "extra-lists").rows).toEqual([saved]));
+  history.forward();
+  await vi.waitFor(() => expect(extraForm(el).open).toBe(true));
+  expect(extraForm(el).value?.name).toBe("Draft list name");
+});
+
 it("adds a newly saved measured product to the existing draft after retrying its read", async () => {
   setLocale("en-GB");
   const unit = {
@@ -1869,6 +1896,9 @@ it("opens a compact Used by window with searchable products and Edit list", asyn
   expect(extraForm(el).open).toBe(true);
   expect(extraForm(el).value).toEqual(extraList);
   expect(location.pathname).toBe("/extras/list/e1");
+  history.back();
+  await vi.waitFor(() => expect(extraForm(el).open).toBe(false));
+  expect(location.pathname).toBe("/extras");
 });
 
 it("lists only products in an options list's Used by table, with no Type column", async () => {

@@ -409,7 +409,12 @@ export class ModifiersScreen extends LitElement {
       this.busy = false;
       return;
     }
-    if (this.editing !== editing) {
+    const savedList = editing.value;
+    const openEditor = this.editing;
+    if (
+      openEditor !== editing &&
+      (!savedList || openEditor?.kind !== kind || openEditor.value?.id !== savedList.id)
+    ) {
       this.busy = false;
       await this.#load();
       return;

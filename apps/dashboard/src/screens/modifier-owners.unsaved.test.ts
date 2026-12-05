@@ -288,6 +288,7 @@ for (const kind of ["extras", "options"] as const) {
             },
       );
       expect(form.open).toBe(false);
+      if (!related) await expect.poll(() => location.pathname).toBe(`/${kind}`);
       expect(app.leave.coordinator.isDirty([form])).toBe(false);
       if (product) {
         expect(app.leave.coordinator.isDirty([product])).toBe(true);
