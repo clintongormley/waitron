@@ -285,17 +285,17 @@ it("marks the table under a dragged table as the drop target, and clears it on r
   expect(drops).toEqual([{ tableId: "t1", x: 6, y: 5, targetId: "t2" }]);
 });
 
-it("draws a dragged table over the table it is dragged onto", async () => {
+it("draws the highlighted target above the dragged table", async () => {
   const el = await zoomedDragMap([t1, t2]);
   hold(el, 300, 150);
   move(el, 150, 150);
   await el.updateComplete;
   const { clientX, clientY } = at(el, 150, 150);
   const top = el.shadowRoot!.elementFromPoint(clientX, clientY)!.closest("[part='table']");
-  expect(top).toBe(button(el, "t1"));
+  expect(top).toBe(button(el, "t2"));
 });
 
-it("lets the table it is dragged onto show through it, and is drawn whole again on release", async () => {
+it("fades the moving table while the target is highlighted, then restores it on release", async () => {
   const el = await zoomedDragMap([t1, t2]);
   hold(el, 300, 150);
   expect(getComputedStyle(button(el, "t1")).opacity).toBe("1");
@@ -323,12 +323,15 @@ it("marks and sends the overlapped table while the finger stays inside the dragg
   const below = t("t2", "T2", { x: 10, y: 9, width: 4, height: 4 });
   const el = await zoomedDragMap([t1, below]);
   const t1Box = await boxIn(el, button(el, "t1"));
+  expect(button(el, "t1").querySelector('[part="name"]')?.textContent).toBe("T1");
   const x = t1Box.left + 10;
   const y = t1Box.top + 10;
   hold(el, x, y);
   move(el, x, y + 75);
   await el.updateComplete;
   expect(targets(el)).toEqual(["t2"]);
+  expect(button(el, "t1").querySelector('[part="name"]')).toBeNull();
+  expect(button(el, "t2").querySelector('[part="name"]')?.textContent).toBe("T2");
   expect((await boxIn(el, button(el, "t1"))).top).toBe(t1Box.top + 75);
   up(el, x, y + 75);
   expect(drops).toEqual([{ tableId: "t1", x: 10, y: 7, targetId: "t2" }]);
@@ -341,10 +344,10 @@ it("sends a clear place when the dropped table only covers a quarter of its neig
   const x = box.left + 10;
   const y = box.top + 10;
   hold(el, x, y);
-  move(el, x, y + box.width / 8);
+  move(el, x, y + (3 * box.width) / 32);
   await el.updateComplete;
   expect(targets(el)).toEqual([]);
-  up(el, x, y + box.width / 8);
+  up(el, x, y + (3 * box.width) / 32);
   expect(drops).toEqual([{ tableId: "t1", x: 10, y: 5, targetId: null }]);
 });
 

@@ -464,6 +464,17 @@ describe("pendingPlaces", () => {
     ]);
   });
 
+  it("previews the rounded contact with a turned target", () => {
+    const a = table("a", "1", { today: today({ joinId: "both", placement: place(0, 0) }) });
+    const b = table("b", "2", { today: today({ joinId: "both", placement: place(0, 4) }) });
+    const c = table("c", "3", { today: today({ placement: place(20, 20, { rotation: 45 }) }) });
+    const drop = dropAction([a, b, c], { tableId: "a", x: 23, y: 23, targetId: "c" });
+    expect([...pendingPlaces([a, b, c], drop)]).toEqual([
+      ["a", place(23, 23)],
+      ["b", place(23, 27)],
+    ]);
+  });
+
   it("holds a moved merge inside the grid, as the server does", () => {
     const m1 = table("m1", "1", { today: today({ joinId: "j", placement: place(990, 3) }) });
     const m2 = table("m2", "2", { today: today({ joinId: "j", placement: place(994, 3) }) });

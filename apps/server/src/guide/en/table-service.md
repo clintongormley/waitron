@@ -1215,7 +1215,7 @@ before you confirm. To change a zone's hours for the day, use **Calendar** in th
 
 ## Join and split tables {#join-tables}
 
-Drag a table or joined group over another table until it highlights, then let go and confirm.
+Drag a table or joined group over another table or group until it highlights, then let go and confirm.
 On a touch screen, hold the table for a moment before dragging it. To join from the menu, hold a
 single table and let go to open its actions, then choose **Join tables**.
 

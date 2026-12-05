@@ -1052,6 +1052,7 @@ export class WtFloorMap extends LitElement {
     const cue = named && showsCue(drawn, view.scale) ? first.cue : null;
     const job = first.job ?? null;
     const drag = this.#drag?.tableId === first.id && !group.fixed ? this.#drag : null;
+    const dropTarget = this.#markedTarget(this.#drag);
     const allergy = members.some((member) => member.allergy);
     const caption = named
       ? renderCaption({
@@ -1075,7 +1076,7 @@ export class WtFloorMap extends LitElement {
       data-table-id=${first.id}
       data-fill=${first.fill}
       ?data-merge=${merged}
-      ?data-drop-target=${this.#markedTarget(this.#drag) === group}
+      ?data-drop-target=${dropTarget === group}
       ?data-moving=${drag !== null}
       tabindex=${tabStop ? 0 : -1}
       aria-label=${[
@@ -1097,7 +1098,7 @@ export class WtFloorMap extends LitElement {
     >
       ${members.map((m) => this.#renderShape(m, box, view.scale, still, target))}
       ${allergy ? html`<span part="allergy" aria-hidden="true">!</span>` : nothing}
-      ${caption?.content ?? nothing}
+      ${drag !== null && dropTarget !== null ? nothing : (caption?.content ?? nothing)}
     </button>`;
   }
 

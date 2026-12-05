@@ -466,10 +466,34 @@ describe("till-floor-screen: dragging on today's plan", () => {
     expect(drawnAt(el, "t1")).toBe(16);
   });
 
-  it("offers Split tables when Back cannot restore a joined member", async () => {
+  const groupedBackRefusals = [
+    [
+      "table.not_on_today_plan",
+      "t2",
+      "Table 2 has no saved place. Use Split tables to separate it, then try again.",
+    ],
+    [
+      "table.not_on_today_plan",
+      "t1",
+      "Table 1 has no place to return to. Check the floor plan before trying again.",
+    ],
+    ["table.needs_moving", "t2", "Table 2 needs moving. Mark it moved first."],
+    ["table.needs_clearing", "t2", "Table 2 needs clearing. Mark it cleared, then try again."],
+    [
+      "table.delivery_pending",
+      "t2",
+      "Food is on its way to Table 2. Wait until it is handed over before trying again.",
+    ],
+    [
+      "tab.already_open",
+      "t2",
+      "Guests are still at Table 2. Move them to another table before trying again.",
+    ],
+  ];
+  it.each(groupedBackRefusals)("names the fix for %s at %s", async (code, tableId, words) => {
     const backToSavedToday = vi
       .fn<TillApi["backToSavedToday"]>()
-      .mockRejectedValue({ code: "table.not_on_today_plan", tableId: "t2" });
+      .mockRejectedValue({ code, tableId });
     const api = { ...stubApi(), backToSavedToday };
     const el = await mount(
       [planned("t1", 2, { joinId: "j" }), planned("t2", 4, { joinId: "j" })],
@@ -492,9 +516,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
     );
     await settle(el);
     expect(backToSavedToday).toHaveBeenCalledExactlyOnceWith("t1", 0);
-    expect(refusal(el)).toBe(
-      "One of these tables has no saved place. Use Split tables to separate it, then try again.",
-    );
+    expect(refusal(el)).toBe(words);
   });
 
   it("the status line clears on the next drop and on a change of zone", async () => {

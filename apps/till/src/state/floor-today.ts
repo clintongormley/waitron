@@ -17,7 +17,7 @@ import {
 import type { FloorZone, TableParty, TableState, TodayPlacement } from "../api/floor-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
-import { t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 
 export type DropAction =
   | { kind: "none" }
@@ -130,6 +130,29 @@ export function detailsHeading(table: TableState, mergeName: string | null): str
   return (
     mergeName ?? table.today?.name ?? t("floor.table_title").replace("{table}", () => table.label)
   );
+}
+
+export function backGroupRefusal(
+  code: string | undefined,
+  table: TableState,
+  refused: TableState | undefined,
+): string | undefined {
+  if (table.today?.joinId == null || refused === undefined) return undefined;
+  const words = (key: StringKey) => fill(t(key), { table: detailsHeading(refused, null) });
+  switch (code) {
+    case "table.not_on_today_plan":
+      return words(
+        refused.id === table.id ? "floor.back_group_check_plan" : "floor.back_group_saved_missing",
+      );
+    case "table.needs_clearing":
+      return words("floor.back_group_needs_clearing");
+    case "table.delivery_pending":
+      return words("floor.back_group_delivery_pending");
+    case "tab.already_open":
+      return words("floor.back_group_occupied");
+    default:
+      return undefined;
+  }
 }
 
 /** The table's saved name when its sheet's heading is a name for today, else null. */
@@ -312,7 +335,7 @@ function mergeStep(
     moving,
     group.map((table) => table.today!.placement!),
     room
-      .filter((table) => onTodaysPlan(table) && !group.includes(table))
+      .filter((table) => table !== target && onTodaysPlan(table) && !group.includes(table))
       .map((table) => table.today!.placement!),
     side,
   );
