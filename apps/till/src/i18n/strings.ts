@@ -2650,6 +2650,7 @@ export const en = {
   "bill_pay.items_own_bill_printed_full":
     "This cancels the invoice to {customer} with a corrective invoice and reopens the bill.",
   "bill_pay.items_own_receipt": "These dishes move to a bill of their own with its own receipt.",
+  "bill_pay.items_own_receipt_one": "This dish moves to a bill of its own with its own receipt.",
   "bill_pay.items_rest_stays": "The rest stays on {bill}.",
   "bill_pay.items_invoice_save": "Use for this payment",
   "bill_pay.items_recipient_invalid": "The customer's details for this full invoice are invalid.",
@@ -5700,6 +5701,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.items_own_bill_printed_full":
     "Esto anula la factura a {customer} con una factura rectificativa y reabre la cuenta.",
   "bill_pay.items_own_receipt": "Estos platos pasan a una cuenta aparte, con su propio ticket.",
+  "bill_pay.items_own_receipt_one": "Este plato pasa a una cuenta aparte, con su propio ticket.",
   "bill_pay.items_rest_stays": "El resto se queda en {bill}.",
   "bill_pay.items_invoice_save": "Usar en este cobro",
   "bill_pay.items_recipient_invalid":

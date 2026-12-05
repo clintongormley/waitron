@@ -374,6 +374,8 @@ with onions is a display artifact only. if that isn't the way it works, then it 
 sold by weight is still paid whole. Editing one of a group (unfold, open, change) regroups it when the
 row folds again (§4).
 
+**2026-12-05.** [O11](../plans/2026-12-05-h-o11-optioned-items.md) shows the saved choices in Items and uses the order lines that already store each portion.
+
 **An amount.**
 1. "How much is this guest paying?" with the Cash keypad, and "Still to pay after this" updating as
    the waiter types. More than is owed: cash gives change, a card takes the extra as a tip (today's
@@ -1365,7 +1367,7 @@ counter order delivered to a table; dropped for now, §9.8).
 - (pass 3) **Items offers a dish with options a line at a time**: today `unitTotal` is null for any
   line with extras (`apps/till/src/state/bill-payment.ts`); the server's part-line check reads as
   allowing it (`checkLinePart(..., { splitExtras: true })` in `apps/server/src/pay-for-items.ts`),
-  not tried.
+  not tried. **2026-12-05.** See [O11](../plans/2026-12-05-h-o11-optioned-items.md) for the portion and receipt check.
 - (pass 3) **"Other card machines" is a new venue list on the dashboard's card readers page**
   (name, and where its payments go), read by the till; it replaces the free-text machine name and
   the SumUp radio in `apps/till/src/widgets/outside-card.ts`. What a stored payment keeps of the

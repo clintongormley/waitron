@@ -16,6 +16,11 @@ export function quantityText(quantity: string): string {
   return formatDecimalInput(trimQuantity(quantity), currentLocale());
 }
 
+export function countedExtraText(name: string, quantity: string): string {
+  const count = quantityText(quantity);
+  return count === "1" ? name : `${name} ×${count}`;
+}
+
 /** A not-served dish as listed: "Steak", or "2 × Beer" for any other quantity. */
 export function unservedDishText(dish: { dishName: string; quantity: string }): string {
   return compareDecimal(decimal(dish.quantity), decimal("1")) === 0

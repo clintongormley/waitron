@@ -1464,7 +1464,8 @@ En una cuenta de mesa, elige **Una cantidad** e introduce lo que paga el comensa
 lugar de **Pago parcial**. Pulsa **Cobrar** con el importe indicado y elige efectivo o tarjeta.
 Si paga con tarjeta y quiere dejar propina, elige **Añadir propina**.
 
-En **Artículos**, pulsa una fila para elegir todas sus raciones. Usa **−** y **+** debajo para
+En **Artículos**, fíjate en las opciones y los extras bajo el nombre del plato para elegir
+los platos correctos. Pulsa una fila para elegir todas sus raciones y usa **−** y **+** para
 cambiar la cantidad. Un plato vendido al peso se cobra entero. Pulsa **Pagar …** cuando muestre
 el importe y comprueba los platos antes de cobrar. Pulsa **Atrás** para cambiar la selección en
 **Artículos**. Vuelve a pulsarlo para ver todas las opciones de cobro. Si vuelves a **Artículos**,

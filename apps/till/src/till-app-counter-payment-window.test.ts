@@ -1565,11 +1565,35 @@ const waitingShown = (el: TillApp) =>
 
 it("Items shows no receipt warning on a sent Counter order with no receipt", async () => {
   const { el } = await sentWaitingOrder(() => "no", {
+    getTabLines: vi.fn().mockResolvedValue({
+      revision: 0,
+      lines: [
+        line({
+          id: "dish-1",
+          lineNo: 1,
+          name: "Lunch",
+          unitPriceGross: "30.00",
+          optionSnapshots: [
+            {
+              listName: { en: "Side" },
+              listCustomerName: null,
+              listKitchenName: null,
+              labelName: { en: "Salad" },
+              labelCustomerName: null,
+              labelKitchenName: null,
+            },
+          ],
+        }),
+        line({ id: "dish-2", lineNo: 2, name: "Beer", unitPriceGross: "5.00" }),
+      ],
+    }),
     previewItemPayment: vi
       .fn()
       .mockResolvedValue({ total: "30.00", applied: "30.00", tip: "0.00", change: "20.00" }),
   });
   await choosePayWay(el, "items");
+  const lunch = inDialog(el, 'wt-dish-pick-row[data-pay-line="1"]')!;
+  expect(text(lunch.shadowRoot!.querySelector('[part="description"]'))).toBe("Salad");
   await pressPayDish(el, 1);
   await enterCash(el, "50");
   await press(el, "[data-pay-continue]");

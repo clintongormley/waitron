@@ -1318,7 +1318,7 @@ export class TillBillPayDialog extends LitElement {
                   )
             }
             ${reviewItems ? this.#wayFields(errors, itemsUnpriced, true) : nothing}
-            ${sharePay || (ownReceipt && this.ownReceipt && this.ownInvoice) ? nothing : this.#invoiceLine(partItems ? receipt : null)}
+            ${sharePay || (ownReceipt && this.ownReceipt && this.ownInvoice) ? nothing : this.#invoiceLine(partItems ? receipt : null, pickedCount)}
             ${reviewItems || reviewingAmount ? nothing : this.#wayFields(errors, itemsUnpriced)}
             ${receipt === null || partItems ? nothing : itemsReceiptWarning(receipt, this)}
             ${ownReceipt ? this.#ownReceiptChoice(receipt.applied, this.receiptLanguage) : nothing}
@@ -2350,10 +2350,10 @@ export class TillBillPayDialog extends LitElement {
     );
   }
 
-  #invoiceLine(receipt: AllocationPreview | null) {
+  #invoiceLine(receipt: AllocationPreview | null, pickedCount: number) {
     const items = this.chosenWay === "items" && this.#choice().kind !== "whole";
     const warning = receipt === null ? nothing : itemsReceiptWarning(receipt, this);
-    return renderPayInvoiceChoice(items, this, warning, (name) => this.#emit(name));
+    return renderPayInvoiceChoice(items, this, pickedCount, warning, (name) => this.#emit(name));
   }
 
   #confirmStep(asked: PayRequest, preview: AllocationPreview): SheetView {

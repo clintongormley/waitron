@@ -8,7 +8,7 @@ import { nutritionDietLabels } from "../diet-labels.js";
 import type { RecallStep } from "../state/recall-offer.js";
 import type { SentSlice } from "../state/sent-panel.js";
 import { type SentWindowCount, sentWindowShare } from "../state/sent-window.js";
-import { quantityText } from "./dish-format.js";
+import { countedExtraText, quantityText } from "./dish-format.js";
 import { dietLabel } from "./nutrition-icons.js";
 import { optionAnswers } from "./option-snapshot.js";
 import {
@@ -96,10 +96,7 @@ function facts(view: SentDishSheetView): TemplateResult {
   const picks: (string | TemplateResult)[] = [
     ...(line === undefined ? [] : optionAnswers(line.optionSnapshots, { reads: "staff" })),
     ...row.extras.map((extra) => {
-      const name =
-        quantityText(extra.quantity) === "1"
-          ? extra.name
-          : `${extra.name} ×${quantityText(extra.quantity)}`;
+      const name = countedExtraText(extra.name, extra.quantity);
       const line = view.extraLine(extra);
       const said: (string | TemplateResult)[] = [
         ...optionAnswers(line?.optionSnapshots, { reads: "staff" }),

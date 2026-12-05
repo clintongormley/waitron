@@ -136,7 +136,15 @@ it("a covered soup with bread is listed at the bread's amount", () => {
       total: "20.00",
       unitTotal: null,
     },
-    { lineNo: 3, lineId: "soup", name: "Soup", quantity: "1", total: "1.50", unitTotal: null },
+    {
+      lineNo: 3,
+      lineId: "soup",
+      name: "Soup",
+      description: "Bread",
+      quantity: "1",
+      total: "1.50",
+      unitTotal: null,
+    },
   ]);
 });
 

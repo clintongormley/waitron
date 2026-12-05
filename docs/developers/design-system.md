@@ -8552,7 +8552,8 @@ Table bills open a full-screen Pay panel from the foot. To pay leads with the am
 and tip shown separately. Whole bill starts selected. Split equally, Items and An amount are
 stacked choices with a hint each and a help-mode badge linked to the payment guide. Items opens
 its own panel. Its top bar goes back to Pay and names the bill with its outstanding amount. Tap a
-dish row to pick all its portions. Its `wt-dish-pick-row` shows the selected portion amount beside a
+dish row to pick all its portions. Items, Review and the remaining dishes on Paid show the saved
+options and extras in muted text under the dish name. The `wt-dish-pick-row` shows the selected portion amount beside a
 `wt-stepper` when more than one portion can be picked. While the box prices a new selection, the
 disabled footer action keeps the previous price and the portion amount is muted. The checked
 price enables **Pay for …**. It opens a review with display-only dish rows, its own Back to Items,

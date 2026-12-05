@@ -42,6 +42,7 @@ export interface PayInvoiceChoiceView {
 export function renderPayInvoiceChoice(
   items: boolean,
   view: PayInvoiceChoiceView,
+  pickedCount: number,
   warning: TemplateResult | typeof nothing,
   raise: (name: "pay-items-choose-invoice" | "pay-items-receipt-instead") => void,
 ) {
@@ -57,7 +58,7 @@ export function renderPayInvoiceChoice(
     warning !== nothing
       ? warning
       : html`<p data-pay-items-receipt>
-          ${t("bill_pay.items_own_receipt")}
+          ${t(pickedCount === 1 ? "bill_pay.items_own_receipt_one" : "bill_pay.items_own_receipt")}
           ${view.billName ? fill(t("bill_pay.items_rest_stays"), { bill: view.billName }) : nothing}
         </p>`;
   return html`${notice} ${language}`;

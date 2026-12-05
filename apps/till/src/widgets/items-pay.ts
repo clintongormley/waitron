@@ -20,6 +20,7 @@ export interface PayLine {
   lineNo: number;
   lineId: string;
   name: string;
+  description?: string;
   quantity: string;
   total: string;
   /** One unit's price when the dish can be paid for a unit at a time; null when only whole. */
@@ -232,6 +233,7 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
     data-pay-line=${line.lineNo}
     .displayOnly=${review ?? false}
     .label=${line.name}
+    .description=${line.description ?? ""}
     .quantity=${quantity}
     .amount=${money(total)}
     .checked=${units > 0}
@@ -249,7 +251,7 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
         ? html`<wt-stepper
             slot="stepper"
             variant="portion"
-            .label=${line.name}
+            .label=${line.description ? `${line.name} · ${line.description}` : line.name}
             .value=${units}
             .min=${1}
             .max=${remaining}
