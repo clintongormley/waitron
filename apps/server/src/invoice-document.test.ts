@@ -2008,11 +2008,12 @@ describe("a free item holding its share of the price paid", () => {
 
 describe("a correction's receipts", () => {
   // Salad €10.00 with 10% off and a water €2.00, eaten here and paid €11.00; then €3.00 given back,
-  // corrected as `fileCorrectionIn` files it.
-  async function corrected(): Promise<string> {
+  // corrected as `fileCorrectionIn` files it. A receipt's €3.00 restates it; `fullInvoice` bills
+  // it as a full invoice, whose correction files by differences.
+  async function corrected({ fullInvoice }: { fullInvoice: boolean }): Promise<string> {
     const { billId } = await billWith(venue, [{ name: "Salad" }, { name: "Water" }]);
     const saladId = await lineIdOf(venue, billId, 1);
-    return withTransaction(suite.db, async (tx) => {
+    await withTransaction(suite.db, async (tx) => {
       const [order] = await tx.select().from(workingOrders).where(eq(workingOrders.id, billId));
       await applyAdjustment(
         tx,
@@ -2032,6 +2033,24 @@ describe("a correction's receipts", () => {
         },
         venue.venueLocale,
       );
+    });
+    if (fullInvoice) {
+      const [order] = await suite.db
+        .select()
+        .from(workingOrders)
+        .where(eq(workingOrders.id, billId));
+      await setOrderInvoiceChoice(suite.db, venue.backend, venue.cfg, billId, {
+        revision: order!.revision,
+        invoiceType: "F1",
+        recipient: {
+          taxId: "B12345674",
+          legalName: "Bill customer",
+          countryCode: "ES",
+          address: "2 Main Street, 28013 Madrid, Madrid",
+        },
+      });
+    }
+    return withTransaction(suite.db, async (tx) => {
       const [payment] = await tx
         .insert(billPayments)
         .values({
@@ -2065,11 +2084,13 @@ describe("a correction's receipts", () => {
         {
           gross: decimal("3.00"),
         },
+        { fullInvoice: "as_admitted" },
       );
+      expect(preview.fullInvoice === true).toBe(fullInvoice);
       const [series] = await tx
         .select({ id: invoiceSeries.id })
         .from(invoiceSeries)
-        .where(eq(invoiceSeries.purpose, "corrective"));
+        .where(eq(invoiceSeries.purpose, fullInvoice ? "full_corrective" : "corrective"));
       const session = await loginWithPin(tx, {
         deviceId: venue.deviceId,
         personId: venue.managerId,
@@ -2090,7 +2111,10 @@ describe("a correction's receipts", () => {
         })),
         authz: { sessionId: session.id },
         clock: venue.clock,
+        ...(fullInvoice && { fullInvoice: true as const }),
       });
+      const [stored] = await tx.select().from(sales).where(eq(sales.id, saleId));
+      expect(stored!.restatesSaleId).toBe(fullInvoice ? null : original);
       return saleId;
     });
   }
@@ -2110,24 +2134,64 @@ describe("a correction's receipts", () => {
 
   // Fails if the corrective's lines take the list prices they copied from the original: the page
   // then prints the salad at -10,00 and a discount row of 7,50 beneath it.
-  it("the A4 page of a correction shows the filed figures and no discount", async () => {
-    const saleId = await corrected();
+  it("the A4 page of a correction by differences shows the filed figures and no discount", async () => {
+    const saleId = await corrected({ fullInvoice: true });
     const document = await withTransaction(suite.db, (tx) =>
       readReceiptEmailDocument(venue.backend, tx, venue.cfg, saleId),
     );
     expect(shown(document.result.lines)).toEqual(FILED);
+    // A full invoice's page also prints each row's base and rate.
     expect(itemRows(document)).toEqual([
-      ["House salad", "", "", "-2,50"],
-      ["Mineral water", "", "", "-0,50"],
+      ["House salad", "", "", "-2,28", "10%", "-2,50"],
+      ["Mineral water", "", "", "-0,45", "10%", "-0,50"],
     ]);
   });
 
-  it("Find a bill's reprint of a correction shows the filed figures and no discount", async () => {
-    const saleId = await corrected();
+  it("Find a bill's reprint of a correction by differences shows the filed figures and no discount", async () => {
+    const saleId = await corrected({ fullInvoice: true });
     const receipt = await withTransaction(suite.db, (tx) =>
       readTransactionReceipt(venue.backend, tx, venue.cfg, saleId),
     );
     expect(shown(receipt.lines)).toEqual(FILED);
+  });
+
+  // The receipt as it stands after the €3.00: the salad at its €10.00 with its 10% off and €2.50
+  // given back, the water at its €2.00 with €0.50 given back.
+  const RESTATED = [
+    {
+      gross: "6.50",
+      listGross: "10.00",
+      adjustments: [
+        { kind: "discount", amount: "1.00" },
+        { kind: "discount", amount: "2.50" },
+      ],
+    },
+    { gross: "1.50", listGross: "2.00", adjustments: [{ kind: "discount", amount: "0.50" }] },
+  ];
+
+  it("the A4 page of a restatement prints the restated bill", async () => {
+    const saleId = await corrected({ fullInvoice: false });
+    const document = await withTransaction(suite.db, (tx) =>
+      readReceiptEmailDocument(venue.backend, tx, venue.cfg, saleId),
+    );
+    expect(shown(document.result.lines)).toEqual(RESTATED);
+    expect(document.result.total).toBe("8.00");
+    expect(itemRows(document)).toEqual([
+      ["House salad", "1", "", "10,00"],
+      ["Descuento 10%", "", "", "-1,00"],
+      ["Descuento", "", "", "-2,50"],
+      ["Mineral water", "1", "", "2,00"],
+      ["Descuento", "", "", "-0,50"],
+    ]);
+  });
+
+  it("Find a bill's reprint of a restatement prints the restated bill", async () => {
+    const saleId = await corrected({ fullInvoice: false });
+    const receipt = await withTransaction(suite.db, (tx) =>
+      readTransactionReceipt(venue.backend, tx, venue.cfg, saleId),
+    );
+    expect(shown(receipt.lines)).toEqual(RESTATED);
+    expect(receipt.total).toBe("8.00");
   });
 });
 
