@@ -37,6 +37,7 @@ import { recordReplacement } from "./record-replacement.js";
 import { recordSale } from "./record-sale.js";
 import type { RecordSaleLine } from "./record-sale.js";
 import { seedCorrectiveSeries, seedTaxpayer } from "../test/fixtures.js";
+import { seedReceiptCorrectionByDifferences } from "../test/seeded-corrections.js";
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS],
@@ -971,7 +972,12 @@ it.each<
   ],
 ])("refuses when the filed figures show %s for the %s", async (_name, whose, figures, reason) => {
   const { saleId, ids } = await sellSteak();
-  const corrective = await correct(saleId, "-1.05", [steakTaken(1, ids[0]!, "-0.87", "-1.05")], {});
+  const input = correctionInput(saleId, "-1.05", [steakTaken(1, ids[0]!, "-0.87", "-1.05")]);
+  const corrective = await withTransaction(suite.db, (tx) =>
+    whose === "restatement"
+      ? recordCorrection(tx, backend, input)
+      : seedReceiptCorrectionByDifferences(tx, backend, input),
+  );
   backend.setFiledFigures(whose === "invoice" ? saleId : corrective.saleId, figures);
 
   expect(await captureError(() => preview(saleId))).toMatchObject({
