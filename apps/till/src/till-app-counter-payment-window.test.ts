@@ -12,6 +12,7 @@ import {
   startCounterBasket,
 } from "./widgets/test-helpers.js";
 import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
+import type { TabLines } from "./api/kitchen-api.js";
 import type { TillProduct, ZoneOffers } from "./api/menu-api.js";
 import type { BillBalance } from "./api/payments-api.js";
 import { quantityLabel } from "./state/order-line.js";
@@ -1309,9 +1310,10 @@ async function sentWaitingOrder(
         },
       ]),
     })),
-    getTabLines: vi.fn(async () => ({
+    getTabLines: vi.fn(async (): Promise<TabLines> => ({
       revision: split() ? 1 : 0,
       lines: split() ? [beer] : [lunch, beer],
+      receiptTradingName: null,
     })),
     getBillBalance: vi.fn(async () =>
       split()
