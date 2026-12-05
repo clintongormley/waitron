@@ -742,16 +742,16 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Este dinero ahora tiene que registrarse en el ticket o la factura al devolverse.",
   },
   "tender.refund_of_advance": {
-    en: "This ticket{invoiceNumber} is a payment on account, so dishes or goodwill cannot be refunded from it now. Any extra paid on top can still be refunded.",
-    es: "Este ticket{invoiceNumber} es un pago a cuenta, así que ahora no se puede devolver desde él dinero de platos o por cortesía. Lo pagado de más, si lo hay, sí se puede devolver.",
+    en: "This ticket or invoice{invoiceNumber} is a payment on account, so dishes or goodwill cannot be refunded from it now. Any extra paid on top can still be refunded.",
+    es: "Este ticket o factura{invoiceNumber} es un pago a cuenta, así que ahora no se puede devolver desde él dinero de platos o por cortesía. Lo pagado de más, si lo hay, sí se puede devolver.",
   },
   "bill.refund_of_advance": {
     en: "This payment was taken on account and has its own ticket or invoice{invoiceNumber}, so it is not refunded from the bill.",
     es: "Este pago se cobró a cuenta y tiene su propio ticket o factura{invoiceNumber}, así que no se devuelve desde la cuenta.",
   },
   "advance.taken_off_final_invoice": {
-    en: "This payment on account was already taken off the table's bill{invoiceNumber}, so dishes or goodwill cannot be refunded from this ticket yet. First open Refund on {receipt}: it refunds money paid on {it}. Once nothing paid on {it} is left, Refund on this ticket refunds the rest.",
-    es: "Este pago a cuenta ya se descontó en la cuenta de la mesa{invoiceNumber}, así que aún no se puede devolver desde este ticket dinero de platos o por cortesía. Primero devuelve dinero con Devolución en {receipt}: devuelve dinero pagado en {it}. Cuando no quede nada pagado en {it}, Devolución en este ticket devuelve el resto.",
+    en: "This payment on account was already taken off the table's bill{invoiceNumber}, so dishes or goodwill cannot be refunded from this ticket or invoice yet. First open Refund on {receipt}: it refunds money paid on {it}. Once nothing paid on {it} is left, Refund on this ticket or invoice refunds the rest.",
+    es: "Este pago a cuenta ya se descontó en la cuenta de la mesa{invoiceNumber}, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía. Primero devuelve dinero con Devolución en {receipt}: devuelve dinero pagado en {it}. Cuando no quede nada pagado en {it}, Devolución en este ticket o factura devuelve el resto.",
   },
   "advance.correction_open": {
     en: "The receipt cannot be issued while a refund on the payment on account{invoiceNumber} is under way.",
@@ -1303,14 +1303,14 @@ export function freeItemAtFinishMessage(reason: unknown, locale: string = curren
 
 /** `advance.taken_off_final_invoice` once nothing paid on the table's bill is left to give back. */
 const TAKEN_OFF_NOTHING_LEFT = {
-  en: "This payment on account was already taken off the table's bill{invoiceNumber}, and nothing paid on {it} is left to refund. Refund on this ticket still refunds money from this payment.",
-  es: "Este pago a cuenta ya se descontó en la cuenta de la mesa{invoiceNumber} y no queda nada pagado en {it} por devolver. Devolución en este ticket sigue devolviendo dinero de este pago.",
+  en: "This payment on account was already taken off the table's bill{invoiceNumber}, and nothing paid on {it} is left to refund. Refund on this ticket or invoice still refunds money from this payment.",
+  es: "Este pago a cuenta ya se descontó en la cuenta de la mesa{invoiceNumber} y no queda nada pagado en {it} por devolver. Devolución en este ticket o factura sigue devolviendo dinero de este pago.",
 };
 
 /** `advance.taken_off_final_invoice` while the table's bill is still being paid. */
 const TAKEN_OFF_NOT_FULLY_PAID = {
-  en: "This payment on account was already taken off the table's bill{invoiceNumber}, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket yet. Once {receipt} is fully paid, first open Refund on {it}: it refunds money paid on {it}. Once nothing paid on {it} is left, Refund on this ticket refunds the rest.",
-  es: "Este pago a cuenta ya se descontó en la cuenta de la mesa{invoiceNumber}, que aún no está pagada del todo, así que aún no se puede devolver desde este ticket dinero de platos o por cortesía. Cuando {receipt} se haya pagado del todo, devuelve primero dinero con Devolución en {it}: devuelve dinero pagado en {it}. Cuando no quede nada pagado en {it}, Devolución en este ticket devuelve el resto.",
+  en: "This payment on account was already taken off the table's bill{invoiceNumber}, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice yet. Once {receipt} is fully paid, first open Refund on {it}: it refunds money paid on {it}. Once nothing paid on {it} is left, Refund on this ticket or invoice refunds the rest.",
+  es: "Este pago a cuenta ya se descontó en la cuenta de la mesa{invoiceNumber}, que aún no está pagada del todo, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía. Cuando {receipt} se haya pagado del todo, devuelve primero dinero con Devolución en {it}: devuelve dinero pagado en {it}. Cuando no quede nada pagado en {it}, Devolución en este ticket o factura devuelve el resto.",
 };
 
 /** `advance.taken_off_final_invoice` while the table's bill is still being paid and it can
