@@ -77,6 +77,7 @@ import {
   answerOwnReceipt,
   openDialog,
   openTable,
+  skipGuestBill,
   press,
   takeBillPaymentFromDialog,
   readyBillCharge,
@@ -190,6 +191,7 @@ const inOrder = (order: Element, selector: string) =>
 async function pressPaySheet(el: TillApp, order: Element): Promise<void> {
   inOrder(order, "[data-pay-sheet]")!.click();
   await flush(el);
+  await skipGuestBill(el);
 }
 
 const THIRD_READER = equipmentItem(READER_ID, "Lector 3", { portable: true, provider: "sumup" });
@@ -3586,6 +3588,7 @@ describe("till-app: a pick from the presented bill's sheet", () => {
 
     emit(order, "bill-pay", { way: "whole", lines: [] });
     await flush(el);
+    await skipGuestBill(el);
 
     expect(dialog(el)).not.toBeNull();
     expect(dialog(el)!.equipmentSaving).toBeNull();
@@ -5658,6 +5661,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
       emit(payButton, "pointerdown");
       payButton.click();
       await settle(el);
+      await skipGuestBill(el, settle);
       expect(overrides.getDeviceEquipment).toHaveBeenCalledTimes(readsBefore + 1);
       await vi.advanceTimersByTimeAsync(10_000);
       answer(equipmentWith(SECOND_READER));

@@ -28,6 +28,7 @@ import {
   flush as flushApp,
   lock as billPayLock,
   openTable,
+  skipGuestBill,
   resetBillPayDrafts,
   stubApi,
   tableOrder,
@@ -1249,6 +1250,7 @@ describe("a payment started while a notice pauses payments", () => {
     const order = await openTable(el);
     order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
     await flushApp(el);
+    await skipGuestBill(el);
     const pay = billPayDialog(el)!;
     await choosePayWay(el, "contribution");
     await typePay(el, "amount", "40");

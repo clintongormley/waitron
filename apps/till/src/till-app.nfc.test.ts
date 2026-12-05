@@ -32,6 +32,7 @@ import {
   flush,
   SECOND_READER,
   openTable,
+  skipGuestBill,
   resetBillPayDrafts,
   roleOf,
   showBillFooter,
@@ -934,6 +935,7 @@ describe("the pay sheet's NFC button", () => {
     await showBillFooter(order);
     order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
     await flush(el);
+    await skipGuestBill(el);
     return { el, api };
   }
 
