@@ -13789,9 +13789,19 @@ describe("one table for every printer", () => {
     setLocale("en");
     try {
       const { el } = await mountTable({
+        listPrinters: vi
+          .fn()
+          .mockResolvedValue([
+            { ...printers[0], hasCashDrawer: true },
+            { ...printers[1], active: true },
+            printers[2],
+            { ...narrow, hasCashDrawer: true },
+          ]),
         listPrinterProfiles: vi.fn().mockResolvedValue([
           { ...printerProfiles[0], roles: ["receipt", "payment_slip", "cash_drawer"] },
           { ...printerProfiles[1], printerId: null, pagePrinterId: "pp1", roles: ["invoice"] },
+          { ...printerProfiles[2], printerId: "p2", roles: ["invoice"] },
+          { ...printerProfiles[2], printerId: "p5", roles: ["cash_drawer"] },
         ]),
         listPrinterStationNames: vi.fn().mockResolvedValue(usedByStations),
       });
@@ -13807,7 +13817,10 @@ describe("one table for every printer", () => {
       expect([...cellOf(el, "p1", "prints")!.children].map((line) => line.textContent)).toEqual([
         "Receipts, payment slips: Waitstaff",
         "Kitchen tickets: Bar",
+        "Cash drawer: Waitstaff",
       ]);
+      expect(uses("p2")).toMatch(/Full invoices: Counter/);
+      expect(uses("p5")).toBe("Cash drawer: Counter");
       expect(uses("pp1")).toBe("Full invoices (A4): Waitstaff");
       expect(uses("p3")).toBe("Nothing yet");
     } finally {
@@ -13824,6 +13837,7 @@ describe("one table for every printer", () => {
           { ...printers[1] },
           { ...printers[2] },
           { ...printers[2], id: "belt", name: "Belt", transport: "bluetooth", localKey: "belt" },
+          { ...printers[2], id: "lost", name: "Lost USB", localKey: "lost", active: true },
         ]),
       listDiscoveredPrinters: vi.fn().mockResolvedValue([
         {
@@ -13834,6 +13848,7 @@ describe("one table for every printer", () => {
         },
         discovered[1],
         { ...discovered[1], printerId: "belt", transport: "bluetooth", localKey: "belt" },
+        { ...discovered[1], printerId: "lost", localKey: "lost", seenNow: false },
       ]),
     });
     const via = (id: string) => cellOf(el, id, "reachedThrough")?.textContent?.trim();
@@ -13843,6 +13858,7 @@ describe("one table for every printer", () => {
     expect(via("pp1")).toBe("Kitchen agent");
     expect(via("pp3")).toBe("—");
     expect(via("p2")).toBe("—");
+    expect(via("lost")).toBe("—");
   });
 
   it("puts printers needing attention first and can show only those rows", async () => {
@@ -14017,7 +14033,7 @@ describe("one table for every printer", () => {
     await userEvent.click(root.querySelector<HTMLElement>(".columns-trigger")!);
     for (const key of ["paper", "agent", "pending"]) {
       const box = root.querySelector<HTMLInputElement>(`input[data-column="${key}"]`)!;
-      await userEvent.click(box);
+      await userEvent.click(box.closest("label")!);
     }
     expect(q(el, "[data-test=page-printers-table]")).toBeNull();
     expect(table(el).closest("[slot=printers]")).not.toBeNull();

@@ -1,9 +1,9 @@
 # Impresoras
 
 Si falla una impresora, abre **Impresoras** y elige **Mostrar solo estas** para ver las que
-necesitan atención. **Estado** muestra qué ha pasado y cuántos trabajos hay en espera. **Imprime**
-muestra los puntos de venta y las estaciones de preparación que usan la impresora. **Conexión a
-través de** indica el agente de impresión.
+necesitan atención. Consulta **Estado** para ver qué ha pasado. **Imprime** muestra los perfiles de
+dispositivo y las estaciones de preparación que usan la impresora. **Conexión a través de** indica
+el agente de impresión cuando corresponde.
 
 ## Añadir una impresora {#add-printer}
 

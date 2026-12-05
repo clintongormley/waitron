@@ -78,15 +78,9 @@ The printers, tickets and agents in the frames are invented to show every state.
 
 ### The printer list (`p1`, `p2`, `p3`)
 
-6. **The columns are Name, Status, Prints, Reached through and Last printed**, plus the row menu.
-   - Paper and Pending jobs leave the list. Paper stays in the printer's window, and the waiting
-     count moves into the Status cell.
-   - "Last seen by" is gone. Today it names the agent that delivered the last job
-     (`lastPrintAgentId`), which is what **Reached through** now says.
-
-   **5 December, owner decision relayed by the watcher at 12:27.** The five frame columns are
-   the default. Paper, Last seen by and Pending jobs stay available in the column chooser. Where
-   an observation is missing, its cell shows a dash.
+6. **The default columns are Name, Status, Prints, Reached through and Last printed**, plus the row menu.
+   Paper, Last seen by and Pending jobs stay available in the column chooser. Where an observation
+   is missing, its cell shows a dash (owner decision relayed by the watcher on 5 December at 12:27).
 7. **Status is a word with a coloured dot, and a short second line when there is something to say.**
    - The dot uses the job list's shape. The printer list takes its amber (`#c98a00`) and green
      (`#2d934b`) from frame `p1` in light mode. In dark mode amber is `#f2b24c` and green is `#4ac08d`.
@@ -130,11 +124,12 @@ The printers, tickets and agents in the frames are invented to show every state.
     - "Kitchen tickets: Kitchen, Deli prep".
     - "Full invoices (A4): Counter".
     - "Receipts, payment slips: Terrace handheld" when the same profiles take both.
+    - "Full invoices: Counter" or "Cash drawer: Counter" when the receipt printer has those assignments.
 
     It is the same information as the printer window's "Used by" section (`#renderUsedBy`,
     `printers-screen.ts:3965`), in words. A printer used by nothing reads "Nothing yet", muted.
 11. **Reached through** names the agent:
-    - For a USB or Bluetooth printer, the agent reporting it, with "(USB)" or "(Bluetooth)" added.
+    - For a USB or Bluetooth printer, an agent currently reporting it, with "(USB)" or "(Bluetooth)" added.
     - For a network printer, the agent that last delivered to it.
     - An office (A4) printer is tied to its agent (`printers.agent_id`).
     - When no agent applies, the cell shows "—".

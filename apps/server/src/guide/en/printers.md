@@ -1,8 +1,8 @@
 # Printers
 
 When a printer stops, open **Printers** and choose **Show only these** to see the printers that
-need attention. **Status** shows what happened and how many jobs are waiting. **Prints** lists the
-tills and prep stations that use the printer. **Reached through** names the print agent.
+need attention. Check **Status** for the printer’s condition. **Prints** lists the till profiles and
+prep stations that use the printer. **Reached through** names the print agent when one applies.
 
 ## Add a printer {#add-printer}
 

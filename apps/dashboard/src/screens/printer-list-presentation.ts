@@ -288,7 +288,11 @@ export function printerReach(
   }
   let report: DiscoveredPrinter | undefined;
   for (const device of discovered) {
-    if (device.printerId === printer.id && (!report || device.lastSeenAt > report.lastSeenAt)) {
+    if (
+      device.printerId === printer.id &&
+      device.seenNow &&
+      (!report || device.lastSeenAt > report.lastSeenAt)
+    ) {
       report = device;
     }
   }
@@ -336,6 +340,10 @@ export function printerUses(
       "printers.list_kitchen_tickets",
       stations.filter(({ printerId }) => printerId === id).map(({ stationName }) => stationName),
     ]);
+    uses.push(
+      ["printers.use_invoice", profileNames("invoice")],
+      ["printers.use_cash_drawer", profileNames("cash_drawer")],
+    );
   }
   const lines = uses.filter(([, names]) => names.length > 0);
   if (lines.length > 0) {
