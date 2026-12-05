@@ -5,6 +5,7 @@ import type { CardProviderPanel } from "@waitron/dashboard-kit";
 import { createRequest, LiveData, registerCatalogue, type FetchLike } from "@waitron/dashboard-kit";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
+import { formatRecentMinute } from "../date-utils.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PaymentProviderRow, ReaderRow, ReaderStatusView } from "../api/payments-api.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -211,6 +212,13 @@ const qProfile = (el: PaymentsScreen, selector: string) =>
 // a cell selector reaches through the `<wt-data-table>` element the screen hosts.
 const qCell = (el: PaymentsScreen, selector: string) =>
   el.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!.querySelector<HTMLElement>(selector);
+
+const detailsDialog = (el: PaymentsScreen) =>
+  el.shadowRoot!.querySelector("dashboard-reader-details-dialog");
+const detailsPart = (el: PaymentsScreen, test: string) =>
+  detailsDialog(el)?.shadowRoot!.querySelector<HTMLElement>(`[data-test=${test}]`) ?? null;
+const detailsText = (el: PaymentsScreen, test: string) =>
+  detailsPart(el, test)?.textContent?.replace(/\s+/g, " ").trim();
 
 describe("payments-screen", () => {
   it("opens without a secure-context random UUID API", async () => {
@@ -898,11 +906,19 @@ describe("reader discovery and status", () => {
     await flush(el);
     qCell(el, "[data-test=details-r-1]")!.click();
     await flush(el);
-    const dialog = q(el, "[data-test=reader-editor]")!;
-    for (const value of ["solo", "123", "Wi-Fi", "IDLE", "3.3", "2026"])
+    const dialog = detailsDialog(el)!.shadowRoot!;
+    for (const value of [
+      "SumUp Solo",
+      "123",
+      "Wi-Fi",
+      "3.3",
+      formatRecentMinute("2026-09-12T11:03:48.930Z"),
+    ])
       expect(dialog.textContent).toContain(value);
+    expect(dialog.textContent).not.toContain("IDLE");
     expect(api.readerStatus).toHaveBeenCalledTimes(1);
-    q(el, "[data-test=close-reader-editor]")!.click();
+    detailsPart(el, "reader-details-close")!.click();
+    await vi.waitFor(() => expect(detailsDialog(el)).toBeNull());
     await flush(el);
     expect(menu.shadowRoot!.activeElement).toBe(menu.shadowRoot!.querySelector("button"));
   });
@@ -1274,17 +1290,46 @@ describe("payments-screen remaining edges", () => {
     expect(api.saveReader).not.toHaveBeenCalled();
   });
 
-  it("shows the no-details copy when the reader's status could not be read", async () => {
+  it("says what failed when the reader's status could not be read", async () => {
+    const { el } = await mount(
+      stubApi({ readerStatus: vi.fn().mockRejectedValue({ code: "connection.failed" }) }),
+    );
+    qCell(el, "[data-test=details-r-1]")!.click();
+    await el.updateComplete;
+
+    expect(detailsText(el, "reader-details-status")).toBe("Unknown");
+    expect(detailsText(el, "reader-details-reason")).toBe(codeMessage("connection.failed"));
+    expect(detailsDialog(el)!.shadowRoot!.querySelectorAll("dt")).toHaveLength(1);
+  });
+
+  it("says only that the request was unsuccessful when a failed status read has no code", async () => {
     const { el } = await mount(
       stubApi({ readerStatus: vi.fn().mockRejectedValue(new Error("offline API")) }),
     );
     qCell(el, "[data-test=details-r-1]")!.click();
     await el.updateComplete;
 
-    const dialog = q(el, "[data-test=reader-editor]")!;
-    expect(dialog.querySelector(".reader-details")).toBeNull();
-    expect(dialog.textContent).toContain(t("payments.details_empty"));
-    expect(dialog.textContent).toContain("Unknown");
+    expect(detailsText(el, "reader-details-reason")).toBe(
+      "Request unsuccessful, please try again.",
+    );
+  });
+
+  it.each([
+    ["unreachable", { online: false, unreachable: true }, "Unknown"],
+    ["offline", { online: false }, "Offline"],
+  ])("says Waitron couldn't reach a reader its provider reports %s", async (_, answer, word) => {
+    const { el } = await mount(
+      stubApi({
+        readerStatus: vi.fn().mockResolvedValue({ printsOwnSlipAutomatically: false, ...answer }),
+      }),
+    );
+    qCell(el, "[data-test=details-r-1]")!.click();
+    await el.updateComplete;
+
+    expect(detailsText(el, "reader-details-status")).toBe(word);
+    expect(detailsText(el, "reader-details-reason")).toBe(
+      "Waitron couldn't reach this reader through Acme Pay.",
+    );
   });
 
   it("shows a reader status timeout in its row and details", async () => {
@@ -1298,9 +1343,245 @@ describe("payments-screen remaining edges", () => {
     );
     qCell(el, "[data-test=details-r-1]")!.click();
     await el.updateComplete;
-    expect(q(el, "[data-test=reader-editor]")?.textContent).toContain(
-      "Waitron is taking too long to answer.",
+    expect(detailsText(el, "reader-details-status")).toBe("Waitron is taking too long to answer.");
+    expect(detailsText(el, "reader-details-reason")).toBe("The box didn't answer.");
+  });
+
+  it("Check again re-reads that one reader's status and redraws the dialog from the answer", async () => {
+    const readers: ReaderRow[] = [READERS[0]!, { ...READERS[0]!, id: "r-2", name: "Terrace" }];
+    const readerStatus = vi
+      .fn()
+      .mockResolvedValue({ printsOwnSlipAutomatically: false, online: false, unreachable: true });
+    const { el } = await mount(
+      stubApi({ listReaders: vi.fn().mockResolvedValue(readers), readerStatus }),
     );
+    await waitForReaderStatusCalls(readerStatus, 2);
+    await flush(el);
+    const listReads = vi.mocked(el.api.listReaders).mock.calls.length;
+    qCell(el, "[data-test=details-r-1]")!.click();
+    await flush(el);
+    expect(detailsText(el, "reader-details-status")).toBe("Unknown");
+
+    let answer!: (view: ReaderStatusView) => void;
+    readerStatus.mockReturnValueOnce(
+      new Promise<ReaderStatusView>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    detailsPart(el, "reader-details-check")!.click();
+    await flush(el);
+    expect(readerStatus).toHaveBeenCalledTimes(3);
+    expect(readerStatus).toHaveBeenLastCalledWith("r-1");
+    expect(detailsText(el, "reader-details-status")).toBe(t("payments.reader_status_loading"));
+
+    answer({ printsOwnSlipAutomatically: false, online: true, serial: "S-1" });
+    await vi.waitFor(() =>
+      expect(detailsText(el, "reader-details-status")).toBe(t("payments.reader_status_online")),
+    );
+    expect(detailsPart(el, "reader-details-reason")).toBeNull();
+    expect(detailsDialog(el)!.shadowRoot!.textContent).toContain("S-1");
+    expect(qCell(el, "[data-test=reader-status-r-1]")?.textContent).toBe(
+      t("payments.reader_status_online"),
+    );
+    expect(readerStatus).toHaveBeenCalledTimes(3);
+    expect(el.api.listReaders).toHaveBeenCalledTimes(listReads);
+  });
+
+  it("Check again that times out says the box didn't answer", async () => {
+    const readerStatus = vi
+      .fn()
+      .mockResolvedValue({ printsOwnSlipAutomatically: false, online: true } as ReaderStatusView);
+    const { el } = await mount(stubApi({ readerStatus }));
+    await waitForReaderStatusCalls(readerStatus, 1);
+    qCell(el, "[data-test=details-r-1]")!.click();
+    await flush(el);
+    expect(detailsPart(el, "reader-details-reason")).toBeNull();
+
+    readerStatus.mockRejectedValueOnce({ code: "connection.timed_out" });
+    detailsPart(el, "reader-details-check")!.click();
+    await vi.waitFor(() =>
+      expect(detailsText(el, "reader-details-reason")).toBe("The box didn't answer."),
+    );
+    expect(detailsText(el, "reader-details-status")).toBe("Waitron is taking too long to answer.");
+  });
+
+  it("keeps a Check again answer that arrives after the dialog closed for the reader's row", async () => {
+    const readerStatus = vi
+      .fn()
+      .mockResolvedValue({ printsOwnSlipAutomatically: false, online: true } as ReaderStatusView);
+    const { el } = await mount(stubApi({ readerStatus }));
+    await waitForReaderStatusCalls(readerStatus, 1);
+    qCell(el, "[data-test=details-r-1]")!.click();
+    await flush(el);
+    let answer!: (view: ReaderStatusView) => void;
+    readerStatus.mockReturnValueOnce(
+      new Promise<ReaderStatusView>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    detailsPart(el, "reader-details-check")!.click();
+    await flush(el);
+    detailsPart(el, "reader-details-close")!.click();
+    await vi.waitFor(() => expect(detailsDialog(el)).toBeNull());
+
+    expect(qCell(el, "[data-test=reader-status-r-1]")?.textContent).toBe(
+      t("payments.reader_status_loading"),
+    );
+    answer({ printsOwnSlipAutomatically: false, online: false });
+    await vi.waitFor(() =>
+      expect(qCell(el, "[data-test=reader-status-r-1]")?.textContent).toBe(
+        t("payments.reader_status_offline"),
+      ),
+    );
+  });
+
+  describe("Check again beside other status reads", () => {
+    // A reply left unanswered would keep its status-read place, which every later test shares.
+    let unanswered: (() => void)[] = [];
+    afterEach(() => {
+      for (const answer of unanswered) answer();
+      unanswered = [];
+    });
+    const held = () => {
+      let answer!: (view: ReaderStatusView) => void;
+      const reply = new Promise<ReaderStatusView>((resolve) => {
+        answer = resolve;
+      });
+      unanswered.push(() => answer(OFFLINE));
+      return { reply, answer };
+    };
+    const ONLINE = { printsOwnSlipAutomatically: false, online: true } as ReaderStatusView;
+    const OFFLINE = { printsOwnSlipAutomatically: false, online: false } as ReaderStatusView;
+    const checkDisabled = (el: PaymentsScreen) =>
+      detailsPart(el, "reader-details-check")!.hasAttribute("disabled");
+
+    it("waits for one of the two status-read places before asking the provider", async () => {
+      const readers: ReaderRow[] = [READERS[0]!, { ...READERS[0]!, id: "r-2", name: "Terrace" }];
+      const first = held();
+      const second = held();
+      const readerStatus = vi
+        .fn()
+        .mockReturnValueOnce(first.reply)
+        .mockReturnValueOnce(second.reply)
+        .mockResolvedValue(ONLINE);
+      const { el } = await mount(
+        stubApi({ listReaders: vi.fn().mockResolvedValue(readers), readerStatus }),
+      );
+      await waitForReaderStatusCalls(readerStatus, 2);
+      qCell(el, "[data-test=details-r-1]")!.click();
+      await flush(el);
+
+      detailsPart(el, "reader-details-check")!.click();
+      await flush(el);
+      expect(readerStatus).toHaveBeenCalledTimes(2);
+      expect(detailsText(el, "reader-details-status")).toBe(t("payments.reader_status_loading"));
+
+      second.answer(OFFLINE);
+      await waitForReaderStatusCalls(readerStatus, 3);
+      expect(readerStatus).toHaveBeenLastCalledWith("r-1");
+      await vi.waitFor(() =>
+        expect(detailsText(el, "reader-details-status")).toBe(t("payments.reader_status_online")),
+      );
+      first.answer(OFFLINE);
+      await flush(el);
+      expect(detailsText(el, "reader-details-status")).toBe(t("payments.reader_status_online"));
+    });
+
+    it.each(["older first", "older last"] as const)(
+      "never lets an older reply replace Check again's answer (%s)",
+      async (order) => {
+        const background = held();
+        const manual = held();
+        const readerStatus = vi
+          .fn()
+          .mockReturnValueOnce(background.reply)
+          .mockReturnValueOnce(manual.reply);
+        const { el } = await mount(stubApi({ readerStatus }));
+        await waitForReaderStatusCalls(readerStatus, 1);
+        qCell(el, "[data-test=details-r-1]")!.click();
+        await flush(el);
+
+        detailsPart(el, "reader-details-check")!.click();
+        await waitForReaderStatusCalls(readerStatus, 2);
+        await flush(el);
+        expect(checkDisabled(el)).toBe(true);
+
+        if (order === "older first") {
+          background.answer(OFFLINE);
+          await flush(el);
+          expect(detailsText(el, "reader-details-status")).toBe(
+            t("payments.reader_status_loading"),
+          );
+          expect(qCell(el, "[data-test=reader-status-r-1]")?.textContent).toBe(
+            t("payments.reader_status_loading"),
+          );
+          expect(checkDisabled(el)).toBe(true);
+          manual.answer(ONLINE);
+        } else {
+          manual.answer(ONLINE);
+          await flush(el);
+          background.answer(OFFLINE);
+        }
+        await flush(el);
+        await flush(el);
+        expect(detailsText(el, "reader-details-status")).toBe(t("payments.reader_status_online"));
+        expect(qCell(el, "[data-test=reader-status-r-1]")?.textContent).toBe(
+          t("payments.reader_status_online"),
+        );
+        expect(checkDisabled(el)).toBe(false);
+      },
+    );
+
+    it("shows a check still running when the dialog is opened again", async () => {
+      const manual = held();
+      const readerStatus = vi.fn().mockResolvedValueOnce(OFFLINE).mockReturnValueOnce(manual.reply);
+      const { el } = await mount(stubApi({ readerStatus }));
+      await waitForReaderStatusCalls(readerStatus, 1);
+      qCell(el, "[data-test=details-r-1]")!.click();
+      await flush(el);
+      detailsPart(el, "reader-details-check")!.click();
+      await flush(el);
+      detailsPart(el, "reader-details-close")!.click();
+      await vi.waitFor(() => expect(detailsDialog(el)).toBeNull());
+
+      qCell(el, "[data-test=details-r-1]")!.click();
+      await flush(el);
+      expect(detailsText(el, "reader-details-status")).toBe(t("payments.reader_status_loading"));
+      expect(checkDisabled(el)).toBe(true);
+
+      manual.answer(ONLINE);
+      await vi.waitFor(() =>
+        expect(detailsText(el, "reader-details-status")).toBe(t("payments.reader_status_online")),
+      );
+      expect(checkDisabled(el)).toBe(false);
+      expect(readerStatus).toHaveBeenCalledTimes(2);
+    });
+
+    it("shows a switched-off reader's check as running until it answers", async () => {
+      const manual = held();
+      const readerStatus = vi.fn().mockReturnValueOnce(manual.reply);
+      const { el } = await mount(
+        stubApi({
+          listReaders: vi.fn().mockResolvedValue([{ ...READERS[0]!, active: false }]),
+          readerStatus,
+        }),
+      );
+      qCell(el, "[data-test=details-r-1]")!.click();
+      await flush(el);
+      expect(detailsText(el, "reader-details-status")).toBe(t("payments.reader_unavailable"));
+
+      detailsPart(el, "reader-details-check")!.click();
+      await flush(el);
+      expect(detailsText(el, "reader-details-status")).toBe(t("payments.reader_status_loading"));
+      const dot = detailsPart(el, "reader-details-status")!.querySelector("dashboard-status-dot")!;
+      expect(dot.shadowRoot!.querySelector("wt-spinner")).not.toBeNull();
+      expect(checkDisabled(el)).toBe(true);
+
+      manual.answer(ONLINE);
+      await vi.waitFor(() => expect(checkDisabled(el)).toBe(false));
+      expect(detailsText(el, "reader-details-status")).toBe(t("payments.reader_unavailable"));
+      expect(readerStatus).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("ignores a superseded discovery list's late failure", async () => {
@@ -1929,19 +2210,15 @@ describe("who carries each card reader, its QR label and its NFC sticker", () =>
     const holderOf = async (id: string) => {
       qCell(el, `[data-test=details-${id}]`)!.click();
       await flush(el);
-      const text = q(el, "[data-test=reader-holder]")!.textContent!.replace(/\s+/g, " ").trim();
-      q(el, "[data-test=close-reader-editor]")!.click();
-      await vi.waitFor(() => expect(q(el, "[data-test=reader-editor]")).toBeNull());
+      const text = detailsText(el, "reader-holder");
+      detailsPart(el, "reader-details-close")!.click();
+      await vi.waitFor(() => expect(detailsDialog(el)).toBeNull());
       return text;
     };
     expect(await holderOf(READER_ID)).toBe(
-      `${t("payments.reader_holder")}: ${t("equipment.holder_with_person")
-        .replace("{device}", "Mobile 2")
-        .replace("{person}", "Ana")}`,
+      t("equipment.holder_with_person").replace("{device}", "Mobile 2").replace("{person}", "Ana"),
     );
-    expect(await holderOf("r-1")).toBe(
-      `${t("payments.reader_holder")}: ${t("equipment.holder_none")}`,
-    );
+    expect(await holderOf("r-1")).toBe(t("equipment.holder_none"));
   });
 
   const readerMenu = (el: PaymentsScreen, id: string) =>
@@ -2243,8 +2520,8 @@ describe("the readers table's row click", () => {
     await flush(el);
     qCell(el, "[data-test=details-r-1]")!.click();
     await flush(el);
-    expect(el.shadowRoot!.querySelectorAll("[data-test=reader-editor]")).toHaveLength(1);
-    expect(q(el, "[data-test=edit-reader-name]")).toBeNull();
+    expect(el.shadowRoot!.querySelectorAll("[data-test=reader-details]")).toHaveLength(1);
+    expect(q(el, "[data-test=reader-editor]")).toBeNull();
   });
 
   it("does nothing while a save is still finishing", async () => {

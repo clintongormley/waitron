@@ -676,7 +676,8 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   connect the card provider; pairing ends on a "paired" step; tips move to Venue settings → Venue.
   Lane A; [spec](superpowers/specs/2026-12-04-a1854-card-readers-design.md). Done: 1a (loading and
   failed states, delete dialog wording, row menu order) and 1b (one red Remove action in place of
-  Unpair and Delete, owner, 2026-12-05). Next: 1c, Details.
+  Unpair and Delete, owner, 2026-12-05) and 1c (Details with one shared status dot). Next: Part 2,
+  the Devices list layout.
 
 - **A742 — the guest types what they pay, and a tip (owner, 2026-10-15; on the backlog, NOT to be
   queued yet).** A flow where staff hand the device to the customer, who enters how much they want

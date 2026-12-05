@@ -57,15 +57,6 @@ export const menuEditorHeadingStyles = css`
   .heading-status .unpublished {
     color: var(--wt-color-warning);
   }
-  .heading-status .unpublished::before {
-    content: "";
-    display: inline-block;
-    inline-size: var(--wt-space-2);
-    block-size: var(--wt-space-2);
-    margin-inline-end: var(--wt-space-1);
-    border-radius: var(--wt-radius-full);
-    background: var(--wt-color-warning);
-  }
   @media (max-width: 640px) {
     .heading-status {
       flex-basis: 100%;

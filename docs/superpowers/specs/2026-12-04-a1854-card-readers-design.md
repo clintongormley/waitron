@@ -167,6 +167,14 @@ record the design as it stood before that choice.
   Activity goes. A line SumUp never reported is left out, not drawn empty. Footer: **Close** on the
   left, teal **Check again** on the right, which re-asks the provider for this reader and redraws
   the dialog.
+  2026-12-05, as built in PR 1c: the Unknown or Offline sentence ends after "through SumUp." under
+  the owner's 5 December refusal rule; the box not answering reads "The box didn't answer."; Last
+  seen uses the dashboard's recent-time wording ("Yesterday 23:14") in the browser's time zone, as
+  Devices does; Carried by uses the shared "Nobody has it"; a status read that fails says what
+  failed, or "Request unsuccessful, please try again." when nothing says why, instead of the
+  provider sentence; the dot is one shared piece (`apps/dashboard/src/widgets/status-dot.ts`),
+  which the print job preview and the Printers jobs table also use, and it is 8 px, the print
+  preview's size, not r4's 10 px.
 - **Row menus (r5; F13, F25).** An unpaired reader's menu: bold **Pair again…** first, then Edit…,
   Details, QR label…, a divider, red Delete…. Pair again opens r11 with the Name filled in. A paired
   reader's menu: Edit…, Details, QR label…, a divider, **Unpair from SumUp…** in ordinary text, red

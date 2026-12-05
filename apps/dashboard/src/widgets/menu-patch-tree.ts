@@ -3,6 +3,7 @@ import { foldForSearch, type TextSearch } from "@waitron/shared";
 import type { MenuPatchTarget } from "../api/client.js";
 import { t } from "../i18n/t.js";
 import { targetKey, type PatchTreeNode } from "./menu-patch-draft.js";
+import "./status-dot.js";
 
 export function matching(nodes: readonly PatchTreeNode[], search: TextSearch): PatchTreeNode[] {
   return nodes.flatMap((node) => {
@@ -58,9 +59,8 @@ function renderNode(target: MenuPatchTarget, label: string, state: PatchTreeStat
     <span data-test="label">${label}</span>
     ${
       state.changed(target)
-        ? html`<span class="dot" data-test="changed"
-            ><span class="hidden">${t("menu_patch.changed")}</span></span
-          >`
+        ? html`<dashboard-status-dot tone="primary" data-test="changed"></dashboard-status-dot
+            ><span class="hidden">${t("menu_patch.changed")}</span>`
         : nothing
     }
     ${

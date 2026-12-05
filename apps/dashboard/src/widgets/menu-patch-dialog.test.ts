@@ -15,10 +15,11 @@ import type {
   MenuPublicationsAnswer,
   PatchDraftAnswer,
 } from "../api/client.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import {
   cleanupWidgets,
+  computedColour,
   documentProduct,
   documentSection,
   menuDocument,
@@ -482,6 +483,12 @@ it("marks an item changed when its price is edited, and unmarks it when set back
   expect(changedDot(el, "Soup")).toBeNull();
   await type(el, "wt-price-input", "price", "3.5");
   expect(changedDot(el, "Soup")).not.toBeNull();
+  expect(changedDot(el, "Soup")!.localName).toBe("dashboard-status-dot");
+  expect(changedDot(el, "Soup")!.getAttribute("tone")).toBe("primary");
+  expect(getComputedStyle(changedDot(el, "Soup")!).backgroundColor).toBe(
+    computedColour(el.shadowRoot!, "var(--wt-color-primary)"),
+  );
+  expect(node(el, "Soup").textContent).toContain(t("menu_patch.changed"));
   expect(changedDot(el, "Salad")).toBeNull();
   expect(el.changes).toEqual([{ target: soup, field: "price", value: "3.50" }]);
   await type(el, "wt-price-input", "price", "3");

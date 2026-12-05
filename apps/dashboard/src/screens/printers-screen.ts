@@ -475,18 +475,6 @@ export class PrintersScreen extends LitElement {
         align-items: center;
       }
 
-      /* An inline dot, not a flex row: the table lines a row up by its cells' first baselines, and a
-         flex row would take its baseline from the dot's box rather than the status text. */
-      wt-data-table::part(job-status)::before {
-        content: "";
-        display: inline-block;
-        vertical-align: middle;
-        margin-inline-end: var(--wt-space-2);
-        width: var(--wt-space-2);
-        height: var(--wt-space-2);
-        border-radius: 50%;
-        background: var(--wt-color-text-muted);
-      }
       wt-data-table::part(job-failed),
       wt-data-table::part(job-held),
       wt-data-table::part(job-unknown) {
@@ -497,19 +485,6 @@ export class PrintersScreen extends LitElement {
         margin-block: var(--wt-space-1) 0;
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
-      }
-      wt-data-table::part(job-done)::before {
-        background: var(--wt-color-success);
-      }
-      wt-data-table::part(job-failed)::before {
-        background: var(--wt-color-danger);
-      }
-      wt-data-table::part(job-unknown)::before,
-      wt-data-table::part(job-held)::before {
-        background: var(--wt-color-warning);
-      }
-      wt-data-table::part(job-printing)::before {
-        background: var(--wt-color-primary);
       }
       .printer-filter {
         display: grid;

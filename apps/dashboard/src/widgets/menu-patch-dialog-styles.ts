@@ -162,12 +162,9 @@ export const menuPatchDialogStyles = [
       padding-inline-start: var(--wt-space-2);
       color: var(--wt-color-text-muted);
     }
-    .dot {
-      flex: none;
-      width: var(--wt-space-2);
-      height: var(--wt-space-2);
-      border-radius: var(--wt-radius-full);
-      background: var(--wt-color-primary);
+    /* The dot follows the label here, so the row's gap already spaces it. */
+    .node dashboard-status-dot {
+      margin-inline-end: 0;
     }
     .flag {
       color: var(--wt-color-danger);

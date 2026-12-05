@@ -156,6 +156,8 @@ Keep the ticks for profiles that should use a new reader and choose **Save profi
 
 Click a reader’s row to edit it. You can also open a reader or device in another tab from the browser’s link menu.
 
+To see what is wrong with a reader, choose **Details** in its menu.
+
 Before paying, open **Devices** in **Hardware** and click your device’s row to set its card reader. If a card reader’s battery percentage is missing, check its charge on the reader itself.
 
 To let staff pick a reader up by scanning it, choose **QR label…** in its menu and stick the label

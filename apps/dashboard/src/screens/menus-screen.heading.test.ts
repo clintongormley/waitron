@@ -4,6 +4,7 @@ import { LiveData } from "@waitron/dashboard-kit";
 import { page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
+  computedColour,
   expectNoA11yViolations,
   menuDocument,
   menuReadFixture,
@@ -333,6 +334,11 @@ describe("the menu editor's heading", () => {
       setLocale(locale);
       const el = await mount();
       await vi.waitFor(() => expect(text(q(el, '[data-test="unpublished-changes"]'))).toBe(cue));
+      const dot = q(el, '[data-test="unpublished-changes"] > dashboard-status-dot')!;
+      expect(dot.getAttribute("tone")).toBe("warning");
+      expect(getComputedStyle(dot).backgroundColor).toBe(
+        computedColour(el.shadowRoot!, "var(--wt-color-warning)"),
+      );
       expect(text(previewTab(el))).toBe(tab);
       const review = q(el, '.heading [data-test="review-publish"]')!;
       expect(text(review)).toBe(action);

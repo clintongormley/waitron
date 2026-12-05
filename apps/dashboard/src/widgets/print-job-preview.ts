@@ -12,9 +12,10 @@ import { formatRecentMinute } from "../date-utils.js";
 import { codeMessage } from "../i18n/codes.js";
 import { jobStatusName } from "../i18n/domain.js";
 import { printJobLabel } from "./print-job-label.js";
-import { jobErrorMessage, jobStatus, jobWaitMessage } from "./printer-job-status.js";
+import { jobErrorMessage, jobStatus, jobStatusTone, jobWaitMessage } from "./printer-job-status.js";
 import { fill, t } from "../i18n/t.js";
 import { PrintPaper, paperStyles } from "./print-paper.js";
+import "./status-dot.js";
 
 registerIcons({
   "preview-left": "M7 3 2 8l5 5 1.05-1.05L4.85 8.75H14v-1.5H4.85L8.05 4.05Z",
@@ -62,29 +63,6 @@ export class PrintJobPreviewDialog extends LitElement {
       .reason {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
-      }
-      .job-status::before {
-        content: "";
-        display: inline-block;
-        vertical-align: middle;
-        margin-inline-end: var(--wt-space-2);
-        inline-size: var(--wt-space-2);
-        block-size: var(--wt-space-2);
-        border-radius: var(--wt-radius-full);
-        background: var(--status-dot, var(--wt-color-text-muted));
-      }
-      [data-status="done"] {
-        --status-dot: var(--wt-color-success);
-      }
-      [data-status="failed"] {
-        --status-dot: var(--wt-color-danger);
-      }
-      [data-status="held"],
-      [data-status="unknown"] {
-        --status-dot: var(--wt-color-warning);
-      }
-      [data-status="printing"] {
-        --status-dot: var(--wt-color-primary);
       }
       .paper-viewport {
         /* One millimetre on paper takes three quarters of a CSS millimetre. */
@@ -194,7 +172,8 @@ export class PrintJobPreviewDialog extends LitElement {
       <p class="printout-name" data-test="preview-printout">${printJobLabel(job)}</p>
       <p class="printer-name" data-test="preview-printer">${this.printerName}</p>
       <p class="job-meta">
-        <span class="job-status" data-test="preview-status" data-status=${status}
+        <span class="job-status" data-test="preview-status"
+          ><dashboard-status-dot tone=${jobStatusTone(status)}></dashboard-status-dot
           >${jobStatusName(status)}</span
         >
         <time datetime=${time} data-test="preview-time"
