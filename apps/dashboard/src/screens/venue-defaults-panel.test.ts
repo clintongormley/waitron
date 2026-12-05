@@ -149,6 +149,18 @@ async function pick(el: Panel, name: string, value: string) {
 it.each([
   ["en-GB", "VAT when taken away: 10%", "New products", "Each new product starts with this rate."],
   ["es", "IVA para llevar: 10 %", "Productos nuevos", "Cada producto nuevo empieza con este tipo."],
+  [
+    "ca-ES",
+    "IVA per emportar: 10 %",
+    "Productes nous",
+    "Aquest és el tipus inicial de cada producte nou.",
+  ],
+  [
+    "ca-ES-valencia",
+    "IVA per a emportar: 10 %",
+    "Productes nous",
+    "Este és el tipus inicial de cada producte nou.",
+  ],
 ])(
   "shows the takeaway rate new products start at where the region charges takeaway VAT (%s)",
   async (locale, row, heading, note) => {

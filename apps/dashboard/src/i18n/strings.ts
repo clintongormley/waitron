@@ -8,6 +8,7 @@ import {
   catalanUsersAndAccessRoles,
   valencianUsersAndAccessRoles,
 } from "./strings/users-and-access-roles.js";
+import { catalanVenueSettings, valencianVenueSettings } from "./strings/venue-settings.js";
 import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
 import { NO_ACCESS_ROLE_NAMES } from "@waitron/shared";
 export const en = {
@@ -1517,7 +1518,7 @@ export const en = {
   "business_day.history": "Earlier reports keep their days.",
   "business_day.conflicts": "Opening hours that clash with the new start:",
   "business_day.conflicts_more": "and {count} more",
-  "business_day.conflicts_block_save": "Change these opening hours first, then save.",
+  "business_day.conflicts_block_save": "The opening hours do not fit the new business-day start.",
   "business_day.conflict_range": "Crosses the new start",
   "business_day.conflict_overlap": "Invalid or overlapping range",
   "business_day.conflict_endpoint": "Moves to another day",
@@ -1534,7 +1535,7 @@ export const en = {
   "venue_details.name": "Venue name",
   "venue_details.addressLine1": "Street address",
   "venue_details.addressLine2": "Address line 2",
-  "venue_details.address_lookup.unavailable": "Could not fill that address. Enter it by hand.",
+  "venue_details.address_lookup.unavailable": "Could not fill that address.",
   "venue_details.address_lookup.other_country":
     "That address is not in {country}. Choose another or edit the street address.",
   "venue_details.address_lookup.other_province":
@@ -1625,8 +1626,7 @@ export const en = {
   "venue_details.retry_preview": "Retry clock preview",
   "venue_details.clock_warning":
     "Opening hours, special dates, bookings and day overrides keep their times and dates. Past reports and recorded working hours do not change. The next backup keeps its time; later backups and account emails follow the new clock.",
-  "venue_details.geography_context":
-    "This geography cannot be changed here. A different fiscal or language context requires separate setup or a venue reset.",
+  "venue_details.geography_context": "This geography cannot be changed here.",
   "venue_details.sales": "Locked: the venue has recorded sales.",
   "venue_details.orders": "Locked: the venue has order history.",
   "venue_details.business_day_history":
@@ -6867,7 +6867,8 @@ export const es: Record<StringKey, string> = {
   "business_day.history": "Los informes anteriores conservan sus días.",
   "business_day.conflicts": "Horarios que chocan con el nuevo inicio:",
   "business_day.conflicts_more": "y {count} más",
-  "business_day.conflicts_block_save": "Cambia primero estos horarios y luego guarda.",
+  "business_day.conflicts_block_save":
+    "Los horarios de apertura no son compatibles con el nuevo inicio del día de trabajo.",
   "business_day.conflict_range": "Cruza el nuevo inicio",
   "business_day.conflict_overlap": "Tramo inválido o solapado",
   "business_day.conflict_endpoint": "Pasa a otro día",
@@ -6885,8 +6886,7 @@ export const es: Record<StringKey, string> = {
   "venue_details.name": "Nombre del local",
   "venue_details.addressLine1": "Dirección",
   "venue_details.addressLine2": "Segunda línea de dirección",
-  "venue_details.address_lookup.unavailable":
-    "No se pudo rellenar esa dirección. Escríbela a mano.",
+  "venue_details.address_lookup.unavailable": "No se pudo rellenar esa dirección.",
   "venue_details.address_lookup.other_country":
     "Esa dirección no está en {country}. Elige otra o edita la calle.",
   "venue_details.address_lookup.other_province":
@@ -6977,8 +6977,7 @@ export const es: Record<StringKey, string> = {
   "venue_details.retry_preview": "Reintentar la vista previa del reloj",
   "venue_details.clock_warning":
     "Los horarios de apertura, las fechas especiales, las reservas y las excepciones por día conservan sus horas y fechas. Los informes anteriores y las horas de trabajo registradas no cambian. La próxima copia de seguridad conserva su hora. Las siguientes copias y los correos de cuenta siguen la nueva hora.",
-  "venue_details.geography_context":
-    "Esta ubicación no se puede cambiar aquí. Otro contexto fiscal o lingüístico requiere una configuración aparte o reiniciar el local.",
+  "venue_details.geography_context": "Esta ubicación no se puede cambiar aquí.",
   "venue_details.sales": "Bloqueado: el local tiene ventas registradas.",
   "venue_details.orders": "Bloqueado: el local tiene historial de pedidos.",
   "venue_details.business_day_history":
@@ -10882,6 +10881,7 @@ export const regionalDashboardCatalogues = {
     ...catalanBackupRecovery,
     ...catalanDevices,
     ...catalanPrinters,
+    ...catalanVenueSettings,
   },
   "ca-ES-valencia": {
     ...valencianSignInAndShell,
@@ -10891,6 +10891,7 @@ export const regionalDashboardCatalogues = {
     ...valencianBackupRecovery,
     ...valencianDevices,
     ...valencianPrinters,
+    ...valencianVenueSettings,
   },
 };
 
