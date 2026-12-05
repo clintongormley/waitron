@@ -154,7 +154,6 @@ it("returns a real fiscal tail between isolated boxes and files it through the r
       db: current.db,
       node: current.node,
       ring,
-      nodeId: receiverId,
       modules,
       requireWritable: () => {},
       wake: () => {
@@ -478,7 +477,6 @@ async function activatedTakeover(options: {
       db: current.db,
       node: current.node,
       ring,
-      nodeId: receiverId,
       modules: options.modules,
       requireWritable: () => {},
       wake: () => {},
