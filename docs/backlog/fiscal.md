@@ -311,9 +311,7 @@ would be one the record check refuses (below zero, VAT on no base, no VAT on a b
 cent, VAT 10.00 or more from base × rate, where the check refuses more than 10.00; watcher, 5 Dec 08:18 and 11:17), when the restated total
 reaches 100,000,000.00, or when its lines would take a line past its price. The receipt printer's paper,
 the A4 page, the emailed copy and the PDF download with no ticket drawing print the corrected bill and
-the amount of the correction (0.00 on a Q37 replacement). When PR 4 restates full invoices, the
-corrected bill's search for a give-back that named no dish (`apps/server/src/restated-invoice.ts`) must also
-look under the receipt a full invoice was made from._
+the amount of the correction (0.00 on a Q37 replacement)._
 _2026-12-03: A1642 PR 2c makes the **Invoices** page (Sales and tax) and its month download show a restatement as
 filed (its corrected total and VAT split, naming the version it replaces) and name the latest version on a
 correction by differences; the accountant sheet keeps the change and labels it a corrective by substitution._
