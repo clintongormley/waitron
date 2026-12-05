@@ -9,6 +9,7 @@ import { goneChoicesOf, recallLineOf } from "../state/recall-line.js";
 import { recallOffer, type RecallStep } from "../state/recall-offer.js";
 import type { SentSlice } from "../state/sent-panel.js";
 import type { SentOffers } from "../widgets/sent-dish-sheet.js";
+import type { SentChangeStep as SheetStep } from "../widgets/sent-change-step.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 
 interface SentChangeStep<Pending> {
@@ -94,6 +95,23 @@ export class SentChangeFlow<Pending> {
   /** The step for `pending`, when it has one. */
   of(pending: Pending | null): SentChangeState<Pending> | undefined {
     return this.#state?.pending === pending ? this.#state : undefined;
+  }
+
+  /** What the ⋮ sheet of `pending` draws for its Change…, when it has a step; `offers` is what the
+   * sheet offers. */
+  step(pending: Pending, offers: SentOffers): SheetStep | undefined {
+    const state = this.of(pending);
+    return (
+      state && {
+        ask: state.ask && (state.busy || offers.change === "ask"),
+        busy: state.busy,
+        refusal: state.refusal,
+        cancelOnly: state.cancelOnly,
+        notStarted: () => this.recall(pending, offers),
+        started: () => this.screen.openWindow(pending),
+        back: () => this.change(pending, false, offers),
+      }
+    );
   }
 
   clear(): void {

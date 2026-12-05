@@ -3310,15 +3310,7 @@ export class TillTableOrderScreen extends LitElement {
         this.sentStationAsking !== null ||
         recall?.busy === true,
       asking: this.sentStationAsking === pending,
-      change: recall && {
-        ask: recall.ask && (recall.busy || offers.change === "ask"),
-        busy: recall.busy,
-        refusal: recall.refusal,
-        cancelOnly: recall.cancelOnly,
-        notStarted: () => this.#change.recall(pending, offers),
-        started: () => this.#openSentWindow(pending),
-        back: () => this.#change.change(pending, false, offers),
-      },
+      change: this.#change.step(pending, offers),
       choices: sentChoices(
         recall?.busy === true && !recall.ask ? { ...recall.shown, change: "recall" } : offers,
         (action) =>
