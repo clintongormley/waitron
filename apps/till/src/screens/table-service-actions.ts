@@ -122,7 +122,7 @@ export class TableServiceActions {
 
   async #onGroupRequest(
     request: (party: TableParty, command: GroupCommand) => Promise<{ revision: number }>,
-    current: () => boolean = () => true,
+    current: () => boolean,
   ): Promise<void> {
     await this.#onGroupCommand(
       (party) =>
@@ -189,8 +189,10 @@ export class TableServiceActions {
 
   async onReorderGroups(event: Event): Promise<void> {
     const { heldGroupIds } = (event as CustomEvent<ReorderGroupsDetail>).detail;
-    await this.#onGroupRequest((party, command) =>
-      this.host.api.reorderGroups(party.id, heldGroupIds, command),
+    // Reorder belongs to the party across bill switches and reopened visits.
+    await this.#onGroupRequest(
+      (party, command) => this.host.api.reorderGroups(party.id, heldGroupIds, command),
+      this.#currentTableOrder(),
     );
   }
 
@@ -281,23 +283,26 @@ export class TableServiceActions {
   async #onServiceRequest(
     request: (party: TableParty, command: GroupCommand) => Promise<{ revision: number }>,
   ): Promise<void> {
-    const api = this.host.api;
     const billId = this.host.activeTabId;
-    const partyId = this.host.orderParty?.id;
-    const visit = this.host.orderVisit;
-    const session = this.host.operatorSession;
     if (billId === undefined) return;
+    const visit = this.host.orderVisit;
+    const currentTable = this.#currentTableOrder();
     await this.#onGroupRequest(
       request,
-      () =>
-        this.host.isConnected &&
-        api === this.host.api &&
-        billId === this.host.activeTabId &&
-        partyId === this.host.orderParty?.id &&
-        visit === this.host.orderVisit &&
-        session === this.host.operatorSession &&
-        this.host.orderScreenShown(),
+      () => currentTable() && billId === this.host.activeTabId && visit === this.host.orderVisit,
     );
+  }
+
+  #currentTableOrder(): () => boolean {
+    const api = this.host.api;
+    const partyId = this.host.orderParty?.id;
+    const session = this.host.operatorSession;
+    return () =>
+      this.host.isConnected &&
+      api === this.host.api &&
+      partyId === this.host.orderParty?.id &&
+      session === this.host.operatorSession &&
+      this.host.orderScreenShown();
   }
 
   async onServeLines(event: Event): Promise<void> {
