@@ -431,8 +431,8 @@ describe("sumup-add-reader", () => {
     try {
       registerCodeMessages({
         "connection.timed_out": {
-          en: "Waitron is taking too long to answer. Try again in a moment.",
-          es: "Waitron está tardando demasiado en responder. Inténtalo de nuevo en un momento.",
+          en: "Waitron is taking too long to answer.",
+          es: "Waitron está tardando demasiado en responder.",
         },
       });
       let polls = 0;
@@ -450,7 +450,7 @@ describe("sumup-add-reader", () => {
       await vi.advanceTimersByTimeAsync(PAIRING_POLL_MS);
       await el.updateComplete;
       expect(text(el, "[data-test=pairing-timeout]")).toBe(
-        "Waitron está tardando demasiado en responder. Inténtalo de nuevo en un momento.",
+        "Waitron está tardando demasiado en responder.",
       );
       expect(text(el, "[data-test=countdown]")).toContain("4:58");
       expect(request.unpairCalls()).toBe(0);

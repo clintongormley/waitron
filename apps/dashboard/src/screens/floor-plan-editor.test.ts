@@ -1313,12 +1313,12 @@ it("a save's refusal stays when the draft changes after it", async () => {
   await fromCanvas(el, "wt-table-rotate", { key: "m1", rotation: 90 });
   await press(el, "save");
   await flush(el);
-  expect(message(el)).toBe("Something went wrong, try again");
+  expect(message(el)).toBe("Request unsuccessful, please try again.");
   await toggleRow(el, "m2");
   expect(canvas(el).tables.map((t) => t.key)).toEqual(["m1", "m2"]);
-  expect(message(el)).toBe("Something went wrong, try again");
+  expect(message(el)).toBe("Request unsuccessful, please try again.");
   await press(el, "undo");
-  expect(message(el)).toBe("Something went wrong, try again");
+  expect(message(el)).toBe("Request unsuccessful, please try again.");
 });
 
 it.each(["en-GB", "es-ES"])(

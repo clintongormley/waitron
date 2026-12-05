@@ -178,11 +178,11 @@ it.each([false, true])(
     };
     app.live.invalidate([{ type: "floor_zones" }]);
     const message = () => editor.shadowRoot!.querySelector("wt-form-actions")!.error;
-    await expect.poll(message).toBe("Something went wrong, try again");
+    await expect.poll(message).toBe("Request unsuccessful, please try again.");
     if (action) {
       app.save.mockRejectedValueOnce({ code: "permission.denied" });
       editor.shadowRoot!.querySelector<HTMLElement>("[data-action=save]")!.click();
-      await expect.poll(message).not.toBe("Something went wrong, try again");
+      await expect.poll(message).not.toBe("Request unsuccessful, please try again.");
     }
     const refusal = message();
     const recovered = vi.fn(read);

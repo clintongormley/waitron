@@ -315,7 +315,7 @@ it("a fieldless receipt refusal returns from Details without marking a field, re
     expect(editor.invalid).toBe(false);
     const actions = receiptSave(editor).closest("wt-form-actions")!;
     await actions.updateComplete;
-    expect(actions.error).toBe("Something went wrong, try again");
+    expect(actions.error).toBe("Request unsuccessful, please try again.");
     expect(actions.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
     expect(
       departmentDialog(app)!
