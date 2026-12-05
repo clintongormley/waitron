@@ -26,7 +26,7 @@ import { openCorrectionOf } from "./invoice-correction-legs.js";
 import { storedInvoiceRecipient, type InvoiceRecipient } from "./invoice-selection.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
-import { readRefundableTenders } from "./tender-refund-balance.js";
+import { pendingRefundRefusal, readRefundableTenders } from "./tender-refund-balance.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import "./errors.js";
@@ -89,15 +89,7 @@ async function movingMoneyRefusal(
   const correctionId = await openCorrectionOf(tx, ids.contactId);
   if (correctionId !== undefined)
     return new AppError("customer_change.give_back_open", { saleId: ids.saleId, correctionId });
-  const pending = (await readRefundableTenders(tx, ids.contactId)).find(
-    (row) => row.pendingRefundId !== null,
-  );
-  return pending === undefined
-    ? null
-    : new AppError("invoice_correction.refund_pending", {
-        saleId: ids.saleId,
-        refundId: pending.pendingRefundId!,
-      });
+  return pendingRefundRefusal(ids.saleId, await readRefundableTenders(tx, ids.contactId));
 }
 
 async function isPaid(tx: Transaction, ids: CustomerChangeIds): Promise<boolean> {

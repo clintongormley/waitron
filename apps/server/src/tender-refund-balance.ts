@@ -10,6 +10,7 @@ import {
 import { MANUAL_PROVIDER, payments, type PaymentRow } from "@waitron/payments";
 import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
 import {
+  AppError,
   addDecimal,
   centsToDecimal,
   compareDecimal,
@@ -21,6 +22,7 @@ import {
 import { resolveTransactionScope } from "./find-bill-transactions.js";
 import type { RefundableTender } from "./tender-refund-types.js";
 import { matchTenderRefundCapture } from "./tender-refund-capture.js";
+import "./errors.js";
 
 const ZERO = decimal("0.00");
 const maximum = (left: Decimal, right: Decimal) =>
@@ -84,6 +86,21 @@ export async function billCardRefundRemaining(
       ),
     ),
   );
+}
+
+/** `invoice_correction.refund_pending` for the sale `saleId`, naming the first of `tenders`
+ * ({@link readRefundableTenders}) with a card refund pending; null when none has. */
+export function pendingRefundRefusal(
+  saleId: string,
+  tenders: readonly Pick<RefundableTender, "pendingRefundId">[],
+): AppError | null {
+  for (const { pendingRefundId } of tenders)
+    if (pendingRefundId !== null)
+      return new AppError("invoice_correction.refund_pending", {
+        saleId,
+        refundId: pendingRefundId,
+      });
+  return null;
 }
 
 export async function readRefundableTenders(
