@@ -16,6 +16,9 @@ export const colourValueStyles = css`
     flex: 1;
     min-width: 0;
   }
+  .colour-value > wt-input::part(native):not(:placeholder-shown) {
+    text-transform: uppercase;
+  }
   .colour-value > wt-input::part(native)::placeholder {
     font-size: var(--wt-font-size-sm);
   }

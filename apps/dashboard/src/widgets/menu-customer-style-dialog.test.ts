@@ -572,6 +572,9 @@ it.each(["use the clear button", "erase the code"])(
       await colourField("Text colour").fill("");
     }
     await expect.element(colourField("Text colour")).not.toHaveAttribute("aria-invalid", "true");
+    await expect
+      .element(colourField("Text colour"))
+      .toHaveAttribute("placeholder", "Default · #231F20");
     await saveButton().click();
     await expect.element(dialog()).not.toBeInTheDocument();
     expect(saveCustomerStyle).toHaveBeenCalledOnce();

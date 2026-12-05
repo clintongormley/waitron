@@ -202,13 +202,15 @@ describe("colourValueField", () => {
       expect(line.right).toBeLessThanOrEqual(box.right + 1);
   });
 
-  it("uses the ordinary field font for the code and error", async () => {
-    const { el } = await mountValue(options({ code: "#F8F1E", error: "Bad code" }));
+  it("uses the ordinary field font and shows the code in capitals without changing its value", async () => {
+    const { el } = await mountValue(options({ code: "#f8f1e1", error: "Bad code" }));
     const field = codeField(el);
     const input = field.shadowRoot!.querySelector("input")!;
     const message = field.shadowRoot!.querySelector("[data-error]")!;
     expect(getComputedStyle(input).fontFamily).toBe(getComputedStyle(message).fontFamily);
     expect(getComputedStyle(input).fontWeight).toBe(getComputedStyle(message).fontWeight);
+    expect(getComputedStyle(input).textTransform).toBe("uppercase");
+    expect(input.value).toBe("#f8f1e1");
   });
 
   it("rounds the colour square with the 8 px radius token", async () => {

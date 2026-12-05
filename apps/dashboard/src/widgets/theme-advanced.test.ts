@@ -175,7 +175,7 @@ describe("opened", () => {
     expect(status(el, "light", "bg")).toBe("Set by hand");
     expect(workedOut(el, "light", "bg")).not.toBeNull();
     expect(codeField(el, "dark", "bg").value).toBe("");
-    expect(codeField(el, "dark", "bg").hint).toBe("Worked out · #0b110d");
+    expect(codeField(el, "dark", "bg").hint).toBe("Worked out · #0B110D");
     expect(el.shadowRoot!.querySelector("[data-test=hand-status-dark-bg]")).toBeNull();
     expect(workedOut(el, "dark", "bg")).toBeNull();
     expect(status(el, "light", "primary")).toBe("Brand colour");
@@ -183,8 +183,8 @@ describe("opened", () => {
     const tag = q(el, "[data-test=hand-status-light-bg]") as HTMLElement & { tone?: string };
     expect([tag.localName, tag.tone]).toEqual(["wt-lozenge", "current"]);
     expect(q(el, "[data-test=hand-status-dark-primary]").localName).toBe("span");
-    expect(codeField(el, "light", "primary").hint).toBe("Brand colour · #1e5b3a");
-    expect(codeField(el, "dark", "primary").hint).toBe("Fixed · #4a8562");
+    expect(codeField(el, "light", "primary").hint).toBe("Brand colour · #1E5B3A");
+    expect(codeField(el, "dark", "primary").hint).toBe("Fixed · #4A8562");
 
     const own = setHand(CREAM, "dark", "primary", "#5fa77a");
     el.draft = own;

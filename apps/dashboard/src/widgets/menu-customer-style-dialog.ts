@@ -504,7 +504,7 @@ export class MenuCustomerStyleDialog extends LitElement {
         pickerName: `${key}-picker`,
         label: fill("appearance.pick_colour", { value: label }),
         codeLabel: label,
-        defaultHint: fill("appearance.default_colour", { value: color }),
+        defaultHint: fill("appearance.default_colour", { value: color.toUpperCase() }),
         clearLabel: fill("appearance.clear_colour", { value: label }),
         error,
         busy: this.busy,

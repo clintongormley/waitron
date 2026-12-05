@@ -1086,7 +1086,7 @@ export class LookCard extends LitElement {
                 label: fill("appearance.pick_colour", { value: t("appearance.brand") }),
                 codeLabel: t("appearance.brand"),
                 defaultHint: fill("appearance.default_brand_colour", {
-                  colour: WAITRON_DEFAULTS.light[PRIMARY]!,
+                  colour: WAITRON_DEFAULTS.light[PRIMARY]!.toUpperCase(),
                 }),
                 clearLabel: fill("appearance.clear_colour", { value: t("appearance.brand") }),
                 clear: () =>

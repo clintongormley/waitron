@@ -281,7 +281,7 @@ export class ThemeAdvanced extends LitElement {
         compact: true,
         defaultHint: fill("appearance.calculated_colour_value", {
           source: status,
-          colour: worked,
+          colour: worked.toUpperCase(),
         }),
         clearLabel: fill("appearance.hand_action", {
           action: t("appearance.use_worked_out"),
