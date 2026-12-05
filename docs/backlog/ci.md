@@ -288,7 +288,6 @@ before retrying and reproduce the pending operation before assigning a cause.
 | A544 / step-watch pre-push failures: the earlier late-worker cause remains likely, unconfirmed; the later undefined held-thread result has a controlled reproduction, with the original delay unobserved. | Local pre-push, no CI run; latest recorded failure 2026-10-16 (A770). | Keep the exact message and distinguish stalled phases, an empty report and a held call that never ran. | [Detail](#the-step-watch-cases-a544-pre-push-failure-is-fixed-at-a-likely-cause-not-a-confirmed-one); [held-thread observation](#the-step-watch-guard-received-an-undefined-held-thread-result). |
 | A1230: dashboard shard 1’s blocked operation remains unknown. | [41046955691](https://github.com/clintongormley/waitron/actions/runs/41046955691/job/124036233860); 2026-10-30. | Whole log, selected-file case/hook events and Playwright API log; locate the pending operation first. | Retained-log path not recorded; [detail](#a1230-dashboard-shard-1s-blocked-operation-is-unknown). |
 | A1305: dashboard page blocked during a switch click; what blocked it remains unknown. | [41338680756](https://github.com/clintongormley/waitron/actions/runs/41338680756/job/124944000948); 2026-11-01, `test-dashboard (4)`. | Read `[file-progress] stack:` first once a file is silent 60 seconds past its limits; retain the complete log. | Retained-log path not recorded; [detail](#a1305-the-dashboard-page-blocked-during-a-click-and-what-blocked-it-is-unknown). |
-| A1027: till shard’s blocked operation remains unknown; preceding/following healthy shards do not diagnose it. | [39898823017](https://github.com/clintongormley/waitron/actions/runs/39898823017/job/120235613840) at `c76bcdaf3`; log lost. | Failed step log, unfinished-file/process reports, selected-file case/hook events, Playwright calls and any stack sample. | Original log lost; retained-log path not recorded; [detail](#the-till-shards-blocked-operation-is-unknown-a1027). |
 | #1557: venue-service browser startup remains unexplained. | [38170156450](https://github.com/clintongormley/waitron/actions/runs/38170156450/job/114561139899); 2026-10-11, attempt 1. | Download `venue-service-diagnostics-<shard>` and locate the first missing startup step before changing limits or concurrency. | [Detail](#venue-service-browser-startup-remains-unexplained-1557). |
 | A419 / #1474: dashboard stall remains unexplained; `catalogue-screen.test.ts` unfinished. Focused/full local and diagnostic CI passed; no repair established. The failed run was cancelled after 3m26s without output. | [37932573955](https://github.com/clintongormley/waitron/actions/runs/37932573955); job/date not recorded. Diagnostic [37936013331](https://github.com/clintongormley/waitron/actions/runs/37936013331) passed. | Per-test progress; locate the waiting operation before changing the browser harness. A441 reports file start/end and unfinished files every 60 s via `scripts/vitest-file-progress.mjs`. | Retained-log path not recorded. |
 | Frozen-bucket control in `stream-pause.e2e.test.ts`, step 6 / line 540: expected `unanswered`, got `answered` after `s3.pause()`. W30 awaits stopped state; original one-off race not reproduced locally. | [37108993254](https://github.com/clintongormley/waitron/actions/runs/37108993254/job/111163230954); PR #1101, 2026-10-03, attempt 1; re-run passed. | Keep the log and inspect child state before naming another cause. | Retained-log path not recorded. |
@@ -531,7 +530,8 @@ and [history prefilter](https://github.com/clintongormley/waitron/blob/0baa2c386
 The local history-prefilter timing target was missed; it is not a measured hosted
 gain. The accent-precheck proposal was withdrawn and remains unbuilt. Do not add
 another small cut without a measured whole-job benefit. The archiver's separate
-observations follow below; A1027 still requires a captured stall.
+observations follow below. The Till stall receipts and instructions for a recurrence are in the
+[CI guide](../developers/ci-and-gates.md#trace-selected-cases-and-browser-calls-when-a-file-list-cannot-locate-a-stall).
 
 ### A1398-2 archiver evidence
 
@@ -994,68 +994,6 @@ delete rules with the migrated database for the sets that opt in; [A812's deleti
 experiment](../developers/testing-guide.md#a-missing-delete-rule-fails-the-schema-comparison) caught
 one omitted rule. The generator omission was observed once by an implementer (five store tests
 failed with a foreign-key refusal), not independently re-run. Left open by A429 slice 1 (#1493).
-
-## The till shard's blocked operation is unknown (A1027)
-
-Main run `39898823017` at `c76bcdaf3` lost the log for `test-till (2)`, job
-`120235613840`; both the CLI and jobs-logs API could not retrieve it. The job
-started at 04:29:59Z and ended cancelled at 04:44:59Z, while its configuration
-named a ten-minute limit. Those timestamps do not establish where it waited.
-The preceding and following healthy shards do not diagnose the hang.
-
-A1027 adds a diagnostic process deadline with unfinished-file and process reports
-to every browser package's test command. The original wait remains unlocated.
-On recurrence, retain the failed step log and use its file list, selected-file
-case/hook events, Playwright API calls, any `[file-progress] stack:` lines and the
-process state to identify a blocked operation or slow cases. The parties file ran
-long; the line-detail and refund-unsaved files started within 13 seconds of the
-deadline. The till shards trace cases and hooks in both parties files, line-detail, the wide order
-screen and refund-unsaved. Playwright API logging stays on. When the shard with the wide file runs
-on GitHub's hosted runners, it also logs Vitest's viewport requests and replies. Remove the
-wide-file tracing and viewport logging in the fix PR. The blocked operation is still unknown.
-Keep the venue-service startup investigation and A419's dashboard stall separate.
-
-**Recurrence, 1 December 2026 (lane N, PR #4865 at `f87530ae5d`).** Run `46632977566` attempt 1,
-`test-till (4)`, exit 124 at the 360-second diagnostic deadline. The one unfinished file was
-`src/screens/till-table-order-screen.wide.test.ts`: it started at 11:13:16 and was "still running" at
-51.9 s and every minute after. Its "in a window under 500 px tall" cases at 844 × 500 and 844 × 390
-(on a till, then on a handheld tablet) each ended about 55 seconds apart, and each failure screenshot
-timed out "waiting for element to be stable". The job was killed before any assertion message was
-written, and no `[file-progress] stack:` line appeared. The process snapshot showed two Chromium
-renderers at about 2.5 GB and 2.3 GB resident and about 50% CPU each. Attempt 2 passed, the file in
-77.7 s; lane F's run `46635524558` passed it in 75.6 s. On macOS the file passed on the same head alone and
-as three copies at once (157 cases each, about 166 s). The whole job log is kept outside the repository in lane N's
-`receipts/till-order-9c/ci-hang-46632977566/`. The passing re-run is not a repair; the blocked operation
-is still unknown.
-
-
-**Recurrence, 4 December 2026 (Lane F, PR #5152 at `68a11d3d23`).** Till shard 2 reached its
-360-second process deadline (exit 124) after 112 files completed. The stale table had no
-measurements for 32 assigned files and estimated `src/till-app.test.ts` at 119.8 s. It was still
-running at 251.5 s in the last progress report, and Chromium navigated to its iframe 0.3 s before
-exit. The file passed all 1,313 cases in a focused local run on the PR head.
-[Failed job](https://github.com/clintongormley/waitron/actions/runs/47298905354/job/144925897101),
-[Lane F’s evidence and comparisons](https://github.com/clintongormley/waitron/pull/5152#issuecomment-7406472304).
-
-**Recurrence, 4 December 2026 (Lane F, PR #5169 at `d86721c266`).** Till shard 7 reached its
-360-second process deadline (exit 124) after 34 completed file reports. The stale table had no
-measurements for 33 assigned files, including offline navigation. Playwright logged successful
-clicks and navigation in the final second. The unfinished files were
-`src/till-app-split-table.test.ts`, `src/till-app-adjustments.test.ts` and
-`src/screens/till-table-order-screen.sent.a11y.test.ts`. They passed all 524 cases in a focused
-local Chromium run on the same head.
-[Failed job](https://github.com/clintongormley/waitron/actions/runs/47352773919/job/145110323728),
-[Lane F’s evidence](https://github.com/clintongormley/waitron/pull/5169#issuecomment-7414514867).
-
-**Recurrence, 4 December 2026 (lane N, PR #5175 at `72f9e1798e`).** Till shard 2 reached its
-360-second process deadline (exit 124) while `src/till-app.test.ts` was still running, 226.7 s in at
-its last progress line. The stale table had no measurements for 33 assigned files and estimated that
-file at 119.8 s. The rerun passed. In the same attempt till shard 5 failed a separate race in
-`src/till-app-till-device-sheet.test.ts` ("an earlier Pay's equipment answer, arriving after a newer
-Pay's, leaves the newer reader shown"); the file passed 20 cases locally and on the rerun.
-[Shard 2](https://github.com/clintongormley/waitron/actions/runs/47387841046/job/145233379414),
-[shard 5](https://github.com/clintongormley/waitron/actions/runs/47387841046/job/145233379460),
-[evidence](https://github.com/clintongormley/waitron/pull/5175#issuecomment-7419379947).
 
 ## A1230: dashboard shard 1's blocked operation is unknown
 

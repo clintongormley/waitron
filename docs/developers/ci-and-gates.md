@@ -1809,7 +1809,7 @@ job: `.github/workflows/ci.yml` runs `test-heavy` (`packages/db`) and `test-serv
 the merged blob (#216) — the files that need either downloaded binary (the stream loop and pause tests, the S3 rehearsal
 scenarios, the rehearsal's send gate and interrupt suites, and the S3 test server's suite) run in `test-server-stream` instead, whose
 blob joins the same merge. `test-dashboard`, `test-venue-service` and `test-till` use six-way, four-way and
-seven-way file shards in the same pattern, each with its own `-merge` job, so those three packages'
+nine-way file shards in the same pattern, each with its own `-merge` job, so those three packages'
 coverage bars are enforced in the merge job, not in a shard. Then the
 dedicated mixed database/browser jobs (`test-bookings`, `test-media`, `test-payments-stripe`,
 `test-payments-sumup`, `test-adjustments`, `test-staffing`), the dedicated Node coverage jobs
@@ -1829,7 +1829,7 @@ read 81.54% and 86.63% statements alone; `PLAYWRIGHT_BROWSERS_PATH=<empty folder
 "@waitron/till" test:merge` exited 0 with 223 files, 6,328 tests and 98.03 / 95.46 / 98.97 / 99.38
 (statements / branches / functions / lines), the same as an unsharded `test:coverage`. The control,
 one till test file run under the same empty folder, failed with "Executable doesn't exist".
-(Seven shards since A929: see "The till's shards: seven, because the work outgrew two" below.)
+(See [the Till’s nine CI groups](#till-ci-group-count) below.)
 
 The three browser packages' `test:merge` names a coverage provider of its own,
 `scripts/vitest-shard-coverage-merge.mjs`: v8's, with only the merge changed. On Vitest 4.1.11 a
@@ -1896,9 +1896,13 @@ file-progress line. An unset or empty selector emits no detail lines. Existing f
 start/end lines still feed the outer deadline's unfinished-file report.
 
 The dashboard shard selects A1230's three unfinished files and sets `DEBUG=pw:api`
-for Playwright's API log. The till shard selects both parties files, line-detail and
-refund-unsaved files from [A1027](../backlog/ci.md#the-till-shards-blocked-operation-is-unknown-a1027)
-and enables the same browser-call log. This records reported phases and browser API calls.
+for Playwright's API log. The Till job traces both parties files, line detail, wide order screen
+and the unsaved refund dialog and enables the same browser-call log. The GitHub-hosted group
+containing the wide order-screen file also logs Vitest viewport requests and replies. The
+watcher kept tracing on when relaying the owner’s nine-group choice on 4 December 2026.
+If a stall recurs, retain
+the failed step log and the unfinished-file and process reports. The earlier cases and run links
+are in the [A1027 investigation record](https://github.com/clintongormley/waitron/blob/21c18907856acbd8f153f3d6050198b5e42578c0/docs/backlog/ci.md#the-till-shards-blocked-operation-is-unknown-a1027).
 Read the last event for each file alongside the last browser call before
 assigning a cause. A hook that
 throws can emit `hook-start` without `hook-end`. Check later events before treating
@@ -3126,7 +3130,15 @@ whichever shard holds it. Local wall times were no guide here: the same old code
 measured width. Locally, without coverage, the file's tests took 27.6-28.8 s before and 13.3-14.3 s
 after, with two cases added; its CI time after the change was not measured here.)
 
-### The till's shards: seven, because the work outgrew two
+<a id="the-tills-shards-seven-because-the-work-outgrew-two"></a>
+<a id="till-ci-group-count"></a>
+
+### The Till’s nine CI groups
+
+A1027 uses nine groups with the existing duration table and merges all nine coverage reports.
+The sequencer assigns whole files, so splitting the suite into more groups leaves
+`src/till-app.test.ts` in one group. The following measurements record the earlier move from
+two groups to seven.
 
 A929 (2026-10-20). On four runs (39392294060, 39394031377, 39397847779, 39398967206), timed from the
 first to the last line of each job's log, `test-till (2)` took 7.7 to 9.1 minutes and `test-till
@@ -3168,8 +3180,8 @@ which CI's `changes` job answers `code=false` and runs no package's tests: the s
 72 to 199 s and the jobs 108 to 240 s, and `test-till-merge` passed over the seven blobs. The
 busiest was shard 4, as the replay put it, and at 240 s its job sits at the four-minute line.
 
-The 24 November split moves cancellation and credit, reopening a printed bill, and
-the paid unserved dishes confirmation group into `till-app-parties-closing.test.ts`. The seven-shard
+The 24 November split moved cancellation and credit, reopening a printed bill, and
+the paid unserved dishes confirmation group into `till-app-parties-closing.test.ts`. The
 duration table gives that file and `till-app-parties.test.ts` separate weights.
 
 ### The server's shards: twenty-four after A1297
@@ -3492,7 +3504,7 @@ it does not shorten a slow file or establish lower total runner minutes.
 | --- | --- | --- |
 | apps/server | test-server | 24 |
 | apps/dashboard | test-dashboard | 6 |
-| apps/till | test-till | 7 |
+| apps/till | test-till | 9 |
 
 For any row, collect only that job's logs from qualified runs in one coverage mode, then run:
 

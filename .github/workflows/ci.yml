@@ -389,7 +389,7 @@ jobs:
             {"id":"test-heavy","count":3,"matrix":true,"enabled":${{ steps.classify.outputs.code == 'true' && steps.gates.outputs.heavy == 'true' }}},
             {"id":"test-fiscal-verifactu","count":4,"matrix":true,"enabled":${{ steps.classify.outputs.code == 'true' && steps.gates.outputs.fiscal_verifactu == 'true' }}},
             {"id":"test-ui","count":1,"matrix":false,"enabled":${{ steps.classify.outputs.code == 'true' && (steps.gates.outputs.ui == 'true' || steps.gates.outputs.ui_core == 'true') }}},
-            {"id":"test-till","count":7,"matrix":true,"enabled":${{ steps.classify.outputs.code == 'true' && steps.gates.outputs.till == 'true' }}},
+            {"id":"test-till","count":9,"matrix":true,"enabled":${{ steps.classify.outputs.code == 'true' && steps.gates.outputs.till == 'true' }}},
             {"id":"test-dashboard","count":6,"matrix":true,"enabled":${{ steps.classify.outputs.code == 'true' && steps.gates.outputs.dashboard == 'true' }}},
             {"id":"test-setup","count":1,"matrix":false,"enabled":${{ steps.classify.outputs.code == 'true' && steps.gates.outputs.setup == 'true' }}},
             {"id":"test-customer-menu","count":1,"matrix":false,"enabled":${{ steps.classify.outputs.code == 'true' && steps.gates.outputs.customer_menu == 'true' }}},
@@ -2067,8 +2067,7 @@ jobs:
   # it buys with certainty is that a second wedged browser can never take the other packages'
   # test-light results down with it.
   #
-  # Seven shards: see docs/developers/ci-and-gates.md, "The till's shards: seven, because the work
-  # outgrew two" (A929).
+  # See docs/developers/ci-and-gates.md#till-ci-group-count.
   test-till:
     timeout-minutes: 10
     needs: changes
@@ -2077,7 +2076,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - id: checkout
         name: Check out the code
@@ -2165,7 +2164,7 @@ jobs:
           DEBUG: pw:api
         run: |
           set -euo pipefail
-          # A1027: the wide file can move when the test inventory changes.
+          # Find the wide file's current shard so only that job enables viewport tracing.
           if [[ "$RUNNER_ENVIRONMENT" == github-hosted ]]; then
             if ! wide_shard=$(
               cd apps/till &&
@@ -2190,7 +2189,7 @@ jobs:
           pnpm --filter "@waitron/till" ls --depth -1 --json \
             | node scripts/changed-packages.mjs runnable test:shard
           node scripts/run-with-deadline.mjs 360 --diagnostics -- pnpm --filter "@waitron/till" test:shard --coverage.enabled=${{ needs.changes.outputs.full }} \
-            --shard=${{ matrix.shard }}/7 \
+            --shard=${{ matrix.shard }}/9 \
             --outputFile=.vitest-reports/blob-${{ matrix.shard }}.json \
             --reporter="$GITHUB_WORKSPACE/scripts/vitest-file-progress.mjs"
 
@@ -2311,7 +2310,7 @@ jobs:
 
       - id: download
         name: Download the till coverage blobs
-        run: node scripts/download-coverage-blobs.mjs 'till-blob-*' 'apps/till/.vitest-reports' 7
+        run: node scripts/download-coverage-blobs.mjs 'till-blob-*' 'apps/till/.vitest-reports' 9
         timeout-minutes: 1
         continue-on-error: true
         env:
@@ -2324,7 +2323,7 @@ jobs:
 
       - name: Download the till coverage blobs, second attempt
         if: steps.download.outcome == 'failure'
-        run: node scripts/download-coverage-blobs.mjs 'till-blob-*' 'apps/till/.vitest-reports' 7
+        run: node scripts/download-coverage-blobs.mjs 'till-blob-*' 'apps/till/.vitest-reports' 9
         timeout-minutes: 1
         env:
           GH_TOKEN: ${{ github.token }}
