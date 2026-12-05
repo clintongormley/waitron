@@ -141,8 +141,9 @@ SumUp and Stripe provider panels, in every locale the dashboard ships (F6):
 ([Part 1b plan](../plans/2026-12-05-a1854-part1b-remove-and-details.md)). It is today's Delete
 under that name: red "Remove…" is the row menu's only removal item, and it also takes a paired
 reader out of the provider account where the provider can do that and is connected. Frame r8
-(Unpair) and r5's "Pair again…" and "Unpair from SumUp…" items are not built; the Row menus, Unpair
-and Delete bullets below record the design as it stood before that choice.
+(Unpair) and r5's "Pair again…" and "Unpair from SumUp…" items are not built; the "Pair again…",
+"Unpair from SumUp…" and "Desvincular" words in The words above, and the Row menus, Unpair and Delete bullets below,
+record the design as it stood before that choice.
 
 - **Loading and a failed load (r3; F2, F3, F30).** While the reader list loads, the table's place
   shows a bordered box with a spinner and "Checking card readers…" in muted text, so Other card

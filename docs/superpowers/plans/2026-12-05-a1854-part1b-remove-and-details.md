@@ -22,8 +22,8 @@ removal (watcher, 15:56):** the reader stays switched off, as the owner's 10 Oct
 Disconnect, then Remove, stays the way out for a rejected key.
 
 **What a manager can do when this lands:** remove a card reader in one step, from its row menu,
-which takes it out of SumUp and off the list; see, if SumUp refuses, that nothing changed; read a
-reader's details in plain words and ask SumUp again from the dialog.
+which takes it out of SumUp and off the list; see, if SumUp refuses, that the reader is still
+listed and switched off. Details (Task 4) follows in 1c.
 
 ## What Delete already does, and what changes on the server
 
@@ -47,7 +47,7 @@ work is the refusal and retiring Unpair:
    (`payments-readers-routes.ts:217-238`) is deleted. Its one other caller is the SumUp pairing
    dialog's clean-up of a row whose pairing never completed
    (`packages/payments-sumup/src/dashboard/sumup-add-reader.ts:269-290`); it switches to
-   `DELETE /management-api/payments/readers/:id`, so a failed pairing leaves no row at all (today
+   `DELETE /management-api/payments/readers/:id`, so a failed pairing's row is removed, best effort (today
    it leaves an "Unpaired" row in the list, which would now need a Remove by hand). `reader.unpair_unsupported`
    is thrown only by that route and is retired with it (`apps/server/src/errors.ts`,
    `payments-api-errors.ts`, `apps/dashboard/src/i18n/codes.ts`). `markCardReaderUnpaired`, the
@@ -80,8 +80,8 @@ cross-package contract, so Tasks 1–2 take a per-task reviewer and the branch t
 The last two drop their next-step sentence under the 5 December rule because this PR makes their
 "unpaired or deleted" wording stale; lane I's A1879 keeps the rest of the dashboard's old refusals.
 Spanish: the dashboard's `action.remove` is already "Eliminar", so the Spanish dialog and menu keep
-"Eliminar"; the provider and in-progress lines follow ("no confirmó la eliminación. No ha cambiado
-nada en Waitron", "Ese lector de tarjetas ya se está eliminando."). Catalan only where the key has a
+"Eliminar"; the provider and in-progress lines follow ("{provider} no confirmó la eliminación, así
+que {name} está desactivado.", "Ese lector de tarjetas ya se está eliminando."). Catalan only where the key has a
 Catalan entry today. "At {provider}" / "It's unpaired from your {provider} account" and the kept
 line stay as 1a built them.
 
@@ -149,7 +149,8 @@ shrink it.
    - CLAUDE.md §3, the "A deleted receipt or kitchen printer…" entry, from "A deleted card
      reader…" to "Unpair stays available where the provider supports it": Remove takes a card
      reader out of its provider account, where the provider can do that and is connected, and off
-     the list together; if the provider refuses, nothing changes (owner, 2026-12-05). A removed
+     the list together (owner, 2026-12-05); if the provider refuses, the reader stays listed and
+     switched off (watcher, 15:56). A removed
      reader whose registration was left at the provider comes back under its id, name and slip
      setting when a provider-verified Add finds the same reference, its assignments cleared; one
      removed at the provider is not brought back; a new provider reference gets a new id. The
