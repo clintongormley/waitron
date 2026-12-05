@@ -655,9 +655,7 @@ it("finishes nothing on a page Enter while the amount left is the last close's, 
     printerId: "bar",
   });
   await vi.waitFor(() => expect(action(el, "finish")).toBeTruthy());
-  expect(el.shadowRoot!.querySelector<HTMLInputElement>('[name="amountLeft"]')!.value).toBe(
-    "5.00",
-  );
+  expect(el.shadowRoot!.querySelector<HTMLInputElement>('[name="amountLeft"]')!.value).toBe("5.00");
   await userEvent.keyboard("{Enter}");
   await el.updateComplete;
   expect(requests.finishDrawerClose).not.toHaveBeenCalled();
