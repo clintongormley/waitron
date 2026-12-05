@@ -335,20 +335,94 @@ it("asks about a fired dish, and Not started yet takes it back to New order", as
   expect(windowOpen(el)).toBe(false);
 });
 
-it("opens the Change dish window when staff say the kitchen has started the dish", async () => {
+/** Expects the sheet to show the started step for the Flan, and no window or recall yet. */
+function expectKitchenStep(el: TillTableOrderScreen, panel: TillSentOrders, recalls: unknown[]) {
+  expect(inSheet(panel, "[data-sent-change-kitchen-started]")?.textContent?.trim()).toBe(
+    "The kitchen has started Flan.",
+  );
+  expect(inSheet(panel, '[data-sent-change-kitchen="can"]')?.getAttribute("label")).toBe(
+    "The kitchen can change it",
+  );
+  expect(inSheet(panel, '[data-sent-change-kitchen="cancel"]')?.getAttribute("label")).toBe(
+    "Cancel it instead…",
+  );
+  expect(inSheet(panel, "[data-sent-change-question]")).toBeNull();
+  expect(inSheet(panel, "[data-sent-action]")).toBeNull();
+  expect(windowOpen(el)).toBe(false);
+  expect(recalls).toHaveLength(0);
+}
+
+it("says the kitchen has started the dish when staff answer Started", async () => {
   const { el, panel, recalls } = await openFlan(firedFlan());
   await tap(el, panel, "[data-sent-line-change]");
   await tap(el, panel, '[data-sent-change-answer="started"]');
-  expect(windowOpen(el)).toBe(true);
-  expect(recalls).toHaveLength(0);
+  expectKitchenStep(el, panel, recalls);
 });
 
-it("opens the Change dish window straight away for a dish the kitchen is preparing", async () => {
+it("says the kitchen has started a dish it is preparing straight from Change…", async () => {
   const { el, panel, recalls } = await openFlan(firedFlan("preparing"));
   await tap(el, panel, "[data-sent-line-change]");
-  expect(inSheet(panel, "[data-sent-change-question]")).toBeNull();
+  expectKitchenStep(el, panel, recalls);
+});
+
+it("opens the Change dish window from The kitchen can change it, its save saying the kitchen agreed", async () => {
+  const { el, panel } = await openFlan(firedFlan("preparing"));
+  const changes: { patch: { kitchenAgreed?: true } }[] = [];
+  el.addEventListener("change-line", (event) => changes.push((event as CustomEvent).detail));
+  await tap(el, panel, "[data-sent-line-change]");
+  await tap(el, panel, '[data-sent-change-kitchen="can"]');
   expect(windowOpen(el)).toBe(true);
-  expect(recalls).toHaveLength(0);
+  const dialog = el.shadowRoot!.querySelector<WtDialog>("[data-sent-line-dialog]")!;
+  const picker = dialog.querySelector<TillModifierPicker>("till-modifier-picker")!;
+  await picker.updateComplete;
+  picker
+    .shadowRoot!.querySelector('[name="quantity"]')!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "3" } }));
+  await picker.updateComplete;
+  await el.updateComplete;
+  await userEvent.click(el.shadowRoot!.querySelector("[data-sent-change]")!);
+  expect(changes.map(({ patch }) => patch.kitchenAgreed)).toEqual([true]);
+});
+
+it("cancels the dish from Cancel it instead…, passing on that the kitchen has started it", async () => {
+  const { el, panel } = await openFlan(firedFlan());
+  const cancels: unknown[] = [];
+  el.addEventListener("cancel-item", (event) => cancels.push((event as CustomEvent).detail));
+  await tap(el, panel, "[data-sent-line-change]");
+  await tap(el, panel, '[data-sent-change-answer="started"]');
+  await tap(el, panel, '[data-sent-change-kitchen="cancel"]');
+  expect(cancels).toEqual([{ lineId: "l-flan", preparationStarted: true }]);
+});
+
+it("goes back from the started step to the dish's actions, the sheet staying open", async () => {
+  const { el, panel } = await openFlan(firedFlan("preparing"));
+  await tap(el, panel, "[data-sent-line-change]");
+  expect(inSheet(panel, "[data-sent-change-back]")?.textContent?.trim()).toBe("Change…");
+  await tap(el, panel, "[data-sent-change-back]");
+  expect(inSheet(panel, "[data-sent-change-kitchen]")).toBeNull();
+  expect(inSheet(panel, "[data-sent-line-change]")).not.toBeNull();
+  expect(inSheet(panel, "[data-sent-more]")?.hasAttribute("data-open")).toBe(true);
+});
+
+it("takes the started step away when the dish can no longer be changed while it is open", async () => {
+  const { el, panel, recalls } = await openFlan(firedFlan("preparing"));
+  await tap(el, panel, "[data-sent-line-change]");
+  expectKitchenStep(el, panel, recalls);
+  // A live update: the dish's station now takes no change once a dish is fired.
+  Object.assign(el, {
+    ...firedFlan("preparing"),
+    lines: [
+      flanLine({ sentAt: fired, firedAt: fired, state: "preparing", changesAfterSending: "held" }),
+    ],
+  });
+  await el.updateComplete;
+  await panel.updateComplete;
+  expect(inSheet(panel, "[data-sent-change-kitchen-started]")).toBeNull();
+  expect(inSheet(panel, "[data-sent-change-kitchen]")).toBeNull();
+  expect(inSheet(panel, "[data-sent-more]")?.hasAttribute("data-open")).toBe(true);
+  expect(inSheet(panel, "[data-sent-action]")).not.toBeNull();
+  expect(inSheet(panel, "[data-sent-line-change]")).toBeNull();
+  expect(inSheet(panel, "[data-sent-line-void]:not([disabled])")).not.toBeNull();
 });
 
 it("offers no Change… on a bill holding money", async () => {
@@ -450,7 +524,7 @@ it.each([
   },
 );
 
-it("opens the Change dish window when the kitchen started the dish while it was on its way back", async () => {
+it("says the kitchen has started the dish when it started while the dish was on its way back", async () => {
   const { el, panel, recalls } = await openFlan(firedFlan());
   await tap(el, panel, "[data-sent-line-change]");
   await tap(el, panel, '[data-sent-change-answer="not-started"]');
@@ -459,7 +533,8 @@ it("opens the Change dish window when the kitchen started the dish while it was 
   await answer(el, panel, recalls[0]!, { refused: "ticket.already_started", text: "Started." });
   el.groupCommandBusy = false;
   await el.updateComplete;
-  expect(windowOpen(el)).toBe(true);
+  await panel.updateComplete;
+  expectKitchenStep(el, panel, []);
   expect(inSheet(panel, '[role="alert"]')).toBeNull();
 });
 
@@ -527,10 +602,36 @@ it("keeps another row's ⋮ disabled while the app's command runs", async () => 
   expect(other.querySelector("[data-sent-more]")?.hasAttribute("disabled")).toBe(true);
 });
 
-it("opens the Change dish window when the kitchen started the dish during the app's command", async () => {
-  const { el, settle } = await recallWhileBusy();
+it("says the kitchen has started the dish when it started during the app's command", async () => {
+  const { el, panel, settle } = await recallWhileBusy();
   await settle({ refused: "ticket.already_started", text: "Started." });
-  expect(windowOpen(el)).toBe(true);
+  expectKitchenStep(el, panel, []);
+});
+
+it("says the kitchen has started the dish, offering Cancel it instead… alone, when the bill took a payment while the dish was on its way back", async () => {
+  const { el, panel, settle } = await recallWhileBusy();
+  // What the app reads again before it answers: the bill now holding a payment.
+  el.bills = [{ ...bill, hasPayments: true, holdsMoney: true }];
+  await settle({ refused: "ticket.already_started", text: "Started." });
+  expect(inSheet(panel, "[data-sent-more]")?.hasAttribute("data-open")).toBe(true);
+  expect(inSheet(panel, "[data-sent-change-kitchen-started]")?.textContent?.trim()).toBe(
+    "The kitchen has started Flan.",
+  );
+  expect(
+    [...panel.shadowRoot!.querySelectorAll("li[data-open] [data-sent-change-kitchen]")].map((row) =>
+      row.getAttribute("data-sent-change-kitchen"),
+    ),
+  ).toEqual(["cancel"]);
+  expect(inSheet(panel, "[data-sent-change-back]")).not.toBeNull();
+  expect(inSheet(panel, "[data-sent-action]")).toBeNull();
+  expect(inSheet(panel, '[role="alert"]')).toBeNull();
+  await expect
+    .poll(() => deepActive())
+    .toBe(
+      inSheet<WtAnswerRow>(panel, '[data-sent-change-kitchen="cancel"]')?.shadowRoot?.querySelector(
+        "button",
+      ),
+    );
 });
 
 it("opens no Change dish window when the kitchen started the dish after staff closed the sheet", async () => {
@@ -645,6 +746,7 @@ it.each(["bill.payments_received", "ticket.already_started"])(
     // A Change dish sent from the window, its answer still to come.
     await tap(el, panel, "[data-sent-line-change]");
     await tap(el, panel, '[data-sent-change-answer="started"]');
+    await tap(el, panel, '[data-sent-change-kitchen="can"]');
     const dialog = el.shadowRoot!.querySelector<WtDialog>("[data-sent-line-dialog]")!;
     const picker = dialog.querySelector<TillModifierPicker>("till-modifier-picker")!;
     await picker.updateComplete;
@@ -1082,4 +1184,63 @@ it("leaves the same room under a refusal above the question as above the dish's 
   } finally {
     await page.viewport(...previous);
   }
+});
+
+/** The kitchen step's The kitchen can change it, as focus lands inside it. */
+const kitchenCanButton = (panel: TillSentOrders) =>
+  inSheet<WtAnswerRow>(panel, '[data-sent-change-kitchen="can"]')?.shadowRoot?.querySelector(
+    "button",
+  );
+
+it("moves focus to The kitchen can change it once the box says the kitchen started the dish on its way back", async () => {
+  const opened = await openFlan(firedFlan());
+  const { el, panel } = opened;
+  await tap(el, panel, "[data-sent-line-change]");
+  const notStarted = inSheet<WtAnswerRow>(panel, '[data-sent-change-answer="not-started"]')!;
+  await refusedFrom(opened, notStarted, { refused: "ticket.already_started", text: "Started." });
+  expectKitchenStep(el, panel, []);
+  await expect.poll(() => deepActive()).toBe(kitchenCanButton(panel));
+});
+
+it("moves focus to The kitchen can change it when Started is pressed with Enter, and Back returns it to Change…", async () => {
+  const { el, panel } = await openFlan(firedFlan());
+  const change = inSheet<HTMLButtonElement>(panel, "[data-sent-line-change]")!;
+  change.focus();
+  await userEvent.keyboard("{Enter}");
+  await el.updateComplete;
+  await panel.updateComplete;
+  const started = inSheet<WtAnswerRow>(panel, '[data-sent-change-answer="started"]')!;
+  started.focus();
+  await userEvent.keyboard("{Enter}");
+  await el.updateComplete;
+  await panel.updateComplete;
+  expect(inSheet(panel, "[data-sent-change-kitchen]")).not.toBeNull();
+  await expect.poll(() => deepActive()).toBe(kitchenCanButton(panel));
+  inSheet<HTMLButtonElement>(panel, "[data-sent-change-back]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await el.updateComplete;
+  await panel.updateComplete;
+  expect(inSheet(panel, "[data-sent-change-kitchen]")).toBeNull();
+  await expect.poll(() => deepActive()).toBe(inSheet(panel, "[data-sent-line-change]"));
+});
+
+it("keeps the kitchen step without The kitchen can change it once the bill takes a payment", async () => {
+  const { el, panel } = await openFlan(firedFlan("preparing"));
+  await tap(el, panel, "[data-sent-line-change]");
+  expect(inSheet(panel, '[data-sent-change-kitchen="can"]')).not.toBeNull();
+  el.bills = [{ ...bill, hasPayments: true, holdsMoney: true }];
+  await el.updateComplete;
+  await panel.updateComplete;
+  expect(inSheet(panel, '[data-sent-change-kitchen="can"]')).toBeNull();
+  expect(inSheet(panel, '[data-sent-change-kitchen="cancel"]')).not.toBeNull();
+  expect(inSheet(panel, "[data-sent-change-kitchen-started]")?.textContent?.trim()).toBe(
+    "The kitchen has started Flan.",
+  );
+  expect(inSheet(panel, "[data-sent-more]")?.hasAttribute("data-open")).toBe(true);
+  expect(inSheet(panel, "[data-sent-action]")).toBeNull();
+  expect(inSheet(panel, "[data-sent-change-back]")?.textContent?.trim()).toBe("Flan");
+  await tap(el, panel, "[data-sent-change-back]");
+  expect(inSheet(panel, "[data-sent-change-kitchen]")).toBeNull();
+  expect(inSheet(panel, "[data-sent-action]")).not.toBeNull();
+  expect(inSheet(panel, "[data-sent-line-change]")).toBeNull();
 });

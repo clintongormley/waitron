@@ -14,6 +14,7 @@ import { optionAnswers } from "./option-snapshot.js";
 import {
   type SentChangeStep,
   sentChangeAsk,
+  sentChangeKitchen,
   sentStepBack,
   sentChangeRefusal,
 } from "./sent-change-step.js";
@@ -201,13 +202,18 @@ function parts(view: SentDishSheetView, part: SentPartStep): TemplateResult {
 
 /** An opened sent row's More sheet: the dish's facts, then the actions the screen offers for it in
  * order, with Cancel… last; or, where Cancel… or Discount… may take either part
- * of a partly served row and is tapped, which part it takes; or, after Change… on a fired dish not
- * started, whether the kitchen has started it. */
+ * of a partly served row and is tapped, which part it takes; or, after Change… on a fired dish,
+ * whether the kitchen has started it, or what it can do once it has. */
 export function sentDishSheet(view: SentDishSheetView): TemplateResult {
   const { part, change } = view;
   if (part !== undefined) {
     const back = sentStepBack("data-sent-part-back", t(CHOICES[part.action].words), part.back);
     return html`${back}${facts(view)}${parts(view, part)}`;
+  }
+  if (change?.kitchen === true) {
+    const label = change.kitchenCan === undefined ? view.row.name : t("table.change_sent");
+    const back = sentStepBack("data-sent-change-back", label, change.back);
+    return html`${back}${facts(view)}${sentChangeKitchen(change, view.row.name, view.disabled)}`;
   }
   const cancelChoice = view.choices.find((each) => each.action === "void");
   const cancel = cancelChoice === undefined ? nothing : choice(view, cancelChoice);
@@ -257,7 +263,7 @@ export function sentChoices(
     .map((action) => ({
       action,
       act: () => act(action),
-      keepOpen: action === "station" || (action === "change" && offers.change !== "started"),
+      keepOpen: action === "station" || action === "change",
     }));
   return [...plain, ...split("comp"), ...split("void")];
 }

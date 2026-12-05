@@ -103,8 +103,8 @@ const q = <T extends HTMLElement = HTMLElement>(el: TillTableOrderScreen, select
   el.shadowRoot!.querySelector<T>(selector);
 
 /** Opens the ⋮ sheet of `lineId`, from its wholly served row when `fold` is `served`, and taps its
- * Change…, then Started where the sheet asks, which opens the Change dish window, where the sheet
- * offers it. Group 3, the Flan's, is fired. */
+ * Change…, then Started where the sheet asks, then The kitchen can change it, which opens the
+ * Change dish window, where the sheet offers it. Group 3, the Flan's, is fired. */
 async function openRow(
   over: Partial<TillTableOrderScreen>,
   lineId = "l-flan",
@@ -133,6 +133,10 @@ async function openRow(
       '[data-sent-change-answer="started"]',
     );
     if (started !== null) await userEvent.click(started);
+    await el.updateComplete;
+    const can = panel.shadowRoot!.querySelector<HTMLElement>('[data-sent-change-kitchen="can"]');
+    expect(can).not.toBeNull();
+    await userEvent.click(can!);
     await el.updateComplete;
     expect(q<WtDialog>(el, "[data-sent-line-dialog]")!.open).toBe(true);
   }
@@ -558,7 +562,7 @@ it("sends a note change for the row and closes the window", async () => {
     {
       lineNo: 1,
       lineName: "Flan",
-      patch: { note: "warm, no cream", portionLineNos: [] },
+      patch: { note: "warm, no cream", portionLineNos: [], kitchenAgreed: true },
       revision: 9,
       expectedEdit: billEdit,
       saleLine: {
@@ -578,13 +582,18 @@ it("sends a cleared note as null, and a note that opened empty as null", async (
   const seen = changes(el);
   await editNote(el, "");
   await pressChange(el);
-  expect(seen[0]!.patch).toEqual({ note: null, portionLineNos: [] });
+  expect(seen[0]!.patch).toEqual({ note: null, portionLineNos: [], kitchenAgreed: true });
   cleanupWidgets();
   const empty = await openRow({ lines: [line({ note: null })], revision: 9, billEdit });
   const sent = changes(empty);
   await setQuantity(empty, "3");
   await pressChange(empty);
-  expect(sent[0]!.patch).toEqual({ note: null, portionLineNos: [], quantity: "3" });
+  expect(sent[0]!.patch).toEqual({
+    note: null,
+    portionLineNos: [],
+    quantity: "3",
+    kitchenAgreed: true,
+  });
 });
 
 it("sends a changed answer, and leaves the answers out when only the note changed", async () => {
@@ -602,6 +611,7 @@ it("sends a changed answer, and leaves the answers out when only the note change
   expect(seen[0]!.patch).toEqual({
     note: "warm",
     portionLineNos: [],
+    kitchenAgreed: true,
     options: [{ listId: "list-cooked", labelId: "label-medium" }],
   });
   expect(seen[0]!.saleLine).toMatchObject({
@@ -613,7 +623,11 @@ it("sends a changed answer, and leaves the answers out when only the note change
   const sent = changes(noteOnly);
   await editNote(noteOnly, "warm, no salt");
   await pressChange(noteOnly);
-  expect(sent[0]!.patch).toEqual({ note: "warm, no salt", portionLineNos: [] });
+  expect(sent[0]!.patch).toEqual({
+    note: "warm, no salt",
+    portionLineNos: [],
+    kitchenAgreed: true,
+  });
 });
 
 it("hides the dish's answers above the fields while they can be changed", async () => {
@@ -660,7 +674,7 @@ it("raises a row of 2 as one save naming both dishes, with the row's new total",
     {
       lineNo: 1,
       lineName: "Flan",
-      patch: { note: "warm", portionLineNos: [2], quantity: "3" },
+      patch: { note: "warm", portionLineNos: [2], quantity: "3", kitchenAgreed: true },
       revision: 9,
       expectedEdit: billEdit,
       saleLine: { menuItemId: "offer-flan", quantity: "3", options: [], extras: [], note: "warm" },
@@ -696,7 +710,7 @@ it("shows a weighed dish's quantity read-only and sends its note change without 
     {
       lineNo: 1,
       lineName: "Flan",
-      patch: { note: "thin slices", portionLineNos: [] },
+      patch: { note: "thin slices", portionLineNos: [], kitchenAgreed: true },
       revision: 9,
       expectedEdit: billEdit,
       saleLine: {
@@ -737,7 +751,7 @@ it("refuses a lower total at its field, with Cancel… beside it, which asks bef
   await pressChange(el);
   expect(seen).toEqual([]);
   expect(dialog.open).toBe(true);
-  expect(quantityField(el)).toEqual({ error: "Para quitar uno, usa Cancelar…", voidShown: true });
+  expect(quantityField(el)).toEqual({ error: t("table.change_dish_lower"), voidShown: true });
   expect(q(el, "[data-sent-change-void]")!.textContent!.trim()).toBe("Cancelar…");
   await expect.poll(() => footerSentence(el)?.textContent?.trim()).toBe(t("form.fix_fields"));
   expect(q(el, "[data-sent-change]")!.hasAttribute("disabled")).toBe(true);
@@ -753,7 +767,7 @@ it("refuses a lower total at its field, with Cancel… beside it, which asks bef
   expect(dialog.open).toBe(true);
   q(el, "[data-sent-change-void]")!.click();
   await answer("discard");
-  await expect.poll(() => voids).toEqual([{ lineId: "l-flan" }]);
+  await expect.poll(() => voids).toEqual([{ lineId: "l-flan", preparationStarted: true }]);
   await expect.poll(() => dialog.open).toBe(false);
   expect(seen).toEqual([]);
 });
@@ -772,7 +786,12 @@ it("sends a whole total typed with a decimal place as digits only", async () => 
   const seen = changes(el);
   await setQuantity(el, "3.0");
   await pressChange(el);
-  expect(seen[0]!.patch).toEqual({ note: "warm", portionLineNos: [], quantity: "3" });
+  expect(seen[0]!.patch).toEqual({
+    note: "warm",
+    portionLineNos: [],
+    quantity: "3",
+    kitchenAgreed: true,
+  });
   expect(seen[0]!.saleLine!.quantity).toBe("3");
 });
 
@@ -788,14 +807,24 @@ it("sends a dish's extras when they change, and its whole set with any other cha
   await el.updateComplete;
   await pressChange(el);
   const bacon = [{ listId: "list-extras", picks: [{ productId: "p-bacon", quantity: 1 }] }];
-  expect(seen[0]!.patch).toEqual({ note: "warm", portionLineNos: [], extras: bacon });
+  expect(seen[0]!.patch).toEqual({
+    note: "warm",
+    portionLineNos: [],
+    extras: bacon,
+    kitchenAgreed: true,
+  });
   expect(seen[0]!.saleLine!.extras).toEqual(bacon);
   cleanupWidgets();
   const noteOnly = await openRow({ lines, products: [flan, extrasOnly], revision: 9, billEdit });
   const sent = changes(noteOnly);
   await editNote(noteOnly, "warm, no salt");
   await pressChange(noteOnly);
-  expect(sent[0]!.patch).toEqual({ note: "warm, no salt", portionLineNos: [], extras: [] });
+  expect(sent[0]!.patch).toEqual({
+    note: "warm, no salt",
+    portionLineNos: [],
+    extras: [],
+    kitchenAgreed: true,
+  });
 });
 
 /** The fields' tile, or counted row, of the given id. */
@@ -843,7 +872,10 @@ it("sends a tile's change in the dish's patch, and keeps the minimum and Cancel 
   await setQuantity(el, "1");
   await pressChange(el);
   expect(seen).toEqual([]);
-  expect(quantityField(el)).toEqual({ error: t("table.change_dish_lower"), voidShown: true });
+  expect(quantityField(el)).toEqual({
+    error: "The quantity cannot go below what was sent.",
+    voidShown: true,
+  });
   await setQuantity(el, "2");
   await pressChange(el);
   const baconPick = [{ listId: "list-extras", picks: [{ productId: "p-bacon", quantity: 1 }] }];
@@ -851,6 +883,7 @@ it("sends a tile's change in the dish's patch, and keeps the minimum and Cancel 
     {
       note: "warm",
       portionLineNos: [],
+      kitchenAgreed: true,
       options: [{ listId: "list-cooked", labelId: "label-medium" }],
       extras: baconPick,
     },
@@ -890,6 +923,7 @@ it("keeps a weighed dish's amount read-only beside its tiles, with no minimum", 
     {
       note: "warm",
       portionLineNos: [],
+      kitchenAgreed: true,
       options: [{ listId: "list-cooked", labelId: "label-medium" }],
     },
   ]);
@@ -1012,6 +1046,16 @@ async function refuseChange(el: TillTableOrderScreen, lineNo = 1) {
   return seen;
 }
 
+it("still says the kitchen agreed when a refused change is sent again", async () => {
+  const el = await openRow({ lines: [line()], revision: 9, billEdit });
+  const seen = await refuseChange(el);
+  await expect.poll(() => q<WtDialog>(el, "[data-sent-line-dialog]")!.open).toBe(true);
+  const change = q(el, "[data-sent-change]")!;
+  await expect.poll(() => change.hasAttribute("disabled")).toBe(false);
+  await pressChange(el);
+  expect(seen.map(({ patch }) => patch.kitchenAgreed)).toEqual([true, true]);
+});
+
 it("reopens the window as it was left when the kitchen had started the dish, the refusal above the buttons", async () => {
   const el = await openRow({ lines: [line()], revision: 9, billEdit });
   const seen = await refuseChange(el);
@@ -1114,6 +1158,17 @@ it.each([
     await expect.poll(() => dialog.open).toBe(false);
   },
 );
+
+it("passes on from the refused window's Cancel… that the kitchen has started the dish", async () => {
+  const { el, answer, dialog } = await openInApp();
+  const voids: unknown[] = [];
+  el.addEventListener("cancel-item", (event) => voids.push((event as CustomEvent).detail));
+  await refuseChange(el);
+  await expect.poll(() => dialog.open).toBe(true);
+  q(el, "[data-sent-change-refused-void]")!.click();
+  await answer("discard");
+  await expect.poll(() => voids).toEqual([{ lineId: "l-flan", preparationStarted: true }]);
+});
 
 it.each<[string, Partial<TillTableOrderScreen>]>([
   ["its station stops allowing changes", { lines: [line({ changesAfterSending: "never" })] }],

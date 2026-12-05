@@ -2948,7 +2948,7 @@ describe("extras added to a sent dish after its period", () => {
     return el;
   }
 
-  /** Change dish on the sent Omelette, adding bacon, as the order screen sends it. */
+  /** Change dish on the sent Omelette, adding bacon. */
   async function addBacon(el: TillApp): Promise<void> {
     const order = el.shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen")!;
     emit(order, "change-line", {

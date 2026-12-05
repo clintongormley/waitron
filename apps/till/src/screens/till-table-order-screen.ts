@@ -9,6 +9,7 @@ import { flagChoiceStyles, renderFlagChoice } from "../widgets/flag-choice.js";
 import { dishDetailsWindowStyles } from "../widgets/dish-details-window-styles.js";
 import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
 import { tableOrderLoading, tableOrderLoadingStyles } from "./table-order-loading.js";
+import type { CancelItemDetail } from "./item-cancellation.js";
 import { TableDraftPreview, draftPreviewAuthority } from "../state/table-draft-preview.js";
 import {
   newOrderRise,
@@ -113,6 +114,7 @@ import { quantityText, servableDishes, serveListed, trimQuantity } from "../widg
 import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
 import {
   sentChoices,
+  type SentLineAction,
   type SentOffers,
   sentDishSheet,
   sentPartStep,
@@ -893,6 +895,7 @@ export class TillTableOrderScreen extends LitElement {
       setMenuDishes: () => this.#menuDishes(),
       focus: (...selectors) => this.#focusOpenSentRow(...selectors),
       openWindow: (pending) => this.#openSentWindow(pending),
+      cancelStarted: (pending) => this.#actOnSentLine(pending, "void-kitchen-started"),
       dispatch: (detail) => this.#dispatch("recall-line", detail),
       sheetOpen: (lineId) =>
         this.renderRoot
@@ -902,10 +905,6 @@ export class TillTableOrderScreen extends LitElement {
       letGo: (pending, lineId) => {
         this.renderRoot.querySelector("till-sent-orders")?.openMore(lineId)?.hide();
         if (this.sentLinePending === pending) this.sentLinePending = null;
-      },
-      started: (pending, lineId) => {
-        this.renderRoot.querySelector("till-sent-orders")?.openMore(lineId)?.hide();
-        this.sentWindow = pending;
       },
     },
   );
@@ -3022,6 +3021,8 @@ export class TillTableOrderScreen extends LitElement {
     const patch: OrderLinePatch = {
       note: detail.note ?? null,
       portionLineNos: others.map((other) => other.lineNo),
+      // Staff reach the window only through The kitchen can change it, or a refusal reopening it.
+      kitchenAgreed: true,
     };
     // The server takes a row's total only as digits, so "3.0" goes as "3".
     const quantity = detail.quantity === undefined ? undefined : trimQuantity(detail.quantity);
@@ -3201,7 +3202,7 @@ export class TillTableOrderScreen extends LitElement {
 
   #actOnSentLine(
     pending: typeof this.sentLinePending,
-    action: "fire" | "station" | "void" | "comp" | "void-served" | "comp-served",
+    action: SentLineAction | "void-kitchen-started",
     asked = false,
   ): void {
     if (
@@ -3218,10 +3219,12 @@ export class TillTableOrderScreen extends LitElement {
       return;
     }
     const apart = action === "void-served" || action === "comp-served";
+    const started = action === "void-kitchen-started";
     const own = this.#sentLineMembers();
     const members = apart ? this.#sentServedApart(own, this.#sentTakeBack(own)) : own;
     const slice = members?.[0];
     if (apart) action = action === "void-served" ? "void" : "comp";
+    else if (started) action = "void";
     if (
       members === undefined ||
       slice === undefined ||
@@ -3241,7 +3244,11 @@ export class TillTableOrderScreen extends LitElement {
     else if (action === "comp")
       this.#dispatch("adjust", { kind: "comp", target: this.#sentCompTarget(members)! });
     else if (action === "void")
-      this.#dispatch("cancel-item", { lineId: slice.row.lineId, ...lineIds });
+      this.#dispatch("cancel-item", {
+        lineId: slice.row.lineId,
+        ...lineIds,
+        ...(started ? { preparationStarted: true } : {}),
+      } satisfies CancelItemDetail);
     else {
       this.sentStationAsking = pending;
       this.#dispatch("move-station", {
@@ -3310,15 +3317,7 @@ export class TillTableOrderScreen extends LitElement {
         this.sentStationAsking !== null ||
         recall?.busy === true,
       asking: this.sentStationAsking === pending,
-      change: recall && {
-        ask: recall.ask && (recall.busy || offers.change === "ask"),
-        busy: recall.busy,
-        refusal: recall.refusal,
-        cancelOnly: recall.cancelOnly,
-        notStarted: () => this.#change.recall(pending, offers),
-        started: () => this.#openSentWindow(pending),
-        back: () => this.#change.change(pending, false, offers),
-      },
+      change: this.#change.step(pending, offers),
       choices: sentChoices(
         recall?.busy === true && !recall.ask ? { ...recall.shown, change: "recall" } : offers,
         (action) =>
@@ -3479,7 +3478,7 @@ export class TillTableOrderScreen extends LitElement {
                   variant="secondary"
                   data-sent-change-void
                   ?disabled=${disabled}
-                  @click=${() => this.#actOnSentLine(pending, "void")}
+                  @click=${() => this.#actOnSentLine(pending, "void-kitchen-started")}
                   >${t("table.void_line")}</wt-button
                 ></till-modifier-picker
               >`,
@@ -3510,7 +3509,7 @@ export class TillTableOrderScreen extends LitElement {
           >${t("table.submitted_close")}</wt-button
         >
         ${seed === undefined ? nothing : html`<wt-button data-sent-change variant=${changeReady ? "primary" : "secondary"} ?disabled=${!changeReady} @click=${() => this.renderRoot.querySelector<TillModifierPicker>("[data-sent-change-fields]")?.confirm()}>${t("table.change_dish")}</wt-button>`}
-        ${refusedVoid ? html`<wt-button variant="secondary" data-sent-change-refused-void ?disabled=${disabled} @click=${() => this.#actOnSentLine(pending, "void")}>${t("table.void_line")}</wt-button>` : nothing}
+        ${refusedVoid ? html`<wt-button variant="secondary" data-sent-change-refused-void ?disabled=${disabled} @click=${() => this.#actOnSentLine(pending, "void-kitchen-started")}>${t("table.void_line")}</wt-button>` : nothing}
         ${refusedComp ? html`<wt-button variant="secondary" data-sent-change-refused-comp ?disabled=${disabled} @click=${() => this.#actOnSentLine(pending, "comp")}>${t("comp.title")}</wt-button>` : nothing}
       </wt-form-actions>
     </wt-dialog>`;

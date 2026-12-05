@@ -1636,7 +1636,7 @@ export const en = {
   "table.send_these_one": "Send 1 now",
   // Per-line kitchen actions
   "table.change_dish": "Change dish",
-  "table.change_dish_lower": "To take one off, use Cancel…",
+  "table.change_dish_lower": "The quantity cannot go below what was sent.",
   "table.change_dish_started": "{dish} is already being made and can no longer be changed.",
   "table.change_dish_started_named":
     "{name} has already started {dish}, so it can no longer be changed.",
@@ -1655,6 +1655,9 @@ export const en = {
   "table.sent_started": "Started",
   "table.change_to_new_order": "Back to New order",
   "table.change_taking_back": "Taking {dish} back to New order…",
+  "table.change_kitchen_started": "The kitchen has started {dish}.",
+  "table.change_kitchen_can": "The kitchen can change it",
+  "table.change_cancel_instead": "Cancel it instead…",
   "table.change_paid": "This bill has taken a payment, so {dish} can't go back to New order.",
   "table.change_choice_gone": "{choice} is no longer offered for {dish}.",
   "table.change_choices_gone": "{choices} are no longer offered for {dish}.",
@@ -4661,7 +4664,7 @@ export const es: Record<StringKey, string> = {
   "table.send_these": "Enviar estos {n} ya",
   "table.send_these_one": "Enviar 1 ya",
   "table.change_dish": "Cambiar plato",
-  "table.change_dish_lower": "Para quitar uno, usa Cancelar…",
+  "table.change_dish_lower": "La cantidad no puede ser menor que la enviada.",
   "table.change_dish_started": "{dish} ya se está preparando y no se puede cambiar.",
   "table.change_dish_started_named": "{name} ya ha empezado {dish}, así que no se puede cambiar.",
   "table.change_dish_started_void": "{dish} ya se está preparando y no se puede cambiar.",
@@ -4677,6 +4680,9 @@ export const es: Record<StringKey, string> = {
   "table.sent_started": "Empezado",
   "table.change_to_new_order": "Vuelve a Nuevo pedido",
   "table.change_taking_back": "Devolviendo {dish} a Nuevo pedido…",
+  "table.change_kitchen_started": "La cocina ya ha empezado {dish}.",
+  "table.change_kitchen_can": "La cocina puede cambiarlo",
+  "table.change_cancel_instead": "Cancelarlo en su lugar…",
   "table.change_paid":
     "Esta cuenta ya tiene un pago, así que {dish} no puede volver a Nuevo pedido.",
   "table.change_choice_gone": "{choice} ya no se ofrece para {dish}.",

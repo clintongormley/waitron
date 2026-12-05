@@ -84,15 +84,19 @@ export function sentFacts(panel: LitElement): HTMLElement {
   return facts!;
 }
 
-/** Opens `lineId`'s ⋮ sheet, a fired dish the kitchen has not started, and taps its Change… and
- * then Started, which opens the Change dish window. */
+/** Opens `lineId`'s ⋮ sheet, a fired dish the kitchen has not started, and taps its Change…,
+ * Started and The kitchen can change it, which opens the Change dish window. */
 export async function openSentChange(
   panel: LitElement,
   lineId: string,
   kind?: SentRowKind,
 ): Promise<void> {
   await openSentDetails(panel, lineId, kind);
-  for (const selector of ["[data-sent-line-change]", '[data-sent-change-answer="started"]']) {
+  for (const selector of [
+    "[data-sent-line-change]",
+    '[data-sent-change-answer="started"]',
+    '[data-sent-change-kitchen="can"]',
+  ]) {
     const tap = panel.shadowRoot!.querySelector<HTMLElement>(`li[data-open] ${selector}`);
     expect(tap, `${selector} for ${lineId} is offered`).not.toBeNull();
     await userEvent.click(tap!);

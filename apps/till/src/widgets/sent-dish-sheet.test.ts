@@ -146,6 +146,26 @@ it.each(["en", "es"] as const)(
   },
 );
 
+it.each([
+  ["en", en],
+  ["es", es],
+] as const)(
+  "names Change… on the kitchen step's Back while it is offered, and the dish once it is not (%s)",
+  (locale, words) => {
+    setLocale(locale);
+    const kitchen = step({
+      ask: false,
+      kitchen: true,
+      kitchenCan: vi.fn(),
+      cancelInstead: vi.fn(),
+    });
+    const back = (change: SentChangeStep) =>
+      changeSheet(change).querySelector("[data-sent-change-back]")!.textContent!.trim();
+    expect(back(kitchen)).toBe(words["table.change_sent"]);
+    expect(back({ ...kitchen, kitchenCan: undefined })).toBe("Flan");
+  },
+);
+
 it("keeps the step's answers from acting while the sheet is disabled, the busy one keeping focus", () => {
   const change = step({ busy: true });
   const host = changeSheet(change, { disabled: true });
@@ -163,4 +183,49 @@ it("keeps every answer from acting while the sheet is disabled and nothing is bu
   const host = changeSheet(step(), { disabled: true });
   const rows = [...host.querySelectorAll<HTMLElement>("wt-answer-row")];
   expect(rows.map((one) => one.hasAttribute("disabled"))).toEqual([true, true]);
+});
+
+it.each([
+  ["en", en],
+  ["es", es],
+] as const)(
+  "groups the kitchen step's rows under its sentence, so a row read alone names the dish (%s)",
+  (locale, words) => {
+    setLocale(locale);
+    const sentence = words["table.change_kitchen_started"].replace("{dish}", "Flan");
+    const host = changeSheet(
+      step({ ask: false, kitchen: true, kitchenCan: vi.fn(), cancelInstead: vi.fn() }),
+    );
+    expect(host.querySelector("[data-sent-change-kitchen-started]")!.textContent!.trim()).toBe(
+      sentence,
+    );
+    const group = host.querySelector('[data-sent-change-answers][role="group"]');
+    expect(group?.getAttribute("aria-label")).toBe(sentence);
+    expect(
+      [...group!.querySelectorAll("[data-sent-change-kitchen]")].map((row) =>
+        row.getAttribute("data-sent-change-kitchen"),
+      ),
+    ).toEqual(["can", "cancel"]);
+  },
+);
+
+it("offers The kitchen can change it and Cancel it instead… on the kitchen step only where each is offered", () => {
+  const offered = step({
+    ask: false,
+    kitchen: true,
+    kitchenCan: vi.fn(),
+    cancelInstead: vi.fn(),
+  });
+  const rows = (change: SentChangeStep) =>
+    [...changeSheet(change).querySelectorAll<HTMLElement>("[data-sent-change-kitchen]")].map(
+      (row) => row.getAttribute("data-sent-change-kitchen"),
+    );
+  expect(rows(offered)).toEqual(["can", "cancel"]);
+  expect(rows({ ...offered, cancelInstead: undefined })).toEqual(["can"]);
+  expect(rows({ ...offered, kitchenCan: undefined })).toEqual(["cancel"]);
+  const host = changeSheet(offered);
+  host.querySelector<HTMLElement>('[data-sent-change-kitchen="cancel"]')!.click();
+  expect(offered.cancelInstead).toHaveBeenCalledOnce();
+  host.querySelector<HTMLElement>('[data-sent-change-kitchen="can"]')!.click();
+  expect(offered.kitchenCan).toHaveBeenCalledOnce();
 });

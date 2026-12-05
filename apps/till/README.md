@@ -38,8 +38,9 @@ second bill choice. To fire only some dishes, select them and press **Fire**. Fr
 cannot currently be sold stay in New order.
 
 Use **Change…** under a sent dish's **More** (⋮) to take a held or not-started dish back to **New
-order** to change and send again; for a started dish it opens **Change dish**, where the box takes
-only a higher count. It is hidden while the bill holds a payment, and on a served, discounted,
+order** to change and send again; for a started dish it says the kitchen has started it and offers
+**The kitchen can change it**, which opens **Change dish**, or **Cancel it instead…**, which opens
+**Cancel item**. It is hidden while the bill holds a payment, and on a served, discounted,
 set-menu, own-price or partly cancelled dish.
 Use **Cancel item** to remove sent dishes. At the counter, × on a sent dish opens the same
 cancellation window. Unsent dishes stay in **New order**, where you can edit or remove them

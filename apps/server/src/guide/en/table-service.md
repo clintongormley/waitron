@@ -644,8 +644,9 @@ such as **Serve 3** serves them all. A row of two or more dishes, marked by an a
 [**Move dishes**](table-service.md#move-dishes) lets you choose how many of a row go to another bill, each with
 its own extras. **Discount** and **Cancel** work on the row and let you choose how many of its dishes.
 **Change…**, under **More** (⋮), takes a held or not-started row back to **New order** to change
-and send again; for a row the station has started, or when you answer **Started**, it opens **Change dish**, which changes every dish of the row and
-lets you increase its count. Once the station has started the row, only a higher count is taken. To reduce the count, use **Cancel…**, which opens **Cancel item**. Choose **Fire now** under
+and send again; for a row the station has started, or when you answer **Started**, it says the kitchen has started
+it; check with the kitchen, then **The kitchen can change it** opens **Change dish**, which changes every dish of
+the row and lets you increase its count. To reduce the count, use **Cancel…**, which opens **Cancel item**. Choose **Fire now** under
 a held row's **More** (⋮) to send every dish in that row, with its extras.
 
 Allergens and diet labels come from the published menu. A sent dish's details on the till keep what

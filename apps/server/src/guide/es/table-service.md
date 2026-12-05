@@ -685,9 +685,9 @@ los sirve todos. Una fila de dos o más platos, marcada con una flecha después 
 elegir cuántos platos de una fila pasan a otra cuenta, cada uno con sus extras. **Descuento** y
 **Cancelar** actúan sobre la fila y te dejan elegir cuántos de sus platos. **Cambiar…**, en
 **Más** (⋮), devuelve una fila en espera o aún no empezada a **Nuevo pedido** para cambiarla y
-enviarla de nuevo; en una fila que la estación ya ha empezado, o si respondes **Empezado**, abre **Cambiar plato**, que cambia todos sus platos y permite
-aumentar la cantidad. Cuando la estación ya ha empezado la fila, solo se acepta una cantidad mayor.
-Para reducirla, usa **Cancelar…**. Elige **Marchar ya** en **Más** (⋮) de una fila en
+enviarla de nuevo; en una fila que la estación ya ha empezado, o si respondes **Empezado**, dice que la cocina
+ya la ha empezado; consulta con la cocina, y **La cocina puede cambiarlo** abre **Cambiar plato**, que cambia todos sus
+platos y permite aumentar la cantidad. Para reducirla, usa **Cancelar…**. Elige **Marchar ya** en **Más** (⋮) de una fila en
 espera para enviar todos sus platos con sus extras.
 
 Los alérgenos y las etiquetas dietéticas vienen de la carta publicada. Los detalles de un plato

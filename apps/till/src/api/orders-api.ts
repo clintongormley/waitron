@@ -239,6 +239,8 @@ export interface OrderLinePatch {
   /** The other line numbers of the same Sent row, changed in the same save. `quantity` is the
    * row's total, a whole number no lower than it is now; a weighed dish leaves `quantity` out. */
   portionLineNos: number[];
+  /** Staff checked with the kitchen, which agreed to change the started dish. */
+  kitchenAgreed?: true;
 }
 
 export class OrdersApi extends FloorApi {
