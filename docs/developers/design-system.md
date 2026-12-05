@@ -2660,6 +2660,11 @@ its width changes, the table sets `narrow` at 440 px or less and removes it abov
 Each time it starts watching a box (its first draw, or a return to the page) it reads the box's width at once,
 unless the box is hidden and reads 0 wide, so a table 440 px wide or less is narrow from its first frame (guard: the "phone layout or not
 from the first frame" cases in `packages/ui/src/components/wt-data-table.lifecycle.test.ts`).
+A hidden box's 0 width changes nothing. A screen that shows a table it drew hidden calls the table's
+`measureWidth()` before the next frame, which sets or removes `narrow` from the box's width at once;
+the Products browser does when its products load. Without that call the layout follows a frame
+after the table is first shown (guards: the "measured when shown" cases in the same file and the
+"held hidden until the products load" cases in `apps/dashboard/src/widgets/product-browser.test.ts`).
 A screen may style its cells on
 `wt-data-table[narrow]`, as the Products tree does for its category name box. An always-open
 tree can set `hide-tree-spacer` to omit the arrow gap while keeping the nesting indent.

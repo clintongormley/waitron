@@ -1021,9 +1021,12 @@ export class WtDataTable<Row = unknown> extends LitElement {
   #restored = false;
   /** A CSS condition cannot read a token, so the width is compared here and the host carries the
    * answer as `narrow`. Setting it inside the callback would let rules keyed on `narrow` resize
-   * the box this observer watches, which Chromium reports as a ResizeObserver loop. */
+   * the box this observer watches, which Chromium reports as a ResizeObserver loop. A hidden box's
+   * 0 is no width to lay out for. */
   readonly #scrollObserver = new ResizeObserver((entries) => {
-    for (const { contentRect } of entries) this.#scrollWidth = contentRect.width;
+    const width = entries.at(-1)!.contentRect.width;
+    if (width === 0) return;
+    this.#scrollWidth = width;
     if (this.#narrowFrame !== null) return;
     this.#narrowFrame = requestAnimationFrame(() => {
       this.#narrowFrame = null;
@@ -1062,7 +1065,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
   });
   #hostWidth = 0;
   #widthsReleased = false;
-  #observedScroll: Element | null = null;
+  #observedScroll: HTMLElement | null = null;
   /** Keeps a revealed or focused row clear of the headings held over the top of the box. */
   readonly #headObserver = new ResizeObserver(() => this.#padScroll());
   #observedHead: Element | null = null;
@@ -1114,17 +1117,21 @@ export class WtDataTable<Row = unknown> extends LitElement {
     }
     if (!this.isConnected || scroll === this.#observedScroll) return;
     if (this.#observedScroll) this.#scrollObserver.unobserve(this.#observedScroll);
+    this.#observedScroll = scroll;
     if (scroll) {
-      // `.scroll` has no padding: its clientWidth is the observer's contentRect width, to the pixel.
-      // A hidden box reads 0, which is no width to lay out for; the observer decides once it reports.
-      const width = scroll.clientWidth;
-      if (width > 0) {
-        this.#scrollWidth = width;
-        this.toggleAttribute("narrow", width <= NARROW_TABLE_WIDTH);
-      }
+      this.measureWidth();
       this.#scrollObserver.observe(scroll);
     }
-    this.#observedScroll = scroll;
+  }
+
+  /** Takes the phone layout or not from the scrolling box's width now. A screen that shows a table
+   * it drew hidden calls this before the next frame, or the layout follows a frame later. */
+  measureWidth(): void {
+    // `.scroll` has no padding: its clientWidth is the observer's contentRect width, to the pixel.
+    const width = this.#observedScroll?.clientWidth ?? 0;
+    if (width === 0) return;
+    this.#scrollWidth = width;
+    this.toggleAttribute("narrow", width <= NARROW_TABLE_WIDTH);
   }
 
   #cancelNarrowFrame(): void {

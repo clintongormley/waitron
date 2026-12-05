@@ -322,6 +322,7 @@ export class ProductBrowser extends LitElement {
       ),
     );
     if (this.tableHidden) return;
+    if (changed.get("tableHidden") === true) this.#list()?.fitShownTable();
     if (["selected", "search", "products", "categories"].some((key) => changed.has(key)))
       void this.#refreshHiddenSelected();
     const saved = this.hiddenSave;

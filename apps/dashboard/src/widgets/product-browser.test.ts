@@ -1261,6 +1261,43 @@ it("returns focus to the view switch when clearing a search on an empty Tree", a
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(viewControl(el)));
 });
 
+it.each([
+  ["tree", 390, true],
+  ["list", 390, true],
+  ["tree", 1280, false],
+  ["list", 1280, false],
+])(
+  "draws a %s held hidden until the products load in its %i px layout from its first visible frame",
+  async (view, width, phone) => {
+    const viewport = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(width, 844);
+    localStorage.setItem("waitron.products.view", view);
+    const el = await mountBrowser({ tableHidden: true });
+    const table = await tableOf(el);
+    for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
+    expect(table.hasAttribute("narrow")).toBe(false);
+    // Made after the table's and the list's own watchers, so it hears the first visible width after
+    // they do, in the same rendering step.
+    const shown = new Promise<[boolean, boolean]>((resolve) => {
+      const probe = new ResizeObserver(([entry]) => {
+        if (entry!.contentRect.width === 0) return;
+        probe.disconnect();
+        resolve([table.hasAttribute("narrow"), table.hasAttribute("data-phone")]);
+      });
+      probe.observe(table.shadowRoot!.querySelector(".scroll")!);
+    });
+    const errors: string[] = [];
+    const record = (event: ErrorEvent) => errors.push(event.message);
+    addEventListener("error", record);
+    onTestFinished(() => removeEventListener("error", record));
+    el.tableHidden = false;
+    expect(await shown).toEqual([phone, phone]);
+    for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
+    expect(errors).toEqual([]);
+  },
+);
+
 it("forgets a Category sort when leaving List and restores Name after a reload", async () => {
   const viewport = [innerWidth, innerHeight] as const;
   onTestFinished(() => page.viewport(...viewport));

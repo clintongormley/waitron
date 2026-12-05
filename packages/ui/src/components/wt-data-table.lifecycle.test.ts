@@ -379,6 +379,44 @@ test("a tree first put in a hidden place does not take the phone layout from its
   expect(el.hasAttribute("narrow")).toBe(true);
 });
 
+test.each([
+  [390, true],
+  [1280, false],
+])(
+  "a dense-row table drawn hidden and measured when shown %i px wide has its phone layout or not from its first visible frame",
+  async (width, narrow) => {
+    const place = await mount(`<div hidden style="width: ${width}px"></div>`);
+    const el = document.createElement("wt-data-table") as WtDataTable<Item>;
+    Object.assign(el, { rows: items, columns: [nameColumn], rowKey: (item: Item) => item.id });
+    el.denseRows = true;
+    el.setAttribute("aria-label", "Items");
+    place.append(el);
+    const errors: string[] = [];
+    const record = (event: ErrorEvent) => errors.push(event.message);
+    addEventListener("error", record);
+    onTestFinished(() => removeEventListener("error", record));
+    await el.updateComplete;
+    await frames();
+    expect(el.hasAttribute("narrow")).toBe(false);
+    // Made after the table's own watcher, so it hears the first visible width after the table does,
+    // in the same rendering step.
+    const shown = new Promise<boolean>((resolve) => {
+      const probe = new ResizeObserver(([entry]) => {
+        if (entry!.contentRect.width === 0) return;
+        probe.disconnect();
+        resolve(el.hasAttribute("narrow"));
+      });
+      probe.observe(part(el, ".scroll"));
+    });
+    place.hidden = false;
+    el.measureWidth();
+    expect(await shown).toBe(narrow);
+    await frames();
+    expect(el.hasAttribute("narrow")).toBe(narrow);
+    expect(errors).toEqual([]);
+  },
+);
+
 test("the toolbar's buttons and the Customise dialog's grips and eyes each draw a picture", async () => {
   const el = await itemTable();
   await userEvent.click(part(el, ".columns-trigger"));
