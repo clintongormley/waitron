@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -84,7 +85,7 @@ const field = (el: TillBillRefundDialog, name: string) =>
       value: string;
       updateComplete: Promise<unknown>;
     }
-  >(`:is(wt-input, wt-combobox)[name="${name}"]`);
+  >(`:is(wt-input, wt-price-input, wt-combobox)[name="${name}"]`);
 const actions = (el: TillBillRefundDialog) =>
   root(el).querySelector<HTMLElement & { error: string }>("wt-form-actions")!;
 const button = (el: TillBillRefundDialog, selector: string) =>
@@ -632,3 +633,62 @@ for (const locale of ["en", "es"]) {
     }
   });
 }
+
+describe("till-bill-refund-dialog: the part amount on the till keypad", () => {
+  async function pressPad(el: TillBillRefundDialog, keys: string): Promise<void> {
+    for (const key of keys) {
+      root(el)
+        .querySelector("till-numeric-pad")!
+        .shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!
+        .click();
+      await el.updateComplete;
+    }
+  }
+
+  it("types the part on the keypad under the field, with the device keyboard shut", async () => {
+    const el = await mount({ payment: cardWithTip });
+    const asked = capture<RefundAsk>(el, "bill-refund-continue");
+    expect(root(el).querySelector("till-numeric-pad")).toBeNull();
+    await pick(el, "part");
+    await choose(el, "much");
+    await field(el, "amount")!.updateComplete;
+    expect(field(el, "amount")!.shadowRoot!.querySelector("input")!.inputMode).toBe("none");
+    const pad = root(el).querySelector("till-numeric-pad")!;
+    expect(field(el, "amount")!.compareDocumentPosition(pad)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    await pressPad(el, "2.5");
+    await click(el, "[data-refund-continue]");
+    expect(asked).toEqual([
+      { appliedAmount: "2.50", tipAmount: "0.00", reason: "Charged too much" },
+    ]);
+  });
+
+  it("marks a part over what the payment took as it is typed, and refunds nothing", async () => {
+    const el = await mount();
+    const asked = capture<RefundAsk>(el, "bill-refund-continue");
+    await pick(el, "part");
+    await choose(el, "much");
+    await pressPad(el, "50.01");
+    expect(field(el, "amount")!.error).toBe(
+      t("bill_refund.amount_invalid").replace("{amount}", money("50.00")),
+    );
+    expect(button(el, "[data-refund-continue]").disabled).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(asked).toEqual([]);
+  });
+
+  it("refunds on the keypad's Enter", async () => {
+    const el = await mount();
+    const asked = capture<RefundAsk>(el, "bill-refund-continue");
+    await pick(el, "part");
+    await choose(el, "much");
+    await pressPad(el, "5");
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(asked).toEqual([
+      { appliedAmount: "5.00", tipAmount: "0.00", reason: "Charged too much" },
+    ]);
+  });
+});

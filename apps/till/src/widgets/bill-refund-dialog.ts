@@ -1,6 +1,5 @@
 import { recoveryLink, recoveryRefusalText } from "./recovery-refusal.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
-import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { MONEY_SCALE, compareDecimal, decimal, formatMoney, toScale } from "@waitron/shared";
 import {
@@ -18,6 +17,8 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
 import { choiceStackStyles } from "./choice-styles.js";
 import { trackDialog } from "./track-dialog.js";
+import { amountEntry } from "./till-amount-entry.js";
+import { pressIfEnabled } from "../state/pad-keys.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { AdjustmentReason, BillPaymentView } from "../api/payments-api.js";
@@ -449,8 +450,18 @@ export class TillBillRefundDialog extends LitElement {
     </wt-button>`;
   }
 
+  /** Every check once Continue was pressed; before that, only a typed part's own. */
+  #shownOwnErrors(): Map<Field, string> {
+    const own = this.#ownErrors();
+    if (this.#feedback.attempted) return own;
+    const amount = own.get("amount");
+    return amount === undefined || this.typedAmountValue.trim() === ""
+      ? new Map()
+      : new Map([["amount", amount]]);
+  }
+
   #form(): TemplateResult {
-    const own = this.#feedback.attempted ? this.#ownErrors() : new Map<Field, string>();
+    const own = this.#shownOwnErrors();
     const errors = this.#fieldErrors(own);
     const left = this.#left();
     const giving = this.#part() ? this.#partAmount() : left.total;
@@ -555,24 +566,28 @@ export class TillBillRefundDialog extends LitElement {
       </fieldset>
       ${
         this.howMuch === "part"
-          ? html`<wt-input
-              name="amount"
-              decimal-locale=${currentLocale()}
-              autocomplete="off"
-              .disabled=${this.busy}
-              .label=${t("bill_refund.amount")}
-              .value=${live(this.typedAmountValue)}
-              .required=${true}
-              .error=${error ?? ""}
-              @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                event.stopPropagation();
-                if (!this.isConnected || !this.active || this.busy) return;
-                this.typedAmountValue = event.detail.value;
-                this.#changed("amount");
-              }}
-            ></wt-input>`
+          ? this.#amountEntry(error)
           : nothing
       }`;
+  }
+
+  #amountEntry(error: string | undefined): TemplateResult {
+    const entry = amountEntry({
+      name: "amount",
+      label: t("bill_refund.amount"),
+      required: true,
+      value: this.typedAmountValue,
+      error: error ?? "",
+      disabled: this.busy,
+      change: (event) => {
+        event.stopPropagation();
+        if (!this.isConnected || !this.active || this.busy) return;
+        this.typedAmountValue = event.detail.value;
+        this.#changed("amount");
+      },
+      enter: () => pressIfEnabled(this.shadowRoot!.querySelector("[data-refund-continue]")),
+    });
+    return html`${entry.field}${entry.pad}`;
   }
 
   #terminalStep(): TemplateResult {

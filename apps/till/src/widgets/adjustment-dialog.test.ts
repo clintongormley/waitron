@@ -87,7 +87,7 @@ const actions = (el: TillAdjustmentDialog) =>
   root(el).querySelector<HTMLElement & { error: string }>("wt-form-actions")!;
 const field = (el: TillAdjustmentDialog, name: string) =>
   root(el).querySelector<
-    HTMLElement & { error: string; required: boolean; updateComplete: Promise<unknown> }
+    HTMLElement & { error: string; required: boolean; value: string; updateComplete: Promise<unknown> }
   >(`:is(wt-input, wt-price-input)[name="${name}"]`)!;
 const fieldsetError = (el: TillAdjustmentDialog, which: string) =>
   root(el).querySelector(`[data-error-for="${which}"]`)?.textContent?.trim() ?? "";
@@ -1292,7 +1292,7 @@ describe("till-adjustment-dialog: amounts on the till keypad", () => {
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
     await pressPad(el, "2.5");
-    expect((field(el, "amount") as HTMLElement & { value: string }).value).toBe("2.5");
+    expect(field(el, "amount").value).toBe("2.5");
     await press(continueButton(el), el);
     expect(asked).toEqual([
       { action: "discount_amount", reasonId: "Staff meal", note: null, amount: "2.5" },
