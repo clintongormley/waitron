@@ -45,18 +45,22 @@ function pay(billId: string, cookie: string, body: Record<string, unknown>) {
   });
 }
 
+type Own = { ownReceipt: true; invoice?: ItemsInvoiceChoice } | Record<string, never>;
+
 /** A €30 reader card on the first till whose collect waits: its answer, and its release. */
-async function heldCard(
-  billId: string,
-  own: { ownReceipt: true; invoice?: ItemsInvoiceChoice } | Record<string, never>,
-) {
+function heldCard(billId: string, own: Own) {
+  return heldCardOn(billId, venue().cookie, "30.00", own);
+}
+
+/** A reader card of `amount` on the till `cookie` signs in, whose collect waits. */
+async function heldCardOn(billId: string, cookie: string, amount: string, own: Own) {
   const release = venue().card.holdNextCollect();
   const calls = venue().card.collectCalls.length;
-  const answer = pay(billId, venue().cookie, {
-    amount: "30.00",
+  const answer = pay(billId, cookie, {
+    amount,
     method: "card",
     entry: "reader",
-    applied: "30.00",
+    applied: amount,
     ...own,
   });
   await vi.waitFor(() => expect(venue().card.collectCalls.length).toBe(calls + 1));
@@ -114,7 +118,7 @@ async function filedKind(saleId: string) {
 }
 
 /** The card held at the reader, the rest taken in cash on the other till, then the card released. */
-async function cardCompletesAfterCash(billId: string, own: Parameters<typeof heldCard>[1]) {
+async function cardCompletesAfterCash(billId: string, own: Own) {
   const card = await heldCard(billId, own);
   const cash = await cashOnOtherTill(billId, "40.00");
   expect(cash.status, JSON.stringify(cash.json)).toBe(200);
@@ -210,5 +214,145 @@ describe("a reader card with its own receipt that completes after another till t
     expect(await advancesOf(billId)).toEqual([]);
     expect(await billSales(billId)).toEqual([expect.objectContaining({ total: 7000 })]);
     expect(saleCount() - before).toBe(1);
+  });
+});
+
+const ACME_OWN = { ownReceipt: true, invoice: { invoiceType: "F1", recipient: ACME } } as const;
+
+/** The bill's €30 F1 advance to Acme and its own invoice for the €40 rest, which `completing`
+ * answered, and no other sale since `before`. */
+async function expectAcmeAdvanceAndRest(
+  billId: string,
+  completing: Awaited<ReturnType<typeof pay>>,
+  before: number,
+) {
+  const advances = await advancesOf(billId);
+  expect(advances).toHaveLength(1);
+  const advanceId = advances[0]!.advanceSaleId;
+  expect(await saleWithSeries(advanceId)).toEqual({
+    total: 3000,
+    customer: "12345678Z",
+    customerName: "Acme Travel SL",
+    purpose: "full",
+    workingOrderId: null,
+  });
+  expect(await filedKind(advanceId)).toBe("F1");
+  const [rest, ...others] = await billSales(billId);
+  expect(others).toEqual([]);
+  expect(rest).toMatchObject({ total: 4000, customer: null });
+  expect(await filedKind(rest!.id)).toBe("F2");
+  expect(completing.json.invoice).toMatchObject({ total: "40.00" });
+  expect((completing.json.invoice as { lines: unknown[] }).lines.at(-1)).toMatchObject({
+    gross: "-30.00",
+  });
+  expect(saleCount() - before).toBe(2);
+}
+
+async function released(card: Awaited<ReturnType<typeof heldCardOn>>) {
+  card.release();
+  const answer = await card.answer;
+  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  return answer;
+}
+
+describe("a reader card with its own receipt while another till's reader card is under way", () => {
+  it("started after the other card and released after it is its own €30 F1 advance, and the bill's invoice is the €40 rest", async () => {
+    const billId = await bill70();
+    const before = saleCount();
+    const other = await heldCardOn(billId, venue().cookie2, "40.00", {});
+    const own = await heldCard(billId, ACME_OWN);
+
+    expect((await released(other)).json.invoice).toBeUndefined();
+    const captured = await released(own);
+
+    await expectAcmeAdvanceAndRest(billId, captured, before);
+  });
+
+  it("started after the other card and released before it is its own €30 F1 advance, and the bill's invoice is the €40 rest", async () => {
+    const billId = await bill70();
+    const before = saleCount();
+    const other = await heldCardOn(billId, venue().cookie2, "40.00", {});
+    const own = await heldCard(billId, ACME_OWN);
+
+    expect((await released(own)).json.invoice).toBeUndefined();
+    const captured = await released(other);
+
+    await expectAcmeAdvanceAndRest(billId, captured, before);
+  });
+
+  it("started before another card with its own receipt and released before it, each is its own advance and the bill's invoice is €0", async () => {
+    const billId = await bill70();
+    const before = saleCount();
+    const own = await heldCard(billId, ACME_OWN);
+    const other = await heldCardOn(billId, venue().cookie2, "40.00", { ownReceipt: true });
+
+    await released(own);
+    await released(other);
+
+    const advances = await inTx(venue(), (tx) =>
+      tx
+        .select({ total: sales.total, customer: sales.counterpartyTaxId })
+        .from(billAdvances)
+        .innerJoin(sales, eq(sales.id, billAdvances.advanceSaleId))
+        .where(eq(billAdvances.workingOrderId, billId)),
+    );
+    expect(advances).toEqual(
+      expect.arrayContaining([
+        { total: 3000, customer: "12345678Z" },
+        { total: 4000, customer: null },
+      ]),
+    );
+    expect(advances).toHaveLength(2);
+    expect(await billSales(billId)).toEqual([expect.objectContaining({ total: 0 })]);
+    expect(saleCount() - before).toBe(3);
+  });
+});
+
+describe("a reader card with its own receipt started after another till's reader card was received", () => {
+  it("that paid the bill off when it was taken is part of the bill's one €70 invoice", async () => {
+    const billId = await bill70();
+    const before = saleCount();
+    await released(await heldCardOn(billId, venue().cookie2, "40.00", {}));
+
+    await released(await heldCard(billId, { ownReceipt: true }));
+
+    expect(await advancesOf(billId)).toEqual([]);
+    expect(await billSales(billId)).toEqual([expect.objectContaining({ total: 7000 })]);
+    expect(saleCount() - before).toBe(1);
+  });
+});
+
+describe("a reader card with its own receipt, when the box's clock is set back while it waits", () => {
+  it("is its own advance when the rest is taken in cash after it, at an earlier time", async () => {
+    const billId = await bill70();
+    const before = saleCount();
+    const own = await heldCard(billId, ACME_OWN);
+    try {
+      vi.setSystemTime(Date.now() - 5_000);
+      const cash = await cashOnOtherTill(billId, "40.00");
+      expect(cash.status, JSON.stringify(cash.json)).toBe(200);
+      const captured = await released(own);
+
+      await expectAcmeAdvanceAndRest(billId, captured, before);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("is part of the bill's one €70 invoice when cash taken before it, at a later time, paid the rest", async () => {
+    const billId = await bill70();
+    const before = saleCount();
+    const cash = await cashOnOtherTill(billId, "40.00");
+    expect(cash.status, JSON.stringify(cash.json)).toBe(200);
+    try {
+      vi.setSystemTime(Date.now() - 5_000);
+      await released(await heldCard(billId, { ownReceipt: true }));
+
+      expect(await advancesOf(billId)).toEqual([]);
+      expect(await billSales(billId)).toEqual([expect.objectContaining({ total: 7000 })]);
+      expect(saleCount() - before).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

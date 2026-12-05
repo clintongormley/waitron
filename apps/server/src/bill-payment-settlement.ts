@@ -16,7 +16,7 @@ import {
   isAppError,
   diskFullIn,
 } from "@waitron/shared";
-import { inArray, eq, and } from "drizzle-orm";
+import { inArray, eq, and, sql } from "drizzle-orm";
 import type { AdvanceCredit } from "./advance-deduction.js";
 import { issueAdvance, advanceWithOpenCorrection } from "./bill-advances.js";
 import { ZERO, money } from "./bill-allocation.js";
@@ -121,14 +121,15 @@ async function latestAcceptance(
 }
 /**
  * Issue `payment`'s advance when it is one: its payer wants their own receipt, the bill has no
- * invoice (neither before it nor from it), and the meal less the received money of the payments
- * taken before it, this one's included (each advance by what is left of it), still leaves something
- * owed. A flagged payment that pays the bill off is part of the rest's invoice, even while that
- * cannot be issued. Money taken after it, while it waited at the reader, counted it as reserved and
- * pays the rest, so it does not make it the payment that pays the bill off. `figures` are the bill's
- * as they stand, when the caller has read them; it calls this only when no invoice of the bill was
- * issued or settled since. Runs in the payment's transaction, so a refused advance takes the
- * payment back with it.
+ * invoice (neither before it nor from it), and the meal less the received money of this payment
+ * and of the payments received by the time its row was written (each advance by what is left of
+ * it) still leaves something owed. A payment counts as received by then when its row was written
+ * before this one's and it was received as it was written, or, for a reader card, its received
+ * time is no later than this payment's creation time. A flagged payment that paid the bill off
+ * when it was taken is part of the rest's invoice, even while that cannot be issued. `figures` are
+ * the bill's as they stand, when the caller has read them; it calls this only when no invoice of
+ * the bill was issued or settled since. Runs in the payment's transaction, so a refused advance
+ * takes the payment back with it.
  */
 export async function issueAdvanceIfOwed(
   tx: Transaction,
@@ -144,12 +145,35 @@ export async function issueAdvanceIfOwed(
   const { held, advances } = await readHeld(tx, [workingOrderId], figures?.advances);
   const bill = figures ?? (await readBillFigures(tx, workingOrderId, advances));
   if (bill.issued !== undefined || advances.payments.has(payment.id)) return;
-  // `held` is in the order the payments were taken.
-  const upTo = held.findIndex(({ row }) => row.id === payment.id);
-  const { received } = fundsOf(workingOrderId, ZERO, held.slice(0, upTo + 1));
+  const writtenBefore = await paymentsWrittenBefore(tx, payment);
+  const receivedByThen = (row: PaymentRow) =>
+    row.id === payment.id ||
+    (writtenBefore.has(row.id) &&
+      (receivedWhenWritten(row) ||
+        (row.state === "received" && row.receivedAt! <= payment.createdAt)));
+  const { received } = fundsOf(
+    workingOrderId,
+    ZERO,
+    held.filter(({ row }) => receivedByThen(row)),
+  );
   const left = subtractDecimal(bill.meal, received);
   if (compareDecimal(left, ZERO) <= 0) return;
   await issueAdvance(tx, deps, cfg, payment, printers);
+}
+/** The ids of the payments of `payment`'s bill whose rows were written before its own. */
+async function paymentsWrittenBefore(tx: Transaction, payment: PaymentRow): Promise<Set<string>> {
+  const rows = await tx
+    .select({ id: billPayments.id, written: sql<number>`${billPayments}.rowid` })
+    .from(billPayments)
+    .where(eq(billPayments.workingOrderId, payment.workingOrderId));
+  const own = rows.find(({ id }) => id === payment.id)!.written;
+  return new Set(rows.filter(({ written }) => written < own).map(({ id }) => id));
+}
+/** A payment received in the transaction that wrote it: cash, or a hand-keyed card. Only a reader
+ * card is written pending, and only its move to received, in {@link completeBillPayment}, sets
+ * `remaining_after`, which `bill_payments_guard_update` lets no other update change. */
+function receivedWhenWritten(row: PaymentRow): boolean {
+  return row.state === "received" && row.remainingAfter === null;
 }
 type IssueOptions = {
   moneyMoved?: boolean;
@@ -656,7 +680,7 @@ export async function completeBillPayment(
   const takenAt = { ...cfg, origin: storedDeviceOrigin(payment!) };
   const printers = printerLookup(tx, takenAt.origin);
   await recordBillDrawerPayment(tx, takenAt, payment!, printers);
-  // Before the bill's invoice: payments taken while this card waited may have paid the rest, and
+  // Before the bill's invoice: money received while this card waited may have paid the rest, and
   // that invoice then takes this card's advance off instead of filing its money.
   await issueAdvanceIfOwed(tx, deps, takenAt, payment!, printers, undefined);
   const issued = await issueWhenFullyPaid(

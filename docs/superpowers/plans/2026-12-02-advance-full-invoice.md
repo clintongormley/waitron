@@ -84,7 +84,10 @@ Smaller decisions, each with a recommended default:
 4. **A pending reader card that ends up paying the bill off.** If, while it waits, another payment
    pays exactly the rest, the card pays the bill off on completion and is part of the rest's
    invoice (`bill-payment-settlement.ts:134-142`, `:151-160`), so no advance names the customer.
-   Recommended: accept as rare. (Withdrawn by the watcher 2026-12-05 00:02: built in PR B.)
+   Recommended: accept as rare. (Withdrawn by the watcher 2026-12-05 00:02: built in PR B. Such a
+   card gets its advance first, and the rest's invoice takes it off, unless it paid the bill off
+   with the money the bill had received when the card was taken: `issueAdvanceIfOwed` in
+   `bill-payment-settlement.ts`, cases in `advance-card-completes-bill.test.ts`.)
 5. **Wording.** "Yes, a separate receipt. The final receipt deducts this payment."
    (`apps/till/src/i18n/strings.ts:2592`, es `:5685`) and "Own receipt sent to {printer}" (`:2646`)
    are wrong for a full invoice or an email. Recommended: "receipt" becomes "receipt or invoice"
