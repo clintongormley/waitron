@@ -12,6 +12,7 @@ import {
 } from "./widgets/test-helpers.js";
 import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import type { TillProduct, ZoneOffers } from "./api/menu-api.js";
+import type { BillBalance } from "./api/payments-api.js";
 import { quantityLabel } from "./state/order-line.js";
 import { codeMessage } from "./i18n/codes.js";
 import { fill, setLocale, t } from "./i18n/t.js";
@@ -1564,11 +1565,12 @@ it("Items shows no receipt warning on a sent Counter order with no receipt", asy
   expect(inDialog(el, "[data-pay-own-bill]")).toBeNull();
 });
 
-it.each(["cash", "late card", "find a bill", "schedule", "floor", "no kitchen ticket"])(
+it.each(["cash", "late card", "find a bill", "schedule", "floor", "no kitchen ticket", "handover"])(
   "Counter Items Paid after %s",
   async (method) => {
     const late = method === "late card";
     const noTicket = method === "no kitchen ticket";
+    const remote = method === "handover";
     const destination =
       method === "find a bill"
         ? "find-bill"
@@ -1641,10 +1643,37 @@ it.each(["cash", "late card", "find a bill", "schedule", "floor", "no kitchen ti
     );
     expect(waitingShown(el)).toEqual([[7, "placed", "35.00"]]);
     const waiting = vi.mocked(api.listCounterWaiting).getMockImplementation()!;
-    if (noTicket) {
+    const collectedAt = "2026-11-10T10:06:00Z";
+    const paidBalance = balanceOf({ ...paidBill, status: "settled", received: "30.00" });
+    const stalled = Promise.withResolvers<BillBalance>();
+    const stalledClose = Promise.withResolvers<BillBalance>();
+    let remoteCollected = false;
+    let paidReads = 0;
+    let closingSignal: AbortSignal | undefined;
+    if (noTicket || remote) {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
       vi.mocked(api.listCounterWaiting).mockImplementation(async (options) =>
-        (await waiting(options)).filter(({ id }) => id !== "wo-paid"),
+        (await waiting(options)).filter(
+          ({ id }) => id !== "wo-paid" || (!noTicket && !remoteCollected),
+        ),
       );
+      const readBalance = vi.mocked(api.getBillBalance).getMockImplementation()!;
+      vi.mocked(api.getBillBalance).mockImplementation(async (id, options) => {
+        if (id !== "wo-paid") return readBalance(id, options);
+        paidReads += 1;
+        if (remote) return { ...paidBalance, collectedAt };
+        if (paidReads === 1) return stalled.promise;
+        if (paidReads === 2)
+          return { ...paidBalance, workingOrderId: left.workingOrderId, collectedAt };
+        closingSignal = options?.signal;
+        closingSignal?.addEventListener("abort", () => stalledClose.reject(closingSignal?.reason), {
+          once: true,
+        });
+        return stalledClose.promise;
+      });
     } else if (method === "cash") {
       vi.mocked(api.listCounterWaiting).mockImplementation(async (options) =>
         (await waiting(options)).map((row) =>
@@ -1711,6 +1740,40 @@ it.each(["cash", "late card", "find a bill", "schedule", "floor", "no kitchen ti
     if (noTicket) {
       expect(waitingShown(el)).toEqual([[7, "placed", "5.00"]]);
       expect(paidScreen()?.querySelector("[data-paid-hand-over]")).toBeNull();
+      expect(paidReads).toBe(1);
+      const waitingReads = vi.mocked(api.listCounterWaiting).mock.calls.length;
+      await vi.advanceTimersByTimeAsync(15_000);
+      await expect
+        .poll(() => vi.mocked(api.listCounterWaiting).mock.calls.length)
+        .toBeGreaterThan(waitingReads);
+      await flush(el);
+      expect(paidReads).toBe(1);
+      stalled.reject(new TypeError("Network request failed"));
+      await flush(el);
+      await vi.advanceTimersByTimeAsync(15_000);
+      await expect.poll(() => paidReads).toBe(2);
+      await flush(el);
+      expect(paidScreen()?.querySelector("[data-paid-hand-over]")).toBeNull();
+
+      await vi.advanceTimersByTimeAsync(15_000);
+      await expect.poll(() => paidReads).toBe(3);
+      expect(closingSignal?.aborted).toBe(false);
+      emit(shell(el), "screen-select", { screen: "floor" });
+      await expect.poll(paidScreen).toBeUndefined();
+      expect(closingSignal?.aborted).toBe(true);
+      return;
+    }
+    if (remote) {
+      expect(waitingShown(el)).toContainEqual([8, "settled", "30.00"]);
+      expect(paidReads).toBe(0);
+      remoteCollected = true;
+      await vi.advanceTimersByTimeAsync(15_000);
+      await expect.poll(() => waitingShown(el)).toEqual([[7, "placed", "5.00"]]);
+      await expect
+        .poll(() => text(paidScreen()?.querySelector("[data-paid-hand-over][data-collected]")))
+        .toContain("Handed over");
+      expect(paidReads).toBe(1);
+      expect(api.markCollected).not.toHaveBeenCalled();
       return;
     }
     expect(waitingShown(el)).toEqual([

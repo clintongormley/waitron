@@ -2668,6 +2668,7 @@ export class TillApp extends LitElement {
     waiting: () => this.counterWaiting,
     refreshWaiting: () => this.#counterListRefresh.refreshAfterWrite("waiting", "refresh.waiting"),
     readSource: (id) => readItemsSource(this.api, id),
+    readPaidBalance: (id, signal) => this.api.getBillBalance(id, { signal }),
     live: () => this.#live,
     handOver: (id) => this.#handOver.order(id, true),
   });

@@ -402,6 +402,7 @@ export interface CaptureWarning {
 export interface BillBalance {
   captureWarning?: CaptureWarning;
   workingOrderId: string;
+  collectedAt?: string;
   /** The sale the bill issued; absent while it has none. */
   saleId?: string;
   /** That sale was made a full invoice. */
