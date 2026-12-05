@@ -419,7 +419,7 @@ manager enters their PIN. For a cash refund, hand the money to the guest when th
 to do so.
 
 If an open bill shows more money than it comes to, choose **Refund** with the extra amount on that
-bill. If several payments can be refunded, choose one in the bill's payments.
+bill. The refund window chooses a payment. If another payment can be refunded, you can choose it there.
 
 If an edit would leave the bill below the total of payments with their own receipts or invoices,
 [refund the shortfall on those documents](table-service.md#give-money-back) before trying the edit

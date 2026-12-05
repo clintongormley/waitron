@@ -446,7 +446,7 @@ encargado introduce su PIN. En una devolución en efectivo, entrega el dinero al
 resultado te lo indique.
 
 Si una cuenta abierta muestra que se ha pagado de más, elige **Devolver** con el importe que sobra
-en esa cuenta. Si se pueden devolver varios pagos, elige uno en los pagos de la cuenta.
+en esa cuenta. La ventana de devolución elige un pago. Si se puede devolver otro, puedes elegirlo allí.
 
 Si un cambio dejara la cuenta por debajo del total de los pagos con ticket o factura propios, [devuelve
 la diferencia en esos documentos](table-service.md#give-money-back) antes de volver a intentarlo.
@@ -1500,7 +1500,7 @@ Pulsa **Tarjeta** u **Otro datáfono** para anotar un pago que ya has cobrado en
 ventana pide una forma de pago, elígela, pulsa **Continuar** y comprueba el importe en la confirmación.
 
 **Una cuenta pagada de más.** Una cuenta puede recibir más de lo que suma, por ejemplo una
-aportación seguida de platos cobrados en una cuenta propia. Entonces indica cuánto de más y no
+aportación seguida de platos cobrados en una cuenta propia. Entonces indica cuánto de más y
 ofrece **Devolver 5,00 €**. La ventana se abre sobre la cuenta con el pago y el importe ya
 elegidos. Elige otro pago si el cliente te lo pide. Comprueba el importe y cómo se devuelve, y
 pulsa **Devolver**. Si el local acepta propinas, **Dejar 5,00 € de propina** lo guarda como propina.
