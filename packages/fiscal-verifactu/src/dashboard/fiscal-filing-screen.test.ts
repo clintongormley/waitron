@@ -1397,6 +1397,19 @@ describe("putting a case right", () => {
     expect(remedyCalls(request)[0]![2]).toMatchObject({ facts: { description: exactly } });
   });
 
+  it("says a corrective whose VAT split does not add up to its total files once its lines or total are fixed", () => {
+    const key = REFUSAL_WORDS["sale.correction_breakdown_invalid"];
+    expect(key).toBeDefined();
+    setLocale("en");
+    expect(t(key)).toBe(
+      "The corrective invoice's VAT, rate by rate, does not add up to its total, or leaves a rate below zero, so nothing was sent. Fix its lines or its total so they agree, and it files when you send again.",
+    );
+    setLocale("es");
+    expect(t(key)).toBe(
+      "El IVA de la factura rectificativa, tipo por tipo, no suma su total o deja un tipo por debajo de cero, así que no se ha enviado nada. Corrige sus líneas o su total para que cuadren y se presentará cuando envíes de nuevo.",
+    );
+  });
+
   it("words every refusal the remedy route can give, in English and in Spanish", () => {
     for (const code of Object.keys(REMEDY_REFUSALS) as RemedyRefusal[]) {
       expect(REFUSAL_WORDS[code], code).toBeDefined();

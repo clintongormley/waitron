@@ -10,6 +10,7 @@ import { hashPin, loginWithPin } from "@waitron/identity";
 import { seriesId as brandSeriesId, deviceOrigin } from "@waitron/shared";
 import type { DeviceId, NodeId, SaleId, SeriesId } from "@waitron/shared";
 import type { TrustedClock } from "@waitron/fiscal";
+import { seedCorrectionByDifferences } from "@waitron/core/test/fixtures.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { seedTaxpayerWithSif } from "../test/fixtures.js";
 import { saleInput, steadyClock } from "../test/write-path-fixtures.js";
@@ -66,6 +67,8 @@ async function correctedSale(correctionClock: TrustedClock = steadyClock): Promi
   const { saleId: original } = await withTransaction(suite.db, (tx) =>
     recordSale(tx, backend, saleInput({ nodeId, seriesId })),
   );
+  // A receipt's first partial correction is a restatement: one by differences follows another.
+  await seedCorrectionByDifferences(suite.db, { deviceId, nodeId, seriesId }, original);
   const { saleId } = await withTransaction(suite.db, (tx) =>
     recordCorrection(tx, backend, {
       operationDescription: "Venta en establecimiento",

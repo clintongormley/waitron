@@ -185,9 +185,9 @@ export interface RecordCorrectionInput {
  * `sale.correction_amount_invalid` after all of those and before the number
  * (`sale.correction_history_unusable` when the versions before it already do); then one whose
  * invoice's corrections do not add up to its latest version's figures is refused with
- * `sale.correction_history_unusable`, before the number; then one that would leave a rate's base or
- * VAT below zero with `sale.correction_breakdown_invalid`, and with a plain `Error` one whose
- * restated split would not add up to its restated total, both also before the number. A failed integrity check records an incident and the correction proceeds
+ * `sale.correction_history_unusable`, before the number; then a restatement whose split would not
+ * add up to its restated total, or would leave a rate's base or VAT below zero, with
+ * `sale.correction_breakdown_invalid`, also before the number. A failed integrity check records an incident and the correction proceeds
  * anyway.
  */
 export async function recordCorrection(
@@ -537,8 +537,8 @@ export async function recordCorrection(
  * The figures a restatement replaces, those of the invoice's latest version, and those it files.
  * Refused with `sale.correction_history_unusable` unless the replaced figures are the invoice's
  * own plus every correction of it, total and rate by rate, and with
- * `sale.correction_breakdown_invalid` when a rate's base or VAT is below zero; a plain `Error`
- * when the restated total is not above zero or its split does not add up to it.
+ * `sale.correction_breakdown_invalid` when its split does not add up to the restated total or a
+ * rate's base or VAT is below zero; a plain `Error` when the restated total is not above zero.
  */
 async function restatementFigures(
   tx: Transaction,
@@ -558,7 +558,7 @@ async function restatementFigures(
     0,
   );
   if (splitCents !== restatedCents) {
-    throw new Error("recordCorrection: a restatement's VAT split must add up to its total");
+    throw new AppError("sale.correction_breakdown_invalid", {});
   }
   if (
     restated.vatBreakdown.some(

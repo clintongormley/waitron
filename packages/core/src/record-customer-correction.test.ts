@@ -43,6 +43,7 @@ import { recordReplacement } from "./record-replacement.js";
 import { recordSale, type RecordSaleInput } from "./record-sale.js";
 import { recordVoid } from "./record-void.js";
 import { seedCorrectiveSeries, seedTaxpayer } from "../test/fixtures.js";
+import { seedFullInvoiceRestatement } from "../test/seeded-corrections.js";
 
 /** Keeps what each correction tells the backend beside the corrective itself. */
 class KeepsRequestsBackend extends FakeFiscalBackend {
@@ -202,10 +203,11 @@ function fix(correctsSaleId: SaleId, overrides: Partial<RecordCustomerCorrection
   );
 }
 
-/** 3.00 off the F1's 21% rate, as plan 1's R1 "S" files it. */
+/** 3.00 off the F1's 21% rate, as plan 1's R1 "S" files it, seeded: recordCorrection files a
+ * full invoice's corrections by differences. */
 function restateThreeOff(invoiceId: SaleId) {
   return withTransaction(suite.db, (tx) =>
-    recordCorrection(tx, backend, {
+    seedFullInvoiceRestatement(tx, backend, {
       origin: deviceOrigin(deviceId),
       operationDescription: "Sale on premises",
       nodeId,

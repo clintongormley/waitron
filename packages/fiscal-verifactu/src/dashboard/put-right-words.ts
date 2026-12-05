@@ -42,6 +42,7 @@ export const REFUSAL_WORDS: Record<RemedyRefusal, AeatCertificateKey> = {
   "series.no_corrective_for_node": "fiscal_filing.refused.no_corrective_series",
   "series.no_full_corrective_for_node": "fiscal_filing.refused.no_full_corrective_series",
   "fiscal.taxpayer_domicile_missing": "fiscal_filing.refused.taxpayer_domicile",
+  "sale.correction_breakdown_invalid": "fiscal_filing.refused.correction_breakdown",
 };
 
 export function refusalKey(code: string): AeatCertificateKey | undefined {

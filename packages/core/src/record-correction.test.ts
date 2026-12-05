@@ -564,14 +564,19 @@ describe("recordCorrection — the corrective sale", () => {
     expect(await rectSeriesNext()).toBe(1);
   });
 
-  it("still files a two-decimal correction whose breakdown does not sum to its total", async () => {
+  it("refuses with sale.correction_breakdown_invalid, before the number, a two-decimal correction whose breakdown does not sum to its total", async () => {
     const backend = new FakeFiscalBackend(suite.db);
     const { saleId: originalId } = await sell(backend);
 
     // -1.00 at 21% derives -1.00 - 0.21, against a total of -1.00. No amount is past the cent.
-    await correct(backend, originalId, credit("1.00", "-1.00"));
+    await expect(correct(backend, originalId, credit("1.00", "-1.00"))).rejects.toMatchObject({
+      code: "sale.correction_breakdown_invalid",
+      params: {},
+    });
 
-    expect((await backend.recordsFor(nodeId))[1]?.total).toBe("-1.00");
+    expect(await countRows("sales")).toBe(1);
+    expect((await backend.recordsFor(nodeId)).map((r) => r.kind)).toEqual(["sale"]);
+    expect(await rectSeriesNext()).toBe(1);
   });
 });
 
@@ -2404,7 +2409,18 @@ describe("recordCorrection — a refund of the receipt before its replacement st
     const { saleId: receiptId } = await sell(backend, receipt);
     const [receiptSteak] = await lineIdsOf(receiptId);
     await correct(backend, receiptId, steakRefund(receiptSteak!));
-    await correct(backend, receiptId, credit("4.13", "5.00"));
+    // Stored as such a correction stores it, by differences: its split, -4.13 and -0.87 at 21%,
+    // does not add up to its +5.00, which a restatement refuses.
+    await seedBareSale(
+      suite.db,
+      { deviceId, nodeId, seriesId: rectSeriesId },
+      {
+        total: "5.00",
+        invoiceNumber: 900,
+        correctsSaleId: receiptId,
+        vatBreakdown: [{ rate: "21.00", base: "-4.13", tax: "-0.87" }],
+      },
+    );
     const replacementId = await replace(backend, receiptId);
     const replacementLines = await lineIdsOf(replacementId);
     const whole = correctionInput(receiptId, {
@@ -2885,7 +2901,7 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
     expect(backend.requests).toHaveLength(0);
   });
 
-  it("throws, writing nothing and taking no number, when the restated split would not add up to the restated total", async () => {
+  it("refuses with sale.correction_breakdown_invalid, writing nothing and taking no number, when the restated split would not add up to the restated total", async () => {
     const backend = new KeepsRequestsBackend(suite.db);
     // 14.41: 10.00 and 2.10 at 21%, 2.10 and 0.21 at 10%.
     const { saleId: receiptId } = await sell(backend);
@@ -2896,9 +2912,8 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
       ...credit("1.00", "-1.00"),
     });
 
-    expect(refusal).toBeInstanceOf(Error);
-    expect(refusal).not.toBeInstanceOf(AppError);
-    expect((refusal as Error).message).toMatch(/split must add up to its total/);
+    expect(refusal).toBeInstanceOf(AppError);
+    expect(refusal).toMatchObject({ code: "sale.correction_breakdown_invalid", params: {} });
     expect(await rectSeriesNext()).toBe(1);
     expect(await countRows("sales")).toBe(salesBefore);
     expect(backend.requests).toHaveLength(0);

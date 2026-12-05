@@ -9,6 +9,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPin, loginWithPin } from "@waitron/identity";
 import { centsToDecimal, seriesId as brandSeriesId, deviceOrigin } from "@waitron/shared";
 import type { NodeId, SaleId, SeriesId, DeviceId } from "@waitron/shared";
+import { seedCorrectionByDifferences } from "@waitron/core/test/fixtures.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { seedTaxpayerWithSif } from "../test/fixtures.js";
 import { saleInput, steadyClock } from "../test/write-path-fixtures.js";
@@ -64,6 +65,12 @@ async function sell(): Promise<SaleId> {
   const { saleId } = await withTransaction(suite.db, (tx) =>
     recordSale(tx, backend, saleInput({ nodeId, seriesId })),
   );
+  return saleId;
+}
+
+/** `saleId`, holding a correction by differences, so the next correction of it files by differences. */
+async function holdingCorrectionByDifferences(saleId: SaleId): Promise<SaleId> {
+  await seedCorrectionByDifferences(suite.db, { deviceId, nodeId, seriesId }, saleId);
   return saleId;
 }
 
@@ -144,7 +151,9 @@ function expectFiledAsStored(s: Observed): void {
 
 describe("a correction is filed at the cent amounts its rows store", () => {
   it("files a total typed with a third decimal place as the cent total the sale row stores", async () => {
-    const s = await observe(await correct(await sell(), "-1.005", ["-0.83"]));
+    const s = await observe(
+      await correct(await holdingCorrectionByDifferences(await sell()), "-1.005", ["-0.83"]),
+    );
 
     expect(s.storedTotalCents).toBe(-101);
     expect(s.importeTotal).toBe("-1.01");
@@ -154,7 +163,14 @@ describe("a correction is filed at the cent amounts its rows store", () => {
   it("derives the filed tax from the cent base the line row stores", async () => {
     // -0.045 is stored as -0.05. 10% of -0.05 is -0.005, which rounds to -0.01; 10% of the
     // unrounded -0.045 is -0.0045, which rounds to nothing.
-    const s = await observe(await correct(await sell(), "-0.06", ["-0.045"], "10.00"));
+    const s = await observe(
+      await correct(
+        await holdingCorrectionByDifferences(await sell()),
+        "-0.06",
+        ["-0.045"],
+        "10.00",
+      ),
+    );
 
     expect(s.storedLineTotalCents).toEqual([-5]);
     expect(s.cuotaTotal).toBe("-0.01");
@@ -163,7 +179,12 @@ describe("a correction is filed at the cent amounts its rows store", () => {
 
   it("files the sum of the cent line amounts the rows store, not the rounded sum of what was typed", async () => {
     // Each -0.005 is stored as -0.01, so the rows hold -0.02; the typed lines sum to -0.010.
-    const s = await observe(await correct(await sell(), "-0.02", ["-0.005", "-0.005"]));
+    const s = await observe(
+      await correct(await holdingCorrectionByDifferences(await sell()), "-0.02", [
+        "-0.005",
+        "-0.005",
+      ]),
+    );
 
     expect(s.storedLineTotalCents).toEqual([-1, -1]);
     expect(s.desglose?.map((d) => d.BaseImponibleOimporteNoSujeto)).toEqual(["-0.02"]);
@@ -171,7 +192,9 @@ describe("a correction is filed at the cent amounts its rows store", () => {
   });
 
   it("files a two-decimal correction with its pinned amounts and huella", async () => {
-    const s = await observe(await correct(await sell(), "-1.00", ["-0.83"]));
+    const s = await observe(
+      await correct(await holdingCorrectionByDifferences(await sell()), "-1.00", ["-0.83"]),
+    );
 
     expect(s.importeTotal).toBe("-1.00");
     expect(s.cuotaTotal).toBe("-0.17");
@@ -184,6 +207,30 @@ describe("a correction is filed at the cent amounts its rows store", () => {
 });
 
 describe("a restatement is filed at the restated figures its row stores", () => {
+  it("files a two-decimal restatement of a receipt with its pinned amounts and huella", async () => {
+    // 1.00 off at 21% (0.83 and 0.17) restates the 14.41 receipt (10.00 and 2.10 at 21%, 2.10
+    // and 0.21 at 10%) as 13.41: 9.17 and 1.93 at 21%, 2.10 and 0.21 at 10%.
+    const restatement = await correct(await sell(), "-1.00", ["-0.83"]);
+
+    const filed = await rawRegistro(restatement);
+    expect(filed.tipo_rectificativa).toBe("S");
+    expect(filed.importe_total).toBe("13.41");
+    expect(filed.cuota_total).toBe("2.14");
+    expect(
+      filed.desglose?.map((d) => [
+        d.TipoImpositivo,
+        d.BaseImponibleOimporteNoSujeto,
+        d.CuotaRepercutida,
+      ]),
+    ).toEqual([
+      ["21.00", "9.17", "1.93"],
+      ["10.00", "2.10", "0.21"],
+    ]);
+    // Only a pinned literal catches a restatement filing different amounts.
+    expect(filed.huella).toBe("B68B1BBDB64042B6820569D7FB24CDC94EA1AEE74FAF727DDE2C279FB9E4F6E4");
+    expect(computeHuella(fromRegistroRow(filed))).toBe(filed.huella);
+  });
+
   it("files a restatement at its row's restated total and split, and a later correction by differences at its own", async () => {
     const original = await sell();
     const restatement = await correct(original, "-1.00", ["-0.83"], "21.00");
@@ -210,7 +257,9 @@ describe("a restatement is filed at the restated figures its row stores", () => 
     expect(filed.cuota_total).toBe("2.14");
     expect(computeHuella(fromRegistroRow(filed))).toBe(filed.huella);
 
-    const s = await observe(await correct(original, "-1.00", ["-0.83"]));
+    const s = await observe(
+      await correct(await holdingCorrectionByDifferences(original), "-1.00", ["-0.83"]),
+    );
     expect(s.importeTotal).toBe("-1.00");
     expectFiledAsStored(s);
   });

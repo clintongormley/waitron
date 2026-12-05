@@ -1175,7 +1175,7 @@ describe("readGiveBack and planGiveBack: a receipt given money back in part, the
     );
     await gaveCash(saleId, ask("goodwill", "45.00"));
     expect(correctiveRecordsOf(venue.db, saleId).map(({ by, total }) => ({ by, total }))).toEqual([
-      { by: "differences", total: -500 },
+      { by: "replacement", total: -500 },
       { by: "replacement", total: 5000 },
     ]);
     expect(
@@ -1968,7 +1968,7 @@ describe("POST …/give-back in cash", () => {
     await gaveCash(saleId, ask("goodwill", "10.00"));
 
     expect(correctiveRecordsOf(venue.db, saleId)).toEqual([
-      { type: "R5", by: "differences", purpose: "corrective", customer: null, total: -1000 },
+      { type: "R5", by: "replacement", purpose: "corrective", customer: null, total: -1000 },
     ]);
     const [corrective] = await venue.db
       .select({ id: sales.id })

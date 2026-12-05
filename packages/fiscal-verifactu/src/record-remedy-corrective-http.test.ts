@@ -229,10 +229,10 @@ it("creates one R5 through HTTP with host generation and operator origin, keepin
     nodeId: node.nodeId,
     entorno: "preproduction",
     tipoFactura: "R5",
-    tipoRectificativa: "I",
+    tipoRectificativa: "S",
     numSerieFactura: "R/1",
-    importeTotal: "-6.05",
-    cuotaTotal: "-1.05",
+    importeTotal: "6.05",
+    cuotaTotal: "1.05",
     descripcionOperacion: "Correct one item",
     fechaHoraHusoGenRegistro: NOW,
     offsetMinutos: 60,
@@ -436,6 +436,11 @@ it("keeps the core total guard for a base past the cent and rolls every attempte
   correction.total = "-5.00";
   correction.lines[0]!.lineTotal = "-5.001";
   await refuses(body, "sale.total_mismatch");
+});
+it("refuses with 400, writing nothing, a correction whose VAT split does not add up to its total", async () => {
+  // -5.00 at 21% derives -5.00 and -1.05, against a total of -5.00.
+  correction.total = "-5.00";
+  await refuses(body, "sale.correction_breakdown_invalid", 400);
 });
 it("keeps the core original-line guard", async () => {
   correction.lines[0]!.correctsLineId = "another-invoice-line";

@@ -1929,7 +1929,8 @@ describe("a sale files in the receipt language saved on its order", () => {
         nodeId: venue.cfg.nodeId,
         seriesId: brandSeriesId(series!.id),
         correctsSaleId: brandSaleId(original!.id),
-        total: "-2.42",
+        // At the Tarta's 10%: a change at a rate the receipt does not carry is refused.
+        total: "-2.20",
         lines: [
           {
             lineNo: 1,
@@ -1937,7 +1938,7 @@ describe("a sale files in the receipt language saved on its order", () => {
             descriptions: { "ca-ES": "Descompte", "es-ES": "Descuento" },
             quantity: "-1",
             unitPrice: "2.00",
-            vatRate: "21.00",
+            vatRate: "10.00",
             lineTotal: "-2.00",
           },
         ],

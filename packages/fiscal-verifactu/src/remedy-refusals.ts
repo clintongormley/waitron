@@ -37,6 +37,7 @@ export const REMEDY_REFUSALS = {
   "series.no_corrective_for_node": 409,
   "series.no_full_corrective_for_node": 409,
   "fiscal.taxpayer_domicile_missing": 409,
+  "sale.correction_breakdown_invalid": 400,
 } as const;
 
 export type RemedyRefusal = keyof typeof REMEDY_REFUSALS;
