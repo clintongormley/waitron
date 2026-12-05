@@ -954,6 +954,11 @@ it.each([
       expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
       if (selector === "[data-floor-zone-chooser]") {
         await expect.element(page.elementLocator(sheet)).toHaveAccessibleName("Zones");
+        if (width === 1280) {
+          expect(
+            menu.querySelector("[data-open-device-zones] wt-menu-row")!.getAttribute("label"),
+          ).toBe("Choose zones for this phone");
+        }
       }
       await page.viewport(width, height + 24);
       await vi.waitFor(() => {
