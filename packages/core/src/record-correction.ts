@@ -159,9 +159,8 @@ export interface RecordCorrectionInput {
  * target itself, the invoice stays above zero after it (a `wholeInvoice` credit never does), its
  * lines with the versions before it take off each invoice line between nothing and its price
  * (`restatesWithinLines`), which is all the restated bill can print, every restated rate is one the
- * invoice was sold at, and no restated rate would be below zero, state VAT on no base, or state no
- * VAT on a base whose VAT rounds to a cent or more, which the record check refuses; otherwise it
- * files by differences.
+ * invoice was sold at, and the record check would not refuse the restated figures it would accept
+ * filed by differences (`restatementFigures`); otherwise it files by differences.
  *
  * A credit as the sale to correct is refused (`sale.correction_not_admitted`, `credit`), then
  * a `reason` present but neither "article_80" nor "other", `fullInvoice` beside `wholeInvoice` with no
@@ -538,9 +537,9 @@ export async function recordCorrection(
  * Refused with `sale.correction_history_unusable` unless the replaced figures are the invoice's
  * own plus every correction of it, total and rate by rate, and with
  * `sale.correction_breakdown_invalid` when its split does not add up to the restated total; a
- * plain `Error` when the restated total is not above zero. Null when a restated rate is not one
- * `invoice` was sold at, or would be below zero, state VAT on no base, or state no VAT on a base
- * whose VAT rounds to a cent or more.
+ * plain `Error` when the restated total is not above zero. Null when the record check would refuse
+ * the restatement where it would pass the change filed by differences, and when a restated rate
+ * is not one `invoice` was sold at.
  */
 async function restatementFigures(
   tx: Transaction,
@@ -572,21 +571,30 @@ async function restatementFigures(
   const sold = new Set(
     invoice.vatBreakdown.map((group) => decimalToBasisPoints(decimal(group.rate))),
   );
-  // The record check (`S1_CUOTA_REPERCUTIDA_SIGN`) refuses a restated rate below zero, stating VAT
-  // on no base, a base and VAT of opposite signs, or no VAT on a base whose VAT rounds to a cent or
-  // more; such a change files by differences instead.
+  // The rest mirrors record checks a change filed by differences escapes: `MACRODATO_REQUIRED` (a
+  // total of 100,000,000.00 or more, without the flag no record of ours carries),
+  // `S1_CUOTA_REPERCUTIDA_SIGN` (a rate below zero, VAT on no base, base and VAT of opposite signs,
+  // or no VAT on a base whose VAT rounds to a cent or more) and `S1_CUOTA_REPERCUTIDA_FORMULA` (VAT
+  // more than 10.00 from base times rate, compared there in floating-point euros, so exactly 10.00
+  // counts as refused here).
   if (
+    restatedCents >= 10_000_000_000 ||
     cents.some(
       ({ base, tax, rate }) =>
         !sold.has(rate) ||
         base < 0 ||
         tax < 0 ||
-        (tax === 0 ? Math.abs(base * rate) >= 5_000 : base === 0),
+        (tax === 0 ? Math.abs(base * rate) >= 5_000 : base === 0) ||
+        absolute(BigInt(tax) * 10_000n - BigInt(base) * BigInt(rate)) >= 10_000_000n,
     )
   ) {
     return null;
   }
   return { replaced, restated };
+}
+
+function absolute(value: bigint): bigint {
+  return value < 0n ? -value : value;
 }
 
 /**

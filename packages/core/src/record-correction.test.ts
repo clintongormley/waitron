@@ -3163,6 +3163,110 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
     ]);
   });
 
+  describe("a restated rate whose VAT is 10.00 or more from its base times the rate", () => {
+    /** 22.11 at 21%: 10.01 and 12.10, 9.9979 from 21% of 10.01, a split it was handed. */
+    function farOffReceipt(): Partial<RecordSaleInput> {
+      return nineEuroReceipt({
+        total: "22.11",
+        lines: [
+          {
+            lineNo: 1,
+            name: "Coffee",
+            descriptions: { "es-ES": "Coffee" },
+            quantity: "1",
+            unitPrice: "10.01",
+            vatRate: "21.00",
+            lineTotal: "10.01",
+          },
+        ],
+        vatBreakdown: [{ rate: decimal("21.00"), base: decimal("10.01"), tax: decimal("12.10") }],
+        settlement: {
+          kind: "immediate",
+          tenders: [{ method: "card", amount: "22.11", tipAmount: "0.00", settledAt: BASE }],
+        },
+      });
+    }
+    const change = (sign: "" | "-") => ({
+      total: `${sign}0.04`,
+      lines: [
+        {
+          lineNo: 1,
+          name: "Coffee",
+          descriptions: { "es-ES": "Coffee" },
+          quantity: `${sign}1`,
+          unitPrice: "0.03",
+          vatRate: "21.00",
+          lineTotal: `${sign}0.03`,
+        },
+      ],
+    });
+
+    it("files by differences a change taking it there", async () => {
+      const backend = new KeepsRequestsBackend(suite.db);
+      const { saleId: receiptId } = await sell(backend, farOffReceipt());
+
+      // 0.03 and 0.01 added would restate 10.04 and 12.11, 10.0016 from 21% of 10.04.
+      const { saleId } = await correct(backend, receiptId, change(""));
+
+      expect(await stored(saleId)).toMatchObject({
+        total: 4,
+        vatBreakdown: [{ rate: "21.00", base: "0.03", tax: "0.01" }],
+        restatesSaleId: null,
+        restatedTotal: null,
+        restatedVatBreakdown: null,
+      });
+      expect(backend.requests).toEqual([
+        { correctsSaleId: receiptId, reason: "article_80", rectifiesSaleId: receiptId },
+      ]);
+    });
+
+    it("restates a change keeping it within 10.00", async () => {
+      const backend = new KeepsRequestsBackend(suite.db);
+      const { saleId: receiptId } = await sell(backend, farOffReceipt());
+
+      // 9.98 and 12.09, 9.9942 from 21% of 9.98.
+      const { saleId } = await correct(backend, receiptId, change("-"));
+
+      expect(await stored(saleId)).toMatchObject({
+        restatesSaleId: receiptId,
+        restatedTotal: 2207,
+        restatedVatBreakdown: [{ rate: "21.00", base: "9.98", tax: "12.09" }],
+      });
+    });
+  });
+
+  it("files by differences a change whose restated total would reach 100,000,000.00", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
+
+    // 82,644,620.66 and 17,355,370.34 at 21%: the receipt would restate at 100,000,000.00.
+    const { saleId } = await correct(backend, receiptId, {
+      total: "99999991.00",
+      lines: [
+        {
+          lineNo: 1,
+          name: "Coffee",
+          descriptions: { "es-ES": "Coffee" },
+          quantity: "1",
+          unitPrice: "82644620.66",
+          vatRate: "21.00",
+          lineTotal: "82644620.66",
+        },
+      ],
+    });
+
+    expect(await stored(saleId)).toMatchObject({
+      total: 9_999_999_100,
+      vatBreakdown: [{ rate: "21.00", base: "82644620.66", tax: "17355370.34" }],
+      restatesSaleId: null,
+      restatedTotal: null,
+      restatedVatBreakdown: null,
+    });
+    expect(backend.requests).toEqual([
+      { correctsSaleId: receiptId, reason: "article_80", rectifiesSaleId: receiptId },
+    ]);
+  });
+
   it("refuses when the receipt's corrections do not add up to its latest version's figures", async () => {
     const backend = new KeepsRequestsBackend(suite.db);
     const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
