@@ -2,7 +2,7 @@ import { readBillAdjustments } from "@waitron/adjustments";
 import type { Transaction } from "@waitron/db";
 import { invoiceSeries, saleReissues, sales, saleLines } from "@waitron/db";
 import { formatInvoiceNumber, receiptGrosses } from "@waitron/core";
-import { eq } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   addDecimal,
@@ -155,7 +155,14 @@ async function readFiledLines(tx: Transaction, saleId: string) {
     })
     .from(saleLines)
     .innerJoin(sales, eq(sales.id, saleLines.saleId))
-    .leftJoin(saleReissues, eq(saleReissues.invoiceSaleId, sales.id))
+    // A replacement repeats the lines of the invoice it replaces, and only an original is replaced.
+    .leftJoin(
+      saleReissues,
+      or(
+        eq(saleReissues.invoiceSaleId, sales.id),
+        and(eq(sales.replacesOriginal, true), eq(saleReissues.invoiceSaleId, sales.correctsSaleId)),
+      ),
+    )
     .leftJoin(advanceSales, eq(advanceSales.id, saleLines.deductsSaleId))
     .leftJoin(advanceSeries, eq(advanceSeries.id, advanceSales.seriesId))
     .leftJoin(advanceReissues, eq(advanceReissues.originalSaleId, saleLines.deductsSaleId))
