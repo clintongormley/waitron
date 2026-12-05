@@ -192,12 +192,19 @@ export class WtSelectingHeader extends LitElement {
   @state() private compact = false;
 
   #widthFrame = 0;
-  readonly #width = new ResizeObserver(([entry]) => {
+  readonly #width = new ResizeObserver(() => {
     cancelAnimationFrame(this.#widthFrame);
-    this.#widthFrame = requestAnimationFrame(
-      () => (this.compact = isCompact(entry.contentRect.width)),
-    );
+    this.#widthFrame = requestAnimationFrame(() => (this.compact = this.#fitsCompact()));
   });
+
+  // Opening and the observer's frame both measure here, so a frame queued earlier cannot disagree.
+  // clientWidth, like the observer's content box, ignores ancestor transforms.
+  #fitsCompact(): boolean {
+    const style = getComputedStyle(this);
+    return isCompact(
+      this.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+    );
+  }
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (
@@ -207,14 +214,7 @@ export class WtSelectingHeader extends LitElement {
     ) {
       // Reflect [open] now, before this update would, so the measured content box has its padding.
       this.toggleAttribute("open", true);
-      const style = getComputedStyle(this);
-      this.compact = isCompact(
-        this.getBoundingClientRect().width -
-          parseFloat(style.paddingLeft) -
-          parseFloat(style.paddingRight) -
-          parseFloat(style.borderLeftWidth) -
-          parseFloat(style.borderRightWidth),
-      );
+      this.compact = this.#fitsCompact();
     }
   }
 
