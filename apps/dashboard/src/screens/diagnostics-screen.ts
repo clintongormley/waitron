@@ -6,7 +6,7 @@ import {
   formatLogTimestamp,
   formatRecentMinute,
 } from "@waitron/shared";
-import { baseStyles, pageTitleStyles } from "@waitron/ui";
+import { baseStyles, pageTitleStyles, TickingClock } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -128,25 +128,27 @@ export class DiagnosticsScreen extends LitElement {
   @state() private errorKey: string | null = null;
   /** Whether `errorKey` is a read's failure, the only message a later successful read may clear. */
   #readErrorShown = false;
-  #timer?: ReturnType<typeof setInterval>;
 
   /** `#refresh` is driven by both the interval and `#raise()` and awaits two round trips; a call that
    * finds this true returns early, so a slower OLDER response can never overwrite a newer one. */
   #inFlight = false;
 
+  constructor() {
+    super();
+    new TickingClock(this, POLL_MS, undefined, {
+      onTick: () => {
+        if (!this.paused) void this.#refresh(true);
+      },
+    });
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
     void this.#refresh();
     if (this.hasUpdated && this.canReviewDescriptions) void this.#loadDescriptions();
-    this.#timer = setInterval(() => {
-      if (!this.paused) void this.#refresh(true);
-    }, POLL_MS);
   }
 
   override disconnectedCallback(): void {
-    // A leaked interval would keep fetching against a detached screen.
-    if (this.#timer !== undefined) clearInterval(this.#timer);
-    this.#timer = undefined;
     this.#reviewRead?.abort();
     super.disconnectedCallback();
   }

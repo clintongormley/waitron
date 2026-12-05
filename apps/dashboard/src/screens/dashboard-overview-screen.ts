@@ -19,9 +19,6 @@ import {
 import type { DashboardApi } from "../api/client.js";
 import type { OverdueOrder, SalesOverview } from "../api/reporting-api.js";
 
-/** Clock fallback for hosts that do not provide the shared observed-query cache. */
-const OVERDUE_REFRESH_MS = 30_000;
-
 /** Sales and overdue orders have independent snapshots and error states: recovery of one read must
  * not hide a failure in the other. Server values refresh through their own query dependencies. */
 @customElement("dashboard-overview-screen")
@@ -118,27 +115,9 @@ export class OverviewScreen extends LitElement {
   @state() private overviewErrorKey: string | null = null;
   @state() private overdueErrorKey: string | null = null;
 
-  /** Cleared on disconnect: a leaked interval would keep fetching against a torn-down screen. */
-  #overdueTimer?: ReturnType<typeof setInterval>;
-
-  /** A poll tick that finds a fetch still in flight is skipped, so on a slow network requests do not
-   * pile up and a stale response cannot land after a newer one. */
-  #overdueInFlight = false;
-
   override connectedCallback(): void {
     super.connectedCallback();
     void this.#load();
-    if (this.api.liveData === undefined)
-      this.#overdueTimer = setInterval(() => {
-        if (this.#overdueInFlight) return;
-        void this.#loadOverdue();
-      }, OVERDUE_REFRESH_MS);
-  }
-
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    clearInterval(this.#overdueTimer);
-    this.#overdueTimer = undefined;
   }
 
   /** Each fetch owns its own state and error field, so a rejection from one never blocks the other's
@@ -160,7 +139,6 @@ export class OverviewScreen extends LitElement {
 
   /** Orders can cross an age threshold without a database write, so their query also observes time. */
   async #loadOverdue(): Promise<void> {
-    this.#overdueInFlight = true;
     try {
       await this.#overdueQuery.watch("getOverdueOrders", [], ({ orders }) => {
         this.overdueOrders = orders;
@@ -168,8 +146,6 @@ export class OverviewScreen extends LitElement {
       });
     } catch (error) {
       this.overdueErrorKey = codeOf(error);
-    } finally {
-      this.#overdueInFlight = false;
     }
   }
 

@@ -430,67 +430,21 @@ describe("dashboard-overview-screen — overdue orders (KDS order-timing alerts)
     expect(root.querySelector("[data-test=overdue-table]")).toBeNull();
   });
 
-  it("polls getOverdueOrders every ~30s while connected and stops after disconnect — the sales overview is NOT re-fetched on the tick", async () => {
+  it("stops both live reads when detached", async () => {
     vi.useFakeTimers();
     try {
-      const getOverdueOrders = vi.fn().mockResolvedValue({ orders: [] });
-      const api = stubApi({ getOverdueOrders });
+      const liveData = new LiveData();
+      const api = stubApi({ liveData });
       const { host } = await mountWidget<OverviewScreen>("dashboard-overview-screen", { api });
-      // The initial connect-time load calls it once, synchronously with connectedCallback.
-      expect(getOverdueOrders).toHaveBeenCalledTimes(1);
+      expect(api.getOverdueOrders).toHaveBeenCalledTimes(1);
       expect(api.getSalesOverview).toHaveBeenCalledTimes(1);
+      expect(liveData.interests).not.toEqual([]);
 
-      await vi.advanceTimersByTimeAsync(30_000);
-      expect(getOverdueOrders).toHaveBeenCalledTimes(2);
-      // Only the overdue list refetches on a tick: the sales-overview call count must stay FLAT.
+      host.remove();
+      expect(liveData.interests).toEqual([]);
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(api.getOverdueOrders).toHaveBeenCalledTimes(1);
       expect(api.getSalesOverview).toHaveBeenCalledTimes(1);
-
-      await vi.advanceTimersByTimeAsync(30_000);
-      expect(getOverdueOrders).toHaveBeenCalledTimes(3);
-      expect(api.getSalesOverview).toHaveBeenCalledTimes(1);
-
-      host.remove(); // disconnects the element — must clear the interval
-      const callsAtDisconnect = getOverdueOrders.mock.calls.length;
-
-      await vi.advanceTimersByTimeAsync(120_000); // several more intervals' worth
-      expect(getOverdueOrders).toHaveBeenCalledTimes(callsAtDisconnect);
-      expect(api.getSalesOverview).toHaveBeenCalledTimes(1);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("single-flights the polled refetch — a tick during a still-pending request does not call getOverdueOrders again until it resolves", async () => {
-    vi.useFakeTimers();
-    try {
-      // The initial connect-time load resolves normally; the FIRST poll tick then hangs until the
-      // deferred is resolved by hand, so a second tick can fire while it is still in flight.
-      let resolveSecondCall: ((v: { orders: OverdueOrder[] }) => void) | undefined;
-      const getOverdueOrders = vi
-        .fn()
-        .mockResolvedValueOnce({ orders: [] }) // initial connect-time load
-        .mockImplementationOnce(
-          () =>
-            new Promise<{ orders: OverdueOrder[] }>((resolve) => {
-              resolveSecondCall = resolve;
-            }),
-        )
-        .mockResolvedValue({ orders: [] });
-      const api = stubApi({ getOverdueOrders });
-      await mountWidget<OverviewScreen>("dashboard-overview-screen", { api });
-      expect(getOverdueOrders).toHaveBeenCalledTimes(1); // the initial load
-
-      await vi.advanceTimersByTimeAsync(30_000); // first tick: starts the still-pending request
-      expect(getOverdueOrders).toHaveBeenCalledTimes(2);
-
-      await vi.advanceTimersByTimeAsync(30_000); // second tick fires while the first is still in flight
-      expect(getOverdueOrders).toHaveBeenCalledTimes(2); // must NOT have started a third call
-
-      resolveSecondCall!({ orders: [] }); // let the in-flight request resolve
-      await vi.advanceTimersByTimeAsync(0);
-
-      await vi.advanceTimersByTimeAsync(30_000); // now a further tick is free to fetch again
-      expect(getOverdueOrders).toHaveBeenCalledTimes(3);
     } finally {
       vi.useRealTimers();
     }
@@ -504,7 +458,7 @@ describe("dashboard-overview-screen — overdue orders (KDS order-timing alerts)
         .mockResolvedValueOnce({ orders: overdueOrders }) // the initial connect-time load succeeds
         .mockRejectedValueOnce({ code: "server.internal" }) // the first poll tick fails
         .mockResolvedValue({ orders: [] }); // every poll tick after that recovers
-      const api = stubApi({ getOverdueOrders });
+      const api = stubApi({ liveData: new LiveData(), getOverdueOrders });
       const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", { api });
       const root = el.shadowRoot!;
       const state = () =>
@@ -534,6 +488,7 @@ describe("dashboard-overview-screen — overdue orders (KDS order-timing alerts)
     vi.useFakeTimers();
     try {
       const api = stubApi({
+        liveData: new LiveData(),
         getSalesOverview: vi.fn().mockRejectedValue({ code: "server.internal" }),
         getOverdueOrders: vi.fn().mockResolvedValue({ orders: overdueOrders }),
       });

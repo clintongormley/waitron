@@ -117,8 +117,9 @@ see [Primitives](design-system.md#primitives).
 - `popupPlacement` calculates where to put an anchored pop-up and how much height it can use. Open **Team actions**.
 - `TickingClock` starts a timer when a view connects and stops it when the view disconnects. It
   redraws the view by default. With `onTick`, each tick runs your callback in place of the redraw.
-  The clock uses `shouldUpdate` only for redraws. Pass, Station and the kitchen-screen notice use this
-  to refresh from the box. Use `{ startOnConnect: false }` with `start()` and `stop()` when the view
+  The clock uses `shouldUpdate` only for redraws. Pass, Station, the kitchen-screen notice,
+  Diagnostics and Demo printer use the callback to refresh from the box.
+  Use `{ startOnConnect: false }` with `start()` and `stop()` when the view
   controls when it needs ticks. For a timer that also follows live events, use `liveGate`. Use
   `queuedLiveRefresh` when live events must queue behind an in-flight read.
   [TickingClock](../../packages/ui/src/ticking-clock.ts), [live refresh](../../apps/till/src/state/live-gate.ts)
