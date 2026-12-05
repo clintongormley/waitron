@@ -8614,9 +8614,9 @@ is crowded: the tiles are 44 px high and the change panel has 4 px above and bel
 under 370 px tall the tiles lose the room round them, the change panel has 4 px above and below it,
 the field sits straight under it, and the keys are 44 px high and 4 px apart. So at 360 px tall
 every key stays above the foot with no refusal there or a refusal of one line, and so does the
-short-cash message while no notice shows above the field. A longer refusal, such as
-`clock.unconfirmed` (two lines at 740 and 640 px wide), leaves less room than four rows of 44 px
-keys need, and a notice such as a card payment in progress pushes the field down, so the lowest key
+short-cash message while no notice shows above the field. At 360 px tall and 740 or 640 px wide, a
+refusal of two lines leaves less room than four rows of 44 px keys need. A notice such as a card
+payment in progress pushes the field down. In those cases, the lowest key
 row, or the short-cash message, scrolls into view above a foot that stays put. At 568×320 the field
 and the lowest keys need a scroll. One
 press, or Enter on a till's keyboard while the button is enabled (a held Enter takes once), checks
