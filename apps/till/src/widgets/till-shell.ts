@@ -1042,12 +1042,12 @@ export class TillShell extends LitElement {
     `;
   }
 
-  /** The Floor More sheet stays open on a Theme pick; the other menus close. */
+  /** The Floor More sheet stays open on a Theme pick and ignores the checked one; others close. */
   #themeChoices(closesMenu = true): TemplateResult {
     return html`${menuThemeChoices((choice, from) => {
       this.#emit(THEME_SELECTED_EVENT, { choice });
       if (closesMenu) closeMenuOf(from);
-    })}${this.#pressBuzzSwitch()}`;
+    }, closesMenu)}${this.#pressBuzzSwitch()}`;
   }
 
   #pressBuzzSwitch(): TemplateResult | typeof nothing {

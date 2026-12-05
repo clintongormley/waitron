@@ -355,6 +355,42 @@ it("signed in, the arrow keys move along the Theme choices with the menu open an
   }
 });
 
+it.each([
+  ["a click", (radio: HTMLButtonElement) => userEvent.click(radio)],
+  [
+    "Enter",
+    async (radio: HTMLButtonElement) => {
+      radio.focus();
+      await userEvent.keyboard("{Enter}");
+    },
+  ],
+] as const)(
+  "signed in, picking the checked Theme again with %s saves it again and closes the menu onto its trigger",
+  async (_, pick) => {
+    await commands.emulateColorScheme("light");
+    const { el, host } = await mountApp(signedInApi("en-GB"));
+    startThemeChoice(host);
+    chooseTheme("dark");
+    await el.updateComplete;
+    await openAccountMenu(el);
+    expect(themeChoice(el, "dark").getAttribute("aria-checked")).toBe("true");
+    // An unchanged choice notifies nobody, so the save shows the pick reached chooseTheme.
+    localStorage.removeItem(THEME_STORAGE_KEY);
+    const changes = vi.fn();
+    const stop = subscribeThemeChoice(changes);
+    try {
+      await pick(themeChoice(el, "dark"));
+      await vi.waitFor(() => expect(menuPopup(el).matches(":popover-open")).toBe(false));
+      expect(menuTrigger(el).matches(":focus")).toBe(true);
+      expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
+      expect(changes).not.toHaveBeenCalled();
+      expect(bg(host)).toBe(DARK_BG);
+    } finally {
+      stop();
+    }
+  },
+);
+
 it("labels the Theme choices in Spanish", async () => {
   const words = ["Claro", "Oscuro", "Según el dispositivo"];
   const signedOut = await mountApp(stubApi("es-ES"));

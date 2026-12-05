@@ -1054,7 +1054,6 @@ describe('wt-language-chooser layout="group"', () => {
     try {
       choicesOf(el)[1]!.click();
       await settle(el);
-      choicesOf(el)[0]!.click();
     } finally {
       document.removeEventListener("wt-locale-selected", listener);
       document.removeEventListener("wt-change", changes);
@@ -1067,6 +1066,29 @@ describe('wt-language-chooser layout="group"', () => {
     expect(el.active).toBe("es-ES");
     expect(checkedOf(el)).toEqual(["true", "false"]);
   });
+
+  it.each(["group", "segmented"] as const)(
+    "in %s layout, sends the active language again once on a click, on Enter and on Space, and nothing on an arrow",
+    async (layout) => {
+      const el = await mountGroup({ active: "es-ES", loadLocales: twoLocales });
+      el.layout = layout;
+      await settle(el);
+      const picked: string[] = [];
+      el.addEventListener("wt-locale-selected", (e) =>
+        picked.push((e as CustomEvent<{ code: string }>).detail.code),
+      );
+      choicesOf(el)[0]!.click();
+      expect(picked).toEqual(["es-ES"]);
+      choicesOf(el)[0]!.focus();
+      await userEvent.keyboard("{Enter}");
+      await userEvent.keyboard(" ");
+      expect(picked).toEqual(["es-ES", "es-ES", "es-ES"]);
+      await userEvent.keyboard("{ArrowRight}");
+      await userEvent.keyboard("{ArrowLeft}");
+      expect(picked).toHaveLength(3);
+      expect(checkedOf(el)).toEqual(["true", "false"]);
+    },
+  );
 
   it("moves between languages with the arrow keys and sends one pick on Enter", async () => {
     const el = await mountGroup({ active: "es-ES", loadLocales: twoLocales });

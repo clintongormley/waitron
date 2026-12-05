@@ -517,6 +517,96 @@ describe("till-shell", () => {
     });
   });
 
+  const enterOn = async (radio: HTMLElement) => {
+    radio.focus();
+    await userEvent.keyboard("{Enter}");
+  };
+  const spaceOn = async (radio: HTMLElement) => {
+    radio.focus();
+    await userEvent.keyboard(" ");
+  };
+
+  it.each([
+    ["More", "phone-portrait", "header .session > wt-row-actions[data-test=more-menu]"],
+    ["the name menu", "till", "header .session > wt-row-actions.operator-menu"],
+  ] as const)(
+    "asks again for the checked theme picked in %s with a click or Enter, closing the menu onto its button each time",
+    async (_, formFactor, selector) => {
+      await atViewport(1280, async () => {
+        const { el } = await mountWidget<TillShell>("till-shell", {
+          formFactor,
+          activeScreen: "counter",
+          operatorName: "Ana",
+        });
+        const menu = el.shadowRoot!.querySelector<WtRowActions>(selector)!;
+        await menu.updateComplete;
+        const trigger = menu.shadowRoot!.querySelector("button")!;
+        const popup = menu.shadowRoot!.querySelector("[popover]")!;
+        const picks: unknown[] = [];
+        const onPick = (e: Event) => picks.push((e as CustomEvent).detail);
+        document.addEventListener(THEME_SELECTED_EVENT, onPick);
+        try {
+          for (const pick of [(radio: HTMLElement) => userEvent.click(radio), enterOn]) {
+            await userEvent.click(trigger);
+            expect(popup.matches(":popover-open")).toBe(true);
+            const device = themeRadio(menu, "device");
+            expect(device.getAttribute("aria-checked")).toBe("true");
+            const before = picks.length;
+            await pick(device);
+            expect(picks.slice(before)).toEqual([{ choice: "device" }]);
+            expect(popup.matches(":popover-open")).toBe(false);
+            expect(trigger.matches(":focus")).toBe(true);
+          }
+        } finally {
+          document.removeEventListener(THEME_SELECTED_EVENT, onPick);
+        }
+      });
+    },
+  );
+
+  it("asks again for the active language picked in More with a click or Space, closing the menu onto its button each time, and not on an arrow", async () => {
+    await atViewport(1280, async () => {
+      const { el } = await mountWidget<TillShell>("till-shell", {
+        formFactor: "phone-portrait",
+        activeScreen: "counter",
+        operatorName: "Ana",
+        loadLocales: async () => [
+          { code: "en-GB", label: "English" },
+          { code: "es-ES", label: "Español" },
+        ],
+      });
+      const menu = menuOf(el) as WtRowActions;
+      await menu.updateComplete;
+      const trigger = triggerOf(el);
+      const popup = menu.shadowRoot!.querySelector("[popover]")!;
+      const chooser = menu.querySelector("wt-language-chooser")!;
+      const radio = (code: string) =>
+        chooser
+          .shadowRoot!.querySelector("wt-segmented-control")!
+          .shadowRoot!.querySelector<HTMLElement>(`[role="radio"][value="${code}"]`)!;
+      const picked: string[] = [];
+      el.addEventListener("wt-locale-selected", (e) =>
+        picked.push((e as CustomEvent<{ code: string }>).detail.code),
+      );
+      const active = currentLocale();
+      for (const pick of [(choice: HTMLElement) => userEvent.click(choice), spaceOn]) {
+        await userEvent.click(trigger);
+        expect(popup.matches(":popover-open")).toBe(true);
+        await vi.waitFor(() => expect(radio("es-ES")).toBeTruthy());
+        expect(radio(active).getAttribute("aria-checked")).toBe("true");
+        const before = picked.length;
+        radio(active).focus();
+        await userEvent.keyboard("{ArrowRight}");
+        expect(popup.matches(":popover-open")).toBe(true);
+        expect(picked).toHaveLength(before);
+        await pick(radio(active));
+        expect(picked.slice(before)).toEqual([active]);
+        expect(popup.matches(":popover-open")).toBe(false);
+        expect(trigger.matches(":focus")).toBe(true);
+      }
+    });
+  });
+
   it.each(["light", "dark"] as const)(
     "fills the pressed Theme choice, unlike an unpressed one and the menu's bordered buttons, in the %s theme",
     async (theme) => {

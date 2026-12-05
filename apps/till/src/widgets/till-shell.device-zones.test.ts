@@ -898,10 +898,11 @@ it("picks a language in the Floor More sheet from the keyboard once, then closes
     await userEvent.keyboard("{ArrowLeft}");
     expect(
       language
-        .getByRole("radio", { name: /^Español/ })
-        .element()
-        .matches(":focus"),
-    ).toBe(true);
+        .getByRole("radio")
+        .elements()
+        .find((radio) => radio.matches(":focus"))
+        ?.getAttribute("value"),
+    ).toBe("es-ES");
     expect(picked).not.toHaveBeenCalled();
     expect(open()).toBe(true);
     await userEvent.keyboard("{Enter}");
@@ -914,6 +915,56 @@ it("picks a language in the Floor More sheet from the keyboard once, then closes
     await page.viewport(1280, 900);
   }
 });
+
+it.each(["a click", "Enter"] as const)(
+  "in the Floor More sheet, %s on the checked Theme asks nothing and keeps it open, and on the active language sends it once and closes it onto ☰",
+  async (how) => {
+    setLocale("en-GB");
+    await page.viewport(390, 844);
+    try {
+      const { el } = await mountWidget<TillShell>("till-shell", {
+        formFactor: "phone-portrait",
+        operatorName: "Ana",
+        activeScreen: "floor",
+        loadLocales: async () => [...SUPPORTED_LOCALES],
+      });
+      el.append(document.createElement("till-floor-screen"));
+      const more = () => el.shadowRoot!.querySelector<HTMLElement>(".floor-menu")!;
+      await vi.waitFor(() => expect(more()).not.toBeNull());
+      const trigger = more().shadowRoot!.querySelector("button")!;
+      const open = () => more().shadowRoot!.querySelector("[popover]")!.matches(":popover-open");
+      const pick = async (radio: HTMLElement) => {
+        if (how === "a click") return userEvent.click(radio);
+        radio.focus();
+        await userEvent.keyboard("{Enter}");
+      };
+      await userEvent.click(trigger);
+      await page.getByRole("button", { name: /^This phone/ }).click();
+      const theme = page.getByRole("radiogroup", { name: "Theme", exact: true });
+      const language = page.getByRole("radiogroup", { name: "Language", exact: true });
+      await vi.waitFor(() => expect(language.getByRole("radio").elements()).toHaveLength(2));
+      const themeSelected = vi.fn();
+      const picked = vi.fn();
+      el.addEventListener("wt-theme-selected", themeSelected);
+      el.addEventListener("wt-locale-selected", picked);
+      const device = theme.getByRole("radio", { name: "Follow device", exact: true }).element();
+      expect(device.getAttribute("aria-checked")).toBe("true");
+      await pick(device as HTMLElement);
+      expect(themeSelected).not.toHaveBeenCalled();
+      expect(open()).toBe(true);
+      const english = language.getByRole("radio", { name: /^English/ }).element();
+      expect(english.getAttribute("aria-checked")).toBe("true");
+      await pick(english as HTMLElement);
+      expect(picked).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ detail: { code: "en-GB" } }),
+      );
+      await vi.waitFor(() => expect(open()).toBe(false));
+      expect(trigger.matches(":focus")).toBe(true);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  },
+);
 
 it.each([
   ["light", 390, 844],
