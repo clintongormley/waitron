@@ -991,8 +991,8 @@ Not in any track until the standalone primary is done.
 - **A1660 pieces 4 and 5: the accountant's list after an emergency switch, and cancelling an old
   receipt.** Not built: the list on Servers of every bill from before the switch and how it ended
   (piece 4), and filing a correction to zero against a receipt the old box printed for a bill the
-  spare invoiced again (piece 5). Until piece 4, bills that keep asking "Has this table paid?" are
-  listed nowhere. [Design](superpowers/specs/2026-11-30-a1660-bills-after-emergency-switch-design.md)
+  spare invoiced again (piece 5). Until piece 4, no screen lists the bills that keep asking "Has this table paid?";
+  staff see each one only on its table. [Design](superpowers/specs/2026-11-30-a1660-bills-after-emergency-switch-design.md)
 
 - **A third box's chart can leave another box serving-secondary and filing.** The remaining
   third-box cases from A1342 need their own approved scope; the owner accepted the two-box bucket

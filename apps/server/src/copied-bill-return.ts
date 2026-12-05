@@ -25,7 +25,8 @@ type SoldBill = {
  * Each table bill still asking "Has this table paid?" (of `billIds`, when given) with the old box's
  * settled ordinary sale for what it comes to here, and that sale: the latest issued, when more than
  * one qualifies. A sale counts as the bill's when it names the bill itself or its returned link
- * does. A bill any of whose sales has a refund still pending is left out until its outcome is known.
+ * does. A bill any of whose sales has a refund still pending is left out; it closes by itself only
+ * if a returned batch arrives after the refund's outcome.
  */
 async function soldBills(
   db: Database | Transaction,

@@ -127,7 +127,7 @@ and the existing "bill gone" line above the table's bill names the reason.
      (`apps/server/src/deferred-close.ts:186-198`), so it counts as sold; piece 4 shows the tender.
    - **(d) The amount matches:** that sale's total equals what the bill comes to here (Decision 3).
    - **(e) Nothing here is in the way:** the checks piece 2's "Paid on the old box" makes
-     (`apps/server/src/copied-bill-answer.ts:62,84-85`): no payment or refund under way
+     (`refuseEndingCopiedBill`, `apps/server/src/copied-bill-answer.ts`): no payment or refund under way
      (`refuseBillPaymentInFlight`), no money held (`refuseBillHoldingMoney`), no unsent dishes
      (`assertBillHasNoUnsent`).
 
@@ -159,7 +159,7 @@ and the existing "bill gone" line above the table's bill names the reason.
    `deps.db` (a return resends the old box's whole chain, `handover-return.ts:58`, so there can be
    many batches, and most find nothing). Only when there is a candidate does it open a second
    `withTransaction`, re-check each bill there, and end each one in its own savepoint
-   (`tx.transaction(...)`, the pattern at `handover-return.ts:431`). A bill whose ending fails is
+   (`withRecoverableWrite`, `packages/db/src/recoverable-write.ts`). A bill whose ending fails is
    logged with its id and left asking; the others still close. A failure of the whole close is
    logged and never refused to the old box. Reasons: a failure must not roll back the returned
    invoices (the old box would resend forever), nor let one bad bill stop every later close; and

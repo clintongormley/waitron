@@ -564,7 +564,7 @@ describe("closeBillsSoldOnOldBox", () => {
     }
   });
 
-  it("leaves asking a bill whose returned card sale has a refund under way, until its outcome arrives", async () => {
+  it("leaves asking a bill whose returned card sale has a refund under way, and finds it once the refund has failed", async () => {
     const billId = await copiedBill();
     const templateSaleId = await templateSale();
     const saleId = await inTx(venue, async (tx) =>

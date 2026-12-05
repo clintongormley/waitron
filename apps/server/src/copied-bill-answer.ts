@@ -100,13 +100,15 @@ export async function answerCopiedBill(
   return { revision: await endCopiedBillAsPaid(tx, cfg, billId, order.partyId) };
 }
 
-/** Refuses ending a copied bill as paid on the old box while a payment or refund of it is under
- * way, it holds money, or a dish on it is unsent. */
+/** Refuses ending a copied bill as paid on the old box while a card payment on it, or a refund of
+ * one of its part payments, is under way, it holds money, or a dish on it is unsent. A pending
+ * refund of one of its sales is not seen here. */
 export async function refuseEndingCopiedBill(
   tx: Transaction,
   billId: string,
   status: WorkingOrderStatus,
 ): Promise<void> {
+  // A copied card payment with no reader row stays pending only while its bill is marked.
   await refuseBillPaymentInFlight(tx, billId, status);
   await refuseBillHoldingMoney(tx, [billId]);
   await assertBillHasNoUnsent(tx, billId);

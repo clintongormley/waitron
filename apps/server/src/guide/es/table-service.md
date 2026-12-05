@@ -979,8 +979,8 @@ imprimirlo. Cóbrala con **Cobrar** o registra una salida sin pagar. Una cuenta 
 o sin enviar sigue abierta. Una cuenta con una devolución en curso de un pago que tiene su propio
 ticket o factura sigue abierta hasta que esa devolución se termine o se anule. Una cuenta que este servidor
 encontró abierta tras un traspaso de emergencia o una restauración sigue abierta hasta que
-[respondas **¿Ha pagado esta mesa?**](table-service.md#copied-bill) para ella, o hasta que se
-cierre sola al volver el servidor anterior.
+[respondas **¿Ha pagado esta mesa?**](table-service.md#copied-bill) para ella, o, tras un
+traspaso de emergencia, hasta que se cierre sola al volver el servidor anterior.
 
 Si la cuenta se emitió al terminar el día de trabajo, selecciona el día en que se abrió en
 **Ventas y recaudación**. Para los impuestos, consulta [Modelo 303 (IVA)](invoices.md#vat-return). Las fechas registradas
