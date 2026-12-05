@@ -553,6 +553,7 @@ describe("stored invoice document projection", () => {
       }),
     );
     const document = await read(backend, sale.saleId);
+    expect(pageRows(document).map((cells) => cells.at(-1))).toEqual(["12,10 €"]);
     expect(document.result.lines.map((line) => line.gross)).toEqual(["12.10"]);
   });
 
