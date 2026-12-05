@@ -27,7 +27,7 @@ it.each([
   }
 });
 
-it("words Keep as tip refused while the venue takes no tips, saying to give the money back", () => {
+it("explains why Keep as tip is refused at a venue that takes no tips", () => {
   expect(codeMessage("bill.tip_not_allowed_on_excess", "en")).toBe(
     "This venue does not take tips.",
   );
@@ -36,7 +36,7 @@ it("words Keep as tip refused while the venue takes no tips, saying to give the 
   );
 });
 
-it("words Keep as tip refused for an amount that has changed, asking staff to check it and choose again", () => {
+it("names the changed overpayment in the Keep as tip refusal", () => {
   expect(codeMessage("bill.overpaid_changed", "en")).toBe(
     "What this bill was paid over its total has changed.",
   );
@@ -45,7 +45,7 @@ it("words Keep as tip refused for an amount that has changed, asking staff to ch
   );
 });
 
-it("words Keep as tip refused on a bill that comes to nothing, saying why and to give the money back", () => {
+it("explains why Keep as tip is refused on a bill that comes to nothing", () => {
   expect(codeMessage("bill.tip_needs_a_sale", "en")).toBe(
     "This bill comes to nothing, so there is no sale to tip on.",
   );
@@ -881,7 +881,7 @@ it("says the layout changed under a till, in English and Spanish", () => {
   );
 });
 
-it("tells staff a department without a tax-agency description cannot sell, and names where to enter it, in both languages", () => {
+it("explains in both languages why a department without an invoice description cannot sell", () => {
   expect(codeMessage("department.operation_description_required", "en")).toBe(
     "This department cannot sell until it has an invoice operation description.",
   );

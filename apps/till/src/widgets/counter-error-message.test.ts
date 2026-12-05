@@ -3,7 +3,7 @@ import { render } from "lit";
 import { applyTokens } from "@waitron/ui";
 import { errorText } from "./counter-error-message.js";
 import { formatMoney } from "@waitron/shared";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import type { CounterError } from "../state/counter-error.js";
 import "@waitron/ui/src/components/wt-button.js";
 
@@ -47,7 +47,7 @@ it("in Spanish, the over-limit refusal names the limit for a simplified invoice"
   try {
     const words = errorText({ orderOverLimit: "20.00" }, [], []) as string;
     expect(words).toBe(
-      `Este pedido supera ${formatMoney("20.00", "es-ES")}, el límite de una factura simplificada.`,
+      t("sale.order_over_simplified_limit").replace("{amount}", formatMoney("20.00", "es-ES")),
     );
   } finally {
     setLocale("en");

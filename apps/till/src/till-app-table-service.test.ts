@@ -2238,7 +2238,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       await flush(el);
 
       expect(banner(el)!.textContent).toContain(
-        "Tu cambio en Burger de la mesa 2 no se ha guardado. Algo salió mal, inténtalo de nuevo",
+        "Tu cambio en Burger de la mesa 2 no se ha guardado. No se pudo completar la solicitud. Inténtalo de nuevo.",
       );
     });
 
@@ -2263,7 +2263,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       await flush(el);
 
       expect(banner(el)!.textContent).toContain(
-        "Tu cambio en Burger de Terraza no se ha guardado. Algo salió mal, inténtalo de nuevo",
+        "Tu cambio en Burger de Terraza no se ha guardado. No se pudo completar la solicitud. Inténtalo de nuevo.",
       );
     });
 

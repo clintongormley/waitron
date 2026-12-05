@@ -642,7 +642,7 @@ export const en = {
   "override.sheet_authorise": "Authorise",
   // Tenders
   "tender.cash": "Cash",
-  "tender.cash_at_till": "This device does not take cash.",
+  "tender.cash_at_till": "This device does not take cash. Take cash at a till.",
   "tender.owed_read_failed": "Could not check what is still owed. Nothing was taken.",
   "tender.nothing_owed":
     "This order is not waiting to be paid here: it may have been paid or changed on another device. Nothing was taken.",
@@ -3691,7 +3691,7 @@ export const es: Record<StringKey, string> = {
   "action.authorize": "Autorizar",
   "override.sheet_authorise": "Autorizar",
   "tender.cash": "Efectivo",
-  "tender.cash_at_till": "Este dispositivo no cobra en efectivo.",
+  "tender.cash_at_till": "Este dispositivo no cobra en efectivo. Cobra en efectivo en una caja.",
   "tender.owed_read_failed": "No se pudo comprobar el importe pendiente. No se ha cobrado nada.",
   "tender.nothing_owed":
     "Este pedido no está pendiente de cobro aquí: puede que se haya cobrado o cambiado en otro dispositivo. No se ha cobrado nada.",

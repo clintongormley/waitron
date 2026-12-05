@@ -214,7 +214,7 @@ it.each(["en-GB", "es-ES"])(
     expect(error).not.toBe(codeMessage("handover.stepping_down"));
     expect(error).toBe(t("bill_pay.unconfirmed"));
     expect(error).toMatch(
-      locale === "es-ES" ? /No se ha podido confirmar/ : /could not be confirmed/,
+      locale === "es-ES" ? /No se pudo confirmar este pago/ : /could not be confirmed/,
     );
     expect(dialog(el)!.confirmationLocked).toBe(true);
     await press(el, "[data-pay-confirm]");

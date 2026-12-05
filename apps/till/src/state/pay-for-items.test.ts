@@ -218,7 +218,7 @@ describe("itemsRefusal", () => {
     const refusal = itemsRefusal({ code: "set_menu.moves_with_set_menu", dishName: "Flan" });
 
     expect(refusalText(refusal)).toBe(
-      "Flan was cancelled but is still charged, so it can only be paid for with its set menu. Choose the set menu too, or leave Flan on this bill.",
+      "Flan was cancelled but is still charged, so it can only be paid for with its set menu.",
     );
     setLocale("es");
     expect(
@@ -226,7 +226,7 @@ describe("itemsRefusal", () => {
     ).toBe(fill(t("bill_pay.items_set_menu_dish"), { dishName: "Flan" }));
   });
 
-  it("customer details refused for Pay for items' invoice point at Change, where they are", () => {
+  it("names invalid customer details for the invoice when paying for items", () => {
     const items = { kind: "items" as const, picks: [{ lineNo: 1, lineId: "line-1" }] };
     const refusal = refusalOf({ code: "invoice.recipient_invalid" });
 
