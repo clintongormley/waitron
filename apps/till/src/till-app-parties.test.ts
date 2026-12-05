@@ -7768,7 +7768,9 @@ describe("till-app: the order's groups", () => {
           openTestTable(el);
         }
         await expect.poll(() => tableOrder(el)?.orderId).toBe(billId);
-        await flush(el);
+        await expect
+          .poll(() => tableOrder(el)?.groups.map((group) => group.id))
+          .toEqual(["g1", "g2", "g3", "g4"]);
         pending.answer.settle(undefined);
         await expect.poll(() => tableOrder(el)?.groupCommandBusy).toBe(false);
 
@@ -7776,6 +7778,25 @@ describe("till-app: the order's groups", () => {
         expect(tableOrder(el)!.groups.map((group) => group.id)).toEqual(["g1", "g2", "g4", "g3"]);
       },
     );
+
+    it("shows a late Reorder refusal after reopening its own table", async () => {
+      const { call: reorderGroups, answer } = held();
+      const { el } = await mountApp({ ...editServer(), reorderGroups });
+      const order = await openGroups(el);
+      await reorderFromSent(el, "g4", "earlier");
+      expect(reorderGroups).toHaveBeenCalledOnce();
+
+      emit(order, "back-to-floor");
+      await waitForTableExit(el);
+      openTestTable(el);
+      await expect.poll(() => tableOrder(el)?.party?.id).toBe("v1");
+      expect(tableOrder(el)!.groupCommandBusy).toBe(true);
+
+      answer.refuse({ code: "group.not_held" });
+      await expect.poll(() => tableOrder(el)?.groupCommandBusy).toBe(false);
+
+      expect(banner(el)?.textContent ?? "").toContain(codeMessage("group.not_held"));
+    });
 
     it("two retained split commands in one turn split the line once, and show no message", async () => {
       const server = editServer("3.000");

@@ -189,6 +189,7 @@ export class TableServiceActions {
 
   async onReorderGroups(event: Event): Promise<void> {
     const { heldGroupIds } = (event as CustomEvent<ReorderGroupsDetail>).detail;
+    // Reorder belongs to the party across bill switches and reopened visits.
     await this.#onGroupRequest(
       (party, command) => this.host.api.reorderGroups(party.id, heldGroupIds, command),
       this.#currentTableOrder(),
