@@ -20,8 +20,10 @@ import {
 } from "../../test/pay-equipment-fixtures.js";
 import type { PresentedPayDetail, TillPresentedPayDialog } from "./presented-pay-dialog.js";
 import {
+  cashBackButton,
   cashFoot,
   cashScreen,
+  deepActive,
   cashTiles,
   pressCashFoot,
   pressCashKeys,
@@ -432,8 +434,9 @@ describe("till-presented-pay-dialog: in cash and on another machine", () => {
     const el = await mount({ takesReaderCard: false });
     const paid = capture<PresentedPayDetail>(el, "presented-pay");
     await take(el);
+    await expect.poll(deepActive).toBe(cashBackButton(el));
     const enter = async () => {
-      (document.activeElement as HTMLElement | null)?.blur();
+      (deepActive() as HTMLElement | null)?.blur();
       await userEvent.keyboard("{Enter}");
       await el.updateComplete;
     };

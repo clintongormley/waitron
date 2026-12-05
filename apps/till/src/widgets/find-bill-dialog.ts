@@ -314,9 +314,9 @@ export class TillFindBillDialog extends LitElement {
     return compareDecimal(decimal(bill.stillOwed), decimal("0")) > 0;
   }
 
-  #openCash(): void {
+  #openCash(opener: string): void {
     this.#leave ??= leaveCoordinatorFor(this);
-    this.#cash.open(this.#leave);
+    this.#cash.open(this.#leave, opener);
   }
 
   #backFromCash(): void {
@@ -338,7 +338,7 @@ export class TillFindBillDialog extends LitElement {
     if (!this.isConnected || !this.active || bill === null || this.busy) return;
     if (!this.#methods().includes(this.method)) return;
     if (this.method === "cash" && !this.unconfirmed && this.#owes(bill) && !this.#cash.shown) {
-      this.#openCash();
+      this.#openCash("[data-collect]");
       return;
     }
     const cash = this.method === "cash" ? this.#cashToSend(bill) : null;
@@ -487,7 +487,7 @@ export class TillFindBillDialog extends LitElement {
                   if (!this.isConnected || !this.active || this.busy || this.unconfirmed) return;
                   this.method = "cash";
                   this.#scope?.changed();
-                  if (this.#owes(bill)) this.#openCash();
+                  if (this.#owes(bill)) this.#openCash("[data-cash]");
                 }}
                 >${t("find_bill.cash")}</wt-button
               >`
