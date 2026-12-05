@@ -27,7 +27,7 @@ change; everything else in Part 1 is built as drawn.
 
 | Where | Spec or today's line | Built as |
 | ----- | -------------------- | -------- |
-| r3 | "The box didn't answer. Check this computer's connection, then try again." | "The box didn't answer." for `connection.failed` and `connection.timed_out` (today's messages for both add what to do, `apps/dashboard/src/i18n/codes.ts:278-288`); any other code "Request unsuccessful, please try again." Try again stays as a button. |
+| r3 | "The box didn't answer. Check this computer's connection, then try again." | "The box didn't answer." for `connection.failed` and `connection.timed_out` (today's messages for both add what to do, `apps/dashboard/src/i18n/codes.ts:278-288`); any other code its own words where the dashboard has them, otherwise "Request unsuccessful, please try again.", all in the first sentence's language (the screen has no Catalan words yet). Try again stays as a button. |
 | r4 | "Waitron couldn't reach this reader through SumUp. Check it's switched on, charged and within Wi-Fi or Bluetooth range, then press Check again." | "Waitron couldn't reach this reader through SumUp." Check again stays as a button. |
 | r7 | "Finish or cancel that payment on {device}, then press Try again." | Dropped. "It's in the middle of a payment on {device}, so it can't be deleted yet." and Try again stay. |
 | Delete, today | "…stays registered at {provider}. Remove it there too." / "…Remove it there too if you no longer use it." (`payments.delete_kept_at_provider`, `payments.delete_stays_at_provider`) | The "Remove it there too…" sentences go; "…the reader stays registered at {provider}." stays. |
@@ -89,7 +89,10 @@ its 2,750-line cap (`scripts/product-file-size-limits.json:12`); the cap is neve
    race, left as is). After a successful delete, a `wt-toast` "{name} deleted" (the shared piece,
    used as `product-list-action-feedback.ts` uses it). English and Spanish strings. Tests:
    `reader-delete-copy.test.ts`, `payments-screen.delete.test.ts`.
-3. **Loading, a failed load, no Refresh, the menu (dashboard).** While the readers list has not
+3. **Loading, a failed load, no Refresh, the menu (dashboard).** (2026-12-05, after review: built
+   on `wt-data-table`'s `.loading` and `.readError` instead of the boxes below, because
+   `scripts/read-error-retry.test.ts` refuses a hand-made retry notice and the owner chose grey
+   shapes and the shared notice for every dashboard page on 2026-12-02.) While the readers list has not
    arrived: a bordered box, spinner and muted "Checking card readers…" in the table's place. When
    `listReaders` fails: a danger-tinted box with bold "Couldn't load your card readers." and the
    cause line (table above), and a secondary Try again that reruns the whole `#load` (a rerun reads

@@ -145,6 +145,11 @@ SumUp and Stripe provider panels, in every locale the dashboard ships (F6):
   that re-runs the whole load (list, then statuses). The **Refresh** button goes: statuses already
   refresh every 60 seconds (`apps/dashboard/src/screens/payments-screen.ts:767`). Today Refresh
   only re-reads the statuses of readers already on screen, so after a failed load it does nothing.
+  2026-12-05, as built in PR 1a: the list uses the shared table's grey loading shapes and its read
+  notice (the owner's 2026-12-02 decision for every dashboard page,
+  [one-of-each spec](2026-12-02-one-of-each-ui-design.md), Round 2), and the cause drops its
+  next-step sentence under the owner's 5 December refusal rule; see the
+  [Part 1 plan](../plans/2026-12-05-a1854-part1-card-readers-fixes.md).
 - **Details (r4; F10, F11, F12).** Title: the reader's name alone. Under it the status dot and word
   (Part 2's dots). For Unknown or Offline, one sentence: "Waitron couldn't reach this reader through
   SumUp. Check it's switched on, charged and within Wi-Fi or Bluetooth range, then press Check

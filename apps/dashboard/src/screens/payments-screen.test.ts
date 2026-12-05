@@ -1428,6 +1428,49 @@ describe("payments-screen remaining edges", () => {
   });
 });
 
+describe("the card readers' load failure", () => {
+  const UNKNOWN_EN = "Request unsuccessful, please try again.";
+  it.each([
+    [
+      "en-GB",
+      "authorization.not_permitted",
+      "Couldn't load your card readers. You don't have permission to do that",
+    ],
+    [
+      "es-ES",
+      "authorization.not_permitted",
+      "No se han podido cargar tus lectores de tarjetas. No tienes permiso para hacer eso",
+    ],
+    ["en-GB", "connection.failed", "Couldn't load your card readers. The box didn't answer."],
+    ["en-GB", "connection.timed_out", "Couldn't load your card readers. The box didn't answer."],
+    ["en-GB", "server.internal", `Couldn't load your card readers. ${UNKNOWN_EN}`],
+    ["en-GB", "reader.made_up_code", `Couldn't load your card readers. ${UNKNOWN_EN}`],
+    // The screen has no Catalan words, so the cause stays in the sentence's English.
+    [
+      "ca-ES",
+      "authorization.not_permitted",
+      "Couldn't load your card readers. You don't have permission to do that",
+    ],
+    ["ca-ES", "server.internal", `Couldn't load your card readers. ${UNKNOWN_EN}`],
+    [
+      "ca-ES-valencia",
+      "connection.timed_out",
+      "Couldn't load your card readers. The box didn't answer.",
+    ],
+  ])("says what failed in %s when the list is refused with %s", async (locale, code, words) => {
+    const before = currentLocale();
+    try {
+      setLocale(locale);
+      const { el } = await mount(stubApi({ listReaders: vi.fn().mockRejectedValue({ code }) }));
+      await vi.waitFor(() =>
+        expect(qCell(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(words),
+      );
+    } finally {
+      setLocale(before);
+    }
+  });
+});
+
 describe("the readers table at phone width", () => {
   // A long unbroken reader name widens the name column past a phone's screen.
   const phoneReaders: ReaderRow[] = [

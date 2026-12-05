@@ -39,6 +39,7 @@ import {
   type CardProviderPanel,
   type DashboardRequest,
   t as tRaw,
+  wordsLocale,
 } from "@waitron/dashboard-kit";
 import type { DashboardApi } from "../api/client.js";
 import type {
@@ -140,10 +141,13 @@ function readerStatusLabel(key: ReaderStatusKey): string {
 type HeldField = "outcome" | "note" | "pin";
 
 function readersLoadMessage(code: string): string {
+  // Every part takes the first sentence's language, so a locale this screen has no words for never
+  // mixes them.
+  const locale = wordsLocale("payments.readers_load_failed");
   const cause = ["connection.failed", "connection.timed_out"].includes(code)
-    ? t("payments.readers_no_answer")
-    : codeMessage("server.internal");
-  return `${t("payments.readers_load_failed")} ${cause}`;
+    ? t("payments.readers_no_answer", locale)
+    : codeMessage(code, locale);
+  return `${t("payments.readers_load_failed", locale)} ${cause}`;
 }
 
 function billAmount(target: BillTarget): string {
@@ -530,11 +534,11 @@ export class PaymentsScreen extends LitElement {
     retryCode: "reader.provider_disconnected",
     // The notice is set here because a live list can drop the row, and close the dialog, first.
     send: async (id, impact) => {
-      const name = impact?.target.name ?? this.readers?.find((reader) => reader.id === id)?.name;
+      const name = impact?.target.name ?? null;
       await (impact?.ends.some(({ key }) => key === "provider_registration_kept")
         ? this.api.deleteReader(id, { acceptRegistrationKept: true })
         : this.api.deleteReader(id));
-      this.deletedReader = name ?? null;
+      this.deletedReader = name;
     },
     onGone: (id, source) => {
       this.#readerGone(id, true);
@@ -1134,7 +1138,6 @@ export class PaymentsScreen extends LitElement {
     let open = false;
     if (this.#deleteDialog.target === id) {
       open = true;
-      // Refresh can be disabled while status reads are pending.
       this.#deleteDialog.close(this.renderRoot.querySelector<HTMLElement>("h1"));
     }
     if (this.editor?.reader.id === id) {
