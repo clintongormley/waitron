@@ -52,8 +52,6 @@ import {
 } from "./receipt-lines.js";
 import type { BillTenderLine, TenderBlock, TillSaleResult } from "./receipt-sale-types.js";
 
-export { adjustmentLabel };
-
 export interface ReceiptIssuer {
   venueName: string;
   nif: string;

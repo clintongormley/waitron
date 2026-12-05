@@ -223,7 +223,7 @@ describe("the guest's bill in the till", () => {
       }),
       getDeviceIdentity: vi
         .fn()
-        .mockResolvedValue({ deviceId: "d1", name: "Móvil", formFactor: "pos" }),
+        .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "pos" }),
       getDeviceEquipment: vi.fn().mockResolvedValue(twoReaderEquipment(null)),
       getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1"], null)),
     });
