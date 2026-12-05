@@ -235,6 +235,11 @@ describe("Find a bill", () => {
         const box = button.getBoundingClientRect();
         expect(Math.abs(box.left - cashLeft), selector).toBeLessThan(1);
         expect(box.height, selector).toBeCloseTo(tapMin + space2, 1);
+        const iconBox = row.querySelector("wt-icon")!.getBoundingClientRect();
+        expect(
+          Math.abs((iconBox.top + iconBox.bottom) / 2 - (box.top + box.bottom) / 2),
+          `${selector} icon centred in the row`,
+        ).toBeLessThan(1);
       }
     } finally {
       await resetPage();
@@ -279,6 +284,23 @@ describe("Find a bill", () => {
           const labelLines = textRects(label);
           const hintLines = textRects(hint);
           expect(labelLines.length, selector).toBeGreaterThan(0);
+          const labelLineCount = new Set(labelLines.map((line) => Math.round(line.top))).size;
+          if (width === 390) {
+            expect(labelLineCount, `${selector} label on one line`).toBe(1);
+          }
+          if (labelLineCount > 1) {
+            const contentWidth =
+              button.getBoundingClientRect().width -
+              parseFloat(style.borderLeftWidth) -
+              parseFloat(style.paddingLeft) -
+              parseFloat(style.borderRightWidth) -
+              parseFloat(style.paddingRight);
+            const cap = contentWidth - icon.width - parseFloat(style.columnGap);
+            expect(
+              Math.abs(label.getBoundingClientRect().width - cap),
+              `${selector} wrapped label fills its cap`,
+            ).toBeLessThan(0.5);
+          }
           const firstLine = labelLines[0]!;
           expect(
             Math.abs((icon.top + icon.bottom) / 2 - (firstLine.top + firstLine.bottom) / 2),
