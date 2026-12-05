@@ -291,8 +291,7 @@ export function joinOverlapArea(moving: PlanRect, target: PlanRect): number {
     Math.min(moving.x + moving.width, target.x + target.width) - Math.max(moving.x, target.x);
   const height =
     Math.min(moving.y + moving.height, target.y + target.height) - Math.max(moving.y, target.y);
-  const area = Math.max(0, width) * Math.max(0, height);
-  return area > (target.width * target.height) / 4 + EPSILON ? area : 0;
+  return width > EPSILON && height > EPSILON ? width * height : 0;
 }
 
 /** A nearest clear whole-square offset is either unchanged on an axis or just outside

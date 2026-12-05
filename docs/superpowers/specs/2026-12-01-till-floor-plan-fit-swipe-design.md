@@ -112,12 +112,11 @@ From the same width as today's switch (800 px):
 
 ### 6. Joining by overlap (owner)
 
-- A table released so it covers more than about a quarter of another table's area asks to join
-  them; the other table shows the drop-target look from the moment that threshold is passed, not
-  when the finger reaches it. With several, the one it covers most wins.
-- Released with a smaller overlap, it settles at the nearest place beside the other without
-  overlapping. Tables never stay overlapped.
+- A table or group lights up its target as soon as it overlaps another table. Letting go asks to
+  join them. With several targets, the one it covers most wins.
 - Tables placed edge to edge (today's 5 and 7) are untouched.
+- The owner clarified on 5 December 2026, as relayed by the watcher at 11:54, "i never said a
+  quarter of a table. i said if the tables overlap at all".
 
 ### 7. The seats question (owner)
 
@@ -273,8 +272,8 @@ handheld's header), and their Spanish twins.
 - Overview: one card per chosen zone, a tap opens it, the action list beside it.
 - Drag: a mouse drag moves at once; a touch hold lifts at once and moves after the shortened hold;
   the measured delay is gone.
-- Join: the target from overlap above a quarter; below it the table settles beside, never
-  overlapping.
+- Join: any overlap highlights the most-covered table and asks to join on release. Edge contact
+  leaves the tables separate.
 - Seats: the new window in both layouts; the stepper's till look on every till screen with one.
 - Key: every fill and border the map can draw appears in the key, and nothing else.
 - Table sheet and order band: the band shows for a warning, danger, bill or ready table and not for

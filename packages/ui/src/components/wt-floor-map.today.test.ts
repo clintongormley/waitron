@@ -344,19 +344,27 @@ it("marks and sends the overlapped table while the finger stays inside the dragg
   expect(drops).toEqual([{ tableId: "t1", x: 10, y: 7, targetId: "t2" }]);
 });
 
-it("sends a clear place when the dropped table only covers a quarter of its neighbour", async () => {
-  const below = t("t2", "T2", { x: 10, y: 9, width: 4, height: 4 });
-  const el = await zoomedDragMap([t1, below]);
-  const box = await boxIn(el, button(el, "t1"));
-  const x = box.left + 10;
-  const y = box.top + 10;
-  hold(el, x, y);
-  move(el, x, y + (3 * box.width) / 32);
-  await el.updateComplete;
-  expect(targets(el)).toEqual([]);
-  up(el, x, y + (3 * box.width) / 32);
-  expect(drops).toEqual([{ tableId: "t1", x: 10, y: 5, targetId: null }]);
-});
+it.each([
+  { dropY: 6, marked: [], targetId: null, contact: "only touches" },
+  { dropY: 7, marked: ["t3"], targetId: "t3", contact: "overlaps by one square" },
+])(
+  "picks a join target by drawn area when the table $contact",
+  async ({ dropY, marked, targetId }) => {
+    const narrow = t("t2", "T2", { x: 10, y: 10, width: 2, height: 8 });
+    const wide = t("t3", "T3", { x: 12, y: 10, width: 6, height: 8 });
+    const el = await zoomedDragMap([t1, narrow, wide]);
+    const box = await boxIn(el, button(el, "t1"));
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height - 10;
+    const endY = y + ((dropY - t1.placement.y) * box.height) / t1.placement.height;
+    hold(el, x, y);
+    move(el, x, endY);
+    await el.updateComplete;
+    expect(targets(el)).toEqual(marked);
+    up(el, x, endY);
+    expect(drops).toEqual([{ tableId: "t1", x: 10, y: dropY, targetId }]);
+  },
+);
 
 it("a fixed table stays put while its copy follows the finger", async () => {
   const el = await zoomedDragMap([fixedT1]);
@@ -498,6 +506,9 @@ it("a fixed table's copy over another table draws a line to it", async () => {
   await el.updateComplete;
   expect(targets(el)).toEqual(["t2"]);
   move(el, 100, 280);
+  await el.updateComplete;
+  expect(targets(el)).toEqual(["t2"]);
+  move(el, 100, 299);
   await el.updateComplete;
   expect(part(el, "drag-link")).toBeNull();
   expect(targets(el)).toEqual([]);

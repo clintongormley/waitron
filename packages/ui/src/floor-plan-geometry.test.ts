@@ -77,10 +77,11 @@ describe("floor plan geometry", () => {
 
   it.each([
     [14, 16],
-    [15, 0],
-    [15.25, 0],
+    [15, 8],
+    [15.75, 2],
     [16, 0],
-  ] as const)("uses a strict quarter of the turned target at x %i", (x, area) => {
+    [16.25, 0],
+  ] as const)("measures the overlap with a turned table at x %s", (x, area) => {
     const target = rotatedRect(table(10, 10, 8, 4, 90));
     expect(joinOverlapArea({ x, y: 8, width: 4, height: 8 }, target)).toBe(area);
   });
