@@ -4512,7 +4512,14 @@ export class PrintersScreen extends LitElement {
         (errorMessage) =>
           html`<p class="hint">${t("printers.jobs_limit")}</p>
             ${renderMoveResult(this.moveResult)}
-            ${this.canManage ? renderQueueMoves(this.jobs.moveOffers ?? [], (offer) => (this.moveOffer = offer)) : nothing}
+            ${
+              this.canManage
+                ? renderQueueMoves(this.jobs.moveOffers ?? [], (offer) => {
+                    this.moveResult = null;
+                    this.moveOffer = offer;
+                  })
+                : nothing
+            }
             ${
               hasOlder || this.completedJobsPage > 0
                 ? html`<wt-button
@@ -4604,6 +4611,7 @@ export class PrintersScreen extends LitElement {
   #reprint(job: PrintJobRow, elsewhere = false): void {
     if (this.reprintsSending.has(job.id)) return;
     this.#preview.reprintError = null;
+    this.moveResult = null;
     this.reprintElsewhere = elsewhere;
     this.reprintJob = job;
   }

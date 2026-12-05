@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   isReceiptPrinter,
@@ -7,7 +7,7 @@ import {
   withRecoverableWrite,
   type Transaction,
 } from "@waitron/db";
-import { PRINT_JOB_MOVED } from "@waitron/printing";
+import { MAX_DELIVERY_ATTEMPTS, PRINT_JOB_MOVED } from "@waitron/printing";
 import { AppError } from "@waitron/shared";
 import {
   isStuckJob,
@@ -15,28 +15,61 @@ import {
   type PrinterSeen,
   type ReprintRule,
 } from "./print-job-reprint.js";
-import { givenUpJob, printJobInTrouble } from "./print-job-trouble.js";
-import { readPrinterJobSummaries } from "./printer-job-summaries.js";
+import { givenUpJob, noLaterPrintedDocument, printJobInTrouble } from "./print-job-trouble.js";
 import { RECEIPT_OUT_OF_DATE, type LayOutSaleReceipt } from "./receipt-print.js";
 
-export async function readFailedConnections(tx: Transaction): Promise<Set<string>> {
-  const summaries = await readPrinterJobSummaries(tx, "receipt");
-  return new Set(
-    [...summaries]
-      .filter(
-        ([, { lastDeliveryFailure }]) =>
-          lastDeliveryFailure !== null && lastDeliveryFailure !== "print_job.delivery_failed",
-      )
-      .map(([id]) => id),
-  );
+type ConnectionFailure = Exclude<
+  NonNullable<(typeof printJobs.$inferSelect)["lastDeliveryFailure"]>,
+  "print_job.delivery_failed"
+>;
+
+export async function readFailedConnections(
+  tx: Transaction,
+  printerIds: Iterable<string>,
+): Promise<Map<string, ConnectionFailure>> {
+  const ids = [...new Set(printerIds)];
+  if (ids.length === 0) return new Map();
+  const failures = await tx.execute<{ id: string; reason: ConnectionFailure }>(sql`
+    select p.id, failed.last_delivery_failure as reason
+    from printers p
+    join print_jobs failed on failed.id = (
+      select latest.id from print_jobs latest indexed by print_jobs_printer_kind_idx
+      where latest.printer_id = p.id and latest.kind = 'document'
+        and latest.last_delivery_failure_at is not null
+      order by latest.last_delivery_failure_at desc, latest.id desc limit 1
+    )
+    where p.kind = 'receipt' and p.deleted_at is null and p.transport = 'network_tcp'
+      and p.id in (select value from json_each(${JSON.stringify(ids)}))
+      and failed.last_delivery_failure <> 'print_job.delivery_failed'
+      and not exists (
+        select 1 from print_jobs printed indexed by print_jobs_pull_idx
+        where printed.printer_id = p.id and printed.kind = 'document' and printed.status = 'done'
+          and (printed.delivered_at, printed.id) >= (failed.last_delivery_failure_at, failed.id)
+      )`);
+  return new Map(failures.rows.map(({ id, reason }) => [id, reason]));
 }
 
 export function seenForMove(
   seen: PrinterSeen,
-  failedConnections: ReadonlySet<string>,
+  failedConnections: ReadonlyMap<string, ConnectionFailure>,
 ): PrinterSeen {
-  return (printer) =>
-    !(printer.transport === "network_tcp" && failedConnections.has(printer.id)) && seen(printer);
+  return (printer) => !failedConnections.has(printer.id) && seen(printer);
+}
+
+export const RECENT_JOBS_LIMIT = 100;
+
+export function recentFailedPrintJobs(tx: Transaction) {
+  return tx
+    .select({ id: printJobs.id })
+    .from(printJobs)
+    .where(
+      and(
+        eq(printJobs.status, "failed"),
+        or(ne(printJobs.kind, "document"), gte(printJobs.attempts, MAX_DELIVERY_ATTEMPTS)),
+      ),
+    )
+    .orderBy(desc(printJobs.createdAt), desc(printJobs.id))
+    .limit(RECENT_JOBS_LIMIT);
 }
 
 const replacement = alias(printJobs, "move_replacement");
@@ -44,6 +77,7 @@ const replacement = alias(printJobs, "move_replacement");
 export function exhaustedWithoutReplacement(now: Date) {
   return and(
     givenUpJob,
+    noLaterPrintedDocument,
     printJobInTrouble(now),
     sql`
     ${printJobs.lastError} is not ${PRINT_JOB_MOVED}
@@ -108,10 +142,12 @@ export async function moveStuckPrintJobs(
   now: Date,
 ): Promise<{ moved: number; skipped: number }> {
   const [target] = await tx
-    .select({ id: printers.id })
+    .select({ id: printers.id, transport: printers.transport, localKey: printers.localKey })
     .from(printers)
     .where(and(isReceiptPrinter(), eq(printers.id, targetPrinterId), eq(printers.active, true)));
-  if (!target || targetPrinterId === sourcePrinterId)
+  const failedConnections = await readFailedConnections(tx, [sourcePrinterId, targetPrinterId]);
+  const reachable = seenForMove(seen, failedConnections);
+  if (!target || targetPrinterId === sourcePrinterId || !reachable(target))
     throw new AppError("print_job.printer_unsuitable", {
       id: jobIds[0]!,
       printerId: targetPrinterId,
@@ -127,22 +163,23 @@ export async function moveStuckPrintJobs(
     .from(printers)
     .where(and(isReceiptPrinter(), eq(printers.id, sourcePrinterId)));
   if (!source || source.deletedAt !== null) return { moved: 0, skipped: jobIds.length };
-  const failedConnections = await readFailedConnections(tx);
-  const reachable = seenForMove(seen, failedConnections);
   const jobs = await tx
     .select({
       id: printJobs.id,
       status: printJobs.status,
       kind: printJobs.kind,
       attempts: printJobs.attempts,
-      exhausted: sql<number>`${exhaustedWithoutReplacement(now)}`,
+      exhausted: sql<number>`${and(
+        exhaustedWithoutReplacement(now),
+        inArray(printJobs.id, recentFailedPrintJobs(tx)),
+      )}`,
     })
     .from(printJobs)
     .where(
       and(
         eq(printJobs.printerId, sourcePrinterId),
         eq(printJobs.kind, "document"),
-        inArray(printJobs.id, jobIds),
+        inArray(printJobs.id, sql`(select value from json_each(${JSON.stringify(jobIds)}))`),
       ),
     )
     .orderBy(sql`${printJobs}.rowid`);

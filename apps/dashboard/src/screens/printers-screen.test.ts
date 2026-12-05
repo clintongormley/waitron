@@ -6103,6 +6103,17 @@ it("moves the whole offered set while filtering the queue and reports the result
   ]);
   expect(q(el, "dashboard-print-job-reprint-dialog")).toBeNull();
   expect(listRecentJobs).toHaveBeenCalledTimes(2);
+  search.value = "";
+  search.dispatchEvent(new Event("input"));
+  await flush(el);
+  const individual = q(el, "[data-test=move-printout-j3]")!;
+  expect(q(el, "[data-test=move-printout-j2]")).toBeNull();
+  individual.click();
+  await flush(el);
+  const individualChoice = q(el, "wt-combobox[name=printerId]") as WtCombobox;
+  expect(individualChoice.options.map(({ value }) => value)).toEqual(["p3"]);
+  expect(individualChoice.value).toBe("");
+  expect(q(el, "[data-test=move-stuck-result]")).toBeNull();
 });
 
 it("offers resend for eligible jobs and enqueues the selected document only once while pending", async () => {

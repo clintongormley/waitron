@@ -1,6 +1,6 @@
 import "./errors.js";
 import { randomUUID } from "node:crypto";
-import { and, eq, exists, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, isNull, or, sql, type SQLWrapper } from "drizzle-orm";
 import {
   invoiceDeliveries,
   isReceiptPrinter,
@@ -65,6 +65,23 @@ async function laidOutAgain(
   return { printerId, payload: await layOut(tx, saleId, receiptCopy, printer!, pageLanguage) };
 }
 
+export function emailBlockingOriginalReceipt(tx: Transaction, saleId: string | SQLWrapper) {
+  return tx
+    .select({ id: invoiceDeliveries.id })
+    .from(invoiceDeliveries)
+    .where(
+      and(
+        eq(invoiceDeliveries.saleId, saleId),
+        eq(invoiceDeliveries.medium, "email"),
+        or(
+          inArray(invoiceDeliveries.status, ["queued", "sending"]),
+          and(eq(invoiceDeliveries.designation, "original"), eq(invoiceDeliveries.status, "sent")),
+        ),
+      ),
+    )
+    .limit(1);
+}
+
 /**
  * Resends a job, as {@link resendPrintJob} does, with a sale's receipt laid out again unless `to`
  * brings its bytes. A full invoice's resend takes over the delivery still waiting on the job, or
@@ -98,21 +115,8 @@ export async function resendInvoicePrintJob(
   if (invoice === undefined || (!full && invoice.receiptCopy !== false)) return resend();
   await expireInvoiceDeliveryClaims(tx, now);
   if (!full) {
-    const emails = await tx
-      .select({ status: invoiceDeliveries.status, designation: invoiceDeliveries.designation })
-      .from(invoiceDeliveries)
-      .where(
-        and(eq(invoiceDeliveries.saleId, invoice.saleId), eq(invoiceDeliveries.medium, "email")),
-      );
-    if (
-      emails.some(
-        (email) =>
-          email.status === "queued" ||
-          email.status === "sending" ||
-          (email.designation === "original" && email.status === "sent"),
-      )
-    )
-      throw new AppError("print_job.not_resendable", { id: jobId });
+    const [email] = await emailBlockingOriginalReceipt(tx, invoice.saleId);
+    if (email !== undefined) throw new AppError("print_job.not_resendable", { id: jobId });
     return resend();
   }
   const retry = await resend();

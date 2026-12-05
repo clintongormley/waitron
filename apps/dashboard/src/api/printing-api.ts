@@ -319,7 +319,7 @@ export interface PrintJobRow {
   status: PrintJobStatus;
   attempts: number;
   lastError: string | null;
-  waitReason?: "printer.not_visible" | "print_job.could_not_connect";
+  waitReason?: "printer.not_visible" | Exclude<PrintDeliveryFailure, "print_job.delivery_failed">;
   kind?: "a4" | "drawer";
   pageDocument?: "invoice" | "receipt" | null;
   printerHold?: string | null;

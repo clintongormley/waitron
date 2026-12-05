@@ -539,8 +539,8 @@ describe("the print queue's resend to another printer", () => {
     await setJob(failed, {
       ...exhausted,
       printerId: source,
-      lastError: "print_job.could_not_connect",
-      lastDeliveryFailure: "print_job.could_not_connect",
+      lastError: "print_job.connection_refused",
+      lastDeliveryFailure: "print_job.connection_refused",
       lastDeliveryFailureAt: failureAt,
     });
 
@@ -571,7 +571,7 @@ describe("the print queue's resend to another printer", () => {
     expect(queue.jobs.find((job: { id: string }) => job.id === waiting)).toMatchObject({
       stuck: true,
       canResend: true,
-      waitReason: "print_job.could_not_connect",
+      waitReason: "print_job.connection_refused",
     });
 
     const waitingPayload = (await jobRow(waiting)).payload!;
@@ -684,6 +684,19 @@ describe("the print queue's resend to another printer", () => {
         recipient: "guest@example.com",
       }),
     );
+    const listing = await printApi().request("/management-api/print-jobs?moveOffers=1", {
+      headers: { cookie: venue.adminDashboard },
+    });
+    expect(listing.status).toBe(200);
+    const queue = await listing.json();
+    const offer = queue.moveOffers.find(
+      (each: { sourcePrinterId: string }) => each.sourcePrinterId === source,
+    );
+    expect.soft(offer.jobIds).toHaveLength(2);
+    expect.soft(offer.jobIds).toEqual(expect.arrayContaining([ticket, next]));
+    expect
+      .soft(queue.jobs.find((job: { id: string }) => job.id === blocked.original.id))
+      .toMatchObject({ canResend: false });
     const move = () =>
       printApi().request("/management-api/print-jobs/move-stuck", {
         method: "POST",
@@ -722,6 +735,105 @@ describe("the print queue's resend to another printer", () => {
     expect(await moved.json()).toEqual({ moved: 2, skipped: 1 });
     expect(await jobRow(blocked.original.id)).toEqual(before);
     expect((await readCopies()).map(({ resendOf }) => resendOf)).toEqual([ticket, next]);
+  });
+
+  it("excludes jobs from an earlier outage and destinations with a failed connection", async () => {
+    const source = await printerAt(at80, "Kitchen with repeated outages");
+    const target = await printerAt(at80fine, "Unreachable backup");
+    const healthy = await printerAt(at80fine, "Working backup");
+    const older = await kitchenTicket(at58);
+    const recovery = await kitchenTicket(at58);
+    const recent = await kitchenTicket(at58);
+    const replaced = await kitchenTicket(at58);
+    const targetFailure = await kitchenTicket(at58);
+    const failAt = (printerId: string, lastDeliveryFailureAt: string) => ({
+      ...exhausted,
+      printerId,
+      lastError: "print_job.could_not_connect" as const,
+      lastDeliveryFailure: "print_job.could_not_connect" as const,
+      lastDeliveryFailureAt,
+    });
+    await setJob(older, failAt(source, "2026-12-01T10:00:00.000Z"));
+    await setJob(recovery, {
+      printerId: source,
+      status: "done",
+      deliveredAt: "2026-12-01T10:01:00.000Z",
+    });
+    await setJob(recent, failAt(source, "2026-12-01T10:02:00.000Z"));
+    await setJob(targetFailure, failAt(target, "2026-12-01T10:03:00.000Z"));
+    await setJob(replaced, failAt(source, "2026-12-01T10:02:30.000Z"));
+    await inTx(venue, (tx) =>
+      tx.insert(printJobs).values({
+        printerId: healthy,
+        payload: ticketAt(at58),
+        resendOf: replaced,
+      }),
+    );
+    const response = await printApi().request("/management-api/print-jobs?moveOffers=1", {
+      headers: { cookie: venue.adminDashboard },
+    });
+    expect(response.status).toBe(200);
+    const queue = await response.json();
+    const offer = queue.moveOffers.find(
+      (each: { sourcePrinterId: string }) => each.sourcePrinterId === source,
+    );
+    expect.soft(offer.jobIds).toEqual([recent]);
+    expect.soft(offer.targetPrinterIds).toContain(healthy);
+    expect.soft(offer.targetPrinterIds).not.toContain(target);
+    const moved = await printApi().request("/management-api/print-jobs/move-stuck", {
+      method: "POST",
+      headers: { cookie: venue.adminDashboard, "content-type": "application/json" },
+      body: JSON.stringify({ sourcePrinterId: source, targetPrinterId: target, jobIds: [recent] }),
+    });
+    expect(moved.status).toBe(409);
+  });
+
+  it("keeps exhausted jobs within the recent failures shown in the queue", async () => {
+    const source = await printerAt(at80);
+    const old = await kitchenTicket(at58);
+    const latest = await kitchenTicket(at58);
+    await setJob(old, { ...exhausted, printerId: source, createdAt: "2020-01-01T00:00:00.000Z" });
+    await setJob(latest, {
+      ...exhausted,
+      printerId: source,
+      lastDeliveryFailure: "print_job.could_not_connect",
+      lastDeliveryFailureAt: "2026-12-01T10:04:00.000Z",
+    });
+    await inTx(venue, (tx) =>
+      tx.insert(printJobs).values(
+        Array.from({ length: 100 }, () => ({
+          ...exhausted,
+          printerId: source,
+          payload: ticketAt(at58),
+          createdAt: "2026-12-01T00:00:00.000Z",
+        })),
+      ),
+    );
+    const response = await printApi().request("/management-api/print-jobs?moveOffers=1", {
+      headers: { cookie: venue.adminDashboard },
+    });
+    expect(response.status).toBe(200);
+    const queue = await response.json();
+    expect(queue.jobs.map(({ id }: { id: string }) => id)).not.toContain(old);
+    expect(queue.moveOffers).toContainEqual(
+      expect.objectContaining({ sourcePrinterId: source, jobIds: [latest] }),
+    );
+  });
+
+  it("can move a current job when a large offer has gone stale", async () => {
+    const source = await printerAt(at80);
+    const target = await printerAt(at80fine);
+    await inTx(venue, (tx) => updatePrinter(tx, source, { active: false }));
+    const ticket = await kitchenTicket(at58);
+    await setJob(ticket, { status: "queued", printerId: source });
+    const jobIds = [ticket, ...Array.from({ length: 33_000 }, () => randomUUID())];
+    const response = await printApi().request("/management-api/print-jobs/move-stuck", {
+      method: "POST",
+      headers: { cookie: venue.adminDashboard, "content-type": "application/json" },
+      body: JSON.stringify({ sourcePrinterId: source, targetPrinterId: target, jobIds }),
+    });
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual({ moved: 1, skipped: 33_000 });
   });
 
   it("queues a receipt laid out on the printer the request names", async () => {
