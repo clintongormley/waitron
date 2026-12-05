@@ -31,7 +31,16 @@ import { type WtInput, type WtCombobox, applyTokens, currentContentLanguages } f
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { menuBoxName, menuBoxRows, openMenuBox } from "./widgets/menu-switcher.test-helpers.js";
 import indexHtml from "../index.html?raw";
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+  type MockInstance,
+} from "vitest";
 import { formatMoney, DEFAULT_HOME_ORDER, UNDECLARED_DIET } from "@waitron/shared";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import {
@@ -6052,7 +6061,11 @@ describe("till-app", () => {
      * Mounts the app and completes an F1 sale, leaving its sale view open. With `fakeClock`, the
      * clock is faked just before the sale, as `flush` needs a real one until then.
      */
-    async function soldF1(overrides: Record<string, unknown>, fakeClock = false) {
+    async function soldF1(
+      overrides: Record<string, unknown>,
+      fakeClock = false,
+      beforePayment?: () => void,
+    ) {
       const { el } = await mountApp({
         recordSale: vi.fn().mockResolvedValue({ ...saleResult, invoiceType: "F1" }),
         getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
@@ -6065,6 +6078,7 @@ describe("till-app", () => {
         vi.useFakeTimers({
           toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"],
         });
+      beforePayment?.();
       emit(c, "confirm-payment", { method: "cash", amount: "5" });
       return { el, id };
     }
@@ -6152,19 +6166,28 @@ describe("till-app", () => {
     });
 
     it("stops re-reading when the sale view closes", async () => {
+      let intervals: MockInstance<typeof globalThis.setInterval> | undefined;
+      let clears: MockInstance<typeof globalThis.clearInterval> | undefined;
       try {
         const getInvoiceDeliveries = vi.fn().mockResolvedValue(statusOf(attempt()));
-        const { el } = await soldF1({ getInvoiceDeliveries }, true);
+        const { el } = await soldF1({ getInvoiceDeliveries }, true, () => {
+          intervals = vi.spyOn(globalThis, "setInterval");
+        });
         await pass(el, 0);
         expect(getInvoiceDeliveries).toHaveBeenCalledOnce();
-        const timers = vi.getTimerCount();
+        const delivery = intervals!.mock.calls.findLastIndex(([, delay]) => delay === 5_000);
+        expect(delivery).toBeGreaterThanOrEqual(0);
+        const timer = intervals!.mock.results[delivery]!.value;
+        clears = vi.spyOn(globalThis, "clearInterval");
         closeTicket(el);
         await pass(el, 0);
         expect(ticket(el)).toBeNull();
-        expect(vi.getTimerCount()).toBe(timers - 1);
+        expect(clears).toHaveBeenCalledWith(timer);
         await pass(el, 20_000);
         expect(getInvoiceDeliveries).toHaveBeenCalledOnce();
       } finally {
+        clears?.mockRestore();
+        intervals?.mockRestore();
         vi.useRealTimers();
       }
     });
