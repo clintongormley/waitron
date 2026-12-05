@@ -25,7 +25,8 @@ export class FoundDeferredClose {
   }
 
   /** A bill, transaction or correction was opened in Find a bill: a pay-later window opened
-   * earlier no longer acts on screen. */
+   * earlier no longer acts on screen. Leaving Find a bill does not count: as on the Counter and
+   * table paths, a late answer still opens the documents window. */
   selected(): void {
     this.#selection++;
   }

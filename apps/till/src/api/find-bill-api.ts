@@ -31,7 +31,9 @@ import type {
 } from "./tender-refund-types.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
 
-/** What a close as a deferred payment repeats of an issued bill; null while it has no invoice. */
+/** What a close as a deferred payment repeats of an issued bill. Find a bill's single bill read
+ * sends it only for a bill whose guests left without paying, to a device whose profile may close
+ * bills that way, and null otherwise. */
 export type FoundBillClose = Pick<
   PartyBill,
   "revision" | "total" | "invoiceType" | "recipient" | "invoiceDelivery"

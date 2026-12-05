@@ -2460,7 +2460,8 @@ Question 2's missing till entry, built as its own change.
 - **Server.** `readDeferredCloseFacts` (`apps/server/src/deferred-close.ts`) adds a `close` block to
   Find a bill's single bill read (`GET /api/bills/:workingOrderId`): the bill's revision, the issued
   sale's total, and the invoice type, recipient, receipt language and delivery in the form the close
-  compares them; null for a bill with no sale. The close's own comparison is unchanged.
+  compares them; null for a bill with no sale, for a bill whose guests have not left without paying,
+  and for a device whose profile may not close bills as deferred. The close's own comparison is unchanged.
   `find-bill-deferred-close.test.ts` closes a bill from exactly those values after the venue's
   receipt language changed.
 - **Till.** `foundDeferredOffer` (`apps/till/src/state/deferred-close.ts`) builds the offer from the

@@ -8551,11 +8551,13 @@ payment as a secondary action; the Pay window of a presented bill with no ticket
 its whole-amount line, and Find a bill's collection window offers it beside Full invoice instead
 for a bill whose guests left without paying. It is
 hidden when the device profile lacks the action, the bill still holds money (a payment pending, or
-received and not all given back) or owes nothing, and
-disabled with its reason shown until it can be used. It opens a confirmation window
-(`till-deferred-close-dialog`) listing the bill, the invoice and the total above the final-close
-sentence, with Cancel, which returns to the window it came from (after a send that got no
-answer, or while the bill is blocked or could not be read again, it reads the bill again instead),
+received and not all given back) or owes nothing; on a Pay window it is disabled with its reason
+shown until it can be used. It opens a confirmation window (`till-deferred-close-dialog`) listing
+the bill, the invoice and the total above the final-close sentence, with Cancel, which returns to
+the window it came from (from a Pay window, after a send that got no answer, or while the bill is
+blocked or could not be read again, it reads the bill again instead; Find a bill's collection
+window is always read again, after a send that got no answer only once the bill is known not to be
+closed by that send),
 and a primary Issue invoice and close (Close bill when the invoice is already issued).
 
 ### Final payment documents
