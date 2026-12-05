@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -105,6 +105,23 @@ it("requires a selection for scheduled-only corrections and lets Escape dismiss"
   await userEvent.keyboard("{Escape}");
   await closed;
   expect(correct).not.toHaveBeenCalled();
+});
+
+it("keeps a long scheduled menu name inside the dialog on a phone", async () => {
+  const viewport = [window.innerWidth, window.innerHeight] as const;
+  onTestFinished(() => page.viewport(...viewport));
+  await page.viewport(390, 700);
+  setLocale("en-GB");
+  const name = "AfternoonTeaAtTheTerrace".repeat(3);
+  const { el } = await mountWidget<LiveDeclarationsDialog>("dashboard-live-declarations-dialog", {
+    question: {
+      id: "p-saved",
+      menus: [{ menuId: "m1", name, live: false, queued: [early] }],
+    },
+  });
+  await expect.element(page.getByRole("dialog")).toBeVisible();
+  const group = el.shadowRoot!.querySelector("fieldset")!;
+  expect(group.scrollWidth).toBeLessThanOrEqual(group.clientWidth);
 });
 
 it("lets the user close a confirmed refusal without losing the product save", async () => {

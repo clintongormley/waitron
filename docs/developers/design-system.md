@@ -3236,8 +3236,9 @@ products puts the count beside Cancel and Add in a block stuck to the bottom of 
 Set `--tick-list-footer-height` on the host to leave room for the sticky footer when a row receives
 focus.
 
-Use `tickListRows` with `tickListStyles` in shorter groups such as equipment assignment and
-**Profiles staff can switch to**. Give the group a fieldset and legend. Keep the reason beside an
+Use `tickListRows` with `tickListStyles` in shorter groups such as equipment assignment,
+**Profiles staff can switch to** and the scheduled versions in the live-declarations dialog.
+Give the group a fieldset and legend. Keep the reason beside an
 unavailable choice and associate help and validation messages with the field they describe.
 
 The setup wizard is not a modal: its screens sit in a raised column centred on the page, with the

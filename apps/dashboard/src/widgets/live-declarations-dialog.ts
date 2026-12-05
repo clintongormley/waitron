@@ -1,6 +1,7 @@
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { DeclarationMenu } from "@waitron/menu";
+import { tickListRows, tickListStyles } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import { conjunctionList } from "../i18n/list.js";
 import { fill, t } from "../i18n/t.js";
@@ -17,6 +18,8 @@ export interface LiveDeclarationQuestion {
 @customElement("dashboard-live-declarations-dialog")
 export class LiveDeclarationsDialog extends LitElement {
   static override styles = css`
+    ${tickListStyles}
+
     p {
       margin: 0 0 var(--wt-space-3);
     }
@@ -29,24 +32,13 @@ export class LiveDeclarationsDialog extends LitElement {
     p + fieldset > legend {
       padding-inline: 0;
     }
-    label {
-      display: flex;
-      align-items: center;
-      gap: var(--wt-space-2);
-      min-height: var(--wt-tap-min);
-    }
-    input {
-      flex: none;
-      margin: 0;
-      accent-color: var(--wt-color-primary);
-    }
   `;
 
   @property({ attribute: false }) question: LiveDeclarationQuestion | null = null;
   @property({ attribute: false }) correct!: DashboardApi["correctLiveDeclarations"];
   @state() private busy = false;
   @state() private error = "";
-  @state() private selected = new Set<string>();
+  @state() private selected: ReadonlySet<string> = new Set();
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (!changed.has("question")) return;
@@ -57,14 +49,6 @@ export class LiveDeclarationsDialog extends LitElement {
         queued.filter(({ stillOld }) => stillOld).map(({ versionId }) => versionId),
       ),
     );
-  }
-
-  #choose(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const selected = new Set(this.selected);
-    if (input.checked) selected.add(input.value);
-    else selected.delete(input.value);
-    this.selected = selected;
   }
 
   #dialog() {
@@ -118,22 +102,22 @@ export class LiveDeclarationsDialog extends LitElement {
               <legend>
                 ${t(live.length ? "live_declarations.also_scheduled" : "live_declarations.scheduled")}
               </legend>
-              ${scheduled.map(
-                ({ name, versionId, local }) =>
-                  html`<label for=${`scheduled-${versionId}`}>
-                    <input
-                      id=${`scheduled-${versionId}`}
-                      type="checkbox"
-                      name="scheduled"
-                      .value=${versionId}
-                      .checked=${this.selected.has(versionId)}
-                      @change=${this.#choose}
-                    />
-                    <span
-                      >${fill("live_declarations.version", { menu: name, time: local.utcFallback ? `${localTimeWords(local)} UTC` : localTimeWords(local) })}</span
-                    >
-                  </label>`,
-              )}
+              ${tickListRows({
+                rows: scheduled.map(({ name, versionId, local }) => ({
+                  id: versionId,
+                  label: fill("live_declarations.version", {
+                    menu: name,
+                    time: local.utcFallback
+                      ? `${localTimeWords(local)} UTC`
+                      : localTimeWords(local),
+                  }),
+                })),
+                name: "scheduled",
+                getSelected: () => this.selected,
+                change: (selected) => {
+                  this.selected = selected;
+                },
+              })}
             </fieldset>`
           : nothing
       }
