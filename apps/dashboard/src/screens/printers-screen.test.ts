@@ -1678,7 +1678,7 @@ describe("printers-screen", () => {
     await flush(el);
     const status = q(el, "[data-test=printer-section-status]")!;
     expect(status.textContent).toContain("7");
-    expect(status.textContent).toContain(formatRecentMinute("2026-09-11T12:34:00.000Z"));
+    expect(status.textContent).toContain("11 sept 12:34");
     pressCloseDetails(el);
     await flush(el);
     const row = q(el, "[data-test=printer-row-p1]")!.closest("tr")!;

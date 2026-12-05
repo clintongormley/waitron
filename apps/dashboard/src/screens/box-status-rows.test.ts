@@ -517,7 +517,7 @@ describe("boxStatusRows", () => {
     const quiet = boxStatusRows(quietHealth(), []).rows;
     expect(row(quiet, "sales")).toMatchObject({
       line: t("box_status.sales.ok"),
-      details: ["Última venta · Hoy\u00a019:43"],
+      details: [es["box_status.sales.last"].replace("{time}", "Hoy\u00a019:43")],
     });
     expect(row(quiet, "sales").line).toBe(es["box_status.sales.ok"]);
     expect(row(quiet, "tax").line).toBe(t("box_status.tax.ok"));

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BoxHealth } from "../api/servers-api.js";
+import { es } from "../i18n/strings.js";
 import { fill, setLocale, t } from "../i18n/t.js";
 import { boxStatusRows, type PartRow } from "./box-status-rows.js";
 
@@ -73,7 +74,9 @@ describe("the Tax agency row's detail", () => {
 
   it("is worded in Spanish", () => {
     setLocale("es");
-    expect(taxRow(health()).details).toEqual(["Último aceptado · Hoy\u00a017:29"]);
+    expect(taxRow(health()).details).toEqual([
+      es["box_status.tax.last_accepted"].replace("{time}", "Hoy\u00a017:29"),
+    ]);
   });
 
   it("draws the same details whatever the number of waiting records", () => {
@@ -101,8 +104,8 @@ describe("the Tax agency row's detail", () => {
     ]);
     setLocale("es");
     expect(taxRow(health({ notices })).details).toEqual([
-      "Último aceptado · Hoy\u00a017:29",
-      "Sin enviar desde · Hoy\u00a017:31",
+      es["box_status.tax.last_accepted"].replace("{time}", "Hoy\u00a017:29"),
+      es["box_status.tax.unsent_since"].replace("{time}", "Hoy\u00a017:31"),
     ]);
   });
 
