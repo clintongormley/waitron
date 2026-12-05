@@ -252,7 +252,7 @@ it("still refuses today in the editor and sends nothing", async () => {
   expect(api.scheduleTakeawayVatRate).not.toHaveBeenCalled();
   expect(dialog.open).toBe(true);
   expect(dialog.shadowRoot!.querySelector<WtInput>("wt-input[name=takeawayVatFrom]")!.error).toBe(
-    "Today's rate can't be changed here.",
+    "A scheduled change can't start today.",
   );
 });
 

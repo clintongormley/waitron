@@ -17,7 +17,7 @@ afterEach(() => {
 
 const PAST_NOTE =
   "15 Sept 2026 is before today. Sales from today take 21%. Tickets already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since 15 Sept go on a report for your accountant.";
-const TODAY_REFUSED = "Today's rate can't be changed here.";
+const TODAY_REFUSED = "A scheduled change can't start today.";
 
 async function fixture(props: Partial<TakeawayVatChangeDialog> = {}) {
   setLocale("en-GB");
@@ -149,7 +149,7 @@ it("refuses a day before the earliest as before when the host gives no today", a
   await userEvent.click(save());
   await el.updateComplete;
   expect(saved).not.toHaveBeenCalled();
-  expect(from().error).toBe("The earliest available day is 30 Nov 2026.");
+  expect(from().error).toBe("The earliest day for a scheduled change is 30 Nov 2026.");
 });
 
 it("words a server refusal of a correction's day as today's day being refused", async () => {

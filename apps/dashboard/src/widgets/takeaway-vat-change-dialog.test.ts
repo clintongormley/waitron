@@ -98,7 +98,7 @@ it("refuses a day before the earliest under From once Save is pressed, and holds
   await userEvent.click(save());
   await el.updateComplete;
   expect(saved).not.toHaveBeenCalled();
-  expect(from().error).toBe("The earliest available day is 1 Jan 2027.");
+  expect(from().error).toBe("The earliest day for a scheduled change is 1 Jan 2027.");
   expect(bottom()).toBe(FIX);
   expect(save().disabled).toBe(true);
   await setFrom(el, from(), "2027-01-01");
@@ -194,13 +194,13 @@ it.each([
   [
     { code: "product.invalid", params: { field: "takeawayVatFrom" } },
     "from",
-    "That day is unavailable for this change.",
+    "That day is too early for a scheduled change.",
     es["takeaway_vat_change.later_day"],
   ],
   [
     { code: "management.request_invalid", params: { field: "from" } },
     "from",
-    "The earliest available day is 1 Jan 2027.",
+    "The earliest day for a scheduled change is 1 Jan 2027.",
     tooEarlyEs("2027-01-01"),
   ],
   [
@@ -248,13 +248,13 @@ it("names the new earliest day in a From refusal once the earliest day has moved
   el.earliest = "2027-01-02";
   await el.updateComplete;
   expect(from().value).toBe("2027-01-01");
-  expect(from().error).toBe("The earliest available day is 2 Jan 2027.");
+  expect(from().error).toBe("The earliest day for a scheduled change is 2 Jan 2027.");
   setLocale("es-ES");
   await el.updateComplete;
   expect(from().error).toBe(tooEarlyEs("2027-01-02"));
 });
 
-it("accepts a From later than the earliest day and names an unavailable day if the server refuses it", async () => {
+it("accepts a From later than the earliest day and explains a date refusal under From", async () => {
   const { el, rate, from, save } = await fixture();
   await chooseOption(rate(), "21");
   await setFrom(el, from(), "2027-03-01");
@@ -263,7 +263,7 @@ it("accepts a From later than the earliest day and names an unavailable day if t
   expect(save().disabled).toBe(false);
   el.refusal = { code: "product.invalid", params: { field: "takeawayVatFrom" } };
   await el.updateComplete;
-  expect(from().error).toBe("That day is unavailable for this change.");
+  expect(from().error).toBe("That day is too early for a scheduled change.");
   setLocale("es-ES");
   await el.updateComplete;
   expect(from().error).toBe(es["takeaway_vat_change.later_day"]);

@@ -7660,7 +7660,7 @@ describe("the takeaway VAT changes scheduled for later days", () => {
     const from = dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
       "wt-input[name=takeawayVatFrom]",
     )!;
-    expect(from.error).toBe("That day is unavailable for this change.");
+    expect(from.error).toBe("That day is too early for a scheduled change.");
     expect(from.value).toBe("2027-01-01");
     expect(
       dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
