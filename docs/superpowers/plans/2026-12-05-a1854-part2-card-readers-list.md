@@ -1,6 +1,6 @@
 # A1854 Part 2 — Card readers: the list, matched to Devices (plan)
 
-Status: written for the watcher's approval. Spec:
+Status: written for the watcher's approval; freshly read (CHANGE, no Critical; all five Important and four Minor findings folded in). Spec:
 [2026-12-04-a1854-card-readers-design.md](../specs/2026-12-04-a1854-card-readers-design.md), Part 2
 (frames `r1.png`, `r1-dark.png`, `r2.png` in
 `~/waitron-campaign-shared/mockups/2026-12-04-a1854-card-readers/`; the owner's answer to frame
@@ -41,14 +41,18 @@ panel's own sticky bar goes with Part 5.
 ## Task 1 — title row and Add a card reader (2a)
 
 `payments-screen.ts` `render()`/`#renderReaders()`: the `<h1>` and `#renderAddReader()` share one
-row, the title on the left and the button on the right, using the Printers page's
-`.page-heading` rule (`screens/printer-list-presentation.ts:48-60`) — move that rule to a shared
-style both screens import rather than copying it. The simulator banner follows the title row. The
-`.reader-tools` box above the table goes. The button reads "Add a card reader"
-(`payments.add_reader`, today "Add reader"; Spanish "Añadir un lector de tarjetas", Catalan
-following the dashboard's existing Catalan for the same words — the implementer reads
-`apps/dashboard/src/i18n/strings/*` for the house terms). When no provider is connected the link
-shown today in the button's place stays (Part 3 replaces it).
+row, title left, button right, as Devices' m1. Devices already draws that row with its own
+`.heading` rule (`devices-screen.ts:321-328`: wraps, wider gap); Staff and Purchases (`.header`),
+Device profiles (`.list-heading`) and Printers (`.page-heading`, `printer-list-presentation.ts:48`,
+shared there with `.agent-actions`) each hold a near copy. Task 1 moves Devices' rule to one shared
+style in `apps/dashboard/src/widgets/` and puts Card readers and Devices on it; the other screens'
+copies are left for a sweep (one line in the PR thread). The simulator banner follows the title
+row. The `.reader-tools` wrapper above the table goes; the `.reader-tools` rule stays, because the
+provider-choice dialog still uses the class. The button reads "Add a card reader"
+(`payments.add_reader`, today "Add reader"; Spanish "Añadir un lector de tarjetas"). The dashboard
+has no Catalan or Valencian `payments.*` strings (`strings.ts`), so every new or changed string in
+this plan is English and Spanish only. When no provider is connected the link shown today in the
+button's place stays (Part 3 replaces it).
 
 Test: the heading and the button are in one row element; the button's text.
 
@@ -56,11 +60,14 @@ Test: the heading and the button are in one row element; the button's text.
 
 New `apps/dashboard/src/widgets/table-tools.ts` exporting `TABLE_TOOLS_FROM_ROWS = 9` and
 `showsTableTools(rowCount)` (true from 9 rows: "past about 8"). Card readers passes `searchable`,
-each column's `filter` and `choosable`, and `viewKey` only when it is true. Without `viewKey` a
-column hidden in an earlier visit cannot stay hidden with no chooser to bring it back; the
-implementer confirms that by test (a saved view hiding Battery, then 3 rows: Battery shows).
+each column's `filter` and `choosable`, and `viewKey` only when it is true. Without the tools,
+`viewKey` would still bring back a saved column order and a saved sort (`wt-data-table.ts`
+`#orderedColumns`, lines 1449–1455) with no control to change them; saved filters already do
+nothing once a column offers no choices (`#offered`, 1841–1843).
 
-Test: 8 readers, no search field, no filter button, no column chooser; 9 readers, all three.
+Tests: 8 readers, no search field, no filter button, no column chooser; 9 readers, all three; a
+saved column order (Battery first) with 3 readers draws the default order (fails if `viewKey` is
+still passed); a live update from 9 readers to 8 drops the tools and draws the default order.
 
 ## Task 3 — columns (2a)
 
@@ -81,12 +88,14 @@ Order: Name · Provider · Status · Battery · Used by · Last seen · ⋮.
   `title` tooltip). A muted "None" when nothing uses it. Sorted by how many use it, as today.
   Under the table, muted, only when a "↳" is shown: "↳ the device takes it from its profile."
 - **Last seen:** from the status's `lastSeenAt` (SumUp's `last_activity`,
-  `packages/payments-sumup/src/sumup-client.ts:442`), drawn with the dashboard's
-  `relativeTime("{time}", at, { calendar: true })` (`widgets/relative-time.ts`, as the Menus
-  preview uses it), which updates by itself; a muted "—" when there is none (Stripe, or a status
-  not loaded). See Q1 for how its words differ from the frame. Sortable by the timestamp.
+  `packages/payments-sumup/src/sumup-client.ts:442`; Stripe's, `packages/payments-stripe/src/card-provider.ts:254-256`),
+  in the words Q1 settles; a muted "—" when there is none. Sortable by the timestamp. Two frame
+  rows cannot be met with the data the page has, and are listed as differences: an Unpaired reader
+  shows "—" (statuses are fetched only for active readers, `payments-screen.ts:831-832`; the frame
+  shows "3 Nov"), and an Unknown reader shows "—" (SumUp did not answer, so there is no
+  `lastSeenAt`; the frame shows "Yesterday").
 
-"In use by" becomes "Used by" (`payments.reader_col_in_use_by`, EN/ES/CA). The muted "—"/"None"
+"In use by" becomes "Used by" (`payments.reader_col_in_use_by`, EN and ES). The muted "—"/"None"
 and the "↳" mark reuse the style Devices' edit dialog draws for an inherited value (the
 implementer finds it; if none is shareable, the new `reader-list-columns.ts` holds it).
 
@@ -94,7 +103,8 @@ Tests (`payments-screen.test.ts` or a new `reader-list-columns.test.ts`): each s
 dot tone; 14% shows the warning dot and 82% none; no battery shows "—"; Used by with one chosen and
 one profile device draws "Waiter 2, ↳ Deli till" with the second muted and the note under the
 table; no profile device, no note; nothing uses it, "None"; three devices all shown; Provider
-column absent with one connected provider and present with two; Last seen absent shows "—".
+column absent with one connected provider and present with two; Last seen absent shows "—";
+an unpaired reader shows "—".
 
 ## Task 4 — the server splits Used by (2a)
 
@@ -107,51 +117,60 @@ readers list (`rg deviceNames` finds `payments-screen.ts` and the dashboard fixt
 `testing/reader-settings-fixture.ts` only). `ReaderRow` (`apps/dashboard/src/api/payments-api.ts:38`)
 follows.
 
-Test (`apps/server/src/payments-api.test.ts`, beside the existing list cases): a device choosing
-reader A, a device whose profile defaults to A, an inactive device choosing A, a device choosing B
-whose profile defaults to A → A's `usedBy` is the first two with `fromProfile` false then true, B's
-the fourth with false. The existing `deviceNames` assertions change to `usedBy` (named in the PR's
-"Changed test checks").
+No product code besides the Card readers columns reads the two fields: the list is also loaded by
+Devices, Device profiles, `reader-setting-search.ts`, `device-profile-setting-search.ts` and
+`modules-screen.ts`, none of which reads them. About 16 dashboard test fixtures set them
+(`devices-screen.test.ts`, `device-profiles-screen.a11y.test.ts`, `modules-screen.disconnect.test.ts`,
+`device-edit.unsaved.test.ts`, the `payments-screen.*` files and others; the implementer lists
+them with `rg -l "deviceNames|deviceCount" apps/dashboard/src`); each changes `deviceNames` /
+`deviceCount` to `usedBy`, a fixture change with no assertion changed, named in the PR.
+
+Test: extend the existing list case at `apps/server/src/payments-api.test.ts:829-886`, which
+already has a device taking the profile default, a device choosing the reader and an inactive
+one; add a device choosing B whose profile defaults to A. A's `usedBy` lists the chosen and the
+profile device with `fromProfile` false and true; B's lists the new device with false. The
+existing `deviceNames` assertions change to `usedBy` (the PR's "Changed test checks").
 
 ## Task 5 — phone rows (2b)
 
-New `apps/dashboard/src/widgets/phone-rows.ts`, a `dashboard-phone-rows` element Devices can reuse
-for frame m7: given rows, a key, an href and a click handler like `wt-data-table`'s `rowHref` /
-`rowClick`, and three render callbacks (`title`, `end`, `detail`), it draws a list of links, each a
-white row with a bottom border, 12 × 16 px padding, the title bold on the left, `end` on the right,
-`detail` muted 13 px under them. A tap opens the row as the table's row click does.
+Inside `wt-data-table`, as the Products list already draws its phone layout without changing the
+table (`product-list.ts:642` measures its width; `product-list-row-parts.ts` styles the parts).
+`wt-data-table` itself is not extended (3,476 lines against its 3,500 cap,
+`scripts/product-file-size-limits.json:55`).
 
-`wt-data-table` is not extended: it is 3,494 lines against its 3,500 cap
-(`scripts/product-file-size-limits.json:55`). The Card readers screen shows the phone rows and
-hides the table below the dashboard's narrow width (`max-width: 48rem`, the shell's own breakpoint,
-`dashboard-app.ts:232`), by a media query in the screen's styles — a `packages/ui` file may hold no
-literal breakpoint, an `apps/dashboard` one may. The frame draws no row menu (⋮) on a phone row, but
-the edit dialog has only Name, the slip switch, Cancel and Save (`#renderEditor`), so Details,
-Remove and the label items exist only in the row menu: each phone row keeps the table's ⋮ at its
-end (Q3).
+Below the dashboard's narrow width (48 rem, `dashboard-app.ts:232`; the screen measures its own
+width as the Products list does, a `packages/ui` file may hold no literal breakpoint), Card readers
+passes two columns instead of six: one summary cell and the pinned ⋮. The table keeps its own
+loading, failed-load and empty states, its row link (`rowHref`) and row click, and its row menu, so
+the row link and the ⋮ sit together exactly as they do on the wide table today. The column header
+row is hidden visually (`::part(table-head)`), kept for assistive technology.
 
-Card readers fills it: title the name; end the status dot and word, then " · 82%" when there is a
-battery reading; detail "Seen {last seen} · {used by}" ("not used" when nothing uses it, the "↳"
-kept), "Seen …" left out when there is no last seen. The "↳" note follows the rows. Loading,
-failed load and empty use the table's existing states (the table stays in the page for them, or
-the phone rows show the same message — the implementer picks the one that keeps one source of the
-words).
+New `apps/dashboard/src/widgets/phone-row.ts` exports the summary cell, for Devices' m7 to reuse:
+given `title`, `end` and `detail`, it draws the title bold on the left, `end` on the right, `detail`
+muted 13 px under them, with the row's 12 × 16 px padding. Card readers fills it: title the name;
+end the status dot and word, then " · 82%" when there is a battery reading; detail "Seen {last
+seen} · {used by}" ("not used" when nothing uses it, the "↳" kept), "Seen …" left out when there is
+no last seen. The "↳" note follows the rows.
 
-Tests: below 48 rem the rows show and the table does not; above, the reverse; a row's three parts
-for a reader with battery, used by a profile device, and one with nothing; tapping a row opens its
-editor; keyboard: each row is a link in the tab order. Pictures at 390 wide, light and dark.
+The frame draws no ⋮ on a phone row, but the edit dialog has only Name, the slip switch, Cancel and
+Save (`#renderEditor`), so Details, Remove and the label items exist only in the row menu: the ⋮
+stays (Q3), listed as a difference beside r2.
+
+Tests: at 390 px wide the table has the summary and ⋮ columns only, above 48 rem the six; a row's
+summary for a reader with battery and a profile device, and for one used by nothing; a click on a
+phone row opens its editor; the ⋮ opens the row menu without opening the editor. Pictures at 390
+wide, light and dark.
 
 ## Task 6 — Other card machines in its own box (2b)
 
 `screens/other-card-machines-panel.ts`: under the heading and intro, the rows and buttons sit in
-one bordered surface box; **Add a machine** at the box's bottom left and **Save** at its bottom
-right, inside the box and not sticky — the panel stops using `wt-form-actions`' sticky footer (the
-implementer checks how other in-page forms place a non-sticky Save, and uses that; error text stays
-where `wt-form-actions` puts it today). Intro: "Card machines that don't connect to Waitron. Staff
-record their payments by hand at the till." (EN; ES and CA translated alike, avoiding any
-next-step sentence).
+one bordered surface box drawn with `settingsCardStyles` (`widgets/settings-card.ts:4`); **Add a
+machine** at the box's bottom left and **Save** at its bottom right, inside the box and not sticky,
+using `wt-form-actions`' `--wt-form-actions-in-place: true` (`packages/ui-core` `wt-form-actions.ts:100-110`),
+which keeps its error text where it is today. Intro: "Card machines that don't connect to Waitron.
+Staff record their payments by hand at the till." (EN and ES).
 
-Test: Save and Add a machine are inside the box; the footer is not sticky (computed `position`).
+Test: Save and Add a machine are inside the box; the footer's computed `position` is not `sticky`.
 
 ## Pictures and checks
 
@@ -162,12 +181,18 @@ Backlog: the A1854 entry's Part 2 line goes when 2b lands.
 
 ## Questions for the watcher
 
-- **Q1 — Last seen words.** The frame shows "Now", "25 min ago", "Yesterday", "3 Nov". The shared
-  `relativeTime(…, { calendar: true })` prints "0 min ago" under a minute, "25 min ago", and from
-  a day on the date with its time ("Yesterday 23:14", "3 Nov 09:12"). Options: (a) use it as it is
-  and list the difference beside the frame; (b) change the shared formatter to "Now" under a minute
-  and the day alone from a day on, which also changes the Menus preview's "Published" time.
-  **Recommend (a)**: no other screen changes, and Devices reuses the same call in A1851.
+- **Q1 — Last seen words.** The frame shows "Now", "25 min ago", "Yesterday", "3 Nov". Nothing in
+  the dashboard prints that: Devices and the reader's Details print a date and time
+  (`formatRecentMinute`, "Today 14:05", `devices-screen.ts:1126`, `reader-details-dialog.ts:105`),
+  and `relativeTime(…, { calendar: true })` prints "0 min ago", "10 h 12 min ago", and "Yesterday
+  23:14" only from 24 hours on (`duration-format.ts:37-47`, `wt-relative-time.ts:164`). Options:
+  (a) `relativeTime` as it is, differences listed; (b) change it for every screen, which also
+  changes the Menus preview's "Published" time; (c) an opt-in day-only mode on the shared relative
+  time: "Now" under a minute, "N min ago" and "N h ago" within today, then the day alone from the
+  previous calendar day ("Yesterday", "3 Nov", from the existing `formatRecentDate`,
+  `packages/shared/src/date-time.ts:107`), no other screen changed, Devices free to take it in
+  A1851. **Recommend (c)**: the frames are owner-approved and built screens match their frames. The
+  phone row writes "Seen yesterday" in lower case, as the frame does.
 - **Q2 — two PRs.** 2a the table and server split, 2b phone rows and the Other card machines box.
   **Recommend yes** (each is a full CI run's worth; one PR would exceed a small item's size).
 - **Q3 — a phone row keeps ⋮.** The frame draws none, but Details, Remove and the label items
