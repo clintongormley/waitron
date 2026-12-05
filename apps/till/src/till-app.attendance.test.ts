@@ -132,7 +132,9 @@ describe("till attendance sign-in flow", () => {
     reply = "trading";
     await router.probeNow();
     await open.updateComplete;
-    expect(open.shadowRoot!.textContent).toContain("Your hours could not be read. Retry read.");
+    expect(open.shadowRoot!.querySelector("[role=status]")?.textContent?.trim()).toBe(
+      "Your hours could not be read.",
+    );
     expect(retry()).not.toBeNull();
     f.api.getAttendanceInbox.mockResolvedValue(inbox());
     await questionButton(f.el, "[data-retry]");
@@ -148,7 +150,7 @@ describe("till attendance sign-in flow", () => {
     reply = "trading";
     await router.probeNow();
     await f.el.updateComplete;
-    expect(open.error).toBe("Your response could not be recorded. Try again.");
+    expect(open.error).toBe("Your response could not be recorded.");
   });
 
   it("keeps the full-disk strip while attendance questions are open", async () => {
@@ -418,7 +420,9 @@ describe("till attendance sign-in flow", () => {
     await signIn(f.el);
     await questionButton(f.el, "[data-confirm]");
     await vi.waitFor(() =>
-      expect(questions(f.el)?.shadowRoot!.textContent).toContain("The answer was lost."),
+      expect(questions(f.el)?.shadowRoot!.textContent).toContain(
+        "Could not confirm whether your response was recorded.",
+      ),
     );
     expect(
       questions(f.el)!.shadowRoot!.querySelector("[data-confirm]")!.hasAttribute("disabled"),
@@ -767,7 +771,9 @@ it("Cancel can return to work during uncertainty, and My hours can recover it wi
   await signIn(f.el);
   await questionButton(f.el, "[data-confirm]");
   await vi.waitFor(() =>
-    expect(questions(f.el)?.shadowRoot!.textContent).toContain("The answer was lost."),
+    expect(questions(f.el)?.shadowRoot!.textContent).toContain(
+      "Could not confirm whether your response was recorded.",
+    ),
   );
   await questionButton(f.el, "[data-cancel]");
   await working(f.el);

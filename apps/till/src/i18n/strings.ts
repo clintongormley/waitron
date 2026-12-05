@@ -12,11 +12,11 @@ export const en = {
   "problem_report.warning":
     "Your description may identify someone. Do not include passwords, payment details or personal information.",
   "problem_report.preview": "Report preview",
-  "problem_report.invalid": "Check your description.",
+  "problem_report.invalid": "The description was not accepted.",
   "problem_report.description_invalid":
-    "Use up to 2,000 characters and remove unsupported characters.",
+    "The description exceeds 2,000 characters or contains unsupported characters.",
   "problem_report.download": "Download report",
-  "problem_report.download_failed": "Could not create the download. Try again.",
+  "problem_report.download_failed": "Could not create the download.",
   "problem_report.cloud_scope":
     "Review the Cloud attachment before sending. The download keeps this browser's activity and your description in a file.",
   "problem_report.description_review":
@@ -29,9 +29,8 @@ export const en = {
   "problem_report.send": "Send to Waitron Cloud",
   "problem_report.sent": "Sent to Waitron Cloud.",
   "problem_report.queued": "Saved on this box. It will try sending again.",
-  "problem_report.refused": "Could not send the report. Download it to keep a copy.",
-  "problem_report.description_refused":
-    "Could not send the report. Clear the description to try sending just the diagnostics, or download a copy.",
+  "problem_report.refused": "Could not send the report.",
+  "problem_report.description_refused": "Could not send the report with the description.",
 
   "recovery.open": "Open recovery",
   "recovery.issuance_stopped": "New invoices are stopped.",
@@ -48,7 +47,7 @@ export const en = {
   "trust.explanation": "Install the box's certificate, then open the till again.",
   "trust.open_setup": "Show me how",
 
-  "venue.time_zone_wait": "Trading is starting. Wait and try again.",
+  "venue.time_zone_wait": "Trading is starting.",
   "venue.time_zone_confirm":
     "Trading is stopped until the venue's time zone is confirmed. The dashboard asks for it on sign-in.",
   "venue.time_zone_restart": "The time zone was saved. Wait for restart, then reload.",
@@ -124,7 +123,7 @@ export const en = {
   "device_zones.choose_zones": "Choose at least one zone allowed by this profile.",
   "device_zones.choose_start": "Choose a shown zone to open first.",
   "device_zones.loading": "Reading zones…",
-  "device_zones.adjusted": "Some saved zones are unavailable. Check the choices for this device.",
+  "device_zones.adjusted": "Some saved zones are unavailable.",
   "device_zones.save": "Save",
   "device_zones.settings": "Settings",
   "device_zones.read_failed": "The zones could not be read.",
@@ -359,22 +358,19 @@ export const en = {
   "hours.both_versions": "Both versions stay on the record.",
   "hours.time_added_by_waitron": "({time} added by Waitron)",
   "hours.edit": "Edit",
-  "hours.shift_refused":
-    "The hours could not be saved. Check the dates and the order of shifts and breaks.",
-  "hours.shift_reopen":
-    "The hours could not be saved. Go back to To approve and reopen the day before trying again.",
+  "hours.shift_refused": "The hours could not be saved with these shifts or breaks.",
+  "hours.shift_reopen": "The box refused this change to the hours.",
   "hours.no_approvals": "No hours are waiting for your approval.",
   "hours.approvals_reading": "Reading the hours to approve…",
-  "hours.approvals_read_failed": "Could not read the hours to approve. Try again.",
-  "hours.approvals_write_failed": "Could not confirm the change. Try again.",
-  "hours.approvals_not_permitted":
-    "You cannot approve hours from this till. Check your sign-in or use the dashboard.",
-  "hours.approvals_changed": "These hours changed. Check the latest times before continuing.",
+  "hours.approvals_read_failed": "Could not read the hours to approve.",
+  "hours.approvals_write_failed": "Could not confirm the change.",
+  "hours.approvals_not_permitted": "You cannot approve hours from this till.",
+  "hours.approvals_changed": "These hours changed.",
   "hours.cannot_approve_own": "Another manager must approve your hours.",
   "hours.refresh": "Refresh",
   "hours.breaks": "Breaks",
-  "attendance.retry_response_message": "No response was recorded. You can retry the same response.",
-  "attendance.check_reason": "Check the reason for the change.",
+  "attendance.retry_response_message": "No response was recorded.",
+  "attendance.check_reason": "The reason for the change was not accepted.",
 
   "attendance.questions": "Check your times",
   "attendance.answer_later": "Answer later",
@@ -411,21 +407,19 @@ export const en = {
   "attendance.author_automatic": "Automatic",
   "attendance.recorded": "Recorded",
   "attendance.proposal": "A manager proposed a change",
-  "attendance.sequence_blocked":
-    "These times cannot be applied to your current record. You can disagree with the proposal.",
+  "attendance.sequence_blocked": "These times cannot be applied to your current record.",
 
   "attendance.automatic_out_question":
     "Waitron clocked you out at {time}, the time of your last recorded activity.",
-  "attendance.uncertain":
-    "The answer was lost. Retry read to check whether your response was recorded before sending again.",
-  "attendance.stale": "Your hours changed. Read them again before responding.",
+  "attendance.uncertain": "Could not confirm whether your response was recorded.",
+  "attendance.stale": "Your hours changed.",
   "clock.working": "Working",
   "clock.working_since": "Working since\u00a0{time}",
   "clock.out_title": "Clock out and log out?",
   "clock.out_today": "Today",
   "clock.out_summary": "Here is your day.",
   "clock.out_worked": "Worked",
-  "clock.out_unavailable": "Your day’s summary is unavailable. You can still clock out.",
+  "clock.out_unavailable": "Your day’s summary is unavailable.",
   "clock.stay_in": "Stay clocked in",
   "clock.clocked_out": "Clocked out",
   "clock.unknown": "Clock state unknown",
@@ -438,8 +432,8 @@ export const en = {
   "clock.shift_today": "Your shift today",
   "clock.reading": "Reading your clock…",
   "clock.read_error": "Your clock could not be read.",
-  "clock.write_error": "Your time could not be recorded. Try again.",
-  "clock.uncertain": "The answer was lost. Check your clock before trying again.",
+  "clock.write_error": "Your time could not be recorded.",
+  "clock.uncertain": "Could not confirm whether your time was recorded.",
   "clock.retry": "Retry read",
   "clock.recorded_out": "Clocked out",
   "clock.logout_failed": "Your finish was recorded. This device is locked.",
@@ -845,9 +839,9 @@ export const en = {
   "login.pick_operator": "Choose your name",
   "login.loading": "Loading…",
   "login.no_staff": "No staff available",
-  "login.load_failed": "Could not load staff, try again",
+  "login.load_failed": "Could not load staff.",
   "login.kitchen_unavailable": "Could not load the kitchen screen.",
-  "login.error": "Could not log in, try again",
+  "login.error": "Could not log in.",
   // `{n}` is substituted at the call site; `t()` does not interpolate.
   "login.throttled": "{n} s",
   "login.powered_by": "Powered by",
@@ -859,8 +853,8 @@ export const en = {
   "override.pick_supervisor": "Choose who approves",
   "override.enter_pin": "Enter their PIN",
   "override.no_supervisors": "Nobody here can approve this",
-  "override.error": "Could not authorize, try again",
-  "override.throttled": "Too many wrong PINs. Try again in {n}s",
+  "override.error": "Could not authorize.",
+  "override.throttled": "Too many wrong PINs. PIN entry is locked for {n} s.",
   // Held (parked) orders
   "held.label_prompt": "Name this order (optional)",
   "held.empty": "No parked orders",
@@ -871,8 +865,8 @@ export const en = {
   "waiting.paid_not_handed_over": "Paid, not handed over",
   "waiting.deferred_not_handed_over": "Deferred payment, not handed over",
   "waiting.hand_over": "Handed over",
-  "waiting.hand_over_error": "Could not hand the order over, try again",
-  "waiting.pay_error": "Could not open the order to take its payment, try again",
+  "waiting.hand_over_error": "Could not hand the order over.",
+  "waiting.pay_error": "Could not open the order to take its payment.",
   // An order's dishes counted, then by where they stand
   "order_counts.items": "{n} items",
   "order_counts.items_one": "1 item",
@@ -1180,13 +1174,10 @@ export const en = {
   "profile.switch": "Switch",
   "tender.tip_not_recorded":
     "This bill cannot take a tip. Any charge made on the card terminal still stands.",
-  "profile.payment_recovery":
-    "Use Check card payments / sign in to see its outcome, then try Switch again. Cancel keeps the current profile.",
-  "profile.order_open": "Park or clear the order in progress before switching profile.",
-  "profile.draft_unsaved":
-    "The order's last change could not be saved. Try again, or remove it, before switching profile.",
-  "profile.draft_replaced":
-    "The order's last change was refused, and the saved order is shown instead. Check it, then switch profile.",
+  "profile.payment_recovery": "The profile cannot be switched until the card payment is resolved.",
+  "profile.order_open": "The profile cannot be switched while an order is open.",
+  "profile.draft_unsaved": "The order's last change could not be saved.",
+  "profile.draft_replaced": "The order's last change was refused. The saved order is shown.",
   "equipment.open": "Equipment",
   "equipment.title": "This device's equipment",
   "equipment.receipt": "Receipt printer",
@@ -2022,7 +2013,7 @@ export const en = {
   "dining.eat_in": "Eat here",
   "dining.takeaway": "Take away",
   "dining.label": "Eat here or take away",
-  "dining.switch_failed": "Could not switch the order between eat here and take away, try again",
+  "dining.switch_failed": "Could not switch the order between eat here and take away.",
   "table.draft_title": "New order",
   "table.draft_not_sent": "New · Not sent",
   "table.remove_selected": "Remove {n}",
@@ -2139,7 +2130,7 @@ export const en = {
   "bill_pay.charged_clock_unusable":
     "Card charged, but the payment is not recorded: the box's clock is wrong. Once it is fixed, the payment is recorded automatically.",
   "take_payment.not_permitted": "You do not have permission to take payments",
-  "reprint.error": "Could not reprint the receipt, try again",
+  "reprint.error": "Could not reprint the receipt.",
   "reprint_language.title": "Reprint receipt",
   "reprint_language.legend": "Receipt language",
   "receipt_language.title": "Receipt language",
@@ -2181,8 +2172,8 @@ export const en = {
   "waiter_float.finished_short": "Float settled. Short by {amount}.",
   "waiter_float.finished_over": "Float settled. Over by {amount}.",
   "waiter_float.opening": "Opening the drawer…",
-  "waiter_float.unavailable": "Could not read or save your float. Try again.",
-  "waiter_float.reopen": "The drawer changed. Go back to More and reopen the float.",
+  "waiter_float.unavailable": "Could not read or save your float.",
+  "waiter_float.reopen": "The drawer changed.",
   "drawer_entry.direction": "Cash movement",
   "drawer_entry.in": "Cash in",
   "drawer_entry.out": "Cash out",
@@ -2195,16 +2186,14 @@ export const en = {
   "drawer_entry.add_amount": "Add {amount}",
   "drawer_entry.take_amount": "Take out {amount}",
   "drawer_entry.opens_drawer": " · opens the drawer",
-  "drawer_entry.failed": "Could not save the cash entry. Try again.",
-  "drawer_entry.reopen": "The drawer changed. Go back and open Cash in or out again.",
-  "drawer_entry.reused":
-    "This entry was already submitted with different details. Go back and open Cash in or out again.",
+  "drawer_entry.failed": "Could not save the cash entry.",
+  "drawer_entry.reopen": "The drawer changed.",
+  "drawer_entry.reused": "This entry was already submitted with different details.",
   "drawer_entry.permission":
-    "Your role cannot record cash in this drawer. Log out and sign in with the Open cash drawers permission.",
+    "Recording cash in this drawer requires the Open cash drawers permission.",
   "drawer_close.title": "Close drawer",
   "drawer_close.heading": "Close the drawer",
-  "drawer_close.permission":
-    "Your role cannot close this drawer. Log out and sign in with the Open cash drawers permission.",
+  "drawer_close.permission": "Closing this drawer requires the Open cash drawers permission.",
   "drawer_close.use_key": "Open the drawer with the key.",
   "drawer_close.key_if_needed": "If the drawer stays shut, use the key.",
   "drawer_close.step_one": "step 1 of 2",
@@ -2221,7 +2210,7 @@ export const en = {
   "drawer_close.save_count": "Save the count",
   "drawer_close.recount": "Count again",
   "drawer_close.recount_hint": "Count again once if you think you missed some",
-  "drawer_close.stale_recount": "Cash moved after the count. Recount the drawer to finish.",
+  "drawer_close.stale_recount": "Cash moved after the count.",
   "drawer_close.left": "Leave in the drawer for the next service",
   "drawer_close.left_saved": "Left in the drawer",
   "drawer_close.same_as_last": "Same as the last close.",
@@ -2237,12 +2226,12 @@ export const en = {
     "This drawer was already closed. You can reprint the slip in Sales.",
   "drawer_close.amount": "Enter a cash amount with up to two decimal places.",
   "drawer_close.too_much": "Enter an amount no greater than the cash available.",
-  "drawer_close.check_amount": "Check the cash amount above.",
-  "drawer_close.changed": "Cash moved after this count. Check the withdrawal before finishing.",
-  "drawer_close.reopen": "The drawer or its count changed. Open Close drawer again to continue.",
-  "drawer_close.failed": "Could not save the drawer close. Try again.",
-  "drawer_close.read_failed": "Could not read the drawer. Open Close drawer again to retry.",
-  "drawer.error": "Could not open the cash drawer, try again",
+  "drawer_close.check_amount": "The cash amount was not accepted.",
+  "drawer_close.changed": "The box refused this step of the drawer close.",
+  "drawer_close.reopen": "Could not continue with this drawer or count.",
+  "drawer_close.failed": "Could not save the drawer close.",
+  "drawer_close.read_failed": "Could not read the drawer.",
+  "drawer.error": "Could not open the cash drawer.",
   "staff_notice.print_job.drawer_expired": "Drawer didn’t open",
   "drawer.not_attached": "No cash drawer is attached to this printer",
   "held.park_error": "Request unsuccessful, please try again.",
@@ -2301,7 +2290,7 @@ export const en = {
   "refresh.retry_in_one": "Trying again in 1 second.",
   "refresh.retrying": "Trying again…",
   "refresh.try_now": "Try now",
-  "locale.save_failed": "Could not save your language, try again",
+  "locale.save_failed": "Could not save your language.",
   "table.error": "Request unsuccessful, please try again.",
   "table.bills_title": "Bills",
   "table.bills_on_table": "Bills on {party}",
@@ -2771,7 +2760,7 @@ export const en = {
   "party.changed_other": "Its items or bills were changed.",
   "party.changed_bill_requested": "It has asked for the bill.",
   "party.changed_bill_request_cancelled": "Its bill request was cancelled.",
-  "boot.error": "Could not load the till, reload to try again",
+  "boot.error": "Could not load the till.",
   // Menu and service-zone names are server data, not keys here.
   "menu.period_not_running": "{menu} is not available in the current period.",
   "menu.last_orders_ended": "Last orders have ended",
@@ -2873,7 +2862,7 @@ export const en = {
   "cloud_emergency.close": "Close",
   "server.switch_to_spare": "Switch to the spare box",
   "server.main_still_answering":
-    "The main box is still answering. To move to the spare, hand over from the Servers page on the dashboard.",
+    "The main box is still answering, so the till cannot switch to the spare.",
   "update.message": "Waitron was updated.",
   "update.reload": "Reload",
   "sale.unconfirmed": "The box did not answer. The sale may have gone through.",
@@ -2924,35 +2913,31 @@ export const en = {
   "box_time.close": "Close",
   "box_time.check_again": "Check again",
   "box_time.admin": "Administrator sign-in",
-  "box_time.admin_refused.pin_invalid": "Wrong PIN. Sign in again to try once more.",
-  "box_time.admin_refused.pin_throttled": "Too many wrong PINs. Wait a moment, then sign in again.",
+  "box_time.admin_refused.pin_invalid": "Wrong PIN.",
+  "box_time.admin_refused.pin_throttled": "Too many wrong PINs.",
   "box_time.admin_refused.not_permitted":
-    "The person who signed in is no longer an administrator, so they cannot set the box's clock. Another administrator can sign in.",
+    "The person who signed in is no longer an administrator, so they cannot set the box's clock.",
   "box_time.refused.not_stopped": "The box's clock no longer needs checking.",
   "box_time.refused.not_start_up":
-    "The box has been running since its clock was last right, so a staff member can no longer set it from a device. An administrator can, here.",
-  "box_time.refused.target_invalid":
-    "This device's clock reads {till}, which cannot be right. Correct this device's date and time in its settings, then check again.",
+    "The box has been running since its clock was last right, so a staff member can no longer set it from a device.",
+  "box_time.refused.target_invalid": "This device's clock reads {till}, which cannot be right.",
   "box_time.refused.synchronised":
-    "The box keeps its clock in time over the internet, so it does not take a time from a device. Check this device's own clock.",
+    "The box keeps its clock in time over the internet, so it does not take a time from a device.",
   "box_time.refused.host_unavailable":
     "This box cannot read or set its own clock: the part of the box that does that is not answering. If the box can reach the internet, its own time service may still put the clock right by itself.",
   "box_time.refused.stale": "The box's clock changed while this was being checked.",
   "box_time.refused.moved": "The box's time has changed since it was shown here.",
   "box_time.refused.check_expired": "This took too long.",
-  "box_time.refused.same_machine":
-    "This screen is the box itself, so its clock is the box's own. Check from a till or handheld instead.",
+  "box_time.refused.same_machine": "This screen is the box itself, so its clock is the box's own.",
   "box_time.refused.not_admitted":
-    "This device's profile no longer lets you work on it, so it cannot check the time for you. Sign in on a device whose profile admits you.",
+    "This device's profile no longer lets you work on it, so it cannot check the time for you.",
   "box_time.refused.set_failed_refused": "The box could not set its clock. Nothing was changed.",
   "box_time.refused.set_failed_unverified":
     "The box asked for its clock to be set but could not confirm it took.",
   "box_time.refused.stopped":
-    "Payments are stopped because of the box's clock, so the box cannot keep its own time. Check again and choose “This device” if this device's time is right; if it is not, correct this device's time first.",
-  "box_time.refused.pending_step":
-    "The box has not finished saving its last clock change. Check again in a minute.",
-  "box_time.refused.other":
-    "The box's time could not be checked. Check again to see where it stands.",
+    "The box's current time cannot be confirmed because its clock is stopping payments.",
+  "box_time.refused.pending_step": "The box has not finished saving its last clock change.",
+  "box_time.refused.other": "The box's time could not be checked.",
   "staff_notice.retried": "Retried automatically",
   "staff_notice.more": "+{n}",
   "staff_notice.more_label": "{n} more notices",
@@ -2980,13 +2965,13 @@ export const en = {
   "custom_item.order_sending": "The order is being sent. Add the item again once it has gone.",
   "custom_item.approval_prompt":
     "You cannot add items that are not on the menu. Someone who can add them must enter their PIN.",
-  "custom_item.approvers_failed": "Could not read who can approve this. Try again.",
+  "custom_item.approvers_failed": "Could not read who can approve this.",
   "custom_item.approval_at_pay":
     "This order has an item that is not on the menu. Someone who can add such items must enter their PIN.",
   "custom_item.approval_refused":
     "The approval for the item that is not on the menu was refused. Someone who can add such items must enter their PIN.",
   "custom_item.approval_off_screen":
-    "The approval for the item that is not on the menu was refused. Go back to Counter and pay again.",
+    "Could not open the approval for the item that is not on the menu.",
   "custom_item.rates_title": "Takeaway VAT",
   "custom_item.rates_prompt":
     "This order is takeaway. Choose the VAT for each item that is not on the menu.",
@@ -3008,11 +2993,11 @@ export const es: Record<StringKey, string> = {
   "problem_report.warning":
     "Tu descripción puede identificar a alguien. No incluyas contraseñas, datos de pago ni información personal.",
   "problem_report.preview": "Vista previa del informe",
-  "problem_report.invalid": "Revisa la descripción.",
+  "problem_report.invalid": "No se ha aceptado la descripción.",
   "problem_report.description_invalid":
-    "Usa hasta 2000 caracteres y elimina los caracteres no admitidos.",
+    "La descripción supera los 2000 caracteres o contiene caracteres no admitidos.",
   "problem_report.download": "Descargar informe",
-  "problem_report.download_failed": "No se ha podido crear la descarga. Inténtalo de nuevo.",
+  "problem_report.download_failed": "No se ha podido crear la descarga.",
   "problem_report.cloud_scope":
     "Revisa el informe adjunto antes de enviarlo a Cloud. La descarga guarda la actividad de este navegador y tu descripción en un archivo.",
   "problem_report.description_review":
@@ -3026,9 +3011,8 @@ export const es: Record<StringKey, string> = {
   "problem_report.send": "Enviar a Waitron Cloud",
   "problem_report.sent": "Enviado a Waitron Cloud.",
   "problem_report.queued": "Guardado en este servidor. Volverá a intentar enviarlo.",
-  "problem_report.refused": "No se ha podido enviar el informe. Descárgalo para guardar una copia.",
-  "problem_report.description_refused":
-    "No se ha podido enviar el informe. Borra la descripción para intentar enviar solo los datos de diagnóstico o descarga una copia.",
+  "problem_report.refused": "No se ha podido enviar el informe.",
+  "problem_report.description_refused": "No se ha podido enviar el informe con la descripción.",
 
   "recovery.open": "Abrir recuperación",
   "recovery.issuance_stopped": "La emisión de facturas está detenida.",
@@ -3045,7 +3029,7 @@ export const es: Record<StringKey, string> = {
   "trust.explanation": "Instala el certificado del servidor y vuelve a abrir la caja.",
   "trust.open_setup": "Ver cómo hacerlo",
 
-  "venue.time_zone_wait": "El servicio se está iniciando. Espera y vuelve a intentarlo.",
+  "venue.time_zone_wait": "El servicio se está iniciando.",
   "venue.time_zone_confirm":
     "El servicio está detenido hasta que se confirme la zona horaria del local. El panel la pide al iniciar sesión.",
   "venue.time_zone_restart":
@@ -3122,8 +3106,7 @@ export const es: Record<StringKey, string> = {
   "device_zones.choose_zones": "Elige al menos una zona permitida por este perfil.",
   "device_zones.choose_start": "Elige una zona visible para abrir primero.",
   "device_zones.loading": "Consultando zonas…",
-  "device_zones.adjusted":
-    "Algunas zonas guardadas no están disponibles. Revisa las opciones de este dispositivo.",
+  "device_zones.adjusted": "Algunas zonas guardadas no están disponibles.",
   "device_zones.save": "Guardar",
   "device_zones.settings": "Ajustes",
   "device_zones.read_failed": "No se pudieron cargar las zonas.",
@@ -3366,25 +3349,19 @@ export const es: Record<StringKey, string> = {
   "hours.both_versions": "Las dos versiones quedan en el registro.",
   "hours.time_added_by_waitron": "({time} la añadió Waitron)",
   "hours.edit": "Editar",
-  "hours.shift_refused":
-    "No se pudieron guardar las horas. Comprueba las fechas y el orden de los turnos y descansos.",
-  "hours.shift_reopen":
-    "No se pudieron guardar las horas. Vuelve a Por aprobar y abre la jornada de nuevo antes de intentarlo otra vez.",
+  "hours.shift_refused": "No se pudieron guardar las horas con estos turnos o descansos.",
+  "hours.shift_reopen": "El servidor rechazó este cambio en las horas.",
   "hours.no_approvals": "No hay horas pendientes de tu aprobación.",
   "hours.approvals_reading": "Cargando las horas por aprobar…",
-  "hours.approvals_read_failed":
-    "No se pudo cargar la lista de horas por aprobar. Inténtalo de nuevo.",
-  "hours.approvals_write_failed": "No se ha podido confirmar el cambio. Inténtalo de nuevo.",
-  "hours.approvals_not_permitted":
-    "No puedes aprobar horas desde esta caja. Comprueba tu sesión o usa el panel de gestión.",
-  "hours.approvals_changed":
-    "Estas horas han cambiado. Revisa las horas actuales antes de continuar.",
+  "hours.approvals_read_failed": "No se pudieron cargar las horas pendientes de aprobación.",
+  "hours.approvals_write_failed": "No se pudo confirmar el cambio.",
+  "hours.approvals_not_permitted": "No puedes aprobar horas desde esta caja.",
+  "hours.approvals_changed": "Estas horas han cambiado.",
   "hours.cannot_approve_own": "Otro responsable debe aprobar tus horas.",
   "hours.refresh": "Actualizar",
   "hours.breaks": "Descansos",
-  "attendance.retry_response_message":
-    "No se registró ninguna respuesta. Puedes reintentar la misma respuesta.",
-  "attendance.check_reason": "Comprueba el motivo del cambio.",
+  "attendance.retry_response_message": "No se registró ninguna respuesta.",
+  "attendance.check_reason": "No se ha aceptado el motivo del cambio.",
 
   "attendance.questions": "Comprueba tus horas",
   "attendance.answer_later": "Responder más tarde",
@@ -3421,21 +3398,19 @@ export const es: Record<StringKey, string> = {
   "attendance.author_automatic": "Automático",
   "attendance.recorded": "Registrado",
   "attendance.proposal": "Un responsable ha propuesto un cambio",
-  "attendance.sequence_blocked":
-    "Estas horas no se pueden aplicar a tu registro actual. Puedes indicar que no estás de acuerdo.",
+  "attendance.sequence_blocked": "Estas horas no se pueden aplicar a tu registro actual.",
 
   "attendance.automatic_out_question":
     "Waitron registró tu salida a la{plural} {time}, la hora de tu última actividad registrada.",
-  "attendance.uncertain":
-    "Se ha perdido la respuesta. Pulsa Reintentar para comprobar si tu respuesta se ha registrado antes de enviarla otra vez.",
-  "attendance.stale": "Tus horas han cambiado. Vuelve a cargarlas antes de responder.",
+  "attendance.uncertain": "No se pudo confirmar si se registró tu respuesta.",
+  "attendance.stale": "Tus horas han cambiado.",
   "clock.working": "Trabajando",
   "clock.working_since": "Trabajando desde la{plural}\u00a0{time}",
   "clock.out_title": "¿Fichar salida y cerrar sesión?",
   "clock.out_today": "Hoy",
   "clock.out_summary": "Este es el resumen de tu jornada.",
   "clock.out_worked": "Tiempo trabajado",
-  "clock.out_unavailable": "No se puede mostrar el resumen de tu jornada. Puedes fichar la salida.",
+  "clock.out_unavailable": "No se puede mostrar el resumen de tu jornada.",
   "clock.stay_in": "Seguir trabajando",
   "clock.clocked_out": "Fuera de turno",
   "clock.unknown": "Estado de fichaje desconocido",
@@ -3448,8 +3423,8 @@ export const es: Record<StringKey, string> = {
   "clock.shift_today": "Tu turno de hoy",
   "clock.reading": "Consultando tu fichaje…",
   "clock.read_error": "No se pudo cargar tu fichaje.",
-  "clock.write_error": "No se ha podido registrar la hora. Inténtalo de nuevo.",
-  "clock.uncertain": "Se ha perdido la respuesta. Consulta tu fichaje antes de reintentarlo.",
+  "clock.write_error": "No se ha podido registrar la hora.",
+  "clock.uncertain": "No se pudo confirmar si se registró la hora.",
   "clock.retry": "Reintentar",
   "clock.recorded_out": "Salida registrada",
   "clock.logout_failed": "Tu salida está registrada. Este dispositivo está bloqueado.",
@@ -3860,9 +3835,9 @@ export const es: Record<StringKey, string> = {
   "login.pick_operator": "Elige tu nombre",
   "login.loading": "Cargando…",
   "login.no_staff": "No hay personal disponible",
-  "login.load_failed": "No se pudo cargar el personal, inténtalo de nuevo",
+  "login.load_failed": "No se pudo cargar el personal.",
   "login.kitchen_unavailable": "No se pudo cargar la pantalla de cocina.",
-  "login.error": "No se pudo iniciar sesión, inténtalo de nuevo",
+  "login.error": "No se pudo iniciar sesión.",
   "login.throttled": "{n} s",
   "login.powered_by": "Con la tecnología de",
   "login.logged_out_by_other":
@@ -3872,8 +3847,8 @@ export const es: Record<StringKey, string> = {
   "override.pick_supervisor": "Elige quién aprueba",
   "override.enter_pin": "Introduce su PIN",
   "override.no_supervisors": "Aquí nadie puede aprobarlo",
-  "override.error": "No se pudo autorizar, inténtalo de nuevo",
-  "override.throttled": "Demasiados PIN incorrectos. Inténtalo de nuevo en {n}s",
+  "override.error": "No se pudo autorizar.",
+  "override.throttled": "Demasiados PIN incorrectos. El teclado está bloqueado durante {n} s.",
   "held.label_prompt": "Nombra este pedido (opcional)",
   "held.empty": "No hay pedidos aparcados",
   "held.retrieve": "Recuperar",
@@ -3883,8 +3858,8 @@ export const es: Record<StringKey, string> = {
   "waiting.paid_not_handed_over": "Pagado, sin entregar",
   "waiting.deferred_not_handed_over": "Pago aplazado, sin entregar",
   "waiting.hand_over": "Entregado",
-  "waiting.hand_over_error": "No se pudo entregar el pedido, inténtalo de nuevo",
-  "waiting.pay_error": "No se pudo abrir el pedido para cobrarlo, inténtalo de nuevo",
+  "waiting.hand_over_error": "No se pudo entregar el pedido.",
+  "waiting.pay_error": "No se pudo abrir el pedido para cobrarlo.",
   "order_counts.items": "{n} artículos",
   "order_counts.items_one": "1 artículo",
   "order_counts.unsent": "{n} sin enviar",
@@ -4181,12 +4156,11 @@ export const es: Record<StringKey, string> = {
   "tender.tip_not_recorded":
     "Esta cuenta no admite propina. Si ya se hizo un cobro en el datáfono, no se ha anulado.",
   "profile.payment_recovery":
-    "Usa Comprobar pagos con tarjeta / acceder para consultar el resultado y vuelve a pulsar Cambiar. Cancelar mantiene el perfil actual.",
-  "profile.order_open": "Aparca o vacía el pedido en curso antes de cambiar de perfil.",
-  "profile.draft_unsaved":
-    "No se pudo guardar el último cambio del pedido. Vuelve a intentarlo, o quítalo, antes de cambiar de perfil.",
+    "No se puede cambiar de perfil hasta que se resuelva el cobro con tarjeta.",
+  "profile.order_open": "No se puede cambiar de perfil mientras hay un pedido abierto.",
+  "profile.draft_unsaved": "No se pudo guardar el último cambio del pedido.",
   "profile.draft_replaced":
-    "Se rechazó el último cambio del pedido y se muestra el pedido guardado. Revísalo y luego cambia de perfil.",
+    "Se rechazó el último cambio del pedido. Se muestra el pedido guardado.",
   "equipment.open": "Equipo",
   "equipment.title": "Equipo de este dispositivo",
   "equipment.receipt": "Impresora de tickets",
@@ -5016,8 +4990,7 @@ export const es: Record<StringKey, string> = {
   "dining.eat_in": "Para tomar aquí",
   "dining.takeaway": "Para llevar",
   "dining.label": "Para tomar aquí o para llevar",
-  "dining.switch_failed":
-    "No se pudo cambiar el pedido entre para tomar aquí y para llevar, inténtalo de nuevo",
+  "dining.switch_failed": "No se pudo cambiar el pedido entre tomar aquí y llevar.",
   "table.draft_title": "Nuevo pedido",
   "table.draft_not_sent": "Nuevo · Sin enviar",
   "table.remove_selected": "Quitar {n}",
@@ -5129,7 +5102,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.charged_clock_unusable":
     "Cobrado con tarjeta, pero el pago no se ha registrado: la hora del servidor es incorrecta. Cuando se arregle, el pago se registra automáticamente.",
   "take_payment.not_permitted": "No tienes permiso para cobrar",
-  "reprint.error": "No se pudo reimprimir el ticket, inténtalo de nuevo",
+  "reprint.error": "No se pudo reimprimir el ticket.",
   "reprint_language.title": "Reimprimir ticket",
   "reprint_language.legend": "Idioma del ticket",
   "receipt_language.title": "Idioma del ticket",
@@ -5171,8 +5144,8 @@ export const es: Record<StringKey, string> = {
   "waiter_float.finished_short": "Fondo liquidado. Faltan {amount}.",
   "waiter_float.finished_over": "Fondo liquidado. Sobran {amount}.",
   "waiter_float.opening": "Abriendo el cajón…",
-  "waiter_float.unavailable": "No se pudo cargar o guardar tu fondo. Inténtalo de nuevo.",
-  "waiter_float.reopen": "El cajón ha cambiado. Vuelve a Más y abre el fondo de nuevo.",
+  "waiter_float.unavailable": "No se pudo cargar o guardar tu fondo.",
+  "waiter_float.reopen": "El cajón ha cambiado.",
   "drawer_entry.direction": "Movimiento de efectivo",
   "drawer_entry.in": "Entrada",
   "drawer_entry.out": "Salida",
@@ -5185,17 +5158,14 @@ export const es: Record<StringKey, string> = {
   "drawer_entry.add_amount": "Añadir {amount}",
   "drawer_entry.take_amount": "Retirar {amount}",
   "drawer_entry.opens_drawer": " · abre el cajón",
-  "drawer_entry.failed": "No se pudo guardar el movimiento. Inténtalo de nuevo.",
-  "drawer_entry.reopen":
-    "El cajón ha cambiado. Vuelve atrás y abre Entrada o salida de efectivo de nuevo.",
-  "drawer_entry.reused":
-    "Este movimiento ya se envió con otros datos. Vuelve atrás y abre Entrada o salida de efectivo de nuevo.",
+  "drawer_entry.failed": "No se pudo guardar el movimiento.",
+  "drawer_entry.reopen": "El cajón ha cambiado.",
+  "drawer_entry.reused": "Este movimiento ya se envió con otros datos.",
   "drawer_entry.permission":
-    "Tu rol no permite registrar efectivo en este cajón. Cierra sesión e inicia sesión con el permiso Abrir cajones.",
+    "Registrar movimientos en este cajón requiere el permiso Abrir cajones.",
   "drawer_close.title": "Cerrar cajón",
   "drawer_close.heading": "Cerrar cajón",
-  "drawer_close.permission":
-    "Tu rol no puede cerrar este cajón. Cierra sesión y vuelve a entrar con el permiso Abrir cajones.",
+  "drawer_close.permission": "Cerrar este cajón requiere el permiso Abrir cajones.",
   "drawer_close.use_key": "Abre el cajón con la llave.",
   "drawer_close.key_if_needed": "Si el cajón sigue cerrado, usa la llave.",
   "drawer_close.step_one": "paso 1 de 2",
@@ -5212,8 +5182,7 @@ export const es: Record<StringKey, string> = {
   "drawer_close.save_count": "Guardar recuento",
   "drawer_close.recount": "Volver a contar",
   "drawer_close.recount_hint": "Puedes volver a contar una vez si crees que se te pasó algo",
-  "drawer_close.stale_recount":
-    "Se movió efectivo después del recuento. Vuelve a contar el cajón para terminar.",
+  "drawer_close.stale_recount": "Se movió efectivo después del recuento.",
   "drawer_close.left": "Deja en el cajón para el próximo servicio",
   "drawer_close.left_saved": "Queda en el cajón",
   "drawer_close.same_as_last": "Lo mismo que en el último cierre.",
@@ -5229,13 +5198,12 @@ export const es: Record<StringKey, string> = {
     "El cajón ya estaba cerrado. Puedes reimprimir el justificante en Ventas.",
   "drawer_close.amount": "Introduce un importe con hasta dos decimales.",
   "drawer_close.too_much": "Introduce un importe que no supere el efectivo disponible.",
-  "drawer_close.check_amount": "Revisa el importe de arriba.",
-  "drawer_close.changed":
-    "Hubo movimientos de efectivo tras el recuento. Revisa la retirada antes de finalizar.",
-  "drawer_close.reopen": "El cajón o su recuento ha cambiado. Vuelve a abrir Cerrar cajón.",
-  "drawer_close.failed": "No se pudo guardar el cierre de cajón. Inténtalo de nuevo.",
-  "drawer_close.read_failed": "No se pudo cargar el cajón. Vuelve a abrir Cerrar cajón.",
-  "drawer.error": "No se pudo abrir el cajón, inténtalo de nuevo",
+  "drawer_close.check_amount": "No se ha aceptado el importe en efectivo.",
+  "drawer_close.changed": "El servidor rechazó este paso del cierre de cajón.",
+  "drawer_close.reopen": "No se pudo continuar con este cajón o recuento.",
+  "drawer_close.failed": "No se pudo guardar el cierre de cajón.",
+  "drawer_close.read_failed": "No se pudo cargar el cajón.",
+  "drawer.error": "No se pudo abrir el cajón.",
   "staff_notice.print_job.drawer_expired": "El cajón no se abrió",
   "drawer.not_attached": "Esta impresora no tiene un cajón conectado",
   "held.park_error": "No se pudo completar la solicitud. Inténtalo de nuevo.",
@@ -5293,7 +5261,7 @@ export const es: Record<StringKey, string> = {
   "refresh.retry_in_one": "Se reintentará en 1 segundo.",
   "refresh.retrying": "Reintentando…",
   "refresh.try_now": "Reintentar ahora",
-  "locale.save_failed": "No se pudo guardar tu idioma, inténtalo de nuevo",
+  "locale.save_failed": "No se pudo guardar tu idioma.",
   "table.error": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "table.bills_title": "Cuentas",
   "table.bills_on_table": "Cuentas de {party}",
@@ -5769,7 +5737,7 @@ export const es: Record<StringKey, string> = {
   "party.changed_other": "Se han cambiado sus artículos o cuentas.",
   "party.changed_bill_requested": "Han pedido la cuenta.",
   "party.changed_bill_request_cancelled": "Se ha anulado su petición de cuenta.",
-  "boot.error": "No se pudo cargar la caja, recarga para reintentar",
+  "boot.error": "No se pudo cargar la caja.",
   "menu.period_not_running": "{menu} no está disponible en el periodo actual.",
   "menu.last_orders_ended": "Ya no se admiten pedidos",
   "basket.blocked.period_ended": "Ya no se admiten pedidos",
@@ -5868,7 +5836,7 @@ export const es: Record<StringKey, string> = {
   "cloud_emergency.close": "Cerrar",
   "server.switch_to_spare": "Cambiar al servidor de reserva",
   "server.main_still_answering":
-    "El servidor principal todavía responde. Para pasar al de reserva, haz el traspaso desde Servidores en el panel.",
+    "El servidor principal sigue respondiendo, así que la caja no puede cambiar al de reserva.",
   "update.message": "Waitron se ha actualizado.",
   "update.reload": "Recargar",
   "sale.unconfirmed": "El servidor no respondió. Es posible que la venta se haya completado.",
@@ -5920,38 +5888,35 @@ export const es: Record<StringKey, string> = {
   "box_time.close": "Cerrar",
   "box_time.check_again": "Comprobar otra vez",
   "box_time.admin": "Acceso de administrador",
-  "box_time.admin_refused.pin_invalid":
-    "PIN incorrecto. Vuelve a iniciar sesión para intentarlo otra vez.",
-  "box_time.admin_refused.pin_throttled":
-    "Demasiados PIN incorrectos. Espera un momento y vuelve a iniciar sesión.",
+  "box_time.admin_refused.pin_invalid": "PIN incorrecto.",
+  "box_time.admin_refused.pin_throttled": "Demasiados PIN incorrectos.",
   "box_time.admin_refused.not_permitted":
-    "La persona que ha iniciado sesión ya no tiene permisos de administrador, así que no puede poner en hora el reloj del servidor. Puede iniciar sesión otro administrador.",
+    "La persona que inició sesión ya no es administradora, así que no puede ajustar el reloj del servidor.",
   "box_time.refused.not_stopped": "Ya no hace falta comprobar el reloj del servidor.",
   "box_time.refused.not_start_up":
-    "El servidor lleva en marcha desde la última vez que su reloj estaba bien, así que un empleado ya no puede ponerlo en hora desde un dispositivo. Un administrador sí puede, aquí.",
+    "El servidor lleva en marcha desde la última vez que su reloj marcaba bien la hora, así que un empleado ya no puede ajustarlo desde un dispositivo.",
   "box_time.refused.target_invalid":
-    "El reloj de este dispositivo marca {till}, y eso no puede ser correcto. Corrige la fecha y la hora de este dispositivo en sus ajustes y vuelve a comprobarlo.",
+    "El reloj de este dispositivo marca {till}, y eso no puede ser correcto.",
   "box_time.refused.synchronised":
-    "El servidor mantiene su reloj en hora por internet, así que no toma la hora de un dispositivo. Comprueba el reloj de este dispositivo.",
+    "El servidor mantiene su reloj en hora por internet, así que no toma la hora de un dispositivo.",
   "box_time.refused.host_unavailable":
     "Este servidor no puede leer ni poner su propio reloj en hora: la parte del servidor que lo hace no responde. Si el servidor tiene conexión a internet, puede que su servicio de hora aún corrija el reloj por sí solo.",
   "box_time.refused.stale": "El reloj del servidor ha cambiado mientras se comprobaba.",
   "box_time.refused.moved": "La hora del servidor ha cambiado desde que se mostró aquí.",
   "box_time.refused.check_expired": "Ha tardado demasiado.",
   "box_time.refused.same_machine":
-    "Esta pantalla es el propio servidor, así que su reloj es el del servidor. Compruébalo desde una caja o un terminal de mano.",
+    "Esta pantalla es la del propio servidor, así que su reloj es el del servidor.",
   "box_time.refused.not_admitted":
-    "El perfil de este dispositivo ya no te deja trabajar en él, así que no puede comprobar la hora por ti. Inicia sesión en un dispositivo cuyo perfil te admita.",
+    "El perfil de este dispositivo ya no te deja trabajar en él, así que no puede comprobar la hora por ti.",
   "box_time.refused.set_failed_refused":
     "El servidor no ha podido poner su reloj en hora. No se ha cambiado nada.",
   "box_time.refused.set_failed_unverified":
     "El servidor pidió poner su reloj en hora, pero no ha podido confirmar que se hiciera.",
   "box_time.refused.stopped":
-    "Los cobros están parados por el reloj del servidor, así que el servidor no puede mantener su hora. Vuelve a comprobarlo y elige «Este dispositivo» si la hora de este dispositivo es correcta; si no lo es, corrige primero la hora de este dispositivo.",
+    "No se puede confirmar la hora actual del servidor porque su reloj ha detenido los cobros.",
   "box_time.refused.pending_step":
-    "El servidor aún no ha terminado de guardar su último cambio de hora. Vuelve a comprobarlo dentro de un minuto.",
-  "box_time.refused.other":
-    "No se ha podido comprobar la hora del servidor. Vuelve a comprobarlo para ver cómo está.",
+    "El servidor aún no ha terminado de guardar su último cambio de hora.",
+  "box_time.refused.other": "No se ha podido comprobar la hora del servidor.",
   "staff_notice.retried": "Se reintenta solo",
   "staff_notice.more": "+{n}",
   "staff_notice.more_label": "{n} avisos más",
@@ -5980,14 +5945,13 @@ export const es: Record<StringKey, string> = {
     "Se está enviando el pedido. Vuelve a añadir el artículo cuando termine.",
   "custom_item.approval_prompt":
     "No puedes añadir artículos que no están en la carta. Alguien que pueda añadirlos debe introducir su PIN.",
-  "custom_item.approvers_failed":
-    "No se pudo cargar la lista de personas que pueden aprobarlo. Inténtalo de nuevo.",
+  "custom_item.approvers_failed": "No se pudo cargar la lista de personas que pueden aprobarlo.",
   "custom_item.approval_at_pay":
     "Este pedido tiene un artículo que no está en la carta. Alguien que pueda añadir estos artículos debe introducir su PIN.",
   "custom_item.approval_refused":
     "Se rechazó la aprobación del artículo que no está en la carta. Alguien que pueda añadir estos artículos debe introducir su PIN.",
   "custom_item.approval_off_screen":
-    "Se rechazó la aprobación del artículo que no está en la carta. Vuelve a Mostrador y cobra de nuevo.",
+    "No se pudo abrir la aprobación del artículo que no está en la carta.",
   "custom_item.rates_title": "IVA para llevar",
   "custom_item.rates_prompt":
     "Este pedido es para llevar. Elige el IVA de cada artículo que no está en la carta.",

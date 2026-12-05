@@ -181,8 +181,8 @@ it("marks the reason after an invalid Save and uses the same submission on a ret
   await userEvent.fill(input(el, "reason"), "Change");
   await userEvent.click(action(el, "save"));
   await expect
-    .poll(() => el.shadowRoot!.querySelector("[data-cash-feedback]")?.textContent)
-    .toContain("Try again");
+    .poll(() => el.shadowRoot!.querySelector("[data-cash-feedback]")?.textContent?.trim())
+    .toBe("Could not save the cash entry.");
   expect(action(el, "save").disabled).toBe(false);
   expect(reportedSaved).not.toHaveBeenCalled();
   const closed = new Promise<Event>((resolve) =>

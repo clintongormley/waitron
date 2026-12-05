@@ -119,8 +119,8 @@ it.each([
   ],
   [
     "kitchen_note.out_of_date",
-    "This note changed on another device. Read it again before editing.",
-    "Esta nota ha cambiado en otro dispositivo. Vuelve a leerla antes de editarla.",
+    "This note changed on another device.",
+    "Esta nota ha cambiado en otro dispositivo.",
   ],
   [
     "tab.portions_too_many",
@@ -871,8 +871,8 @@ it.each([
   ],
   [
     "device_zones.changed",
-    "These zone choices changed. Read them again before saving.",
-    "Estas selecciones de zonas han cambiado. Vuelve a cargarlas antes de guardar.",
+    "These zone choices changed.",
+    "Estas selecciones de zonas han cambiado.",
   ],
 ])("explains device zone refusal %s", (code, en, es) => {
   expect(codeMessage(code, "en")).toBe(en);
@@ -1661,11 +1661,7 @@ it("words the table refusals Print the bill shows in their own words, in both la
       "The business's registered address is missing. Add it in the dashboard, under Venue settings › Business, before issuing or correcting a full invoice",
       "Falta el domicilio fiscal del negocio. Añádelo en el panel, en Ajustes del local › Negocio, antes de emitir o rectificar una factura completa",
     ],
-    [
-      "session.required",
-      "Your shift session has ended — please log in again",
-      "Tu sesión ha terminado. Vuelve a iniciar sesión",
-    ],
+    ["session.required", "Your shift session has ended.", "Tu sesión ha terminado."],
     [
       "till.origin_refused",
       "This page cannot change the till.",

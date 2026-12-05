@@ -405,7 +405,7 @@ it.each([false, true])(
   },
 );
 
-it("keeps an unfinished clock-in with the requested clock-out and explains a stale proposal", async () => {
+it("keeps an unfinished clock-in with the requested clock-out and reports a refused change", async () => {
   const item = {
     ...requested,
     changes: [
@@ -444,9 +444,7 @@ it("keeps an unfinished clock-in with the requested clock-out and explains a sta
   const send = page.getByRole("button", { name: "Save and send to Javier" });
   await send.click();
   await vi.waitFor(() =>
-    expect(root.textContent).toContain(
-      "Go back to To approve and reopen the day before trying again.",
-    ),
+    expect(root.textContent).toContain("The box refused this change to the hours."),
   );
   expect(reason.value).toBe("Manual clock-out");
   await expect.element(send).toBeEnabled();
@@ -928,8 +926,8 @@ const buttonLabelled = (el: TillApp, label: string) =>
   )!;
 
 it.each([
-  { refusal: { code: "management.request_invalid" }, message: "Check the form and try again" },
-  { refusal: new Error("Server down"), message: "Could not read the hours to approve. Try again." },
+  { refusal: { code: "management.request_invalid" }, message: "The form could not be accepted." },
+  { refusal: new Error("Server down"), message: "Could not read the hours to approve." },
 ])(
   "shows a refused queue read ($message) above phone width and reads it again on Retry",
   async ({ refusal, message }) => {
@@ -966,9 +964,7 @@ it("refuses a queue whose lookups belong to another operator", async () => {
     people: [{ personId: "worker", displayName: "Javier Torres" }],
   });
   await enterApproval(f.el);
-  await vi.waitFor(() =>
-    expect(alertText(f.el)).toBe("Could not read the hours to approve. Try again."),
-  );
+  await vi.waitFor(() => expect(alertText(f.el)).toBe("Could not read the hours to approve."));
   expect(screen(f.el)!.shadowRoot!.textContent).not.toContain("Javier Torres");
 });
 
@@ -1005,9 +1001,7 @@ it("sends nothing and re-reads the queue when the day no longer holds the reques
   await open(f.el);
   f.getAttendanceManagerQueue.mockClear().mockResolvedValue({ items: [], finishedDays: [] });
   await userEvent.click(buttonLabelled(f.el, "Approve"));
-  await vi.waitFor(() =>
-    expect(alertText(f.el)).toBe("These hours changed. Check the latest times before continuing."),
-  );
+  await vi.waitFor(() => expect(alertText(f.el)).toBe("These hours changed."));
   await vi.waitFor(() => expect(f.getAttendanceManagerQueue).toHaveBeenCalledTimes(1));
   await vi.waitFor(() =>
     expect(screen(f.el)!.shadowRoot!.textContent).toContain(
@@ -1022,7 +1016,7 @@ it("refuses a day read that answers for another day", async () => {
   f.getAttendanceManagerDay.mockResolvedValue({ ...view, date: "2026-10-14" });
   await open(f.el);
   await userEvent.click(buttonLabelled(f.el, "Approve"));
-  await vi.waitFor(() => expect(alertText(f.el)).toBe("Could not confirm the change. Try again."));
+  await vi.waitFor(() => expect(alertText(f.el)).toBe("Could not confirm the change."));
   expect(f.sendAttendanceManagerCommand).not.toHaveBeenCalled();
 });
 
@@ -1031,11 +1025,7 @@ it("explains a decision the signed-in person may not make", async () => {
   f.sendAttendanceManagerCommand.mockRejectedValueOnce({ code: "authorization.not_permitted" });
   await open(f.el);
   await userEvent.click(buttonLabelled(f.el, "Decline"));
-  await vi.waitFor(() =>
-    expect(alertText(f.el)).toBe(
-      "You cannot approve hours from this till. Check your sign-in or use the dashboard.",
-    ),
-  );
+  await vi.waitFor(() => expect(alertText(f.el)).toBe("You cannot approve hours from this till."));
   expect(
     [...screen(f.el)!.shadowRoot!.querySelectorAll("wt-button")].map((button) =>
       button.textContent?.trim(),
@@ -1052,7 +1042,7 @@ it("offers Retry response when the answer names another command", async () => {
   });
   await open(f.el);
   await userEvent.click(buttonLabelled(f.el, "Approve"));
-  await vi.waitFor(() => expect(alertText(f.el)).toBe("Could not confirm the change. Try again."));
+  await vi.waitFor(() => expect(alertText(f.el)).toBe("Could not confirm the change."));
   expect(buttonLabelled(f.el, "Retry response")).toBeDefined();
 });
 
