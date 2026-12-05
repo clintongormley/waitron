@@ -42,3 +42,9 @@ brand or an Advanced value now restores its default, like ✕.
 
 Expected diff: about 180 product lines added and 430 removed, 170 test lines added and 380 removed,
 plus short guide edits. One PR covers the field and all its callers.
+
+The watcher cleared this plan at 09:02 CET on 5 December inside the owner's option D decision.
+Hide ✕ when the code is blank and check that case in `color-field.test.ts`. Match the square
+to the box's height, including the compact Advanced box, and check at 390 px. Compare with
+`option-colour-D.png`. If headless Chromium cannot capture the native colour window, show the
+filled, blank and invalid field states and explain the limit in the pull request.

@@ -27,6 +27,7 @@ import {
   dotOf,
   mountWidget,
   lookCardButton as button,
+  pickBrandColour,
 } from "../widgets/test-helpers.js";
 import { TEXT_130_SHEET } from "@waitron/ui/test/venue-theme-fixture.js";
 // Registers the media module's code messages, image.changed among them.
@@ -218,7 +219,7 @@ describe("the read-only Look card", () => {
     setLocale("en-GB");
     const el = await mount(inUse(lucia), true);
     expect(row(el, "theme")).toBe("Bar Lucy");
-    expect(row(el, "brand")).toBe("Custom · #1e5b3a · dark screens #4a8562");
+    expect(row(el, "brand")).toBe("#1e5b3a · dark screens #4a8562");
     const chips = [...el.shadowRoot!.querySelectorAll("[data-test=saved-brand] .chip")];
     expect(chips.map((chip) => chip.getAttribute("style"))).toEqual([
       "background:#1e5b3a",
@@ -237,7 +238,7 @@ describe("the read-only Look card", () => {
         chip.getAttribute("style"),
       );
     const own = await mount(inUse(DARK_OWN));
-    expect(row(own, "brand")).toBe("Custom · #1e5b3a · dark screens #5fa77a, set by hand");
+    expect(row(own, "brand")).toBe("#1e5b3a · dark screens #5fa77a, set by hand");
     expect(chipsOf(own)).toEqual(["background:#1e5b3a", "background:#5fa77a"]);
     cleanupWidgets();
     const waitron = await mount(inUse(LIGHT_OWN));
@@ -251,7 +252,7 @@ describe("the read-only Look card", () => {
     const spanish = await mount(inUse(DARK_OWN));
     expect(row(spanish, "brand")).toBe(
       [
-        es["appearance.brand_custom"].replace("{colour}", "#1e5b3a"),
+        "#1e5b3a",
         `${es["appearance.saved_fix_dark"]} ${es["appearance.saved_hand"].replace("{colour}", "#5fa77a")}`,
       ].join(" · "),
     );
@@ -272,10 +273,10 @@ describe("the read-only Look card", () => {
     });
     const shade = lemon.light!["--wt-color-primary"];
     const el = await mount(inUse(lemon));
-    expect(row(el, "brand")).toBe(`Custom · #f2d300 · light screens ${shade}`);
+    expect(row(el, "brand")).toBe(`#f2d300 · light screens ${shade}`);
   });
 
-  it("shows a palette colour with no Custom", async () => {
+  it("shows the saved brand colour as its code", async () => {
     setLocale("en-GB");
     const el = await mount(
       inUse(theme("t-red", "Red", { ...WAITRON_CHOICES, brandColor: "#b12525" })),
@@ -591,7 +592,7 @@ describe("editing the Look card in place", () => {
 
   it("picking away and back to the saved colour keeps its fix, and Save goes quiet again", async () => {
     const { el } = await mountEditing(inUse(lucia));
-    await userEvent.click(q(el, 'button.swatch[data-color="#b12525"]')!);
+    await pickBrandColour(el, "#b12525");
     await el.updateComplete;
     expect(button(el, "save").disabled).toBe(false);
     await typeInCode(el, "#1E5B3A");
@@ -603,7 +604,7 @@ describe("editing the Look card in place", () => {
   it("every change repaints the preview and nothing else", async () => {
     const { el } = await mountEditing(inUse(lucia));
     const before = getComputedStyle(el).getPropertyValue("--wt-color-primary");
-    await userEvent.click(q(el, 'button.swatch[data-color="#b12525"]')!);
+    await pickBrandColour(el, "#b12525");
     await el.updateComplete;
     expect(preview(el).theme.light["--wt-color-primary"]).toBe("#b12525");
     expect(getComputedStyle(el).getPropertyValue("--wt-color-primary")).toBe(before);
@@ -649,6 +650,18 @@ describe("editing the Look card in place", () => {
     expect(saveTheme.mock.calls[0]![1].corners).toBe("square");
   });
 
+  it("clearing the brand field saves Waitron's default", async () => {
+    setLocale("en-GB");
+    const { el, saveTheme } = await mountEditing(inUse(lucia));
+    const clear = page.getByRole("button", { name: "Restore default: Brand colour" });
+    await expect.element(clear, { timeout: 1_500 }).toBeVisible();
+    await clear.click();
+    expect(codeField(el).value).toBe("");
+    await userEvent.click(button(el, "save"));
+    await expect.poll(() => saveTheme.mock.calls.length).toBe(1);
+    expect(saveTheme.mock.calls[0]![1].brandColor).toBeNull();
+  });
+
   it("a bad code is explained after the first Save, and blocks only its own field", async () => {
     setLocale("en-GB");
     const { el, saveTheme } = await mountEditing(inUse(lucia));
@@ -659,7 +672,7 @@ describe("editing the Look card in place", () => {
     await el.updateComplete;
     expect(saveTheme).not.toHaveBeenCalled();
     expect(codeField(el).error).toBe(
-      "A colour code is # and six characters from 0–9 and a–f, like #b12525. Or pick a colour above.",
+      "A colour code is # and six characters from 0–9 and a–f, like #b12525.",
     );
     expect(await bottom(el)).toBe(t("form.fix_fields"));
     expect(button(el, "save").disabled).toBe(true);
@@ -681,9 +694,7 @@ describe("editing the Look card in place", () => {
     await userEvent.click(button(el, "save"));
     await expect
       .poll(() => codeField(el).error)
-      .toBe(
-        "A colour code is # and six characters from 0–9 and a–f, like #b12525. Or pick a colour above.",
-      );
+      .toBe("A colour code is # and six characters from 0–9 and a–f, like #b12525.");
     expect(await bottom(el)).toBe(t("form.fix_fields"));
     expect(button(el, "save").disabled).toBe(false);
     await expect.poll(() => el.shadowRoot!.activeElement).toBe(codeField(el));
@@ -734,10 +745,10 @@ describe("editing the Look card in place", () => {
     expect(button(el, "use-waitron").variant).toBe("secondary");
     await userEvent.click(button(el, "use-waitron"));
     await el.updateComplete;
-    const waitrons = q(el, 'button.swatch.none[role="radio"]')!;
-    expect(waitrons.getAttribute("aria-checked")).toBe("true");
-    expect(text(waitrons)).toBe("Waitron's");
-    expect(waitrons.querySelector(".chip")!.getAttribute("style")).toBe("background:#007392");
+    await expect
+      .element(page.getByRole("textbox", { name: "Brand colour" }))
+      .toHaveAccessibleDescription("Default · Waitron's #007392");
+    expect(getComputedStyle(q(el, ".colour-square")!).backgroundColor).toBe("rgb(0, 115, 146)");
     expect(segmented(el, "background").value).toBe("neutral");
     expect(segmented(el, "corners").value).toBe("standard");
     expect(codeField(el).value).toBe("");
@@ -750,7 +761,7 @@ describe("editing the Look card in place", () => {
     expect(q(el, "section.settings-card")!.hasAttribute("data-editing")).toBe(false);
     expect(saveTheme).not.toHaveBeenCalled();
     expect(row(el, "theme")).toBe("Bar Lucy");
-    expect(row(el, "brand")).toBe("Custom · #1e5b3a · dark screens #4a8562");
+    expect(row(el, "brand")).toBe("#1e5b3a · dark screens #4a8562");
     expect(row(el, "background")).toBe("Tinted");
     expect(row(el, "corners")).toBe("Round");
   });
@@ -801,7 +812,7 @@ describe("editing the Look card in place", () => {
     expect(button(el, "save").variant).toBe("secondary");
     expect(button(el, "save").disabled).toBe(true);
     expect(button(el, "use-waitron").disabled).toBe(true);
-    await userEvent.click(q(el, 'button.swatch[data-color="#b12525"]')!);
+    await pickBrandColour(el, "#b12525");
     await el.updateComplete;
     await userEvent.click(button(el, "save"));
     await expect.poll(() => dialogOf(el).open).toBe(true);
@@ -875,14 +886,12 @@ describe("the logo in the editor", () => {
     expect(field(el).errors).toEqual({});
   });
 
-  it("draws Logo like Brand colour, and the dark-screens legend smaller", async () => {
+  it("draws the dark-screens logo legend smaller than the main logo legend", async () => {
     setLocale("en-GB");
     const { el } = await mountEditing(inUse(withLogo({ light: L })));
     const style = (node: Element) => getComputedStyle(node);
     const logo = style(field(el).shadowRoot!.querySelector("fieldset > legend")!);
-    const brand = style(q(el, "fieldset.color > legend")!);
-    expect(logo.fontWeight).toBe(brand.fontWeight);
-    expect(logo.fontSize).toBe(brand.fontSize);
+    expect(logo.fontSize).toBe(style(field(el)).fontSize);
     const dark = style(field(el).shadowRoot!.querySelector("fieldset.dark > legend")!);
     expect(parseFloat(dark.fontSize)).toBeLessThan(parseFloat(logo.fontSize));
   });
@@ -1246,34 +1255,30 @@ describe("readability warnings in the editor", () => {
     setLocale("en-GB");
     const smallText = theme("t-lucia", "Bar Lucy", { ...LUCIA, text: { size: { sm: 10 } } });
     const { el } = await mountEditing(inUse(smallText));
-    await userEvent.click(q(el, '[data-color="#ededab"]')!);
+    await pickBrandColour(el, "#ededab");
     expect(q(el, "[data-test=fix-all]")).not.toBeNull();
     expect(q(el, "[data-test=brand-warning-light]")).not.toBeNull();
-    const picker = q(el, 'input[name="brandColorPicker"]')!;
-    expect(getComputedStyle(picker).backgroundImage).toBe("none");
+    const picker = q(el, ".colour-square")!;
+    expect(getComputedStyle(picker).backgroundColor).toBe("rgb(237, 237, 171)");
     await typeInCode(el, "#12zz");
     expect(
       q(el, "[data-test=brand-warning-light], [data-test=brand-fix-light], [data-test=fix-all]"),
     ).toBeNull();
-    expect(getComputedStyle(picker).backgroundImage).toContain("repeating-linear-gradient");
+    expect(getComputedStyle(picker).backgroundColor).toBe("rgb(237, 237, 171)");
     expect(button(el, "pick-dark").disabled).toBe(false);
     expect(text(preview(el).shadowRoot!.querySelector(".held-note"))).toBe(
       "Showing #ededab until the colour code is complete",
     );
     expect(preview(el).theme.light["--wt-color-primary"]).toBe("#ededab");
     expect(button(el, "save").disabled).toBe(false);
-    const customRow = q(el, ".custom-row")!;
-    expect(customRow.getBoundingClientRect().bottom).toBe(
-      customRow.closest("fieldset")!.getBoundingClientRect().bottom,
-    );
     await userEvent.click(button(el, "save"));
     await codeField(el).updateComplete;
     const codeRoot = codeField(el).shadowRoot!;
     const codeBox = codeRoot.querySelector('[part="field"]')!.getBoundingClientRect();
     const error = codeRoot.querySelector("[data-error]")!.getBoundingClientRect();
     expect(picker.getBoundingClientRect().top).toBe(codeBox.top);
-    expect(error.left).toBe(customRow.getBoundingClientRect().left);
-    expect(error.right).toBe(customRow.getBoundingClientRect().right);
+    expect(error.left).toBe(codeBox.left);
+    expect(error.right).toBe(codeBox.right);
     expect(error.top).toBeGreaterThanOrEqual(codeBox.bottom);
     await typeInCode(el, "#ededab");
     expect(q(el, "[data-test=brand-warning-light]")).not.toBeNull();
@@ -1318,7 +1323,7 @@ describe("readability warnings in the editor", () => {
     await el.updateComplete;
     expect(q(el, "section.settings-card")!.hasAttribute("data-editing")).toBe(false);
     expect(saveTheme).not.toHaveBeenCalled();
-    expect(row(el, "brand")).toBe("Custom · #1e5b3a · dark screens #4a8562");
+    expect(row(el, "brand")).toBe("#1e5b3a · dark screens #4a8562");
     expect(row(el, "background")).toBe("Tinted");
     expect(row(el, "corners")).toBe("Round");
   });
@@ -1336,7 +1341,7 @@ describe("readability warnings in the editor", () => {
   it("picking another brand colour drops the fix", async () => {
     setLocale("en-GB");
     const { el } = await mountEditing(inUse(lucia));
-    await userEvent.click(q(el, 'button.swatch[data-color="#b12525"]')!);
+    await pickBrandColour(el, "#b12525");
     await el.updateComplete;
     expect(q(el, "[data-test=brand-fixed-dark]")).toBeNull();
     expect(text(q(el, "[data-test=brand-warning-dark]"))).toBe(t("appearance.brand_warning_dark"));

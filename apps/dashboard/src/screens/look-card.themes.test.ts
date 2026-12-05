@@ -13,6 +13,7 @@ import {
   dialogClosed,
   mountWidget,
   lookCardButton as button,
+  pickBrandColour,
 } from "../widgets/test-helpers.js";
 import type { ThemesChanged } from "./themes-card.js";
 import "./look-card.js";
@@ -89,11 +90,6 @@ async function settle(el: Card): Promise<void> {
   await el.updateComplete;
 }
 
-async function pickSwatch(el: Card, colour: string): Promise<void> {
-  await userEvent.click(q(el, `button.swatch[data-color="${colour}"]`)!);
-  await el.updateComplete;
-}
-
 async function openWaitronEditor(el: Card): Promise<void> {
   await userEvent.click(button(el, "edit"));
   await el.updateComplete;
@@ -135,7 +131,7 @@ const hardButton = (el: Card, name: string) =>
 
 async function typeInCode(el: Card, value: string): Promise<void> {
   // An exact name: Advanced's code fields' labels end in "colour code" too.
-  const inner = page.getByRole("textbox", { name: t("appearance.brand_code"), exact: true });
+  const inner = page.getByRole("textbox", { name: t("appearance.brand"), exact: true });
   expect(inner.element()).toBe(codeField(el).shadowRoot!.querySelector("input"));
   await inner.fill(value);
   await el.updateComplete;
@@ -167,7 +163,7 @@ describe("the editor's three ways in", () => {
     setLocale("en-GB");
     const { el, changes, createTheme, getVenueTheme, saveTheme } = await mount(waitronInUse);
     await openWaitronEditor(el);
-    await pickSwatch(el, "#dd5f5f");
+    await pickBrandColour(el, "#dd5f5f");
     expect(deriveTheme({ ...WAITRON_CHOICES, brandColor: "#dd5f5f" }).warnings).toEqual([]);
     await userEvent.click(button(el, "save"));
     const dialog = await nameDialog(el);
@@ -194,7 +190,7 @@ describe("the editor's three ways in", () => {
   it("Back in the name dialog keeps the draft", async () => {
     const { el, createTheme } = await mount(waitronInUse);
     await openWaitronEditor(el);
-    await pickSwatch(el, "#dd5f5f");
+    await pickBrandColour(el, "#dd5f5f");
     await userEvent.click(button(el, "save"));
     const dialog = await nameDialog(el);
     const closed = dialogClosed(dialog);
@@ -274,7 +270,7 @@ describe("the editor's three ways in", () => {
     expect(codeField(el).value).toBe("");
     expect(button(el, "save").disabled).toBe(true);
     expect(editing).toEqual([{ id: null }]);
-    await pickSwatch(el, "#dd5f5f");
+    await pickBrandColour(el, "#dd5f5f");
     await userEvent.click(button(el, "save"));
     const dialog = await nameDialog(el);
     expect(toggle(dialog).checked).toBe(false);
@@ -301,7 +297,7 @@ describe("the editor's three ways in", () => {
     expect(heading(el)).toBe("Edit theme: Christmas");
     expect(line(el)).toBe(t("appearance.editing_not_in_use"));
     expect(codeField(el).value).toBe("#7a1f2b");
-    await pickSwatch(el, "#dd5f5f");
+    await pickBrandColour(el, "#dd5f5f");
     await userEvent.click(button(el, "save"));
     await expect.poll(() => isEditing(el)).toBe(false);
     expect(nameDialogOf(el).open).toBe(false);
@@ -317,7 +313,7 @@ describe("the editor's three ways in", () => {
     const { el, changes, saveTheme, getVenueTheme } = await mount(luciaInUse);
     el.edit({ id: "t-xmas" });
     await el.updateComplete;
-    await pickSwatch(el, "#dd5f5f");
+    await pickBrandColour(el, "#dd5f5f");
     await userEvent.click(button(el, "cancel"));
     await el.updateComplete;
     expect(isEditing(el)).toBe(false);
@@ -340,7 +336,7 @@ describe("what the editor announces and when it closes", () => {
 
     el.edit({ id: "t-xmas" });
     await el.updateComplete;
-    await pickSwatch(el, "#dd5f5f");
+    await pickBrandColour(el, "#dd5f5f");
     await userEvent.click(button(el, "save"));
     await expect.poll(() => isEditing(el)).toBe(false);
     expect(editing).toEqual([{ id: "t-xmas" }, { id: null }, { id: "t-xmas" }, { id: null }]);
@@ -361,7 +357,7 @@ describe("what the editor announces and when it closes", () => {
   it("losing the right to edit closes the name dialog too", async () => {
     const { el, createTheme } = await mount(waitronInUse);
     await openWaitronEditor(el);
-    await pickSwatch(el, "#dd5f5f");
+    await pickBrandColour(el, "#dd5f5f");
     await userEvent.click(button(el, "save"));
     const dialog = await nameDialog(el);
     const closed = dialogClosed(dialog);
@@ -471,7 +467,7 @@ describe("opening the editor from the Themes card", () => {
     expect(heading(el)).toBe("Edit theme: Christmas");
     expect(line(el)).toBe(t("appearance.editing_not_in_use"));
     expect(codeField(el).value).toBe("#7a1f2b");
-    await pickSwatch(el, "#dd5f5f");
+    await pickBrandColour(el, "#dd5f5f");
     saveTheme.mockRejectedValueOnce({ code: "theme.not_found" });
     await userEvent.click(button(el, "save"));
     await expect.poll(() => saveTheme.mock.calls.length).toBe(1);
@@ -577,7 +573,7 @@ describe("opening the editor from the Themes card", () => {
     );
     el.edit({ kind: "new" });
     await el.updateComplete;
-    await pickSwatch(el, "#dd5f5f");
+    await pickBrandColour(el, "#dd5f5f");
     await userEvent.click(button(el, "save"));
     const dialog = await nameDialog(el);
     await typeName(el, dialog, "Holiday");
@@ -604,7 +600,7 @@ describe("opening the editor from the Themes card", () => {
     await el.updateComplete;
     expect(heading(el)).toBe("Add theme");
     expect(line(el)).toBe(t("appearance.editing_not_in_use"));
-    await pickSwatch(el, "#dd5f5f");
+    await pickBrandColour(el, "#dd5f5f");
     await userEvent.click(button(el, "save"));
     const dialog = await nameDialog(el);
     expect(toggle(dialog).checked).toBe(false);
@@ -692,7 +688,7 @@ describe("Save as new theme…", () => {
     const where = () => String(focused()?.outerHTML.slice(0, 80));
     const { el } = await mount(waitronInUse);
     await openWaitronEditor(el);
-    await pickSwatch(el, "#dd5f5f");
+    await pickBrandColour(el, "#dd5f5f");
     await userEvent.click(button(el, "save"));
     let dialog = await nameDialog(el);
     expect(dialog.opener).toBe(button(el, "save"));
@@ -766,7 +762,7 @@ describe("Save as new theme…", () => {
     expect(nameDialogOf(el).open).toBe(false);
     expect(hardDialog(el).open).toBe(false);
     expect(codeField(el).error).toBe(
-      "A colour code is # and six characters from 0–9 and a–f, like #b12525. Or pick a colour above.",
+      "A colour code is # and six characters from 0–9 and a–f, like #b12525.",
     );
     expect(button(el, "save-as-new").disabled).toBe(true);
     expect(createTheme).not.toHaveBeenCalled();

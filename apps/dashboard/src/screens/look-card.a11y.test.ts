@@ -16,6 +16,7 @@ import {
   mountWidget,
   openDisclosure,
   openFoldsAround,
+  pickBrandColour,
 } from "../widgets/test-helpers.js";
 import {
   ADVANCED_SECTIONS,
@@ -217,7 +218,7 @@ const states: Record<
   "the first save's name dialog open over the editor": {
     list: { themes: [lucia], inUse: null },
     reach: async (el) => {
-      await userEvent.click(q(el, 'button.swatch[data-color="#dd5f5f"]')!);
+      await pickBrandColour(el, "#dd5f5f");
       await el.updateComplete;
       await press(el, "save");
       const host = q(el, "dashboard-theme-name-dialog")!;
@@ -230,19 +231,21 @@ const states: Record<
       return "dashboard-theme-name-dialog";
     },
   },
-  "pointing out a swatch by keyboard": {
+  "focusing the colour square by keyboard": {
     list: inUse(lucia),
     reach: async (el) => {
-      (q(el, 'button[data-color=""]') as HTMLButtonElement).focus();
-      await userEvent.tab();
-      visible(q(el, 'button[data-color="#b12525"] .icon-tooltip'));
-      return 'button[data-color="#b12525"]';
+      const square = q(el, ".colour-square") as HTMLButtonElement;
+      square.focus();
+      await expect
+        .element(page.elementLocator(square))
+        .toHaveAccessibleName(fill("appearance.pick_colour", { value: t("appearance.brand") }));
+      return ".colour-square";
     },
   },
   "the code field's error": {
     list: inUse(lucia),
     reach: async (el) => {
-      await userEvent.click(q(el, 'button[data-color="#ededab"]')!);
+      await pickBrandColour(el, "#ededab");
       await typeInCode(el, "#12zz");
       await press(el, "save");
       return "wt-input[name=brandColor]";

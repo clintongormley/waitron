@@ -1195,11 +1195,6 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   The till’s shared keypad has 1 2 3 on top and follows the selected amount on Pay. Adjustments,
   refunds and the other typed-amount screens still need the keypad. Lane E;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-8--number-money-percentage-and-time-of-day-entry-a1807).
-- **A1809. One of each, round 9: colour pickers** (owner, 2026-12-02). Menus
-  use the shared list and palette names for sections, menu roots, folder placements, categories,
-  the venue default and product tiles. Brand and page colours still
-  need the square-plus-code field. Lane item.
-  [Spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-9--colour-pickers-a1809).
 - **A1811. One of each, round 10: tabs, switches and top bars** (owner, 2026-12-02). Move the
   remaining language and theme switches to the joined bar. Use wrapping pills for allergens,
   diets and the till's diet filter. Give Select days and Help the same selected colours. Lane item;

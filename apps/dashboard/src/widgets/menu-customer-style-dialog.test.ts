@@ -562,7 +562,9 @@ it("refuses a colour code that is not #rrggbb beside its field, and saves once i
 it("saves a cleared colour as no colour, so the default applies", async () => {
   const { saveCustomerStyle } = await mount();
   await openEditor();
-  await colourField("Text colour").fill("");
+  const clear = page.getByRole("button", { name: "Restore default: Text colour" });
+  await expect.element(clear, { timeout: 1_500 }).toBeVisible();
+  await clear.click();
   await expect.element(colourField("Text colour")).not.toHaveAttribute("aria-invalid", "true");
   await saveButton().click();
   await expect.element(dialog()).not.toBeInTheDocument();

@@ -15,8 +15,8 @@ elecciones que lo forman:
   propio ajuste de **Tema** de este panel, así que un panel oscuro muestra el logotipo como lo
   mostrarán las pantallas oscuras.
 - **Color de marca**: el color de los botones principales y de los elementos seleccionados.
-  **De Waitron** significa que el tema conserva el color propio de Waitron. Un color que no es una
-  de las muestras aparece como **Personalizado** con su código. Si se eligió un tono legible en
+  **De Waitron** significa que el tema conserva el color propio de Waitron. Si eliges otro color, ves
+  su código. Si se eligió un tono legible en
   lugar del color, la fila también lo indica, y si los botones principales de una versión
   recibieron un color a mano, la fila nombra ese color seguido de «fijado a mano», por ejemplo
   «pantallas oscuras #5fa77a, fijado a mano».
@@ -58,10 +58,9 @@ de **Temas**.
 El editor se abre con el **Logotipo** del tema en primer lugar, como explica «Añade tu logotipo»,
 más abajo, y después las cuatro elecciones del tema:
 
-- **Color de marca**: elige **De Waitron**, una muestra o **Personalizado**. Pasa el puntero por
-  una muestra o llega a ella con el tabulador para ver su nombre. Puedes escribir un código como
-  `#1e5b3a` junto a **Personalizado**. Si la vista previa indica que aún muestra el color anterior,
-  completa el código o elige una muestra.
+- En **Color de marca**, pulsa el recuadro para abrir el selector o escribe un código como `#1e5b3a`.
+  Pulsa ✕ o borra el código para usar el color predeterminado de Waitron. Mientras el código esté
+  incompleto, el recuadro y la vista previa conservan el último color completo.
 - **Fondo**: **Neutro** o **Teñido**.
 - **Esquinas**: **Rectas**, **Estándar** o **Redondeadas**.
 - **Tamaño del texto**: un control deslizante con los pasos del 100 % al 130 % marcados con
@@ -239,12 +238,10 @@ cerradas.
 En las cuatro secciones de colores, una fila por cada color de la sección da su valor en las
 pantallas claras y en las oscuras, bajo los títulos **Pantallas claras** y **Pantallas oscuras**
 arriba de la sección en una tarjeta ancha, o con la etiqueta
-**Claro** u **Oscuro** en cada valor en una estrecha, cada uno con un selector de color y una casilla para un código de color. Junto al código de
-cada valor, o debajo en una pantalla estrecha, un color calculado dice **Calculado**; Botones principales dice **Color de marca**, o
-**Corregido** si se eligió un tono legible para ese tipo de pantalla. Cambiar cualquiera de los dos
-valores, con el selector o escribiendo un código, fija ese valor a mano y deja el del otro tipo de
-pantalla como estaba. Un valor fijado a mano lleva la marca **Fijado a mano**, con **Usar el color
-calculado** debajo para volver al valor que calcula Waitron. **Volver a calcularlos todos**, al
+**Claro** u **Oscuro** en cada valor en una estrecha. Debajo del código ves cómo se ha fijado el color.
+Un color calculado dice **Calculado**. Botones principales dice **Color de marca** o **Corregido**
+si elegiste un tono legible. Elige un color o escribe un código para fijarlo a mano. Pulsa ✕ o borra
+el código para volver al valor que calcula Waitron. **Volver a calcularlos todos**, al
 final de Avanzado, después de las secciones, devuelve todos los valores a calculados, también los
 del texto; aparece desactivado mientras no hay nada fijado a mano. La sección **Texto** tiene las
 filas del tipo de letra, los tamaños de texto y los grosores, que explica «Fija el texto a mano»,

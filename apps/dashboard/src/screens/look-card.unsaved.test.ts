@@ -18,6 +18,7 @@ import {
   mountWidget,
   openDisclosure,
   openFoldsAround,
+  pickBrandColour,
 } from "../widgets/test-helpers.js";
 import type { ImageUpload } from "../widgets/image-upload.js";
 import { ADVANCED_SECTIONS, type AdvancedSectionId } from "../widgets/advanced-sections.js";
@@ -150,7 +151,7 @@ it("Discard on leaving restores the saved rows without a write", async () => {
 
 it("a reverted draft leaves without asking", async () => {
   const { app, card } = await mount();
-  await userEvent.click(q(card, 'button.swatch[data-color="#b12525"]')!);
+  await pickBrandColour(card, "#b12525");
   await card.updateComplete;
   expect(unload()).toBe(true);
   const code = q(card, "wt-input[name=brandColor]")!.shadowRoot!.querySelector("input")!;
@@ -254,8 +255,9 @@ async function typeHand(card: Card, mode: string, key: string, value: string) {
   await settle(card);
 }
 async function pressInAdvanced(card: Card, name: string) {
-  await openFoldsAround(inAdvanced(card, `[data-test=${name}]`)!);
-  await userEvent.click(inAdvanced(card, `[data-test=${name}]`)!);
+  const control = inAdvanced(card, name)!;
+  await openFoldsAround(control);
+  await userEvent.click(control);
   await settle(card);
 }
 function queuedPick(card: Card, colour: string) {
@@ -385,7 +387,7 @@ describe("leaving with Advanced", () => {
     const { app, card } = await mount();
     await typeHand(card, "light", "bg", "#f8f1e1");
     expect(unload()).toBe(true);
-    await pressInAdvanced(card, "hand-worked-out-light-bg");
+    await pressInAdvanced(card, 'wt-input[name="handSet.light.bg"] > wt-button[slot="end"]');
     expect(save(card).disabled).toBe(true);
     expect(unload()).toBe(false);
     expect(await leave(app)).toBe("proceeded");
@@ -394,7 +396,7 @@ describe("leaving with Advanced", () => {
   it("Reset all over a stored colour set by hand asks", async () => {
     const { app, card, saveTheme } = await mount(CREAM);
     await openAdvanced(card);
-    await pressInAdvanced(card, "reset-all");
+    await pressInAdvanced(card, "[data-test=reset-all]");
     expect(advanced(card).draft.choices.handSet).toEqual({ light: {}, dark: {} });
     expect(unload()).toBe(true);
     const request = leave(app);

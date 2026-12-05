@@ -14,8 +14,7 @@ choices it is made of:
   it does not. The picture follows this dashboard's own **Theme** setting, so a dark dashboard shows
   the logo the way dark screens will.
 - **Brand colour**: the colour of the main buttons and of selected items. **Waitron's** means the
-  theme keeps Waitron's own colour. A colour that is not one of the swatches shows as **Custom**
-  with its code. Where a readable shade was taken in place of the colour, the row names it too,
+  theme keeps Waitron's own colour. A brand colour you choose appears as its code. Where a readable shade was taken in place of the colour, the row names it too,
   and where a version's main buttons were given a colour by hand, the row names that colour
   followed by "set by hand", such as "dark screens #5fa77a, set by hand".
 - **Background**: **Neutral** keeps Waitron's greys, and **Tinted** gives the page, field fills
@@ -54,9 +53,9 @@ To apply another theme after saving, choose **Use on every screen** from its row
 The editor opens with the theme's **Logo** first, as "Add your logo" below describes, then the
 theme's four choices:
 
-- **Brand colour**: pick **Waitron's**, a swatch, or **Custom**. Point to a swatch or tab to it
-  to see its name. You can type a code such as `#1e5b3a` beside **Custom**. If the preview says it
-  is still showing your previous colour, complete the code or pick a swatch.
+- **Brand colour** lets you open the colour window from the square or type a code such as `#1e5b3a`.
+  Select ✕ or erase the code to use Waitron's default. While you type an incomplete code, the
+  square and preview keep the last complete colour.
 - **Background**: **Neutral** or **Tinted**.
 - **Corners**: **Square**, **Standard** or **Round**.
 - **Text size**: a slider with labelled steps from 100% to 130%, with the four text sizes below it,
@@ -218,12 +217,10 @@ closed.
 In the four colour sections, a row for each of the section's colours gives its value on light
 screens and on dark screens, under the headings **Light screens** and **Dark screens** at the top of
 the section on a wide card, or each labelled
-**Light** or **Dark** on a narrow one, each with a colour picker and a box for a colour code. Beside each value's code, or under it
-on a narrow screen, a colour that is worked out reads **Worked out**; Main buttons reads **Brand colour**, or **Fixed** where a
-readable shade was taken for that kind of screen. Changing either value, with the picker or by
-typing a code, sets that value by hand and leaves the other kind of screen's value as it was. A
-value set by hand is marked **Set by hand**, with **Use worked-out colour** under it to go back to
-the value Waitron works out. **Reset all to worked-out**, at the bottom of Advanced after the
+**Light** or **Dark** on a narrow one. Below each code box you can see how the colour was set.
+A colour that Waitron works out reads **Worked out**. Main buttons reads **Brand colour** or
+**Fixed** when you chose a readable shade. Pick a colour or type a code to set that value by hand.
+Select ✕ or erase the code to restore the worked-out value. **Reset all to worked-out**, at the bottom of Advanced after the
 sections, puts every value back to worked out, the text rows included; it is greyed out while
 nothing is set by hand. The **Text** section holds the rows for the typeface, the text sizes and the
 weights, which "Set text by hand" below describes.

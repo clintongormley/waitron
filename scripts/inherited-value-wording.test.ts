@@ -42,11 +42,6 @@ const allowed = new Map<string, readonly Exception[]>([
         "es",
         "La dirección del local no se pudo usar como domicilio fiscal del negocio. Revisa la dirección del local o desactiva «Igual que la dirección del local» e introduce el domicilio fiscal.",
       ],
-      [
-        "customer_menu.style.default_colour",
-        "es",
-        "Deja un color en blanco para usar el predeterminado.",
-      ],
     ],
   ],
   [

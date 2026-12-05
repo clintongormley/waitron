@@ -22,33 +22,3 @@ export function readableTextColor(hex: string): "#000000" | "#ffffff" {
 export function isHexColor(value: string): boolean {
   return /^#[0-9a-f]{6}$/.test(value);
 }
-
-// Eight hues x three tones, generated from HSL(hue, 65%, {42,62,80}%) and pinned as literals so a
-// formula change can never move a stored colour off a swatch. Hue order: red, orange, yellow,
-// green, teal, blue, violet, magenta. Tone order within each hue block: dark, mid, pale.
-export const CATEGORY_PALETTE = [
-  "#b12525",
-  "#dd5f5f",
-  "#edabab",
-  "#b16b25",
-  "#dd9e5f",
-  "#edccab",
-  "#b1b125",
-  "#dddd5f",
-  "#ededab",
-  "#25b125",
-  "#5fdd5f",
-  "#abedab",
-  "#25b19a",
-  "#5fddc8",
-  "#abede2",
-  "#256bb1",
-  "#5f9edd",
-  "#abcced",
-  "#5425b1",
-  "#895fdd",
-  "#c1abed",
-  "#b125b1",
-  "#dd5fdd",
-  "#edabed",
-] as const;

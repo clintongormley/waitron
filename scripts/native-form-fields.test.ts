@@ -21,7 +21,6 @@ const NOT_TEXT = new Set([
   "checkbox",
   "radio",
   "range",
-  "color",
   "hidden",
   "button",
   "submit",
@@ -124,9 +123,10 @@ function fieldLines(
   return [...lines].sort((a, b) => a - b);
 }
 
-export function offendingFields(source: string): number[] {
+export function offendingFields(source: string, allowColour = false): number[] {
   return fieldLines(source, /<(select|textarea|input)\b([^>]*)/gi, (tag, attributes) => {
     const type = attributeValue(attributes, "type");
+    if (tag === "input" && type === "color" && allowColour) return false;
     return tag !== "input" || type === undefined || !NOT_TEXT.has(type);
   });
 }
@@ -239,7 +239,13 @@ describe("the tree", () => {
   for (const file of ROOTS.flatMap((root) => sourceFilesIn(join(ROOT, root)))) {
     const name = relative(ROOT, file);
     if (EXEMPT_FILES.has(name)) continue;
-    read.set(name, offendingFields(readFileSync(file, "utf8")));
+    read.set(
+      name,
+      offendingFields(
+        readFileSync(file, "utf8"),
+        name === "apps/dashboard/src/widgets/color-field.ts",
+      ),
+    );
   }
 
   test("reaches both roots", () => {
