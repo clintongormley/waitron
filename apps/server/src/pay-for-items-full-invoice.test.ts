@@ -543,6 +543,73 @@ describe("Pay for items on a printed full invoice", () => {
     expect(unreadable).not.toHaveBeenCalled();
   });
 
+  it("an emailed full invoice whose mail check fails moves nothing", async () => {
+    const party = await printedFull("Tarta", "House salad");
+
+    await fixture.expectRefused(
+      venue,
+      party.tabId,
+      async () =>
+        payItems(
+          party.tabId,
+          await itemBody(party, party.tabId, "House salad", {
+            invoice: {
+              invoiceType: "F1",
+              recipient: OTHER,
+              delivery: { medium: "email", recipient: "accounts@lighthouse.example" },
+            },
+          }),
+          venue.appWith({
+            invoiceEmailAvailable: () => Promise.reject(new Error("mail settings unreadable")),
+          }),
+        ),
+      { status: 500, code: "server.internal" },
+    );
+  });
+
+  it("a resend whose mail check fails after the first send recorded the payment answers as the first did", async () => {
+    const party = await printedFull("Tarta", "House salad");
+    const body = await itemBody(party, party.tabId, "House salad", {
+      invoice: {
+        invoiceType: "F1",
+        recipient: OTHER,
+        delivery: { medium: "email", recipient: "accounts@lighthouse.example" },
+      },
+    });
+    let entered!: () => void;
+    const checking = new Promise<void>((resolve) => (entered = resolve));
+    let fail!: (error: Error) => void;
+    const checked = new Promise<boolean>((_, reject) => (fail = reject));
+    const resend = payItems(
+      party.tabId,
+      body,
+      venue.appWith({
+        invoiceEmailAvailable: () => {
+          entered();
+          return checked;
+        },
+      }),
+    );
+    let first: Answer;
+    try {
+      await checking;
+      first = await payItems(
+        party.tabId,
+        body,
+        venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) }),
+      );
+    } finally {
+      fail(new Error("mail settings unreadable"));
+    }
+
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const again = await resend;
+    expect({ status: again.status, json: again.json }).toEqual({
+      status: first.status,
+      json: first.json,
+    });
+  });
+
   it("an emailed full invoice with no working mail moves nothing and asks the reader for no card", async () => {
     const party = await printedFull("Tarta", "House salad");
     const collect = vi.spyOn(venue.card, "collect");

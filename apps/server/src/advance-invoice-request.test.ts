@@ -310,6 +310,78 @@ describe("a payer's own receipt naming its own invoice", () => {
     });
   });
 
+  it("an emailed full invoice to Acme whose email check fails is refused before any payment, in cash and on the reader", async () => {
+    const billId = await seated("Tasting menu");
+    await inTx(venue(), (tx) => setReceiptContact(tx, "dining@example.test"));
+    const emailed = {
+      ownReceipt: true,
+      invoice: {
+        invoiceType: "F1",
+        recipient: ACME,
+        delivery: { medium: "email", recipient: "acme@example.com" },
+      },
+    };
+    const app = venue().appWith({
+      invoiceEmailAvailable: () => Promise.reject(new Error("mail settings unreadable")),
+    });
+    const collects = venue().card.collectCalls.length;
+
+    const inCash = await cash(billId, "30.00", emailed, app);
+    const onReader = await readerCard(billId, "30.00", emailed, app);
+
+    expect(inCash.status).toBe(500);
+    expect(onReader.status).toBe(500);
+    expect(venue().card.collectCalls).toHaveLength(collects);
+    expect(await paymentRows(venue(), billId)).toEqual([]);
+  });
+
+  it("a resend of an emailed full invoice to Acme whose email check fails after the first send recorded the payment answers as the first did", async () => {
+    const billId = await seated("Tasting menu");
+    await inTx(venue(), (tx) => setReceiptContact(tx, "dining@example.test"));
+    const body = {
+      submissionId: randomUUID(),
+      ownReceipt: true,
+      invoice: {
+        invoiceType: "F1",
+        recipient: ACME,
+        delivery: { medium: "email", recipient: "acme@example.com" },
+      },
+    };
+    let entered!: () => void;
+    const checking = new Promise<void>((resolve) => (entered = resolve));
+    let fail!: (error: Error) => void;
+    const checked = new Promise<boolean>((_, reject) => (fail = reject));
+    const resend = cash(
+      billId,
+      "30.00",
+      body,
+      venue().appWith({
+        invoiceEmailAvailable: () => {
+          entered();
+          return checked;
+        },
+      }),
+    );
+    let first: Awaited<ReturnType<typeof cash>>;
+    try {
+      await checking;
+      first = await cash(
+        billId,
+        "30.00",
+        body,
+        venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(true) }),
+      );
+    } finally {
+      fail(new Error("mail settings unreadable"));
+    }
+
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    expect(await paymentRows(venue(), billId)).toHaveLength(1);
+    const answer = await resend;
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toEqual(first.json);
+  });
+
   // Last in the file: it retires the venue's full series, which cannot be brought back.
   it("a full invoice to Acme is refused before any payment, in cash and on the reader, while the box has no full series, and taken once it has one", async () => {
     const billId = await seated("Tasting menu");

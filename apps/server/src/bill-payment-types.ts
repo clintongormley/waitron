@@ -77,6 +77,9 @@ export interface BillPaymentRequest extends BillPaymentAsk, OutsideCardDetails {
   /** Whether invoice email could be sent when the route took the request: a fact the route reads,
    * not part of the request. */
   invoiceEmailAvailable?: boolean;
+  /** The route's read of whether invoice email could be sent failed: thrown once the payment is
+   * to be written, so a resend of a payment already recorded still answers as the first did. */
+  invoiceEmailUnreadable?: { error: unknown };
   /** The invoice the till showed for the bill ({@link parseShownInvoice}). */
   shownInvoice?: InvoiceIdentity | null;
 }

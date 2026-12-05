@@ -451,10 +451,21 @@ export function mountBillPaymentsApi(
         assertProfileAction(device, "take-orders");
         const delivery = itemsInvoiceDelivery(request.invoice);
         // Read before the payment's transaction, and not for a resend, which answers as the first did.
-        request.invoiceEmailAvailable =
+        request.invoiceEmailAvailable = false;
+        if (
           isEmailDelivery(delivery) &&
-          (await findSubmission(deps.db, id, request.submissionId)).payment === undefined &&
-          (await invoiceEmailAvailableFor(deps.db, delivery, deps.invoiceEmailAvailable));
+          (await findSubmission(deps.db, id, request.submissionId)).payment === undefined
+        ) {
+          try {
+            request.invoiceEmailAvailable = await invoiceEmailAvailableFor(
+              deps.db,
+              delivery,
+              deps.invoiceEmailAvailable,
+            );
+          } catch (error) {
+            request.invoiceEmailUnreadable = { error };
+          }
+        }
       }
       const saleCfg = sendingCfg(cfg, c, device);
       const operator = { personId, sessionId };

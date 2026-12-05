@@ -563,6 +563,7 @@ export async function beginBillPayment(
   if (earlier.refund !== undefined) {
     throw new AppError("submission.id_reused", { submissionId: req.submissionId });
   }
+  if (req.invoiceEmailUnreadable !== undefined) throw req.invoiceEmailUnreadable.error;
   let counterStatus: typeof workingOrders.$inferSelect.status | undefined;
   if (basket !== undefined) {
     const [order] = await tx
