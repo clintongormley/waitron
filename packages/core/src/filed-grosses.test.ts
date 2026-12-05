@@ -60,6 +60,18 @@ describe("receiptGrosses", () => {
     expect(Object.fromEntries(grosses)).toEqual({ a: "1.23", b: "1.24", c: "1.21" });
   });
 
+  it("splits a band over a thousand euros off evenly, the odd cent to the last row", () => {
+    const grosses = receiptGrosses(
+      [
+        { id: "a", lineTotal: 100, lineGross: null, vatRate: 2100 },
+        { id: "b", lineTotal: 100, lineGross: null, vatRate: 2100 },
+      ],
+      [{ rate: "21", base: "1001.00", tax: "1.43" }],
+    );
+    // a and b compute 1.21 each; the band's 1002.43 is 1000.01 more.
+    expect(Object.fromEntries(grosses)).toEqual({ a: "501.21", b: "501.22" });
+  });
+
   it("counts every band at one rate together, however its rate is written", () => {
     const grosses = receiptGrosses(
       [{ id: "a", lineTotal: 1000, lineGross: null, vatRate: 2100 }],

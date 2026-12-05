@@ -46,14 +46,12 @@ export function receiptGrosses(
     );
     const open = atRate.filter((row) => row.lineGross === null).reverse();
     if (open.length === 0) continue;
-    // The filed band owns rounding: rows with no stored gross take its difference from their own
-    // figures, a cent each in turn.
-    let left = band.cents - atRate.reduce((sum, row) => sum + cents.get(row.id)!, 0);
-    for (let i = 0; left !== 0; i = (i + 1) % open.length) {
-      const step = Math.sign(left);
-      cents.set(open[i]!.id, cents.get(open[i]!.id)! + step);
-      left -= step;
-    }
+    const left = band.cents - atRate.reduce((sum, row) => sum + cents.get(row.id)!, 0);
+    const each = Math.trunc(left / open.length);
+    const odd = Math.abs(left % open.length);
+    open.forEach((row, index) => {
+      cents.set(row.id, cents.get(row.id)! + each + (index < odd ? Math.sign(left) : 0));
+    });
   }
   return new Map([...cents].map(([id, amount]) => [id, centsToDecimal(amount)]));
 }
