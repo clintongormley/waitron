@@ -6,7 +6,7 @@ import {
   recordReplacement,
   recordSale,
 } from "@waitron/core";
-import { seedReceiptCorrectionByDifferences } from "@waitron/core/test/seeded-corrections.js";
+import { seedCorrectionByDifferences } from "@waitron/core/test/seeded-corrections.js";
 import type { RecordSaleLine } from "@waitron/core";
 import {
   allocateInvoiceNumber,
@@ -149,7 +149,7 @@ async function giveBack(
     );
     const full = preview.fullInvoice === true;
     const session = await signedIn(tx);
-    const file = byDifferences ? seedReceiptCorrectionByDifferences : recordCorrection;
+    const file = byDifferences ? seedCorrectionByDifferences : recordCorrection;
     const { saleId: corrective } = await file(tx, v.backend, {
       operationDescription: "Restaurant service",
       origin: v.cfg.origin,

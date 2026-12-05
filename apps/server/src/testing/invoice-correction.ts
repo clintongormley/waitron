@@ -1,6 +1,8 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { listAdjustmentReasons } from "@waitron/adjustments";
-import { withTransaction } from "@waitron/db";
+import { previewCorrectionAmounts } from "@waitron/core";
+import { seedCorrectionByDifferences } from "@waitron/core/test/seeded-corrections.js";
+import { invoiceSeries, withTransaction } from "@waitron/db";
 import {
   createPinThrottle,
   hashSessionToken,
@@ -9,11 +11,15 @@ import {
 } from "@waitron/identity";
 import {
   AppError,
+  decimal,
   deviceId as brandDeviceId,
+  negateDecimal,
   saleId as brandSaleId,
+  seriesId as brandSeriesId,
   type SaleId,
 } from "@waitron/shared";
 import { recordAttendanceFact } from "../attendance-capture.js";
+import { AS_ADMITTED } from "../invoice-correction-legs.js";
 import { withCorrectionAuthorization } from "../invoice-correction-authorization.js";
 import { giveCorrectionCash, parseCorrectionCash } from "../invoice-correction-cash.js";
 import {
@@ -199,5 +205,52 @@ export async function giveBackCash(
       parseCorrectionCash({ submissionId: crypto.randomUUID(), amount: gross }),
       { ...actor, authorization: { ...actor.authorization, permission: "sale.refund" } },
     );
+  });
+}
+
+/** Files a correction by differences of `gross` off the full invoice `saleId` (off its lines
+ * `lineIds`, or off the whole sale without them), as one filed before full invoices were restated,
+ * so the invoice's later corrections file by differences too. */
+export async function seedFullInvoiceCorrectionByDifferences(
+  venue: CorrectingVenue,
+  saleId: SaleId,
+  gross: string,
+  lineIds?: string[],
+): Promise<void> {
+  await withTransaction(venue.db, async (tx) => {
+    const preview = await previewCorrectionAmounts(
+      tx,
+      venue.backend,
+      saleId,
+      venue.cfg.nodeId,
+      { gross: decimal(gross), ...(lineIds === undefined ? {} : { lineIds }) },
+      AS_ADMITTED,
+    );
+    const [series] = await tx
+      .select({ id: invoiceSeries.id })
+      .from(invoiceSeries)
+      .where(
+        and(
+          eq(invoiceSeries.nodeId, venue.cfg.nodeId),
+          eq(invoiceSeries.purpose, "full_corrective"),
+        ),
+      );
+    await seedCorrectionByDifferences(tx, venue.backend, {
+      operationDescription: "Restaurant service",
+      origin: venue.cfg.origin,
+      nodeId: venue.cfg.nodeId,
+      seriesId: brandSeriesId(series!.id),
+      correctsSaleId: saleId,
+      fullInvoice: true,
+      total: negateDecimal(preview.gross),
+      lines: preview.lines,
+      partialVatBreakdown: preview.vatBreakdown.map(({ rate, base, tax }) => ({
+        rate,
+        base: negateDecimal(base),
+        tax: negateDecimal(tax),
+      })),
+      clock: venue.clock,
+      authz: { sessionId: venue.operator.sessionId },
+    });
   });
 }

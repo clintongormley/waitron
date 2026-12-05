@@ -3,7 +3,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createAdjustmentReason, listAdjustmentReasons } from "@waitron/adjustments";
 import { previewCorrectionAmounts, recordReplacement } from "@waitron/core";
-import { seedReceiptCorrectionByDifferences } from "@waitron/core/test/seeded-corrections.js";
+import { seedCorrectionByDifferences } from "@waitron/core/test/seeded-corrections.js";
 import {
   billAdvances,
   invoiceCorrections,
@@ -444,7 +444,7 @@ describe("Give back on a full invoice files a restatement while something is lef
         personId: venue.adminId,
         pin: "1234",
       });
-      await seedReceiptCorrectionByDifferences(tx, venue.backend, {
+      await seedCorrectionByDifferences(tx, venue.backend, {
         operationDescription: "Restaurant service",
         origin: venue.cfg.origin,
         nodeId: venue.cfg.nodeId,
@@ -940,9 +940,11 @@ describe("steaks given back from a full invoice's row of three", () => {
     const shown = (result: typeof emailed.result) =>
       receiptFigures({ ...emailed, result }).sections.flatMap((section) =>
         section.kind === "filed"
-          ? section.rows.map(({ units, unitPrice, kind, chargedWithVat }) => ({
+          ? section.rows.map(({ units, item, unitPrice, amountExVat, kind, chargedWithVat }) => ({
               units,
+              item,
               unitPrice,
+              amountExVat,
               kind,
               chargedWithVat,
             }))
@@ -950,12 +952,31 @@ describe("steaks given back from a full invoice's row of three", () => {
       );
     return { receipt: shown(receipt), emailed: shown(emailed.result) };
   };
-  const printedAs = (units: string) => {
-    const line = { units, unitPrice: "22.73", kind: "line", chargedWithVat: "-25.00" };
-    return { receipt: [line], emailed: [line] };
-  };
+  /** Three steaks restated with one steak's 25.00 given back: a served dish stays on the bill with
+   * its give-back as a discount under it, as a receipt's restatement prints it. */
+  const restatedSteaks = (() => {
+    const rows = [
+      {
+        units: "3",
+        item: "Chuletón a la brasa",
+        unitPrice: "22.73",
+        amountExVat: "68.18",
+        kind: "line",
+        chargedWithVat: "75.00",
+      },
+      {
+        units: "",
+        item: "Descuento",
+        unitPrice: undefined,
+        amountExVat: "-22.73",
+        kind: "discount",
+        chargedWithVat: "-25.00",
+      },
+    ];
+    return { receipt: rows, emailed: rows };
+  })();
 
-  it("reprints a cancelled steak as -1 at 22.73 even after replacing the original", async () => {
+  it("reprints three steaks with a cancelled one's 25.00 discounted, even after replacing the original", async () => {
     const { billId, saleId, steak } = await threeSteaks();
     const cancelId = await cancelSteak(billId);
     const body = await giveBody(
@@ -965,7 +986,7 @@ describe("steaks given back from a full invoice's row of three", () => {
     const answer = await give(saleId, body);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(correctivesOf(saleId)).toEqual([restatedR1(-2500)]);
-    expect(await printedCorrective(saleId)).toEqual(printedAs("-1"));
+    expect(await printedCorrective(saleId)).toEqual(restatedSteaks);
     await inTx(venue, async (tx) => {
       await refusedByAeat(tx, saleId);
       const session = await loginWithPin(tx, {
@@ -983,7 +1004,7 @@ describe("steaks given back from a full invoice's row of three", () => {
         clock: venue.clock,
       });
     });
-    expect(await printedCorrective(saleId)).toEqual(printedAs("-1"));
+    expect(await printedCorrective(saleId)).toEqual(restatedSteaks);
   });
 
   it("shows one steak's share as a discount on the full invoice", async () => {
@@ -994,8 +1015,7 @@ describe("steaks given back from a full invoice's row of three", () => {
     );
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(correctivesOf(saleId)).toEqual([restatedR1(-2500)]);
-    const line = { units: "", unitPrice: undefined, kind: "discount", chargedWithVat: "-25.00" };
-    expect(await printedCorrective(saleId)).toEqual({ receipt: [line], emailed: [line] });
+    expect(await printedCorrective(saleId)).toEqual(restatedSteaks);
   });
 
   it("gives the cancelled steak back before discounting the remaining steaks", async () => {
@@ -1012,7 +1032,7 @@ describe("steaks given back from a full invoice's row of three", () => {
       ask("dishes", "25.00", { ...picks, fromCancel: [cancelId] }),
     );
     expect((await give(saleId, cancel)).status).toBe(200);
-    expect(await printedCorrective(saleId)).toEqual(printedAs("-1"));
+    expect(await printedCorrective(saleId)).toEqual(restatedSteaks);
     const discount = await giveBody(saleId, ask("dishes", "50.00", picks));
     expect((await give(saleId, discount)).status).toBe(200);
     expect(correctivesOf(saleId)).toEqual(expect.arrayContaining([restatedR1(-2500), r1(-5000)]));

@@ -179,6 +179,23 @@ export function filedInvoiceOf(db: Database, saleId: string): FiledInvoiceRecord
   };
 }
 
+/** The `TipoRectificativa` and `ImporteRectificacion` of sale `saleId`'s one record, a corrective
+ * invoice; the amount is null on a correction by differences. */
+export function filedRectificationOf(
+  db: Database,
+  saleId: string,
+): { correctionKind: string | null; base?: string; vat?: string } {
+  const rows = db.all<RegistroRow>(sql`select * from verifactu_records where sale_id = ${saleId}`);
+  if (rows.length !== 1) throw new Error(`sale ${saleId} has ${rows.length} records`);
+  const record = fromRegistroRow(decodeRegistroRow(rows[0]!));
+  if (!("TipoFactura" in record)) throw new Error(`sale ${saleId} has a cancellation record`);
+  const amount = record.ImporteRectificacion;
+  return {
+    correctionKind: record.TipoRectificativa ?? null,
+    ...(amount !== undefined && { base: amount.BaseRectificada, vat: amount.CuotaRectificada }),
+  };
+}
+
 /** The customers named on sale `saleId`'s one record (`Destinatarios`). */
 export function filedRecipientsOf(db: Database, saleId: string): { name: string; taxId: string }[] {
   const [row] = db.all<{ customers: string | null }>(

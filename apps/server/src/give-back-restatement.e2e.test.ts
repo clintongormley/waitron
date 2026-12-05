@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { previewCorrectionAmounts } from "@waitron/core";
-import { seedReceiptCorrectionByDifferences } from "@waitron/core/test/seeded-corrections.js";
+import { seedCorrectionByDifferences } from "@waitron/core/test/seeded-corrections.js";
 import { billAdvances, invoiceSeries, printJobs, sales, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -198,7 +198,7 @@ describe("Every way to give back on a receipt files what the rule picks", () => 
         personId: venue.adminId,
         pin: "1234",
       });
-      await seedReceiptCorrectionByDifferences(tx, venue.backend, {
+      await seedCorrectionByDifferences(tx, venue.backend, {
         operationDescription: "Restaurant service",
         origin: venue.cfg.origin,
         nodeId: venue.cfg.nodeId,
