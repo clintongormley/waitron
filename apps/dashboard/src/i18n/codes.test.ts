@@ -806,39 +806,30 @@ it.each([
   }
 });
 
-it("says a card reader the provider could not unpair is left unavailable, in English and Spanish", () => {
+it("says a card reader the provider did not remove is switched off, in English and Spanish", () => {
   expect(codeMessage("reader.unpair_failed", "en")).toBe(
-    "The provider did not confirm the unpairing. The reader is unavailable; try again.",
+    "The card provider didn't confirm the removal, so the card reader is switched off.",
   );
   expect(codeMessage("reader.unpair_failed", "es")).toBe(
-    "El proveedor no confirmó la desvinculación. El lector no está disponible; inténtalo de nuevo.",
+    "El proveedor de pagos no confirmó la eliminación, así que el lector de tarjetas está desactivado.",
   );
 });
 
-it("says a card reader another request is unpairing or deleting can be tried again, in English and Spanish", () => {
+it("says a card reader is already being removed, in English and Spanish", () => {
   expect(codeMessage("reader.unpair_in_progress", "en")).toBe(
-    "That card reader is being unpaired or deleted. Try again when that finishes.",
+    "That card reader is already being removed.",
   );
   expect(codeMessage("reader.unpair_in_progress", "es")).toBe(
-    "Ese lector de tarjetas se está desvinculando o eliminando. Vuelve a intentarlo cuando termine.",
+    "Ese lector de tarjetas ya se está eliminando.",
   );
 });
 
-it("says a provider that cannot unpair leaves a deleted reader registered there, in English and Spanish", () => {
-  expect(codeMessage("reader.unpair_unsupported", "en")).toBe(
-    "This card provider cannot unpair readers from Waitron. Delete the reader here; it stays registered with the provider until you remove it there.",
-  );
-  expect(codeMessage("reader.unpair_unsupported", "es")).toBe(
-    "Este proveedor de pagos no permite desvincular lectores desde Waitron. Elimina el lector aquí; seguirá registrado en el proveedor hasta que lo quites allí.",
-  );
-});
-
-it("says a card reader that was being unpaired or deleted while it was being added can be looked for again, in English and Spanish", () => {
+it("says a card reader was being removed while it was being added, in English and Spanish", () => {
   expect(codeMessage("reader.removed_while_adding", "en")).toBe(
-    "That card reader was being unpaired or deleted while it was being added. Check the list and try again.",
+    "That card reader was being removed while it was being added.",
   );
   expect(codeMessage("reader.removed_while_adding", "es")).toBe(
-    "Ese lector de tarjetas se estaba desvinculando o eliminando mientras se añadía. Revisa la lista e inténtalo de nuevo.",
+    "Ese lector de tarjetas se estaba eliminando mientras se añadía.",
   );
 });
 

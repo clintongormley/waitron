@@ -254,7 +254,7 @@ describe.each(["light", "dark"] as const)("payments-screen a11y (%s theme)", (th
     },
   );
 
-  it.each(["provider choice", "discovery", "edit", "details", "unpair"])(
+  it.each(["provider choice", "discovery", "edit", "details"])(
     "renders the %s dialog accessibly",
     async (mode) => {
       const { el, host } = await mountWidget<PaymentsScreen>(
@@ -269,9 +269,7 @@ describe.each(["light", "dark"] as const)("payments-screen a11y (%s theme)", (th
                       PROVIDERS.map((provider) => ({ ...provider, state: "connected" })),
                     ),
                 }
-              : mode === "unpair"
-                ? { listReaders: vi.fn().mockResolvedValue([{ ...READERS[0]!, active: false }]) }
-                : {},
+              : {},
           ),
           request: vi.fn() as unknown as PaymentsScreen["request"],
           panels: PANELS,

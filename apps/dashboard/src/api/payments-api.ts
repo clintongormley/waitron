@@ -237,9 +237,6 @@ export class PaymentsApi extends ServersApi {
   renameReader(id: string, name: string): Promise<void> {
     return this.#request<void>(`/management-api/payments/readers/${id}`, "PATCH", { name });
   }
-  unpairReader(id: string): Promise<void> {
-    return this.#request<void>(`/management-api/payments/readers/${id}/unpair`, "POST");
-  }
   getReaderDeleteImpact(id: string): Promise<DeleteImpact> {
     return this.#request(`/management-api/payments/readers/${id}/delete-impact`, "GET");
   }

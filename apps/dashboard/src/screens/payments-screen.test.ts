@@ -85,7 +85,6 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
       .fn()
       .mockResolvedValue({ printsOwnSlipAutomatically: false, online: true } as ReaderStatusView),
     disconnectPaymentProvider: vi.fn().mockResolvedValue(undefined),
-    unpairReader: vi.fn().mockResolvedValue(undefined),
     saveReader: vi.fn().mockResolvedValue(undefined),
     availableReaders: vi.fn().mockResolvedValue([]),
     adoptReader: vi.fn().mockResolvedValue({ id: "r-2", status: "paired" }),
@@ -299,12 +298,12 @@ describe("payments-screen", () => {
     expect(body.textContent).toContain("Bar till, Terrace till");
     expect(api.readerStatus).toHaveBeenCalledWith("r-1");
     expect(qCell(el, "[data-test=reader-status-r-1]")?.textContent).toContain("Online");
-    expect(qCell(el, "[data-test=unpair-r-1]")).not.toBeNull();
+    expect(qCell(el, "[data-test=delete-r-1]")).not.toBeNull();
   });
 
-  it("offers Unpair directly and removes Disable, Enable and the status filter", async () => {
+  it("offers Remove directly and removes Disable, Enable and the status filter", async () => {
     const { el } = await mount();
-    expect(qCell(el, "[data-test=unpair-r-1]")).not.toBeNull();
+    expect(qCell(el, "[data-test=delete-r-1]")?.textContent?.trim()).toBe("Remove…");
     expect(qCell(el, "[data-test=disable-r-1]")).toBeNull();
     expect(qCell(el, "[data-test=enable-r-1]")).toBeNull();
     expect(q(el, "wt-combobox[name=reader-status-filter]")).toBeNull();
@@ -349,18 +348,6 @@ describe("payments-screen", () => {
     expect(JSON.parse(localStorage.getItem("waitron.payments.readers.table:columns")!)).toEqual({
       provider: false,
     });
-  });
-
-  it("confirms Unpair from its row menu and reloads", async () => {
-    const { el, api } = await mount();
-    vi.mocked(api.listReaders).mockClear();
-    qCell(el, "[data-test=unpair-r-1]")!.click();
-    await flush(el);
-    expect(api.unpairReader).not.toHaveBeenCalled();
-    q(el, "[data-test=confirm-unpair]")!.click();
-    await flush(el);
-    expect(api.unpairReader).toHaveBeenCalledWith("r-1");
-    expect(api.listReaders).toHaveBeenCalled();
   });
 
   it("opens a connected provider's add-reader dialog and reloads readers on add", async () => {
@@ -503,9 +490,11 @@ describe("payments-screen", () => {
         ),
       }),
     );
-    qCell(el, "[data-test=unpair-other]")!.click();
+    qCell(el, "[data-test=edit-other]")!.click();
     await flush(el);
-    q(el, "[data-test=confirm-unpair]")!.click();
+    changeName(el, "[data-test=edit-reader-name]", "Garden");
+    await flush(el);
+    q(el, "[data-test=save-reader]")!.click();
     await flush(el);
     expect(qCell(el, "[data-test=reader-battery-r-1]")!.textContent).toBe("90%");
     if (outcome === "success")
@@ -516,7 +505,7 @@ describe("payments-screen", () => {
     expect(qCell(el, "[data-test=reader-status-r-1]")!.textContent).toBe("Online");
   });
 
-  it("keeps an unpaired reader listed without Unpair", async () => {
+  it("keeps an unpaired reader listed with Remove", async () => {
     const { el } = await mount(
       stubApi({
         listReaders: vi
@@ -526,7 +515,7 @@ describe("payments-screen", () => {
     );
     await flush(el);
     expect(qCell(el, "[data-test=reader-status-r-1]")!.textContent).toBe("Unpaired");
-    expect(qCell(el, "[data-test=unpair-r-1]")).toBeNull();
+    expect(qCell(el, "[data-test=delete-r-1]")).not.toBeNull();
   });
 
   it("shows its empty-reader message when there are none", async () => {
@@ -1005,51 +994,6 @@ describe("reader discovery and status", () => {
     expect(isDisabled(el, "save-reader")).toBe(false);
   });
 
-  it("confirms unpair separately and hides it for providers without support", async () => {
-    const { el, api } = await mount(
-      stubApi({ listReaders: vi.fn().mockResolvedValue([{ ...READERS[0]!, active: false }]) }),
-    );
-
-    await flush(el);
-    qCell(el, "[data-test=unpair-r-1]")!.click();
-    await flush(el);
-    expect(api.unpairReader).not.toHaveBeenCalled();
-    expect(q(el, "[data-test=reader-editor]")!.textContent).toContain("pairing code");
-    q(el, "[data-test=confirm-unpair]")!.click();
-    await flush(el);
-    expect(api.unpairReader).toHaveBeenCalledWith("r-1");
-    const other = await mount(
-      stubApi({
-        listPaymentProviders: vi.fn().mockResolvedValue([{ ...PROVIDERS[0], canUnpair: false }]),
-        listReaders: vi.fn().mockResolvedValue([{ ...READERS[0]!, active: false }]),
-      }),
-    );
-
-    await flush(other.el);
-    expect(qCell(other.el, "[data-test=unpair-r-1]")).toBeNull();
-  });
-
-  it("puts a provider name holding a replacement pattern into Unpair and its window as written", async () => {
-    const { el } = await mount(
-      stubApi({ listReaders: vi.fn().mockResolvedValue([{ ...READERS[0]!, active: false }]) }),
-      { panels: [fakePanel("acme", "test.pattern.name")] },
-    );
-
-    await flush(el);
-    const unpair = t("payments.unpair").split("{provider}").join("Pay $&");
-    const action = qCell(el, "[data-test=unpair-r-1]")!;
-    expect(action.textContent!.trim()).toBe(`${unpair}…`);
-    expect(action.getAttribute("variant")).toBe("secondary");
-    expect(action.previousElementSibling?.localName).toBe("hr");
-    expect(action.nextElementSibling?.getAttribute("data-test")).toBe("delete-r-1");
-    expect(action.nextElementSibling?.nextElementSibling).toBeNull();
-    action.click();
-    await flush(el);
-    expect(q(el, "[data-test=reader-editor]")!.getAttribute("heading")).toBe(
-      `${unpair}: Front counter`,
-    );
-  });
-
   it("puts a provider name holding a replacement pattern into discovery as written", async () => {
     const { el } = await mount(stubApi(), { panels: [fakePanel("acme", "test.pattern.name")] });
     await openAdd(el);
@@ -1105,31 +1049,6 @@ describe("reader dialog request lifetime", () => {
     resolve();
     await flush(el);
     expect(q(el, "[data-test=reader-discovery]")).toBeNull();
-  });
-
-  it("shows an unpair failure only in the confirmation's bottom message, with no alert of its own, and permits retry", async () => {
-    const { el, api } = await mount(
-      stubApi({
-        listReaders: vi.fn().mockResolvedValue([{ ...READERS[0]!, active: false }]),
-        unpairReader: vi
-          .fn()
-          .mockRejectedValueOnce({ code: "server.internal" })
-          .mockResolvedValue(undefined),
-      }),
-    );
-
-    await flush(el);
-    qCell(el, "[data-test=unpair-r-1]")!.click();
-    await flush(el);
-    q(el, "[data-test=confirm-unpair]")!.click();
-    await flush(el);
-    expect(await bottomOf(el, "reader-editor")).toBe(codeMessage("server.internal"));
-    expect(q(el, "[data-test=reader-editor] [role=alert]")).toBeNull();
-    expect(isDisabled(el, "confirm-unpair")).toBe(false);
-    q(el, "[data-test=confirm-unpair]")!.click();
-    await flush(el);
-    expect(api.unpairReader).toHaveBeenCalledTimes(2);
-    expect(q(el, "[data-test=reader-editor]")).toBeNull();
   });
 
   it("isolates a status request failure to its row", async () => {
@@ -1254,26 +1173,6 @@ describe("payments-screen remaining edges", () => {
     expect(bodyRowNames(el)).toEqual(["Counter", "Bar"]);
     await sortBy("deviceCount");
     expect(bodyRowNames(el)).toEqual(["Bar", "Counter"]);
-  });
-
-  it("unpairs a reader once when Unpair is pressed twice before the first answer", async () => {
-    let release!: () => void;
-    const pending = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const { el, api } = await mount(
-      stubApi({ unpairReader: vi.fn().mockReturnValueOnce(pending) }),
-    );
-    qCell(el, "[data-test=unpair-r-1]")!.click();
-    await flush(el);
-    const disable = q(el, "[data-test=confirm-unpair]")!;
-
-    disable.click();
-    disable.click();
-    release();
-    await flush(el);
-
-    expect(api.unpairReader).toHaveBeenCalledTimes(1);
   });
 
   it("renames once when Save is pressed twice before the first answer", async () => {
@@ -1976,12 +1875,16 @@ describe("the readers' status reads", () => {
       stubApi({
         listReaders: vi.fn().mockResolvedValue(readers(1)),
         readerStatus: held.readerStatus,
-        unpairReader: vi.fn().mockReturnValueOnce(pending),
+        saveReader: vi.fn().mockReturnValueOnce(pending),
       }),
     );
     await waitForReaderStatusCalls(held.readerStatus, 1);
     expect(held.readerStatus).toHaveBeenCalledTimes(1);
-    qCell(el, "[data-test=unpair-r-1]")!.click();
+    qCell(el, "[data-test=edit-r-1]")!.click();
+    await el.updateComplete;
+    changeName(el, "[data-test=edit-reader-name]", "Garden");
+    await el.updateComplete;
+    q(el, "[data-test=save-reader]")!.click();
 
     host.remove();
     release();
@@ -2491,21 +2394,14 @@ describe("the readers list while it loads and when it cannot load", () => {
     expect(q(el, "[data-test=refresh-readers]")).toBeNull();
   });
 
-  it("lists the row menu as Edit, Details, QR label, then Unpair and Delete, with only Delete red", async () => {
+  it("lists the row menu as Edit, Details, QR label, then a red Remove", async () => {
     const { el } = await mount();
     await vi.waitFor(() => expect(qCell(el, "[data-test=edit-r-1]")).not.toBeNull());
     const menu = qCell(el, "[data-test=edit-r-1]")!.closest("wt-row-actions")!;
     const order = [...menu.children].map((child) =>
       child.localName === "hr" ? "divider" : (child.getAttribute("data-test") ?? child.localName),
     );
-    expect(order).toEqual([
-      "edit-r-1",
-      "details-r-1",
-      "qr-label-r-1",
-      "divider",
-      "unpair-r-1",
-      "delete-r-1",
-    ]);
+    expect(order).toEqual(["edit-r-1", "details-r-1", "qr-label-r-1", "divider", "delete-r-1"]);
     const red = [...menu.querySelectorAll("wt-button")]
       .filter((button) => button.getAttribute("variant") === "danger")
       .map((button) => button.getAttribute("data-test"));

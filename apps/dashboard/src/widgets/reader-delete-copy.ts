@@ -17,11 +17,11 @@ const COUNTED: Readonly<Record<string, Counted>> = {
   profile_reader_default: "payments.delete_profile_default",
 };
 
-/** The card reader delete dialog's words, in the language the screen shows now. */
+/** The card reader Remove dialog's words, in the language the screen shows now. */
 export function readerDeleteCopy(
   reader: { name: string; provider: string },
   providerName: (providerId: string) => string,
-): DeleteDialogCopy {
+): DeleteDialogCopy & { failure: (code: string) => string | undefined } {
   function itemLine(item: DeleteImpactItem): string {
     const { key } = item;
     if (key === "provider_pairing")
@@ -79,11 +79,18 @@ export function readerDeleteCopy(
     removes: t("payments.delete_removes"),
     irreversible: t("payments.delete_irreversible"),
     cancel: t("action.cancel"),
-    confirm: t("action.delete"),
+    confirm: t("action.remove"),
     retry: t("payments.delete_retry"),
     loading: t("payments.delete_loading"),
     item: itemLine,
     refusal: refusalLine,
     refused,
+    failure: (code) =>
+      code === "reader.unpair_failed"
+        ? fill("payments.remove_refused", {
+            provider: providerName(reader.provider),
+            name: reader.name,
+          })
+        : undefined,
   };
 }

@@ -1901,20 +1901,16 @@ export const CODE_MESSAGES: Readonly<
     es: "Este proveedor de pagos no está conectado.",
   },
   "reader.unpair_failed": {
-    en: "The provider did not confirm the unpairing. The reader is unavailable; try again.",
-    es: "El proveedor no confirmó la desvinculación. El lector no está disponible; inténtalo de nuevo.",
+    en: "The card provider didn't confirm the removal, so the card reader is switched off.",
+    es: "El proveedor de pagos no confirmó la eliminación, así que el lector de tarjetas está desactivado.",
   },
   "reader.unpair_in_progress": {
-    en: "That card reader is being unpaired or deleted. Try again when that finishes.",
-    es: "Ese lector de tarjetas se está desvinculando o eliminando. Vuelve a intentarlo cuando termine.",
-  },
-  "reader.unpair_unsupported": {
-    en: "This card provider cannot unpair readers from Waitron. Delete the reader here; it stays registered with the provider until you remove it there.",
-    es: "Este proveedor de pagos no permite desvincular lectores desde Waitron. Elimina el lector aquí; seguirá registrado en el proveedor hasta que lo quites allí.",
+    en: "That card reader is already being removed.",
+    es: "Ese lector de tarjetas ya se está eliminando.",
   },
   "reader.removed_while_adding": {
-    en: "That card reader was being unpaired or deleted while it was being added. Check the list and try again.",
-    es: "Ese lector de tarjetas se estaba desvinculando o eliminando mientras se añadía. Revisa la lista e inténtalo de nuevo.",
+    en: "That card reader was being removed while it was being added.",
+    es: "Ese lector de tarjetas se estaba eliminando mientras se añadía.",
   },
   "payment.provider_disabled": {
     en: "Turn on this provider in Modules before adding a reader",
