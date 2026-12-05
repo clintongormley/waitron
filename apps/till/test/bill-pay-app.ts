@@ -69,8 +69,8 @@ export function resetBillPayDrafts(): void {
 
 export async function discardUnsavedLeave(el: TillApp): Promise<void> {
   await flush(el);
+  await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(true);
   const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
-  expect(question.open).toBe(true);
   await question.updateComplete;
   question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
   await flush(el);

@@ -5,6 +5,7 @@ import { liveReadFixture } from "../test/live-connection.js";
 import {
   balanceOf,
   choosePayMethod,
+  closeBillPay,
   diskFullNotice,
   pollDiskNotice,
 } from "../test/bill-pay-app.js";
@@ -22058,8 +22059,7 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
         window.shadowRoot!.querySelector<HTMLElement>("[data-pay-confirm]")!.click();
         await flush(el);
         expect(takeBillPayment).toHaveBeenCalledOnce();
-        emit(window, "bill-pay-close");
-        await flush(el);
+        await closeBillPay(el);
         emit(c, "new-sale");
         await flush(el);
         expect(c.store.id).not.toBe("wo-sent");
