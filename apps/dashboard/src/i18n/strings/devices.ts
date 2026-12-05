@@ -148,7 +148,7 @@ export const catalanDevices = {
   "device_profiles.form_factor": "Tipus de dispositiu",
   "device_profiles.form_factor.pos": "Dispositiu de punt de venda",
   "device_profiles.form_factor.kds": "Pantalla d’estació",
-  "device_profiles.inactivity_timeout_label": "Tanca la sessió automàticament al cap de (minuts)",
+  "device_profiles.inactivity_timeout_label": "Tancament automàtic de la sessió (minuts)",
   "device_profiles.err_inactivity":
     "Introdueix els minuts amb un sol separador decimal o deixa el camp buit perquè no es tanqui mai.",
   "device_profiles.where_heading": "On dona servei",
