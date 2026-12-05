@@ -1,7 +1,7 @@
 import { LitElement } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { TickingClock } from "@waitron/ui";
-import { t } from "../i18n/t.js";
+import { elapsedAgo, fill, t } from "../i18n/t.js";
 
 /** "Fired N min ago". Its clock runs only while it is on the page, so a screen that is not showing a
  * fired group's age is never redrawn for one. */
@@ -20,8 +20,8 @@ export class TillFiredAgo extends LitElement {
 
   protected override render(): string {
     const now = this.now ?? this.#clock.now;
-    const minutes = Math.max(0, Math.floor((now - Date.parse(this.firedAt)) / 60_000));
-    return t("table.group_fired_ago").replace("{n}", String(minutes));
+    const ago = elapsedAgo(Date.parse(this.firedAt), now).replaceAll(" ", "\u00a0");
+    return fill(t("table.group_fired_ago"), { ago });
   }
 }
 

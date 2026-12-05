@@ -1,5 +1,5 @@
 import type { ReleaseReminder } from "../api/kitchen-api.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, elapsedAgo, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 
 export function fireWarningWords(
@@ -18,7 +18,7 @@ export function fireWarningWords(
 }
 
 export function fireWarningAge(dueAt: number, now: number): string {
-  return t("floor.job_minutes").replace("{m}", String(Math.floor((now - dueAt) / 60_000)));
+  return elapsedAgo(dueAt, now);
 }
 
 export function nextFireWarningChange(dueAt: number, now: number): number {

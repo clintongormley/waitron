@@ -167,7 +167,12 @@ describe("mapLook", () => {
       top: "ready",
       fill: "danger",
       pulse: "forgotten",
-      job: { text: "Collect from Bar", time: "9 min", compact: "Bar", compactTime: "9′" },
+      job: {
+        text: "Collect from Bar",
+        time: "9 min ago",
+        compact: "Bar",
+        compactTime: "9′",
+      },
     });
     expect(pinLook(members, now)).toEqual({
       top: "ready",
@@ -191,7 +196,7 @@ describe("mapLook", () => {
     expect(mapLook([warm, forgotten], now).job).toMatchObject({
       text: "Chase the Bar",
       compact: "Chase",
-      time: "17 min",
+      time: "17 min ago",
     });
     const noMatchingTime = table({ ...warm, signals: [wait("forgotten")] });
     expect(mapLook([noMatchingTime], now).job).toEqual({
@@ -213,8 +218,8 @@ describe("mapLook", () => {
     const row = table({
       party: party({ reminder: { groupId: "g2", dueAt, courseName: "Mains" } }),
     });
-    expect(mapLook([row], now).job?.time).toBe("2 min");
-    expect(fireBadgeWords(row, now)).toBe("Fire the mains · 2 min");
+    expect(mapLook([row], now).job?.time).toBe("2 min ago");
+    expect(fireBadgeWords(row, now)).toBe("Fire the mains · 2 min ago");
     expect(nextMapJobMinute(row, now)).toBe(now + 1);
     expect(reminderClock([row], now)).not.toBe(reminderClock([row], now + 1));
   });
@@ -223,15 +228,18 @@ describe("mapLook", () => {
     const row = (id: string, courseName: string, dueAt: string) =>
       table({ id, party: party({ id, reminder: { groupId: id, courseName, dueAt } }) });
     const linked = [row("a", "Desserts", inMinutes(-1)), row("b", "Mains", inMinutes(-4))];
-    expect(mapLook(linked, now).job).toMatchObject({ text: "Fire the mains", time: "4 min" });
+    expect(mapLook(linked, now).job).toMatchObject({ text: "Fire the mains", time: "4 min ago" });
     expect(pinLook(linked, now).text).toBe("Fire the mains");
   });
 
   it("changes the map cache key at the displayed minute boundary", () => {
     const since = new Date(now - 30_000).toISOString();
     const billTable = table({ signals: [{ kind: "bill_requested", requestedAt: since }] });
-    expect(mapLook([billTable], now).job).toMatchObject({ text: "Wants to pay", time: "0 min" });
-    expect(mapLook([billTable], now + 30_000).job?.time).toBe("1 min");
+    expect(mapLook([billTable], now).job).toMatchObject({
+      text: "Wants to pay",
+      time: "0 min ago",
+    });
+    expect(mapLook([billTable], now + 30_000).job?.time).toBe("1 min ago");
     expect(reminderClock([billTable], now + 29_999)).not.toBe(
       reminderClock([billTable], now + 30_000),
     );
@@ -241,7 +249,7 @@ describe("mapLook", () => {
     const tbl = table({ signals: [noOrderWarning(inMinutes(0))] });
     expect(mapLook([tbl], now).job).toMatchObject({
       text: "Take the order",
-      time: "0 min",
+      time: "0 min ago",
       compact: "Take the order",
       compactTime: "0′",
     });
@@ -285,10 +293,10 @@ describe("mapLook", () => {
       fill: "warning",
       outline: null,
       pulse: null,
-      cue: { icon: "floor-timer", text: "5′" },
-      description: "Seated, Take the order · 5 min",
+      cue: { icon: "floor-timer", text: "5 min ago" },
+      description: "Seated, Take the order · 5 min ago",
     });
-    expect(mapLook([tbl], now + 360_000).cue?.text).toBe("6′");
+    expect(mapLook([tbl], now + 360_000).cue?.text).toBe("6 min ago");
   });
 
   it("keeps stronger floor warnings above the order warning", () => {
@@ -376,7 +384,7 @@ describe("mapLook", () => {
         fill: "warning",
         outline: null,
         pulse: null,
-        cue: { icon: "floor-timer", text: "0′" },
+        cue: { icon: "floor-timer", text: "0 min ago" },
       },
     ],
     [
@@ -494,7 +502,7 @@ describe("mapLook", () => {
       "table-warning",
       { signals: [wait("warm"), takeOrder] },
       "warning",
-      { icon: "floor-timer", text: "0′" },
+      { icon: "floor-timer", text: "0 min ago" },
     ],
     [
       "not-sent",
@@ -557,8 +565,8 @@ describe("mapLook", () => {
       table({ id: "b", signals: [noOrderWarning(inMinutes(-2))] }),
     ];
     for (const order of [members, [...members].reverse()]) {
-      expect(kindWords("table-warning", order, now)).toBe("Take the order · 10 min");
-      expect(mapLook(order, now).cue).toEqual({ icon: "floor-timer", text: "10′" });
+      expect(kindWords("table-warning", order, now)).toBe("Take the order · 10 min ago");
+      expect(mapLook(order, now).cue).toEqual({ icon: "floor-timer", text: "10 min ago" });
     }
   });
 
@@ -685,7 +693,7 @@ describe("mapLook", () => {
     expect(words("forgotten")).toBe(en["floor.forgotten"]);
     expect(words("overdue")).toBe(en["signal.wait_overdue"]);
     expect(words("fire")).toBe(en["floor.fire_due"]);
-    expect(words("table-warning", { signals: [takeOrder] })).toBe("Take the order · 0 min");
+    expect(words("table-warning", { signals: [takeOrder] })).toBe("Take the order · 0 min ago");
     expect(words("delivery", { pendingDeliveries: 2 })).toBe(`2 ${en["floor.pending_delivery"]}`);
     expect(words("not-sent")).toBe(en["floor.unsent_mark"]);
     expect(words("waiting")).toBe(en["signal.wait_warm"]);
@@ -868,7 +876,7 @@ describe("pinLook", () => {
       top: "table-warning",
       fill: "warning",
       icon: "floor-timer",
-      text: "Take the order · 5 min",
+      text: "Take the order · 5 min ago",
     });
   });
   const startLocale = currentLocale();

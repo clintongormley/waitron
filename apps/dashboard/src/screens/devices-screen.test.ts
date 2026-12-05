@@ -827,13 +827,8 @@ describe("the device table", () => {
       const before = currentLocale();
       try {
         for (const [locale, sentence, ago, exact] of [
-          ["en-GB", "82% updated 11 minutes ago", "11 minutes ago", "5 October 2026 at 11:49"],
-          [
-            "es-ES",
-            "82% actualizado hace 11 minutos",
-            "hace 11 minutos",
-            "5 de octubre de 2026 a las 11:49",
-          ],
+          ["en-GB", "82% updated 11 min ago", "11 min ago", "5 Oct 2026 11:49"],
+          ["es-ES", "82% actualizado hace 11 min", "hace 11 min", "5 oct 2026 11:49"],
         ] as const) {
           setLocale(locale);
           const el = await mountBattery([reported("old", 82, false, 11)]);
@@ -865,8 +860,8 @@ describe("the device table", () => {
         await time.updateComplete;
         const button = time.shadowRoot!.querySelector("button")!;
         const tip = time.shadowRoot!.getElementById(button.getAttribute("aria-describedby")!)!;
-        // In UTC the same instant reads "5 October 2026 at 11:49".
-        expect(tip.textContent!.trim()).toBe("6 October 2026 at 00:49");
+        // In UTC the same instant reads "5 Oct 2026 11:49".
+        expect(tip.textContent!.trim()).toBe("6 Oct 2026 00:49");
       } finally {
         setLocale(before);
       }
@@ -3971,12 +3966,8 @@ describe("add a device", () => {
     vi.setSystemTime(Date.parse("2026-09-08T10:00:30.000Z"));
     try {
       for (const [locale, sentence, exact] of [
-        ["en-GB", "Accepting devices: closes in 4 minutes", "8 September 2026 at 10:05"],
-        [
-          "es-ES",
-          "Se aceptan dispositivos: se cierra dentro de 4 minutos",
-          "8 de septiembre de 2026 a las 10:05",
-        ],
+        ["en-GB", "Accepting devices: closes in 4 minutes", "8 Sept 2026 10:05"],
+        ["es-ES", "Se aceptan dispositivos: se cierra dentro de 4 minutos", "8 sept 2026 10:05"],
       ] as const) {
         setLocale(locale);
         const el = await openAdd(stubApi());
@@ -4012,8 +4003,8 @@ describe("add a device", () => {
       await time.updateComplete;
       const button = time.shadowRoot!.querySelector("button")!;
       const tip = time.shadowRoot!.getElementById(button.getAttribute("aria-describedby")!)!;
-      // In UTC the same instant reads "8 September 2026 at 10:05".
-      expect(tip.textContent!.trim()).toBe("8 September 2026 at 22:05");
+      // In UTC the same instant reads "8 Sept 2026 10:05".
+      expect(tip.textContent!.trim()).toBe("8 Sept 2026 22:05");
     } finally {
       setLocale(before);
     }

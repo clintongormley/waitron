@@ -65,7 +65,7 @@ describe("signalChips", () => {
     expect(signalChips([noOrderWarning(new Date(now - 300_000).toISOString())], { now })).toEqual([
       {
         key: "table-warning",
-        text: "Take the order · 5 min",
+        text: "Take the order · 5 min ago",
         tone: "warning",
         icon: "floor-timer",
       },

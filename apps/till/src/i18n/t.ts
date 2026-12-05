@@ -3,6 +3,7 @@ import {
   formatAbsoluteDate,
   formatAbsoluteTime,
   formatClockTime,
+  formatElapsedAgo,
   formatMoney,
   staffCatalogueText,
   type RegionalStaffText,
@@ -27,6 +28,10 @@ export function subscribeLocale(listener: LocaleListener): () => void {
 export function setLocale(l: string): void {
   locale = l;
   for (const listener of localeListeners) listener();
+}
+
+export function elapsedAgo(since: number, now: number): string {
+  return formatElapsedAgo(since, now, locale);
 }
 
 export function currentLocale(): string {

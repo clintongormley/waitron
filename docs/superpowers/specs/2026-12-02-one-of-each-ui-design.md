@@ -347,6 +347,12 @@ Decided with the owner on 2026-12-02, in words rather than pictures.
    contact 12 min ago"; Spanish "hace 12 min", "Listo hace 12 min", "Marchado hace 12 min". Past an
    hour, "1 h 15 min ago" ("hace 1 h 15 min"), never "75 min". Chosen over the short "Fired 12 min".
 
+**Floor map exception, 2026-12-04.** The option put to the owner was “Land it, with the short
+‘9′’ (and ‘75′’ past an hour) kept only in the map's tight spots (Recommended).” The owner answered
+**“Short form on map (Recommended)”** at 12:59. The full localized age stays in the table's accessible
+name and anywhere else the age is shown. The question and answer are in the campaign desk record
+`waitron-campaign-shared/desk/done/20261204-0530-i-a1801-pr4-floor-age-labels.md`.
+
 ### Calls stated to the owner and left unchanged (mine)
 
 - Always the 24-hour clock, whatever the browser's language or region.

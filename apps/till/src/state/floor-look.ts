@@ -7,7 +7,7 @@ import type {
   FloorMapPulse,
 } from "@waitron/ui";
 import type { TableState } from "../api/floor-api.js";
-import { countText, t } from "../i18n/t.js";
+import { countText, elapsedAgo, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { heldChip } from "../widgets/signal-chips.js";
 import { needsMovingToday } from "./floor-today.js";
@@ -215,7 +215,7 @@ export function kindCue(
     case "table-warning":
       return {
         icon: "floor-timer",
-        text: compactMinutes(elapsedMinutes(warningStart(members), now)),
+        text: elapsedAgo(warningStart(members), now),
       };
     case "delivery": {
       const count = String(totalDeliveries(members));
@@ -263,13 +263,16 @@ function stamp(value: string | null | undefined): number {
 
 const elapsedMinutes = (since: number, now: number) =>
   Math.max(0, Math.floor((now - since) / 60_000));
-const minuteWords = (m: number) => t("floor.job_minutes").replace("{m}", String(m));
 const compactMinutes = (m: number) => t("floor.cue_minutes").replace("{m}", String(m));
 
 function timedJob(text: string, compact: string, since: number, now: number): FloorMapJob {
   if (!Number.isFinite(since)) return { text, compact };
-  const minutes = elapsedMinutes(since, now);
-  return { text, time: minuteWords(minutes), compact, compactTime: compactMinutes(minutes) };
+  return {
+    text,
+    time: elapsedAgo(since, now),
+    compact,
+    compactTime: compactMinutes(elapsedMinutes(since, now)),
+  };
 }
 
 function oldestDueReminder(members: readonly TableState[], now: number) {

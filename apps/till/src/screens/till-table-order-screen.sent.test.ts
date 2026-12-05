@@ -467,7 +467,9 @@ it('shows a passive ready update on its row, and a new bill\'s ready row, with n
   };
   await el.updateComplete;
   await panel(el).updateComplete;
-  expect(inside(el, '[data-fired-line="one"] .row-ready').textContent!.trim()).toBe("Ready 1 min");
+  expect(inside(el, '[data-fired-line="one"] .row-ready').textContent!.trim()).toBe(
+    "Ready 1 min ago",
+  );
   expect(panel(el).shadowRoot!.querySelectorAll('[aria-expanded="false"]').length).toBeGreaterThan(
     0,
   );
@@ -489,7 +491,7 @@ it('shows a passive ready update on its row, and a new bill\'s ready row, with n
   await el.updateComplete;
   await panel(el).updateComplete;
   expect(inside(el, '[data-fired-line="other-line"] .row-ready').textContent!.trim()).toBe(
-    "Ready 1 min",
+    "Ready 1 min ago",
   );
 });
 

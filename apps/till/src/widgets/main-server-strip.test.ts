@@ -146,12 +146,12 @@ it("words the silence as the owner asked: the main box, the switch and carrying 
   });
   const text = el.shadowRoot!.textContent!.replace(/\s+/g, " ");
   expect(text).toContain("The main box is not answering.");
-  expect(text).toContain("Last contact: 22 seconds ago.");
+  expect(text).toContain("Last contact: 0 min ago.");
   expect(button(el)!.textContent).toContain("Switch to the spare box");
   expect(text).toContain("If the main box answers again, the till carries on by itself.");
 });
 
-it("counts the last contact up once a second, in seconds and then in minutes", async () => {
+it("updates the last contact at the minute boundary", async () => {
   vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
   try {
     const { el } = await mountWidget<TillMainServerStrip>("till-main-server-strip", {
@@ -160,21 +160,21 @@ it("counts the last contact up once a second, in seconds and then in minutes", a
     });
     const line = () =>
       el.shadowRoot!.querySelector("[data-last-contact]")!.textContent!.replace(/\s+/g, " ").trim();
-    expect(line()).toBe("Last contact: 22 seconds ago.");
+    expect(line()).toBe("Last contact: 0 min ago.");
     vi.advanceTimersByTime(1_000);
     await el.updateComplete;
-    expect(line()).toBe("Last contact: 23 seconds ago.");
+    expect(line()).toBe("Last contact: 0 min ago.");
     vi.advanceTimersByTime(37_000);
     await el.updateComplete;
-    expect(line()).toBe("Last contact: 1 minute ago.");
+    expect(line()).toBe("Last contact: 1 min ago.");
     vi.advanceTimersByTime(60_000);
     await el.updateComplete;
-    expect(line()).toBe("Last contact: 2 minutes ago.");
+    expect(line()).toBe("Last contact: 2 min ago.");
     setLocale("es");
     vi.advanceTimersByTime(1_000);
     await el.updateComplete;
-    expect(line()).toBe(fill(t("server.last_contact_minutes", "es"), { n: "2" }));
-    expect(line()).not.toBe("Last contact: 2 minutes ago.");
+    expect(line()).toBe(fill(t("server.last_contact_ago", "es"), { ago: "hace 2 min" }));
+    expect(line()).not.toBe("Last contact: 2 min ago.");
     el.remove();
     expect(vi.getTimerCount()).toBe(0);
   } finally {
@@ -188,17 +188,17 @@ it("counts the last contact from the main box's last answer, not from when its s
     const { el } = await mountWidget<TillMainServerStrip>("till-main-server-strip", {
       spareAnswering: true,
       silentSince: Date.now() - 20_000,
-      lastAnsweredAt: Date.now() - 25_000,
+      lastAnsweredAt: Date.now() - 119_000,
     });
     const line = () =>
       el.shadowRoot!.querySelector("[data-last-contact]")!.textContent!.replace(/\s+/g, " ").trim();
-    expect(line()).toBe("Last contact: 25 seconds ago.");
+    expect(line()).toBe("Last contact: 1 min ago.");
     vi.advanceTimersByTime(1_000);
     await el.updateComplete;
-    expect(line()).toBe("Last contact: 26 seconds ago.");
+    expect(line()).toBe("Last contact: 2 min ago.");
     el.lastAnsweredAt = null;
     await el.updateComplete;
-    expect(line()).toBe("Last contact: 21 seconds ago.");
+    expect(line()).toBe("Last contact: 0 min ago.");
   } finally {
     vi.useRealTimers();
   }

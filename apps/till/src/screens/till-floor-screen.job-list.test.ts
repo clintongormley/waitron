@@ -61,7 +61,7 @@ it("shows the incoming transfer on the phone Map and once after collection in Al
   });
   Object.assign(el, { incomingTransfers: [pendingTransfer] });
   const root = el.shadowRoot!;
-  const job = page.getByRole("button", { name: "Incoming tab transfer 2 min", exact: true });
+  const job = page.getByRole("button", { name: "Incoming tab transfer 2 min ago", exact: true });
   await expect.element(job, { timeout: 2000 }).toBeVisible();
   const map = root.querySelector<HTMLElement>("[data-floor-map]")!;
   const row = job.element().closest("li")!;

@@ -131,7 +131,7 @@ describe("till-floor-screen: the signals at a table", () => {
     const badges = card(el, "t2").querySelector(".badges")!;
     expect(chips(badges)).toEqual(["Bar: 3 ready", "Bill requested"]);
     expect(badges.querySelector("[data-fire-due]")!.textContent!.trim()).toBe(
-      "Fire the mains · 1 min",
+      "Fire the mains · 1 min ago",
     );
   });
 
@@ -225,7 +225,7 @@ describe("till-floor-screen: the signals at a table", () => {
       es["signal.wait_overdue"],
       es["signal.unavailable"].replace("{items}", "Steak"),
       es["signal.bill_requested"],
-      `${es["floor.take_order"]} · 0 min`,
+      `${es["floor.take_order"]} · hace 0 min`,
     ]);
   });
 });

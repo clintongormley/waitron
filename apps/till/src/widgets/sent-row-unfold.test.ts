@@ -172,7 +172,7 @@ it("marks only the unprinted dishes and keeps Ready on a dish from that ticket",
     rowButton(el, line).querySelector(".row-more")?.textContent?.trim();
   expect(status("burger-1")).toBe("Not printed");
   expect(status("burger-3")).toBeUndefined();
-  expect(status("burger-4")).toBe("Ready 3 min");
+  expect(status("burger-4")).toBe("Ready 3 min ago");
   expect(status("steak")).toBe("Sauce · Not printed");
   await tap(el, arrow("burger-1"));
   expect(portionTexts(el).map(([, words]) => words)).toEqual(["Not printed", "Not printed"]);
@@ -380,7 +380,7 @@ it("keeps the row unfolded when serving its first portion moves that portion to 
   expect(expanded(el, "burger-0")).toBe("true");
   expect(expanded(el, "burger-2")).toBe("false");
   expect(portions(el)).toHaveLength(2);
-  expect(opened(el)).toEqual([[false, "Ready 5 min · 1 of 2 served", ["Serve 1"]]]);
+  expect(opened(el)).toEqual([[false, "Ready 5 min ago · 1 of 2 served", ["Serve 1"]]]);
 });
 
 it("keeps a served portion's box drawn, and its row unfolded, through the draw of the bill's new lines", async () => {

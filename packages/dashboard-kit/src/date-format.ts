@@ -55,8 +55,4 @@ export function formatDayAndMonth(day: string, locale: string = currentLocale())
   return sharedDayAndMonth(day, locale);
 }
 
-export function formatDayLength(minutes: number): string {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return [hours > 0 ? `${hours} h` : "", rest > 0 ? `${rest} min` : ""].filter(Boolean).join(" ");
-}
+export { formatDayLength } from "@waitron/shared";

@@ -1204,7 +1204,7 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   Fiscal filing, Adjustments, Image library and the Calendar and Staffing formatters now share
   the date module. Till and Setup now use the same date wording, and adjustment, Cloud, tax office
   and theme percentages share one formatter. Other Dashboard date labels still need the midnight
-  redraw. Elapsed labels are still open.
+  redraw. Full elapsed labels now use the same wording and count in hours and minutes past an hour.
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-3--how-dates-and-times-read-a1801),
   [plan](superpowers/plans/2026-12-02-a1801-date-time.md).
 - **A1802. One of each, round 4: status badges** (owner, 2026-12-02). One badge, a soft tint with

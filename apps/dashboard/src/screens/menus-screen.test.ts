@@ -1510,7 +1510,7 @@ describe("the menus list's columns", () => {
       });
       await vi.waitFor(() =>
         expect(text(table(el).shadowRoot.querySelector('tr[data-row-key="menu-lunch"] td'))).toBe(
-          `Lunch Menu Published · 1 hour ago Unpublished changes`,
+          `Lunch Menu Published · 1 h 15 min ago Unpublished changes`,
         ),
       );
       expect(table(el).shadowRoot.querySelector(".columns-trigger")).toBeNull();
@@ -1600,11 +1600,11 @@ describe("the menus list's Status column and its changes link", () => {
       expect(heads(el)).toHaveLength(3);
       expect(heads(el)[1]).toBe(t("menus.status"));
       expect(heads(el)).not.toContain("Changes");
-      expect(statusOf(el, "menu-lunch")).toBe("Published · 1 hour ago");
+      expect(statusOf(el, "menu-lunch")).toBe("Published · 1 h 15 min ago");
       const changes = link(el, "menu-lunch")!;
       const cell = statusColumnCell(el, "menu-lunch");
       expect(changes.closest("td")).toBe(cell);
-      expect(text(cell)).toBe("Published · 1 hour ago Unpublished changes");
+      expect(text(cell)).toBe("Published · 1 h 15 min ago Unpublished changes");
       expect(text(changes)).toBe("Unpublished changes");
       expect(new URL(changes.href).pathname).toBe(PREVIEW("menu-lunch"));
       expect(changes.getAttribute("aria-label")).toBe("Unpublished changes: Lunch Menu");
@@ -1613,7 +1613,7 @@ describe("the menus list's Status column and its changes link", () => {
       expect(changes.getBoundingClientRect().top, "under the state").toBeGreaterThanOrEqual(
         state.getBoundingClientRect().bottom - 1,
       );
-      expect(statusOf(el, "menu-dinner")).toBe("Published · Sunday, 18:00");
+      expect(statusOf(el, "menu-dinner")).toBe("Published · 20 Sept 18:00");
       expect(statusOf(el, "menu-brunch")).toBe("Unpublished");
       for (const id of ["menu-dinner", "menu-brunch"]) {
         expect(link(el, id), id).toBeNull();
@@ -1630,7 +1630,7 @@ describe("the menus list's Status column and its changes link", () => {
       )!;
       const time = state.querySelector<HTMLElement>('[part~="time"]')!;
       expect(getComputedStyle(time).display).toBe("inline");
-      expect(text(time)).toBe("· 1 hour ago");
+      expect(text(time)).toBe("· 1 h 15 min ago");
       expect(getComputedStyle(time).fontSize).toBe(getComputedStyle(state).fontSize);
       expect(getComputedStyle(time).color).toBe(
         computedColour(el.shadowRoot!, "var(--wt-color-text-muted)"),
@@ -1642,7 +1642,7 @@ describe("the menus list's Status column and its changes link", () => {
       expect(getComputedStyle(state).whiteSpace).not.toBe("nowrap");
       const relative = time.querySelector("wt-relative-time")!;
       const tip = relative.shadowRoot!.querySelector("[popover]")!;
-      expect(tip.textContent!.trim()).toBe("26 September 2026 at 10:15");
+      expect(tip.textContent!.trim()).toBe("26 Sept 2026 10:15");
     });
   });
 
@@ -1668,10 +1668,10 @@ describe("the menus list's Status column and its changes link", () => {
     },
   );
 
-  it("names a publication six days or more ago by its date, and adds the year when it is not this one", async () => {
+  it("names a older publication by its date and time, and adds the year when it is not this one", async () => {
     for (const [locale, march, december] of [
-      ["en-GB", "Published · 4 Mar", "Published · 1 Dec 2025"],
-      ["es-ES", "Publicada · 4 mar", "Publicada · 1 dic 2025"],
+      ["en-GB", "Published · 4 Mar 09:00", "Published · 1 Dec 2025 09:00"],
+      ["es-ES", "Publicada · 4 mar 09:00", "Publicada · 1 dic 2025 09:00"],
     ] as const)
       await at([1280, 900], locale, async () => {
         const el = await mount(
@@ -1728,7 +1728,7 @@ describe("the menus list's Status column and its changes link", () => {
       expect(link(el, "menu-lunch")!.getAttribute("aria-label")).toBe(
         "Cambios sin publicar: Lunch Menu",
       );
-      expect(statusOf(el, "menu-lunch")).toBe("Publicada · hace 1 hora");
+      expect(statusOf(el, "menu-lunch")).toBe("Publicada · hace 1 h 15 min");
     });
   });
 
@@ -1778,7 +1778,7 @@ describe("the menus list's Status column and its changes link", () => {
   it("puts a menu's price clashes on a line of their own under its changes link, linking to them", async () => {
     await at([1280, 900], "en-GB", async () => {
       const el = await listed(clashing());
-      expect(statusOf(el, "menu-lunch")).toBe("Published · 1 hour ago");
+      expect(statusOf(el, "menu-lunch")).toBe("Published · 1 h 15 min ago");
       const lunch = clashLink(el, "menu-lunch")!;
       expect(text(lunch)).toBe("2 price clashes");
       expect(lunch.getAttribute("href")).toBe(CLASHES("menu-lunch"));
@@ -1885,7 +1885,7 @@ describe("the menus list's Status column and its changes link", () => {
       await vi.waitFor(() => expect(message()).toBeNull());
       await vi.waitFor(async () => {
         await table(el).updateComplete;
-        expect(statusOf(el, "menu-lunch")).toBe("Published · 1 hour ago");
+        expect(statusOf(el, "menu-lunch")).toBe("Published · 1 h 15 min ago");
       });
       expect(client.getMenuStatuses).toHaveBeenCalledTimes(2);
     });
@@ -1931,7 +1931,7 @@ describe("the menus list's Status column and its changes link", () => {
       retries()[0]!.click();
       await vi.waitFor(async () => {
         await table(el).updateComplete;
-        expect(statusOf(el, "menu-lunch")).toBe("Published · 1 hour ago");
+        expect(statusOf(el, "menu-lunch")).toBe("Published · 1 h 15 min ago");
       });
       expect(q(el, '[data-test="load-error"]')).toBeNull();
       expect(q(el, '[data-test="statuses-error"]')).toBeNull();
@@ -1970,7 +1970,7 @@ describe("the menus list's Status column and its changes link", () => {
       await vi.waitFor(() => expect(q(el, '[data-test="statuses-error"]')).toBeNull());
       await vi.waitFor(async () => {
         await table(el).updateComplete;
-        expect(statusOf(el, "menu-lunch")).toBe("Published · 1 hour ago");
+        expect(statusOf(el, "menu-lunch")).toBe("Published · 1 h 15 min ago");
       });
       expect(text(link(el, "menu-lunch"))).toBe("Unpublished changes");
       expect(text(clashLink(el, "menu-lunch"))).toBe("2 price clashes");
@@ -2116,11 +2116,11 @@ describe("the menus list's Status column and its changes link", () => {
       const el = await listed(mixed());
       await vi.waitFor(() => expect(heads(el)).not.toContain(t("menus.status")));
       const first = row(el, "menu-lunch").querySelector("td")!;
-      expect(text(first)).toBe("Lunch Menu Published · 1 hour ago Unpublished changes");
+      expect(text(first)).toBe("Lunch Menu Published · 1 h 15 min ago Unpublished changes");
       expect(link(el, "menu-lunch")!.closest("td")).toBe(first);
       expect(mark(el, "menu-lunch")!.closest("td")).toBe(first);
       expect(text(row(el, "menu-dinner").querySelector("td"))).toBe(
-        "Dinner Menu Published · Sunday, 18:00",
+        "Dinner Menu Published · 20 Sept 18:00",
       );
       expect(link(el, "menu-dinner")).toBeNull();
       expect(mark(el, "menu-dinner")).toBeNull();
@@ -2153,7 +2153,7 @@ describe("the menus list's Status column and its changes link", () => {
       await at([390, 844], "en-GB", async () => {
         await vi.waitFor(() => expect(heads(el)).not.toContain(t("menus.status")));
         expect(text(row(el, "menu-lunch").querySelector("td"))).toBe(
-          "Lunch Menu Published · 1 hour ago Unpublished changes",
+          "Lunch Menu Published · 1 h 15 min ago Unpublished changes",
         );
       });
     });
@@ -7193,8 +7193,8 @@ describe("publishing", () => {
     const el = await mount(client);
     await table(el).updateComplete;
     await vi.waitFor(() => expect(statusCell(el, "menu-brunch")).toBe("Unpublished"));
-    expect(statusCell(el, "menu-lunch")).toBe(`Published · 1 hour ago`);
-    expect(statusCell(el, "menu-dinner")).toBe(`Published · Sunday, 18:00`);
+    expect(statusCell(el, "menu-lunch")).toBe(`Published · 1 h 15 min ago`);
+    expect(statusCell(el, "menu-dinner")).toBe(`Published · Sep 20 18:00`);
     expect(client.getMenuStatuses).toHaveBeenCalledTimes(1);
     expect(client.getMenuStatus).not.toHaveBeenCalled();
   });
@@ -7242,7 +7242,7 @@ describe("publishing", () => {
   it("keeps the state it read on another tab when the preview cannot be read", async () => {
     const client = api({ getMenuPreview: vi.fn().mockRejectedValue(new Error("offline")) });
     const el = await mountLunch(client);
-    const shown = `Live: version 2 · 1 hour ago`;
+    const shown = `Live: version 2 · 1 h 15 min ago`;
     await vi.waitFor(() => expect(text(q(el, '[data-test="menu-status"]'))).toBe(shown));
     await chooseTab(el, "preview");
     await vi.waitFor(() => expect(inPanel(el, "preview-error")).not.toBeNull());
@@ -7273,7 +7273,7 @@ describe("publishing", () => {
     await vi.waitFor(() => expect(table(el)).not.toBeNull());
     await vi.waitFor(async () => {
       await table(el).updateComplete;
-      expect(statusCell(el, "menu-dinner")).toBe(`Published · Sunday, 18:00`);
+      expect(statusCell(el, "menu-dinner")).toBe(`Published · Sep 20 18:00`);
     });
     expect(client.getMenuStatuses).toHaveBeenCalledTimes(2);
   });
@@ -7284,7 +7284,7 @@ describe("publishing", () => {
     });
     const el = await mount(client, PREVIEW_PATH);
     expect(q(el, '[data-test="load-error"]')).not.toBeNull();
-    const shown = `Live: version 2 · 1 hour ago`;
+    const shown = `Live: version 2 · 1 h 15 min ago`;
     await vi.waitFor(() => expect(text(q(el, '[data-test="menu-status"]'))).toBe(shown));
     const previews = client.getMenuPreview.mock.calls.length;
     await click(el, "retry");
@@ -7333,7 +7333,7 @@ describe("publishing", () => {
     const lunchRow = table(el).shadowRoot.querySelector('tr[data-row-key="menu-lunch"]')!;
     await vi.waitFor(() =>
       expect(text(lunchRow.querySelector("td"))).toBe(
-        `Lunch Menu Published · 1 hour ago Unpublished changes`,
+        `Lunch Menu Published · 1 h 15 min ago Unpublished changes`,
       ),
     );
     const scroll = table(el).shadowRoot.querySelector<HTMLElement>(".scroll")!;
@@ -7484,7 +7484,7 @@ describe("publishing", () => {
     await vi.waitFor(() => expect(client.getMenuStatuses).toHaveBeenCalledTimes(1));
     await openMenuRow(el, "menu-lunch");
     await vi.waitFor(() =>
-      expect(text(q(el, '[data-test="menu-status"]'))).toBe(`Live: version 2 · 1 hour ago`),
+      expect(text(q(el, '[data-test="menu-status"]'))).toBe(`Live: version 2 · 1 h 15 min ago`),
     );
     expect(client.getMenuStatus).toHaveBeenCalledWith("menu-lunch");
     const one = client.getMenuStatus.mock.calls.length;
@@ -7556,7 +7556,7 @@ describe("publishing", () => {
     live.invalidate([{ type: "menu_releases" }]);
     await vi.waitFor(() => expect(client.getMenuPreview.mock.calls.length).toBe(previews + 1));
     await vi.waitFor(() =>
-      expect(text(q(el, '[data-test="menu-status"]'))).toBe(`Live: version 3 · 1 hour ago`),
+      expect(text(q(el, '[data-test="menu-status"]'))).toBe(`Live: version 3 · 1 h 15 min ago`),
     );
     expect(inPanel(el, "live")).toBeNull();
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -7566,10 +7566,10 @@ describe("publishing", () => {
     await chooseTab(el, "structure");
     await vi.waitFor(() => expect(client.getMenuStatus.mock.calls.length).toBe(statusReads + 1));
     await el.updateComplete;
-    expect(text(q(el, '[data-test="menu-status"]'))).toBe(`Live: version 3 · 1 hour ago`);
+    expect(text(q(el, '[data-test="menu-status"]'))).toBe(`Live: version 3 · 1 h 15 min ago`);
     held.resolve(statuses()["menu-lunch"]!);
     await vi.waitFor(() =>
-      expect(text(q(el, '[data-test="menu-status"]'))).toBe(`Live: version 2 · 1 hour ago`),
+      expect(text(q(el, '[data-test="menu-status"]'))).toBe(`Live: version 2 · 1 h 15 min ago`),
     );
     live.invalidate([{ type: "menu_releases" }]);
     await vi.waitFor(() => expect(client.getMenuStatus.mock.calls.length).toBe(statusReads + 2));
@@ -7579,7 +7579,7 @@ describe("publishing", () => {
     const opened = api({ liveData: new LiveData() });
     const direct = await mountPreview(opened);
     await vi.waitFor(() =>
-      expect(text(q(direct, '[data-test="menu-status"]'))).toBe(`Live: version 2 · 1 hour ago`),
+      expect(text(q(direct, '[data-test="menu-status"]'))).toBe(`Live: version 2 · 1 h 15 min ago`),
     );
     expect(opened.getMenuStatus).not.toHaveBeenCalled();
   });
@@ -7614,7 +7614,7 @@ describe("publishing", () => {
     expect(client.getMenuPreview.mock.calls.length).toBeGreaterThan(previews);
     expect(client.getMenuStatus).not.toHaveBeenCalled();
     expect(inPanel(el, "publish")).toBeNull();
-    expect(text(q(el, '[data-test="menu-status"]'))).toBe(`Live: version 3 · 30 minutes ago`);
+    expect(text(q(el, '[data-test="menu-status"]'))).toBe(`Live: version 3 · 30 min ago`);
   });
 
   it("shows the box's publish time in the header when the preview cannot be read again", async () => {
@@ -7633,7 +7633,7 @@ describe("publishing", () => {
       ),
     );
     await vi.waitFor(() => expect(inPanel(el, "preview-error")).not.toBeNull());
-    expect(text(q(el, '[data-test="menu-status"]'))).toBe(`Live: version 3 · 55 minutes ago`);
+    expect(text(q(el, '[data-test="menu-status"]'))).toBe(`Live: version 3 · 55 min ago`);
     expect(inPanel(el, "live")).toBeNull();
     cleanupWidgets();
 
@@ -7648,7 +7648,7 @@ describe("publishing", () => {
     again.getMenuPreview.mockRejectedValue(new Error("offline"));
     await publish(kept);
     await vi.waitFor(() => expect(inPanel(kept, "preview-error")).not.toBeNull());
-    expect(text(q(kept, '[data-test="menu-status"]'))).toBe(`Live: version 2 · 1 hour ago`);
+    expect(text(q(kept, '[data-test="menu-status"]'))).toBe(`Live: version 2 · 1 h 15 min ago`);
   });
 
   it("sends one publish while one is out", async () => {
@@ -8166,7 +8166,7 @@ describe("patching the live menu", () => {
     read.resolve({ ...initial, "menu-lunch": patched });
     await vi.waitFor(() =>
       expect(text(table(el).shadowRoot!.querySelector('[data-test="status-menu-lunch"]'))).toBe(
-        "Published · 30 minutes ago",
+        "Published · 30 min ago",
       ),
     );
     expect(row(el).shadowRoot!.activeElement).toBe(row(el).shadowRoot!.querySelector("button"));

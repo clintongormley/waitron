@@ -53,7 +53,7 @@ describe.each(["light", "dark"] as const)("wt-relative-time a11y (%s theme)", (t
     const el = await mountAt(theme, 'calendar time-zone="UTC"');
     el.now = () => new Date(Date.parse(AT) + 2 * 86_400_000);
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("time")!.textContent!.trim()).toBe("Monday, 11:49");
+    expect(el.shadowRoot!.querySelector("time")!.textContent!.trim()).toBe("5 Oct 11:49");
     await expectNoA11yViolations(host);
   });
 });

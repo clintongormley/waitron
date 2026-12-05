@@ -405,7 +405,7 @@ describe("A738 order item previews", () => {
     const itemsLine = row.querySelector<HTMLElement>(".state")!;
     expect(itemsLine.scrollWidth).toBeLessThanOrEqual(itemsLine.clientWidth);
     expect(row.querySelector(".number")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
-      "No. 11 · Ana 2 min",
+      "No. 11 · Ana 2 min ago",
     );
     expect(row.querySelector(".summary")?.textContent).toContain("2 Staff water");
     expect(buttons(row)).toEqual(["Handed over"]);

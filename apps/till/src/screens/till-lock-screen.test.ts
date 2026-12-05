@@ -15,7 +15,7 @@ import { FIXTURE_ANSWER } from "@waitron/ui/test/venue-theme-fixture.js";
 import { nextLogoLoad, png } from "@waitron/ui/test/venue-logo-fixture.js";
 import { codeMessage } from "../i18n/codes.js";
 import { staffNoticeText } from "../i18n/staff-notices.js";
-import { countText, currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import {
   blurAll,
   expectChooserFaces,
@@ -1189,7 +1189,10 @@ describe("till-lock-screen", () => {
   });
 
   it("hands the panel the time the main box last answered, to count the last contact from", async () => {
-    const answered = Date.now() - 25_000;
+    const before = currentLocale();
+    onTestFinished(() => setLocale(before));
+    setLocale("en-GB");
+    const answered = Date.now() - 60_000;
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
       api: stubApi(),
       deviceId: "dev1",
@@ -1202,9 +1205,7 @@ describe("till-lock-screen", () => {
       "till-main-server-strip",
     )!;
     expect(panel.lastAnsweredAt).toBe(answered);
-    expect(panel.shadowRoot!.textContent).toContain(
-      countText(25, "server.last_contact_seconds", "server.last_contact_seconds_one"),
-    );
+    expect(panel.shadowRoot!.textContent).toContain("Last contact: 1 min ago.");
   });
 
   describe("the full-screen panel", () => {

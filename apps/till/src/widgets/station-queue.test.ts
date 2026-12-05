@@ -2973,9 +2973,9 @@ describe("the board's cards", () => {
     expect(cards.map((card) => card.dataset.cardGroup)).toEqual(["g-1", "none", "g-2"]);
     expect(cards.map(dishesOn)).toEqual([["first"], ["moved"], ["late"]]);
     expect(cards.map((card) => flat(card.querySelector(".ticket-head .age")!))).toEqual([
-      `45 ${t("station.min")}`,
-      `25 ${t("station.min")}`,
-      `3 ${t("station.min")}`,
+      "45 min ago",
+      "25 min ago",
+      "3 min ago",
     ]);
     expect(cards[0]!.classList.contains("age-forgotten")).toBe(true);
     expect(cards[2]!.classList.contains("age-fresh")).toBe(true);
@@ -3045,7 +3045,7 @@ describe("the board's cards", () => {
     // The control: a card with one dish fired is timed by it and drawn solid.
     expect(mixed!.classList.contains("held")).toBe(false);
     expect(getComputedStyle(mixed!).borderTopStyle).toBe("solid");
-    expect(flat(mixed!.querySelector(".ticket-head .age")!)).toBe(`7 ${t("station.min")}`);
+    expect(flat(mixed!.querySelector(".ticket-head .age")!)).toBe("7 min ago");
   });
 
   it.each(["light", "dark"] as const)(
@@ -3863,7 +3863,9 @@ describe("till-station-queue: a card's layout", () => {
         expect(head.querySelector(".label")).not.toBeNull();
         expect(head.querySelector(".group-name")).not.toBeNull();
         const age = head.querySelector<HTMLElement>(".age")!;
-        expect(age.textContent!.replace(/\s+/g, " ").trim()).toBe(`20 ${t("station.min")}`);
+        expect(age.textContent!.replace(/\s+/g, " ").trim()).toBe(
+          locale === "es" ? "hace 20 min" : "20 min ago",
+        );
         const style = getComputedStyle(head);
         const contentRight =
           rect(head).right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight);

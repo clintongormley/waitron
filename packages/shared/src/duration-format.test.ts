@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDuration } from "./duration-format.js";
+import { formatDuration, formatElapsedAgo } from "./index.js";
 
 const S = 1_000;
 const M = 60 * S;
@@ -37,4 +37,24 @@ describe("formatDuration", () => {
       expect(formatDuration(value, "en")).toBe("—");
     }
   });
+});
+
+it.each([
+  ["en-GB", 59_999, "0 min ago"],
+  ["en-GB", 330_000, "5 min ago"],
+  ["en-GB", 7_200_000, "2 h ago"],
+  ["en-GB", 3 * D + 5 * H, "3 days ago"],
+  ["es-ES", D, new Intl.RelativeTimeFormat("es-ES").format(-1, "day")],
+  ["en-GB", 3_599_999, "59 min ago"],
+  ["en-GB", 3_600_000, "1 h ago"],
+  ["en-GB", 4_500_000, "1 h 15 min ago"],
+  ["es-ES", 4_500_000, "hace 1 h 15 min"],
+  ["es", 60_000, "hace 1 min"],
+  ["ca-ES-valencia", 4_500_000, "fa 1 h 15 min"],
+  ["en-GB", 86_399_999, "23 h 59 min ago"],
+  ["en-GB", 86_400_000, "1 day ago"],
+  ["es-ES", 3 * 86_400_000 + 3_600_000, new Intl.RelativeTimeFormat("es-ES").format(-3, "day")],
+  ["en-GB", -1, "0 min ago"],
+])("formats an age of %s %d ms as %s", (locale, ms, label) => {
+  expect(formatElapsedAgo(100_000, 100_000 + ms, locale)).toBe(label);
 });

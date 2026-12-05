@@ -75,17 +75,7 @@ function scrollBy(box: HTMLElement, top: number): Promise<unknown> {
 
 describe("the relative phrase", () => {
   test.each([
-    ["no time at all", 0, "now", "ahora"],
-    ["under a minute ago", 30 * SECOND, "30 seconds ago", "hace 30 segundos"],
-    ["a second short of a minute ago", MINUTE - SECOND, "59 seconds ago", "hace 59 segundos"],
-    ["a minute ago", MINUTE, "1 minute ago", "hace 1 minuto"],
-    ["five minutes and a half ago", 5 * MINUTE + 30 * SECOND, "5 minutes ago", "hace 5 minutos"],
-    ["a millisecond short of an hour ago", HOUR - 1, "59 minutes ago", "hace 59 minutos"],
-    // The step onto exactly an hour is in the clock test below, which reads "1 hour ago".
-    ["two hours ago", 2 * HOUR, "2 hours ago", "hace 2 horas"],
-    ["a millisecond short of a day ago", DAY - 1, "23 hours ago", "hace 23 horas"],
-    ["a day ago", DAY, "1 day ago", "hace 1 día"],
-    ["three days ago", 3 * DAY + 5 * HOUR, "3 days ago", "hace 3 días"],
+    ["a recorded age", 75 * MINUTE, "1 h 15 min ago", "hace 1 h 15 min"],
     ["half a minute ahead", -30 * SECOND, "in 30 seconds", "dentro de 30 segundos"],
     [
       "a millisecond short of a minute ahead",
@@ -120,21 +110,15 @@ describe("the relative phrase", () => {
 
   test("speaks the browser's language when it is given none", async () => {
     const el = await shown(MINUTE, "");
-    expect(words(el)).toBe(new Intl.RelativeTimeFormat().format(-1, "minute"));
-    expect(parts(el).tip.textContent!.trim()).toBe(
-      new Intl.DateTimeFormat(undefined, {
-        dateStyle: "long",
-        timeStyle: "short",
-        timeZone: "UTC",
-      }).format(Date.parse(AT)),
-    );
+    expect(words(el)).toBe("1 min ago");
+    expect(parts(el).tip.textContent!.trim()).toBe("5 Oct 2026 11:49");
   });
 
   test("follows a change of language", async () => {
     const el = await shown(MINUTE);
     el.locale = "es-ES";
     await el.updateComplete;
-    expect(words(el)).toBe("hace 1 minuto");
+    expect(words(el)).toBe("hace 1 min");
   });
 
   test("draws nothing for a moment it cannot read", async () => {
@@ -155,15 +139,15 @@ describe("the relative phrase", () => {
 describe("the exact time", () => {
   test("is the date and time in the language and zone it is given", async () => {
     expect(parts(await shown(MINUTE, 'locale="en-GB"')).tip.textContent!.trim()).toBe(
-      "5 October 2026 at 11:49",
+      "5 Oct 2026 11:49",
     );
     expect(parts(await shown(MINUTE, 'locale="es-ES"')).tip.textContent!.trim()).toBe(
-      "5 de octubre de 2026 a las 11:49",
+      "5 oct 2026 11:49",
     );
     const madrid = (await mount(
       `<wt-relative-time datetime="${AT}" locale="es-ES" time-zone="Europe/Madrid"></wt-relative-time>`,
     )) as WtRelativeTime;
-    expect(parts(madrid).tip.textContent!.trim()).toBe("5 de octubre de 2026 a las 13:49");
+    expect(parts(madrid).tip.textContent!.trim()).toBe("5 oct 2026 13:49");
   });
 
   test("describes the button to a screen reader while it is hidden", async () => {
@@ -175,7 +159,7 @@ describe("the exact time", () => {
     expect(tip.getAttribute("role")).toBe("tooltip");
     // The phrase is the button's name; the exact time is only its description.
     // Exactly the words: a space inside the button would be drawn, and underlined, before them.
-    expect(button.textContent).toBe("1 minute ago");
+    expect(button.textContent).toBe("1 min ago");
     expect(button.getAttribute("aria-label")).toBeNull();
   });
 
@@ -545,16 +529,16 @@ describe("as the clock moves on", () => {
     const el = (await mount(
       `<wt-relative-time datetime="${AT}" locale="en-GB"></wt-relative-time>`,
     )) as WtRelativeTime;
-    expect(words(el)).toBe("59 minutes ago");
+    expect(words(el)).toBe("59 min ago");
     await vi.advanceTimersByTimeAsync(30 * SECOND - 1);
     await el.updateComplete;
-    expect(words(el)).toBe("59 minutes ago");
+    expect(words(el)).toBe("59 min ago");
     await vi.advanceTimersByTimeAsync(1);
     await el.updateComplete;
-    expect(words(el)).toBe("1 hour ago");
-    await vi.advanceTimersByTimeAsync(HOUR);
+    expect(words(el)).toBe("1 h ago");
+    await vi.advanceTimersByTimeAsync(MINUTE);
     await el.updateComplete;
-    expect(words(el)).toBe("2 hours ago");
+    expect(words(el)).toBe("1 h 1 min ago");
   });
 
   test("counts a closing window down in minutes, then in seconds near its end", async () => {
@@ -601,7 +585,7 @@ describe("as the clock moves on", () => {
     vi.setSystemTime(Date.parse(AT) + 3 * MINUTE);
     host.append(el);
     await el.updateComplete;
-    expect(words(el)).toBe("3 minutes ago");
+    expect(words(el)).toBe("3 min ago");
     expect(vi.getTimerCount()).toBe(1);
   });
 
@@ -685,10 +669,10 @@ describe("at the edges", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  test("a moment that is this very moment re-reads a whole second later, not at once", async () => {
+  test("a moment that is this very moment re-reads a whole minute later, not at once", async () => {
     const wakes = vi.spyOn(globalThis, "setTimeout");
-    expect(words(await shown(0))).toBe("now");
-    expect(wakes).toHaveBeenLastCalledWith(expect.any(Function), SECOND);
+    expect(words(await shown(0))).toBe("0 min ago");
+    expect(wakes).toHaveBeenLastCalledWith(expect.any(Function), MINUTE);
   });
 
   test("tells a screen reader the exact time is collapsed before anyone has touched it", async () => {
@@ -784,12 +768,12 @@ describe("as a calendar, for a moment more than a day gone", () => {
   const NEW_YEAR = Date.parse("2027-01-01T00:00:00.000Z") - Date.parse(AT);
 
   test.each([
-    ["under a day ago", DAY - 1, "23 hours ago", "hace 23 horas"],
-    ["a day ago", DAY, "Monday, 11:49", "lunes, 11:49"],
-    ["a millisecond short of six days ago", 6 * DAY - 1, "Monday, 11:49", "lunes, 11:49"],
-    ["six days ago", 6 * DAY, "5 Oct", "5 oct"],
-    ["a millisecond before the new year", NEW_YEAR - 1, "5 Oct", "5 oct"],
-    ["in the new year", NEW_YEAR, "5 Oct 2026", "5 oct 2026"],
+    ["under a day ago", DAY - 1, "23 h 59 min ago", "hace 23 h 59 min"],
+    ["a day ago", DAY, "Yesterday 11:49", "Ayer 11:49"],
+    ["a millisecond short of six days ago", 6 * DAY - 1, "5 Oct 11:49", "5 oct 11:49"],
+    ["six days ago", 6 * DAY, "5 Oct 11:49", "5 oct 11:49"],
+    ["a millisecond before the new year", NEW_YEAR - 1, "5 Oct 11:49", "5 oct 11:49"],
+    ["in the new year", NEW_YEAR, "5 Oct 2026 11:49", "5 oct 2026 11:49"],
     ["two days ahead", -2 * DAY, "in 2 days", "dentro de 2 días"],
   ])("%s reads in English and Spanish", async (_, elapsed, english, spanish) => {
     expect(words(await shown(elapsed, 'locale="en-GB" calendar'))).toBe(english);
@@ -804,7 +788,7 @@ describe("as a calendar, for a moment more than a day gone", () => {
     expect(words(await shown(2 * DAY, 'locale="en-GB" calendar future'))).toBe("now");
   });
 
-  test("names the weekday, the date and the year in the zone it is given", async () => {
+  test("names the date and time in the zone it is given", async () => {
     // 11:49 UTC on 5 October is 00:49 on Tuesday 6 October in Auckland (UTC+13).
     const auckland = 'locale="en-GB" calendar time-zone="Pacific/Auckland"';
     const at = async (elapsed: number, attributes: string) => {
@@ -815,11 +799,11 @@ describe("as a calendar, for a moment more than a day gone", () => {
       await el.updateComplete;
       return words(el);
     };
-    expect(await at(2 * DAY, auckland)).toBe("Tuesday, 00:49");
+    expect(await at(2 * DAY, auckland)).toBe("6 Oct 00:49");
     // 12:00 UTC on 31 December is already 1 January 2027 in Auckland, and still 2026 in UTC.
     const lateDecember = Date.parse("2026-12-31T12:00:00.000Z") - Date.parse(AT);
-    expect(await at(lateDecember, auckland)).toBe("6 Oct 2026");
-    expect(await at(lateDecember, 'locale="en-GB" calendar time-zone="UTC"')).toBe("5 Oct");
+    expect(await at(lateDecember, auckland)).toBe("6 Oct 2026 00:49");
+    expect(await at(lateDecember, 'locale="en-GB" calendar time-zone="UTC"')).toBe("5 Oct 11:49");
   });
 
   test.each([
@@ -844,25 +828,29 @@ describe("as a calendar, for a moment more than a day gone", () => {
     },
   );
 
-  test("re-reads the phrase at the day and the six days, and not before", async () => {
+  test("re-reads the phrase at the day and at midnight, and not before", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-    vi.setSystemTime(Date.parse(AT) + DAY - 30 * SECOND);
+    const wakes = vi.spyOn(globalThis, "setTimeout");
+    const instant = "2026-10-23T22:01:00.000Z";
+    const untilMidnight = DAY + 59 * MINUTE;
+    vi.setSystemTime(Date.parse(instant) + DAY - 30 * SECOND);
     const el = (await mount(
-      `<wt-relative-time datetime="${AT}" locale="en-GB" time-zone="UTC" calendar></wt-relative-time>`,
+      `<wt-relative-time datetime="${instant}" locale="en-GB" time-zone="Europe/Madrid" calendar></wt-relative-time>`,
     )) as WtRelativeTime;
-    expect(words(el)).toBe("23 hours ago");
+    expect(words(el)).toBe("23 h 59 min ago");
     await vi.advanceTimersByTimeAsync(30 * SECOND - 1);
     await el.updateComplete;
-    expect(words(el)).toBe("23 hours ago");
+    expect(words(el)).toBe("23 h 59 min ago");
     await vi.advanceTimersByTimeAsync(1);
     await el.updateComplete;
-    expect(words(el)).toBe("Monday, 11:49");
-    await vi.advanceTimersByTimeAsync(5 * DAY - 1);
+    expect(words(el)).toBe("Yesterday 00:01");
+    expect(wakes).toHaveBeenLastCalledWith(expect.any(Function), untilMidnight);
+    await vi.advanceTimersByTimeAsync(untilMidnight - 1);
     await el.updateComplete;
-    expect(words(el)).toBe("Monday, 11:49");
+    expect(words(el)).toBe("Yesterday 00:01");
     await vi.advanceTimersByTimeAsync(1);
     await el.updateComplete;
-    expect(words(el)).toBe("5 Oct");
+    expect(words(el)).toBe("24 Oct 00:01");
   });
 
   test("adds the year the moment the new year starts in its zone", async () => {
@@ -872,13 +860,13 @@ describe("as a calendar, for a moment more than a day gone", () => {
     const el = (await mount(
       `<wt-relative-time datetime="${AT}" locale="en-GB" time-zone="Pacific/Auckland" calendar></wt-relative-time>`,
     )) as WtRelativeTime;
-    expect(words(el)).toBe("6 Oct");
+    expect(words(el)).toBe("6 Oct 00:49");
     await vi.advanceTimersByTimeAsync(30 * SECOND - 1);
     await el.updateComplete;
-    expect(words(el)).toBe("6 Oct");
+    expect(words(el)).toBe("6 Oct 00:49");
     await vi.advanceTimersByTimeAsync(1);
     await el.updateComplete;
-    expect(words(el)).toBe("6 Oct 2026");
+    expect(words(el)).toBe("6 Oct 2026 00:49");
     // Nothing is left to change once the year is shown.
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -894,7 +882,7 @@ describe("as a calendar, for a moment more than a day gone", () => {
     expect(wakes).toHaveBeenLastCalledWith(expect.any(Function), 2 ** 31 - 1);
     await vi.advanceTimersByTimeAsync(2 ** 31 - 1);
     await el.updateComplete;
-    expect(words(el)).toBe("5 Oct");
+    expect(words(el)).toBe("5 Oct 11:49");
     expect(vi.getTimerCount()).toBe(1);
   });
 });
