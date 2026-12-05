@@ -207,7 +207,7 @@ product copy. The sample entries apply to generated examples on a preview or sam
 | `receiptSampleItems` | Pastís de préssec | Pastís de bresquilla | «bresquilla (o préssec)» [AVL fruit and vegetable glossary](https://www.avl.gva.es/wp-content/uploads/2023/03/372-13_tripticfruites.pdf). Either form is attested. |
 | `takeawayGoods` (added 2026-12-05, A1884) | Menjar i beguda per emportar | Menjar i beguda per a emportar | The same «per a emportar» source as `takeAway` above; the rest of the phrase is the Catalan label's. |
 
-Recommend the five overrides in the table and keep `Lliurat` for `cashTendered`. The AVL
+Recommend the five overrides above the A1884 row (that row's `takeawayGoods` override is built) and keep `Lliurat` for `cashTendered`. The AVL
 defines `lliurar` using «Entregar» in its first sense, which supports the inherited label.
 [AVL lliurar](https://www.avl.gva.es/lexicval/dnv?paraula=lliurar)
 
