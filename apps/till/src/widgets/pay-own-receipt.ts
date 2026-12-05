@@ -29,12 +29,9 @@ export function ownReceiptQuestion(
   option: (value: string, label: string, answer: boolean) => TemplateResult,
 ): TemplateResult {
   return html`<fieldset class="choice" data-pay-own-receipt ?disabled=${busy}>
-    <legend>
-      ${t(key)}<span class="required" aria-hidden="true">&#8288;*</span>
-    </legend>
+    <legend>${t(key)}<span class="required" aria-hidden="true">&#8288;*</span></legend>
     <div class="options">
-      ${option("yes", t(`${key}_yes`), true)}
-      ${option("no", t(`${key}_no`), false)}
+      ${option("yes", t(`${key}_yes`), true)} ${option("no", t(`${key}_no`), false)}
     </div>
   </fieldset>`;
 }

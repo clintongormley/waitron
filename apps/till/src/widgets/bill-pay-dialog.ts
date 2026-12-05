@@ -57,12 +57,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { payInput, type PayAmountName } from "./bill-pay-input.js";
 import { payScope } from "./bill-pay-scope.js";
-import {
-  payEquipmentRow,
-  payNotice,
-  payScanView,
-  type SheetView,
-} from "./pay-equipment.js";
+import { payEquipmentRow, payNotice, payScanView, type SheetView } from "./pay-equipment.js";
 import {
   cardWaitingView,
   readerStopControl,
@@ -1440,6 +1435,7 @@ export class TillBillPayDialog extends LitElement {
     return amountPay(this, {
       value: this.typedAmountValue,
       ownReceipt: this.ownReceipt,
+      fullInvoice: this.savedInvoice !== null,
       notices: this.#notices(
         payHeldNotices(this.balance, this.handheld ? this.taken?.pending : undefined),
       ),

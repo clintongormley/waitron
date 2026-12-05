@@ -10716,7 +10716,7 @@ describe("till-app: a part payer's own receipt", () => {
     expect(sent()[0]).not.toHaveProperty("ownReceipt");
   });
 
-  it("asks on a bill set for a full invoice, and Yes sends ownReceipt", async () => {
+  it("offers a separate invoice on a bill set for one and sends the choice", async () => {
     const own = paymentOf({ applied: "30.00", tendered: "30.00", hasTicket: true });
     const { el } = await mountApp({
       ...partPaid({ invoiceType: "F1", recipient: acme }),
@@ -10729,13 +10729,18 @@ describe("till-app: a part payer's own receipt", () => {
         roles: [roleOf("receipt", BAR_PRINTER, [BAR_PRINTER])],
       }),
     });
-    await toTake(el);
-
-    expect(text(inDialog(el, "[data-pay-own-receipt] legend"))).toBe(
-      `${t("bill_pay.own_invoice")}\u2060*`,
+    await openTable(el);
+    await openDialog(el, "contribution");
+    await type(el, "amount", "30");
+    const invoiceSwitch = inDialog(el, "[data-amount-receipt] wt-switch");
+    expect(invoiceSwitch).toHaveProperty("label", "Their own invoice for €30.00");
+    expect(invoiceSwitch).toHaveProperty(
+      "description",
+      "Otherwise it goes on the bill's invoice at the end",
     );
+    expect(invoiceSwitch).toHaveProperty("checked", false);
     await answerOwnReceipt(el, "yes");
-    await press(el, "[data-pay-confirm]");
+    await takeCash(el, { tendered: "30" });
 
     expect(sent()).toHaveLength(1);
     expect(sent()[0]).toMatchObject({ ownReceipt: true });

@@ -1439,9 +1439,9 @@ devolver un pago, vuelve a **Dividir a partes iguales** y después a **Cobrar**.
 indica cuántas personas quedan por pagar, incluida esta.
 
 En una cuenta de mesa, elige **Una cantidad** e introduce lo que paga el comensal. Comprueba
-**Quedará por pagar**. Activa **Su propio ticket** si el comensal quiere un ticket por separado.
-Pulsa **Cobrar** con el importe indicado y elige efectivo o tarjeta. Si paga con tarjeta y quiere
-dejar propina, elige **Añadir propina**.
+**Quedará por pagar**. Si el comensal quiere un documento por separado, activa **Su propio ticket**
+o **Su propia factura**. Pulsa **Cobrar** con el importe indicado y elige efectivo o tarjeta.
+Si paga con tarjeta y quiere dejar propina, elige **Añadir propina**.
 
 En **Artículos**, pulsa una fila para elegir todas sus raciones. Usa **−** y **+** debajo para
 cambiar la cantidad. Un plato vendido al peso se cobra entero. Pulsa **Pagar …** cuando muestre
@@ -1482,13 +1482,14 @@ como propina.
 Si la cuenta suma 0,00 €, pulsa **Cerrar** cuando veas la confirmación de la devolución. En la
 cuenta, elige **Efectivo** o **Tarjeta** y pulsa **Confirmar cobro** por 0,00 € para cerrarla.
 
-**Un ticket propio.** Cuando un cliente paga una parte de una cuenta que aún no tiene factura,
-pregúntale si quiere su propio ticket por ese importe. En la primera pantalla de
-**Cobrar**, responde antes de elegir **Cobrar** o **Efectivo**. Si la pregunta aparece en la
-confirmación, responde antes de cobrar. **Sí** imprime un ticket separado para ese pago. En una
-cuenta con factura completa, **Sí** le da una factura completa por ese importe a nombre del cliente
-de la cuenta, enviada como la factura de la cuenta. Con **No**, el pago va en el ticket o la
-factura final de la cuenta.
+**Un ticket o una factura propios.** Cuando un cliente paga una parte de una cuenta que aún no tiene
+factura, pregúntale si quiere un documento por separado. En **Una cantidad**, usa el interruptor
+antes de elegir **Cobrar**. Si aparece la pregunta, elige **Sí** o **No** antes de cobrar.
+
+Con el interruptor activado o al elegir **Sí**, el punto de venta emite un ticket o una factura por
+separado. Si la cuenta está configurada para una factura completa, la factura del pago se emite a
+nombre del cliente de la cuenta y se envía al destino elegido para la cuenta. Con el interruptor
+desactivado o al elegir **No**, el pago va en el ticket o la factura final de la cuenta.
 Para ver dónde se descontó un pago parcial, abre el ticket o la factura de ese pago en
 **Buscar cuenta**.
 

@@ -1343,8 +1343,9 @@ To pay another way or refund a payment, go back to **Split equally**, then back 
 Counter, enter how many people are still to pay, including this guest.
 
 On a table bill, choose **An amount** and enter what the guest is paying. Check **Still to pay
-after this**. Turn on **Their own receipt** if the guest wants a separate receipt. Press **Pay**
-with the amount shown, then choose Cash or card. For a card tip on this payment, choose **Add a tip**.
+after this**. If the guest wants a separate document, turn on **Their own receipt** or **Their own
+invoice**. Press **Pay** with the amount shown, then choose Cash or card. For a card tip on this
+payment, choose **Add a tip**.
 
 In **Items**, tap a row to choose all its portions. Use **−** and **+** below it to change the
 count. A dish sold by weight is paid whole. Tap **Pay for …** when it shows the price, then check
@@ -1383,12 +1384,14 @@ that amount. If the venue takes tips, **Keep €5.00 as tip** keeps it as a tip 
 If the bill comes to €0.00, choose **Close** after you see the refund confirmation. Back on the
 bill, choose **Cash** or **Card** and **Confirm payment** for €0.00 to close it.
 
-**A receipt of their own.** When a guest pays part of a bill that has no invoice yet, ask whether
-they want their own receipt for that amount. On the opening Pay screen,
-answer before choosing **Charge** or **Cash**. If the question appears on the confirmation,
-answer before taking payment. **Yes** prints a separate receipt for that payment. On a bill set
-for a full invoice, **Yes** gives them a full invoice for that amount to the bill's customer, sent
-the way the bill's invoice is set to go. **No** lists it on the bill's final receipt or invoice.
+**A receipt or invoice of their own.** When a guest pays part of a bill that has no invoice yet,
+ask whether they want a separate document for that amount. In **An amount**, use the switch before
+choosing **Pay**. Where Pay asks **Yes** or **No**, answer before taking payment.
+
+With the switch on or **Yes**, the till issues a separate receipt or invoice. On a bill set for a
+full invoice, the invoice for the part payment names the bill's customer and goes to the bill's
+chosen destination. With the switch off or **No**, the payment goes on the bill's final receipt
+or invoice.
 To see what took a part payment off, open the part payment's receipt or invoice in **Find a
 bill**.
 

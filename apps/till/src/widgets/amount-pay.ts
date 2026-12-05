@@ -99,6 +99,7 @@ interface AmountPaySource {
 interface AmountPay {
   value: string;
   ownReceipt: boolean | null;
+  fullInvoice: boolean;
   notices: TemplateResult;
   feedback: TemplateResult;
   back: () => void;
@@ -127,11 +128,12 @@ export function amountPay(source: AmountPaySource, screen: AmountPay): TemplateR
   const title = t("bill_pay.way_contribution");
   const question = t("bill_pay.amount_question");
   const receipt = offersOwnReceipt(source, amount ?? "0");
+  const documentKind = screen.fullInvoice ? "invoice" : "receipt";
   const receiptLabel =
     amount === null
-      ? t("bill_pay.amount_own_receipt")
-      : fill(t("bill_pay.amount_own_receipt_for"), { amount: money(amount) });
-  const receiptHint = t("bill_pay.amount_receipt_hint");
+      ? t(`bill_pay.amount_own_${documentKind}`)
+      : fill(t(`bill_pay.amount_own_${documentKind}_for`), { amount: money(amount) });
+  const receiptHint = t(`bill_pay.amount_${documentKind}_hint`);
   const entry = amountEntry({
     name: "amount",
     label: question,
