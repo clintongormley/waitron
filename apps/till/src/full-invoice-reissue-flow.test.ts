@@ -305,10 +305,10 @@ describe("Make it a full invoice refused or not answered", () => {
       await flush(el);
       expect(invoiceScreen(el)).toBe(form);
       expect(typedName(form)).toBe("Example Guest");
-      const table = locale === "en" ? en : es;
-      expect(invoiceMessage(form)).toBe(table["full_invoice.no_answer"]);
-      expect(en["full_invoice.no_answer"]).toBe(
-        "The box did not answer. Press Make it a full invoice again: if it was made, the till opens it.",
+      expect(invoiceMessage(form)).toBe(
+        locale === "en"
+          ? "The box did not answer. If the full invoice was already issued, a repeat request opens that same invoice."
+          : es["full_invoice.no_answer"],
       );
       expect(ticket().saleId).toBe("receipt-1");
     });

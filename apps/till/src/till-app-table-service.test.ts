@@ -4594,7 +4594,7 @@ describe("A803 new bill: the switcher's + New bill and switching bills", () => {
     await flush(el);
 
     expect(banner(el)?.textContent?.trim()).toBe(
-      `Otro dispositivo ha cambiado la mesa 2, así que se ha vuelto a cargar. Sus cuentas han cambiado y quedan ${euros("12.00")} por pagar. Revísala e inténtalo de nuevo.`,
+      `Otro dispositivo ha cambiado la mesa 2, así que se ha vuelto a cargar. Sus cuentas han cambiado y quedan ${euros("12.00")} por pagar.`,
     );
     expect(rows(el)).toEqual(["wo-7", "wo-other"]);
     expect(tableOrder(el)!.orderId).toBe("wo-7");

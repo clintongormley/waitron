@@ -953,16 +953,12 @@ describe("till-adjustment-dialog: a refusal from the server", () => {
     await type(el, "percent", "99.99");
     el.refusal = "adjustment.free_not_allowed";
     await el.updateComplete;
-    expect(field(el, "percent").error).toBe(
-      "This reason can't take everything off. Take less off, choose a reason that allows Free, or Close to change nothing.",
-    );
+    expect(field(el, "percent").error).toBe("This reason can't take everything off.");
     expect(actions(el).error).toBe(t("form.fix_fields"));
     setLocale("es");
     el.requestUpdate();
     await el.updateComplete;
-    expect(field(el, "percent").error).toBe(
-      "Este motivo no puede quitarlo todo. Quita menos, elige un motivo que permita dejarlo gratis o pulsa Cerrar para no cambiar nada.",
-    );
+    expect(field(el, "percent").error).toBe("Este motivo no puede quitarlo todo.");
     await type(el, "percent", "90");
     expect(field(el, "percent").error).toBe("");
   });
@@ -975,7 +971,7 @@ describe("till-adjustment-dialog: a refusal from the server", () => {
     el.refusal = "sale.total_exceeds_simplified_limit";
     await el.updateComplete;
     expect(actions(el).error).toBe(
-      "This would raise the bill above the limit for a simplified invoice. Take more off, or Close, choose Full invoice on the bill, and try again.",
+      "This would raise the bill above the limit for a simplified invoice.",
     );
     expect(shownMessages(el).filter((message) => message !== "")).toHaveLength(1);
     expect(continueButton(el).disabled).toBe(false);
@@ -984,7 +980,7 @@ describe("till-adjustment-dialog: a refusal from the server", () => {
     el.requestUpdate();
     await el.updateComplete;
     expect(actions(el).error).toBe(
-      "Esto subiría la cuenta por encima del límite de una factura simplificada. Quita más, o pulsa Cerrar, elige Factura completa en la cuenta y vuelve a intentarlo.",
+      "Esto subiría la cuenta por encima del límite de una factura simplificada.",
     );
   });
 
@@ -994,14 +990,14 @@ describe("till-adjustment-dialog: a refusal from the server", () => {
     el.refusal = "sale.total_exceeds_simplified_limit";
     await el.updateComplete;
     expect(actions(el).error).toBe(
-      "This would raise the bill above the limit for a simplified invoice. Close, choose Full invoice on the bill, and try again.",
+      "This would raise the bill above the limit for a simplified invoice.",
     );
     expect(continueButton(el).disabled).toBe(false);
     setLocale("es");
     el.requestUpdate();
     await el.updateComplete;
     expect(actions(el).error).toBe(
-      "Esto subiría la cuenta por encima del límite de una factura simplificada. Pulsa Cerrar, elige Factura completa en la cuenta y vuelve a intentarlo.",
+      "Esto subiría la cuenta por encima del límite de una factura simplificada.",
     );
   });
 

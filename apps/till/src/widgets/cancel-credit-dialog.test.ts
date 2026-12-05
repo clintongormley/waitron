@@ -320,7 +320,7 @@ describe("till-cancel-credit-dialog: served dishes", () => {
   const servedBox = (el: TillCancelCreditDialog) =>
     root(el).querySelector("[data-cancel-credit-served]");
 
-  it("lists the dishes served or charged, says what to do instead, and offers no Mark served", async () => {
+  it("lists the dishes served or charged, explains the refusal, and offers no Mark served", async () => {
     const el = await mount({
       refusal: { code: "bill.served_dishes", served: [steak, canas] },
       canMarkServed: true,
@@ -328,7 +328,7 @@ describe("till-cancel-credit-dialog: served dishes", () => {
 
     expect(servedBox(el)!.getAttribute("role")).toBe("alert");
     expect(text(servedBox(el)!.querySelector("span"))).toBe(
-      "These dishes were served or charged, so the receipt can't be cancelled. Take payment, or use Reopen bill where it is offered.",
+      "These dishes were served or charged, so the receipt can't be cancelled.",
     );
     expect([...root(el).querySelectorAll("[data-served-dish]")].map(text)).toEqual([
       "Steak",
@@ -359,7 +359,7 @@ describe("till-cancel-credit-dialog: served dishes", () => {
     });
 
     expect(text(servedBox(el)!.querySelector("span"))).toBe(
-      "Estos platos se sirvieron o se cobran, así que el ticket no se puede anular. Cobra la cuenta o, si se ofrece, usa Reabrir cuenta.",
+      "Estos platos se sirvieron o se cobran, así que el ticket no se puede anular.",
     );
     expect([...root(el).querySelectorAll("[data-served-dish]")].map(text)).toEqual(["2 × Caña"]);
   });
@@ -445,7 +445,7 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     const asked = capture(el, "split-mark-served");
 
     expect(text(unservedBox(el)!.querySelector("span"))).toBe(
-      "Some dishes on this bill are not marked served, so it cannot be reopened yet. If the guests have had them, choose Mark served to reopen it.",
+      "Some dishes on this bill are not marked served, so it cannot be reopened yet.",
     );
     expect([...root(el).querySelectorAll("[data-unserved-dish]")].map(text)).toEqual([
       "Steak",
@@ -472,11 +472,11 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     const asked = capture(el, "split-mark-served");
 
     expect(text(unservedBox(el))).toContain(
-      "Some dishes on this bill are not marked served, so it cannot be reopened yet. Choose Fire on each held group first, then mark its dishes served and choose Reopen bill again.",
+      "Some dishes on this bill are still on hold, so the bill cannot be reopened yet.",
     );
     expect([...root(el).querySelectorAll("[data-unserved-dish]")].map(text)).toEqual([
       "Steak",
-      "Tarta — held: choose Fire on its group first",
+      "Tarta — held",
     ]);
     markServed(el)!.click();
     expect(asked).toEqual([{ items: [{ lineId: "l-1", quantity: "1" }] }]);
@@ -493,7 +493,7 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     expect(markServed(el)).toBeNull();
   });
 
-  it("on a device that cannot mark dishes served, says so and what to do, with no Mark served", async () => {
+  it("on a device that cannot mark dishes served, explains the refusal and leaves Mark served unavailable", async () => {
     const el = await mount({
       mode: "split",
       refusal: { code: "bill.unserved_dishes", dishes: [served, held] },
@@ -501,12 +501,12 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     });
 
     expect(text(unservedBox(el))).toContain(
-      "Some dishes on this bill are not marked served, so it cannot be reopened yet. This device cannot mark dishes served: mark them served on a device that can, then choose Reopen bill again.",
+      "Some dishes on this bill are not marked served, so it cannot be reopened yet. This device cannot mark dishes served.",
     );
     expect(text(unservedBox(el))).not.toContain(t("split.unserved_held"));
     expect([...root(el).querySelectorAll("[data-unserved-dish]")].map(text)).toEqual([
       "Steak",
-      "Tarta — held: choose Fire on its group first",
+      "Tarta — held",
     ]);
     expect(markServed(el)).toBeNull();
   });
@@ -638,21 +638,15 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     ["bill.left_unpaid", "This bill was recorded as left unpaid, so its guests have gone."],
     ["bill.not_at_table", "Only a table's bill can be reopened."],
     ["bill.not_issued", "This bill has no receipt yet."],
-    [
-      "order.payment_in_flight",
-      "A card payment on this bill is pending. Wait for the reader, then choose Pay to check it. If it was not taken, choose Reopen bill again.",
-    ],
-    [
-      "network",
-      "Reopen bill got no answer, so it may have been done. Check the table's bills before trying again.",
-    ],
+    ["order.payment_in_flight", "A card payment on this bill is pending."],
+    ["network", "Reopen bill got no answer, so it may have been done."],
     [
       "bill.payments_received",
       "This bill holds a payment, so it cannot be cancelled and credited.",
     ],
     [
       "authorization.not_permitted",
-      "The person who approved this cannot issue corrective receipts and invoices. Choose someone who can.",
+      "The person who approved this cannot issue corrective receipts and invoices.",
     ],
   ])("words %s for a split, not for a cancel", async (code, sentence) => {
     const el = await mount({ mode: "split", refusal: { code } });
@@ -694,7 +688,7 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     });
 
     expect(text(unservedBox(el)!.querySelector("span"))).toBe(
-      "Algunos platos de esta cuenta no están marcados como servidos, así que aún no se puede reabrir. Si los clientes ya los han tomado, pulsa Marcar como servidos para reabrirla.",
+      "Algunos platos de esta cuenta no están marcados como servidos, así que aún no se puede reabrir.",
     );
     expect(text(confirm(el))).toBe("Reabrir cuenta");
     expect(root(el).querySelector<HTMLElement & { heading: string }>("wt-dialog")!.heading).toBe(
@@ -706,14 +700,8 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     ["bill.left_unpaid", "Esta cuenta se registró como no pagada: los clientes se han ido."],
     ["bill.not_at_table", "Solo se puede reabrir la cuenta de una mesa."],
     ["bill.not_issued", "Esta cuenta aún no tiene ticket."],
-    [
-      "order.payment_in_flight",
-      "Hay un pago con tarjeta pendiente en esta cuenta. Espera al datáfono y después pulsa Cobrar para comprobarlo. Si no se cobró, vuelve a elegir Reabrir cuenta.",
-    ],
-    [
-      "network",
-      "Reabrir cuenta no obtuvo respuesta, así que puede que se haya hecho. Revisa las cuentas de la mesa antes de volver a intentarlo.",
-    ],
+    ["order.payment_in_flight", "Hay un pago con tarjeta pendiente en esta cuenta."],
+    ["network", "Reabrir cuenta no obtuvo respuesta, así que puede que se haya hecho."],
   ])("words %s in Spanish", async (code, sentence) => {
     setLocale("es");
     const el = await mount({ mode: "split", refusal: { code } });
@@ -730,17 +718,17 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     });
 
     expect(text(unservedBox(el))).toContain(
-      "Algunos platos de esta cuenta no están marcados como servidos, así que aún no se puede reabrir. Pulsa antes Marchar en cada grupo en espera, marca sus platos como servidos y vuelve a elegir Reabrir cuenta.",
+      "Algunos platos de esta cuenta siguen en espera, así que aún no se puede reabrir.",
     );
     expect([...root(el).querySelectorAll("[data-unserved-dish]")].map(text)).toEqual([
       "Steak",
-      "Tarta — en espera: pulsa antes Marchar en su grupo",
+      "Tarta — en espera",
     ]);
 
     el.canMarkServed = false;
     await el.updateComplete;
     expect(text(unservedBox(el))).toContain(
-      "Algunos platos de esta cuenta no están marcados como servidos, así que aún no se puede reabrir. Este dispositivo no puede marcar platos como servidos: márcalos en un dispositivo que pueda y vuelve a elegir Reabrir cuenta.",
+      "Algunos platos de esta cuenta no están marcados como servidos, así que aún no se puede reabrir. Este dispositivo no puede marcar platos como servidos.",
     );
 
     el.done = { filed: "corrective", corrective: "R/3" };
@@ -855,7 +843,7 @@ describe("till-cancel-credit-dialog: a full invoice naming a customer", () => {
       },
     });
     expect(text(root(served).querySelector("[data-cancel-credit-served] span"))).toBe(
-      "These dishes were served or charged, so the invoice can't be cancelled. Take payment, or use Reopen bill where it is offered.",
+      "These dishes were served or charged, so the invoice can't be cancelled.",
     );
     const paid = await mount({ customer: "Acme SL", refusal: { code: "bill.payments_received" } });
     expect(actions(paid).error).toBe(
@@ -871,7 +859,7 @@ describe("till-cancel-credit-dialog: a full invoice naming a customer", () => {
       },
     });
     expect(text(root(servedEs).querySelector("[data-cancel-credit-served] span"))).toBe(
-      "Estos platos se sirvieron o se cobran, así que la factura no se puede anular. Cobra la cuenta o, si se ofrece, usa Reabrir cuenta.",
+      "Estos platos se sirvieron o se cobran, así que la factura no se puede anular.",
     );
     const paidEs = await mount({
       customer: "Acme SL",

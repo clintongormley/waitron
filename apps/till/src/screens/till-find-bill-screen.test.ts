@@ -502,7 +502,7 @@ it("an error keeps the search and Days chip and Retry reads the same days again"
   await choose(el, "yesterday");
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-list-error] [role='alert']")?.textContent).toBe(
-      "The list could not be loaded. Try again.",
+      "The list could not be loaded.",
     ),
   );
   expect(searchField(el)).not.toBeNull();
@@ -1933,7 +1933,7 @@ it("offers Retry when the corrections cannot be read, still loading the bills", 
   const section = () => el.shadowRoot!.querySelector("[data-corrections]")!;
   await vi.waitFor(() =>
     expect(section().querySelector('[role="alert"]')!.textContent).toBe(
-      "The list could not be loaded. Try again.",
+      "The list could not be loaded.",
     ),
   );
   fail = false;
@@ -2268,12 +2268,8 @@ it("draws the bills strip's line whole at 390 px in Spanish, wrapping it rather 
 });
 
 it.each([
-  ["en-GB", "Unpaid bills and counter orders", "The list could not be loaded. Try again."],
-  [
-    "es-ES",
-    "Cuentas sin pagar y pedidos de mostrador",
-    "No se pudo cargar la lista. Inténtalo de nuevo.",
-  ],
+  ["en-GB", "Unpaid bills and counter orders", "The list could not be loaded."],
+  ["es-ES", "Cuentas sin pagar y pedidos de mostrador", "No se pudo cargar la lista."],
 ])(
   "offers one Retry under one heading when the unpaid bills and counter orders cannot be read (%s)",
   async (language, heading, words) => {
@@ -2497,7 +2493,7 @@ it("reaches Show more and Retry from the keyboard, keeping the sheet open and fo
   expect(words(focused()!)).toBe("Retry");
   expect(isOpen(strip)).toBe(true);
   expect(words(el.shadowRoot!.querySelector('[role="alert"]'))).toBe(
-    "The list could not be loaded. Try again.",
+    "The list could not be loaded.",
   );
   await userEvent.keyboard("{Home}");
   expect(focused()?.dataset.bill).toBe("counter-1");

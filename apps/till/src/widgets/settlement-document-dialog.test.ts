@@ -6,7 +6,7 @@ import type { TillSettlementDocumentDialog } from "./settlement-document-dialog.
 import { invoiceOf } from "../../test/bill-pay-app.js";
 import "./settlement-document-dialog.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import { es } from "../i18n/strings.js";
+import { en, es } from "../i18n/strings.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { InvoiceDeliveryAttempt, OriginalReceiptPrint } from "../api/invoice-delivery-api.js";
 import type { RoleEquipment } from "../api/device-session-api.js";
@@ -292,7 +292,7 @@ it.each(["F1", "F2"] as const)(
     ).toBe("A delivery attempt succeeded after all.");
     expect(
       el.shadowRoot!.querySelector("[data-test=delivery-late-check]")?.textContent?.trim(),
-    ).toBe("Check before trying again: it may already have been delivered.");
+    ).toBe("It may already have been delivered.");
   },
 );
 
@@ -922,12 +922,12 @@ describe("an original emailed or sent on A4 that may have arrived", () => {
       [
         "sent on A4",
         [attempt("a4-1", "a4", "unknown")],
-        invoiceType === "F1" ? "Check whether it printed." : "May not have been delivered.",
+        invoiceType === "F1" ? "It may already have printed." : "May not have been delivered.",
       ],
       [
         "held at the office printer",
         [attempt("a4-1", "a4", "unknown", "printer.offline")],
-        "May still print: check the printer first.",
+        "It may still print.",
       ],
       [
         "sent on A4 before a later email failed",
@@ -994,7 +994,11 @@ describe("one line about the receipt printer while the original is unsent", () =
       ),
     ].map((line) => line.textContent!.trim());
   const notSaid = {
-    en: ["no ticket will print", "Print from another device", "Choose one in Equipment"],
+    en: [
+      "no ticket will print",
+      "Print from another device",
+      en["document.no_receipt_printer_assigned"],
+    ],
     es: [
       es["document.printer_off_choose_other"].replace("{item}", "Bar"),
       es["document.printer_off_no_other"].replace("{item}", "Bar"),

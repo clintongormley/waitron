@@ -81,6 +81,5 @@ export function partyChangeMessage(change: PartyChange): string {
       () => change.tables.names,
     ),
     detail,
-    t("party.try_again"),
   ].join(" ");
 }

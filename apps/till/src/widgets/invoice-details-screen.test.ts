@@ -606,10 +606,7 @@ describe("till-invoice-details-screen's printer list", () => {
     const previous = currentLocale();
     try {
       for (const [locale, words] of [
-        [
-          "en",
-          "This device can no longer print invoices on that printer. Choose another, then Use full invoice again.",
-        ],
+        ["en", "This device can no longer print invoices on that printer."],
         ["es", es["invoice.delivery_printer_changed"]],
       ] as const) {
         setLocale(locale);

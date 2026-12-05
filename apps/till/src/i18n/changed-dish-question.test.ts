@@ -69,17 +69,17 @@ describe("the question about an amount off a dish whose price changed, in Spanis
     [
       "a reason's limit",
       { discounts: [{ discountId: "d-half", reasonId: "r-small", takes: "7.00", over: "1.00" }] },
-      "Si lo quitas o lo cambias, los descuentos «Small treat» suman 7,00\u00a0€, 1,00\u00a0€ más de su límite. Pide a alguien que pueda aprobarlo, mantenlo para seguir o vuelve atrás.",
+      "Si lo quitas o lo cambias, los descuentos «Small treat» suman 7,00\u00a0€, 1,00\u00a0€ más de su límite.",
     ],
     [
       "the bill's limit",
       { billLimit: "6.00" },
-      "Si lo quitas o lo cambias, los descuentos de la cuenta pasan de su límite de 6,00\u00a0€. Pide a alguien que pueda aprobarlo, mantenlo para seguir o vuelve atrás.",
+      "Si lo quitas o lo cambias, los descuentos de la cuenta pasan de su límite de 6,00\u00a0€.",
     ],
     [
       "a limit it does not name",
       {},
-      "Si lo quitas o lo cambias, los descuentos de la cuenta pasan de su límite. Pide a alguien que pueda aprobarlo, mantenlo para seguir o vuelve atrás.",
+      "Si lo quitas o lo cambias, los descuentos de la cuenta pasan de su límite.",
     ],
   ] as const)("says in Spanish that the answer takes discounts past %s", (_, past, words) => {
     setLocale("es");

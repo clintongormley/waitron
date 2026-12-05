@@ -13,8 +13,8 @@ const LANGUAGES = [
 ] as const;
 
 const TICKET_FAILED = {
-  "en-GB": { main: "Printer “Kitchen” could not print a ticket", hint: "Reprint it" },
-  "es-ES": { main: "Impresora «Cocina» no pudo imprimir un ticket", hint: "Vuelve a imprimirlo" },
+  "en-GB": { main: "Printer “Kitchen” could not print a ticket", hint: "" },
+  "es-ES": { main: "Impresora «Cocina» no pudo imprimir un ticket", hint: "" },
 } as const;
 
 describe.each(LANGUAGES)("staffNoticeText in %s", (locale, words) => {
@@ -44,17 +44,17 @@ describe.each(LANGUAGES)("staffNoticeText in %s", (locale, words) => {
     );
   });
 
-  it("says this device's own time is wrong and hints to correct it in its settings", () => {
+  it("says this device's own time is wrong", () => {
     setLocale(locale);
     expect(staffNoticeText({ code: "clock.device_wrong", params: {} }, true)).toEqual(
       locale === "en-GB"
         ? {
             main: "This device's time is wrong",
-            hint: "Correct it in this device's settings",
+            hint: "",
           }
         : {
             main: "La hora de este dispositivo es incorrecta",
-            hint: "Corrígela en los ajustes del dispositivo",
+            hint: "",
           },
     );
   });
@@ -137,14 +137,14 @@ describe.each(LANGUAGES)("staffNoticeText in %s", (locale, words) => {
     ["positive", { count: 12, held: 1 }],
     ["missing", { count: 12 }],
     ["a string", { count: 12, held: "0" }],
-  ])("points at the records set aside in Fiscal filing when the held count is %s", (_, params) => {
+  ])("says records may be held when the held count is %s", (_, params) => {
     setLocale(locale);
     expect(staffNoticeText({ code: "fiscal.records_unsent", params })).toEqual({
       main: words["staff_notice.fiscal.records_unsent"].replace("{n}", "12"),
       hint:
         locale === "en-GB"
-          ? "Check the records set aside under Fiscal filing in the dashboard"
-          : "Revisa los registros apartados en Remisión a la AEAT en el panel",
+          ? "Some records may be held for review"
+          : "Puede que haya registros apartados para revisión",
     });
   });
 
@@ -207,7 +207,7 @@ describe.each(LANGUAGES)("staffNoticeText in %s", (locale, words) => {
     ).toContain("$& {time}");
   });
 
-  it("words a failed ticket's notice with the printer's name and asks for a reprint", () => {
+  it("words a failed ticket's notice with the printer's name", () => {
     setLocale(locale);
     const printer = locale === "es-ES" ? "Cocina" : "Kitchen";
     expect(staffNoticeText({ code: "printer.ticket_failed", params: { printer } })).toEqual(

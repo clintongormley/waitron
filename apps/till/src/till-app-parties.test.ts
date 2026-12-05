@@ -6337,7 +6337,7 @@ describe("till-app: another device changed the table first", () => {
     const text = banner(el)!.textContent!;
     expect(text).toContain(t("party.changed").replace("{table}", "4"));
     expect(text).toContain(t("party.changed_tables").replace("{tables}", "4, 5"));
-    expect(text).toContain(t("party.try_again"));
+    expect(text).not.toContain("Check it and try again.");
 
     emit(tableOrder(el)!, "move-guests", { toTableId: "t9" });
     await flush(el);
@@ -9557,7 +9557,7 @@ describe("till-app: Current orders", () => {
     const text = banner(el)!.textContent!;
     expect(text).toContain(t("party.changed").replace("{table}", "4"));
     expect(text).toContain(t("party.changed_other"));
-    expect(text).toContain(t("party.try_again"));
+    expect(text).not.toContain("Check it and try again.");
 
     emit(tableOrder(el)!, "serve-lines", { items });
     await flush(el);
@@ -11281,7 +11281,7 @@ describe("till-app: recording an unpaid departure", () => {
     expect(tableOrder(el)!.party).toEqual(moved.party);
     const text = banner(el)!.textContent!;
     expect(text).toContain(t("party.changed").replace("{table}", "4"));
-    expect(text).toContain(t("party.try_again"));
+    expect(text).not.toContain("Check it and try again.");
 
     emit(tableOrder(el)!, "record-unpaid-departure", { workingOrderId: "wo-4" });
     await flush(el);

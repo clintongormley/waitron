@@ -538,9 +538,9 @@ describe("equipment dialog NFC", () => {
     );
   });
   it.each([
-    ["en", "That sticker could not be read as Waitron equipment. Hold it still and try again."],
+    ["en", "That sticker could not be read as Waitron equipment."],
     ["es", es["equipment.nfc_not_ours"]],
-  ] as const)("says how to retry a sticker it does not recognise (%s)", async (locale, words) => {
+  ] as const)("says it did not recognise a sticker (%s)", async (locale, words) => {
     installNfc();
     setLocale(locale);
     const el = await mount();
@@ -753,7 +753,7 @@ describe("equipment dialog NFC", () => {
     nfc.read(code("printer", PRINTER_ID));
     el.answered(seen[0]!, NFC_EQUIPMENT);
     await el.updateComplete;
-    expect(line(el)).toBe("This printer has no pick-up role. Choose one above.");
+    expect(line(el)).toBe("This printer has no pick-up role.");
     nfc.read(code("printer", PRINTER_ID));
     el.answered(seen[1]!, {
       roles: NFC_EQUIPMENT.roles.map((role) =>
@@ -841,7 +841,7 @@ describe("equipment dialog NFC", () => {
     expect(line(el)).toBe(HINT);
     el.answered(seen[1]!, NFC_EQUIPMENT);
     await el.updateComplete;
-    expect(line(el)).toBe("This printer has no pick-up role. Choose one above.");
+    expect(line(el)).toBe("This printer has no pick-up role.");
   });
   it("an earlier tap's answer leaves a later reading error said", async () => {
     installNfc();
@@ -866,7 +866,7 @@ describe("equipment dialog NFC", () => {
       let shown = HINT;
       if (later === "a later tap") {
         (await reader()).read("garbage");
-        shown = "That sticker could not be read as Waitron equipment. Hold it still and try again.";
+        shown = "That sticker could not be read as Waitron equipment.";
       } else if (later === "a later choice")
         await chooseOption(
           el.shadowRoot!.querySelector<WtCombobox>('wt-combobox[name="receiptPrinterId"]')!,

@@ -99,7 +99,7 @@ const states: [string, () => ChangedDishView][] = [
     () => ({
       ...base,
       items: [item(burger)],
-      refusal: `${t("discount_check.not_permitted")} ${t("discount_check.approve_or_keep")}`,
+      refusal: t("discount_check.not_permitted"),
       approve: t("discount_check.ask_approval"),
     }),
   ],

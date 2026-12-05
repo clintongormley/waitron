@@ -711,7 +711,7 @@ describe("till-device-sheet: the Invoice printer row", () => {
   ] as const)(
     "starts the %s row's refusal under its label, not at the box's edge",
     async (role, name) => {
-      const words = "This device can no longer print invoices on that printer. Choose another.";
+      const words = "This device can no longer print invoices on that printer.";
       const { el } = await mountInvoice({
         ...(role === "receipt" ? { invoicePrinter: null } : {}),
         errors: { [role]: words },

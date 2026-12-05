@@ -397,9 +397,7 @@ describe("the full invoice's address search", () => {
     await choose(el, { ...MADRID, countryCode: "PT" });
     expect(value(el, "address")).toBe("Calle Mía 5");
     expect(value(el, "postalCode")).toBe("");
-    expect(lookup(el)!.message).toBe(
-      "That address is not in Spain. Choose another or edit the street address.",
-    );
+    expect(lookup(el)!.message).toBe("That address is not in Spain.");
     await chooseCountry(el, "PT");
     expect(lookup(el)!.message).toBe("");
   });

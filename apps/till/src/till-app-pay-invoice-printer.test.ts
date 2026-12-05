@@ -219,7 +219,7 @@ describe("till-app: Pay's Invoice printer row", () => {
     await chooseOption(row(el, "invoicePrinterId")!, "p2");
     await flush(el, 6);
 
-    expect(row(el, "invoicePrinterId")!.error).toBe(t("invoice.printer_gone"));
+    expect(row(el, "invoicePrinterId")!.error).toBe(t("invoice.delivery_printer_changed"));
     expect(vi.mocked(api.getInvoiceDeliveryOptions).mock.calls.length).toBe(reads + 1);
     expect(equipmentSent(api)).toEqual([]);
   });

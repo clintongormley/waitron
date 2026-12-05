@@ -1031,7 +1031,7 @@ describe("till-app: a refused adjustment", () => {
     await press(el, inDialog(el, "[data-adjust-continue]"));
 
     expect(bottomMessage(el)).toBe(
-      "This would raise the bill above the limit for a simplified invoice. Take more off, or Close, choose Full invoice on the bill, and try again.",
+      "This would raise the bill above the limit for a simplified invoice.",
     );
     expect(dialog(el)!.shadowRoot!.querySelector("[data-adjust-confirm]")).toBeNull();
     expect(

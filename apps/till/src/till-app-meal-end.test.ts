@@ -698,7 +698,7 @@ describe("till-app: Print the bill", () => {
     expect(tableOrder(el).party!.revision).toBe(5);
     const said = banner(el)!.textContent!;
     expect(said).toContain(t("party.changed").replace("{table}", "4"));
-    expect(said).toContain(t("party.try_again"));
+    expect(said).not.toContain("Check it and try again.");
 
     await printBill(el);
     expect(endMeal).toHaveBeenCalledTimes(2);
@@ -1097,7 +1097,7 @@ describe("till-app: a refusal after a send that got no answer", () => {
     expect(said).toContain(codeMessage("meal_end.already_issued"));
     expect(said).not.toContain(codeMessage("meal_end.no_printer"));
     expect(said).not.toContain(t("meal_end.unconfirmed"));
-    expect(said).not.toContain(t("party.try_again"));
+    expect(said).not.toContain("Another device changed");
   };
 
   it("says the bill has its receipt when the read after a refused resend finds it, and the bill is no longer in doubt", async () => {
@@ -1230,7 +1230,7 @@ describe("till-app: a refusal after a send that got no answer", () => {
 
     expect(tableOrder(el).party!.revision).toBe(5);
     expectWarned(el);
-    expect(banner(el)!.textContent).not.toContain(t("party.try_again"));
+    expect(banner(el)!.textContent).not.toContain("Another device changed");
     await printBill(el);
     expect(new Set(submissionIds(endMeal)).size).toBe(1);
   });
@@ -1256,7 +1256,7 @@ describe("till-app: a refusal after a send that got no answer", () => {
 
     expect(tableOrder(el).party!.revision).toBe(5);
     expectWarned(el);
-    expect(banner(el)!.textContent).not.toContain(t("party.try_again"));
+    expect(banner(el)!.textContent).not.toContain("Another device changed");
   });
 
   it.each([
@@ -1738,7 +1738,8 @@ describe("till-app: a print's answer arriving after staff moved on", () => {
 
     await showBill(el, "wo-4");
 
-    expect(banner(el)!.textContent).toContain(t("party.try_again"));
+    expect(banner(el)!.textContent).toContain(t("party.changed").replace("{table}", "4"));
+    expect(banner(el)!.textContent).not.toContain("Check it and try again.");
   });
 
   it("carries a kept answer to no later visit", async () => {
@@ -2091,7 +2092,8 @@ describe("till-app: a print's answer arriving after staff moved on", () => {
       expect(endMeal).toHaveBeenCalledOnce();
 
       await showBill(el, "wo-9");
-      expect(banner(el)!.textContent).toContain(t("party.try_again"));
+      expect(banner(el)!.textContent).toContain(t("party.changed").replace("{table}", "4"));
+      expect(banner(el)!.textContent).not.toContain("Check it and try again.");
     },
   );
 

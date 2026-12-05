@@ -291,7 +291,7 @@ it.each([false, true, "orderless"])(
     expect(receiptStatus).toHaveBeenCalledTimes(receiptReads + 1);
     expect(deliveries).toHaveBeenCalledTimes(deliveryReads + 1);
     expect(part(el, "delivery-refused").textContent).toContain(
-      "This invoice is already waiting for delivery. Check its status before trying again.",
+      "This invoice is already waiting for delivery.",
     );
   },
 );
@@ -656,7 +656,7 @@ it("an orderless R1's refused email shows the refusal in the delivery block", as
   expect(part(el, "delivery-refused")).toBeNull();
   await press(el, "email-again");
   expect(part(el, "delivery-refused").textContent!.trim()).toBe(
-    "This invoice can't be emailed from this box. In the dashboard, check the mail server in System → Email and the Email field on the department's Receipts tab in Departments and zones.",
+    "This invoice can't be emailed from this box.",
   );
 });
 

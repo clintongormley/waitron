@@ -432,7 +432,7 @@ como uno.
 
 Mientras el servicio de hora del servidor mantiene su reloj en hora por internet, el servidor se fía
 de su propio reloj: un dispositivo TPV con la sesión iniciada que se aleja de él más de un minuto
-muestra **La hora de este dispositivo es incorrecta · Corrígela en los ajustes del dispositivo**, y la
+muestra **La hora de este dispositivo es incorrecta**, y la
 campana no avisa por la hora de los dispositivos.
 
 Si no, cuando dos o más dispositivos coinciden entre sí en que el reloj del servidor va desviado más de un

@@ -266,7 +266,7 @@ export class PayInvoicePrinter implements ReactiveController {
           !definitelyRefused(error)
             ? t("bill_pay.invoice_unanswered")
             : gone
-              ? t("invoice.printer_gone")
+              ? t("invoice.delivery_printer_changed")
               : refusal.message,
         );
       if (gone) await this.read(billId);

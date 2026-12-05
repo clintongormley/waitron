@@ -9555,7 +9555,7 @@ describe("till-app: a party bill's receipt language", () => {
     await choose(el, "ca-ES");
 
     expect(text(el.shadowRoot!.querySelector('[role="alert"]'))).toContain(
-      "No se pudo guardar el idioma del ticket, inténtalo de nuevo",
+      "No se ha podido guardar el idioma del ticket.",
     );
     expect(text(billLanguageLine(el))).toBe("Ticket en español · Cambiar");
 

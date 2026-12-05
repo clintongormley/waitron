@@ -2697,7 +2697,8 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         const before = reads();
         await pressSplit(el);
 
-        expect(said(el)).toContain(t("party.try_again"));
+        expect(said(el)).toContain("Another device changed");
+        expect(said(el)).not.toContain("Check it and try again.");
         expect(banner(el)).toBeNull();
         expect(panelOpen(el)).toBe(true);
         const after = reads();

@@ -256,9 +256,7 @@ describe("the question about an amount off a dish whose price changed", () => {
 
       const view = question.view!;
       expect(view.items.map((item) => item.error)).toEqual([null, null]);
-      expect(view.refusal).toBe(
-        "A new amount is more than its discount now takes: enter a smaller one. Keep it to carry on, or go back.",
-      );
+      expect(view.refusal).toBe("The new amount is more than the discount now takes off.");
       // A request's refusal alone never disables the action (design-system.md → Forms).
       expect(view.ready).toBe(true);
       fire("changed-dish-amount", { discountId: "d-burger", value: "1.00" });
@@ -274,9 +272,7 @@ describe("the question about an amount off a dish whose price changed", () => {
     fire("changed-dish-choose", { discountId: "d-burger", choice: "remove" });
 
     expect(question.ask(notPermitted, request())).toBe(true);
-    expect(question.view!.refusal).toBe(
-      "You may not change or remove discounts. Ask someone who can approve it, keep it to carry on, or go back.",
-    );
+    expect(question.view!.refusal).toBe("You may not change or remove discounts.");
 
     fire("changed-dish-choose", { discountId: "d-burger", choice: "keep" });
     expect(sent.at(-1)).toEqual([{ discountId: "d-burger", choice: "keep" }]);
@@ -290,25 +286,25 @@ describe("the question about an amount off a dish whose price changed", () => {
       "en",
       "a reason's limit",
       pastReason("1.00"),
-      "Removing or changing it makes Small treat discounts take €7.00, €1.00 over its limit. Ask someone who can approve it, keep it to carry on, or go back.",
+      "Removing or changing it makes Small treat discounts take €7.00, €1.00 over its limit.",
     ],
     [
       "en",
       "a reason's limit by no stated amount",
       pastReason(null),
-      "Removing or changing it takes Small treat discounts past its limit. Ask someone who can approve it, keep it to carry on, or go back.",
+      "Removing or changing it takes Small treat discounts past its limit.",
     ],
     [
       "en",
       "the bill's limit",
       { billLimit: "6.00" },
-      "Removing or changing it takes the bill's discounts past their €6.00 limit. Ask someone who can approve it, keep it to carry on, or go back.",
+      "Removing or changing it takes the bill's discounts past their €6.00 limit.",
     ],
     [
       "en",
       "a limit it does not name",
       {},
-      "Removing or changing it takes the bill's discounts past their limit. Ask someone who can approve it, keep it to carry on, or go back.",
+      "Removing or changing it takes the bill's discounts past their limit.",
     ],
   ] as const)(
     "asks again, keeping the answers, when the box says they take discounts past %s (%s)",
@@ -365,12 +361,12 @@ describe("the question about an amount off a dish whose price changed", () => {
     [
       "the person may not change discounts",
       notPermitted,
-      "You may not change or remove discounts. Ask someone who can approve it, keep it to carry on, or go back.",
+      "You may not change or remove discounts.",
     ],
     [
       "the answers take discounts past a limit",
       { code: "adjustment.approval_required", approval: "limit", billLimit: "6.00" },
-      "Removing or changing it takes the bill's discounts past their €6.00 limit. Ask someone who can approve it, keep it to carry on, or go back.",
+      "Removing or changing it takes the bill's discounts past their €6.00 limit.",
     ],
   ] as const)(
     "offers an approver's PIN when %s, and sends the same answers again with the approver",
@@ -390,7 +386,7 @@ describe("the question about an amount off a dish whose price changed", () => {
       expect(question.view!.approval).toEqual({
         authorizers: [martha],
         error: null,
-        prompt: words.slice(0, words.indexOf(" Ask someone")),
+        prompt: words,
       });
       expect(resend).toHaveBeenCalledTimes(1);
 
@@ -473,14 +469,8 @@ describe("the question about an amount off a dish whose price changed", () => {
   });
 
   it.each([
-    [
-      "en",
-      "That PIN was not accepted, or this person may not approve discounts. Try the PIN again or choose someone who can.",
-    ],
-    [
-      "es",
-      "No se ha aceptado ese PIN o esta persona no puede aprobar descuentos. Vuelve a escribir el PIN o elige a alguien que pueda.",
-    ],
+    ["en", "That PIN was not accepted, or this person may not approve discounts."],
+    ["es", "No se ha aceptado ese PIN o esta persona no puede aprobar descuentos."],
   ] as const)(
     "says on the approver's step that the PIN was not accepted or the person may not approve discounts (%s)",
     async (locale, words) => {
@@ -556,9 +546,7 @@ describe("the question about an amount off a dish whose price changed", () => {
 
     question.ask({ code: "adjustment.exceeds_amount" }, request());
 
-    expect(question.view!.refusal).toBe(
-      "A new amount is more than its discount now takes: enter a smaller one. Keep it to carry on, or go back.",
-    );
+    expect(question.view!.refusal).toBe("The new amount is more than the discount now takes off.");
     expect(question.view!.approve).toBeNull();
   });
 });

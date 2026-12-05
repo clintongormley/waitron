@@ -229,11 +229,7 @@ describe("till-ticket-view", () => {
       "Printing failed. Automatic retry is pending.",
       null,
     ],
-    [
-      { status: "failed", jobId: "original", canRetry: true },
-      "Printing failed. Retry the original.",
-      "retry-receipt",
-    ],
+    [{ status: "failed", jobId: "original", canRetry: true }, "Printing failed.", "retry-receipt"],
     [
       { status: "done", jobId: "original", canRetry: false },
       "Printing completed. Hand the original to the customer.",
@@ -281,8 +277,7 @@ describe("till-ticket-view", () => {
     },
   );
 
-  const deletedPrinterEn =
-    "The printer was deleted. Waitron won't retry the original there. Open “Print/Reprint” to see the available print options.";
+  const deletedPrinterEn = "The printer was deleted. Waitron won't retry the original there.";
   const deletedPrinterEs = es["invoice.print_failed_deleted_choose"];
 
   it.each([
@@ -293,7 +288,7 @@ describe("till-ticket-view", () => {
     ["R1", "en-GB", deletedPrinterEn, "Automatic retry"],
     ["R1", "es-ES", deletedPrinterEs, es["invoice.print_auto_retry"]],
   ] as const)(
-    "points staff to Print/Reprint after a printer was deleted for a failed %s original in %s",
+    "says the printer was deleted and keeps Print/Reprint available for a failed %s original in %s",
     async (invoiceType, locale, message, autoRetry) => {
       setLocale(locale);
       const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
@@ -310,14 +305,13 @@ describe("till-ticket-view", () => {
         },
         originalReceiptAvailable: invoiceType === "F1",
       });
-      const status = el.shadowRoot!.querySelector("[data-test=original-delivery]")!.textContent!;
-      expect(status).toContain(message);
+      const status = el.shadowRoot!.querySelector("[data-test=original-delivery]")!;
+      expect(status.querySelector("p:not([role])")?.textContent?.trim()).toBe(message);
       const printLabel = el
         .shadowRoot!.querySelector("[data-test=document-print-toggle]")!
         .textContent!.trim();
-      expect(printLabel).not.toBe("");
-      expect(status).toContain(printLabel);
-      expect(status).not.toContain(autoRetry);
+      expect(printLabel).toBe(locale === "en-GB" ? "Print/Reprint" : es["document.print"]);
+      expect(status.textContent).not.toContain(autoRetry);
       for (const name of ["print-receipt", "retry-receipt"]) {
         expect(el.shadowRoot!.querySelector(`[data-test=${name}]`)).toBeNull();
       }
@@ -993,8 +987,8 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
     ],
     [
       { status: "unknown", printerHold: "paper_out" },
-      "May still print: check the printer first.",
-      "Puede que aún se imprima: comprueba primero la impresora.",
+      "It may still print.",
+      "Puede que aún se imprima.",
     ],
   ] as const)("words the current attempt %j in English and Spanish", async (over, en, es) => {
     const { el } = await mountF1({ deliveries: statusOf(attempt(over)) });
@@ -1186,7 +1180,7 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
       deliveriesReadFailed: true,
     });
     expect(button(el, "delivery-read-failed")!.textContent!.trim()).toBe(
-      "Could not check the invoice's delivery. Check again.",
+      "Could not check the invoice's delivery.",
     );
     expect(line(el)).toBe("Waiting for the office printer.");
     expect(button(el, "receipt-instead")).not.toBeNull();
@@ -1194,7 +1188,7 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
     el.requestUpdate();
     await el.updateComplete;
     expect(button(el, "delivery-read-failed")!.textContent!.trim()).toBe(
-      "No se ha podido comprobar la entrega de la factura. Vuelve a comprobarla.",
+      "No se ha podido comprobar la entrega de la factura.",
     );
   });
 
@@ -1505,15 +1499,13 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
     });
     const section = button(el, "original-delivery")!;
     expect(section.querySelector("[data-test=delivery-refused]")!.textContent!.trim()).toBe(
-      "This invoice is already waiting for delivery. Check its status before trying again.",
+      "This invoice is already waiting for delivery.",
     );
     expect(section.querySelector("[data-test=delivery-read-failed]")).not.toBeNull();
     expect(section.querySelector("[data-test=receipt-instead]")).not.toBeNull();
     el.deliveryRefusal = {};
     await el.updateComplete;
-    expect(button(el, "delivery-refused")!.textContent!.trim()).toBe(
-      "Could not send the invoice, try again",
-    );
+    expect(button(el, "delivery-refused")!.textContent!.trim()).toBe("Could not send the invoice.");
     el.deliveryRefusal = undefined;
     await el.updateComplete;
     expect(button(el, "delivery-refused")).toBeNull();
@@ -1821,7 +1813,7 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
 
     describe("an earlier attempt that was delivered after all", () => {
       const FACT = "A delivery attempt succeeded after all.";
-      const CHECK = "Check before trying again: it may already have been delivered.";
+      const CHECK = "It may already have been delivered.";
       const fact = (el: TillTicketView) => button(el, "delivery-late-success");
       const check = (el: TillTicketView) => button(el, "delivery-late-check");
       const words = (line: HTMLElement | null) => line?.textContent?.trim();
@@ -1887,19 +1879,21 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
           },
         );
 
-        it("does not ask for a receipt to be retried without checking", async () => {
+        it("keeps the possible earlier delivery visible when printing failed", async () => {
           const { el } = await mountF1({
             deliveries: behind(attempt({ id: "d2", medium: "receipt", status: "failed" })),
             originalReceiptPrint: { status: "failed", jobId: "original", canRetry: true },
           });
           const section = button(el, "original-delivery")!.textContent!;
-          expect(section).toContain("Printing failed. Check before printing again.");
+          expect(section).toContain(
+            "Printing failed, but the invoice may already have been delivered.",
+          );
           expect(section).not.toContain("Retry the original.");
           setLocale("es-ES");
           el.requestUpdate();
           await el.updateComplete;
           expect(button(el, "original-delivery")!.textContent).toContain(
-            "La impresión falló. Compruébalo antes de volver a imprimir.",
+            "La impresión falló, pero puede que la factura ya se haya entregado.",
           );
         });
 
@@ -1919,9 +1913,7 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
             }),
             originalReceiptPrint: { status: "failed", jobId: "original", canRetry: true },
           });
-          expect(button(el, "original-delivery")!.textContent).toContain(
-            "Printing failed. Retry the original.",
-          );
+          expect(button(el, "original-delivery")!.textContent).toContain("Printing failed.");
         });
 
         it("warns of nothing once the original was delivered", async () => {
@@ -2035,9 +2027,7 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
         setLocale("es-ES");
         const { el } = await mountF1({ deliveries: behind(failedAgain) });
         expect(words(fact(el))).toBe("Un intento de entrega se completó al final.");
-        expect(words(check(el))).toBe(
-          "Compruébalo antes de intentarlo de nuevo: puede que ya se haya entregado.",
-        );
+        expect(words(check(el))).toBe("Puede que ya se haya entregado.");
       });
 
       it("says nothing when no attempt was delivered late", async () => {
@@ -2131,7 +2121,7 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
             deliveries: behind(held),
             originalReceiptPrint: handedOver,
           });
-          expect(line(el)).toBe("May still print: check the printer first.");
+          expect(line(el)).toBe("It may still print.");
         });
 
         it("keeps a failure's words when nothing was delivered late", async () => {
@@ -2469,7 +2459,7 @@ describe("A790 recorded document then printer", () => {
       uiText("document.no_receipt_printer_assigned"),
     ],
   ] as const)(
-    "says what to do in place of %s's button once the read finds no receipt printer",
+    "explains why %s's button is unavailable once the read finds no receipt printer",
     async (_name, invoiceType, originalReceiptPrint, action, words) => {
       const { el } = await mountChoice(
         {

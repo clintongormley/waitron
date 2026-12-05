@@ -403,19 +403,19 @@ it("says on a sent Counter order why only Remove it is offered, naming no paymen
     en["discount_check.placed_remove_only"],
     es["discount_check.placed_remove_only"],
   ]).toEqual([
-    "A different discount cannot be given once the order is sent. Remove it, then try again.",
-    "Con el pedido ya enviado no se puede dar otro descuento. Quítalo y vuelve a intentarlo.",
+    "A different discount cannot be given once the order is sent.",
+    "Con el pedido ya enviado no se puede dar otro descuento.",
   ]);
 });
 
-it("says a receipt has no printer on this device, and what to do, in both languages", () => {
+it("says a receipt has no printer on this device in both languages", () => {
   expect([en["document.no_receipt_printer"], es["document.no_receipt_printer"]]).toEqual([
-    "No receipt printer is assigned and switched on for this device. Choose one in Equipment, then try again.",
-    "Este dispositivo no tiene ninguna impresora de tickets asignada y activada. Elige una en Equipo e inténtalo de nuevo.",
+    "No receipt printer is assigned and switched on for this device.",
+    "Este dispositivo no tiene ninguna impresora de tickets asignada y activada.",
   ]);
 });
 
-it("says no receipt printer is assigned to this device, and what to do, in both languages", () => {
+it("says no receipt printer is assigned to this device in both languages", () => {
   expect(
     (
       [
@@ -426,16 +426,16 @@ it("says no receipt printer is assigned to this device, and what to do, in both 
     ).map((key) => [en[key], es[key]]),
   ).toEqual([
     [
-      "No receipt printer is assigned to this device. Choose one in Equipment, then try again.",
-      "Este dispositivo no tiene ninguna impresora de tickets asignada. Elige una en Equipo e inténtalo de nuevo.",
+      "No receipt printer is assigned to this device.",
+      "Este dispositivo no tiene ninguna impresora de tickets asignada.",
     ],
     [
-      "No receipt printer is assigned to this device. Choose one in Equipment, or print the copy from another device.",
-      "Este dispositivo no tiene ninguna impresora de tickets asignada. Elige una en Equipo o imprime la copia desde otro dispositivo.",
+      "This device has no receipt printer assigned to print the copy.",
+      "Este dispositivo no tiene ninguna impresora de tickets asignada para imprimir la copia.",
     ],
     [
-      "No receipt printer is assigned to this device to print the invoice on. Choose one in Equipment, then try again.",
-      "Este dispositivo no tiene ninguna impresora de tickets asignada para imprimir la factura. Elige una en Equipo e inténtalo de nuevo.",
+      "No receipt printer is assigned to this device to print the invoice on.",
+      "Este dispositivo no tiene ninguna impresora de tickets asignada para imprimir la factura.",
     ],
   ]);
 });
@@ -721,8 +721,8 @@ describe("a corrective receipt corrects a receipt, a corrective invoice a full i
   it.each<[StringKey, string, string]>([
     [
       "split.refused_not_permitted",
-      "The person who approved this cannot issue corrective receipts and invoices. Choose someone who can.",
-      "La persona que lo ha aprobado no puede emitir tickets y facturas rectificativos. Elige a alguien que pueda.",
+      "The person who approved this cannot issue corrective receipts and invoices.",
+      "La persona que lo ha aprobado no puede emitir tickets y facturas rectificativos.",
     ],
     [
       "find_page.replacement",

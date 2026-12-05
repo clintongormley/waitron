@@ -398,7 +398,7 @@ one network address count as one. Station screens do not send their clock.
 
 While the box's time service keeps its clock right over the internet, the box trusts its own clock:
 a POS device where someone is signed in, more than a minute away from it, shows **This
-device's time is wrong · Correct it in this device's settings**, and the bell does not warn about
+device's time is wrong**, and the bell does not warn about
 the devices' clocks.
 
 Otherwise, when two or more devices agree with each other that the box's clock is more than a minute
