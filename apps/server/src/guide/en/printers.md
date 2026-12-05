@@ -64,7 +64,7 @@ name and settings. Assign its devices and device profiles again.
 
 After importing a configuration, find its A4 printers with **Add a printer** and add them again.
 
-In **Devices**, choose **Edit** from the device's row menu.
+In **Devices**, click the device's row to edit it.
 Choose **Inherit** to follow the profile's equipment, or choose a named item to set it on this
 device. Where a device uses that kind of equipment, a blank cell in **Devices** follows the profile.
 
@@ -150,7 +150,9 @@ If no provider is connected, choose **Configure card providers** to set one up f
 Keep the ticks for profiles that should use a new reader and choose **Save profiles**, or choose
 **Leave unassigned**.
 
-Before paying, open **Hardware → Devices**, select your device and choose **Edit** to set its card reader. If a card reader’s battery percentage is missing, check its charge on the reader itself.
+Click a reader’s row to edit it. You can also open a reader or device in another tab from the browser’s link menu.
+
+Before paying, open **Devices** in **Hardware** and click your device’s row to set its card reader. If a card reader’s battery percentage is missing, check its charge on the reader itself.
 
 To let staff pick a reader up by scanning it, choose **QR label…** in its menu and stick the label
 on it. In Chrome on an Android phone, **NFC sticker…** writes a sticker they tap instead.

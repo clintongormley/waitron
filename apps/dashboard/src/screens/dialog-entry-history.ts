@@ -36,6 +36,12 @@ export class DialogEntryHistory {
     }
   }
 
+  close(id: string): void {
+    if (this.url.read(this.key) !== id) return;
+    if (this.owns(id)) history.back();
+    else void this.url.write({ [this.key]: null }, true);
+  }
+
   owns(id: string): boolean {
     const position = navigationGuardFor(window)?.position;
     if (position) return position.epoch === this.#epoch && this.#pushed.get(position.index) === id;

@@ -76,3 +76,26 @@ it("uses the current history entry when there is no guard", async () => {
   history.replaceState(null, "", "/orders/order/first");
   expect(entries.owns("first")).toBe(false);
 });
+
+it("closes its own entry with Back and keeps the entry for Forward", async () => {
+  const { entries, guard } = setup();
+  await entries.push("first");
+  const closed = new Promise<void>((resolve) =>
+    window.addEventListener("popstate", () => resolve(), { once: true }),
+  );
+  entries.close("first");
+  await closed;
+  expect(location.pathname).toBe("/orders");
+  expect(guard.position.index).toBe(0);
+  history.forward();
+  await expect.poll(() => location.pathname).toBe("/orders/order/first");
+});
+
+it("drops a direct address in place and preserves the rest of the address", async () => {
+  const { entries, guard } = setup();
+  await guard.write("/orders/order/first/status/paid?demo=1#keep", true);
+  entries.close("first");
+  await expect.poll(() => location.pathname).toBe("/orders/status/paid");
+  expect(location.search + location.hash).toBe("?demo=1#keep");
+  expect(guard.position.index).toBe(0);
+});

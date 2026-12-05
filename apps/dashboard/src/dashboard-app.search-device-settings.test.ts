@@ -42,6 +42,7 @@ it.each(["en-GB", "es-ES"])(
     const closed = dialogClosed(modal);
     await userEvent.click(modal.querySelector<HTMLElement>("[data-test=edit-cancel]")!);
     await closed;
+    await expect.poll(() => location.pathname).toBe("/devices");
     expect(fetchImpl.mock.calls.slice(start).filter(([, init]) => init.method !== "GET")).toEqual(
       [],
     );

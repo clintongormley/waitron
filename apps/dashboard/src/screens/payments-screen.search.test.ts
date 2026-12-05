@@ -34,9 +34,53 @@ it.each(["en-GB", "es-ES"])(
     );
     expect(new Map(declared)).toEqual(new Map(actual));
     expect(declared).toHaveLength(new Map(declared).size);
-    expect(location.pathname).toBe("/payments");
+    expect(location.pathname).toBe("/payments/reader/r1");
   },
 );
+it("opens the reader row link after slight pointer movement and returns focus on Back", async () => {
+  const { app } = await mountReaderApp();
+  const screen = readerScreen(app);
+  const table = () => screen.shadowRoot!.querySelector("wt-data-table")?.shadowRoot;
+  const links = () => [
+    ...(table()?.querySelectorAll<HTMLAnchorElement>('tbody a[href]:not([aria-hidden="true"])') ??
+      []),
+  ];
+  await expect
+    .poll(() => links().map((link) => [link.pathname, link.getAttribute("aria-label")]))
+    .toEqual([["/payments/reader/r1", `${t("action.edit")}: Counter`]]);
+  const link = links()[0]!;
+  const push = vi.spyOn(history, "pushState");
+  await userEvent.dragAndDrop(link, link, {
+    sourcePosition: { x: 8, y: 12 },
+    targetPosition: { x: 20, y: 12 },
+  });
+  const modal = await readyReaderEditor(app);
+  expect(location.pathname).toBe("/payments/reader/r1");
+  expect(push).toHaveBeenCalledTimes(1);
+
+  const name = modal.querySelector("[name=reader-name]")!;
+  name.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Draft" } }));
+  const question = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
+  history.back();
+  await expect.poll(() => question.open).toBe(true);
+  await userEvent.click(question.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!);
+  await expect.poll(() => question.open).toBe(false);
+  expect(location.pathname).toBe("/payments/reader/r1");
+  expect(name).toHaveProperty("value", "Draft");
+
+  history.back();
+  await expect.poll(() => question.open).toBe(true);
+  await userEvent.click(question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!);
+  await expect.poll(() => screen.shadowRoot!.querySelector("[data-test=reader-editor]")).toBeNull();
+  await expect.poll(() => table()?.activeElement).toBe(link);
+  expect(location.pathname).toBe("/payments");
+
+  history.forward();
+  const reopened = await readyReaderEditor(app);
+  expect(reopened.querySelector("[name=reader-name]")).toHaveProperty("value", "Counter");
+  expect(location.pathname).toBe("/payments/reader/r1");
+});
+
 it("linked reader follows history/remount and close/unknown cleanup", async () => {
   const { app } = await mountReaderApp();
   const push = vi.spyOn(history, "pushState");
@@ -68,6 +112,7 @@ it("linked reader follows history/remount and close/unknown cleanup", async () =
   );
   await expect.poll(() => location.pathname).toBe("/payments");
   expect(screen.shadowRoot!.querySelector("[data-test=reader-editor]")).toBeNull();
+  expect(screen.shadowRoot!.textContent).toContain(codeMessage("reader.not_found"));
 });
 it("live reads retain the linked draft and disappearance clears its address", async () => {
   let rows = [reader];

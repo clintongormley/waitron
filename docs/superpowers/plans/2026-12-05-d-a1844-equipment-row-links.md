@@ -7,6 +7,9 @@ Printers have separate editor flows and follow in a later batch.
 [Owner’s review note on #5094](https://github.com/clintongormley/waitron/pull/5094#issuecomment-7407542884) ·
 [Rollout](2026-12-04-d-a1844-dashboard-item-links.md)
 
+The watcher cleared this slice on 5 December at 11:17 CET. Share the close step between these two
+screens, keep Orders and Extras/Options as they are, and split the history rules from screen tests.
+
 ## Build and test
 
 - [ ] In `apps/dashboard/src/screens/payments-screen.search.test.ts` and `devices-screen.test.ts`,
@@ -24,9 +27,9 @@ Printers have separate editor flows and follow in a later batch.
       and the existing Details, Unpair, label, Delete and pairing actions, APIs and permissions.
 - [ ] On Cancel, Escape or Save, go Back for an entry this screen pushed and replace just the item
       pair for a direct or search entry. Tear down the draft before navigating, and close after Save
-      only if the existing checks say the draft is clean. Wait for `wt-close` in close tests. For both
-      screens check Keep and Discard on Back, and that dirty Cancel asks once. A failed list read keeps
-      the address. When a successful read finds the item gone, show its existing `reader.not_found` or
+      only if the existing checks say the draft is clean. Check the choice of Back or replacement in
+      `dialog-entry-history.test.ts`. Check Keep and Discard on Back in Card readers and dirty Cancel
+      in Devices. Wait for `wt-close` where the close handler acts. A failed list read keeps the address. When a successful read finds the item gone, show its existing `reader.not_found` or
       `device.not_found` notice and apply the same Back-or-replace rule after forced draft teardown.
       Keep the live-disappearance, Card readers remount and direct close assertions.
 
@@ -39,4 +42,6 @@ Try Cmd/Ctrl-click, middle-click, Copy link and direct entry with the original l
 
 Update `docs/backlog.md`, the row-link section of `docs/developers/design-system.md` and the Devices
 and Card readers passages of `apps/server/src/guide/{en,es}/printers.md`. Expect about 160 added
-product lines, 185 added test lines and up to 25 guide and backlog lines.
+product lines, 185 added test lines and up to 25 guide and backlog lines. Allow about 60 added lines
+each in `payments-screen.ts` and `devices-screen.ts`, with the shared close step in
+`dialog-entry-history.ts`. The net change in `payments-screen.ts` stays under its 2,750-line cap.

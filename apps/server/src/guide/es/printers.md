@@ -73,7 +73,7 @@ Conserva su nombre y ajustes guardados. Vuelve a asignar sus dispositivos y perf
 
 Después de importar una configuración, busca sus impresoras A4 con **Añadir impresora** y vuelve a añadirlas.
 
-En **Dispositivos**, elige **Editar** en el menú de la fila del dispositivo. Elige **Heredar** para
+En **Dispositivos**, haz clic en la fila del dispositivo para editarlo. Elige **Heredar** para
 seguir la configuración del perfil o elige un elemento para fijarlo en este dispositivo. En las
 columnas de equipamiento que usa el dispositivo, una celda vacía indica que sigue el perfil.
 
@@ -161,7 +161,9 @@ Si no hay ningún proveedor conectado, elige **Configurar proveedores de tarjeta
 Deja marcados los perfiles que deben usar el lector nuevo y elige **Guardar perfiles**, o elige
 **Dejar sin asignar**.
 
-Antes de cobrar, abre **Hardware → Dispositivos**, selecciona tu dispositivo y elige **Editar** para asignarle un lector de tarjetas. Si no aparece el porcentaje de batería de un lector, comprueba su carga en el propio lector.
+Haz clic en la fila de un lector para editarlo. También puedes abrir un lector o un dispositivo en otra pestaña desde el menú del enlace del navegador.
+
+Antes de cobrar, abre **Dispositivos** en **Hardware** y haz clic en la fila de tu dispositivo para asignarle un lector de tarjetas. Si no aparece el porcentaje de batería de un lector, comprueba su carga en el propio lector.
 
 Para que el personal recoja un lector al escanearlo, elige **Etiqueta QR…** en su menú y pega la
 etiqueta en él. En Chrome en un teléfono Android, **Pegatina NFC…** escribe una pegatina a la que
