@@ -182,6 +182,10 @@ const waitingForRunner = (job) =>
 const hostedJob = (job) => job.labels.length > 0 && !job.labels.includes("self-hosted");
 const waitingSince = (job) => Date.parse(job.started_at || job.created_at);
 const old = (job, now) => now - waitingSince(job) >= 300_000;
+const pickedUpRecently = (job, now) => {
+  const age = now - Date.parse(job.started_at);
+  return job.runner_id > 0 && age >= 0 && age < 300_000;
+};
 
 async function readInventory(read, unavailable) {
   try {
@@ -293,12 +297,7 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
       );
     }
     running += jobs.filter(assigned).length;
-    recentPickups.push(
-      ...jobs.filter((job) => {
-        const age = now - Date.parse(job.started_at);
-        return job.runner_id > 0 && age >= 0 && age <= 300_000;
-      }),
-    );
+    recentPickups.push(...jobs.filter((job) => pickedUpRecently(job, now)));
     for (const job of jobs) {
       const start = busyRunnerStart(job);
       if (start < firstScanSecond) {
@@ -335,13 +334,7 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
         run.id,
         Math.min(...waiting.map((job) => Date.parse(job.created_at) || Date.parse(job.started_at))),
       );
-      if (
-        jobs.some((job) => {
-          const age = now - Date.parse(job.started_at);
-          return job.runner_id > 0 && age >= 0 && age < 300_000;
-        })
-      )
-        waitingWithRecentPickup.add(run.id);
+      if (jobs.some((job) => pickedUpRecently(job, now))) waitingWithRecentPickup.add(run.id);
     }
   }
   return {
@@ -763,8 +756,8 @@ export async function recoverServer(options) {
   return { retried, ...(preserved.length ? { preserved } : {}) };
 }
 
-async function completedServerTraffic(options) {
-  const { repository, repositoryId, now = Date.now() } = options;
+async function* recentlyCompletedServerJobs(options, now) {
+  const { repository, repositoryId } = options;
   const runs = await inventory(
     inventoryReader(options),
     `/repos/${repository}/actions/workflows/ci.yml/runs?status=completed`,
@@ -773,14 +766,23 @@ async function completedServerTraffic(options) {
   );
   for (const run of runs) {
     if (!owned(run, repositoryId) || now - Date.parse(run.updated_at) > 300_000) continue;
-    if (
-      (await serverJobs(options, run)).some(
-        (job) => job.runner_id > 0 && now - Date.parse(job.completed_at) < 300_000,
-      )
-    )
-      return true;
+    yield await serverJobs(options, run);
   }
+}
+
+async function completedServerTraffic(options) {
+  const now = options.now ?? Date.now();
+  for await (const jobs of recentlyCompletedServerJobs(options, now))
+    if (jobs.some((job) => job.runner_id > 0 && now - Date.parse(job.completed_at) < 300_000))
+      return true;
   return false;
+}
+
+async function completedServerPickups(options, now) {
+  const pickups = [];
+  for await (const jobs of recentlyCompletedServerJobs(options, now))
+    pickups.push(...jobs.filter((job) => pickedUpRecently(job, now)));
+  return pickups;
 }
 
 export async function needsServerProbe(options) {
@@ -866,25 +868,39 @@ export async function healthCommand(command, requestOptions, { report, output, r
           `Server runner pool is full based on ${runnersBusyAtScanStart} busy runners at scan start ${scanTime}. Runs ${waitingRunIds} are still waiting.`,
         );
       } else {
-        const { waitingWithRecentPickup, recentPickups, oldestWaiting } = state;
+        const { waitingWithRecentPickup, oldestWaiting } = state;
         if (waitingWithRecentPickup.size)
           report(
             `Recent server pickup in waiting runs ${[...waitingWithRecentPickup].join(", ")}.`,
           );
+        const candidates = state.waitingRuns.filter((run) => !waitingWithRecentPickup.has(run.id));
+        let pickups;
+        if (capacity && candidates.length && !short && !unreadableRuns.length) {
+          try {
+            const completed = await completedServerPickups(options, state.scanStartedAt);
+            pickups = [
+              ...new Map(
+                [...state.recentPickups, ...completed].map((job) => [job.id, job]),
+              ).values(),
+            ];
+          } catch (error) {
+            report(
+              `Completed CI runs unreadable; no run counts as waiting its turn: ${error.message}`,
+            );
+          }
+        }
         const free = capacity && capacity.slots - capacity.serverRunning;
         const inTurn =
-          capacity && recentPickups.length >= free
-            ? state.waitingRuns
+          pickups?.length >= free
+            ? candidates
                 .filter((run) =>
-                  recentPickups.every(
-                    (job) => Date.parse(job.created_at) <= oldestWaiting.get(run.id),
-                  ),
+                  pickups.every((job) => Date.parse(job.created_at) <= oldestWaiting.get(run.id)),
                 )
                 .map((run) => run.id)
             : [];
         if (inTurn.length)
           report(
-            `Server queue is moving oldest first: ${recentPickups.length} server jobs started in the last five minutes, none created after the waiting jobs in runs ${inTurn.join(", ")}; ${free} of ${capacity.slots} slots free.`,
+            `Server queue is moving oldest first: ${pickups.length} server jobs started in the last five minutes, none created after the waiting jobs in runs ${inTurn.join(", ")}; ${free} of ${capacity.slots} slots free.`,
           );
         const stalledRunIds = state.waitingRuns
           .filter((run) => !waitingWithRecentPickup.has(run.id) && !inTurn.includes(run.id))
