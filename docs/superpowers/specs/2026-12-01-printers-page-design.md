@@ -92,6 +92,10 @@ The printers, tickets and agents in the frames are invented to show every state.
      - **Out of paper**, **Paper jam**, **Cover open** and the other hold reasons (amber): a waiting
        job holds this printer for that reason (`printHoldCodes`). The second line is the action, for
        example "Add paper and it will print", plus the waiting count.
+     - **Check the printer** (amber): the latest print failed for a reason other than the connection
+       failures in decision 8. The second line gives the time, for example "Last print failed at
+       18:11". In Spanish, the two lines are "Revisa la impresora" and "La última impresión
+       falló a las 18:11". Wording and colours settled by the owner on 4 December.
      - **Turned off** (grey): the printer is disabled. A receipt printer's second line says
        “Add this printer again to use it.”
      - **Not used yet** (grey): it has never printed and nothing has failed.

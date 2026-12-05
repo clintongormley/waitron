@@ -231,6 +231,8 @@ The visible list changes in 2b.
 **Decisions 1–12, frames p1–p3. About 220 product and 150 test lines, plus moved cells.**
 Managers can identify printers needing attention and see their use and connection in the list.
 
+On 4 December the owner settled the amber failure wording and colours in the spec’s decision 7.
+
 - Extract the changed cells into `printer-list-presentation.ts` and use the facts from 2a.
   Put the status choice in one function. Turned off comes first, then Can't be reached for a
   missing local report or any of the three connection failure codes, then current office holds.

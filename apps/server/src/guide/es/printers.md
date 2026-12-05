@@ -1,7 +1,7 @@
 # Impresoras
 
 Si falla una impresora, abre **Impresoras** y elige **Mostrar solo estas** para ver las que
-requieren atención. Consulta **Estado** para ver qué ha pasado y **Trabajos pendientes** para ver
+necesitan atención. Consulta **Estado** para ver qué ha pasado y **Trabajos pendientes** para ver
 cuántos trabajos hay en espera.
 
 ## Añadir una impresora {#add-printer}

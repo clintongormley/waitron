@@ -209,7 +209,10 @@ function renderPrinterListStatus(row: PrinterTableRow) {
   const attempt =
     failureAt === null
       ? ""
-      : fill("printers.list_last_failed", { time: formatClockTime(failureAt) });
+      : fill(
+          status === "failed" ? "printers.list_last_print_failed" : "printers.list_last_failed",
+          { time: formatClockTime(failureAt) },
+        );
   const part =
     status === "unreachable"
       ? "job-failed"

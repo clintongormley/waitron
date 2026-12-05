@@ -13830,25 +13830,59 @@ describe("one table for every printer", () => {
     expect(status.getBoundingClientRect().width).toBeGreaterThanOrEqual(192);
   });
 
-  it("uses the singular Spanish sentence for one printer needing attention", async () => {
-    const before = currentLocale();
-    try {
-      setLocale("es-ES");
-      const { el } = await mountTable({
-        listPrinters: vi
-          .fn()
-          .mockResolvedValue([
-            { ...printers[0]!, lastDeliveryFailure: "print_job.delivery_failed" },
-          ]),
-        listPagePrinters: vi.fn().mockResolvedValue([]),
-      });
-      expect(el.shadowRoot!.querySelector("[data-test=printer-attention]")?.textContent).toContain(
-        "1 impresora requiere atención. Aparece primero.",
-      );
-    } finally {
-      setLocale(before);
-    }
-  });
+  it.each([
+    [
+      "en-GB",
+      1,
+      "Check the printer",
+      "Last print failed at 18:11",
+      "1 printer needs attention. Shown first.",
+    ],
+    [
+      "es-ES",
+      1,
+      "Revisa la impresora",
+      "La última impresión falló a las 18:11",
+      "1 impresora necesita atención. Aparece primero.",
+    ],
+    [
+      "es-ES",
+      2,
+      "Revisa la impresora",
+      "La última impresión falló a las 18:11",
+      "2 impresoras necesitan atención. Aparecen primero.",
+    ],
+  ] as const)(
+    "shows the print failure and attention banner in %s for %i printers",
+    async (locale, count, label, detail, banner) => {
+      const before = currentLocale();
+      try {
+        setLocale(locale);
+        const failed = {
+          ...printers[0]!,
+          lastDeliveryFailure: "print_job.delivery_failed",
+          lastDeliveryFailureAt: new Date(2026, 10, 25, 18, 11).toISOString(),
+        };
+        const { el } = await mountTable({
+          listPrinters: vi
+            .fn()
+            .mockResolvedValue(
+              count === 1 ? [failed] : [failed, { ...failed, id: "second", name: "Station" }],
+            ),
+          listPagePrinters: vi.fn().mockResolvedValue([]),
+        });
+        const status = rowOf(el, failed.id).querySelector('[part~="printer-list-status"]')!;
+        expect.soft(status.textContent).toBe(label);
+        expect.soft(status.getAttribute("part")?.split(" ")).toContain("printer-warning");
+        expect.soft(status.nextElementSibling?.textContent?.trim()).toBe(detail);
+        expect(
+          el.shadowRoot!.querySelector("[data-test=printer-attention]")?.textContent,
+        ).toContain(banner);
+      } finally {
+        setLocale(before);
+      }
+    },
+  );
 
   it.each([390, 360, 320])("fits Name and Status beside the row menu at %i px", async (width) => {
     const before = [innerWidth, innerHeight] as const;
@@ -14033,7 +14067,7 @@ describe("one table for every printer", () => {
     const status = rowOf(el, "pp1").querySelector('[part~="printer-list-status"]')!;
     expect(status.textContent).toBe(t("printers.list_failed"));
     expect(status.nextElementSibling?.textContent?.trim()).toBe(
-      fill("printers.list_last_failed", { time: "18:17" }),
+      "La última impresión falló a las 18:17",
     );
     expect(api.listPagePrinters).toHaveBeenCalledTimes(reads);
   });
