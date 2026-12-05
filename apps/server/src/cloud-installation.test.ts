@@ -236,6 +236,43 @@ it("rejects malformed cached lifecycle state and changed lease bindings without 
     await f.close();
   }
 });
+it("names a spare source only once Cloud provides remote access, and forgets only the spare that stopped nominating", async () => {
+  let remoteAccess: "unconfigured" | "ready" = "unconfigured";
+  const f = await installationFixture(undefined, {
+    remoteAccess: () => ({ state: remoteAccess, configuration: {} }),
+  });
+  const path = join(f.stateDir, "cloud/connection.json");
+  const key = generateKeyPairSync("ed25519").publicKey.export({ format: "der", type: "spki" });
+  const spare = {
+    sourceNodeId: randomUUID(),
+    nodeId: randomUUID(),
+    localPublicKey: key.toString("base64"),
+    cloudPublicKey: key.toString("base64url"),
+    tunnelPublicKey: randomBytes(32).toString("base64"),
+  };
+  const client = createCloudConnection({ ...f.options, validateEmergencySpare: async () => true });
+  const saved = async () => JSON.parse(await readFile(path, "utf8"));
+  try {
+    await f.client.refresh();
+    expect(await client.emergencySpareSource()).toBeUndefined();
+    remoteAccess = "ready";
+    await f.client.refresh();
+    await writeFile(
+      path,
+      JSON.stringify({ ...(await saved()), remoteAccessEnabled: true, emergencySpare: spare }),
+    );
+    const source = (await client.emergencySpareSource())!;
+    expect(source).toMatchObject({ origin: f.options.origin });
+    const binding = { ...source, sourceNodeId: spare.sourceNodeId };
+    await client.rememberEmergencySpare({ ...binding, nodeId: randomUUID() }, undefined);
+    expect((await saved()).emergencySpare).toEqual(spare);
+    await client.rememberEmergencySpare({ ...binding, nodeId: spare.nodeId }, undefined);
+    expect(await saved()).not.toHaveProperty("emergencySpare");
+  } finally {
+    await f.close();
+  }
+});
+
 it("aborts an in-flight exchange while keeping its durable intent for retry", async () => {
   const f = await installationFixture();
   let release = () => {};

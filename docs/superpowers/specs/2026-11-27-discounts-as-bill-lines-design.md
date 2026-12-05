@@ -294,6 +294,10 @@ till gets; and the two checks that a bill never comes to less than its money,
 `assertBillInvariant` (`bill-payments.ts:466`) and `refuseBelowAdvances`
 (`bill-advances.ts:372`).
 
+_2026-12-05: `adjustment-bill-total.ts` is deleted (A1873). Its set-menu branch could no longer be
+reached, and the rest of `billTotalOf` is `rowsTotalLess`, one of the sources `previewAdjustment` in
+`apps/server/src/adjustments-apply.ts` takes the preview's total from._
+
 **When the shown total falls below money already taken** (a discount added after a part payment,
 or a cancel with a whole-bill amount still standing), the bill is overpaid and goes to the existing
 give-back-or-keep-as-tip flow (**owner**, 24 November, spec of 24 Nov §7: "if we end up with too

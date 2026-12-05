@@ -22,7 +22,6 @@ import { readInvoiceLocales, readRecordedDocuments } from "@waitron/menu";
 import {
   frozenLinesOf,
   planBillGrouping,
-  type FrozenLineSources,
   type GroupingCopy,
   type GroupingLine,
   type GroupingPlan,
@@ -464,91 +463,10 @@ export async function regroupDropAfter(
   return planDrop(tx, lines, bill.copies);
 }
 
-/**
- * A bill read for {@link totalAfterAdjusting}: its rows, the set-menu copies it is grouped over, and, when it has a set menu to group, what freezes its rows by name,
- * which is a fact of each row alone.
- */
-interface BillMoveReading {
-  lines: GroupingLine[];
-  copies: GroupingCopy[];
-  frozen: FrozenLineSources | null;
-}
-
 type Plan = Omit<GroupingPlan, "exact">;
 
 const groupsNothing = (lines: readonly GroupingLine[], copies: readonly GroupingCopy[]) =>
   copies.length === 0 && !lines.some(({ setMenuRole }) => setMenuRole !== null);
-
-/** A bill's rows, and the set-menu copies it is grouped over. */
-async function readBillGrouping(
-  tx: Transaction,
-  billId: string,
-): Promise<{ lines: GroupingLine[]; copies: GroupingCopy[] }> {
-  const [bill] = await tx
-    .select({
-      dining: workingOrders.dining,
-      partyId: workingOrders.partyId,
-      serviceMode: workingOrders.serviceMode,
-    })
-    .from(workingOrders)
-    .where(eq(workingOrders.id, billId));
-  const lines = await readGroupingLines(tx, billId);
-  return { lines, copies: await copiesOf(tx, billId, bill!) };
-}
-
-/** `billId`'s {@link BillMoveReading}. */
-async function readBillForMove(tx: Transaction, billId: string): Promise<BillMoveReading> {
-  const { lines, copies } = await readBillGrouping(tx, billId);
-  const frozen = groupsNothing(lines, copies)
-    ? null
-    : await frozenLineIdSources(
-        tx,
-        lines.map(({ id }) => id),
-      );
-  return { lines, copies, frozen };
-}
-
-/** `reading`'s rows as `rowsAfter` answers each (none, or itself changed), and how
- * {@link regroupBills} would group them, writing nothing. */
-function planAfter(
-  reading: BillMoveReading,
-  rowsAfter: (line: GroupingLine) => readonly GroupingLine[],
-): { lines: GroupingLine[]; plan: Plan } {
-  const lines = reading.lines.flatMap((line) => rowsAfter(line));
-  if (reading.frozen === null || groupsNothing(lines, reading.copies)) {
-    return { lines, plan: { inserts: [], dishUpdates: [], menuUpdates: [], deletes: [] } };
-  }
-  const ids = new Set(lines.map(({ id }) => id));
-  const kept = (of: ReadonlySet<string>) => new Set([...of].filter((id) => ids.has(id)));
-  const sources = { reduced: kept(reading.frozen.reduced), held: kept(reading.frozen.held) };
-  return {
-    lines,
-    plan: planBillGrouping(lines, frozenLinesOf(lines, sources), reading.copies, newId),
-  };
-}
-
-/** What `reading`'s rows would come to, in cents, before any discount, each as `rowsAfter`
- * answers it and grouped as {@link regroupBills} groups them, writing nothing. */
-function chargedAfter(
-  reading: BillMoveReading,
-  rowsAfter: (line: GroupingLine) => readonly GroupingLine[],
-): number {
-  const { lines, plan } = planAfter(reading, rowsAfter);
-  return sum(lines.map(({ lineTotal }) => lineTotal)) - dropOf(lines, plan);
-}
-
-/**
- * What `billId` would come to, in cents, with each row as `rowsAfter` answers it (none, itself
- * changed, or the rows a split would make of it, each with an id of its own), and
- * grouped as {@link regroupBills} groups them, writing nothing.
- */
-export async function totalAfterAdjusting(
-  tx: Transaction,
-  billId: string,
-  rowsAfter: (line: GroupingLine) => readonly GroupingLine[],
-): Promise<number> {
-  return chargedAfter(await readBillForMove(tx, billId), rowsAfter);
-}
 
 function sum(cents: readonly number[]): number {
   return cents.reduce((total, one) => total + one, 0);
