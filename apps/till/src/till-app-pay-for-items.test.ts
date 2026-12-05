@@ -1170,11 +1170,10 @@ describe("till-app: Pay for items on a bill of their own", () => {
     ["31.00", "€1.50 on the original bill. The box priced these dishes again on their own bill."],
   ])("prices covered dishes at %s and explains the quote", async (quoted, explanation) => {
     const previewItemPayment = vi.fn(async (_id: string, ask: ItemPaymentAsk) => {
-      if (ask.picks.length === 1)
-        throw { code: "set_menu.moves_with_set_menu", status: 409, dishName: "Tarta" };
+      const amount = ask.picks.length === 1 ? "6.00" : quoted;
       return itemsPreview({
-        total: quoted,
-        applied: quoted,
+        total: amount,
+        applied: amount,
         change: ask.method === "cash" ? "20.00" : null,
       });
     });
@@ -1205,8 +1204,8 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(cake?.amount).toBe(money("0.00"));
     expect(payDishRow(dialog(el)!, 6)).toBeNull();
     await pressPayDish(el, 4);
-    await expect.poll(() => inDialog(el, "[data-items-continue]")?.disabled).toBe(true);
-    await expect.poll(() => formError(el)).toContain("Choose every dish in its set menu");
+    await expect.poll(() => text(inDialog(el, "[data-items-continue]"))).toContain(money("6.00"));
+    expect(inDialog(el, "[data-items-continue]")?.disabled).toBe(false);
     expect(previewItemPayment.mock.calls.at(-1)?.[1].picks).toEqual([{ lineId: "line-4" }]);
 
     await pressPayDish(el, 5);

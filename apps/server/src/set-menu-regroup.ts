@@ -36,7 +36,7 @@ import {
   setMenuLineDescriptions,
   type RecordedSetMenuVersion,
 } from "./set-menu-bill.js";
-import { frozenLineIdSources } from "./set-menu-freeze.js";
+import { readGivenDiscountDishIds } from "./set-menu-freeze.js";
 import { readBillDiscountLines, targetOf } from "./bill-discounts-read.js";
 import { keptOf, noteDiscountOrigin } from "./bill-discounts-moves.js";
 
@@ -167,7 +167,7 @@ export async function planGrouping(
   calculate?: Calculate,
   { discounted = true }: { discounted?: boolean } = {},
 ): Promise<GroupingPlan> {
-  const sources = await frozenLineIdSources(
+  const sources = await readGivenDiscountDishIds(
     tx,
     lines.map(({ id }) => id),
   );

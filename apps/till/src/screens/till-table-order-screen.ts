@@ -6332,36 +6332,6 @@ export class TillTableOrderScreen extends LitElement {
     this.#actionScope?.changed();
   }
 
-  #looseMenuDishes(source: BillSetMenuState | undefined, picks: Picks): PlacedDish[] {
-    return (
-      source?.dishes.filter(
-        ({ lineId, setMenuLineId }) => picks.has(lineId) && !picks.has(setMenuLineId),
-      ) ?? []
-    );
-  }
-
-  #moveDishesBlocker(
-    chosen: DishDestination | undefined,
-    source: BillSetMenuState | undefined,
-    lineIds: readonly string[],
-  ): { message?: string; blocked: boolean } {
-    const picks = new Set(lineIds);
-    const loose = this.#looseMenuDishes(source, picks);
-    if (source === undefined || chosen === undefined || loose.length === 0)
-      return { blocked: false };
-    const cancelled = this.lines.find(
-      (line) =>
-        compareDecimal(decimal(line.cancelledQuantity ?? "0"), decimal("0")) > 0 &&
-        loose.some(({ lineId }) => lineId === line.id),
-    );
-    if (cancelled !== undefined)
-      return {
-        blocked: true,
-        message: fill(t("table.move_dishes_cancelled"), { dish: this.#nameForLine(cancelled) }),
-      };
-    return { blocked: false };
-  }
-
   /** A set menu's mark names its dishes on the bill; any other dish's says it is waiting. */
   #pickMark(line: TabLine, dishes: readonly PlacedDish[], lines: readonly TabLine[]): string {
     const names = dishes
@@ -6381,8 +6351,7 @@ export class TillTableOrderScreen extends LitElement {
     this.#moveDishesDrawn = { ...sources, rows };
     const lineIds = pickedLineIds(rows, this.moveDishesPicks);
     const chosen = this.#moveDishesChosen();
-    const blocker = this.#moveDishesBlocker(chosen, sources.setMenus, lineIds);
-    const canMove = lineIds.length > 0 && chosen !== undefined && !blocker.blocked;
+    const canMove = lineIds.length > 0 && chosen !== undefined;
     const bills = this.#otherOpenBills();
     const inText = (bill: string) => (currentLocale() === "es-ES" ? billLabelInText(bill) : bill);
     const toBill = bills.find((bill) => bill.workingOrderId === chosen);
@@ -6458,25 +6427,22 @@ export class TillTableOrderScreen extends LitElement {
               ></wt-choice-tile>`
         }
       </div>`;
-    const footer = html`<div class="table-action-message" role="status" data-move-price-preview>
-        ${blocker.message === undefined ? nothing : html`<p>${blocker.message}</p>`}
-      </div>
-      <wt-foot-button-bar>
-        <wt-button
-          data-move-dishes-confirm
-          variant=${canMove ? "primary" : "secondary"}
-          ?disabled=${!canMove || this.busy}
-          @click=${(event: Event) => this.#confirmMoveDishes(event)}
-        >
-          <span class="move-dishes-action-label">
-            ${
-              lineIds.length === 0 || chosen === undefined
-                ? t("table.move_dishes_confirm")
-                : fill(t("table.move_dishes_action"), { count, to })
-            }
-          </span>
-        </wt-button>
-      </wt-foot-button-bar>`;
+    const footer = html`<wt-foot-button-bar>
+      <wt-button
+        data-move-dishes-confirm
+        variant=${canMove ? "primary" : "secondary"}
+        ?disabled=${!canMove || this.busy}
+        @click=${(event: Event) => this.#confirmMoveDishes(event)}
+      >
+        <span class="move-dishes-action-label">
+          ${
+            lineIds.length === 0 || chosen === undefined
+              ? t("table.move_dishes_confirm")
+              : fill(t("table.move_dishes_action"), { count, to })
+          }
+        </span>
+      </wt-button>
+    </wt-foot-button-bar>`;
     return tableActionStep("move-dishes", heading, body, this.busy, footer);
   }
 

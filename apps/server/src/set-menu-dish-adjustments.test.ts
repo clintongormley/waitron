@@ -468,7 +468,7 @@ it("takes out only the Hake of a row of two that a one-cent discount reaches", a
   expect(await recorded(tabId)).toEqual([{ before: 1600, after: 1599, reduction: 1 }]);
 });
 
-it("reads none of a row a la carte when one of its dishes is held, though all have one price", async () => {
+it("reads both Hakes a la carte when one set menu still charges for stopped Soup", async () => {
   const { tabId } = await billOf(["Soup", "Soup", "Hake", "Hake"], "fire");
   const hakes = await linesOf(tabId, "Hake");
   const soup = (await linesOf(tabId, "Soup")).find(
@@ -487,10 +487,10 @@ it("reads none of a row a la carte when one of its dishes is held, though all ha
       asRow: (await atReleasedPrices(tx, { ...ask, lineIds }, rowsNow)).released,
     };
   });
-  expect(released).toEqual({ alone: new Set([lineIds[0]]), asRow: new Set() });
+  expect(released).toEqual({ alone: new Set([lineIds[0]]), asRow: new Set(lineIds) });
 });
 
-it("takes nothing off a row of two Hakes when one's set menu holds a cancel that kept its charge", async () => {
+it("lets a percentage adjustment release two Hakes when one set menu includes stopped Soup", async () => {
   const { tabId } = await billOf(["Soup", "Soup", "Hake", "Hake"], "fire");
   const hakes = await linesOf(tabId, "Hake");
   const soup = (await linesOf(tabId, "Soup")).find(
@@ -499,7 +499,9 @@ it("takes nothing off a row of two Hakes when one's set menu holds a cancel that
   await cancelSpecLineKeepingCharge(spec, tabId, soup.id);
 
   const lineIds = hakes.map(({ id }) => id);
-  await expectNoReduction(tabId, lineIds[0]!, percent(1000), { lineIds });
+  await adjust(tabId, lineIds[0]!, percent(1000), { lineIds });
+  await crystallised(venue, tabId);
+  expect(await total(tabId)).toBe(4080);
 });
 
 it("takes nothing off a row of two Hakes whose a la carte prices differ", async () => {
@@ -688,12 +690,16 @@ it("takes a dish out of its Daily at its a la carte price though it carries an o
   expect(await recorded(tabId)).toEqual([{ before: 1600, after: 0, reduction: 1600 }]);
 });
 
-it("still takes nothing off a dish whose set menu holds a cancel that kept its charge", async () => {
+it("quotes and applies a 10% discount to Hake at its own price beside stopped Soup", async () => {
   const { tabId } = await billOf(["Soup", "Hake"], "fire");
   const [soup] = await idsOf(tabId, "Soup");
   await cancelSpecLineKeepingCharge(spec, tabId, soup!);
   const [hake] = await idsOf(tabId, "Hake");
-  await expectNoReduction(tabId, hake!);
+
+  expect(await expectPreviewAsApplied(tabId, hake!, percent(1000))).toEqual({
+    before: 1400,
+    after: 2040,
+  });
 });
 
 it("takes a dish out of a Daily whose Free is still held, at its own price less its discount, and asks about the Free at the invoice", async () => {

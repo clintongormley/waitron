@@ -10,7 +10,7 @@ import { applyAdjustment } from "./adjustments-apply.js";
 import { readBillBalance } from "./bill-balance.js";
 import { takeBillPayment } from "./bill-payments.js";
 import { readBillEditState } from "./bill-editing.js";
-import { frozenLineIdSources } from "./set-menu-freeze.js";
+import { readGivenDiscountDishIds } from "./set-menu-freeze.js";
 import { splitHeldLineIntoUnits } from "./order-group-edits.js";
 import { insertPartyBill } from "./parties.js";
 import { payForItems, previewPayForItems, type PayForItemsRequest } from "./pay-for-items.js";
@@ -283,10 +283,9 @@ it("moves alone a dish a comp of its row took nothing off, which keeps no list p
     ),
   );
   const middle = sirloins[1]!;
-  expect(await inTx(venue, (tx) => frozenLineIdSources(tx, sirloins))).toEqual({
-    reduced: new Set([sirloins[2]!]),
-    held: new Set(),
-  });
+  expect(await inTx(venue, (tx) => readGivenDiscountDishIds(tx, sirloins))).toEqual(
+    new Set([sirloins[2]!]),
+  );
   expect((await specRows(spec, source.tabId)).find(({ id }) => id === middle)).toMatchObject({
     listUnitPriceGross: null,
   });
@@ -318,20 +317,20 @@ it("moves alone a dish a comp of its row took nothing off, which keeps no list p
   ).toEqual([0, 600, 600]);
 });
 
-it("refuses moving alone a dish whose cancel kept its charge (D18)", async () => {
+it("moves stopped Soup alone at its own price and keeps the Hake Daily", async () => {
   const source = await seated();
   await send(source, ["Soup", "Hake"]);
-  const hake = await idOf(source.tabId, "Hake");
-  await cancelSpecLineKeepingCharge(spec, source.tabId, hake);
+  const soup = await idOf(source.tabId, "Soup");
+  await cancelSpecLineKeepingCharge(spec, source.tabId, soup);
   const target = await partyBill(source);
-  const before = await grouping(source.tabId);
 
-  await expect(move(source, target, [hake])).rejects.toMatchObject({
-    code: "set_menu.moves_with_set_menu",
-    params: { dishName: "Hake" },
+  await move(source, target, [soup]);
+
+  expect(await grouping(source.tabId)).toEqual(HAKE_DAILY);
+  expect(await grouping(target.tabId)).toEqual({
+    rows: [{ what: "Soup", price: 600, in: null }],
+    total: 600,
   });
-  expect(await grouping(source.tabId)).toEqual(before);
-  expect(await grouping(target.tabId)).toEqual({ rows: [], total: 0 });
 });
 
 it("moves a dish with no comp of its own out of a comped Daily: the source keeps the Soup at 6.00 (D18)", async () => {

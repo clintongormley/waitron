@@ -1251,7 +1251,13 @@ export class TillBillPayDialog extends LitElement {
       amountMuted: emptyItems || previous !== null,
       breakdown: quietTipBreakdown({
         price:
-          partItems && quoted ? itemsPriceBreakdown(this.#picked(), this.picks, base) : undefined,
+          partItems && quoted
+            ? itemsPriceBreakdown(
+                this.lines.filter(({ lineNo }) => this.picks.has(lineNo)),
+                this.picks,
+                base,
+              )
+            : undefined,
         showTip: !this.quietEntry && this.tipsEnabled && card && (base !== null || items),
         amount: base === null ? "" : this.#money(base),
         wording: partItems

@@ -61,7 +61,7 @@ import { fingerprint, partyRevision } from "./parties.js";
 import { lastReopenedBill } from "./reopened-bills.js";
 import { sentCounterOrderWithoutReceipt, withSentOrderOpen } from "./sent-order-open.js";
 import { renamingByOrigin, setMenusHeldWhole } from "./bill-discounts-moves.js";
-import { refuseMovingFrozenDishes } from "./set-menu-moves.js";
+import { refuseMovingDiscountedDishes } from "./set-menu-moves.js";
 import { reopenToSplitIn } from "./split-after-print.js";
 import type { TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
@@ -174,7 +174,7 @@ async function readPicks(
     whole.add(id);
   }
   for (const id of await setMenusHeldWhole(tx, billId, wholePickIds)) ids.add(id);
-  await refuseMovingFrozenDishes(
+  await refuseMovingDiscountedDishes(
     tx,
     chosen.flatMap(({ row }) =>
       row.setMenuRole === "dish" && (row.setMenuLineId === null || !ids.has(row.setMenuLineId))

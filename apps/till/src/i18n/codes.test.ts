@@ -1649,7 +1649,7 @@ it.each([
   ["set_menu.dish_sold_by_measure", "by weight", "al peso"],
   ["set_menu.worked_out_by_bill", "Cancel or move its dishes", "Cancela o mueve sus platos"],
 ] as const)("words %s in English and Spanish", (code, english, spanish) => {
-  const params = { setMenuName: "Daily", dishName: "Hake" };
+  const params = { dishName: "Hake" };
   expect(codeMessage(code, "en-GB", params)).toContain(english);
   expect(codeMessage(code, "es-ES", params)).toContain(spanish);
 });

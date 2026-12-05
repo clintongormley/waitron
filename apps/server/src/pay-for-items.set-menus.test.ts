@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { workingOrderLines, workingOrders } from "@waitron/db";
+import { sales, workingOrderLines, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
@@ -512,15 +512,16 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     expect(await totalOf(bill.tabId)).toBe("2.00");
   });
 
-  it("refuses a dish whose cancel kept its charge, without its set menu, in the preview as in the payment", async () => {
+  it("quotes and pays stopped Soup on its own, leaving the Hake Daily", async () => {
     const bill = await seatedBill("Soup", "Hake");
-    const hake = await specLineId(spec, bill.tabId, "Hake");
-    await cancelSpecLineKeepingCharge(spec, bill.tabId, hake);
+    const soup = await specLineId(spec, bill.tabId, "Soup");
+    await cancelSpecLineKeepingCharge(spec, bill.tabId, soup);
 
-    await refusesBoth(bill, [{ lineId: hake }], {
-      code: "set_menu.moves_with_set_menu",
-      params: { dishName: "Hake" },
-    });
+    const picks = [{ lineId: soup }];
+    expect(await preview(bill, picks)).toBe("6.00");
+    const newBill = await pay(bill, picks, "6.00");
+    expect(await totalOf(newBill)).toBe("6.00");
+    expect(await totalOf(bill.tabId)).toBe("14.00");
   });
 
   it("carries the menu when every saved dish is picked, including a cancel that kept its charge", async () => {
@@ -705,27 +706,31 @@ describe("Pay for items of set menus on a printed bill, whose dishes the payment
     expect(await reopenedFrom(printedBill.bill.tabId)).toHaveLength(1);
   });
 
-  it("refuses a dish whose cancel kept its charge, without its set menu, and reopens nothing", async () => {
+  it("pays stopped Soup on its own and credits the original printed bill", async () => {
     const bill = await seatedBill("Soup", "Hake");
-    const hake = await specLineId(spec, bill.tabId, "Hake");
-    await cancelSpecLineKeepingCharge(spec, bill.tabId, hake);
+    const soup = await specLineId(spec, bill.tabId, "Soup");
+    await cancelSpecLineKeepingCharge(spec, bill.tabId, soup);
     const command = await commandFor(venue, bill.partyId);
     await inTx(venue, async (tx) =>
       markServed(
         tx,
         venue.cfg,
         bill.partyId,
-        [{ lineId: await specLineId(spec, bill.tabId, "Soup"), quantity: "1" }],
+        [{ lineId: await specLineId(spec, bill.tabId, "Hake"), quantity: "1" }],
         { ...command, submissionId: randomUUID() },
       ),
     );
-    await printSpecBill(spec, bill.partyId, bill.tabId);
-
-    await refusesBoth(bill, [{ lineId: hake }], {
-      code: "set_menu.moves_with_set_menu",
-      params: { dishName: "Hake" },
-    });
-    expect(await reopenedFrom(bill.tabId)).toEqual([]);
+    const original = await printSpecBill(spec, bill.partyId, bill.tabId);
+    const picks = [{ lineId: soup }];
+    expect(await preview(bill, picks)).toBe("6.00");
+    expect(await totalOf(await pay(bill, picks, "6.00"))).toBe("6.00");
+    const [reopened] = await reopenedFrom(bill.tabId);
+    expect(await totalOf(reopened!)).toBe("14.00");
+    const credits = await venue.db
+      .select({ total: sales.total })
+      .from(sales)
+      .where(eq(sales.correctsSaleId, original.saleId));
+    expect(credits).toEqual([{ total: -1400 }]);
   });
 
   it("refuses every dish chosen one by one, and reopens nothing", async () => {

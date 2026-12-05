@@ -1393,7 +1393,6 @@ export function codeMessage(
     reason?: unknown;
     dining?: unknown;
     stationName?: unknown;
-    setMenuName?: unknown;
     dishName?: unknown;
     invoiceNumber?: unknown;
     printer?: unknown;
@@ -1490,17 +1489,11 @@ export function codeMessage(
       ? message.replace("{advances}", () => formatMoney(params.advances as string, locale))
       : message.replace(" ({advances})", "");
   if (typeof code !== "string" || !code.startsWith("set_menu.")) return message;
-  const setMenuName =
-    typeof params?.setMenuName === "string"
-      ? params.setMenuName
-      : pickLocale({ en: "This set menu", es: "Este menú" }, locale);
   const dishName =
     typeof params?.dishName === "string"
       ? params.dishName
       : pickLocale({ en: "this dish", es: "este plato" }, locale);
-  return message.replace(/\{(setMenuName|dishName)\}/g, (_, field: string) =>
-    field === "setMenuName" ? setMenuName : dishName,
-  );
+  return message.replaceAll("{dishName}", () => dishName);
 }
 
 /** " (A/1, 15/10/2026)" for an invoice number and its `YYYY-MM-DD` issue day; "" unless both are

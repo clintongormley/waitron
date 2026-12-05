@@ -2,7 +2,6 @@ import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import {
   adjustments,
   billSetMenuCopies,
-  lineServiceCancellations,
   menuReleases,
   menuVersions,
   orderDraftLines,
@@ -179,12 +178,10 @@ export async function readBillsSetMenus(
       countsAsCourseId: workingOrderLines.countsAsCourseId,
       priceCents: workingOrderLines.unitPriceGross,
       productId: workingOrderLines.productId,
-      cancellationLineId: lineServiceCancellations.lineId,
       parentProductId: products.parentId,
     })
     .from(workingOrderLines)
     .leftJoin(products, eq(products.id, workingOrderLines.productId))
-    .leftJoin(lineServiceCancellations, eq(lineServiceCancellations.lineId, workingOrderLines.id))
     .where(
       and(
         inArray(workingOrderLines.workingOrderId, billValues),
@@ -343,7 +340,6 @@ async function placedSetMenuDishes(
     place: number | null;
     priceCents: number;
     countsAsCourseId: string | null;
-    cancellationLineId: string | null;
   }[],
 ) {
   const billValues = sql`(select value from json_each(${JSON.stringify([...new Set(placed.map(({ billId }) => billId))])}))`;
@@ -351,12 +347,9 @@ async function placedSetMenuDishes(
     .select({ lineId: adjustments.lineId, chargeKept: adjustments.chargeKept })
     .from(adjustments)
     .where(and(inArray(adjustments.workingOrderId, billValues), eq(adjustments.action, "cancel")));
-  const fixed = new Set<string>();
   const cancelled = new Set<string>();
   for (const { lineId, chargeKept } of cancels) {
-    if (lineId === null) continue;
-    if (chargeKept) fixed.add(lineId);
-    else cancelled.add(lineId);
+    if (lineId !== null && !chargeKept) cancelled.add(lineId);
   }
   return placed
     .filter(({ id }) => !cancelled.has(id))
@@ -370,7 +363,7 @@ async function placedSetMenuDishes(
         place: line.place!,
         priceCents: line.priceCents,
         countsAsCourseId: line.countsAsCourseId!,
-        movable: line.cancellationLineId === null && !fixed.has(line.id),
+        movable: true,
       },
     }));
 }

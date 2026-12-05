@@ -70,24 +70,12 @@ export interface GroupingPlan {
 
 const ONE_PORTION = 1000;
 
-/** What freezes a line by name (D30): `reduced`, a dish holding a discount given on it; `held`, a
- *  line a kept-charge cancel or a service cancellation names. */
-export interface FrozenLineSources {
-  reduced: ReadonlySet<string>;
-  held: ReadonlySet<string>;
-}
-
-/** D2/D15: a dish is frozen by one of its extras being held, a set-menu row by one of its dishes,
- *  and every dish of a frozen set-menu row with it. An extra's comp or discount leaves its dish
- *  free (D34). */
+/** A given dish discount keeps its whole set menu together during grouping. */
 export function frozenLinesOf(
-  lines: readonly Pick<GroupingLine, "id" | "parentLineId" | "setMenuLineId">[],
-  { reduced, held }: FrozenLineSources,
+  lines: readonly Pick<GroupingLine, "id" | "setMenuLineId">[],
+  reduced: ReadonlySet<string>,
 ): Set<string> {
-  const frozen = new Set([...reduced, ...held]);
-  for (const line of lines) {
-    if (line.parentLineId !== null && held.has(line.id)) frozen.add(line.parentLineId);
-  }
+  const frozen = new Set(reduced);
   for (const line of lines) {
     if (line.setMenuLineId !== null && frozen.has(line.id)) frozen.add(line.setMenuLineId);
   }

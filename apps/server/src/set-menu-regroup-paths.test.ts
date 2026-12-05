@@ -907,6 +907,23 @@ it("previews and cancels Hake on a part-paid Daily, leaving Soup and excess (D25
   });
 });
 
+it("groups stopped Soup with later Hake without sending Soup back to the kitchen", async () => {
+  const bill = await seated();
+  await sendDraft(bill, ["Soup"], venue.cfg, "fire");
+  const [soup] = await rowsOf(bill.tabId, "Soup");
+  await cancelDish(bill.tabId, soup!.id, { outcome: "keep_charge", preparationStarted: true });
+  expect(await billTotal(bill.tabId)).toBe(600);
+
+  await sendDraft(bill, ["Hake"], venue.cfg, "fire");
+  const [hake] = await rowsOf(bill.tabId, "Hake");
+  const tickets = await venue.db
+    .select({ lineId: ticketItems.workingOrderLineId })
+    .from(ticketItems)
+    .where(inArray(ticketItems.workingOrderLineId, [soup!.id, hake!.id]));
+  expect(tickets).toEqual([{ lineId: hake!.id }]);
+  await expectSoupAndHakeDaily(bill.tabId);
+});
+
 it("leaves the set menus as they are when a cancel keeps the dish's charge (D15)", async () => {
   const bill = await seated();
   await sendDraft(bill, ["Soup", "Sirloin"], venue.cfg, "fire");

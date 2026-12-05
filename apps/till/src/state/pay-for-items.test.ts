@@ -4,7 +4,7 @@ import type { AllocationPreview, BillBalance, BillPaymentResult } from "../api/p
 import type { BillEditExpected } from "../api/order-types.js";
 import type { ReadOptions } from "../api/till-request.js";
 import { formatMoney } from "@waitron/shared";
-import { fill, setLocale, t } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import type { PayLine, PayRequest } from "../widgets/bill-pay-dialog.js";
 import { refusalText } from "../widgets/pay-refusal.js";
 import { confirmationOf, paymentAsk, refusalOf, type Confirmation } from "./bill-payment.js";
@@ -217,7 +217,7 @@ describe("itemsAllocated", () => {
 });
 
 describe("itemsRefusal", () => {
-  it("a cancelled set-menu dish still charged, chosen alone, is refused in the Pay window's words", () => {
+  it("words the given-discount move refusal for Items", () => {
     const refusal = itemsRefusal({ code: "set_menu.moves_with_set_menu", dishName: "Flan" });
 
     expect(refusalText(refusal)).toBe(
@@ -226,7 +226,9 @@ describe("itemsRefusal", () => {
     setLocale("es");
     expect(
       refusalText(itemsRefusal({ code: "set_menu.moves_with_set_menu", dishName: "Flan" })),
-    ).toBe(fill(t("bill_pay.items_set_menu_dish"), { dishName: "Flan" }));
+    ).toBe(
+      "Flan solo se puede pagar junto con su menú. Elige todos los platos del menú o deja Flan en esta cuenta.",
+    );
   });
 
   it("names invalid customer details for the invoice when paying for items", () => {

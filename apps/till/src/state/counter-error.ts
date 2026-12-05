@@ -34,7 +34,6 @@ export type CounterError =
       /** The way an `order.dining_fixed` refusal names. */
       dining?: string;
       printedInstead?: true;
-      setMenuName?: unknown;
       dishName?: unknown;
     }
   | { billPayments: string }

@@ -727,6 +727,7 @@ _2026-12-04: D22 removed the draft-reservation fields in [#4587](https://github.
 A1515-4 builds on [Items Paid](../superpowers/plans/2026-12-03-h-o10c-items-paid.md). Staff can
 pick covered dishes in **Items** and see the price for their own bill before payment. **Paid**
 shows which dishes were paid for and what remains at a table or on a sent Counter order.
+A dish whose kitchen work was stopped stays payable with the same Items choices as other dishes.
 [Plan](../superpowers/plans/2026-11-27-a1515-4-till-set-menus.md).
 
 The old set-lunch build has been removed. The owner replaced it on 17 November 2026 with

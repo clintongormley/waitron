@@ -508,6 +508,7 @@ cannot be split further for the reasons above. Each of its seven tasks ends gree
   (`split-after-print.ts:162-170`). Read, not run: 2b Task 2b.4's carried-comp case checks it. Rows are
   named by line id, not by bill, because a comp stays on its bill while its line moves
   (`set-menu-bill.ts:285-287`). The charge-kept cancel is beyond D2's words; alternative: regroup it.
+  _2026-12-05: [the 4 December cancellation decision](2026-11-27-a1515-4-till-set-menus.md#plan-for-approval--cancelled-dishes) replaces D15 for kitchen stops and cancellations that keep the charge._
 - **D16. `exact` is stored on the bill** as `working_orders.set_menus_exact` (true by default),
   written by every regrouping, and served as `exact` on the set-menu answer
   (`BillSetMenuState.exact?: boolean`, absent read as true, so the till's own states need no
