@@ -2659,7 +2659,7 @@ read a token, so the table watches the box of a tree or a table with `denseRows`
 its width changes, the table sets `narrow` at 440 px or less and removes it above that width,
 reading the width in the whole pixels the browser rounds it to (`clientWidth`); a hidden box,
 which reads 0 wide, changes nothing. When it starts watching a box (its first draw, or a return to
-the page) it reads the same width at once, so a table first drawn 440 px wide or less is narrow
+the page) it reads the same width at once, so a table whose box is first drawn 440 px wide or less is narrow
 from its first frame and stays so (guards: the "phone layout or not from the first frame" and
 "keeps the phone layout or not it drew on its first frame" cases in
 `packages/ui/src/components/wt-data-table.lifecycle.test.ts`, weaker than the rule: they cover a
