@@ -4686,7 +4686,7 @@ export const es: Record<StringKey, string> = {
   "table.change_taking_back": "Devolviendo {dish} a Nuevo pedido…",
   "table.change_kitchen_started": "La cocina ya ha empezado {dish}.",
   "table.change_kitchen_can": "La cocina puede cambiarlo",
-  "table.change_cancel_instead": "Mejor cancelarlo…",
+  "table.change_cancel_instead": "Cancelarlo en su lugar…",
   "table.change_paid":
     "Esta cuenta ya tiene un pago, así que {dish} no puede volver a Nuevo pedido.",
   "table.change_choice_gone": "{choice} ya no se ofrece para {dish}.",

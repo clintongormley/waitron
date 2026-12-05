@@ -119,8 +119,7 @@ the station already shows as started, says the kitchen has started it. Check wit
 choose **The kitchen can change it** to open **Change dish**, where the dish keeps the price it was
 sold at: change it and press **Change dish**, and the station gets the change. Or choose **Cancel it
 instead…** to open **Cancel item**. A row of identical dishes changes together. To
-take one or more sent dishes off the bill, use **Cancel…**, which opens **Cancel item**; order the
-dish again to change it.
+take one or more sent dishes off the bill, use **Cancel…**, which opens **Cancel item**.
 
 Choose **Disable** in the confirmation window to switch off the list and keep its product links.
 To use the list again, turn **Active** on in its editor and save. Fix any errors the editor shows
