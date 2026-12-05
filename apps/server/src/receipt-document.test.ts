@@ -2330,6 +2330,20 @@ describe("restated receipt amounts on narrow paper", () => {
     },
   );
 
+  it.each(["58mm", "80mm"] as const)(
+    "ends an unmarked amount in the same column as a percent-marked one on %s",
+    (paperWidth) => {
+      const lines = restated("one-rate-left", paperWidth);
+      const amounts = lines.filter((line) =>
+        /^(?:1 |Reduction).* -?\d+\.\d{2}(?: +21%)? *$/u.test(line),
+      );
+      expect(amounts.filter((line) => / 21% *$/u.test(line))).toHaveLength(2);
+      expect(amounts.filter((line) => /\d *$/u.test(line))).toHaveLength(2);
+      const lastDigit = (line: string): number => line.search(/\d\.\d{2}(?!.*\d\.\d{2})/u) + 3;
+      expect(new Set(amounts.map(lastDigit)).size).toBe(1);
+    },
+  );
+
   it("prints a restated receipt marked with letters only as before", () => {
     expect(restated("two-rates", "58mm").filter((line) => / [AB]$/u.test(line))).toEqual([
       "1  Meal                10.00 A",

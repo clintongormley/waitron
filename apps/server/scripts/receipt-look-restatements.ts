@@ -604,3 +604,13 @@ export const RESTATEMENTS: Record<string, Omit<TillSaleResult, "qr" | "qrText">>
     },
   },
 };
+
+// Not captured: "rate-given-back" without its bread, so only 10% keeps a VAT row and the drink's 21%,
+// given back whole, has none.
+const rateGivenBack = RESTATEMENTS["rate-given-back"]!;
+RESTATEMENTS["one-rate-left"] = {
+  ...rateGivenBack,
+  total: "9.00",
+  vatBreakdown: [{ rate: "10.00", base: "8.18", tax: "0.82" }],
+  lines: rateGivenBack.lines.filter((line) => line.vatRate !== "4.00"),
+};
