@@ -514,7 +514,7 @@ Branch `feat/b-a1660-4b-copied-bills-screen`, after 4a lands.
   siblings show it.
 - The table: `wt-data-table`, `viewKey="waitron.copied-bills.table"`, the customise labels as the
   siblings pass them (`handover-intervals-screen.ts:275-287`), every column `choosable: "shown"`
-  except Bill. Columns: Opened (`orders.col.opened`), Marked by (**Marked by** / **Marcada por**;
+  except Bill (and, as built, Old box's invoice). Columns: Opened (`orders.col.opened`), Marked by (**Marked by** / **Marcada por**;
   Decision 2's words), Bill (`orders.col.bill`; `orders.order_number` or the label, as
   `orders-screen.ts:309-316`), Table or counter (`orders.col.table`; tables or `orders.counter`),
   Total (`orders.col.total`, `numeric`), How it ended (**How it ended** / **Cómo terminó**;
@@ -523,7 +523,9 @@ Branch `feat/b-a1660-4b-copied-bills-screen`, after 4a lands.
   / **Factura del servidor anterior**; Decision 4's words, and for two invoices the
   `wt-lozenge tone="warning"` and Decision 6's VAT line). A two-invoice row's cells carry
   `part="two-invoices"` through `rowCellParts` (as `menu-document-tree.ts:388`), styled with a
-  warning-tone background token. Empty: **No bills were open in a copy this box started from.** /
+  warning-tone background token. (As built, 2026-12-05: no row tint, since the warning badge paints
+  the same fill and lost its edge on it; the badge marks the row, and Old box's invoice is always
+  shown.) Empty: **No bills were open in a copy this box started from.** /
   **No había cuentas abiertas en ninguna copia con la que arrancó este servidor.**; loading
   **Loading bills…** / **Cargando cuentas…**; a failed read goes through the table's own
   `readError` (`{ message: codeMessage(code), retry }`, `packages/ui/src/components/wt-data-table.ts:838`;

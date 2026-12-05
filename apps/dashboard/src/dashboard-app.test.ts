@@ -2809,6 +2809,12 @@ describe("dashboard-app", () => {
     { screen: "products", permissions: ["menu.manage", "report.export"], canExport: true },
     { screen: "menus", permissions: ["menu.manage"], canExport: false },
     { screen: "menus", permissions: ["menu.manage", "report.export"], canExport: true },
+    { screen: "handover-intervals", permissions: ["report.view"], canExport: false },
+    {
+      screen: "handover-intervals",
+      permissions: ["report.view", "report.export"],
+      canExport: true,
+    },
   ])(
     "tells the $screen screen whether the session may export reports ($permissions)",
     async ({ screen, permissions, canExport }) => {
@@ -2816,6 +2822,17 @@ describe("dashboard-app", () => {
       const api = stubApi({
         listStaff: vi.fn().mockResolvedValue([]),
         getMe: vi.fn().mockResolvedValue(venueViewer(permissions)),
+        listHandoverIntervals: vi
+          .fn()
+          .mockResolvedValue({ intervals: [], timeZone: "Europe/Madrid" }),
+        listCopiedBills: vi.fn().mockResolvedValue({ rows: [], timeZone: "Europe/Madrid" }),
+        listReturnedInvoices: vi.fn().mockResolvedValue({
+          rows: [],
+          total: 0,
+          page: 0,
+          pageSize: 50,
+          timeZone: "Europe/Madrid",
+        }),
       });
       const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
       await flush(el);

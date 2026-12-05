@@ -48,9 +48,6 @@ export class CopiedBillsList extends LitElement {
       wt-data-table::part(mark) {
         color: var(--wt-color-text-muted);
       }
-      wt-data-table::part(two-invoices) {
-        background: var(--wt-color-notice-warning-tint);
-      }
     `,
   ];
   @property({ attribute: false }) api!: DashboardApi;
@@ -184,7 +181,6 @@ export class CopiedBillsList extends LitElement {
       },
       {
         key: "oldInvoice",
-        choosable: "shown",
         label: t("copied_bills.old_invoice"),
         cell: (row) => this.#oldInvoice(row),
       },
@@ -201,7 +197,7 @@ export class CopiedBillsList extends LitElement {
           this.canExport
             ? html`<wt-button
                 data-test="download"
-                .disabled=${this.downloading}
+                ?loading=${this.downloading}
                 @click=${() => void this.#download()}
                 >${t("copied_bills.download")}</wt-button
               >`
@@ -226,10 +222,9 @@ export class CopiedBillsList extends LitElement {
         alwaysShownColumnLabel=${t("table.column_always_shown")}
         lastShownColumnLabel=${t("table.column_last_shown")}
         columnPositionLabel=${t("table.column_position")}
-        .rows=${this.error === null ? this.rows : []}
+        .rows=${this.rows}
         .columns=${this.#columns()}
         .rowKey=${(row: CopiedBillRow) => row.billId}
-        .rowCellParts=${(row: CopiedBillRow) => (row.twoInvoices === null ? "" : "two-invoices")}
         .loading=${this.loading}
         .loadingMessage=${t("copied_bills.loading")}
         .emptyMessage=${t("copied_bills.empty")}

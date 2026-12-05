@@ -1,8 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import type { WtButton } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import type { CopiedBillRow } from "../api/reporting-api.js";
 import { codeMessage } from "../i18n/codes.js";
+import { en, es, type StringKey } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { CopiedBillsList } from "./copied-bills-list.js";
@@ -13,6 +15,7 @@ afterEach(() => {
   cleanupWidgets();
   setLocale(locale);
   vi.restoreAllMocks();
+  localStorage.removeItem("waitron.copied-bills.table:columns");
 });
 
 const AT = "2026-11-30T20:14:00Z";
@@ -77,6 +80,7 @@ const ROWS: CopiedBillRow[] = [
     oldInvoice: { number: "T1-000410", source: "returned", paid: true, correctives: [] },
     twoInvoices: { vatOld: "5.55" },
   }),
+  row("bare", { orderNumber: null, label: null, tables: [], counter: false }),
 ];
 
 function stubApi(fields: Partial<DashboardApi> = {}): DashboardApi {
@@ -110,121 +114,88 @@ function cells(el: CopiedBillsList, key: string): string[] {
       .join(" | "),
   );
 }
-const at = (text: string) => expect.stringMatching(new RegExp(`^${text}.*21:14$`));
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const at = (text: string) => expect.stringMatching(new RegExp(`^${escape(text)}.*21:14$`));
+
+/** Each bill's cells after Opened, worded from the language's own catalogue. */
+function expectedCells(c: Record<StringKey, string>, money: { full: string; zero: string }) {
+  const no41 = c["orders.order_number"].replace("{number}", "41");
+  const switched = c["copied_bills.marked_by.emergency_switch"];
+  const paidOnOld = c["copied_bills.ending.paid_on_old_box"];
+  const typed = c["copied_bills.old.typed"];
+  return {
+    asking: [
+      switched,
+      no41,
+      "7",
+      money.full,
+      c["copied_bills.ending.not_answered"],
+      "",
+      c["copied_bills.old.none"],
+    ],
+    sold: [
+      c["copied_bills.marked_by.restore"],
+      no41,
+      "7",
+      money.full,
+      at(`${c["copied_bills.ending.sold_on_old_box"]} | `),
+      "",
+      `T1-000412 | ${c["copied_bills.old.printed_paid"]}`,
+    ],
+    typed: [
+      switched,
+      no41,
+      "7",
+      money.full,
+      at(`${paidOnOld} | Marta, `),
+      "",
+      `T1-000415 | ${typed}`,
+    ],
+    unknown: [
+      switched,
+      no41,
+      "7",
+      money.full,
+      at(`${paidOnOld} | Marta, `),
+      "",
+      `${c["copied_bills.old.not_known"]} | ${typed}`,
+    ],
+    normal: [
+      switched,
+      no41,
+      "7",
+      money.full,
+      at(
+        `${c["orders.status.paid"]} | ${c["copied_bills.normal_answer"].replace("{answer}", "Luis, ")}`,
+      ),
+      "S2-000022 | R2-000001",
+      `T1-000411 | ${c["copied_bills.old.returned_unpaid"]} | R1-3`,
+    ],
+    deferred: [
+      switched,
+      no41,
+      "7",
+      money.full,
+      c["orders.status.deferred_payment"],
+      "",
+      `T1-000409 | ${c["copied_bills.old.printed_unpaid"]}`,
+    ],
+    cancelled: [
+      switched,
+      "Bar tab",
+      c["orders.counter"],
+      money.zero,
+      c["orders.status.cancelled"],
+      "",
+      c["copied_bills.old.none"],
+    ],
+    bare: [switched, "", "", money.full, c["orders.status.paid"], "", c["copied_bills.old.none"]],
+  };
+}
 
 it.each([
-  [
-    "en-GB",
-    {
-      asking: ["Emergency switch", "No. 41", "7", "€48.50", "Not answered yet", "", "None"],
-      sold: [
-        "Restore",
-        "No. 41",
-        "7",
-        "€48.50",
-        at("Closed by itself: paid on the old box \\| "),
-        "",
-        "T1-000412 | Printed on the old box, paid",
-      ],
-      typed: [
-        "Emergency switch",
-        "No. 41",
-        "7",
-        "€48.50",
-        at("Closed as paid on the old box \\| Marta, "),
-        "",
-        "T1-000415 | From staff's answer; no returned invoice is linked to this bill",
-      ],
-      unknown: [
-        "Emergency switch",
-        "No. 41",
-        "7",
-        "€48.50",
-        at("Closed as paid on the old box \\| Marta, "),
-        "",
-        "Not known | From staff's answer; no returned invoice is linked to this bill",
-      ],
-      normal: [
-        "Emergency switch",
-        "No. 41",
-        "7",
-        "€48.50",
-        at("Paid \\| Treated as a normal bill: Luis, "),
-        "S2-000022 | R2-000001",
-        "T1-000411 | Received, no payment | R1-3",
-      ],
-      deferred: [
-        "Emergency switch",
-        "No. 41",
-        "7",
-        "€48.50",
-        "Deferred payment",
-        "",
-        "T1-000409 | Printed on the old box, no payment",
-      ],
-      cancelled: ["Emergency switch", "Bar tab", "Counter", "€0.00", "Cancelled", "", "None"],
-    },
-  ],
-  [
-    "es-ES",
-    {
-      asking: ["Traspaso de emergencia", "N.º 41", "7", "48,50 €", "Sin responder", "", "Ninguna"],
-      sold: [
-        "Restauración",
-        "N.º 41",
-        "7",
-        "48,50 €",
-        at("Cerrada por sí sola: pagada en el servidor anterior \\| "),
-        "",
-        "T1-000412 | Impresa en el servidor anterior, cobrada",
-      ],
-      typed: [
-        "Traspaso de emergencia",
-        "N.º 41",
-        "7",
-        "48,50 €",
-        at("Cerrada como pagada en el servidor anterior \\| Marta, "),
-        "",
-        "T1-000415 | Según la respuesta del personal; ninguna factura devuelta está vinculada a esta cuenta",
-      ],
-      unknown: [
-        "Traspaso de emergencia",
-        "N.º 41",
-        "7",
-        "48,50 €",
-        at("Cerrada como pagada en el servidor anterior \\| Marta, "),
-        "",
-        "No se sabe | Según la respuesta del personal; ninguna factura devuelta está vinculada a esta cuenta",
-      ],
-      normal: [
-        "Traspaso de emergencia",
-        "N.º 41",
-        "7",
-        "48,50 €",
-        at("Pagada \\| Tratada como cuenta normal: Luis, "),
-        "S2-000022 | R2-000001",
-        "T1-000411 | Recibida, sin cobro | R1-3",
-      ],
-      deferred: [
-        "Traspaso de emergencia",
-        "N.º 41",
-        "7",
-        "48,50 €",
-        "Pago aplazado",
-        "",
-        "T1-000409 | Impresa en el servidor anterior, sin cobro",
-      ],
-      cancelled: [
-        "Traspaso de emergencia",
-        "Bar tab",
-        "Mostrador",
-        "0,00 €",
-        "Cancelada",
-        "",
-        "Ninguna",
-      ],
-    },
-  ],
+  ["en-GB", expectedCells(en, { full: "€48.50", zero: "€0.00" })],
+  ["es-ES", expectedCells(es, { full: "48,50 €", zero: "0,00 €" })],
 ] as const)(
   "shows each ending, how each was marked and each old invoice (%s)",
   async (language, expected) => {
@@ -237,17 +208,15 @@ it.each([
 
 it("marks a bill with two invoices and the old box's VAT, and not one the old box was not paid for", async () => {
   setLocale("en-GB");
+  localStorage.setItem("waitron.copied-bills.table:columns", JSON.stringify({ oldInvoice: false }));
   const el = await mount(stubApi());
   expect(cells(el, "two").slice(-2)).toEqual([
     "S2-000019",
     "T1-000410 | Received, paid | Two invoices | VAT on the old box's invoice: €5.55",
   ]);
-  expect(rowOf(el, "two").querySelector("wt-lozenge")!.getAttribute("tone")).toBe("warning");
-  for (const cell of rowOf(el, "two").querySelectorAll("td, th"))
-    expect(cell.getAttribute("part")).toContain("two-invoices");
+  const lozenge = rowOf(el, "two").querySelector("wt-lozenge")!;
+  expect(lozenge.getAttribute("tone")).toBe("warning");
   expect(rowOf(el, "normal").querySelector("wt-lozenge")).toBeNull();
-  for (const cell of rowOf(el, "normal").querySelectorAll("td, th"))
-    expect(cell.getAttribute("part") ?? "").not.toContain("two-invoices");
 });
 
 it("offers Download only with report.export", async () => {
@@ -260,14 +229,16 @@ it("offers Download only with report.export", async () => {
   );
 });
 
-it("downloads the spreadsheet, and says what failed when it cannot", async () => {
+it("downloads the spreadsheet, shows it is working, and says what failed when it cannot", async () => {
   setLocale("en-GB");
   const file = new Blob(["xlsx"]);
+  let answer!: (value: unknown) => void;
   const api = stubApi({
     downloadCopiedBills: vi
       .fn()
       .mockRejectedValueOnce({ code: "report.failed" })
-      .mockResolvedValueOnce({ blob: file, fileName: "copied-bills-2026-12-05.xlsx" }),
+      .mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+      .mockResolvedValueOnce({ blob: file, fileName: null }),
   });
   const el = await mount(api, true);
   const createObjectURL = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:bills");
@@ -278,18 +249,49 @@ it("downloads the spreadsheet, and says what failed when it cannot", async () =>
   ) {
     names.push(this.download);
   });
-  const button = el.shadowRoot!.querySelector<HTMLElement>("[data-test=download]")!;
+  const alert = () => el.shadowRoot!.querySelector("[role=alert]");
+  const button = el.shadowRoot!.querySelector<WtButton>("[data-test=download]")!;
+  await userEvent.click(button);
+  await vi.waitFor(() => expect(alert()?.textContent?.trim()).toBe(codeMessage("report.failed")));
+  expect(button.loading).toBe(false);
+  await userEvent.click(button);
+  await vi.waitFor(() => expect(button.loading).toBe(true));
+  await userEvent.click(button, { force: true });
+  expect(api.downloadCopiedBills).toHaveBeenCalledTimes(2);
+  answer({ blob: file, fileName: "copied-bills-2026-12-05.xlsx" });
+  await vi.waitFor(() => expect(names).toEqual(["copied-bills-2026-12-05.xlsx"]));
+  await vi.waitFor(() => expect(button.loading).toBe(false));
+  expect(alert()).toBeNull();
   await userEvent.click(button);
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+    expect(names).toEqual(["copied-bills-2026-12-05.xlsx", "copied-bills.xlsx"]),
+  );
+  expect(createObjectURL).toHaveBeenCalledWith(file);
+  expect(api.downloadCopiedBills).toHaveBeenCalledTimes(3);
+});
+
+it("keeps the bills on screen when Refresh fails, and says what failed", async () => {
+  setLocale("en-GB");
+  const api = stubApi({
+    listCopiedBills: vi
+      .fn()
+      .mockResolvedValueOnce({ rows: ROWS, timeZone: "Europe/Madrid" })
+      .mockRejectedValueOnce({ code: "report.failed" }),
+  });
+  const el = await mount(api);
+  const refresh = [...el.shadowRoot!.querySelectorAll("wt-button")].find(
+    (button) => button.textContent!.trim() === "Refresh bills",
+  )!;
+  await userEvent.click(refresh);
+  const root = table(el).shadowRoot!;
+  await vi.waitFor(() =>
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain(
       codeMessage("report.failed"),
     ),
   );
-  await userEvent.click(button);
-  await vi.waitFor(() => expect(names).toEqual(["copied-bills-2026-12-05.xlsx"]));
-  expect(createObjectURL).toHaveBeenCalledWith(file);
-  expect(api.downloadCopiedBills).toHaveBeenCalledTimes(2);
-  expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
+  expect(api.listCopiedBills).toHaveBeenCalledTimes(2);
+  expect(root.querySelectorAll("tbody tr")).toHaveLength(ROWS.length);
+  expect(cells(el, "asking")[0]).toBe("Emergency switch");
 });
 
 it("a failed read is retried from the table", async () => {

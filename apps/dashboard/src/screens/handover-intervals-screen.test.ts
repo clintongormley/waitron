@@ -12,6 +12,7 @@ import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { DashboardApi } from "../api/client.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
+import type { CopiedBillsList } from "../widgets/copied-bills-list.js";
 import { HandoverIntervalsScreen } from "./handover-intervals-screen.js";
 
 const locale = currentLocale();
@@ -429,4 +430,26 @@ it.each([
   )!;
   expect(cell.textContent).toContain(named);
   expect(cell.textContent).toContain(kind);
+});
+
+it("lists the bills from before a switch or restore after Returned invoices, passing on whether the session may export", async () => {
+  setLocale("en-GB");
+  const listCopiedBills = vi.fn().mockResolvedValue({ rows: [], timeZone: "Europe/Madrid" });
+  const { el } = await mountWidget<HandoverIntervalsScreen>("dashboard-handover-intervals-screen", {
+    api: {
+      listHandoverIntervals: async () => ({ intervals: [], timeZone: "Europe/Madrid" }),
+      listCopiedBills,
+      listReturnedInvoices: async () => invoicePage,
+    } as unknown as DashboardApi,
+    canExport: true,
+  });
+  const next = el.shadowRoot!.querySelector("section.returned-invoices")!.nextElementSibling;
+  expect(next?.localName).toBe("dashboard-copied-bills-list");
+  const list = next as CopiedBillsList;
+  expect(list.api).toBe(el.api);
+  expect(list.canExport).toBe(true);
+  await vi.waitFor(() => expect(listCopiedBills).toHaveBeenCalledOnce());
+  el.canExport = false;
+  await el.updateComplete;
+  expect(list.canExport).toBe(false);
 });
