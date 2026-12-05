@@ -88,6 +88,9 @@ describe("Find a bill: the Cash screen", () => {
     const { el, paid } = await mount();
     await pressCollect(el);
     await chooseCash(el, "90");
+    expect(text(root(el).querySelector("[data-cash-change]"))).toBe(
+      `${t("bill_pay.change")} ${money("9.48")}`,
+    );
     await pressCashFoot(el);
     expect(paid).toEqual([cash("90.00")]);
   });
