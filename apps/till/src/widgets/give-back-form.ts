@@ -74,6 +74,7 @@ export function refundDetails(
     label,
     hideLabel: true,
     required: true,
+    compact: true,
     value: draft.amount,
     error: errors.get("amount") ?? "",
     change: (event) => {

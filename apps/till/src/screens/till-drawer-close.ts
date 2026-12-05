@@ -123,6 +123,10 @@ export class TillDrawerClose extends LitElement {
         margin-block-start: calc(var(--wt-space-1) + var(--wt-space-1) / 2);
       }
 
+      .left-entry > till-numeric-pad {
+        margin-block-start: var(--wt-space-2);
+      }
+
       .note {
         padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2)
           calc(var(--wt-space-3) + var(--wt-space-1) / 2);
@@ -512,6 +516,7 @@ export class TillDrawerClose extends LitElement {
           ? html`<p role="status">${t("drawer_close.stale_recount")}</p>`
           : html`
               <div
+                class="left-entry"
                 @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector('[data-drawer-action="finish"]'))}
               >
                 ${left.field}
