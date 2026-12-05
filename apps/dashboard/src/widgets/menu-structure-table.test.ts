@@ -2890,7 +2890,17 @@ describe("colour swatches", () => {
           ).toBe(icon);
           expect(swatch.closest('[part~="folder-frame"]'), key).not.toBeNull();
           const name = row(el, key)!.querySelector('[part~="name-stack"]')!.getBoundingClientRect();
-          expect(swatch.getBoundingClientRect().right, key).toBeLessThanOrEqual(name.left);
+          // At phone width a 44 px swatch-box overhangs its narrower, transparent frame; the frame and
+          // the drawn icon are what must end before the name.
+          const ends =
+            width === 1280
+              ? [swatch]
+              : [
+                  swatch.closest('[part~="folder-frame"]')!,
+                  swatch.querySelector('[part~="media-placeholder-icon"]')!,
+                ];
+          for (const end of ends)
+            expect(end.getBoundingClientRect().right, key).toBeLessThanOrEqual(name.left);
         }
         if (width === 1280) {
           const nameLeft = (key: string) => {
@@ -5024,7 +5034,10 @@ it.each(
       expect(Math.abs(b.height - h.height)).toBeLessThanOrEqual(0.5);
       const cell = box.closest("td")!;
       const grip = cell.querySelector<HTMLElement>('[part~="drag-grip"]');
-      if (grip) expect(b.right).toBeLessThanOrEqual(grip.getBoundingClientRect().left);
+      // A phone-width structure hides the grip while selecting; a wide one puts it beside the box.
+      if (grip && width === 390) expect(getComputedStyle(grip).display).toBe("none");
+      if (grip && width === 1280)
+        expect(b.right).toBeLessThanOrEqual(grip.getBoundingClientRect().left);
       expect(b.right).toBeLessThanOrEqual(cell.nextElementSibling!.getBoundingClientRect().left);
     }
 

@@ -328,6 +328,36 @@ test.each([
   },
 );
 
+test.each(
+  [
+    ["a 390 px", "width: 390px", true],
+    ["a 442 px", "width: 442px", true],
+    ["a 443 px", "width: 443px", false],
+    ["a wide", "width: 1280px", false],
+    ["an 800 px, scaled to 400 px on screen,", "width: 800px; transform: scale(0.5)", false],
+  ].flatMap(([place, style, narrow]) => [
+    ["tree", place, style, narrow, { rowParent: (item: Item) => item.parent }],
+    ["dense-row", place, style, narrow, { denseRows: true }],
+  ]) as [string, string, string, boolean, Partial<WtDataTable<Item>>][],
+)(
+  "a %s table first put in %s place draws its phone layout or not from the first frame",
+  async (_, __, style, narrow, props) => {
+    const place = await mount(`<div style="${style}"></div>`);
+    const el = document.createElement("wt-data-table") as WtDataTable<Item>;
+    Object.assign(
+      el,
+      { rows: items, columns: [nameColumn], rowKey: (item: Item) => item.id },
+      props,
+    );
+    el.setAttribute("aria-label", "Items");
+    place.append(el);
+    await el.updateComplete;
+    expect(el.hasAttribute("narrow")).toBe(narrow);
+    await frames();
+    expect(el.hasAttribute("narrow")).toBe(narrow);
+  },
+);
+
 test("the toolbar's buttons and the Customise dialog's grips and eyes each draw a picture", async () => {
   const el = await itemTable();
   await userEvent.click(part(el, ".columns-trigger"));

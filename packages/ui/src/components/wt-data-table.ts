@@ -1105,14 +1105,21 @@ export class WtDataTable<Row = unknown> extends LitElement {
   /** Indent and density respond to the scrolling box's own width. */
   #observeScroll(): void {
     const scroll =
-      this.rowParent || this.denseRows ? this.renderRoot.querySelector(".scroll") : null;
+      this.rowParent || this.denseRows
+        ? this.renderRoot.querySelector<HTMLElement>(".scroll")
+        : null;
     if (!scroll) {
       this.#cancelNarrowFrame();
       this.removeAttribute("narrow");
     }
     if (!this.isConnected || scroll === this.#observedScroll) return;
     if (this.#observedScroll) this.#scrollObserver.unobserve(this.#observedScroll);
-    if (scroll) this.#scrollObserver.observe(scroll);
+    if (scroll) {
+      // `.scroll` has no padding: its clientWidth is the observer's contentRect width, to the pixel.
+      this.#scrollWidth = scroll.clientWidth;
+      this.toggleAttribute("narrow", this.#scrollWidth <= NARROW_TABLE_WIDTH);
+      this.#scrollObserver.observe(scroll);
+    }
     this.#observedScroll = scroll;
   }
 

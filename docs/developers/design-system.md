@@ -2657,6 +2657,9 @@ the arrow slot's width as `--tree-arrow-width`, which a screen reads to line up 
 or its own slots (W85e, owner 2026-10-05). A CSS condition cannot
 read a token, so the table watches the box of a tree or a table with `denseRows`. A frame after
 its width changes, the table sets `narrow` at 440 px or less and removes it above that width.
+Each time it starts watching a box (its first draw, or a return to the page) it reads the box's width at once,
+so a table 440 px wide or less is narrow from its first frame (guard: the "phone layout or not
+from the first frame" cases in `packages/ui/src/components/wt-data-table.lifecycle.test.ts`).
 A screen may style its cells on
 `wt-data-table[narrow]`, as the Products tree does for its category name box. An always-open
 tree can set `hide-tree-spacer` to omit the arrow gap while keeping the nesting indent.
