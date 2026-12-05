@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TabLine } from "../api/kitchen-api.js";
-import { lineAdjustTarget, rowAdjustTarget } from "./adjust-target.js";
+import { grossLockedLines } from "@waitron/menu/src/pricing.js";
+import { lineAdjustTarget, listedGross, rowAdjustTarget, tabLineGross } from "./adjust-target.js";
 
 function line(over: Partial<TabLine>): TabLine {
   return {
@@ -38,6 +39,54 @@ const olives = line({
   unitPrecision: null,
   unitPriceGross: "1.50",
   listId: "list-1",
+});
+
+describe("tabLineGross", () => {
+  const boxGross = (row: TabLine) =>
+    grossLockedLines([
+      {
+        grossUnitPrice: row.unitPriceGross,
+        quantity: row.quantity,
+        ...(row.priceQuantity === undefined ? {} : { priceQuantity: row.priceQuantity }),
+        name: "",
+        descriptions: {},
+        category: null,
+      },
+    ]).lines[0]!.lineGross;
+
+  it.each<[string, Partial<TabLine>, string]>([
+    ["half a kilo at 1.20 per 100 g", { quantity: "0.500", priceQuantity: "0.100" }, "6.00"],
+    ["an extra of 50 g at 1.20 a portion", { quantity: "50.000", priceQuantity: "50.000" }, "1.20"],
+    ["a third of a kilo at 1.20 per 100 g", { quantity: "0.333", priceQuantity: "0.100" }, "4.00"],
+    ["half a kilo at 1.20 per kg", { quantity: "0.500", priceQuantity: "1.000" }, "0.60"],
+    ["10 g at 6.60 per kg", { quantity: "0.010", unitPriceGross: "6.60" }, "0.07"],
+  ])("prices %s as the box does", (_, over, gross) => {
+    const row = line({ unitPriceGross: "1.20", unitPrecision: 3, ...over });
+    expect(tabLineGross(row)).toBe(gross);
+    expect(tabLineGross(row)).toBe(boxGross(row));
+  });
+
+  it("prices a line's list price per the quantity it buys", () => {
+    const row = line({
+      quantity: "0.500",
+      priceQuantity: "0.100",
+      unitPriceGross: "0.00",
+      listUnitPriceGross: "1.20",
+    });
+    expect(listedGross(row)).toBe("6.00");
+  });
+
+  it("totals a dish with a measured extra at the box's prices", () => {
+    const cheese = line({
+      id: "line-2",
+      lineNo: 2,
+      parentLineNo: 1,
+      quantity: "50.000",
+      priceQuantity: "50.000",
+      unitPriceGross: "1.20",
+    });
+    expect(lineAdjustTarget(line({}), [line({}), cheese], "Pizza").total).toBe("10.20");
+  });
 });
 
 describe("lineAdjustTarget", () => {
