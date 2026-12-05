@@ -25,6 +25,11 @@ export const sheetLayerOpenStyles = css`
   place-items: end center;
 `;
 
+export const sheetTopStyles = css`
+  border-radius: var(--wt-radius-lg) var(--wt-radius-lg) 0 0;
+  box-shadow: var(--wt-menu-sheet-shadow);
+`;
+
 export const sheetSurfaceStyles = css`
   box-sizing: border-box;
   inline-size: 100%;
@@ -38,9 +43,8 @@ export const sheetSurfaceStyles = css`
   padding-right: env(safe-area-inset-right);
   overflow: hidden;
   border: 0;
-  border-radius: var(--wt-radius-lg) var(--wt-radius-lg) 0 0;
   background: var(--wt-color-surface);
-  box-shadow: var(--wt-menu-sheet-shadow);
+  ${sheetTopStyles}
 `;
 
 /** Only the rows scroll, so the grab handle and heading stay at the sheet's top. */

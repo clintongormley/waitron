@@ -123,6 +123,10 @@ export class WtStepSheet extends LitElement {
         border-radius: var(--wt-radius-lg);
         box-shadow: var(--wt-shadow-2);
       }
+      :host([dock-to-bar][data-sheet-panel]) .sheet {
+        border-end-start-radius: 0;
+        border-end-end-radius: 0;
+      }
       :host([data-sheet-panel]) .handle {
         display: none;
       }
@@ -161,6 +165,9 @@ export class WtStepSheet extends LitElement {
       .rows {
         ${menuSheetRowsStyles}
       }
+      :host([dock-to-bar]) .rows {
+        padding-block-end: 0;
+      }
       :host([action-sheet]) ::slotted([data-sheet-heading]) {
         ${menuSheetHeadingStyles}
         padding-block-start: var(--wt-space-4);
@@ -188,6 +195,7 @@ export class WtStepSheet extends LitElement {
   @property({ type: Boolean, reflect: true }) modal = false;
   @property({ type: Boolean, attribute: "focus-sheet" }) focusSheet = false;
   @property({ type: Boolean, reflect: true, attribute: "action-sheet" }) actionSheet = false;
+  @property({ type: Boolean, reflect: true, attribute: "dock-to-bar" }) dockToBar = false;
   @property({ attribute: "aria-label" }) override ariaLabel: string | null = null;
   /** What the step is about, drawn after a chevron on the Back button; no Back without it. */
   @property({ attribute: "back-label" }) backLabel = "";
@@ -377,6 +385,7 @@ export class WtStepSheet extends LitElement {
         this.sheet.getBoundingClientRect().height + this.rows.scrollHeight - this.rows.clientHeight,
       from && { place: from, same: from === this.#panelPlace },
       actions?.preferBelow ? "below" : "above",
+      this.dockToBar,
     );
     if (this.#panelPlace)
       rememberMenuPanel(anchor!, actions?.host ?? this, this.#panelPlace, () => this.#isShown());

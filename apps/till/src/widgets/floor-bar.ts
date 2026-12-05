@@ -196,6 +196,7 @@ export const floorBarStyles = css`
     }
     .floor-bar {
       --wt-row-actions-sheet-inline-inset: 0px;
+      box-shadow: var(--floor-bar-divider-shadow, none);
     }
     .floor-bar::after {
       inset: 100% 0 auto;
@@ -217,32 +218,23 @@ export const floorBarStyles = css`
         calc(-1 * min(var(--wt-page-padding, 0px), var(--wt-space-2)));
       z-index: -1;
       border-block-start: inherit;
+      box-shadow: var(--floor-bar-divider-shadow, none);
     }
   }
-  .floor-bar wt-row-actions:not([data-sheet-panel])::part(popup) {
-    overflow: visible;
-    box-shadow: none;
+  .floor-bar:has(> wt-row-actions[data-bar-sheet-open]) {
+    /* Paint behind the sheet so the part of the divider outside it stays visible. */
+    border-block-start-color: transparent;
+    --floor-bar-divider-shadow: 0 calc(-1 * var(--wt-field-line-width)) 0 var(--wt-color-border);
   }
-  .floor-bar wt-row-actions:not([data-sheet-panel])::part(popup)::after {
-    content: "";
-    position: absolute;
-    inset-inline: var(--wt-row-actions-sheet-inline-inset);
-    inset-block-start: calc(100% + var(--wt-field-line-width));
-    block-size: calc(var(--wt-space-3) + var(--wt-space-1) / 2);
-    background: linear-gradient(var(--wt-color-menu-sheet-edge-shadow), transparent);
-    pointer-events: none;
+  .floor-bar wt-row-actions:not([data-sheet-panel])::part(popup) {
+    box-shadow: none;
   }
   .floor-bar wt-row-actions:not([data-sheet-panel])::part(sheet) {
     box-shadow: none;
   }
   .floor-bar wt-row-actions[data-sheet-panel]::part(sheet) {
-    border-radius: var(--wt-radius-lg);
     border: var(--wt-field-line-width) solid var(--wt-color-border);
-    translate: 0 calc(-1 * var(--wt-space-2));
-  }
-  .floor-bar .floor-menu[data-sheet-panel]::part(popup) {
-    /* The floating sheet is raised above the bar after placement. Reserve that space at the top. */
-    padding-block-start: calc(var(--wt-keyboard-top) + var(--wt-space-2));
+    border-block-end: 0;
   }
   .floor-menu[data-more-above] {
     --fade-top: var(--wt-space-5);
@@ -291,7 +283,7 @@ export const floorBarStyles = css`
   .floor-zone-trigger [aria-hidden] {
     font-size: var(--wt-font-size-md);
   }
-  [data-floor-zone-chooser][data-zone-open] .floor-zone-trigger [aria-hidden] {
+  [data-floor-zone-chooser][data-bar-sheet-open] .floor-zone-trigger [aria-hidden] {
     rotate: 180deg;
   }
   .floor-bar .floor-menu::part(trigger) {
@@ -405,6 +397,11 @@ export function transferMoreBadge(count: number | undefined): TemplateResult | t
     : nothing;
 }
 
+function markBarSheetOpen(event: CustomEvent<{ open: boolean }>): void {
+  if (event.target === event.currentTarget)
+    (event.currentTarget as HTMLElement).toggleAttribute("data-bar-sheet-open", event.detail.open);
+}
+
 export function floorMoreSheet(
   count: number | undefined,
   onBreak: boolean,
@@ -417,7 +414,9 @@ export function floorMoreSheet(
     icon="hamburger"
     align="end"
     bottom-sheet
+    dock-to-bar
     focus-sheet
+    @wt-row-actions-toggle=${markBarSheetOpen}
     label=${transferMoreLabel(count)}
   >
     <wt-icon slot="trigger" aria-hidden="true" name="hamburger"></wt-icon>
@@ -563,7 +562,9 @@ export function floorControls(
   const actions: FloorChooserActions = {
     choose: () => emit("open-device-zones"),
     chooseLabel: t(
-      shell.formFactor === "phone-portrait" ? "floor.choose_zones" : "floor.choose_device_zones",
+      floor !== undefined || shell.formFactor === "phone-portrait"
+        ? "floor.choose_zones"
+        : "floor.choose_device_zones",
     ),
     counters: shell.showCounter
       ? shell.counterZones.map((zone) => ready.find(({ id }) => id === zone.id) ?? zone)
@@ -737,12 +738,10 @@ export function floorZoneControls(
   return html`<wt-row-actions
       data-floor-zone-chooser
       bottom-sheet
+      dock-to-bar
       label=${name}
       sheet-label=${t("floor.zones")}
-      @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
-        const chooser = event.currentTarget as HTMLElement;
-        if (event.target === chooser) chooser.toggleAttribute("data-zone-open", event.detail.open);
-      }}
+      @wt-row-actions-toggle=${markBarSheetOpen}
     >
       <span slot="trigger" class="floor-zone-trigger"
         ><span>${name}</span><span aria-hidden="true">⌃</span></span

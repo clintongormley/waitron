@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
 import { syncScrollTabStop } from "../scroll-tab-stop.js";
+import { menuSheetHandleStyles, sheetEnterStyles, sheetTopStyles } from "./menu-sheet-styles.js";
 
 @customElement("wt-full-screen-panel")
 export class WtFullScreenPanel extends LitElement {
@@ -19,18 +20,14 @@ export class WtFullScreenPanel extends LitElement {
         grid-template-rows: auto auto minmax(0, 1fr) auto;
         max-inline-size: var(--wt-form-max-width);
         margin-inline: auto;
-        border-radius: var(--wt-radius-lg) var(--wt-radius-lg) 0 0;
-        box-shadow: var(--wt-menu-sheet-shadow);
+        ${sheetTopStyles}
         border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
       }
 
       .handle {
+        ${menuSheetHandleStyles}
         justify-self: center;
-        width: var(--wt-menu-sheet-handle-width);
-        height: var(--wt-menu-sheet-handle-height);
-        margin-block: var(--wt-space-2) calc(var(--wt-space-1) / 2);
-        border-radius: var(--wt-radius-full);
-        background: var(--wt-color-border);
+        margin-block-start: var(--wt-space-2);
       }
 
       @media (forced-colors: active) {
@@ -41,11 +38,7 @@ export class WtFullScreenPanel extends LitElement {
 
       @media (prefers-reduced-motion: no-preference) {
         :host([rising]) {
-          transition: translate var(--wt-duration-move);
-          translate: 0 0;
-          @starting-style {
-            translate: 0 var(--wt-space-4);
-          }
+          ${sheetEnterStyles}
         }
       }
 

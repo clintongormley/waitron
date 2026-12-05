@@ -773,6 +773,43 @@ test("rows in a wide menu without a fixed heading scroll through its top gap", a
   }
 });
 
+test("a wide sheet docked to the bar scrolls growing rows without leaving the bar", async () => {
+  await page.viewport(700, 500);
+  try {
+    const { el, popup } = await menuSheet(
+      "<wt-menu-row action label='First'></wt-menu-row>",
+      'dock-to-bar style="position: fixed; bottom: 0; --wt-menu-sheet-bottom-offset: 80px"',
+    );
+    const panel = actionSheetPart(popup);
+    const rows = actionSheetPart(popup, "rows");
+    const box = () => panel.getBoundingClientRect();
+    const barTop = popup.getBoundingClientRect().bottom;
+    const inset = parseFloat(getComputedStyle(popup).getPropertyValue("--wt-space-2"));
+    await expect.poll(() => box().bottom).toBeCloseTo(barTop, 0);
+    expect(barTop).toBe(420);
+    expect(box().top).toBeGreaterThan(inset);
+    expect(getComputedStyle(rows).paddingBlockEnd).toBe("0px");
+    const paint = getComputedStyle(panel);
+    expect(parseFloat(paint.borderTopLeftRadius)).toBeGreaterThan(0);
+    expect(paint.borderTopRightRadius).toBe(paint.borderTopLeftRadius);
+    expect([paint.borderBottomLeftRadius, paint.borderBottomRightRadius]).toEqual(["0px", "0px"]);
+
+    el.insertAdjacentHTML(
+      "beforeend",
+      "<wt-menu-row action label='More'></wt-menu-row>".repeat(12),
+    );
+    await expect.poll(() => box().top).toBeCloseTo(inset, 0);
+    expect(box().bottom).toBeCloseTo(barTop, 0);
+    expect(rows.scrollHeight).toBeGreaterThan(rows.clientHeight);
+    const last = el.querySelector("wt-menu-row:last-child")!;
+    last.scrollIntoView({ block: "end" });
+    expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(barTop);
+    expect(box().bottom).toBeCloseTo(barTop, 0);
+  } finally {
+    await page.viewport(1280, 900);
+  }
+});
+
 test("the visible bar stays active and its sheet trigger closes on the second tap", async () => {
   const { trigger, popup } = await menuSheet(
     "<button>Find a bill</button>",

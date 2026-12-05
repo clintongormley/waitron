@@ -28,8 +28,10 @@ export interface MenuPanelFrom {
 /** Places a wide menu panel inside its full-window `layer` beside `trigger`: lined up
  * with the trigger's `align` edge, kept inside the layer's padding and a `--wt-space-2` gap, and as
  * tall as `measure()` reads once its width is set.
+ * A docked panel takes its vertical bounds from the layer because its trigger sits on the bar
+ * outside that layer.
  *
- * Fresh, it tries its preferred side first, then the other; fitting
+ * Fresh, an anchored panel tries its preferred side first, then the other; fitting
  * neither side but the window, over the trigger against the margin on the side with more room, so it
  * shows whole; taller than the window, on the side with more room, its height capped to that side's.
  *
@@ -49,6 +51,7 @@ export function placeMenuPanel(
   measure: () => number,
   from?: MenuPanelFrom,
   preferredSide: "above" | "below" = "above",
+  dockToBar = false,
 ): MenuPanelPlace | undefined {
   const { style } = panel;
   const box = trigger.getBoundingClientRect();
@@ -67,10 +70,20 @@ export function placeMenuPanel(
   style.position = "absolute";
   style.left = `${Math.max(start, Math.min(left, end - width))}px`;
 
+  const first = parseFloat(padding.paddingTop) + gap;
+  if (dockToBar) {
+    const inset = parseFloat(padding.paddingBottom);
+    const bottom = frame.bottom - inset;
+    const cap = Math.max(0, frame.height - inset - first);
+    style.top = "auto";
+    style.bottom = `${inset}px`;
+    style.maxHeight = `${cap}px`;
+    return { side: "kept-bottom", top: bottom - Math.min(measure(), cap), bottom };
+  }
+
   const top = box.top - frame.top - gap;
   const bottom = box.bottom - frame.top + gap;
   const height = measure();
-  const first = parseFloat(padding.paddingTop) + gap;
   const last = frame.height - parseFloat(padding.paddingBottom) - gap;
   const above = Math.max(0, top - first);
   const below = Math.max(0, last - bottom);

@@ -28,6 +28,16 @@ export const tableMenuSheetStyles = [
       --menu-grid-end-room: 0px;
     }
 
+    @media (forced-colors: none) {
+      .menu-sheet {
+        border-block-start: 0;
+      }
+    }
+
+    .menu-sheet::part(handle) {
+      margin-block-start: var(--wt-space-3);
+    }
+
     /* With the handle's own 2 below it, the first thing in the sheet sits 8 under the handle. */
     .menu-sheet-header {
       padding-block-start: calc(var(--wt-space-1) * 1.5);
@@ -52,9 +62,16 @@ export const tableMenuSheetStyles = [
       display: none;
     }
 
+    .browsing {
+      background: var(--wt-color-surface);
+    }
+
+    .menu-sheet:focus {
+      outline: none;
+    }
+
     .browsing:not(.menu-sheet) {
       block-size: auto;
-      background: none;
     }
 
     .browsing:not(.menu-sheet)::part(body) {

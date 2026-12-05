@@ -181,7 +181,11 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     await risen(el);
     const token = (name: string) => parseFloat(getComputedStyle(el).getPropertyValue(name));
     const page = host.getBoundingClientRect();
-    const box = sheet(el)!.getBoundingClientRect();
+    const panel = sheet(el)!;
+    const box = panel.getBoundingClientRect();
+    expect(getComputedStyle(panel).backgroundColor).toBe("rgb(4, 5, 6)");
+    const handle = panel.shadowRoot!.querySelector<HTMLElement>("[data-handle]")!;
+    expect(handle.getBoundingClientRect().top - box.top).toBeCloseTo(token("--wt-space-3"), 0);
     expect([box.left, box.right, box.bottom]).toEqual([page.left, page.right, page.bottom]);
     const scrim = el.shadowRoot!.querySelector<HTMLElement>("[data-menu-sheet-scrim]")!;
     expect(scrim.getBoundingClientRect().top).toBe(drill.getBoundingClientRect().top);
@@ -396,7 +400,19 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
 
     await showView(el, "menu");
     expect(el.shadowRoot!.activeElement).toBe(sheet(el));
-    expect(sheet(el)!.getAttribute("role")).toBe("region");
+    await showView(el, "order");
+    expect(el.shadowRoot!.activeElement).toBe(heading);
+
+    await userEvent.tab();
+    const menuButton = el.shadowRoot!.querySelector('[data-order-foot-bar] [data-foot="menu"]')!;
+    menuButton.shadowRoot!.querySelector("button")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    const panel = sheet(el)!;
+    expect(el.shadowRoot!.activeElement).toBe(panel);
+    expect(panel.matches(":focus-visible")).toBe(true);
+    expect(getComputedStyle(panel).outlineStyle).toBe("none");
+    expect(panel.getAttribute("role")).toBe("region");
     expect(sheet(el)!.getAttribute("aria-label")).toBe("Menu");
 
     await showView(el, "order");
@@ -464,10 +480,13 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     expect(menuSheetBody(el)!.scrollTop).toBe(scrolled);
   });
 
-  it("side by side there is no sheet", async () => {
+  it("side by side the menu surface fills the column without a sheet", async () => {
     await page.viewport(1024, 768);
-    const { el } = await inShell();
+    const { el, host } = await inShell();
+    host.style.setProperty("--wt-color-surface", "rgb(4, 5, 6)");
     expect(sheet(el)).toBeNull();
+    const column = el.shadowRoot!.querySelector("[data-browsing]")!;
+    expect(getComputedStyle(column).backgroundColor).toBe("rgb(4, 5, 6)");
   });
 });
 

@@ -1179,9 +1179,6 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   Move the remaining server polls, the kitchen boards' read deadlines and arrow keys.
   Lane item; file lists in the
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#a1794--consolidations-with-no-look-to-decide).
-- **A1798. One of each, round 1: pop-ups and sheets** (owner, 2026-12-02). Join the till sheets
-  to the bottom bar and bring the table menu cover onto the shared sheet top. Lane item.
-  [Spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-1--pop-ups-and-sheets-a1798).
 - **A1799. One of each, round 2: loading, couldn't load, nothing here** (owner, 2026-12-02). Grey
   shapes while loading on every app (the till's first read, timer and notice), a pale red notice box
   with Try again for a failed load, a grey sentence centred in the list's frame for nothing here.
