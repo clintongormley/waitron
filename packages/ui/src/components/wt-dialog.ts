@@ -448,10 +448,11 @@ export class WtDialog extends LitElement {
         this.openedAt = 0;
       }
       if (!this.open && this.dialog.open) {
-        this.refocusedOnProgrammaticClose = true;
         this.dialog.close();
-        // Callers handing focus back after the update already need to see where focus returned.
+        // Return focus during the update. A dialog above can delay its return to the opener.
         this.refocus();
+        this.refocusedOnProgrammaticClose =
+          this.returnTarget !== null && composedContains(this.returnTarget, deepActiveElement());
       }
     }
     this.syncBodyTabStop();

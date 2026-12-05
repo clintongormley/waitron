@@ -3250,13 +3250,9 @@ test("gives a form's action row in its body the raised surface it paints, and ke
   expect(getComputedStyle(footer).backgroundColor).toBe("rgba(0, 0, 0, 0)");
 });
 
-test.each([
-  ["mouse", "Escape"],
-  ["keyboard", "Escape"],
-  ["mouse", "programmatic close"],
-] as const)(
-  "returns the opener's visible focus mode after typing (%s, %s)",
-  async (opening, closing) => {
+test.each(["mouse", "keyboard"] as const)(
+  "returns the opener's visible focus mode after typing (%s)",
+  async (opening) => {
     const opener = await mount(
       '<button>Open editor</button><wt-dialog heading="Edit device"><input aria-label="Device name"></wt-dialog>',
     );
@@ -3276,8 +3272,7 @@ test.each([
     const closed = new Promise((resolve) =>
       dialog.addEventListener("wt-close", resolve, { once: true }),
     );
-    if (closing === "Escape") await userEvent.keyboard("{Escape}");
-    else dialog.open = false;
+    await userEvent.keyboard("{Escape}");
     await closed;
     expect(deepActiveElement()).toBe(opener);
     expect(
@@ -3287,7 +3282,7 @@ test.each([
   },
 );
 
-test.each(["pressed Space", "lost focus"] as const)(
+test.each(["pressed Space", "lost focus", "pointer reopening"] as const)(
   "handles %s between a programmatic close and its native report",
   async (between) => {
     const opener = await mount(
@@ -3314,23 +3309,45 @@ test.each(["pressed Space", "lost focus"] as const)(
     expect(opener.matches(":focus-visible")).toBe(false);
     const close = await report;
 
-    if (between === "pressed Space") {
+    if (between === "lost focus") {
+      await userEvent.keyboard("x");
+      opener.blur();
+    } else if (between === "pressed Space") {
       await userEvent.keyboard("{Space>}");
       expect(opener.matches(":focus-visible")).toBe(true);
-      native.dispatchEvent(close);
-      await userEvent.keyboard("{/Space}");
+    } else {
+      await userEvent.click(opener);
+      await dialog.updateComplete;
+    }
+    native.dispatchEvent(close);
+    if (between === "pressed Space") await userEvent.keyboard("{/Space}");
+    if (between !== "lost focus") {
       await dialog.updateComplete;
       expect(native.open).toBe(true);
       await userEvent.keyboard("{Escape}");
       await expect.poll(() => dialog.open).toBe(false);
-      expect(deepActiveElement()).toBe(opener);
-      expect(opener.matches(":focus-visible")).toBe(true);
-    } else {
-      await userEvent.keyboard("x");
-      opener.blur();
-      native.dispatchEvent(close);
-      expect(deepActiveElement()).toBe(opener);
-      expect(opener.matches(":focus-visible")).toBe(false);
     }
+    expect(deepActiveElement()).toBe(opener);
+    expect(opener.matches(":focus-visible")).toBe(between === "pressed Space");
   },
 );
+
+test("returns quiet pointer focus when a dialog closes before the dialog above it", async () => {
+  const opener = await mount(`<button>Open editor</button>
+    <wt-dialog heading="Edit device"><button>Review changes</button></wt-dialog>
+    <wt-dialog heading="Review changes"><button>Keep editing</button></wt-dialog>`);
+  const [editor, review] = host.querySelectorAll<WtDialog>("wt-dialog");
+  opener.addEventListener("click", () => (editor.open = true));
+  editor.querySelector("button")!.addEventListener("click", () => (review.open = true));
+  await userEvent.click(opener);
+  await editor.updateComplete;
+  await userEvent.keyboard("{Enter}");
+  await review.updateComplete;
+  expect(review.open).toBe(true);
+  editor.open = false;
+  review.open = false;
+  await Promise.all([editor.updateComplete, review.updateComplete]);
+  await closeReportsDelivered();
+  expect(deepActiveElement()).toBe(opener);
+  expect(opener.matches(":focus-visible")).toBe(false);
+});

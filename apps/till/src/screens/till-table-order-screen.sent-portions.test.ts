@@ -830,7 +830,7 @@ it("on a 1280 × 800 till with the dish just below centre, its ⋮ sheet is firs
       1,
       (screen) => {
         screen.style.cssText =
-          "position: fixed; top: 0; display: block; width: 1280px; height: 719px; margin-top: 81px";
+          "position: fixed; top: 0; display: block; width: 1280px; height: 719px; min-height: 0; margin-top: 81px";
       },
       note,
     );
