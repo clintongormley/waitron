@@ -32,7 +32,8 @@ type InvoiceLine = typeof saleLines.$inferSelect;
 const ZERO = decimal("0.00");
 
 export interface ReceiptStanding {
-  /** The receipt as AEAT holds it: the receipt, or its replacement. */
+  /** The receipt as AEAT holds it: the receipt, or its replacement. A restatement is never
+   * `standsAs`: its change is counted in `total` through `correctivesOf`. */
   standsAs: SaleId;
   number: string;
   issuedAt: string;
@@ -42,13 +43,14 @@ export interface ReceiptStanding {
   /** What `standsAs` and every corrective of it (`correctivesOf`) total. */
   total: Decimal;
   /** At each rate, what the same sales' stored splits sum to; a rate netting to nothing drops
-   * unless a line still stands at it. */
+   * unless a line refunds did not take to nothing still stands at it. */
   vatBreakdown: VatBreakdownLine[];
   /** The lines with what is left of each, at their own line numbers. With `keepDeductions` a line
    * taking an advance off is kept as filed and the lines sum to `vatBreakdown` at each rate;
    * without it that line is left out and the lines need not sum to it. A line refunds took to
-   * nothing drops; a line filed at 0.00 stays, unless it is a divided set menu's row with none of
-   * its price left on its dishes. A line whose parent dropped stands on its own. */
+   * nothing (a priced line, or a divided set menu's row with none of its price left on its dishes)
+   * stays at 0.00 under its list price with `keepGivenBack` and drops without it; any other line
+   * filed at 0.00 stays. A line whose parent dropped stands on its own. */
   lines: RecordSaleLine[];
 }
 
@@ -73,19 +75,27 @@ export async function receiptStandingOf(
   tx: Transaction,
   standsAs: SaleId,
 ): Promise<ReceiptStanding> {
-  return (await receiptStandingAndLines(tx, standsAs, undefined, { keepDeductions: true }))
-    .standing;
+  return (
+    await receiptStandingAndLines(tx, standsAs, undefined, {
+      keepDeductions: true,
+      keepGivenBack: true,
+    })
+  ).standing;
 }
 
 /** {@link receiptStandingOf}'s answer with the receipt's stored lines it was read from. `stored`,
  * when given, stands for what `readStored` would read of `standsAs` in this transaction. Without
  * `keepDeductions`, a line taking an advance off is left out and what it took off is counted as
- * taken from the meal's lines, as refunds read it. */
+ * taken from the meal's lines, as refunds read it. Without `keepGivenBack`, a line refunds took to
+ * nothing is left out, as a credit's lines must match the corrections it follows. */
 export async function receiptStandingAndLines(
   tx: Transaction,
   standsAs: SaleId,
   stored?: StoredHistory,
-  { keepDeductions = false }: { keepDeductions?: boolean } = {},
+  {
+    keepDeductions = false,
+    keepGivenBack = false,
+  }: { keepDeductions?: boolean; keepGivenBack?: boolean } = {},
 ): Promise<{ standing: ReceiptStanding; invoiceLines: InvoiceLine[] }> {
   const sources = await readCorrectionHistorySources(tx, standsAs, stored);
   const { invoiceLines, figures, partsTaken, taken } = sources;
@@ -124,11 +134,15 @@ export async function receiptStandingAndLines(
 
   const rowById = new Map(invoiceLines.map((row) => [row.id, row]));
   const partLeft = setMenuPartsLeft(invoiceLines, partsTaken);
-  const kept = remaining.filter((line) => {
+  // `setMenuPartsLeft` refuses a divided set menu's part left above nothing.
+  const givenBackWhole = (line: CorrectionAmountLine) => {
     const row = rowById.get(line.id)!;
-    if (row.lineGross! > 0) return compareDecimal(line.gross, ZERO) > 0;
-    return row.setMenuRole !== "set_menu" || row.setMenuPart === null || partLeft.get(row.id)! < 0;
-  });
+    if (row.lineGross! > 0) return compareDecimal(line.gross, ZERO) === 0;
+    return (
+      row.setMenuRole === "set_menu" && row.setMenuPart !== null && partLeft.get(row.id)! === 0
+    );
+  };
+  const kept = keepGivenBack ? remaining : remaining.filter((line) => !givenBackWhole(line));
   const baseLeft = basesLeft(history, kept);
   const keptIds = new Set(kept.map((line) => line.id));
 
@@ -170,6 +184,13 @@ export async function receiptStandingAndLines(
         )
     : [];
   const lines = [...meal, ...deductions];
+  // A line refunds took to nothing holds no rate: a 0.00 group kept for it would be filed.
+  const ratesHeld = new Set(
+    [
+      ...kept.filter((line) => !givenBackWhole(line)).map((line) => line.rate),
+      ...deductions.map((line) => decimal(line.vatRate)),
+    ].map(decimalToBasisPoints),
+  );
 
   const split = new Map<number, { rate: string; base: number; tax: number }>();
   for (const group of figures.flatMap((entry) => entry.vatBreakdown)) {
@@ -189,12 +210,7 @@ export async function receiptStandingAndLines(
     operationDay: sale!.operationDay,
     total: centsToDecimal(figures.reduce((sum, entry) => sum + entry.total, 0)),
     vatBreakdown: [...split.entries()]
-      .filter(
-        ([rate, group]) =>
-          group.base !== 0 ||
-          group.tax !== 0 ||
-          lines.some((line) => decimalToBasisPoints(decimal(line.vatRate)) === rate),
-      )
+      .filter(([rate, group]) => group.base !== 0 || group.tax !== 0 || ratesHeld.has(rate))
       .map(([, group]) => ({
         rate: decimal(group.rate),
         base: centsToDecimal(group.base),
@@ -206,7 +222,8 @@ export async function receiptStandingAndLines(
 }
 
 /**
- * Each kept line's base, by line id. At a rate nothing was taken from, each line keeps its own;
+ * Each kept line's base, by line id. At a rate nothing was taken from, or with no group (a line
+ * given back whole before its receipt was made a full invoice), each line keeps its own;
  * at any other, what the split has left at that rate is shared over the kept lines by what is left
  * of them, as the allocator shares a correction's base, so the bases sum to the split.
  */
@@ -214,15 +231,12 @@ function basesLeft(
   history: CorrectionAmountHistory,
   kept: readonly CorrectionAmountLine[],
 ): Map<string, Decimal> {
-  const bases = new Map<string, Decimal>();
+  const bases = new Map<string, Decimal>(kept.map((line) => [line.id, line.base]));
   for (const group of history.vatBreakdown) {
     const atRate = (rate: Decimal) => compareDecimal(rate, group.rate) === 0;
     const lines = kept.filter((line) => atRate(line.rate));
     const taken = history.consumed.filter((allocation) => atRate(allocation.rate));
-    if (taken.length === 0) {
-      for (const line of lines) bases.set(line.id, line.base);
-      continue;
-    }
+    if (taken.length === 0) continue;
     const left = subtractDecimal(group.base, sumDecimals(taken.map((piece) => piece.base)));
     // `left` lies within 0..the gross left at the rate, or `remainingLines` would have refused, so
     // every share lies within 0..its own line's gross.

@@ -43,6 +43,7 @@ import {
   beerAndChips,
   cashSale,
   clockAt,
+  dividedSetMenu,
   giveBack,
   seedBareSale,
   seedCorrectiveSeries,
@@ -282,6 +283,15 @@ it("credits what §4's receipt stands at on the receipt series, then issues the 
     .where(eq(saleLines.saleId, creditSaleId));
   expect(creditLines).toEqual([
     expect.objectContaining({
+      lineNo: 1,
+      name: "Beer",
+      quantity: -1000,
+      lineTotal: 0,
+      lineGross: 0,
+      listGross: -300,
+      correctsLineId: null,
+    }),
+    expect.objectContaining({
       lineNo: 2,
       name: "Chips",
       quantity: -2000,
@@ -299,6 +309,15 @@ it("credits what §4's receipt stands at on the receipt series, then issues the 
     .from(saleLines)
     .where(eq(saleLines.saleId, invoiceSaleId));
   expect(invoiceLines).toEqual([
+    expect.objectContaining({
+      lineNo: 1,
+      name: "Beer",
+      quantity: 1000,
+      lineTotal: 0,
+      lineGross: 0,
+      listGross: 300,
+      correctsLineId: null,
+    }),
     expect.objectContaining({
       lineNo: 2,
       name: "Chips",
@@ -484,7 +503,7 @@ it("issues both documents at one reading of its clock, though later readings cro
   expect(read).toBe(1);
 });
 
-it("previews and saves a kept extra of a line refunded whole as a line of its own", async () => {
+it("previews and saves an extra under its line refunded whole, which stays at 0.00", async () => {
   const extra = (lineNo: number, name: string, parentLineNo: number): RecordSaleLine => ({
     lineNo,
     name,
@@ -518,10 +537,11 @@ it("previews and saves a kept extra of a line refunded whole as a line of its ow
     row.lineNo,
     row.parentLineId === null ? null : lineNoOf.get(row.parentLineId),
   ]);
-  expect(standing.lines.map((line) => [line.lineNo, line.parentLineNo])).toEqual([
-    [2, null],
-    [3, null],
-    [4, 2],
+  expect(standing.lines.map((line) => [line.lineNo, line.parentLineNo, line.lineGross])).toEqual([
+    [1, null, "0.00"],
+    [2, null, "6.00"],
+    [3, 1, "0.55"],
+    [4, 2, "0.55"],
   ]);
   expect(savedParents).toEqual(standing.lines.map((line) => [line.lineNo, line.parentLineNo]));
 });
@@ -1328,6 +1348,48 @@ it("refuses as unsupported on a regime that files no credits", async () => {
   await expectRefused(receipt, "unsupported", noCredit);
 });
 
+it("keeps a divided set menu's dishes given back whole at 0.00 with their 0.00 share, filing no group they emptied", async () => {
+  const [beer] = beerAndChips();
+  const receipt = await sell({
+    total: "17.00",
+    lines: [...dividedSetMenu(), { ...beer!, lineNo: 4 }],
+    vatBreakdown: [
+      { rate: decimal("10.00"), base: decimal("5.98"), tax: decimal("0.60") },
+      { rate: decimal("21.00"), base: decimal("8.61"), tax: decimal("1.81") },
+    ],
+  });
+  const [, soup, burger] = await lineIdsOf(receipt);
+  await giveBack(seat, receipt, "14.00", [soup!, burger!]);
+  const files = vi.spyOn(backend, "recordSale");
+
+  const { invoiceSaleId } = await swap(receipt);
+
+  const saved = await suite.db
+    .select()
+    .from(saleLines)
+    .where(eq(saleLines.saleId, invoiceSaleId))
+    .orderBy(saleLines.lineNo);
+  expect(
+    saved.map((row) => [
+      row.lineNo,
+      row.lineGross,
+      row.listGross,
+      row.setMenuRole,
+      row.setMenuPart,
+    ]),
+  ).toEqual([
+    [1, 0, 0, "set_menu", 0],
+    [2, 0, 358, "dish", 0],
+    [3, 0, 1042, "dish", 0],
+    [4, 300, 300, null, null],
+  ]);
+  // The fake files the credit through its own recordSale, so both documents pass here.
+  expect(filings(files).map(([, sale]) => sale.vatBreakdown)).toEqual([
+    [{ rate: "10.00", base: "-2.73", tax: "-0.27" }],
+    [{ rate: "10.00", base: "2.73", tax: "0.27" }],
+  ]);
+});
+
 it("refuses a receipt that stands at 0.00 while a 0.00 line still stands on it", async () => {
   const receipt = await sell({
     lines: [...beerAndChips(), FREE_BREAD],
@@ -1335,7 +1397,11 @@ it("refuses a receipt that stands at 0.00 while a 0.00 line still stands on it",
   await giveBack(seat, receipt, "9.00");
   const standing = await withTransaction(suite.db, (tx) => readReceiptStanding(tx, receipt));
   expect(standing.total).toBe("0.00");
-  expect(standing.lines.map((line) => [line.name, line.lineGross])).toEqual([["Bread", "0.00"]]);
+  expect(standing.lines.map((line) => [line.name, line.lineGross])).toEqual([
+    ["Beer", "0.00"],
+    ["Chips", "0.00"],
+    ["Bread", "0.00"],
+  ]);
   await expectRefused(receipt, "nothing_left");
 });
 

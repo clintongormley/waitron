@@ -436,6 +436,22 @@ it("adds up per rate on a divided set menu, its parts netting to nothing", async
   );
 });
 
+it("leaves out a divided set menu's row with its dishes once every dish's share has been given back", async () => {
+  const [beer] = beerAndChips();
+  const { saleId, ids } = await sell([...dividedSetMenu(), { ...beer!, lineNo: 4 }], "17.00", {
+    vatBreakdown: [
+      { rate: decimal("10.00"), base: decimal("5.98"), tax: decimal("0.60") },
+      { rate: decimal("21.00"), base: decimal("8.61"), tax: decimal("1.81") },
+    ],
+  });
+  await giveBack(seat, saleId, "14.00", [ids[1]!, ids[2]!]);
+
+  const found = await credit(saleId);
+
+  expect(found.lines.map((line) => line.correctsLineId)).toEqual([ids[3]]);
+  expect(found.vatBreakdown).toEqual([{ rate: "10.00", base: "-2.73", tax: "-0.27" }]);
+});
+
 it("credits a full invoice holding an R1 of one dish with an R4 of the rest", async () => {
   const [full] = await suite.db
     .insert(invoiceSeries)

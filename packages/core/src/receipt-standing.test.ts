@@ -127,7 +127,11 @@ function expectLinesMatchBreakdown(
   breakdown: readonly VatBreakdownLine[],
 ) {
   const byRate = linesByRate(lines);
-  expect(byRate.size).toBe(breakdown.length);
+  const filed = new Set(breakdown.map((group) => group.rate));
+  // A rate with no group holds only lines given back whole, which file no 0.00 group.
+  for (const [rate, group] of byRate) {
+    if (!filed.has(rate as Decimal)) expect(group).toEqual({ base: "0.00", gross: "0.00" });
+  }
   for (const group of breakdown) {
     expect(byRate.get(group.rate)).toEqual({
       base: group.base,
@@ -178,7 +182,7 @@ it("reads an untouched receipt as itself: its number, issue, day, lines and spli
   });
 });
 
-it("drops the beer refunded whole, keeping the chips at their own line number", async () => {
+it("keeps the beer refunded whole at 0.00 with its list price, beside the chips", async () => {
   const { saleId, ids } = await sell();
   await giveBack(seat, saleId, "3.00", [ids[0]!]);
 
@@ -188,6 +192,14 @@ it("drops the beer refunded whole, keeping the chips at their own line number", 
   expect(found.vatBreakdown).toEqual([{ rate: "10.00", base: "5.45", tax: "0.55" }]);
   expect(found.lines).toEqual([
     expect.objectContaining({
+      lineNo: 1,
+      name: "Beer",
+      quantity: "1.000",
+      lineTotal: "0.00",
+      lineGross: "0.00",
+      listGross: "3.00",
+    }),
+    expect.objectContaining({
       lineNo: 2,
       name: "Chips",
       quantity: "2.000",
@@ -196,6 +208,29 @@ it("drops the beer refunded whole, keeping the chips at their own line number", 
       listGross: "6.00",
     }),
   ]);
+});
+
+it("files no 0.00 group at a rate whose only line was given back whole", async () => {
+  const [beer, chips] = beerAndChips();
+  const { saleId, ids } = await sell(
+    [{ ...beer!, vatRate: "21.00", unitPrice: "2.48", lineTotal: "2.48" }, chips!],
+    "9.00",
+    {
+      vatBreakdown: [
+        { rate: decimal("21.00"), base: decimal("2.48"), tax: decimal("0.52") },
+        { rate: decimal("10.00"), base: decimal("5.45"), tax: decimal("0.55") },
+      ],
+    },
+  );
+  await giveBack(seat, saleId, "3.00", [ids[0]!]);
+
+  const found = await standing(saleId);
+
+  expect(found.lines.map((line) => [line.lineNo, line.vatRate, line.lineGross])).toEqual([
+    [1, "21.00", "0.00"],
+    [2, "10.00", "6.00"],
+  ]);
+  expect(found.vatBreakdown).toEqual([{ rate: "10.00", base: "5.45", tax: "0.55" }]);
 });
 
 it("keeps two chips at their list price, charged what is left, after one chips' worth is given back", async () => {
@@ -291,10 +326,8 @@ async function sellAndGiveBackWhole(found: Awaited<ReturnType<typeof standing>>)
   expect(preview.gross).toBe(found.total);
   const after = await standing(saleId);
   expect(after.total).toBe("0.00");
-  expect(after.lines.map((line) => line.lineNo)).toEqual(
-    found.lines
-      .filter((line) => line.lineGross === "0.00" && line.setMenuRole !== "set_menu")
-      .map((line) => line.lineNo),
+  expect(after.lines.map((line) => [line.lineNo, line.lineGross])).toEqual(
+    found.lines.map((line) => [line.lineNo, "0.00"]),
   );
 }
 
@@ -375,6 +408,7 @@ it("keeps a 0.00 rate in the split while the set menu's row still stands at it",
   expect(found.lines.map((line) => [line.lineNo, line.vatRate, line.setMenuPart])).toEqual([
     [1, "21.00", "-3.58"],
     [2, "10.00", "3.58"],
+    [3, "21.00", "0.00"],
   ]);
   expect(found.vatBreakdown).toEqual([
     { rate: "10.00", base: "3.25", tax: "0.33" },
@@ -384,14 +418,18 @@ it("keeps a 0.00 rate in the split while the set menu's row still stands at it",
   await sellAndGiveBackWhole(found);
 });
 
-it("drops a divided set menu's row once every dish's share of its price has been given back", async () => {
+it("keeps a divided set menu's row at a 0.00 part once every dish's share of its price has been given back", async () => {
   const { saleId } = await sell(dividedSetMenu(), "14.00", dividedSetMenuSplit);
   await giveBack(seat, saleId, "14.00");
 
   const found = await standing(saleId);
 
   expect(found.total).toBe("0.00");
-  expect(found.lines).toEqual([]);
+  expect(found.lines.map((line) => [line.lineNo, line.lineGross, line.setMenuPart])).toEqual([
+    [1, "0.00", "0.00"],
+    [2, "0.00", "0.00"],
+    [3, "0.00", "0.00"],
+  ]);
 });
 
 it("keeps the parts netting to nothing across two divided set menus after one's dishes are given back", async () => {
@@ -431,7 +469,7 @@ it("keeps the parts netting to nothing across two divided set menus after one's 
 
   const found = await standing(saleId);
 
-  expect(found.lines.map((line) => line.lineNo)).toEqual([1, 2, 3, 4]);
+  expect(found.lines.map((line) => line.lineNo)).toEqual([1, 2, 3, 4, 5, 6]);
   expect(sumDecimals(found.lines.map((line) => decimal(line.setMenuPart!)))).toBe("0.00");
   for (const line of found.lines.filter((entry) => entry.setMenuRole === "set_menu")) {
     expect(compareDecimal(decimal(line.setMenuPart!), decimal("0.00"))).toBeLessThan(0);
@@ -470,6 +508,7 @@ it("keeps a line filed at 0.00 that nothing was given back from", async () => {
   const found = await standing(saleId);
 
   expect(found.lines.map((line) => [line.lineNo, line.lineGross, line.listGross])).toEqual([
+    [1, "0.00", "3.00"],
     [2, "6.00", "6.00"],
     [3, "0.00", "1.00"],
   ]);
@@ -531,7 +570,7 @@ it("keeps the lines' bases on the split after refunds whose rounding moved a cen
 
   expect(found.total).toBe("2.47");
   expect(found.vatBreakdown).toEqual([{ rate: "10.00", base: "2.24", tax: "0.23" }]);
-  expect(found.lines.map((entry) => entry.lineNo)).toEqual([2, 3]);
+  expect(found.lines.map((entry) => entry.lineNo)).toEqual([1, 2, 3]);
   expectLinesMatchBreakdown(found.lines, found.vatBreakdown);
   for (const entry of found.lines) {
     expect(compareDecimal(decimal(entry.lineTotal), decimal("0.00"))).toBeGreaterThanOrEqual(0);
@@ -611,6 +650,7 @@ it("stands as the receipt's replacement: its number, issue and day, with what wa
     vatBreakdown: [{ rate: "10.00", base: "5.45", tax: "0.55" }],
   });
   expect(found.lines).toEqual([
+    expect.objectContaining({ lineNo: 1, name: "Beer", lineGross: "0.00", lineTotal: "0.00" }),
     expect.objectContaining({ lineNo: 2, name: "Chips", lineGross: "6.00", lineTotal: "5.45" }),
   ]);
 });
@@ -621,14 +661,17 @@ it("takes its operation day from a receipt issued the next day for the day befor
   expect((await standing(saleId)).operationDay).toBe("2026-02-28");
 });
 
-it("reads a receipt given back whole as nothing left", async () => {
+it("reads a receipt given back whole as nothing left, each line at 0.00", async () => {
   const { saleId } = await sell();
   await giveBack(seat, saleId, "9.00");
 
   const found = await standing(saleId);
 
   expect(found.total).toBe("0.00");
-  expect(found.lines).toEqual([]);
+  expect(found.lines.map((line) => [line.name, line.lineGross])).toEqual([
+    ["Beer", "0.00"],
+    ["Chips", "0.00"],
+  ]);
   expect(found.vatBreakdown).toEqual([]);
 });
 
