@@ -16,6 +16,15 @@ describe("staffing strings", () => {
     expect(tf("staffing.role.actions", {}, "en")).toBe("Actions for {name}");
   });
 
+  it("says which places are no longer available in Spanish", () => {
+    expect(tf("staffing.role.places_unavailable_one", { places: "«Barra»" }, "es")).toBe(
+      "«Barra» ya no está disponible.",
+    );
+    expect(
+      tf("staffing.role.places_unavailable_other", { places: "«Barra» y «Cocina»" }, "es"),
+    ).toBe("«Barra» y «Cocina» ya no están disponibles.");
+  });
+
   it("names the holders, and past the cut-off says how many more", () => {
     const names = (count: number) => Array.from({ length: count }, (_, index) => `P${index + 1}`);
     expect(holderNames([], 5, "en")).toBe("No people");
