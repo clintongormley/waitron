@@ -15,8 +15,9 @@ type FiledRow = Pick<typeof saleLines.$inferSelect, "id" | "lineTotal" | "lineGr
 
 /**
  * Each of a sale's filed rows' gross by row id: its `line_gross`, or, where that is null, its base
- * with its VAT, moved a cent at a time, from the last such row back, until the rows at its rate
- * add up to the filed VAT bands at that rate. `rows` are all the sale's rows.
+ * with its VAT; such rows at one rate then share the difference from the filed VAT bands at that
+ * rate in equal whole cents, any left over going a cent each from the last such row back. `rows`
+ * are all the sale's rows.
  */
 export function receiptGrosses(
   rows: readonly FiledRow[],

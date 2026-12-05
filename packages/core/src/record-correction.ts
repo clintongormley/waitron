@@ -408,7 +408,7 @@ export async function recordCorrection(
         rows: earlier.lines.filter((line) => line.saleId === row.id),
         vatBreakdown: row.vatBreakdown,
       })),
-      // In line order, as stored rows are read back: a rate's rounding cent goes to its last row.
+      // In line order, as stored rows are read back, since order decides which rows take rounding.
       {
         rows: saleLineRows("", input.lines, { corrective: true }).sort(
           (a, b) => a.lineNo - b.lineNo,

@@ -14,11 +14,10 @@ describe("receiptGrosses", () => {
         { rate: "21.00", base: "3.00", tax: "0.63" },
       ],
     );
-    // a: 1.05 and its 10%, 0.11; b: the band's 3.30 less a's 1.16, not its own 1.95 and 0.20.
     expect(Object.fromEntries(grosses)).toEqual({ a: "1.16", b: "2.14", c: "3.63" });
   });
 
-  it("spreads a band's rounding a cent at a time from the last row, so no charge prints as a credit", () => {
+  it("spreads a band's rounding a cent at a time from the last row, so fifteen 0.03 charges stay charges", () => {
     const rows = Array.from({ length: 15 }, (_, index) => ({
       id: `r${index}`,
       lineTotal: 3,
