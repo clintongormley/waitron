@@ -31,8 +31,10 @@ import { mountTillApi } from "./till-api.js";
 import { withMovedSlips } from "./moved-slips.js";
 import { partyRevision } from "./parties.js";
 import {
+  counterOrder,
   inTx,
   order,
+  pay,
   seat as seatParty,
   setupPartyVenue,
   tableRow,
@@ -237,6 +239,46 @@ describe("a join that merges", () => {
     expect((await mergeOf(v, a!))?.joinId).toBe((await mergeOf(v, b!))?.joinId);
     expect(await place(a!)).toEqual({ x: 12, y: 0, rotation: 0 });
   });
+
+  it.each(["free", "party"] as const)(
+    "%s join tells the kitchen about a delivery to a non-contact table",
+    async (kind) => {
+      const { a, b, c, d } = await tables(
+        ...["a", "b", "c", "d"].map((key, index) => ({ key, x: index * 20 })),
+      );
+      await freeMerge(b!, a!);
+      await freeMerge(d!, c!);
+      const name = `Window group ${floorLabelSuffix()}`;
+      await ok(post(`/api/tables/${c}/today/name`, { name }));
+      const bill = await counterOrder(v, "Paella");
+      await inTx(v, (tx) =>
+        tx.update(workingOrders).set({ deliveryTableId: a! }).where(eq(workingOrders.id, bill)),
+      );
+      await pay(v, bill, "20.00");
+
+      if (kind === "free") {
+        await ok(post(`/api/tables/${b}/today/merge`, { targetId: c, side: "left", seats: 16 }));
+      } else {
+        const partyId = await seat(c!);
+        await ok(
+          join(partyId, {
+            tableId: b,
+            expectedPartyRevision: await revision(partyId),
+            otherPartyId: null,
+            merge: { moving: b, target: c, side: "left", seats: 16 },
+          }),
+        );
+      }
+
+      const notices = await inTx(v, (tx) =>
+        tx
+          .select({ movedTo: kitchenNotices.movedTo })
+          .from(kitchenNotices)
+          .where(and(eq(kitchenNotices.workingOrderId, bill), eq(kitchenNotices.kind, "moved"))),
+      );
+      expect(notices).toEqual([{ movedTo: name }]);
+    },
+  );
 
   it("a party joined to a table of a free merge holds every table of it", async () => {
     const { a, b, c } = await tables({ key: "a", x: 0 }, { key: "b", x: 20 }, { key: "c", x: 40 });

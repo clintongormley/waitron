@@ -426,29 +426,46 @@ describe("today's changes", () => {
     expect(await mergeOf(v, table.b!)).toBeNull();
   });
 
-  it("refuses to return an occupied joined member to the spare tray", async () => {
-    const { zoneId, table } = await plannedZone(
-      v,
-      [
-        { key: "a", place: { x: 0, y: 0 } },
-        { key: "s", place: null },
-      ],
-      NOW,
-    );
-    await inTx(v, (tx) => placeSpareToday(tx, table.s!, { x: 8, y: 0 }));
-    await merge(zoneId, [
-      { tableId: table.a!, beforeX: 0, beforeY: 0 },
-      { tableId: table.s!, beforeX: 20, beforeY: 0 },
-    ]);
-    await seat(v, table.s!);
-    const before = await everything();
+  it.each([
+    ["guests", "tab.already_open"],
+    ["food", "table.delivery_pending"],
+  ] as const)(
+    "refuses to return a joined table with %s to the spare tray",
+    async (blockedBy, code) => {
+      const { zoneId, table } = await plannedZone(
+        v,
+        [
+          { key: "a", place: { x: 0, y: 0 } },
+          { key: "s", place: null },
+        ],
+        NOW,
+      );
+      await inTx(v, (tx) => placeSpareToday(tx, table.s!, { x: 8, y: 0 }));
+      await merge(zoneId, [
+        { tableId: table.a!, beforeX: 0, beforeY: 0 },
+        { tableId: table.s!, beforeX: 20, beforeY: 0 },
+      ]);
+      if (blockedBy === "guests") {
+        await seat(v, table.s!);
+      } else {
+        const bill = await counterOrder(v, "Paella");
+        await inTx(v, (tx) =>
+          tx
+            .update(workingOrders)
+            .set({ deliveryTableId: table.s! })
+            .where(eq(workingOrders.id, bill)),
+        );
+        await pay(v, bill, "20.00");
+      }
+      const before = await everything();
 
-    await expect(back(table.a!)).rejects.toMatchObject({
-      code: "tab.already_open",
-      params: { tableId: table.s },
-    });
-    expect(await everything()).toEqual(before);
-  });
+      await expect(back(table.a!)).rejects.toMatchObject({
+        code,
+        params: { tableId: table.s },
+      });
+      expect(await everything()).toEqual(before);
+    },
+  );
 
   it("sends a table the last reset copied as a spare back to the spares", async () => {
     const { table } = await plannedZone(v, [{ key: "spare", place: null }], NOW);
