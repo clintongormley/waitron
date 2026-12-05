@@ -1,5 +1,5 @@
 import { belongsToComposition } from "@waitron/ui-core/submit-on-enter";
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
@@ -28,6 +28,8 @@ export function selectionEscape(event: KeyboardEvent, cancel: () => void): void 
   }
   cancel();
 }
+
+const isCompact = (contentWidth: number): boolean => contentWidth <= 640;
 
 @customElement("wt-selecting-header")
 export class WtSelectingHeader extends LitElement {
@@ -192,8 +194,29 @@ export class WtSelectingHeader extends LitElement {
   #widthFrame = 0;
   readonly #width = new ResizeObserver(([entry]) => {
     cancelAnimationFrame(this.#widthFrame);
-    this.#widthFrame = requestAnimationFrame(() => (this.compact = entry.contentRect.width <= 640));
+    this.#widthFrame = requestAnimationFrame(
+      () => (this.compact = isCompact(entry.contentRect.width)),
+    );
   });
+
+  override willUpdate(changed: PropertyValues<this>): void {
+    if (
+      (changed.has("open") || changed.has("layout")) &&
+      this.open &&
+      this.layout === "dashboard"
+    ) {
+      // Reflect [open] now, before this update would, so the measured content box has its padding.
+      this.toggleAttribute("open", true);
+      const style = getComputedStyle(this);
+      this.compact = isCompact(
+        this.getBoundingClientRect().width -
+          parseFloat(style.paddingLeft) -
+          parseFloat(style.paddingRight) -
+          parseFloat(style.borderLeftWidth) -
+          parseFloat(style.borderRightWidth),
+      );
+    }
+  }
 
   override updated(): void {
     if (this.layout === "dashboard" && this.open) this.#width.observe(this);

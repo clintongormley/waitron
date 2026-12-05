@@ -149,6 +149,42 @@ it("puts secondary actions under More at phone width and sends the chosen action
   expect(page.getByRole("button", { name: "More actions" }).query()).toBeNull();
 });
 
+it("opens in a narrow pane already in its two-row layout, with no frame drawn wide first", async () => {
+  const el = (await mount(
+    '<wt-selecting-header layout="dashboard" label="2 selected" cancel-label="Cancel" more-label="More actions">',
+  )) as WtSelectingHeader;
+  el.parentElement!.style.inlineSize = "378px";
+  el.actions = [
+    { id: "move", label: "Move to…" },
+    { id: "delete", label: "Delete", destructive: true },
+  ];
+  el.open = true;
+  await el.updateComplete;
+  expect(el.hasAttribute("data-compact")).toBe(true);
+  const count = region(el).getBoundingClientRect();
+  const exit = page.getByRole("button", { name: "Cancel" }).element();
+  const move = page.getByRole("button", { name: "Move to…" }).element();
+  expect(exit.getBoundingClientRect().top).toBeLessThan(count.bottom);
+  expect(move.getBoundingClientRect().top).toBeGreaterThanOrEqual(count.bottom);
+});
+
+it("opens in a wide pane on one row straight away", async () => {
+  const el = (await mount(
+    '<wt-selecting-header layout="dashboard" label="2 selected" cancel-label="Cancel" more-label="More actions">',
+  )) as WtSelectingHeader;
+  el.parentElement!.style.inlineSize = "900px";
+  el.actions = [
+    { id: "move", label: "Move to…" },
+    { id: "delete", label: "Delete", destructive: true },
+  ];
+  el.open = true;
+  await el.updateComplete;
+  expect(el.hasAttribute("data-compact")).toBe(false);
+  const count = region(el).getBoundingClientRect();
+  const move = page.getByRole("button", { name: "Move to…" }).element();
+  expect(move.getBoundingClientRect().top).toBeLessThan(count.bottom);
+});
+
 it("gives desktop actions room after the count and a softer outline than Cancel", async () => {
   const el = (await mountThemed(
     '<wt-selecting-header layout="dashboard" open label="2 selected" cancel-label="Cancel">',
@@ -156,6 +192,7 @@ it("gives desktop actions room after the count and a softer outline than Cancel"
   )) as WtSelectingHeader;
   el.style.inlineSize = "900px";
   el.actions = [{ id: "move", label: "Move to…" }];
+  await vi.waitFor(() => expect(el.hasAttribute("data-compact")).toBe(false));
   const move = page.getByRole("button", { name: "Move to…" });
   await expect.element(move).toBeVisible();
   const exit = page.getByRole("button", { name: "Cancel" }).element();
