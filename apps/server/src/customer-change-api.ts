@@ -16,7 +16,7 @@ import {
 import { uuidOf } from "./invoice-corrections.js";
 import { checkedInvoiceRecipient } from "./invoice-selection.js";
 import type { Logger } from "./logger.js";
-import { runServiceCommand } from "./parties.js";
+import { isServiceCommandRecorded, runServiceCommand } from "./parties.js";
 import { overrideToCheck, withCheck, withPinCheckAhead } from "./pin-check-ahead.js";
 import { requestCfg } from "./request-config.js";
 import { paymentSaleOf } from "./sale-payments.js";
@@ -90,16 +90,21 @@ export function mountCustomerChangeApi(
         withIssuanceTransaction(
           deps.db,
           async (tx) => {
-            await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
+            // Keyed by the sale, which no working order shares an id with.
+            const scope = { kind: "bill", workingOrderId: saleId } as const;
+            // A resend of a filed change is answered while the box waits for its time, as a
+            // give-back's or a completed refund's resend is; a new one is refused before the sale
+            // is read.
+            if (!(await isServiceCommandRecorded(tx, scope, submissionId)))
+              await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
             const contactId = await paymentSaleOf(tx, saleId);
             const device = await checkAccess(tx, session, contactId);
             const authz = { sessionId: session.sessionId, override: withCheck(override, checked) };
             // Here as well as in core, so that wrong PINs are counted and a resend is checked too.
             await authorize(tx, { ...authz, permission: "sale.rectify" }, attempts);
-            // Keyed by the sale, which no working order shares an id with.
             const filed = await runServiceCommand<CustomerChangeFiled>(
               tx,
-              { kind: "bill", workingOrderId: saleId },
+              scope,
               submissionId,
               "customer_change",
               { saleId, recipient, delivery: delivery ?? null },

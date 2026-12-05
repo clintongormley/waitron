@@ -905,6 +905,30 @@ export function fingerprint(args: Record<string, unknown>): string {
   return createHash("sha256").update(canonicalJson(kept)).digest("hex");
 }
 
+const scopeIdOf = (scope: CommandScope) =>
+  scope.kind === "party" ? scope.partyId : scope.workingOrderId;
+
+const recordedCommand = (scope: CommandScope, submissionId: string) =>
+  and(
+    eq(serviceCommands.scopeKind, scope.kind),
+    eq(serviceCommands.scopeId, scopeIdOf(scope)),
+    eq(serviceCommands.submissionId, submissionId),
+  );
+
+/** Whether {@link runServiceCommand} has recorded a command under `submissionId` in `scope`, of
+ * whatever kind and arguments. */
+export async function isServiceCommandRecorded(
+  tx: Transaction,
+  scope: CommandScope,
+  submissionId: string,
+): Promise<boolean> {
+  const [recorded] = await tx
+    .select({ kind: serviceCommands.kind })
+    .from(serviceCommands)
+    .where(recordedCommand(scope, submissionId));
+  return recorded !== undefined;
+}
+
 /**
  * Run a service command at most once per submission id in its scope, in the caller's transaction.
  * `args` is the command's path ids and body. A repeat of the same kind and arguments returns the
@@ -922,7 +946,7 @@ export async function runServiceCommand<R>(
   run: () => Promise<R>,
   sink?: Set<string>,
 ): Promise<R> {
-  const scopeId = scope.kind === "party" ? scope.partyId : scope.workingOrderId;
+  const scopeId = scopeIdOf(scope);
   const print = fingerprint(args);
   const [recorded] = await tx
     .select({
@@ -931,13 +955,7 @@ export async function runServiceCommand<R>(
       result: serviceCommands.result,
     })
     .from(serviceCommands)
-    .where(
-      and(
-        eq(serviceCommands.scopeKind, scope.kind),
-        eq(serviceCommands.scopeId, scopeId),
-        eq(serviceCommands.submissionId, submissionId),
-      ),
-    );
+    .where(recordedCommand(scope, submissionId));
   if (recorded !== undefined) {
     if (recorded.kind !== kind || recorded.fingerprint !== print) {
       throw new AppError("submission.id_reused", { submissionId });

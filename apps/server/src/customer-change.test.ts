@@ -27,6 +27,7 @@ import {
 import type { Hono } from "hono";
 import { readBillEditState } from "./bill-editing.js";
 import { DEVICE_COOKIE } from "./device-session.js";
+import { settleInvoiceEmail, startInvoiceEmail } from "./invoice-delivery.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import { correctCustomer, replaceRefused } from "./testing/customer-fix.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
@@ -628,6 +629,58 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
     ).toEqual({
       status: 409,
       json: { code: "submission.id_reused", params: { submissionId: body.submissionId } },
+    });
+    expect(await saleCount()).toBe(after);
+  });
+
+  it("answers a resend with the corrective first filed, and its sending as it stands now, as a give-back's resend does", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const body = {
+      ...renamed("Harbour Foods Ltd"),
+      correctiveDelivery: { medium: "email", recipient: "accounts@harbour.test" },
+    };
+    const first = await change(saleId, body, { app: mailApp });
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const filed = first.json.corrective as { sent: Record<string, unknown> };
+    expect(filed.sent).toMatchObject({ medium: "email", status: "queued" });
+    const correctiveId = await onlyCorrectiveOf(saleId);
+    await inTx(venue, async (tx) => {
+      const [queued] = await tx
+        .select()
+        .from(invoiceDeliveries)
+        .where(eq(invoiceDeliveries.saleId, correctiveId));
+      await startInvoiceEmail(tx, queued!.id);
+      await settleInvoiceEmail(tx, queued!, 1, { status: "sent" }, new Date());
+    });
+
+    expect(await change(saleId, body, { app: mailApp })).toEqual({
+      status: 200,
+      json: {
+        ...first.json,
+        corrective: {
+          ...filed,
+          sent: { ...filed.sent, status: "sent", at: expect.any(String) },
+        },
+      },
+    });
+    await onlyCorrectiveOf(saleId);
+  });
+
+  it("answers a resend of a filed change while the box's time waits to be confirmed, as a give-back's resend is, and refuses a new one", async () => {
+    const waiting = venue.appWith({ backend: gateSeatOnStartClock(venue.backend, () => true) });
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const body = {
+      ...renamed("Harbour Foods Ltd"),
+      correctiveDelivery: { medium: "print", printerId: officeId },
+    };
+    const first = await change(saleId, body);
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const after = await saleCount();
+
+    expect(await change(saleId, body, { app: waiting })).toEqual(first);
+    expect(await change(saleId, renamed("Harbour Foods SL"), { app: waiting })).toEqual({
+      status: 409,
+      json: { code: "clock.unconfirmed", params: {} },
     });
     expect(await saleCount()).toBe(after);
   });
