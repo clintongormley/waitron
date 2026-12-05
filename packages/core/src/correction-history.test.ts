@@ -410,6 +410,36 @@ it.each<[name: string, change: Change, code: string]>([
   expect(await captureError(result)).toMatchObject({ code });
 });
 
+it("refuses an earlier correction's lines of 1.10 and -1.10 at a rate its stored split leaves out", async () => {
+  const { saleId, ids } = await sell(invoiceLines());
+  const { saleId: correctionId } = await correctStoring([STEAK_SPLIT], saleId, "-1.05", [
+    steakTaken(1, ids[1]!, "-0.87", "-1.05"),
+  ]);
+  const [first] = await suite.db.select().from(saleLines).where(eq(saleLines.saleId, correctionId));
+  await suite.db.insert(saleLines).values([
+    {
+      ...first!,
+      id: newId(),
+      lineNo: 2,
+      vatRate: 1000,
+      lineTotal: 100,
+      lineGross: 110,
+      correctsLineId: ids[0]!,
+    },
+    {
+      ...first!,
+      id: newId(),
+      lineNo: 3,
+      vatRate: 1000,
+      lineTotal: -100,
+      lineGross: -110,
+      correctsLineId: ids[0]!,
+    },
+  ]);
+
+  expect(await captureError(() => read(saleId))).toMatchObject({ code: UNUSABLE });
+});
+
 const allocation = (saleLineId: string, rate: string, gross: string, base: string) => ({
   saleLineId,
   rate: decimal(rate),

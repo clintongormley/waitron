@@ -11,7 +11,8 @@ import "./errors.js";
 export interface StandingCredit {
   total: Decimal;
   vatBreakdown: VatBreakdownLine[];
-  /** Each invoice line refunds did not take to nothing, reversed by what is left of it and naming it in
+  /** Each invoice line refunds did not take to nothing, a line taking an advance off left out,
+   * reversed by what is left of it and naming it in
    * `correctsLineId`, numbered from 1 in the invoice's order. */
   lines: RecordSaleLine[];
 }
