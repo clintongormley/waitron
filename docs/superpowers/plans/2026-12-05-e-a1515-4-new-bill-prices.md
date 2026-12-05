@@ -11,43 +11,45 @@ the owner's instruction at 11:10 CET on 5 December 2026 in Lane E's `questions.m
 
 ## Which menu goes
 
-A saved set goes whole when every billed portion linked to that specific menu row is selected
-in full. A dish stopped with its charge kept counts. An unused place has no portion to select.
-Two of three billed courses leave the original set incomplete. Keep the existing server checks
-in `readPicks` and `resolveMoveLines` for what travels, including held discounts and explicit menu
-picks. The normal grouping on the new bill gives the displayed prices.
+A saved set picked dish by dish goes whole when every billed portion linked to that menu row is
+selected in full. A stopped dish whose charge was kept counts. An unused place has no portion to
+select. Two of three billed courses leave that saved set incomplete. The existing `readPicks`
+and `resolveMoveLines` rules determine what travels. The new bill's own grouping gives the prices
+shown. Dishes from different saved sets can form a set together.
 
-**Question.** Should the new bill offer the normal set price if one or two selected dishes can
-form a cheaper menu with an empty place? Keep ordinary grouping as the recommendation. Tarta
-still costs €6 alone. Hake alone already qualifies for a €14 Daily and costs €16 à la carte.
-The same rule applies to two of three courses. [Existing rule](../specs/2026-11-24-set-menus-automatic-grouping-design.md#4-the-calculation)
+Use ordinary grouping as the recommendation for one or two selected courses. Tarta costs €6
+alone. Hake alone already qualifies for a €14 Daily with an empty place and costs €16 à la carte.
+Confirm that this is what “on their own bill” means where those prices differ.
+[Grouping rule](../specs/2026-11-24-set-menus-automatic-grouping-design.md#4-the-calculation)
 
 ## Build and check
 
-- Extend the existing rollback quote in `apps/server/src/pay-for-items.ts` with display rows
-  from the moved bill, using `readStoredOrder` and the worked discounts from `readBillFigures`.
-  Carry names, quantities and charged amounts through `apps/till/src/api/item-payment-types.ts`,
-  `api/payments-api.ts` and `state/pay-for-items.ts`. Preserve the existing payment allocation,
-  stale-price checks and whole-bill route. Start red in `pay-for-items.set-menus.test.ts` with
-  a single dish, two of three, and every dish in a set. Check the menu, extra or discount rows
-  and their sum against the quote and sale, and verify that quoting leaves the source intact.
-- Use the current quote for the selected bill's rows in `widgets/items-pay.ts` and
-  `widgets/bill-pay-dialog.ts`, including Paying for. Keep picker quantities attached to the
-  source lines, and clear the displayed rows on a change of selection or bill. Remove the
-  repricing explanation and the obvious receipt/rest-of-bill sentences from
-  `widgets/pay-items-invoice-line.ts` and `i18n/strings.ts`. Keep the warning that a printed
-  source will be credited. In `till-app-pay-for-items.test.ts` pin the row and amount for
-  Tarta and the complete menu, including a stale quote.
-- Move uses the saved destination's Bill once it shows those lines. Its quantity picker
-  has dish names and counts. Keep D23's before-confirmation Move quote separate and verify
-  the new Bill's priced rows after Move in `till-app-move-dishes.test.ts`. Update
-  `docs/developers/design-system.md`, `apps/server/src/guide/{en,es}/table-service.md` and the backlog.
-- The new receipt uses the existing sale's rows and receipt format. Covered dishes may be
-  omitted on a simplified receipt. A printed source goes through `split-after-print.ts` and
-  `creditWholeInvoice` for a credit note reversing the original invoice's amounts and VAT.
-  Extend the existing printed-source case to check the new €6 sale's receipt and the €14
-  original's credit note. Keep the existing mixed-rate receipt and fiscal cases.
+- In `apps/server/src/pay-for-items.ts`, extend the rollback quote with existing `TabLine`,
+  set-menu and held-discount views from the moved bill. Reuse `readTabLines`, `readBillSetMenus`
+  and `discountViewsOf` with the discounts already worked out by `readBillFigures`. Carry
+  that quote through `apps/till/src/api/{item-payment-types,payments-api}.ts` and
+  `state/pay-for-items.ts`. Start red in `pay-for-items.set-menus.test.ts` for one, two and
+  all of a three-course set, asserting quotes against saved sale prices and checking rollback.
+  Extend existing fixed and percentage discount cases in `pay-for-items.preview-discounts.test.ts`
+  to check the displayed deduction and keep the extra-price case.
+- Use `tableSetMenuBill` and `till-set-menu-bill-view` in Items review and Pay's Paying for.
+  Render discount labels and amounts through `widgets/bill-discount-row.ts`, with read-only
+  review rows. Keep source rows for selecting quantities. During a fresh quote show the chosen
+  names, then the new prices when that quote matches. Remove `itemsPriceBreakdown` and its
+  strings, the redundant receipt sentences in `widgets/pay-items-invoice-line.ts` and the source
+  menu caption in `widgets/items-paid.ts`. Keep the printed-source warning and the whole-bill
+  route. In `till-app-pay-for-items.test.ts`, check Tarta, a complete menu and a stale quote.
+- Move's quantity picker shows names and counts. Verify the destination Bill's priced rows in
+  `till-app-move-dishes.test.ts`. Recommend keeping the before-confirmation Move quote under
+  D23 and keeping Split table's price summary outside this slice. Show Paid's remaining amount
+  in the pictures when breaking a menu raises the table's total. Update the design system,
+  both table-service guides and the backlog.
+- Leave receipt rendering and filing on their existing paths. The new sale prints its own
+  priced rows, with the receipt's existing covered-dish and VAT rules. `creditWholeInvoice` in
+  `split-after-print.ts` reverses the entire original invoice, with its amounts and VAT. Extend
+  the existing printed-source case to check the new €6 receipt and the credit against its
+  original. Run the existing mixed-rate receipt and fiscal cases.
 
-Estimate against `4ec9168fdc` is product +150/−65 and tests +95/−25, about 335 changed lines
-on top of the current 1,278. Clear the revised scope and size before coding. Send new pictures
-through Lane P and the watcher. The owner lands the fiscal PR.
+Estimate against `4ec9168fdc` is product +165/−80 and tests +110/−30, about 385 changed lines
+on top of the current 1,278. Clear scope and size before coding. Send the pictures through
+Lane P and the watcher. The owner lands the fiscal PR.
