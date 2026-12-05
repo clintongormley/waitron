@@ -1146,7 +1146,8 @@ clearing never resizes the keys, and a notice or refusal turns the keys compact 
 full-size ones would not fit; a new screen size, such as a phone turning, takes the steps again
 from the start. Cash sets `--wt-till-keypad-gap` itself so its full-size
 keys keep the compact gap. Table Pay's **An amount** keypad (`widgets/amount-pay.ts`), the waiter
-float, drawer cash count and drawer close keypads set `compact` on every screen.
+float, drawer cash count and drawer close keypads, Give back's amount and a weighed row's amount in
+the dish options set `compact` on every screen.
 
 Use `wt-tabs` to switch between different parts of a screen, such as Open and Handled alerts.
 Use `wt-segmented-control` to show the same information another way, such as Week and Month,

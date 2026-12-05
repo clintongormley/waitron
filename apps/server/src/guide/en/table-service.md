@@ -8,7 +8,7 @@ blocked so you can practise recovery. In the dashboard's **Payments**, a manager
 ## Apply a discount {#comps-and-discounts}
 
 To adjust the whole table bill, choose **Discount the bill** from **⋮** beside the bill switcher.
-Type the amount or percentage off on the till keypad under it. Choose **Review discount** to see the amount before you apply it. Use the back arrow to change the
+Type the amount or percentage off on the till keypad. Choose **Review discount** to see the amount before you apply it. Use the back arrow to change the
 amount or reason.
 
 A discount on the whole bill shows as its own line under **Discounts** at the foot of the bill, a
@@ -108,9 +108,6 @@ On a till assigned to the drawer, open **More** and choose **Close drawer**. Ope
 if it stays shut. Enter the count on the keypad and choose **Save the count**. Waitron then shows
 any difference. Choose **Count again** once if you want to check it. If you leave after saving a
 count, choose **Close drawer** again from any till assigned to it to pick up where you left off.
-To finish, type the cash to **Leave in the drawer for the next service** on the keypad under it and
-choose **Finish close**. The field opens holding the last close's amount, and the first key replaces
-it.
 
 If Close drawer says **Can't reach the box**, check the till's connection and choose **Try again**.
 If it says **The drawer could not be loaded**, choose **Try again**.
@@ -118,8 +115,8 @@ If it says **The drawer could not be loaded**, choose **Try again**.
 If Waitron asks you to recount after cash moved, choose **Count again** and enter what is in the
 drawer now.
 
-Enter the cash you want to leave for the next service and check **For the bank** before taking the
-rest out. Choose **Finish and print the slip**, or **Finish close** if the printer is off. You can
+Type the cash you want to leave for the next service on the keypad and check **For the bank** before
+taking the rest out. Choose **Finish and print the slip**, or **Finish close** if the printer is off. You can
 reprint a slip from [Sales](sales.md#drawer-close-history). When you see **Drawer closed**, go back
 to the floor or choose **Clock out** to finish your shift.
 

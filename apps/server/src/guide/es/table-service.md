@@ -115,9 +115,6 @@ En una caja asignada al cajón, abre **Más** y elige **Cerrar cajón**. Si no s
 llave. Introduce el recuento en el teclado numérico y elige **Guardar recuento**. Después verás la
 diferencia, si la hay, y podrás elegir **Volver a contar** una vez. Si sales después de guardar el
 recuento, elige **Cerrar cajón** en cualquier caja asignada al mismo cajón para continuar.
-Para terminar, escribe en **Deja en el cajón para el próximo servicio**, con el teclado numérico que
-aparece debajo, el efectivo que se queda y elige **Finalizar cierre**. El campo empieza con el importe
-del último cierre, y la primera tecla lo sustituye.
 
 Si al cerrar el cajón ves **No se puede conectar con el servidor**, comprueba la conexión de la
 caja y pulsa **Reintentar**.
@@ -126,8 +123,8 @@ Si ves **No se pudo cargar el cajón**, pulsa **Reintentar**.
 Si Waitron te pide que vuelvas a contar tras un movimiento de efectivo, elige **Volver a contar**
 e indica cuánto hay ahora en el cajón.
 
-Introduce el efectivo que quieres dejar para el próximo servicio y comprueba el importe **Para el
-banco** antes de retirar el resto. Elige **Finalizar e imprimir el justificante**, o **Finalizar
+Escribe en el teclado numérico el efectivo que quieres dejar para el próximo servicio y comprueba el
+importe **Para el banco** antes de retirar el resto. Elige **Finalizar e imprimir el justificante**, o **Finalizar
 cierre** si la impresora está apagada. Puedes reimprimir el justificante en
 [Ventas](sales.md#drawer-close-history). Cuando veas **Cajón cerrado**, vuelve a la sala o elige
 **Fichar salida** para terminar tu turno.
