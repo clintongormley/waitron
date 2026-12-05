@@ -18,10 +18,6 @@ Left open:
 
 - A switched-off printer's printing problem keeps showing until the printer is switched on
   and a Reprint prints there; there is no way to dismiss one.
-- A failed ticket on a pass printer (one ticket for the whole order) shows on the card of
-  every station it covered, even where that station's own printer printed; it stops showing at
-  a station once a Reprint of the bill would not link that pass printer to that station.
-  (`apps/server/src/print-problems.test.ts`).
 - Only dishes whose unit does not print on the ticket — sold in Each by the unit's identity
   (`readLinesSoldInEach`), or with no unit recorded on the line — are added together or split;
   a venue-made unit that counts pieces (a "portion"), even one spelled like Each, prints line

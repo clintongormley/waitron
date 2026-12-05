@@ -191,7 +191,7 @@ export interface StationQueueGroup {
   /** Absent for a bill of no party. */
   party?: QueueParty;
   /** Present only when one of this bill's tickets for the station was not printed after
-   *  `JOBS_WAITING_MS`, or was given up on (`listPrintProblems`). */
+   *  `JOBS_WAITING_MS`, or was given up on (`stationOrdersWithPrintProblem`). */
   printProblem?: true;
   /** {@link readFormerNumbers}; absent when there are none. */
   formerNumbers?: number[];

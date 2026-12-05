@@ -9,10 +9,13 @@ import {
   kitchenStations,
   workingOrders,
   parties,
+  readStationPrinterPairs,
 } from "@waitron/db";
 import { compareStationNames, AppError } from "@waitron/shared";
-import { sql, eq, and, type SQL, ne, or, inArray, gte, not } from "drizzle-orm";
+import { sql, eq, and, type SQL, ne, or, inArray, gte, not, isNotNull } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import { inIds } from "./in-ids.js";
+import { queuedSinceFiredHere } from "./kitchen-ticket-state.js";
 import { readReprintTargets } from "./kitchen-ticket-reprint.js";
 import { partyFamily } from "./parties.js";
 import {
@@ -116,10 +119,81 @@ async function readTicketPaper(tx: Transaction, links: readonly { printJobId: st
     },
   };
 }
+const resend = alias(printJobs, "printed_resend");
+/**
+ * For each of `lineIds`, by line and station, the printers whose paper carried it there since it
+ * was fired or moved there: the ticket's own printer once it printed, and a printed resend's.
+ */
+async function readPrintedLines(tx: Transaction, lineIds: readonly string[]) {
+  if (lineIds.length === 0) return undefined;
+  const rows = await tx
+    .select({
+      lineId: kitchenPrintJobLines.workingOrderLineId,
+      stationId: kitchenPrintJobs.stationId,
+      printerId: printJobs.printerId,
+      done: sql<number>`${printJobs.status} = 'done'`,
+      resentTo: resend.printerId,
+    })
+    .from(kitchenPrintJobLines)
+    .innerJoin(kitchenPrintJobs, eq(kitchenPrintJobs.printJobId, kitchenPrintJobLines.printJobId))
+    .innerJoin(printJobs, eq(printJobs.id, kitchenPrintJobLines.printJobId))
+    .innerJoin(
+      ticketItems,
+      and(
+        eq(ticketItems.workingOrderLineId, kitchenPrintJobLines.workingOrderLineId),
+        eq(ticketItems.stationId, kitchenPrintJobs.stationId),
+      ),
+    )
+    .leftJoin(resend, and(eq(resend.resendOf, printJobs.id), eq(resend.status, "done")))
+    .where(
+      and(
+        inIds(kitchenPrintJobLines.workingOrderLineId, [...new Set(lineIds)]),
+        or(eq(printJobs.status, "done"), isNotNull(resend.id)),
+        queuedSinceFiredHere(),
+      ),
+    );
+  if (rows.length === 0) return undefined;
+  const stations = new Map<string, number>();
+  for (const { printerId } of await readStationPrinterPairs(tx, { activeStationsOnly: true }))
+    stations.set(printerId, (stations.get(printerId) ?? 0) + 1);
+  const printers = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const key = `${row.lineId}|${row.stationId}`;
+    const own = printers.get(key) ?? new Set<string>();
+    if (row.done) own.add(row.printerId);
+    if (row.resentTo !== null) own.add(row.resentTo);
+    printers.set(key, own);
+  }
+  return {
+    /**
+     * A printer on at least one switched-on station, and on fewer of them than `printerId`, printed
+     * every one of `lineIds` there.
+     */
+    byNarrowerPrinter(stationId: string, printerId: string, lineIds: readonly string[]) {
+      const serves = (id: string) => stations.get(id) ?? Infinity;
+      return (
+        lineIds.length > 0 &&
+        lineIds.every((lineId) =>
+          [...(printers.get(`${lineId}|${stationId}`) ?? [])].some(
+            (other) => serves(other) < serves(printerId),
+          ),
+        )
+      );
+    },
+  };
+}
 /**
  * Same-bill coverage uses link order; moved-dish coverage uses original job order.
+ * `stationCard` leaves out a failed ticket whose every unprinted dish has printed paper there, since
+ * it was fired or moved there, from a printer serving fewer stations than the failed ticket's (a
+ * station's own printer beside the pass's). The table keeps the problem to offer Reprint.
  */
-async function readPrintProblems(tx: Transaction, scope: SQL, now: Date, includeWaiting = false) {
+async function readPrintProblems(
+  tx: Transaction,
+  scope: SQL,
+  now: Date,
+  { includeWaiting = false, stationCard = false } = {},
+) {
   const clock = now.getTime();
   const troubled = printJobInTrouble(now);
   const printedReprint = and(eq(kitchenPrintJobs.reprint, true), printedOrResent(printJobs));
@@ -184,14 +258,21 @@ async function readPrintProblems(tx: Transaction, scope: SQL, now: Date, include
   const targets = await readReprintTargets(tx, [
     ...new Set(uncleared.map((row) => row.workingOrderId)),
   ]);
+  const printedLines = stationCard
+    ? await readPrintedLines(
+        tx,
+        uncleared.flatMap((row) => paper.unprintedLineIds(row)),
+      )
+    : undefined;
   const problems = new Map<string, PrintProblem>();
   for (const row of uncleared) {
     if (paper.printed(row)) continue;
     if (!targets.get(row.workingOrderId)!.has(`${row.printerId}|${row.stationId}`)) continue;
+    const lineIds = paper.unprintedLineIds(row);
+    if (printedLines?.byNarrowerPrinter(row.stationId, row.printerId, lineIds)) continue;
     const reprinting = (lastReprinting.get(printerKey(row)) ?? 0) > row.queued;
     const problemKey = `${key(row)}|${reprinting}`;
     const known = problems.get(problemKey);
-    const lineIds = paper.unprintedLineIds(row);
     if (known === undefined) {
       problems.set(problemKey, {
         workingOrderId: row.workingOrderId,
@@ -310,7 +391,9 @@ export async function listPrintProblems(tx: Transaction, partyId: string, now: D
   const [party] = await tx.select({ id: parties.id }).from(parties).where(eq(parties.id, partyId));
   if (party === undefined) throw new AppError("party.not_open", { partyId });
   const family = await partyFamily(tx, partyId);
-  return readPrintProblems(tx, inArray(workingOrders.partyId, family), now, true);
+  return readPrintProblems(tx, inArray(workingOrders.partyId, family), now, {
+    includeWaiting: true,
+  });
 }
 /** Which of `orderIds` have a printing problem at `stationId`. */
 export async function ordersWithPrintProblem(
@@ -321,7 +404,11 @@ export async function ordersWithPrintProblem(
 ): Promise<Set<string>> {
   return (await stationOrdersWithPrintProblem(tx, [stationId], orderIds, now)).get(stationId)!;
 }
-/** For each of `stationIds`, which of `orderIds` have a printing problem there. */
+/**
+ * For each of `stationIds`, which of `orderIds` have a printing problem there, less a failed
+ * ticket whose dishes a printer serving fewer stations printed there, such as the pass's when the
+ * station's own printer printed.
+ */
 export async function stationOrdersWithPrintProblem(
   tx: Transaction,
   stationIds: readonly string[],
@@ -337,6 +424,7 @@ export async function stationOrdersWithPrintProblem(
       inArray(kitchenPrintJobs.workingOrderId, [...orderIds]),
     )!,
     now,
+    { stationCard: true },
   );
   for (const problem of printProblems) found.get(problem.stationId)!.add(problem.workingOrderId);
   return found;

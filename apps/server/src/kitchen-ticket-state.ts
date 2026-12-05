@@ -1,4 +1,11 @@
-import { ticketState, ticketItems, workingOrderLines, workingOrders } from "@waitron/db";
+import {
+  printJobs,
+  ticketItemMoves,
+  ticketState,
+  ticketItems,
+  workingOrderLines,
+  workingOrders,
+} from "@waitron/db";
 import { sql, type SQL, gt, and, eq, inArray, ne, isNull, or } from "drizzle-orm";
 
 /** `queued → preparing → ready`. */
@@ -32,6 +39,18 @@ export function kitchenWork(): SQL | undefined {
     isNull(workingOrders.collectedAt),
     leftToServe(),
   );
+}
+
+/**
+ * The `print_jobs` row was queued since its `ticket_items` dish was fired or last moved to its
+ * station; never for a dish not fired.
+ */
+export function queuedSinceFiredHere(): SQL {
+  return sql`${printJobs.createdAt} >= max(${ticketItems.firedAt}, coalesce(
+    (select max(${ticketItemMoves.movedAt}) from ${ticketItemMoves}
+      where ${ticketItemMoves.workingOrderLineId} = ${ticketItems.workingOrderLineId}
+      and ${ticketItemMoves.toStationId} = ${ticketItems.stationId}),
+    ${ticketItems.firedAt}))`;
 }
 
 /** Bounds the ticket joins by bills that have a ticket and are still awaiting handover. */

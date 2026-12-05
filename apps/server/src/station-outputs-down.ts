@@ -11,7 +11,6 @@ import {
   printers,
   stationPrinterPairs,
   ticketItems,
-  ticketItemMoves,
   workingOrderLines,
   workingOrders,
   type Transaction,
@@ -20,7 +19,7 @@ import { printJobInTrouble, printedOrResent, UNPRINTED_STATUSES } from "./print-
 import { compareStationNames } from "@waitron/shared";
 import { VENUE_SERVICE } from "./modules.js";
 import { firedPassDishes, passScopeOf, passSees } from "./pass-board.js";
-import { kitchenWork } from "./kitchen-ticket-state.js";
+import { kitchenWork, queuedSinceFiredHere } from "./kitchen-ticket-state.js";
 import { lastDeviceSighting } from "./device-session.js";
 
 export interface DownPrinter {
@@ -133,11 +132,7 @@ export function waitingDishesQuery(
               join ${printJobs} on ${printJobs.id} = ${kitchenPrintJobLines.printJobId}
               where ${kitchenPrintJobLines.workingOrderLineId} = ${ticketItems.workingOrderLineId}
               and ${kitchenPrintJobs.stationId} = ${ticketItems.stationId}
-              and ${printJobs.createdAt} >= max(${ticketItems.firedAt}, coalesce(
-                (select max(${ticketItemMoves.movedAt}) from ${ticketItemMoves}
-                  where ${ticketItemMoves.workingOrderLineId} = ${ticketItems.workingOrderLineId}
-                  and ${ticketItemMoves.toStationId} = ${ticketItems.stationId}),
-                ${ticketItems.firedAt}))
+              and ${queuedSinceFiredHere()}
               and ${printedOrResent(printJobs)})`
           : undefined,
       ),
