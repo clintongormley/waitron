@@ -211,7 +211,8 @@ export function sentDishSheet(view: SentDishSheetView): TemplateResult {
     return html`${back}${facts(view)}${parts(view, part)}`;
   }
   if (change?.kitchen === true) {
-    const back = sentStepBack("data-sent-change-back", t("table.change_sent"), change.back);
+    const label = change.kitchenCan === undefined ? view.row.name : t("table.change_sent");
+    const back = sentStepBack("data-sent-change-back", label, change.back);
     return html`${back}${facts(view)}${sentChangeKitchen(change, view.row.name, view.disabled)}`;
   }
   const cancelChoice = view.choices.find((each) => each.action === "void");

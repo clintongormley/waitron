@@ -146,6 +146,26 @@ it.each(["en", "es"] as const)(
   },
 );
 
+it.each([
+  ["en", en],
+  ["es", es],
+] as const)(
+  "names Change… on the kitchen step's Back while it is offered, and the dish once it is not (%s)",
+  (locale, words) => {
+    setLocale(locale);
+    const kitchen = step({
+      ask: false,
+      kitchen: true,
+      kitchenCan: vi.fn(),
+      cancelInstead: vi.fn(),
+    });
+    const back = (change: SentChangeStep) =>
+      changeSheet(change).querySelector("[data-sent-change-back]")!.textContent!.trim();
+    expect(back(kitchen)).toBe(words["table.change_sent"]);
+    expect(back({ ...kitchen, kitchenCan: undefined })).toBe("Flan");
+  },
+);
+
 it("keeps the step's answers from acting while the sheet is disabled, the busy one keeping focus", () => {
   const change = step({ busy: true });
   const host = changeSheet(change, { disabled: true });

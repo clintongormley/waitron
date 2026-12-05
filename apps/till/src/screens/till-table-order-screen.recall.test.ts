@@ -1238,6 +1238,7 @@ it("keeps the kitchen step without The kitchen can change it once the bill takes
   );
   expect(inSheet(panel, "[data-sent-more]")?.hasAttribute("data-open")).toBe(true);
   expect(inSheet(panel, "[data-sent-action]")).toBeNull();
+  expect(inSheet(panel, "[data-sent-change-back]")?.textContent?.trim()).toBe("Flan");
   await tap(el, panel, "[data-sent-change-back]");
   expect(inSheet(panel, "[data-sent-change-kitchen]")).toBeNull();
   expect(inSheet(panel, "[data-sent-action]")).not.toBeNull();
