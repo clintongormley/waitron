@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import type { DeleteImpactItem } from "@waitron/shared";
+import type { DeleteImpact, DeleteImpactItem, DeleteImpactRefusal } from "@waitron/shared";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { readerDeleteCopy } from "./reader-delete-copy.js";
 
@@ -7,6 +7,7 @@ const before = currentLocale();
 afterEach(() => setLocale(before));
 
 const providerName = (id: string): string => (id === "sumup" ? "SumUp" : id);
+const solo = { name: "Bar Solo", provider: "sumup" };
 const ana = { id: "d-ana", name: "Handheld Ana" };
 const bar = { id: "d-bar", name: "Bar till" };
 const waiters = { id: "dp-waiters", name: "Waiters" };
@@ -30,11 +31,11 @@ const languages: Language[] = [
   {
     locale: "en",
     fixed: [
-      "Delete reader?",
+      "Delete Bar Solo?",
       "Why it can't be deleted",
-      "At the card provider",
-      "Settings that are removed",
-      "History is kept. Add the reader again to use it. Removed assignments stay cleared.",
+      "At SumUp",
+      "Where it's used now",
+      "Its payment history is kept. Adding it again doesn't bring back where it was used.",
       "Delete",
       "Cancel",
       "Try again",
@@ -44,15 +45,12 @@ const languages: Language[] = [
     payingUnnamed: "A payment is in progress",
     unknownRefusal: "That card reader no longer exists: Handheld Ana",
     lines: [
-      [item("provider_pairing", [sumup]), "Unpairs it from SumUp"],
+      [item("provider_pairing", [sumup]), "It's unpaired from your SumUp account"],
       [
         item("provider_registration_kept", [sumup]),
-        "SumUp isn't connected, so the reader stays registered at SumUp. Remove it there too.",
+        "SumUp isn't connected, so the reader stays registered at SumUp.",
       ],
-      [
-        item("provider_registration_stays", [sumup]),
-        "The reader stays registered at SumUp. Remove it there too if you no longer use it.",
-      ],
+      [item("provider_registration_stays", [sumup]), "The reader stays registered at SumUp."],
       [item("device_reader", [bar, ana]), "Chosen on 2 devices: Bar till, Handheld Ana"],
       [item("device_reader"), "Chosen on 1 device: Handheld Ana"],
       [item("device_reader_default", [bar, ana]), "Default on 2 devices: Bar till, Handheld Ana"],
@@ -72,11 +70,11 @@ const languages: Language[] = [
   {
     locale: "es",
     fixed: [
-      "¿Eliminar el lector?",
+      "¿Eliminar Bar Solo?",
       "Por qué no se puede eliminar",
-      "En el proveedor de tarjetas",
-      "Configuración que se elimina",
-      "Se conserva el historial. Para usar el lector, añádelo de nuevo. Las asignaciones eliminadas no se recuperan.",
+      "En SumUp",
+      "Dónde se usa ahora",
+      "Se conserva su historial de cobros. Si lo añades de nuevo, no vuelve a estar donde se usaba.",
       "Eliminar",
       "Cancelar",
       "Reintentar",
@@ -86,15 +84,12 @@ const languages: Language[] = [
     payingUnnamed: "Hay un cobro en curso",
     unknownRefusal: "Ese lector de tarjetas ya no existe: Handheld Ana",
     lines: [
-      [item("provider_pairing", [sumup]), "Se desvincula de SumUp"],
+      [item("provider_pairing", [sumup]), "Se desvincula de tu cuenta de SumUp"],
       [
         item("provider_registration_kept", [sumup]),
-        "SumUp no está conectado, así que el lector sigue registrado en SumUp. Elimínalo también allí.",
+        "SumUp no está conectado, así que el lector sigue registrado en SumUp.",
       ],
-      [
-        item("provider_registration_stays", [sumup]),
-        "El lector sigue registrado en SumUp. Elimínalo también allí si ya no lo usas.",
-      ],
+      [item("provider_registration_stays", [sumup]), "El lector sigue registrado en SumUp."],
       [item("device_reader", [bar, ana]), "Elegido en 2 dispositivos: Bar till, Handheld Ana"],
       [item("device_reader"), "Elegido en 1 dispositivo: Handheld Ana"],
       [
@@ -119,7 +114,7 @@ const languages: Language[] = [
 describe.each(languages)("a card reader's delete dialog copy ($locale)", (language) => {
   it("words the dialog's fixed text", () => {
     setLocale(language.locale);
-    const copy = readerDeleteCopy(providerName);
+    const copy = readerDeleteCopy(solo, providerName);
     expect([
       copy.heading,
       copy.refusals,
@@ -135,12 +130,12 @@ describe.each(languages)("a card reader's delete dialog copy ($locale)", (langua
 
   it.each(language.lines)("words %j", (each, line) => {
     setLocale(language.locale);
-    expect(readerDeleteCopy(providerName).item(each)).toBe(line);
+    expect(readerDeleteCopy(solo, providerName).item(each)).toBe(line);
   });
 
   it("words each refusal, naming the devices paying", () => {
     setLocale(language.locale);
-    const copy = readerDeleteCopy(providerName);
+    const copy = readerDeleteCopy(solo, providerName);
     expect(
       copy.refusal({
         code: "reader.payment_in_progress",
@@ -161,7 +156,7 @@ describe.each(languages)("a card reader's delete dialog copy ($locale)", (langua
 
   it("no line shows a key or a target's id, and no two keys share a line", () => {
     setLocale(language.locale);
-    const copy = readerDeleteCopy(providerName);
+    const copy = readerDeleteCopy(solo, providerName);
     const keys = [
       "provider_pairing",
       "provider_registration_kept",
@@ -197,10 +192,66 @@ it.each([
   ["es", "eliminado"],
 ])("marks the deleted settings owner in %s", (locale, mark) => {
   setLocale(locale);
-  const line = readerDeleteCopy(providerName).item({
+  const line = readerDeleteCopy(solo, providerName).item({
     key: "device_reader",
     count: 1,
     targets: [{ id: "gone", name: "Terrace", deleted: true }],
   });
   expect(line).toContain(`Terrace (${mark})`);
+});
+
+describe.each([
+  {
+    locale: "en",
+    heading: "Bar Solo is taking a payment",
+    named: "It's in the middle of a payment on Handheld Ana, so it can't be deleted yet.",
+    unnamed: "It's in the middle of a payment, so it can't be deleted yet.",
+  },
+  {
+    locale: "es",
+    heading: "Bar Solo está haciendo un cobro",
+    named: "Está a mitad de un cobro en Handheld Ana, así que aún no se puede eliminar.",
+    unnamed: "Está a mitad de un cobro, así que aún no se puede eliminar.",
+  },
+])("a card reader's delete refused by a payment ($locale)", (language) => {
+  const paying = (targets = [ana]) => ({
+    code: "reader.payment_in_progress",
+    params: { readerId: "r1" },
+    targets,
+  });
+  const impact = (refusals: DeleteImpactRefusal[]): DeleteImpact => ({
+    target: { id: "r1", name: "Bar Solo" },
+    refusals,
+    ends: [],
+    removes: [],
+  });
+
+  it("names the reader in the heading, with no separate name line", () => {
+    setLocale(language.locale);
+    expect(readerDeleteCopy(solo, providerName).nameInHeading).toBe(true);
+  });
+
+  it("when a payment is the only refusal, says which device is taking it", () => {
+    setLocale(language.locale);
+    expect(readerDeleteCopy(solo, providerName).refused!(impact([paying()]))).toEqual({
+      heading: language.heading,
+      lines: [language.named],
+    });
+  });
+
+  it("when the paying device is not known, says so without naming one", () => {
+    setLocale(language.locale);
+    expect(readerDeleteCopy(solo, providerName).refused!(impact([paying([])]))).toEqual({
+      heading: language.heading,
+      lines: [language.unnamed],
+    });
+  });
+
+  it("with another refusal beside the payment, leaves the dialog's list to show both", () => {
+    setLocale(language.locale);
+    const copy = readerDeleteCopy(solo, providerName);
+    const disconnected = { code: "reader.provider_disconnected", params: {}, targets: [] };
+    expect(copy.refused!(impact([paying(), disconnected]))).toBeUndefined();
+    expect(copy.refused!(impact([disconnected]))).toBeUndefined();
+  });
 });

@@ -73,6 +73,11 @@ import "./payments-settings-panel.js";
 import { holderText } from "../i18n/equipment.js";
 import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
 import { readerDeleteCopy } from "../widgets/reader-delete-copy.js";
+import {
+  readerDeletedNotice,
+  readerDeletedNoticeStyles,
+  syncReaderDeletedNotice,
+} from "../widgets/reader-deleted-notice.js";
 import "../widgets/equipment-profile-picker.js";
 import type { EquipmentProfileAssignment } from "../widgets/equipment-profile-picker.js";
 
@@ -237,6 +242,7 @@ export class PaymentsScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    readerDeletedNoticeStyles,
     css`
       :host {
         display: block;
@@ -464,6 +470,7 @@ export class PaymentsScreen extends LitElement {
 
   override updated(): void {
     this.#openLinkedReader();
+    syncReaderDeletedNotice(this.renderRoot.querySelector("wt-toast.reader-deleted-notice"));
   }
 
   #opener?: HTMLElement;
@@ -512,6 +519,7 @@ export class PaymentsScreen extends LitElement {
   @state() private heldPin = "";
   readonly #heldFeedback = new FormFeedback(this);
   @state() private heldRefusal: { text: string; field: HeldField | null } | null = null;
+  @state() private deletedReader: string | null = null;
   readonly #deleteDialog = new HardwareDeleteDialog(this, () => this.api, {
     notFound: ["reader.not_found"],
     // The impact does not follow the provider connection live, so read it again before retrying.
@@ -525,6 +533,7 @@ export class PaymentsScreen extends LitElement {
       if (source === "send") return this.#load();
     },
     onDeleted: (id) => {
+      this.deletedReader = this.#deleteDialog.targetName ?? null;
       this.#readerGone(id, false);
       return this.#load();
     },
@@ -1078,6 +1087,17 @@ export class PaymentsScreen extends LitElement {
   }
 
   // ── Delete ───────────────────────────────────────────────────────────────────────────────────────
+
+  #readerDeleteCopy() {
+    const reader = this.readers?.find(({ id }) => id === this.#deleteDialog.target);
+    return readerDeleteCopy(
+      {
+        name: this.#deleteDialog.targetName ?? reader?.name ?? "",
+        provider: reader?.provider ?? "",
+      },
+      (id) => this.#providerName(id),
+    );
+  }
 
   #openDelete(reader: ReaderRow, event: Event): void {
     this.#deleteDialog.open(reader.id, rowMenuTrigger(event) ?? null, "getReaderDeleteImpact");
@@ -2656,10 +2676,10 @@ export class PaymentsScreen extends LitElement {
             )
       }
       ${keyed(this.editor, this.#renderEditor())}
-      ${this.#deleteDialog.render(
-        "delete-reader-dialog",
-        readerDeleteCopy((id) => this.#providerName(id)),
-      )}
+      ${this.#deleteDialog.render("delete-reader-dialog", this.#readerDeleteCopy())}
+      ${readerDeletedNotice(this.deletedReader, () => {
+        this.deletedReader = null;
+      })}
       ${
         this.labelReader === null
           ? nothing
