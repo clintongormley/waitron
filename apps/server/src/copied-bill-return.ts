@@ -10,6 +10,7 @@ import {
   refuseEndingCopiedBill,
 } from "./copied-bill-answer.js";
 import type { Logger } from "./logger.js";
+import { oldBoxPaid } from "./old-box-paid-sql.js";
 import type { OriginConfig } from "./trading-context.js";
 import type { WorkingOrderStatus } from "./working-order-context.js";
 import "./errors.js";
@@ -24,12 +25,13 @@ type SoldBill = {
 
 /**
  * Each table bill still asking "Has this table paid?" (of `billIds`, when given) with the old box's
- * settled ordinary sale for what it comes to here, and that sale: the latest issued, when more than
- * one qualifies. A sale counts as the bill's when it names the bill itself or its returned link
- * does. A bill any of whose sales has a refund still pending is left out; it closes by itself only
- * if a returned batch arrives after the refund's outcome. So is a bill that no longer holds what it
- * held when it was marked, or whose mark kept no fingerprint of it: the old box's sale of the same
- * total may then be for other dishes.
+ * paid ordinary sale for what it comes to here, and that sale: the latest issued, when more than one
+ * qualifies. A sale credited away, or closed as a deferred payment, is not paid ({@link oldBoxPaid}).
+ * A sale counts as the bill's when it names the bill itself or its returned link does. A bill any
+ * of whose sales has a refund still pending is left out; it closes by itself only if a returned
+ * batch arrives after the refund's outcome. So is a bill that no longer holds what it held when it
+ * was marked, or whose mark kept no fingerprint of it: the old box's sale of the same total may then
+ * be for other dishes.
  */
 async function soldBills(
   db: Database | Transaction,
@@ -80,7 +82,7 @@ async function billsWithSales(
         select s.id from sales s
         where s.id in (select sale_id from bill_sales where bill_id = bill.id)
           and s.corrects_sale_id is null and s.credits_sale_id is null
-          and exists (select 1 from sale_settlements st where st.sale_id = s.id)
+          and ${oldBoxPaid(sql`s.id`)}
           and s.total = bill.owed
         order by s.issued_at desc, s.id desc
         limit 1

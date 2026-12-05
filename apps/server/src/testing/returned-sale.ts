@@ -66,7 +66,7 @@ export async function seedReturnedSale(
     issuedOffsetMinutes?: number;
     settled?: boolean;
     linked?: boolean;
-    method?: "cash" | "card";
+    method?: "cash" | "card" | "deferred";
   },
 ): Promise<string> {
   const at = "2026-10-16T12:00:00.000Z";

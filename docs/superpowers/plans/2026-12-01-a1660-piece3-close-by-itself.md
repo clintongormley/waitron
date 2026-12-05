@@ -122,9 +122,10 @@ and the existing "bill gone" line above the table's bill names the reason.
      `packages/db/src/schema/sales.ts:423-425`) and was sold on this bill. Either the sale row itself
      names the bill (a receipt the copy already held, which the old box then took payment for; the
      hand-back adds a late settlement to a sale the receiver already holds,
-     `handover-return.test.ts:858`), or a `returned_sale_bills` row names the bill. A "Close as paid
-     later" on the old box settles its sale with a `deferred` tender
-     (`apps/server/src/deferred-close.ts:186-198`), so it counts as sold; piece 4 shows the tender.
+     `handover-return.test.ts:858`), or a `returned_sale_bills` row names the bill. As built
+     (2026-12-05), the sale also counts as paid only when its total plus its correctives' totals is
+     above zero and it has no `deferred` tender (`oldBoxPaid`, `apps/server/src/old-box-paid-sql.ts`):
+     a receipt credited away on the old box, or a "Close as paid later" there, is not paid.
    - **(d) The amount matches:** that sale's total equals what the bill comes to here (Decision 3).
      Since the watcher's ruling of 2026-12-05 03:31, (d) also needs the bill to hold what it held
      when it was first marked: the fingerprint stored with the mark is unchanged (Decision 3).
@@ -148,6 +149,7 @@ and the existing "bill gone" line above the table's bill names the reason.
      never held, so nothing links it here (Decision 4);
    - **a reopened bill on the old box:** likewise, the new sale is on the bill Reopen made there;
    - **a receipt printed on the old box but not paid:** no settlement;
+   - **a receipt the old box credited in full, or closed as "Close as paid later":** not paid (c);
    - **"Left unpaid" on the old box:** settled only when nothing was owed
      (`apps/server/src/unpaid-departure.ts:152`);
    - **a bill this box already answered "Not paid", or invoiced itself:** no longer marked; a bill
@@ -226,7 +228,7 @@ and the existing "bill gone" line above the table's bill names the reason.
 5. **The automatic close is recorded as a new answer kind with no person, written by piece 2's file.**
    `copied_bill_answers` (`packages/db/src/schema/copied-bill-answers.ts`) gains answer
    `sold_on_old_box`, and `person_id` becomes nullable: null exactly for that kind. Its `sale_id` is
-   the old box's settled sale; `old_invoice_number` stays null (piece 4 reads the number from the
+   the old box's paid sale (Decision 1 (c)); `old_invoice_number` stays null (piece 4 reads the number from the
    sale, which meets the owner's "with the old invoice number"). The insert is an exported
    `recordSoldOnOldBox` in `apps/server/src/copied-bill-answer.ts`, so that file stays the table's
    only writer (`scripts/write-path-tables.json:21`; `docs/developers/conventions-data.md:1141`).
@@ -510,7 +512,8 @@ it was first marked (Decision 3), which adds a column; "No schema change" above 
     origin `handover_return`, no device; a dish can be sent to it (`send` from
     `testing/bill-venue.ts`).
   - Leaves the bill asking, writing nothing, one case each: `a Counter order the old box sold`; `a
-    receipt the old box did not take payment for` (`settled: false`); `an old invoice for a different
+    receipt the old box did not take payment for` (`settled: false`); `a receipt the old box took
+    payment for and then credited in full`; `a receipt the old box closed as a deferred payment`; `an old invoice for a different
     total` (`total` one cent more); `a dish added here after the copy` (a dish sent after
     `leaveOpenBillsForStaffTx`); `an unsent dish`; `a bill split before the switch and finished on the
     old box` (a received cash part payment on the bill, then the returned sale for the whole);

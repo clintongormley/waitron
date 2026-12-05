@@ -8,6 +8,7 @@ import { seedNode } from "@waitron/db/testing/seed.js";
 import {
   billDiscounts,
   copiedBillAnswers,
+  invoiceSeries,
   saleSettlements,
   sales,
   workingOrderLines,
@@ -122,7 +123,13 @@ async function templateSale(
 /** The old box's settled sale for `billId`, linked to it, copying a template of `dishes`. */
 async function soldOnOldBox(
   billId: string,
-  opts: { dishes?: string[]; total?: number; settled?: boolean; templateSaleId?: string } = {},
+  opts: {
+    dishes?: string[];
+    total?: number;
+    settled?: boolean;
+    method?: "deferred";
+    templateSaleId?: string;
+  } = {},
 ) {
   const templateSaleId = opts.templateSaleId ?? (await templateSale(opts.dishes));
   return inTx(venue, async (tx) =>
@@ -132,8 +139,29 @@ async function soldOnOldBox(
       templateSaleId,
       ...(opts.total === undefined ? {} : { total: opts.total }),
       ...(opts.settled === undefined ? {} : { settled: opts.settled }),
+      ...(opts.method === undefined ? {} : { method: opts.method }),
     }),
   );
+}
+
+/** The old box's corrective taking the whole of `saleId`'s total off, in a series of its own. */
+function creditedInFullOnOldBox(saleId: string) {
+  return inTx(venue, async (tx) => {
+    const [sale] = await tx.select().from(sales).where(eq(sales.id, saleId));
+    const [series] = await tx
+      .insert(invoiceSeries)
+      .values({ nodeId: sale!.nodeId, code: `R-${randomUUID()}` })
+      .returning({ id: invoiceSeries.id });
+    await tx.insert(sales).values({
+      ...sale!,
+      id: randomUUID(),
+      seriesId: series!.id,
+      invoiceNumber: 1,
+      correctsSaleId: saleId,
+      correctionReason: "article_80",
+      total: -sale!.total,
+    });
+  });
 }
 
 /** What the bill's dishes come to here, with nothing held off them. */
@@ -425,6 +453,22 @@ describe("closeBillsSoldOnOldBox", () => {
     it("a receipt the old box did not take payment for", async () => {
       const billId = await copiedBill();
       await soldOnOldBox(billId, { settled: false });
+
+      await leftAsking(billId);
+    });
+
+    it("a receipt the old box took payment for and then credited in full", async () => {
+      const billId = await copiedBill();
+      await creditedInFullOnOldBox(await soldOnOldBox(billId));
+
+      await leftAsking(billId);
+      expect(await bill(billId)).toMatchObject({ status: "open", beforeRestore: true });
+      expect(await answerRows(billId)).toEqual([]);
+    });
+
+    it("a receipt the old box closed as a deferred payment", async () => {
+      const billId = await copiedBill();
+      await soldOnOldBox(billId, { method: "deferred" });
 
       await leftAsking(billId);
     });
