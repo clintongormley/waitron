@@ -3,7 +3,7 @@
 Internal copy, for the owner. Rewritten with the owner on 18 November 2026: the 26 questions of the
 earlier version became 11, written to the adviser, with internal references removed. The shared
 Google Doc "Waitron adviser meeting, 19 November 2026" holds the two parts below side by side,
-English beside Spanish; this header and everything after Part 2 are not in it. Questions 12 to 17
+English beside Spanish; this header and everything after Part 2 are not in it. Questions 12 to 18
 were added to both parts after the meeting (see [Added after the meeting](#added-after-the-meeting)).
 
 **Decisions taken while rewriting (owner, 18 November).**
@@ -442,6 +442,21 @@ Unless an example names the document it starts from, it starts from one ticket, 
 
   *Are the R4 by substitution for the full invoice and the R5 by substitution for the credit the right documents here?*
 
+**18. A whole bill given free: what to issue and what VAT** (added 5 December, following your answer 1.10 and the first point of question 6)
+
+Our separate note, "A whole bill given free: what to issue and what VAT is due", sets out each case with an everyday example, the laws and rulings in their own words, the full question and our proposed answer for each point below.
+
+- **A meal eaten in, free for a business reason** (a complaint, a regular, a food writer). Is it outside VAT under LIVA 12.3.º and rulings V1496-08, V2330-18 and V1443-21, with V2347-24 the exception? May a venue treat these as "no VAT" by default if it records the reason and who authorised it? *Proposed: yes.*
+- **The record for a free bill outside VAT.** Keep the €0.00 ticket (F2) but mark its lines N1 instead of S1? Or is no invoice needed? *Proposed: keep the F2, with N1 lines.*
+- **Goods given to take away** (a bottle of wine, a cake). A self-supply of goods (art. 9.1.º b), taxed whatever the reason, on cost (art. 79.Tres), as V5091-26 holds for products given to influencers? And is a drink served at the table part of the restaurant service? *Proposed: yes to both.*
+- **Staff meals, free on shift.** Outside VAT by analogy with V1154-09 (a free staff canteen), with the deduction kept? *Proposed: yes.*
+- **Staff meals where the worker may take cash instead** (Catalonia's hospitality agreement, art. 38). A sale paid with wages under criterion (c) of the TEAC's resolution of 22 February 2022, as quoted in V0783-26, at 10%? On what value? Different where the agreement gives no choice? *Proposed: taxed at 10% on each meal's cost; not taxed where there is no choice.*
+- **The document for a taxed self-supply** (the owner's personal guests). A full invoice (F1) from the venue to itself (`ClaveRegimen` 01, S1, base = cost, VAT at 10%), or may it be a ticket (F2)? *Proposed: an F1 to the venue itself.*
+- **A meal in exchange for work** (a plumber's repair, an influencer's posts). A sale paid in kind, invoiced to the other party, on the value the parties agreed (which art. 79.Uno says defaults to cost), or on the menu price? *Proposed: a sale paid in kind, an F1 to the other party, on the agreed value, by default cost.*
+- **Estimating cost** (still open from question 6). One gross margin per department, set to include staff costs (art. 79.Tres 2.ª)? Or ingredients only? *Proposed: one margin per department, including staff costs.*
+- **Input VAT on a free bill outside VAT.** As we understood your answer 1.10, the "no VAT" route would also lose the deduction. Do art. 96.Uno.5.º b) and V1154-09 keep it for the ingredients and drinks of a free meal? *Proposed: the deduction is kept.*
+- **Staff meals at a staff price** (say 50% off). Is the base what staff paid, or the normal market value because they are linked parties (art. 79.Cinco b)? *Proposed: the menu price, unless you know of an exception for staff meals.*
+
 ## Part 2: Español
 
 **1. Cuándo se expide el tique de la mesa** (a partir de sus respuestas 1.1, 1.3, 1.4 y 1.8)
@@ -751,6 +766,23 @@ Nota: ____
 
 Nota: ____
 
+**18. Una cuenta íntegramente gratuita: qué se expide y qué IVA** (añadida el 5 de diciembre, a partir de su respuesta 1.10 y del primer punto de la pregunta 6)
+
+Nuestra nota aparte, «A whole bill given free: what to issue and what VAT is due», recoge cada caso con un ejemplo, las normas y consultas con sus propias palabras, la pregunta completa y nuestra propuesta para cada punto.
+
+- **Una comida en el local, gratuita por un motivo empresarial** (una queja, un cliente habitual, un periodista gastronómico). ¿Queda fuera del IVA según el art. 12.3.º LIVA y las consultas V1496-08, V2330-18 y V1443-21, siendo la V2347-24 la excepción? ¿Puede el local tratar estos casos por defecto como «sin IVA», si consta el motivo y quién lo autorizó? *Propuesta: sí.*
+- **El registro de una cuenta gratuita no sujeta.** ¿Mantener el tique (F2) de 0,00 € con líneas N1 en lugar de S1? ¿O no hace falta factura? *Propuesta: mantener la F2, con líneas N1.*
+- **Bienes regalados para llevar** (una botella de vino, una tarta). ¿Autoconsumo de bienes (art. 9.1.º b) LIVA), sujeto con independencia del motivo, con base del art. 79.Tres, como dice la V5091-26 para productos regalados a influencers? ¿Una bebida servida en mesa forma parte del servicio de restauración? *Propuesta: sí a ambas.*
+- **Comida del personal, gratuita durante el turno.** ¿Fuera del IVA por analogía con la V1154-09 (comedor de empresa gratuito), manteniendo el derecho a deducir? *Propuesta: sí.*
+- **Comida del personal cuando el trabajador puede cobrarla en metálico** (convenio de hostelería de Cataluña, art. 38). ¿Operación onerosa pagada con salario según el criterio (c) de la resolución del TEAC de 22/02/2022 que recoge la V0783-26, al 10 %? ¿Con qué valor? ¿Cambia donde el convenio no da esa opción? *Propuesta: sujeta al 10 % sobre el coste de cada comida; no sujeta donde no hay opción.*
+- **El documento de un autoconsumo sujeto** (invitados personales del titular). ¿Factura completa (F1) del local a sí mismo (ClaveRegimen 01, S1, base = coste, IVA al 10 %), o puede ser factura simplificada (F2)? *Propuesta: F1 del local a sí mismo.*
+- **Una comida a cambio de un trabajo** (una reparación de un fontanero, publicaciones de un influencer). ¿Operación onerosa en especie, facturada a la otra parte, con base en el importe acordado (que según el art. 79.Uno coincide, salvo prueba en contrario, con el coste), o en el precio de carta? *Propuesta: operación en especie, F1 a la otra parte, base = importe acordado, por defecto el coste.*
+- **Estimar el coste** (pendiente de la pregunta 6). ¿Un margen bruto por departamento que incluya los gastos de personal (art. 79.Tres 2.ª)? ¿O solo el coste de ingredientes? *Propuesta: un margen por departamento, con gastos de personal.*
+- **IVA soportado en una cuenta gratuita no sujeta.** Según entendimos su respuesta 1.10, la opción «sin IVA» supondría además perder el derecho a deducir. ¿Lo mantienen el art. 96.Uno.5.º b) y la V1154-09 para los ingredientes y bebidas de una comida gratuita? *Propuesta: se mantiene.*
+- **Comida del personal a precio reducido** (p. ej. 50 %). ¿La base es lo pagado o el valor normal de mercado por existir vinculación (art. 79.Cinco b) LIVA)? *Propuesta: el precio de carta, salvo que conozca una excepción para las comidas del personal.*
+
+Nota: ____
+
 ## Old question numbers
 
 Plans and queues written before 18 November cite the earlier numbers. Record each answer under both.
@@ -947,3 +979,13 @@ figures of S/96 and F/14 are those `apps/server/src/advance-full-invoice.test.ts
 −27.28 base of the €30.05 meal is the stored base `packages/core/src/record-reissue.test.ts`
 repeats on F/14; no test prints it.
 Copy it into the shared Google Doc before sending.
+
+Question 18, in both parts, was added on 5 December from the watcher's request of 4 December
+(lane L `questions.md`, "WATCHER 2026-12-04 23:49") to put A1855's adviser points on this list.
+Its ten points are the ten questions of
+[2026-12-04-a1855-free-bill-vat-adviser.md](2026-12-04-a1855-free-bill-vat-adviser.md), shortened;
+that note holds the scenarios, the sources in their own words and the full questions in English and
+Spanish, and goes to the adviser with this question. The proposed answers are lane L's research, not
+the owner's words; the [A1855 design](../superpowers/specs/2026-12-04-a1855-free-bill-vat-design.md)
+waits for the answers. The note's quotations were re-checked word for word on 5 December (its
+provenance section says how). Copy it into the shared Google Doc before sending.
