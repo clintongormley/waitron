@@ -58,10 +58,10 @@ const view = guestBillView({
   receiptTradingName: "Casa Delgado",
   legalName: "Delgado e Hijos SL",
   table: "4",
-  openedAt: "2026-11-26T20:58:00.000Z",
+  shownAt: "2026-11-26T20:58:00.000Z",
   languages: ["es-ES", "en-GB"],
   language: "es-ES",
-  balance: null,
+  total: null,
 });
 
 describe.each(["light", "dark"] as const)("till-guest-bill a11y (%s theme)", (theme) => {

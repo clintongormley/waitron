@@ -8683,9 +8683,12 @@ first on the guest's bill (`till-guest-bill`, `apps/till/src/widgets/guest-bill.
 `showsGuestBill`, `apps/till/src/state/guest-bill.ts`), turned to the guest: no app bar, the
 receipt-language pill (`wt-language-chooser look="pill"`, hidden with one language) and a quiet
 **Skip ›** in the staff language on the top row, the venue's name as the receipt heads it, "Here is
-your bill" (also the dialog's accessible name), the table with the date and time, each dish under
-its customer-facing name, the discounts placed as the receipt places them, and the total, with one
-filled foot button. The guest's language pick changes only this screen. A screen about money
+your bill" (also the dialog's accessible name), the table with the date and time that Pay first
+showed it, each dish under its customer-facing name, the discounts placed as the receipt places them,
+and the total, with one filled foot button. The discounts and the total show only with the lines
+they were read with (`guestBills`): until then the total is a placeholder, and when the bill's lines
+cannot be read the screen says "Request unsuccessful, please try again." in place of the total.
+The guest's language pick changes only this screen. A screen about money
 already moving, Paid or a card being taken, is drawn instead. Skip or the foot button goes on to
 Pay. The guest's bill is only Pay's first view: once Pay has shown anything else, it does not come
 back while that Pay stays open (`pastGuestBill`), and a phone's device sheet that wanted to open by

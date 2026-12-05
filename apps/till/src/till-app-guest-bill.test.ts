@@ -4,16 +4,19 @@ import { guestBillLabelsFor } from "@waitron/country-packs";
 import type { TillApi } from "./api/client.js";
 import {
   balanceOf,
+  bill120,
   billOf,
   closeBillPay,
   deviceSheetOpen,
   dialog,
   emit,
+  floor,
   flush,
   inDialog,
   openTable,
   paymentOf,
   resetBillPayDrafts,
+  shell,
   showBillFooter,
   stubApi,
   tableOrder,
@@ -30,7 +33,7 @@ import {
   pageAt,
   resetPage,
 } from "./widgets/test-helpers.js";
-import { currentLocale, setLocale } from "./i18n/t.js";
+import { currentLocale, setLocale, t } from "./i18n/t.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
 
@@ -109,6 +112,114 @@ describe("the guest's bill in the till", () => {
     await page.getByRole("button", { name: "Pay · Table 4", exact: true }).click();
 
     await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
+  });
+
+  it("says the bill could not be read, with no total, when Pay from the floor cannot read its lines", async () => {
+    await pageAt(390, 844);
+    const { el } = await party.mountApp(
+      {
+        getTill: vi.fn(async () => ({
+          ...party.till,
+          tipsEnabled: true,
+          capabilities: ["take-orders", "take-cash"],
+        })),
+        getTabLines: vi.fn().mockRejectedValue(new Error("offline")),
+        getBillBalance: vi.fn(async (workingOrderId: string) =>
+          balanceOf({ workingOrderId, total: "30.00", outstanding: "30.00" }),
+        ),
+        getTablesState: vi.fn(async () => [
+          party.seated({
+            signals: [{ kind: "bill_requested", requestedAt: "2026-11-01T12:00:00Z" }],
+          }),
+        ]),
+      },
+      { smallScreen: true },
+    );
+    await party.toFloor(el, ["payment.take"]);
+    onTestFinished(resetPage);
+    await page.getByRole("button", { name: "Pay · Table 4", exact: true }).click();
+
+    await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
+    const shown = guestBill(el)!;
+    await shown.updateComplete;
+    const part = (selector: string) => shown.shadowRoot!.querySelector<HTMLElement>(selector);
+    expect(part("[data-guest-failed]")?.textContent?.trim()).toBe(t("table.error"));
+    expect(shown.shadowRoot!.querySelectorAll("[data-guest-row]")).toHaveLength(0);
+    expect(part("[data-guest-total]")!.hidden).toBe(true);
+    expect(part("[data-guest-skip]")).not.toBeNull();
+  });
+
+  it("shows no total beside lines older than the bill's total, and the new total once its lines are read", async () => {
+    const { el, api } = await mountApp();
+    await openPay(el);
+    await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
+    const shown = () => guestBill(el)!.shadowRoot!;
+    await expect
+      .poll(() => shown().querySelector("[data-guest-total]")?.textContent)
+      .toContain("120,00");
+    const extra = { ...bill120[0]!, id: "line-new", lineNo: 99, unitPriceGross: "10.00" };
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    vi.mocked(api.getPartyBills).mockResolvedValue([
+      billOf({ revision: 1, total: "130.00", outstanding: "130.00" }),
+    ]);
+    vi.mocked(api.getBillBalance).mockResolvedValue(
+      balanceOf({ total: "130.00", outstanding: "130.00" }),
+    );
+    vi.mocked(api.getTabLines).mockImplementation(async () => {
+      await held;
+      return { lines: [...bill120, extra], revision: 1, receiptTradingName: null };
+    });
+    window.dispatchEvent(new Event("focus"));
+
+    await vi.waitFor(() => expect(vi.mocked(api.getTabLines)).toHaveBeenCalled());
+    await flush(el);
+    await guestBill(el)!.updateComplete;
+    expect(shown().querySelector("[data-guest-total] wt-placeholder")).not.toBeNull();
+    expect(shown().querySelector("[data-guest-total]")!.textContent).not.toContain("130,00");
+    release();
+    await expect
+      .poll(() => shown().querySelector("[data-guest-total]")?.textContent)
+      .toContain("130,00");
+    expect(shown().querySelectorAll("[data-guest-row]").length).toBeGreaterThan(0);
+  });
+
+  it("keeps the time the guest's bill was first shown when Pay draws again", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-26T20:00:00.000Z") });
+    onTestFinished(() => void vi.useRealTimers());
+    const { el } = await mountApp();
+    await openPay(el);
+    await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
+    const when = () => guestBill(el)!.shadowRoot!.querySelector("[data-guest-when]")!.textContent;
+    await guestBill(el)!.updateComplete;
+    const first = when();
+    vi.setSystemTime(new Date("2026-11-26T20:02:00.000Z"));
+    el.requestUpdate();
+    await flush(el);
+    await guestBill(el)!.updateComplete;
+
+    expect(when()).toBe(first);
+  });
+
+  it("never heads a bill with the trading name read with lines it no longer shows", async () => {
+    const { el, api } = await mountApp({
+      getTabLines: vi
+        .fn()
+        .mockResolvedValue({ lines: bill120, revision: 0, receiptTradingName: "Bar Sur" }),
+    });
+    await openTable(el, ["payment.take"]);
+    vi.mocked(api.getTabLines).mockRejectedValue(new Error("offline"));
+    emit(shell(el), "screen-select", { screen: "floor" });
+    await flush(el);
+    emit(floor(el), "open-table", { tableId: "t4", seated: true });
+    await flush(el);
+    await openPay(el);
+    await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
+    await guestBill(el)!.updateComplete;
+
+    expect(guestBill(el)!.shadowRoot!.querySelector("[data-guest-venue]")!.textContent).not.toBe(
+      "Bar Sur",
+    );
   });
 
   it.each([false, true])("Back closes Pay to the table (after Skip: %s)", async (skipped) => {

@@ -413,7 +413,7 @@ import {
   type TablePayQuote,
   type TablePayQuoteRequest,
 } from "./state/table-pay-quote.js";
-import { guestBillOf, pastGuestBill } from "./state/guest-bill.js";
+import { guestBills, pastGuestBill, type GuestBillLinesRead } from "./state/guest-bill.js";
 import { requestBillReaderStop, type BillReaderStop } from "./state/bill-reader-stop.js";
 import {
   billAfterItems,
@@ -2343,7 +2343,8 @@ export class TillApp extends LitElement {
   /** The open tab's lines at their locked add-time prices; a tab does not re-price. */
   @state() private tabLines: TabLine[] = [];
   @state() private tabRevision = 0;
-  #receiptTradingName: string | null = null;
+  #linesRead: GuestBillLinesRead | null = null;
+  readonly #guestBill = guestBills();
   /** The order groups of {@link orderParty}, read with {@link tabLines}; empty with no party. */
   @state() private tabGroups: OrderGroup[] = [];
   /** The kitchen tickets of {@link orderParty} that have not printed, read with {@link tabGroups}. */
@@ -7394,12 +7395,12 @@ export class TillApp extends LitElement {
         .checkedQuote=${open.quote ?? null}
         .refusal=${open.refusal}
         .taken=${open.taken}
-        .guestBill=${guestBillOf(open, this.tipsEnabled, bill, {
+        .guestBill=${this.#guestBill(open, this.tipsEnabled, bill, {
+          read: this.#linesRead,
           lines: this.tabLines,
-          receiptTradingName: this.#receiptTradingName,
+          revision: this.tabRevision,
           legalName: this.issuer?.venueName ?? "",
           table: this.tables.find((table) => table.id === this.activeTableId)?.label ?? "",
-          openedAt: new Date().toISOString(),
           languages: this.receiptLanguages,
           language: this.#billReceiptLanguageShown(open.billId) || this.invoiceLocale,
         })}
@@ -8809,7 +8810,7 @@ export class TillApp extends LitElement {
       this.#tabLinesCurrent = read;
       this.tabLines = tab.lines;
       this.tabRevision = tab.revision;
-      this.#receiptTradingName = tab.receiptTradingName;
+      this.#linesRead = { billId, receiptTradingName: tab.receiptTradingName };
       this.#refreshOpenPayLines(billId);
     } catch {
       if (isCurrent === undefined && read === this.#tabLinesRead && billId === this.activeTabId)
@@ -8828,6 +8829,7 @@ export class TillApp extends LitElement {
     const groupsRead = ++this.#groupsRead;
     if (this.activeTabId === undefined) {
       this.tabLines = [];
+      this.#linesRead = null;
       this.#showGroups(groupsRead, [], null);
       this.#tablePrint.show(groupsRead, emptyPrintStatus);
       this.currentOrdersUnread = false;
@@ -8838,8 +8840,8 @@ export class TillApp extends LitElement {
     let readLines = false;
     const groups = this.#readGroups(splitRead);
     const orders = this.#readCurrentOrders(splitRead);
+    const billId = this.activeTabId;
     try {
-      const billId = this.activeTabId;
       const tab = await this.#tableSplit.splitRefusalRead(
         () => this.api.getTabLines(billId),
         undefined,
@@ -8849,11 +8851,14 @@ export class TillApp extends LitElement {
         readLines = true;
         this.tabLines = tab.lines;
         this.tabRevision = tab.revision;
-        this.#receiptTradingName = tab.receiptTradingName;
+        this.#linesRead = { billId, receiptTradingName: tab.receiptTradingName };
         this.#refreshOpenPayLines(billId);
       }
     } catch {
-      if (read === this.#tabLinesCurrent && !refusal?.ended.signal.aborted) this.tabLines = [];
+      if (read === this.#tabLinesCurrent && !refusal?.ended.signal.aborted) {
+        this.tabLines = [];
+        this.#linesRead = { billId, receiptTradingName: null, failed: true };
+      }
     }
     const groupAnswer = await groups;
     const partyOrders = await orders;
@@ -11376,6 +11381,7 @@ export class TillApp extends LitElement {
     this.#groupsShown = ++this.#groupsRead;
     this.#tablePrint.show(this.#groupsShown, emptyPrintStatus);
     this.tabLines = [];
+    this.#linesRead = null;
     this.tabGroups = [];
     this.currentOrders = null;
     this.currentOrdersUnread = false;

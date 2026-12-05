@@ -1117,12 +1117,13 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
   const guestBill: GuestBillView = {
     venueName: "Casa Delgado",
     table: "4",
-    openedAt: "2026-11-26T20:58:00.000Z",
+    shownAt: "2026-11-26T20:58:00.000Z",
     languages: ["en-GB"],
     language: "en-GB",
     rows: [],
     billDiscounts: [],
     total: "73.30",
+    failed: false,
   };
   const shown = (el: TillBillPayDialog) => root(el).querySelector("till-guest-bill");
 

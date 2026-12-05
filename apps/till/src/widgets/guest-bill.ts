@@ -91,6 +91,10 @@ export class TillGuestBill extends LitElement {
         font-weight: var(--wt-font-weight-bold);
         font-variant-numeric: tabular-nums;
       }
+      .failed {
+        margin: 0;
+        padding: var(--wt-space-4);
+      }
       .total wt-placeholder {
         inline-size: calc(var(--wt-space-6) * 3);
         block-size: var(--wt-font-size-xl);
@@ -135,7 +139,7 @@ export class TillGuestBill extends LitElement {
     const { view } = this;
     const language = this.#language();
     const labels = guestBillLabelsFor(language);
-    const opened = `${formatAbsoluteDate(view.openedAt, language)}, ${formatClockTime(view.openedAt)}`;
+    const opened = `${formatAbsoluteDate(view.shownAt, language)}, ${formatClockTime(view.shownAt)}`;
     return html`<wt-full-screen-panel>
       <header slot="header">
         <div class="top">
@@ -176,7 +180,12 @@ export class TillGuestBill extends LitElement {
               ${row.discounts.map((discount) => this.#discount(discount, language))}`,
         )}
         ${view.billDiscounts.map((discount) => this.#discount(discount, language))}
-        <div class="total" data-guest-total>
+        ${
+          view.failed
+            ? html`<p class="failed" role="alert" data-guest-failed>${t("table.error")}</p>`
+            : nothing
+        }
+        <div class="total" data-guest-total ?hidden=${view.failed}>
           <span>${labels.total}</span>
           ${
             view.total === null
