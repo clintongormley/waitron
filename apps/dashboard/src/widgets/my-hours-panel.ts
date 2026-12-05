@@ -415,7 +415,6 @@ export class MyHoursPanel extends LitElement {
     await this.#readDay(prompt.businessDay);
     if (
       generation !== this.#generation ||
-      !this.questionsOpen ||
       this.inbox !== inbox ||
       !this.day ||
       this.day.date !== prompt.businessDay

@@ -916,7 +916,8 @@ it("does not attach a refreshed inbox revision to a prompt removed while its day
 });
 it("keeps My hours open when the worker dismisses a question before its correction loads", async () => {
   const held = deferred<AttendanceDayView>();
-  const { el, paths } = await mount({
+  const { el, paths, liveData } = await mount({
+    live: true,
     fetch: async (url) =>
       url.endsWith("/inbox")
         ? inbox()
@@ -935,6 +936,13 @@ it("keeps My hours open when the worker dismisses a question before its correcti
   await new Promise((resolve) => requestAnimationFrame(resolve));
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!.open).toBe(false);
+  const summaryReads = () => paths.filter((url) => url.includes("/hours?")).length;
+  const readsBeforeChange = summaryReads();
+  liveData!.invalidate([{ type: "time_entries" }]);
+  await expect.poll(summaryReads).toBe(readsBeforeChange + 1);
+  expect(paths.filter((url) => url.includes("/day?"))).toEqual([
+    "/management-api/me/attendance/day?date=2026-01-05",
+  ]);
 });
 it("a successful summary read does not clear an inbox read failure", async () => {
   let failInbox = false;
