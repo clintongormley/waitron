@@ -808,7 +808,7 @@ export class TillCounterScreen extends LitElement {
             .payOffered=${payOffered}
             .filters=${this.selectedFilters}
             .paymentWindow=${paymentWindow}
-            .readOwed=${this.orderFlow !== "prepay" && !paymentWindow ? this.#readOwed : undefined}
+            .readOwed=${this.#readOwed}
             .counterFoot=${{
               amount: hasPayWindow || this.store.lineCount === 0 ? payAmount : null,
               sendCount,

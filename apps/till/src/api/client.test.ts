@@ -1681,6 +1681,94 @@ describe("TillApi", () => {
     ]);
   });
 
+  it.each([
+    { method: "cash", amount: "2.00", owed: "1.50" },
+    { method: "card", amount: "1.50", owed: "1.50" },
+  ] as const)(
+    "refuses a $method payment carrying what was owed once the bill is settled, sending nothing",
+    async (tender) => {
+      const fetchStub = vi
+        .fn()
+        .mockImplementation(async () => jsonResponse({ status: "settled", payments: [] }));
+      await expect(
+        new TillApi("", fetchStub).collectOrder("wo1", tender, undefined, null, null),
+      ).rejects.toEqual({ code: "bill.allocation_changed", workingOrderId: "wo1" });
+      expect(fetchStub.mock.calls.map(([url, { method }]) => [method, url])).toEqual([
+        ["GET", "/api/working-orders/wo1/payments"],
+      ]);
+    },
+  );
+
+  it("refuses a payment carrying what was owed when the bill owes another amount, sending nothing", async () => {
+    const fetchStub = wholeBillReplies("placed", "1.00");
+    const api = new TillApi("", fetchStub);
+    await expect(
+      api.collectOrder(
+        "wo1",
+        { method: "card", amount: "1.50", owed: "1.50" },
+        undefined,
+        null,
+        null,
+      ),
+    ).rejects.toEqual({ code: "bill.allocation_changed", workingOrderId: "wo1" });
+    expect(postedBodies(fetchStub)).toEqual([]);
+  });
+
+  it("keeps what was owed out of the payment it sends", async () => {
+    const fetchStub = wholeBillReplies("placed", "1.50");
+    const api = new TillApi("", fetchStub);
+    await api.collectOrder(
+      "wo1",
+      { method: "card", amount: "1.50", owed: "1.50" },
+      undefined,
+      null,
+      null,
+    );
+    await api.collectOrder(
+      "wo1",
+      { method: "cash", amount: "2.00", owed: "1.50" },
+      undefined,
+      null,
+      null,
+    );
+    for (const body of postedBodies(fetchStub)) {
+      expect(body).not.toHaveProperty("owed");
+      expect(body.applied).toBe("1.50");
+    }
+  });
+
+  it("looks up the ticket of a bill an earlier unanswered send of its own may have settled", async () => {
+    const ticket = { invoiceNumber: "A/1", tender: { method: "cash", change: "0.50" } };
+    const fetchStub = wholeBillReplies("placed", "1.50", undefined, () => {
+      throw new TypeError("Failed to fetch");
+    });
+    const api = new TillApi("", fetchStub);
+    await expect(
+      api.collectOrder(
+        "wo1",
+        { method: "cash", amount: "2.00", owed: "1.50" },
+        undefined,
+        null,
+        null,
+      ),
+    ).rejects.toThrow(TypeError);
+    fetchStub.mockImplementation(async (url: string) =>
+      url === "/api/working-orders/wo1/payments"
+        ? jsonResponse({ status: "settled", payments: [] })
+        : jsonResponse(ticket),
+    );
+    await expect(
+      api.collectOrder(
+        "wo1",
+        { method: "cash", amount: "5.00", owed: "1.50" },
+        undefined,
+        null,
+        null,
+      ),
+    ).resolves.toEqual(ticket);
+    expect(postedBodies(fetchStub)).toHaveLength(1);
+  });
+
   it.each(["tender", "sign-in"])(
     "reads again before paying after the %s changes",
     async (change) => {

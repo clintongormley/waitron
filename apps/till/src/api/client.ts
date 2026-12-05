@@ -549,7 +549,7 @@ export class TillApi extends FindBillApi {
     bill: Pick<WholeBillTender, "expectedEdit" | "receiptLanguage" | "dining" | "shownInvoice">,
     basket?: CounterPaymentBasket,
   ): Promise<TillSaleResult> {
-    const { amount, ...details } = tender;
+    const { amount, owed, ...details } = tender;
     const ask: WholeBillTender =
       details.method === "cash"
         ? { ...bill, method: "cash", tendered: amount }
@@ -560,6 +560,7 @@ export class TillApi extends FindBillApi {
       ask,
       tender.method === "card" && basket === undefined ? amount : undefined,
       basket,
+      owed === undefined ? {} : { owed },
     );
     if (result.invoice === undefined) throw { code: "bill.payments_received", workingOrderId: id };
     if (result.outcome === "settled") return result.invoice;
@@ -577,7 +578,7 @@ export class TillApi extends FindBillApi {
     tender: WholeBillTender,
     manualAmount?: string,
     basket?: CounterPaymentBasket,
-    options: { onSubmission?: (id: string) => void; closeZero?: true } = {},
+    options: { onSubmission?: (id: string) => void; closeZero?: true; owed?: string } = {},
   ): Promise<WholeBillResult> {
     const person = this.#personSource?.() ?? null;
     const {
@@ -636,8 +637,11 @@ export class TillApi extends FindBillApi {
     if (request === undefined) {
       const balance = await this.getBillBalance(id);
       if (person !== (this.#personSource?.() ?? null)) throw { code: SESSION_PERSON_REFUSAL };
-      if (balance.status === "settled")
+      // A send of its own that got no answer may be what settled it.
+      if (balance.status === "settled" && (options.owed === undefined || pending !== undefined))
         return { outcome: "settled", balance, invoice: await this.getFiledTicket(id) };
+      if (options.owed !== undefined && balance.status !== status)
+        throw { code: "bill.allocation_changed", workingOrderId: id };
       if (balance.status !== status)
         throw {
           code: status === "placed" ? "working_order.not_placed" : "working_order.not_open",
@@ -645,6 +649,11 @@ export class TillApi extends FindBillApi {
         };
       if (balance.payments.some((payment) => payment.state === "pending"))
         throw { code: "order.payment_in_flight", workingOrderId: id };
+      if (
+        options.owed !== undefined &&
+        compareDecimal(decimal(options.owed), decimal(balance.outstanding)) !== 0
+      )
+        throw { code: "bill.allocation_changed", workingOrderId: id };
       if (
         !options.closeZero &&
         tender.tendered !== undefined &&

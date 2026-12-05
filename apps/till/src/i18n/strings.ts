@@ -692,7 +692,13 @@ export const en = {
   // Tenders
   "tender.cash": "Cash",
   "tender.cash_at_till": "This device does not take cash. Take cash at a till.",
-  "tender.owed_read_failed": "Could not check what is still owed. Nothing was taken.",
+  "tender.owed_read_failed": "Could not check what is still owed. Nothing was taken. Try again.",
+  "tender.nothing_owed":
+    "This order is not waiting to be paid here: it may have been paid or changed on another device. Nothing was taken.",
+  "tender.owed_changed":
+    "Payment not recorded: what is still owed on this order changed before it was sent. Press Cash again to see the new amount.",
+  "tender.owed_changed_manual_card":
+    "Payment not recorded: what is still owed on this order changed before it was sent. If you already charged a card on the terminal, refund it there. Press Card again (Other card machine, on a till with a card reader) to see the new amount.",
   "tender.card": "Card",
   "invoice.full": "Full invoice",
   "invoice.retry_original": "Retry original",
@@ -3800,7 +3806,14 @@ export const es: Record<StringKey, string> = {
   "override.sheet_authorise": "Autorizar",
   "tender.cash": "Efectivo",
   "tender.cash_at_till": "Este dispositivo no cobra en efectivo. Cobra en efectivo en una caja.",
-  "tender.owed_read_failed": "No se pudo comprobar el importe pendiente. No se ha cobrado nada.",
+  "tender.owed_read_failed":
+    "No se pudo comprobar el importe pendiente. No se ha cobrado nada. Inténtalo de nuevo.",
+  "tender.nothing_owed":
+    "Este pedido no está pendiente de cobro aquí: puede que se haya cobrado o cambiado en otro dispositivo. No se ha cobrado nada.",
+  "tender.owed_changed":
+    "Pago no registrado: lo que queda por pagar de este pedido cambió antes de enviarlo. Pulsa Efectivo otra vez para ver el nuevo importe.",
+  "tender.owed_changed_manual_card":
+    "Pago no registrado: lo que queda por pagar de este pedido cambió antes de enviarlo. Si ya has cobrado con tarjeta en el datáfono, devuelve el importe ahí. Pulsa Tarjeta otra vez (Otro datáfono, en una caja con lector de tarjetas) para ver el nuevo importe.",
   "tender.card": "Tarjeta",
   "invoice.full": "Factura completa",
   "invoice.retry_original": "Reintentar original",

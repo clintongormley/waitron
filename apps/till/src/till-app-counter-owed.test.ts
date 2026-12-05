@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { decimal, formatMoney } from "@waitron/shared";
+import { decimal, formatMoney, subtractDecimal } from "@waitron/shared";
+import type { BillBalance } from "./api/payments-api.js";
 import { TillApp } from "./till-app.js";
 import { TillApi as TillClient } from "./api/client.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
-import { currentLocale, setLocale } from "./i18n/t.js";
+import { currentLocale, setLocale, t } from "./i18n/t.js";
 import {
   balanceOf,
   emit,
@@ -15,6 +16,7 @@ import {
   paymentOf,
   resetBillPayDrafts,
   stubApi,
+  text,
 } from "../test/bill-pay-app.js";
 
 const id = "moved-table-bill";
@@ -35,31 +37,57 @@ beforeEach(() => {
 });
 afterEach(cleanupWidgets);
 
-it("collecting a part-paid, printed bill moved to the Counter gives change from what is still owed", async () => {
-  const balance = balanceOf({
+const partPaid = (outstanding = "60.52") =>
+  balanceOf({
     workingOrderId: id,
     status: "placed",
     total: "80.52",
-    received: "20.00",
-    outstanding: "60.52",
-    payments: [paymentOf({ applied: "20.00", tendered: "20.00" })],
+    received: subtract("80.52", outstanding),
+    outstanding,
+    payments: [paymentOf({ applied: subtract("80.52", outstanding), tendered: "20.00" })],
   });
-  const posted: unknown[] = [];
-  const client = new TillClient("", async (input, init) => {
+
+const subtract = (total: string, part: string) => subtractDecimal(decimal(total), decimal(part));
+
+/** A box whose bill is `balance` when the payment is sent, refusing an `applied` other than what it
+ * owes as the real one does (`confirmAllocation`). */
+function boxClient(
+  balance: BillBalance,
+  posted: Record<string, unknown>[],
+  read: string[] = [],
+): TillClient {
+  const boxOwes = balance.outstanding;
+  return new TillClient("", async (input, init) => {
     if (init?.method === "POST") {
-      posted.push(JSON.parse(String(init.body)));
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      posted.push(body);
+      if (body.applied !== boxOwes)
+        return Response.json(
+          { code: "bill.allocation_changed", workingOrderId: id },
+          { status: 409 },
+        );
       return Response.json({
         outcome: "received",
-        payment: paymentOf({ id: "pay-2", applied: "60.52", tendered: "90.00", change: "29.48" }),
+        payment: paymentOf({ id: "pay-2", applied: boxOwes, tendered: "90.00" }),
         balance: { ...balance, status: "settled", outstanding: "0.00" },
         invoice: invoiceOf("80.52"),
       });
     }
-    expect(String(input)).toBe(`/api/working-orders/${id}/payments`);
-    return Response.json(balance);
+    read.push(String(input));
+    return Response.json(
+      String(input) === `/api/working-orders/${id}/payments` ? balance : invoiceOf("80.52"),
+    );
   });
+}
+
+/** `tendered` pays cash; `"card"` the hand-keyed card. */
+async function payAtCounter(
+  formReads: string,
+  client: TillClient,
+  tendered: string,
+): Promise<{ el: TillApp; change: string | null }> {
   const api = stubApi({
-    getBillBalance: vi.fn(async () => balance),
+    getBillBalance: vi.fn(async () => partPaid(formReads)),
     collectOrder: vi.fn((...args: Parameters<TillClient["collectOrder"]>) =>
       client.collectOrder(...args),
     ),
@@ -114,9 +142,7 @@ it("collecting a part-paid, printed bill moved to the Counter gives change from 
   emit(
     el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!,
     "pay-waiting-order",
-    {
-      id,
-    },
+    { id },
   );
   await flush(el, 6);
   const tender = el
@@ -125,20 +151,52 @@ it("collecting a part-paid, printed bill moved to the Counter gives change from 
   await tender.updateComplete;
   const inTender = (selector: string) => tender.shadowRoot!.querySelector<HTMLElement>(selector);
 
-  inTender(".pay")!.click();
+  inTender(tendered === "card" ? ".pay-card" : ".pay")!.click();
   await vi.waitFor(() => expect(inTender(".confirm")).not.toBeNull());
-  for (const key of "90") {
+  for (const key of tendered === "card" ? "" : tendered) {
     const pad = tender.shadowRoot!.querySelector("till-numeric-pad")!;
     pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
     await tender.updateComplete;
   }
-  expect(inTender(".row.change .amount")!.textContent).toBe(
-    formatMoney(decimal("29.48"), currentLocale()),
-  );
+  const change = inTender(".row.change .amount")?.textContent ?? null;
   inTender(".confirm")!.click();
   await flush(el, 6);
+  return { el, change };
+}
 
+it("collecting a part-paid, printed bill moved to the Counter gives change from what is still owed", async () => {
+  const posted: Record<string, unknown>[] = [];
+  const { change } = await payAtCounter("60.52", boxClient(partPaid("60.52"), posted), "90");
+
+  expect(change).toBe(formatMoney(decimal("29.48"), currentLocale()));
   expect(posted).toEqual([
     expect.objectContaining({ method: "cash", tendered: "90", applied: "60.52" }),
   ]);
+  expect(posted[0]).not.toHaveProperty("owed");
 });
+
+it("cash is refused, not recorded against a new amount, when what is owed changed before Confirm", async () => {
+  const posted: Record<string, unknown>[] = [];
+  const { el, change } = await payAtCounter("60.52", boxClient(partPaid("50.52"), posted), "90");
+
+  expect(change).toBe(formatMoney(decimal("29.48"), currentLocale()));
+  expect(posted).toEqual([]);
+  expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("tender.owed_changed"));
+});
+
+it.each([
+  ["cash", "90", "tender.owed_changed"],
+  ["the hand-keyed card", "card", "tender.owed_changed_manual_card"],
+] as const)(
+  "%s is refused, not shown as collected, when the bill was settled elsewhere before Confirm",
+  async (_name, tendered, refusal) => {
+    const posted: Record<string, unknown>[] = [];
+    const read: string[] = [];
+    const settled = { ...partPaid("0.00"), status: "settled" as const };
+    const { el } = await payAtCounter("60.52", boxClient(settled, posted, read), tendered);
+
+    expect(posted).toEqual([]);
+    expect(read).toEqual([`/api/working-orders/${id}/payments`]);
+    expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t(refusal));
+  },
+);

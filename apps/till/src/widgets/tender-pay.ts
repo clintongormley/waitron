@@ -34,7 +34,13 @@ import {
   type Decimal,
 } from "@waitron/shared";
 import { typedAmount } from "../state/bill-payment.js";
-import { owedOf, type OwedReader } from "../state/counter-owed.js";
+import {
+  amountOf,
+  owedFrom,
+  readsOwed,
+  type Owed,
+  type OwedReader,
+} from "../state/counter-owed.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { receiptLanguageLabel } from "./receipt-language.js";
@@ -60,16 +66,16 @@ import { helpAnchorStyles, helpBadge } from "./help-badge.js";
 import type { OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 
 /**
- * For `cash`, `amount` is the FULL operator-entered tendered amount, never the total — the
- * server records the fiscal tender at the total and returns the change. `card` is a manual
- * bank-terminal charge: `amount` is the sale total, and `externalRef` is the terminal's
- * optional operation number.
+ * For `cash`, `amount` is the FULL operator-entered tendered amount. `card` is a manual
+ * bank-terminal charge: `amount` is what is still owed, and `externalRef` is the terminal's optional
+ * operation number. `owed`, set only when the form read it, is as on {@link Tender}.
  */
 export type ConfirmPaymentDetail =
-  | { method: "cash"; amount: string }
+  | { method: "cash"; amount: string; owed?: string }
   | ({
       method: "card";
       amount: string;
+      owed?: string;
       addedTip?: string;
       externalRef?: string;
     } & OutsideCardDetails);
@@ -368,10 +374,11 @@ export class TillTenderPay extends LitElement {
   /** The language this order's receipt prints in. */
   @property() receiptLanguage = "";
   @property({ attribute: false }) confirmation?: RetainedTender;
-  /** Set where a collected order may already be part paid; read before Cash or a hand-keyed card. */
+  /** Read before Cash or a hand-keyed card collects a placed order, which may be part paid. */
   @property({ attribute: false }) readOwed?: OwedReader;
-  @state() private owedReading: "cash" | "card" | null = null;
-  @state() private owed?: { orderId: string; amount: Decimal; failed?: true };
+  /** The latest press's read, `owed` unset while unanswered. Each press makes a new object, so an
+   * answer finding another one here belongs to an earlier press and is dropped. */
+  @state() private owedAsk?: { orderId: string; tender: "cash" | "card"; owed?: Owed };
 
   @state() private view: View = "idle";
   @state() private entry = "";
@@ -443,6 +450,7 @@ export class TillTenderPay extends LitElement {
     this.#entryScope = undefined;
     this.#extrasScope = undefined;
     this.#leave = undefined;
+    if (this.owedAsk?.owed === undefined) this.owedAsk = undefined;
     super.disconnectedCallback();
   }
 
@@ -615,6 +623,14 @@ export class TillTenderPay extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
+    if (
+      this.owedAsk !== undefined &&
+      (this.owedAsk.orderId !== this.store.id ||
+        (["mode", "stage", "paymentWindow", "readOwed"] as const).some((key) => changed.has(key)))
+    ) {
+      if (this.view === "paying" || this.view === "card") this.#cancel();
+      this.owedAsk = undefined;
+    }
     if (this.view === "card_outcome" && this.#cardOutcomeOrderId !== this.store.id)
       this.view = "idle";
     if (changed.has("cardOutcome") && this.cardOutcome !== undefined) {
@@ -669,7 +685,7 @@ export class TillTenderPay extends LitElement {
   }
 
   #checkBeforeTender(onProceed: () => void): void {
-    if (!this.isConnected || this.busy || this.#checkingTender || this.owedReading) return;
+    if (!this.isConnected || this.busy || this.#checkingTender || this.#reading) return;
     this.#checkingTender = true;
     const resolve = (proceed: boolean) => {
       this.#checkingTender = false;
@@ -694,9 +710,17 @@ export class TillTenderPay extends LitElement {
     );
   }
 
+  /** This order's latest press's read: an order changed since has none. */
+  get #owed() {
+    return this.owedAsk?.orderId === this.store.id ? this.owedAsk : undefined;
+  }
+
+  get #reading(): "cash" | "card" | undefined {
+    return this.#owed?.owed === undefined ? this.#owed?.tender : undefined;
+  }
+
   get #due(): Decimal {
-    const owed = this.owed?.orderId === this.store.id ? this.owed : undefined;
-    return owed === undefined || owed.failed ? this.store.total : owed.amount;
+    return amountOf(this.#owed?.owed) ?? this.store.total;
   }
 
   get #dueLabel(): StringKey {
@@ -704,31 +728,21 @@ export class TillTenderPay extends LitElement {
   }
 
   #readOwedThen(tender: "cash" | "card", open: () => void): void {
-    this.owed = undefined;
-    const read = this.readOwed;
-    const orderId = this.store.id;
-    if (
-      read === undefined ||
-      this.mode === "prepay" ||
-      this.stage !== "collect" ||
-      compareDecimal(this.store.total, decimal("0")) <= 0
-    )
-      return open();
-    this.owedReading = tender;
-    const answer = (amount: Decimal | null) => {
-      this.owedReading = null;
-      if (!this.isConnected || this.busy || orderId !== this.store.id || this.view !== "idle")
-        return;
-      if (amount === null) this.owed = { orderId, amount: this.store.total, failed: true };
-      else {
-        this.owed = { orderId, amount };
-        open();
-      }
-    };
-    read(orderId).then(
-      (balance) => answer(owedOf(balance) ?? this.store.total),
-      () => answer(null),
-    );
+    this.owedAsk = undefined;
+    if (!readsOwed(this)) return open();
+    const ask = { orderId: this.store.id, tender };
+    this.owedAsk = ask;
+    void owedFrom(this.readOwed!, ask.orderId).then((owed) => {
+      if (this.owedAsk !== ask) return;
+      const current =
+        ask.orderId === this.store.id &&
+        this.isConnected &&
+        !this.busy &&
+        this.view === "idle" &&
+        readsOwed(this);
+      this.owedAsk = current ? { ...ask, owed } : undefined;
+      if (current && "amount" in owed) open();
+    });
   }
 
   @property({ type: Boolean }) hasSetMenus = false;
@@ -938,11 +952,13 @@ export class TillTenderPay extends LitElement {
     if (!this.isConnected || this.busy || this.view !== "paying") return;
     const amount = this.#enteredDecimal();
     if (amount === null || compareDecimal(amount, this.#due) < 0) return;
+    const owed = amountOf(this.#owed?.owed);
     this.#finishEntry();
     this.#resetTip();
     const detail: ConfirmPaymentDetail = {
       method: "cash",
       amount,
+      ...(owed === undefined ? {} : { owed }),
     };
     this.dispatchEvent(
       new CustomEvent<ConfirmPaymentDetail>(this.#tenderEventName(), {
@@ -970,9 +986,11 @@ export class TillTenderPay extends LitElement {
     if (!this.isConnected || this.busy || this.view !== "card" || this.#tipRefused()) return;
     this.#finishEntry();
     const ref = this.refEntry.trim();
+    const owed = amountOf(this.#owed?.owed);
     const detail: ConfirmPaymentDetail = {
       method: "card",
       amount: this.#due,
+      ...(owed === undefined ? {} : { owed }),
       ...(this.tipsEnabled && typedAmount(this.tipEntry) !== null
         ? { addedTip: typedAmount(this.tipEntry)! }
         : {}),
@@ -1116,7 +1134,7 @@ export class TillTenderPay extends LitElement {
       <wt-button
         class="pay-card"
         variant=${this.#tenderVariant("card")}
-        .loading=${(this.busy && this.sendingTender === "card") || (this.owedReading === "card" && this.cardProvider === "none")}
+        .loading=${(this.busy && this.sendingTender === "card") || (this.#reading === "card" && this.cardProvider === "none")}
         size="md"
         ?disabled=${disabled || (this.#tipFeedback.attempted && this.#tipInvalid())}
         @click=${() => {
@@ -1131,7 +1149,7 @@ export class TillTenderPay extends LitElement {
               class="pay-manual-card"
               variant="secondary"
               size="md"
-              .loading=${this.owedReading === "card"}
+              .loading=${this.#reading === "card"}
               ?disabled=${disabled || (this.#tipFeedback.attempted && this.#tipInvalid())}
               @click=${() => {
                 if (!this.#quietTap()) this.#onOtherCardTap();
@@ -1202,7 +1220,7 @@ export class TillTenderPay extends LitElement {
         <wt-button
           class="pay"
           variant=${this.#tenderVariant("cash")}
-          .loading=${(this.busy && this.sendingTender === "cash") || this.owedReading === "cash"}
+          .loading=${(this.busy && this.sendingTender === "cash") || this.#reading === "cash"}
           size="md"
           ?disabled=${disabled}
           @click=${() => {
@@ -1236,8 +1254,9 @@ export class TillTenderPay extends LitElement {
   #renderFormMessage() {
     const fields = new Set<string>();
     if (this.#tipFeedback.attempted && this.#tipInvalid()) fields.add("tip");
-    if (this.owed?.failed && this.owed.orderId === this.store.id && fields.size === 0)
-      return formMessage(t("tender.owed_read_failed"));
+    const owed = this.#owed?.owed;
+    if (owed !== undefined && "refusal" in owed && fields.size === 0)
+      return formMessage(t(owed.refusal));
     return formMessage(this.#tipFeedback.message({}, fields, t("form.fix_fields")));
   }
 
@@ -1560,13 +1579,18 @@ export class TillTenderPay extends LitElement {
   }
 
   #renderCard() {
+    const tip = this.tipsEnabled ? (typedAmount(this.tipEntry) ?? undefined) : undefined;
+    const label =
+      tip !== undefined && this.#dueLabel === "bill_pay.outstanding"
+        ? "bill_pay.quiet_amount"
+        : this.#dueLabel;
     return html`
       <div class="summary">
         <p class="tender-kind">${t("tender.card")}</p>
         <div class="row">
-          <span class="label">${t(this.#dueLabel)}</span>
+          <span class="label">${t(label)}</span>
           <span class="amount total"
-            >${formatMoney(this.#cardTotal(this.#due, this.tipsEnabled ? (typedAmount(this.tipEntry) ?? undefined) : undefined), currentLocale())}</span
+            >${formatMoney(this.#cardTotal(this.#due, tip), currentLocale())}</span
           >
         </div>
       </div>

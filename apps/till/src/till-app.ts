@@ -428,6 +428,7 @@ import {
   type RefundSubmission,
 } from "./state/bill-payment.js";
 import { CounterBillBalanceRead } from "./state/counter-overpaid.js";
+import { owedChangedRefusal } from "./state/counter-owed.js";
 import {
   billPaymentsBannerOutstanding,
   counterItemsEditFor,
@@ -5505,7 +5506,8 @@ export class TillApp extends LitElement {
 
       this.errorKey = unknown
         ? "sale.unconfirmed"
-        : (saleRefusalOf(error, { manualCard: tender.method === "card" }) ??
+        : (owedChangedRefusal(error, tender) ??
+          saleRefusalOf(error, { manualCard: tender.method === "card" }) ??
           settlingErrorOf(error));
       if (this.#dropChangedChoice(id, error)) await this.#reloadCounterOrder(id, session);
     } finally {
