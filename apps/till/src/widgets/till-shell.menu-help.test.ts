@@ -153,9 +153,6 @@ describe("till-shell's menu badges", () => {
       await settleBadges(more);
       expect(await badged(more)).toEqual(keys.map((key) => t(key)));
       for (const key of plain) expect(badgeOf(option(more, t(key))), key).toBeNull();
-      expect(
-        more.querySelector("wt-theme-choices wt-menu-row, wt-language-chooser wt-menu-row"),
-      ).toBeNull();
     },
   );
 

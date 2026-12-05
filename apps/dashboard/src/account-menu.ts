@@ -133,6 +133,7 @@ export function accountMenu(options: {
       active: options.theme,
       labels: options.themeLabels,
       shortDeviceLabel: t("theme.device_short"),
+      reselect: true,
       onPick: (choice, from) => {
         chooseTheme(choice);
         from.closest<WtRowActions>("wt-row-actions")!.hide({ restoreFocus: true });

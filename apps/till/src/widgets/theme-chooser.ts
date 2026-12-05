@@ -20,12 +20,16 @@ export function themeLabels(): WtThemeLabels {
   return labelsFor(currentLocale());
 }
 
-export function menuThemeChoices(onPick: (choice: ThemeChoice, from: Element) => void) {
+export function menuThemeChoices(
+  onPick: (choice: ThemeChoice, from: Element) => void,
+  reselect: boolean,
+) {
   return themeChoices({
     active: currentThemeChoice(),
     labels: themeLabels(),
     shortDeviceLabel: t("theme.device_short"),
     onPick,
+    reselect,
   });
 }
 

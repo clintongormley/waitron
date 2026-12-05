@@ -13,14 +13,18 @@ afterEach(() => {
   for (const host of hosts.splice(0)) host.remove();
 });
 
-function mountChoices(active: ThemeChoice, onPick: (choice: ThemeChoice) => void = () => {}) {
+function mountChoices(
+  active: ThemeChoice,
+  onPick: (choice: ThemeChoice) => void = () => {},
+  reselect?: boolean,
+) {
   const host = document.createElement("div");
   host.style.width = "320px";
   document.body.append(host);
   hosts.push(host);
   applyTokens(host);
   const root = host.attachShadow({ mode: "open" });
-  const options = { active, labels, onPick, shortDeviceLabel: "Dispositivo" };
+  const options = { active, labels, onPick, shortDeviceLabel: "Dispositivo", reselect };
   render(html`${themeChoices(options)}`, root);
   const bar = root.querySelector<WtSegmentedControl>("wt-segmented-control")!;
   const radios = () => [...bar.shadowRoot!.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
@@ -70,6 +74,24 @@ it("moves with the arrow keys and commits one pick on Enter", async () => {
   await userEvent.keyboard("{Enter}");
   expect(onPick).toHaveBeenCalledExactlyOnceWith("dark", bar);
   expect(radios()[1]!.matches(":focus")).toBe(true);
+});
+
+it("with reselect, hands the checked choice to onPick once on a click, on Enter and on Space", async () => {
+  const onPick = vi.fn();
+  const { bar, radios } = mountChoices("device", onPick, true);
+  await bar.updateComplete;
+  radios()[2]!.click();
+  expect(onPick).toHaveBeenCalledExactlyOnceWith("device", bar);
+  radios()[2]!.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(onPick).toHaveBeenCalledTimes(2);
+  await userEvent.keyboard(" ");
+  expect(onPick).toHaveBeenCalledTimes(3);
+  expect(onPick.mock.calls.every(([choice]) => choice === "device")).toBe(true);
+  await userEvent.keyboard("{ArrowLeft}");
+  expect(bar.focusedOption).toBe("dark");
+  expect(onPick).toHaveBeenCalledTimes(3);
+  expect(radios().map((b) => b.getAttribute("aria-checked"))).toEqual(["false", "false", "true"]);
 });
 
 it("themeLabelsPerLocale hands back the same labels until the language changes", () => {

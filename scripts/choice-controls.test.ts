@@ -1,11 +1,12 @@
 /**
- * A pick-one choice is the joined bar (`wt-segmented-control`), not a group of `aria-pressed`
- * buttons (docs/developers/design-system.md → Tabs and the joined bar). The listed files still draw
- * such a group; the list only shrinks.
+ * A product file does not write its own group of `aria-pressed` buttons: one choice is the joined
+ * bar (`wt-segmented-control`, docs/developers/design-system.md → Tabs and the joined bar) and
+ * several at once are round pills (`togglePill`). Each listed file is held to its number of such groups;
+ * the numbers only shrink.
  *
- * Weaker than its name: it reads the literal text of templates and strings in tracked product
- * `.ts` files, so markup built at run time is invisible to it, and a second group added to a
- * listed file passes.
+ * Weaker than its name: it reads the literal text of templates and strings in product `.ts` files
+ * under `apps/` and `packages/`, so markup built at run time is invisible to it, and a group
+ * swapped for another in a listed file passes.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -13,13 +14,13 @@ import ts from "typescript";
 import { expect, it } from "vitest";
 import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 
-const LISTED = new Set([
-  "apps/server/src/guide-pages.ts",
-  "apps/till/src/screens/table-set-menu-views.ts",
-  "apps/till/src/widgets/settlement-document-dialog.ts",
-  "apps/till/src/widgets/till-shell.ts",
-  "packages/staffing/src/dashboard/rota-view.ts",
-]);
+const LISTED: Readonly<Record<string, number>> = {
+  "apps/server/src/guide-pages.ts": 1,
+  "apps/till/src/screens/table-set-menu-views.ts": 1,
+  "apps/till/src/widgets/settlement-document-dialog.ts": 1,
+  "apps/till/src/widgets/till-shell.ts": 1,
+  "packages/staffing/src/dashboard/rota-view.ts": 1,
+};
 
 const pressedButton = /<(?:button|wt-button)\b[^>]*?\saria-pressed=/g;
 
@@ -88,22 +89,28 @@ it.each([
   expect(pressedGroups(source)).toBe(groups);
 });
 
-it("lists exactly the product files that still draw a group of pressed buttons", () => {
+it("holds each product file to its listed number of groups of pressed buttons", () => {
   const root = join(import.meta.dirname, "..");
-  const drawing = sourceFilesIn(root)
-    .filter(
-      (path: string) =>
-        /^(?:apps|packages)\/[^/]+\/src\/.+\.ts$/.test(path) &&
-        !/\.(?:test|test-helpers|test-support)\.ts$/.test(path) &&
-        !/\/testing\//.test(path),
+  const found: Record<string, number> = {};
+  for (const path of ["apps", "packages"].flatMap((d) => sourceFilesIn(root, d))) {
+    if (
+      !/^(?:apps|packages)\/[^/]+\/src\/.+\.ts$/.test(path) ||
+      /\.(?:test|test-helpers|test-support)\.ts$/.test(path) ||
+      /\/testing\//.test(path)
     )
-    .filter((path: string) => pressedGroups(readFileSync(join(root, path), "utf8")) > 0);
+      continue;
+    const groups = pressedGroups(readFileSync(join(root, path), "utf8"));
+    if (groups > 0) found[path] = groups;
+  }
+  const unlisted = Object.keys(found).filter((path) => !(path in LISTED));
   expect(
-    drawing.filter((path: string) => !LISTED.has(path)),
-    "new groups of pressed buttons: use wt-segmented-control",
+    unlisted,
+    "new groups of pressed buttons: use wt-segmented-control for one choice, togglePill for several",
   ).toEqual([]);
   expect(
-    [...LISTED].filter((path) => !drawing.includes(path)),
-    "listed files with no group left: remove them from LISTED",
+    Object.entries(LISTED)
+      .filter(([path, listed]) => (found[path] ?? 0) !== listed)
+      .map(([path, listed]) => `${path}: listed ${listed}, found ${found[path] ?? 0}`),
+    "a listed file's number of groups changed: a new group uses wt-segmented-control or togglePill; for fewer, lower the number, removing the file at 0",
   ).toEqual([]);
 });

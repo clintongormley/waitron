@@ -28,8 +28,8 @@ export interface WtLocaleOption {
  *
  * `layout="group"` draws the languages as a labelled joined bar instead, for a menu that already
  * holds it; it loads them as soon as it joins the page, and shows only the active language until
- * they arrive. The arrow keys only move focus there, so the menu's owner, which closes it on
- * `wt-locale-selected`, does so once.
+ * they arrive. The arrow keys only move focus there, and a pick of the active language is sent
+ * too, so the menu's owner, which closes it on `wt-locale-selected`, closes it once on every pick.
  */
 @customElement("wt-language-chooser")
 export class WtLanguageChooser extends LitElement {
@@ -96,7 +96,7 @@ export class WtLanguageChooser extends LitElement {
 
   @property({ type: Boolean, attribute: "below-only" }) belowOnly = false;
 
-  /** The group's visible name, in `group` layout. */
+  /** The group's visible name, in `group` and `segmented` layout. */
   @property() label = "";
 
   @property({ attribute: false }) loadLocales: () => Promise<WtLocaleOption[]> = async () => [
@@ -254,6 +254,7 @@ export class WtLanguageChooser extends LitElement {
         label=${this.label}
         hide-label
         manual-activation
+        reselect
         .value=${this.active}
         .options=${choices.map((l) => ({ value: l.code, label: l.label }))}
         @wt-change=${(event: CustomEvent<{ value: string }>) => {
