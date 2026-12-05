@@ -2302,19 +2302,17 @@ describe("the corrective invoice (R5)", () => {
 });
 
 describe("restated receipt amounts on narrow paper", () => {
-  type SampleLine = (typeof RESTATEMENTS)[string]["lines"][number];
+  type Sample = (typeof RESTATEMENTS)[string];
+  type SampleLine = Sample["lines"][number];
   const restated = (
     name: string,
     paperWidth: "58mm" | "80mm",
-    meal: (line: SampleLine) => SampleLine[] = (line) => [line],
+    edit: (sample: Sample) => Sample = (sample) => sample,
   ): string[] => {
-    const sample = RESTATEMENTS[name]!;
-    const lines = sample.lines.flatMap((line) =>
-      line.descriptions["en-GB"] === "Meal" ? meal(line) : [line],
-    );
+    const sample = edit(RESTATEMENTS[name]!);
     return printedLines(
       formatReceipt({
-        result: { ...sample, lines, qr: "" },
+        result: { ...sample, qr: "" },
         issuer: sample.issuer!,
         receipt: sample.receiptTrim,
         venueAddress: [],
@@ -2325,6 +2323,14 @@ describe("restated receipt amounts on narrow paper", () => {
       }),
     );
   };
+  const meal =
+    (replace: (line: SampleLine) => SampleLine[]) =>
+    (sample: Sample): Sample => ({
+      ...sample,
+      lines: sample.lines.flatMap((line) =>
+        line.descriptions["en-GB"] === "Meal" ? replace(line) : [line],
+      ),
+    });
 
   it.each(["58mm", "80mm"] as const)(
     "ends a percent-marked amount in the same column as a lettered one on %s",
@@ -2359,10 +2365,12 @@ describe("restated receipt amounts on narrow paper", () => {
     ["one-rate-left", "80mm", "Grilled sea bass with lemon butter"],
   ] as const)(
     "on %s at %s, ends an amount pushed under a long dish name in the same column",
-    (name, paperWidth, meal) => {
-      const lines = restated(name, paperWidth, (line) => [
-        { ...line, descriptions: { "en-GB": meal } },
-      ]);
+    (name, paperWidth, dish) => {
+      const lines = restated(
+        name,
+        paperWidth,
+        meal((line) => [{ ...line, descriptions: { "en-GB": dish } }]),
+      );
       const amounts = lines.filter((line) =>
         /^(?:1 | +|Reduction).* -?\d+\.\d{2}(?: +(?:[A-Z]|\d+%))? *$/u.test(line),
       );
@@ -2376,26 +2384,30 @@ describe("restated receipt amounts on narrow paper", () => {
   it.each(["58mm", "80mm"] as const)(
     "puts the letter of a dish its set menu covers in the letter column on %s",
     (paperWidth) => {
-      const lines = restated("rate-given-back", paperWidth, (meal) => {
-        const dish = (item: string, gross: string): SampleLine => ({
-          ...meal,
-          descriptions: { "en-GB": item },
-          gross,
-          setMenuPart: gross,
-          setMenuRole: "dish",
-        });
-        return [
-          {
-            ...meal,
-            descriptions: { "en-GB": "Daily menu" },
-            gross: "0.00",
-            setMenuPart: "-10.00",
-            setMenuRole: "set_menu",
-          },
-          dish("Soup", "6.00"),
-          dish("Hake", "4.00"),
-        ];
-      });
+      const lines = restated(
+        "rate-given-back",
+        paperWidth,
+        meal((line) => {
+          const dish = (item: string, gross: string): SampleLine => ({
+            ...line,
+            descriptions: { "en-GB": item },
+            gross,
+            setMenuPart: gross,
+            setMenuRole: "dish",
+          });
+          return [
+            {
+              ...line,
+              descriptions: { "en-GB": "Daily menu" },
+              gross: "0.00",
+              setMenuPart: "-10.00",
+              setMenuRole: "set_menu",
+            },
+            dish("Soup", "6.00"),
+            dish("Hake", "4.00"),
+          ];
+        }),
+      );
       const lettered = lines.filter((line) => / A *$/u.test(line));
       expect(lettered).toContainEqual(expect.stringMatching(/^1 {2}Soup +A *$/u));
       expect(lettered).toContainEqual(expect.stringMatching(/^Reduction +-1\.00 A *$/u));
@@ -2404,32 +2416,139 @@ describe("restated receipt amounts on narrow paper", () => {
   );
 
   it("adds no blank line after a set menu's dish that has no letter on a percent-marked receipt", () => {
-    const lines = restated("one-rate-left", "58mm", (meal) => [
-      {
-        ...meal,
-        descriptions: { "en-GB": "Daily menu" },
-        gross: "0.00",
-        setMenuPart: "-10.00",
-        setMenuRole: "set_menu",
-      },
-      {
-        ...meal,
-        descriptions: { "en-GB": "Grilled sea bass, lemony" },
-        setMenuPart: "10.00",
-        setMenuRole: "dish",
-      },
-    ]);
+    const lines = restated(
+      "one-rate-left",
+      "58mm",
+      meal((line) => [
+        {
+          ...line,
+          descriptions: { "en-GB": "Daily menu" },
+          gross: "0.00",
+          setMenuPart: "-10.00",
+          setMenuRole: "set_menu",
+        },
+        {
+          ...line,
+          descriptions: { "en-GB": "Grilled sea bass, lemony" },
+          setMenuPart: "10.00",
+          setMenuRole: "dish",
+        },
+      ]),
+    );
     const dish = lines.indexOf("1  Grilled sea bass, lemony");
     expect(dish).toBeGreaterThan(0);
     expect(lines[dish + 1]).toMatch(/^1 {2}Drink/u);
   });
 
-  it("prints a restated receipt marked with letters only as before", () => {
-    expect(restated("two-rates", "58mm").filter((line) => / [AB]$/u.test(line))).toEqual([
-      "1  Meal                10.00 A",
-      "1  Takeaway drink       3.63 B",
-      "Reduction              -2.00 A",
-      "Reduction              -1.21 B",
-    ]);
+  // "rate-given-back" without its drink or the 21% reduction: marked with letters only.
+  const lettersOnly = (sample: Sample): Sample => ({
+    ...sample,
+    lines: sample.lines.filter((line) => line.vatRate !== "21.00"),
+    reductions: sample.reductions!.filter((reduction) => reduction.rate !== "21.00"),
   });
+  const itemAmounts = (lines: string[]): string[] =>
+    lines.filter((line) =>
+      /^(?:1 | +|Reduction).* -?\d+\.\d{2}(?: +(?:[A-Z]|\d+%))? *$/u.test(line),
+    );
+  const lastDigit = (line: string): number => line.search(/\d\.\d{2}(?!.*\d\.\d{2})/u) + 3;
+
+  it.each(["58mm", "80mm"] as const)(
+    "lines up a dish's amount with its extra at 21 percent, given back whole, on %s",
+    (paperWidth) => {
+      const lines = restated("rate-given-back", paperWidth, (sample) =>
+        meal((line) => [
+          line,
+          {
+            ...line,
+            descriptions: { "en-GB": "Cava" },
+            gross: "0.00",
+            listGross: "3.63",
+            vatRate: "21.00",
+            parentLineNo: 1,
+            adjustments: [{ kind: "comp", amount: "3.63" }],
+          },
+        ])(lettersOnly(sample)),
+      );
+      const amounts = itemAmounts(lines);
+      expect(amounts).toContainEqual(expect.stringMatching(/^1 {2}Meal +10\.00 A *$/u));
+      expect(amounts).toContainEqual(expect.stringMatching(/^ {2}Cava +3\.63 21% *$/u));
+      expect(amounts).toContainEqual(expect.stringMatching(/^ {2}\S.* -3\.63 21% *$/u));
+      expect(new Set(amounts.map(lastDigit)).size).toBe(1);
+    },
+  );
+
+  it.each(["58mm", "80mm"] as const)(
+    "lines up the amounts with a reduction marked 21 percent when no dish carries it on %s",
+    (paperWidth) => {
+      const lines = restated("rate-given-back", paperWidth, (sample) => ({
+        ...lettersOnly(sample),
+        reductions: sample.reductions!,
+      }));
+      const amounts = itemAmounts(lines);
+      expect(amounts.filter((line) => / 21% *$/u.test(line))).toEqual([
+        expect.stringMatching(/^Reduction +-3\.63 21% *$/u),
+      ]);
+      expect(new Set(amounts.map(lastDigit)).size).toBe(1);
+    },
+  );
+
+  // Both printed byte for byte the same before amounts were padded to the widest mark.
+  it.each([
+    [
+      "58mm",
+      [
+        "         Tarjetas SL",
+        "        NIF: 61000002T",
+        "------------------------------",
+        "Corrective invoice",
+        "R/4           17/08/2026 23:15",
+        "Fully replaces invoice",
+        "A/3           17/08/2026 23:10",
+        "Amount of the correction",
+        "                        -€3.21",
+        "------------------------------",
+        "1  Meal                10.00 A",
+        "1  Takeaway drink       3.63 B",
+        "Reduction              -2.00 A",
+        "Reduction              -1.21 B",
+        "------------------------------",
+        "TOTAL    €10.42",
+        "------------------------------",
+        "Rate     Base     VAT    Total",
+        "A 10%    7.27    0.73     8.00",
+        "B 21%    2.00    0.42     2.42",
+        "",
+      ],
+    ],
+    [
+      "80mm",
+      [
+        "               Tarjetas SL",
+        "              NIF: 61000002T",
+        "------------------------------------------",
+        "Corrective invoice",
+        "R/4                     17 Aug 2026, 23:15",
+        "Fully replaces invoice",
+        "A/3                     17 Aug 2026, 23:10",
+        "Amount of the correction            -€3.21",
+        "------------------------------------------",
+        "1  Meal                            10.00 A",
+        "1  Takeaway drink                   3.63 B",
+        "Reduction                          -2.00 A",
+        "Reduction                          -1.21 B",
+        "------------------------------------------",
+        "TOTAL          €10.42",
+        "------------------------------------------",
+        "Rate         Base         VAT        Total",
+        "A 10%        7.27        0.73         8.00",
+        "B 21%        2.00        0.42         2.42",
+        "",
+      ],
+    ],
+  ] as const)(
+    "prints a restated receipt marked with letters only as before on %s",
+    (width, page) => {
+      expect(restated("two-rates", width)).toEqual(page);
+    },
+  );
 });
