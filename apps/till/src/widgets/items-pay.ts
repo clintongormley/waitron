@@ -1,7 +1,6 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import {
   MONEY_SCALE,
-  addDecimal,
   compareDecimal,
   decimal,
   formatMoney,
@@ -143,22 +142,23 @@ export function itemsPriceBreakdown(
 ): string | undefined {
   if (quote === null || !picked.some((line) => line.setMenu !== undefined)) return;
   const dishes = sumDecimals(picked.map((line) => pickAmount(line, picks.get(line.lineNo)!)));
-  const menu = picked[0]?.setMenu;
-  if (
-    menu !== undefined &&
-    picked.length === menu.dishCount &&
-    picked.every(
-      (line) => line.setMenu === menu && picks.get(line.lineNo) === pickableUnits(line),
-    ) &&
-    compareDecimal(addDecimal(decimal(menu.total), dishes), decimal(quote)) === 0
-  ) {
+  const pickedWhole = new Map<NonNullable<PayLine["setMenu"]>, number>();
+  for (const line of picked) {
+    const menu = line.setMenu;
+    if (menu !== undefined && picks.get(line.lineNo) === pickableUnits(line))
+      pickedWhole.set(menu, (pickedWhole.get(menu) ?? 0) + 1);
+  }
+  const menus = [...pickedWhole].flatMap(([menu, count]) =>
+    count === menu.dishCount ? [menu] : [],
+  );
+  const original = sumDecimals([dishes, ...menus.map(({ total }) => decimal(total))]);
+  if (menus.length > 0 && compareDecimal(original, decimal(quote)) === 0) {
     return fill(t("bill_pay.items_menu_price"), {
-      menu: menu.name,
-      price: money(menu.total),
+      menus: menus.map(({ name, total }) => `${name} ${money(total)}`).join(" + "),
       dishes: money(dishes),
     });
   }
-  return fill(t("bill_pay.items_repriced"), { amount: money(dishes) });
+  return fill(t("bill_pay.items_repriced"), { amount: money(original) });
 }
 
 export function shownPickQuantity(line: PayLine, units: number): string {

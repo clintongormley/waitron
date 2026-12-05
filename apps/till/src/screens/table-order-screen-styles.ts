@@ -327,10 +327,6 @@ export const tableOrderScreenStyles = css`
     user-select: none;
   }
 
-  [data-move-price-preview] p {
-    margin: 0 0 var(--wt-space-2);
-  }
-
   .draft-family-header {
     display: flex;
     justify-content: space-between;

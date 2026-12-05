@@ -4,7 +4,7 @@ import { render } from "lit";
 import { setLocale } from "../i18n/t.js";
 import { itemsChoiceOf } from "../state/pay-for-items.js";
 import type { PayLine } from "./bill-pay-dialog.js";
-import { itemsField } from "./items-pay.js";
+import { itemsField, itemsPriceBreakdown } from "./items-pay.js";
 import { quantityButton } from "./test-helpers.js";
 
 function picker(lines: PayLine[]) {
@@ -95,4 +95,40 @@ it("offers the weighed dish whole and uses the till's decimal mark", async () =>
   } finally {
     setLocale("en");
   }
+});
+
+it.each([
+  ["a whole menu and Water", [1, 2, 5], "16.00", "Daily menu €14.00 + dishes and extras €2.00"],
+  [
+    "two whole menus",
+    [1, 2, 3, 4],
+    "28.00",
+    "Daily menu €14.00 + Daily menu €14.00 + dishes and extras €0.00",
+  ],
+  [
+    "one whole menu and one dish of another",
+    [1, 2, 3],
+    "20.00",
+    "€14.00 on the original bill. The box priced these dishes again on their own bill.",
+  ],
+] as const)("explains the price for %s", (_, chosen, quote, explanation) => {
+  const first = { name: "Daily menu", total: "14.00", dishCount: 2 };
+  const second = { ...first };
+  const lines: PayLine[] = [first, first, second, second, undefined].map((setMenu, index) => ({
+    lineNo: index + 1,
+    lineId: `line-${index + 1}`,
+    name: ["Soup", "Hake", "Soup", "Hake", "Water"][index]!,
+    quantity: "1",
+    total: setMenu === undefined ? "2.00" : "0.00",
+    unitTotal: null,
+    setMenu,
+  }));
+  const picks = new Map<number, number>(chosen.map((lineNo) => [lineNo, 1]));
+  expect(
+    itemsPriceBreakdown(
+      lines.filter(({ lineNo }) => picks.has(lineNo)),
+      picks,
+      quote,
+    ),
+  ).toBe(explanation);
 });

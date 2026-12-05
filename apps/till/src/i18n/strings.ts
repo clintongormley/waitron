@@ -2136,7 +2136,6 @@ export const en = {
   "table.move_dishes_table_destination": "to a new bill at {table}",
   "table.pick_on_bill": "{n} on the bill",
   "table.move_dishes_includes": "Moves with {dishes}",
-  "table.move_dishes_cancelled": "Move {dish} with its set menu to keep the charge.",
   // Errors
   "pin.invalid": "Wrong PIN, try again",
   "pin.throttled": "Too many wrong PINs. Wait a moment, then try again",
@@ -2492,7 +2491,7 @@ export const en = {
   "bill_pay.items_many": "Pay for {count} dishes",
   "bill_pay.items_review": "Paying for",
   "bill_pay.items_breakdown": "Dishes {amount} + tip {tip}",
-  "bill_pay.items_menu_price": "{menu} {price} + dishes and extras {dishes}",
+  "bill_pay.items_menu_price": "{menus} + dishes and extras {dishes}",
   "bill_pay.items_repriced":
     "{amount} on the original bill. The box priced these dishes again on their own bill.",
   "bill_pay.items_none": "Nothing to choose on this bill.",
@@ -5195,7 +5194,6 @@ export const es: Record<StringKey, string> = {
   "table.move_dishes_table_destination": "a una cuenta nueva en {table}",
   "table.pick_on_bill": "{n} en la cuenta",
   "table.move_dishes_includes": "Se mueve con {dishes}",
-  "table.move_dishes_cancelled": "Mueve {dish} con su menú para conservar el cargo.",
   "pin.invalid": "PIN incorrecto, inténtalo de nuevo",
   "pin.throttled": "Demasiados PIN incorrectos. Espera un momento y vuelve a intentarlo",
   "sale.error": "No se pudo completar la solicitud. Inténtalo de nuevo.",
@@ -5544,7 +5542,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.items_many": "Pagar {count} platos",
   "bill_pay.items_review": "Platos que paga",
   "bill_pay.items_breakdown": "Platos {amount} + propina {tip}",
-  "bill_pay.items_menu_price": "{menu} {price} + platos y extras {dishes}",
+  "bill_pay.items_menu_price": "{menus} + platos y extras {dishes}",
   "bill_pay.items_repriced":
     "{amount} en la cuenta original. El servidor ha vuelto a calcular el precio de estos platos para la nueva cuenta.",
   "bill_pay.items_none": "No hay nada que elegir en esta cuenta.",

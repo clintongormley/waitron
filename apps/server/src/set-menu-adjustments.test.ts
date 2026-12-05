@@ -279,29 +279,32 @@ it("a dish whose extra is comped moves alone, the extra still free (D34)", async
   ]);
 });
 
-it.each<[string, (made: Awaited<ReturnType<typeof soupWithBread>>) => Promise<unknown>]>([
-  [
-    "its extra carries a service cancellation",
-    ({ bread }) =>
-      inTx(venue, (tx) =>
-        tx.insert(lineServiceCancellations).values({
-          lineId: bread,
-          quantity: 1000,
-          cancelledAt: new Date().toISOString(),
-          wasStarted: false,
-          actorId: venue.operator.personId,
-        }),
-      ),
-  ],
-])("a set-menu dish is refused a move of its own when %s", async (_, fix) => {
-  const made = await soupWithBread();
-  await fix(made);
-  const before = await specRows(spec, made.bill.tabId);
-  await expect(
-    moveAlone(made.bill.partyId, made.bill.tabId, made.other, [made.soup]),
-  ).rejects.toMatchObject({
-    code: "set_menu.moves_with_set_menu",
-    params: { dishName: "Soup" },
-  });
-  expect(await specRows(spec, made.bill.tabId)).toEqual(before);
+it("moves a dish on its own with an extra that was stopped", async () => {
+  const { bill, other, soup, bread } = await soupWithBread();
+  await inTx(venue, (tx) =>
+    tx.insert(lineServiceCancellations).values({
+      lineId: bread,
+      quantity: 1000,
+      cancelledAt: new Date().toISOString(),
+      wasStarted: false,
+      actorId: venue.operator.personId,
+    }),
+  );
+
+  await moveAlone(bill.partyId, bill.tabId, other, [soup]);
+
+  expect(await specRows(spec, bill.tabId)).toMatchObject([
+    { name: "Hake", setMenuRole: "dish", unitPriceGross: 0 },
+    { setMenuRole: "set_menu", lineTotal: 1400 },
+  ]);
+  expect(await specRows(spec, other)).toMatchObject([
+    { id: soup, setMenuRole: null, setMenuLineId: null, lineTotal: 600 },
+    { id: bread, parentLineId: soup, lineTotal: 150 },
+  ]);
+  expect(
+    await venue.db
+      .select({ quantity: lineServiceCancellations.quantity })
+      .from(lineServiceCancellations)
+      .where(eq(lineServiceCancellations.lineId, bread)),
+  ).toEqual([{ quantity: 1000 }]);
 });

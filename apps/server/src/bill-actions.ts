@@ -263,7 +263,8 @@ export async function resolveMoveLines(
 
 /**
  * Whether the move leaves the bill with nothing. An extra goes with its dish, and the bill's
- * regrouping deletes a set menu none of whose dishes is left on it, unless it is frozen (D15).
+ * regrouping deletes a set menu none of whose dishes is left on it, unless a given dish discount
+ * keeps it in place.
  */
 export async function takesEveryDish(
   tx: Transaction,
