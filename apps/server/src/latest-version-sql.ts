@@ -10,11 +10,14 @@ import { sql, type SQL } from "drizzle-orm";
  * newest.
  */
 export function latestVersionIdSql(invoiceId: SQL): SQL {
-  const replacement = sql`(select replacement.id from sales replacement
-    where replacement.corrects_sale_id = ${invoiceId} and replacement.replaces_original = 1)`;
-  return sql`coalesce((select version.id from sales version
-    where version.corrects_sale_id = coalesce(${replacement}, ${invoiceId})
+  // From one constant row, so the left joins answer when neither finds a sale, and the
+  // replacement is looked up once, not again for the fallback.
+  return sql`(select coalesce(version.id, replacement.id, ${invoiceId})
+    from (select 1) one
+    left join sales replacement
+      on replacement.corrects_sale_id = ${invoiceId} and replacement.replaces_original = 1
+    left join sales version
+      on version.corrects_sale_id = coalesce(replacement.id, ${invoiceId})
       and version.restates_sale_id is not null
-      and not exists (select 1 from sales later where later.restates_sale_id = version.id)),
-    ${replacement}, ${invoiceId})`;
+      and not exists (select 1 from sales later where later.restates_sale_id = version.id))`;
 }
