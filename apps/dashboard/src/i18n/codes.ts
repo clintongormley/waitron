@@ -1815,28 +1815,24 @@ export const CODE_MESSAGES: Readonly<
       "La clau nova de les còpies ja es fa servir, però el servidor no ha pogut anotar el canvi en els ajustos.",
   },
   "backup.archive_settings_invalid": {
-    en: "The saved settings for scheduled backups are not valid. Choosing the destinations again and using “Turn on backups” replaces them.",
-    es: "Los ajustes guardados de las copias programadas no son válidos. Elegir de nuevo los destinos y usar «Activar las copias» los sustituye.",
-    "ca-ES":
-      "Els ajustos desats de les còpies programades no són vàlids. Per substituir-los, torna a triar les destinacions i prem «Activa les còpies».",
-    "ca-ES-valencia":
-      "Els ajustos guardats de les còpies programades no són vàlids. Per a substituir-los, torna a triar les destinacions i prem «Activa les còpies».",
+    en: "The saved settings for scheduled backups are not valid.",
+    es: "Los ajustes guardados de las copias programadas no son válidos.",
+    "ca-ES": "Els ajustos desats de les còpies programades no són vàlids.",
+    "ca-ES-valencia": "Els ajustos guardats de les còpies programades no són vàlids.",
   },
   "backup.archive_settings_unusable": {
-    en: "Scheduled backups are off because their saved settings could not be used. What the box recorded shows what the box found. Turn on backups replaces the saved choices; leave without applying to keep them. Sales continue.",
-    es: "Las copias programadas están desactivadas porque no se han podido usar sus ajustes guardados. Lo que ha registrado el servidor muestra lo que encontró el servidor. Activar las copias sustituye los ajustes guardados; sal sin aplicarlos para conservarlos. Las ventas continúan.",
+    en: "Scheduled backups are off because their saved settings could not be used. Sales continue.",
+    es: "Las copias programadas están desactivadas porque no se han podido usar sus ajustes guardados. Las ventas continúan.",
     "ca-ES":
-      "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos desats. «Què ha registrat el servidor» mostra les dades que ha trobat el servidor. «Activa les còpies» substitueix els ajustos desats. Surt sense aplicar els canvis per conservar-los. Les vendes continuen.",
+      "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos desats. Les vendes continuen.",
     "ca-ES-valencia":
-      "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos guardats. «Què ha registrat el servidor» mostra les dades que ha trobat el servidor. «Activa les còpies» substituïx els ajustos guardats. Ix sense aplicar els canvis per a conservar-los. Les vendes continuen.",
+      "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos guardats. Les vendes continuen.",
   },
   "backup.archive_settings_unreadable": {
-    en: "The saved settings for scheduled backups can't be read. Choosing the destinations again with “Change destination or schedule” and “Save changes”, or with “Turn on backups” while backups are off, replaces them.",
-    es: "No se pueden leer los ajustes guardados de las copias programadas. Elegir de nuevo los destinos con «Cambiar el destino o la programación» y «Guardar cambios», o con «Activar las copias» si las copias están desactivadas, los sustituye.",
-    "ca-ES":
-      "No s’han pogut llegir els ajustos desats de les còpies programades. Per substituir-los, torna a triar les destinacions amb «Canvia la destinació o la programació» i «Desa els canvis». Si les còpies estan desactivades, fes servir «Activa les còpies».",
-    "ca-ES-valencia":
-      "No s’han pogut llegir els ajustos guardats de les còpies programades. Per a substituir-los, torna a triar les destinacions amb «Canvia la destinació o la programació» i «Guarda els canvis». Si les còpies estan desactivades, fes servir «Activa les còpies».",
+    en: "The saved settings for scheduled backups can't be read.",
+    es: "No se pueden leer los ajustes guardados de las copias programadas.",
+    "ca-ES": "No s’han pogut llegir els ajustos desats de les còpies programades.",
+    "ca-ES-valencia": "No s’han pogut llegir els ajustos guardats de les còpies programades.",
   },
   "recovery.pack_connection_insecure": {
     en: "Open the dashboard at its secure address (https://…) to print the recovery pack or make a new master key.",

@@ -16,34 +16,13 @@ type Words = {
   readonly "ca-ES"?: string;
 };
 
-const COPY_DIAGNOSTICS: Words = { en: "Open Diagnostics.", es: "Abre Diagnóstico." };
 const COPY_NEWER_CLAIM: Words = {
   en: "The destination shows that another box may have taken over the copy. Restarting this box will not resume it.",
   es: "El destino indica que otro servidor puede haber tomado el relevo de la copia. La copia seguirá detenida aunque reinicies el servidor.",
 };
-const COPY_PROGRAM: Words = {
-  en: "The box could not run the copy program.",
-  es: "El servidor no ha podido ejecutar el programa de copia.",
-};
-const COPY_NO_MEMBERSHIP: Words = {
-  en: "The box has no record linking it to this venue. Open Diagnostics.",
-  es: "Este servidor no tiene un registro que lo vincule a este local. Abre Diagnóstico.",
-};
-const COPY_RECOVERY_DATA: Words = {
-  en: "The box could not prepare the recovery data.",
-  es: "El servidor no ha podido preparar los datos de recuperación.",
-};
-const COPY_MARKER_MISSING: Words = {
-  en: "The box could not find or create the copy marker.",
-  es: "El servidor no ha podido encontrar ni crear el marcador de la copia.",
-};
-const COPY_RETRY_STANDBY: Words = {
-  en: "When the restaurant is not serving, choose “Restart the box” on Box status to try again. If the copy stops again, open Diagnostics.",
-  es: "Cuando no haya servicio, elige «Reiniciar el servidor» en Estado del servidor para volver a intentarlo. Si la copia vuelve a detenerse, abre Diagnóstico.",
-};
-const COPY_FAILED: Words = {
-  en: "“Start the copy again” retries with the saved settings. If it stops again, open Diagnostics.",
-  es: "«Volver a iniciar la copia» usa los ajustes guardados. Si vuelve a detenerse, abre Diagnóstico.",
+const COPY_REFUSED: Words = {
+  en: "No new changes from this box are reaching it.",
+  es: "No le llegan cambios nuevos de este servidor.",
 };
 
 const HOST_SILENT_AFTER_START: Words = {
@@ -106,12 +85,12 @@ export const ALERT_MESSAGES: Readonly<
     es: "La pantalla de pase (solo lectura) {device} tiene platos pendientes y lleva más de tres minutos sin conectarse. Revísala; mientras tanto, usa la vista de pase del TPV.",
   },
   "backup.destination_overdue": {
-    en: "Backups to “{destination}” are overdue, or the destination could not be checked. Check it on the Backups page.",
-    es: "Las copias de seguridad en «{destination}» están atrasadas o no se ha podido comprobar el destino. Revísalo en la página de Copias.",
+    en: "Backups to “{destination}” are overdue, or the destination could not be checked.",
+    es: "Las copias de seguridad en «{destination}» están atrasadas o no se ha podido comprobar el destino.",
   },
   "backup.destination_failed": {
-    en: "The last backup to “{destination}” failed. Open the Backups page to retry.",
-    es: "La última copia de seguridad en «{destination}» falló. Abre la página de Copias para reintentar.",
+    en: "The last backup to “{destination}” failed.",
+    es: "La última copia de seguridad en «{destination}» falló.",
   },
   "backup.run_stopped": {
     en: "The last backup stopped before reaching any destination, so no new copy was saved. Sales continue. {errorCode:backup_stop}",
@@ -161,50 +140,50 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "backup.disabled": {
-    en: "No copy of your data is being kept: there are no scheduled backups, and the continuous copy is off or not up to date. Set one up on the Backups page.",
-    es: "No se está guardando ninguna copia de tus datos: no hay copias de seguridad programadas, y la copia continua está desactivada o no está al día. Configura una en la página de Copias.",
+    en: "No copy of your data is being kept: there are no scheduled backups, and the continuous copy is off or not up to date.",
+    es: "No se está guardando ninguna copia de tus datos: no hay copias de seguridad programadas, y la copia continua está desactivada o no está al día.",
     variants: {
       toSpare: {
         mode: "replace",
-        en: "No up-to-date copy of your data is being kept: there are no scheduled backups, and the standby box is not receiving the restaurant's data. Check that the standby box is switched on and connected to the restaurant's network, or set up scheduled backups on the Backups page.",
-        es: "No se está guardando ninguna copia al día de tus datos: no hay copias de seguridad programadas, y el servidor en espera no está recibiendo los datos del restaurante. Comprueba que el servidor en espera esté encendido y conectado a la red del restaurante, o configura copias programadas en la página de Copias.",
+        en: "No up-to-date copy of your data is being kept: there are no scheduled backups, and the standby box is not receiving the restaurant's data.",
+        es: "No se está guardando ninguna copia al día de tus datos: no hay copias de seguridad programadas, y el servidor en espera no está recibiendo los datos del restaurante.",
       },
     },
   },
   "backup.archive_settings_unusable": {
-    en: "Scheduled backups are off because their saved settings could not be used. Open Backups to read the error; its What the box recorded button shows what the box found and what each choice does. Choose the settings again there. Turn on backups replaces the saved choices; leave without applying to keep them. Sales continue.",
-    es: "Las copias programadas están desactivadas porque no se han podido usar sus ajustes guardados. Abre Copias de seguridad para leer el error; su botón Lo que ha registrado el servidor muestra lo que encontró el servidor y qué hace cada opción. Elige allí los ajustes de nuevo. Activar las copias sustituye los ajustes guardados; sal sin aplicarlos para conservarlos. Las ventas continúan.",
+    en: "Scheduled backups are off because their saved settings could not be used. Sales continue.",
+    es: "Las copias programadas están desactivadas porque no se han podido usar sus ajustes guardados. Las ventas continúan.",
   },
   "backup.stream_behind": {
-    en: "The continuous copy is {minutes} minutes behind: your most recent sales are not in it yet. Sales continue. Check the box's internet connection, and your backup location on the Backups page.",
-    es: "La copia continua lleva {minutes} minutos de retraso: tus ventas más recientes aún no están en ella. Las ventas continúan. Revisa la conexión a internet del servidor y la ubicación de la copia de seguridad en la página de Copias.",
+    en: "The continuous copy is {minutes} minutes behind: your most recent sales are not in it yet. Sales continue.",
+    es: "La copia continua lleva {minutes} minutos de retraso: tus ventas más recientes aún no están en ella. Las ventas continúan.",
     variants: {
       toSpare: {
         mode: "replace",
-        en: "The spare copy is {seconds} seconds behind while {phase:spare_copy_phase}. Sales continue. Check that the standby box is switched on and connected to the restaurant's network.",
-        es: "La copia de reserva lleva {seconds} segundos de retraso mientras {phase:spare_copy_phase}. Las ventas continúan. Comprueba que el servidor en espera esté encendido y conectado a la red del restaurante.",
+        en: "The spare copy is {seconds} seconds behind while {phase:spare_copy_phase}. Sales continue.",
+        es: "La copia de reserva lleva {seconds} segundos de retraso mientras {phase:spare_copy_phase}. Las ventas continúan.",
       },
     },
   },
   "backup.stream_retention_blocked": {
-    en: "Your backup location is not being tidied: its marker could not be found, so old copies are being kept. Waitron tries again daily while the copy is running normally. After service, open Box status and press Restart the box to request a fresh marker.",
-    es: "No se está limpiando la ubicación de la copia de seguridad: no se ha encontrado su marcador, así que se conservan las copias antiguas. Waitron lo intenta de nuevo cada día mientras la copia funciona con normalidad. Tras el servicio, abre Estado del servidor y pulsa Reiniciar el servidor para pedir un marcador nuevo.",
+    en: "Your backup location is not being tidied: its marker could not be found, so old copies are being kept. Waitron tries again daily while the copy is running normally.",
+    es: "No se está limpiando la ubicación de la copia de seguridad: no se ha encontrado su marcador, así que se conservan las copias antiguas. Waitron lo intenta de nuevo cada día mientras la copia funciona con normalidad.",
     variants: {
       toSpare: {
         mode: "replace",
-        en: "Old copies on the standby box are not being tidied because their marker could not be found. Waitron tries again daily while the copy is running normally. After service, open Box status and press Restart the box to request a fresh marker.",
-        es: "No se están limpiando las copias antiguas del servidor en espera porque no se ha encontrado su marcador. Waitron lo intenta de nuevo cada día mientras la copia funciona con normalidad. Tras el servicio, abre Estado del servidor y pulsa Reiniciar el servidor para pedir un marcador nuevo.",
+        en: "Old copies on the standby box are not being tidied because their marker could not be found. Waitron tries again daily while the copy is running normally.",
+        es: "No se están limpiando las copias antiguas del servidor en espera porque no se ha encontrado su marcador. Waitron lo intenta de nuevo cada día mientras la copia funciona con normalidad.",
       },
     },
   },
   "backup.stream_paused": {
-    en: "The continuous copy is paused: your backup location could not be reached for so long that the box stopped copying to protect its disk. Sales continue. Check the box's internet connection, and your backup location on the Backups page.",
-    es: "La copia continua está en pausa: no se ha podido contactar con la ubicación de la copia de seguridad durante tanto tiempo que el servidor ha dejado de copiar para proteger su disco. Las ventas continúan. Revisa la conexión a internet del servidor y la ubicación de la copia de seguridad en la página de Copias.",
+    en: "The continuous copy is paused: your backup location could not be reached for so long that the box stopped copying to protect its disk. Sales continue.",
+    es: "La copia continua está en pausa: no se ha podido contactar con la ubicación de la copia de seguridad durante tanto tiempo que el servidor ha dejado de copiar para proteger su disco. Las ventas continúan.",
     variants: {
       toSpare: {
         mode: "replace",
-        en: "The copy to the standby box is paused: this box could not reach the standby for so long that it stopped copying to protect its disk. Sales continue. Check that the standby box is switched on and connected to the restaurant's network.",
-        es: "La copia en el servidor en espera está en pausa: este servidor no ha podido contactar con él durante tanto tiempo que ha dejado de copiar para proteger su disco. Las ventas continúan. Comprueba que el servidor en espera esté encendido y conectado a la red del restaurante.",
+        en: "The copy to the standby box is paused: this box could not reach the standby for so long that it stopped copying to protect its disk. Sales continue.",
+        es: "La copia en el servidor en espera está en pausa: este servidor no ha podido contactar con él durante tanto tiempo que ha dejado de copiar para proteger su disco. Las ventas continúan.",
       },
     },
   },
@@ -214,8 +193,8 @@ export const ALERT_MESSAGES: Readonly<
     variants: {
       toSpare: {
         mode: "replace",
-        en: "The copy to the standby box was refused. {reason:standby_copy_refusal} If another box replaced this one, switch this box off.",
-        es: "Se ha rechazado la copia en el servidor en espera. {reason:standby_copy_refusal} Si otro servidor sustituyó a este, apaga este servidor.",
+        en: "The copy to the standby box was refused. {reason:standby_copy_refusal}",
+        es: "Se ha rechazado la copia en el servidor en espera. {reason:standby_copy_refusal}",
       },
     },
   },
@@ -225,35 +204,35 @@ export const ALERT_MESSAGES: Readonly<
     variants: {
       toSpare: {
         mode: "replace",
-        en: "The copy to the standby box has not started because this box's own configuration could not be used safely. Sales continue. This is a fault in Waitron or this box's installation, and restarting the box does not change it. Scheduled backups on the Backups page can still keep copies of your data.",
-        es: "La copia en el servidor en espera no se ha iniciado porque no se ha podido usar de forma segura la configuración del propio servidor. Las ventas continúan. Es un fallo de Waitron o de la instalación de este servidor, y reiniciar el servidor no lo cambia. Las copias programadas de la página de Copias de seguridad pueden seguir guardando copias de tus datos.",
+        en: "The copy to the standby box has not started because this box's own configuration could not be used safely. Sales continue. This is a fault in Waitron or this box's installation, and restarting the box does not change it.",
+        es: "La copia en el servidor en espera no se ha iniciado porque no se ha podido usar de forma segura la configuración del propio servidor. Las ventas continúan. Es un fallo de Waitron o de la instalación de este servidor, y reiniciar el servidor no lo cambia.",
       },
     },
   },
   "backup.stream_bucket_unusable": {
-    en: "Your backup location is refusing this box: its access key may no longer work, or it may no longer support the check Waitron uses to stop two boxes overwriting each other's copy. Check your backup location's settings on the Backups page.",
-    es: "Tu ubicación de la copia de seguridad está rechazando este servidor: puede que su clave de acceso ya no funcione, o que ya no admita la comprobación que usa Waitron para evitar que dos servidores sobrescriban la copia del otro. Revisa los ajustes de la ubicación de la copia de seguridad en la página de Copias.",
+    en: "Your backup location is refusing this box: its access key may no longer work, or it may no longer support the check Waitron uses to stop two boxes overwriting each other's copy.",
+    es: "Tu ubicación de la copia de seguridad está rechazando este servidor: puede que su clave de acceso ya no funcione, o que ya no admita la comprobación que usa Waitron para evitar que dos servidores sobrescriban la copia del otro.",
     variants: {
       toSpare: {
         mode: "replace",
-        en: "The standby box is not receiving the restaurant's data: this box cannot reach it, or the standby is refusing this box. Sales continue. Check that the standby box is switched on and connected to the restaurant's network.",
-        es: "El servidor en espera no está recibiendo los datos del restaurante: este servidor no consigue contactar con él, o el servidor en espera está rechazando este servidor. Las ventas continúan. Comprueba que el servidor en espera esté encendido y conectado a la red del restaurante.",
+        en: "The standby box is not receiving the restaurant's data: this box cannot reach it, or the standby is refusing this box. Sales continue.",
+        es: "El servidor en espera no está recibiendo los datos del restaurante: este servidor no consigue contactar con él, o el servidor en espera está rechazando este servidor. Las ventas continúan.",
       },
     },
   },
   "backup.stream_stopped": {
-    en: "The continuous copy is stopped. New changes are not reaching it. Sales continue. {reason:bucket_copy_stop}",
-    es: "La copia continua está detenida. Los cambios nuevos no llegan a la ubicación de la copia de seguridad. Las ventas continúan. {reason:bucket_copy_stop}",
+    en: "The continuous copy is stopped. New changes are not reaching it. Sales continue.{reason:bucket_copy_stop}",
+    es: "La copia continua está detenida. Los cambios nuevos no llegan a la ubicación de la copia de seguridad. Las ventas continúan.{reason:bucket_copy_stop}",
     variants: {
       numberedKeyRequired: {
         mode: "replace",
-        en: "The continuous copy needs a new backup key. In Backups, open the Recovery pack card and choose “Change the backup key”. If the card offers only “Make a new master key”, choose that instead.",
-        es: "La copia continua necesita una nueva clave de las copias. En Copias de seguridad, abre la tarjeta del paquete de recuperación y elige «Cambiar la clave de las copias». Si la tarjeta solo ofrece «Crear una clave maestra nueva», elige esa opción.",
+        en: "The continuous copy needs a new backup key.",
+        es: "La copia continua necesita una nueva clave de las copias.",
       },
       toSpare: {
         mode: "replace",
-        en: "The copy to the standby box is not running, so new changes are not reaching the standby box. Sales continue. {reason:standby_copy_stop}",
-        es: "La copia en el servidor en espera no está en marcha, así que los cambios nuevos no llegan al servidor en espera. Las ventas continúan. {reason:standby_copy_stop}",
+        en: "The copy to the standby box is not running, so new changes are not reaching the standby box. Sales continue.{reason:bucket_copy_stop}",
+        es: "La copia en el servidor en espera no está en marcha, así que los cambios nuevos no llegan al servidor en espera. Las ventas continúan.{reason:bucket_copy_stop}",
       },
     },
   },
@@ -274,8 +253,8 @@ export const ALERT_MESSAGES: Readonly<
     es: "Faltaba una protección de registros al arrancar y se ha restablecido.",
   },
   "restore.first_start_failed": {
-    en: "This box could not finish setting itself up after the restore. Sales continue, but it will not copy to your backup location until it does. Each start tries again, so open Box status and press Restart the box. If this message stays and a continuous copy is set up, check the box's internet connection and your backup location on the Backups page, because that start reads it, then press Restart the box again.",
-    es: "Este servidor no ha podido terminar de configurarse después de la restauración. Las ventas continúan, pero no copiará a la ubicación de la copia de seguridad hasta que lo consiga. Cada arranque lo vuelve a intentar, así que abre Estado del servidor y pulsa Reiniciar el servidor. Si el mensaje sigue y hay una copia continua configurada, revisa la conexión a internet del servidor y la ubicación de la copia de seguridad en la página de Copias de seguridad, porque ese arranque la lee, y después vuelve a pulsar Reiniciar el servidor.",
+    en: "This box could not finish setting itself up after the restore. Sales continue, but it will not copy to your backup location until it does. Each start tries again.",
+    es: "Este servidor no ha podido terminar de configurarse después de la restauración. Las ventas continúan, pero no copiará a la ubicación de la copia de seguridad hasta que lo consiga. Cada arranque lo vuelve a intentar.",
   },
   "chain.verification_failed": {
     en: "When an invoice record was written, Waitron's check of the previous invoice record found a problem. The new record was still written, and sales and sending to the tax agency (AEAT) carry on. Keep the box running and note when this appeared.",
@@ -714,74 +693,61 @@ export const ALERT_WORDS: Readonly<
         en: "Another box may be writing this venue's copy to the same backup location. Use “Change backup location” in Backups only if you know this box is serving the venue.",
         es: "Puede que otro servidor esté guardando la copia de este local en la misma ubicación de la copia de seguridad. Usa «Cambiar la ubicación de la copia de seguridad» en Copias de seguridad solo si sabes que este servidor atiende al local.",
       },
-      pointer_newer_term: {
-        en: `${COPY_NEWER_CLAIM.en} Choose a new folder under “Change backup location” only if you know this box is serving the venue.`,
-        es: `${COPY_NEWER_CLAIM.es} Elige una carpeta nueva en «Cambiar la ubicación de la copia de seguridad» solo si sabes que este servidor atiende al local.`,
-      },
+      pointer_newer_term: COPY_NEWER_CLAIM,
     },
-    otherwise: { en: "Open Diagnostics to see why.", es: "Abre Diagnóstico para ver el motivo." },
+    otherwise: COPY_REFUSED,
   },
   standby_copy_refusal: {
     words: {
       pointer_changed: {
-        en: "Another box may be writing the copy to the standby. Leave “Restart the box” alone until you know this box is serving the venue. It starts a new copy attempt.",
-        es: "Puede que otro servidor esté copiando los datos al servidor en espera. Evita «Reiniciar el servidor» hasta saber que este servidor atiende al local. Esa opción hace que vuelva a intentar la copia.",
+        en: "Another box may be writing the copy to the standby.",
+        es: "Puede que otro servidor esté copiando los datos al servidor en espera.",
       },
       pointer_newer_term: COPY_NEWER_CLAIM,
     },
-    otherwise: { en: "Open Diagnostics to see why.", es: "Abre Diagnóstico para ver el motivo." },
+    otherwise: COPY_REFUSED,
   },
   bucket_copy_settings: {
     words: {
       folder_in_use: {
-        en: "This folder in your backup location holds a copy Waitron cannot use. Choose an unused folder under “Change backup location”.",
-        es: "Esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar. Elige una carpeta sin usar en «Cambiar la ubicación de la copia de seguridad».",
+        en: "This folder in your backup location holds a copy Waitron cannot use.",
+        es: "Esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
       },
     },
     otherwise: {
-      en: "The continuous copy has not started because its settings could not be used safely. In Backups, Change backup location lets you edit them. Test checks your backup location without saving settings; Save and turn on applies them; Cancel keeps the saved settings. This form cannot diagnose faults in the box's own configuration.",
-      es: "La copia continua no se ha iniciado porque no se han podido usar sus ajustes de forma segura. En Copias de seguridad, Cambiar la ubicación de la copia de seguridad permite editarlos. Probar comprueba la ubicación de la copia de seguridad sin guardar ajustes; Guardar y activar los aplica; Cancelar conserva los ajustes guardados. Este formulario no puede diagnosticar fallos de configuración del propio servidor.",
+      en: "The continuous copy has not started because its settings could not be used safely.",
+      es: "La copia continua no se ha iniciado porque no se han podido usar sus ajustes de forma segura.",
     },
   },
+  // These sentences extend the stopped-copy message only for a recognised reason.
   bucket_copy_stop: {
     words: {
-      supervisor_failed: COPY_FAILED,
-      start_failed: COPY_FAILED,
+      supervisor_failed: {
+        en: " The copy service failed.",
+        es: " Ha fallado el servicio de copia.",
+      },
+      start_failed: {
+        en: " The box could not start the copy.",
+        es: " El servidor no ha podido iniciar la copia.",
+      },
       litestream_unavailable: {
-        en: `${COPY_PROGRAM.en} Choose “Start the copy again”. If it stops again, open Diagnostics.`,
-        es: `${COPY_PROGRAM.es} Elige «Volver a iniciar la copia». Si vuelve a detenerse, abre Diagnóstico.`,
+        en: " The box could not run the copy program.",
+        es: " El servidor no ha podido ejecutar el programa de copia.",
       },
       reseal_required: {
-        en: `${COPY_RECOVERY_DATA.en} Choose “Start the copy again” to check again. If it stops again, open Diagnostics.`,
-        es: `${COPY_RECOVERY_DATA.es} Elige «Volver a iniciar la copia» para volver a comprobarlos. Si vuelve a detenerse, abre Diagnóstico.`,
+        en: " The box could not prepare the recovery data.",
+        es: " El servidor no ha podido preparar los datos de recuperación.",
       },
-      no_membership: COPY_NO_MEMBERSHIP,
-      pointer_missing: {
-        en: `${COPY_MARKER_MISSING.en} Try “Start the copy again”. If it stops again, open Diagnostics.`,
-        es: `${COPY_MARKER_MISSING.es} Prueba «Volver a iniciar la copia». Si vuelve a detenerse, abre Diagnóstico.`,
-      },
-    },
-    otherwise: COPY_DIAGNOSTICS,
-  },
-  standby_copy_stop: {
-    words: {
-      start_failed: COPY_RETRY_STANDBY,
-      supervisor_failed: COPY_RETRY_STANDBY,
-      litestream_unavailable: {
-        en: `${COPY_PROGRAM.en} ${COPY_RETRY_STANDBY.en}`,
-        es: `${COPY_PROGRAM.es} ${COPY_RETRY_STANDBY.es}`,
-      },
-      no_membership: COPY_NO_MEMBERSHIP,
-      reseal_required: {
-        en: `${COPY_RECOVERY_DATA.en} ${COPY_RETRY_STANDBY.en}`,
-        es: `${COPY_RECOVERY_DATA.es} ${COPY_RETRY_STANDBY.es}`,
+      no_membership: {
+        en: " The box has no record linking it to this venue.",
+        es: " El servidor no tiene un registro que lo vincule a este local.",
       },
       pointer_missing: {
-        en: `${COPY_MARKER_MISSING.en} ${COPY_RETRY_STANDBY.en}`,
-        es: `${COPY_MARKER_MISSING.es} ${COPY_RETRY_STANDBY.es}`,
+        en: " The box could not find or create the copy marker.",
+        es: " El servidor no ha podido encontrar ni crear el marcador de la copia.",
       },
     },
-    otherwise: COPY_DIAGNOSTICS,
+    otherwise: { en: "", es: "" },
   },
   spare_copy_phase: {
     words: {
@@ -949,8 +915,8 @@ export const ALERT_WORDS: Readonly<
   sealed_state: {
     words: {
       "storage.disk_full": {
-        en: "The box's disk is full. Free space on the Box status page, then press Restart the box there: each start updates the copy again.",
-        es: "El disco del servidor está lleno. Libera espacio en Estado del servidor y después pulsa allí Reiniciar el servidor: cada arranque vuelve a actualizar la copia.",
+        en: "The box's disk is full.",
+        es: "El disco del servidor está lleno.",
       },
       "recovery.state_incomplete": {
         en: "Sales continue. Some of the box's own files that the copy must include are missing. This is a fault in Waitron or this box's disk, or a program other than Waitron removed them.",
@@ -958,8 +924,8 @@ export const ALERT_WORDS: Readonly<
       },
     },
     otherwise: {
-      en: "Sales continue. Each start tries again, so open Box status and press Restart the box.",
-      es: "Las ventas continúan. Cada arranque lo vuelve a intentar, así que abre Estado del servidor y pulsa Reiniciar el servidor.",
+      en: "Sales continue. Each start tries again.",
+      es: "Las ventas continúan. Cada arranque lo vuelve a intentar.",
     },
   },
   // Why the box's time service is not keeping its clock right, by the `reason` param of
