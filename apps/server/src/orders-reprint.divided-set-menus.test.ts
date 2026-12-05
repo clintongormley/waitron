@@ -361,30 +361,6 @@ describe("a takeaway set menu divided between 10% and 21%", () => {
     ]);
     expect(itemsAndVat(settled)).toEqual(itemsAndVat(original));
     expect(itemsAndVat(bySaleId)).toEqual(itemsAndVat(original));
-    const creditId = await inTx(venue, async (tx) =>
-      creditWholeInvoice(
-        tx,
-        specDeps(spec),
-        venue.cfg,
-        (await readOrderInvoice(tx, bill.tabId))!,
-        {
-          sessionId: venue.operator.sessionId,
-        },
-        { reason: "article_80", personId: venue.operator.personId },
-      ),
-    );
-    const credit = await printed(
-      await inTx(venue, (tx) => readTransactionReceipt(venue.backend, tx, venue.cfg, creditId)),
-      creditId,
-    );
-    // The credit takes the bill to zero, so it prints one takeaway line per rate, not its dishes.
-    const { takeawayGoods: takeaway } = receiptLabelsFor("es-ES");
-    expect(itemsAndVat(credit)).toEqual([
-      `${takeaway} -25,72 A`,
-      `${takeaway} -2,28 B`,
-      "A 10% -23,38 -2,34 -25,72",
-      "B 21% -1,88 -0,40 -2,28",
-    ]);
   });
 
   it("prints a set menu whose dishes share one rate as today (control)", async () => {

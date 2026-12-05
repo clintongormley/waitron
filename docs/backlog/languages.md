@@ -46,6 +46,10 @@ staff report anything that reads wrong (owner, 2026-10-21). A terminology review
 future work, alongside the parked full-interface translations above. This is no longer a
 condition for go-live.
 
+A1884 (2026-12-05) added three receipt words with no source rows in the C125 spec:
+`correctsInvoiceInFull`, `restaurantService` and `takeawayGoods` in Catalan, Galician and Basque, and
+the first two in Valencian, which inherits them from Catalan. Check them with the others.
+
 ## Bundle: Native speaker review
 
 3 entries, size S. Their text is unchanged from the index they came from (backlog review, 2026-11-06).
