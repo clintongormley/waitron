@@ -7422,7 +7422,7 @@ export class TillApp extends LitElement {
         .checkTimeOffered=${this.checkTimeOffered}
         .balance=${open.balance}
         .lines=${open.lines}
-        .courseNames=${Object.fromEntries(this.courses.map(({ id, name }) => [id, name]))}
+        .courses=${this.courses}
         .way=${open.way}
         .amount=${open.amount}
         .asked=${open.asked}

@@ -39,6 +39,12 @@ export class TillSetMenuBillView extends LitElement {
           calc(var(--wt-space-6) + var(--wt-space-1)) calc(var(--wt-space-5) + var(--wt-space-1))
           minmax(0, 1fr) auto var(--wt-tap-min);
       }
+      :host([review]) .row:not(.total) {
+        grid-template-columns:
+          var(--wt-space-4) calc(var(--wt-space-5) + var(--wt-space-1)) minmax(0, 1fr)
+          auto;
+        padding-inline-end: var(--wt-space-4);
+      }
       .row,
       wt-disclosure::part(header) {
         align-items: center;
@@ -148,7 +154,7 @@ export class TillSetMenuBillView extends LitElement {
   @property({ attribute: false }) courseNames: Readonly<Record<string, string>> = {};
   @property({ attribute: false }) compMenu?: (lineId: string, name: string) => void;
   @property({ type: Boolean }) busy = false;
-  @property({ type: Boolean }) review = false;
+  @property({ type: Boolean, reflect: true }) review = false;
   /** The bill's pending discounts: a set menu's and its dishes' under it, a dish's outside a set
    * menu under that dish, the rest above Total. */
   @property({ attribute: false }) discounts: BillDiscountsView | null = null;

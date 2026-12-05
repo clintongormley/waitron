@@ -90,7 +90,7 @@ import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { CapabilityFlag } from "../layout.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
-import type { DeviceEquipment, EquipmentRole } from "../api/device-session-api.js";
+import type { DeviceEquipment, EquipmentRole, TillCourse } from "../api/device-session-api.js";
 import {
   BILL_PAY_WAYS,
   cashShort,
@@ -225,7 +225,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) takesManualCard = false;
   @property() tableName = "";
   @property({ attribute: false }) openingBack = "";
-  @property({ attribute: false }) courseNames: Readonly<Record<string, string>> = {};
+  @property({ attribute: false }) courses: readonly TillCourse[] = [];
   @property({ attribute: false }) counterZoneName = "";
   @property({ attribute: false }) zeroClose?: () => Promise<void>;
   @property({ type: Boolean }) quiet = false;
@@ -1168,7 +1168,7 @@ export class TillBillPayDialog extends LitElement {
         : null;
     const shownCard = checked ?? previous?.preview;
     const shownCash = cashChecked ?? previous?.cash;
-    const entryQuote = this.quietEntry && partItems ? this.#quoteForChoice() : null;
+    const entryQuote = this.quietEntry && reviewItems ? this.#quoteForChoice() : null;
     const base =
       shownCard?.applied ?? shownCash?.applied ?? entryQuote?.applied ?? this.#quietAmount();
     const card = this.handheld ? this.takesReaderCard : this.cardReader !== "none";
@@ -1260,7 +1260,7 @@ export class TillBillPayDialog extends LitElement {
       equipment: payDeviceSheet(this, this.busy || this.confirmationLocked, (open) => {
         this.rowOpen = open;
       }),
-      amount: emptyItems ? this.#money("0.00") : amount,
+      amount: emptyItems ? this.#money("0.00") : reviewItems ? amount || undefined : amount,
       amountMuted: emptyItems || previous !== null,
       breakdown: quietTipBreakdown({
         showTip: !this.quietEntry && this.tipsEnabled && card && (base !== null || items),
@@ -2129,7 +2129,9 @@ export class TillBillPayDialog extends LitElement {
           wholeFirst: this.#itemsOnScreen,
           review,
           quote,
-          courseNames: this.courseNames,
+          courseNames: review
+            ? Object.fromEntries(this.courses.map(({ id, name }) => [id, name]))
+            : {},
           change: (picks) => {
             if (!this.isConnected || !this.#active || this.busy) return;
             this.picks = picks;

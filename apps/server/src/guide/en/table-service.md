@@ -1372,8 +1372,8 @@ payment, choose **Add a tip**.
 
 In **Items**, check the options and extras under the dish name so you can pick the right
 dishes. Tap a row to choose all its portions. Use **−** and **+** below it to change the
-count. A dish sold by weight is paid whole. The set menu has its own price row. Each dish in it
-shows any supplement or paid extras beside the dish. Choose every dish in a set menu to pay for it together.
+count. A dish sold by weight is paid whole. Each set menu has its own price row. Its dishes show
+any supplements and paid extras. Choose every dish in a set menu to pay for it together.
 Tap **Pay for …** when it shows the price of the selected dishes. Under **Paying for**, check how
 their new bill groups and prices them. A set menu shows its price once, with any supplements or paid
 extras beside the dishes. Use **Back** from the review to change your picks in **Items**.

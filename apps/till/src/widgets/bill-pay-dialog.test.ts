@@ -1058,6 +1058,21 @@ describe("till-bill-pay-dialog: paying for items", () => {
     },
   );
 
+  it("keeps the checked amount at the other card machine after all Items are chosen", async () => {
+    const el = await mount({
+      quiet: true,
+      handheld: true,
+      takesManualCard: true,
+      lines: [mainDish],
+    });
+    await pick(el, "line", "1");
+    const request = await showCardQuote(el, "35.00");
+    expect(request.asked.choice).toEqual({ kind: "whole" });
+    await click(el, "[data-items-continue]");
+    await click(el, "[data-quiet-pay-manual]");
+    expect(text(root(el).querySelector("[data-quiet-pay-amount]"))).toBe(money("35.00"));
+  });
+
   it.each([
     [390, 844, 0],
     [1180, 820, 760],

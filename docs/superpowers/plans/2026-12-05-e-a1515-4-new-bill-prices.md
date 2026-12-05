@@ -41,7 +41,8 @@ when a €14 Daily and €2 Water become €14 Hake on its own bill and €6 Sou
   `widgets/pay-items-invoice-line.ts` and the source menu caption in `widgets/items-paid.ts`.
   Keep the printed-source warning and the whole-bill route. In `till-app-pay-for-items.test.ts`,
   check Tarta and a complete menu. When a discount on a covered dish causes a refusal, check
-  that Paying for shows the selected names without the previous prices.
+  that Paying for shows the selected names without the previous prices. The 14:38 review fixes
+  keep `PayLine.setMenu.total` for the source menu's price row in Items.
 - Move's quantity picker shows names and counts. Show Move and the destination Bill in the
   pictures. D23 holds the Move quote. Split table needs its own price read for the table move,
   recorded in the menu backlog. Show Paid's remaining amount when breaking a menu raises the

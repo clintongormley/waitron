@@ -1223,7 +1223,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
       }),
       getPartyBills: vi.fn().mockResolvedValue([billOf({ setMenus: dailyMenu })]),
       getTabLines: vi.fn().mockResolvedValue({
-        lines: [paella, coveredTarta, menuVino, menuLine],
+        lines: [coveredTarta, paella, menuVino, menuLine],
         revision: 1,
       }),
       previewItemPayment,
@@ -1233,11 +1233,11 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(cake?.querySelector('[slot="details"]')?.textContent).toBe("Daily menu");
     expect(cake?.amount).toBe("");
     expect(payDishRow(dialog(el)!, 5)?.amount).toBe(money("1.50"));
-    const menus = inDialog(el, "[data-pay-lines]")?.querySelectorAll<
-      HTMLElementTagNameMap["wt-dish-pick-row"]
-    >("[data-items-menu]");
+    const rows = [...inDialog(el, "[data-pay-lines]")!.querySelectorAll("wt-dish-pick-row")];
+    expect(rows.map(({ label }) => label)).toEqual(["Daily menu", "Tarta", "Vino", "Paella"]);
+    const menus = rows.filter((row) => row.hasAttribute("data-items-menu"));
     expect(
-      [...menus!].map(({ label, quantity, amount, displayOnly }) => [
+      menus.map(({ label, quantity, amount, displayOnly }) => [
         label,
         quantity,
         amount,
@@ -1313,7 +1313,9 @@ describe("till-app: Pay for items on a bill of their own", () => {
     };
     await pay.updateComplete;
     expect(inDialog(el, priced)).toBeNull();
-    expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe("");
+    const amount = inDialog(el, "[data-quiet-pay-amount]");
+    expect(text(amount)).toBe("");
+    expect(amount?.closest("wt-amount-block")?.checkVisibility()).toBe(false);
     const row = payDishRow(pay, 4);
     expect(row).toMatchObject({ label: "Tarta", amount: "" });
   });

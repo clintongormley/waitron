@@ -179,7 +179,17 @@ export function itemsField(field: ItemsField): TemplateResult {
   if (lines.length === 0)
     return html`<p class="muted" data-items-none>${t("bill_pay.items_none")}</p>`;
   const bill = review ? quote?.itemsBill : undefined;
-  const shownMenus = new Set<string>();
+  const groups = payPortionGroups(lines);
+  const menuDishes = new Map<string, PayLine[][]>();
+  if (!review) {
+    for (const group of groups) {
+      const menu = group[0]!.setMenu;
+      if (menu === undefined) continue;
+      const dishes = menuDishes.get(menu.lineId) ?? [];
+      dishes.push(group);
+      menuDishes.set(menu.lineId, dishes);
+    }
+  }
   return html`<fieldset
     class="choice"
     data-pay-lines
@@ -196,11 +206,12 @@ export function itemsField(field: ItemsField): TemplateResult {
     </legend>
     ${
       bill === undefined || quote?.total === undefined
-        ? payPortionGroups(lines).map((group) => {
-            const row = lineRow(group, field);
-            const menu = group[0]?.setMenu;
-            if (review || menu === undefined || shownMenus.has(menu.lineId)) return row;
-            shownMenus.add(menu.lineId);
+        ? groups.map((group) => {
+            const menu = group[0]!.setMenu;
+            if (review || menu === undefined) return lineRow(group, field);
+            const dishes = menuDishes.get(menu.lineId);
+            if (dishes === undefined) return nothing;
+            menuDishes.delete(menu.lineId);
             return html`<wt-dish-pick-row
                 data-items-menu
                 .displayOnly=${true}
@@ -208,7 +219,7 @@ export function itemsField(field: ItemsField): TemplateResult {
                 .quantity=${formatDecimalInput(menu.quantity, currentLocale())}
                 .amount=${money(menu.total)}
               ></wt-dish-pick-row>
-              ${row}`;
+              ${dishes.map((dish) => lineRow(dish, field))}`;
           })
         : html`<till-set-menu-bill-view
             review

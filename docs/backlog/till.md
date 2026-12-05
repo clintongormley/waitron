@@ -2029,6 +2029,12 @@ during implementation. Each new seating starts at Bill 1
 [Spec](../superpowers/specs/2026-10-18-a803-bills-and-tables-design.md);
 [plan](../superpowers/plans/2026-10-19-a803-bills-and-tables.md).
 
+## The set-menu label in Move dishes (D23)
+
+Lane P's #5177 review found that the Daily menu shows a “Moves with Soup and Hake” chip even
+though “Hake moving alone actually ends up in a newly priced Daily.” Update the chip so it
+shows how the dishes can move.
+
 ## A1261. A full invoice for a bill already paid, from the table's ⋮
 
 **A1261. A full invoice for a bill already paid, from the table's ⋮ (left open by A803 slice 3,
@@ -2071,10 +2077,6 @@ After a confirmed payment settles the bill, **Paid** shows that payment and the 
 delivery. From there you can open delivery controls, pay the named next bill or return to the
 table. After **An amount** on a table bill, **Paid** shows what was taken and the bill's remaining
 balance. **Pay the rest** opens **Whole bill** for that bill.
-
-**Move dishes and set menus (D23).** Lane P's #5177 review found that the Daily menu shows a
-“Moves with Soup and Hake” chip even though “Hake moving alone actually ends up in a newly priced
-Daily.” Update the chip so it describes how the dishes can move.
 Find a bill and the other signed-in Till drill screens use the same two-layer **More** as
 Floor and Counter. On a handheld, the table shortcuts sit beside More in Find a bill.
 The Floor zone chooser opens selected Counter zones on tills and handhelds, and opens the
