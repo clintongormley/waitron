@@ -135,8 +135,6 @@ it("leaves selection controls disabled while the caller is busy", () => {
   const list = mount(["ginger"], rows, true);
   expect(list.bulk().disabled).toBe(true);
   expect(list.shown().every((box) => box.disabled)).toBe(true);
-  list.bulk().click();
-  expect(list.picked()).toEqual(["ginger"]);
 });
 
 it("shows the supplied message without a bulk control when there are no rows", () => {

@@ -3206,11 +3206,12 @@ Both options default off. An editor rendered through another shadow root can sup
 action template to the modal footer, keeping handlers and draft state with that editor.
 
 Use the shared `tickList` and `tickListStyles` from `@waitron/ui` for the Add products pattern.
-The outlined search sits beside the other filters when the full hint fits. At phone width it
-can wrap to its own line. **Select all listed** changes only visible choices that can be ticked. The count includes choices hidden by filtering or shown disabled. Supply the
-picker's wording and keep the selection in the caller's draft. Add products puts the count beside
-Cancel and Add in a block stuck to the bottom of the scrolling body. Set `--tick-list-footer-height`
-on the host to leave room for the sticky footer when a row receives focus.
+On a narrow phone, the outlined search wraps below the other filters. **Select all listed**
+changes only visible choices that can be ticked. The count includes choices hidden by filtering or
+shown disabled. Supply the picker's wording and keep the selection in the caller's draft. Add
+products puts the count beside Cancel and Add in a block stuck to the bottom of the scrolling body.
+Set `--tick-list-footer-height` on the host to leave room for the sticky footer when a row receives
+focus.
 
 The setup wizard is not a modal: its screens sit in a raised column centred on the page, with the
 Waitron logo at the top of every screen (owner decision 2026-09-28, C39).

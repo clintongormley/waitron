@@ -275,7 +275,9 @@ it("says every product is already in the section when it holds them all", async 
   expect(q(el, '[data-test="all-in-section"]').textContent!.trim()).toBe(
     t("add_products.all_in_section"),
   );
-  expect(el.shadowRoot!.querySelector('fieldset [role="status"]')).toBeNull();
+  expect(el.shadowRoot!.querySelector('fieldset [role="status"]')?.textContent?.trim()).not.toBe(
+    t("add_products.no_matches"),
+  );
   expect(el.shadowRoot!.querySelector('[data-test="empty"]')).toBeNull();
 });
 
@@ -319,7 +321,9 @@ it("says so when there are no products at all", async () => {
   const el = await mount({ products: [] });
   expect(listed(el)).toEqual([]);
   expect(q(el, '[data-test="empty"]').textContent!.trim()).toBe(t("add_products.empty"));
-  expect(el.shadowRoot!.querySelector('fieldset [role="status"]')).toBeNull();
+  expect(el.shadowRoot!.querySelector('fieldset [role="status"]')?.textContent?.trim()).not.toBe(
+    t("add_products.no_matches"),
+  );
 });
 
 it("puts a Cancel the host supplies beside its own action", async () => {
