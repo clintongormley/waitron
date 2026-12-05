@@ -136,17 +136,18 @@ export const printerListStyles = css`
       display: inline-block;
     }
     .printer-attention::part(bar) {
-      padding-block: var(--wt-space-3);
+      padding-block: var(--wt-space-2) var(--wt-space-3);
     }
     .printer-attention::part(content) {
       align-items: flex-start;
       flex-basis: 100%;
     }
     .printer-attention::part(action) {
-      /* The link keeps its full touch target inside the banner's lower padding. */
-      margin-block: calc(-1 * var(--wt-space-2)) calc(-1 * var(--wt-space-3));
+      /* The hit area reaches into the lower padding, with its focus ring clear of the message. */
+      margin-block-end: calc(-1 * var(--wt-space-3));
       margin-inline-start: var(--wt-space-6);
-      --wt-action-padding: var(--wt-space-1) 0 0;
+      --wt-action-padding: var(--wt-space-2) 0 0;
+      --wt-focus-offset: -2px;
     }
   }
 `;
