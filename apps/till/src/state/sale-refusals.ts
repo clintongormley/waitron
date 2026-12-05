@@ -142,6 +142,7 @@ export function saleRefusalOf(
     case "handover.stepping_down":
     case "fiscal.chain_handed_over":
       return tender.manualCard ? "sale.chain_handed_over_manual_card" : { code: refusal.code };
+    // The router refuses before fetching, so the terminal charge can still be recorded.
     case NO_BOX_ANSWERING:
       return { code: NO_BOX_ANSWERING };
     case "storage.disk_full":

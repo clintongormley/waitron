@@ -2714,8 +2714,14 @@ describe("till-app simplified-invoice limit", () => {
   });
 
   it.each([
-    ["en-GB", "This invoice cannot be sent by email."],
-    ["es-ES", "Esta factura no se puede enviar por correo electrónico."],
+    [
+      "en-GB",
+      "Payment not recorded: this invoice could not be emailed. Any charge made on the card terminal still stands.",
+    ],
+    [
+      "es-ES",
+      "Pago no registrado: esta factura no se pudo enviar por correo. Si ya se hizo un cobro en el datáfono, no se ha anulado.",
+    ],
   ])(
     "explains in %s that the sale was refused because the invoice cannot be emailed",
     async (locale, message) => {

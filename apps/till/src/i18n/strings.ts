@@ -2118,7 +2118,8 @@ export const en = {
   "pin.throttled": "Too many wrong PINs. Wait a moment, then try again",
   "sale.error": "Request unsuccessful, please try again.",
   "sale.payment_in_flight": "A card payment for this order is in progress.",
-  "sale.email_unavailable_print": "This invoice cannot be sent by email.",
+  "sale.email_unavailable_print":
+    "Payment not recorded: this invoice could not be emailed. Any charge made on the card terminal still stands.",
   // A PERMANENT refusal, unlike `sale.error`: retrying cannot work. It must never say nothing was
   // charged, because a settle path can reach it after a card was already charged on a terminal.
   "sale.refused":
@@ -5151,7 +5152,8 @@ export const es: Record<StringKey, string> = {
   "pin.throttled": "Demasiados PIN incorrectos. Espera un momento y vuelve a intentarlo",
   "sale.error": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "sale.payment_in_flight": "Se está cobrando este pedido con tarjeta.",
-  "sale.email_unavailable_print": "Esta factura no se puede enviar por correo electrónico.",
+  "sale.email_unavailable_print":
+    "Pago no registrado: esta factura no se pudo enviar por correo. Si ya se hizo un cobro en el datáfono, no se ha anulado.",
   "sale.refused":
     "No se ha podido guardar el registro de facturación para Hacienda. No se ha registrado la venta. Se volvería a rechazar la misma solicitud. Si ya se hizo un cobro en el datáfono, no se ha anulado.",
   "sale.disk_full":
