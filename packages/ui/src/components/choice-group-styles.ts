@@ -10,7 +10,7 @@ export const choiceGroupStyles = css`
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--wt-space-1);
+    gap: var(--wt-space-2);
     padding-inline-start: var(--wt-space-4);
   }
 

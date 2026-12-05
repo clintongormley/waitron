@@ -89,6 +89,10 @@ it.each([390, 1024])(
     const popup = popupOf(menu);
     expect(rowLook(theme, "Theme", popup)).toEqual(rowLook(language, "Language", popup));
     expect(getComputedStyle(theme).borderBlockEndWidth).toBe("0px");
+    const gap =
+      barBox(theme.querySelector("wt-segmented-control")!).left -
+      textBox(drawnText(theme, "Theme")!).right;
+    expect(gap).toBeGreaterThanOrEqual(8);
   },
 );
 
