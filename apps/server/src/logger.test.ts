@@ -248,7 +248,6 @@ describe("stringifyMasked", () => {
     merchantName: "M***a S***r",
     closedZoneName: "M***a S***r",
     closedMenuPeriodName: "M***a S***r",
-    setMenuName: "M***a S***r",
     layoutName: "M***a S***r",
     tableName: "M***a S***r",
     dishes: "M***a S***r",
