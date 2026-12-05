@@ -25,8 +25,9 @@ import { VerifactuBackend } from "./backend.js";
 import { decodeRegistroRow, fromRegistroRow } from "./registro-row.js";
 
 /**
- * A partial correction "por diferencias" files the VAT split it is handed. The library's
- * `validate` skips the VAT formula for such a record, so the cents are asserted exactly here.
+ * A partial correction stores the VAT split it is handed. "Por diferencias" it files that split;
+ * a restatement ("S") files the receipt's figures with it applied. The library's `validate` skips
+ * the VAT formula for a record by differences, so the cents are asserted exactly here.
  */
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
 
@@ -38,6 +39,7 @@ let rectSeriesId: SeriesId;
 let sessionId: string;
 
 beforeEach(async () => {
+  filedNumbers = [];
   ({ deviceId, nodeId, seriesId } = await seedTaxpayerWithSif(suite.db));
   const [series] = await suite.db
     .insert(invoiceSeries)
@@ -64,6 +66,9 @@ beforeEach(async () => {
 });
 
 type Line = [vatRate: string, base: string, gross: string];
+
+/** The numbers of the corrections `correct` filed, in order. */
+let filedNumbers: string[] = [];
 
 async function snapshot(saleId: SaleId) {
   const [sale] = await suite.db.select().from(sales).where(eq(sales.id, saleId));
@@ -129,6 +134,11 @@ async function seedOriginal(lines: Line[]) {
   return { saleId, before: await snapshot(saleId) };
 }
 
+/** The number `saleId` is filed under. */
+async function numberOf(saleId: SaleId): Promise<string> {
+  return (await snapshot(saleId)).registro.num_serie_factura;
+}
+
 /** Files one correction: `[original line index, base, gross]` per line, and its per-rate split. */
 async function correct(
   original: Awaited<ReturnType<typeof seedOriginal>>,
@@ -169,10 +179,16 @@ async function correct(
     }),
   );
   const after = await snapshot(saleId);
+  filedNumbers.push(after.registro.num_serie_factura);
   const record = fromRegistroRow(after.registro);
   expect(validate(record, { now: steadyClock.now().instant })).toEqual([]);
   expect(computeHuella(record)).toBe(after.registro.huella);
   return {
+    kind: after.registro.tipo_rectificativa,
+    rectifies: after.registro.facturas_rectificadas?.IDFacturaRectificada.map(
+      (id) => id.NumSerieFactura,
+    ),
+    replaced: after.registro.importe_rectificacion,
     total: after.sale.total,
     stored: after.sale.vatBreakdown,
     filedTotal: after.registro.importe_total,
@@ -207,21 +223,33 @@ it("files €6.05, €6.02 and €0.03 off a €12.10 dish at the split each is 
     [["21.00", "-0.02", "-0.01"]],
   );
 
+  const receipt = await numberOf(original.saleId);
+  // 12.10 restated as 6.05, then that restatement as 0.03; the last cents take it to zero, which
+  // files by differences.
   expect(first).toEqual({
+    kind: "S",
+    rectifies: [receipt],
+    replaced: { BaseRectificada: "10.00", CuotaRectificada: "2.10" },
     total: -605,
     stored: [{ rate: "21.00", base: "-5.00", tax: "-1.05" }],
-    filedTotal: "-6.05",
-    filedVat: "-1.05",
-    filed: [["21.00", "-5.00", "-1.05"]],
+    filedTotal: "6.05",
+    filedVat: "1.05",
+    filed: [["21.00", "5.00", "1.05"]],
   });
   expect(second).toEqual({
+    kind: "S",
+    rectifies: [filedNumbers[0]],
+    replaced: { BaseRectificada: "5.00", CuotaRectificada: "1.05" },
     total: -602,
     stored: [{ rate: "21.00", base: "-4.98", tax: "-1.04" }],
-    filedTotal: "-6.02",
-    filedVat: "-1.04",
-    filed: [["21.00", "-4.98", "-1.04"]],
+    filedTotal: "0.03",
+    filedVat: "0.01",
+    filed: [["21.00", "0.02", "0.01"]],
   });
   expect(third).toEqual({
+    kind: "I",
+    rectifies: [filedNumbers[1]],
+    replaced: null,
     total: -3,
     stored: [{ rate: "21.00", base: "-0.02", tax: "-0.01" }],
     filedTotal: "-0.03",
@@ -253,7 +281,11 @@ it("files the last two cents of ten €1.20 coffees as VAT alone", async () => {
     [["21.00", "0.00", "-0.02"]],
   );
 
+  const receipt = await numberOf(original.saleId);
   expect(most).toEqual({
+    kind: "I",
+    rectifies: [receipt],
+    replaced: null,
     total: -1198,
     stored: [{ rate: "21.00", base: "-9.90", tax: "-2.08" }],
     filedTotal: "-11.98",
@@ -261,6 +293,9 @@ it("files the last two cents of ten €1.20 coffees as VAT alone", async () => {
     filed: [["21.00", "-9.90", "-2.08"]],
   });
   expect(last).toEqual({
+    kind: "I",
+    rectifies: [receipt],
+    replaced: null,
     total: -2,
     stored: [{ rate: "21.00", base: "0.00", tax: "-0.02" }],
     filedTotal: "-0.02",
@@ -289,17 +324,21 @@ it("keeps each original rate on a mixed two-euro reduction", async () => {
     ],
   );
 
+  // 23.10 restated as 21.10, each rate keeping its own share of the reduction.
   expect(result).toEqual({
+    kind: "S",
+    rectifies: [await numberOf(original.saleId)],
+    replaced: { BaseRectificada: "20.00", CuotaRectificada: "3.10" },
     total: -200,
     stored: [
       { rate: "10.00", base: "-0.86", tax: "-0.09" },
       { rate: "21.00", base: "-0.87", tax: "-0.18" },
     ],
-    filedTotal: "-2.00",
-    filedVat: "-0.27",
+    filedTotal: "21.10",
+    filedVat: "2.83",
     filed: [
-      ["10.00", "-0.86", "-0.09"],
-      ["21.00", "-0.87", "-0.18"],
+      ["10.00", "9.14", "0.91"],
+      ["21.00", "9.13", "1.92"],
     ],
   });
   expect(await snapshot(original.saleId)).toEqual(original.before);

@@ -727,10 +727,16 @@ it("replaces an original that already has a partial refund at its whole amount, 
   const before = await snapshot();
   const refused = before.records.find((row) => row.id === body.registroId)!;
   const earlier = before.records.find((row) => row.id === refund.fiscal.recordId)!;
+  // The refund restates the original as 6.05.
   expect(earlier).toMatchObject({
     tipoFactura: "R5",
-    tipoRectificativa: "I",
+    tipoRectificativa: "S",
     numSerieFactura: "R/1",
+    importeTotal: "6.05",
+    importeRectificacion: { BaseRectificada: "10.00", CuotaRectificada: "2.10" },
+    facturasRectificadas: {
+      IDFacturaRectificada: [expect.objectContaining({ NumSerieFactura: refused.numSerieFactura })],
+    },
   });
   const res = await send();
   expect(res.status).toBe(200);
