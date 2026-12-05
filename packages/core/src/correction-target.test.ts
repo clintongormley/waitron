@@ -5,14 +5,26 @@ import { decimal, deviceOrigin } from "@waitron/shared";
 import type { DeviceId, NodeId, SaleId, SeriesId } from "@waitron/shared";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
 import type { TrustedClock } from "@waitron/fiscal";
-import { CORE_MIGRATIONS, captureError, saleReissues, sales, withTransaction } from "@waitron/db";
+import {
+  CORE_MIGRATIONS,
+  captureError,
+  saleLines,
+  saleReissues,
+  sales,
+  withTransaction,
+} from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedDevice } from "@waitron/db/testing/seed.js";
 import { hashPin, loginWithPin } from "@waitron/identity";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { previewCorrectionAmounts } from "./correction-history.js";
-import { correctionTargetFor, correctionTargetsFor, latestVersionOf } from "./correction-target.js";
+import {
+  correctionTargetFor,
+  correctionTargetsFor,
+  earlierCorrectionsOf,
+  latestVersionOf,
+} from "./correction-target.js";
 import { recordCorrection } from "./record-correction.js";
 import { figuresOfVersion } from "./restatement-figures.js";
 import { recordReplacement } from "./record-replacement.js";
@@ -347,6 +359,56 @@ describe("correcting a credit", () => {
         ),
       replacement,
     );
+  });
+});
+
+describe("earlierCorrectionsOf", () => {
+  /** A correction of `target` by `total`, with one line of the same amount. */
+  async function correction(target: SaleId, total: string): Promise<SaleId> {
+    const id = await sale({ total, correctsSaleId: target });
+    const cents = Math.round(Number(total) * 100);
+    await suite.db.insert(saleLines).values({
+      saleId: id,
+      lineNo: 1,
+      name: "Burger",
+      descriptions: {},
+      quantity: -1000,
+      unitPrice: -cents,
+      vatRate: 1000,
+      lineTotal: cents,
+      lineGross: cents,
+    });
+    return id;
+  }
+
+  const read = (target: SaleId, upTo?: SaleId) =>
+    withTransaction(suite.db, async (tx) => {
+      const { corrections, lines } = await earlierCorrectionsOf(tx, target, upTo);
+      return { corrections: corrections.map((row) => row.id), lines: lines.map((row) => row.saleId) };
+    });
+
+  it("counts only the corrections written up to and including the bound, and every one without it", async () => {
+    const ticket = await sale({ total: "9.00" });
+    const part = await correction(ticket, "-3.00");
+    const rest = await correction(ticket, "-6.00");
+    expect(await read(ticket, part)).toEqual({ corrections: [part], lines: [part] });
+    expect(await read(ticket, rest)).toEqual({ corrections: [part, rest], lines: [part, rest] });
+    expect(await read(ticket)).toEqual({ corrections: [part, rest], lines: [part, rest] });
+  });
+
+  it("bounds the replaced invoice's corrections and the replacement's alike", async () => {
+    const ticket = await sale({ total: "9.00" });
+    const before = await correction(ticket, "-1.00");
+    const replacement = await sale({
+      total: "9.00",
+      correctsSaleId: ticket,
+      replacesOriginal: true,
+    });
+    const part = await correction(replacement, "-2.00");
+    const rest = await correction(replacement, "-6.00");
+    expect((await read(replacement, before)).corrections).toEqual([before]);
+    expect((await read(replacement, part)).corrections).toEqual([before, part]);
+    expect((await read(replacement, rest)).corrections).toEqual([before, part, rest]);
   });
 });
 
