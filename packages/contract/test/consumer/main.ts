@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import {
   pairingPayload,
   pairingV4Payload,
@@ -265,3 +267,7 @@ assert.deepEqual(validateSpanishNif("b 1234567-4"), {
 });
 assert.deepEqual(validateSpanishNif("B12345678"), { valid: false, reason: "checksum" });
 assert.equal(validateSpanishNifFromEntry, validateSpanishNif);
+assert.doesNotMatch(
+  readFileSync(fileURLToPath(import.meta.resolve("@waitron/contract/spanish-nif")), "utf8"),
+  /^\s*import\b|\bfrom\s+["']/m,
+);

@@ -413,9 +413,9 @@ the no-op regime was a package with an empty runtime duty and `apps/server` impo
 ## A country pack is a browser-safe preset over modules, not a module
 
 Generic contracts live in `@waitron/country`; each country owns its validation and geography in a
-separate package, except that Spain's tax number check lives in `@waitron/contract`, so Waitron
-Cloud's billing, which can use only the published contract, checks a number exactly as Waitron does,
-and `country-es` re-exports it; and `@waitron/country-packs` is the only package that names every installed
+separate package. The exception is Spain's tax number check: it lives in `@waitron/contract`, which
+Waitron Cloud installs from the registry, so Cloud's billing can use Waitron's own check, and
+`country-es` re-exports it. `@waitron/country-packs` is the only package that names every installed
 country implementation. Packs name module and fiscal contribution ids as strings and never carry an
 external-provider credential. Setup derives geography-dependent values in the browser and repeats the
 derivation at the server boundary. Guarded by `scripts/module-seams.test.ts`; designed and built in

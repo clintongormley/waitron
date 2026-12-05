@@ -119,7 +119,7 @@ from the registry): that entry point loads none of the signing code, which needs
 Run the unit tests and the independent installed-package checks:
 
 ```sh
-pnpm --filter @waitron/contract exec vitest run src/signing/pairing-proof.test.ts src/signing/installation-proof.test.ts src/signing/access-lease.test.ts src/membership-document.test.ts src/spanish-nif.test.ts
+pnpm --filter @waitron/contract test
 pnpm --filter @waitron/contract test:package
 ```
 
