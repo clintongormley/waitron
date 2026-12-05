@@ -151,6 +151,7 @@ it.each([false, true])(
     )!;
     expect(receipt.checked).toBe(false);
     await pressKeys(el, ["2", "0", ".", "2", "5"]);
+    expect(receipt.label).toBe(`Their own receipt for ${money("20.25")}`);
     expect(text(find(el, "[data-amount-remainder]"))).toBe(
       `Still to pay after this ${money("60.27")}`,
     );
