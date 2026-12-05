@@ -1020,17 +1020,17 @@ export class WtDataTable<Row = unknown> extends LitElement {
   private readonly seededBranches = new Set<string>();
   #restored = false;
   /** A CSS condition cannot read a token, so the width is compared here and the host carries the
-   * answer as `narrow`. Setting it inside the callback would let rules keyed on `narrow` resize
-   * the box this observer watches, which Chromium reports as a ResizeObserver loop. */
-  readonly #scrollObserver = new ResizeObserver((entries) => {
-    for (const { contentRect } of entries) this.#scrollWidth = contentRect.width;
+   * answer as `narrow`. Setting it inside the callback would let rules keyed on it resize the box
+   * this observer watches, which Chromium reports as a ResizeObserver loop. The frame reads the
+   * width as the first draw does, never the entry's fractional width, which can fall on the other
+   * side of 440. */
+  readonly #scrollObserver = new ResizeObserver(() => {
     if (this.#narrowFrame !== null) return;
     this.#narrowFrame = requestAnimationFrame(() => {
       this.#narrowFrame = null;
-      this.toggleAttribute("narrow", this.#scrollWidth <= NARROW_TABLE_WIDTH);
+      this.measureWidth();
     });
   });
-  #scrollWidth = 0;
   #narrowFrame: number | null = null;
   /** Watched while column widths are held, a column has a filter or the table is searchable. Its
    * effects wait a frame: run inside the callback, they make Chromium report "ResizeObserver loop
@@ -1112,8 +1112,17 @@ export class WtDataTable<Row = unknown> extends LitElement {
     }
     if (!this.isConnected || scroll === this.#observedScroll) return;
     if (this.#observedScroll) this.#scrollObserver.unobserve(this.#observedScroll);
-    if (scroll) this.#scrollObserver.observe(scroll);
     this.#observedScroll = scroll;
+    if (!scroll) return;
+    this.measureWidth();
+    this.#scrollObserver.observe(scroll);
+  }
+
+  /** Takes the phone layout or not from the scrolling box's whole-pixel width now; a hidden box's 0
+   * changes nothing. A screen showing a table it drew hidden calls this, or it follows a frame later. */
+  measureWidth(): void {
+    const width = this.#observedScroll?.clientWidth ?? 0;
+    if (width > 0) this.toggleAttribute("narrow", width <= NARROW_TABLE_WIDTH);
   }
 
   #cancelNarrowFrame(): void {

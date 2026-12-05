@@ -328,6 +328,106 @@ test.each([
   },
 );
 
+test.each(
+  [
+    ["a 390 px", "width: 390px", true],
+    ["a 442 px", "width: 442px", true],
+    ["a 443 px", "width: 443px", false],
+    ["a wide", "width: 1280px", false],
+    ["an 800 px, scaled to 400 px on screen,", "width: 800px; transform: scale(0.5)", false],
+  ].flatMap(([place, style, narrow]) => [
+    ["tree", place, style, narrow, { rowParent: (item: Item) => item.parent }],
+    ["dense-row", place, style, narrow, { denseRows: true }],
+  ]) as [string, string, string, boolean, Partial<WtDataTable<Item>>][],
+)(
+  "a %s table first put in %s place draws its phone layout or not from the first frame",
+  async (_, __, style, narrow, props) => {
+    const place = await mount(`<div style="${style}"></div>`);
+    const el = document.createElement("wt-data-table") as WtDataTable<Item>;
+    Object.assign(
+      el,
+      { rows: items, columns: [nameColumn], rowKey: (item: Item) => item.id },
+      props,
+    );
+    el.setAttribute("aria-label", "Items");
+    place.append(el);
+    await el.updateComplete;
+    expect(el.hasAttribute("narrow")).toBe(narrow);
+    await frames();
+    expect(el.hasAttribute("narrow")).toBe(narrow);
+  },
+);
+
+test.each(
+  ["442.25", "442.5", "442.75"].flatMap((width) => [
+    ["tree", width, { rowParent: (item: Item) => item.parent }],
+    ["dense-row", width, { denseRows: true }],
+  ]) as [string, string, Partial<WtDataTable<Item>>][],
+)(
+  "a %s table first put in a %s px place keeps the phone layout or not it drew on its first frame",
+  async (_, width, props) => {
+    const place = await mount(`<div style="width: ${width}px"></div>`);
+    const el = document.createElement("wt-data-table") as WtDataTable<Item>;
+    Object.assign(
+      el,
+      { rows: items, columns: [nameColumn], rowKey: (item: Item) => item.id },
+      props,
+    );
+    el.setAttribute("aria-label", "Items");
+    place.append(el);
+    await el.updateComplete;
+    const first = el.hasAttribute("narrow");
+    await frames();
+    expect(el.hasAttribute("narrow")).toBe(first);
+  },
+);
+
+test.each([
+  ["tree", 390, true, { rowParent: (item: Item) => item.parent }],
+  ["tree", 1280, false, { rowParent: (item: Item) => item.parent }],
+  ["dense-row", 390, true, { denseRows: true }],
+  ["dense-row", 1280, false, { denseRows: true }],
+])(
+  "a %s table drawn hidden and measured when shown %i px wide has its phone layout or not from its first visible frame, and follows later resizes",
+  async (_kind, width, narrow, props) => {
+    const place = await mount(`<div hidden style="width: ${width}px"></div>`);
+    const el = document.createElement("wt-data-table") as WtDataTable<Item>;
+    Object.assign(
+      el,
+      { rows: items, columns: [nameColumn], rowKey: (item: Item) => item.id },
+      props,
+    );
+    el.setAttribute("aria-label", "Items");
+    place.append(el);
+    const errors: string[] = [];
+    const record = (event: ErrorEvent) => errors.push(event.message);
+    addEventListener("error", record);
+    onTestFinished(() => removeEventListener("error", record));
+    await el.updateComplete;
+    await frames();
+    expect(el.hasAttribute("narrow")).toBe(false);
+    // Made after the table's own watcher, so it hears the first visible width after the table does,
+    // in the same rendering step.
+    const shown = new Promise<boolean>((resolve) => {
+      const probe = new ResizeObserver(([entry]) => {
+        if (entry!.contentRect.width === 0) return;
+        probe.disconnect();
+        resolve(el.hasAttribute("narrow"));
+      });
+      probe.observe(part(el, ".scroll"));
+    });
+    place.hidden = false;
+    el.measureWidth();
+    expect(await shown).toBe(narrow);
+    await frames();
+    expect(el.hasAttribute("narrow")).toBe(narrow);
+    place.style.width = narrow ? "1280px" : "390px";
+    await frames();
+    expect(el.hasAttribute("narrow")).toBe(!narrow);
+    expect(errors).toEqual([]);
+  },
+);
+
 test("the toolbar's buttons and the Customise dialog's grips and eyes each draw a picture", async () => {
   const el = await itemTable();
   await userEvent.click(part(el, ".columns-trigger"));

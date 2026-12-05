@@ -305,7 +305,7 @@ describe("department list", () => {
           expect(bounds.right).toBeLessThanOrEqual(service.left);
           expect(bounds.top).toBeGreaterThanOrEqual(previousBottom);
           const link = note.querySelector("a")!;
-          expect(link.getClientRects()).toHaveLength(1);
+          expect(link.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right);
           expect(link.getBoundingClientRect().right).toBeLessThanOrEqual(service.left);
           previousBottom = bounds.bottom;
         }

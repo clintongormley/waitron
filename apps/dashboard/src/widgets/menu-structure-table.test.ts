@@ -5024,7 +5024,10 @@ it.each(
       expect(Math.abs(b.height - h.height)).toBeLessThanOrEqual(0.5);
       const cell = box.closest("td")!;
       const grip = cell.querySelector<HTMLElement>('[part~="drag-grip"]');
-      if (grip) expect(b.right).toBeLessThanOrEqual(grip.getBoundingClientRect().left);
+      // A phone-width structure hides the grip while selecting; a wide one puts it beside the box.
+      if (grip && width === 390) expect(getComputedStyle(grip).display).toBe("none");
+      if (grip && width === 1280)
+        expect(b.right).toBeLessThanOrEqual(grip.getBoundingClientRect().left);
       expect(b.right).toBeLessThanOrEqual(cell.nextElementSibling!.getBoundingClientRect().left);
     }
 

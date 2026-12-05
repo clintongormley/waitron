@@ -95,6 +95,7 @@ export const structureRowStyles = css`
   wt-data-table::part(thumb-placeholder),
   wt-data-table::part(product-media),
   wt-data-table::part(swatch-button),
+  wt-data-table::part(swatch-box),
   wt-data-table::part(folder-frame) {
     display: inline-flex;
     align-items: center;

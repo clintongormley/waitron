@@ -195,8 +195,10 @@ export class DepartmentsList extends LitElement {
         white-space: normal;
         overflow-wrap: anywhere;
       }
+      /* Its own line when it does not fit beside the note, wrapping only when wider than that line. */
       wt-data-table::part(setup-link) {
-        white-space: nowrap;
+        display: inline-block;
+        max-inline-size: 100%;
       }
       wt-data-table::part(setup-issue)::before {
         content: "";

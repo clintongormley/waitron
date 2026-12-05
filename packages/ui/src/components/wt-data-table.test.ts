@@ -2237,6 +2237,9 @@ test("a tree aligns an end-aligned column to the end and the rest to the start",
 
 test("each level of a tree is indented one step further than the level above it", async () => {
   const el = await treeTable();
+  el.style.width = "600px";
+  await frames();
+  expect(el.hasAttribute("narrow")).toBe(false);
   host.style.setProperty("--wt-space-4", "16px");
   const indent = (key: string) =>
     getComputedStyle(
@@ -2276,6 +2279,9 @@ test("an always-open tree can draw its hierarchy without empty arrow spaces", as
 
 test("a row with no children keeps a spacer as wide as a toggle, so the labels line up", async () => {
   const el = await treeTable();
+  el.style.width = "600px";
+  await frames();
+  expect(el.hasAttribute("narrow")).toBe(false);
   host.style.setProperty("--wt-tap-min", "44px");
   const spacer = el.shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="eggs"] .tree-spacer');
   expect(spacer).not.toBeNull();

@@ -2247,13 +2247,47 @@ it("keeps touch scrolling on the name cell and starts a drag from its grip", asy
 });
 
 describe("the product list at phone width", () => {
-  // A long unbroken product name widens the name column past a phone's screen.
+  it.each([
+    [390, true, true],
+    [800, false, true],
+    [1280, false, false],
+  ])("draws its %i px layout from the first frame", async (width, phone, compact) => {
+    const previous = [window.innerWidth, window.innerHeight] as const;
+    try {
+      await page.viewport(width, 844);
+      const { host } = await mountWidget<HTMLElement>("div", {});
+      const el = document.createElement("dashboard-product-list") as ProductList;
+      el.products = treeProducts();
+      const layout = () => {
+        const table = el.shadowRoot!.querySelector("wt-data-table")!;
+        return {
+          phone: table.hasAttribute("data-phone"),
+          compact: table.hasAttribute("data-compact-products"),
+          narrow: table.hasAttribute("narrow"),
+        };
+      };
+      const firstFrame = new Promise<ReturnType<typeof layout>>((resolve) =>
+        requestAnimationFrame(() => resolve(layout())),
+      );
+      host.append(el);
+      expect(await el.updateComplete, "nothing changed while the first update ran").toBe(true);
+      const table = el.shadowRoot!.querySelector("wt-data-table")!;
+      await table.updateComplete;
+      expect(await firstFrame).toEqual({ phone, compact, narrow: phone });
+      for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
+      expect(layout()).toEqual({ phone, compact, narrow: phone });
+    } finally {
+      await page.viewport(...previous);
+    }
+  });
+
+  // A long unbroken product name, which the phone layout wraps rather than widening the table.
   const phoneProducts = () => [
     product({ id: "a" }),
     product({ id: "b", name: "Homemade-croquettes-with-cured-ham-and-blue-country-cheese" }),
   ];
   it.each(["en-GB", "es-ES"])(
-    "keeps every product row's menu on screen and uncovered at 390 px while the other columns scroll sideways (%s)",
+    "keeps every product row's menu on screen and uncovered at 390 px, with a long name wrapped inside the table's width (%s)",
     async (locale) => {
       const width = window.innerWidth,
         height = window.innerHeight;
@@ -2266,11 +2300,37 @@ describe("the product list at phone width", () => {
           products: phoneProducts(),
         });
         await tableRoot(el);
-        expectRowMenusOnScreen(
-          el.shadowRoot!.querySelector("wt-data-table")!,
-          3,
-          'wt-row-actions[data-test^="actions-"]',
-        );
+        const table = el.shadowRoot!.querySelector("wt-data-table")!;
+        await vi.waitFor(() => expect(table.hasAttribute("data-phone")).toBe(true));
+        expect(table.hasAttribute("narrow")).toBe(true);
+        const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+        expect(scroll.scrollWidth).toBe(scroll.clientWidth);
+        expectRowMenusOnScreen(table, 3, 'wt-row-actions[data-test^="actions-"]', false);
+      } finally {
+        setLocale(before);
+        await page.viewport(width, height);
+      }
+    },
+  );
+
+  it.each(["en-GB", "es-ES"])(
+    "keeps every product row's menu on screen and uncovered at 390 px while the optional columns scroll sideways (%s)",
+    async (locale) => {
+      const width = window.innerWidth,
+        height = window.innerHeight;
+      const before = currentLocale();
+      try {
+        setLocale(locale);
+        showColumns("course", "modifiers", "ordering", "allergens", "dietary");
+        await page.viewport(390, 844);
+        expect(window.innerWidth).toBe(390);
+        const { el } = await mountWidget<ProductList>("dashboard-product-list", {
+          products: phoneProducts(),
+        });
+        await tableRoot(el);
+        const table = el.shadowRoot!.querySelector("wt-data-table")!;
+        await vi.waitFor(() => expect(table.hasAttribute("data-phone")).toBe(true));
+        expectRowMenusOnScreen(table, 3, 'wt-row-actions[data-test^="actions-"]');
       } finally {
         setLocale(before);
         await page.viewport(width, height);
@@ -2852,11 +2912,11 @@ describe("the product list at phone width", () => {
         showColumns("course", "modifiers", "ordering", "allergens", "dietary");
         const { el, root } = await mountLong();
         const scroll = root.querySelector<HTMLElement>(".scroll")!;
-        scroll.scrollLeft = 120;
-        expect(scroll.scrollLeft).toBe(120);
+        scroll.scrollLeft = 100;
+        expect(scroll.scrollLeft).toBe(100);
         await openEverything(el, root);
         await frames();
-        expect(scroll.scrollLeft).toBe(120);
+        expect(scroll.scrollLeft).toBe(100);
         scroll.scrollLeft = 0;
         expectNamesClear(await nameTexts(root), everyRow);
       }),
@@ -4144,7 +4204,8 @@ describe("a product's variants in the list", () => {
     dish.name = "Mushroom croquettes with roasted garlic and aged sheep cheese";
     dish.available = false;
     const { table, root } = await mountDeli({ products: [dish] });
-    await vi.waitFor(() => expect(table.hasAttribute("narrow")).toBe(true));
+    await vi.waitFor(() => expect(table.hasAttribute("data-phone")).toBe(true));
+    expect(table.hasAttribute("narrow")).toBe(true);
     const filter = root.querySelector<WtCombobox>('wt-combobox[data-filter="available"]')!;
     await chooseOption(filter, "no");
     await table.updateComplete;
@@ -4168,7 +4229,8 @@ describe("a product's variants in the list", () => {
           product({ id: "ale", name: "Ale", available: false }),
         ],
       });
-      await vi.waitFor(() => expect(table.hasAttribute("narrow")).toBe(true));
+      await vi.waitFor(() => expect(table.hasAttribute("data-phone")).toBe(true));
+      expect(table.hasAttribute("narrow")).toBe(true);
       await choose(el, "available", "no");
       expect(rowKeys(root).filter((key) => !key.startsWith("folder:"))).toEqual(["ale"]);
       const row = root.querySelector('tr[data-row-key="ale"]')!;
@@ -4408,7 +4470,6 @@ describe("a product's variants in the list", () => {
         await page.viewport(width, 844);
         const { table, root } = await mountDeli();
         await openVariants(root, table, "cecina");
-        // The table turns narrow a frame after it resizes.
         for (let i = 0; i < 3; i += 1) await new Promise(requestAnimationFrame);
         expect(table.hasAttribute("narrow")).toBe(width === 390);
         expect(rowKeys(root)).toEqual([
@@ -4832,7 +4893,6 @@ describe("the Products tree's Name column", () => {
       await page.viewport(restore.width, restore.height);
     });
 
-    /** The table sets `narrow` a frame after it resizes; three frames cover that and the layout. */
     async function mountPhone(props: Partial<ProductList> = {}) {
       const mounted = await mountDeep(props);
       for (let i = 0; i < 3; i += 1) await new Promise(requestAnimationFrame);
@@ -7287,6 +7347,8 @@ it.each(
       ],
     });
     el.parentElement!.setAttribute("data-theme", theme);
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await vi.waitFor(() => expect(table.hasAttribute("data-phone")).toBe(width === 390));
 
     const header = root.querySelector<HTMLInputElement>("[data-test=select-all]")!;
     expect(header).not.toBeNull();
@@ -7300,7 +7362,11 @@ it.each(
       expect(Math.abs(b.height - h.height)).toBeLessThanOrEqual(0.5);
       const cell = box.closest("td")!;
       const grip = cell.querySelector<HTMLElement>('[part~="drag-grip"]');
-      if (grip) expect(b.right).toBeLessThanOrEqual(grip.getBoundingClientRect().left);
+      // A phone-width tree stacks the checkbox above the grip; a wide one puts them side by side.
+      if (grip && width === 390)
+        expect(b.bottom).toBeLessThanOrEqual(grip.getBoundingClientRect().top);
+      if (grip && width === 1280)
+        expect(b.right).toBeLessThanOrEqual(grip.getBoundingClientRect().left);
       expect(b.right).toBeLessThanOrEqual(cell.nextElementSibling!.getBoundingClientRect().left);
     }
 

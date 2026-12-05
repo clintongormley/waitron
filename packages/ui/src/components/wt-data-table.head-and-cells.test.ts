@@ -680,6 +680,7 @@ test.each([false, true])(
     el.style.width = "540px";
     el.denseRows = true;
     await el.updateComplete;
+    await vi.waitFor(() => expect(el.hasAttribute("narrow")).toBe(false));
     expect(getComputedStyle(cell).paddingBlock).toBe("2px");
     expect(box(row).height).toBeGreaterThanOrEqual(48);
     expect(box(row).height).toBeLessThanOrEqual(52);
