@@ -332,7 +332,7 @@ The page is in Spanish when your browser prefers Spanish, and in English otherwi
 
 ## Check handover intervals {#reconciliation}
 
-After an emergency handover, open **Handover intervals** under **System**, to check the period
+After an emergency switch, open **Handover intervals** under **System**, to check the period
 whose activity may be missing. You need permission to view reports. The list shows the previous
 and new main boxes, the latest sale or order time in the copy, the declaration and activation times, and
 the reason entered at takeover. All times use the venue's time zone. **Unknown** means the copy
@@ -356,7 +356,19 @@ readable kind beside their original type code. Corrections and cancellations app
 read more; **Refresh invoices** returns to the first page.
 
 Tracking starts with this feature. Invoices already held in a copy are not added, so an empty
-list is not a complete history of earlier returns. The list does not identify duplicates.
+list is not a complete history of earlier returns. To find a bill invoiced on both boxes, use
+**Bills from before a switch or restore** below.
+
+**Bills from before a switch or restore** lists every bill that was open or printed in the copy
+this box started from, and how it ended. **Not answered yet** means the till still asks
+[**Has this table paid?**](table-service.md#copied-bill) for it: answer it on its table.
+**From staff's answer; no returned invoice is linked to this bill**, **Received, no payment** and
+**Printed on the old box, no payment** describe what the old box has returned so far: once the
+switch's row above shows **Inventory receipt confirmed**, nothing more will come, so give those
+bills to your accountant. **Two invoices** means both boxes were paid for the bill: if the guests
+paid twice, refund this box's payment ([how](table-service.md#give-money-back)); a correction
+number under this box's invoice means that is done. With permission to download reports,
+**Download spreadsheet** saves the same list for your accountant.
 
 The report notice also tells you when returned invoices are recorded, independently of the dates
 you select. Follow the notice’s **Check handover intervals** link; **Returned invoices** is below

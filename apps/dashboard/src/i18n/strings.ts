@@ -132,7 +132,7 @@ export const en = {
   "permission.node.manage": "Manage boxes",
 
   "handover_warning.unconfirmed":
-    "An emergency handover is recorded. Check the handover dates before using these figures.",
+    "An emergency switch is recorded. Check the handover dates before using these figures.",
   "handover_warning.returned":
     "Invoices returned from another main box are recorded. This notice is independent of the dates selected here. Do not add the list’s amounts to report totals.",
   "handover_warning.unavailable":
