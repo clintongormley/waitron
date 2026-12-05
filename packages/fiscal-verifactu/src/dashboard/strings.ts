@@ -356,7 +356,7 @@ const en = {
   "fiscal_filing.refused.no_full_corrective_series":
     "This box has no series for corrective invoices, so nothing was sent. Waitron makes one when it sets up, restores or promotes a box, so this is a fault in Waitron; the case stays open.",
   "fiscal_filing.refused.correction_breakdown":
-    "The corrective invoice's VAT, rate by rate, does not add up to its total, so nothing was sent.",
+    "The corrective receipt's bases and VAT, rate by rate, do not add up to its total, so nothing was sent.",
   "fiscal_filing.refused.taxpayer_domicile":
     "The business has no registered address, which a full invoice must show, so nothing was sent. The invoice was issued with one, so this is a fault in Waitron; the case stays open.",
   "fiscal_filing.cause.fiscal.registro_rechazado": "Refused",
@@ -781,7 +781,7 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.refused.no_full_corrective_series":
     "Este servidor no tiene una serie para facturas rectificativas, así que no se ha enviado nada. Waitron la crea al configurar, restaurar o promocionar un servidor, así que es un fallo de Waitron; el caso sigue abierto.",
   "fiscal_filing.refused.correction_breakdown":
-    "El IVA de la factura rectificativa, tipo por tipo, no suma su total, así que no se ha enviado nada.",
+    "Las bases y el IVA del ticket rectificativo, tipo por tipo, no suman su total, así que no se ha enviado nada.",
   "fiscal_filing.refused.taxpayer_domicile":
     "La empresa no tiene domicilio fiscal, que una factura completa debe mostrar, así que no se ha enviado nada. La factura se emitió con él, así que es un fallo de Waitron; el caso sigue abierto.",
   "fiscal_filing.cause.fiscal.registro_rechazado": "Rechazado",

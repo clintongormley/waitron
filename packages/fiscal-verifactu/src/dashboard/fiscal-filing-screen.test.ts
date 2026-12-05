@@ -1397,16 +1397,16 @@ describe("putting a case right", () => {
     expect(remedyCalls(request)[0]![2]).toMatchObject({ facts: { description: exactly } });
   });
 
-  it("says nothing was sent when a corrective's VAT split does not add up to its total", () => {
+  it("says nothing was sent when a corrective's bases and VAT do not add up to its total", () => {
     const key = REFUSAL_WORDS["sale.correction_breakdown_invalid"];
     expect(key).toBeDefined();
     setLocale("en");
     expect(t(key)).toBe(
-      "The corrective invoice's VAT, rate by rate, does not add up to its total, so nothing was sent.",
+      "The corrective receipt's bases and VAT, rate by rate, do not add up to its total, so nothing was sent.",
     );
     setLocale("es");
     expect(t(key)).toBe(
-      "El IVA de la factura rectificativa, tipo por tipo, no suma su total, así que no se ha enviado nada.",
+      "Las bases y el IVA del ticket rectificativo, tipo por tipo, no suman su total, así que no se ha enviado nada.",
     );
   });
 
