@@ -67,6 +67,20 @@ export async function pressCashFoot(host: LitElement): Promise<void> {
   await settle(host);
 }
 
+/** The element with focus, found through every open shadow root. */
+export function deepActive(): Element | null {
+  let focused = document.activeElement;
+  while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
+  return focused;
+}
+
+/** The native button inside the Cash screen's top bar Back. */
+export const cashBackButton = (host: LitElement) =>
+  root(host)
+    .querySelector("[data-cash-pay] wt-top-bar")
+    ?.shadowRoot!.querySelector("wt-button")
+    ?.shadowRoot!.querySelector("button") ?? null;
+
 /** Fires the Cash screen's top bar `wt-back`. */
 export async function backFromCash(host: LitElement): Promise<void> {
   root(host)

@@ -6,6 +6,7 @@ import type { BillBalance } from "../api/payments-api.js";
 import { moneyPlus } from "../state/bill-payment.js";
 import type { PaidShare, ShareRun } from "../state/share-run.js";
 import type { TillNavigation } from "../till-navigation.js";
+import { focusIn } from "./focus-in.js";
 
 export const PEOPLE = /^[1-9]\d{0,2}$/;
 export type PayHistory = Pick<
@@ -65,22 +66,6 @@ export class SplitOpening {
     const now = shown(this.#source());
     if (startsFrom(now) !== this.#from) this.#kept = null;
     return { ...now, keptCount: this.#kept };
-  }
-}
-
-/** Focuses the first of `selectors` found in `host` once it has rendered, entering a top bar's
- * back control. */
-async function focusIn(host: ReactiveElement, ...selectors: string[]): Promise<void> {
-  await host.updateComplete;
-  for (const selector of selectors) {
-    let found = host.shadowRoot?.querySelector<HTMLElement>(selector);
-    if (found?.localName === "wt-top-bar") {
-      await (found as ReactiveElement).updateComplete;
-      found = found.shadowRoot!.querySelector<HTMLElement>("wt-button");
-    }
-    if (found === null || found === undefined) continue;
-    await (found as Partial<ReactiveElement>).updateComplete;
-    return found.focus();
   }
 }
 

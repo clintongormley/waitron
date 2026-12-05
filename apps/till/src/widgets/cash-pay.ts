@@ -27,6 +27,7 @@ import { cashTyped, roundCashAmounts } from "../state/cash-amounts.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { amountEntry } from "./till-amount-entry.js";
 import { CashFit, compactKeys } from "./compact-keys.js";
+import { focusIn } from "./focus-in.js";
 
 export function cashDraft(
   leave: LeaveCoordinator | undefined,
@@ -508,11 +509,15 @@ export type CashHostScreen = Omit<
 };
 
 /** The full-screen Cash a dialog shows in place of its sheet: the cash chosen, its leave-guard draft
- * and the keypad fitted to the screen. Back leaves it without asking. */
+ * and the keypad fitted to the screen. Back leaves it without asking. Opening it focuses its Back,
+ * not the cash field, so a phone shows no keyboard of its own; closing it focuses the control that
+ * opened it, if the sheet still draws one. */
 export class CashPayHost {
   #shown = false;
   #tendered = "";
   #typed = false;
+  /** A selector, in the host, for the control that opened Cash. */
+  #opener?: string;
   readonly #host: LitElement;
   readonly #fit: CashFit;
   #draft?: DraftScope<string>;
@@ -531,8 +536,11 @@ export class CashPayHost {
     return this.#tendered;
   }
 
-  open(leave: LeaveCoordinator | undefined): void {
+  /** `opener` selects, in the host, the control that opened Cash; without it, the last one stays. */
+  open(leave: LeaveCoordinator | undefined, opener?: string): void {
+    const opening = !this.#shown;
     this.#shown = true;
+    this.#opener = opener ?? this.#opener;
     this.#draft ??= cashDraft(
       leave,
       this.#host,
@@ -544,15 +552,19 @@ export class CashPayHost {
       },
     );
     this.#host.requestUpdate();
+    if (opening) void focusIn(this.#host, "[data-cash-pay] wt-top-bar");
   }
 
   /** Leaves Cash and drops its cash, asking nothing. */
   close(): void {
+    const opener = this.#shown ? this.#opener : undefined;
     this.release();
     this.#tendered = "";
     this.#typed = false;
     this.#shown = false;
+    this.#opener = undefined;
     this.#host.requestUpdate();
+    if (opener !== undefined) void focusIn(this.#host, opener);
   }
 
   /** Stops guarding the cash, keeping it shown. */

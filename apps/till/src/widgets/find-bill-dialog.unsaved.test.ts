@@ -9,7 +9,9 @@ import "./find-bill-dialog.js";
 import type { FindBillPayDetail, TillFindBillDialog } from "./find-bill-dialog.js";
 import {
   backFromCash,
+  cashBackButton,
   cashScreen,
+  deepActive,
   cashField,
   cashFoot,
   pressCollect,
@@ -115,6 +117,24 @@ for (const route of ["Back", "Escape"]) {
     await expect.poll(() => app.closes).toBe(1);
     expect((await question(app)).open).toBe(false);
     expect(app.submitted).toEqual([]);
+  });
+}
+for (const [opener, route] of [
+  ["[data-cash]", "Escape"],
+  ["[data-collect]", "Back"],
+] as const) {
+  it(`Cash opened from ${opener} takes focus to its Back, and ${route} hands it back`, async () => {
+    const { form } = await mount();
+    await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>(opener)!);
+    await form.updateComplete;
+    expect(cashScreen(form)).not.toBeNull();
+    await expect.poll(deepActive).toBe(cashBackButton(form));
+    await userEvent.keyboard(route === "Back" ? "{Enter}" : "{Escape}");
+    await form.updateComplete;
+    expect(cashScreen(form)).toBeNull();
+    await expect
+      .poll(deepActive)
+      .toBe(form.shadowRoot!.querySelector(opener)!.shadowRoot!.querySelector("button"));
   });
 }
 it("a Full invoice instead the unsaved question kept leaves a later Escape opening no receipt", async () => {

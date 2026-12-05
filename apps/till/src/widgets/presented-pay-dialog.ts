@@ -247,9 +247,9 @@ export class TillPresentedPayDialog extends LitElement {
     return this.#cash.shown && !this.scanning;
   }
 
-  #openCash(): void {
+  #openCash(opener: string): void {
     this.#leave ??= leaveCoordinatorFor(this);
-    this.#cash.open(this.#leave);
+    this.#cash.open(this.#leave, opener);
   }
 
   #backFromCash(): void {
@@ -365,7 +365,7 @@ export class TillPresentedPayDialog extends LitElement {
     if (!this.open || this.busy || !this.#offered() || this.#held()) return;
     if (this.method === "cash" && !this.#cash.shown) {
       this.#methodBeforeCash = "cash";
-      this.#openCash();
+      this.#openCash("[data-presented-pay-take]");
       return;
     }
     if (this.method === "cash" && !this.#cashCheck().ready) return;
@@ -623,7 +623,7 @@ export class TillPresentedPayDialog extends LitElement {
         if (this.busy || this.confirmation !== undefined) return;
         this.#methodBeforeCash = this.method;
         this.method = method;
-        this.#openCash();
+        this.#openCash('input[name="method"][value="cash"]');
       }}
     >
       <input
