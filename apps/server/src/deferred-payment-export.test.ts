@@ -306,7 +306,10 @@ describe("listDeferredPaymentInvoices", () => {
       cookie,
       "POST",
       `/api/transactions/${sale!.id}/customer-change`,
-      { submissionId: randomUUID(), recipient: { ...RECIPIENT, legalName: "Cliente Nuevo SL" } },
+      {
+        submissionId: randomUUID(),
+        recipient: { ...RECIPIENT, legalName: "Quayside Provisions SL" },
+      },
     );
     expect(changed.status, JSON.stringify(changed.json)).toBe(200);
     const day = closedDay(party.tabId);
@@ -314,7 +317,7 @@ describe("listDeferredPaymentInvoices", () => {
     expect(
       (await list(day, day)).find((row) => row.invoiceNumber === numberOf(sale!.id)),
     ).toMatchObject({
-      recipientName: "Cliente Nuevo SL",
+      recipientName: "Quayside Provisions SL",
       recipientTaxId: RECIPIENT.taxId,
       total: "12.00",
     });
