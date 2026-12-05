@@ -372,10 +372,15 @@ export class PrintersScreen extends LitElement {
     css`
       :host {
         display: block;
+        container-type: inline-size;
       }
       wt-data-table::part(printer-meta) {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
+      }
+      wt-data-table::part(printer-add-again) {
+        max-inline-size: 50cqi;
+        white-space: normal;
       }
       wt-data-table::part(printer-name) {
         text-align: start;
@@ -4060,7 +4065,7 @@ export class PrintersScreen extends LitElement {
               @click=${(event: Event) =>
                 this.#showPrinterStatus(idOf(r), event.currentTarget as HTMLElement)}
               >${nameOf(r)}</wt-button
-            >${r.kind === "a4" ? this.#testPages.noteFor(r.row) : r.printer.active ? nothing : html`<div part="printer-meta" data-test=${`printer-add-again-${r.printer.id}`}>${t("printers.add_again_hint")}</div>`}`,
+            >${r.kind === "a4" ? this.#testPages.noteFor(r.row) : r.printer.active ? nothing : html`<div part="printer-meta printer-add-again" data-test=${`printer-add-again-${r.printer.id}`}>${t("printers.add_again_hint")}</div>`}`,
       },
       {
         key: "paper",

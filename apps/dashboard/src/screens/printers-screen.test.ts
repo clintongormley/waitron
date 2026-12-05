@@ -1543,6 +1543,36 @@ describe("printer configuration tabs", () => {
 });
 
 describe("the Printers tab at phone width", () => {
+  it.each([
+    [320, "ca-ES", "Torna a afegir aquesta impressora per fer-la servir."],
+    [390, "ca-ES-valencia", "Torna a afegir esta impressora per a usar-la."],
+  ] as const)(
+    "wraps the full disabled-printer hint at %d px in %s",
+    async (width, locale, wording) => {
+      const previous = currentLocale();
+      const { innerWidth, innerHeight } = window;
+      setLocale(locale);
+      try {
+        await page.viewport(width, 844);
+        const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+          api: stubApi(),
+        });
+        await flush(el);
+        await selectTab(el, "printers");
+        await document.fonts.ready;
+
+        const hint = q(el, "[data-test=printer-add-again-p2]")!;
+        expect.soft(hint.textContent?.trim()).toBe(wording);
+        const textRange = document.createRange();
+        textRange.selectNodeContents(hint);
+        expect(textRange.getClientRects().length).toBeGreaterThan(1);
+      } finally {
+        setLocale(previous);
+        await page.viewport(innerWidth, innerHeight);
+      }
+    },
+  );
+
   // A long printer name, and a printer whose last print names its agent, widen the name and "last
   // seen by" columns. Each width and language also runs with larger text, in Verdana, and with both.
   const phonePrinters: Printer[] = [
