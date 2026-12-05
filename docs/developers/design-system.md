@@ -3961,7 +3961,9 @@ fixed. On all of them but a changed dish and the Counter's payment choices, the 
 presses that action: the till sends a hardware Enter pressed while nothing has focus to the keypad
 on screen, and on the payment choices that would start a card charge. On Find a bill, a part refund
 and Close drawer's amount left, it presses the action only once the amount has been typed on since
-it was filled in, so a stray Enter does not move money with an amount nobody entered.
+it was filled in, and on the Counter's card entry for another card machine (or a till with no card
+reader) only once the tip has been typed on since the entry opened, so a stray Enter does not move
+money or record a payment with an amount nobody entered.
 
 Server code that prints a quantity imports `formatDecimalInput` from `@waitron/ui-core/decimal-input`,
 which loads no component.

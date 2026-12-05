@@ -6,15 +6,15 @@ import { amountEntry } from "./till-amount-entry.js";
 
 /**
  * The card tip with the till keypad under it. Enter in the field presses `action`; the keypad's
- * Enter does too only with `padEnter`, since the key router sends it a hardware Enter pressed
- * while nothing has focus.
+ * Enter does too only while `padEnter` answers true, since the key router sends it a hardware
+ * Enter pressed while nothing has focus.
  */
 export function tipEntry(
   root: ShadowRoot,
   value: string,
   invalid: boolean,
   action: string,
-  padEnter: boolean,
+  padEnter: () => boolean,
   disabled: boolean,
   change: (event: CustomEvent<{ value: string }>) => void,
 ) {
@@ -27,7 +27,9 @@ export function tipEntry(
     disabled,
     change,
     keydown: (event) => submitOnEnter(event, root.querySelector<HTMLElement>(action)),
-    enter: padEnter ? () => pressIfEnabled(root.querySelector<HTMLElement>(action)) : undefined,
+    enter: () => {
+      if (padEnter()) pressIfEnabled(root.querySelector<HTMLElement>(action));
+    },
   });
   return html`${entry.field}${entry.pad}`;
 }

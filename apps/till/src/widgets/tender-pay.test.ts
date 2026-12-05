@@ -2793,6 +2793,42 @@ describe("Counter card tip on the till keypad", () => {
     expect(sent).toEqual([]);
   });
 
+  it("records no card payment on a page Enter before the tip is typed on", async () => {
+    const el = await mountTip("none");
+    const sent: unknown[] = [];
+    el.addEventListener("confirm-payment", (event) => sent.push((event as CustomEvent).detail));
+    click(el, ".pay-card");
+    await el.updateComplete;
+    expect(query(el, ".confirm")).not.toBeNull();
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(sent).toEqual([]);
+  });
+
+  it("drops an unusable tip on Cancel, so the Counter is not left asking to fix a field it hides", async () => {
+    const el = await mountTip("none");
+    click(el, ".pay-card");
+    await el.updateComplete;
+    await type(el, "1.234");
+    expect(query(el, ".form-message")?.textContent?.trim()).toBe(t("form.fix_fields"));
+    click(el, ".cancel");
+    await el.updateComplete;
+    expect(query(el, ".tip-input")).toBeNull();
+    expect(query(el, ".form-message")).toBeNull();
+    expect((query(el, ".pay-card") as HTMLElement & { disabled: boolean }).disabled).toBe(false);
+  });
+
+  it("does not ask to fix the tip once the payment window hides it", async () => {
+    const el = await mountTip("stripe_on_device");
+    await type(el, "1.234");
+    expect(query(el, ".form-message")?.textContent?.trim()).toBe(t("form.fix_fields"));
+    el.hasSetMenus = true;
+    await el.updateComplete;
+    expect(query(el, ".tip-input")).toBeNull();
+    expect(query(el, "[data-counter-pay]")).not.toBeNull();
+    expect(query(el, ".form-message")).toBeNull();
+  });
+
   it("confirms the card terminal's payment on the keypad's Enter", async () => {
     const el = await mountTip("none");
     const sent: unknown[] = [];
