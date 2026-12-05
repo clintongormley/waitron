@@ -4794,7 +4794,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     "losing the reader keeps the acknowledgment above the %s question",
     async (payment) => {
       const reader = payment === "locked reader";
-      const { el, sharePath, acknowledgment, open } = await secondCardWithAcknowledgment(
+      const { el, sharePath, question, acknowledgment, open } = await secondCardWithAcknowledgment(
         reader ? "reader" : "manual",
       );
       await open();
@@ -4809,6 +4809,13 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
       expect(acknowledgment()).not.toBeNull();
       expect(replace).not.toHaveBeenCalled();
       expect(sent()).toHaveLength(1);
+
+      if (!reader) {
+        await userEvent.keyboard("{Escape}");
+        await expect.poll(acknowledgment).toBeNull();
+        expect(location.pathname).toBe(sharePath.replace(/share$/, "second-card"));
+        expect(question()).not.toBeNull();
+      }
     },
   );
 
