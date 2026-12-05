@@ -146,7 +146,7 @@ the owner's decisions, not a cleared design).
    | The bill | How it ended (EN) | (ES) | Under it |
    | --- | --- | --- | --- |
    | still marked, and open or printed (whatever it was answered before) | Not answered yet | Sin responder | — |
-   | latest answer `sold_on_old_box` (3b) | Closed by itself: paid on the old box | Cerrada sola: pagada en el servidor anterior | the time |
+   | latest answer `sold_on_old_box` (3b) | Closed by itself: paid on the old box | Cerrada por sí sola: pagada en el servidor anterior | the time |
    | latest answer `paid_on_old_box` | Closed as paid on the old box | Cerrada como pagada en el servidor anterior | who, when |
    | anything else | the Orders status word, reused: Open, Waiting for payment, Left without paying, Paid, Deferred payment, Cancelled, Voided (`strings.ts:513-520`, ES `:5801-5808`) | | for a latest `normal` answer: "Treated as a normal bill: {name}, {time}" / "Tratada como cuenta normal: {name}, {time}" |
 
@@ -159,23 +159,30 @@ the owner's decisions, not a cleared design).
    words the accountant already meets on Orders (`orders-list.ts:106-114`).
 
 4. **The old box's invoice, linked by the bill, never by the typed text** (C4; piece 3's
-   Decision 6), and whether the old box was paid for it. In order:
+   Decision 6), and whether the old box was paid for it. "Paid" means a `sale_settlements` row
+   and money taken (a `tenders` row): a sale credited in full or fully comped settles with no
+   tender, so a settlement alone is not a payment. In order:
    - a returned sale linked to the bill (`returned_sale_bills`), ordinary (no `corrects_sale_id`,
-     no `credits_sale_id`), latest issued: its number, then **received, paid** / **recibida,
-     cobrada** when it has a `sale_settlements` row, else **received, no payment** / **recibida,
-     sin cobro**. The old box can hold one sale per bill (`sales_working_order_id_key`,
+     no `credits_sale_id`), one with money taken first, then the latest issued: its number, then
+     **Received, paid** / **Recibida, cobrada** when paid, else **Received, no payment** /
+     **Recibida, sin cobro**. The old box can hold one sale per bill (`sales_working_order_id_key`,
      `packages/db/src/schema/sales.ts:212`), so normally there is at most one;
    - else, when the latest answer is `paid_on_old_box` or `sold_on_old_box` and names a sale (the
-     receipt the copy already held, `copied-bill-answer.ts:86-98`): its number, then **printed on
-     the old box, paid** / **impresa en el servidor anterior, cobrada** when it has a settlement,
-     else **printed on the old box, no payment** / **impresa en el servidor anterior, sin cobro**.
+     receipt the copy already held, `copied-bill-answer.ts:86-98`): its number, then **Printed on
+     the old box, paid** / **Impresa en el servidor anterior, cobrada** when paid, else **Printed
+     on the old box, no payment** / **Impresa en el servidor anterior, sin cobro**.
      The hand-back adds a late settlement to such a receipt rather than a link row (piece 3 plan,
      3a.2); an unpaid one is piece 2's "receipt copied from the old box stays on the abandoned bill
      unpaid" (piece 2 plan, Decision 1);
+   - else, when the bill's own sale was issued by another box: that sale, with the same printed
+     words;
    - else, when the latest answer is `paid_on_old_box`: the typed number, or **Not known** / **No se
-     sabe**, then **typed by staff, not among the returned invoices** / **escrita por el personal,
-     no está entre las facturas devueltas**;
+     sabe**, then **From staff's answer; no returned invoice is linked to this bill** / **Según la
+     respuesta del personal; ninguna factura devuelta está vinculada a esta cuenta**;
    - else **None** / **Ninguna**.
+
+   Each old invoice carries the correctives held against its sale (`readCorrectiveNumbers`, in the
+   same lookup as this box's invoices); a typed number carries none.
 
    Every wording describes what the box holds when the page is read, so none of them stops being
    true later. Whether more may still arrive is answered by the switches table above it:
@@ -195,8 +202,8 @@ the owner's decisions, not a cleared design).
    itself on the list (it has its own row), and counts the ordinary sales on the bills it reaches
    whose `node_id` is this box's. The node check leaves out a bill split off and paid on the old
    box before the switch: its invoice came over in the copy under the old box's node. The
-   **Invoice** column shows the bill's own invoice (unless it is the old box's receipt, i.e. the
-   latest answer is `paid_on_old_box` or `sold_on_old_box`), then the others, each with its
+   **Invoice** column shows the bill's own invoice only when this box issued it and the latest
+   answer is not `paid_on_old_box` or `sold_on_old_box`, then the others, each with its
    corrections as Orders shows them (`readCorrectiveNumbers`, `orders-list.ts:537`).
 
 6. **Two invoices: the old box's linked invoice is paid, and this box has an invoice for the bill
@@ -214,13 +221,15 @@ the owner's decisions, not a cleared design).
 7. **The download: an .xlsx with the same rows, in the venue's language** (open question 1).
    `GET /management-api/reports/copied-bills/download`, `report.export`, built from the same
    `readCopiedBills` result as the screen, one sheet ("Bills" / "Cuentas"), headers in row 1, one
-   row per bill in the same order. Columns: Opened, Marked by, Bill, Table or counter, Total, How it
-   ended, Answered by, Answered at, Invoice, Corrections, Old box's invoice, Old box's invoice
-   status, Number typed by staff, Two invoices, VAT on the old box's invoice. Amounts are number
+   row per bill in the same order. Columns: Opened, Marked by, Bill, Table or counter, Total (EUR),
+   How it ended, Answered by, Answered at, Invoice, Correctives / Rectificativos (each written with
+   its invoice in brackets, `R-1 (A-1)`: this box's invoices' first, then the old invoice's), Old
+   box's invoice, Old box's invoice status, Number typed by staff, Two invoices, VAT on the old
+   box's invoice (EUR) / IVA de la factura del servidor anterior (EUR). Amounts are number
    cells (`numeric`, `xlsx-workbook.ts:21`); times are text `YYYY-MM-DD HH:MM` in the venue's time
    zone (`calendarDateKey` and `formatClockTime`, `packages/shared/src/date-time.ts:115-130`). The
    language is the venue's, as every other spreadsheet (`toLanguage(deps.venueLocale)`,
-   `report-api.ts:358`); filename `bills-before-switch-<venue's date>.xlsx`, headers from
+   `report-api.ts:358`); filename `copied-bills-<venue's date>.xlsx`, headers from
    `workbookDownloadHeaders` (`xlsx-workbook.ts:72-79`). No activity row, as the corrections
    workbook writes none (`report-api.ts:337-365`).
 
@@ -335,14 +344,16 @@ export interface CopiedBillRow {
     at: string;
     typedNumber: string | null;
   } | null;
-  /** The bill's own invoice unless it is the old box's receipt, then those of bills split off or
-   * reopened from it here (Decision 5), each with its corrections. */
+  /** The bill's own invoice when this box issued it and no answer names it as the old box's
+   * receipt, then those of bills split off or reopened from it here (Decision 5), each with its
+   * corrections. */
   invoices: { number: string; correctives: string[] }[];
   oldInvoice: {
     number: string | null;
     source: "returned" | "printed" | "typed";
     /** Null for a typed number. */
     paid: boolean | null;
+    correctives: string[];
   } | null;
   twoInvoices: { vatOld: Decimal } | null;
 }
@@ -443,10 +454,10 @@ export async function readCopiedBills(tx: Transaction, nodeId: string): Promise<
     without report.view is refused` (403, `authorization.not_permitted`); `a supervisor cannot
     download it` (403); `a manager downloads the same bills as the list` — the sheet's row count
     is the list's plus one, and its Bill column follows the list's order; the response's
-    `Content-Disposition` names `bills-before-switch-<date>.xlsx`.
+    `Content-Disposition` names `copied-bills-<date>.xlsx`.
   - workbook: `writes each ending and the old invoice in English` (one row per Decision 3 and 4
     case, from hand-built `CopiedBillRow`s); `writes them in Spanish` (headers and "Cerrada como
-    pagada en el servidor anterior", "recibida, sin cobro"); `amounts are number cells` (the Total
+    pagada en el servidor anterior", "Recibida, sin cobro"); `amounts are number cells` (the Total
     cell is `t="n"`); `a bill with two invoices names the old box's VAT`; `times are in the venue's
     time zone` (`2026-11-30T20:03:00Z` in `Europe/Madrid` reads `2026-11-30 21:03`).
 - [ ] **Step 3: Run** `pnpm --filter @waitron/server exec vitest run src/report-api.copied-bills.test.ts
@@ -493,7 +504,7 @@ Branch `feat/b-a1660-4b-copied-bills-screen`, after 4a lands.
   una. Para tu gestor: compáralas con el extracto del proveedor de pagos y con la caja."; a
   controls row with **Refresh bills** / **Actualizar cuentas** and, with `canExport`, **Download
   spreadsheet** / **Descargar hoja de cálculo** (`saveFile(file.blob, file.fileName ??
-  "bills-before-switch.xlsx")`, as `product-editor-vat.ts:284-300`); the time zone line as the
+  "copied-bills.xlsx")`, as `product-editor-vat.ts:284-300`); the time zone line as the
   siblings show it.
 - The table: `wt-data-table`, `viewKey="waitron.copied-bills.table"`, the customise labels as the
   siblings pass them (`handover-intervals-screen.ts:275-287`), every column `choosable: "shown"`
@@ -568,8 +579,8 @@ Guide text, EN, replacing the last sentence of `:358-359` and adding a paragraph
 >
 > **Bills from before a switch or restore** lists every bill that was open or printed in the copy
 > this box started from, and how it ended. **Not answered yet** means the till still asks **Has
-> this table paid?** for it: answer it on its table. **Typed by staff, not among the returned
-> invoices** and **no payment** describe what the old box has returned so far: once the
+> this table paid?** for it: answer it on its table. **From staff's answer; no returned
+> invoice is linked to this bill** and **no payment** describe what the old box has returned so far: once the
 > switch's row above shows **Inventory receipt confirmed**, nothing more will come, so give those
 > bills to your accountant. **Two invoices** means both boxes were paid for the bill: if the
 > guests paid twice, refund this box's payment ([how](table-service.md#give-money-back)); a
@@ -583,8 +594,8 @@ ES, the same in place of "La lista no identifica duplicados." (`:404-405`):
 >
 > **Cuentas de antes de un traspaso o una restauración** muestra cada cuenta que estaba abierta o
 > impresa en la copia con la que arrancó este servidor, y cómo terminó. **Sin responder** indica
-> que la caja aún pregunta **¿Ha pagado esta mesa?** para ella: respóndela en su mesa. **Escrita
-> por el personal, no está entre las facturas devueltas** y **sin cobro** describen lo que el
+> que la caja aún pregunta **¿Ha pagado esta mesa?** para ella: respóndela en su mesa. **Según la
+> respuesta del personal; ninguna factura devuelta está vinculada a esta cuenta** y **sin cobro** describen lo que el
 > servidor anterior ha devuelto hasta ahora: cuando la fila del traspaso, arriba, muestre
 > **Recepción del inventario confirmada**, no llegará nada más, así que pasa esas cuentas a tu
 > gestor. **Dos facturas** indica que los dos servidores cobraron la cuenta: si los clientes
