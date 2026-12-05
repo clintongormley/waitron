@@ -983,9 +983,10 @@ Also open, from before A802:
   the invoice: a −12.00 corrective whose lines came to −12.10 was accepted (from `e56323007c`, #982;
   the runs in the [A802 slice 3 plan](../superpowers/plans/2026-11-10-a802-correction-history.md)).
 - **A share given back from a dish in one of two divided set menus prints spread over both**
-  (watcher, 2026-12-05 04:21, A1642 PR 3 point 4 (b)). On a corrected receipt, 1.00 given back off a
-  Burger in Menu A at 10% prints as 0.65 off Menu A and 0.35 off Menu B at 21%
-  (`withRestatedDiscounts`, `apps/server/src/restated-receipt-lines.ts`, through core's
+  (watcher, 2026-12-05 04:21, A1642 PR 3 point 4 (b)). On a corrected receipt, 1.00 given back off the
+  Burger in Lunch to go (11.63) prints as 0.68 off Lunch to go and 0.32 off Lunch B (5.50)
+  (`restated-invoice.test.ts`, "shares a set-menu part given back over every divided set menu by
+  price"; `withRestatedDiscounts`, `apps/server/src/restated-receipt-lines.ts`, through core's
   `setMenuPartsLeft`); the VAT table and the filing are right. The fix chosen is (a): at sale, link
   each filed set-menu dish row to its order line in `sale_line_dishes`, which needs no migration.
   Today only `linkSaleDishes` (`apps/server/src/order-portions.ts`) writes that table, for dishes
