@@ -1,3 +1,4 @@
+import { formatDayLength } from "@waitron/shared";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -166,9 +167,9 @@ export class PlannedActualScreen extends LitElement {
         const minutes = (row: PlannedVsActualRow) => row[key];
         return {
           key,
-          label: t(`planned.${kind}_minutes`),
+          label: t(`planned.${kind}`),
           numeric: true,
-          cell: minutes,
+          cell: (row) => formatDayLength(minutes(row)) || "0 min",
           sortValue: minutes,
         };
       }),

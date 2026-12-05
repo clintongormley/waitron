@@ -77,7 +77,13 @@ describe("planned-actual-screen", () => {
       new Date(Date.parse(`${monday}T00:00:00Z`) + 7 * MS_PER_DAY).toISOString().slice(0, 10),
     );
     expect(reportRoot(el).textContent).toContain("Ana");
-    expect(reportRoot(el).textContent).toContain("240");
+    const cells = [...reportRoot(el).querySelectorAll("tbody td")];
+    expect(cells.slice(1, 4).map((cell) => cell.textContent?.trim())).toEqual([
+      "4 h",
+      "3 h 45 min",
+      "15 min",
+    ]);
+    expect(reportRoot(el).querySelector("tfoot")).toBeNull();
   });
 
   it("opens by displayed person name and day, then sorts Planned by minutes", async () => {
@@ -99,19 +105,19 @@ describe("planned-actual-screen", () => {
       api,
     });
     await flush(el);
-    const displayedMinutes = () =>
+    const displayedDurations = () =>
       [...reportRoot(el).querySelectorAll("tbody tr")].map((row) =>
         row.children[2]?.textContent?.trim(),
       );
     const people = page.getByRole("rowheader").elements();
     expect(people.map((cell) => cell.textContent?.trim())).toEqual(["Ada", "Ana", "Ana", "Ana"]);
-    expect(displayedMinutes()).toEqual(["120", "15", "180", "60"]);
+    expect(displayedDurations()).toEqual(["2 h", "15 min", "3 h", "1 h"]);
 
-    await page.getByRole("button", { name: t("planned.planned_minutes"), exact: true }).click();
-    await expect.poll(displayedMinutes).toEqual(["15", "60", "120", "180"]);
+    await page.getByRole("button", { name: t("planned.planned"), exact: true }).click();
+    await expect.poll(displayedDurations).toEqual(["15 min", "1 h", "2 h", "3 h"]);
   });
 
-  it("right-aligns the three minute headings and values with even-width digits", async () => {
+  it("right-aligns the three duration headings and values with even-width digits", async () => {
     const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
       api: stubApi(),
     });
@@ -125,7 +131,7 @@ describe("planned-actual-screen", () => {
     }
   });
 
-  it("lets staff hide Flags while keeping the day and minute columns", async () => {
+  it("lets staff hide Flags while keeping the day and duration columns", async () => {
     const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
       api: stubApi(),
     });
@@ -140,10 +146,11 @@ describe("planned-actual-screen", () => {
     expect(headings).toEqual([
       t("planned.person"),
       t("planned.day"),
-      t("planned.planned_minutes"),
-      t("planned.worked_minutes"),
-      t("planned.late_minutes"),
+      t("planned.planned"),
+      t("planned.worked"),
+      t("planned.late"),
     ]);
+    expect(headings.slice(2).join()).not.toContain("(min)");
   });
 
   it("passes a Monday..Monday+7 half-open window (from = Monday, to = from + 7 days)", async () => {
@@ -238,6 +245,7 @@ describe("planned-actual-screen", () => {
     const text = reportRoot(el).textContent ?? "";
     expect(text).toContain("Ausencia"); // planned.no_show, es
     expect(text).toContain("No previsto"); // planned.unplanned, es
+    expect([...reportRoot(el).querySelectorAll("tbody td")][1]?.textContent?.trim()).toBe("0 min");
     expect(text).toContain("ghost"); // raw id shown when the person is not in the staff list
   });
 
@@ -362,7 +370,7 @@ describe("planned-actual-screen — recovery after the server answers again", ()
     expect(el.shadowRoot!.querySelector("[data-test=empty]")).toBeNull();
     liveData.refresh();
     await vi.waitFor(() => expect(errorText(el)).toBeUndefined());
-    expect(reportRoot(el).textContent).toContain("240");
+    expect(reportRoot(el).textContent).toContain("4 h");
   });
 
   it("shows the staff names once the staff read that failed on opening succeeds", async () => {
@@ -384,7 +392,7 @@ describe("planned-actual-screen — recovery after the server answers again", ()
     );
     liveData.refresh();
     await vi.waitFor(() => expect(reportRoot(el).textContent).toContain("Ana"));
-    expect(reportRoot(el).textContent).toContain("240");
+    expect(reportRoot(el).textContent).toContain("4 h");
     await vi.waitFor(() => expect(errorText(el)).toBeUndefined());
   });
 });
