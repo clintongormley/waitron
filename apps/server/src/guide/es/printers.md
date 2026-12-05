@@ -164,7 +164,7 @@ Deja marcados los perfiles que deben usar el lector nuevo y elige **Guardar perf
 
 Haz clic en la fila de un lector para editarlo. También puedes abrir un lector o un dispositivo en otra pestaña desde el menú del enlace del navegador.
 
-Para ver qué le pasa a un lector, elige **Detalles** en su menú. **Volver a comprobar** pide su estado al proveedor.
+Para ver qué le pasa a un lector, elige **Detalles** en su menú.
 
 Antes de cobrar, abre **Dispositivos** en **Hardware** y haz clic en la fila de tu dispositivo para asignarle un lector de tarjetas. Si no aparece el porcentaje de batería de un lector, comprueba su carga en el propio lector.
 
