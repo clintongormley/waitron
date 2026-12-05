@@ -284,10 +284,11 @@ export function remainingLines(history: CorrectionAmountHistory): CorrectionAmou
   return remaining;
 }
 
-/** A line at 0.00 with no base, which may stand at a rate the split has no group for: a full
- * invoice made from a receipt keeps a line given back whole there without filing its rate. */
+/** A line at 0.00, which may stand at a rate the split has no group for: a full invoice made from
+ * a receipt keeps a line given back whole there without filing its rate. Its base is 0.00 too, as
+ * `remainingLines` refuses a base above the gross. */
 function isNothing(line: CorrectionAmountLine): boolean {
-  return compareDecimal(line.gross, ZERO) === 0 && compareDecimal(line.base, ZERO) === 0;
+  return compareDecimal(line.gross, ZERO) === 0;
 }
 
 function compareLines(left: CorrectionAmountLine, right: CorrectionAmountLine): number {

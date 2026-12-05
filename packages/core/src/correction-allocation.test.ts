@@ -283,6 +283,25 @@ describe("correction amount allocation", () => {
     ]);
   });
 
+  it("shares nothing to a line at 0.00 standing at a rate the split has no group for", () => {
+    const history = oneRate();
+    history.lines.push(line("given-back", 2, "21", "0", "0", "3.00"));
+    expect(allocateCorrectionAmounts(history, { gross: d("2") }).allocations).toEqual([
+      { saleLineId: "dish", rate: "10.00", gross: "2.00", base: "1.82", tax: "0.18" },
+    ]);
+  });
+
+  it.each([
+    ["1.21", "1.00"],
+    ["0.01", "0.00"],
+  ])("refuses a line of %s, base %s, at a rate the split has no group for", (gross, base) => {
+    const history = oneRate();
+    history.lines.push(line("unfiled", 2, "21", gross, base));
+    expect(() => allocateCorrectionAmounts(history, { gross: d("2") })).toThrowError(
+      expect.objectContaining({ code: "sale.correction_history_unusable" }),
+    );
+  });
+
   it.each([
     ["10.01", "10.01", "0.00"],
     ["1.01", "0.00", "1.01"],
