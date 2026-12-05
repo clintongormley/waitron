@@ -2295,7 +2295,7 @@ export class PaymentsScreen extends LitElement {
                 data-test=${`delete-${reader.id}`}
                 ?disabled=${this.busy}
                 @click=${(event: Event) => this.#openDelete(reader, event)}
-                >${t("payments.remove_dialog")}</wt-button
+                >${t("action.remove_dialog")}</wt-button
               >`,
             ])}
           </wt-row-actions>`,

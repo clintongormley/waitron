@@ -14,6 +14,19 @@ it("resolves an English base key to Spanish", () => {
   expect(t("action.save", "es-ES")).toBe("Guardar");
 });
 
+it.each([
+  ["en", "Remove…", "Remove"],
+  ["es-ES", "Eliminar…", "Eliminar"],
+  ["ca-ES", "Treu…", "Treu"],
+  ["ca-ES-valencia", "Trau…", "Trau"],
+])(
+  "words a Remove menu entry with the same verb as its confirm button in %s",
+  (locale, menu, confirm) => {
+    expect(t("action.remove_dialog", locale)).toBe(menu);
+    expect(t("action.remove", locale)).toBe(confirm);
+  },
+);
+
 it("falls back to the English base when a locale lacks the key", () => {
   expect(t("action.save", "en")).toBe("Save");
 });
