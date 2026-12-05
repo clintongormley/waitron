@@ -75,7 +75,7 @@ answering **Yes** issues the payer a ticket of one line, or a full invoice as th
 (below),
 «Pago a cuenta — consumo en mesa 7», at the dine-in rate of the day it was paid
 (`issueAdvance` in `apps/server/src/bill-advances.ts`). After the switch or **Yes**, on a device
-that takes orders, Pay shows that payer's own invoice line, starting from the bill's choice, and the payment
+that takes orders where the box issues full invoices, Pay shows that payer's own invoice line, starting from the bill's choice, and the payment
 row keeps the ticket or full invoice to any customer they choose, sent the way they choose, for
 the advance to be issued from
 ([piece 1b plan](../superpowers/plans/2026-12-02-advance-full-invoice.md)). The bill's own invoice, however it is issued,

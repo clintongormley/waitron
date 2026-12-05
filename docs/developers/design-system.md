@@ -8616,7 +8616,7 @@ keep their window or form.
 **An amount** on a table bill opens the shared full-screen panel with the centred 40 px amount
 field and compact keypad from `amountEntry`. The remainder updates while you type. The switch for
 the payer's own receipt or invoice starts off, and its card keeps its space when the amount covers
-the balance. With it on, on a device that takes orders, Pay shows the payer's own invoice line.
+the balance. With it on, on a device that takes orders where the box issues full invoices, Pay shows the payer's own invoice line.
 **Pay** opens the tender screen for the amount you entered. **Add a tip** is on the card path.
 
 After a confirmed **An amount** payment on a table bill with money still due, **Paid** shows what
