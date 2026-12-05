@@ -804,10 +804,11 @@ async function readFamilyBills(
       status: workingOrders.status,
       leftUnpaid: sql<boolean>`${unpaidDepartures.id} is not null`.mapWith(Boolean),
       beforeRestore: workingOrders.beforeRestore,
-      paidOnOldBox:
-        sql<boolean>`exists (select 1 from ${copiedBillAnswers} where ${copiedBillAnswers.workingOrderId} = ${workingOrders.id} and ${copiedBillAnswers.answer} in ('paid_on_old_box', 'sold_on_old_box'))`.mapWith(
-          Boolean,
-        ),
+      paidOnOldBox: sql<boolean>`case when ${workingOrders.status} = 'abandoned' then exists (
+          select 1 from ${copiedBillAnswers}
+          where ${copiedBillAnswers.workingOrderId} = ${workingOrders.id}
+            and ${copiedBillAnswers.answer} in ('paid_on_old_box', 'sold_on_old_box')
+        ) else 0 end`.mapWith(Boolean),
       total: heldTotalCents(off),
       lines: sql<number>`count(${workingOrderLines.id})`,
     })
@@ -854,7 +855,7 @@ async function readFamilyBills(
       status: row.status,
       leftUnpaid: row.leftUnpaid,
       ...(isUnansweredCopy(row) ? { fromCopy: true as const } : {}),
-      ...(abandoned && row.paidOnOldBox ? { paidOnOldBox: true as const } : {}),
+      ...(row.paidOnOldBox ? { paidOnOldBox: true as const } : {}),
       total,
       outstanding: overpaid === undefined ? outstanding : ZERO,
       ...(overpaid === undefined ? {} : { overpaid }),
