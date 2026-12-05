@@ -146,6 +146,33 @@ it.each(["light", "dark"] as const)(
   },
 );
 
+it.each(["light", "dark"] as const)(
+  "draws every icon in its pill's word colour in the %s theme",
+  async (theme) => {
+    const { buttons } = mountPills(
+      [
+        pill({ icon: "home" }),
+        pill({ label: "Eggs", pressed: true, icon: "pencil" }),
+        pill({ label: "No meat", pressed: true, derived: true, icon: "card" }),
+      ],
+      theme,
+    );
+    const [, on] = buttons;
+    expect(getComputedStyle(on!).color).not.toBe(getComputedStyle(on!).backgroundColor);
+    for (const button of buttons) {
+      const icons = [...button.querySelectorAll("wt-icon")];
+      expect(icons.length, button.textContent!).toBeGreaterThan(0);
+      for (const icon of icons) {
+        await icon.updateComplete;
+        const fill = getComputedStyle(icon.shadowRoot!.querySelector("path")!).fill;
+        const name = `${button.textContent!.trim()} ${icon.getAttribute("name")}`;
+        expect(fill, name).toBe(getComputedStyle(button).color);
+        expect(fill, name).not.toBe(getComputedStyle(button).backgroundColor);
+      }
+    }
+  },
+);
+
 it("dims a disabled pick but keeps a disabled derived pick readable", () => {
   const { host, buttons } = mountPills([
     pill({ disabled: true }),

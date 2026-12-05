@@ -39,6 +39,7 @@ export const calendarSelectModeStyles = css`
     border-radius: var(--wt-radius-md);
     background: var(--wt-color-surface);
     color: var(--wt-color-text);
+    --wt-action-native-icon-color: currentColor;
     font: inherit;
     font-weight: var(--wt-font-weight-bold);
     cursor: pointer;

@@ -556,6 +556,24 @@ describe("Select days", () => {
     expect(toggle(el).textContent!.trim()).toBe("Selecting days");
   });
 
+  it.each(["light", "dark"] as const)(
+    "draws the Select days tick in the button's word colour in the %s theme",
+    async (theme) => {
+      const { el } = await mount("/opening-hours/view/year");
+      el.setAttribute("data-theme", theme);
+      await userEvent.click(toggle(el));
+      const on = getComputedStyle(toggle(el));
+      expect(on.color).not.toBe(on.backgroundColor);
+      const tick = toggle(el).querySelector<HTMLElement & { updateComplete: Promise<boolean> }>(
+        'wt-icon[name="check"]',
+      )!;
+      await tick.updateComplete;
+      const fill = getComputedStyle(tick.shadowRoot!.querySelector("path")!).fill;
+      expect(fill).toBe(on.color);
+      expect(fill).not.toBe(on.backgroundColor);
+    },
+  );
+
   it("keeps a run and separate ticks across views and years and opens those exact dates", async () => {
     const viewport = [innerWidth, innerHeight] as const;
     onTestFinished(() => page.viewport(...viewport));

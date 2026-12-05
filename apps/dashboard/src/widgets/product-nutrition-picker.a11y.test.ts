@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { registerIcons } from "@waitron/ui";
+import { registerIcons, type WtIcon } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { ProductNutritionPicker } from "./product-nutrition-picker.js";
@@ -87,9 +87,19 @@ describe.each(["light", "dark"] as const)("product nutrition (%s)", (theme) => {
       "rgb(67, 89, 101)",
     );
     probe.remove();
-    const icon = chosen.querySelector("wt-icon")!;
-    await icon.updateComplete;
-    expect(icon.shadowRoot!.querySelector("path")!.getAttribute("d")!.length).toBeGreaterThan(10);
+    const icon = chosen.querySelector<WtIcon>('wt-icon[name="allergen-milk"]');
+    expect(icon).not.toBeNull();
+    await icon!.updateComplete;
+    expect(icon!.shadowRoot!.querySelector("path")!.getAttribute("d")!.length).toBeGreaterThan(10);
+    const tick = chosen.querySelector<WtIcon>('wt-icon[name="check"]');
+    expect(tick).not.toBeNull();
+    expect(tick!.getAttribute("aria-hidden")).toBe("true");
+    expect(tick!.compareDocumentPosition(icon!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await tick!.updateComplete;
+    for (const drawn of [tick!, icon!]) {
+      const fill = getComputedStyle(drawn.shadowRoot!.querySelector("path")!).fill;
+      expect(fill, drawn.getAttribute("name")!).toBe("rgb(240, 241, 242)");
+    }
   });
 });
 

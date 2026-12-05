@@ -24,6 +24,7 @@ export const togglePillStyles = css`
     border-radius: var(--wt-radius-full);
     background: var(--wt-color-surface);
     color: var(--wt-color-text);
+    --wt-action-native-icon-color: currentColor;
     font: inherit;
     font-weight: var(--wt-font-weight-normal);
     text-align: start;
