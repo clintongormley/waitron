@@ -1,7 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import { recordReplacement } from "@waitron/core";
+import { recordReissue, recordReplacement } from "@waitron/core";
 import {
+  invoiceCorrections,
   invoiceSeries,
   readLiveSeriesIdTx,
   saleLines,
@@ -699,5 +700,96 @@ describe("no row is given back in part", () => {
       return id;
     });
     expect(await inPart(replacementId)).toEqual(both([]));
+  });
+});
+
+describe("a give-back opened on one sale and filed against another", () => {
+  /** The rows of `saleId`, in order. */
+  const rowsOf = (saleId: string) =>
+    venue.db.select().from(saleLines).where(eq(saleLines.saleId, saleId)).orderBy(saleLines.lineNo);
+
+  /** The sale `correctiveId` corrects, and the sale its correction was opened on. */
+  const filedAgainst = async (correctiveId: string) => {
+    const [row] = await venue.db
+      .select({
+        corrects: sales.correctsSaleId,
+        openedOn: invoiceCorrections.originalSaleId,
+      })
+      .from(sales)
+      .innerJoin(invoiceCorrections, eq(invoiceCorrections.correctiveSaleId, sales.id))
+      .where(eq(sales.id, correctiveId));
+    return row;
+  };
+
+  it("on a full invoice AEAT refused, filed against its replacement, is a discount", async () => {
+    const { saleId } = await paidFullInvoice(
+      [{ menuItemId: venue.item("Burger"), quantity: "3" }],
+      "36.00",
+    );
+    const replacementId = await inTx(venue, async (tx) => {
+      await refusedByAeat(tx, saleId);
+      const { saleId: id } = await recordReplacement(tx, venue.backend, {
+        operationDescription: "Restaurante",
+        origin: venue.cfg.origin,
+        nodeId: venue.cfg.nodeId,
+        seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "full_corrective")),
+        correctsSaleId: saleId,
+        authz: { sessionId: venue.operator.sessionId },
+        clock: venue.clock,
+      });
+      return id;
+    });
+    const [burger] = await rowsOf(replacementId);
+    const correctiveId = await giveBack(saleId, "12.00", [burger!.id]);
+
+    expect(await filedAgainst(correctiveId)).toEqual({ corrects: replacementId, openedOn: saleId });
+    expect(await printedRow(correctiveId)).toEqual(
+      onBoth({ quantity: "-3", unitPrice: "10.91", inPart: true }),
+    );
+  });
+
+  /** A receipt for three burgers on one row, paid 36.00, made a full invoice to Bar Sol. */
+  const receiptMadeFullInvoice = async () => {
+    const { saleId } = await paidBill(
+      [{ menuItemId: venue.item("Burger"), quantity: "3" }],
+      "36.00",
+    );
+    const fullInvoiceId = await inTx(venue, async (tx) => {
+      const [receipt] = await tx
+        .select({ seriesId: sales.seriesId })
+        .from(sales)
+        .where(eq(sales.id, saleId));
+      const { invoiceSaleId } = await recordReissue(tx, venue.backend, {
+        origin: venue.cfg.origin,
+        nodeId: venue.cfg.nodeId,
+        receiptSaleId: saleId,
+        receiptSeriesId: brandSeriesId(receipt!.seriesId),
+        fullSeriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "full")),
+        counterparty: {
+          taxId: BAR_SOL.taxId,
+          legalName: BAR_SOL.legalName,
+          countryCode: BAR_SOL.countryCode,
+        },
+        recipientAddress: BAR_SOL.address,
+        operatorId: venue.operator.personId,
+        clock: venue.clock,
+        locale: venue.cfg.locale,
+        invoiceLocales: [venue.cfg.locale],
+        operationDescription: "Restaurante",
+      });
+      return invoiceSaleId;
+    });
+    return { saleId, fullInvoiceId };
+  };
+
+  it("on a receipt made a full invoice, filed against the full invoice, is a discount", async () => {
+    const { saleId, fullInvoiceId } = await receiptMadeFullInvoice();
+    const [burger] = await rowsOf(fullInvoiceId);
+    const correctiveId = await giveBack(saleId, "12.00", [burger!.id]);
+
+    expect(await filedAgainst(correctiveId)).toEqual({ corrects: fullInvoiceId, openedOn: saleId });
+    expect(await printedRow(correctiveId)).toEqual(
+      onBoth({ quantity: "-3", unitPrice: "10.91", inPart: true }),
+    );
   });
 });

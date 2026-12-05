@@ -11,6 +11,7 @@ import {
   type Decimal,
 } from "@waitron/shared";
 import { receiptGrosses } from "@waitron/core";
+import { correctionOpenedOn } from "./correction-opened-on.js";
 import "./errors.js";
 
 type StoredLine = typeof saleLines.$inferSelect;
@@ -75,11 +76,7 @@ export async function readRestatedInvoice(
   const counted = correctives.filter((row) => versions.has(row.id));
 
   const [invoice] = await tx
-    .select({
-      vatBreakdown: sales.vatBreakdown,
-      correctsSaleId: sales.correctsSaleId,
-      replacesOriginal: sales.replacesOriginal,
-    })
+    .select({ vatBreakdown: sales.vatBreakdown })
     .from(sales)
     .where(eq(sales.id, invoiceId));
   if (invoice === undefined) unusable();
@@ -104,13 +101,7 @@ export async function readRestatedInvoice(
           .orderBy(saleLines.saleId, saleLines.lineNo);
 
   // Filing shares a give-back that named no dish over every dish by price, so its rows name
-  // lines; the paper shows what staff gave: a reduction at each rate. Found by the receipt Give
-  // back was opened on, which `invoice_corrections` is indexed by: the invoice, or the receipt a
-  // replacement replaced, as Give back on that receipt files against the replacement.
-  const openedOn =
-    invoice.replacesOriginal && invoice.correctsSaleId !== null
-      ? [invoiceId, invoice.correctsSaleId]
-      : [invoiceId];
+  // lines; the paper shows what staff gave: a reduction at each rate.
   const namedNoDish = new Set(
     counted.length === 0
       ? []
@@ -120,7 +111,7 @@ export async function readRestatedInvoice(
             .from(invoiceCorrections)
             .where(
               and(
-                inArray(invoiceCorrections.originalSaleId, openedOn),
+                inArray(invoiceCorrections.originalSaleId, correctionOpenedOn(invoiceId)),
                 isNull(invoiceCorrections.lineIds),
                 inArray(
                   invoiceCorrections.correctiveSaleId,
