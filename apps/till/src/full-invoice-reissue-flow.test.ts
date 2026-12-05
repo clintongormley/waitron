@@ -308,7 +308,7 @@ describe("Make it a full invoice refused or not answered", () => {
       expect(invoiceMessage(form)).toBe(
         locale === "en"
           ? "The box did not answer. If the full invoice was already issued, a repeat request opens that same invoice."
-          : "El servidor no ha respondido. Si la factura completa ya se emitió, repetir la solicitud abre esa misma factura.",
+          : es["full_invoice.no_answer"],
       );
       expect(ticket().saleId).toBe("receipt-1");
     });
