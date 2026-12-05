@@ -1287,8 +1287,7 @@ is placed again by the same rule (`wt-step-sheet`'s anchored steps too). A `wt-s
 from a menu's panel, and the menu reopened from an open step (Back), keep the other panel's top
 edge (its bottom edge when that panel was above the trigger), or else its other edge, while the
 new one fits the window from there. A hidden trigger opens
-the panel centred in its available pane. A wide panel opened from the Floor bottom bar has
-rounded corners and sits above the bar with a gap. The breakpoint and width read the shared
+the panel centred in its available pane. The breakpoint and width read the shared
 `--wt-menu-sheet-panel-breakpoint` and `--wt-menu-sheet-panel-width` tokens.
 
 The phone sheet and the wide panel both use `--wt-color-surface`. On a phone the sheet has
@@ -1301,7 +1300,8 @@ Run the rows to both edges of the sheet. Each menu choice and answer has a 1 px
 `--wt-color-border` line underneath, including the last one. A `data-sheet-heading` labels a
 section in small muted capitals. The wide panel leaves `--wt-space-4` above its first row. In a
 panel without `sheet-heading`, the gap scrolls with the rows so they reach the rounded top edge.
-The wide More panel from the Floor or Counter bottom bar leaves at least 8 px above it.
+A sheet opened from the Floor or Counter bottom bar joins its top edge with square bottom corners.
+On a wide display, the panel lines up with its trigger and scrolls inside the space above the bar.
 At window heights up to 680 px it tightens vertical spacing so shorter windows can show
 more of the panel when it opens. The edges of its rows fade where more content is out of view.
 The sheet leaves `--wt-space-5` under its last row, plus the phone's bottom safe area.
@@ -1312,7 +1312,8 @@ end; change it on the `rows` part, not the `sheet` part.
 Set `sheet-heading` to show a title and name the dialog. A sheet without a heading takes
 its name from `sheet-label`, or from the trigger's `label` when you omit it. Use `data-sheet-heading` on a direct child to label a
 section. If the sheet needs to stop above a bottom bar, set `--wt-menu-sheet-bottom-offset`
-to the distance from the bar's top to the bottom of the viewport. The dimming stops there too. Pressing a visible bar button closes the sheet
+to the distance from the bar's top to the bottom of the viewport, and add `dock-to-bar` to keep
+the wide panel there too. The dimming stops at the bar. Pressing a visible bar button closes the sheet
 and runs that button's action. Pressing the sheet's trigger again closes it. Opening a sheet of
 plain actions focuses the first enabled control. Set `focus-sheet` to focus the dialog itself,
 so the next Tab reaches its first action. Escape and Tab past either end close it and
@@ -1772,8 +1773,9 @@ sheet over the order (`[data-menu-sheet]`, a rising `wt-full-screen-panel` from
 hidden, never removed. Side by side the same element is laid out as a plain column, so the menu
 inside keeps its state when the width crosses. The sheet reaches the screen's left, right and
 bottom edges: the shell's drill box extends over the page's padding (`--wt-page-padding`) and pads
-its content back, and an embedded screen's sheet reaches past the region by that padding. Its
-header and menu keep `--wt-space-3` each side, the tiles reaching that line and a tile's count
+its content back, and an embedded screen's sheet reaches past the region by that padding. The
+menu uses the shared sheet radius, upward shadow and handle, with `--wt-color-surface` as its ground.
+Its header and menu keep `--wt-space-3` each side, the tiles reaching that line and a tile's count
 hanging into the margin; Last added's strip and the foot's bar run edge to edge. Between
 the top bar and the sheet, a strip of the order behind shows under `--wt-color-scrim`
 (`[data-menu-sheet-scrim]`). While the sheet is up it draws the printing problem and the bill

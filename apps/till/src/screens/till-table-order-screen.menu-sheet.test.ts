@@ -181,7 +181,11 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     await risen(el);
     const token = (name: string) => parseFloat(getComputedStyle(el).getPropertyValue(name));
     const page = host.getBoundingClientRect();
-    const box = sheet(el)!.getBoundingClientRect();
+    const panel = sheet(el)!;
+    const box = panel.getBoundingClientRect();
+    expect(getComputedStyle(panel).backgroundColor).toBe("rgb(4, 5, 6)");
+    const handle = panel.shadowRoot!.querySelector<HTMLElement>("[data-handle]")!;
+    expect(handle.getBoundingClientRect().top - box.top).toBeCloseTo(token("--wt-space-3"), 0);
     expect([box.left, box.right, box.bottom]).toEqual([page.left, page.right, page.bottom]);
     const scrim = el.shadowRoot!.querySelector<HTMLElement>("[data-menu-sheet-scrim]")!;
     expect(scrim.getBoundingClientRect().top).toBe(drill.getBoundingClientRect().top);

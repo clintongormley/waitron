@@ -236,13 +236,8 @@ export const floorBarStyles = css`
     box-shadow: none;
   }
   .floor-bar wt-row-actions[data-sheet-panel]::part(sheet) {
-    border-radius: var(--wt-radius-lg);
     border: var(--wt-field-line-width) solid var(--wt-color-border);
-    translate: 0 calc(-1 * var(--wt-space-2));
-  }
-  .floor-bar .floor-menu[data-sheet-panel]::part(popup) {
-    /* The floating sheet is raised above the bar after placement. Reserve that space at the top. */
-    padding-block-start: calc(var(--wt-keyboard-top) + var(--wt-space-2));
+    border-block-end: 0;
   }
   .floor-menu[data-more-above] {
     --fade-top: var(--wt-space-5);
@@ -417,6 +412,7 @@ export function floorMoreSheet(
     icon="hamburger"
     align="end"
     bottom-sheet
+    dock-to-bar
     focus-sheet
     label=${transferMoreLabel(count)}
   >
@@ -737,6 +733,7 @@ export function floorZoneControls(
   return html`<wt-row-actions
       data-floor-zone-chooser
       bottom-sheet
+      dock-to-bar
       label=${name}
       sheet-label=${t("floor.zones")}
       @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {

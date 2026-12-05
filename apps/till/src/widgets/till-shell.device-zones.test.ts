@@ -871,7 +871,8 @@ it("shows the active language in the joined floor menu choice and gives Log out 
 it.each([
   ["light", 390, 844],
   ["dark", 700, 390],
-] as const)("leaves the floor bar visible in %s at %i × %i", async (theme, width, height) => {
+  ["light", 1280, 900],
+] as const)("docks sheets in %s at %i × %i", async (theme, width, height) => {
   setLocale("en-GB");
   await page.viewport(width, height);
   try {
@@ -905,9 +906,13 @@ it.each([
           0,
         );
       docked(popup);
+      await vi.waitFor(() => docked(sheet));
+      const paint = getComputedStyle(sheet);
+      expect(parseFloat(paint.borderTopLeftRadius)).toBeGreaterThan(0);
+      expect(paint.borderTopRightRadius).toBe(paint.borderTopLeftRadius);
+      expect([paint.borderBottomLeftRadius, paint.borderBottomRightRadius]).toEqual(["0px", "0px"]);
       expect(getComputedStyle(popup).boxShadow).toBe("none");
       if (width === 390) {
-        await vi.waitFor(() => docked(sheet));
         const lastRow = menu.querySelector<HTMLElement>(
           selector === ".floor-menu" ? ".logout" : "[data-open-device-zones]",
         )!;
@@ -926,15 +931,8 @@ it.each([
       } else {
         expect(getComputedStyle(popup).overflow).toBe("hidden");
         expect(getComputedStyle(popup, "::after").content).toBe("none");
-        const paint = getComputedStyle(sheet);
         expect(paint.boxShadow).not.toBe("none");
-        expect(parseFloat(paint.borderTopLeftRadius)).toBeGreaterThan(0);
-        expect(paint.borderTopRightRadius).toBe(paint.borderTopLeftRadius);
-        expect(paint.borderBottomLeftRadius).toBe(paint.borderTopLeftRadius);
-        expect(paint.borderBottomRightRadius).toBe(paint.borderTopRightRadius);
-        expect(
-          footer.getBoundingClientRect().top - sheet.getBoundingClientRect().bottom,
-        ).toBeGreaterThanOrEqual(7);
+        expect(sheet.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
         expect(getComputedStyle(actionSheetPart(popup, "rows")).paddingBottom).not.toBe("0px");
         if (selector === ".floor-menu") {
           expect(sheet.getBoundingClientRect().right).toBeCloseTo(
@@ -953,7 +951,10 @@ it.each([
         await expect.element(page.elementLocator(sheet)).toHaveAccessibleName("Zones");
       }
       await page.viewport(width, height + 24);
-      await vi.waitFor(() => docked(popup));
+      await vi.waitFor(() => {
+        docked(popup);
+        docked(sheet);
+      });
       await expectNoA11yViolations(host);
       await userEvent.click(footer.querySelector<HTMLElement>("[data-view-toggle]")!);
       expect(popup.matches(":popover-open")).toBe(false);

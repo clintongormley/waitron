@@ -25,7 +25,18 @@ export const tableMenuSheetStyles = [
       max-inline-size: none;
       gap: 0;
       block-size: auto;
+      background: var(--wt-color-surface);
       --menu-grid-end-room: 0px;
+    }
+
+    @media (forced-colors: none) {
+      .menu-sheet {
+        border-block-start: 0;
+      }
+    }
+
+    .menu-sheet::part(handle) {
+      margin-block-start: var(--wt-space-3);
     }
 
     /* With the handle's own 2 below it, the first thing in the sheet sits 8 under the handle. */

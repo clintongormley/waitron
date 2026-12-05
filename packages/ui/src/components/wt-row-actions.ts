@@ -228,6 +228,7 @@ export class WtRowActions extends LitElement {
   /** Makes the anchored popup as wide as its trigger, within the usual maximum width. */
   @property({ type: Boolean, attribute: "fit-trigger", reflect: true }) fitTrigger = false;
   @property({ type: Boolean, attribute: "bottom-sheet", reflect: true }) bottomSheet = false;
+  @property({ type: Boolean, attribute: "dock-to-bar" }) dockToBar = false;
   @property({ attribute: "sheet-heading" }) sheetHeading = "";
   @property({ attribute: "sheet-label" }) sheetLabel = "";
   @property({ type: Boolean, attribute: "focus-sheet" }) focusSheet = false;
@@ -714,6 +715,7 @@ export class WtRowActions extends LitElement {
             ? html`<wt-step-sheet
                 action-sheet
                 .align=${this.align}
+                .dockToBar=${this.dockToBar}
                 .heading=${this.sheetHeading}
                 .ariaLabel=${this.sheetLabel || this.label}
                 exportparts="sheet, rows, handle"
