@@ -1569,8 +1569,6 @@ export class TillBillPayDialog extends LitElement {
 
   get canTrackRefundAcknowledgment(): boolean {
     if (this.confirmationLocked || this.nextOffered) return false;
-    if (!this.#separatePay)
-      return this.#opening && !this.quietEntry && this.#itemsChild() === "items-review";
     return !this.preview || !!this.qrHistory || !!this.#tenderChild();
   }
 
