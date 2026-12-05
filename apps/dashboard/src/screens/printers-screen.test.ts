@@ -12135,7 +12135,7 @@ describe("Deleting a printer", () => {
     confirmOf(el).click();
     await flush(el);
     expect(api.deletePrinter).toHaveBeenCalledWith("p1");
-    expect(location.pathname).not.toContain("/printer/p1");
+    await vi.waitFor(() => expect(location.pathname).not.toContain("/printer/p1"));
     expect(q(el, "[data-test=printer-status]")).toBeNull();
   });
 
