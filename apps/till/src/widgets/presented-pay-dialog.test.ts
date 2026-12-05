@@ -1,10 +1,17 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  loadPhoneFont,
+  mountWidget,
+  PHONE_FONT,
+  textRects,
+} from "./test-helpers.js";
 import { es } from "../i18n/strings.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
+import { refusalText } from "./pay-refusal.js";
 import "./presented-pay-dialog.js";
 import {
   SECOND_READER,
@@ -546,7 +553,7 @@ describe("till-presented-pay-dialog: refusals, busy and closing", () => {
     const cashActions = () =>
       root(el).querySelector<HTMLElement & { error: string }>("[data-cash-pay] wt-form-actions")!;
     expect(field(el, "tendered")!.error).toBe(codeMessage("management.request_invalid"));
-    expect(cashActions().error).toBe(t("form.fix_fields"));
+    expect(cashActions().error).toBe("");
 
     await type(el, "tendered", "80");
     expect(field(el, "tendered")!.error).toBe("");
@@ -1047,6 +1054,151 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
     }
   }
 
+  it.each([
+    [844, 390, true],
+    [390, 844, false],
+    [1024, 768, false],
+  ])("draws Cash's keys at %i×%i compact: %s", async (w, h, compact) => {
+    await page.viewport(w, h);
+    onTestFinished(() => page.viewport(414, 896));
+    const el = await mount({ amount: "80.52" });
+    await openCash(el);
+    const keys = root(el)
+      .querySelector("till-numeric-pad")!
+      .shadowRoot!.querySelectorAll("[data-key]");
+    const heights = [...keys].map((key) => key.getBoundingClientRect().height);
+
+    if (compact) expect(heights).toEqual(Array(12).fill(46));
+    else expect(Math.min(...heights)).toBeGreaterThanOrEqual(62);
+  });
+
+  const keyBoxes = (el: TillPresentedPayDialog) =>
+    [...root(el).querySelector("till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]")].map(
+      (key) => key.getBoundingClientRect(),
+    );
+  const footTop = (el: TillPresentedPayDialog) =>
+    root(el).querySelector("[data-cash-pay] [slot=footer]")!.getBoundingClientRect().top;
+  /** Lets Cash fit its keys above the foot, a step a frame, until two frames change nothing. */
+  const settled = async (el: TillPresentedPayDialog) => {
+    const layout = () =>
+      JSON.stringify([
+        keyBoxes(el),
+        root(el).querySelector(".cash-pay")?.hasAttribute("data-crowded"),
+      ]);
+    let last = "";
+    for (let round = 0; round < 12; round += 1) {
+      await el.updateComplete;
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      if (layout() === last) return;
+      last = layout();
+    }
+  };
+
+  it.each([
+    [844, 390, null],
+    [390, 667, null],
+    [1024, 768, null],
+    [1024, 768, "clock.unconfirmed"],
+  ] as const)(
+    "keeps every key above the foot at %i×%i with short cash (refusal above the foot: %s)",
+    async (w, h, code) => {
+      await page.viewport(w, h);
+      onTestFinished(() => page.viewport(414, 896));
+      const el = await mount({ amount: "80.52" });
+      await openCash(el);
+      await pressKeys(el, ["5", "0"]);
+      expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_short"));
+      if (code !== null) {
+        el.refusal = { code };
+        await el.updateComplete;
+        expect(
+          root(el).querySelector<HTMLElement & { error: string }>(
+            "[data-cash-pay] wt-form-actions",
+          )!.error,
+        ).toBe(refusalText({ code }));
+      }
+      await settled(el);
+
+      expect(Math.max(...keyBoxes(el).map((key) => key.bottom))).toBeLessThanOrEqual(footTop(el));
+      // Full-size keys would end under the foot here, so they turn compact.
+      if (code !== null)
+        expect(keyBoxes(el).map(({ height }) => height)).toEqual(Array(12).fill(46));
+    },
+  );
+
+  it.each(["notice", "refusal"] as const)(
+    "keeps Cash's full-size keys at 390×844 while a %s shows, as they still fit above the foot, and their size and spacing when it clears",
+    async (shown) => {
+      await page.viewport(390, 844);
+      onTestFinished(() => page.viewport(414, 896));
+      const el = await mount({ amount: "80.52" });
+      await openCash(el);
+      const heights = () => keyBoxes(el).map(({ height }) => height);
+      const padShape = () => {
+        const keys = keyBoxes(el);
+        return keys.map(({ top, height }) => ({ top: top - keys[0]!.top, height }));
+      };
+      const show = async (on: boolean) => {
+        if (shown === "notice")
+          el.notice = on ? { message: t("bill_pay.reader_not_held"), tone: "info" } : null;
+        else el.refusal = on ? { code: "clock.unconfirmed" } : null;
+        await el.updateComplete;
+      };
+      const showing = () =>
+        root(el).querySelector("[data-cash-pay] [data-pay-notice]") !== null ||
+        root(el).querySelector<HTMLElement & { error: string }>("[data-cash-pay] wt-form-actions")!
+          .error !== "";
+      expect(Math.min(...heights())).toBeGreaterThanOrEqual(62);
+
+      await show(true);
+      await settled(el);
+      expect(showing()).toBe(true);
+      expect(Math.min(...heights())).toBeGreaterThanOrEqual(62);
+      expect(Math.max(...keyBoxes(el).map((key) => key.bottom))).toBeLessThanOrEqual(footTop(el));
+      await pressKeys(el, ["1", "0", "0"]);
+      const before = padShape();
+      await show(false);
+      await settled(el);
+
+      expect(showing()).toBe(false);
+      expect(padShape()).toEqual(before);
+    },
+  );
+
+  it.each([
+    [667, 375],
+    [568, 320],
+  ])(
+    "shows the whole change, its label on one line, above the foot at %i×%i in Spanish in a phone's font under a refusal, without scrolling",
+    async (w, h) => {
+      const font = await loadPhoneFont();
+      onTestFinished(() => void document.fonts.delete(font));
+      await page.viewport(w, h);
+      onTestFinished(() => page.viewport(414, 896));
+      const el = await mount({ amount: "80.52" });
+      el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+      await openCash(el);
+      await pressKeys(el, ["1", "0", "0"]);
+      el.refusal = { code: "bill.allocation_changed" };
+      await el.updateComplete;
+      expect(
+        root(el).querySelector<HTMLElement & { error: string }>("[data-cash-pay] wt-form-actions")!
+          .error,
+      ).toBe(refusalText({ code: "bill.allocation_changed" }));
+      const change = root(el).querySelector("[data-cash-change]")!;
+      expect(text(change)).toBe(`${t("bill_pay.change")} ${money("19.48")}`);
+      const label = change.querySelector("span")!;
+      expect(getComputedStyle(label).fontFamily).toBe(PHONE_FONT);
+
+      const body = root(el).querySelector("[data-cash-pay]")!.shadowRoot!.querySelector(".body")!;
+      expect(body.scrollTop).toBe(0);
+      const topBar = root(el).querySelector("[data-cash-pay] wt-top-bar")!.getBoundingClientRect();
+      expect(change.getBoundingClientRect().top).toBeGreaterThanOrEqual(topBar.bottom);
+      expect(change.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop(el));
+      expect(new Set(textRects(label).map((line) => Math.round(line.top))).size).toBe(1);
+    },
+  );
+
   it("Cash opens the screen at the bill's amount, with nothing chosen", async () => {
     const el = await mount({ amount: "80.52", billName: "Bill 1" });
     await openCash(el);
@@ -1085,7 +1237,7 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
     expect(
       root(el).querySelector<HTMLElement & { error: string }>("[data-cash-pay] wt-form-actions")!
         .error,
-    ).toBe(t("form.fix_fields"));
+    ).toBe("");
     expect(text(root(el).querySelector("[data-cash-change]"))).toBe(`${t("bill_pay.change")} –`);
     expect(foot(el).disabled).toBe(true);
     foot(el).click();

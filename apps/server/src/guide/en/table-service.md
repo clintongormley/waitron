@@ -1402,17 +1402,17 @@ bill**.
 
 **Cash and change.** Choose **Cash**, then tap what the guest handed over, **Exact** or a round
 amount, or type it on the keypad. Check **Change to give**, then press the button that says what
-you took, such as **Took €90.00 · give €9.48**: that one press takes the payment. Give that change
-to the guest. If the venue takes tips and there is change, a confirmation asks first whether to
-return all the change, leave all of it as a tip, or leave an amount: check the change again, then
-press **Take payment**. If the bill changed meanwhile, the screen shows the new amounts and takes
-nothing; check them and press again. From the confirmation, use **Back** to return to **Cash** or
-**Other card machine**. Use **Back** again to return to the dish review, **Pay** or the same
-guest's share, wherever you chose the method. If you edited the payment details, choose
-**Discard changes** to go back and keep the choices you made before choosing the method. On a bill
-already presented, **Cash** opens the same screen for the whole bill, and its one press takes the
-payment with no tip from the change. **Back** there returns to the previous screen at once and
-takes nothing.
+you took, such as **Took €90.00 · give €9.48**: that one press takes the payment. Give all of that
+change to the guest; Cash never asks about a tip. A tip the guest leaves in cash goes in the tip
+jar, not in the drawer: a tip put in the drawer shows as a difference when you close it. If the bill
+changed meanwhile, the screen shows the new amounts and takes nothing; check them and press again.
+If a confirmation opens, use **Back** to return to **Cash** or **Other card machine**. From
+**Cash**, **Back**, your browser's Back or Escape returns at once, without asking, to the dish
+review, **Pay** or the same guest's share, wherever you chose the method, and takes nothing. From
+**Other card machine**, if you edited the payment details, choose **Discard changes** to go back and
+keep the choices you made before choosing the method. On a bill already presented, **Cash** opens
+the same screen for the whole bill, and its one press takes the payment. **Back** there returns to
+the previous screen at once and takes nothing.
 
 **Card and reader.** The contactless icon at the top of Pay opens **Equipment**. Scan the Waitron
 labels of the reader and printers you are using with the camera, one after another, or choose them

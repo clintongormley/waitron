@@ -15544,7 +15544,7 @@ export class TillApp extends LitElement {
         if (now !== null) this.billPaying = { ...now, busy: false };
         return;
       }
-      const paidEdit = readCounterEdit ? await counterItemsEditFor(api, open) : expectedEdit;
+      const paidEdit = readCounterEdit ? await counterItemsEditFor(api, open.billId) : expectedEdit;
       if ((readCounterEdit || open.counterPayPanel) && !current()) {
         const now = this.#billPayingNow(open.id);
         if (now !== null) this.billPaying = { ...now, busy: false };

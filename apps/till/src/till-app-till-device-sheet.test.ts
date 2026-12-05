@@ -26,7 +26,6 @@ import {
   deviceSheet,
   deviceSheetOpen,
   dialog,
-  discardUnsavedLeave,
   emit,
   equipmentItem,
   flush,
@@ -726,7 +725,6 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
     expect(proceed().disabled).toBe(false);
 
     inDialog(el, "[data-cash-pay] wt-top-bar")!.dispatchEvent(new CustomEvent("wt-back"));
-    await discardUnsavedLeave(el);
     await expect.poll(() => inDialog(el, "[data-cash-pay]")).toBeNull();
     await pickReader(el, "Lector 3");
     await vi.waitFor(() => expect(setDeviceEquipment).toHaveBeenCalledOnce());

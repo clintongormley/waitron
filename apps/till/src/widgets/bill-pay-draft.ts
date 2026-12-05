@@ -3,7 +3,6 @@ import type { OutsideCardDetails } from "../api/payments-api.js";
 import { typedMoney } from "../state/bill-payment.js";
 import type { PayWay } from "./bill-pay-dialog.js";
 import type { Method } from "./bill-pay-refusal-field.js";
-import type { TipMode } from "./cash-pay.js";
 import { outsideCardValues } from "./outside-card.js";
 import { PEOPLE } from "./split-equally-pay.js";
 
@@ -18,10 +17,6 @@ export interface PaymentDraft {
   externalRef: string;
   outside: OutsideCardDetails;
   simulationOutcome: "captured" | "declined" | "attempting";
-}
-export interface TipDraft {
-  mode: TipMode;
-  amount: string;
 }
 
 function amountKey(value: string): string | { invalid: string } {
@@ -74,26 +69,6 @@ export function paymentDraftScope(
     current,
     snapshot: (value) => ({ ...value, picks: value.picks.map(([line, units]) => [line, units]) }),
     equal: (a, b) => comparable(a) === comparable(b),
-    restore,
-  });
-}
-
-export function tipDraftScope(
-  leave: LeaveCoordinator | undefined,
-  id: object,
-  parent: object,
-  current: () => TipDraft,
-  restore: (value: TipDraft) => void,
-) {
-  return leave?.register<TipDraft>({
-    id,
-    parent,
-    current,
-    snapshot: (value) => ({ ...value }),
-    equal: (a, b) =>
-      a.mode === b.mode &&
-      (a.mode !== "part" ||
-        JSON.stringify(amountKey(a.amount)) === JSON.stringify(amountKey(b.amount))),
     restore,
   });
 }

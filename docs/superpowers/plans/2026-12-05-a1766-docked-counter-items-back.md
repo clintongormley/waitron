@@ -1,5 +1,11 @@
 # A1766 slice 3o. Back through Items at the wide Counter
 
+**2026-12-05 (O7c, #5196):** Back from Cash leaves at once and asks nothing (owner, 2026-12-04:
+"neither should ask"), and Cash for Items takes on the first press, so step 1's "after discarding
+its amount" no longer describes the till. Step 1's "Items becoming unavailable under review or
+confirmation" case now reaches its confirmation through Other card machine, and a Cash arm checks
+Items becoming unavailable while Cash is open.
+
 When Pay sits beside the Counter order, Back and Escape return from dish review to Items
 with the dishes still ticked, and from Items to Pay. Back from Cash or Other card machine
 returns to the review you opened it from. Back from a refund acknowledgment opened on the

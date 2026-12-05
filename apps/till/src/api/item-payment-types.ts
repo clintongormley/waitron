@@ -30,7 +30,7 @@ export interface ItemPaymentAsk {
   method: "cash" | "card";
   /** Cash only: the money handed over. */
   tendered?: string;
-  /** Cash: the part of the change left as a tip. Card: what is charged above what is due. */
+  /** Card only: what is charged above what is due. */
   addedTip?: string;
   /** A card charged on a reader, whose payment the server refuses differently from a hand-keyed
    * card's. */

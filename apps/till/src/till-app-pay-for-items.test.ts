@@ -252,44 +252,39 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(acknowledgment()).toBeNull();
   });
 
-  it.each(["Cash", "Other card machine"] as const)(
-    "Back from an acknowledgment keeps the %s confirmation reached from dish review",
-    async (method) => {
-      const { el, orderPath, acknowledgment, link, open } = await reviewWithRefund({
-        getTill: vi.fn().mockResolvedValue({
-          ...till,
-          capabilities: [...till.capabilities, "hand-keyed-card-payment"],
-        }),
-        previewItemPayment: vi.fn().mockResolvedValue(
-          itemsPreview({
-            total: "12.00",
-            applied: "12.00",
-            change: method === "Cash" ? "8.00" : null,
-          }),
-        ),
-      });
-      if (method === "Cash") await type(el, "tendered", "20");
-      else await type(el, "externalRef", "OP-17");
-      await press(el, "[data-pay-continue]");
-      await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
-      expect(location.pathname).toBe(`${orderPath}/payment/confirm`);
-      await open();
-      expect(location.pathname).toBe(`${orderPath}/payment/refund-acknowledgment`);
-      history.back();
-      await expect.poll(acknowledgment).toBeNull();
-      expect(location.pathname).toBe(`${orderPath}/payment/confirm`);
-      expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
-      await expect.poll(() => dialog(el)?.shadowRoot?.activeElement).toBe(inDialog(el, link));
-    },
-  );
+  const otherCardMachine = () => ({
+    getTill: vi.fn().mockResolvedValue({
+      ...till,
+      capabilities: [...till.capabilities, "hand-keyed-card-payment"],
+    }),
+    previewItemPayment: vi
+      .fn()
+      .mockResolvedValue(itemsPreview({ total: "12.00", applied: "12.00", change: null })),
+  });
+
+  it("Back from an acknowledgment keeps the Other card machine confirmation reached from dish review", async () => {
+    const { el, orderPath, acknowledgment, link, open } =
+      await reviewWithRefund(otherCardMachine());
+    await type(el, "externalRef", "OP-17");
+    await press(el, "[data-pay-continue]");
+    await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+    expect(location.pathname).toBe(`${orderPath}/payment/confirm`);
+    await open();
+    expect(location.pathname).toBe(`${orderPath}/payment/refund-acknowledgment`);
+    history.back();
+    await expect.poll(acknowledgment).toBeNull();
+    expect(location.pathname).toBe(`${orderPath}/payment/confirm`);
+    expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+    await expect.poll(() => dialog(el)?.shadowRoot?.activeElement).toBe(inDialog(el, link));
+  });
 
   type RefundAcknowledgment = Awaited<ReturnType<TillApi["getTenderRefundAcknowledgment"]>>;
 
-  async function reviewWithPendingAcknowledgment() {
+  async function reviewWithPendingAcknowledgment(overrides: Record<string, unknown> = {}) {
     const reply = deferred<RefundAcknowledgment>();
     const getTenderRefundAcknowledgment = vi.fn<TillApi["getTenderRefundAcknowledgment"]>();
     getTenderRefundAcknowledgment.mockReturnValueOnce(reply.promise);
-    const review = await reviewWithRefund({ getTenderRefundAcknowledgment });
+    const review = await reviewWithRefund({ ...overrides, getTenderRefundAcknowledgment });
     const receipt = await completedBillRefund().getTenderRefundAcknowledgment("refund-1");
     return { ...review, reply, receipt, getTenderRefundAcknowledgment };
   }
@@ -376,10 +371,10 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(location.pathname).toBe(`${orderPath}/payment/items-review`);
   });
 
-  it("ignores an acknowledgment reply after Back from Cash confirmation", async () => {
+  it("ignores an acknowledgment reply after Back from the Other card machine confirmation", async () => {
     const { el, orderPath, link, acknowledgment, reply, receipt, getTenderRefundAcknowledgment } =
-      await reviewWithPendingAcknowledgment();
-    await type(el, "tendered", "20");
+      await reviewWithPendingAcknowledgment(otherCardMachine());
+    await type(el, "externalRef", "OP-17");
     await press(el, "[data-pay-continue]");
     await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
     expect(location.pathname).toBe(`${orderPath}/payment/confirm`);
@@ -387,14 +382,21 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(getTenderRefundAcknowledgment).toHaveBeenCalledExactlyOnceWith("refund-1");
 
     history.back();
-    await expect.poll(() => inDialog(el, "[data-cash-pay]")).not.toBeNull();
-    expect(location.pathname).toBe(`${orderPath}/payment/cash`);
+    await expect.poll(() => location.pathname).toBe(`${orderPath}/payment/other-card`);
+    const reference = () => inDialog(el, 'wt-input[name="externalRef"]');
+    await expect.poll(reference).not.toBeNull();
+    expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
+    const { push, replace } = watchHistoryWrites();
+
     reply.resolve(receipt);
     await flush(el);
 
     expect(acknowledgment()).toBeNull();
-    expect(inDialog(el, "[data-cash-pay]")).not.toBeNull();
-    expect(location.pathname).toBe(`${orderPath}/payment/cash`);
+    expect(location.pathname).toBe(`${orderPath}/payment/other-card`);
+    expect(inDialog(el, "[data-items-review]")).not.toBeNull();
+    expect(reference()).toHaveProperty("value", "OP-17");
+    expect(push).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it("closes the acknowledgment if the dish in table review disappears", async () => {
@@ -465,11 +467,6 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(
       vi.mocked(api.previewBillPayment).mock.calls.filter(([, ask]) => ask.method === "cash"),
     ).toEqual([]);
-    expect(text(inDialog(el, "[data-pay-scope]"))).toBe(
-      fill(t("bill_pay.scope_items"), { items: "Tarta, Vino", amount: money("30.00") }),
-    );
-
-    await press(el, "[data-pay-confirm]");
     expect(payForItems).toHaveBeenCalledOnce();
     const [billId, body] = payForItems.mock.calls[0]! as unknown as [string, object];
     expect(billId).toBe("wo-4");
@@ -552,7 +549,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
     const orderPath = location.pathname.split("/payment/")[0];
     await type(el, "tendered", "50");
     await press(el, "[data-pay-continue]");
-    await press(el, "[data-pay-confirm]");
+    expect(api.payForItems).toHaveBeenCalledOnce();
     const paidScreen = () =>
       el
         .shadowRoot!.querySelector("till-settlement-document-dialog")
@@ -875,11 +872,11 @@ describe("till-app: Pay for items on a bill of their own", () => {
     });
     await choosePrintedItems(el, [4]);
     await type(el, "tendered", "50");
-    await press(el, "[data-pay-continue]");
     expect(text(inDialog(el, "[data-pay-own-bill]"))).toBe(
       "This cancels the existing receipt and reopens the bill.",
     );
-    await press(el, "[data-pay-confirm]");
+    await press(el, "[data-pay-continue]");
+    expect(payForItems).toHaveBeenCalledOnce();
 
     expect(api.previewItemPayment).toHaveBeenCalledWith(
       "wo-4",
@@ -1075,9 +1072,13 @@ describe("till-app: Pay for items on a bill of their own", () => {
     await chooseItems(el, [4, 5]);
     await takeCash(el, { tendered: "50" });
     expect(payForItems).toHaveBeenCalledOnce();
-    expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
-    expect(text(inDialog(el, "[data-pay-scope]"))).toBe(
-      fill(t("bill_pay.scope_items"), { items: "Tarta, Vino", amount: money("31.00") }),
+    await expect
+      .poll(() => inDialog(el, "[data-cash-pay] wt-form-actions")?.error)
+      .toBe(t("bill_pay.cash_bill_changed"));
+    expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
+    expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("31.00"));
+    expect(text(inDialog(el, "[data-pay-continue]"))).toBe(
+      `Took ${money("50.00")} · give ${money("19.00")}`,
     );
     expect(inDialog(el, "[data-pay-own-receipt]")).toBeNull();
   });
@@ -1709,7 +1710,6 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     } else {
       await type(el, "tendered", "50");
       await press(el, "[data-pay-continue]");
-      await press(el, "[data-pay-confirm]");
     }
     await expect
       .poll(() => formError(el) ?? "", { timeout: 10_000 })
@@ -1759,10 +1759,10 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     });
     await chooseItems(el, [4, 5]);
     await type(el, "tendered", "50");
-    await press(el, "[data-pay-continue]");
     party = 4;
-    await press(el, "[data-pay-confirm]");
+    await press(el, "[data-pay-continue]");
     await flush(el);
+    expect(payForItems).toHaveBeenCalledOnce();
     expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
 
     await takeBillPaymentFromDialog(el);
@@ -2141,10 +2141,9 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       });
       const lineId = await chooseFirst(el);
       const wholeReads = vi.mocked(api.previewBillPayment).mock.calls.length;
-      await press(el, "[data-pay-continue]");
       const orderReads = vi.mocked(api.retrieveWorkingOrder).mock.calls.length;
       const balanceReads = vi.mocked(api.getBillBalance).mock.calls.length;
-      await press(el, "[data-pay-confirm]");
+      await press(el, "[data-pay-continue]");
       await flush(el);
 
       expect(api.previewItemPayment).toHaveBeenCalledWith(
@@ -2197,10 +2196,10 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
           payForItems: vi.fn().mockResolvedValue(paidOnWo9({}, onWo1)),
         });
         await chooseFirst(el);
-        await press(el, "[data-pay-continue]");
         expect(api.printReceipt).not.toHaveBeenCalled();
-        await press(el, "[data-pay-confirm]");
+        await press(el, "[data-pay-continue]");
         await flush(el);
+        expect(api.payForItems).toHaveBeenCalledOnce();
 
         expect(text(inDialog(el, "[data-pay-taken]"))).toBe(
           t("bill_pay.taken_change").replace("{amount}", money("20.00")),
@@ -2559,8 +2558,8 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
 
       expect(api.getFindBill).toHaveBeenCalledTimes(3);
       expect(api.previewItemPayment).toHaveBeenCalledTimes(3);
-      await press(el, "[data-pay-confirm]");
       await flush(el);
+      expect(api.payForItems).toHaveBeenCalledOnce();
       expect(vi.mocked(api.payForItems).mock.calls[0]![1]).toMatchObject({
         expectedEdits: [fresh],
       });
@@ -2606,9 +2605,14 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
 
       await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
       const before = vi.mocked(api.previewItemPayment).mock.calls.length;
+      expect(api.payForItems).not.toHaveBeenCalled();
       await press(el, "[data-pay-continue]");
+      await flush(el);
       expect(api.previewItemPayment).toHaveBeenCalledTimes(before + 1);
-      expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+      expect(api.payForItems).toHaveBeenCalledOnce();
+      expect(vi.mocked(api.payForItems).mock.calls[0]![1]).toMatchObject({
+        expectedEdits: [counterEdit],
+      });
     });
 
     it("at the Counter an unanswered bill read at Continue lets Continue be pressed again once it reaches its time limit", async () => {
@@ -2660,11 +2664,12 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
       const finds = getFindBill.mock.calls.length;
       const previews = vi.mocked(api.previewItemPayment).mock.calls.length;
+      expect(api.payForItems).not.toHaveBeenCalled();
       await press(el, "[data-pay-continue]");
       await flush(el);
       expect(getFindBill).toHaveBeenCalledTimes(finds + 1);
       expect(api.previewItemPayment).toHaveBeenCalledTimes(previews + 1);
-      expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+      expect(api.payForItems).toHaveBeenCalledOnce();
     });
 
     it("at the Counter an unanswered items preview lets Continue be pressed again once it reaches its time limit", async () => {
@@ -2702,10 +2707,11 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
 
       await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
       const asked = previewItemPayment.mock.calls.length;
+      expect(api.payForItems).not.toHaveBeenCalled();
       await press(el, "[data-pay-continue]");
       await flush(el);
       expect(previewItemPayment).toHaveBeenCalledTimes(asked + 1);
-      expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+      expect(api.payForItems).toHaveBeenCalledOnce();
     });
 
     it("at the Counter a bill read answered after its Pay window closed asks for no preview", async () => {
@@ -2728,31 +2734,40 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       expect(api.previewItemPayment).not.toHaveBeenCalled();
     });
 
-    it("at the Counter a change of tip asks again without reading the bill again, and pays with the edit state read at Continue", async () => {
+    it("at the Counter Check again after a lost answer does not read the bill again, and pays with the edit state read at Continue", async () => {
+      let lost = true;
+      const payForItems = vi.fn(async () => {
+        if (lost) throw new TypeError("Failed to fetch");
+        return paidOnWo9({}, onWo1);
+      });
       const el = await retrieved(
-        {
-          previewItemPayment: vi
-            .fn()
-            .mockResolvedValueOnce(itemsPreview())
-            .mockResolvedValueOnce(itemsPreview())
-            .mockResolvedValueOnce(itemsPreview())
-            .mockResolvedValue(itemsPreview({ tip: "20.00", change: "0.00" })),
-          payForItems: vi.fn().mockResolvedValue(paidOnWo9({}, onWo1)),
-        },
+        { previewItemPayment: vi.fn().mockResolvedValue(itemsPreview()), payForItems },
         [counterEdit, counterEdit, counterEdit, { ...counterEdit, editorVersion: 3 }],
       );
       await chooseFirst(el);
       await press(el, "[data-pay-continue]");
-      await press(el, 'input[name="leaveTip"][value="all"]');
-      await flush(el);
-
-      expect(api.previewItemPayment).toHaveBeenCalledTimes(4);
+      await expect
+        .poll(() => formError(el) ?? "", { timeout: 10_000 })
+        .toBe(t("bill_pay.unconfirmed"));
       expect(api.getFindBill).toHaveBeenCalledTimes(3);
+      expect(api.previewItemPayment).toHaveBeenCalledTimes(3);
+      expect(text(inDialog(el, "[data-pay-confirm]"))).toContain("Check again");
+      const lostSends = payForItems.mock.calls.length;
+
+      lost = false;
       await press(el, "[data-pay-confirm]");
+      await expect.poll(() => payForItems.mock.calls.length).toBe(lostSends + 1);
       await flush(el);
-      expect(vi.mocked(api.payForItems).mock.calls[0]![1]).toMatchObject({
-        expectedEdits: [counterEdit],
-      });
+      expect(api.getFindBill).toHaveBeenCalledTimes(3);
+      expect(api.previewItemPayment).toHaveBeenCalledTimes(3);
+      const sends = payForItems.mock.calls as unknown as [string, ItemPaymentRequest][];
+      const [first] = sends;
+      expect(first![1].expectedEdits).toEqual([counterEdit]);
+      expect(first![1].submissionId).toEqual(expect.any(String));
+      expect(sends).toStrictEqual(sends.map(() => first));
+      expect(text(inDialog(el, "[data-pay-taken]"))).toBe(
+        t("bill_pay.taken_change").replace("{amount}", money("20.00")),
+      );
     });
 
     it("at the Counter items refused as out of date are paid, at the next Continue, with the edit state a new bill read gives", async () => {
@@ -2780,7 +2795,6 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       await press(el, "[data-pay-continue]");
       expect(api.getFindBill).toHaveBeenCalledTimes(finds + 1);
       expect(api.previewItemPayment).toHaveBeenCalledTimes(previews + 1);
-      await press(el, "[data-pay-confirm]");
       await flush(el);
 
       expect(

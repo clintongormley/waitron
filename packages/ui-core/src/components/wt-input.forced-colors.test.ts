@@ -53,6 +53,13 @@ test("a field draws its bottom edge, a thicker one while focused, and one disabl
   expect(inkIn(box.bottom - 0.5 - resting)).toBe(0);
 });
 
+test("an active field draws the focused field's thicker edge without focus", async () => {
+  const resting = await edgeRows(fieldOf(await mount('<wt-input label="Name"></wt-input>')));
+  const el = await mount('<wt-input label="Name" active></wt-input>');
+  expect(el.shadowRoot!.activeElement).toBeNull();
+  expect(await edgeRows(fieldOf(el))).toBeGreaterThan(resting);
+});
+
 test("an invalid field's bottom edge is thicker than a valid one's, at the same height", async () => {
   const valid = fieldOf(await mount('<wt-input label="Name"></wt-input>'));
   const invalid = fieldOf(await mount('<wt-input label="Name" invalid></wt-input>'));
@@ -85,6 +92,14 @@ test("a focused invalid field's bottom edge is still thicker than a focused vali
   };
   const valid = await focusedEdge('<wt-input label="Name"></wt-input>');
   expect(await focusedEdge('<wt-input label="Name" invalid></wt-input>')).toBeGreaterThan(valid);
+});
+
+test("an active invalid field's bottom edge is still thicker than an active valid one's", async () => {
+  const activeEdge = async (markup: string) => edgeRows(fieldOf(await mount(markup)));
+  const valid = await activeEdge('<wt-input label="Name" active></wt-input>');
+  expect(await activeEdge('<wt-input label="Name" active invalid></wt-input>')).toBeGreaterThan(
+    valid,
+  );
 });
 
 type Edges = Record<"top" | "right" | "bottom" | "left", number>;
@@ -164,4 +179,11 @@ test("a dashed outlined field's edge still shows, dashed at rest and solid once 
   expect(
     await dashedInk(OUTLINED.replace("<wt-input ", '<wt-input dashed value="No onion" ')),
   ).toBeGreaterThan(0.95);
+});
+
+test("an active invalid outlined field's edge is still thicker than an active valid one's", async () => {
+  const activeEdges = async (markup: string) => outlineEdges(fieldOf(await mount(markup)));
+  const valid = await activeEdges(OUTLINED.replace("<wt-input ", "<wt-input active "));
+  const invalid = await activeEdges(OUTLINED.replace("<wt-input ", "<wt-input active invalid "));
+  expectEverySide(invalid, (side, width) => expect(width, side).toBeGreaterThan(valid[side]));
 });

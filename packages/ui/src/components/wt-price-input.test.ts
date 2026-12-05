@@ -1275,6 +1275,16 @@ test("focusing an empty field with a currency sign floats its label and shows th
   expect(getComputedStyle(field(el).label!).fontSize).toBe("11px");
 });
 
+test("an active empty field with a currency sign floats its label and shows the sign without focus", async () => {
+  const el = await mount(
+    '<wt-price-input label="Price" unit="kg" locale="en-GB" active></wt-price-input>',
+  );
+  host.style.setProperty("--wt-font-size-sm", "11px");
+  expect(el.shadowRoot!.activeElement).toBeNull();
+  expect(visibility(el, '[part~="currency"]')).toBe("visible");
+  expect(getComputedStyle(field(el).label!).fontSize).toBe("11px");
+});
+
 test("a field with a value floats its label and shows its currency sign", async () => {
   const el = await mount(
     '<wt-price-input label="Price" unit="kg" locale="en-GB" value="9.00"></wt-price-input>',

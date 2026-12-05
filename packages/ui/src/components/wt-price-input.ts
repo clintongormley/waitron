@@ -133,7 +133,9 @@ export class WtPriceInput extends WtInput {
       }
 
       /* A resting label sits on the amount's line, where the sign and a fixed unit are drawn. */
-      .field[data-label="rest"]:not([data-compact]):not(:focus-within):not(:has(:autofill))
+      .field[data-label="rest"]:not([data-compact], [data-active]):not(:focus-within):not(
+          :has(:autofill)
+        )
         :is(.currency, span.unit) {
         visibility: hidden;
       }

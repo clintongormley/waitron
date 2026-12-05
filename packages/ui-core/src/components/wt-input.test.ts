@@ -934,6 +934,40 @@ test("focusing an empty field floats its label and draws the focus line and labe
   expect(getComputedStyle(label).color).toBe("rgb(4, 5, 6)");
 });
 
+test("an active field is drawn focused without focus: label floated, focus line and label colour", async () => {
+  const el = await mount('<wt-input label="Cash handed over"></wt-input>');
+  host.style.setProperty("--wt-font-size-md", "17px");
+  host.style.setProperty("--wt-font-size-sm", "11px");
+  host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");
+  host.style.setProperty("--wt-color-field-label-focus", "rgb(4, 5, 6)");
+  host.style.setProperty("--wt-color-field-underline", "rgb(7, 7, 7)");
+  host.style.setProperty("--wt-field-line-width-active", "3px");
+  host.style.setProperty("--wt-field-line-width", "1px");
+  const { field, label } = parts(el);
+  expect(getComputedStyle(label).fontSize).toBe("17px");
+  expect(getComputedStyle(field).boxShadow).toBe("rgb(7, 7, 7) 0px -1px 0px 0px inset");
+
+  (el as WtInput).active = true;
+  await (el as LitElement).updateComplete;
+
+  expect(el.shadowRoot!.activeElement).toBeNull();
+  expect(el.hasAttribute("active")).toBe(true);
+  expect(getComputedStyle(label).fontSize).toBe("11px");
+  expect(getComputedStyle(field).boxShadow).toBe("rgb(1, 2, 3) 0px -3px 0px 0px inset");
+  expect(getComputedStyle(label).color).toBe("rgb(4, 5, 6)");
+});
+
+test("an active invalid field keeps the danger line and label", async () => {
+  const el = await mount('<wt-input label="Cash handed over" active invalid></wt-input>');
+  host.style.setProperty("--wt-color-danger", "rgb(13, 14, 15)");
+  host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");
+  host.style.setProperty("--wt-color-field-label-focus", "rgb(4, 5, 6)");
+  host.style.setProperty("--wt-field-line-width-active", "3px");
+  const { field, label } = parts(el);
+  expect(getComputedStyle(field).boxShadow).toBe("rgb(13, 14, 15) 0px -3px 0px 0px inset");
+  expect(getComputedStyle(label).color).toBe("rgb(13, 14, 15)");
+});
+
 test("a focused input keeps its focus marking regardless of a dropdown-only state attribute", async () => {
   const el = await mount('<wt-input label="Name"></wt-input>');
   host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");
@@ -1501,6 +1535,22 @@ test("a focused outlined field draws a thicker primary border without moving its
   expect(style.boxShadow).toBe("none");
   expect(input.getBoundingClientRect().left).toBe(restLeft);
   expect(el.querySelector("wt-icon")!.getBoundingClientRect().left).toBe(restIcon);
+  expect(field.getBoundingClientRect().height).toBe(47);
+});
+
+test("an active outlined field is drawn focused without focus: thicker primary border, text colour", async () => {
+  const el = await mount(OUTLINED_SEARCH.replace("<wt-input ", "<wt-input active dashed "));
+  setOutlinedTokens();
+  const { field } = parts(el);
+  expect(el.shadowRoot!.activeElement).toBeNull();
+  const style = getComputedStyle(field);
+  for (const side of ["Top", "Right", "Bottom", "Left"] as const) {
+    expect(style[`border${side}Width`]).toBe("3px");
+    expect(style[`border${side}Color`]).toBe("rgb(37, 38, 39)");
+    expect(style[`border${side}Style`]).toBe("solid");
+  }
+  expect(style.boxShadow).toBe("none");
+  expect(getComputedStyle(el.querySelector("wt-icon")!).color).toBe("rgb(46, 47, 48)");
   expect(field.getBoundingClientRect().height).toBe(47);
 });
 

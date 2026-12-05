@@ -284,9 +284,13 @@ it("keeps a submitted preview intact, then shows refreshed items when staff go B
   const api = stubApi({
     readLiveEvents: stream.read,
     getTabLines,
+    getTill: vi.fn().mockResolvedValue({
+      ...till,
+      capabilities: [...till.capabilities, "hand-keyed-card-payment"],
+    }),
     previewItemPayment: vi
       .fn()
-      .mockResolvedValue({ total: "1.00", applied: "1.00", tip: "0.00", change: "49.00" }),
+      .mockResolvedValue({ total: "1.00", applied: "1.00", tip: "0.00", charged: "1.00" }),
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
   await openTable(el);
@@ -294,8 +298,11 @@ it("keeps a submitted preview intact, then shows refreshed items when staff go B
   await flush(el);
   await openDialog(el, "items");
   await pressPayDish(el, 1);
-  await type(el, "tendered", "50");
+  await reviewItems(el);
+  await expect.poll(() => inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(false);
+  await press(el, "[data-quiet-pay-manual]");
   await press(el, "[data-pay-continue]");
+  await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
   const asked = dialog(el)!.asked;
   const preview = dialog(el)!.preview;
   getTabLines.mockResolvedValue({ lines: dishes.slice(1), revision: 1 });

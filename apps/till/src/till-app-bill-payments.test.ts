@@ -1258,9 +1258,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     const previewBillPayment = vi.fn(async () => cash("120.00", "30.00"));
     const taken = deferred<unknown>();
     const takeBillPayment = vi.fn(() => taken.promise);
-    // Tips off: change left offers no tip, so nothing needs the confirmation window.
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till, tipsEnabled: false }),
       previewBillPayment,
       takeBillPayment,
     });
@@ -1315,7 +1313,6 @@ describe("till-app: the three ways to pay part of a bill", () => {
       billOf(paid ? { status: "settled", outstanding: "0.00", hasPayments: true } : {}),
     ]);
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till, tipsEnabled: false }),
       previewBillPayment: vi.fn(async () => cash("120.00", "30.00")),
       takeBillPayment: vi.fn(async () => {
         paid = true;
@@ -1619,20 +1616,11 @@ describe("till-app: the three ways to pay part of a bill", () => {
     expect(inDialog(el, "[data-print-payment-slip]")).toBeNull();
   });
 
-  it("leaves all the change as a tip on an equal share when the guest says so, and takes it", async () => {
+  it("takes cash with change on an equal share with tips on, offering no tip from the change and sending none", async () => {
     const previewTender = vi
       .fn<TillApi["previewBillPayment"]>()
-      .mockResolvedValueOnce(cash("40.00", "10.00"))
-      .mockResolvedValueOnce(cash("40.00", "10.00"))
-      .mockResolvedValueOnce(cash("40.00", "0.00", "10.00"));
-    const takeBillPayment = vi
-      .fn()
-      .mockResolvedValue(
-        takenOf(
-          { kind: "share", shareOf: 3, applied: "40.00", tip: "10.00", change: "0.00" },
-          { received: "40.00", outstanding: "80.00", tips: "10.00" },
-        ),
-      );
+      .mockResolvedValue(cash("40.00", "10.00"));
+    const takeBillPayment = vi.fn(() => new Promise(() => {}));
     const previewBillPayment = vi.fn(
       (id: string, ask: BillPaymentAsk, options: { signal?: AbortSignal }) =>
         ask.tendered === "50" || ask.tendered === "50.00"
@@ -1646,22 +1634,31 @@ describe("till-app: the three ways to pay part of a bill", () => {
     await type(el, "tendered", "50");
     await press(el, "[data-pay-continue]");
 
+    // The cash pays one guest's share, so its confirmation opens to ask about the payer's own receipt.
+    await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
     expect(text(inDialog(el, "[data-pay-change] dd"))).toBe(money("10.00"));
-    await press(el, 'input[name="leaveTip"][value="all"]');
-    expect(text(inDialog(el, "[data-pay-change] dd"))).toBe(money("0.00"));
-    expect(text(inDialog(el, "[data-pay-tip] dd"))).toBe(money("10.00"));
+    expect(inDialog(el, "[data-pay-tip]")).toBeNull();
+    expect(sent()).toEqual([]);
+    await answerOwnReceipt(el, "no");
     await press(el, "[data-pay-confirm]");
 
-    expect(previewTender.mock.calls[2]![1]).toEqual({
-      expectedEdit: { billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null },
-      kind: "share",
-      shareOf: 3,
-      method: "cash",
-      tendered: "50",
-      addedTip: "10.00",
-    });
-    expect(sent()[0]).toMatchObject({ addedTip: "10.00", applied: "40.00", tip: "10.00" });
-    expect(paidScreen(el)?.heading).toBe(t("paid.title"));
+    await expect.poll(() => sent().length).toBe(1);
+    expect(sent()).toEqual([
+      {
+        expectedEdit: { billId: "wo-4", draftId: null, draftRevision: null, editorVersion: 0 },
+        kind: "share",
+        shareOf: 3,
+        method: "cash",
+        tendered: "50",
+        applied: "40.00",
+        tip: "0.00",
+        submissionId: expect.any(String),
+        shownInvoice: null,
+      },
+    ]);
+    expect(previewTender.mock.calls.map(([, ask]) => ask)).not.toContainEqual(
+      expect.objectContaining({ addedTip: expect.anything() }),
+    );
   });
 
   it("shows a hand-keyed card's tip and charge before it is taken, and records it as a hand-keyed card", async () => {
@@ -2358,7 +2355,6 @@ describe("till-app: a bill payment's refusals and retries", () => {
     expect(inDialog(el, "[data-pay-back]")!.shadowRoot!.querySelector("button")!.disabled).toBe(
       true,
     );
-    expect(inDialog(el, "[data-leave-tip]")).toBeNull();
     await press(el, "[data-pay-back]");
     emit(dialog(el)!, "bill-pay-edit");
     await flush(el);
@@ -2782,7 +2778,6 @@ describe("till-app: a bill payment's refusals and retries", () => {
     );
     const takeBillPayment = vi.fn();
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till, tipsEnabled: false }),
       previewBillPayment,
       takeBillPayment,
     });
@@ -2824,7 +2819,6 @@ describe("till-app: a bill payment's refusals and retries", () => {
         ),
       );
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till, tipsEnabled: false }),
       previewBillPayment,
       takeBillPayment,
     });
@@ -6203,7 +6197,6 @@ describe("till-app: a partly paid order at the counter", () => {
     "takes %s in cash at the Counter on one press with one check and one take",
     async (_, amount) => {
       const taken = deferred<unknown>();
-      // Exact cash: no change to leave as a tip, so nothing needs the confirmation window.
       const el = await retrieved({
         previewBillPayment: vi.fn().mockResolvedValue(cash(amount ?? "70.00", "0.00")),
         takeBillPayment: vi.fn(() => taken.promise),
@@ -6470,16 +6463,29 @@ describe("till-app: a venue that takes no tips", () => {
     expect(inDialog(el, "[data-pay-continue]")!.disabled).toBe(false);
   });
 
-  it("gives cash change back with no offer to leave it as a tip", async () => {
-    const { el } = await mountApp(noTips);
+  it("gives all the change back in a venue that takes no tips", async () => {
+    const { el } = await mountApp({
+      ...noTips,
+      takeBillPayment: vi.fn(() => new Promise(() => {})),
+    });
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
+    await answerOwnReceipt(el, "no");
     await type(el, "tendered", "50");
+    await expect
+      .poll(() => text(inDialog(el, "[data-pay-continue]")))
+      .toBe(
+        t("bill_pay.cash_took")
+          .replace("{tendered}", money("50"))
+          .replace("{change}", money("10.00")),
+      );
     await press(el, "[data-pay-continue]");
 
-    expect(text(inDialog(el, "[data-pay-change] dd"))).toBe(money("10.00"));
-    expect(inDialog(el, "[data-leave-tip]")).toBeNull();
+    await expect.poll(() => sent().length).toBe(1);
+    expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
+    expect(sent()[0]).toMatchObject({ method: "cash", tendered: "50", tip: "0.00" });
+    expect(sent()[0]).not.toHaveProperty("addedTip");
   });
 });
 
@@ -11050,7 +11056,7 @@ describe("till-app: the Cash screen's read of the cash chosen", () => {
     expect(shownChange(el)).toBe("–");
     expect(paymentStart(el)!.disabled).toBe(true);
     expect(cashError(el)).toBe(t("bill_pay.tendered_short"));
-    expect(bottom(el)).toBe(t("form.fix_fields"));
+    expect(bottom(el)).toBe("");
     expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
   });
 
@@ -11097,8 +11103,8 @@ describe("till-app: the Cash screen's read of the cash chosen", () => {
     await expect.poll(() => cashAsks(previewBillPayment)).toEqual(["130.00"]);
 
     await back(el);
-    await discardUnsavedLeave(el);
     await expect.poll(() => inDialog(el, "[data-cash-pay]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-unsaved-changes")?.open ?? false).toBe(false);
     out.reject({ code: "server.internal", status: 500 });
     await flush(el);
 

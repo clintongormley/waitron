@@ -339,7 +339,7 @@ is €33.34, €33.34, €33.33).
 Keep the amount applied to the bill, the tendered amount, change and tip distinct:
 
 - Selected items cost €40 and you hand over €50 cash: €40 pays the bill and €10 is change unless
-  you explicitly leave it as a tip.
+  you explicitly leave it as a tip (2026-12-04: no longer: Cash asks no tip question; owner: "drop it. tips in waitron attract tax. tips in cash that nobody knows about don't").
 - Selected items cost €40 and you confirm €50 by card: €40 pays the bill and €10 is a tip. Show that
   allocation before payment confirmation, even if other guests still owe money.
 - You choose to contribute €50 without selecting items: €50 pays down the bill, provided at

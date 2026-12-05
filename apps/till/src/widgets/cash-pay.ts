@@ -1,13 +1,12 @@
 import { cashChangePanel, cashChangePanelStyles } from "./cash-change-panel.js";
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
+import { compareDecimal, decimal, formatMoney, formatWholeEuros } from "@waitron/shared";
 import {
-  compareDecimal,
-  decimal,
-  formatMoney,
-  formatWholeEuros,
-  type Decimal,
-} from "@waitron/shared";
-import { formatDecimalInput, submitOnEnter, type LeaveCoordinator } from "@waitron/ui";
+  formatDecimalInput,
+  submitOnEnter,
+  visuallyHiddenStyles,
+  type LeaveCoordinator,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-amount-block.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -15,10 +14,8 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
-import type { AllocationPreview } from "../api/payments-api.js";
 import { currentLocale, t } from "../i18n/t.js";
-import type { StringKey } from "../i18n/strings.js";
-import { moneyPlus, typedAmount, type PayMethod } from "../state/bill-payment.js";
+import { typedAmount } from "../state/bill-payment.js";
 import { cashTyped, roundCashAmounts } from "../state/cash-amounts.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { amountEntry } from "./till-amount-entry.js";
@@ -41,61 +38,18 @@ export function cashDraft(
   return scope;
 }
 
-export type TipMode = "none" | "all" | "part";
-export type CashPay = Extract<PayMethod, { method: "cash" }>;
-export type CashPreview = AllocationPreview & { change: string };
-/** A cash confirmation: the cash handed over, and the server's allocation of it. */
-export interface Cash {
-  pay: CashPay;
-  preview: CashPreview;
-}
-
 const money = (amount: string) => formatMoney(amount, currentLocale());
 
-/** The change and tip together: what "all of the change" leaves as a tip. */
-export function changeAndTip(preview: CashPreview): Decimal {
-  return moneyPlus(preview.change, preview.tip);
-}
-
-/** Why a tip typed from the change cannot be left, or null when it can. */
-export function tipAmountError(amount: string, cash: Cash): string | null {
-  const most = changeAndTip(cash.preview);
-  const tip = typedAmount(amount);
-  return tip === null ||
-    compareDecimal(decimal(tip), decimal("0")) <= 0 ||
-    compareDecimal(decimal(tip), most) > 0
-    ? t("bill_pay.tip_amount_invalid").replace("{amount}", () => money(most))
-    : null;
-}
-
-/** The same cash asked for again with `addedTip` as the tip left from the change. */
-export function withCashTip<T extends { pay: PayMethod }>(
-  asked: T,
-  cash: CashPay,
-  addedTip: string | undefined,
-): T {
-  const pay: CashPay = { method: "cash", tendered: cash.tendered };
-  return { ...asked, pay: addedTip === undefined ? pay : { ...pay, addedTip } };
-}
-
 /** The confirmation's cash handed over and change. */
-export function cashRows(cash: Cash): TemplateResult {
+export function cashRows(tendered: string, change: string): TemplateResult {
   return html`<div data-pay-tendered>
       <dt>${t("bill_pay.tendered")}</dt>
-      <dd>${money(cash.pay.tendered)}</dd>
+      <dd>${money(tendered)}</dd>
     </div>
     <div class="headline" data-pay-change>
       <dt>${t("bill_pay.change")}</dt>
-      <dd>${money(cash.preview.change)}</dd>
+      <dd>${money(change)}</dd>
     </div>`;
-}
-
-/** With tips on, change left over offers a tip from it, which the window asks before taking. */
-export function offersTipFromChange(preview: AllocationPreview, tipsEnabled: boolean): boolean {
-  return (
-    tipsEnabled &&
-    compareDecimal(changeAndTip({ ...preview, change: preview.change ?? "0" }), decimal("0")) > 0
-  );
 }
 
 /** Ready with no change means the read was refused or went unanswered: a press then asks the box
@@ -109,28 +63,8 @@ function footLabel({ ready, tendered, change }: CashScreen): string {
     .replace("{change}", () => money(change));
 }
 
-export function cashTipChoice({
-  mode,
-  disabled,
-  option,
-  amountField,
-}: {
-  mode: TipMode;
-  disabled: boolean;
-  option: (mode: TipMode, label: string) => TemplateResult;
-  amountField: () => TemplateResult;
-}): TemplateResult {
-  const options: { mode: TipMode; label: StringKey }[] = [
-    { mode: "none", label: "bill_pay.tip_none" },
-    { mode: "all", label: "bill_pay.tip_all" },
-    { mode: "part", label: "bill_pay.tip_part" },
-  ];
-  return html`<fieldset class="choice" data-leave-tip ?disabled=${disabled}>
-      <legend>${t("bill_pay.leave_tip")}</legend>
-      <div class="options">${options.map((each) => option(each.mode, t(each.label)))}</div>
-    </fieldset>
-    ${mode === "part" ? amountField() : nothing}`;
-}
+const SHORT_SIDEWAYS = `${LANDSCAPE_PHONE} and (max-height: 379.98px)`;
+const SHORTEST_SIDEWAYS = `${LANDSCAPE_PHONE} and (max-height: 369.98px)`;
 
 export const cashPayStyles = css`
   ${cashChangePanelStyles}
@@ -157,20 +91,28 @@ export const cashPayStyles = css`
     margin-inline: var(--wt-space-3);
   }
 
+  /* The four amounts in one row, upright as on a phone on its side. */
   .cash-tiles {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--wt-space-2);
     padding: var(--wt-space-2) var(--wt-space-3);
   }
 
+  /* Four across on a 375 px phone, the tile's own side padding leaves its label 52 px of the
+     82, and "Exacto" in Noto Sans needs 58. */
   .cash-tiles wt-choice-tile::part(button) {
     border-radius: calc(var(--wt-radius-md) + var(--wt-field-line-width-active));
+    padding-inline: var(--wt-space-2);
   }
 
   .cash-tiles wt-choice-tile::part(label) {
     text-align: center;
     font-variant-numeric: tabular-nums;
+  }
+
+  .cash-status {
+    ${visuallyHiddenStyles}
   }
 
   .cash-error {
@@ -200,8 +142,7 @@ export const cashPayStyles = css`
     padding-block-end: 0;
   }
 
-  /* The message's line comes out of the foot's bottom margin, so on a till's 768 px the keypad's
-     bottom row stays above the foot. */
+  /* A message above the foot takes part of its room from the foot's bottom margin. */
   .cash-pay-footer:has(> wt-form-actions:not([data-actions-empty])) wt-foot-button-bar {
     --wt-foot-padding-bottom: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
   }
@@ -210,27 +151,76 @@ export const cashPayStyles = css`
     --wt-foot-action-font-size: var(--wt-text-control-font-size);
   }
 
+  /* Frame D marks the field the keys type into, not the keypad. */
+  .cash-entry wt-price-input[active]::part(field) {
+    outline: var(--wt-focus-ring);
+    outline-offset: 0;
+  }
+
+  .cash-pay till-numeric-pad::part(pad):focus-visible {
+    outline: none;
+  }
+
+  /* Full-size keys keep frame ah 3's 118 px width: the compact pad's gap. */
   .cash-pay till-numeric-pad {
+    --wt-till-keypad-gap: calc(var(--wt-space-2) - var(--wt-space-1) / 2);
     inline-size: calc(100% - 2 * var(--wt-space-3));
+    margin-inline: auto;
     padding-block: calc(var(--wt-space-2) - var(--wt-space-1) / 2);
   }
 
+  /* Cash handed over in a 170 px column left of the keypad, both at the top. Below
+     844 px the keypad's half keeps room for three 56 px keys and the figures take the rest. */
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {
     .cash-pay {
+      --wt-cash-field-column: 170px;
+      --wt-cash-entry-gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+      --wt-cash-sideways-amount: calc(var(--wt-font-size-payment-amount) - var(--wt-space-2));
       max-inline-size: none;
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns:
+        minmax(0, 1fr)
+        minmax(
+          calc(
+            var(--wt-cash-field-column) + var(--wt-cash-entry-gap) + 3 *
+              (var(--wt-tap-min) + var(--wt-space-3)) + 2 *
+              (var(--wt-space-2) - var(--wt-space-1) / 2) + 2 * var(--wt-space-3)
+          ),
+          1fr
+        );
       align-items: start;
     }
 
+    .cash-entry {
+      display: grid;
+      grid-template-columns: var(--wt-cash-field-column) minmax(0, 1fr);
+      column-gap: var(--wt-cash-entry-gap);
+      align-items: start;
+      padding: calc(var(--wt-space-2) - var(--wt-space-1) / 2) var(--wt-space-3) 0;
+    }
+
+    .cash-entry wt-price-input {
+      margin-inline: 0;
+    }
+
+    .cash-pay .cash-entry till-numeric-pad {
+      inline-size: 100%;
+      max-inline-size: none;
+      margin-inline: 0;
+      padding-block: 0;
+    }
+
     .cash-tiles {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
       padding-block: var(--wt-space-1);
     }
 
-    /* With a typed amount and a message above the foot, the change still ends above the foot. */
+    /* Frame D's sideways figures: a 34 px amount and 4 px above and below the change. */
     .cash-change {
-      padding-block: var(--wt-space-2);
+      padding-block: var(--wt-space-1);
+    }
+
+    .cash-pay-figures wt-amount-block::part(amount) {
+      font-size: var(--wt-cash-sideways-amount);
     }
 
     .cash-pay-figures wt-amount-block {
@@ -249,6 +239,108 @@ export const cashPayStyles = css`
     .cash-pay-footer > wt-form-actions {
       max-inline-size: none;
     }
+
+    .cash-pay-figures {
+      container-type: inline-size;
+    }
+
+    /* Narrower halves stack: the tiles first, then the amount's label, as their words no longer fit
+       side by side. */
+    @container (max-width: 359.98px) {
+      .cash-tiles {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @container (max-width: 259.98px) {
+      .cash-pay-figures wt-amount-block {
+        display: block;
+      }
+
+      .cash-pay-figures wt-amount-block::part(amount) {
+        display: block;
+        font-size: min(var(--wt-cash-sideways-amount), 18cqi);
+        white-space: nowrap;
+      }
+
+      .cash-tiles wt-choice-tile::part(button) {
+        padding-inline: var(--wt-space-1);
+      }
+    }
+  }
+
+  /* Under 380 px tall, frame D's 44 px tiles and a 4 px change panel keep the change above the
+     foot while a message shows there. */
+  @media ${unsafeCSS(SHORT_SIDEWAYS)} {
+    .cash-tiles wt-choice-tile::part(button) {
+      min-block-size: var(--wt-tap-min);
+    }
+
+    .cash-change {
+      padding: var(--wt-space-1) var(--wt-space-3);
+    }
+  }
+
+  /* Under 370 px tall the figures need the four tiles in one row, so the keypad's half narrows to
+     the keys and Cash handed over moves under the change. */
+  @media ${unsafeCSS(SHORTEST_SIDEWAYS)} {
+    .cash-pay {
+      grid-template-columns:
+        minmax(0, 1fr)
+        calc(
+          3 * (var(--wt-tap-min) + var(--wt-space-3)) + 2 *
+            (var(--wt-space-2) - var(--wt-space-1) / 2) + 2 * var(--wt-space-3)
+        );
+      grid-template-rows: auto 1fr;
+    }
+
+    .cash-entry {
+      display: contents;
+    }
+
+    .cash-entry wt-price-input {
+      grid-column: 1;
+      margin: calc(var(--wt-space-2) - var(--wt-space-1) / 2) var(--wt-space-3) 0;
+    }
+
+    .cash-pay .cash-entry till-numeric-pad {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      inline-size: auto;
+      margin: calc(var(--wt-space-2) - var(--wt-space-1) / 2) var(--wt-space-3) 0;
+    }
+  }
+
+  /* Crowded (CashFit): something still ends under the foot with compact keys, so the tiles take
+     frame D's 44 px and the change panel 4 px above and below its words. */
+  .cash-pay[data-crowded] .cash-tiles wt-choice-tile::part(button) {
+    min-block-size: var(--wt-tap-min);
+  }
+
+  .cash-pay[data-crowded] .cash-change {
+    padding-block: var(--wt-space-1);
+  }
+
+  /* Crowded under 370 px tall: frame D's sideways spacing round the tiles and the change, the field
+     straight under the change, and 44 px keys 4 px apart. */
+  @media ${unsafeCSS(SHORTEST_SIDEWAYS)} {
+    .cash-pay[data-crowded] .cash-tiles {
+      padding-block: 0;
+    }
+
+    .cash-pay[data-crowded] .cash-change {
+      margin-block: var(--wt-space-1);
+    }
+
+    .cash-pay[data-crowded] .cash-entry wt-price-input {
+      margin-block-start: 0;
+    }
+
+    .cash-pay[data-crowded] .cash-entry till-numeric-pad {
+      --wt-till-keypad-row-height: var(--wt-tap-min);
+      --wt-till-keypad-gap: var(--wt-space-1);
+      margin-block-start: var(--wt-space-1);
+    }
   }
 `;
 
@@ -264,11 +356,15 @@ export interface CashScreen {
   /** The box's change for {@link tendered}; null until it has answered. */
   change: string | null;
   error: string;
-  bottom: string;
+  /** A refusal from the box that names no field Cash shows; it stays above the foot. */
+  refusal: string;
+  /** The keypad's compact keys, and the tighter figures: `compact-keys.ts`'s `CashFit`. */
+  compactKeys: boolean;
+  crowded: boolean;
   recovery: TemplateResult | typeof nothing;
-  /** What Pay says over any screen: a credited bill, a refund, a sticker's tap, a card still in
-   * progress, money held for cards. */
-  notices: TemplateResult;
+  /** What Pay says over any screen, each `nothing` when it has nothing to say: a credited bill, a
+   * refund, a sticker's tap, a card still in progress, money held for cards. */
+  notices: (TemplateResult | typeof nothing)[];
   busy: boolean;
   ready: boolean;
   back: () => void;
@@ -301,7 +397,8 @@ export function cashPay(screen: CashScreen): TemplateResult {
     value: typed ? screen.tendered : "",
     padValue: screen.typed ? screen.tendered : "",
     error: typed ? error : "",
-    compact: true,
+    compact: screen.compactKeys,
+    active: !tiled && !screen.busy,
     disabled: screen.busy,
     change: (event) => {
       event.stopPropagation();
@@ -329,7 +426,7 @@ export function cashPay(screen: CashScreen): TemplateResult {
       .backDisabled=${screen.busy}
       @wt-back=${screen.back}
     ></wt-top-bar>
-    <div class="cash-pay">
+    <div class="cash-pay" ?data-crowded=${screen.crowded}>
       <div class="cash-pay-figures">
         <wt-amount-block>
           <span slot="label">${t("bill_pay.quiet_amount")}</span>
@@ -355,15 +452,14 @@ export function cashPay(screen: CashScreen): TemplateResult {
           )}
         </div>
         ${hasTileError ? html`<p class="cash-error" id="cash-error">${error}</p>` : nothing}
+        <p class="cash-status" role="status" data-cash-status>${error}</p>
         ${cashChangePanel(screen.change)}
         <div class="cash-notices">${screen.notices}</div>
       </div>
       <div class="cash-entry">${entry.field} ${entry.pad}</div>
     </div>
     <div class="cash-pay-footer" slot="footer">
-      <wt-form-actions .error=${screen.bottom || (invalidEntry ? t("form.fix_fields") : "")}
-        >${screen.recovery}</wt-form-actions
-      >
+      <wt-form-actions .error=${screen.refusal}>${screen.recovery}</wt-form-actions>
       <wt-foot-button-bar>
         <wt-button
           data-pay-continue

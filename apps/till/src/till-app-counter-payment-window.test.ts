@@ -318,20 +318,26 @@ it("persists the first Counter payment before opening the window, then offers th
   expect(inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(true);
   await answerOwnReceipt(el, "no");
   await enterCash(el, "20");
-  await press(el, "[data-pay-continue]");
-  expect(text(inDialog(el, "[data-pay-change]"))).toContain(money("10.00"));
-  expect(api.takeBillPayment).not.toHaveBeenCalled();
-  await press(el, "[data-pay-confirm]");
-  expect(api.takeBillPayment).toHaveBeenCalledWith(
-    id,
-    expect.objectContaining({
-      kind: "contribution",
-      amount: "10",
-      tendered: "20",
-      applied: "10.00",
-    }),
-    expect.anything(),
+  expect(text(inDialog(el, "[data-pay-continue]"))).toBe(
+    `Took ${money("20.00")} · give ${money("10.00")}`,
   );
+  expect(api.takeBillPayment).not.toHaveBeenCalled();
+  await press(el, "[data-pay-continue]");
+  expect(api.takeBillPayment).toHaveBeenCalledOnce();
+  const [billId, request] = vi.mocked(api.takeBillPayment).mock.calls[0]!;
+  expect(billId).toBe(id);
+  // Strict, so an addedTip key, even one left undefined, fails it.
+  expect(request).toStrictEqual({
+    kind: "contribution",
+    amount: "10",
+    method: "cash",
+    tendered: "20",
+    applied: "10.00",
+    tip: "0.00",
+    expectedEdit: null,
+    shownInvoice: null,
+    submissionId: expect.any(String),
+  });
   expect(dialog(el)!.balance).toMatchObject({ received: "10.00", outstanding: "20.00" });
   expect(dialog(el)!.shadowRoot!.querySelector("[data-pay-taken]")?.textContent).toContain("10.00");
   expect(dialog(el)!.shadowRoot!.querySelector('[name="method"][value="cash"]')).not.toBeNull();
@@ -687,10 +693,9 @@ it("a Counter order just sent offers Items, and paying them keeps the Counter on
   await enterCash(el, "50");
   expect(location.pathname).toBe(`${collectPath}/payment/cash`);
   await press(el, "[data-pay-continue]");
-  expect(location.pathname).toBe(`${collectPath}/payment/confirm`);
-  await press(el, "[data-pay-confirm]");
   await flush(el, 6);
 
+  expect(payForItems).toHaveBeenCalledOnce();
   expect(payForItems).toHaveBeenCalledWith(
     id,
     expect.objectContaining({ picks: [{ lineId: "dish-1" }], method: "cash", applied: "30.00" }),
@@ -1706,7 +1711,6 @@ it.each(["cash", "late card", "find a bill", "schedule", "floor", "no kitchen ti
     } else {
       await enterCash(el, "50");
       await press(el, "[data-pay-continue]");
-      await press(el, "[data-pay-confirm]");
     }
     await flush(el, 8);
     expect(api.payForItems).toHaveBeenCalledOnce();
@@ -1889,10 +1893,8 @@ async function unwindCounterItems(layout: string) {
   expect(location.pathname).toBe(payPath.replace(/pay$/, "cash"));
 
   history.back();
-  const question = () => el.shadowRoot!.querySelector("wt-unsaved-changes")!;
-  await expect.poll(() => question()?.open).toBe(true);
-  question().shadowRoot!.querySelector<HTMLElement>('[data-choice="discard"]')!.click();
   await expect.poll(() => inDialog(el, "[data-cash-pay]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
   expect(location.pathname).toBe(payPath.replace(/pay$/, "items-review"));
   expect(inDialog(el, "[data-items-review]")).not.toBeNull();
 
@@ -1988,26 +1990,36 @@ async function retireMissingCounterDish(layout: string) {
 
 it.each([
   ["separate", "review"],
-  ["separate", "cash confirmation"],
+  ["separate", "Cash"],
+  ["separate", "Other card machine confirmation"],
   ["docked", "review"],
-  ["docked", "cash confirmation"],
+  ["docked", "Cash"],
+  ["docked", "Other card machine confirmation"],
 ])(
   "%s Counter Pay returns directly to Pay when Items becomes unavailable under %s",
   async (layout, screen) => {
     const { el, payPath } = await counterPayLayout(layout, {
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        capabilities: [...till.capabilities, "hand-keyed-card-payment"],
+      }),
       previewItemPayment: vi
         .fn()
-        .mockResolvedValue({ total: "30.00", applied: "30.00", tip: "0.00", change: "20.00" }),
+        .mockResolvedValue({ total: "30.00", applied: "30.00", charged: "30.00", tip: "0.00" }),
     });
     await choosePayWay(el, "items");
     await pressPayDish(el, 1);
 
-    if (screen === "cash confirmation") {
-      await enterCash(el, "50");
-      await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
+    if (screen === "Other card machine confirmation") {
+      await reviewItems(el);
+      await expect.poll(() => inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(false);
+      await press(el, "[data-quiet-pay-manual]");
       await press(el, "[data-pay-continue]");
       await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
       expect(location.pathname).toBe(payPath.replace(/pay$/, "confirm"));
+    } else if (screen === "Cash") {
+      await enterCash(el, "50");
+      expect(location.pathname).toBe(payPath.replace(/pay$/, "cash"));
     } else await reviewItems(el);
     dialog(el)!.itemsBarred = "bill_pay.items_barred_counter_receipt";
     await expect.poll(() => inDialog(el, "[data-pay-items-reason]")).not.toBeNull();
@@ -2190,25 +2202,29 @@ async function backAfterRefusals(refusals: number) {
   const { innerWidth, innerHeight } = window;
   onTestFinished(() => page.viewport(innerWidth, innerHeight));
   await page.viewport(390, 844);
+  const takeBillPayment = vi.fn().mockRejectedValue({ code: "device.forbidden_action" });
   const { el } = await sentWaitingOrder(() => "no", {
-    takeBillPayment: vi.fn().mockRejectedValue({ code: "device.cash_not_allowed" }),
+    getTill: vi.fn().mockResolvedValue({
+      ...till,
+      capabilities: [...till.capabilities, "hand-keyed-card-payment"],
+    }),
+    takeBillPayment,
   });
   const payPath = location.pathname;
-  await enterCash(el, "50");
+  await expect.poll(() => inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(false);
+  await press(el, "[data-quiet-pay-manual]");
   for (let attempt = 0; attempt < refusals; attempt++) {
     await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
     await press(el, "[data-pay-continue]");
     await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
     expect(location.pathname).toBe(payPath.replace(/pay$/, "confirm"));
     await press(el, "[data-pay-confirm]");
-    await expect.poll(() => inDialog(el, "[data-cash-pay]")).not.toBeNull();
-    expect(location.pathname).toBe(payPath.replace(/pay$/, "cash"));
+    await expect.poll(() => inDialog(el, "[data-pay-confirm]")).toBeNull();
+    expect(location.pathname).toBe(payPath.replace(/pay$/, "other-card"));
   }
+  expect(takeBillPayment).toHaveBeenCalledTimes(refusals);
   history.back();
-  const question = () => el.shadowRoot!.querySelector("wt-unsaved-changes")!;
-  await expect.poll(() => question().open).toBe(true);
-  question().shadowRoot!.querySelector<HTMLElement>('[data-choice="discard"]')!.click();
-  await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")).not.toBeNull();
+  await expect.poll(() => inDialog(el, "[data-quiet-pay-manual]")).not.toBeNull();
   expect(location.pathname).toBe(payPath);
 }
 
@@ -2284,8 +2300,16 @@ it("docked handheld Back and Escape close QR over Cash confirmation", async () =
   onTestFinished(() => media.mockRestore());
   const { el, payPath } = await counterPayLayout("docked handheld", {
     getDeviceEquipment: vi.fn().mockResolvedValue(equipmentWith(null)),
-    previewBillPayment: vi.fn().mockResolvedValue(cash("35.00", "15.00")),
+    // Pay's figure covers the whole balance and asks nothing. The stub's figure for €50 applies only
+    // €20 of the €35, so the payer's own-receipt question is newly needed and the confirmation opens.
+    previewBillPayment: vi.fn(async (_id: string, ask: { tendered?: string }) =>
+      ask.tendered === "50"
+        ? cash("20.00", "30.00")
+        : { ...cash("35.00", "0.00"), charged: "35.00", change: null },
+    ),
   });
+  await choosePayWay(el, "contribution");
+  await type(el, "amount", "35");
   await enterCash(el, "50");
   await press(el, "[data-pay-continue]");
   await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
@@ -2302,7 +2326,7 @@ it("docked handheld Back and Escape close QR over Cash confirmation", async () =
     await expect.poll(scanner).toBeNull();
     expect(location.pathname).toBe(confirmPath);
     expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
-    expect(dialog(el)?.preview?.applied).toBe("35.00");
+    expect(dialog(el)?.preview?.applied).toBe("20.00");
   }
 });
 
@@ -2447,20 +2471,31 @@ it("docked Counter Back skips a reader's retired second-card question", async ()
   expect(location.pathname).toBe(payPath.replace(/\/payment\/pay$/, ""));
 });
 
-it("docked Counter Cash keeps the tender on Back and returns to Pay if Cash is withdrawn", async () => {
+it("docked Counter Cash steps back from its confirmation, leaves on Back without asking, and returns to Pay if Cash is withdrawn", async () => {
+  // Pay's figure covers the whole balance and asks nothing. The stub's figure for €50 applies only
+  // €20 of the €35, so the payer's own-receipt question is newly needed and the confirmation opens.
   const { el, api, form, payPath, push } = await dockedCounterPay({
-    previewBillPayment: vi.fn().mockResolvedValue(cash("35.00", "15.00")),
+    previewBillPayment: vi.fn(async (_id: string, ask: { tendered?: string }) =>
+      ask.tendered === "50"
+        ? cash("20.00", "30.00")
+        : { ...cash("35.00", "0.00"), charged: "35.00", change: null },
+    ),
   });
   const cashPath = payPath.replace(/pay$/, "cash");
   const confirmPath = payPath.replace(/pay$/, "confirm");
   const confirmation = () => inDialog(el, "[data-pay-confirm]");
+  const tender = () => inDialog(el, '[data-cash-pay] wt-price-input[name="tendered"]');
+  const discard = () => el.shadowRoot!.querySelector("wt-unsaved-changes")!;
   const openConfirmation = async () => {
+    await enterCash(el, "50");
+    expect(location.pathname).toBe(cashPath);
     await press(el, "[data-pay-continue]");
     await expect.poll(confirmation).not.toBeNull();
     expect(location.pathname).toBe(confirmPath);
   };
-  await enterCash(el, "50");
-  expect(location.pathname).toBe(cashPath);
+  await choosePayWay(el, "contribution");
+  await type(el, "amount", "35");
+  push.mockClear();
   await openConfirmation();
   expect(push.mock.calls.map(([, , url]) => new URL(String(url), location.href).pathname)).toEqual([
     cashPath,
@@ -2470,15 +2505,12 @@ it("docked Counter Cash keeps the tender on Back and returns to Pay if Cash is w
   history.back();
   await expect.poll(confirmation).toBeNull();
   expect(location.pathname).toBe(cashPath);
-  const tender = () => inDialog(el, '[data-cash-pay] wt-price-input[name="tendered"]');
   expect(tender()).toHaveProperty("value", "50");
   history.back();
-  const discard = () => el.shadowRoot!.querySelector("wt-unsaved-changes")!;
-  await expect.poll(() => discard()?.open).toBe(true);
-  await userEvent.click(discard().shadowRoot!.querySelector<HTMLElement>('[data-choice="keep"]')!);
-  await expect.poll(() => discard().open).toBe(false);
-  expect(location.pathname).toBe(cashPath);
-  expect(tender()).toHaveProperty("value", "50");
+  await expect.poll(tender).toBeNull();
+  expect(discard().open).toBe(false);
+  expect(location.pathname).toBe(payPath);
+  expect(inDialog(el, "[data-quiet-pay-cash]")).not.toBeNull();
 
   await openConfirmation();
   form.takesCash = false;
@@ -2486,6 +2518,8 @@ it("docked Counter Cash keeps the tender on Back and returns to Pay if Cash is w
   expect(confirmation()).toBeNull();
   expect(tender()).toBeNull();
   history.back();
+  await expect.poll(() => discard()?.open).toBe(true);
+  discard().shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
   await expect.poll(() => dialog(el)).toBeNull();
   expect(location.pathname).toBe(payPath.replace(/\/payment\/pay$/, ""));
   expect(api.takeBillPayment).not.toHaveBeenCalled();
@@ -2592,7 +2626,6 @@ it.each([
     expect(payPath).toMatch(/\/payment\/pay$/);
     await enterCash(el, "50");
     await press(el, "[data-pay-continue]");
-    await press(el, "[data-pay-confirm]");
     const documents = () => el.shadowRoot!.querySelector("till-settlement-document-dialog");
     await expect.poll(documents).not.toBeNull();
     expect(api.takeBillPayment).toHaveBeenCalledOnce();

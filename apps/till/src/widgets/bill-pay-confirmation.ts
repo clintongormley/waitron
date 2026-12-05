@@ -2,7 +2,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { formatMoney } from "@waitron/shared";
 import type { AllocationPreview } from "../api/payments-api.js";
 import { currentLocale, t } from "../i18n/t.js";
-import { cashRows, type Cash } from "./cash-pay.js";
+import { cashRows } from "./cash-pay.js";
 import { readerButtonLabel, type SheetView } from "./pay-equipment.js";
 import { outsideCardSummary } from "./outside-card.js";
 import type { PayRequest } from "./bill-pay-dialog.js";
@@ -15,7 +15,6 @@ interface Confirmation {
   scope: string;
   warning: Fragment;
   equipment: Fragment;
-  tipChoice: Fragment;
   receipt: Fragment;
   recovery: Fragment;
   bottom: string;
@@ -34,7 +33,7 @@ interface Confirmation {
 export function billPayConfirmation(
   asked: PayRequest,
   preview: AllocationPreview,
-  cash: Cash | null,
+  cash: { tendered: string } | null,
   view: Confirmation,
 ): SheetView {
   const amount = (value: string) => html`<dd>${moneyOf(value)}</dd>`;
@@ -46,7 +45,7 @@ export function billPayConfirmation(
         <dt>${t("bill_pay.applied")}</dt>
         ${amount(preview.applied)}
       </div>
-      ${cash === null ? nothing : cashRows(cash)}
+      ${cash === null ? nothing : cashRows(cash.tendered, preview.change!)}
       ${
         view.showTip
           ? html`<div data-pay-tip>
@@ -64,7 +63,7 @@ export function billPayConfirmation(
           : nothing
       }
     </dl>
-    ${view.equipment} ${view.tipChoice} ${view.receipt}
+    ${view.equipment} ${view.receipt}
     ${
       view.collecting
         ? html`<p class="muted" role="status" data-pay-collecting>${t("card.collecting")}</p>`

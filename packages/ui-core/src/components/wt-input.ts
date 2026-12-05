@@ -156,7 +156,7 @@ export class WtInput extends LitElement {
         color: inherit;
       }
 
-      :host([variant="outlined"]) .field:focus-within {
+      :host([variant="outlined"]) .field:is(:focus-within, [data-active]) {
         color: var(--wt-color-text);
       }
 
@@ -188,7 +188,7 @@ export class WtInput extends LitElement {
         inset-inline-end: calc(var(--wt-space-1) - var(--wt-field-box-line));
       }
 
-      :host([dashed]) .field[data-boxed][data-empty]:not(:focus-within) {
+      :host([dashed]) .field[data-boxed][data-empty]:not(:focus-within, [data-active]) {
         border-style: dashed;
       }
 
@@ -211,7 +211,7 @@ export class WtInput extends LitElement {
           --wt-field-box-line: var(--wt-field-line-width-active);
         }
 
-        :host([variant="outlined"]) .field[data-invalid]:focus-within {
+        :host([variant="outlined"]) .field[data-invalid]:is(:focus-within, [data-active]) {
           --wt-field-box-line: calc(2 * var(--wt-field-line-width-active));
         }
       }
@@ -248,6 +248,8 @@ export class WtInput extends LitElement {
   /** Shows a value that cannot be typed over, drawn as an editable field rather than a disabled one. */
   @property({ type: Boolean, reflect: true }) readonly = false;
   @property({ type: Boolean, reflect: true }) invalid = false;
+  /** Drawn as focused without having focus: the field an on-screen keypad types into. */
+  @property({ type: Boolean, reflect: true }) active = false;
   /** Names the input by `label` without drawing it, and makes the field compact. */
   @property({ type: Boolean, attribute: "hide-label" }) hideLabel = false;
   /** Outlined is the search field look: it never draws its label, which still names the input, and
@@ -467,6 +469,7 @@ export class WtInput extends LitElement {
           part="field"
           data-label=${labelState}
           ?data-invalid=${this.invalid || hasError}
+          ?data-active=${this.active}
           ?data-disabled=${this.disabled}
           ?data-compact=${!showLabel}
           ?data-boxed=${outlined}

@@ -2,12 +2,12 @@ import { html, nothing, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-stepper.js";
 import { amountEntry } from "./till-amount-entry.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 
 export type PayAmountName = "amount" | "tendered" | "cardTip";
 
 interface PayInputOptions {
-  name: PayAmountName | "people" | "externalRef" | "tipAmount";
+  name: PayAmountName | "people" | "externalRef";
   label: string;
   value: string;
   error?: string;
@@ -47,11 +47,10 @@ export function payInput(options: PayInputOptions): TemplateResult {
       ></wt-stepper>
       ${error ? html`<p class="field-error">${error}</p>` : nothing}
     </div>`;
-  if (name === "externalRef" || name === "tipAmount")
+  if (name === "externalRef")
     return html`<wt-input
       name=${name}
       autocomplete="off"
-      decimal-locale=${name === "tipAmount" ? currentLocale() : nothing}
       .label=${label}
       .value=${value}
       .required=${options.required === true}

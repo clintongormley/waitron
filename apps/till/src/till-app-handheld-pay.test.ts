@@ -503,21 +503,36 @@ describe("till-app: paying a table from a handheld", () => {
     },
   );
 
+  it("browser Back from Cash with cash typed returns to Pay without asking or paying", async () => {
+    const { el } = await mountApp(onPhone());
+    const order = await openPhoneTable(el);
+    const billPath = location.pathname;
+    await pressPaySheet(el, order);
+    await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
+    await press(el, "[data-quiet-pay-cash]");
+    await type(el, "tendered", "150");
+    expect(location.pathname).toBe(`${billPath}/payment/cash`);
+
+    history.back();
+
+    await expect.poll(() => location.pathname).toBe(`${billPath}/payment/pay`);
+    await expect.poll(() => inDialog(el, "[data-cash-pay]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+    expect(inDialog(el, "[data-quiet-pay-cash]")).not.toBeNull();
+    expect(sent()).toEqual([]);
+  });
+
   it("browser Back from confirmation returns through Cash to the same share", async () => {
+    // A card figure for the whole bill asks nothing on Pay; the cash pays a share, so the
+    // confirmation opens to ask about the payer's own receipt.
     const previewBillPayment = vi.fn(async (_id: string, request: BillPaymentAsk) =>
-      request.method === "cash"
-        ? request.addedTip
-          ? { ...cash("40.00", "0.00"), tip: request.addedTip }
-          : cash("40.00", "10.00")
-        : { ...wholeCard, applied: "40.00", charged: "40.00" },
+      request.method === "cash" ? cash("40.00", "10.00") : wholeCard,
     );
     const { el } = await mountApp(onPhone({ previewBillPayment }, { tipsEnabled: true }));
     await pressPaySheet(el, await openPhoneTable(el));
     await choosePayWay(el, "share");
     await splitAmong(el, 3);
     const sharePath = location.pathname;
-    await expect.poll(() => inDialog(el, "[data-pay-own-receipt]")).not.toBeNull();
-    await answerOwnReceipt(el, "no", { ifUnanswered: true });
     await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
     await type(el, "tendered", "50");
     const cashPath = location.pathname;
@@ -527,32 +542,19 @@ describe("till-app: paying a table from a handheld", () => {
     expect(location.pathname).toBe(confirmPath);
     const push = vi.spyOn(history, "pushState");
     onTestFinished(() => push.mockRestore());
-    inDialog(el, 'input[name="leaveTip"][value="all"]')!.click();
-    await expect
-      .poll(() => previewBillPayment.mock.lastCall?.[1])
-      .toMatchObject({ addedTip: "10.00" });
+    await answerOwnReceipt(el, "no");
     await expect.poll(() => inDialog(el, "[data-pay-confirm]")?.disabled).toBe(false);
     expect(push).not.toHaveBeenCalled();
     const question = () => el.shadowRoot!.querySelector("wt-unsaved-changes")!;
 
     history.back();
-    await expect.poll(() => question().open).toBe(true);
-    question().shadowRoot!.querySelector<HTMLElement>('[data-choice="keep"]')!.click();
-    await expect.poll(() => question().open).toBe(false);
-    expect(location.pathname).toBe(confirmPath);
-    expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
-
-    history.back();
-    await expect.poll(() => question().open).toBe(true);
-    question().shadowRoot!.querySelector<HTMLElement>('[data-choice="discard"]')!.click();
-
     await expect.poll(() => inDialog(el, "[data-cash-pay]")).not.toBeNull();
+    expect(question().open).toBe(false);
     expect(location.pathname).toBe(cashPath);
     expect(inDialog(el, 'wt-price-input[name="tendered"]')).toHaveProperty("value", "50");
     history.back();
-    await expect.poll(() => question().open).toBe(true);
-    question().shadowRoot!.querySelector<HTMLElement>('[data-choice="discard"]')!.click();
     await expect.poll(() => location.pathname).toBe(sharePath);
+    expect(question().open).toBe(false);
     expect(inDialog(el, "[data-quiet-pay-cash]")).not.toBeNull();
   });
 
@@ -560,10 +562,14 @@ describe("till-app: paying a table from a handheld", () => {
     overrides: Record<string, unknown> = {},
     method: "cash" | "other-card" = "cash",
   ) {
+    // For cash, a card figure for the whole bill asks nothing on Pay, and the confirmation opens
+    // to ask about the payer's own receipt for the share the cash pays.
     const previewBillPayment = vi.fn(async (_id: string, request: BillPaymentAsk) =>
       request.method === "cash"
-        ? { ...cash("40.00", request.addedTip ? "0.00" : "10.00"), tip: request.addedTip ?? "0.00" }
-        : { ...wholeCard, applied: "40.00", charged: "40.00" },
+        ? cash("40.00", "10.00")
+        : method === "cash"
+          ? wholeCard
+          : { ...wholeCard, applied: "40.00", charged: "40.00" },
     );
     const { el } = await mountApp(
       onPhone({ previewBillPayment, ...overrides }, { tipsEnabled: true }),
@@ -571,8 +577,10 @@ describe("till-app: paying a table from a handheld", () => {
     await pressPaySheet(el, await openPhoneTable(el));
     await choosePayWay(el, "share");
     await splitAmong(el, 3);
-    await expect.poll(() => inDialog(el, "[data-pay-own-receipt]")).not.toBeNull();
-    await answerOwnReceipt(el, "no", { ifUnanswered: true });
+    if (method === "other-card") {
+      await expect.poll(() => inDialog(el, "[data-pay-own-receipt]")).not.toBeNull();
+      await answerOwnReceipt(el, "no", { ifUnanswered: true });
+    }
     if (method === "cash") {
       await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
       await type(el, "tendered", "50");
@@ -585,8 +593,7 @@ describe("till-app: paying a table from a handheld", () => {
     const confirmPath = location.pathname;
     expect(confirmPath).toMatch(/^\/pos\/.*\/payment\/confirm$/);
     if (method === "cash") {
-      inDialog(el, 'input[name="leaveTip"][value="all"]')!.click();
-      await expect.poll(() => dialog(el)?.preview?.tip).toBe("10.00");
+      await answerOwnReceipt(el, "no");
       await expect.poll(() => inDialog(el, "[data-pay-confirm]")?.disabled).toBe(false);
     }
 
@@ -656,7 +663,7 @@ describe("till-app: paying a table from a handheld", () => {
       await expect.poll(acknowledgment).toBeNull();
       expect(location.pathname).toBe(confirmPath);
       expect(text(inDialog(el, "[data-pay-applied] dd"))).toBe(money("40.00"));
-      expect(text(inDialog(el, "[data-pay-tip] dd"))).toBe(money("10.00"));
+      expect(inDialog(el, 'input[name="ownReceipt"][value="no"]')).toHaveProperty("checked", true);
       expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
       await expect
         .poll(() => dialog(el)?.shadowRoot?.activeElement?.getAttribute("data-payment-refund-ack"))
@@ -686,9 +693,14 @@ describe("till-app: paying a table from a handheld", () => {
         .poll(() => dialog(el)?.shadowRoot?.activeElement?.getAttribute("name"))
         .toBe(field);
       history.back();
-      await discardUnsavedLeave(el);
+      // Back from Cash forgets the cash typed without asking; Other card machine asks first.
+      if (method === "other-card") await discardUnsavedLeave(el);
       await expect.poll(() => location.pathname).toBe(confirmPath.replace(/confirm$/, "share"));
       expect(inDialog(el, button)).not.toBeNull();
+      if (method === "cash") {
+        expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+        expect(sent()).toEqual([]);
+      }
     },
   );
 
@@ -749,7 +761,7 @@ describe("till-app: paying a table from a handheld", () => {
       replace.mockRestore();
     });
     const { el, confirmPath, openQr, scanner } = await shareTenderConfirmation();
-    const confirmedTip = text(inDialog(el, "[data-pay-tip] dd"));
+
     for (const close of [
       () => history.back(),
       () => userEvent.keyboard("{Escape}"),
@@ -762,7 +774,7 @@ describe("till-app: paying a table from a handheld", () => {
       await close();
       await expect.poll(scanner).toBeNull();
       expect(location.pathname).toBe(confirmPath);
-      expect(text(inDialog(el, "[data-pay-tip] dd"))).toBe(confirmedTip);
+      expect(inDialog(el, 'input[name="ownReceipt"][value="no"]')).toHaveProperty("checked", true);
       expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
     }
     replace.mockClear();
@@ -813,8 +825,8 @@ describe("till-app: paying a table from a handheld", () => {
     });
 
     history.back();
-    await discardUnsavedLeave(el);
     await expect.poll(() => inDialog(el, "[data-cash-pay]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
     expect(location.pathname).toBe(confirmPath.replace(/confirm$/, "cash"));
     expect(setDeviceEquipment).toHaveBeenCalledOnce();
   });
@@ -869,31 +881,37 @@ describe("till-app: paying a table from a handheld", () => {
     const sent = new Promise<BillPaymentResult>((resolve) => (answer = resolve));
     const takeBillPayment = vi.fn(() => sent);
     const change = confirmation ? "10.00" : "0.00";
+    // With confirmation, a card figure for the whole bill asks nothing on Pay, so the window
+    // opens to ask about the payer's own receipt for the share the cash pays.
     const { el } = await mountApp(
-      onPhone(
-        {
-          takeBillPayment,
-          previewBillPayment: vi.fn(async (_id, request: BillPaymentAsk) =>
-            request.method === "cash"
-              ? cash("40.00", change)
+      onPhone({
+        takeBillPayment,
+        previewBillPayment: vi.fn(async (_id, request: BillPaymentAsk) =>
+          request.method === "cash"
+            ? cash("40.00", change)
+            : confirmation
+              ? wholeCard
               : { ...wholeCard, applied: "40.00", charged: "40.00" },
-          ),
-        },
-        { tipsEnabled: confirmation },
-      ),
+        ),
+      }),
     );
     const order = await openPhoneTable(el);
     const billPath = location.pathname;
     await pressPaySheet(el, order);
     await choosePayWay(el, "share");
     await splitAmong(el, 3);
-    await expect.poll(() => inDialog(el, "[data-pay-own-receipt]") !== null).toBe(true);
-    await answerOwnReceipt(el, "yes");
+    if (!confirmation) {
+      await expect.poll(() => inDialog(el, "[data-pay-own-receipt]") !== null).toBe(true);
+      await answerOwnReceipt(el, "yes");
+    }
     await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
     await type(el, "tendered", confirmation ? "50" : "40");
     await press(el, "[data-pay-continue]");
     if (confirmation) {
       await expect.poll(() => location.pathname).toBe(`${billPath}/payment/confirm`);
+      expect(takeBillPayment).not.toHaveBeenCalled();
+      await answerOwnReceipt(el, "yes");
+      await expect.poll(() => inDialog(el, "[data-pay-confirm]")?.disabled).toBe(false);
       await press(el, "[data-pay-confirm]");
     }
     await expect.poll(() => takeBillPayment.mock.calls.length).toBe(1);
@@ -1129,6 +1147,7 @@ describe("till-app: paying a table from a handheld", () => {
     expect(sent()).toEqual([]);
     await press(el, "[data-pay-continue]");
     await expect.poll(sent).toMatchObject([{ method: "cash", applied: "30.00", ownReceipt: true }]);
+    expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
   });
 
   it("keeps the own-receipt switch on while staff change the contribution", async () => {

@@ -168,13 +168,13 @@ describe("till-numeric-pad", () => {
     expect(el.getBoundingClientRect().width).toBeCloseTo(358, 1);
   });
 
-  it("keeps today's 62–88 px rows and semibold 22 px figures without compact", async () => {
+  it("keeps today's 62–88 px rows with 22 px figures in the regular weight, as the frames draw them, without compact", async () => {
     const { el } = await mountWidget<TillNumericPad>("till-numeric-pad", {});
     const height = keyButton(el, "7").getBoundingClientRect().height;
     expect(height).toBeGreaterThanOrEqual(62);
     expect(height).toBeLessThanOrEqual(88);
     const style = getComputedStyle(keyButton(el, "1"));
-    expect([style.fontSize, style.fontWeight]).toEqual(["22px", "600"]);
+    expect([style.fontSize, style.fontWeight]).toEqual(["22px", "400"]);
   });
 
   it.each(["pin", "decimal"] as const)(
