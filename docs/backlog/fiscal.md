@@ -308,10 +308,12 @@ a full invoice is still corrected by differences until A1642 PR 4. A receipt's c
 differences instead after a correction by differences, after a correction of the receipt a Q37
 replacement replaced, when it would state a rate the receipt was never sold at, when a restated rate
 would be one the record check refuses (below zero, VAT on no base, no VAT on a base whose VAT rounds to a
-cent, VAT 10.00 or more from base × rate; watcher, 5 Dec 08:18 and 11:17), when the restated total
+cent, VAT 10.00 or more from base × rate, where the check refuses more than 10.00; watcher, 5 Dec 08:18 and 11:17), when the restated total
 reaches 100,000,000.00, or when its lines would take a line past its price. The receipt printer's paper,
 the A4 page, the emailed copy and the PDF download with no ticket drawing print the corrected bill and
-the amount of the correction (0.00 on a Q37 replacement)._
+the amount of the correction (0.00 on a Q37 replacement). When PR 4 restates full invoices, the
+corrected bill's search for a give-back that named no dish (`apps/server/src/restated-invoice.ts`) must also
+look under the receipt a full invoice was made from._
 _2026-12-03: A1642 PR 2c makes the **Invoices** page (Sales and tax) and its month download show a restatement as
 filed (its corrected total and VAT split, naming the version it replaces) and name the latest version on a
 correction by differences; the accountant sheet keeps the change and labels it a corrective by substitution._
@@ -978,6 +980,7 @@ Also open, from before A802:
   the invoice when it files by differences: a −12.00 corrective whose lines came to −12.10 was accepted
   (from `e56323007c`, #982; the runs in the [A802 slice 3 plan](../superpowers/plans/2026-11-10-a802-correction-history.md)).
   A receipt's restatement refuses such a split (`sale.correction_breakdown_invalid`).
+
 Left open by A1642 PR 3:
 
 - **A share given back from a dish in one of two divided set menus prints spread over both**

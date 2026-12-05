@@ -313,7 +313,7 @@ Open: which records need ten years.
 
   > **2026-11-28:** two things here change under the owner's decisions of 28 November, once they are built (question 15). Money given back that leaves the ticket above zero will be filed by substitution: in the first example above, the corrective carries what is left, €5.00 at 10% and €2.00 at 21%, and states the figures it replaces, instead of −€5.00 and −€2.00. How the money is shared between the items does not change. And no ticket will be replaced by a full invoice through an F3: a receipt made into a full invoice is credited with a negative ticket record (F2) and an ordinary full invoice (F1) is issued, and money given back after that goes through a corrective of the full invoice.
 
-  > **2026-12-05:** receipts are now corrected by substitution when something is left to pay (A1642 PR 3); full invoices still by differences until PR 4.
+  > **2026-12-05:** receipts are now corrected by substitution when something is left to pay, except in the cases question 15's last point lists (A1642 PR 3); full invoices still by differences until PR 4.
 
 **15. How Waitron corrects an invoice: have we got this right?** (added 28 November)
 
@@ -321,7 +321,7 @@ Today Waitron corrects an issued invoice by differences: the corrective invoice 
 
 > **2026-12-01:** a full invoice the tax agency refused as dated in the future is now replaced too, by an R4 by substitution (question 17).
 
-> **2026-12-05:** receipts are now corrected by substitution when something is left to pay (A1642 PR 3); full invoices still by differences until PR 4.
+> **2026-12-05:** receipts are now corrected by substitution when something is left to pay, except in the cases question 15's last point lists (A1642 PR 3); full invoices still by differences until PR 4.
 
 Unless an example names the document it starts from, it starts from one ticket, S/101 of 20 March: 1 beer at €3.00 and 2 portions of chips at €6.00, €9.00 at 10% (base €8.18, VAT €0.82). Where a full invoice is involved, the customer is Acme SL (NIF B12345674). Documents are numbered in the default series: S for tickets, F for full invoices, SR for ticket correctives and FR for full-invoice correctives. Each example lists the documents Waitron issues, in order, one line each: number, type, issue date, total with base and VAT, the document it names and, for a substitution, the figures it states as replaced. A date of operation is shown only where it differs from the issue date.
 
@@ -436,6 +436,7 @@ Unless an example names the document it starts from, it starts from one ticket, 
   - A substitution made on a later day carries the ticket's date of operation as «FechaOperacion» (point (b) above). The tax agency's test service accepted it on an R5 by substitution of a ticket and on an R1 by substitution of a full invoice (test run 46198869219, 28 November).
   - The same test run accepted an R5 by substitution naming a ticket the tax agency had refused for its date (error 1112). The date fix above relies on this: SR/7 names S/201 after the agency refused it.
   - Correcting a ticket after the tax agency refused it and Waitron replaced it (question 8), when the ticket had already been corrected before it was replaced: the new correction is by differences and names the replacement. The tax agency's test service accepted this sequence (test run 47515572009, 5 December): a ticket it refused for its date, an R5 by substitution naming it, the replacement, and an R5 by differences naming the replacement.
+  - A correction that leaves something to pay is still by differences when the ticket already holds a correction by differences, when the change is at a VAT rate the ticket was never sold at, when it would give back more on a line than the line cost, or when the substituted figures would fail one of the tax agency's record checks: a rate below zero, VAT on no base, no VAT on a base whose VAT comes to a cent or more, VAT €10.00 or more away from base × rate (the agency refuses more than €10.00), or a total of €100,000,000.00 or more.
 
   *Is each of these right?*
 
@@ -641,7 +642,7 @@ Nota: ____
 
   > **28-11-2026:** dos cosas de este punto cambian según las decisiones del propietario del 28 de noviembre, cuando se construyan (pregunta 15). Una devolución que deje el tique por encima de cero se registrará por sustitución: en el primer ejemplo, la rectificativa recoge lo que queda, 5,00 € al 10 % y 2,00 € al 21 %, e indica los importes que sustituye, en lugar de −5,00 € y −2,00 €. El reparto del dinero entre los productos no cambia. Y ningún tique se sustituirá por una factura completa mediante una F3: un tique que pasa a factura completa se abona con un registro negativo de tique (F2) y se expide una factura completa ordinaria (F1), y una devolución posterior pasa por una rectificativa de la factura completa.
 
-  > **05-12-2026:** los tiques ya se rectifican por sustitución cuando queda algo por pagar (A1642 PR 3); las facturas completas siguen por diferencias hasta el PR 4.
+  > **05-12-2026:** los tiques ya se rectifican por sustitución cuando queda algo por pagar, salvo en los casos que enumera el último punto de la pregunta 15 (A1642 PR 3); las facturas completas siguen por diferencias hasta el PR 4.
 
 Nota: ____
 
@@ -651,7 +652,7 @@ Hoy Waitron rectifica una factura ya expedida por diferencias: la rectificativa 
 
 > **01-12-2026:** una factura completa que la Agencia Tributaria rechazó por tener fecha futura ahora también se sustituye, mediante una R4 por sustitución (pregunta 17).
 
-> **05-12-2026:** los tiques ya se rectifican por sustitución cuando queda algo por pagar (A1642 PR 3); las facturas completas siguen por diferencias hasta el PR 4.
+> **05-12-2026:** los tiques ya se rectifican por sustitución cuando queda algo por pagar, salvo en los casos que enumera el último punto de la pregunta 15 (A1642 PR 3); las facturas completas siguen por diferencias hasta el PR 4.
 
 Salvo que un ejemplo indique el documento del que parte, parte de un mismo tique, S/101 del 20 de marzo: 1 cerveza a 3,00 € y 2 raciones de patatas a 6,00 €, 9,00 € al 10 % (base 8,18 €, cuota 0,82 €). Cuando interviene una factura completa, el cliente es Acme SL (NIF B12345674). Los documentos se numeran en las series por defecto: S para los tiques, F para las facturas completas, SR para las rectificativas de tiques y FR para las rectificativas de facturas completas. Cada ejemplo enumera, en orden y uno por línea, los documentos que expide Waitron: número, tipo, fecha de expedición, total con base y cuota, el documento que identifica y, en una sustitución, los importes que indica como sustituidos. La fecha de operación solo se indica cuando difiere de la fecha de expedición.
 
@@ -766,6 +767,7 @@ Salvo que un ejemplo indique el documento del que parte, parte de un mismo tique
   - Una sustitución hecha otro día lleva la fecha de operación del tique como «FechaOperacion» (punto (b) anterior). El entorno de pruebas de la AEAT la aceptó en una R5 por sustitución de un tique y en una R1 por sustitución de una factura completa (ejecución de prueba 46198869219, 28 de noviembre).
   - La misma ejecución aceptó una R5 por sustitución que identifica un tique que la AEAT había rechazado por su fecha (error 1112). La corrección de fecha anterior se basa en ello: SR/7 identifica S/201 después de que la AEAT lo rechazara.
   - Rectificar un tique después de que la AEAT lo rechazara y Waitron lo sustituyera (pregunta 8), cuando el tique ya se había rectificado antes de sustituirse: la nueva rectificación es por diferencias e identifica la sustitución. El entorno de pruebas de la AEAT aceptó esta secuencia (ejecución de prueba 47515572009, 5 de diciembre): un tique que rechazó por su fecha, una R5 por sustitución que lo identifica, la sustitución y una R5 por diferencias que identifica la sustitución.
+  - Una rectificación que deja algo por pagar sigue siendo por diferencias cuando el tique ya tiene una rectificación por diferencias, cuando el cambio es a un tipo de IVA al que el tique nunca se vendió, cuando devolvería en una línea más de lo que costó, o cuando los importes sustituidos no pasarían una de las validaciones de registro de la AEAT: un tipo por debajo de cero, cuota sin base, sin cuota sobre una base cuya cuota llega a un céntimo o más, una cuota que se aparta 10,00 € o más de base × tipo (la AEAT rechaza más de 10,00 €), o un total de 100.000.000,00 € o más.
 
   *¿Es correcto cada uno de estos puntos?*
 
