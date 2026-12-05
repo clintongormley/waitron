@@ -41,6 +41,19 @@ export async function selectProfileTab(screen: DeviceProfilesScreen, key: string
   await tabs.updateComplete;
 }
 
+export const counterProfileFlags = [
+  "integrated-card-payment",
+  "open-cash-drawer",
+  "print-receipt",
+  "show-schedule",
+  "take-cash",
+  "take-orders",
+  "hand-keyed-card-payment",
+  "prepare-orders",
+  "hand-over-orders",
+  "clock-in",
+];
+
 export async function openNewProfile(
   screen: DeviceProfilesScreen,
   purpose: ProfilePurpose = "counter",

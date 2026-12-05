@@ -3619,9 +3619,6 @@ export const en = {
   "device_profiles.narrowed_device": "{device} no longer shows {lost}.",
   "device_profiles.move_up": "Move up",
   "device_profiles.move_down": "Move down",
-  "device_profiles.form_factor": "Device type",
-  "device_profiles.form_factor.pos": "POS device",
-  "device_profiles.form_factor.kds": "Prep station display",
   "device_profiles.inactivity_timeout_label": "Auto-logout after (minutes)",
   "device_profiles.err_inactivity":
     "Enter minutes with one decimal mark, or leave blank for never.",
@@ -9020,9 +9017,6 @@ export const es: Record<StringKey, string> = {
   "device_profiles.narrowed_device": "{device} ya no muestra {lost}.",
   "device_profiles.move_up": "Subir",
   "device_profiles.move_down": "Bajar",
-  "device_profiles.form_factor": "Tipo de dispositivo",
-  "device_profiles.form_factor.pos": "Dispositivo TPV",
-  "device_profiles.form_factor.kds": "Pantalla de estación",
   "device_profiles.inactivity_timeout_label": "Cierre de sesión automático (minutos)",
   "device_profiles.err_inactivity":
     "Introduce minutos con un solo separador decimal, o deja el campo vacío para nunca.",

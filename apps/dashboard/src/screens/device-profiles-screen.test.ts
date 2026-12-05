@@ -1,6 +1,7 @@
 import {
   selectProfileTab,
   openNewProfile,
+  counterProfileFlags,
   profileAction,
   profileListRoot,
   withProfileListRead,
@@ -372,7 +373,7 @@ describe("device-profiles-screen list mode", () => {
     await table!.updateComplete;
     expect(table!.columns.map(({ label }) => label)).toEqual([
       "Name",
-      "Device type",
+      "Kind of device",
       "Where it serves",
       "Capabilities",
       "Actions",
@@ -419,7 +420,7 @@ describe("device-profiles-screen list mode", () => {
         (row) => row.dataset.rowKey,
       );
     expect(keys()).toEqual(["p1"]);
-    await userEvent.fill(tableSearchInput(table!.shadowRoot!), "Prep station display");
+    await userEvent.fill(tableSearchInput(table!.shadowRoot!), "Kitchen screen");
     await table!.updateComplete;
     expect(keys()).toEqual(["p2"]);
   });
@@ -671,18 +672,74 @@ describe("device-profiles-screen editor form", () => {
     expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).not.toBeNull();
     expect(location.pathname).toBe("/device-profiles/editor/new");
     expect(api.createDeviceProfile).not.toHaveBeenCalled();
+    const parent = el.parentElement!;
     el.remove();
-    const reloaded = await mount(api);
-    expect(reloaded.shadowRoot!.querySelector("[data-test=profile-purpose]")).not.toBeNull();
-    reloaded.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-cancel]")!.click();
-    await flush(reloaded);
+    parent.append(el);
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("[data-test=profile-purpose]")).not.toBeNull();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-cancel]")!.click();
+    await flush(el);
     expect(location.pathname).toBe("/device-profiles");
+  });
+
+  it("one Back from the clean Add editor returns to the profiles list", async () => {
+    history.replaceState(null, "", "/device-profiles");
+    const el = await mount();
+    await openNewProfile(el);
+    expect(location.pathname).toBe("/device-profiles/editor/new");
+    history.back();
+    await expect.poll(() => location.pathname).toBe("/device-profiles");
+    await expect.poll(() => el.shadowRoot!.querySelector("[data-test=editor-form]")).toBeNull();
+  });
+
+  it.each(["en-GB", "es-ES"])(
+    "shows the same device kind label in the list and General in %s",
+    async (locale) => {
+      setLocale(locale);
+      const el = await mount();
+      const table = el.shadowRoot!.querySelector("wt-data-table")!;
+      const label = table.columns.find(({ key }) => key === "formFactor")?.label;
+      const row = profileListRoot(el).querySelector('[data-row-key="p1"]')?.textContent;
+      await profileAction(el, "edit-p1");
+      await flush(el);
+      expect(label).toBe(
+        el.shadowRoot!.querySelector("[data-test=profile-form-factor] dt")?.textContent,
+      );
+      const kind = el.shadowRoot!.querySelector("[data-test=profile-form-factor] dd");
+      expect(kind?.textContent).toBeTruthy();
+      expect(row).toContain(kind!.textContent);
+    },
+  );
+
+  it("Cancel returns to the previous entry and Forward opens a fresh chooser", async () => {
+    history.replaceState(null, "", "/device-profiles");
+    const el = await mount();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    const pass = () =>
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+        "[data-test=profile-purpose-pass]",
+      );
+    await expect.poll(pass).not.toBeNull();
+    pass()!.click();
+    await el.updateComplete;
+    expect(pass()!.selected).toBe(true);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-cancel]")!.click();
+    await expect.poll(() => location.pathname).toBe("/device-profiles");
+    history.forward();
+    await expect.poll(() => location.pathname).toBe("/device-profiles/editor/new");
+    await expect.poll(pass).not.toBeNull();
+    expect(pass()!.selected).toBe(false);
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+        "[data-test=profile-purpose-counter]",
+      )!.selected,
+    ).toBe(true);
   });
 
   it("starts a Pass from a choice made with the keyboard", async () => {
     setLocale("en-GB");
     history.replaceState(null, "", "/device-profiles");
-    const api = stubApi();
+    const api = stubApi({ listReaders: vi.fn().mockRejectedValue({ code: "connection.failed" }) });
     const el = await mount(api);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
     await flush(el);
@@ -700,12 +757,19 @@ describe("device-profiles-screen editor form", () => {
       "Kitchen screen",
     );
     await expectSaveQuiet(el);
+    expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
     rename(el, "New pass");
     await flush(el);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
     await flush(el);
     const [, flags, kind, timeout, , extras] = vi.mocked(api.createDeviceProfile).mock.calls[0]!;
-    expect(flags).toEqual(expect.arrayContaining(["prepare-orders", "run-the-pass"]));
+    expect(flags).toEqual([
+      "act-as-kds",
+      "take-orders",
+      "prepare-orders",
+      "hand-over-orders",
+      "run-the-pass",
+    ]);
     expect([kind, timeout]).toEqual(["kds", null]);
     expect(extras?.kitchenScreens).toEqual({ pass: { stationIds: null, zoneIds: null } });
   });
@@ -713,6 +777,9 @@ describe("device-profiles-screen editor form", () => {
   it("creates a named profile without an existing id", async () => {
     const api = stubApi();
     const el = await mount(api);
+    expect(el.shadowRoot!.querySelector("[data-test=create]")?.textContent?.trim()).toBe(
+      "Añadir perfil",
+    );
     await openNewProfile(el);
     await el.updateComplete;
     const form = el.shadowRoot!.querySelector("[data-test=editor-form]")!;
@@ -725,7 +792,7 @@ describe("device-profiles-screen editor form", () => {
     expect(api.createDeviceProfile).toHaveBeenCalledWith(
       "Kitchen tablet",
 
-      expect.arrayContaining(["take-orders"]),
+      counterProfileFlags,
       "pos",
       null,
       NO_PRINTERS,
@@ -749,7 +816,7 @@ describe("device-profiles-screen editor form", () => {
     expect(api.createDeviceProfile).toHaveBeenCalledWith(
       "Waiter",
 
-      expect.not.arrayContaining(["print-receipt"]),
+      counterProfileFlags.filter((flag) => flag !== "print-receipt"),
       "pos",
       null,
       NO_PRINTERS,
@@ -774,7 +841,17 @@ describe("device-profiles-screen editor form", () => {
     expect(api.createDeviceProfile).toHaveBeenCalledWith(
       "Waiter",
 
-      expect.arrayContaining(["show-schedule"]),
+      [
+        "integrated-card-payment",
+        "print-receipt",
+        "show-schedule",
+        "take-cash",
+        "take-orders",
+        "hand-keyed-card-payment",
+        "prepare-orders",
+        "hand-over-orders",
+        "clock-in",
+      ],
       "pos",
       null,
       NO_PRINTERS,
@@ -799,7 +876,7 @@ describe("device-profiles-screen editor form", () => {
     expect(api.createDeviceProfile).toHaveBeenCalledWith(
       "Waiter",
 
-      expect.not.arrayContaining(["take-cash"]),
+      counterProfileFlags.filter((flag) => flag !== "take-cash"),
       "pos",
       null,
       NO_PRINTERS,
@@ -819,7 +896,7 @@ describe("device-profiles-screen editor form", () => {
     expect(api.createDeviceProfile).toHaveBeenCalledWith(
       "Counter",
 
-      expect.arrayContaining(["take-orders", "take-cash", "open-cash-drawer", "print-receipt"]),
+      counterProfileFlags,
       "pos",
       null,
       NO_PRINTERS,
@@ -1508,7 +1585,7 @@ describe("device-profiles-screen printer lists", () => {
     expect(api.createDeviceProfile).toHaveBeenCalledWith(
       "Register",
 
-      expect.any(Array),
+      counterProfileFlags,
       "pos",
       null,
       { receiptPrinterIds: ["pr2"], paymentSlipPrinterIds: ["pr1"] },

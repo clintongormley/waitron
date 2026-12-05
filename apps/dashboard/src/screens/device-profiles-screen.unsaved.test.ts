@@ -1,4 +1,9 @@
-import { openNewProfile, profileAction, withProfileListRead } from "../testing/profile-table.js";
+import {
+  counterProfileFlags,
+  openNewProfile,
+  profileAction,
+  withProfileListRead,
+} from "../testing/profile-table.js";
 import { afterEach, expect, it, onTestFinished } from "vitest";
 import { LitElement, html } from "lit";
 import { LeaveController, NavigationGuard, registerIcons } from "@waitron/ui";
@@ -627,7 +632,7 @@ it("W69 a create accepted with newer input uses Update on its next save", async 
   expect(creates).toEqual([
     [
       "Submitted phone",
-      expect.any(Array),
+      counterProfileFlags,
       "pos",
       null,
       { receiptPrinterIds: [], paymentSlipPrinterIds: [] },
@@ -638,7 +643,7 @@ it("W69 a create accepted with newer input uses Update on its next save", async 
     [
       "p2",
       "Newer phone",
-      expect.any(Array),
+      counterProfileFlags,
       "pos",
       null,
       { receiptPrinterIds: [], paymentSlipPrinterIds: [] },

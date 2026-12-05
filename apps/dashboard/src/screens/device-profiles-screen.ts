@@ -2193,12 +2193,11 @@ export class DeviceProfilesScreen extends LitElement {
       },
       {
         key: "formFactor",
-        label: t("device_profiles.form_factor"),
-        searchValue: (profile) =>
-          t(`device_profiles.form_factor.${profile.formFactor}` as StringKey),
+        label: t("device_profiles.kind"),
+        searchValue: (profile) => t(`device_profiles.kind.${profile.formFactor}`),
         cell: (profile) =>
           html`<span part="profile-summary"
-            >${t(`device_profiles.form_factor.${profile.formFactor}` as StringKey)}</span
+            >${t(`device_profiles.kind.${profile.formFactor}`)}</span
           >`,
       },
       {

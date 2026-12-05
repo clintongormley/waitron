@@ -199,8 +199,8 @@ edit. Use its **⋮** menu to duplicate or delete it. If the confirmation says a
 this profile, give that device another profile before trying again.
 
 Choose **Add profile**, pick what the devices will be used for, then choose **Next**. The choice
-fills in the usual settings, which you can adjust before saving. General shows the kind of
-device. To change between a till and a kitchen screen, add a new profile.
+fills in the usual settings, which you can adjust before saving. To change between a till and
+a kitchen screen, add a new profile.
 
 For a till profile, open **What it can do**. Choose the kitchen screen and the stations or zones
 it covers, then use **Opens on** to pick the first screen. To fire and mark orders ready from a

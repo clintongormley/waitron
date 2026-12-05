@@ -15,22 +15,22 @@ export const profilePurposeStyles = css`
     margin-block: 0 var(--wt-space-4);
   }
   .profile-purpose p {
-    max-inline-size: 38.5rem;
+    max-inline-size: var(--wt-form-max-width);
   }
   .purpose-options {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18.75rem), 1fr));
-    max-inline-size: 38.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    max-inline-size: calc(2 * 300px + var(--wt-space-4));
     gap: var(--wt-space-4);
     margin-block-end: var(--wt-space-5);
   }
   .purpose-options wt-choice-tile::part(button) {
     align-items: start;
     block-size: 100%;
-    min-block-size: 7.5rem;
+    min-block-size: 120px;
     padding: var(--wt-space-4) var(--wt-space-5);
     background: var(--wt-color-surface);
-    font-size: 1rem;
+    font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
   }
   .purpose-options wt-choice-tile::part(detail) {
     margin-block-start: var(--wt-space-1);

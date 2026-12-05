@@ -1,4 +1,9 @@
-import { openNewProfile, selectProfileTab, profileAction } from "../testing/profile-table.js";
+import {
+  counterProfileFlags,
+  openNewProfile,
+  selectProfileTab,
+  profileAction,
+} from "../testing/profile-table.js";
 import { LitElement, html } from "lit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -495,7 +500,7 @@ describe("the device profile editor's Save", () => {
     expect(api.createDeviceProfile).toHaveBeenCalledWith(
       "Waiter",
 
-      expect.any(Array),
+      counterProfileFlags,
       "pos",
       null,
       { receiptPrinterIds: [], paymentSlipPrinterIds: [] },

@@ -212,8 +212,8 @@ fila para editarlo. Usa su menú **⋮** para duplicarlo o eliminarlo. Si la con
 que un dispositivo aún usa ese perfil, asígnale otro perfil antes de volver a intentarlo.
 
 Pulsa **Añadir perfil**, elige para qué se usarán los dispositivos y pulsa **Siguiente**. La
-opción rellena los ajustes habituales, que puedes cambiar antes de guardar. En General verás el
-tipo de dispositivo. Para pasar de una caja a una pantalla de cocina, añade un perfil nuevo.
+opción rellena los ajustes habituales, que puedes cambiar antes de guardar. Para pasar de una
+caja a una pantalla de cocina, añade un perfil nuevo.
 
 En un perfil de TPV, abre **Qué puede hacer**. Elige la pantalla de cocina y las estaciones o
 zonas que abarca. Después, usa **Se abre en** para elegir la primera pantalla. Para dar salida y

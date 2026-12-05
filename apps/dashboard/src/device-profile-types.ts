@@ -1,3 +1,8 @@
+import {
+  DEFAULT_DEVICE_PROFILES,
+  DEFAULT_PROFILE_CAPABILITIES,
+} from "@waitron/layouts/src/device-profile.js";
+
 export const CAPABILITY_FLAGS = [
   "integrated-card-payment",
   "open-cash-drawer",
@@ -71,36 +76,11 @@ export function sharedDisplayMay(flag: CapabilityFlag): boolean {
 export const PROFILE_PURPOSES = ["counter", "waiter", "station", "pass"] as const;
 export type ProfilePurpose = (typeof PROFILE_PURPOSES)[number];
 
-const KITCHEN_STARTER = [
-  "act-as-kds",
-  "prepare-orders",
-  "take-orders",
-  "hand-over-orders",
-] as const;
-
 export const PURPOSE_CAPABILITIES = {
-  counter: [
-    "integrated-card-payment",
-    "open-cash-drawer",
-    "print-receipt",
-    "show-schedule",
-    "take-cash",
-    "take-orders",
-    "hand-keyed-card-payment",
-    "prepare-orders",
-    "hand-over-orders",
-    "clock-in",
-  ],
-  waiter: [
-    "take-orders",
-    "take-cash",
-    "integrated-card-payment",
-    "hand-keyed-card-payment",
-    "print-receipt",
-    "prepare-orders",
-    "hand-over-orders",
-    "clock-in",
-  ],
-  station: KITCHEN_STARTER,
-  pass: [...KITCHEN_STARTER, "run-the-pass"],
-} as const satisfies Record<ProfilePurpose, readonly CapabilityFlag[]>;
+  counter: DEFAULT_PROFILE_CAPABILITIES.pos.filter(
+    (flag) => flag !== "show-station" && flag !== "show-expo" && flag !== "run-the-pass",
+  ),
+  waiter: DEFAULT_DEVICE_PROFILES.find((profile) => profile.starter === "waiter")!.capabilities,
+  station: DEFAULT_PROFILE_CAPABILITIES.kds,
+  pass: [...DEFAULT_PROFILE_CAPABILITIES.kds, "run-the-pass"],
+} satisfies Record<ProfilePurpose, readonly CapabilityFlag[]>;
