@@ -809,8 +809,8 @@ for (const locale of ["es-ES", "en-GB"])
       await ticketPng(formatReceipt({ ...input, printer }), `${name}-${paper}.png`);
   }
 
-// Tickets backed out to zero: the restaurant one, a takeaway one at two rates, and D7's, whose
-// advance taken off the bill stays its own row.
+// Tickets backed out to zero: the restaurant one, a takeaway one at two rates, and one with an
+// advance taken off the bill, which stays its own row.
 const backOut = (
   locale: string,
   sale: Pick<TillSaleResult, "lines" | "vatBreakdown" | "total"> & {

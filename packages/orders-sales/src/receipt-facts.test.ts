@@ -777,6 +777,29 @@ describe("a simplified ticket of a divided set menu", () => {
     ]);
   });
 
+  it("prints a corrective with no one-line mark dish by dish, negated", () => {
+    const negate = (amount: string) => (amount.startsWith("-") ? amount.slice(1) : `-${amount}`);
+    const lines = workedExample().map((line) => ({
+      ...line,
+      quantity: "-1",
+      gross: negate(line.gross),
+      setMenuPart: negate(line.setMenuPart!),
+    }));
+    const input = ticket(
+      lines,
+      "-14.00",
+      VAT.map(({ rate, base, tax }) => ({ rate, base: negate(base), tax: negate(tax) })),
+    );
+    input.result.invoiceType = "R5";
+    input.result.corrects = { invoiceNumber: "T/37", issuedAt: "2026-08-16T20:00:00.000Z" };
+    expect(printed(input)).toEqual([
+      { ...named("Daily menu", ""), amount: "-14.00" },
+      named("Soup", "A"),
+      named("Hake", "A"),
+      named("Lemonade", "B"),
+    ]);
+  });
+
   it("adds up two divided set menus merged on a ticket with one VAT row", () => {
     // Lemonade's part of each 14.00 rounded to 0.00, so its row files at the lead rate (S4).
     const lines = [

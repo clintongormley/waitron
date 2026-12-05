@@ -187,7 +187,9 @@ They follow the existing pairs `correctsInvoice` / `replacesInvoiceInFull` (`rec
    no working order (`recordCorrection`'s insert, `record-correction.ts:461-485`, passes none; read),
    so it is read from the corrected invoice's (or the credited receipt's) order; no order found →
    `"service"`. Under D9(a), `earlierCorrectionsOf` gains an optional upper bound and is reused. No
-   read on a sale's own receipt; not a sale-path read.
+   read on a sale's own receipt; not a sale-path read. (As built after review, 2026-12-05: a new
+   `earlierCorrectionTotalsOf` reads only the totals of the corrections up to that sale, choosing them
+   as `earlierCorrectionsOf` does; `earlierCorrectionsOf` keeps its signature.)
 2. `packages/orders-sales/src/receipt-facts.ts`, `receiptFigures` (`:265-575`): with `oneLine`, build
    the sections from `vatBreakdown`, one row per rate with something at it, instead of from `lines`
    (dishes, options, discounts, 0.00 given-back rows, bill adjustments and reductions all drop).

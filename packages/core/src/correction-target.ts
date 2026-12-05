@@ -56,8 +56,10 @@ async function replacementsOf(
   return new Map(rows.map((row) => [brandSaleId(row.replaces!), brandSaleId(row.id)]));
 }
 
-/** The `sales` rows {@link earlierCorrectionsOf} reads for `targetId`, bounded by `upTo` when given,
- * and the invoice `targetId` replaced, if it is a replacement. */
+/**
+ * The condition selecting the `sales` rows {@link earlierCorrectionsOf} reads for `targetId`,
+ * bounded by `upTo` when given, and the invoice `targetId` replaced, if it is a replacement.
+ */
 async function correctionsSelection(
   tx: Transaction,
   targetId: SaleId,
