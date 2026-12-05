@@ -3948,6 +3948,14 @@ On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the k
 amount field. Its first row is **1 2 3**. The field uses `inputmode="none"` to keep the device
 keyboard shut and accepts physical keys in the editable text box. Tapping the keypad keeps the
 amount as entered. A valid money amount shows two decimal places once you leave both controls.
+The discount and comp amount or percentage, a bill refund's part amount, Give back's amount, a
+changed dish's new amount off, Find a bill's cash received, the Counter's card tip and a weighed
+row's amount in the dish options use it, with the keypad under the field. A weighed row's keypad is
+the compact one, in the sheet's scrolling body, so the foot with Save stays drawn. Where the field
+opens holding an amount (Find a bill's debt, a weighed row's amount), the first key replaces it. On
+these screens an amount the screen cannot use shows its error as soon as it is typed, and the
+screen's main action stays disabled until it is fixed. On all of them but a changed dish, the
+keypad's Enter presses that action.
 
 Server code that prints a quantity imports `formatDecimalInput` from `@waitron/ui-core/decimal-input`,
 which loads no component.
