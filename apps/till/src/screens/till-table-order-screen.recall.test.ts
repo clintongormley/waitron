@@ -587,6 +587,32 @@ it("says the kitchen has started the dish when it started during the app's comma
   expectKitchenStep(el, panel, []);
 });
 
+it("says the kitchen has started the dish, offering Cancel it instead… alone, when the bill took a payment while the dish was on its way back", async () => {
+  const { el, panel, settle } = await recallWhileBusy();
+  // What the app reads again before it answers: the bill now holding a payment.
+  el.bills = [{ ...bill, hasPayments: true, holdsMoney: true }];
+  await settle({ refused: "ticket.already_started", text: "Started." });
+  expect(inSheet(panel, "[data-sent-more]")?.hasAttribute("data-open")).toBe(true);
+  expect(inSheet(panel, "[data-sent-change-kitchen-started]")?.textContent?.trim()).toBe(
+    "The kitchen has started Flan.",
+  );
+  expect(
+    [...panel.shadowRoot!.querySelectorAll("li[data-open] [data-sent-change-kitchen]")].map((row) =>
+      row.getAttribute("data-sent-change-kitchen"),
+    ),
+  ).toEqual(["cancel"]);
+  expect(inSheet(panel, "[data-sent-change-back]")).not.toBeNull();
+  expect(inSheet(panel, "[data-sent-action]")).toBeNull();
+  expect(inSheet(panel, '[role="alert"]')).toBeNull();
+  await expect
+    .poll(() => deepActive())
+    .toBe(
+      inSheet<WtAnswerRow>(panel, '[data-sent-change-kitchen="cancel"]')?.shadowRoot?.querySelector(
+        "button",
+      ),
+    );
+});
+
 it("opens no Change dish window when the kitchen started the dish after staff closed the sheet", async () => {
   const { el, panel, settle } = await recallWhileBusy();
   const more = inSheet<WtRowActions>(panel, "[data-sent-more]")!;
@@ -1177,16 +1203,22 @@ it("moves focus to The kitchen can change it when Started is pressed with Enter,
   await expect.poll(() => deepActive()).toBe(inSheet(panel, "[data-sent-line-change]"));
 });
 
-it("goes back from the kitchen step to the dish's actions, without Change…, once the bill takes a payment", async () => {
+it("keeps the kitchen step without The kitchen can change it once the bill takes a payment", async () => {
   const { el, panel } = await openFlan(firedFlan("preparing"));
   await tap(el, panel, "[data-sent-line-change]");
-  expect(inSheet(panel, "[data-sent-change-kitchen]")).not.toBeNull();
+  expect(inSheet(panel, '[data-sent-change-kitchen="can"]')).not.toBeNull();
   el.bills = [{ ...bill, hasPayments: true, holdsMoney: true }];
   await el.updateComplete;
   await panel.updateComplete;
-  expect(inSheet(panel, "[data-sent-change-kitchen]")).toBeNull();
-  expect(inSheet(panel, "[data-sent-change-kitchen-started]")).toBeNull();
+  expect(inSheet(panel, '[data-sent-change-kitchen="can"]')).toBeNull();
+  expect(inSheet(panel, '[data-sent-change-kitchen="cancel"]')).not.toBeNull();
+  expect(inSheet(panel, "[data-sent-change-kitchen-started]")?.textContent?.trim()).toBe(
+    "The kitchen has started Flan.",
+  );
   expect(inSheet(panel, "[data-sent-more]")?.hasAttribute("data-open")).toBe(true);
+  expect(inSheet(panel, "[data-sent-action]")).toBeNull();
+  await tap(el, panel, "[data-sent-change-back]");
+  expect(inSheet(panel, "[data-sent-change-kitchen]")).toBeNull();
   expect(inSheet(panel, "[data-sent-action]")).not.toBeNull();
   expect(inSheet(panel, "[data-sent-line-change]")).toBeNull();
 });

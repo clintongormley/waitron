@@ -25,6 +25,9 @@ import type { CancelItemChoice } from "../widgets/cancel-item-dialog.js";
 import type { GiveBackFill } from "../widgets/give-back-draft.js";
 import { approverRefusal } from "../widgets/supervisor-override-dialog.js";
 
+/** What a screen's `cancel-item` event names: the row to cancel, and what staff already said of it. */
+export type CancelItemDetail = Pick<CancellingItem, "lineId" | "lineIds" | "preparationStarted">;
+
 type CancellationScope = Pick<
   CancellingItem,
   "partyId" | "billId" | "session" | "visit" | "api" | "bill" | "counter"
@@ -137,9 +140,7 @@ export class ItemCancellation {
     this.host.cancellingItem = null;
   }
 
-  async onCancelItem(
-    event: CustomEvent<{ lineId: string; lineIds?: string[]; preparationStarted?: true }>,
-  ): Promise<void> {
+  async onCancelItem(event: CustomEvent<CancelItemDetail>): Promise<void> {
     if (
       this.host.cancellingItem !== null ||
       this.host.cancelItemRead !== undefined ||

@@ -488,7 +488,11 @@ import {
   TableSentLineChange,
   type TableSentLineChangeHost,
 } from "./screens/table-sent-line-change.js";
-import { ItemCancellation, type CancellationOpening } from "./screens/item-cancellation.js";
+import {
+  ItemCancellation,
+  type CancelItemDetail,
+  type CancellationOpening,
+} from "./screens/item-cancellation.js";
 import { otherPartyRead, type SeatedRead } from "./widgets/table-targets.js";
 import { movesEveryDish, writeDishMove } from "./widgets/move-dishes-request.js";
 import type {
@@ -16772,7 +16776,7 @@ export class TillApp extends LitElement {
             .finally(() => event.detail.settled?.(this.#stationChoices.moveOpen))}
         @open-make-at=${(event: Event) => void this.#stationChoices.openMakeAt(event)}
         @adjust=${(event: Event) => void this.#tillAdjustments.onAdjust(event)}
-        @cancel-item=${(event: CustomEvent<{ lineId: string; lineIds?: string[]; preparationStarted?: true }>) => void this.#itemCancellation.onCancelItem(event)}
+        @cancel-item=${(event: CustomEvent<CancelItemDetail>) => void this.#itemCancellation.onCancelItem(event)}
         @change-line=${(event: Event) => void this.#tableSentLineChange.onChangeLine(event)}
         @recall-line=${(event: CustomEvent<RecallLineDetail>) => void this.#onRecallLine(event.detail)}
         @change-refusal-taken=${(event: CustomEvent<{ refusal: unknown; shown: boolean }>) => {

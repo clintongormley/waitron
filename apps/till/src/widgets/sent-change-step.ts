@@ -3,8 +3,8 @@ import { fill, t } from "../i18n/t.js";
 import "@waitron/ui/src/components/wt-answer-row.js";
 import "@waitron/ui/src/components/wt-icon.js";
 
-/** A sent dish's Change… while it takes the dish back to New order, or asks first whether the
- * kitchen has started it. */
+/** A sent dish's Change… while it takes the dish back to New order, asks first whether the kitchen
+ * has started it, or says that the kitchen has. */
 export interface SentChangeStep {
   /** Whether the sheet asks "Has the kitchen started it?" in place of the dish's actions. */
   ask: boolean;
@@ -16,9 +16,9 @@ export interface SentChangeStep {
   cancelOnly?: boolean;
   notStarted: () => void;
   started: () => void;
-  /** The kitchen has started the dish: the sheet says so, then offers the window or Cancel…. Holds
-   * the dish's name. */
-  kitchen?: string;
+  /** The kitchen has started the dish: the sheet says so, then offers the window or Cancel…. */
+  kitchen?: true;
+  /** Absent where Change… is no longer offered for the dish. */
   kitchenCan?: () => void;
   /** Absent where Cancel… is not offered for the dish. */
   cancelInstead?: () => void;
@@ -53,6 +53,23 @@ export function sentStepBack(
   </button>`;
 }
 
+/** A step's sentence, and its answers grouped under it so a row read alone names what it answers. */
+function sentChangeQuestion(
+  marker: "data-sent-change-question" | "data-sent-change-kitchen-started",
+  sentence: string,
+  answers: TemplateResult,
+): TemplateResult {
+  const asks = marker === "data-sent-change-question";
+  return html`<p
+      data-sheet-question
+      ?data-sent-change-question=${asks}
+      ?data-sent-change-kitchen-started=${!asks}
+    >
+      ${sentence}
+    </p>
+    <div data-sent-change-answers role="group" aria-label=${sentence}>${answers}</div>`;
+}
+
 /** "Has the kitchen started it?" and its answers, after any refusal; once the box will not take
  * the dish back, `cancel` in their place. Not started yet keeps focus while it is busy. */
 export function sentChangeAsk(
@@ -61,11 +78,10 @@ export function sentChangeAsk(
   cancel: TemplateResult | typeof nothing,
 ): TemplateResult {
   if (step.cancelOnly === true) return html`${sentChangeRefusal(step)}${cancel}`;
-  const question = t("table.change_ask");
-  return html`${sentChangeRefusal(step)}
-    <p data-sheet-question data-sent-change-question>${question}</p>
-    <div data-sent-change-answers role="group" aria-label=${question}>
-      <wt-answer-row
+  return html`${sentChangeRefusal(step)}${sentChangeQuestion(
+    "data-sent-change-question",
+    t("table.change_ask"),
+    html`<wt-answer-row
         data-sent-change-answer="not-started"
         data-keep-open
         label=${t("table.sent_not_started")}
@@ -80,31 +96,33 @@ export function sentChangeAsk(
         label=${t("table.sent_started")}
         ?disabled=${disabled}
         @click=${step.started}
-      ></wt-answer-row>
-    </div>`;
+      ></wt-answer-row>`,
+  )}`;
 }
 
-/** The kitchen has started the dish: whether it can still change it, or Cancel… in its place. */
-export function sentChangeKitchen(step: SentChangeStep, disabled: boolean): TemplateResult {
-  const sentence = fill(t("table.change_kitchen_started"), { dish: step.kitchen! });
-  return html`<p data-sheet-question data-sent-change-kitchen-started>${sentence}</p>
-    <div role="group" aria-label=${sentence}>
-      <wt-answer-row
-        data-sent-change-kitchen="can"
-        label=${t("table.change_kitchen_can")}
-        ?disabled=${disabled}
-        @click=${step.kitchenCan}
-      ></wt-answer-row
-      >${
-        step.cancelInstead === undefined
-          ? nothing
-          : html`<wt-answer-row
-              data-sent-change-kitchen="cancel"
-              tone="danger"
-              label=${t("table.change_cancel_instead")}
-              ?disabled=${disabled}
-              @click=${step.cancelInstead}
-            ></wt-answer-row>`
-      }
-    </div>`;
+/** The kitchen has started `dish`: whether it can still change it, and Cancel… where each is
+ * offered. */
+export function sentChangeKitchen(
+  step: SentChangeStep,
+  dish: string,
+  disabled: boolean,
+): TemplateResult {
+  const row = (kind: "can" | "cancel", label: string, act: () => void) =>
+    html`<wt-answer-row
+      data-sent-change-kitchen=${kind}
+      tone=${kind === "cancel" ? "danger" : nothing}
+      label=${label}
+      ?disabled=${disabled}
+      @click=${act}
+    ></wt-answer-row>`;
+  const { kitchenCan, cancelInstead } = step;
+  return sentChangeQuestion(
+    "data-sent-change-kitchen-started",
+    fill(t("table.change_kitchen_started"), { dish }),
+    html`${kitchenCan === undefined ? nothing : row("can", t("table.change_kitchen_can"), kitchenCan)}${
+      cancelInstead === undefined
+        ? nothing
+        : row("cancel", t("table.change_cancel_instead"), cancelInstead)
+    }`,
+  );
 }

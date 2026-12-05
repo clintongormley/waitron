@@ -210,12 +210,12 @@ export function sentDishSheet(view: SentDishSheetView): TemplateResult {
     const back = sentStepBack("data-sent-part-back", t(CHOICES[part.action].words), part.back);
     return html`${back}${facts(view)}${parts(view, part)}`;
   }
+  if (change?.kitchen === true) {
+    const back = sentStepBack("data-sent-change-back", t("table.change_sent"), change.back);
+    return html`${back}${facts(view)}${sentChangeKitchen(change, view.row.name, view.disabled)}`;
+  }
   const cancelChoice = view.choices.find((each) => each.action === "void");
   const cancel = cancelChoice === undefined ? nothing : choice(view, cancelChoice);
-  if (change?.kitchen !== undefined) {
-    const back = sentStepBack("data-sent-change-back", t("table.change_sent"), change.back);
-    return html`${back}${facts(view)}${sentChangeKitchen(change, view.disabled)}`;
-  }
   if (change?.ask === true) {
     const label = change.cancelOnly === true ? view.row.name : t("table.change_sent");
     const back = sentStepBack("data-sent-change-back", label, change.back);

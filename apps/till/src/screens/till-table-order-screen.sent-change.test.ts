@@ -767,7 +767,7 @@ it("refuses a lower total at its field, with Cancel… beside it, which asks bef
   expect(dialog.open).toBe(true);
   q(el, "[data-sent-change-void]")!.click();
   await answer("discard");
-  await expect.poll(() => voids).toEqual([{ lineId: "l-flan" }]);
+  await expect.poll(() => voids).toEqual([{ lineId: "l-flan", preparationStarted: true }]);
   await expect.poll(() => dialog.open).toBe(false);
   expect(seen).toEqual([]);
 });
@@ -1155,6 +1155,17 @@ it.each([
     await expect.poll(() => dialog.open).toBe(false);
   },
 );
+
+it("passes on from the refused window's Cancel… that the kitchen has started the dish", async () => {
+  const { el, answer, dialog } = await openInApp();
+  const voids: unknown[] = [];
+  el.addEventListener("cancel-item", (event) => voids.push((event as CustomEvent).detail));
+  await refuseChange(el);
+  await expect.poll(() => dialog.open).toBe(true);
+  q(el, "[data-sent-change-refused-void]")!.click();
+  await answer("discard");
+  await expect.poll(() => voids).toEqual([{ lineId: "l-flan", preparationStarted: true }]);
+});
 
 it.each<[string, Partial<TillTableOrderScreen>]>([
   ["its station stops allowing changes", { lines: [line({ changesAfterSending: "never" })] }],

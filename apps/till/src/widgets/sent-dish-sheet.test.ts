@@ -173,11 +173,13 @@ it.each([
   (locale, words) => {
     setLocale(locale);
     const sentence = words["table.change_kitchen_started"].replace("{dish}", "Flan");
-    const host = changeSheet(step({ ask: false, kitchen: "Flan", cancelInstead: vi.fn() }));
+    const host = changeSheet(
+      step({ ask: false, kitchen: true, kitchenCan: vi.fn(), cancelInstead: vi.fn() }),
+    );
     expect(host.querySelector("[data-sent-change-kitchen-started]")!.textContent!.trim()).toBe(
       sentence,
     );
-    const group = host.querySelector('[role="group"]');
+    const group = host.querySelector('[data-sent-change-answers][role="group"]');
     expect(group?.getAttribute("aria-label")).toBe(sentence);
     expect(
       [...group!.querySelectorAll("[data-sent-change-kitchen]")].map((row) =>
@@ -187,10 +189,10 @@ it.each([
   },
 );
 
-it("offers Cancel it instead… on the kitchen step only where Cancel… is offered", () => {
+it("offers The kitchen can change it and Cancel it instead… on the kitchen step only where each is offered", () => {
   const offered = step({
     ask: false,
-    kitchen: "Flan",
+    kitchen: true,
     kitchenCan: vi.fn(),
     cancelInstead: vi.fn(),
   });
@@ -200,6 +202,7 @@ it("offers Cancel it instead… on the kitchen step only where Cancel… is offe
     );
   expect(rows(offered)).toEqual(["can", "cancel"]);
   expect(rows({ ...offered, cancelInstead: undefined })).toEqual(["can"]);
+  expect(rows({ ...offered, kitchenCan: undefined })).toEqual(["cancel"]);
   const host = changeSheet(offered);
   host.querySelector<HTMLElement>('[data-sent-change-kitchen="cancel"]')!.click();
   expect(offered.cancelInstead).toHaveBeenCalledOnce();
