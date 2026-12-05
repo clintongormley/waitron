@@ -3,6 +3,10 @@
 When several dishes offer the same additions, or the same preparation choice, build the list once in
 **Extras** or **Options** under **Products and menus** and attach it to each product.
 
+Select a saved list's row to edit it. To keep your place in the library, Ctrl-click the row
+(Cmd-click on a Mac). You can also right-click the row to open the editor in a new tab or copy its
+address from the browser’s menu.
+
 ## Choose between extras and options {#kinds}
 
 Open **Extras** and choose **Add extras list** for products you want to charge for separately.

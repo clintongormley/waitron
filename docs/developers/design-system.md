@@ -2220,8 +2220,10 @@ a click on it reaches that control. A flat table can give each row a `rowHref`. 
 activator one named link. Enter and a plain click call `rowClick` with that link as the opener. The
 browser handles modified clicks, middle-click and the link menu. Blank space in a pinned cell uses
 the same address and gives focus to the named link on a plain click. A row without an address keeps
-its button. Menus and Set menus use the editor address and show their names as text. Both turn
-off native link dragging with `rowLinkDraggable` so a slight pointer movement still opens the row.
+its button. Menus, Set menus, Extras and Options use the editor address and show their names as text.
+These tables turn off native link dragging with `rowLinkDraggable` so a slight pointer movement
+still opens the row. Extras and Options add one history entry when you open a saved list from its
+row, its row menu, or the Used by window. Back closes the editor and Forward reopens it.
 
 The product editor's **Extras and options** table and its variant table are plain tables, not
 `wt-data-table`s, and their rows open too, through the shared row button below: a click on an
