@@ -226,7 +226,7 @@ async function adjustmentRefused(
 }
 
 describe("the adjustments table", () => {
-  it("has the snapshot, policy and amount columns, nullable only where a bill has no line", async () => {
+  it("has the snapshot, policy and amount columns, nullable only where a bill has no line or a kept-charge cancel has no reason", async () => {
     const columns = await db.execute<{ name: string; notnull: number }>(
       sql`select name, "notnull" from pragma_table_info('adjustments')`,
     );
