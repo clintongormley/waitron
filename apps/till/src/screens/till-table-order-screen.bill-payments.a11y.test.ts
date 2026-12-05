@@ -76,6 +76,7 @@ function line(over: Partial<TabLine>): TabLine {
 
 const balance: BillBalance = {
   workingOrderId: "wo-4",
+  revision: 0,
   status: "open",
   total: "45.00",
   received: "6.00",

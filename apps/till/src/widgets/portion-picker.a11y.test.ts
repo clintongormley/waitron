@@ -44,6 +44,7 @@ function line(id: string, lineNo: number, over: Partial<TabLine> = {}): TabLine 
 function balance(total: string, received: string) {
   return {
     workingOrderId: "bill-1",
+    revision: 0,
     status: "open",
     total,
     received,

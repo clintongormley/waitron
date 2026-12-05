@@ -116,6 +116,7 @@ async function mount(over: Partial<TillBillPayDialog> = {}, theme?: "light" | "d
       cardReader: "simulator",
       balance: {
         workingOrderId: "wo-4",
+        revision: 0,
         status: "open",
         total: "80.52",
         received: "0.00",
@@ -530,6 +531,7 @@ it("asks nothing of the box for cash once the bill owes nothing", async () => {
   const el = await mount({
     balance: {
       workingOrderId: "wo-4",
+      revision: 0,
       status: "open",
       total: "80.52",
       received: "80.52",
@@ -1094,6 +1096,7 @@ it("shows what the bill holds reserved for cards in progress", async () => {
   const el = await mount({
     balance: {
       workingOrderId: "wo-4",
+      revision: 0,
       status: "open",
       total: "80.52",
       received: "0.00",
@@ -1807,6 +1810,7 @@ describe("in a phone's font", () => {
       const el = await mount({
         balance: {
           workingOrderId: "wo-4",
+          revision: 0,
           status: "open",
           total,
           received: "0.00",

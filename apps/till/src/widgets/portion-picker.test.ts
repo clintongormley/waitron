@@ -47,6 +47,7 @@ function dish(id: string, lineNo: number, name: string, price: string): TabLine 
 function balance(total: string, received: string, reserved = "0.00"): BillBalance {
   return {
     workingOrderId: "bill-1",
+    revision: 0,
     status: "open",
     total,
     received,

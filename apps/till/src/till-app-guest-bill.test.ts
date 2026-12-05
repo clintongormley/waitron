@@ -164,7 +164,7 @@ describe("the guest's bill in the till", () => {
       billOf({ revision: 1, total: "130.00", outstanding: "130.00" }),
     ]);
     vi.mocked(api.getBillBalance).mockResolvedValue(
-      balanceOf({ total: "130.00", outstanding: "130.00" }),
+      balanceOf({ revision: 1, total: "130.00", outstanding: "130.00" }),
     );
     vi.mocked(api.getTabLines).mockImplementation(async () => {
       await held;
@@ -182,6 +182,41 @@ describe("the guest's bill in the till", () => {
       .poll(() => shown().querySelector("[data-guest-total]")?.textContent)
       .toContain("130,00");
     expect(shown().querySelectorAll("[data-guest-row]").length).toBeGreaterThan(0);
+  });
+
+  it("shows no total beside lines newer than Pay's balance, and the new total once the balance is read", async () => {
+    const { el, api } = await mountApp();
+    await openPay(el);
+    await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
+    const shown = () => guestBill(el)!.shadowRoot!;
+    await expect
+      .poll(() => shown().querySelector("[data-guest-total]")?.textContent)
+      .toContain("120,00");
+    const rows = shown().querySelectorAll("[data-guest-row]").length;
+    const extra = { ...bill120[0]!, id: "line-new", lineNo: 99, unitPriceGross: "10.00" };
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    vi.mocked(api.getPartyBills).mockResolvedValue([
+      billOf({ revision: 1, total: "130.00", outstanding: "130.00" }),
+    ]);
+    vi.mocked(api.getTabLines).mockResolvedValue({
+      lines: [...bill120, extra],
+      revision: 1,
+      receiptTradingName: null,
+    });
+    vi.mocked(api.getBillBalance).mockImplementation(async () => {
+      await held;
+      return balanceOf({ revision: 1, total: "130.00", outstanding: "130.00" });
+    });
+    window.dispatchEvent(new Event("focus"));
+
+    await expect.poll(() => shown().querySelectorAll("[data-guest-row]").length).toBe(rows + 1);
+    expect(shown().querySelector("[data-guest-total] wt-placeholder")).not.toBeNull();
+    expect(shown().querySelector("[data-guest-total]")!.textContent).not.toContain("120,00");
+    release();
+    await expect
+      .poll(() => shown().querySelector("[data-guest-total]")?.textContent)
+      .toContain("130,00");
   });
 
   it("keeps the time the guest's bill was first shown when Pay draws again", async () => {
