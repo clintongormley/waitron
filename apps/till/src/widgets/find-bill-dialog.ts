@@ -5,7 +5,7 @@ import { billUnsentText } from "../state/bill-unsent.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
-import { formatMoney, stringToCents } from "@waitron/shared";
+import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import {
   baseStyles,
   leaveCoordinatorFor,
@@ -15,7 +15,6 @@ import {
   type WtDialog,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-input.js";
-import "@waitron/ui/src/components/wt-price-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -26,6 +25,7 @@ import { clockUnusableText, currentLocale, overLimitText, t } from "../i18n/t.js
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage } from "../i18n/codes.js";
 import { trackDialog } from "./track-dialog.js";
+import { CashPayHost, cashCheck, cashPayStyles, cashRows } from "./cash-pay.js";
 
 /** What the collection window closed to: a receipt to make a full invoice, or the pay-later window. */
 export type FindBillCloseDetail = { saleId: string } | { deferred: true };
@@ -36,9 +36,9 @@ export interface FindBillPayDetail {
   invoiced: boolean;
 }
 
+/** What is typed on the sheet; the Cash screen's own draft holds the cash. */
 type CollectionDraft = {
   method: "cash" | "card";
-  cash: string;
   externalRef: string;
   outside: OutsideCardDetails;
 };
@@ -48,6 +48,7 @@ export class TillFindBillDialog extends LitElement {
   static override styles = [
     baseStyles,
     outsideCardStyles,
+    cashPayStyles,
     css`
       .body {
         display: flex;
@@ -99,6 +100,24 @@ export class TillFindBillDialog extends LitElement {
       p {
         margin: 0;
       }
+      .cash-rows {
+        display: flex;
+        flex-direction: column;
+        gap: var(--wt-space-1);
+        margin: 0;
+      }
+      .cash-rows div {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--wt-space-4);
+      }
+      .cash-rows dd {
+        margin: 0;
+        font-weight: var(--wt-font-weight-bold);
+      }
+      .cash-rows .headline {
+        font-size: var(--wt-font-size-lg);
+      }
     `,
   ];
 
@@ -118,8 +137,6 @@ export class TillFindBillDialog extends LitElement {
     | { clockUnusable: { clockAt: string; offsetMinutes: number } };
   @state() private selected: BillLookupRow | null = null;
   @state() private method: "cash" | "card" = "cash";
-  @state() private cash = "";
-  @state() private cashError = false;
   @state() private externalRef = "";
   @state() private outside: OutsideCardDetails = {};
   @state() private active = true;
@@ -127,10 +144,16 @@ export class TillFindBillDialog extends LitElement {
   #scope?: DraftScope<CollectionDraft>;
   #leave?: LeaveCoordinator;
   #baseline?: CollectionDraft;
-  readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
-    !this.busy &&
-    !this.unconfirmed &&
-    (await this.#leave!.request({ scopes: [this], reason, proceed() {} })) === "proceeded";
+  /** Cash, for a bill that owes something, shows the shared Cash screen in place of the sheet. */
+  readonly #cash = new CashPayHost(this);
+  readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
+    if (this.busy || this.unconfirmed) return false;
+    if (reason === "escape" && this.#cashShown()) {
+      this.#backFromCash();
+      return false;
+    }
+    return (await this.#leave!.request({ scopes: [this], reason, proceed() {} })) === "proceeded";
+  };
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -140,6 +163,7 @@ export class TillFindBillDialog extends LitElement {
   override disconnectedCallback(): void {
     this.#scope?.dispose();
     this.#scope = undefined;
+    this.#cash.release();
     this.#leave = undefined;
     this.#generation++;
     super.disconnectedCallback();
@@ -156,17 +180,19 @@ export class TillFindBillDialog extends LitElement {
       const tender = this.confirmationTender;
       if (tender.method === "cash") {
         this.method = "cash";
-        this.cash = tender.amount;
       } else if (tender.method === "card") {
         this.method = "card";
         this.externalRef = tender.externalRef ?? "";
         this.outside = outsideCardValues(tender);
       }
-      this.cashError = false;
     }
     const offered = this.#methods();
     if (offered.length > 0 && !offered.includes(this.method)) this.method = offered[0]!;
-    if (changed.has("busy") && this.busy && this.#baseline) this.#scope?.commit(this.#baseline);
+    if (this.#cash.shown && !this.busy && this.method !== "cash") this.#cash.close();
+    if (changed.has("busy") && this.busy) {
+      if (this.#baseline) this.#scope?.commit(this.#baseline);
+      this.#cash.sending();
+    }
     if (!this.isConnected || !this.active || this.selected === null || this.#scope) return;
     this.#baseline ??= this.#draft();
     this.#leave = leaveCoordinatorFor(this);
@@ -177,13 +203,12 @@ export class TillFindBillDialog extends LitElement {
       equal: (a, b) => this.#comparable(a) === this.#comparable(b),
       restore: (value) => {
         this.method = value.method;
-        this.cash = value.cash;
         this.externalRef = value.externalRef;
         this.outside = value.outside;
-        this.cashError = false;
       },
     });
     this.#scope?.commit(this.#baseline);
+    if (this.#cash.shown) this.#cash.open(this.#leave);
   }
 
   /** A payment awaiting its answer keeps its own method, so its retry can be sent as it was. */
@@ -198,7 +223,6 @@ export class TillFindBillDialog extends LitElement {
   #draft(): CollectionDraft {
     return {
       method: this.method,
-      cash: this.cash,
       externalRef: this.externalRef,
       outside: this.outside,
     };
@@ -211,13 +235,7 @@ export class TillFindBillDialog extends LitElement {
         externalRef: value.externalRef.trim(),
         ...outsideCardValues(value.outside, this.sumUpConnected),
       });
-    let amount: string | { invalid: string };
-    try {
-      amount = stringToCents(value.cash).toString();
-    } catch {
-      amount = { invalid: value.cash };
-    }
-    return JSON.stringify({ method: "cash", amount });
+    return JSON.stringify({ method: "cash" });
   }
 
   #closed(event?: Event): void {
@@ -227,12 +245,14 @@ export class TillFindBillDialog extends LitElement {
     this.active = false;
     this.#scope?.dispose();
     this.#scope = undefined;
+    this.#cash.release();
     this.#emit("find-bill-close", this.#closingTo);
   }
 
   closeSaved(): void {
     this.#scope?.dispose();
     this.#scope = undefined;
+    this.#cash.release();
     this.active = false;
     this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.closeAfter("saved");
   }
@@ -281,36 +301,57 @@ export class TillFindBillDialog extends LitElement {
       this.#scope = undefined;
       this.#baseline = undefined;
       this.selected = row;
-      this.cash = row.stillOwed;
-      this.cashError = false;
+      this.#cash.close();
       this.method = this.#methods()[0] ?? "cash";
       this.#emit("find-bill-selection");
     };
-    if (this.#scope?.isDirty()) {
+    if (this.#scope !== undefined && this.#leave!.isDirty([this])) {
       void this.#leave!.request({ scopes: [this], reason: "navigation", proceed: accept });
     } else accept();
+  }
+
+  #owes(bill: BillLookupRow): boolean {
+    return compareDecimal(decimal(bill.stillOwed), decimal("0")) > 0;
+  }
+
+  #cashShown(): boolean {
+    return this.#cash.shown && !this.unconfirmed && this.selected !== null;
+  }
+
+  #openCash(): void {
+    this.#leave ??= leaveCoordinatorFor(this);
+    this.#cash.open(this.#leave);
+  }
+
+  #backFromCash(): void {
+    if (this.busy) return;
+    this.#cash.close();
+  }
+
+  /** The cash to send, checked at the press; null when there is none to send yet. */
+  #cashToSend(bill: BillLookupRow): string | null {
+    if (this.unconfirmed)
+      return this.confirmationTender?.method === "cash" ? this.confirmationTender.amount : null;
+    if (!this.#owes(bill)) return bill.stillOwed;
+    if (!this.#cash.shown) {
+      this.#openCash();
+      return null;
+    }
+    const { valid, short } = cashCheck(this.#cash.tendered, bill.stillOwed);
+    return valid && !short ? typedAmount(this.#cash.tendered) : null;
   }
 
   #collect(): void {
     const bill = this.selected;
     if (!this.isConnected || !this.active || bill === null || this.busy) return;
     if (!this.#methods().includes(this.method)) return;
-    if (this.method === "cash") {
-      let enough = false;
-      try {
-        const amount = typedAmount(this.cash);
-        enough = amount !== null && stringToCents(amount) >= stringToCents(bill.stillOwed);
-      } catch {
-        /* invalid amount */
-      }
-      this.cashError = !enough;
-      if (!enough) return;
-    }
+    const cash = this.method === "cash" ? this.#cashToSend(bill) : null;
+    if (this.method === "cash" && cash === null) return;
     this.#emit("find-bill-pay", {
       workingOrderId: bill.workingOrderId,
       tender:
-        this.method === "cash"
-          ? { method: "cash", amount: typedAmount(this.cash)! }
+        cash !== null
+          ? { method: "cash", amount: cash }
           : {
               method: "card",
               amount: bill.stillOwed,
@@ -324,6 +365,24 @@ export class TillFindBillDialog extends LitElement {
     } satisfies FindBillPayDetail);
   }
 
+  #cashScreen(bill: BillLookupRow) {
+    const { valid, short, change } = cashCheck(this.#cash.tendered, bill.stillOwed);
+    return this.#cash.render({
+      billName: bill.label ?? String(bill.invoiceNumber ?? bill.orderNumber),
+      due: bill.stillOwed,
+      change,
+      error: short ? t("bill_pay.tendered_short") : "",
+      refusal: this.#errorText(bill),
+      notices: [],
+      recovery: nothing,
+      busy: this.busy,
+      ready: valid && !short && this.#methods().includes("cash"),
+      backLabel: t("find_bill.title"),
+      back: () => this.#backFromCash(),
+      proceed: () => this.#collect(),
+    });
+  }
+
   override render() {
     const bill = this.selected;
     if (bill === null) return nothing;
@@ -331,83 +390,96 @@ export class TillFindBillDialog extends LitElement {
     const methods = this.#methods();
     const saleId = bill.receiptSaleId;
     const deferred = bill.deferred !== undefined && !this.unconfirmed;
+    const cash = this.#cashShown() ? this.#cashScreen(bill) : null;
     return html`<wt-dialog
       ${trackDialog()}
       .open=${this.active}
-      .heading=${t("find_bill.title")}
+      .fullScreen=${cash !== null}
+      .ariaLabel=${cash === null ? "" : t("find_bill.title")}
+      .heading=${cash === null ? t("find_bill.title") : ""}
       .dismissible=${!this.busy && !this.unconfirmed}
       .beforeClose=${this.#scope ? this.#beforeClose : undefined}
       @wt-close=${this.#closed}
     >
-      <div class="body">
-        <div class="summary">
-          <span>${bill.invoiceNumber ?? bill.orderNumber} ${bill.label ?? ""}</span
-          ><span>${bill.tables.join(", ")} ${bill.partyName ?? ""}</span
-          ><strong>${t("find_bill.owes").replace("{amount}", amount)}</strong>
-        </div>
-        ${
-          saleId === undefined && !deferred
-            ? nothing
-            : html`<div class="actions">
-                ${
-                  saleId === undefined
-                    ? nothing
-                    : html`<wt-choice-tile
-                        data-full-invoice-instead
-                        check-position="none"
-                        .label=${t("invoice.full_instead")}
-                        .hint=${t("full_invoice.make_hint")}
-                        .disabled=${this.busy || this.unconfirmed}
-                        @click=${() => this.#back({ saleId })}
-                        ><wt-icon slot="leading" size="lg" name="menu-bill"></wt-icon
-                      ></wt-choice-tile>`
-                }
-                ${
-                  !deferred
-                    ? nothing
-                    : html`<wt-choice-tile
-                        data-close-deferred
-                        check-position="none"
-                        .label=${t("deferred_close.title")}
-                        .hint=${t("deferred_close.title_hint")}
-                        .disabled=${this.busy}
-                        @click=${() => this.#back({ deferred: true })}
-                        ><wt-icon slot="leading" size="lg" name="menu-unpaid"></wt-icon
-                      ></wt-choice-tile>`
-                }
-              </div>`
-        }
-        ${methods.length === 0 ? nothing : this.#methodFields(methods, amount)}
-        <wt-form-actions
-          .error=${methods.length === 0 && !deferred ? codeMessage("device.forbidden_action") : this.#errorText(bill)}
-        >
-          <wt-button
-            slot="cancel"
-            variant="secondary"
-            .disabled=${this.busy || this.unconfirmed}
-            @click=${() => this.#back()}
-          >
-            ${t("find_bill.back")}</wt-button
-          >
-          ${
-            methods.length === 0
-              ? nothing
-              : html`<wt-button
-                  data-collect
-                  variant="primary"
-                  .loading=${this.busy}
-                  .disabled=${this.busy || this.cashError}
-                  @click=${() => this.#collect()}
-                >
-                  ${t("find_bill.confirm").replace("{amount}", amount)}</wt-button
-                >`
-          }
-        </wt-form-actions>
-      </div>
+      ${cash ?? this.#sheet(bill, amount, methods, saleId, deferred)}
     </wt-dialog>`;
   }
 
-  #methodFields(methods: readonly ("cash" | "card")[], amount: string) {
+  #sheet(
+    bill: BillLookupRow,
+    amount: string,
+    methods: readonly ("cash" | "card")[],
+    saleId: string | undefined,
+    deferred: boolean,
+  ) {
+    return html`<div class="body">
+      <div class="summary">
+        <span>${bill.invoiceNumber ?? bill.orderNumber} ${bill.label ?? ""}</span
+        ><span>${bill.tables.join(", ")} ${bill.partyName ?? ""}</span
+        ><strong>${t("find_bill.owes").replace("{amount}", amount)}</strong>
+      </div>
+      ${
+        saleId === undefined && !deferred
+          ? nothing
+          : html`<div class="actions">
+              ${
+                saleId === undefined
+                  ? nothing
+                  : html`<wt-choice-tile
+                      data-full-invoice-instead
+                      check-position="none"
+                      .label=${t("invoice.full_instead")}
+                      .hint=${t("full_invoice.make_hint")}
+                      .disabled=${this.busy || this.unconfirmed}
+                      @click=${() => this.#back({ saleId })}
+                      ><wt-icon slot="leading" size="lg" name="menu-bill"></wt-icon
+                    ></wt-choice-tile>`
+              }
+              ${
+                !deferred
+                  ? nothing
+                  : html`<wt-choice-tile
+                      data-close-deferred
+                      check-position="none"
+                      .label=${t("deferred_close.title")}
+                      .hint=${t("deferred_close.title_hint")}
+                      .disabled=${this.busy}
+                      @click=${() => this.#back({ deferred: true })}
+                      ><wt-icon slot="leading" size="lg" name="menu-unpaid"></wt-icon
+                    ></wt-choice-tile>`
+              }
+            </div>`
+      }
+      ${methods.length === 0 ? nothing : this.#methodFields(methods, bill)}
+      <wt-form-actions
+        .error=${methods.length === 0 && !deferred ? codeMessage("device.forbidden_action") : this.#errorText(bill)}
+      >
+        <wt-button
+          slot="cancel"
+          variant="secondary"
+          .disabled=${this.busy || this.unconfirmed}
+          @click=${() => this.#back()}
+        >
+          ${t("find_bill.back")}</wt-button
+        >
+        ${
+          methods.length === 0
+            ? nothing
+            : html`<wt-button
+                data-collect
+                variant="primary"
+                .loading=${this.busy}
+                .disabled=${this.busy}
+                @click=${() => this.#collect()}
+              >
+                ${t("find_bill.confirm").replace("{amount}", amount)}</wt-button
+              >`
+        }
+      </wt-form-actions>
+    </div>`;
+  }
+
+  #methodFields(methods: readonly ("cash" | "card")[], bill: BillLookupRow) {
     return html`<div class="methods">
         ${
           methods.includes("cash")
@@ -419,6 +491,7 @@ export class TillFindBillDialog extends LitElement {
                   if (!this.isConnected || !this.active || this.busy || this.unconfirmed) return;
                   this.method = "cash";
                   this.#scope?.changed();
+                  if (this.#owes(bill)) this.#openCash();
                 }}
                 >${t("find_bill.cash")}</wt-button
               >`
@@ -442,22 +515,7 @@ export class TillFindBillDialog extends LitElement {
       </div>
       ${
         this.method === "cash"
-          ? html`<wt-price-input
-              name="cash-received"
-              fixed-unit
-              .locale=${currentLocale()}
-              .label=${t("find_bill.cash_received")}
-              .value=${live(this.cash)}
-              .disabled=${this.busy || this.unconfirmed}
-              .error=${this.cashError ? t("find_bill.cash_short").replace("{amount}", amount) : ""}
-              @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                event.stopPropagation();
-                if (!this.isConnected || !this.active || this.busy || this.unconfirmed) return;
-                this.cash = event.detail.value;
-                this.cashError = false;
-                this.#scope?.changed();
-              }}
-            ></wt-price-input>`
+          ? this.#sentCash(bill)
           : html`<wt-input
                 name="terminal-reference"
                 autocapitalize="none"
@@ -485,6 +543,16 @@ export class TillFindBillDialog extends LitElement {
       } `;
   }
 
+  /** After a lost answer: the cash that was sent, and its change, to send again as it was. */
+  #sentCash(bill: BillLookupRow) {
+    const tender = this.unconfirmed ? this.confirmationTender : undefined;
+    if (tender?.method !== "cash") return nothing;
+    const { change } = cashCheck(tender.amount, bill.stillOwed);
+    return change === null
+      ? nothing
+      : html`<dl class="cash-rows">${cashRows(tender.amount, change)}</dl>`;
+  }
+
   #errorText(bill: BillLookupRow): string {
     return typeof this.error === "string"
       ? t(this.error)
@@ -499,9 +567,7 @@ export class TillFindBillDialog extends LitElement {
                   this.error.clockUnusable.offsetMinutes,
                 )
               : overLimitText(this.error.overLimit)
-        : this.cashError
-          ? t("form.fix_fields")
-          : "";
+        : "";
   }
 }
 

@@ -7,11 +7,10 @@ import {
 import type { OutsideCardDetails } from "../api/payments-api.js";
 import { choiceRowStyles } from "./choice-styles.js";
 import { recoveryLink } from "./recovery-refusal.js";
-import { cashDraft, cashPay, cashPayStyles, type CashScreen } from "./cash-pay.js";
-import { CashFit, compactKeys } from "./compact-keys.js";
+import { CashPayHost, cashCheck, cashPayStyles, type CashScreen } from "./cash-pay.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
+import { decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import {
   baseStyles,
   leaveCoordinatorFor,
@@ -174,10 +173,6 @@ export class TillPresentedPayDialog extends LitElement {
   @property({ attribute: false }) deferredOffered: DeferredOffer = { state: "hidden" };
 
   @state() private method: Method = "card";
-  @state() private tendered = "";
-  /** Cash shows the shared Cash screen in place of the sheet. */
-  @state() private cashOpen = false;
-  @state() private cashTyped = false;
   @state() private externalRef = "";
   @state() private outside: OutsideCardDetails = {};
   /** The refusal still shown: it goes when the field it names changes, or at the next request. */
@@ -191,9 +186,8 @@ export class TillPresentedPayDialog extends LitElement {
   #sent: SentCard | null = null;
   #leave?: LeaveCoordinator;
   #entry?: DraftScope<EntryDraft>;
-  #cash?: DraftScope<string>;
-  readonly #compactKeys = compactKeys(this);
-  readonly #cashFit = new CashFit(this, this.#compactKeys);
+  /** Cash shows the shared Cash screen in place of the sheet. */
+  readonly #cash = new CashPayHost(this);
   #methodBeforeCash: Method = "card";
   readonly #baseline: EntryDraft = { externalRef: "", outside: {} };
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
@@ -217,9 +211,9 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   #dropDraft(): void {
-    this.#cash?.dispose();
+    this.#cash.release();
     this.#entry?.dispose();
-    this.#entry = this.#cash = undefined;
+    this.#entry = undefined;
   }
 
   #syncDraft(): void {
@@ -250,34 +244,17 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   #cashShown(): boolean {
-    return this.cashOpen && this.confirmation === undefined && !this.scanning;
+    return this.#cash.shown && this.confirmation === undefined && !this.scanning;
   }
 
   #openCash(): void {
-    this.cashOpen = true;
     this.#leave ??= leaveCoordinatorFor(this);
-    this.#cash ??= cashDraft(
-      this.#leave,
-      this,
-      () => this.tendered,
-      (value) => {
-        this.tendered = value;
-        this.cashTyped = false;
-      },
-    );
-  }
-
-  #leaveCash(): void {
-    this.#cash?.dispose();
-    this.#cash = undefined;
-    this.tendered = "";
-    this.cashTyped = false;
-    this.cashOpen = false;
+    this.#cash.open(this.#leave);
   }
 
   #backFromCash(): void {
     if (this.busy) return;
-    this.#leaveCash();
+    this.#cash.close();
     this.method = this.#methodBeforeCash;
   }
 
@@ -285,9 +262,7 @@ export class TillPresentedPayDialog extends LitElement {
     if (changed.has("open") && this.open) {
       this.#dropDraft();
       this.method = this.#methods()[0] ?? "card";
-      this.tendered = "";
-      this.cashOpen = false;
-      this.cashTyped = false;
+      this.#cash.close();
       this.externalRef = "";
       this.outside = {};
       this.rowOpen = false;
@@ -295,8 +270,8 @@ export class TillPresentedPayDialog extends LitElement {
     }
     const offered = this.#methods();
     if (offered.length > 0 && !offered.includes(this.method)) this.method = offered[0]!;
-    if (this.cashOpen && !this.busy && (!this.takesCash || this.method !== "cash"))
-      this.#leaveCash();
+    if (this.#cash.shown && !this.busy && (!this.takesCash || this.method !== "cash"))
+      this.#cash.close();
     if (changed.has("refusal")) this.shownRefusal = this.refusal;
     const wanted =
       this.open && !this.autoPicking && payRowWantsOpen(this.equipment, this.fixedReader);
@@ -305,7 +280,7 @@ export class TillPresentedPayDialog extends LitElement {
     // A send under way drops any question already asked about leaving.
     if (changed.has("busy") && this.busy) {
       this.#entry?.commit(this.#baseline);
-      this.#cash?.commit("");
+      this.#cash.sending();
     }
     if (changed.has("busy") && !this.busy) this.#sent = null;
     this.#syncDraft();
@@ -387,7 +362,7 @@ export class TillPresentedPayDialog extends LitElement {
 
   #take(): void {
     if (!this.open || this.busy || !this.#offered() || this.#held()) return;
-    if (this.method === "cash" && !this.cashOpen) {
+    if (this.method === "cash" && !this.#cash.shown) {
       this.#methodBeforeCash = "cash";
       this.#openCash();
       return;
@@ -405,7 +380,7 @@ export class TillPresentedPayDialog extends LitElement {
             ...(reader.id === undefined ? {} : { readerId: reader.id }),
           }
         : this.method === "cash"
-          ? { method: "cash", tendered: typedAmount(this.tendered)! }
+          ? { method: "cash", tendered: typedAmount(this.#cash.tendered)! }
           : {
               method: "manual",
               ...(ref === "" ? {} : { externalRef: ref }),
@@ -460,16 +435,10 @@ export class TillPresentedPayDialog extends LitElement {
     });
   }
 
-  /** Read from the cash as it is now, so a press before the next render checks what it sends. */
   #cashCheck() {
-    const tendered = typedAmount(this.tendered);
-    const valid = tendered !== null && compareDecimal(decimal(tendered), decimal("0")) > 0;
-    const due = typedAmount(this.amount) === null ? null : decimal(this.amount);
-    const short = valid && due !== null && compareDecimal(decimal(tendered), due) < 0;
+    const { valid, short, change } = cashCheck(this.#cash.tendered, this.amount);
     const ready = valid && !short && this.#offered() && !this.#held();
-    const change =
-      ready && tendered !== null && due !== null ? subtractDecimal(decimal(tendered), due) : null;
-    return { short, ready, change };
+    return { short, ready, change: ready ? change : null };
   }
 
   /** The change is the sheet's own sum: the presented sheet asks the box nothing before taking. */
@@ -478,13 +447,6 @@ export class TillPresentedPayDialog extends LitElement {
     const errors = this.#fieldErrors(
       new Map<Field, string>(short ? [["tendered", t("bill_pay.tendered_short")]] : []),
     );
-    const read = (value: string, typed: boolean) => {
-      if (this.busy) return;
-      this.tendered = value;
-      this.cashTyped = typed;
-      this.#cash?.changed();
-      this.#changed("tendered");
-    };
     const shown: Pick<CashScreen, "refusal" | "notices"> = {
       refusal:
         this.shownRefusal === null || this.#refusalField() === "tendered"
@@ -492,22 +454,17 @@ export class TillPresentedPayDialog extends LitElement {
           : refusalText(this.shownRefusal, { checkTime: this.checkTimeOffered }),
       notices: [payNotice(this.notice)],
     };
-    return cashPay({
+    return this.#cash.render({
       billName: this.billName,
       due: typedAmount(this.amount) === null ? null : this.amount,
-      tendered: this.tendered,
-      typed: this.cashTyped,
       change,
       error: errors.get("tendered") ?? "",
       ...shown,
-      compactKeys: this.#cashFit.compactKeys,
-      crowded: this.#cashFit.crowded,
       recovery: recoveryLink(this.shownRefusal),
       busy: this.busy,
       ready,
       back: () => this.#backFromCash(),
-      choose: (amount) => read(amount, false),
-      type: (value) => read(value, true),
+      edited: () => this.#changed("tendered"),
       proceed: () => this.#take(),
     });
   }
@@ -661,7 +618,7 @@ export class TillPresentedPayDialog extends LitElement {
       @click=${(event: MouseEvent) => {
         // An arrow key's click on the radio counts no press, and so does WebKit's click forwarded
         // from a tap on the label, so a click that counts a press is what opens Cash.
-        if (method !== "cash" || event.detail === 0 || this.cashOpen) return;
+        if (method !== "cash" || event.detail === 0 || this.#cash.shown) return;
         if (this.busy || this.confirmation !== undefined) return;
         this.#methodBeforeCash = this.method;
         this.method = method;

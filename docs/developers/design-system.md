@@ -1135,8 +1135,8 @@ The till's keypad, `till-numeric-pad`, takes `compact` for the look the till red
 draw: keys 46px tall (`calc(var(--wt-tap-min) + var(--wt-space-1) / 2)`), 6px apart
 (`calc(var(--wt-space-2) - var(--wt-space-1) / 2)`), with figures `--wt-font-size-lg`. Its figures are in the regular weight at
 either size, as the frames draw them. It is never wider than three of the frames' 118px keys and their gaps (366px), and
-sits centred in a wider column. A screen that wants that look sets `compact`. Pay's keypad at a table or the Counter (outside **An amount**) and both Cash screens (`widgets/bill-pay-dialog.ts`,
-`widgets/presented-pay-dialog.ts`) set it by `widgets/compact-keys.ts`: on any screen under 760px
+sits centred in a wider column. A screen that wants that look sets `compact`. Pay's keypad at a table or the Counter (outside **An amount**) and the Cash screens (`widgets/bill-pay-dialog.ts`,
+`widgets/presented-pay-dialog.ts`, `widgets/find-bill-dialog.ts`) set it by `widgets/compact-keys.ts`: on any screen under 760px
 tall, which covers a phone held sideways, and full-size keys otherwise. Cash measures itself
 whenever its screen, its body or what the body holds changes size (`CashFit` in
 `widgets/compact-keys.ts`), not on each key press: while anything in its body ends under the foot,
@@ -8741,6 +8741,10 @@ A presented bill's Cash opens the same Cash screen at the bill's whole amount. T
 out the change as the cash less that amount, a short amount disables the button with
 `bill_pay.tendered_short` under the cash, and the one press sends the cash with no check with the
 box.
+Find a bill's Cash, for a bill still owed, opens the same screen at what the bill still owes, with
+"‹ Find a bill" as its Back, and works out the change and refuses short cash the same way; at €0.00
+there is no Cash screen and Collect takes it at once. Both share the screen's host,
+`CashPayHost` in `widgets/cash-pay.ts`, and the check made at the press, `cashCheck`.
 The Counter’s open €0.00 set menu with no payments uses **Confirm payment** in Pay.
 Other zero-total Counter orders use the whole-order controls. Retained whole-payment confirmations
 use their existing windows.
