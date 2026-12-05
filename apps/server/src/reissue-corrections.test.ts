@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createAdjustmentReason, listAdjustmentReasons } from "@waitron/adjustments";
-import { recordReplacement } from "@waitron/core";
-import { readLiveSeriesIdTx } from "@waitron/db";
+import { recordReplacement, recordSale, standingCredit } from "@waitron/core";
+import { readLiveSeriesIdTx, taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -147,6 +148,57 @@ async function swapped(part: Part = { reader: "9.00" }) {
   return { ...sold, way, creditSaleId, invoiceSaleId };
 }
 
+/** The rows the full invoice `saleId` prints, on receipt paper and on its A4 document. */
+async function printedRows(saleId: string) {
+  const documents = await inTx(venue, async (tx) => {
+    const paper = await readTransactionReceipt(venue.backend, tx, venue.cfg, saleId);
+    return [
+      {
+        result: paper,
+        issuer: paper.issuer!,
+        receipt: paper.receiptTrim,
+        invoiceLocale: paper.locale,
+        namesLocale: paper.namesLocale,
+      },
+      await readInvoiceDocument(venue.backend, tx, venue.cfg, saleId),
+    ];
+  });
+  return documents.map((document) =>
+    receiptFigures(document)
+      .sections.flatMap((section) => (section.kind === "filed" ? section.rows : []))
+      .map(({ kind, units, item, unitPrice, amountExVat, chargedWithVat }) => ({
+        kind,
+        units,
+        item,
+        ...(unitPrice === undefined ? {} : { unitPrice }),
+        amountExVat,
+        chargedWithVat,
+      })),
+  );
+}
+
+/** The replacement of the full invoice `saleId`, filed after AEAT refused it. */
+function replacedFullInvoice(saleId: string) {
+  return inTx(venue, async (tx) => {
+    await refusedByAeat(tx, brandSaleId(saleId));
+    const session = await loginWithPin(tx, {
+      deviceId: venue.deviceId,
+      personId: venue.adminId,
+      pin: "1234",
+    });
+    const { saleId: replacement } = await recordReplacement(tx, venue.backend, {
+      operationDescription: "Restaurante",
+      origin: venue.cfg.origin,
+      nodeId: venue.cfg.nodeId,
+      seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "full_corrective")),
+      correctsSaleId: brandSaleId(saleId),
+      authz: { sessionId: session.id },
+      clock: venue.clock,
+    });
+    return replacement;
+  });
+}
+
 describe("a refund after the swap", () => {
   it("pressed on FS/123, files an R1 naming FF/12, pays from the receipt's card, and leaves FS/123 owing 3.00", async () => {
     const { saleId, way, invoiceSaleId } = await swapped();
@@ -173,8 +225,11 @@ describe("a refund after the swap", () => {
       { applied: 300, method: "card", state: "completed", cancel: null },
       { applied: 300, method: "card", state: "completed", cancel: null },
     ]);
-    const left = (await giveBackView(saleId)).lines.map((line) => line.left);
-    expect(left).toEqual(["3.00"]);
+    const left = (await giveBackView(saleId)).lines.map((line) => [line.gross, line.left]);
+    expect(left).toEqual([
+      ["0.00", "0.00"],
+      ["6.00", "3.00"],
+    ]);
   });
 
   it("files the R1 with the description FF/12 was filed with, not FS/123's or the department's current one", async () => {
@@ -454,12 +509,13 @@ describe("a dish of FS/123 cancelled after the swap", () => {
   it("is paired with its line on FF/12 by line number, and its money goes back on the R1 for that line", async () => {
     const { billId, saleId, invoiceSaleId } = await swapped({ cash: "9.00" });
     const cancelId = await fixture.refundableCancelFor(venue, billId, 2, voidReasonId);
-    const [chips] = venue.db.all<{ id: string }>(
-      sql`select id from sale_lines where sale_id = ${invoiceSaleId} and line_no = 2`,
+    const [beer, chips] = venue.db.all<{ id: string }>(
+      sql`select id from sale_lines where sale_id = ${invoiceSaleId} order by line_no`,
     );
 
     const { lines } = await giveBackView(saleId);
     expect(lines).toEqual([
+      expect.objectContaining({ id: beer!.id, left: "0.00", cancelIds: [], cancelled: null }),
       expect.objectContaining({
         id: chips!.id,
         cancelIds: [cancelId],
@@ -483,6 +539,76 @@ describe("a dish of FS/123 cancelled after the swap", () => {
       { applied: 300, method: "cash", state: "completed", cancel: null },
       { applied: 300, method: "cash", state: "completed", cancel: cancelId },
     ]);
+  });
+});
+
+describe("FF/12 replaced, AEAT having refused it", () => {
+  const LAGER = "Glass of lager";
+  /** The line of two lagers, as FF/12 prints it. */
+  const two = {
+    kind: "line",
+    units: "2",
+    item: LAGER,
+    unitPrice: "2.73",
+    amountExVat: "5.45",
+    chargedWithVat: "6.00",
+  };
+
+  it("prints the beer given back in full at its price, less a 100% discount, on paper and A4", async () => {
+    const { invoiceSaleId } = await swapped({ cash: "9.00" });
+
+    const replacement = await replacedFullInvoice(invoiceSaleId);
+
+    const rows = [
+      {
+        kind: "line",
+        units: "1",
+        item: LAGER,
+        unitPrice: "2.73",
+        amountExVat: "2.73",
+        chargedWithVat: "3.00",
+      },
+      {
+        kind: "discount",
+        units: "",
+        item: "Descuento 100%",
+        amountExVat: "-2.73",
+        chargedWithVat: "-3.00",
+      },
+      two,
+    ];
+    expect(await printedRows(invoiceSaleId)).toEqual([rows, rows]);
+    expect(await printedRows(replacement)).toEqual([rows, rows]);
+  });
+
+  it("prints a beer given back in part at its price, less a discount of what was given back, on paper and A4", async () => {
+    const sold = await receipt({ cash: "9.00" });
+    const [beer] = (await giveBackView(sold.saleId)).lines;
+    await givenBack(sold.saleId, ask("dishes", "1.00", { way: "cash", lineIds: [beer!.id] }));
+    const { invoiceSaleId } = await reissue(venue, sold.saleId);
+
+    const replacement = await replacedFullInvoice(invoiceSaleId);
+
+    const rows = [
+      {
+        kind: "line",
+        units: "1",
+        item: LAGER,
+        unitPrice: "2.73",
+        amountExVat: "2.73",
+        chargedWithVat: "3.00",
+      },
+      {
+        kind: "discount",
+        units: "",
+        item: "Descuento",
+        amountExVat: "-0.91",
+        chargedWithVat: "-1.00",
+      },
+      two,
+    ];
+    expect(await printedRows(invoiceSaleId)).toEqual([rows, rows]);
+    expect(await printedRows(replacement)).toEqual([rows, rows]);
   });
 });
 
@@ -529,5 +655,140 @@ describe("FS/123 replaced after the swap, AEAT having refused it", () => {
     });
 
     expect(await close(businessDay)).toEqual(swappedDay);
+  });
+});
+
+describe("a dish given back in full before the swap", () => {
+  /** A cash receipt for a beer at 21% (3.00, line 1) and chips at 10% (6.00, line 2), so the
+   * beer alone holds its rate. */
+  function twoRateReceipt() {
+    return inTx(venue, async (tx) => {
+      await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, 28001 Madrid" });
+      const line = (lineNo: number, name: string, rate: string, base: string, gross: string) => ({
+        lineNo,
+        name,
+        descriptions: { [venue.cfg.locale]: name },
+        quantity: "1",
+        unitPrice: base,
+        vatRate: rate,
+        lineTotal: base,
+        lineGross: gross,
+      });
+      const sold = await recordSale(tx, venue.backend, {
+        operationDescription: "Restaurante",
+        origin: venue.cfg.origin,
+        nodeId: venue.cfg.nodeId,
+        seriesId: venue.seriesId,
+        locale: venue.cfg.locale,
+        invoiceLocales: [venue.cfg.locale],
+        total: "9.00",
+        lines: [
+          line(1, "Beer", "21.00", "2.48", "3.00"),
+          line(2, "Chips", "10.00", "5.45", "6.00"),
+        ],
+        clock: venue.clock,
+        settlement: {
+          kind: "immediate",
+          tenders: [{ method: "cash", amount: "9.00", tipAmount: "0.00", settledAt: new Date() }],
+        },
+        operatorId: venue.operatorId,
+      });
+      return sold.saleId;
+    });
+  }
+
+  async function madeFull(saleId: string) {
+    const made = await send(
+      venue.app,
+      adminCookie,
+      "POST",
+      `/api/transactions/${saleId}/full-invoice`,
+      {
+        recipient: { ...REISSUE_CUSTOMER, address: "Calle Mayor 2, 28013 Madrid, Madrid" },
+      },
+    );
+    expect(made.status, JSON.stringify(made.json)).toBe(200);
+    return venue.db.all<{ credit: string; invoice: string }>(
+      sql`select credit_sale_id as credit, invoice_sale_id as invoice from sale_reissues
+          where original_sale_id = ${saleId}`,
+    )[0]!;
+  }
+
+  const storedLines = (saleId: string) =>
+    venue.db.all(sql`
+      select line_no as lineNo, vat_rate as rate, line_gross as gross, list_gross as list
+      from sale_lines where sale_id = ${saleId} order by line_no`);
+
+  /** The breakdown filed with AEAT for `saleId`: rate, base and tax as the record holds them. */
+  const filedBreakdown = (saleId: string) =>
+    filedInvoiceOf(venue.db, saleId).breakdown.map(({ rate, base, vat }) => [rate, base, vat]);
+
+  it("prints the beer on the full invoice at its price, less a 100% discount, on paper and A4", async () => {
+    const saleId = await twoRateReceipt();
+    const [beer] = (await giveBackView(saleId)).lines;
+    await givenBack(saleId, ask("dishes", "3.00", { way: "cash", lineIds: [beer!.id] }));
+
+    const { invoice } = await madeFull(saleId);
+
+    const rows = [
+      {
+        kind: "line",
+        units: "1",
+        item: "Beer",
+        unitPrice: "2.48",
+        amountExVat: "2.48",
+        chargedWithVat: "3.00",
+      },
+      {
+        kind: "discount",
+        units: "",
+        item: "Descuento 100%",
+        amountExVat: "-2.48",
+        chargedWithVat: "-3.00",
+      },
+      {
+        kind: "line",
+        units: "1",
+        item: "Chips",
+        unitPrice: "5.45",
+        amountExVat: "5.45",
+        chargedWithVat: "6.00",
+      },
+    ];
+    expect(await printedRows(invoice)).toEqual([rows, rows]);
+  });
+
+  it("keeps the beer at 0.00 under its list price on the credit and the full invoice, filing no group at its emptied rate", async () => {
+    const saleId = await twoRateReceipt();
+    const [beer] = (await giveBackView(saleId)).lines;
+    await givenBack(saleId, ask("dishes", "3.00", { way: "cash", lineIds: [beer!.id] }));
+
+    const { credit, invoice } = await madeFull(saleId);
+
+    expect(storedLines(invoice)).toEqual([
+      { lineNo: 1, rate: 2100, gross: 0, list: 300 },
+      { lineNo: 2, rate: 1000, gross: 600, list: 600 },
+    ]);
+    expect(storedLines(credit)).toEqual([
+      { lineNo: 1, rate: 2100, gross: 0, list: -300 },
+      { lineNo: 2, rate: 1000, gross: -600, list: -600 },
+    ]);
+    expect(filedBreakdown(invoice)).toEqual([["10.00", "5.45", "0.55"]]);
+    expect(filedBreakdown(credit)).toEqual([["10.00", "-5.45", "-0.55"]]);
+    const listed = (await giveBackView(saleId)).lines.map((line) => [line.gross, line.left]);
+    expect(listed).toEqual([
+      ["0.00", "0.00"],
+      ["6.00", "6.00"],
+    ]);
+    await givenBack(saleId, ask("goodwill", "3.00", { way: "cash" }));
+    const [r1] = correctivesNaming(invoice);
+    expect(r1).toMatchObject({ total: -300, kind: "R1" });
+    expect(filedBreakdown(r1!.id)).toEqual([["10.00", "-2.73", "-0.27"]]);
+    const standing = await inTx(venue, (tx) => standingCredit(tx, brandSaleId(invoice)));
+    expect(standing.lines.map((line) => [line.lineNo, line.lineTotal, line.lineGross])).toEqual([
+      [1, "0.00", "0.00"],
+      [2, "-2.72", "-3.00"],
+    ]);
+    expect(standing.vatBreakdown).toEqual([{ rate: "10.00", base: "-2.72", tax: "-0.28" }]);
   });
 });

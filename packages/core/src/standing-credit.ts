@@ -11,7 +11,8 @@ import "./errors.js";
 export interface StandingCredit {
   total: Decimal;
   vatBreakdown: VatBreakdownLine[];
-  /** Each invoice line with something left, reversed by what is left of it and naming it in
+  /** Each invoice line refunds did not take to nothing, a line taking an advance off left out,
+   * reversed by what is left of it and naming it in
    * `correctsLineId`, numbered from 1 in the invoice's order. */
   lines: RecordSaleLine[];
 }
@@ -19,8 +20,9 @@ export interface StandingCredit {
 /**
  * The credit that takes the correction target `targetId` (`correctionTargetFor`) to zero: minus its
  * stored figures and every corrective's change (`correctivesOf`), per rate in whole cents, and its
- * lines, a line taking an advance off left out (`receiptStandingAndLines` without
- * `keepDeductions`). Refused as that read refuses, and
+ * lines, a line taking an advance off or one refunds took to nothing left out
+ * (`receiptStandingAndLines` without `keepDeductions` or `keepGivenBack`). Refused as that read
+ * refuses, and
  * as `latestVersionFigures` refuses the history. `known`, when given, stands for what `readStored`
  * and `latestVersionOf` would read of `targetId` in this transaction.
  */

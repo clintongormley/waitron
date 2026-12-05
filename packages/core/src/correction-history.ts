@@ -240,7 +240,8 @@ async function admittedHistory(
  * `sale.correction_history_unusable` when what is stored cannot be read as amounts: the sale is
  * itself a correction other than a replacement, a line has no stored gross, an earlier correction's line names no invoice
  * line, or an earlier correction's lines disagree with its own stored split, which the writer
- * would later check a new split against.
+ * would later check a new split against. A line of 0.00, base 0.00, at a rate that split leaves
+ * out agrees with it.
  */
 export async function readCorrectionAmountHistory(
   tx: Transaction,
@@ -327,12 +328,13 @@ export async function readCorrectionHistorySources(
     unusable();
   }
   for (const correction of corrections) {
-    const groups = new Map<number, { base: number; gross: number }>();
+    const groups = new Map<number, { base: number; gross: number; money: boolean }>();
     for (const line of earlierLines.filter((entry) => entry.saleId === correction.id)) {
-      const group = groups.get(line.vatRate) ?? { base: 0, gross: 0 };
+      const group = groups.get(line.vatRate) ?? { base: 0, gross: 0, money: false };
       groups.set(line.vatRate, {
         base: group.base + line.lineTotal,
         gross: group.gross + line.lineGross!,
+        money: group.money || line.lineTotal !== 0 || line.lineGross !== 0,
       });
     }
     for (const stored of correction.vatBreakdown) {
@@ -348,7 +350,9 @@ export async function readCorrectionHistorySources(
       }
       groups.delete(rate);
     }
-    if (groups.size > 0) unusable();
+    // A whole credit of a full invoice made from a receipt copies a line given back on the receipt
+    // at 0.00, at a rate it files no group for.
+    if ([...groups.values()].some((group) => group.money)) unusable();
   }
 
   const meal = lines.filter((line) => line.advanceRole !== "deduction");

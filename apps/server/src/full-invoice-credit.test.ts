@@ -7,6 +7,8 @@ import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import {
   invoiceDeliveries,
   personRoles,
+  productTakeawayVatRates,
+  products,
   readLiveSeriesIdTx,
   roles,
   saleLines,
@@ -23,6 +25,7 @@ import {
 } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { hashPin, loginWithPin } from "@waitron/identity";
+import { setTakeawayVatRate } from "@waitron/menu";
 import {
   centsToDecimal,
   saleId as brandSaleId,
@@ -140,6 +143,29 @@ function written() {
       (select count(*) from working_orders where status = 'abandoned') as abandoned,
       (select group_concat(id || ':' || (select coalesce(max(sales.invoice_number), 0) + 1 from sales where sales.series_id = invoice_series.id), ',') from invoice_series) as series
   `)[0];
+}
+
+/** Sets the product's takeaway rate to 21% for this test, putting its own rates back after. */
+async function takeawayAt21(name: string): Promise<void> {
+  await inTx(venue, async (tx) => {
+    const [product] = await tx
+      .select({ id: products.id })
+      .from(products)
+      .where(eq(products.name, name));
+    const before = await tx
+      .select()
+      .from(productTakeawayVatRates)
+      .where(eq(productTakeawayVatRates.productId, product!.id));
+    await setTakeawayVatRate(tx, product!.id, "21.00");
+    onTestFinished(() =>
+      inTx(venue, async (undo) => {
+        await undo
+          .delete(productTakeawayVatRates)
+          .where(eq(productTakeawayVatRates.productId, product!.id));
+        if (before.length > 0) await undo.insert(productTakeawayVatRates).values(before);
+      }),
+    );
+  });
 }
 
 /** A correction taking the receipt's line `lineNo` off whole, as a give-back would. */
@@ -261,6 +287,68 @@ describe("Nothing was served on a printed full invoice", () => {
         customer: CUSTOMER_TAX_ID,
         total: -1800,
       },
+    ]);
+  });
+
+  it("on a receipt with a dish of its own rate given back and then made a full invoice before payment, files an R1 and Give back then reads nothing left", async () => {
+    await takeawayAt21("House salad");
+    const party = await seatedWith(venue);
+    await inTx(venue, (tx) =>
+      tx.update(workingOrders).set({ dining: "takeaway" }).where(eq(workingOrders.id, party.tabId)),
+    );
+    const ordered = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/parties/${party.partyId}/groups`,
+      {
+        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, party.tabId)),
+        submissionId: randomUUID(),
+        expectedPartyRevision: party.revision,
+        groups: [
+          {
+            lines: ["Tarta", "House salad"].map((name) => ({
+              menuItemId: venue.offerFor(name),
+              quantity: "1",
+            })),
+            release: "fire",
+          },
+        ],
+      },
+    );
+    expect(ordered.status, JSON.stringify(ordered.json)).toBe(200);
+    const ticket = await fixture.printBill(venue, party, party.tabId, true);
+    expect(ticket.status, JSON.stringify(ticket.json)).toBe(200);
+    const receipt = await saleOf(party.tabId);
+    expect(
+      venue.db.all(
+        sql`select vat_rate as rate from sale_lines where sale_id = ${receipt.id} order by line_no`,
+      ),
+    ).toEqual([{ rate: 1000 }, { rate: 2100 }]);
+    await creditLine(receipt.id, 2);
+    const swap = await makeFullInvoice(venue.app, venue.cookie, receipt.id);
+
+    expect(await cancel(party.tabId)).toEqual({ status: 200, json: { filed: "corrective" } });
+
+    expect(correctiveRecordsOf(venue.db, swap.invoiceSaleId)).toEqual([
+      {
+        type: "R1",
+        by: "differences",
+        purpose: "full_corrective",
+        customer: CUSTOMER_TAX_ID,
+        total: -1800,
+      },
+    ]);
+    const view = await send(
+      venue.app,
+      venue.cookie,
+      "GET",
+      `/api/transactions/${receipt.id}/give-back`,
+    );
+    expect(view.status, JSON.stringify(view.json)).toBe(200);
+    expect((view.json.lines as { left: string }[]).map((line) => line.left)).toEqual([
+      "0.00",
+      "0.00",
     ]);
   });
 

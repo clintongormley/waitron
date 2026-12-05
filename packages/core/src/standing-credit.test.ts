@@ -39,8 +39,10 @@ import {
   cashSale,
   clockAt,
   dividedSetMenu,
+  dividedSetMenuAndBeer,
   dividedSetMenuSplit,
   giveBack,
+  giveBackSetMenuDishes,
   seedBareSale,
   seedCorrectiveSeries,
   seedTaxpayer,
@@ -434,6 +436,17 @@ it("adds up per rate on a divided set menu, its parts netting to nothing", async
   expect((await rowsOf(creditId)).map((row) => row.setMenuPart)).toEqual(
     found.lines.map((line) => decimalToCents(decimal(line.setMenuPart!))),
   );
+});
+
+it("leaves out a divided set menu's row with its dishes once every dish's share has been given back", async () => {
+  const { lines, total, vatBreakdown } = dividedSetMenuAndBeer();
+  const { saleId, ids } = await sell(lines, total, { vatBreakdown });
+  await giveBackSetMenuDishes(seat, saleId, ids);
+
+  const found = await credit(saleId);
+
+  expect(found.lines.map((line) => line.correctsLineId)).toEqual([ids[3]]);
+  expect(found.vatBreakdown).toEqual([{ rate: "10.00", base: "-2.73", tax: "-0.27" }]);
 });
 
 it("credits a full invoice holding an R1 of one dish with an R4 of the rest", async () => {

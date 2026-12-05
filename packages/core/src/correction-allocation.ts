@@ -256,7 +256,7 @@ export function remainingLines(history: CorrectionAmountHistory): CorrectionAmou
       unusable();
     rates.add(rate);
   }
-  if (remaining.some((line) => !rates.has(line.rate))) unusable();
+  if (remaining.some((line) => !rates.has(line.rate) && !isNothing(line))) unusable();
   for (const allocation of history.consumed) {
     const line = remaining.find((entry) => entry.id === allocation.saleLineId);
     if (
@@ -282,6 +282,13 @@ export function remainingLines(history: CorrectionAmountHistory): CorrectionAmou
       unusable();
   }
   return remaining;
+}
+
+/** A line at 0.00, which may stand at a rate the split has no group for: a full invoice made from
+ * a receipt keeps a line given back whole there without filing its rate. Its base is 0.00 too, as
+ * `remainingLines` refuses a base above the gross. */
+function isNothing(line: CorrectionAmountLine): boolean {
+  return compareDecimal(line.gross, ZERO) === 0;
 }
 
 function compareLines(left: CorrectionAmountLine, right: CorrectionAmountLine): number {
