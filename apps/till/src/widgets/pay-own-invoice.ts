@@ -14,11 +14,13 @@ export interface OwnReceiptView {
 }
 
 /** The question's answer, the payment's amount, and the language its line names (null for none:
- * in the usual Pay window the payer's line takes the bill's place, language and all). */
+ * in the usual Pay window the payer's line takes the bill's place, language and all). `switched`
+ * is an answer given on An amount's switch, which leaves only the payer's line to draw. */
 export interface OwnReceiptAnswer {
   answer: boolean | null;
   applied: string;
   receiptLanguage: string | null;
+  switched: boolean;
 }
 
 export type OwnInvoiceEvent = "pay-own-choose-invoice" | "pay-own-receipt-instead";
@@ -30,7 +32,7 @@ function receiptAllowed(view: OwnReceiptView, { applied }: OwnReceiptAnswer): bo
 }
 
 /** Whether a part payer wants their own receipt; after Yes, inside the question, the till's invoice
- * line for that receipt alone. */
+ * line for that receipt alone (only that line after An amount's switch). */
 export function renderOwnReceiptChoice(
   view: OwnReceiptView,
   asked: OwnReceiptAnswer,
@@ -43,11 +45,20 @@ export function renderOwnReceiptChoice(
   ) => TemplateResult,
   answer: (yes: boolean) => void,
   raise: (name: OwnInvoiceEvent, receiptAllowed: boolean) => void,
-): TemplateResult {
+): TemplateResult | typeof nothing {
   const allowed = receiptAllowed(view, asked);
   const own = view.ownInvoice?.line ?? null;
   const line = own === null || allowed ? own : { ...own, receiptAllowed: false };
   const offered = view.ownInvoice !== null && (view.invoiceChoiceOffered || line !== null);
+  const ownLine =
+    asked.answer === true && view.ownInvoice !== null
+      ? ownChoiceLine(
+          "own",
+          (name) => raise(name, allowed),
+          renderPayInvoiceLine(offered, view.busy, line, asked.receiptLanguage),
+        )
+      : nothing;
+  if (asked.switched) return ownLine;
   // Yes may lead to either; both answers name the final document the bill is set for.
   const asks =
     offered || view.savedInvoice !== null ? "bill_pay.own_invoice" : "bill_pay.own_receipt";
@@ -67,14 +78,6 @@ export function renderOwnReceiptChoice(
         radio("ownReceipt", value, label, asked.answer === yes, () => answer(yes)),
       )}
     </div>
-    ${
-      asked.answer === true && view.ownInvoice !== null
-        ? ownChoiceLine(
-            "own",
-            (name) => raise(name, allowed),
-            renderPayInvoiceLine(offered, view.busy, line, asked.receiptLanguage),
-          )
-        : nothing
-    }
+    ${ownLine}
   </fieldset>`;
 }

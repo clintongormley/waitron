@@ -223,8 +223,8 @@ const billInvoice = {
   receiptAllowed: true,
 } as const;
 
-/** An amount of €20.00 taken with Yes to the payer's own receipt; the app then shows the bill's
- * choice again, as it does once a payment is taken. */
+/** An amount of €20.00 taken with the payer's own receipt switched on; the app then shows the
+ * bill's choice again, as it does once a payment is taken. */
 async function paidOwn(el: TillBillPayDialog, quotes: TablePayQuoteRequest[]): Promise<void> {
   await choose(el, "contribution");
   const input = root(el)
@@ -232,6 +232,15 @@ async function paidOwn(el: TillBillPayDialog, quotes: TablePayQuoteRequest[]): P
     .shadowRoot!.querySelector("input")!;
   input.value = "20.00";
   input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await settle(el);
+  const receipt = root(el).querySelector<HTMLElementTagNameMap["wt-switch"]>(
+    "[data-amount-receipt] wt-switch",
+  )!;
+  await receipt.updateComplete;
+  receipt.shadowRoot!.querySelector("input")!.click();
+  await settle(el);
+  expect(receipt.checked).toBe(true);
+  root(el).querySelector<HTMLElement>("[data-amount-continue]")!.click();
   await settle(el);
   await pay(
     el,
@@ -243,7 +252,6 @@ async function paidOwn(el: TillBillPayDialog, quotes: TablePayQuoteRequest[]): P
       payments: [payment("p1", "20.00", { kind: "contribution", shareOf: null, hasTicket: true })],
     },
     { change: null, paymentId: "p1" },
-    'input[name="ownReceipt"][value="yes"]',
   );
   el.ownInvoice = { line: billInvoice };
   await settle(el);

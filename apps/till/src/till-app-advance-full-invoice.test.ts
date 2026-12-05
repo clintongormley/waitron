@@ -23,6 +23,7 @@ import {
   paymentOf,
   press,
   resetBillPayDrafts,
+  reviewAmount,
   stubApi,
   takenOf,
   till,
@@ -36,6 +37,7 @@ import {
   useFullInvoice,
 } from "../test/invoice-choice-requests-app.js";
 import { invoiceBack, invoiceScreen } from "../test/invoice-screen.js";
+import { takeCash } from "../test/cash-pay.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { setLocale, t } from "./i18n/t.js";
 import "./till-app.js";
@@ -79,12 +81,22 @@ async function mountApp(overrides: Record<string, unknown> = {}): Promise<TillAp
   return el;
 }
 
-/** Pay's confirmation of a 30.00 part payment on `bill`, its payer answered Yes. */
+/** Pay for a 30.00 part payment on `bill`, its payer's switch on An amount turned on. */
 async function askedYes(bill: Partial<PartyBill> = {}, overrides: Record<string, unknown> = {}) {
   const el = await mountApp({ ...partPaymentApi(bill), ...overrides });
   await toTake(el);
   await answerOwnReceipt(el, "yes");
+  await reviewAmount(el);
   return el;
+}
+
+/** Takes the part payment of 30.00 in cash from Pay. */
+const takeIt = (el: TillApp) => takeCash(el, { tendered: "30" });
+
+/** Back from Pay to An amount's keypad, where the payer's switch is. */
+async function backToAmount(el: TillApp): Promise<void> {
+  emit(inDialog(el, "[data-quiet-pay] wt-top-bar")!, "wt-back");
+  await expect.poll(() => inDialog(el, "[data-amount-receipt] wt-switch")).not.toBeNull();
 }
 
 const sent = (): BillPaymentRequest[] =>
@@ -146,7 +158,7 @@ describe("till-app: a part payer's own full invoice", () => {
     await vi.waitFor(() => expect(invoiceScreen(el)).toBeNull());
     await vi.waitFor(() => expect(lineText(el)).toMatch(/^Full invoice · Example Guest/));
 
-    await press(el, "[data-pay-confirm]");
+    await takeIt(el);
     expect(sent()).toHaveLength(1);
     expect(sent()[0]).toMatchObject({ ownReceipt: true, invoice: guestInvoice });
     expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
@@ -156,7 +168,7 @@ describe("till-app: a part payer's own full invoice", () => {
     const el = await askedYes(fullInvoiceBill);
     await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeTruthy());
     expect(lineText(el)).toMatch(/^Full invoice · Example Trading SL/);
-    await press(el, "[data-pay-confirm]");
+    await takeIt(el);
     expect(sent()[0]).toMatchObject({ ownReceipt: true });
     expect(sent()[0]).not.toHaveProperty("invoice");
   });
@@ -173,7 +185,7 @@ describe("till-app: a part payer's own full invoice", () => {
     await useFullInvoice(el, form);
     await vi.waitFor(() => expect(invoiceScreen(el)).toBeNull());
     await vi.waitFor(() => expect(lineText(el)).toMatch(/^Full invoice · Example Trading SL/));
-    await press(el, "[data-pay-confirm]");
+    await takeIt(el);
     expect(sent()[0]).toMatchObject({ ownReceipt: true });
     expect(sent()[0]).not.toHaveProperty("invoice");
     expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
@@ -186,7 +198,7 @@ describe("till-app: a part payer's own full invoice", () => {
     await flush(el);
     expect(invoiceScreen(el)).toBeNull();
     await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeNull());
-    await press(el, "[data-pay-confirm]");
+    await takeIt(el);
     expect(sent()[0]).toMatchObject({ ownReceipt: true, invoice: { invoiceType: "F2" } });
     expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
   });
@@ -199,7 +211,7 @@ describe("till-app: a part payer's own full invoice", () => {
     expect(ownLine(el)!.shadowRoot!.activeElement?.matches("[data-full-invoice-instead]")).toBe(
       true,
     );
-    await press(el, "[data-pay-confirm]");
+    await takeIt(el);
     expect(sent()[0]).toMatchObject({ ownReceipt: true, invoice: { invoiceType: "F2" } });
     expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
   });
@@ -212,21 +224,21 @@ describe("till-app: a part payer's own full invoice", () => {
     await vi.waitFor(() => expect(invoiceScreen(el)).toBeNull());
     expect(lineText(el)).toMatch(/^Full invoice · Example Trading SL/);
     await expect.poll(() => dialog(el)!.shadowRoot!.activeElement).toBe(ownLine(el));
-    await press(el, "[data-pay-confirm]");
+    await takeIt(el);
     expect(sent()[0]).not.toHaveProperty("invoice");
   });
 
   it("on a device that takes no orders, Yes keeps the bill's choice: no payer's line, and the payment sends no invoice", async () => {
-    const el = await askedYes(
-      {},
-      { getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: true }) },
-    );
-    const yes = dialog(el)!.shadowRoot!.querySelector<HTMLInputElement>(
-      'input[name="ownReceipt"][value="yes"]',
-    )!;
-    expect(yes.checked).toBe(true);
+    const el = await mountApp({
+      ...partPaymentApi(),
+      getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: true }),
+    });
+    await toTake(el);
+    await answerOwnReceipt(el, "yes");
+    expect(inDialog(el, "[data-amount-receipt] wt-switch")).toHaveProperty("checked", true);
+    await reviewAmount(el);
     expect(ownLine(el)).toBeNull();
-    await press(el, "[data-pay-confirm]");
+    await takeIt(el);
     await vi.waitFor(() => expect(inDialog(el, "[data-pay-taken]")).not.toBeNull());
     expect(sent()).toHaveLength(1);
     expect(sent()[0]).toMatchObject({ ownReceipt: true });
@@ -236,10 +248,12 @@ describe("till-app: a part payer's own full invoice", () => {
   it("No forgets the payer's choice: Yes again starts from the bill's", async () => {
     const el = await askedYes(fullInvoiceBill);
     await chooseGuest(el, "[data-change-invoice]");
+    await backToAmount(el);
     await answerOwnReceipt(el, "no");
     await answerOwnReceipt(el, "yes");
+    await reviewAmount(el);
     await vi.waitFor(() => expect(lineText(el)).toMatch(/^Full invoice · Example Trading SL/));
-    await press(el, "[data-pay-confirm]");
+    await takeIt(el);
     expect(sent()[0]).toMatchObject({ ownReceipt: true });
     expect(sent()[0]).not.toHaveProperty("invoice");
   });
@@ -254,6 +268,7 @@ describe("till-app: a part payer's own full invoice", () => {
     );
     await pressOnLine(el, "[data-full-invoice-instead]");
     await vi.waitFor(() => expect(api.getInvoiceDeliveryOptions).toHaveBeenCalledOnce());
+    await backToAmount(el);
     await answerOwnReceipt(el, "no");
     answerOptions({ printers: [] });
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -264,7 +279,7 @@ describe("till-app: a part payer's own full invoice", () => {
   it("a payment taken leaves no choice for the next guest", async () => {
     const el = await askedYes();
     await chooseGuest(el, "[data-full-invoice-instead]");
-    await press(el, "[data-pay-confirm]");
+    await takeIt(el);
     expect(sent()[0]).toMatchObject({ ownReceipt: true, invoice: guestInvoice });
 
     await vi.waitFor(() => expect(inDialog(el, "[data-pay-taken]")).not.toBeNull());
@@ -307,8 +322,8 @@ describe("till-app: a part payer's own full invoice", () => {
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "30");
-    await choosePayMethod(el, "card");
     await answerOwnReceipt(el, "yes");
+    await choosePayMethod(el, "card");
     await chooseGuest(el, "[data-full-invoice-instead]");
     await userEvent.click(await readyBillCharge(el));
     await flush(el);
@@ -316,11 +331,9 @@ describe("till-app: a part payer's own full invoice", () => {
       expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.card_declined")),
     );
 
-    const yes = dialog(el)!.shadowRoot!.querySelector<HTMLInputElement>(
-      'input[name="ownReceipt"][value="yes"]',
-    )!;
-    expect(yes.checked).toBe(true);
     expect(lineText(el)).toMatch(/^Full invoice · Example Guest/);
+    await backToAmount(el);
+    expect(inDialog(el, "[data-amount-receipt] wt-switch")).toHaveProperty("checked", true);
     await userEvent.click(await readyBillCharge(el));
     await flush(el);
     expect(sent()).toHaveLength(2);
@@ -362,8 +375,8 @@ describe("till-app: a part payer's own full invoice", () => {
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "30");
-    await choosePayMethod(el, "card");
     await answerOwnReceipt(el, "yes");
+    await choosePayMethod(el, "card");
     return el;
   }
 
@@ -420,6 +433,7 @@ describe("till-app: a part payer's own full invoice", () => {
       });
       await toTake(el, applied);
       await answerOwnReceipt(el, "yes");
+      await reviewAmount(el);
       await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeTruthy());
       const line = ownLine(el)!;
       await line.updateComplete;

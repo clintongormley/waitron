@@ -839,13 +839,11 @@ export function partPaymentApi(bill: Partial<PartyBill> = {}): Record<string, un
   };
 }
 
-/** Opens Pay on table 4 and gets a part payment of `amount` in cash to its confirmation. */
+/** Opens Pay on table 4 and types a part payment of `amount` on An amount's keypad. */
 export async function toTake(el: TillApp, amount = "30"): Promise<void> {
   await openTable(el);
   await openDialog(el, "contribution");
   await type(el, "amount", amount);
-  await type(el, "tendered", amount);
-  await press(el, "[data-pay-continue]");
 }
 
 /** Answers the Pay window's own-receipt question. */

@@ -1,7 +1,7 @@
 import { billPayDialogStyleSheets } from "./bill-pay-dialog-styles.js";
 import { amountPay, amountPayStyles } from "./amount-pay.js";
 import { billPayConfirmation } from "./bill-pay-confirmation.js";
-import { offersOwnReceipt, ownReceiptQuestion } from "./pay-own-receipt.js";
+import { offersOwnReceipt } from "./pay-own-receipt.js";
 import {
   itemsField,
   itemsReceiptWarning,
@@ -1308,10 +1308,10 @@ export class TillBillPayDialog extends LitElement {
                   )
             }
             ${reviewItems ? this.#wayFields(errors, itemsUnpriced, true) : nothing}
-            ${sharePay || (ownReceipt && this.ownReceipt && this.ownInvoice && !reviewingAmount) ? nothing : this.#invoiceLine(partItems ? receipt : null)}
+            ${sharePay || (ownReceipt && this.ownReceipt && this.ownInvoice) ? nothing : this.#invoiceLine(partItems ? receipt : null)}
             ${reviewItems || reviewingAmount ? nothing : this.#wayFields(errors, itemsUnpriced)}
             ${receipt === null || partItems ? nothing : itemsReceiptWarning(receipt, this)}
-            ${ownReceipt && !reviewingAmount ? this.#ownReceiptChoice(receipt.applied, this.receiptLanguage) : nothing}
+            ${ownReceipt ? this.#ownReceiptChoice(receipt.applied, this.receiptLanguage) : nothing}
             ${this.#deferred()}
             ${sharePay && !holdsOtherPayments(this.balance, this.#run) ? nothing : this.#payments()}
             ${!this.takesCash && (card || manual) ? html`<p class="muted cash-at-till">${t("tender.cash_at_till")}</p>` : nothing}
@@ -2330,10 +2330,10 @@ export class TillBillPayDialog extends LitElement {
     );
   }
 
-  #ownReceiptChoice(applied: string, receiptLanguage: string | null): TemplateResult {
+  #ownReceiptChoice(applied: string, receiptLanguage: string | null) {
     return renderOwnReceiptChoice(
       this,
-      { answer: this.ownReceipt, applied, receiptLanguage },
+      { answer: this.ownReceipt, applied, receiptLanguage, switched: this.amountStep !== null },
       (...args) => this.#radio(...args),
       (yes) => (this.ownReceipt = yes),
       (name, receiptAllowed) => this.#emit(name, { receiptAllowed }),
@@ -2359,7 +2359,7 @@ export class TillBillPayDialog extends LitElement {
       scope: this.#scope(),
       warning: itemsReceiptWarning(preview, this),
       equipment: this.#equipmentRow(onReader),
-      receipt: ownReceiptAsked && this.amountStep === null ? this.#ownReceiptChoice(preview.applied, null) : nothing,
+      receipt: ownReceiptAsked ? this.#ownReceiptChoice(preview.applied, null) : nothing,
       recovery: recoveryLink(this.#shownRefusal),
       bottom,
       readerName: reader?.name,
