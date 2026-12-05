@@ -560,8 +560,7 @@ choose **Send again**. **Check again** and **Send again** never refund the same 
 corrective invoice goes out by itself when it is filed. The window says where it goes: to send it
 to another printer or email address, choose **Change** before you give the money back. If the card company answers only later (when you
 choose **Check again**, or by itself), or you finish the refund from **Find a bill**, it still goes the way set when you gave the money back. If that printer or email is no longer available by then, nothing is sent and the dashboard shows the invoice as not delivered: open it in **Find a bill** to print it or send it by email. Give the customer what prints. A corrective receipt or invoice that does not print by itself can be printed
-from **Find a bill**. When a refund leaves part of a receipt still charged, its corrective receipt
-shows the bill as it stands now and how much was given back.
+from **Find a bill**.
 
 If you close the window before all the money is refunded, tap the refunds strip at the top of
 **Find a bill** and look for the receipt there. If it is not there, the refund is waiting on this till: open

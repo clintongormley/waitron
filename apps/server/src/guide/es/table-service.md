@@ -598,8 +598,6 @@ dirección de correo, elige **Cambiar** antes de devolver el dinero. Si la compa
 elegir **Comprobar de nuevo**, o por sí sola), o terminas la devolución desde **Buscar cuenta**, sale igualmente como quedó fijado al devolver el dinero. Si para entonces esa impresora o el correo ya no están disponibles, no se envía nada y el panel muestra la factura como no entregada: ábrela en **Buscar cuenta** para imprimirla o enviarla por correo. Entrega al cliente lo que se
 imprima. Un ticket rectificativo o una factura
 rectificativa que no se imprime solo se puede imprimir desde **Buscar cuenta**.
-Cuando una devolución deja cobrada parte de un ticket, su ticket rectificativo muestra la
-cuenta tal como queda y cuánto se ha devuelto.
 
 Si cierras la ventana antes de que vuelva todo el dinero, toca la franja de devoluciones de arriba
 en **Buscar cuenta** y busca allí el ticket. Si no está, la devolución espera en esta caja: vuelve a abrir

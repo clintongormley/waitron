@@ -435,7 +435,7 @@ Unless an example names the document it starts from, it starts from one ticket, 
   - A give-back that takes a ticket to zero after substitutions is by differences and names the newest substitution, not the original ticket (point (a) above). In Waitron's own test on 5 December, not sent to the tax agency, a ticket corrected twice by substitution and then given back to zero filed R/1 "S" naming the ticket, R/2 "S" naming R/1, and R/3 "I" naming R/2.
   - A substitution made on a later day carries the ticket's date of operation as «FechaOperacion» (point (b) above). The tax agency's test service accepted it on an R5 by substitution of a ticket and on an R1 by substitution of a full invoice (test run 46198869219, 28 November).
   - The same test run accepted an R5 by substitution naming a ticket the tax agency had refused for its date (error 1112). The date fix above relies on this: SR/7 names S/201 after the agency refused it.
-  - Correcting a ticket after the tax agency refused it and Waitron replaced it (question 8), when the ticket had already been corrected before it was replaced: the new correction is by differences and names the replacement. The tax agency's test service has not been tried on this yet.
+  - Correcting a ticket after the tax agency refused it and Waitron replaced it (question 8), when the ticket had already been corrected before it was replaced: the new correction is by differences and names the replacement. The tax agency's test service accepted this sequence (test run 47515572009, 5 December): a ticket it refused for its date, an R5 by substitution naming it, the replacement, and an R5 by differences naming the replacement.
 
   *Is each of these right?*
 
@@ -765,7 +765,7 @@ Salvo que un ejemplo indique el documento del que parte, parte de un mismo tique
   - Una devolución que deja a cero un tique tras varias sustituciones es por diferencias e identifica la sustitución más reciente, no el tique original (punto (a) anterior). En una prueba interna de Waitron del 5 de diciembre, no enviada a la AEAT, un tique rectificado dos veces por sustitución y después devuelto hasta cero generó R/1 "S" que identifica el tique, R/2 "S" que identifica R/1 y R/3 "I" que identifica R/2.
   - Una sustitución hecha otro día lleva la fecha de operación del tique como «FechaOperacion» (punto (b) anterior). El entorno de pruebas de la AEAT la aceptó en una R5 por sustitución de un tique y en una R1 por sustitución de una factura completa (ejecución de prueba 46198869219, 28 de noviembre).
   - La misma ejecución aceptó una R5 por sustitución que identifica un tique que la AEAT había rechazado por su fecha (error 1112). La corrección de fecha anterior se basa en ello: SR/7 identifica S/201 después de que la AEAT lo rechazara.
-  - Rectificar un tique después de que la AEAT lo rechazara y Waitron lo sustituyera (pregunta 8), cuando el tique ya se había rectificado antes de sustituirse: la nueva rectificación es por diferencias e identifica la sustitución. Aún no se ha probado en el entorno de pruebas de la AEAT.
+  - Rectificar un tique después de que la AEAT lo rechazara y Waitron lo sustituyera (pregunta 8), cuando el tique ya se había rectificado antes de sustituirse: la nueva rectificación es por diferencias e identifica la sustitución. El entorno de pruebas de la AEAT aceptó esta secuencia (ejecución de prueba 47515572009, 5 de diciembre): un tique que rechazó por su fecha, una R5 por sustitución que lo identifica, la sustitución y una R5 por diferencias que identifica la sustitución.
 
   *¿Es correcto cada uno de estos puntos?*
 
@@ -1018,5 +1018,5 @@ Question 15's last point, "Added on 5 December", was added in both parts on 5 De
 began correcting tickets by substitution. Its test-service answers are from verifactu live run
 [46198869219](https://github.com/waitron-io/verifactu/actions/runs/46198869219) (cases C, G and H of
 [the plan](../superpowers/plans/2026-11-28-substitution-1-correctives.md)); the run for its last line
-is verifactu issue #168, not yet run.
+is verifactu live run [47515572009](https://github.com/waitron-io/verifactu/actions/runs/47515572009) (case J, verifactu #168).
 Copy it into the shared Google Doc before sending.
