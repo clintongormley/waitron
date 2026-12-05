@@ -127,9 +127,9 @@ it("shows the dish's actions again once the step is not asking", () => {
 it.each([true, false])(
   "says why the dish did not go back to New order as an alert (asking: %s)",
   (ask) => {
-    const host = changeSheet(step({ ask, refusal: "Flan's choices are no longer on the menu." }));
+    const host = changeSheet(step({ ask, refusal: "Rare is no longer offered for Flan." }));
     const alert = host.querySelector('[role="alert"]');
-    expect(alert?.textContent?.trim()).toBe("Flan's choices are no longer on the menu.");
+    expect(alert?.textContent?.trim()).toBe("Rare is no longer offered for Flan.");
   },
 );
 
@@ -137,7 +137,7 @@ it.each(["en", "es"] as const)(
   "names the dish on Back once the box will not take it back, Change… being gone (%s)",
   (locale) => {
     setLocale(locale);
-    const change = step({ refusal: "Flan's choices are no longer on the menu.", cancelOnly: true });
+    const change = step({ refusal: "Rare is no longer offered for Flan.", cancelOnly: true });
     const backButton =
       changeSheet(change).querySelector<HTMLButtonElement>("[data-sent-change-back]")!;
     expect(backButton.textContent!.trim()).toBe("Flan");

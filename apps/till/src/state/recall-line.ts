@@ -32,3 +32,13 @@ export function recallLineOf(
     note: dish.note,
   };
 }
+
+/** The staff names of the dish's stored answers that `line` leaves out because the live menu no
+ * longer offers their list or label. */
+export function goneChoicesOf(dish: TabLine, line: RecallAsk["line"]): string[] {
+  const kept = new Set<string | undefined>(line.options.map((option) => option.listId));
+  return (dish.optionSnapshots ?? [])
+    .filter((answer) => !kept.has(answer.listId))
+    .map((answer) => Object.values(answer.labelName)[0] ?? "")
+    .filter((name) => name !== "");
+}

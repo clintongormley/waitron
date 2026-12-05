@@ -143,20 +143,40 @@ const steakLine = {
   parentProductId: null,
 };
 
+/** A stored answer of the sent Steak's; the menu's Steak offers no choices any more. */
+const doneness = (labelName: string) => ({
+  listId: `list-${labelName}`,
+  listName: { en: `Doneness ${labelName}` },
+  listCustomerName: null,
+  listKitchenName: null,
+  labelName: { en: labelName },
+  labelCustomerName: null,
+  labelKitchenName: null,
+});
+const choicesRefused = { code: "management.request_invalid", field: "line.options" };
+
 it.each([
   [
-    { code: "management.request_invalid", field: "line.options" },
-    "Steak's choices are no longer on the menu. Use Cancel… and order it again.",
+    choicesRefused,
+    "Rare is no longer offered for Steak.",
+    { ...steakLine, optionSnapshots: [doneness("Rare")] },
   ],
+  [
+    choicesRefused,
+    "Rare and Well done are no longer offered for Steak.",
+    { ...steakLine, optionSnapshots: [doneness("Rare"), doneness("Well done")] },
+  ],
+  [choicesRefused, "A choice for Steak is no longer offered.", steakLine],
   [
     { code: "working_order.out_of_date" },
     "This order was changed on another device. It has been reloaded: check it and make your change again",
+    steakLine,
   ],
 ])(
-  "keeps the ⋮ sheet open through the re-read after a refusal (%o), saying why",
-  async (refusal, words) => {
+  "keeps the ⋮ sheet open through the re-read after a refusal (%o), saying why: %s",
+  async (refusal, words, sent) => {
     const { el } = await mountApp({
-      getTabLines: vi.fn().mockResolvedValue({ lines: [steakLine], revision: 0 }),
+      getTabLines: vi.fn().mockResolvedValue({ lines: [sent], revision: 0 }),
       readCurrentOrders: vi.fn().mockResolvedValue({
         revision: 3,
         hasGroups: false,

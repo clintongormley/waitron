@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { OfferedModifier } from "../api/client.js";
 import type { TabLine } from "../api/kitchen-api.js";
-import { recallLineOf } from "./recall-line.js";
+import { goneChoicesOf, recallLineOf } from "./recall-line.js";
 
 const doneness: OfferedModifier = {
   kind: "options",
@@ -120,5 +120,48 @@ describe("the recall's dish", () => {
     expect(recallLineOf(line({}), [extra({})], [doneness]).extras).toEqual([
       { listId: "list-sides", picks: [{ productId: "chips", quantity: 1 }] },
     ]);
+  });
+});
+
+describe("the choices a recall drops", () => {
+  const answer = (listId: string, listName: string, labelName: string) => ({
+    listId,
+    listName: { es: listName },
+    listCustomerName: null,
+    listKitchenName: null,
+    labelName: { es: labelName },
+    labelCustomerName: null,
+    labelKitchenName: null,
+  });
+  const sauce: OfferedModifier = {
+    ...doneness,
+    id: "list-salsa",
+    name: "Salsa",
+    labels: [{ ...doneness.labels[0]!, id: "label-pepper", name: "Pimienta" }],
+  };
+  const dishOf = (...answers: ReturnType<typeof answer>[]) => line({ optionSnapshots: answers });
+
+  it("drops nothing while the menu still offers every stored answer", () => {
+    const dish = dishOf(answer("list-punto", "Punto", "Poco hecho"));
+    expect(goneChoicesOf(dish, recallLineOf(dish, [], [doneness]))).toEqual([]);
+  });
+
+  it("names a stored answer whose label the menu no longer offers", () => {
+    const dish = dishOf(
+      answer("list-punto", "Punto", "Poco hecho"),
+      answer("list-salsa", "Salsa", "Pimienta"),
+    );
+    const unavailable = { ...doneness, labels: [{ ...doneness.labels[0]!, available: false }] };
+    expect(goneChoicesOf(dish, recallLineOf(dish, [], [unavailable, sauce]))).toEqual([
+      "Poco hecho",
+    ]);
+  });
+
+  it("names every stored answer whose list the menu has dropped", () => {
+    const dish = dishOf(
+      answer("list-punto", "Punto", "Poco hecho"),
+      answer("list-salsa", "Salsa", "Pimienta"),
+    );
+    expect(goneChoicesOf(dish, recallLineOf(dish, [], []))).toEqual(["Poco hecho", "Pimienta"]);
   });
 });

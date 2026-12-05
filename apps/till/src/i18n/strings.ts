@@ -1661,8 +1661,9 @@ export const en = {
   "table.change_taking_back": "Taking {dish} back to New order…",
   "table.change_paid":
     "This bill has taken a payment, so {dish} can't go back to New order. Use Cancel… and order it again.",
-  "table.change_choice_gone":
-    "{dish}'s choices are no longer on the menu. Use Cancel… and order it again.",
+  "table.change_choice_gone": "{choice} is no longer offered for {dish}.",
+  "table.change_choices_gone": "{choices} are no longer offered for {dish}.",
+  "table.change_choice_gone_unknown": "A choice for {dish} is no longer offered.",
   "table.part_unserved": "{n} not served yet",
   "table.part_served": "{n} served",
   "table.part_served_one": "1 served",
@@ -2325,7 +2326,7 @@ export const en = {
   "refresh.retrying": "Trying again…",
   "refresh.try_now": "Try now",
   "locale.save_failed": "Could not save your language, try again",
-  "table.error": "Could not update the table, try again",
+  "table.error": "Request unsuccessful, please try again.",
   "table.bills_title": "Bills",
   "table.bills_on_table": "Bills on {party}",
   "table.bills_on_numbered_table": "Bills on Table {party}",
@@ -4700,8 +4701,9 @@ export const es: Record<StringKey, string> = {
   "table.change_taking_back": "Devolviendo {dish} a Nuevo pedido…",
   "table.change_paid":
     "Esta cuenta ya tiene un pago, así que {dish} no puede volver a Nuevo pedido. Usa Cancelar… y pídelo de nuevo.",
-  "table.change_choice_gone":
-    "Las opciones de {dish} ya no están en la carta. Usa Cancelar… y pídelo de nuevo.",
+  "table.change_choice_gone": "{choice} ya no se ofrece para {dish}.",
+  "table.change_choices_gone": "{choices} ya no se ofrecen para {dish}.",
+  "table.change_choice_gone_unknown": "Una opción de {dish} ya no se ofrece.",
   "table.part_unserved": "{n} sin servir aún",
   "table.part_served": "{n} servidos",
   "table.part_served_one": "1 servido",
@@ -5366,7 +5368,7 @@ export const es: Record<StringKey, string> = {
   "refresh.retrying": "Reintentando…",
   "refresh.try_now": "Reintentar ahora",
   "locale.save_failed": "No se pudo guardar tu idioma, inténtalo de nuevo",
-  "table.error": "No se pudo actualizar la mesa, inténtalo de nuevo",
+  "table.error": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "table.bills_title": "Cuentas",
   "table.bills_on_table": "Cuentas de {party}",
   "table.bills_on_numbered_table": "Cuentas de la mesa {party}",

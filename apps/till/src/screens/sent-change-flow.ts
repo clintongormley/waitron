@@ -5,7 +5,7 @@ import type { TabLine } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { offeredListsOf } from "../state/order-line.js";
 import type { RecallLineDetail } from "../state/recall-command.js";
-import { recallLineOf } from "../state/recall-line.js";
+import { goneChoicesOf, recallLineOf } from "../state/recall-line.js";
 import { recallOffer, type RecallStep } from "../state/recall-offer.js";
 import type { SentSlice } from "../state/sent-panel.js";
 import type { SentOffers } from "../widgets/sent-dish-sheet.js";
@@ -136,14 +136,16 @@ export class SentChangeFlow<Pending> {
     const name = screen.nameOf(dish);
     const recall: SentChangeState<Pending> = { pending, ask, busy: true, shown, dish: name };
     this.#set(recall);
+    const line = recallLineOf(
+      dish,
+      screen.children().get(dish.lineNo) ?? [],
+      offeredListsOf(screen.live(dish)!),
+    );
     const detail: RecallLineDetail = {
       lineIds: members!.map((member) => member.row.lineId),
-      line: recallLineOf(
-        dish,
-        screen.children().get(dish.lineNo) ?? [],
-        offeredListsOf(screen.live(dish)!),
-      ),
+      line,
       dish: name,
+      goneChoices: goneChoicesOf(dish, line),
       settled: (result) => {
         if (this.#state !== recall) return;
         this.#set(null);
@@ -169,7 +171,7 @@ export class SentChangeFlow<Pending> {
   }
 
   /** Once the screen takes taps again, moves focus that a "can't go back" refusal took out of the
-   * sheet to Cancel…, the one way on the refusal names; never to the sheet's first action, where a
+   * sheet to Cancel…, the one way left to change the dish; never to the sheet's first action, where a
    * repeated Enter would fire a held dish. `lost` says whether focus is still where the dish was
    * being taken back from. */
   refocus(lost: () => boolean): void {

@@ -175,6 +175,28 @@ it("takes a held dish straight back to New order, naming it as it was sent", asy
   expect(windowOpen(el)).toBe(false);
 });
 
+it("names the dish's stored choices the till's menu no longer offers", async () => {
+  const answer = (listId: string, labelName: string) => ({
+    listId,
+    listName: { en: listId },
+    listCustomerName: null,
+    listKitchenName: null,
+    labelName: { en: labelName },
+    labelCustomerName: null,
+    labelKitchenName: null,
+  });
+  const { el, panel, recalls } = await openFlan({
+    lines: [
+      flanLine({ optionSnapshots: [answer("list-a", "Rare"), answer("list-b", "Hot")] }),
+      cream,
+    ],
+  });
+  await tap(el, panel, "[data-sent-line-change]");
+  expect(recalls.map(({ line, goneChoices }) => ({ options: line.options, goneChoices }))).toEqual([
+    { options: [], goneChoices: ["Rare", "Hot"] },
+  ]);
+});
+
 it("takes a held row of two back as one recall naming both dishes", async () => {
   const portion = (lineId: string, lineNo: number) =>
     row(lineId, "Flan", "1.000", {
@@ -738,12 +760,12 @@ it("offers Cancel… on the question step, in place of its answers, once the box
   await tap(el, panel, '[data-sent-change-answer="not-started"]');
   await answer(el, panel, recalls[0]!, {
     refused: "management.request_invalid",
-    text: "Flan's choices are no longer on the menu. Use Cancel… and order it again.",
+    text: "A choice for Flan is no longer offered.",
     cancelOnly: true,
   });
   expect(inSheet(panel, "[data-sent-change-back]")).not.toBeNull();
   expect(inSheet(panel, '[role="alert"]')?.textContent?.trim()).toBe(
-    "Flan's choices are no longer on the menu. Use Cancel… and order it again.",
+    "A choice for Flan is no longer offered.",
   );
   expect(inSheet(panel, "[data-sent-change-answer]")).toBeNull();
   expect(inSheet(panel, "[data-sent-change-question]")).toBeNull();
@@ -757,7 +779,7 @@ it("no longer offers Change… on a held dish once the box says it cannot go bac
   await tap(el, panel, "[data-sent-line-change]");
   await answer(el, panel, recalls[0]!, {
     refused: "management.request_invalid",
-    text: "Flan's choices are no longer on the menu. Use Cancel… and order it again.",
+    text: "A choice for Flan is no longer offered.",
     cancelOnly: true,
   });
   expect(inSheet(panel, '[role="alert"]')).not.toBeNull();
@@ -835,7 +857,7 @@ it("moves focus to the dish's opened row in New order once it is back there", as
 
 const cannotGoBack: RecallResult = {
   refused: "management.request_invalid",
-  text: "Flan's choices are no longer on the menu. Use Cancel… and order it again.",
+  text: "A choice for Flan is no longer offered.",
   cancelOnly: true,
 };
 

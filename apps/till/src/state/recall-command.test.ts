@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Draft, RecallAsk, RecalledLine } from "../api/drafts-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { codeMessage } from "../i18n/codes.js";
+import { es } from "../i18n/strings.js";
+import { currentLocale, fill, setLocale } from "../i18n/t.js";
 import { draftServer } from "../widgets/test-helpers.js";
 import { DraftSync, SUBMIT_RETRIES, SUBMIT_RETRY_PAUSE_MS } from "./draft-sync.js";
 import { recallResultOf, recallSentLine, type RecallCommandDeps } from "./recall-command.js";
@@ -198,14 +200,45 @@ describe("recalling a sent dish into New order", () => {
 });
 
 describe("the words for a recall that did not happen", () => {
-  it("says the dish's choices are gone when the box refuses its option answers", () => {
-    expect(
-      recallResultOf({ refused: "management.request_invalid", field: "line.options" }, "Steak"),
-    ).toEqual({
+  const choicesRefused = { refused: "management.request_invalid", field: "line.options" };
+
+  it("names the one choice the menu no longer offers, without a next step", () => {
+    expect(recallResultOf(choicesRefused, "Steak", ["Rare"])).toEqual({
       refused: "management.request_invalid",
-      text: "Steak's choices are no longer on the menu. Use Cancel… and order it again.",
+      text: "Rare is no longer offered for Steak.",
       cancelOnly: true,
     });
+  });
+
+  it("names every choice the menu no longer offers", () => {
+    expect(recallResultOf(choicesRefused, "Steak", ["Rare", "Peppercorn"])).toMatchObject({
+      text: "Rare and Peppercorn are no longer offered for Steak.",
+      cancelOnly: true,
+    });
+  });
+
+  it("says a choice is gone when the till does not know which", () => {
+    expect(recallResultOf(choicesRefused, "Steak")).toMatchObject({
+      text: "A choice for Steak is no longer offered.",
+      cancelOnly: true,
+    });
+  });
+
+  it.each([
+    [["Rare"], fill(es["table.change_choice_gone"], { choice: "Rare", dish: "Steak" })],
+    [
+      ["Rare", "Blue"],
+      fill(es["table.change_choices_gone"], { choices: "Rare y Blue", dish: "Steak" }),
+    ],
+    [[], fill(es["table.change_choice_gone_unknown"], { dish: "Steak" })],
+  ])("words %o as gone in Spanish", (gone, words) => {
+    const locale = currentLocale();
+    setLocale("es");
+    try {
+      expect(recallResultOf(choicesRefused, "Steak", gone)).toMatchObject({ text: words });
+    } finally {
+      setLocale(locale);
+    }
   });
 
   it("words an invalid request about another field by its code alone", () => {

@@ -10730,7 +10730,11 @@ export class TillApp extends LitElement {
         },
         detail,
       );
-      detail.settled(outcome === undefined ? undefined : recallResultOf(outcome, detail.dish));
+      detail.settled(
+        outcome === undefined
+          ? undefined
+          : recallResultOf(outcome, detail.dish, detail.goneChoices),
+      );
     } finally {
       this.groupCommandBusy = false;
     }

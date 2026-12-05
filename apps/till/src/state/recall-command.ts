@@ -1,7 +1,7 @@
 import type { ReadOptions } from "../api/till-request.js";
 import type { RecallAsk, RecalledLine } from "../api/drafts-api.js";
 import { codeMessage } from "../i18n/codes.js";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { sentDishRefusal, sentDishRefusalText } from "../i18n/sent-item-refusal.js";
 import { errorText } from "../widgets/counter-error-message.js";
 import {
@@ -54,7 +54,8 @@ export async function recallSentLine(
   const readAgain = () => (reread ??= deps.reread());
   const outcome = await sync.runCommand(async (state, options) => {
     const ask: RecallAsk = {
-      ...row,
+      lineIds: row.lineIds,
+      line: row.line,
       expectedBillRevision: deps.billRevision(),
       expectedPartyRevision: deps.partyRevision(),
       expectedEdit: state.expectedEdit,
@@ -86,22 +87,28 @@ export async function recallSentLine(
  * not run or its person signed out. */
 export interface RecallLineDetail extends Pick<RecallAsk, "lineIds" | "line"> {
   dish: string;
+  /** The dish's stored choices `line` leaves out because the till's menu no longer offers them. */
+  goneChoices: string[];
   settled: (result: RecallResult | undefined) => void;
 }
 
-/** `cancelOnly`: the box will not take the dish back to New order however often it is asked; its
- * words send the person to Cancel…. */
+/** `cancelOnly`: the box will not take the dish back to New order however often it is asked, so
+ * Cancel… is the sheet's only way left to change it. */
 export type RecallResult =
   { recalledLineId: string } | { refused?: string; text: string; cancelOnly?: true };
 
 /** The recalled line, or the words the sheet shows for why `dish` did not go back. The
  * out-of-date refusals say that what changed has been read again: by then New order and the bill
  * have been. */
-export function recallResultOf(outcome: RecallOutcome, dish: string): RecallResult {
+export function recallResultOf(
+  outcome: RecallOutcome,
+  dish: string,
+  goneChoices: readonly string[] = [],
+): RecallResult {
   if (outcome === "unsaved") return { text: t("table.draft_save_failed") };
   if (outcome === "failed") return { text: t("table.error") };
   if ("recalledLineId" in outcome) return { recalledLineId: outcome.recalledLineId };
-  const text = refusalText(outcome, dish);
+  const text = refusalText(outcome, dish, goneChoices);
   return cancelOnly(outcome)
     ? { refused: outcome.refused, text, cancelOnly: true }
     : { refused: outcome.refused, text };
@@ -126,10 +133,11 @@ function cancelOnly({ refused, field }: DraftRefused): boolean {
 function refusalText(
   { refused, field, ownerName, stationName }: DraftRefused,
   dish: string,
+  goneChoices: readonly string[],
 ): string {
   if (refused === "bill.payments_received") return fill(t("table.change_paid"), { dish });
   if (refused === "management.request_invalid" && field === "line.options")
-    return fill(t("table.change_choice_gone"), { dish });
+    return choicesGoneText(dish, goneChoices);
   const sentDish = sentDishRefusal(refused, dish, stationName);
   if (sentDish !== undefined) return sentDishRefusalText(sentDish);
   if (DRAFT_REFUSALS.has(refused)) {
@@ -139,4 +147,12 @@ function refusalText(
   if (refused === "working_order.out_of_date" || refused === "party.out_of_date")
     return t("held.changed_elsewhere");
   return codeMessage(refused);
+}
+
+function choicesGoneText(dish: string, goneChoices: readonly string[]): string {
+  if (goneChoices.length === 0) return fill(t("table.change_choice_gone_unknown"), { dish });
+  if (goneChoices.length === 1)
+    return fill(t("table.change_choice_gone"), { choice: goneChoices[0]!, dish });
+  const choices = new Intl.ListFormat(currentLocale(), { type: "conjunction" }).format(goneChoices);
+  return fill(t("table.change_choices_gone"), { choices, dish });
 }
