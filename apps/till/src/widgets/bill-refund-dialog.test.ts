@@ -121,7 +121,12 @@ function capture<T>(el: TillBillRefundDialog, type: string): T[] {
 }
 
 it("resets the overpaid refund when changing payments, and only returns the amount entered", async () => {
-  const first = paymentOf({ id: "first", applied: "40.00", tip: "3.00" });
+  const first = paymentOf({
+    id: "first",
+    applied: "40.00",
+    tip: "3.00",
+    receivedAt: new Date(2026, 8, 30, 20, 5).toISOString(),
+  });
   const same = paymentOf({ id: "same", applied: "20.00" });
   const smaller = paymentOf({ id: "smaller", applied: "8.00" });
   const el = await mount({
@@ -142,6 +147,11 @@ it("resets the overpaid refund when changing payments, and only returns the amou
     pickPayment((event as CustomEvent<BillPaymentView>).detail),
   );
 
+  expect(
+    root(el).querySelector<HTMLElementTagNameMap["wt-answer-row"]>(
+      "wt-answer-row[data-refund-payment-choice=first]",
+    )?.description,
+  ).toBe(`Paid ${money("43.00")} · 20:05`);
   expect(text(root(el).querySelector("[data-refund-reason]"))).toBe("Reason: Overpaid");
   expect(root(el).querySelector("[data-refund-how-much]")).toBeNull();
   await type(el, "amount", "11.00");

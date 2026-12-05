@@ -19,7 +19,7 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-answer-row.js";
 import { choiceStackStyles } from "./choice-styles.js";
 import { trackDialog } from "./track-dialog.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { AdjustmentReason, BillPaymentView } from "../api/payments-api.js";
 import {
@@ -476,14 +476,13 @@ export class TillBillRefundDialog extends LitElement {
   }
 
   #payments(payments: readonly BillPaymentView[]): TemplateResult {
-    const time = new Intl.DateTimeFormat(currentLocale(), { hour: "2-digit", minute: "2-digit" });
     const row = (payment: BillPaymentView, current: boolean) =>
       html`<wt-answer-row
         data-refund-payment-choice=${payment.id}
         .current=${current}
         .disabled=${this.busy || this.terminal}
         .label=${t(payment.method === "cash" ? "tender.cash" : "tender.card")}
-        .description=${fill(t("bill_refund.payment_time"), { amount: this.#money(moneyPlus(payment.applied, payment.tip)), time: time.format(new Date(payment.receivedAt ?? payment.createdAt)) })}
+        .description=${fill(t("bill_refund.payment_time"), { amount: this.#money(moneyPlus(payment.applied, payment.tip)), time: clockTime(Date.parse(payment.receivedAt ?? payment.createdAt)) })}
         @click=${() => {
           if (!current) this.#emit("bill-refund-payment", payment);
         }}
