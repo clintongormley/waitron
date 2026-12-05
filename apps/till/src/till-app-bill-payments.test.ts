@@ -2588,7 +2588,11 @@ describe("till-app: a bill payment's refusals and retries", () => {
           hasPayments: true,
         }),
       ]);
-      vi.mocked(api.getTabLines).mockResolvedValue({ lines: [], revision: 1 });
+      vi.mocked(api.getTabLines).mockResolvedValue({
+        lines: [],
+        revision: 1,
+        receiptTradingName: null,
+      });
       emit(lock(el), "logged-in", { personId: "p2", displayName: "Luis", permissions: [] });
       await flush(el);
       emit(shell(el), "screen-select", { screen: "floor" });

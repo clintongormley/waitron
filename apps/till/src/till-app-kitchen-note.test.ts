@@ -74,6 +74,7 @@ const product = (id: string, name: string, unitPrice: string): TillProduct => ({
 });
 
 const tabLine = (over: Partial<TabLine> & Pick<TabLine, "id" | "lineNo">): TabLine => ({
+  customerName: "Customer name",
   changesAfterSending: null,
   stationId: null,
   movable: false,
@@ -136,6 +137,7 @@ function listing(
   draughtBeerQuantity = "1.000",
 ): TabLines {
   return {
+    receiptTradingName: null,
     revision,
     lines: [
       tabLine({

@@ -21,6 +21,7 @@ import { orderBackButton, resized } from "./till-table-order-screen.test-helpers
 
 function line(id: string, lineNo: number, over: Partial<TabLine> = {}): TabLine {
   return {
+    customerName: "Customer name",
     id,
     lineNo,
     stationId: "bar",

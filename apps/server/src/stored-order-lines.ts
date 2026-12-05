@@ -35,8 +35,11 @@ import {
   type OptionSnapshot,
   type ChangesAfterSending,
   staffPresentationName,
+  joinCustomerPresentationText,
+  resolveSnapshotText,
 } from "@waitron/shared";
 import { sql, type SQL, type GetColumnData, eq, inArray } from "drizzle-orm";
+import { readReceiptLanguage } from "@waitron/menu";
 import { type LineNutrition, readDisplayLineNutrition } from "./line-nutrition.js";
 import { readHeldBillDiscounts, type BillDiscounts } from "./bill-discounts-read.js";
 import { readLineCancellations } from "./line-service-state.js";
@@ -411,8 +414,10 @@ export interface TabLine {
   /** The row's id, which a group move names. A dish in an order group is listed by it in the group's
    *  `lineIds`; a child extras row never is (`readGroups`, `apps/server/src/order-group-reads.ts`). */
   id: string;
-  /** The STAFF name (the variant's on a variant line): a waiter reads this list, not a diner. */
+  /** The STAFF name (the variant's on a variant line). */
   name: string;
+  /** The customer-facing name in the venue's first receipt language, as the receipt prints it. */
+  customerName: string;
   /** The dish's frozen options answers; empty on a line that answered none and on every child. */
   optionSnapshots?: OptionSnapshot[];
   lineNo: number;
@@ -480,15 +485,23 @@ export async function readTabLines(tx: Transaction, tabId: string): Promise<TabL
   if (order === undefined || (order.status !== "open" && order.status !== "placed")) {
     throw new AppError("tab.not_open", { tabId });
   }
-  return readBillLines(tx, tabId);
+  return readBillLines(tx, tabId, (await readReceiptLanguage(tx)).locale);
 }
-/** A bill's lines whatever its status, in line-number order, at their stored prices. */
-export async function readBillLines(tx: Transaction, tabId: string): Promise<TabLine[]> {
+/** A bill's lines whatever its status, in line-number order, at their stored prices; `namesLocale`
+ * is the venue's first receipt language (`readReceiptLanguage`), read once by a caller reading
+ * several bills. */
+export async function readBillLines(
+  tx: Transaction,
+  tabId: string,
+  namesLocale: string,
+): Promise<TabLine[]> {
   const rows = await tx
     .select({
       lineNo: workingOrderLines.lineNo,
       name: workingOrderLines.name,
       variantName: workingOrderLines.variantName,
+      descriptions: workingOrderLines.descriptions,
+      variantDescriptions: workingOrderLines.variantDescriptions,
       optionSnapshots: workingOrderLines.optionSnapshots,
       productId: workingOrderLines.productId,
       id: workingOrderLines.id,
@@ -573,6 +586,11 @@ export async function readBillLines(tx: Transaction, tabId: string): Promise<Tab
       ...(nutrition.has(row.id) ? { nutrition: nutrition.get(row.id)! } : {}),
       lineNo: row.lineNo,
       name: staffPresentationName({ name: row.name, variantName: row.variantName }),
+      customerName: resolveSnapshotText(
+        joinCustomerPresentationText(row.descriptions, row.variantDescriptions, row.variantName),
+        namesLocale,
+        namesLocale,
+      ),
       optionSnapshots: row.optionSnapshots,
       productId: row.productId,
       parentLineNo: row.parentLineId === null ? null : (lineNoById.get(row.parentLineId) ?? null),

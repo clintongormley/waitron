@@ -23,6 +23,7 @@ describe.each(["en", "es"] as const)("Sent on the table in %s", (locale) => {
       await page.viewport(width, 1000);
       setLocale(locale);
       const flanLine: TabLine = {
+        customerName: "Customer name",
         changesAfterSending: "held-or-waiting",
         id: "l-flan",
         name: "Flan",

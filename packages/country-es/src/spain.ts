@@ -12,6 +12,7 @@ import {
 
 import { SPAIN_HOLIDAY_CALENDAR } from "./holidays.js";
 import { SPAIN_RECEIPT_LABELS, SPAIN_RECEIPT_SAMPLE_ITEMS } from "./receipt-labels.js";
+import { SPAIN_GUEST_BILL_LABELS } from "./guest-bill-labels.js";
 
 export type { SpanishNifKind };
 
@@ -357,6 +358,7 @@ export const SPAIN: CountryPack = {
   },
   invoiceLocales: ["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"],
   receiptLabels: SPAIN_RECEIPT_LABELS,
+  guestBillLabels: SPAIN_GUEST_BILL_LABELS,
   receiptSampleItems: SPAIN_RECEIPT_SAMPLE_ITEMS,
   officialLocales: ["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"],
   contentLanguageNames: { "ca-ES-valencia": { en: "Valencian", es: "valenciano" } },

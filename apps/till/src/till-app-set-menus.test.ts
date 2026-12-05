@@ -652,6 +652,7 @@ async function tableWithSetMenus(overrides: Record<string, unknown> = {}, smallS
 }
 
 const tabRow = (over: Partial<TabLine> & Pick<TabLine, "id" | "lineNo">): TabLine => ({
+  customerName: "Customer name",
   changesAfterSending: null,
   stationId: null,
   movable: false,

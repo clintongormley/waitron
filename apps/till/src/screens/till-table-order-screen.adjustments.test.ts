@@ -57,6 +57,7 @@ const openBill: PartyBill = {
 
 function line(lineNo: number, over: Partial<TabLine>): TabLine {
   return {
+    customerName: "Customer name",
     changesAfterSending: "held-or-waiting",
     stationId: null,
     movable: false,

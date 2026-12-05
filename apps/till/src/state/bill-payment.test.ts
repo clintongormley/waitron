@@ -614,6 +614,7 @@ describe("refusalOf", () => {
 
 describe("payLines", () => {
   const row = (over: Partial<TabLine>): TabLine => ({
+    customerName: "Customer name",
     changesAfterSending: null,
     stationId: null,
     movable: false,
@@ -827,6 +828,7 @@ describe("a payment's refunds", () => {
 
 describe("Pay for items in the bill payment state", () => {
   const row = (lineNo: number, name: string): TabLine => ({
+    customerName: "Customer name",
     changesAfterSending: null,
     stationId: null,
     movable: false,

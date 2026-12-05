@@ -99,6 +99,7 @@ for (const locale of ["en-GB", "es-ES"])
                 revision: 4,
                 lines: [
                   {
+                    customerName: "Customer name",
                     changesAfterSending: "held-or-waiting",
                     id: "sent-dish",
                     lineNo: 1,

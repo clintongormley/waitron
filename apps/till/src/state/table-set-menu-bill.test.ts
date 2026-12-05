@@ -127,6 +127,7 @@ describe("a row split between a set menu and its own price", () => {
 
 it("assigns the charged cancellation to its own portions and share of the Bill total", () => {
   const line: TabLine = {
+    customerName: "Customer name",
     id: "bravas",
     lineNo: 1,
     name: "Bravas",
@@ -164,6 +165,7 @@ it("assigns the charged cancellation to its own portions and share of the Bill t
 });
 
 const sentDish = (id: string, lineNo: number, unitPriceGross: string): TabLine => ({
+  customerName: "Customer name",
   id,
   lineNo,
   name: id,

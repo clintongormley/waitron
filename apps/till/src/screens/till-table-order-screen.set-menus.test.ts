@@ -321,6 +321,7 @@ it("shows an unplaced dish's own price and its extra in the row and on Pay", asy
 });
 
 const dailyLine = (id: string, lineNo: number): TabLine => ({
+  customerName: "Customer name",
   changesAfterSending: "held-or-waiting",
   stationId: null,
   movable: false,

@@ -2548,6 +2548,7 @@ describe("A797 the view a handheld opens a table on", () => {
   afterEach(cleanupWidgets);
 
   const served: TabLine = {
+    customerName: "Customer name",
     changesAfterSending: null,
     stationId: null,
     movable: false,

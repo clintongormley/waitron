@@ -483,6 +483,7 @@ const dishes = [croquettes, pork];
 
 /** A sent dish on a zero-total open bill: the order pane draws its own pay keypad for it. */
 const zeroLine: TabLine = {
+  customerName: "Customer name",
   changesAfterSending: "held-or-waiting",
   stationId: null,
   movable: false,

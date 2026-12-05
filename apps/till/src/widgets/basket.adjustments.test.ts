@@ -29,6 +29,7 @@ const draughtBeer = product("cana", "Caña", "0.00");
 const burger = product("burger", "Hamburguesa", "10.00");
 
 const tabLine = (over: Partial<TabLine> & Pick<TabLine, "id" | "lineNo">): TabLine => ({
+  customerName: "Customer name",
   changesAfterSending: null,
   stationId: null,
   movable: false,

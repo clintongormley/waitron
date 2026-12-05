@@ -218,6 +218,7 @@ it("Name fills a phone and follows the order column when the till widens", async
 
 describe("the menu box's cover on a till", () => {
   const paid: TabLine = {
+    customerName: "Customer name",
     changesAfterSending: null,
     stationId: null,
     movable: false,

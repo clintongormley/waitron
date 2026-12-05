@@ -14,6 +14,7 @@ import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-help
 
 function line(id: string, lineNo: number, over: Partial<TabLine> = {}): TabLine {
   return {
+    customerName: "Customer name",
     id,
     lineNo,
     stationId: "bar",

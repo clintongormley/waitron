@@ -110,6 +110,7 @@ describe.each(["light", "dark"] as const)("till-basket a11y (%s theme)", (theme)
       revision: 4,
       lines: [
         {
+          customerName: "Customer name",
           stationId: null,
           movable: false,
           ...line,
@@ -120,6 +121,7 @@ describe.each(["light", "dark"] as const)("till-basket a11y (%s theme)", (theme)
           changesAfterSending: "held-or-waiting",
         },
         {
+          customerName: "Customer name",
           stationId: null,
           movable: false,
           ...line,
@@ -132,6 +134,7 @@ describe.each(["light", "dark"] as const)("till-basket a11y (%s theme)", (theme)
           unitPriceGross: "0.30",
         },
         {
+          customerName: "Customer name",
           stationId: null,
           movable: false,
           ...line,

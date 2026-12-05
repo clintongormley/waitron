@@ -1,6 +1,7 @@
 import { withIssuanceTransaction } from "@waitron/core";
 import { workingOrders, parties, withTransaction, workingOrderLines, products } from "@waitron/db";
 import { authorize, type PinThrottle } from "@waitron/identity";
+import { readReceiptLanguage } from "@waitron/menu";
 import { readRawJsonBody, readJsonBody, requireUuidParam } from "@waitron/server-kit";
 import { AppError, thousandthsToDecimal } from "@waitron/shared";
 import { inArray, asc, eq } from "drizzle-orm";
@@ -109,13 +110,14 @@ export function mountTillDraftRoutes(
         const tx = deps.db;
         await checkZones(tx, session, [{ partyId }]);
         const family = (await readBillsOfParties(tx, [partyId], log)).get(partyId)!;
+        const { locale: namesLocale } = await readReceiptLanguage(tx);
         const bills = [];
         for (const bill of family) {
           if (bill.partyId !== partyId) continue;
           if (bill.status !== "open" && bill.status !== "placed") continue;
           bills.push({
             billId: bill.workingOrderId,
-            lines: await readBillLines(tx, bill.workingOrderId),
+            lines: await readBillLines(tx, bill.workingOrderId, namesLocale),
             balance: await readBillBalance(tx, bill.workingOrderId),
           });
         }

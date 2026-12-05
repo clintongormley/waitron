@@ -151,6 +151,7 @@ export const newPartyBill: PartyBill = {
 };
 
 export const tabLine: TabLine = {
+  customerName: "Customer name",
   changesAfterSending: null,
   stationId: null,
   movable: false,

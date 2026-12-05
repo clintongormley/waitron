@@ -199,6 +199,7 @@ it("Not served cannot confirm a quantity after its bill is paid", async () => {
 
 function heldLine(over: Partial<TabLine> = {}): TabLine {
   return {
+    customerName: "Customer name",
     changesAfterSending: "held-or-waiting",
     id: "l-flan",
     name: "Flan",

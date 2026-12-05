@@ -78,6 +78,7 @@ function steakRow(id: string, lineNo: number, kind: Kind): CurrentOrderRow {
 function steakLines(id: string, lineNo: number, kind: Kind): TabLine[] {
   const held = kind === "held";
   const dish: TabLine = {
+    customerName: "Customer name",
     changesAfterSending: "held-or-waiting",
     id,
     name: "Steak",

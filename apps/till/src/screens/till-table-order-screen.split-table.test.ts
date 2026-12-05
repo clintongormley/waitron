@@ -23,6 +23,7 @@ import { leaveMenuSheet } from "./till-table-order-screen.test-helpers.js";
 
 function dish(id: string, lineNo: number, price: string, over: Partial<TabLine> = {}): TabLine {
   return {
+    customerName: "Customer name",
     id,
     lineNo,
     stationId: "bar",

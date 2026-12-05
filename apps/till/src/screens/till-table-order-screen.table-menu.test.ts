@@ -26,6 +26,7 @@ import {
 import { DraftStore } from "../state/draft-sync.js";
 
 const line: TabLine = {
+  customerName: "Customer name",
   changesAfterSending: null,
   id: "line-1",
   name: "Beer",

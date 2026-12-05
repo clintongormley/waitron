@@ -574,11 +574,22 @@ export function receiptFigures({
   };
 }
 
+/** The trading name a receipt prints above the legal name; undefined when it prints none. */
+export function printedTradingName(
+  header: ReceiptDocumentInput["receiptHeader"],
+  legalName: string,
+): string | undefined {
+  const tradingName = header?.tradingName?.trim();
+  return header?.printTradingName === true && !!tradingName && tradingName !== legalName.trim()
+    ? tradingName
+    : undefined;
+}
+
 export function receiptFacts(input: ReceiptDocumentInput): ReceiptFacts {
   const { result, receipt, receiptHeader, invoiceLocale: locale } = input;
   const figures = receiptFigures(input);
   const issuer = result.issuer ?? input.issuer;
-  const tradingName = receiptHeader?.tradingName?.trim();
+  const tradingName = printedTradingName(receiptHeader, issuer.venueName);
   const { headerSubtitle, phone, email, footerMessage } = receipt;
   const { corrects, replaces, credits, recipient } = result;
   const dated = (invoice: DatedInvoice): DatedInvoice => ({
@@ -598,11 +609,7 @@ export function receiptFacts(input: ReceiptDocumentInput): ReceiptFacts {
       ? {}
       : { qr: { text: result.qr, ...(result.qrText === undefined ? {} : result.qrText) } }),
     letterhead: {
-      ...(receiptHeader?.printTradingName === true &&
-      !!tradingName &&
-      tradingName !== issuer.venueName.trim()
-        ? { tradingName }
-        : {}),
+      ...(tradingName === undefined ? {} : { tradingName }),
       ...(headerSubtitle ? { headerSubtitle } : {}),
       legalName: issuer.venueName,
       nif: issuer.nif,

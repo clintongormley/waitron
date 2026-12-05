@@ -3,6 +3,7 @@ import type {
   CountryPack,
   DatedVatRate,
   FiscalModules,
+  GuestBillLabels,
   ReceiptLabels,
   ReceiptLanguageRules,
   RequiredContentLanguageNote,
@@ -28,6 +29,7 @@ import {
 import {
   SPAIN,
   SPAIN_DOCUMENT_ISSUER_NAMES,
+  SPAIN_GUEST_BILL_LABELS,
   SPAIN_RECEIPT_LABELS,
   SPAIN_RECEIPT_SAMPLE_ITEMS,
   SPAIN_RECIPIENT_REGION_NAMES,
@@ -241,6 +243,8 @@ export function resolveInstalledStartingContentLanguages(
 export const FALLBACK_RECEIPT_LOCALE = SPAIN.defaultLocale;
 const FALLBACK_RECEIPT_LABELS: ReceiptLabels =
   SPAIN_RECEIPT_LABELS[SPAIN.defaultLocale as keyof typeof SPAIN_RECEIPT_LABELS];
+const FALLBACK_GUEST_BILL_LABELS: GuestBillLabels =
+  SPAIN_GUEST_BILL_LABELS[SPAIN.defaultLocale as keyof typeof SPAIN_GUEST_BILL_LABELS];
 const FALLBACK_RECEIPT_SAMPLE_ITEMS: readonly string[] =
   SPAIN_RECEIPT_SAMPLE_ITEMS[SPAIN.defaultLocale as keyof typeof SPAIN_RECEIPT_SAMPLE_ITEMS];
 
@@ -251,22 +255,33 @@ export function resolveInstalledReceiptLanguageRules(input: VenueGeography): Rec
   return receiptLanguageRules(pack, input.area);
 }
 
+/** The first installed pack's own entry for exactly `locale`, else `fallback`: an inherited name
+ * such as `constructor` is no locale. */
+function packResource<T>(
+  resources: (pack: CountryPack) => Readonly<Record<string, T>> | undefined,
+  locale: string,
+  fallback: T,
+): T {
+  for (const pack of COUNTRY_PACKS) {
+    const byLocale = resources(pack);
+    if (byLocale !== undefined && Object.hasOwn(byLocale, locale)) return byLocale[locale]!;
+  }
+  return fallback;
+}
+
 /** Exact resource lookup; unlabelled locales use Spain's Spanish words. */
 export function receiptLabelsFor(locale: string): ReceiptLabels {
-  for (const pack of COUNTRY_PACKS) {
-    const labels = pack.receiptLabels?.[locale];
-    if (labels !== undefined) return labels;
-  }
-  return FALLBACK_RECEIPT_LABELS;
+  return packResource((pack) => pack.receiptLabels, locale, FALLBACK_RECEIPT_LABELS);
+}
+
+/** Exact resource lookup, falling back as `receiptLabelsFor` does. */
+export function guestBillLabelsFor(locale: string): GuestBillLabels {
+  return packResource((pack) => pack.guestBillLabels, locale, FALLBACK_GUEST_BILL_LABELS);
 }
 
 /** Exact resource lookup, falling back as `receiptLabelsFor` does. */
 export function receiptSampleItemsFor(locale: string): readonly string[] {
-  for (const pack of COUNTRY_PACKS) {
-    const items = pack.receiptSampleItems?.[locale];
-    if (items !== undefined) return items;
-  }
-  return FALLBACK_RECEIPT_SAMPLE_ITEMS;
+  return packResource((pack) => pack.receiptSampleItems, locale, FALLBACK_RECEIPT_SAMPLE_ITEMS);
 }
 
 function regionNameFor(code: string, locale: string): string | undefined {
@@ -310,7 +325,9 @@ function languageOf(locale: string): string | undefined {
 }
 
 export function receiptCountryNameFor(countryCode: string, locale: string): string {
-  const receiptLocale = COUNTRY_PACKS.some((pack) => pack.receiptLabels?.[locale] !== undefined)
+  const receiptLocale = COUNTRY_PACKS.some(
+    (pack) => pack.receiptLabels !== undefined && Object.hasOwn(pack.receiptLabels, locale),
+  )
     ? locale
     : FALLBACK_RECEIPT_LOCALE;
   return countryNameFor(countryCode, receiptLocale);

@@ -159,6 +159,7 @@ export function billOf(over: Partial<PartyBill> = {}): PartyBill {
 
 export function line(over: Partial<TabLine>): TabLine {
   return {
+    customerName: "Customer name",
     changesAfterSending: "held-or-waiting",
     stationId: null,
     movable: false,

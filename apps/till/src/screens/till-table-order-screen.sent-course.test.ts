@@ -35,6 +35,7 @@ const openBill = partyBill("wo-4", 1, "2.00");
 function dishLine(kind: "held" | "fired" | "served"): TabLine {
   const sentAt = "2026-10-10T19:50:00Z";
   return {
+    customerName: "Customer name",
     changesAfterSending: "held-or-waiting",
     id: "dish",
     name: "Recorded dish",

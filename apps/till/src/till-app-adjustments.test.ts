@@ -131,6 +131,7 @@ const bill: PartyBill = {
 };
 
 const wine: TabLine = {
+  customerName: "Customer name",
   changesAfterSending: "held-or-waiting",
   stationId: null,
   movable: false,

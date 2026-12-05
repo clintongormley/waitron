@@ -30,6 +30,7 @@ export async function flush(el: TillApp, rounds = 6): Promise<void> {
 
 export function dish(id: string, lineNo: number, name = id): TabLine {
   return {
+    customerName: "Customer name",
     id,
     lineNo,
     stationId: "bar",

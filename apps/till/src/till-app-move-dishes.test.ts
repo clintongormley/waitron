@@ -47,6 +47,7 @@ function bill(id: string, billNumber: number, over: Partial<PartyBill> = {}): Pa
 }
 
 const DISH: TabLine = {
+  customerName: "Customer name",
   id: "line-1",
   lineNo: 1,
   stationId: "bar",
@@ -1475,7 +1476,7 @@ describe("A803 move dishes app:", () => {
         expect(bannerText(el)).toBe("");
         expect(tableOrder(el)!.lines.map((line) => line.id)).toEqual(["line-1"]);
 
-        read.settle({ lines: [OTHER_DISH], revision: 1 });
+        read.settle({ lines: [OTHER_DISH], revision: 1, receiptTradingName: null });
         await flush(el, 8);
 
         expect(bannerText(el)).toBe(t(key));
@@ -1510,7 +1511,7 @@ describe("A803 move dishes app:", () => {
       await vi.waitFor(() => expect(read.call).toHaveBeenCalled());
       emit(tableOrder(el)!, "switch-bill", { workingOrderId: "bill-1" });
       await flush(el, 8);
-      read.settle({ lines: [OTHER_DISH], revision: 1 });
+      read.settle({ lines: [OTHER_DISH], revision: 1, receiptTradingName: null });
       await flush(el, 8);
 
       expect(tableOrder(el)!.orderId).toBe("bill-1");
@@ -1532,7 +1533,7 @@ describe("A803 move dishes app:", () => {
       await flush(el);
       emit(lock(el), "logged-in", { personId: "p2", displayName: "Sam", permissions: [] });
       await flush(el, 6);
-      read.settle({ lines: [OTHER_DISH], revision: 1 });
+      read.settle({ lines: [OTHER_DISH], revision: 1, receiptTradingName: null });
       await flush(el, 8);
 
       expect(bannerText(el)).toBe("");

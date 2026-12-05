@@ -254,6 +254,7 @@ beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
 
 const sentDish = (id: string, lineNo: number, over: Partial<TabLine> = {}): TabLine => ({
+  customerName: "Customer name",
   changesAfterSending: "held-or-waiting",
   id,
   lineNo,

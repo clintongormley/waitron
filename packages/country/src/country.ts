@@ -171,6 +171,12 @@ export const RECEIPT_LABEL_KEYS = [
 
 export type ReceiptLabels = Readonly<Record<(typeof RECEIPT_LABEL_KEYS)[number], string>>;
 
+/** The fixed words of the bill a waiter turns round for the guest to read, one set per receipt
+ * language. `table` holds `{table}`, the table's label. */
+export const GUEST_BILL_LABEL_KEYS = ["heading", "table", "total", "handBack"] as const;
+
+export type GuestBillLabels = Readonly<Record<(typeof GUEST_BILL_LABEL_KEYS)[number], string>>;
+
 /** The made-up business a Demo venue in this country is set up as, the same in every seed language.
  * Never for Prepare or Live. */
 export interface CountryDemoIdentity {
@@ -192,6 +198,7 @@ export interface CountryPack {
   readonly invoiceLocales: readonly string[];
   /** Resource locales can include display translations beyond the offered invoice locales. */
   readonly receiptLabels?: Readonly<Record<string, ReceiptLabels>>;
+  readonly guestBillLabels?: Readonly<Record<string, GuestBillLabels>>;
   /** Dish names a sample receipt adds, per receipt language, using between them every accented letter the language writes. */
   readonly receiptSampleItems?: Readonly<Record<string, readonly string[]>>;
   readonly officialLocales?: readonly string[];

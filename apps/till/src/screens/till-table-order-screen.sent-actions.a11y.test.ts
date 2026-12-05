@@ -18,6 +18,7 @@ afterEach(async () => {
 });
 
 const line: TabLine = {
+  customerName: "Customer name",
   changesAfterSending: "held-or-waiting",
   id: "l-flan",
   name: "Flan",

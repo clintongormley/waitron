@@ -109,6 +109,7 @@ const openTable: TableState = {
 const seatedFloor = () => ({ getTablesState: vi.fn().mockResolvedValue([openTable]) });
 
 const tabLine: TabLine = {
+  customerName: "Customer name",
   changesAfterSending: "held-or-waiting",
   stationId: null,
   movable: false,
@@ -1669,6 +1670,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
     return offers;
   })();
   const burgerLine: TabLine = {
+    customerName: "Customer name",
     changesAfterSending: "held-or-waiting",
     stationId: null,
     movable: false,

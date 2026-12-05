@@ -578,6 +578,7 @@ it("keeps every sent section drawn when the same bill starts a new visit", async
 
 /** The bill line behind the held Flan row, at a station that allows no change after sending. */
 const flanLine: TabLine = {
+  customerName: "Customer name",
   changesAfterSending: "never",
   id: "l-flan",
   name: "Flan",
