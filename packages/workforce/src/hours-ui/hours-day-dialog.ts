@@ -248,12 +248,6 @@ export class HoursDayDialog extends LitElement {
             <dt>${this.#t(paired ? "hours.break_label" : `hours.entry_${kind}`)}</dt>
             <dd>
               ${renderTime(entry)}${paired ? html` – ${renderTime(next)}` : nothing}
-              ${
-                this.dashboard && !waiting.length
-                  ? html`<slot name=${entry.entryId}></slot>
-                      ${paired ? html`<slot name=${next.entryId}></slot>` : nothing}`
-                  : nothing
-              }
               ${view.items
                 .filter(
                   (item) =>
@@ -348,7 +342,6 @@ export class HoursDayDialog extends LitElement {
             : nothing
       }
       ${view ? waiting.map((item) => this.#proposal(view, item)) : nothing}
-      ${this.dashboard && view && !waiting.length ? html`<slot name="fix-actions"></slot>` : nothing}
     </div>`;
     const actions = html`
       ${
@@ -374,7 +367,7 @@ export class HoursDayDialog extends LitElement {
           : nothing
       }
       ${
-        !this.dashboard && view && !waiting.length
+        view && !waiting.length
           ? html`<wt-button
               data-fix-entry
               variant="secondary"

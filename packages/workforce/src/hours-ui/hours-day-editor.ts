@@ -2,14 +2,10 @@ import type {
   AttendanceChange,
   AttendanceDayView,
   CorrectionItem,
-} from "@waitron/workforce/attendance-contract";
-import {
-  dayEditorRows,
-  effectiveClockEntries,
-  originalEntry,
-} from "@waitron/workforce/attendance-day-edit";
-import { fill, t } from "../i18n/t.js";
-import { storedAttendanceTime } from "../widgets/attendance-history.js";
+} from "../attendance-contract.js";
+import { dayEditorRows, effectiveClockEntries, originalEntry } from "../attendance-day-edit.js";
+import { hoursText as t } from "./strings.js";
+import { storedAttendanceTime } from "./time.js";
 
 export interface ManagerDay {
   view: AttendanceDayView;
@@ -99,6 +95,7 @@ export function managerDayField(
   date: string,
   time: string,
   shiftDate: string,
+  locale: string,
 ) {
   const { target } = original;
   const previous = recorded(day, target);
@@ -116,22 +113,22 @@ export function managerDayField(
   const recordedWall = previous && storedAttendanceTime(previous.eventAt, previous.offsetMinutes);
   const before =
     recordedTime && (request || recordedWall?.slice(0, 16) !== `${date} ${time}`)
-      ? fill(t("hours.recorded_time"), { time: recordedTime })
+      ? t(locale, "hours.recorded_time", { time: recordedTime })
       : "";
   const asked =
     request &&
-    fill(t("hours.requested_time"), {
-      name: day.name,
+    t(locale, "hours.requested_time", {
+      displayName: day.name,
       time: display(request.at, request.offsetMinutes),
     });
   return {
-    label: kind ? t(`hours.entry_${kind}`) : t("attendance.time"),
+    label: kind ? t(locale, `hours.entry_${kind}`) : t(locale, "attendance.time"),
     notes: [before, asked].filter(Boolean).join(" · "),
     requested: !!request,
   };
 }
 
-export function workerChoices(day: AttendanceDayView) {
+export function workerChoices(day: AttendanceDayView, locale: string) {
   const entryById = new Map(
     effectiveClockEntries(day.record.entries.map(({ entry }) => entry)).map((entry) => [
       entry.entryId,
@@ -143,8 +140,8 @@ export function workerChoices(day: AttendanceDayView) {
     const kind = entry?.entryKind;
     const label =
       kind === "in" || kind === "out" || kind === "break_start" || kind === "break_end"
-        ? t(`hours.entry_${kind}`)
-        : t("attendance.original");
+        ? t(locale, `hours.entry_${kind}`)
+        : t(locale, "attendance.original");
     const time = storedAttendanceTime(change.at, change.offsetMinutes);
     return {
       label: `${label} · ${time.slice(11, 16)}${dayOffsetSuffix(time.slice(0, 10), day.date)}`,
@@ -159,11 +156,14 @@ export function workerChoices(day: AttendanceDayView) {
   return [
     ...recorded,
     ...(["in", "out", "break_start", "break_end"] as const).map((kind) => ({
-      label: t(`clock.${kind}`),
+      label: t(locale, `clock.${kind}`),
       changes: [missing(kind)],
     })),
-    { label: t("attendance.add_shift"), changes: [missing("in"), missing("out")] },
-    { label: t("attendance.add_break"), changes: [missing("break_start"), missing("break_end")] },
+    { label: t(locale, "attendance.add_shift"), changes: [missing("in"), missing("out")] },
+    {
+      label: t(locale, "attendance.add_break"),
+      changes: [missing("break_start"), missing("break_end")],
+    },
   ];
 }
 

@@ -15,7 +15,7 @@ import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "../widgets/attendance-correction-dialog.js";
-import type { ManagerDay } from "./till-hours-day-editor.js";
+import type { ManagerDay } from "@waitron/workforce/attendance-correction-dialog";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";

@@ -27,7 +27,6 @@ describe.each(["light", "dark"] as const)("attendance correction in %s", (theme)
               { target: { missingKind: "out" as const }, at: "", offsetMinutes: 0 },
             ],
           },
-          { reasonOnly: true, initialChanges: [] },
           { recovery: "uncertain" as const, blocked: true, initialChanges: [] },
           { recovery: "retry" as const, blocked: true, initialChanges: [] },
           {

@@ -156,22 +156,28 @@ describe("chosen-day attendance detail", () => {
   });
 });
 
-it("shows the pending request with its proposed time and no Fix my hours action", async () => {
-  const { el } = await mount({
-    view: {
-      ...hoursDay(),
-      items: [dayRequest({ direction: "worker_request", status: "waiting-manager" })],
-    },
-  });
-  expect(el.shadowRoot!.querySelector("[data-waiting]")?.textContent ?? "").toContain(
-    "Waiting for a manager",
-  );
-  expect(el.shadowRoot!.querySelector("[data-waiting]")?.textContent).toMatch(
-    /You asked to change your clock-out to/,
-  );
-  expect(el.shadowRoot!.querySelector("[data-waiting] time")?.textContent ?? "").toContain("18:00");
-  expect(el.shadowRoot!.querySelector("[data-fix-entry]")).toBeNull();
-});
+it.each([false, true])(
+  "shows the pending request with its proposed time and no Fix my hours action (dashboard=%s)",
+  async (dashboard) => {
+    const { el } = await mount({
+      dashboard,
+      view: {
+        ...hoursDay(),
+        items: [dayRequest({ direction: "worker_request", status: "waiting-manager" })],
+      },
+    });
+    expect(el.shadowRoot!.querySelector("[data-waiting]")?.textContent ?? "").toContain(
+      "Waiting for a manager",
+    );
+    expect(el.shadowRoot!.querySelector("[data-waiting]")?.textContent).toMatch(
+      /You asked to change your clock-out to/,
+    );
+    expect(el.shadowRoot!.querySelector("[data-waiting] time")?.textContent ?? "").toContain(
+      "18:00",
+    );
+    expect(el.shadowRoot!.querySelector("[data-fix-entry]")).toBeNull();
+  },
+);
 it("says when the request was sent on the 24-hour clock in the venue's time zone, in English", async () => {
   const item = dayRequest({ direction: "worker_request", status: "waiting-manager" });
   const { el } = await mount({

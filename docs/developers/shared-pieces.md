@@ -131,4 +131,10 @@ its locale, owns its reads and handles the selected period or day.
 
 Both apps open a chosen day through `workforce-hours-day-dialog`. It shows recorded times, the rota
 and requests from the supplied day snapshot. The till uses its full-screen frame. The dashboard
-uses the standard dialog and supplies controls for its current correction editor.
+uses the standard dialog. Both offer **Fix my hours** from the chosen day when a manager isn't
+already considering a request.
+
+Use [the shared attendance correction dialog](../../packages/workforce/src/hours-ui/attendance-correction-dialog.ts)
+for a worker's correction. Pass the day as it was when the editor opened. Keep the draft and
+block sending if a newer revision arrives. The till supplies its dialog tracking and uses the same
+editor for its manager's proposals.

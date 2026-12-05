@@ -6,6 +6,7 @@
   "main": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./attendance-correction-dialog": "./src/hours-ui/attendance-correction-dialog.ts",
     "./hours-day-dialog": "./src/hours-ui/hours-day-dialog.ts",
     "./hours-ui": "./src/hours-ui/hours-view.ts",
     "./hours-time": "./src/hours-ui/time.ts",
@@ -35,6 +36,7 @@
     "@waitron/store": "workspace:*",
     "@waitron/sync-enrolment": "workspace:*",
     "@waitron/ui": "workspace:*",
+    "@waitron/venue-service": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "lit": "^3.2.0"
   },

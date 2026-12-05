@@ -12,6 +12,14 @@ import {
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
 import { localTimeOccurrences, offsetMinutes } from "@waitron/venue-service/hours-occurrences";
 import type { AttendanceChange, AttendanceDayView } from "@waitron/dashboard-modules";
+import {
+  offsetLabel,
+  wallTime,
+  validDate,
+  validTime,
+  timeDraft,
+  type TimeDraft,
+} from "@waitron/dashboard-modules/hours-ui";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { formatDuration } from "@waitron/shared";
 import { hoursDate, hoursTime } from "../hours-format.js";
@@ -24,34 +32,9 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 
-interface TimeDraft {
-  target: AttendanceChange["target"];
-  date: string;
-  time: string;
-  offset: string;
-  original: AttendanceChange;
-}
 interface Draft {
   rows: TimeDraft[];
   reason: string;
-}
-
-function wallTime(change: AttendanceChange): string {
-  return change.at === ""
-    ? ""
-    : new Date(Date.parse(change.at) + change.offsetMinutes * 60_000).toISOString();
-}
-function validDate(date: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
-  const instant = Date.parse(`${date}T00:00:00Z`);
-  return Number.isFinite(instant) && new Date(instant).toISOString().slice(0, 10) === date;
-}
-function validTime(time: string): boolean {
-  return /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
-}
-function offsetLabel(offset: number): string {
-  const absolute = Math.abs(offset);
-  return `${offset < 0 ? "-" : "+"}${String(Math.floor(absolute / 60)).padStart(2, "0")}:${String(absolute % 60).padStart(2, "0")}`;
 }
 
 @customElement("dashboard-attendance-proposal-dialog")
@@ -104,13 +87,11 @@ export class AttendanceProposalDialog extends LitElement {
   @property() workerName = "";
   @property({ attribute: false }) requestedChanges: AttendanceChange[] = [];
   @property({ type: Boolean }) answersRequest = false;
-  @property() purpose: "propose" | "request" = "propose";
   @property() timeZone = "UTC";
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) blocked = false;
   @property({ attribute: false }) recovery: "uncertain" | "retry" | null = null;
   @property() reasonRefusal = "";
-  @property({ type: Boolean }) reasonOnly = false;
   @property() error = "";
   @state() private draft: Draft = { rows: [], reason: "" };
   readonly #feedback = new FormFeedback(this);
@@ -151,16 +132,7 @@ export class AttendanceProposalDialog extends LitElement {
       this.#opened = true;
       this.#zone = this.view?.timeZone ?? this.timeZone;
       this.draft = {
-        rows: (this.reasonOnly ? [] : this.initialChanges).map((change) => {
-          const wall = wallTime(change);
-          return {
-            target: structuredClone(change.target),
-            date: wall.slice(0, 10),
-            time: wall.slice(11, 16),
-            offset: wall ? String(change.offsetMinutes) : "",
-            original: structuredClone(change),
-          };
-        }),
+        rows: this.initialChanges.map((change) => timeDraft(change)),
         reason: "",
       };
       this.#baseline = structuredClone(this.draft);
@@ -276,7 +248,8 @@ export class AttendanceProposalDialog extends LitElement {
     return (
       errors.reason !== "" ||
       errors.rows.some((row) => row.date || row.time || row.offset) ||
-      (!this.reasonOnly && (this.draft.rows.length === 0 || this.#changes() === null))
+      this.draft.rows.length === 0 ||
+      this.#changes() === null
     );
   }
   #edit(
@@ -479,7 +452,7 @@ export class AttendanceProposalDialog extends LitElement {
     return html`<wt-dialog
       .open=${this.open}
       .beforeClose=${this.#beforeClose}
-      .heading=${t(this.reasonOnly ? "attendance.disagree_heading" : this.purpose === "request" ? "attendance.request_heading" : "attendance.edit_heading")}
+      .heading=${t("attendance.edit_heading")}
       @wt-close=${this.#closed}
       >${fields}</wt-dialog
     >`;

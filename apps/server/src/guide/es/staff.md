@@ -283,9 +283,10 @@ sección de personal. Usa las flechas junto al período para ver fechas anterior
 posteriores. Si aparece **Exportar el registro de jornada**, puedes iniciar una exportación con
 el período que estás viendo. Selecciona un día para revisarlo y pulsa **Cerrar** para volver al período.
 
-Si falta un fichaje o su hora es incorrecta, pulsa **Corregir mis horas** en ese día. Elige
+En el TPV o en el panel, pulsa **Corregir mis horas** en el día con un fichaje incorrecto o que falte. Elige
 el fichaje que quieres cambiar o añadir, indica la hora correcta y el motivo, y pulsa
-**Pedir a un responsable**. Abre el mismo día para ver la solicitud. Si un responsable te
+**Pedir a un responsable**. Abre el mismo día para ver la solicitud. Si el panel indica que tus horas han cambiado,
+cierra el editor y vuelve a pulsar **Corregir mis horas** antes de enviarla. Si un responsable te
 envía un cambio, responde en **Comprueba tus horas** al iniciar sesión.
 
 ## Aprobar los días terminados {#approve-hours}

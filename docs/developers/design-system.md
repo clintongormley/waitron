@@ -8927,3 +8927,9 @@ follows the days, with its padlock.
 Opening a day shows the worked total and the rota range, followed by the recorded times and who
 added them. The till opens a full-screen panel with Back. The dashboard opens a dialog with the
 recorded times in a bordered card with large corners. Close returns focus to the day button.
+
+From an eligible day in **My hours**, both apps offer one **Fix my hours** action. Use the shared
+correction form with a time chooser, preview and reason. The till uses its full-screen panel, and
+the dashboard keeps its dialog and footer. If a live update on the dashboard changes the record
+while the editor is open, keep the draft visible, disable **Ask a manager** and tell the person
+to close the editor and choose **Fix my hours** again.
