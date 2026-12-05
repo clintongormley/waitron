@@ -28,6 +28,7 @@ import "./wt-switch.js";
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   sessionStorage.clear();
   localStorage.clear();
@@ -618,9 +619,6 @@ test("shows 'Loading' while loading when the consumer supplies no message", asyn
 
 test("shows loading shapes and a waiting notice until the read settles", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  onTestFinished(() => {
-    vi.useRealTimers();
-  });
   const el = await table({ loading: true });
   const root = el.shadowRoot!;
   expect(root.querySelector("wt-placeholder")).toBeNull();

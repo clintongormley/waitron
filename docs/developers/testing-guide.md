@@ -2547,6 +2547,7 @@ reopening").
 The printer modal close test stalled on its own paused `requestAnimationFrame`; asserting the
 native dialog's closed state avoids mixing that clock with the browser's queued close event
 (`apps/dashboard/src/screens/printers-screen.test.ts`, "closing Add printer…").
+In [the 5 December mutation run](https://github.com/clintongormley/waitron/actions/runs/47481990867), the UI mutation setup's `afterEach` waited on a fake timer. Moving the table test's restore into its own `afterEach` passed all 606 cases in the isolated dry run.
 
 ## Wait for an opening section before clicking a choice inside it
 
