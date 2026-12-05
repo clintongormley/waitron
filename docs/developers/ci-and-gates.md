@@ -3518,14 +3518,9 @@ weights, not a measured speed improvement.
 [46794740946](https://github.com/clintongormley/waitron/actions/runs/46794740946).
 The sampled checkouts took at most ten seconds, the job logs showed no download HTTP 5xx,
 and the GitHub incident history showed no overlapping incident for the services named in the
-qualification rule. The 26, 27, 28 and 30 November runs had a Till checkout take 14, 12, 12 and 12 s
-respectively. The 4 December run had a 14 s checkout and overlapped an Actions incident.
-[26 Nov job](https://github.com/clintongormley/waitron/actions/runs/45741432235/job/139647313436),
-[27 Nov job](https://github.com/clintongormley/waitron/actions/runs/45927524956/job/140272653497),
-[28 Nov job](https://github.com/clintongormley/waitron/actions/runs/46097337535/job/140831709679),
-[30 Nov job](https://github.com/clintongormley/waitron/actions/runs/46340208724/job/141589963090),
-[4 Dec job](https://github.com/clintongormley/waitron/actions/runs/47250663128/job/144765459602),
-[Actions incident](https://stspg.io/ty2lj8g7ps5q).
+qualification rule. The sample excludes 26, 27, 28 and 30 November for 12–14 s checkouts,
+4 December for a 14 s checkout and an [Actions incident](https://www.githubstatus.com/incidents/v78mpshn6902),
+and 3 and 5 December for Till shard failures.
 
 Vitest discovered 800 distinct Till test files. The old table covered 569. The generator gave 816
 rows. Filtering those rows to the paths from `pnpm exec vitest list --filesOnly --json` in `apps/till`
