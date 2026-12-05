@@ -1,0 +1,492 @@
+import { html, nothing, type TemplateResult } from "lit";
+import { isNetworkFailure, type TillApi } from "../api/client.js";
+import type { StaffMember } from "../api/device-session-api.js";
+import type { TableParty } from "../api/floor-api.js";
+import type { TabLine } from "../api/kitchen-api.js";
+import type { BillEditExpected } from "../api/order-types.js";
+import type {
+  AdjustmentAsk,
+  AdjustmentCommand,
+  AdjustmentReason,
+  BillParty,
+  TillSaleResult,
+} from "../api/payments-api.js";
+import type { BillDiscountsController } from "../state/bill-discounts-controller.js";
+import { isBillMoneyRefusal } from "../state/bill-payment.js";
+import type { Adjusting, BillComposition } from "../state/bill-windows.js";
+import type { CounterError } from "../state/counter-error.js";
+import { checkWording } from "../state/discount-check-words.js";
+import {
+  DRAFT_REFUSALS,
+  limited,
+  TABLE_REQUEST_LIMIT_MS,
+  type DraftSync,
+} from "../state/draft-sync.js";
+import { APPROVER_REFUSALS } from "../state/late-send.js";
+import type { Reread, SettlementDocument } from "../state/till-app-types.js";
+import { REASON_REFUSALS } from "../till-app-helpers.js";
+import {
+  refusalField,
+  type AdjustmentChoice,
+  type AdjustTarget,
+} from "../widgets/adjustment-dialog.js";
+import type { StoredLines } from "../widgets/basket.js";
+import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
+import type { AdjustDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
+
+interface TillAdjustmentsHost {
+  readonly api: TillApi;
+  readonly operatorSession: number;
+  readonly orderVisit: number;
+  readonly activeTabId: string | undefined;
+  readonly counterOrderId: string | undefined;
+  readonly counterRevision: number;
+  readonly tabRevision: number;
+  readonly orderParty: TableParty | null;
+  readonly tabLines: readonly TabLine[];
+  readonly counterLines: StoredLines | null;
+  readonly billStatus: DraftSync["billStatus"] | undefined;
+  readonly cancellingItem: boolean;
+  readonly readingCancellation: boolean;
+  readonly billDiscounts: BillDiscountsController;
+  adjusting: Adjusting | null;
+  adjustApprovers: StaffMember[] | undefined;
+  adjustApproverError: ApproverRefusal | null;
+  adjustOpening: boolean;
+  set errorKey(value: CounterError | undefined);
+  set result(value: TillSaleResult);
+  orderScreen(): TillTableOrderScreen | null;
+  basketStoredLines(): StoredLines | null;
+  openCounterCancellation(target: AdjustTarget): Promise<void>;
+  counterStillAdjustable(open: Pick<Adjusting, "orderId" | "revision">): boolean;
+  billComposition(billIds: string[]): BillComposition | null;
+  billCompositionCurrent(bill: BillComposition): boolean;
+  billCompositionUnchanged(bill: BillComposition): boolean;
+  hasLeftCounterOrder(orderId: string, session: number): boolean;
+  hasLeftOrder(orderId: string, visit: number): boolean;
+  reloadCounterOrder(orderId: string, visit: number): Promise<Reread>;
+  rereadAmounts(orderId: string, visit: number): Promise<void>;
+  counterExpectedEdit(orderId: string): BillEditExpected | null;
+  resend<T>(
+    send: (signal: AbortSignal) => Promise<T>,
+    signal: AbortSignal,
+    live: () => boolean,
+  ): Promise<T>;
+  noteBillParty(party: BillParty): void;
+  closeSaved(): void;
+  showTicket(orderId: string, issued: boolean, settlement: SettlementDocument): void;
+  releaseCounterOrder(orderId: string): void;
+  refreshHeldAfterSale(): Promise<void>;
+  retakePartyFromFloor(): Promise<boolean>;
+  refreshBillDraft(): Promise<void>;
+}
+
+export class TillAdjustments {
+  /** Each opening gets its own ID so an answer to a closed dialog cannot change the next one. */
+  #adjustments = 0;
+
+  constructor(private readonly host: TillAdjustmentsHost) {}
+
+  /** The adjustment dialog and, over it, its approver's PIN prompt, whose events stop here so the
+   * drawer's override handlers on the wrapper never see them. */
+  render(): TemplateResult | typeof nothing {
+    const open = this.host.adjusting;
+    if (open === null) return nothing;
+    const panel = this.wholeBillComp();
+    const order = panel ? this.host.orderScreen() : null;
+    const past = this.host.billDiscounts.givingWords(open.preview, open.surface === "counter");
+    return html`<till-adjustment-dialog
+        .approvalWords=${past}
+        .kind=${open.kind}
+        .target=${open.target}
+        .reasons=${open.reasons}
+        .preview=${open.preview}
+        .choice=${open.choice}
+        .refusal=${open.refusal}
+        .busy=${open.busy}
+        .panelInset=${panel ? (order?.orderPaneInset ?? 0) : undefined}
+        .panelBackLabel=${order?.tableHeading ?? ""}
+        @adjust-preview=${(event: Event) => void this.#onAdjustPreview(event)}
+        @adjust-confirm=${() => void this.#onAdjustConfirm()}
+        @adjust-edit=${() => this.#onAdjustEdit()}
+        @adjust-close=${() => this.closeAdjust()}
+      ></till-adjustment-dialog>
+      ${
+        this.host.adjustApprovers === undefined
+          ? nothing
+          : html`<till-supervisor-override-dialog
+              data-adjust-approval
+              .reason=${past}
+              .authorizers=${this.host.adjustApprovers}
+              .error=${this.host.adjustApproverError}
+              @override-confirm=${(event: Event) => void this.#onAdjustApproverConfirm(event)}
+              @override-cancel=${(event: Event) => {
+                event.stopPropagation();
+                this.#closeApprovers();
+              }}
+            ></till-supervisor-override-dialog>`
+      }`;
+  }
+
+  wholeBillComp(): boolean {
+    const open = this.host.adjusting;
+    return open?.surface === "table" && open.kind === "discount" && open.target.lineId === null;
+  }
+
+  async onAdjust(event: Event): Promise<void> {
+    const { kind, target, counter, replacesDiscountId } = (event as CustomEvent<AdjustDetail>)
+      .detail;
+    const surface = counter === true ? "counter" : "table";
+    const orderId = surface === "counter" ? this.host.counterOrderId : this.host.activeTabId;
+    if (
+      orderId === undefined ||
+      this.host.adjusting !== null ||
+      this.host.adjustOpening ||
+      this.host.cancellingItem ||
+      this.host.readingCancellation
+    )
+      return;
+    if (
+      counter === true &&
+      kind === "cancel" &&
+      target.lineId !== null &&
+      this.host
+        .basketStoredLines()
+        ?.lines.some((line) => line.id === target.lineId && line.parentLineNo === null)
+    ) {
+      await this.host.openCounterCancellation(target);
+      return;
+    }
+    const partyBill = surface === "table" && this.host.orderParty !== null;
+    const bill = partyBill ? this.host.billComposition([orderId]) : null;
+    if (partyBill && bill === null) return;
+    const session = this.host.operatorSession;
+    const opened = {
+      ...(bill === null ? {} : { bill }),
+      surface,
+      orderId,
+      revision: surface === "counter" ? this.host.counterRevision : this.host.tabRevision,
+      visit: surface === "counter" ? session : this.host.orderVisit,
+    } as const;
+    if (surface === "counter" && !this.host.counterStillAdjustable(opened)) return;
+    this.host.errorKey = undefined;
+    this.host.adjustOpening = true;
+    let reasons: AdjustmentReason[];
+    try {
+      reasons = await this.host.api.listAdjustmentReasons();
+    } catch {
+      if (
+        session === this.host.operatorSession &&
+        (bill === null || this.host.billCompositionCurrent(bill))
+      )
+        this.host.errorKey = "adjust.reasons_error";
+      return;
+    } finally {
+      this.host.adjustOpening = false;
+    }
+    if (
+      session !== this.host.operatorSession ||
+      (bill !== null && !this.host.billCompositionUnchanged(bill)) ||
+      this.hasLeftAdjusted(opened) ||
+      (surface === "counter" && !this.host.counterStillAdjustable(opened))
+    )
+      return;
+    this.host.adjusting = {
+      id: ++this.#adjustments,
+      ...opened,
+      kind,
+      target,
+      reasons,
+      choice: null,
+      preview: null,
+      refusal: null,
+      busy: false,
+      ...(replacesDiscountId === undefined ? {} : { replacesDiscountId }),
+    };
+  }
+
+  hasLeftAdjusted(open: Pick<Adjusting, "surface" | "orderId" | "visit">): boolean {
+    return open.surface === "counter"
+      ? this.host.hasLeftCounterOrder(open.orderId, open.visit)
+      : this.host.hasLeftOrder(open.orderId, open.visit);
+  }
+
+  /** The order the dialog adjusts, read again after an answer: the table's bill with its party and
+   * what it owes, or the counter's stored order into the basket. Not `read` when the counter's was
+   * not loaded again with its lines; why has been said, unless the basket had moved on. */
+  async #rereadAdjusted(open: Adjusting): Promise<Reread> {
+    if (open.surface === "counter") return this.host.reloadCounterOrder(open.orderId, open.visit);
+    await this.host.rereadAmounts(open.orderId, open.visit);
+    return "read";
+  }
+
+  #adjustedLines(open: Adjusting): readonly TabLine[] {
+    return open.surface === "table" ? this.host.tabLines : (this.host.counterLines?.lines ?? []);
+  }
+
+  #adjustAsk(open: Adjusting, choice: AdjustmentChoice): AdjustmentAsk {
+    return {
+      expectedEdit:
+        open.surface === "counter"
+          ? this.host.counterExpectedEdit(open.orderId)
+          : open.bill === undefined
+            ? null
+            : open.bill.expectedEdits[0]!,
+      expectedRevision: open.revision,
+      lineId: open.target.lineId,
+      ...choice,
+    };
+  }
+
+  #adjustingNow(id: number): Adjusting | null {
+    const open = this.host.adjusting;
+    if (open?.id !== id) return null;
+    if (open.bill !== undefined && !this.host.billCompositionCurrent(open.bill)) {
+      this.closeAdjust();
+      return null;
+    }
+    return open;
+  }
+
+  #adjustmentReady(open: Adjusting): boolean {
+    if (this.#adjustingNow(open.id) === null) return false;
+    if (open.kind === "comp" && open.surface === "table" && this.host.billStatus !== "open") {
+      const paid = this.host.billStatus === "settled";
+      this.closeAdjust();
+      this.host.errorKey = { code: paid ? "bill.paid" : "working_order.not_open" };
+      return false;
+    }
+    if (open.bill === undefined || this.host.billCompositionUnchanged(open.bill)) return true;
+    this.#closeApprovers();
+    this.host.adjusting = { ...open, busy: false, refusal: "draft.out_of_date", preview: null };
+    return false;
+  }
+
+  async #onAdjustPreview(event: Event): Promise<void> {
+    const choice = (event as CustomEvent<AdjustmentChoice>).detail;
+    const open = this.host.adjusting;
+    if (open === null || open.busy || !this.#adjustmentReady(open)) return;
+    this.host.adjusting = { ...open, choice, refusal: null, busy: true };
+    try {
+      const preview = await (open.bill?.api ?? this.host.api).previewAdjustment(
+        open.orderId,
+        this.#adjustAsk(open, choice),
+      );
+      const now = this.#adjustingNow(open.id);
+      if (now !== null) this.host.adjusting = { ...now, preview, busy: false };
+    } catch (error) {
+      if (this.#adjustingNow(open.id) !== null) await this.#onAdjustRefused(error, "preview");
+    }
+  }
+
+  async #onAdjustConfirm(): Promise<void> {
+    const open = this.host.adjusting;
+    if (open === null || open.busy || !this.#adjustmentReady(open)) return;
+    const approval = open.preview!.needsApproval;
+    if (approval === null) {
+      await this.#applyAdjustment(open);
+      return;
+    }
+    this.host.adjusting = { ...open, refusal: null, busy: true };
+    const limit = limited(TABLE_REQUEST_LIMIT_MS);
+    try {
+      const api = open.bill?.api ?? this.host.api;
+      const approvers = await api.listApprovers(approval.permission, { signal: limit.signal });
+      const now = this.#adjustingNow(open.id);
+      if (now === null) return;
+      this.host.adjusting = { ...now, busy: false };
+      this.host.adjustApproverError = null;
+      this.host.adjustApprovers = approvers;
+    } catch (error) {
+      if (this.#adjustingNow(open.id) !== null) await this.#onAdjustRefused(error, "approvers");
+    } finally {
+      limit.done();
+    }
+  }
+
+  async #onAdjustApproverConfirm(event: Event): Promise<void> {
+    event.stopPropagation();
+    const { personId, pin } = (event as CustomEvent<{ personId: string; pin: string }>).detail;
+    const open = this.host.adjusting;
+    if (open === null || open.busy || !this.#adjustmentReady(open)) return;
+    this.host.adjustApproverError = null;
+    await this.#applyAdjustment(open, { personId, pin });
+  }
+
+  // Retries retain the original command, including its bill observation and submission ID.
+  async #applyAdjustment(
+    open: Adjusting,
+    approver?: { personId: string; pin: string },
+  ): Promise<void> {
+    if (!this.#adjustmentReady(open)) return;
+    if (open.surface === "counter" && !this.host.counterStillAdjustable(open)) {
+      this.closeAdjust();
+      this.host.errorKey = "adjust.basket_changed";
+      return;
+    }
+    const command: AdjustmentCommand = {
+      ...this.#adjustAsk(open, open.choice!),
+      submissionId: crypto.randomUUID(),
+      ...(approver === undefined ? {} : { approver }),
+      ...(open.replacesDiscountId === undefined
+        ? {}
+        : { replacesDiscountId: open.replacesDiscountId }),
+    };
+    this.host.adjusting = { ...open, refusal: null, busy: true };
+    const session = this.host.operatorSession;
+    const limit = limited(TABLE_REQUEST_LIMIT_MS);
+    const api = open.bill?.api ?? this.host.api;
+    const live = () =>
+      session === this.host.operatorSession &&
+      (open.bill === undefined || this.host.billCompositionCurrent(open.bill));
+    try {
+      const answer = await this.host.resend(
+        (signal) => api.applyAdjustment(open.orderId, command, { signal }),
+        limit.signal,
+        live,
+      );
+      if (!live()) return;
+      this.host.noteBillParty(answer.party);
+      if (open.replacesDiscountId !== undefined)
+        this.host.billDiscounts.replaced(open.replacesDiscountId);
+      if (this.#adjustingNow(open.id) !== null) {
+        this.host.closeSaved();
+        this.closeAdjust();
+      }
+      if (this.hasLeftAdjusted(open)) return;
+      if (answer.invoice !== undefined) {
+        this.host.result = answer.invoice;
+        this.host.showTicket(open.orderId, true, { surface: open.surface, cashChange: null });
+        if (open.surface === "counter") {
+          this.host.releaseCounterOrder(open.orderId);
+          return await this.host.refreshHeldAfterSale();
+        }
+      }
+      await this.#rereadAdjusted(open);
+    } catch (error) {
+      if (!live()) return;
+      if (this.#adjustingNow(open.id) === null) {
+        if (
+          open.surface === "table" &&
+          isNetworkFailure(error) &&
+          session === this.host.operatorSession
+        )
+          await this.host.retakePartyFromFloor();
+        return;
+      }
+      await this.#onAdjustRefused(
+        error,
+        approver === undefined ? "apply" : "approved",
+        approver?.personId,
+      );
+    } finally {
+      limit.done();
+      if (open.bill !== undefined && live()) await this.host.refreshBillDraft();
+    }
+  }
+
+  /** A refusal goes where it can be acted on: a PIN's in the PIN prompt, one naming a field under
+   * that field, back on the form, and any other above the dialog's action. */
+  async #onAdjustRefused(
+    error: unknown,
+    stage: "preview" | "approvers" | "apply" | "approved",
+    approverId?: string,
+  ): Promise<void> {
+    const open = this.host.adjusting!;
+    const code = (error as { code?: string } | undefined)?.code;
+    if (approverId !== undefined && code !== undefined && APPROVER_REFUSALS.has(code)) {
+      this.host.adjustApproverError = approverRefusal(error, approverId);
+      this.host.adjusting = { ...open, busy: false };
+      return;
+    }
+    this.#closeApprovers();
+    if (code === "working_order.out_of_date") {
+      await this.#onAdjustOutOfDate(open);
+      return;
+    }
+    if ((stage === "apply" || stage === "approved") && isNetworkFailure(error)) {
+      this.closeAdjust();
+      const read = await this.#rereadAdjusted(open);
+      if (!this.hasLeftAdjusted(open) && read !== "gone")
+        this.host.errorKey = read === "read" ? "adjust.unconfirmed" : "adjust.unconfirmed_unread";
+      return;
+    }
+    const checking = this.host.billDiscounts.ask(error, {
+      counter: open.surface === "counter",
+      wording: checkWording(open.kind === "cancel" ? "cancel" : "give"),
+      close: () => this.closeAdjust(),
+      reread: () => this.#rereadAdjusted(open),
+    });
+    if (checking) return void (await checking);
+    const refusal = code ?? "server.internal";
+    const kind = open.kind === "comp" && open.choice?.action !== "comp" ? "discount" : open.kind;
+    const onField = refusalField(refusal, kind, open.target.unitTotal !== null) !== null;
+    let reasons = open.reasons;
+    if (REASON_REFUSALS.has(refusal)) {
+      try {
+        reasons = await this.host.api.listAdjustmentReasons();
+      } catch {
+        // The reasons already shown stay; the refusal says to choose another.
+      }
+    }
+    const now = this.#adjustingNow(open.id);
+    if (now === null) return;
+    this.host.adjusting = {
+      ...now,
+      reasons,
+      refusal,
+      busy: false,
+      preview: onField ? null : now.preview,
+    };
+    if (
+      (isBillMoneyRefusal(error) || refusal === "product.unavailable") &&
+      !this.hasLeftAdjusted(open)
+    )
+      await this.#rereadAdjusted(open);
+    if (open.bill !== undefined && DRAFT_REFUSALS.has(refusal)) await this.host.refreshBillDraft();
+  }
+
+  /**
+   * The bill changed on another device since the dialog opened. It closes, the bill is read again,
+   * and the message says what changed; nothing is sent again, so the person acts again on what
+   * they now see.
+   */
+  async #onAdjustOutOfDate(open: Adjusting): Promise<void> {
+    const lineId = open.target.lineId;
+    const before = this.#adjustedLines(open).find((line) => line.id === lineId);
+    this.closeAdjust();
+    const read = await this.#rereadAdjusted(open);
+    if (this.hasLeftAdjusted(open) || read !== "read") return;
+    const after = this.#adjustedLines(open).find((line) => line.id === lineId);
+    const changed =
+      before !== undefined &&
+      after !== undefined &&
+      (before.quantity !== after.quantity ||
+        before.unitPriceGross !== after.unitPriceGross ||
+        before.listUnitPriceGross !== after.listUnitPriceGross);
+    const key =
+      lineId === null
+        ? "adjust.changed_bill"
+        : after === undefined
+          ? "adjust.changed_line_gone"
+          : changed
+            ? "adjust.changed_line"
+            : "adjust.changed_bill";
+    this.host.errorKey = { billChanged: { key, line: open.target.name } };
+  }
+
+  #onAdjustEdit(): void {
+    if (this.host.adjusting !== null)
+      this.host.adjusting = { ...this.host.adjusting, preview: null, refusal: null };
+  }
+
+  #closeApprovers(): void {
+    this.host.adjustApprovers = undefined;
+    this.host.adjustApproverError = null;
+  }
+
+  closeAdjust(): void {
+    this.host.adjusting = null;
+    this.#closeApprovers();
+  }
+}
