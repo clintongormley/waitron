@@ -2003,8 +2003,8 @@ describe("the Edit dialog", () => {
   });
 
   it.each([
-    ["en", "That card reader was not found"],
-    ["es", "No se encontró ese lector de tarjetas"],
+    ["en", "That card reader no longer exists"],
+    ["es", "Ese lector de tarjetas ya no existe"],
   ] as const)(
     "a deleted reader picked from a stale list is refused in %s, then read again: no longer offered, the device on Use default",
     async (locale, sentence) => {

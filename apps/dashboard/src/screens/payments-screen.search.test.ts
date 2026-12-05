@@ -81,6 +81,45 @@ it("opens the reader row link after slight pointer movement and returns focus on
   expect(location.pathname).toBe("/payments/reader/r1");
 });
 
+it("opens a displayed reader when Forward is waiting for its failed list read", async () => {
+  let failing = false;
+  const { app, api } = await mountReaderApp({
+    respond: (path) =>
+      failing && path === "/management-api/payments/readers"
+        ? Promise.resolve(
+            new Response(JSON.stringify({ code: "connection.failed" }), { status: 503 }),
+          )
+        : undefined,
+  });
+  const screen = readerScreen(app);
+  const link = () =>
+    screen
+      .shadowRoot!.querySelector("wt-data-table")
+      ?.shadowRoot?.querySelector<HTMLElement>("tbody a.row-activate");
+  await expect.poll(link).toBeTruthy();
+  await userEvent.click(link()!, { position: { x: 8, y: 12 } });
+  await readyReaderEditor(app);
+
+  history.back();
+  await expect.poll(() => location.pathname).toBe("/payments");
+  failing = true;
+  api.liveData.invalidate([{ type: "card_readers", id: "r1" }]);
+  await expect.poll(() => screen.shadowRoot!.querySelector("[role=alert]")).toBeTruthy();
+  history.forward();
+  await expect.poll(() => location.pathname).toBe("/payments/reader/r1");
+  expect(screen.shadowRoot!.querySelector("[data-test=reader-editor]")).toBeNull();
+
+  const push = vi.spyOn(history, "pushState");
+  link()!.focus();
+  await userEvent.keyboard("{Enter}");
+  const modal = await readyReaderEditor(app);
+  expect(push).not.toHaveBeenCalled();
+  const closed = dialogClosed(modal);
+  await userEvent.click(modal.querySelector<HTMLElement>("[data-test=close-reader-editor]")!);
+  await closed;
+  await expect.poll(() => location.pathname).toBe("/payments");
+});
+
 it("linked reader follows history/remount and close/unknown cleanup", async () => {
   const { app } = await mountReaderApp();
   const push = vi.spyOn(history, "pushState");

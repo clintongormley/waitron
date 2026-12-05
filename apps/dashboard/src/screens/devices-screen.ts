@@ -605,7 +605,7 @@ export class DevicesScreen extends LitElement {
     const device = this.devices.find((device) => device.id === id);
     if (device) this.#openEdit(device);
     else {
-      this.#showError("device.not_found");
+      this.#showError("devices.linked_device_missing");
       this.#clearDeviceAddress();
     }
   }
@@ -2121,6 +2121,7 @@ export class DevicesScreen extends LitElement {
       heading=${fill("devices.edit_title", { name: device.label })}
       .open=${true}
       .dismissible=${!this.editSaving}
+      .opener=${this.#editOpener ?? null}
       .beforeClose=${this.#editLeave ? this.#beforeEditClose : undefined}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
@@ -2338,7 +2339,7 @@ export class DevicesScreen extends LitElement {
       ${
         this.errorKey
           ? html`<p class="error" role="alert" data-test="page-error">
-              ${codeMessage(this.errorKey)}
+              ${this.errorKey === "devices.linked_device_missing" ? t("devices.linked_device_missing") : codeMessage(this.errorKey)}
             </p>`
           : nothing
       }

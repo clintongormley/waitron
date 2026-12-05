@@ -23,9 +23,8 @@ screens, keep Orders and Extras/Options as they are, and split the history rules
       Row and menu Edit pass the displayed row and opener into the accepted address change so Edit opens
       even during a failed background read. A refused move leaves the current editor and draft intact.
       Direct entry still waits for the existing reads. Restore focus to the row link or menu trigger,
-      and to the heading on direct entry. Keep the opener in the Devices screen for both dialog and
-      browser closes. Keep the reader’s busy check and the existing Details, Unpair, label, Delete
-      and pairing actions, APIs and permissions.
+      and to the heading on direct entry. Give the Devices modal an opener. Keep the reader’s busy
+      check and the existing Details, Unpair, label, Delete and pairing actions, APIs and permissions.
 - [ ] On Cancel, Escape or Save, go Back for an entry this screen pushed and replace just the item
       pair for a direct or search entry. Tear down the draft before navigating, and close after Save
       only if the existing checks say the draft is clean. Check the choice of Back or replacement in

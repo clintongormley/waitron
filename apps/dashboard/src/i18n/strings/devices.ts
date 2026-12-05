@@ -10,6 +10,7 @@ export const catalanDevices = {
   "devices.no_devices": "Encara no hi ha cap dispositiu.",
   "devices.last_seen_never": "Mai",
   "devices.edit_title": "Edita {name}",
+  "devices.linked_device_missing": "No s’ha trobat aquest dispositiu",
   "devices.column_last_seen": "Última connexió",
   "devices.column_battery": "Bateria",
   "devices.battery_not_reported": "Sense dades",
@@ -249,6 +250,7 @@ export const catalanDevices = {
   "pairing.hold_lapsed": "Ja no s’accepten dispositius",
   "pairing.hold_restart": "Torna a començar",
   "payments.reader_unavailable": "No disponible",
+  "payments.linked_reader_missing": "No s’ha trobat aquest lector de targetes",
   "payments.reader_unpaired": "Desaparellat",
   "printers.list_title": "Impressores",
   "printers.refresh_failed": "No s’han pogut actualitzar les dades de la impressora.",
@@ -256,6 +258,8 @@ export const catalanDevices = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianDevices = {
+  "devices.linked_device_missing": "No s’ha trobat este dispositiu",
+  "payments.linked_reader_missing": "No s’ha trobat este lector de targetes",
   "action.add": "Afig",
   "search.clear": "Esborra la busca",
   "form.name_required": "Introduïx un nom",

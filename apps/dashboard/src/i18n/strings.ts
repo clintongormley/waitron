@@ -2296,6 +2296,7 @@ export const en = {
   "devices.no_devices": "No devices yet.",
   "devices.last_seen_never": "Never",
   "devices.edit_title": "Edit {name}",
+  "devices.linked_device_missing": "That device was not found",
   "devices.column_last_seen": "Last seen",
   "devices.column_battery": "Battery",
   "devices.battery_not_reported": "Not reported",
@@ -3776,6 +3777,7 @@ export const en = {
   "payments.refresh": "Refresh",
   "payments.details": "Details",
   "payments.edit_reader": "Edit card reader",
+  "payments.linked_reader_missing": "That card reader was not found",
   "payments.unpair": "Unpair from {provider}",
   "payments.unpair_dialog": "Unpair from {provider}…",
   "payments.unpair_warning":
@@ -7655,6 +7657,7 @@ export const es: Record<StringKey, string> = {
   "devices.no_devices": "Todavía no hay dispositivos.",
   "devices.last_seen_never": "Nunca",
   "devices.edit_title": "Editar {name}",
+  "devices.linked_device_missing": "No se encontró ese dispositivo",
   "devices.column_last_seen": "Visto por última vez",
   "devices.column_battery": "Batería",
   "devices.battery_not_reported": "Sin datos",
@@ -9175,6 +9178,7 @@ export const es: Record<StringKey, string> = {
   "payments.refresh": "Actualizar",
   "payments.details": "Detalles",
   "payments.edit_reader": "Editar lector de tarjetas",
+  "payments.linked_reader_missing": "No se encontró ese lector de tarjetas",
   "payments.unpair": "Desvincular de {provider}",
   "payments.unpair_dialog": "Desvincular de {provider}…",
   "payments.unpair_warning":

@@ -457,7 +457,7 @@ export class PaymentsScreen extends LitElement {
     this.#linkedReader = null;
     const reader = this.readers.find((row) => row.id === id);
     if (!reader) {
-      this.#showError("reader.not_found");
+      this.#showError("payments.linked_reader_missing");
       this.#clearReaderAddress();
     } else if (this.editor?.reader.id !== id || this.editor.mode !== "edit")
       this.#openEditor(reader, "edit");
@@ -2566,6 +2566,10 @@ export class PaymentsScreen extends LitElement {
   }
 
   #renderReaders(): TemplateResult {
+    const errorText =
+      this.errorKey === "payments.linked_reader_missing"
+        ? t("payments.linked_reader_missing")
+        : this.errorKey && codeMessage(this.errorKey);
     return html`
       ${
         this.simulatedCardPayments === true
@@ -2574,11 +2578,7 @@ export class PaymentsScreen extends LitElement {
             </p>`
           : nothing
       }
-      ${
-        this.errorKey
-          ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>`
-          : nothing
-      }
+      ${errorText ? html`<p class="error" role="alert">${errorText}</p>` : nothing}
       <section data-test="readers-section">
         <div class="reader-tools">
           ${this.#renderAddReader()}

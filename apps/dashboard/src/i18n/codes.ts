@@ -1142,10 +1142,10 @@ export const CODE_MESSAGES: Readonly<
     es: "Ese orden de plato ya no existe",
   },
   "device.not_found": {
-    en: "That device was not found",
-    es: "No se encontró ese dispositivo",
-    "ca-ES": "No s’ha trobat aquest dispositiu",
-    "ca-ES-valencia": "No s’ha trobat este dispositiu",
+    en: "That device no longer exists",
+    es: "Ese dispositivo ya no existe",
+    "ca-ES": "Aquest dispositiu ja no existeix",
+    "ca-ES-valencia": "Este dispositiu ja no existix",
   },
   // `device.join_mismatch` is terminal: the server has already deleted the request, so the copy
   // sends the operator back to the device rather than inviting a second tap.
@@ -1839,10 +1839,8 @@ export const CODE_MESSAGES: Readonly<
     es: "Este lector ya no aparece en la lista del proveedor de pagos. Revisa la lista e inténtalo de nuevo.",
   },
   "reader.not_found": {
-    en: "That card reader was not found",
-    es: "No se encontró ese lector de tarjetas",
-    "ca-ES": "No s’ha trobat aquest lector de targetes",
-    "ca-ES-valencia": "No s’ha trobat este lector de targetes",
+    en: "That card reader no longer exists",
+    es: "Ese lector de tarjetas ya no existe",
   },
   "reader.reference_unknown": {
     en: "The payment provider has no reader with this ID",
