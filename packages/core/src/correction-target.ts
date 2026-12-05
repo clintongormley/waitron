@@ -79,11 +79,13 @@ export interface EarlierCorrections {
  * (`correctionTargetFor`) owes, read through `correctivesOf`: for a replacement, the replaced
  * invoice's own (the replacement left out) and the replacement's. A line of the replaced
  * invoice's correction names that invoice's line, so it is read as naming the replacement's line
- * with the same line number.
+ * with the same line number. With `upTo`, only those written no later than that sale, in the order
+ * this box wrote its rows (`rowid`).
  */
 export async function earlierCorrectionsOf(
   tx: Transaction,
   targetId: SaleId,
+  upTo?: SaleId,
 ): Promise<EarlierCorrections> {
   const [target] = await tx
     .select({ correctsSaleId: sales.correctsSaleId, replacesOriginal: sales.replacesOriginal })
@@ -93,7 +95,12 @@ export async function earlierCorrectionsOf(
     target?.replacesOriginal === true && target.correctsSaleId !== null
       ? brandSaleId(target.correctsSaleId)
       : null;
-  const ofTarget = correctivesOf(sql`${sales}`, sql`${replaced ?? targetId}`);
+  const ofTarget = and(
+    correctivesOf(sql`${sales}`, sql`${replaced ?? targetId}`),
+    upTo === undefined
+      ? undefined
+      : sql`${sales}.rowid <= (select bound.rowid from ${sales} bound where bound.id = ${upTo})`,
+  );
   const corrections = await tx
     .select({
       ...versionFigureColumns,
