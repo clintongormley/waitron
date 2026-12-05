@@ -6,6 +6,8 @@ The watcher asked on 5 December at 18:41 CET for one follow-up to [#5278](https:
 
 On 6 December at 00:26 CET, the watcher cleared a 330-second total job-time limit for Groups 2–9. Group 1 is exempt from that limit because splitting `src/till-app.test.ts` belongs to Lane F’s A1870. All nine groups still have to pass with their existing test-step deadlines.
 
+The source run’s Group 1 took 386 seconds in total against the original target of well under 300 seconds. Its test step took 356 seconds against the existing 360-second deadline. If Group 1 alone hits that deadline, report it to the watcher for A1870. Report the source result, the qualification result and the exemption to the owner when A1027 closes.
+
 ## Refresh the weights
 
 - [ ] Use the nine retained, coverage-on Till logs from [run 47547077115](https://github.com/clintongormley/waitron/actions/runs/47547077115). The [timing receipt](https://github.com/clintongormley/waitron/pull/5278#issuecomment-7442364310) records the source health checks and `bill-pay-dialog.cash.test.ts` at 40.5 seconds against its 6.5-second estimate. The watcher cleared this single-run exception to the usual six-run median.
@@ -16,4 +18,4 @@ On 6 December at 00:26 CET, the watcher cleared a 330-second total job-time limi
 ## Qualify one head
 
 - [ ] Use the normal branch review, push hook and PR CI. Dispatch `gh workflow run ci.yml --ref fix/h-a1027-till-timing-refresh` for the reviewed head. Record each Till job’s elapsed time from `started_at` to `completed_at`, its test-step duration and the coverage merge’s file and test counts. Apply the existing GitHub incident, checkout and download checks. Record the results in the PR thread on the qualified head.
-- [ ] Groups 2–9 must each finish in 330 seconds or less. If any exceeds that limit, a Till job or its coverage merge fails, or the timing run is unqualified, record the group or infrastructure cause and leave A1027 open for the watcher’s decision. A separate failure elsewhere in full CI goes through the lane’s CI failure rule. The watcher asked for one timing round.
+- [ ] Land the pull request and close A1027 when Groups 2–9 each finish in 330 seconds or less, all nine jobs and their coverage merge pass, and the head meets the timing and required PR checks. If a checked group exceeds its limit, a Till job or its coverage merge fails, or the timing run is unqualified, record the cause and leave A1027 open for the watcher’s decision. A separate failure elsewhere in full CI goes through the lane’s CI failure rule. Run one timing round.
