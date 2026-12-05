@@ -7,6 +7,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import {
   AppError,
   businessDayBounds,
+  calendarDateKey,
   nodeId as brandNodeId,
   type BusinessDayClock,
   type NodeId,
@@ -62,6 +63,8 @@ import {
   summariseClosures,
 } from "./daily-sales-figures.js";
 import { readHandoverIntervals } from "./handover-intervals.js";
+import { renderCopiedBillsWorkbook } from "./copied-bills-workbook.js";
+import { readCopiedBills } from "./copied-bills-report.js";
 import { listDrawerCloses, readDrawerCloseForPrint } from "./drawer-close-report.js";
 import { formatDrawerCloseTicket } from "./drawer-close-ticket.js";
 import type { FiscalBackend } from "@waitron/fiscal";
@@ -280,6 +283,35 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
       });
       c.header("Cache-Control", "no-store");
       return c.json(result);
+    }),
+  );
+
+  app.get("/management-api/reports/copied-bills", (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const result = await gated(sessionId, REPORT_VIEW_PERMISSION, async (tx) => ({
+        rows: await readCopiedBills(tx, deps.cfg.nodeId),
+        timeZone: (await resolveVenueClock(tx, deps.cfg.nodeId)).timeZone,
+      }));
+      c.header("Cache-Control", "no-store");
+      return c.json(result);
+    }),
+  );
+
+  app.get("/management-api/reports/copied-bills/download", (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const { rows, timeZone } = await gated(sessionId, REPORT_EXPORT_PERMISSION, async (tx) => ({
+        rows: await readCopiedBills(tx, deps.cfg.nodeId),
+        timeZone: (await resolveVenueClock(tx, deps.cfg.nodeId)).timeZone,
+      }));
+      return c.body(
+        await renderCopiedBillsWorkbook(rows, toLanguage(deps.venueLocale), timeZone),
+        200,
+        workbookDownloadHeaders(
+          `bills-before-switch-${calendarDateKey(new Date(), timeZone)}.xlsx`,
+        ),
+      );
     }),
   );
 
