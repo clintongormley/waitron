@@ -47,7 +47,6 @@ function errorReportBody({ code, source, version, time, count }: ReportedOccurre
   return JSON.stringify({ code, source, version, time, count, logs: [] });
 }
 
-/** A report the box would send, or none on a build that is not a release, which sends none. */
 export function errorReportExample(
   now: Date,
   version: string | null = incidentRelease(),
