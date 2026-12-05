@@ -320,6 +320,9 @@ one for a full invoice)._
 _2026-12-03: A1642 PR 2c makes the **Invoices** page (Sales and tax) and its month download show a restatement as
 filed (its corrected total and VAT split, naming the version it replaces) and name the latest version on a
 correction by differences; the accountant sheet keeps the change and labels it a corrective by substitution._
+_2026-12-05: a receipt made a full invoice keeps a dish whose money was all given back, at 0.00 under its list price,
+on the full invoice and its credit (the owner's rule of 2 December 18:20); a rate held only by such a dish files no
+0.00 group, and Give back on that full invoice files an R1._
 
 <a id="a231-full-invoices-at-the-till--gated-implementation-landed-2026-10-06"></a>
 

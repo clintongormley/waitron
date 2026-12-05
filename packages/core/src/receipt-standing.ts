@@ -44,7 +44,7 @@ export interface ReceiptStanding {
   total: Decimal;
   /** At each rate, what the same sales' stored splits sum to; a rate netting to nothing drops
    * unless a line with something left or a line taking an advance off stands at it, or a line at
-   * 0.00 does where `standsAs` filed a 0.00 group. */
+   * 0.00 that refunds did not take to nothing does where `standsAs` filed a 0.00 group. */
   vatBreakdown: VatBreakdownLine[];
   /** The lines with what is left of each, at their own line numbers. With `keepDeductions` a line
    * taking an advance off is kept as filed and the lines sum to `vatBreakdown` at each rate;
@@ -60,7 +60,7 @@ export interface ReceiptStanding {
  * invoice issued in its place repeats, and its credit negates, each line taking an advance off
  * as filed. Refused as `readCorrectionAmountHistory` refuses its history, and with
  * `sale.correction_history_unusable` when a stored split carries a surcharge or a divided set
- * menu's part would be left above nothing.
+ * menu's own row, filed with a part below 0.00, would be left with a part above 0.00.
  * For a receipt already made a full invoice it answers the receipt as it stood before the swap;
  * `previewReissue` refuses that receipt.
  */
@@ -88,7 +88,7 @@ export async function receiptStandingOf(
  * when given, stands for what `readStored` would read of `standsAs` in this transaction. Without
  * `keepDeductions`, a line taking an advance off is left out and what it took off is counted as
  * taken from the meal's lines, as refunds read it. Without `keepGivenBack`, a line refunds took to
- * nothing is left out, as a credit's lines must match the corrections it follows. */
+ * nothing is left out, as `standingCredit` reads it. */
 export async function receiptStandingAndLines(
   tx: Transaction,
   standsAs: SaleId,
