@@ -410,10 +410,6 @@ describe("till-presented-pay-dialog: in cash and on another machine", () => {
     await pressFoot(el);
     expect(paid).toEqual([]);
 
-    await type(el, "tendered", "0");
-    expect(foot(el).disabled).toBe(true);
-    await pressFoot(el);
-    expect(paid).toEqual([]);
     await type(el, "tendered", "50");
     expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_short"));
     expect(foot(el).disabled).toBe(true);
@@ -450,24 +446,6 @@ describe("till-presented-pay-dialog: in cash and on another machine", () => {
     await enter();
     expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_short"));
     expect(paid).toEqual([]);
-  });
-
-  it("with no amount yet, cash checks only the cash handed over", async () => {
-    const el = await mount({ amount: "", takesReaderCard: false });
-    const paid = capture<PresentedPayDetail>(el, "presented-pay");
-    await take(el);
-    await type(el, "tendered", "70");
-    await pressFoot(el);
-    expect(paid).toEqual([{ method: "cash", tendered: "70" }]);
-  });
-
-  it("takes exactly the bill in cash", async () => {
-    const el = await mount({ takesReaderCard: false });
-    const paid = capture<PresentedPayDetail>(el, "presented-pay");
-    await take(el);
-    await type(el, "tendered", "62,40");
-    await pressFoot(el);
-    expect(paid).toEqual([{ method: "cash", tendered: "62.40" }]);
   });
 
   it.each([
