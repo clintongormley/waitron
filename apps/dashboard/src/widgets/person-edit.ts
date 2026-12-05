@@ -39,6 +39,9 @@ export class PersonEdit extends LitElement {
   static override styles = [
     baseStyles,
     css`
+      wt-modal {
+        --wt-form-max-width: none;
+      }
       .fields {
         display: grid;
         gap: var(--wt-space-4);
@@ -544,6 +547,8 @@ export class PersonEdit extends LitElement {
         name="accessRoles"
         label=${t("person.access_roles")}
         placeholder=${t("person.no_access_role")}
+        searchPlaceholder=${t("categories.combobox_search")}
+        noResultsLabel=${t("categories.combobox_no_results")}
         .values=${this.accessRoleIds}
         .options=${[
           ...changeable.map((role) => ({ value: role.id, label: accessRoleName(role) })),

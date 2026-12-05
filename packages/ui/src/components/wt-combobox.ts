@@ -383,6 +383,15 @@ export class WtCombobox extends LitElement {
         transform: rotate(45deg);
       }
 
+      .option:is([aria-disabled="true"], .muted) .check.checked {
+        border-color: var(--wt-color-border);
+        background: var(--wt-color-surface);
+      }
+
+      .option:is([aria-disabled="true"], .muted) .check.checked::after {
+        border-color: var(--wt-color-text-muted);
+      }
+
       .empty {
         padding: var(--wt-space-2) var(--wt-space-3);
         color: var(--wt-color-text-muted);

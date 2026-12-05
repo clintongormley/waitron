@@ -133,6 +133,18 @@ describe("staff-role dialog", () => {
     expect(places.values).toEqual(["department:dining", "department:terrace", "station:removed"]);
     await page.getByRole("option", { name: "Dining room", exact: true }).click();
     expect(places.values).toEqual(["department:terrace", "station:removed"]);
+    const selectedRows = Array.from(
+      places.shadowRoot!.querySelectorAll('[role="option"][aria-selected="true"]'),
+    );
+    const [availableTick, unavailableTick] = selectedRows.map((row) =>
+      row.querySelector(".check")!,
+    );
+    expect(unavailableTick!.getBoundingClientRect().left).toBeCloseTo(
+      availableTick!.getBoundingClientRect().left,
+    );
+    expect(getComputedStyle(unavailableTick!).backgroundColor).not.toBe(
+      getComputedStyle(availableTick!).backgroundColor,
+    );
     await userEvent.keyboard("{Escape}");
     expect(places.shadowRoot!.querySelector('[part="value"]')!.textContent?.trim()).toBe(
       "Terrace, Unavailable prep station",

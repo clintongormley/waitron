@@ -471,6 +471,8 @@ export class StaffRoleDialog extends LitElement {
                   ...missing.map((area) => ({
                     value: areaKey(area),
                     label: this.unavailablePlaceName(area),
+                    depth: 1,
+                    muted: true,
                   })),
                 ]}
                 searchPlaceholder=${t("staffing.role.search")}
