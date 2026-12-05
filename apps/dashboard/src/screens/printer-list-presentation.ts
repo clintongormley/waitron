@@ -123,6 +123,10 @@ export const printerListStyles = css`
     #printers-table::part(printer-status-detail) {
       max-inline-size: var(--printer-status-width);
     }
+    #printers-table::part(printer-connection-attempt) {
+      max-inline-size: none;
+      white-space: nowrap;
+    }
   }
   @container (inline-size < 440px) {
     #printers-table {
@@ -278,7 +282,7 @@ function renderPrinterListStatus(row: PrinterTableRow) {
     >${
       detail
         ? html`<div
-            part="printer-meta printer-status-detail"
+            part=${`printer-meta printer-status-detail${status === "unreachable" && attempt ? " printer-connection-attempt" : ""}`}
             data-test=${canAddAgain ? `printer-add-again-${printer.id}` : nothing}
           >
             ${detail}

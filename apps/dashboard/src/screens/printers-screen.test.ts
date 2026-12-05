@@ -14102,6 +14102,7 @@ describe("one table for every printer", () => {
         ]),
       });
       el.style.width = "1108px";
+      el.style.setProperty("--wt-font-family", "Verdana, sans-serif");
       const root = table(el).shadowRoot!;
       const heading = root.querySelector('[part="column-heading-lastPrint"]')!;
       const agent = cellOf(el, "p3", "reachedThrough")!;
