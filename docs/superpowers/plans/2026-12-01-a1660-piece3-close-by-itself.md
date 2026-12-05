@@ -424,6 +424,12 @@ lines (over half tests).
 
 As built (2026-12-05): the read also leaves out bills held here (Decision 1 (e)), so a batch whose
 bills are all held opens no write; the shared ending lives in `copied-bill-answer.ts`.
+After review (2026-12-05): each bill ends in `withRecoverableWrite`, not a bare
+`tx.transaction(...)`, so an error that ends the whole transaction reaches the route's handler; a
+bill whose check throws is logged and skipped by the read as well as the close; a bill any of whose
+sales has a refund still pending keeps asking (Decision 1 (e)); the close reads its candidates once
+inside its write; failures log `errorCode`; the route's dependency is `tradingContext`; and both
+answers share `refuseEndingCopiedBill`.
 
 ### Task 3b.1: Finding and closing the bills the old box sold
 
