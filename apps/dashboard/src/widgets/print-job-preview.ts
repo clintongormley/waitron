@@ -12,31 +12,15 @@ import { formatRecentMinute } from "../date-utils.js";
 import { codeMessage } from "../i18n/codes.js";
 import { jobStatusName } from "../i18n/domain.js";
 import { printJobLabel } from "./print-job-label.js";
-import { jobErrorMessage, jobStatus, jobWaitMessage } from "./printer-job-status.js";
+import { jobErrorMessage, jobStatus, jobStatusTone, jobWaitMessage } from "./printer-job-status.js";
 import { fill, t } from "../i18n/t.js";
 import { PrintPaper, paperStyles } from "./print-paper.js";
-import { type StatusDotTone, statusDot, statusDotStyles } from "./status-dot.js";
+import "./status-dot.js";
 
 registerIcons({
   "preview-left": "M7 3 2 8l5 5 1.05-1.05L4.85 8.75H14v-1.5H4.85L8.05 4.05Z",
   "preview-right": "M9 3l5 5-5 5-1.05-1.05 3.2-3.2H2v-1.5h9.15l-3.2-3.2Z",
 });
-
-function jobStatusTone(status: ReturnType<typeof jobStatus>): StatusDotTone {
-  switch (status) {
-    case "done":
-      return "success";
-    case "failed":
-      return "danger";
-    case "held":
-    case "unknown":
-      return "warning";
-    case "printing":
-      return "primary";
-    default:
-      return "muted";
-  }
-}
 
 @customElement("dashboard-print-job-preview")
 export class PrintJobPreviewDialog extends LitElement {
@@ -48,7 +32,6 @@ export class PrintJobPreviewDialog extends LitElement {
   static override styles = [
     baseStyles,
     paperStyles,
-    statusDotStyles,
     css`
       :host {
         display: block;
@@ -190,7 +173,8 @@ export class PrintJobPreviewDialog extends LitElement {
       <p class="printer-name" data-test="preview-printer">${this.printerName}</p>
       <p class="job-meta">
         <span class="job-status" data-test="preview-status"
-          >${statusDot(jobStatusTone(status))}${jobStatusName(status)}</span
+          ><dashboard-status-dot tone=${jobStatusTone(status)}></dashboard-status-dot
+          >${jobStatusName(status)}</span
         >
         <time datetime=${time} data-test="preview-time"
           >${fill(

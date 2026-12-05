@@ -1573,7 +1573,8 @@ describe("payments-screen remaining edges", () => {
       detailsPart(el, "reader-details-check")!.click();
       await flush(el);
       expect(detailsText(el, "reader-details-status")).toBe(t("payments.reader_status_loading"));
-      expect(detailsPart(el, "reader-details-status")!.querySelector("wt-spinner")).not.toBeNull();
+      const dot = detailsPart(el, "reader-details-status")!.querySelector("dashboard-status-dot")!;
+      expect(dot.shadowRoot!.querySelector("wt-spinner")).not.toBeNull();
       expect(checkDisabled(el)).toBe(true);
 
       manual.answer(ONLINE);

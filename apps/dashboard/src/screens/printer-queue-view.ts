@@ -8,8 +8,10 @@ import {
   jobErrorMessage,
   jobHasFailedSend,
   jobStatus,
+  jobStatusTone,
   jobWaitMessage,
 } from "../widgets/printer-job-status.js";
+import "../widgets/status-dot.js";
 
 export function printoutColumn(): DataTableColumn<PrintJobRow> {
   return {
@@ -33,7 +35,8 @@ export function renderQueueJobStatus(job: PrintJobRow) {
     job.attempts === 1
       ? t("printers.job_one_try")
       : fill("printers.job_tries", { count: String(job.attempts) });
-  return html`<span part=${`job-status job-${status}`} data-test=${`job-status-${job.id}`}
+  return html`<span part=${`job-${status}`} data-test=${`job-status-${job.id}`}
+      ><dashboard-status-dot tone=${jobStatusTone(status)}></dashboard-status-dot
       >${failedSend ? html`<span data-test=${`job-error-${job.id}`}>${error}</span>` : jobStatusName(status)}</span
     >${
       failedSend && job.attempts > 0

@@ -507,7 +507,7 @@ it.each([
     } satisfies NonNullable<PrintJobPreviewDialog["job"]>,
   });
   const root = el.shadowRoot!;
-  const dot = root.querySelector<HTMLElement>("[data-test=preview-status] .status-dot")!;
+  const dot = root.querySelector<HTMLElement>("[data-test=preview-status] dashboard-status-dot")!;
   expect(dot.getAttribute("aria-hidden")).toBe("true");
   expect(getComputedStyle(dot).backgroundColor).toBe(computedColour(root, token));
 });

@@ -50,7 +50,9 @@ function computedLength(root: ShadowRoot, value: string): number {
   probe.remove();
   return width;
 }
-const dotOf = (el: Dialog) => q(el, "reader-details-status")!.querySelector(".status-dot")!;
+const dotOf = (el: Dialog) =>
+  q(el, "reader-details-status")!.querySelector("dashboard-status-dot")!;
+const spinnerOf = (el: Dialog) => dotOf(el).shadowRoot!.querySelector("wt-spinner");
 
 afterEach(() => {
   cleanupWidgets();
@@ -76,8 +78,8 @@ describe("the card reader Details dialog", () => {
   it.each(tones)("shows %s as its word beside a %s dot", async (statusKey, word, tone) => {
     const el = await mount({ statusKey });
     expect(text(q(el, "reader-details-status"))).toBe(word);
-    expect(dotOf(el).getAttribute("data-tone")).toBe(tone);
-    expect(dotOf(el).localName).toBe(tone === "busy" ? "wt-spinner" : "span");
+    expect(dotOf(el).getAttribute("tone")).toBe(tone);
+    expect(spinnerOf(el)?.localName).toBe(tone === "busy" ? "wt-spinner" : undefined);
   });
 
   it("paints each dot from its colour token, the hollow one as a muted ring", async () => {
@@ -101,7 +103,7 @@ describe("the card reader Details dialog", () => {
 
   it("draws the busy dot as the small spinner's full ring, the size of the word's text", async () => {
     const el = await mount({ statusKey: "loading" });
-    const spinner = dotOf(el);
+    const spinner = spinnerOf(el)!;
     const ring = spinner.shadowRoot!.querySelector<HTMLElement>(".ring")!;
     const size = computedLength(el.shadowRoot!, "var(--wt-font-size-sm)");
     expect(spinner.getBoundingClientRect().width).toBe(size);
@@ -222,7 +224,7 @@ describe("the card reader Details dialog", () => {
     async (statusKey) => {
       const el = await mount({ statusKey, failure: "connection.failed", checking: true });
       expect(text(q(el, "reader-details-status"))).toBe(t("payments.reader_status_loading"));
-      expect(dotOf(el).localName).toBe("wt-spinner");
+      expect(spinnerOf(el)?.localName).toBe("wt-spinner");
       expect(q(el, "reader-details-reason")).toBeNull();
     },
   );

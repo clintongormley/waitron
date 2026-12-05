@@ -3,6 +3,7 @@ import { holdReason } from "../i18n/a4-holds.js";
 import { codeMessage } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 import { pageFailureReason } from "./page-test-pages.js";
+import type { StatusDotTone } from "./status-dot.js";
 
 type DisplayStatus = PrintJobStatus | "held";
 
@@ -17,6 +18,22 @@ export const JOB_STATUSES: readonly DisplayStatus[] = [
 
 export function jobStatus(job: PrintJobRow): DisplayStatus {
   return job.printerHold == null ? job.status : "held";
+}
+
+export function jobStatusTone(status: DisplayStatus): StatusDotTone {
+  switch (status) {
+    case "done":
+      return "success";
+    case "failed":
+      return "danger";
+    case "held":
+    case "unknown":
+      return "warning";
+    case "printing":
+      return "primary";
+    default:
+      return "muted";
+  }
 }
 
 /** The `last_error` codes of a job the server ended itself, setting its attempts to the cap. */

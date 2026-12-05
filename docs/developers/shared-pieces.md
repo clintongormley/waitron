@@ -79,7 +79,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-spinner` shows that work is in progress. See the spinners beside **Searching…**.
 - `wt-placeholder` reserves space for content while its first read is pending. See the grey shape beside the spinners.
 - `wt-count-badge` shows a count in a small badge with an optional status colour. See **3**, **12**, **120** and **5** below the spinners.
-- `statusDot` puts a small coloured dot, a hollow ring or a small spinner before a dashboard status word, which carries the meaning. See a printed job's status in the print preview. [Source](../../apps/dashboard/src/widgets/status-dot.ts)
+- `dashboard-status-dot` puts a small coloured dot, a hollow ring or a small spinner before a dashboard status word, which carries the meaning. It carries its own styles, so it works inside a `wt-data-table` cell. See a printed job's status in the print preview and in the Printers jobs table's Status column. [Source](../../apps/dashboard/src/widgets/status-dot.ts)
 - `wt-lozenge` shows a short status in a soft-tinted badge, grey, blue, green, amber or red by what it says. See [Status badges](design-system.md#status-badges-wt-lozenge). [Source](../../packages/ui/src/components/wt-lozenge.ts)
 - `wt-relative-time` shows a time relative to now. See **Updated** and **Closes** above **Ticket**.
 - `wt-initials` shows a person's initials in place of a photo. See the two initials badges beside the counts.

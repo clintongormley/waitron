@@ -11,7 +11,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { holderText } from "../i18n/equipment.js";
 import { fill, t } from "../i18n/t.js";
 import { type ReaderStatusKey, readerStatusLabel, readerStatusTone } from "./reader-status.js";
-import { statusDot, statusDotStyles } from "./status-dot.js";
+import "./status-dot.js";
 
 function connectionName(connection: string): string {
   return connection === "btle" ? "Bluetooth" : connection;
@@ -40,7 +40,6 @@ function reason(
 export class ReaderDetailsDialog extends LitElement {
   static override styles = [
     baseStyles,
-    statusDotStyles,
     css`
       p {
         margin: 0;
@@ -134,7 +133,8 @@ export class ReaderDetailsDialog extends LitElement {
     >
       <div class="body" data-test="reader-details-body">
         <p class="status" data-test="reader-details-status" aria-live="polite">
-          ${statusDot(readerStatusTone(key))}<span>${readerStatusLabel(key)}</span>
+          <dashboard-status-dot tone=${readerStatusTone(key)}></dashboard-status-dot
+          ><span>${readerStatusLabel(key)}</span>
         </p>
         ${why === undefined ? nothing : html`<p data-test="reader-details-reason">${why}</p>`}
         <dl>${this.#facts()}</dl>

@@ -6494,7 +6494,7 @@ it("shows office printer holds and allows viewing uncertain invoice pages", asyn
   expect(text(el, "[data-test=job-status-queued-page]")).toBe("Held");
   expect(text(el, "[data-test=job-status-printing-page]")).toBe("Printing");
   const dot = (id: string) =>
-    getComputedStyle(q(el, `[data-test=job-status-${id}]`)!, "::before").backgroundColor;
+    getComputedStyle(q(el, `[data-test=job-status-${id}] dashboard-status-dot`)!).backgroundColor;
   expect(dot("held-page")).not.toBe(dot("printing-page"));
   expect(dot("held-page")).toBe(dot("uncertain-page"));
   const table = q(el, "[data-test=jobs-table]")!;
@@ -6560,7 +6560,7 @@ it("distinguishes job statuses with coloured dots and words the failed send", as
     expect(status.textContent).toBe(
       job.lastError === null ? jobStatusName(job.status) : codeMessage(job.lastError),
     );
-    return getComputedStyle(status, "::before").backgroundColor;
+    return getComputedStyle(status.querySelector("dashboard-status-dot")!).backgroundColor;
   });
   expect(new Set(colors).size).toBe(4);
   expect(colors).not.toContain("rgba(0, 0, 0, 0)");
