@@ -9571,7 +9571,7 @@ describe("a parked counter bill from Find a bill", () => {
     }
   });
 
-  it("on a till, asks a part payer of a bill saved as a full invoice for a receipt or invoice, and and Yes takes it", async () => {
+  it("on a till, asks a part payer of a bill saved as a full invoice for a receipt or invoice, and Yes takes it", async () => {
     const el = await openRow(
       partPaid,
       noCounterTill,
